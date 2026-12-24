@@ -6,4 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>Civ13.ServerManagement.Mesh</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Manager/Civ13.ServerManagement.Manager.csproj" />
+  </ItemGroup>
 </Project>

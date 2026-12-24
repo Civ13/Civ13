@@ -33,7 +33,7 @@ internal sealed partial class LauncherWindow {
         }
         if (profile.Mesh is { } mesh) {
             Row("Node folder", mesh.Root);
-            Row("PHP", mesh.Php ?? "Host PHP (bot.php or PATH, 8.6+ with sodium)");
+            Row("PHP", mesh.Php ?? "Host PHP (bot.php or PATH, 8.6+ with sodium), else pinned portable PHP");
             Row("State folder", LocalMesh.StateDir(root));
             Row("Network", "Loopback only (127.0.0.1); peers stay off until pairing is added");
         } else {
@@ -149,8 +149,13 @@ internal sealed partial class LauncherWindow {
                 Console.WriteLine("Mesh node is already running from this launcher.");
                 return;
             }
+            var state = LocalMesh.StateDir(root);
             meshState.Set(Tone.Busy, Glyph.Arc, "Checking PHP", "Looking for PHP 8.6+ with sodium...");
-            var (chosen, tried) = await Task.Run(() => LocalMesh.ChoosePhp(mesh, hostMain?.Bot));
+            var (chosen, tried, downloaded) = await LocalMesh.EnsurePhp(mesh, hostMain?.Bot, state, Program.RequiredMeshPhp(),
+                onStatus: msg => {
+                    if (!IsDisposed && IsHandleCreated)
+                        BeginInvoke(() => meshState?.Set(Tone.Busy, Glyph.Arc, "Setting up PHP", msg));
+                });
             if (chosen == null) {
                 var msg = LocalMesh.DescribeNoPhp(tried);
                 Console.WriteLine("Mesh node: " + msg);
@@ -158,7 +163,8 @@ internal sealed partial class LauncherWindow {
                 if (meshDetails != null) meshDetails.Text = msg;
                 return;
             }
-            var state = LocalMesh.StateDir(root);
+            if (downloaded)
+                Console.WriteLine($"Mesh node: installed pinned portable PHP {chosen.Version} at {chosen.Path}.");
             ownedMesh.Start(LocalMesh.Serve(mesh, chosen.Path, state));
             meshWasOwned = true;
             meshState.Set(Tone.Busy, Glyph.Arc, "Starting", "Starting rigmesh node with " + chosen.Path + "...");
@@ -176,7 +182,7 @@ internal sealed partial class LauncherWindow {
             } else {
                 Console.WriteLine("Mesh node started.");
             }
-        } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) {
+        } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException or InvalidDataException or HttpRequestException) {
             Console.WriteLine("Mesh node: " + e.Message);
             meshState.Set(Tone.Bad, Glyph.Alert, "Failed", e.Message);
             if (meshDetails != null) meshDetails.Text = e.Message;

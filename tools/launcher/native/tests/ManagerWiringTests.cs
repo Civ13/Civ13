@@ -244,5 +244,52 @@ static class ManagerWiringTests {
             && File.Exists(ManagerFiles.State(stationRoot)), "the station's records are not under its own root");
         Require(File.ReadAllLines(calls).Any(line => line == "shard_group.py --config " + Path.Combine(dir, "station.json") + " diagnose"
             || line.StartsWith("shard_group.py --config " + Path.Combine(dir, "station.json") + " diagnose")), "the station was not diagnosed through its own config");
+
+        // Multi-host ManagerSession routes remote findings through IMeshClient and leaves single-host untouched.
+        var meshOps = new List<string>();
+        var fakeMesh = new TestMeshClient((op, fields) => {
+            meshOps.Add(op + ":" + (fields?["region"]?.GetValue<string>() ?? ""));
+            return new Civ13.ServerManagement.Mesh.MeshReply(true, null,
+                new System.Text.Json.Nodes.JsonObject { ["ok"] = true, ["exit"] = 0, ["control_line"] = "{\"ok\":true,\"healed\":true,\"finding\":\"L7\"}" }, []);
+        });
+        var singleRoot = Path.Combine(dir, "single-mesh-root");
+        var singleCfg = Path.Combine(dir, "single-mesh.json");
+        File.WriteAllText(singleCfg, JsonSerializer.Serialize(new { group = "s", root = singleRoot, regions = new[] { new { id = "mainland" } } }));
+        using (var singleSession = ManagerSession.Open(control with { Group = control.Group! with { Config = singleCfg } }, clock,
+                _ => (0, "{\"schema\":1,\"ok\":true,\"findings\":[{\"id\":\"L7\",\"region\":\"mainland\",\"class\":\"safe\",\"detail\":\"local\",\"evidence\":{},\"heal\":\"L7\",\"step\":null}]}", ""),
+                fakeMesh)) {
+            await singleSession!.Tick(CancellationToken.None);
+        }
+        Require(meshOps.Count == 0, "single-host ManagerSession never calls IMeshClient");
+
+        var multiRoot = Path.Combine(dir, "multi-mesh-root");
+        var multiCfg = Path.Combine(dir, "multi-mesh.json");
+        File.WriteAllText(multiCfg, JsonSerializer.Serialize(new {
+            group = "m", root = multiRoot, host_id = "box1",
+            hosts = new Dictionary<string, object> { ["box1"] = new { primary = true }, ["box2"] = new { peer_id = "peer-box2" } },
+            regions = new object[] { new { id = "mainland" }, new { id = "ocean", host = "box2" } },
+        }));
+        var localSeen = new List<string>();
+        using (var multiSession = ManagerSession.Open(control with { Group = control.Group! with { Config = multiCfg } }, clock,
+                step => {
+                    localSeen.Add(string.Join(" ", step.ArgumentList));
+                    if (step.ArgumentList.Contains("diagnose"))
+                        return (0, "{\"schema\":1,\"ok\":true,\"findings\":[" +
+                            "{\"id\":\"L7\",\"region\":\"mainland\",\"class\":\"safe\",\"detail\":\"local\",\"evidence\":{},\"heal\":\"L7\",\"step\":null}," +
+                            "{\"id\":\"L7\",\"region\":\"ocean\",\"class\":\"safe\",\"detail\":\"remote\",\"evidence\":{},\"heal\":\"L7\",\"step\":null}]}", "");
+                    return (0, "{\"ok\":true,\"healed\":true,\"finding\":\"L7\"}", "");
+                }, fakeMesh)) {
+            await multiSession!.Tick(CancellationToken.None);
+        }
+        Require(localSeen.Any(l => l.Contains("heal") && l.Contains("mainland")) && !localSeen.Any(l => l.Contains("ocean")),
+            "multi-host ManagerSession healed mainland locally without touching ocean locally");
+        Require(meshOps.SequenceEqual(["bsm.invoke:ocean"]),
+            "multi-host ManagerSession routed ocean heal through IMeshClient: " + string.Join(",", meshOps));
+    }
+
+    private sealed class TestMeshClient(Func<string, System.Text.Json.Nodes.JsonObject?, Civ13.ServerManagement.Mesh.MeshReply> handler)
+        : Civ13.ServerManagement.Mesh.IMeshClient {
+        public Task<Civ13.ServerManagement.Mesh.MeshReply> Request(string op, System.Text.Json.Nodes.JsonObject? fields = null, byte[]? payload = null, CancellationToken ct = default) =>
+            Task.FromResult(handler(op, fields));
     }
 }

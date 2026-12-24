@@ -58,6 +58,8 @@
     <Compile Include="LocalTranslator.cs" />
     <Compile Include="LocalTransferAgents.cs" />
     <Compile Include="LocalMesh.cs" />
+    <Compile Include="MeshServeCommand.cs" />
+    <Compile Include="MeshCommand.cs" />
     <Compile Include="StartMenuShortcut.cs" />
     <Compile Include="DiscordPresence.cs" />
     <Compile Include="GamePresence.cs" />
@@ -80,6 +82,7 @@
     <InternalsVisibleTo Include="Civ13.Launcher.SocialContracts" />
     <InternalsVisibleTo Include="Launcher.Tests" />
     <EmbeddedResource Include="../../byond/version.json" LogicalName="byond.json" />
+    <EmbeddedResource Include="../../php/version.json" LogicalName="php.json" />
     <!-- The phone panel's page (designed by Fable 5.2); served only by the web-panel command. -->
     <EmbeddedResource Include="WebPanel/www/index.html" LogicalName="webpanel/index.html" />
     <EmbeddedResource Include="WebPanel/www/panel.css" LogicalName="webpanel/panel.css" />

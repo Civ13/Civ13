@@ -60,6 +60,7 @@ internal static class StatusPaint {
         RegionRun.Running => (Tone.Good, Glyph.Dot),
         RegionRun.Asleep => (Tone.Info, Glyph.Moon),
         RegionRun.Working => (Tone.Busy, Glyph.Arc),
+        RegionRun.Remote => (Tone.Info, Glyph.Box),
         RegionRun.Stopped => (Tone.Idle, Glyph.Ring),
         _ => (Tone.Bad, Glyph.Alert),
     };
@@ -79,6 +80,7 @@ internal static class StatusPaint {
         "behind" => (Tone.Busy, Glyph.Down),
         "running" => (Tone.Good, Glyph.Dot),
         "asleep" => (Tone.Info, Glyph.Moon),
+        "remote" => (Tone.Info, Glyph.Box),
         "players" => (Tone.Idle, Glyph.Person),
         _ => (Tone.Idle, Glyph.Ring),
     };

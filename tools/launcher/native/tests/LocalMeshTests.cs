@@ -143,7 +143,303 @@ static class LocalMeshTests {
         var gone = await LocalMesh.WaitReady(state, () => false, TimeSpan.FromSeconds(5));
         Require(!gone.Running && gone.Summary.Contains("stopped while starting"), "ready wait stops when the node exits");
 
-        Console.WriteLine($"PASS local mesh: {assertions} assertions; host.json mesh, PHP choice, serve argv, loopback status/doctor/shutdown.");
+        // ---- MeshServeCommand ----
+        Require(MeshServeCommand.Parse(["--mesh-serve", "--once", "--read-only", "--root", launcher]) == (true, launcher, true), "mesh-serve parse");
+        var parseRejected = false;
+        try { MeshServeCommand.Parse(["--mesh-serve", "--once", "--once"]); } catch (ArgumentException) { parseRejected = true; }
+        Require(parseRejected, "mesh-serve rejects repeated --once");
+        var badRootRejected = false;
+        try { MeshServeCommand.Parse(["--mesh-serve", "--root", "relative"]); } catch (ArgumentException) { badRootRejected = true; }
+        Require(badRootRejected, "mesh-serve rejects relative --root");
+
+        // Multi-host LocalRegions selection.
+        var groupPath = Path.Combine(dir, "group.json");
+        File.WriteAllText(groupPath, JsonSerializer.Serialize(new {
+            group = "g", root = Path.Combine(dir, "group-root"), host_id = "box2",
+            hosts = new Dictionary<string, object> { ["box1"] = new { primary = true }, ["box2"] = new { } },
+            regions = new object[] {
+                new { id = "mainland" },
+                new { id = "ocean", host = "box2" },
+                new { id = "desert", host = "box1" },
+            },
+        }));
+        var box2Regions = MeshServeCommand.LocalRegions(groupPath)!;
+        Require(box2Regions.SetEquals(["ocean"]), "box2 owns only ocean: " + string.Join(",", box2Regions));
+        File.WriteAllText(groupPath, JsonSerializer.Serialize(new {
+            group = "g", root = Path.Combine(dir, "group-root"),
+            regions = new object[] { new { id = "mainland" }, new { id = "ocean" } },
+        }));
+        Require(MeshServeCommand.LocalRegions(groupPath)!.SetEquals(["mainland", "ocean"]), "single-host owns all regions");
+
+        // Exit 2 when host.json has no control.group or mesh is disabled.
+        using (var output = new StringWriter())
+            Require(await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", launcher], output, CancellationToken.None) == 2, "mesh-serve without control.group exits 2");
+
+        var repo = Path.Combine(dir, "repo");
+        Directory.CreateDirectory(Path.Combine(repo, "scripts", "gaia-host"));
+        Directory.CreateDirectory(Path.Combine(repo, "scripts", "shard-group"));
+        Directory.CreateDirectory(Path.Combine(repo, "scripts", "windows", "host"));
+        File.WriteAllText(Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), "");
+        File.WriteAllText(Path.Combine(repo, "scripts", "shard-group", "shard_group.py"), "");
+        File.WriteAllText(Path.Combine(repo, "scripts", "windows", "host", "deploy.bat"), "");
+        File.WriteAllText(Path.Combine(repo, "scripts", "windows", "host", "restart-host.bat"), "");
+        var serverConfig = Path.Combine(dir, "server.json");
+        File.WriteAllText(serverConfig, "{}");
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = groupPath },
+            mesh = new { enabled = false, root = node },
+        });
+        using (var output = new StringWriter())
+            Require(await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", launcher], output, CancellationToken.None) == 2, "mesh-serve with mesh disabled exits 2");
+
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = groupPath },
+            mesh = new { enabled = true, root = node, php },
+        });
+        using (var output = new StringWriter())
+            Require(await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", launcher], output, CancellationToken.None, _ => null) == 3, "mesh-serve with no node exits 3");
+
+        // Exit 0 --once with fake loopback broker: authorized status executes; desktop-only kill is refused.
+        var serveListener = new TcpListener(IPAddress.Loopback, 0);
+        serveListener.Start();
+        var servePort = ((IPEndPoint)serveListener.LocalEndpoint).Port;
+        var serveToken = new string('f', 64);
+        var queued = new Queue<JsonObject>(new[] {
+            new JsonObject {
+                ["request_id"] = "s-1", ["script"] = "shard_group", ["region"] = "ocean",
+                ["args"] = new JsonArray("status", "--region", "ocean"), ["scopes"] = new JsonArray("observe"),
+            },
+            new JsonObject {
+                ["request_id"] = "s-2", ["script"] = "shard_group", ["region"] = "ocean",
+                ["args"] = new JsonArray("kill", "--region", "ocean"),
+                ["scopes"] = new JsonArray("observe", "lifecycle", "control"), ["confirmed"] = true, ["receipt_id"] = "rcpt_12345678",
+            },
+        });
+        var serveReplies = new List<JsonObject>();
+        var serveTask = Task.Run(async () => {
+            for (var i = 0; i < 4; i++) {
+                using var conn = await serveListener.AcceptTcpClientAsync();
+                var stream = conn.GetStream();
+                var buffer = new MemoryStream();
+                var chunk = new byte[4096];
+                Rm01Frame? req = null;
+                while (req == null) {
+                    var n = await stream.ReadAsync(chunk);
+                    if (n == 0) break;
+                    buffer.Write(chunk, 0, n);
+                    req = Rm01.TryDecode(buffer.ToArray(), out _);
+                }
+                if (req == null) continue;
+                var op = req.Header["op"]!.GetValue<string>();
+                if (op == "bsm.next") {
+                    await stream.WriteAsync(Rm01.Encode(new JsonObject { ["ok"] = true, ["request"] = queued.Dequeue() }));
+                } else if (op == "bsm.reply") {
+                    lock (serveReplies) serveReplies.Add(req.Header);
+                    await stream.WriteAsync(Rm01.Encode(new JsonObject { ["ok"] = true }));
+                }
+            }
+        });
+        var ran = 0;
+        var fakeRunner = new ServeFakeRunner(() => { ran++; return "{\"ok\":true,\"state\":\"awake\"}"; });
+        using (var output = new StringWriter()) {
+            var code = await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", launcher], output, CancellationToken.None,
+                _ => new MeshClient(servePort, serveToken, TimeSpan.FromSeconds(5)), _ => fakeRunner, TimeSpan.FromMilliseconds(200));
+            Require(code == 0 && output.ToString().Contains("handled s-1"), "mesh-serve handled authorized op: " + output);
+        }
+        using (var output = new StringWriter()) {
+            var code = await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", launcher], output, CancellationToken.None,
+                _ => new MeshClient(servePort, serveToken, TimeSpan.FromSeconds(5)), _ => fakeRunner, TimeSpan.FromMilliseconds(200));
+            Require(code == 0 && output.ToString().Contains("refused s-2"), "mesh-serve refused desktop-only op: " + output);
+        }
+        await serveTask;
+        serveListener.Stop();
+        Require(ran == 1 && serveReplies.Count == 2 && serveReplies[0]["ok"]!.GetValue<bool>() && !serveReplies[1]["ok"]!.GetValue<bool>(),
+            "mesh-serve executed only authorized action and replied to both");
+
+        // ---- Embedded PHP pin & EnsurePhp fallback (D3 / B1b) ----
+        var embeddedPin = Civ13.Launcher.Program.RequiredMeshPhp();
+        Require(embeddedPin is { Schema: 1, Version: "8.6.1", Platform: "win-x64" }
+            && embeddedPin.Url.StartsWith("https://downloads.php.net/~windows/releases/", StringComparison.Ordinal),
+            "embedded php.json validated");
+        byte[] BuildPortableZip() {
+            using var ms = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true)) {
+                foreach (var (name, content) in new[] { ("php.exe", "fake-php"), ("ext/php_sodium.dll", "fake-sodium") }) {
+                    using var writer = new StreamWriter(zip.CreateEntry(name).Open(), System.Text.Encoding.ASCII);
+                    writer.Write(content);
+                }
+            }
+            return ms.ToArray();
+        }
+        var portableZip = BuildPortableZip();
+        var portableSha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(portableZip)).ToLowerInvariant();
+        var testPin = embeddedPin with { Sha256 = portableSha };
+        var dlCount = 0;
+        Task FakePortableDownload(string _, string dest, CancellationToken __) { dlCount++; return File.WriteAllBytesAsync(dest, portableZip); }
+
+        // Host bot.php 8.6+ wins without downloading.
+        var ensureHost = await LocalMesh.EnsurePhp(on.Mesh! with { Php = null }, bot, Path.Combine(dir, "ens-host"), testPin,
+            run: step => Answer(step, "{\"version\":\"8.6.1\",\"sodium\":true}"), download: FakePortableDownload, isWindows: true);
+        Require(ensureHost is { Chosen.Source: "host.json bot.php", Downloaded: false } && dlCount == 0, "host PHP avoids download");
+
+        // Explicit mesh.php is final: never downloads even when unsuitable.
+        var ensureExplicit = await LocalMesh.EnsurePhp(on.Mesh!, null, Path.Combine(dir, "ens-explicit"), testPin,
+            run: step => Answer(step, "{\"version\":\"8.3.0\",\"sodium\":true}"), download: FakePortableDownload, isWindows: true);
+        Require(ensureExplicit is { Chosen: null, Downloaded: false } && dlCount == 0, "explicit mesh.php never triggers download");
+
+        // Non-Windows never downloads the Windows PHP zip.
+        var ensureLinux = await LocalMesh.EnsurePhp(on.Mesh! with { Php = null }, bot, Path.Combine(dir, "ens-linux"), testPin,
+            run: step => Answer(step, "{\"version\":\"8.3.0\",\"sodium\":true}"), download: FakePortableDownload, isWindows: false);
+        Require(ensureLinux is { Chosen: null, Downloaded: false } && dlCount == 0, "non-Windows never downloads Windows PHP zip");
+
+        // Windows with old host PHP downloads pinned portable PHP, verifies receipt + php.ini, then reuses cache.
+        var ensureState = Path.Combine(dir, "ens-win");
+        var ensureExe = MeshPhpInstaller.ExecutablePath(ensureState, testPin);
+        var ensureWin = await LocalMesh.EnsurePhp(on.Mesh! with { Php = null }, bot, ensureState, testPin,
+            run: step => step.FileName == ensureExe ? (0, "{\"version\":\"8.6.1\",\"sodium\":true}\n") : (0, "{\"version\":\"8.3.0\",\"sodium\":true}\n"),
+            download: FakePortableDownload, isWindows: true);
+        Require(ensureWin is { Chosen.Suitable: true, Chosen.Source: "portable PHP 8.6.1", Downloaded: true } && dlCount == 1
+            && File.ReadAllText(Path.Combine(Path.GetDirectoryName(ensureWin.Chosen!.Path)!, "php.ini")).Contains("extension=sodium"),
+            $"Windows fallback downloads and probes portable PHP (got {ensureWin.Chosen?.Source}, downloaded={ensureWin.Downloaded}, dl={dlCount})");
+        var ensureCached = await LocalMesh.EnsurePhp(on.Mesh! with { Php = null }, bot, ensureState, testPin,
+            run: step => step.FileName == ensureExe ? (0, "{\"version\":\"8.6.1\",\"sodium\":true}\n") : (0, "{\"version\":\"8.3.0\",\"sodium\":true}\n"),
+            download: FakePortableDownload, isWindows: true);
+        Require(ensureCached is { Chosen.Suitable: true, Chosen.Source: "portable PHP 8.6.1", Downloaded: false } && dlCount == 1,
+            "second EnsurePhp reuses cached portable PHP without downloading");
+
+        // If downloaded PHP fails probe (e.g. missing VC++ runtime / sodium), return null with failure in Tried.
+        var failState = Path.Combine(dir, "ens-fail");
+        var failExe = MeshPhpInstaller.ExecutablePath(failState, testPin);
+        var ensureFail = await LocalMesh.EnsurePhp(on.Mesh! with { Php = null }, bot, failState, testPin,
+            run: step => step.FileName == failExe ? (0, "{\"version\":\"8.6.1\",\"sodium\":false}\n") : (0, "{\"version\":\"8.3.0\",\"sodium\":true}\n"),
+            download: FakePortableDownload, isWindows: true);
+        Require(ensureFail is { Chosen: null, Downloaded: true } && ensureFail.Tried.Last().Problem!.Contains("sodium"),
+            "unsuitable downloaded PHP reported cleanly");
+
+        // ---- MeshCommand (--mesh CLI) ----
+        Require(MeshCommand.Parse(["--mesh", "status", "--root", launcher]) is { Action: "status", Root: var mr } && mr == launcher, "mesh status parse");
+        Require(MeshCommand.Parse(["--mesh", "pair-begin"]).Scopes.SequenceEqual([MeshScopes.Observe]), "pair-begin defaults to least-privilege observe");
+        Require(MeshCommand.Parse(["--mesh", "pair-begin", "--scopes", "observe,control", "--ttl", "120"]) is { Scopes: ["observe", "control"], TtlSeconds: 120 }, "pair-begin scopes and ttl");
+        Require(MeshCommand.Parse(["--mesh", "pair-accept", "tok-1", "--address", "10.0.0.2:7777", "--scopes", "observe"]) is { Target: "tok-1", Address: "10.0.0.2:7777" }, "pair-accept parse");
+        Require(MeshCommand.Parse(["--mesh", "revoke", "peer-box2"]).Target == "peer-box2", "revoke parse");
+        Require(MeshCommand.Parse(["--mesh", "estop", "--reason", "test"]).Reason == "test", "estop parse");
+        Require(MeshCommand.Parse(["--mesh", "tunnels", "--sync"]).Sync, "tunnels --sync parse");
+        foreach (var badArgs in new[] {
+            new[] { "--mesh" },
+            new[] { "--mesh", "bogus" },
+            new[] { "--mesh", "pair-accept" },
+            new[] { "--mesh", "revoke", "../bad" },
+            new[] { "--mesh", "pair-begin", "--scopes", "admin" },
+            new[] { "--mesh", "status", "--sync" },
+        }) {
+            var bad = false;
+            try { MeshCommand.Parse(badArgs); } catch (ArgumentException) { bad = true; }
+            Require(bad, "mesh parse rejected: " + string.Join(" ", badArgs));
+        }
+
+        // Offline planned tunnels (no node needed).
+        var singleGroup = Path.Combine(dir, "single-group.json");
+        File.WriteAllText(singleGroup, JsonSerializer.Serialize(new {
+            group = "g", root = Path.Combine(dir, "single-root"),
+            regions = new[] { new { id = "mainland", port = 1714 } },
+        }));
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = singleGroup },
+            mesh = new { enabled = true, root = node, php },
+        });
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "tunnels", "--root", launcher], output, CancellationToken.None) == 0
+                && output.ToString().Contains("No remote tunnels needed"), "single-host tunnels output: " + output);
+
+        var multiGroup = Path.Combine(dir, "multi-group.json");
+        File.WriteAllText(multiGroup, JsonSerializer.Serialize(new {
+            group = "g", root = Path.Combine(dir, "multi-root"), host_id = "box1",
+            hosts = new Dictionary<string, object> {
+                ["box1"] = new { primary = true },
+                ["box2"] = new { peer_id = "peer-box2", doorman_port = 1701 },
+            },
+            regions = new object[] {
+                new { id = "mainland", port = 1714, transfer_port = 1814 },
+                new { id = "ocean", host = "box2", port = 1720, transfer_port = 1820 },
+            },
+        }));
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = multiGroup },
+            mesh = new { enabled = true, root = node, php },
+        });
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "tunnels", "--root", launcher], output, CancellationToken.None) == 0
+                && output.ToString().Contains("Planned loopback tunnels (3):") && output.ToString().Contains("127.0.0.1:1720"),
+                "multi-host planned tunnels output: " + output);
+
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "status", "--root", launcher], output, CancellationToken.None, _ => null) == 3,
+                "mesh status exits 3 when no node runs");
+
+        // Live fake loopback RM01 broker exercising status, peers, pair-begin, pair-accept, revoke, estop, tunnels --sync.
+        var cliListener = new TcpListener(IPAddress.Loopback, 0);
+        cliListener.Start();
+        var cliPort = ((IPEndPoint)cliListener.LocalEndpoint).Port;
+        var cliToken = new string('9', 64);
+        var cliOps = new List<string>();
+        var cliTask = Task.Run(async () => {
+            for (var i = 0; i < 7; i++) {
+                using var conn = await cliListener.AcceptTcpClientAsync();
+                var stream = conn.GetStream();
+                var buf = new MemoryStream();
+                var chunk = new byte[4096];
+                Rm01Frame? req = null;
+                while (req == null) {
+                    var n = await stream.ReadAsync(chunk);
+                    if (n == 0) break;
+                    buf.Write(chunk, 0, n);
+                    req = Rm01.TryDecode(buf.ToArray(), out _);
+                }
+                if (req == null) continue;
+                var op = req.Header["op"]!.GetValue<string>();
+                lock (cliOps) cliOps.Add(op);
+                JsonObject reply = op switch {
+                    "bsm.hello" => new JsonObject { ["ok"] = true, ["version"] = "0.1.0" },
+                    "bsm.peers" => new JsonObject { ["ok"] = true, ["peers"] = new JsonArray(new JsonObject { ["peer_id"] = "peer-box2", ["connected"] = true, ["scopes"] = new JsonArray("observe") }) },
+                    "bsm.pair.begin" => new JsonObject { ["ok"] = true, ["token"] = "tok-xyz", ["scopes"] = new JsonArray("observe") },
+                    "bsm.pair.accept" => new JsonObject { ["ok"] = true },
+                    "bsm.revoke" => new JsonObject { ["ok"] = true },
+                    "bsm.estop" => new JsonObject { ["ok"] = true },
+                    "bsm.tunnels" => new JsonObject { ["ok"] = true, ["tunnels"] = new JsonArray(new JsonObject { ["purpose"] = "game", ["region"] = "ocean", ["peer_id"] = "peer-box2", ["local_port"] = 1720, ["remote_port"] = 1720, ["active"] = true }) },
+                    _ => new JsonObject { ["error"] = "unexpected" },
+                };
+                await stream.WriteAsync(Rm01.Encode(reply));
+            }
+        });
+        Func<string, IMeshClient?> connectCli = _ => new MeshClient(cliPort, cliToken, TimeSpan.FromSeconds(5));
+        foreach (var (cmd, expect) in new[] {
+            (new[] { "--mesh", "status", "--root", launcher }, "Mesh node running."),
+            (new[] { "--mesh", "peers", "--root", launcher }, "peer-box2 (connected)"),
+            (new[] { "--mesh", "pair-begin", "--root", launcher }, "tok-xyz"),
+            (new[] { "--mesh", "pair-accept", "tok-xyz", "--address", "10.0.0.2:7777", "--root", launcher }, "Pairing accepted"),
+            (new[] { "--mesh", "revoke", "peer-box2", "--root", launcher }, "Revoked peer peer-box2"),
+            (new[] { "--mesh", "estop", "--reason", "drill", "--root", launcher }, "emergency stop activated"),
+            (new[] { "--mesh", "tunnels", "--sync", "--root", launcher }, "Synced 3 tunnel(s)."),
+        }) {
+            using var output = new StringWriter();
+            var rc = await MeshCommand.Run(cmd, output, CancellationToken.None, connectCli);
+            Require(rc == 0 && output.ToString().Contains(expect), $"mesh {cmd[1]} output: {output}");
+        }
+        await cliTask;
+        cliListener.Stop();
+        Require(cliOps.SequenceEqual(["bsm.hello", "bsm.peers", "bsm.pair.begin", "bsm.pair.accept", "bsm.revoke", "bsm.estop", "bsm.tunnels"]),
+            "mesh CLI sent all ops over loopback: " + string.Join(",", cliOps));
+
+        Console.WriteLine($"PASS local mesh: {assertions} assertions; host.json mesh, PHP choice, serve argv, loopback status/doctor/shutdown, --mesh-serve, portable PHP fallback, --mesh CLI.");
         return assertions;
+    }
+
+    private sealed class ServeFakeRunner(Func<string> json) : Civ13.ServerManagement.Manager.IHostRunner {
+        public Task<Civ13.ServerManagement.Manager.HostReply> Run(string script, IReadOnlyList<string> args, TimeSpan limit, CancellationToken ct) =>
+            Task.FromResult(new Civ13.ServerManagement.Manager.HostReply(0, JsonDocument.Parse(json()).RootElement.Clone(), "", false));
     }
 }

@@ -30,16 +30,50 @@ public static class LocalMesh {
 
     // mesh.php if set, else the host's PHP (bot.php, then PATH). See MeshPhp for the rules.
     public static (PhpProbe? Chosen, IReadOnlyList<PhpProbe> Tried) ChoosePhp(HostMesh mesh, HostBot? bot,
-            Func<ProcessStartInfo, (int Exit, string Output)>? run = null) {
-        var candidates = MeshPhp.Candidates(mesh.Php, bot?.Php, Environment.GetEnvironmentVariable("PATH"), OperatingSystem.IsWindows());
-        return MeshPhp.Choose(candidates, (path, source) => {
-            try {
-                var (exit, output) = (run ?? LocalHosting.RunCaptured)(Probe(path));
-                return MeshPhp.ParseProbe(path, source, exit, output);
-            } catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) {
-                return new PhpProbe(path, source, null, false, "could not run it: " + e.Message);
-            }
-        });
+            Func<ProcessStartInfo, (int Exit, string Output)>? run = null) =>
+        ChoosePhp(mesh, bot, stateDir: null, pin: null, run: run);
+
+    public static (PhpProbe? Chosen, IReadOnlyList<PhpProbe> Tried) ChoosePhp(HostMesh mesh, HostBot? bot,
+            string? stateDir, MeshPhpPin? pin, Func<ProcessStartInfo, (int Exit, string Output)>? run = null,
+            bool? isWindows = null) {
+        var windows = isWindows ?? OperatingSystem.IsWindows();
+        var candidates = MeshPhp.Candidates(mesh.Php, bot?.Php, Environment.GetEnvironmentVariable("PATH"), windows).ToList();
+        if (string.IsNullOrWhiteSpace(mesh.Php) && windows && stateDir != null && pin != null
+                && MeshPhpInstaller.InstalledExecutable(stateDir, pin) is { } installed) {
+            var comparison = windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!candidates.Any(c => string.Equals(Path.GetFullPath(c.Path), Path.GetFullPath(installed), comparison)))
+                candidates.Add((installed, $"portable PHP {pin.Version}"));
+        }
+        return MeshPhp.Choose(candidates, (path, source) => ProbeOne(path, source, run));
+    }
+
+    // Host PHP (and cached portable PHP) first; when none fits and mesh.php was not explicitly set on Windows,
+    // downloads and verifies the pinned portable PHP 8.6+ build into <stateDir>/php/<version>.
+    public static async Task<(PhpProbe? Chosen, IReadOnlyList<PhpProbe> Tried, bool Downloaded)> EnsurePhp(
+            HostMesh mesh, HostBot? bot, string stateDir, MeshPhpPin pin,
+            Func<ProcessStartInfo, (int Exit, string Output)>? run = null,
+            Func<string, string, CancellationToken, Task>? download = null,
+            Action<string>? onStatus = null,
+            bool? isWindows = null,
+            CancellationToken ct = default) {
+        var windows = isWindows ?? OperatingSystem.IsWindows();
+        var (chosen, tried) = await Task.Run(() => ChoosePhp(mesh, bot, stateDir, pin, run, windows), ct);
+        if (chosen != null) return (chosen, tried, false);
+        if (!string.IsNullOrWhiteSpace(mesh.Php) || !windows) return (null, tried, false);
+        onStatus?.Invoke($"Downloading pinned portable PHP {pin.Version}...");
+        var exe = await MeshPhpInstaller.Ensure(pin, stateDir, download, onStatus, ct);
+        var probe = await Task.Run(() => ProbeOne(exe, $"portable PHP {pin.Version}", run), ct);
+        var allTried = new List<PhpProbe>(tried) { probe };
+        return (probe.Suitable ? probe : null, allTried, true);
+    }
+
+    private static PhpProbe ProbeOne(string path, string source, Func<ProcessStartInfo, (int Exit, string Output)>? run) {
+        try {
+            var (exit, output) = (run ?? LocalHosting.RunCaptured)(Probe(path));
+            return MeshPhp.ParseProbe(path, source, exit, output);
+        } catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) {
+            return new PhpProbe(path, source, null, false, "could not run it: " + e.Message);
+        }
     }
 
     // One line per PHP tried, for the tab when none fits.

@@ -129,14 +129,27 @@ public sealed class ManagerSession : IDisposable {
     private ManagerSession(ManagerLock held, IClock clock, ReconcileLoop loop, string stateDir) { this.held = held; this.clock = clock; Loop = loop; StateDir = stateDir; }
 
     // Null when another manager (headless or a window) holds the lock.
-    public static ManagerSession? Open(HostControl control, IClock? clock = null, Func<ProcessStartInfo, (int Exit, string Output, string Error)>? run = null) {
+    public static ManagerSession? Open(HostControl control, IClock? clock = null,
+            Func<ProcessStartInfo, (int Exit, string Output, string Error)>? run = null,
+            Civ13.ServerManagement.Mesh.IMeshClient? mesh = null,
+            IReadOnlySet<string>? meshScopes = null) {
         var stateDir = ManagerPaths.StateDir(control);
         var paths = ManagerPaths.From(control);
         var scripts = HostScripts.From(control);
         var held = ManagerLock.TryAcquire(stateDir);
         if (held == null) return null;
         clock ??= new SystemClock();
-        return new ManagerSession(held, clock, new ReconcileLoop(new LocalHostRunner(scripts, run), clock, stateDir, paths), stateDir);
+        IHostRunner hostRunner = new LocalHostRunner(scripts, run);
+        if (mesh != null) {
+            try {
+                var topology = Civ13.ServerManagement.Mesh.MeshConfig.ReadGroupFile(control.Group!.Config);
+                if (topology.HasRemoteRegions)
+                    hostRunner = new Civ13.ServerManagement.Mesh.MeshHostRunner(
+                        hostRunner, mesh, topology.ToRegionMap(paths.TransferStores),
+                        meshScopes ?? Civ13.ServerManagement.Mesh.MeshScopes.All);
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) { }
+        }
+        return new ManagerSession(held, clock, new ReconcileLoop(hostRunner, clock, stateDir, paths), stateDir);
     }
 
     public Task Tick(CancellationToken cancel) => Loop.Tick(cancel);
@@ -182,7 +195,10 @@ public static class ManageCommand {
             output.WriteLine("Manager: no host.json with control.group in " + root + ". Set up a region group first (Host server tab > Setup details).");
             return 2;
         }
-        using var session = ManagerSession.Open(control, clock, run);
+        Civ13.ServerManagement.Mesh.IMeshClient? mesh = null;
+        if (host.Mesh is { Enabled: true } && Civ13.ServerManagement.Mesh.MeshIpcInfo.Read(LocalMesh.StateDir(root), out _) is { } meshInfo)
+            mesh = Civ13.ServerManagement.Mesh.MeshClient.For(meshInfo, Limits.Long);
+        using var session = ManagerSession.Open(control, clock, run, mesh);
         if (session == null) {
             output.WriteLine("Manager: another manager (headless or a launcher window) already runs for " + ManagerPaths.StateDir(control) + ". Close it first, or view it in the launcher.");
             return 3;
@@ -195,7 +211,7 @@ public static class ManageCommand {
             foreach (var problem in problems) output.WriteLine("Manager: " + problem);
             foreach (var served in groups.Where(served => served.Group.Beside)) {
                 try {
-                    if (ManagerSession.Open(control with { Group = served.Group }, clock, run) is not { } beside) {
+                    if (ManagerSession.Open(control with { Group = served.Group }, clock, run, mesh) is not { } beside) {
                         output.WriteLine($"Manager: another manager already runs for {served.Name}.");
                         continue;
                     }
@@ -227,8 +243,11 @@ public sealed class ManagerHost : IDisposable {
         Running = Task.Run(() => session.Run(stop.Token));
     }
 
-    public static ManagerHost? Start(HostControl control, IClock? clock = null, Func<ProcessStartInfo, (int Exit, string Output, string Error)>? run = null) =>
-        ManagerSession.Open(control, clock, run) is { } session ? new ManagerHost(session) : null;
+    public static ManagerHost? Start(HostControl control, IClock? clock = null,
+            Func<ProcessStartInfo, (int Exit, string Output, string Error)>? run = null,
+            Civ13.ServerManagement.Mesh.IMeshClient? mesh = null,
+            IReadOnlySet<string>? meshScopes = null) =>
+        ManagerSession.Open(control, clock, run, mesh, meshScopes) is { } session ? new ManagerHost(session) : null;
 
     public void Dispose() {
         stop.Cancel();

@@ -57,9 +57,14 @@ public sealed record MeshReply(bool Ok, string? Error, JsonObject Header, byte[]
     public string? Text(string name) => Header[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 }
 
+// Minimal client interface for talking to the local rigmesh node over loopback IPC.
+public interface IMeshClient {
+    Task<MeshReply> Request(string op, JsonObject? fields = null, byte[]? payload = null, CancellationToken ct = default);
+}
+
 // Talks to the local node: one TCP connection to 127.0.0.1 per request, the token in the header,
 // one reply frame back (Node::startLocalIpcServer closes after replying). Never another address.
-public sealed class MeshClient(int port, string token, TimeSpan? timeout = null) {
+public sealed class MeshClient(int port, string token, TimeSpan? timeout = null) : IMeshClient {
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(5);
     private readonly TimeSpan limit = timeout ?? DefaultTimeout;
 
