@@ -41,6 +41,7 @@ on:
       - Offline procedural maps
       - Offline server management contracts
       - Raw references
+      - Ready gate
       - Reserved-lighting containment pilot (manual only)
       - Sprite review
       - Storey lookups

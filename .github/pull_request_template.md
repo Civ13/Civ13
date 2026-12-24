@@ -4,7 +4,9 @@ Describe the problem and resulting behavior.
 
 ## Verification
 
-Describe the checks actually run and any remaining limitations.
+Describe the checks actually run and any remaining limitations. Open the PR as
+a draft and run `scripts/local_ci.py run --all` (or `scripts/offline_ci.py run`)
+before marking it ready for review.
 
 ## Optional changelog
 

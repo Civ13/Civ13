@@ -124,8 +124,12 @@ def hosted_scope(plan):
     return reasons
 
 
-def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, version):
-    """Return (receipt, []) for a valid attestation, else (None, reasons)."""
+def trusted_receipt(*, head, statuses, get_comment, attesters):
+    """The receipt behind the latest trusted local-ci/attested status on `head`.
+
+    Returns (receipt, []) when the status, its creator, the linked commit comment
+    and the digest all check out, else (None, reasons). Says nothing about whether
+    the receipt passed; callers check that."""
     mine = [s for s in statuses if s.get('context') == CONTEXT]
     if not mine:
         return None, ['No local-ci/attested status']
@@ -154,8 +158,14 @@ def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, ver
     text = block.group(1)
     if sha256_text(text) != match.group(1):
         return None, ['Receipt differs from the digest in the status']
-    receipt = json.loads(text)
-    reasons = []
+    return json.loads(text), []
+
+
+def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, version):
+    """Return (receipt, []) for a valid attestation, else (None, reasons)."""
+    receipt, reasons = trusted_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    if not receipt:
+        return None, reasons
     expect = dict(schema=1, kind='local-ci', status='passed', head=head, tree=tree)
     for key, value in expect.items():
         if receipt.get(key) != value:
@@ -173,6 +183,29 @@ def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, ver
     if compile_row.get('status') != wanted:
         reasons.append('Local compile status is not ' + wanted)
     return (None, reasons) if reasons else (receipt, [])
+
+
+def readiness(*, head, tree, statuses, get_comment, attesters):
+    """Ready-gate verdict: did a trusted `run --all` cover this exact head?"""
+    verdict = dict(head=head, covered=False, reasons=[])
+    receipt, reasons = trusted_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    if not receipt:
+        verdict['reasons'] = reasons
+        return verdict
+    verdict.update(attester=receipt.get('attester'), status=receipt.get('status'), platform=receipt.get('platform'))
+    if receipt.get('kind') != 'local-ci' or receipt.get('head') != head or receipt.get('tree') != tree:
+        verdict['reasons'] = ['Receipt is for another commit or tree']
+    elif receipt.get('status') not in ('passed', 'hosted_required'):
+        verdict['reasons'] = ['Local run did not pass']
+    elif not isinstance(receipt.get('offline'), dict):
+        verdict['reasons'] = ['Local run did not include the workflow suites (run --all)']
+    elif receipt['offline'].get('status') != 'passed':
+        verdict['reasons'] = ['Offline workflow suites did not pass']
+    else:
+        rows = receipt['offline'].get('suites') or []
+        verdict.update(covered=True, counts=receipt['offline'].get('counts'),
+                       not_run=sorted(r.get('id') for r in rows if r.get('status') in ('skipped', 'partial')))
+    return verdict
 
 
 def check_waiver(*, head, plan, labels, label_events, attesters):
@@ -444,9 +477,13 @@ def local_run(args):
         say('FAILED; nothing attested. Logs: ' + str(out))
         return 1
     if scope:
-        say('all local checks passed, but hosted CI is still required (' + '; '.join(scope) + '); nothing attested')
-        return 0
-    say('all checks passed; receipt ' + str(out / 'receipt.json'))
+        say('all local checks passed, but hosted CI is still required (' + '; '.join(scope) + ')')
+        if not args.all:
+            say('nothing attested')
+            return 0
+        say('the receipt is published for the ready gate only; hosted CI still runs every job')
+    else:
+        say('all checks passed; receipt ' + str(out / 'receipt.json'))
     if args.no_attest:
         return 0
     if args.push:
@@ -464,7 +501,9 @@ def publish(receipt, wait_seconds=0):
     me = api('GET', '/user', auth=auth)
     receipt = dict(receipt, attester=me['login'])
     text = canonical(receipt)
-    body = f'{MARKER}\nLocal CI pass for `{receipt["head"]}` by @{me["login"]} on {receipt["platform"]}.\n\n```json\n{text}\n```\n'
+    what = ('Local CI pass' if receipt['status'] == 'passed'
+            else 'Local checks passed; hosted CI is still required (CI-control paths changed). Local run')
+    body = f'{MARKER}\n{what} for `{receipt["head"]}` by @{me["login"]} on {receipt["platform"]}.\n\n```json\n{text}\n```\n'
     head = receipt['head']
     for attempt in range(max(1, wait_seconds // 2)):
         try:
@@ -484,7 +523,7 @@ def publish(receipt, wait_seconds=0):
 
 def attest(args):
     receipt = json.loads(Path(args.receipt).read_text(encoding='utf-8'))
-    if receipt.get('status') != 'passed' or receipt.get('kind') != 'local-ci':
+    if receipt.get('status') not in ('passed', 'hosted_required') or receipt.get('kind') != 'local-ci':
         raise RuntimeError('Receipt did not pass')
     receipt.pop('attester', None)
     return publish(receipt, args.remote_wait)
@@ -541,6 +580,43 @@ def verify(args):
                 '; heavy jobs skipped.\n' if verdict['skip'] else '; hosted jobs run.\n'))
             for reason in verdict['reasons']:
                 handle.write(f'- {reason}\n')
+    return 0
+
+
+def ready(args):
+    """Hosted ready gate. Always exits 0; a missing receipt is a warning, not a red check."""
+    verdict = dict(head=args.head, covered=False, reasons=[])
+    try:
+        if not SHA.fullmatch(args.head or ''):
+            raise ValueError('Invalid head')
+        tree = git('rev-parse', args.head + '^{tree}', cwd=Path(args.checkout))
+        attesters = load_attesters(args.attesters)
+        auth = os.environ.get('GITHUB_TOKEN')
+        statuses = api('GET', f'/repos/{REPO}/commits/{args.head}/statuses?per_page=100', auth=auth)
+
+        def get_comment(number):
+            try:
+                return api('GET', f'/repos/{REPO}/comments/{number}', auth=auth)
+            except urllib.error.HTTPError:
+                return None
+        verdict = readiness(head=args.head, tree=tree, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    except Exception as error:  # Fail open: report, never block.
+        verdict['reasons'] = ['Gate error: ' + str(error)[:300]]
+    if verdict['covered']:
+        text = (f'Ready gate: a trusted `local_ci.py run --all` by @{verdict.get("attester")} on '
+                f'{verdict.get("platform")} covers this head.')
+        if verdict.get('not_run'):
+            text += ' Not run locally (hosted CI runs them): ' + ', '.join(verdict['not_run']) + '.'
+        print(text)
+    else:
+        text = ('Ready gate: no trusted local run covers this head. Before review, run '
+                '`py -3 scripts/local_ci.py run --all --push` (Linux: `python3 ...`), or '
+                '`scripts/offline_ci.py run` if you cannot attest. ' + ' '.join(verdict['reasons']))
+        print('::warning title=Ready gate::' + text.replace('\n', ' '))
+    summary = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary:
+        with open(summary, 'a', encoding='utf-8') as handle:
+            handle.write(text + '\n')
     return 0
 
 
@@ -601,12 +677,17 @@ def main(argv=None):
     gate.add_argument('--attesters', required=True, help='allowlist read from the base commit')
     gate.add_argument('--verdict', required=True)
     gate.add_argument('--output', default=os.environ.get('GITHUB_OUTPUT'))
+    gate_ready = sub.add_parser('ready', help='hosted ready gate: report local coverage (always exits 0)')
+    gate_ready.add_argument('--head', required=True)
+    gate_ready.add_argument('--checkout', default='.')
+    gate_ready.add_argument('--attesters', required=True, help='allowlist read from the base commit')
     agg = sub.add_parser('aggregate', help='hosted required aggregate for a skipped head')
     agg.add_argument('--head', required=True)
     agg.add_argument('--output', required=True)
     args = parser.parse_args(argv)
     try:
-        return {'run': local_run, 'attest': attest, 'verify': verify, 'aggregate': aggregate}[args.mode](args)
+        return {'run': local_run, 'attest': attest, 'verify': verify, 'ready': ready,
+                'aggregate': aggregate}[args.mode](args)
     except (RuntimeError, subprocess.CalledProcessError, urllib.error.URLError) as error:
         say('error: ' + str(error))
         return 2

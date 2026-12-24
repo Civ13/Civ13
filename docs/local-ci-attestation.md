@@ -66,6 +66,22 @@ every check but does not attest: the receipt status is `hosted_required`.
 Hosted CI keeps running these workflows either way; the offline run makes sure
 a PR is green before anyone reviews it.
 
+## Ready gate
+
+`.github/workflows/ready-gate.yml` runs `scripts/local_ci.py ready` from the
+base branch when a non-draft PR is opened, updated or marked ready for review.
+It looks for a trusted receipt comment (the same attesters and checks as
+`local-attestation`) from a `run --all` on the exact head and tree whose
+offline suites passed. A `hosted_required` receipt counts: `run --all --push`
+publishes it for CI-control changes, but it never posts `local-ci/attested`
+and never lets hosted jobs skip.
+
+The gate fails open. When no receipt covers the head it prints a warning and a
+step summary, and the check still passes. Drafts are not checked, and drafts
+still run hosted CI: `ready_for_review` stays outside `test.yml` on purpose.
+Contributors who cannot attest run `offline_ci.py run` and report the result in
+the PR instead.
+
 ## What the hosted gate checks
 
 The `local-attestation` job in `.github/workflows/test.yml` runs after
