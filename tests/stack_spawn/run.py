@@ -10,6 +10,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / "code/game/objects/items/stacks/stack_spawn.dm"
 STACK = ROOT / "code/game/objects/items/stacks/stack.dm"
+LOADER = ROOT / "code/modules/persistence/functions.dm"
 EXPECTED_CHECKS = 12
 
 
@@ -26,7 +27,9 @@ def proc_block(source, header):
 
 def stack_procs():
     source = STACK.read_text(encoding="utf-8")
-    return proc_block(source, "/obj/item/stack/New(") + "\n" + proc_block(source, "/obj/item/stack/proc/merge(")
+    # Zero outside a world load, when a new stack merges with what is there.
+    loading = re.search(r"^var/global/persistence_saved_atom_construction = 0\n", LOADER.read_text(encoding="utf-8"), re.M)[0]
+    return loading + proc_block(source, "/obj/item/stack/New(") + "\n" + proc_block(source, "/obj/item/stack/proc/merge(")
 
 
 def main():

@@ -163,7 +163,7 @@ var/looks_runtime_error = FALSE
 
 // Buses, special trucks, rovers and the traction engine.
 /proc/looks_specials()
-	var/list/makes = list(/obj/effects/premadevehicles/isuzu/type94 = "isuzu", /obj/effects/premadevehicles/kurogane/type95 = "kurogane", /obj/effects/premadevehicles/rover/open = "rover", /obj/effects/premadevehicles/rover/sealed = "rover", /obj/effects/premadevehicles/smc/wyoming = "wyoming", /obj/effects/premadevehicles/traction_engine = "traction", /obj/effects/premadevehicles/bus/doubledecker = "bus")
+	var/list/makes = list(/obj/effects/premadevehicles/isuzu/type94 = "isuzu", /obj/effects/premadevehicles/kurogane/type95 = "kurogane", /obj/effects/premadevehicles/rover/open = "rover", /obj/effects/premadevehicles/rover/sealed = "rover", /obj/effects/premadevehicles/rover/lodge = "lodge", /obj/effects/premadevehicles/smc/wyoming = "wyoming", /obj/effects/premadevehicles/traction_engine = "traction", /obj/effects/premadevehicles/bus/doubledecker = "bus")
 	for (var/path in makes)
 		var/obj/structure/vehicleparts/axis/A = looks_works(path, SOUTH)
 		var/obj/structure/vehicleparts/frame/F = locate() in A.components
@@ -645,6 +645,19 @@ var/looks_runtime_error = FALSE
 				off++
 		looks_check(!off, "a big tank's hull stays on its tiles with [quarter] at the top of the screen ([off] off)")
 	V.quarter = 90
+	// A frame that turned with her keeps its picture, painted for its new facing: a new one could miss the swing it starts in the same tick.
+	var/obj/structure/vehicleparts/frame/turned = locate() in A.components
+	var/turned_was = turned.dir
+	V.shown[turned] = V.lying_picture(turned, TRUE)
+	var/image/kept = V.shown[turned][1]
+	C.images += kept
+	turned.dir = NORTH
+	V.swung(list(turned))
+	var/image/fresh = V.lying_picture(turned, TRUE)[1]
+	looks_check(V.shown[turned][1] == kept && (kept in C.images) && kept.override && kept.loc == turned && V.shown[turned][3] == NORTH && kept.icon == fresh.icon && kept.transform.b == fresh.transform.b, "a frame that turned has the picture the player holds painted anew")
+	turned.dir = turned_was
+	C.images -= kept
+	V.shown = list()
 	V.vehicle_tops_update()
 	var/list/copy = V.tops[turret.turret_image]
 	var/image/barrel = copy[1]

@@ -1,3 +1,5 @@
+#define TRUE 1
+#define FALSE 0
 var/failures = 0
 var/scenarios = 0
 var/parry_allowed = 1
@@ -7,6 +9,11 @@ var/parry_allowed = 1
 	return parry_allowed
 /proc/get_edge_target_turf(atom/A, direction)
 	return A.loc
+/proc/ishuman(atom/A)
+	return istype(A, /mob/living/human)
+// Power tools wear their parts by work, never by a blow (machine_upkeep.dm).
+/proc/machine_item_work_wear(obj/item/I, amount, cause)
+	return amount
 /mob
 	var/tactic
 	var/obj/item/active
@@ -21,6 +28,8 @@ var/parry_allowed = 1
 		return 1
 	proc/adaptStat(stat, amount)
 		return
+	proc/body_motion_parry(atom/attacker)
+		return
 /obj/item
 	var/health = 20
 	var/maxhealth = 20
@@ -34,6 +43,9 @@ var/parry_allowed = 1
 		return 0
 	proc/shatter(consumed)
 		broken++
+	// None of these weapons has a separate head, handle and lashing (tool_part_wear.dm).
+	proc/tool_parts_break(consumed)
+		return FALSE
 /obj/item/weapon/sledgehammer
 /obj/item/weapon/melee
 /obj/item/weapon/material/hatchet

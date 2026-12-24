@@ -66,7 +66,7 @@
 	onboard_riser.attack_self(H)
 	riser_check("hand-installed ship riser belongs to the frame", onboard_riser.anchored && onboard_riser.wiring_frame == feed.wiring_frame, TRUE)
 	riser_check("aligned world riser stays separate", shore_riser.anchored && !onboard_riser.riser_partners().len && !shore_above.rebuild_supply(), TRUE)
-	riser_check("save retains frame mounting", ("wiring_frame" in feed.get_saved_vars()) && ("wiring_frame" in onboard_riser.get_saved_vars()), TRUE)
+	riser_check("save retains frame mounting", ("wiring_frame_ref" in feed.get_saved_vars()) && ("wiring_frame_ref" in onboard_riser.get_saved_vars()), TRUE)
 	A.anchor = FALSE
 	A.moving = TRUE
 	A.currentspeed = 1
@@ -114,8 +114,8 @@
 	E.turn_on(H)
 	var/obj/structure/cable/load = L.powersource
 	riser_check("plane engine feeds same accounting as ship", load && L.draw_cable_power() && load.powerflow == E.maxpower, TRUE)
-	riser_check("normal takeoff shifts the wired aircraft one level", A.try_takeoff() && A.flight_z() == 2, TRUE)
-	riser_check("flight lift keeps the original powered lamp on board", L.z == 2 && load?.z == 2 && L.powersource == load && L.draw_cable_power() && load.currentflow == L.powerneeded, TRUE)
+	riser_check("normal takeoff lifts the wired aircraft into the sky storey", A.try_takeoff() && A.flight_z() == 1 && A.airborne(), TRUE)
+	riser_check("flight lift keeps the original powered lamp on board", aloft_aboard(L) && aloft_aboard(load) && storey_of(L) == storey_of(load) && L.powersource == load && L.draw_cable_power() && load.currentflow == L.powerneeded, TRUE)
 	riser_check("ground wire stays under the runway", standing_wire.loc == source && !standing_wire.rebuild_supply(), TRUE)
 	var/datum/extraction_vehicle_transfer/T = new
 	A.driver = H

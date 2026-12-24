@@ -230,6 +230,14 @@
 		return rolled
 	return null
 
+/// On a tilted screen: the cloth, held up by poles where no other canopy joins it.
+/obj/structure/tent/tilt_faces()
+	. = list(list(icon_state, "lid", 0, 0, 20))
+	if (!(locate(/obj/structure/tent) in storey_contents(get_step(src, SOUTH), src)))
+		. += list(list("tent_poles", "both", 0, -13, 0))
+	if (!(locate(/obj/structure/tent) in storey_contents(get_step(src, NORTH), src)))
+		. += list(list("tent_poles", "both", 0, 13, 0))
+
 /obj/structure/tent/update_icon()
 	..()
 	icon_state = initial(icon_state)

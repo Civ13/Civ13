@@ -176,6 +176,9 @@ var/global/harvest_duplicate_result = null
 		for (var/path in species)
 			var/mob/living/simple_animal/A = new path(site)
 			A.radiation = 8
+			// An average animal: a good stock line sometimes gives a cut more.
+			A.livestock_traits()
+			A.stock_productivity = 50
 			A.harvest_products(site, TRUE)
 			harvest_assert(!harvest_count(site, /obj/item/stack/material/leather), "Species harvest bypassed tanning: [path]")
 			harvest_assert(harvest_count(site, /obj/item) <= 24, "Unbounded output: [path]")

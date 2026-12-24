@@ -25,6 +25,7 @@ class HarnessTests(unittest.TestCase):
         new = re.sub(r'^\s*pending_smoke\+\+\n', '', new, flags=re.M).replace('spawn_owned_smoke(activation, ', 'spawnSmoke(')
         # The storey a cloud fills (#9986) is checked by tests/storey_edges; strip its lines.
         new = re.sub(r'\n\t*if \(length\(loft_pieces\) && storey_of\(A\) != smoke_storey\)\n\t*continue', '', new)
+        new = new.replace(' // any storey: the storey is checked below', '')
         # Proc doc comments (///) were added after the baseline; they change no behaviour.
         new = re.sub(r'(?m)^///[^\n]*(\n|$)', '', new).strip()
         self.assertEqual(old, new)

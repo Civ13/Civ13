@@ -32,14 +32,30 @@ Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> e
   sent once, and whole icon files are never sent.
 - **Frames**: the page keeps four requests open, each answered with one frame, so frames keep
   coming however long an answer travels. The service asks a land 20 times a second for each
-  viewer, at most 120 times for all of them together (about 15% of the world's time).
+  viewer, so 12 people in one land get the full rate; more share what the land says it can take (`rate`),
+  which is half as much while the land is busy.
 - **Playing** ([docs/agent-control.md](../../docs/agent-control.md), `discord_play`) works for a
   player's own saved characters while nobody plays them in the game. `play.js` sends clicks,
   steps, the game's own keys, the right-click menu (press and hold on a phone), chat and
-  answers, and shows the chat, questions and windows. Windows are the game's own pages in a
+  answers, and shows the chat, questions and windows. `keys.js` lists the keys and buttons and
+  what each does, and which parts of the game's overlay a phone leaves out because the page has a
+  button for them. `choices.js` lays every menu out in columns with number keys, so that few
+  need scrolling. `commands.js` sorts the character's commands by topic: add a new command's
+  id there, or it shows under "Other". Windows are the game's own pages in a
   sandboxed frame (`game-page.js`), because players can write what stands in them.
+- **Moving limbs**: walking, dancing, waving and work move arms and legs as in the game. The land names what somebody
+  wears and each movement of a piece ([agent_discord_limbs.dm](../../code/modules/agent_control/agent_discord_limbs.dm));
+  `limbs.js` cuts the clothes along the game's masks and moves the pieces. A device without WebGL 2 shows people standing.
+- **Tilted view** (a button in the menu, off by default, kept by the device): the ground at an angle, walls raised,
+  people and things standing up. The land says what stands and what walls are built of
+  ([agent_discord_tilt.dm](../../code/modules/agent_control/agent_discord_tilt.dm)); `tilt.js` and `scene.js` lay it on the
+  screen. It always looks north. Upper storeys, roofs, hills, car bodies and turning are left out, and railings, stairs and
+  vehicles lie flat. It needs WebGL 2.
+- **Sound**: frames name the sounds the character hears and what goes on and on (rain, a place's
+  ambience); `sound.js` fetches the files from `/sound/` and plays them by distance and side. The
+  menu has the volume. Thunder, music and the lobby's tunes are not played yet.
 - **Not possible from here**: walking over the edge of a land into the next one, what needs two
-  game clients (handing a thing over with Give), sound, the vision cone and the aiming cross.
+  game clients (handing a thing over with Give), the vision cone and the aiming cross.
 - **The planners** are the game's own designer pages, and the game checks each
   design (`agent_discord_plan.dm`). `planners.mjs` leads their links to the app
   and says "app" where they say "sheet". A design is kept in the visitor's
@@ -79,6 +95,15 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   starts again by itself when an update changes its files. Its log is
   `<group root>/discord-app/service.log`.
 - To run it by hand instead, set `"discord_play_agent": true` in the group file.
+- **Player records**: `/profile`, `/profile/<name>` and their `/profile/assets/...` and `/profile/images/...`
+  files, plus the `/card/<id>` pages they link to, are fetched from `https://civ13.com` and passed through
+  unchanged. The same HTTPS tunnel can therefore serve Civ13's player records at
+  `https://discord-app.valzargaming.com/profile/valzargaming` without opening ports 80 or 443 on the host.
+  They are public GET/HEAD pages and do not use Discord's signature; the Activity's cookies are not sent upstream.
+
+- Hotel Delphine ([docs/hotel.md](../../docs/hotel.md)) is a page of its own at `/hotel/`, with a link on the game's
+  page. It is a prototype and off by default. On a host, `"hotel": "<region id>"` inside `discord_activity` in the
+  group file opens it in that region at the next `config-apply`; by hand, use `--hotel <land id>`.
 
 ## Set up the Discord application
 
@@ -93,5 +118,5 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
 
 `python3 tests/agent_control/test_discord_watch.py` runs the source contracts
 and, where Node is installed,
-`tests/discord_activity/activity.test.mjs`. The
+`tests/discord_activity/activity.test.mjs`. `python3 tests/hotel/test_hotel.py` does the same for the hotel. The
 native checks are in `tests/faction_work_orders/probe.dm`.

@@ -32,6 +32,7 @@
 		var/atom/movable/up = epicenter
 		data.aloft = up.aloft_in
 	data.epicenter = isatom(epicenter) && !isturf(epicenter) ? get_turf(epicenter) : epicenter
+	outbreak_noise(data.epicenter, 60 + 10 * (heavy_impact_range + light_impact_range))
 	data.devastation_range = devastation_range
 	data.heavy_impact_range = heavy_impact_range
 	data.light_impact_range = light_impact_range

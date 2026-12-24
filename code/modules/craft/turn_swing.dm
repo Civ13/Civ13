@@ -56,6 +56,9 @@
 			rider.client.sea_view_swing(angle, time, span)
 
 /datum/core_hooks/civ13/swing_shown(list/was_at, list/dirs, angle, time, steps, px, py)
+	deck_swing_begin(was_at, angle, time, steps, px, py) // craft/swing_join.dm
+	deck_wide_swung(was_at, angle, time, steps, px, py) // 1713/sawmill_facing.dm
+	swing_fade_sides(was_at, dirs, angle, time, steps) // craft/swing_fade.dm
 	free_view_swung(was_at, dirs, angle, time, steps, px, py) // free_view/lying.dm
 
 /datum/core_hooks/civ13/swing_walked(client/C, list/arc)
@@ -76,6 +79,24 @@
 // A hull's gunwales run along her edge seen from above, so they turn with the floor they stand on.
 /obj/structure/railing/built/gunwale/turn_swing_turns()
 	return TRUE
+
+/// Returns the facing M is about to turn from, for turn_swing_all(), or null for what is drawn from the side (a barrel, a chair, a
+/// sextant) or has one picture for every facing (an anchor, an axle): turned back to its old facing it would lie tipped over as the swing
+/// began, so it only leans with the deck.
+/proc/turn_swing_was_dir(atom/movable/M)
+	return (M.view_stands() || turn_swing_one_picture(M)) ? null : M.dir
+
+var/global/list/turn_swing_one_pictures = null // lazy: "icon|state" = TRUE when it is drawn the same whichever way it faces
+
+/// Returns TRUE when M's icon state has no pictures of its own for other facings than south. icon() gives an empty picture for those, though the client shows the one there is.
+/proc/turn_swing_one_picture(atom/movable/M)
+	if (!isfile(M.icon))
+		return FALSE
+	var/key = "[M.icon]|[M.icon_state]"
+	LAZYINITLIST(turn_swing_one_pictures)
+	if (isnull(turn_swing_one_pictures[key]))
+		turn_swing_one_pictures[key] = turned_ground_one_way(M.icon, M.icon_state) // naval/sea_view.dm
+	return turn_swing_one_pictures[key]
 
 // ---- One-object vehicles ----
 // A boat drawn from above (an outrigger, a RHIB) turns in place on screen:

@@ -88,6 +88,7 @@
 
 /// Shatters the window, dropping shards, with a message if display_message is set.
 /obj/structure/window/proc/shatter(var/display_message = TRUE)
+	outbreak_breach(src)
 	playsound(get_turf(src), "shatter", 70, TRUE)
 	if (display_message)
 		visible_message("<span class = 'warning'>[src] shatters!</span>")
@@ -96,7 +97,9 @@
 		if (istype(src, /obj/structure/window/classic/shoji))
 			new/obj/structure/window_frame/shoji(loc)
 		else if (istype(src, /obj/structure/window/classic/metal))
-			new/obj/structure/window_frame/metal(loc)
+			var/obj/structure/window_frame/metal/frame = new/obj/structure/window_frame/metal(loc)
+			if (streamed_ground)
+				frame.jagged = TRUE // outbreak/homes.dm
 		else if (istype(src, /obj/structure/window/classic/portholefull))
 			new/obj/structure/window_frame/portholefull(loc)
 		else if (istype(src, /obj/structure/window/classic/medieval))
@@ -207,7 +210,7 @@
 	if (reinf) tforce *= 0.25
 	if (health - tforce <= 7 && !reinf)
 		set_anchored(FALSE)
-		step(src, get_dir(AM, src))
+		shove_step(src, get_dir(AM, src))
 	take_damage(tforce)
 
 /obj/structure/window/attack_hand(mob/user as mob)
@@ -253,6 +256,8 @@
 
 /obj/structure/window/attackby(obj/item/W as obj, mob/user as mob)
 	if (!istype(W)) return//I really wish I did not need this
+	if (board_up(src, W, user)) // boards.dm
+		return
 	if (istype(W, /obj/item/weapon/grab) && within_reach(src, user))
 		var/obj/item/weapon/grab/G = W
 		if (istype(G.affecting,/mob/living))
@@ -676,6 +681,8 @@
 /obj/structure/window_frame/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/canvas/stained_glass)) // stained_glass.dm
 		stained_glass_fit(W, src, user)
+		return
+	if (board_up(src, W, user) || clear_glass(W, user)) // boards.dm, outbreak/homes.dm
 		return
 	if (istype(W, /obj/item/weapon/stucco/generic) && (stucco_window))
 		if (!istype(src, /obj/structure/window_frame/stonefull) && !istype(src, /obj/structure/window_frame/stone))

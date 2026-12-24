@@ -42,6 +42,8 @@
 #define LANDER_ROUGH_BRUTE 15
 // Flights home remembered at once, so one flight's crew land together.
 #define LANDER_HOME_LANDINGS_MAX 50
+// How far from its cell a wide craft looks for clear ground.
+#define LANDER_DRIFT_TILES 6
 
 // ---------------------------------------------------------------- propellant
 
@@ -189,6 +191,8 @@
 	// the kind in it while it holds any (methalox.dm adds methane-oxygen).
 	var/list/fuels = list("rocket_propellant")
 	var/fuel_kind = null
+	// Which craft sets down on a surface world (space_lander_crafts()), or null for the plain lander.
+	var/craft = null
 	// ckeys of the crew who strapped in; they must stay on the lander's tile.
 	var/tmp/list/strapped = list()
 
@@ -209,6 +213,10 @@
 			to_chat(user, SPAN_WARNING("\The [src]'s tank already holds [fuel_kind == "methalox" ? "methalox" : "rocket propellant"]. Fly it before you change fuel."))
 		else
 			to_chat(user, SPAN_WARNING("\The [src] burns only rocket propellant."))
+		return
+	// A hose coupled at its other end fills the tank (tank_transfer.dm).
+	var/obj/item/transfer_hose/hose = W
+	if (istype(hose) && hose.source)
 		return
 	if (istype(W))
 		var/reason = stow_refusal(W)
@@ -261,6 +269,8 @@ var/global/list/space_cargo_types = list(
 	/obj/item/pressure_tank,
 	/obj/item/pressure_suit_patch,
 	/obj/item/space_probe,
+	/obj/item/rover_kit,
+	/obj/item/transfer_hose,
 	/obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery)
 
 // Building stacks the hold carries by kind and amount. Exact types only.
@@ -668,6 +678,8 @@ var/global/list/space_cargo_stacks = list(
 		// A sortie keeps one ascent's propellant to fly the crew home again.
 		if (sortie_ready())
 			flight["sortie"] = 1
+		if (craft)
+			flight["craft"] = craft
 	var/departed = 0
 	var/list/refusals = list()
 	pad.pending_flight = flight
@@ -718,7 +730,7 @@ var/global/list/space_cargo_stacks = list(
 /// Returns TRUE when the flight payload list P is well formed.
 /proc/space_flight_payload_ok(list/P)
 	if (isnull(P["lander"]))
-		return isnull(P["landing"]) && isnull(P["surveyed"]) && isnull(P["rough"]) && isnull(P["return"]) && isnull(P["orbit"]) && isnull(P["cargo"]) && isnull(P["sortie"]) && isnull(P["seats"]) && isnull(P["port"]) && isnull(P["capsule"])
+		return isnull(P["landing"]) && isnull(P["surveyed"]) && isnull(P["rough"]) && isnull(P["return"]) && isnull(P["orbit"]) && isnull(P["cargo"]) && isnull(P["sortie"]) && isnull(P["seats"]) && isnull(P["port"]) && isnull(P["capsule"]) && isnull(P["craft"])
 	// A modular rocket's capsule record rides a flight to orbit and home (rocket_reuse.dm).
 	if (!isnull(P["capsule"]) && ((isnull(P["orbit"]) && isnull(P["return"])) || !rocket_capsule_record_ok(P["capsule"])))
 		return FALSE
@@ -738,6 +750,9 @@ var/global/list/space_cargo_stacks = list(
 		for (var/entry in cargo)
 			if (!islist(entry))
 				return FALSE
+	// Only a landing on a surface world says which craft sets down.
+	if (!isnull(P["craft"]) && (!istext(P["craft"]) || !space_lander_crafts()[P["craft"]] || !isnull(P["return"]) || !isnull(P["orbit"])))
+		return FALSE
 	// A flight home carries no landing: the crew arrive like any traveller.
 	if (!isnull(P["return"]))
 		return P["return"] == 1 && isnull(P["orbit"]) && isnull(P["landing"]) && isnull(P["surveyed"]) && isnull(P["rough"]) && isnull(P["sortie"]) && isnull(P["seats"])
@@ -758,6 +773,10 @@ var/global/list/space_cargo_stacks = list(
 	return TRUE
 
 // ---------------------------------------------------------------- landed lander
+
+/// Returns craft id = the landed lander type it sets down as.
+/proc/space_lander_crafts()
+	return list("kettle" = /obj/structure/landed_lander/kettle)
 
 var/global/list/landed_landers = list()
 
@@ -814,6 +833,8 @@ var/global/list/landed_landers = list()
 	var/ascent_ready = 0
 	var/lift_seats = LANDER_SEATS
 	var/lift_word = "lift off"
+	/// How far its outermost parts stand from its middle, in tiles.
+	var/hull_radius = LANDER_DECK_RADIUS
 	// ckeys of the crew strapped in for the flight home. Runtime only.
 	var/tmp/list/strapped = list()
 	var/tmp/datum/habitat_ledger/air = null
@@ -836,7 +857,7 @@ var/global/list/landed_landers = list()
 	cabin_co2 = 0
 	cabin_inert = LANDER_INERT_KPA * volume
 	cabin_temperature = LANDER_CABIN_C
-	oxygen_reserve = LANDER_SEATS * HABITAT_BREATH_PER_SECOND * LANDER_POWER_SECONDS
+	oxygen_reserve = reserve_cap()
 	scrubber_reserve = oxygen_reserve
 	power_seconds = LANDER_POWER_SECONDS
 	air = null
@@ -891,23 +912,40 @@ var/global/list/landed_landers = list()
 /obj/structure/landed_lander/proc/ambient_c()
 	return barren_ambient_c()
 
+/// Returns how many holes let the cabin's air out.
+/obj/structure/landed_lander/proc/hull_breaches()
+	return 0
+
+/// Returns TRUE when the cabin system with this id is switched on.
+/obj/structure/landed_lander/proc/system_on(id)
+	return TRUE
+
+/// Returns how many seconds of battery a second of running takes.
+/obj/structure/landed_lander/proc/power_draw()
+	return 1
+
+/// Returns the most oxygen the core's own reserve holds.
+/obj/structure/landed_lander/proc/reserve_cap()
+	return LANDER_SEATS * HABITAT_BREATH_PER_SECOND * LANDER_POWER_SECONDS
+
 // One bounded step: the crew breathe and the cabin cools, then, while there
 // is power, the core tops the oxygen back up, scrubs CO2 and heats the cabin.
 /// Advances the cabin air by seconds for the occupants, using up reserves. Returns FALSE when the air could not advance.
 /obj/structure/landed_lander/proc/life_support(seconds, occupants)
 	var/datum/habitat_ledger/L = cabin()
-	if (!L.advance(seconds, occupants, 0, ambient_c()))
+	if (!L.advance(seconds, occupants, hull_breaches(), ambient_c()))
 		return FALSE
 	if (power_seconds > 0)
-		power_seconds = max(0, power_seconds - habitat_clamp(seconds, 0, HABITAT_MAX_STEP_SECONDS))
-		var/give = min(max(0, LANDER_OXYGEN_KPA * L.volume - L.oxygen), oxygen_reserve)
+		power_seconds = max(0, power_seconds - habitat_clamp(seconds, 0, HABITAT_MAX_STEP_SECONDS) * power_draw())
+		var/give = system_on("oxygen") ? min(max(0, LANDER_OXYGEN_KPA * L.volume - L.oxygen), oxygen_reserve) : 0
 		if (give > 0)
 			oxygen_reserve -= give
 			L.add_gas(give)
-		var/excess = min(max(0, L.co2 - LANDER_CO2_TARGET_KPA * L.volume), scrubber_reserve)
+		var/excess = system_on("scrubber") ? min(max(0, L.co2 - LANDER_CO2_TARGET_KPA * L.volume), scrubber_reserve) : 0
 		if (excess > 0)
 			scrubber_reserve -= L.scrub_co2(excess)
-		L.temperature = LANDER_CABIN_C
+		if (system_on("heater"))
+			L.temperature = LANDER_CABIN_C
 	store_cabin()
 	L.mark_settled()
 	return TRUE
@@ -1113,29 +1151,35 @@ var/global/list/landed_landers = list()
 
 // The centre tile for survey cell cx,cy: the first spot in the cell whose
 // whole deck is clear, else the cell's middle.
-/// Returns a clear turf in landing cell cx, cy where a lander can land, or null.
-/proc/space_landing_turf(cx, cy)
+/// Returns a clear turf in or near landing cell cx, cy where a lander reaching radius tiles from its middle can land, or null.
+/proc/space_landing_turf(cx, cy, radius = LANDER_DECK_RADIUS)
 	// The size the world's own survey map gives a cell (tools/procedural_maps/survey.py).
 	var/datum/survey_map/M = shard_group ? get_space_survey_map(shard_group.region) : null
 	var/cell_tiles = M ? M.cell_tiles : 5
 	var/x0 = (cx - 1) * cell_tiles + 1
 	var/y0 = (cy - 1) * cell_tiles + 1
-	var/mid_x = clamp(x0 + round(cell_tiles / 2), 1 + LANDER_DECK_RADIUS, world.maxx - LANDER_DECK_RADIUS)
-	var/mid_y = clamp(y0 + round(cell_tiles / 2), 1 + LANDER_DECK_RADIUS, world.maxy - LANDER_DECK_RADIUS)
+	var/mid_x = clamp(x0 + round(cell_tiles / 2), 1 + radius, world.maxx - radius)
+	var/mid_y = clamp(y0 + round(cell_tiles / 2), 1 + radius, world.maxy - radius)
 	if (mid_x < 1 || mid_y < 1)
 		return null
 	var/z = space_landing_z(mid_x, mid_y)
-	for (var/y = y0 + LANDER_DECK_RADIUS, y <= y0 + cell_tiles - 1 - LANDER_DECK_RADIUS, y++)
-		for (var/x = x0 + LANDER_DECK_RADIUS, x <= x0 + cell_tiles - 1 - LANDER_DECK_RADIUS, x++)
-			if (space_deck_clear(x, y, z))
+	for (var/y = y0 + radius, y <= y0 + cell_tiles - 1 - radius, y++)
+		for (var/x = x0 + radius, x <= x0 + cell_tiles - 1 - radius, x++)
+			if (space_deck_clear(x, y, z, radius))
 				return locate(x, y, z)
+	// A wide craft hardly fits a cell, so it drifts to the nearest clear ground around it.
+	if (radius > LANDER_DECK_RADIUS)
+		for (var/out in 1 to LANDER_DRIFT_TILES)
+			for (var/turf/T in orange(out, locate(mid_x, mid_y, z)))
+				if (get_dist(T, locate(mid_x, mid_y, z)) == out && space_deck_clear(T.x, T.y, z, radius))
+					return T
 	return locate(mid_x, mid_y, z)
 
 /// Returns TRUE when the area around x, y, z is clear and inside the map for a lander deck.
-/proc/space_deck_clear(x, y, z)
-	if (x - LANDER_DECK_RADIUS < 1 || y - LANDER_DECK_RADIUS < 1 || x + LANDER_DECK_RADIUS > world.maxx || y + LANDER_DECK_RADIUS > world.maxy)
+/proc/space_deck_clear(x, y, z, radius = LANDER_DECK_RADIUS)
+	if (x - radius < 1 || y - radius < 1 || x + radius > world.maxx || y + radius > world.maxy)
 		return FALSE
-	for (var/turf/T in block(locate(x - LANDER_DECK_RADIUS, y - LANDER_DECK_RADIUS, z), locate(x + LANDER_DECK_RADIUS, y + LANDER_DECK_RADIUS, z)))
+	for (var/turf/T in block(locate(x - radius, y - radius, z), locate(x + radius, y + radius, z)))
 		if (T.density)
 			return FALSE
 		for (var/atom/movable/A in T) // any storey: a lander comes down through every storey
@@ -1159,10 +1203,12 @@ var/global/list/landed_landers = list()
 	var/obj/structure/landed_lander/L = space_landed_lander(P["lander"])
 	if (!L)
 		var/list/cell = P["landing"]
-		var/turf/T = space_landing_turf(cell[1], cell[2])
+		var/path = (istext(P["craft"]) && space_lander_crafts()[P["craft"]]) || /obj/structure/landed_lander
+		var/obj/structure/landed_lander/plan = path
+		var/turf/T = space_landing_turf(cell[1], cell[2], initial(plan.hull_radius))
 		if (!T)
 			return null
-		L = new /obj/structure/landed_lander(T)
+		L = new path(T)
 		L.lander_id = P["lander"]
 		L.ascent_ready = P["sortie"] == 1 ? 1 : 0
 		L.deploy()

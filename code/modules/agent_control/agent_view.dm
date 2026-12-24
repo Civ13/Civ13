@@ -20,16 +20,16 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	var/view_id = 0
 
 /datum/agent_view_dump
-	var/list/apps = list() // appearance ref -> index
+	// Appearance -> index. In a dump used frame after frame (agent_discord_watch.dm) holding the appearances also
+	// keeps their icons' refs from being given to something else.
+	var/list/apps = list()
+	var/list/slide_free_apps = list() // the same without the Dream Seeker walk slide
 	var/list/app_rows = list()
 	var/list/icons = list() // icon key -> index
 	var/list/icon_rows = list()
 	var/runtime_icons = 0
 	var/skipped_icons = 0
 	var/max_runtime_icons = AGENT_VIEW_MAX_RUNTIME_ICONS
-	// Set for a dump used frame after frame (agent_discord_watch.dm): the appearances it has numbered.
-	// Holding them keeps their refs, and their icons' refs, from being given to something else.
-	var/list/held
 
 /// Returns the index of icon in the dump's icon table, adding it when new.
 /datum/agent_view_dump/proc/icon_index(icon)
@@ -61,21 +61,20 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	return "[v]"
 
 // Index of one appearance (an atom's, or an overlay/underlay entry), recorded once.
-/// Returns the index of the appearance of source in the dump, adding it under ref_key when new.
-/datum/agent_view_dump/proc/app_index(source, ref_key)
-	if (apps[ref_key])
-		return apps[ref_key]
+/// Returns the index of the appearance of source in the dump, adding it under key, that appearance, when new.
+/// With no_step_slide, pixel_w/pixel_z are left out for a page that draws a walk itself.
+/datum/agent_view_dump/proc/app_index(source, key, no_step_slide = FALSE)
+	var/list/cache = no_step_slide ? slide_free_apps : apps
+	if (cache[key])
+		return cache[key]
 	var/mutable_appearance/M = new(source)
 	app_rows += list(null)
 	var/n = app_rows.len
-	apps[ref_key] = n
-	if (held)
-		var/atom/A = isatom(source) ? source : null
-		held += A ? A.appearance : source
+	cache[key] = n
 	var/list/row = list(
 		"icon" = icon_index(M.icon), "icon_state" = "[M.icon_state]", "dir" = M.dir,
 		"layer" = M.layer, "plane" = M.plane, "pixel_x" = M.pixel_x, "pixel_y" = M.pixel_y,
-		"pixel_w" = M.pixel_w, "pixel_z" = M.pixel_z, "color" = value(M.color), "alpha" = M.alpha,
+		"pixel_w" = no_step_slide ? 0 : M.pixel_w, "pixel_z" = no_step_slide ? 0 : M.pixel_z, "color" = value(M.color), "alpha" = M.alpha,
 		"blend_mode" = M.blend_mode, "appearance_flags" = M.appearance_flags, "invisibility" = M.invisibility,
 		"filters" = length(M.filters), "maptext" = length(M.maptext) ? 1 : 0, "mouse_opacity" = M.mouse_opacity)
 	// Maptext, when there is any: the markup and its box (the renderer writes it approximately).
@@ -90,10 +89,10 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		row["transform"] = list(T.a, T.b, T.c, T.d, T.e, T.f)
 	var/list/over = list()
 	for (var/o in M.overlays)
-		over += app_index(o, ref(o))
+		over += app_index(o, o)
 	var/list/under = list()
 	for (var/u in M.underlays)
-		under += app_index(u, ref(u))
+		under += app_index(u, u)
 	row["overlays"] = over
 	row["underlays"] = under
 	app_rows[n] = row
@@ -127,6 +126,12 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 			P.backdrop(null)
 			agent_view_plane_masters += P
 	return agent_view_plane_masters
+
+/// Returns the plane masters as M's screen has them now: the light mask takes the time of day, and their eyes in the dark.
+/proc/agent_view_masters_for(mob/M)
+	. = agent_view_masters()
+	for (var/obj/screen/plane_master/light_mask/P in .)
+		P.backdrop(M)
 
 // The dump for the turfs the character can see within radius; unseen tiles are left out
 // (the renderer draws them black, as a player's screen would).
@@ -164,15 +169,15 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 		for (var/atom/movable/A in T) // any storey: what this viewer sees decides
 			if (A.loc != T || A.invisibility > see || hidden[A])
 				continue
-			movables += list(list(D.app_index(A, ref(A.appearance)), A.step_x, A.step_y, "[A.type]"))
+			movables += list(list(D.app_index(A, A.appearance), A.step_x, A.step_y, "[A.type]"))
 			if (length(A.vis_contents))
 				vis++
 		if (length(T.vis_contents))
 			vis++
-		cells += list(list(T.x, T.y, D.app_index(T.loc, ref(T.loc.appearance)), D.app_index(T, ref(T.appearance)), movables, "[T.type]"))
+		cells += list(list(T.x, T.y, D.app_index(T.loc, T.loc.appearance), D.app_index(T, T.appearance), movables, "[T.type]"))
 	var/list/masters = list()
-	for (var/obj/screen/plane_master/P in agent_view_masters())
-		masters += list(list("type" = "[P.type]", "appearance" = D.app_index(P, ref(P.appearance))))
+	for (var/obj/screen/plane_master/P in agent_view_masters_for(M))
+		masters += list(list("type" = "[P.type]", "appearance" = D.app_index(P, P.appearance)))
 	// The HUD, when a player is in the body: client.screen objects with their screen_loc. A body
 	// driven only through agent control has no client and so no HUD.
 	var/list/screen = list()
@@ -187,7 +192,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 				continue
 			if (screen.len >= AGENT_VIEW_MAX_SCREEN)
 				break
-			screen += list(list(D.app_index(O, ref(O.appearance)), "[O.screen_loc]"))
+			screen += list(list(D.app_index(O, O.appearance), "[O.screen_loc]"))
 	return list(
 		"byond" = "[world.byond_version].[world.byond_build]", "icon_size" = world.icon_size, "map_format" = world.map_format,
 		"maxx" = world.maxx, "maxy" = world.maxy, "maxz" = world.maxz, "region" = list(x1, y1, x2, y2, here.z),

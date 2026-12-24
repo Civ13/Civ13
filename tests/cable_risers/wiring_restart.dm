@@ -46,7 +46,7 @@
 		var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(engine.loc)
 		tank.anchored = TRUE
 		tank.reagents.add_reagent(engine.fuels[1], 23, safety = TRUE)
-		engine.fueltank = tank
+		SET_LAZY_ON(engine, fueltank, tank)
 		var/problem = ship.assemble(NORTH)
 		riser_check("restart ship assembled ([problem])", !problem && wheel.ship == ship && ship.engine == engine, TRUE)
 		var/mob/living/human/H = new(locate(6, 8, 1))
@@ -81,12 +81,12 @@
 			var/obj/structure/battery/lithium_ion/cell = new(engine.loc)
 			cell.anchored = TRUE
 			cell.stored_energy = 75
-			cell.powersource = lead
+			SET_LAZY_ON(cell, powersource, lead)
 			lead.connections |= cell
 			var/obj/structure/civ_generator/shore_port/inlet/stowed_inlet = new(engine.loc)
 			stowed_inlet.anchored = TRUE
-			stowed_inlet.wiring_frame = lead.wiring_frame
-			stowed_inlet.powersource = lead
+			SET_LAZY_ON(stowed_inlet, wiring_frame, lead.wiring_frame)
+			SET_LAZY_ON(stowed_inlet, powersource, lead)
 			lead.connections |= stowed_inlet
 			var/obj/structure/boathouse/house = new(locate(5, 5, 1))
 			var/obj/structure/boathouse_stored/record = house.store_boat(ship)
@@ -182,7 +182,7 @@
 		var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank = new(engine_site)
 		tank.anchored = TRUE
 		tank.reagents.add_reagent("diesel", 61, safety = TRUE)
-		engine.fueltank = tank
+		SET_LAZY_ON(engine, fueltank, tank)
 		riser_check("the same held-tool path wires the built hull's pump for the world save", riser_wire_device(operator, engine, pump_site) && riser_wire_device(operator, P, engine_site), TRUE)
 		L.add_water(24, L.capacity(), pump_site)
 		L.add_water(12, L.capacity(), forward)

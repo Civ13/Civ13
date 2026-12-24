@@ -1,12 +1,15 @@
 /obj/structure/brazier
 	name = "brazier"
-	desc = "Where you keep warm or light arrows and bolts on fire."
+	desc = "Where you keep warm, boil a pot or light arrows and bolts on fire."
 	icon_state = "brazier0"
 	anchored = TRUE
 	density = TRUE
 	opacity = FALSE
 	var/fuel = 0
 	var/on = FALSE
+	var/unlit_state = "brazier0"
+	var/lit_state = "brazier1"
+	var/pot_set = FALSE // a small pot stands on it (small_pot_boil.dm)
 	not_movable = FALSE
 	not_disassemblable = TRUE
 
@@ -34,6 +37,11 @@
 	if (resin_cook_attackby(src, W, user)) // resin.dm
 		return
 	if (user.a_intent == I_HELP)
+		if (set_small_pot(W, user)) // small_pot_boil.dm
+			pot_set = TRUE
+			return TRUE
+		if (keep_filled_vessel(W, user))
+			return TRUE
 		if (is_tool(W, TOOL_WRENCH) || (is_tool(W, TOOL_HAMMER)))
 			if (is_tool(W, TOOL_WRENCH))
 				if (timed_toggle_anchor(user))
@@ -97,9 +105,11 @@
 	if (on)
 		fuel--
 		//change_global_pollution(0.015)
+		if (pot_set)
+			pot_set = heat_small_pots()
 		if (fuel <= 0)
 			on = FALSE
-			icon_state = "brazier0"
+			icon_state = unlit_state
 			visible_message(SPAN_WARNING("\The [src] runs out of fuel!"))
 			set_light(0)
 	spawn(10)
@@ -109,13 +119,13 @@
 	if (!on && fuel > 0)
 		user.visible_message(SPAN_NOTICE("[user] lights \the [src]."), SPAN_NOTICE("You light \the [src]."))
 		on = TRUE
-		icon_state = "brazier1"
+		icon_state = lit_state
 		set_light(5)
 		return
 	else if (on)
 		user.visible_message(SPAN_NOTICE("[user] extinguishes \the [src]."), SPAN_NOTICE("You extinguish \the [src]."))
 		on = FALSE
-		icon_state = "brazier0"
+		icon_state = unlit_state
 		set_light(0)
 		return
 	else
@@ -126,8 +136,9 @@
 
 /obj/structure/brazier/stone
 	name = "stone brazier"
-	desc = "Where you keep warm or light arrows and bolts on fire."
 	icon_state = "s_brazier0"
+	unlit_state = "s_brazier0"
+	lit_state = "s_brazier1"
 
 // Only items produced as food or butchered animal materials are disposable.
 // Keep the list explicit: it must never include mobs or general containers.
@@ -167,164 +178,24 @@
 
 /obj/structure/brazier/sandstone
 	name = "sandstone brazier"
-	desc = "Where you keep warm or light arrows and bolts on fire."
 	icon_state = "sandstone_brazier0"
+	unlit_state = "sandstone_brazier0"
+	lit_state = "sandstone_brazier1"
 
 /obj/structure/brazier/obsidian
 	name = "obsidian brazier"
-	desc = "Where you keep warm or light arrows and bolts on fire."
 	icon_state = "obsidian_brazier0"
+	unlit_state = "obsidian_brazier0"
+	lit_state = "obsidian_brazier1"
 
 /obj/structure/brazier/marble
 	name = "marble brazier"
-	desc = "Where you keep warm or light arrows and bolts on fire."
 	icon_state = "marble_brazier0"
+	unlit_state = "marble_brazier0"
+	lit_state = "marble_brazier1"
 
 /obj/structure/brazier/potbellystove // This is a stove not a brazier; todo: move this.
 	name = "potbelly stove"
-	desc = "Where you keep warm or light arrows and bolts on fire."
 	icon_state = "potbelly"
-
-// Other lit brazier procedures. - todo: call parent proc which handles all of this, save for the icon states, condensifying code as a result.
-
-/obj/structure/brazier/sandstone/do_light()
-	if (on)
-		fuel--
-		if (fuel <= 0)
-			on = FALSE
-			set_light(0)
-			visible_message(SPAN_WARNING("\The [src] runs out of fuel!"))
-			icon_state = "sandstone_brazier0"
-	spawn(10)
-		do_light()
-
-/obj/structure/brazier/obsidian/do_light()
-	if (on)
-		fuel--
-		if (fuel <= 0)
-			on = FALSE
-			set_light(0)
-			visible_message(SPAN_WARNING("\The [src] runs out of fuel!"))
-			icon_state = "obsidian_brazier0"
-	spawn(10)
-		do_light()
-
-/obj/structure/brazier/marble/do_light()
-	if (on)
-		fuel--
-		if (fuel <= 0)
-			on = FALSE
-			set_light(0)
-			visible_message(SPAN_WARNING("\The [src] runs out of fuel!"))
-			icon_state = "marble_brazier0"
-	spawn(10)
-		do_light()
-
-/obj/structure/brazier/stone/do_light()
-	if (on)
-		fuel--
-		if (fuel <= 0)
-			on = FALSE
-			set_light(0)
-			visible_message(SPAN_WARNING("\The [src] runs out of fuel!"))
-			icon_state = "s_brazier0"
-	spawn(10)
-		do_light()
-
-/obj/structure/brazier/potbellystove/do_light() // This is a stove not a brazier; todo: move this.
-	if (on)
-		fuel--
-		if (fuel <= 0)
-			on = FALSE
-			set_light(0)
-			visible_message(SPAN_WARNING("\The [src] runs out of fuel!"))
-			icon_state = "potbelly"
-	spawn(10)
-		do_light()
-
-// Other brazier hand lighting procs - todo: call parent proc which handles all of this, save for the icon states, condensifying code as a result.
-
-/obj/structure/brazier/stone/attack_hand(mob/user as mob)
-	if (!on && fuel > 0)
-		user.visible_message(SPAN_NOTICE("[user] lights \the [src]."), SPAN_NOTICE("You light \the [src]."))
-		on = TRUE
-		set_light(5)
-		icon_state = "s_brazier1"
-		return
-	else if (on)
-		user.visible_message(SPAN_NOTICE("[user] extinguishes \the [src]."), SPAN_NOTICE("You extinguish \the [src]."))
-		on = FALSE
-		set_light(0)
-		icon_state = "s_brazier0"
-		return
-	else
-		to_chat(user, SPAN_WARNING("\The [src] is out of fuel!"))
-		return
-
-/obj/structure/brazier/potbellystove/attack_hand(mob/user as mob) // This is a stove not a brazier; todo: move this.
-	if (!on && fuel > 0)
-		user.visible_message(SPAN_NOTICE("[user] lights \the [src]."), SPAN_NOTICE("You light \the [src]."))
-		on = TRUE
-		set_light(5)
-		icon_state = "potbelly-lit"
-		return
-	else if (on)
-		user.visible_message(SPAN_NOTICE("[user] extinguishes \the [src]."), SPAN_NOTICE("You extinguish \the [src]."))
-		on = FALSE
-		set_light(0)
-		icon_state = "potbelly"
-		return
-	else
-		to_chat(user, SPAN_WARNING("\The [src] is out of fuel!"))
-		return
-
-/obj/structure/brazier/sandstone/attack_hand(mob/user as mob)
-	if (!on && fuel > 0)
-		user.visible_message(SPAN_NOTICE("[user] lights \the [src]."), SPAN_NOTICE("You light \the [src]."))
-		on = TRUE
-		set_light(5)
-		icon_state = "sandstone_brazier1"
-		return
-	else if (on)
-		user.visible_message(SPAN_NOTICE("[user] extinguishes \the [src]."), SPAN_NOTICE("You extinguish \the [src]."))
-		on = FALSE
-		set_light(0)
-		icon_state = "sandstone_brazier0"
-		return
-	else
-		to_chat(user, SPAN_WARNING("\The [src] is out of fuel!"))
-		return
-
-/obj/structure/brazier/obsidian/attack_hand(mob/user as mob)
-	if (!on && fuel > 0)
-		user.visible_message(SPAN_NOTICE("[user] lights \the [src]."), SPAN_NOTICE("You light \the [src]."))
-		on = TRUE
-		set_light(5)
-		icon_state = "obsidian_brazier1"
-		return
-	else if (on)
-		user.visible_message(SPAN_NOTICE("[user] extinguishes \the [src]."), SPAN_NOTICE("You extinguish \the [src]."))
-		on = FALSE
-		set_light(0)
-		icon_state = "obsidian_brazier0"
-		return
-	else
-		to_chat(user, SPAN_WARNING("\The [src] is out of fuel!"))
-		return
-
-/obj/structure/brazier/marble/attack_hand(mob/user as mob)
-	if (!on && fuel > 0)
-		user.visible_message(SPAN_NOTICE("[user] lights \the [src]."), SPAN_NOTICE("You light \the [src]."))
-		on = TRUE
-		set_light(5)
-		icon_state = "marble_brazier1"
-		return
-	else if (on)
-		user.visible_message(SPAN_NOTICE("[user] extinguishes \the [src]."), SPAN_NOTICE("You extinguish \the [src]."))
-		on = FALSE
-		set_light(0)
-		icon_state = "marble_brazier0"
-		return
-	else
-		to_chat(user, SPAN_WARNING("\The [src] is out of fuel!"))
-		return
+	unlit_state = "potbelly"
+	lit_state = "potbelly-lit"

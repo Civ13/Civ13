@@ -9,6 +9,11 @@
 var/list/lighting_update_overlays = list()
 var/list/lighting_update_lights = list()
 var/datum/registry/processes = new
+// What follows the light once every tile has it: nothing here is tilted or waits for a light to go out.
+/proc/tilt_lights_settled()
+	return
+/proc/lights_out_settled()
+	return
 var/beat_running = FALSE
 var/beat_gap = 0
 var/beat_count = 0

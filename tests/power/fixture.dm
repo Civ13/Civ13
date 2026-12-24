@@ -1,6 +1,3 @@
-#define QDELETED(X) (!(X)) // The minimal fixture has no deferred-deletion queue.
-#define get_turf(A) get_step(A,0)
-
 world
 	maxx = 8
 	maxy = 8
@@ -16,14 +13,7 @@ world
 	return
 /datum/proc/persistence_runtime_var(key)
 	return FALSE
-/obj/item/connector/proc/forget_cable(obj/structure/cable/C)
-	return
-/obj/item/connector/proc/disconnect_cables()
-	return
 /obj/item/connector/var/anchored = FALSE
-/obj/item/connector/var/obj/structure/vehicleparts/frame/wiring_frame
-/atom/proc/examine(mob/user)
-	return
 /proc/to_chat(mob/user, message)
 	return
 /proc/mechanism_relay_open_on(atom/T)
@@ -34,7 +24,14 @@ world
 	var/smart_hub_id = null
 /obj/proc/process()
 	return
+/proc/food_keeping_changed(atom/holder)
+	return
+/proc/station_tech_out(atom/T)
+	return FALSE
+/obj/structure/cable/proc/update_power_leads()
+	return
 /obj/structure/closet/fridge
+	var/was_cold = FALSE
 	anchored = TRUE
 	powerneeded = 5
 /obj/structure/engine
@@ -45,12 +42,8 @@ world
 	var/maxpower = 10
 	var/battery_charge_epoch = -1
 	var/battery_charge_power = 0
-// The isolated accounting cases have no frames. Leave world cables unmounted
-// while projecting the production domain checks and allocator.
-/obj/structure/vehicleparts/axis
-	var/list/components = list()
-/obj/structure/vehicleparts/frame
-	var/obj/structure/vehicleparts/axis/axis
+	var/shaft_draw = 0
+	var/shaft_draw_until = 0
 /obj/structure/cable
 	var/list/connections = list()
 	var/list/power_consumers = list()
@@ -60,7 +53,6 @@ world
 	var/currentflow = 0
 	var/d1 = 0
 	var/cable_color = "red"
-	var/obj/structure/vehicleparts/frame/wiring_frame
 /obj/structure/cable/subsea
 /proc/isemptylist(list/L)
 	return !L.len
@@ -321,20 +313,3 @@ var/list/processing_objects = list()
 	E.maxpower = 10
 	A.rebuild_supply()
 	check("priority automatically works again on next attempt", critical.draw_cable_power(), TRUE)
-
-// Distribution-device lifecycle is exercised by the full power-points probe.
-/obj/proc/power_point_moved()
-	return
-
-// The accounting fixture uses only stationary copper cables and test objects.
-// Full-game fixtures supply the real material registry and craft movement.
-var/global/list/cable_wire_materials = list()
-/obj/structure/cable/var/tmp/grid_wire_loss = 0
-/proc/cable_wire_loss(cable_color)
-	return 0
-/proc/cable_delivered(capacity, loss)
-	return capacity
-/atom/movable/proc/craft_carrying()
-	return FALSE
-/proc/power_text(pu)
-	return "[pu] kW"

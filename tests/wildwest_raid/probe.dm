@@ -36,6 +36,8 @@ var/ww_failures = 0
 
 /proc/ww_rider(x, y)
 	var/mob/living/human/H = new /mob/living/human/raid_probe(locate(x, y, 1))
+	H.species = new /datum/species/human // New() is skipped above
+	H.body_build = new /datum/body_build
 	human_mob_list |= H
 	return H
 

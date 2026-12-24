@@ -84,6 +84,7 @@ def main():
             # following gameplay Entered/support/paired-construction procedures
             # are exercised by tests/building_levels instead of re-stubbed here.
             text = text[:text.index('/turf/sky/building/Entered')]
+            text += 'var/global/ground_placing = FALSE // streamed_ground.dm: no ground is streamed here\n'
         if original.name == 'world_z_budget.dm' and args.negative_control == 'memory-admission':
             before = 'return "UNMEASURED: new levels are disabled until this map has a validated memory/headroom profile. Existing planes remain usable. Preserve saves and request a reviewed profile; no level was allocated."'
             if text.count(before) != 1:

@@ -277,10 +277,11 @@
 	return here && storey_retired_level(multiz_level_above(here.z))
 
 // Climb Up on a wall: onto the storey over it, from the ground or a storey
-// under it, with open sky over the climber.
+// under it, with open sky over the climber. With terrain_only, only the place
+// is checked, not whether H can climb now.
 /// Returns the floor H would reach by climbing the wall in direction onto the storey above, or null with `why[1]` naming the reason.
-/proc/storey_ledge_destination(mob/living/human/H, direction, list/why)
-	var/problem = ledge_climber_problem(H)
+/proc/storey_ledge_destination(mob/living/human/H, direction, list/why, terrain_only = FALSE)
+	var/problem = terrain_only ? null : ledge_climber_problem(H)
 	var/obj/structure/loft/landing
 	if (!problem && !(direction in cardinal))
 		problem = "Face straight toward the wall you want to climb."
@@ -325,13 +326,85 @@
 	if (!landing)
 		to_chat(src, SPAN_WARNING(why.len && why[1] ? why[1] : "You can't climb up here."))
 		return FALSE
+	if (!may_do_after)
+		return FALSE // at it already, or at something else
 	if (dir != direction)
 		set_dir(direction)
 	visible_message(SPAN_NOTICE("[src] starts climbing the wall."))
-	var/climb_motion = body_motion_climb(TRUE, 30)
-	var/climbed = do_after(src, 30, start)
-	body_motion_stop(climb_motion)
-	if (!climbed || get_turf(src) != start || storey_ledge_destination(src, direction) != landing)
+	var/datum/storey_climb/by_hand/climb = hand_climb(direction, TRUE, 30)
+	if (!do_after(src, 30, start) || get_turf(src) != start || storey_ledge_destination(src, direction) != landing)
+		hand_climb_back(climb)
 		return FALSE
 	visible_message(SPAN_NOTICE("[src] climbs up over the wall."))
-	return loft_board(landing)
+	return loft_board(landing, null, climb?.next_part(landing.storey))
+
+// Climb Down at the edge of a storey: the way back from Climb Up, onto the
+// floor or the ground one storey below the open air beside the climber.
+/// Returns TRUE when Climb Down for H means climbing off a storey's edge.
+/proc/storey_edge_descent_applies(mob/living/human/H)
+	return H && storeys_replace_levels() && H.loft_floor && H.loft_floor.storey > 0
+
+/// Returns the loft floor or the turf that H would reach by climbing down over the edge of their storey in direction, or null with `why[1]` naming the reason.
+/proc/storey_edge_descent_destination(mob/living/human/H, direction, list/why, terrain_only = FALSE)
+	var/problem = terrain_only ? null : ledge_climber_problem(H)
+	. = null
+	if (!problem && !(direction in cardinal))
+		problem = "Face straight toward the edge you want to climb down."
+	if (!problem)
+		var/turf/here = get_turf(H)
+		var/turf/edge = get_step(here, direction)
+		var/from = H.loft_floor.storey
+		if (!edge || edge.density && from == 1 || loft_at(edge, from))
+			problem = "There is no open edge there to climb down."
+		else if (storey_fitting_edge_blocks(here, edge, from))
+			problem = "Something along that edge is in the way."
+		else if ((map && map.check_caribbean_block(H, edge)) || !persistence_movement_allowed(H, edge))
+			problem = "You can't climb down there right now."
+		else if (from > 1)
+			. = loft_walkable(edge, H, from - 1)
+			if (!.)
+				problem = loft_at(edge, from - 1) ? "Something below is in the way. Try another side." : "The drop is more than one storey. Build a floor or a ladder lower down first."
+		else if (ledge_landing_clear(edge))
+			. = edge
+		else
+			problem = "The ground below is not clear, solid footing. Try another side."
+	if (problem)
+		if (islist(why))
+			why.Cut()
+			why += problem
+		return null
+
+/// Climbs this human down over the edge of their storey in direction, onto the storey or the ground below. Returns TRUE on success.
+/mob/living/human/proc/storey_edge_climb_down(direction)
+	var/turf/start = get_turf(src)
+	var/obj/structure/loft/was_on = loft_floor
+	var/list/why = list()
+	var/atom/landing = storey_edge_descent_destination(src, direction, why)
+	if (!landing)
+		to_chat(src, SPAN_WARNING(why.len && why[1] ? why[1] : "You can't climb down here."))
+		return FALSE
+	if (!may_do_after)
+		return FALSE // at it already, or at something else
+	visible_message(SPAN_NOTICE("[src] starts climbing down over the edge."), SPAN_NOTICE("You start lowering yourself over the edge..."))
+	var/datum/storey_climb/by_hand/climb = hand_climb(direction, FALSE, 30)
+	if (!do_after(src, 30, start) || get_turf(src) != start || loft_floor != was_on || storey_edge_descent_destination(src, direction) != landing)
+		hand_climb_back(climb)
+		return FALSE
+	visible_message(SPAN_NOTICE("[src] climbs down from above."), SPAN_NOTICE("You climb down safely."))
+	var/obj/structure/loft/lower = landing
+	if (istype(lower))
+		return loft_board(lower, null, climb?.next_part(lower.storey))
+	loft_leave(landing, "moved", null, climb?.next_part(0))
+	return TRUE
+
+/// Climbs this human down the first edge of their storey around them that works, the one they face first, or says why none does.
+/mob/living/human/proc/storey_climb_down_any_edge()
+	var/list/why = list()
+	var/first_problem
+	for (var/direction in edge_descent_directions(dir))
+		if (storey_edge_descent_destination(src, direction, why))
+			return storey_edge_climb_down(direction)
+		if (!first_problem && !loft_at(get_step(src, direction), loft_floor.storey) && why.len && why[1])
+			first_problem = why[1]
+	to_chat(src, SPAN_WARNING(first_problem || "There is no open edge next to you to climb down."))
+	return FALSE

@@ -24,27 +24,41 @@ IDENTITIES = (
     "code/_helpers/mobs.dm", "code/game/turfs/floor_attackby.dm")
 
 
+SELECTED_MAP = re.compile(r'^// BEGIN_SELECTED_MAP\n.*?^// END_SELECTED_MAP$', re.M | re.S)
+MAP_INCLUDE = re.compile(r'^#include "[^"\n]+\.dmm"[^\S\n]*$', re.M)
+
+
+def selected_map(original):
+    """The one block that picks the production map; no map is included elsewhere."""
+    blocks = list(SELECTED_MAP.finditer(original))
+    if (original.count("BEGIN_SELECTED_MAP") != 1 or original.count("END_SELECTED_MAP") != 1 or len(blocks) != 1
+            or not MAP_INCLUDE.search(blocks[0][0]) or len(MAP_INCLUDE.findall(blocks[0][0])) != len(MAP_INCLUDE.findall(original))):
+        raise ValueError("exactly one production map selection required")
+    # Only map includes and their conditions may be swapped out for the fixture.
+    if not all(re.fullmatch(r'// (?:BEGIN|END)_SELECTED_MAP|#ifdef \w+|#else|#endif|#include "[^"\n]+\.dmm"\s*', line)
+               for line in blocks[0][0].splitlines()):
+        raise ValueError("production map selection holds more than maps")
+    return blocks[0]
+
+
 def normal_dme(original):
     if "CIV13_GAMEPLAY_BRIDGE" in original or MODULE in original or BASE in original:
         raise ValueError("production bridge/profile activation drift")
-    matches = list(re.finditer(r'^#include "([^"\n]+\.dmm)"[^\S\n]*$', original, re.M))
-    if len(matches) != 1:
-        raise ValueError("exactly one production map include required")
-    match = matches[0]
+    match = selected_map(original)
     result = PREFIX + original[:match.start()] + '#include "' + MAP + '"' + original[match.end():] + SUFFIX
     verify_dme(original, result)
     return result
 
 
 def verify_dme(original, generated):
-    maps = re.findall(r'^#include "([^"\n]+\.dmm)"[^\S\n]*$', original, re.M)
-    if len(maps) != 1 or not generated.startswith(PREFIX) or not generated.endswith(SUFFIX):
+    production_map = selected_map(original)[0]
+    if not generated.startswith(PREFIX) or not generated.endswith(SUFFIX):
         raise ValueError("normal startup DME boundary changed")
     restored = generated[len(PREFIX):-len(SUFFIX)]
     anchor = '#include "' + MAP + '"'
     if restored.count(anchor) != 1:
         raise ValueError("fixture map binding changed")
-    restored = restored.replace(anchor, '#include "' + maps[0] + '"', 1)
+    restored = restored.replace(anchor, production_map, 1)
     if restored != original:
         raise ValueError("production include/function projection changed")
 

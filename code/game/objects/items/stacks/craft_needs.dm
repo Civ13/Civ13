@@ -95,6 +95,11 @@ var/global/list/craft_need_input_names = list(
 	var/list/found = list()
 	if (QDELETED(H))
 		return found
+	var/datum/craft_reach/kept = craft_reach_for(H)
+	if (kept)
+		if (kept.candidates)
+			return kept.candidates
+		kept.candidates = found
 	for (var/slot in (list(slot_l_hand, slot_r_hand) + slot_equipment_priority))
 		var/obj/item/I = H.get_equipped_item(slot)
 		if (istype(I) && craft_need_reachable(H, I))
@@ -228,6 +233,7 @@ var/global/list/craft_need_input_names = list(
 /// Consumes the supplies required by R's needs from H.
 /// paid_parts, when given, gets machine_part_record() of each machine part used (machine_record_built_parts).
 /proc/craft_needs_pay(mob/living/human/H, datum/stack_recipe/R, quantity = 1, obj/item/stack/paying = null, list/paid_materials = null, list/paid_parts = null)
+	craft_reach_end() // pay from what is there now
 	for (var/list/line in craft_need_lines(H, R, quantity, paying))
 		if (line["kind"] == "water")
 			var/obj/item/weapon/reagent_containers/C = line["item"]
@@ -295,6 +301,16 @@ var/global/list/crafting_handle_title_exclusions = list("wood spear", "mold", "s
 /proc/crafting_handle_on(mob/living/human/H)
 	if (QDELETED(H))
 		return null
+	var/datum/craft_reach/kept = craft_reach_for(H)
+	if (kept)
+		if (!kept.handle_known)
+			kept.handle = crafting_handle_find(H)
+			kept.handle_known = TRUE
+		return kept.handle
+	return crafting_handle_find(H)
+
+/// Looks for the handle crafting_handle_on() returns: equipped first, then in storage within reach.
+/proc/crafting_handle_find(mob/living/human/H)
 	for (var/slot in (list(slot_l_hand, slot_r_hand) + slot_equipment_priority))
 		var/obj/item/weapon/material/handle/handle = H.get_equipped_item(slot)
 		if (istype(handle) && crafting_handle_usable(H, handle))

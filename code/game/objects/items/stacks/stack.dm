@@ -308,6 +308,8 @@
 	t1 += "<div class='craft-toolbar'><label for='craft-search'>Find a recipe across categories</label><br><input id='craft-search' type='text' maxlength='64' placeholder='Search recipes...'><button id='craft-clear' type='button'>Clear</button><br><label for='craft-category'>Browse: </label><select id='craft-category'>[categories]</select><span id='craft-count'></span><br><label><input id='craft-makeable' type='checkbox' data-pref='byond://?src=\ref[held_crafting_filter];makeable_only='[user.craft_makeable_only() ? " checked" : ""]> Only what I can make</label></div>"
 	t1 += "<noscript>Search and batch controls require JavaScript. Single-item crafting links and recipe details are listed below.</noscript>"
 	var/row_number = 0
+	if (ishuman(user))
+		craft_reach_begin(user)
 	for (var/list/row in rows)
 		row_number++
 		var/datum/stack_recipe/R = row["recipe"]
@@ -355,6 +357,7 @@
 			// Visible without scripts; the client collapses it only after binding.
 			t1 += "<button type='button' data-craft-details='craft-details-[row_number]' aria-expanded='true'>Tool details</button><div class='craft-details' id='craft-details-[row_number]'>[html_encode(details)]</div>"
 		t1 += "</div>"
+	craft_reach_end()
 	t1 += "<p id='craft-empty' style='display:none'>No matching recipes. Try another name, clear the search or untick Only what I can make.</p><script src='stack_crafting.js'></script></body></html>"
 	user << browse_rsc('code/js/stack_crafting.js', "stack_crafting.js")
 	user << browse(t1, "window=stack")

@@ -88,6 +88,9 @@ var/datum/fixture_config/config = new
     return 0
 /mob/living/human/proc/Weaken(amount)
     return
+// No civil defence filters run here (civil_defence.dm), so no air is clean.
+/proc/civil_defence_air_clean(atom/A)
+    return FALSE
 /proc/get_turf(atom/A)
     while (A && !isturf(A))
         A = A.loc

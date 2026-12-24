@@ -37,7 +37,7 @@
 		key_travel_pending = FALSE
 		if (engine) SET_LAZY_ON(engine, key_axis, src)
 	proc/key_access(mob/living/human/H)
-		if (!keyed_vehicle_id) return TRUE
+		if (!keyed_vehicle_id) return ignition_access(H)
 		if (key_service_busy || !vehicle_key_binding_valid(keyed_vehicle_id, key_generation) || !vehicle_key_service.ready_vehicle(src)) return FALSE
 		if (!H || H.stat != CONSCIOUS) return FALSE
 		for (var/obj/item/vehicle_key/K in H.contents)

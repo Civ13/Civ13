@@ -364,9 +364,13 @@
 	var/mob/living/human/T = late_return.body
 	T.civilization = "fixture"
 	observe_bed_queue(late_return)
-	sleep(36 SECONDS)
+	sleep(2)
+	// As their timers do when the five minutes are up.
+	for (var/datum/agent_character/disconnect/ended in list(province, late_return))
+		ended.expires_at = world.time
+		agent_control.expire_disconnect_protection(ended.account, ended)
 	expired = observe_call("observe", province, list())
-	observe_check(istext(expired) && findtext(expired, "forbidden") && !R.inducedSSD && agent_control.disconnect_bed_settling?[province.account] == L, "a held province never extends the 30-second model lease")
+	observe_check(istext(expired) && findtext(expired, "forbidden") && !R.inducedSSD && agent_control.disconnect_bed_settling?[province.account] == L, "a held province never extends a model lease that has run out")
 	agent_control.player_reconnected(late_return.account)
 	observe_check(!T.inducedSSD && !agent_control.disconnect_bed_settling?[late_return.account], "reconnect revokes settling even after its action lease expires")
 

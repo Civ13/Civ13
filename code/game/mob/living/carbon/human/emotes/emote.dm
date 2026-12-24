@@ -26,6 +26,8 @@ var/list/vocal_emotes = list(
 	else if (vocal_emotes.Find(act) && world.time < next_emote["vocal"])
 		return
 
+	if (survivor && (act == "cough" || act == "sneeze" || act == "scream"))
+		outbreak_noise(src, act == "scream" ? 12 : 6)
 	// putting this here stops spam screaming
 	if (vocal_emotes.Find(act))
 		next_emote["vocal"] = world.time + 30

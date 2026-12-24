@@ -38,10 +38,14 @@ def named(body, name, trace):
         assert '\t\tif(score >' in body or '\t\tif(score >=' in body
         body = body.replace('\t\tif(score >', '\t\tprobe_scores["[T.x],[T.y],[T.z]"] = score\n\t\tif(score >')
     return body
-# Both bodies share the current cover and LOS helpers. The fixture is flat
-# ground, so the hill check those helpers make never blocks (los_terrain.dm).
+# Both bodies share the current cover, LOS and reach helpers. The fixture is flat
+# ground, so the hill check those helpers make never blocks (los_terrain.dm) and
+# the core's storey lookups give the plain tile (core/core/datums/places.dm).
 helpers = current[:current.index('// Finds the best nearby cover')]
 helpers = '/proc/los_terrain_ray_blocked(atom/viewer, atom/target)\n\treturn FALSE\n' + helpers
+helpers = ('/proc/storey_contents(turf/T, atom/who)\n\treturn T\n'
+           '/proc/storey_out_of_reach(atom/A, atom/B)\n\treturn FALSE\n') + helpers
+helpers += re.search(r'^/proc/within_reach\([^\n]*\n(?:\t[^\n]*\n)+', (repo / 'code/_helpers/game.dm').read_text(), re.M).group()
 unsorted = (repo / 'code/_helpers/unsorted.dm').read_text()
 line = re.search(r'^/proc/getline2\([\s\S]*?(?=^#define LOCATE_COORDS)', unsorted, re.M).group()
 macros = (repo / 'code/_macros.dm').read_text()

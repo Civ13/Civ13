@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Preview the drawn lift ride as a GIF.
 
-Plays the motion of storey_lifts.dm (storey_glide_start / storey_glide_settle)
-with the numbers read from its #defines, the same easings, and the game's own sprites, sampled at display
+Plays the motion of storey_lifts.dm on the flat map with the numbers read from its and lift_rides.dm's #defines, the
+same course (lift_ride_share()), and the game's own sprites, sampled at display
 scale. It is a preview for art review, not a Dream Seeker capture: storeys are
 shown the way the code describes them (one tile, the other storey hidden).
 
@@ -12,7 +12,6 @@ Writes lift_ride.gif and lift_ride_sheet.png. The drop ladder's slide is drawn
 frames: tests/sprites/create_fire_escape.py --motion OUT_DIR previews it. Pillow only; nothing is random, so a rerun writes the
 same pictures.
 """
-import math
 import re
 import sys
 from pathlib import Path
@@ -21,6 +20,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 LIFTS = (ROOT / 'code/modules/multiz/storey_lifts.dm').read_text()
+RIDES = (ROOT / 'code/modules/multiz/lift_rides.dm').read_text()
 
 TILE = 32
 SCALE = 4
@@ -31,20 +31,24 @@ BACK = (24, 24, 28)
 
 
 def define(source, name):
-    return float(re.search(r'^#define %s ([\d.]+)$' % name, source, re.M).group(1))
+    return float(re.search(r'^#define %s ([\d.]+)(?: *//.*)?$' % name, source, re.M).group(1))
 
 
 DRIFT = define(LIFTS, 'STOREY_LIFT_DRIFT')
 ARRIVE = define(LIFTS, 'STOREY_LIFT_ARRIVE')
-SETTLE = define(LIFTS, 'STOREY_LIFT_SETTLE')
+LAST = define(RIDES, 'LIFT_RIDE_LAST')
+EASE = define(RIDES, 'LIFT_RIDE_EASE')
 
 
-def sine_in(u):
-    return 1 - math.cos(u * math.pi / 2)
-
-
-def sine_out(u):
-    return math.sin(u * math.pi / 2)
+def share(gone, time):
+    """How much of its way the car has behind it: lift_ride_share()."""
+    ease = min(EASE, time / 3)
+    pace = 1 / (time - ease)
+    if gone < ease:
+        return pace * gone * gone / (2 * ease)
+    if gone > time - ease:
+        return 1 - pace * (time - gone) ** 2 / (2 * ease)
+    return pace * (gone - ease / 2)
 
 
 def state(sheet_path, name, direction=0):
@@ -159,16 +163,17 @@ def layout(panels, labels, t, note):
 LIFT_IDLE = 5.0
 LIFT_WIND = 20.0  # travel_time of the ride shown: 2 s
 LIFT_HOLD = 15.0
+LIFT_TAIL = min(LIFT_WIND / 2, LAST)  # of it, once the car is at the new storey
 
 
 def lift_offset(t):
     """Returns (storey, pixel_z) of the car at t ds: storey 0 while wound, 1 once arrived."""
-    if t < LIFT_IDLE:
-        return 0, 0.0
-    if t < LIFT_IDLE + LIFT_WIND:
-        return 0, DRIFT * sine_in((t - LIFT_IDLE) / LIFT_WIND)
-    u = min(1.0, (t - LIFT_IDLE - LIFT_WIND) / SETTLE)
-    return 1, -ARRIVE * (1 - sine_out(u))
+    gone = min(LIFT_WIND, max(0.0, t - LIFT_IDLE))
+    split = LIFT_WIND - LIFT_TAIL
+    at_split = share(split, LIFT_WIND)
+    if gone < split:
+        return 0, DRIFT * share(gone, LIFT_WIND) / at_split
+    return 1, -ARRIVE * (1 - (share(gone, LIFT_WIND) - at_split) / (1 - at_split))
 
 
 def lift_ride(out):
@@ -181,7 +186,7 @@ def lift_ride(out):
     man = big(rider())
     labels = ('Onlooker, ground floor (camera still)', 'Onlooker, upper floor (camera still)', 'Rider (camera follows the car)')
     frames = []
-    total = LIFT_IDLE + LIFT_WIND + SETTLE + LIFT_HOLD
+    total = LIFT_IDLE + LIFT_WIND + LIFT_HOLD
     t = 0.0
     while t < total - 1e-6:
         storey, z = lift_offset(t)
@@ -196,18 +201,18 @@ def lift_ride(out):
         if t < LIFT_IDLE:
             note = 'waiting'
         elif storey == 0:
-            note = f'wound up: {DRIFT:g} px drift over the {LIFT_WIND / 10:g} s ride, sine ease-in'
-        elif t < LIFT_IDLE + LIFT_WIND + SETTLE:
-            note = f'arrives {ARRIVE:g} px short and settles in {SETTLE / 10:g} s, sine ease-out'
+            note = f'wound up: {DRIFT:g} px drift until {LIFT_TAIL / 10:g} s before the end of the {LIFT_WIND / 10:g} s ride'
+        elif t < LIFT_IDLE + LIFT_WIND:
+            note = f'arrives {ARRIVE:g} px short and settles in {LIFT_TAIL / 10:g} s'
         else:
             note = 'at the upper floor'
         frames.append(layout(panels, labels, t, note))
         t += FRAME_DS
     save(frames, out / 'lift_ride.gif')
     at = lambda ds: int(round(ds / FRAME_DS))
-    arrive = LIFT_IDLE + LIFT_WIND
+    arrive = LIFT_IDLE + LIFT_WIND - LIFT_TAIL
     sheet_of(frames,
-        [0, at(LIFT_IDLE + LIFT_WIND / 2), at(arrive) - 1, at(arrive), at(arrive + SETTLE / 2), at(arrive + SETTLE)],
+        [0, at((LIFT_IDLE + arrive) / 2), at(arrive) - 1, at(arrive), at(arrive + LIFT_TAIL / 2), at(arrive + LIFT_TAIL)],
         ['before the ride', 'half way through the wind', 'last frame before arrival', 'first frame at the new storey', 'half way through the settle', 'settled'],
         out / 'lift_ride_sheet.png')
     return total

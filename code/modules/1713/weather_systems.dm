@@ -303,6 +303,8 @@ var/global/weather_storm_count = 0
 	// Regions that share their storms draw them from the shared seed instead (weather_shared.dm).
 	if (weather_shared_storms_on())
 		return
+	if (outbreak_storm(result == WEATHER_EXTREME)) // outbreak/storms.dm
+		return
 	// The storm forms on a low's front (weather_fronts.dm).
 	weather_front_storm(result == WEATHER_EXTREME)
 

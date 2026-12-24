@@ -12,6 +12,8 @@ LOGIN = (ROOT / "code/game/mob/living/login.dm").read_text(encoding="utf-8")
 PLAN = (AGENT / "agent_discord_plan.dm").read_text(encoding="utf-8")
 PLAY = (AGENT / "agent_discord_play.dm").read_text(encoding="utf-8")
 ENTRY = (AGENT / "agent_discord_entry.dm").read_text(encoding="utf-8")
+TILT = (AGENT / "agent_discord_tilt.dm").read_text(encoding="utf-8")
+LIMBS = (AGENT / "agent_discord_limbs.dm").read_text(encoding="utf-8")
 LINK = (AGENT / "agent_discord_link.dm").read_text(encoding="utf-8")
 LOBBY = (AGENT / "agent_discord_lobby.dm").read_text(encoding="utf-8")
 ADOPTION = (ROOT / "code/modules/accounts/discord_adoption.dm").read_text(encoding="utf-8")
@@ -21,7 +23,7 @@ CONTROL = (AGENT / "agent_control.dm").read_text(encoding="utf-8")
 class DiscordWatchSource(unittest.TestCase):
     def test_included_once_and_defines_are_local(self):
         dme = (ROOT / "civ13.dme").read_text(encoding="utf-8")
-        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_link", LINK), ("agent_discord_lobby", LOBBY)):
+        for file, source in (("agent_discord_watch", WATCH), ("agent_discord_play", PLAY), ("agent_discord_plan", PLAN), ("agent_discord_entry", ENTRY), ("agent_discord_limbs", LIMBS), ("agent_discord_tilt", TILT), ("agent_discord_link", LINK), ("agent_discord_lobby", LOBBY)):
             self.assertEqual(dme.count(f'#include "code\\modules\\agent_control\\{file}.dm"'), 1)
             for name in re.findall(r"(?m)^#define (\w+)", source):
                 self.assertIn(f"#undef {name}", source)
@@ -100,6 +102,48 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertGreater(int(re.search(r"#define AGENT_CONTROL_SWIFT_BYTES (\d+)", CONTROL).group(1)), 4096)
         rates = [int(re.search(r"#define %s (\d+)" % name, source).group(1)) for name, source in (("DISCORD_WATCH_RATE", WATCH), ("AGENT_CONTROL_RATE_PLAY", CONTROL))]
         self.assertLess(*rates)
+
+    def test_the_light_follows_the_time_of_day(self):
+        view = (AGENT / "agent_view.dm").read_text(encoding="utf-8")
+        self.assertIn("for (var/obj/screen/plane_master/light_mask/P in .)\n\t\tP.backdrop(M)", view.split("/proc/agent_view_masters_for(", 1)[1].split("\n/", 1)[0])
+        self.assertIn("in agent_view_masters_for(M)", view)
+        self.assertIn("in agent_view_masters_for(H)", WATCH)
+        self.assertIn('out["light"] = 1', WATCH)
+
+    def test_the_page_stands_up_what_the_game_does(self):
+        # The page knows the shapes by their numbers (code/__defines/free_view.dm).
+        page = (ROOT / "tools/discord_activity/public/tilt.js").read_text(encoding="utf-8")
+        shapes = dict(re.findall(r"#define TILT_SHAPE_(\w+) (\d+)", (ROOT / "code/__defines/free_view.dm").read_text(encoding="utf-8")))
+        stands = set(re.search(r"STANDS = new Set\(\[([\d, ]+)\]\)", page).group(1).split(", "))
+        self.assertEqual(stands, {shapes[name] for name in ("BOX", "FACE", "SOFA", "CHAIR", "STOOL", "DOOR")} | {re.search(r"DISCORD_TILT_STANDS (\d+)", TILT).group(1)})
+        self.assertIn("TABLE = %s," % shapes["TABLE"], page)
+
+    def test_what_a_page_stopped_reading_is_let_go(self):
+        # The things of the last frame are held by reference, which would keep a deleted one from going.
+        sweep = WATCH.split("/proc/discord_watch_sweep()", 1)[1].split("\n/", 1)[0]
+        for name in re.findall(r"var/tmp/list/(near\w*)", WATCH):
+            self.assertIn("W.%s = null" % name, sweep)
+        self.assertIn("addtimer(CALLBACK(src, PROC_REF(discord_watch_sweep))", sweep)
+        self.assertEqual(WATCH.count("discord_sweeping = TRUE"), 1)
+
+    def test_limbs_are_noted_only_while_a_page_is_read(self):
+        note = LIMBS.split("/proc/page_note()", 1)[1].split("\n/", 1)[0]
+        self.assertLess(note.index("world.time >= agent_control.discord_watched_until"), note.index("LAZYINITLIST(page_moves)"))
+        act = WATCH.split("act_discord_watch(datum/agent_identity/A, list/req)\n", 1)[1]
+        self.assertIn("discord_watched()", act)
+        # A rig that goes must not be held by a watch, and a page's own viewer counts as someone who sees.
+        self.assertRegex(WATCH, r"limb_news\(rigs\)\n\trigs = null")
+        motion = (ROOT / "code/game/mob/living/carbon/human/body_motion.dm").read_text(encoding="utf-8")
+        self.assertEqual(motion.count("discord_watcher_near(here)"), 2)
+
+    def test_a_walk_is_drawn_once_without_the_dream_seeker_slide(self):
+        # The page moves a body between its tiles; the server's pixel_w/pixel_z step
+        # slide (made for Dream Seeker spectators) would shift it a tile ahead too.
+        view = (AGENT / "agent_view.dm").read_text(encoding="utf-8")
+        self.assertIn("human_tile_slide_pending_time > 0", WATCH)
+        self.assertIn("dump.app_index(A, key, TRUE)", WATCH)
+        self.assertIn("slide_free_apps", view)
+        self.assertIn('"pixel_w" = no_step_slide ? 0 : M.pixel_w', view)
 
     def test_the_roof_mask_never_whitens_the_view(self):
         masters = (AGENT / "agent_view.dm").read_text(encoding="utf-8").split("/proc/agent_view_masters()", 1)[1].split("\n/", 1)[0]

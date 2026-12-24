@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hotel Delphine</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js" data-application="APPLICATION_ID"></script>
+</head>
+<body>
+<canvas id="view" aria-label="The room. Tap the floor to walk, a seat to sit down, or a person for their card."></canvas>
+<div id="names" aria-hidden="true"></div>
+<div id="bubbles" aria-live="polite"></div>
+
+<form id="entry">
+  <p class="over">Welcome to</p>
+  <h1>Hotel Delphine</h1>
+  <label for="name">What should we call you?</label>
+  <input id="name" maxlength="20" autocomplete="off" spellcheck="false" required minlength="2">
+  <p id="entry-said" class="said" role="alert"></p>
+  <button class="main">Check in</button>
+  <a href="../">Back to Civ13</a>
+</form>
+
+<header id="top" hidden><strong id="room-name"></strong><span id="room-count"></span></header>
+<p id="toast" role="status"></p>
+
+<section id="card" class="card" hidden aria-label="About this guest">
+  <h2 id="card-name"></h2>
+  <p id="card-doing"></p>
+  <div class="row"><button id="card-wave">Wave</button><button id="card-mute" class="plain"></button></div>
+  <button class="shut" data-shut aria-label="Close">&times;</button>
+</section>
+
+<section id="panel" hidden aria-labelledby="panel-title">
+  <h2 id="panel-title"></h2>
+  <button class="shut" data-shut aria-label="Close">&times;</button>
+  <div id="panel-rooms" hidden><div id="rooms"></div><a href="../">Back to Civ13</a></div>
+  <div id="panel-moves" hidden>
+    <div class="row tabs"><button data-moves="dances" aria-pressed="true">Dances</button><button data-moves="gestures" aria-pressed="false">Gestures</button></div>
+    <div id="dances" class="chips"></div>
+    <div id="gestures" class="chips" hidden></div>
+  </div>
+  <ol id="panel-history" hidden></ol>
+</section>
+
+<section id="arrange" class="card" hidden aria-label="Arrange the room">
+  <p id="arrange-said"></p>
+  <div class="row"><button id="arrange-turn" disabled>Turn <kbd>T</kbd></button><button id="arrange-done" class="plain">Done</button></div>
+</section>
+
+<footer id="bar" hidden>
+  <form id="chat">
+    <input id="line" maxlength="120" autocomplete="off" placeholder="Say something (Enter)" aria-label="Say something">
+    <button id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M4 12h14M12 5l7 7-7 7"/></svg></button>
+  </form>
+  <nav>
+    <button data-panel="history"><svg viewBox="0 0 24 24"><path d="M5 5h14v10H10l-5 4z"/></svg><span>Chat</span><kbd>H</kbd></button>
+    <button data-panel="moves"><svg viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="2"/><path d="M5 7l6 2 5-1 3-4M11 9l1 6 5 2v4M12 15l-5 6"/></svg><span>Dance</span><kbd>G</kbd></button>
+    <button data-panel="rooms"><svg viewBox="0 0 24 24"><path d="M6 21V4h12v17M3 21h18M14.5 12v1"/></svg><span>Rooms</span><kbd>R</kbd></button>
+    <button id="arrange-open" hidden><svg viewBox="0 0 24 24"><path d="M5 11V8a3 3 0 013-3h8a3 3 0 013 3v3M3 11h3v4h12v-4h3v8H3zM6 19v2M18 19v2"/></svg><span>Arrange</span><kbd>E</kbd></button>
+  </nav>
+</footer>
+</body>
+</html>

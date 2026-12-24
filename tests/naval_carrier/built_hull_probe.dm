@@ -224,12 +224,29 @@ var/naval_runtime_error = FALSE
 	for (var/turf/T in B.cells())
 		total += hull_planks(T)
 	naval_check(total == 11, "every tile of the hull has its one plank ([total])")
+	// Along her edge, a gunwale: it has a picture of its own for each way it faces.
+	var/obj/structure/railing/built/gunwale/rail = new(locate(35, 12, 2))
+	rail.dir = EAST
 	turn_swing_last = null
+	turn_swing_starts = list()
 	naval_check(B.turn_to(SOUTH) && B.dir == SOUTH && gun.dir == EAST && tiller.x == 35, "she goes about half a circle in one move")
 	// The turn is drawn as one swing round the tiller (craft/turn_swing.dm).
 	var/list/swing = turn_swing_last
 	naval_check(swing && swing[1] == 35 && swing[2] == 10 && abs(swing[3]) == 180, "her half circle is drawn swinging round the tiller ([swing ? "[swing[1]],[swing[2]] by [swing[3]]" : "no swing"])")
-	naval_check(swing && swing[4] >= 11 && swing[5] >= 11, "every plank swings round with her, drawn turning as it goes ([swing ? "[swing[4]] swung, [swing[5]] turning" : "none"])")
+	var/list/starts = turn_swing_starts
+	turn_swing_starts = null
+	// A plank has one picture for every facing, so it is carried round the arc from the tile it left with that picture lying as it did:
+	// turned back to her old heading it would flip over as the swing began (turn_swing_was_dir()).
+	var/planks_carried = 0
+	for (var/turf/deck in B.cells())
+		for (var/obj/covers/plank in deck)
+			var/list/start = starts[plank]
+			if (start && abs(start[1] - (70 - plank.x) * world.icon_size) <= 1 && abs(start[2] - (20 - plank.y) * world.icon_size) <= 1 && !start[3])
+				planks_carried++
+	naval_check(swing && swing[4] >= 11 && planks_carried == 11, "every plank swings round with her from where it lay, its one picture not flipped over ([planks_carried] of 11, [swing ? swing[4] : 0] swung)")
+	var/list/rail_start = starts[rail]
+	naval_check(swing && swing[5] == 1 && rail.dir == WEST && rail_start && abs(rail_start[3]) == 180, "a gunwale, with a picture for each facing, is drawn turning as it goes ([swing ? swing[5] : 0] turning, from [rail_start ? rail_start[3] : "nothing"], facing [rail.dir])")
+	qdel(rail)
 	var/rests_square = 0
 	for (var/turf/deck in B.cells())
 		for (var/obj/covers/plank in deck)

@@ -1,0 +1,250 @@
+// What the walls and roofs of a tilted screen are built of (tilt.dm).
+//
+// A raised wall is one face in the wall's colour. The picture of its material lies over it and is multiplied with it, so the
+// light on the face stays as it is. The pictures (icons/effects/tilt_walls.dmi, tests/sprites/create_wall_sides.py) are one storey
+// high; of a lower face only the part that is left shows. There is one look a material and height, so a face that hasn't changed
+// is not sent again (raised_keep()).
+
+#define WALL_PICTURE 64 // pixels a picture is high
+
+/// Returns the picture of what this is built of, as a state of tilt_walls.dmi, or null for one plain colour.
+/atom/proc/tilt_texture()
+	return null
+
+/turf/wall/tilt_texture()
+	return "render"
+
+/turf/wall/brick/tilt_texture()
+	return "brick"
+
+/turf/wall/concrete_blocks/tilt_texture()
+	return "blocks"
+
+/turf/wall/old_stone/tilt_texture()
+	return "stone"
+
+/turf/wall/stone/tilt_texture()
+	return "stone"
+
+/turf/wall/stone/marble/tilt_texture()
+	return "tiles"
+
+/turf/wall/stone/stonebrick/tilt_texture()
+	return "stone"
+
+/turf/wall/sandstone/tilt_texture()
+	return "stone"
+
+/turf/wall/fortress/tilt_texture()
+	return "stone"
+
+/turf/wall/wood/tilt_texture()
+	return "planks"
+
+/turf/wall/abashiri/tilt_texture()
+	return "siding"
+
+/turf/wall/tiles/tilt_texture()
+	return "tiles"
+
+/turf/wall/backrooms/tilt_texture()
+	return null
+
+/turf/wall/rockwall/tilt_texture()
+	return null
+
+/turf/wall/void/tilt_texture()
+	return null
+
+/turf/wall/indestructable/tilt_texture()
+	return null
+
+/turf/wall/habitat_shell/tilt_texture()
+	return "plates"
+
+/turf/wall/sub_bulkhead/tilt_texture()
+	return "plates"
+
+/turf/wall/sub_hull/tilt_texture()
+	return "plates"
+
+/obj/covers/brick_wall/tilt_texture()
+	return "brick"
+
+/obj/covers/stone_wall/tilt_texture()
+	return "stone"
+
+/obj/covers/sandstone_wall/tilt_texture()
+	return "stone"
+
+/obj/covers/sandstone_smooth_wall/tilt_texture()
+	return "render"
+
+/obj/covers/marble_wall/tilt_texture()
+	return "tiles"
+
+/obj/covers/tiled_wall/tilt_texture()
+	return "tiles"
+
+/obj/covers/dirt_wall/blocks/tilt_texture()
+	return "blocks"
+
+/obj/covers/snow_wall/blocks/tilt_texture()
+	return "blocks"
+
+/obj/covers/sovietwall/tilt_texture()
+	return "blocks"
+
+/obj/covers/cement_wall/tilt_texture()
+	return "render"
+
+/obj/covers/adobe_wall/tilt_texture()
+	return "render"
+
+/obj/covers/clay_wall/tilt_texture()
+	return "render"
+
+/obj/covers/cob_wall/tilt_texture()
+	return "render"
+
+/obj/covers/wood_wall/tilt_texture()
+	return "planks"
+
+/obj/covers/wood_wall/log/tilt_texture()
+	return "logs"
+
+/obj/covers/wood_wall/log_build/tilt_texture()
+	return "logs"
+
+/obj/covers/wood_wall/bamboo/tilt_texture()
+	return "upright"
+
+/obj/covers/wood_wall/shoji/tilt_texture()
+	return null
+
+/obj/covers/wood_wall/particle_board/tilt_texture()
+	return "render"
+
+/obj/roof/wood/tilt_texture()
+	return "shingles"
+
+/obj/roof/clay/tilt_texture()
+	return "shingles"
+
+// A wall on an upper storey only knows its icon, which is the plain wood or stone one.
+/obj/structure/loft/wall/built/tilt_texture()
+	return "planks"
+
+/obj/structure/loft/wall/built/stone/tilt_texture()
+	return "stone"
+
+/// Returns list(material, colour, material inside, colour inside, colour of the roof) for the building on tile x, y, or null to go by its walls.
+/datum/ground_source/proc/wall_style(x, y)
+	return null
+
+/// Returns what the walls and roof on T look like when the ground they came with says so (wall_style()), or null.
+/proc/tilt_wall_style(turf/T, atom/wall)
+	return streamed_ground?.source && istype(wall, /turf/wall) ? streamed_ground.source.wall_style(T.x, T.y) : null
+
+var/global/list/tilt_wall_cuts = null // lazy: state and rows = that part of the picture
+
+/// Returns rows first to last of a picture of tilt_walls.dmi, counted from the ground.
+/proc/tilt_wall_cut(state, first, last)
+	LAZYINITLIST(tilt_wall_cuts)
+	var/key = "[state][first]-[last]"
+	. = tilt_wall_cuts[key]
+	if (.)
+		return
+	var/icon/I = icon('icons/effects/tilt_walls.dmi', state)
+	I.Crop(1, first, 32, last)
+	tilt_wall_cuts[key] = I
+	return I
+
+/// Lays a material on a raised face from up to up + tall, or on something flat when tall is 0.
+/proc/tilt_wall_cover(image/I, state, up, tall)
+	var/first = 1
+	var/last = 32
+	if (tall)
+		first = clamp(round(up) % WALL_PICTURE + 1, 1, WALL_PICTURE)
+		last = clamp(first + round(tall) - 1, first, WALL_PICTURE)
+	var/mutable_appearance/M = new
+	M.icon = tilt_wall_cut(state, first, last)
+	M.appearance_flags = RESET_COLOR
+	M.blend_mode = BLEND_MULTIPLY // on the light, which is the piece itself
+	M.plane = FLOAT_PLANE
+	M.layer = FLOAT_LAYER
+	var/rows = last - first + 1
+	if (rows != 32)
+		var/matrix/fit = matrix()
+		fit.Scale(1, 32 / rows)
+		fit.Translate(0, 16 - rows / 2)
+		M.transform = fit
+	tilt_cover(I, M)
+
+// The face of a covered piece is the first of its overlays, and the piece itself has neither picture nor colour. So the light on
+// it is not part of every step that the piece moves in (run_shown()), and is no part of what the client does to it while it moves:
+// a colour that changes on the way would only be seen at the end of it.
+
+/image/free_view_picture
+	var/faced = FALSE // whether its face is the first of its overlays
+
+/// Lays M, which is multiplied with it, on the face of raised piece I.
+/proc/tilt_cover(image/free_view_picture/I, mutable_appearance/M)
+	if (!I.faced)
+		var/face = tilt_face(I.color)
+		I.faced = TRUE
+		I.icon = null
+		I.icon_state = ""
+		I.color = null
+		I.overlays += face
+	I.overlays += M
+
+/// Returns the face of a covered piece in a colour.
+/proc/tilt_face(colour)
+	var/mutable_appearance/M = new
+	M.icon = 'icons/effects/tilt_ground.dmi'
+	M.icon_state = "light"
+	M.color = colour
+	M.appearance_flags = RESET_COLOR
+	M.plane = FLOAT_PLANE
+	M.layer = FLOAT_LAYER
+	return M
+
+/// Returns what lies on the face of piece I.
+/proc/tilt_laid(image/free_view_picture/I)
+	var/list/laid = I.overlays.Copy()
+	if (istype(I) && I.faced)
+		laid.Cut(1, 2)
+	return laid
+
+/// Returns the colour of the face of piece I.
+/proc/tilt_shade_of(image/free_view_picture/I)
+	if (!istype(I) || !I.faced)
+		return I.color
+	var/mutable_appearance/M = I.overlays[1]
+	return M.color
+
+/// Gives the face of piece I a colour.
+/proc/tilt_shade(image/free_view_picture/I, colour)
+	if (istype(I) && I.faced)
+		I.overlays = list(tilt_face(colour)) + tilt_laid(I)
+	else
+		I.color = colour
+
+/// Returns the wall that windows in a row on storey s are in, for one between two others.
+/datum/free_view/proc/wall_along(turf/T, s)
+	. = reader.wall_beside(T, s)
+	if (.)
+		return
+	for (var/way in cardinal)
+		var/turf/N = T
+		for (var/n in 1 to 5)
+			N = get_step(N, way)
+			var/list/parts = N && site_parts(N)
+			if (!parts || !parts[2]["[s]"])
+				break
+			. = reader.wall_beside(N, s)
+			if (.)
+				return
+
+#undef WALL_PICTURE

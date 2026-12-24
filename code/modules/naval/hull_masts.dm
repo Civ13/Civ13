@@ -2,10 +2,13 @@
 // Going aloft: climbing a ship's mast, and the crow's nest (docs/ship-edges.md)
 // ------------------------------------------------------------
 // Grab intent with a free hand on a mast (or its Climb the Mast verb) climbs
-// it, the same way as climbing a tree (tree_climbing.dm): the climber is drawn
-// at the masthead, sees over walls and hills (los_up_tree), and Look into
+// it, the same way as climbing a tree (tree_climbing.dm): the climber sees over walls and hills (los_up_tree), and Look into
 // Distance reaches further. A movement key, grab-clicking the mast again or
 // Climb Down comes back down; a stun or the mast going away is a fall.
+//
+// A mast is drawn from above, so the climber is drawn over the middle of it
+// and turns with her deck (tree_climb_pose()). Coming down puts him back on
+// the part of her deck he climbed from, wherever she has sailed since.
 //
 // Someone aloft on her mast keeps a better lookout: her lookout sees
 // MAST_ALOFT_REACH tiles further through murk and dark, or MAST_NEST_REACH
@@ -31,14 +34,41 @@
 	var/crows_nest = FALSE
 	// Read by the shared climbing code (tree_climbing.dm), as for a tree.
 	var/tmp/mob/living/human/tree_climber = null
-	var/trunk_center_x = 0
-	var/tree_canopy_top = 0
 
 // A mast with her crow's nest already fitted (draught piece N).
 /obj/structure/vehicleparts/movement/sail/crows_nest
 	name = "wood mast with a crow's nest"
 	icon = 'icons/obj/vehicles/ship_mast_nest.dmi'
 	crows_nest = TRUE
+
+/// Returns the ship of frames this mast is stepped on, or null. A ship placed by a map keeps her masts without telling them.
+/obj/structure/vehicleparts/movement/sail/proc/frame_ship()
+	if (istype(axis, /obj/structure/vehicleparts/axis/ship))
+		return axis
+	if (isturf(loc))
+		for (var/obj/structure/vehicleparts/frame/F in loc)
+			var/obj/structure/vehicleparts/axis/ship/S = F.axis
+			if (istype(S) && (src in S.masts))
+				return S
+	return null
+
+/// Returns which way the deck under the mast faces: the mast of a ship of frames takes her facing only at her first turn.
+/obj/structure/vehicleparts/movement/sail/proc/deck_facing()
+	var/obj/structure/vehicleparts/axis/ship/S = frame_ship()
+	return S ? S.dir : dir
+
+/// Returns the frame or floor of this mast's vessel on T, which sails with her, or null.
+/obj/structure/vehicleparts/movement/sail/proc/deck_part(turf/T)
+	var/obj/structure/vehicleparts/axis/ship/S = frame_ship()
+	if (S)
+		for (var/obj/structure/vehicleparts/frame/F in T)
+			if (F.axis == S)
+				return F
+		return null
+	for (var/obj/covers/C in T) // any storey: whatever is there sails with her
+		if (!istype(C, /obj/covers/repairedfloor/rope/boarding))
+			return C
+	return null
 
 /// Returns the living mob up the mast or in its crow's nest, or null.
 /obj/structure/vehicleparts/movement/sail/proc/mast_aloft()
@@ -54,8 +84,10 @@
 // Null when H can climb mast M now, otherwise why not.
 /// Returns the reason this mob cannot climb mast M, or null when it can.
 /mob/living/human/proc/mast_climb_refusal(obj/structure/vehicleparts/movement/sail/M)
-	if (QDELETED(M) || !isturf(M.loc) || M.axis)
+	if (QDELETED(M) || !isturf(M.loc))
 		return "That mast can't be climbed."
+	if (istype(M, /obj/structure/vehicleparts/movement/sail/bowsprit))
+		return "\The [M] can't be climbed."
 	if (M.broken)
 		return "\The [M] is broken."
 	if (climbed_tree)
@@ -125,16 +157,21 @@
 	stop_pulling()
 	if (pulledby)
 		pulledby.stop_pulling()
+	var/obj/part = M.deck_part(loc)
 	tree_climb_from = loc
-	tree_climb_from_x = step_x
-	tree_climb_from_y = step_y
+	tree_climb_from_deck = part ? WEAKREF(part) : null
+	// Under way she carries everything aboard off its tile alike: his place is kept against the mast's.
+	tree_climb_from_x = step_x - M.step_x
+	tree_climb_from_y = step_y - M.step_y
+	tree_climb_from_facing = M.deck_facing()
 	if (loc != M.loc)
 		forceMove(M.loc)
-		step_x = 0
-		step_y = 0
 	if (loc != M.loc)
 		tree_climb_from = null
+		tree_climb_from_deck = null
 		return FALSE
+	step_x = M.step_x
+	step_y = M.step_y
 	climbed_tree = M
 	SET_WEAK_ON(M, tree_climber, src)
 	masts_aloft |= M
@@ -148,7 +185,7 @@
 // hand climbs it. TRUE when handled.
 /// Makes H climb the mast when grabbing it with an empty hand. Returns TRUE when handled.
 /obj/structure/vehicleparts/movement/sail/proc/mast_grab_climb(mob/living/human/H)
-	if (!istype(H) || H.a_intent != I_GRAB || H.get_active_hand() || !isturf(loc) || axis)
+	if (!istype(H) || H.a_intent != I_GRAB || H.get_active_hand() || !isturf(loc))
 		return FALSE
 	H.climb_mast(src)
 	return TRUE
@@ -167,7 +204,7 @@
 // TRUE when handled.
 /// Builds a crow's nest on the mast using wood I held by H. Returns TRUE when handled.
 /obj/structure/vehicleparts/movement/sail/proc/fit_crows_nest(obj/item/I, mob/living/human/H)
-	if (crows_nest || axis || !isturf(loc) || !istype(H) || !istype(I, /obj/item/stack/material/wood))
+	if (crows_nest || !isturf(loc) || !istype(H) || !istype(I, /obj/item/stack/material/wood))
 		return FALSE
 	var/obj/item/stack/material/wood/S = I
 	if (S.amount < MAST_NEST_WOOD)
@@ -177,7 +214,7 @@
 		to_chat(H, SPAN_WARNING("Someone is up \the [src]."))
 		return TRUE
 	H.visible_message(SPAN_NOTICE("[H] starts building a crow's nest on \the [src]."), SPAN_NOTICE("You start building a crow's nest at the masthead..."))
-	if (!hull_wait(H, MAST_NEST_TIME, src) || QDELETED(src) || QDELETED(S) || crows_nest || S.amount < MAST_NEST_WOOD)
+	if (!hull_wait(H, MAST_NEST_TIME, src) || QDELETED(src) || QDELETED(S) || !within_reach(H, src) || crows_nest || S.amount < MAST_NEST_WOOD)
 		return TRUE
 	S.use(MAST_NEST_WOOD)
 	crows_nest = TRUE
@@ -190,11 +227,11 @@
 // The nest holds up the roof over its own mast's tile (building_levels.dm):
 // a support that reaches no further than that tile.
 /obj/structure/vehicleparts/movement/sail/building_support_tier()
-	return crows_nest && !broken && !axis && isturf(loc) && !QDELETED(src) ? 2 : 0
+	return crows_nest && !broken && isturf(loc) && !QDELETED(src) && !frame_ship() ? 2 : 0
 
 /// Returns the crow's nest platform above the mast, or null.
 /obj/structure/vehicleparts/movement/sail/proc/nest_platform()
-	if (!crows_nest || axis || !isturf(loc))
+	if (!crows_nest || !isturf(loc) || frame_ship())
 		return null
 	var/uz = building_upper_z(z)
 	var/turf/U = uz ? locate(x, y, uz) : null
@@ -210,9 +247,9 @@
 /// Returns the crow's nest platform, building it above the mast if it is missing and there is room.
 /obj/structure/vehicleparts/movement/sail/proc/ensure_nest_platform()
 	. = nest_platform()
-	if (. || !crows_nest || axis || broken || !isturf(loc))
+	if (. || !crows_nest || broken || !isturf(loc) || frame_ship())
 		return
-	// A built hull carries no level above her deck (her decks above are
+	// A ship of frames, and a built hull, carry no level above her deck (her decks above are
 	// storeys), so a platform there would be left behind when she sails: her
 	// lookout keeps watch from the masthead instead (climb_view.dm).
 	var/datum/craft/C = craft_holding(loc)
@@ -302,7 +339,7 @@
 	var/mob/living/human/up = mast_aloft()
 	if (up)
 		to_chat(user, SPAN_NOTICE("[up] is up [crows_nest ? "in the crow's nest" : "at the masthead"]."))
-	if (!axis && isturf(loc))
+	if (isturf(loc))
 		to_chat(user, SPAN_NOTICE("Grab it with a free hand to climb it[crows_nest ? " to the crow's nest" : ""].[crows_nest ? "" : " [MAST_NEST_WOOD] wood used on it builds a crow's nest."]"))
 
 // How far Look into Distance reaches from the masthead.
@@ -314,6 +351,10 @@
 
 var/global/list/masts_aloft = list()
 
+/// Returns TRUE when mast M is one of this craft's.
+/datum/craft/proc/carries_mast(obj/structure/vehicleparts/movement/sail/M)
+	return craft_at(get_turf(M)) == src
+
 // How many tiles further her lookout sees with someone aloft: the best of
 // her manned masts.
 /// Returns the farthest lookout reach from the masts of this craft that someone is aloft on.
@@ -323,7 +364,7 @@ var/global/list/masts_aloft = list()
 		if (QDELETED(M) || !M.mast_aloft())
 			masts_aloft -= M
 			continue
-		if (craft_at(get_turf(M)) == src)
+		if (carries_mast(M))
 			. = max(., M.crows_nest ? MAST_NEST_REACH : MAST_ALOFT_REACH)
 
 #undef MAST_CLIMB_TIME

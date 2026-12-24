@@ -12,6 +12,9 @@ with the same states as create_car_bodies.py: icons/obj/vehicles/car_bodies/
                          windscreen, folded hood and spare wheel
     rover, _open         the surface rovers: wide glass, foil skirts, a solar
                          panel on the nose and a dish on the roof
+    lodge, _open         the long-range Lodge rover: a rounded cabin with a
+                         ladder and a rolled mat on the roof, an ochre band and
+                         a railed bed for its tanks
     traction, _open      the steam traction engine: smokebox, funnel, banded
                          boiler, flywheel, spoked wheels and a coal bunker
 
@@ -35,13 +38,14 @@ from create_car_bodies import (AMBER, CHROME, CLEAR, DIRS, E, FLAT, GLASS, GRILL
                                S, SEAM, SHEETS, T, TAIL, TRIM, W, Car, cell, save, smooth)
 
 # materials of their own, after the cars'
-CREAM, DECK, SEAT, SEATBACK, BLIND, WORD, BOARD, BOARD_GAP, CANVAS, TYRE, HUB, SOLAR, SOLAR_LINE, FOIL, WHITE, BRASS, SMOKE, STEEL, COAL, COAL_LIT, STEP_1, STEP_2, STEP_3, STEP_4 = range(20, 44)
+CREAM, DECK, SEAT, SEATBACK, BLIND, WORD, BOARD, BOARD_GAP, CANVAS, TYRE, HUB, SOLAR, SOLAR_LINE, FOIL, WHITE, BRASS, SMOKE, STEEL, COAL, COAL_LIT, STEP_1, STEP_2, STEP_3, STEP_4, OCHRE, TEAL = range(20, 46)
 FLAT.update({
     CREAM: (222, 208, 172), DECK: (88, 84, 78), SEAT: (112, 52, 44), SEATBACK: (84, 38, 34), BLIND: (28, 28, 30), WORD: (232, 224, 190),
     BOARD: (134, 100, 62), BOARD_GAP: (96, 68, 40), CANVAS: (150, 138, 104), TYRE: (36, 37, 40), HUB: (126, 128, 124),
     SOLAR: (38, 54, 92), SOLAR_LINE: (74, 94, 136), FOIL: (196, 156, 72), WHITE: (214, 214, 208), BRASS: (204, 164, 74),
     SMOKE: (46, 47, 50), STEEL: (142, 145, 148), COAL: (34, 34, 36), COAL_LIT: (70, 70, 74),
     STEP_1: (134, 116, 88), STEP_2: (106, 92, 70), STEP_3: (76, 66, 52), STEP_4: (44, 39, 33),
+    OCHRE: (198, 132, 48), TEAL: (52, 134, 130),
 })
 cars.STYLES.update({
     # below decks; the outside is the two after it
@@ -51,6 +55,7 @@ cars.STYLES.update({
     'isuzu': dict(hood=14, belt=14, roof=23, nose=3, tail=2, rake=5, back=3, lamps='none', tails='small', grille='none', bumper=TRIM, dome=1),
     'kurogane': dict(hood=11, belt=10, roof=18, nose=10, tail=10, rake=4, back=4, lamps='none', tails='round', grille='none', bumper=TRIM, dome=3),
     'rover': dict(hood=11, belt=13, roof=23, nose=6, tail=5, rake=15, back=4, lamps='none', tails='tall', grille='none', bumper=TRIM, dome=1, room=8),
+    'lodge': dict(hood=10, belt=14, roof=25, nose=9, tail=4, rake=8, back=5, lamps='none', tails='small', grille='none', bumper=TRIM, dome=2, room=9),
     'traction': dict(hood=12, belt=12, roof=12, nose=2, tail=0, rake=4, back=4, lamps='none', tails='none', grille='none', bumper=TRIM, dome=0, room=14),
 })
 # the rows each kind is laid out in, and the outer walls its seats may have; s is a window beside a bus's stairs
@@ -60,6 +65,7 @@ KINDS = {
     'isuzu': (['bc', 'bcd', 'bcdd', 'bcddd', 'bcc', 'bccd', 'bccdd', 'bcct', 'bct'], 'wdx'),
     'kurogane': (['bc', 'bcc', 'bccc', 'bcd', 'bcdd', 'bccd', 'bct'], 'wdx'),
     'rover': (['bc', 'bcd', 'bcdd', 'bcddd', 'bcc', 'bccd', 'bccdd', 'bccc', 'bcccd', 'bcct', 'bct'], 'wgdx'),
+    'lodge': (['bccdd', 'bccd', 'bcdd', 'bcd', 'bcc', 'bccc', 'bcccdd'], 'wgdx'),
     'traction': (['cdd', 'cddd', 'cd'], 'wgdx'),
 }
 
@@ -315,6 +321,64 @@ class Rover(Car):
         return super().face(z, vi, ui, side)
 
 
+class Lodge(Car):
+    """The long-range rover: a blunt drive bay with a winch, a round-shouldered cabin and a railed bed."""
+
+    def trim(self):
+        super().trim()
+        f, s, v = self.f, self.s, self.v
+        body = self.mat != NONE
+        mid = np.minimum(s, T)
+        nb, c0 = self.rows.count('b') * T, self.rows.index('c') * T
+        c1 = (self.rows.rindex('c') + 1) * T
+        # the nose: a lamp at each corner, a winch between them and two hatches over the drive
+        self.mat[body & (self.edge < 2.2) & (self.mat == PAINT)] = TRIM
+        winch = body & (f > 2) & (f < 7) & (s > 20)
+        self.mat[winch] = STEEL
+        self.mat[winch & (self.u % 3 < 1)] = TRIM
+        self.mat[body & (np.hypot(f - 7, s - 10) < 3.4)] = TRIM
+        self.mat[body & (np.hypot(f - 7, s - 10) < 2.5)] = LAMP
+        hood = (self.role == 'b') & (self.mat == PAINT)
+        self.mat[hood & (f > 12) & (v < nb - 6) & ((np.abs(mid - 8) < .55) | (np.abs(mid - 27) < .55))] = SEAM
+        self.mat[hood & (np.abs(f - 12) < .55) & (mid > 8) & (mid < 27)] = SEAM
+        self.mat[hood & (v > nb - 9) & (v < nb - 6) & (mid > 10) & (mid < 24)] = OCHRE
+        # rails round the bed
+        rail = (self.role == 'd') & (self.mat == PAINT)
+        self.mat[rail] = OCHRE
+        if self.cut:
+            return
+        roof = self.top & (self.mat == PAINT)
+        # a teal strip along each side of the roof, a round hatch, a rolled mat behind it and an aerial
+        self.mat[roof & (mid > 8) & (mid < 10.5)] = TEAL
+        hatch = np.hypot(v - c0 - 23, s - T)
+        on = roof & (hatch < 8)
+        self.h = np.where(on, self.h + 1.6, self.h)
+        self.mat[on & (hatch > 6.6)] = STEEL
+        self.mat[on & (hatch < 2)] = OCHRE
+        roll = roof & (v > c1 - 19) & (v < c1 - 11) & (mid > 14)
+        self.h = np.where(roll, self.h + 3.5 * np.sqrt(np.clip(1 - ((v - c1 + 15) / 4.2) ** 2, 0, 1)), self.h)
+        self.mat[roll] = CANVAS
+        self.mat[roll & (np.abs(mid - 20) < 1)] = TRIM
+        aerial = roof & (np.hypot(v - c0 - 13, self.l - 14) < 1.3)
+        self.h = np.where(aerial, self.h + 9, self.h)
+        self.mat[aerial] = TRIM
+
+    def face(self, z, vi, ui, side):
+        m = super().face(z, vi, ui, side)
+        s = self.s[vi, ui]
+        if side in ('left', 'right') and m in (PAINT, SEAM):
+            if 4 < z < 6.6:
+                return OCHRE
+            if CLEAR + 1.6 <= z <= 4:
+                return STEEL
+        if side == 'front':
+            if 4 < z < 9 and 6.5 < s < 13.5:
+                return LAMP
+            if 4 < z < 8 and s > 20:
+                return STEEL
+        return m
+
+
 class Traction(Car):
     """A road locomotive: boiler and funnel ahead, the engine in the middle, the footplate and coal behind."""
 
@@ -416,7 +480,7 @@ class Traction(Car):
 
 
 KIND_CLASS = {'bus': (Bus, 'bus_top'), 'bus_cover': (BusCover, 'bus_cover'), 'isuzu': (Isuzu, 'isuzu'), 'kurogane': (Kurogane, 'kurogane'),
-              'rover': (Rover, 'rover'), 'traction': (Traction, 'traction')}
+              'rover': (Rover, 'rover'), 'lodge': (Lodge, 'lodge'), 'traction': (Traction, 'traction')}
 
 
 def picture(kind, rows, cols, sides, facing, cut):
@@ -488,9 +552,9 @@ def bodies(kind):
 
 
 def preview(path, scale=3):
-    rows = {'bus': 'ccccc', 'bus_cover': 'ccccc', 'isuzu': 'bcddd', 'kurogane': 'bcc', 'rover': 'bccd', 'traction': 'cdd'}
+    rows = {'bus': 'ccccc', 'bus_cover': 'ccccc', 'isuzu': 'bcddd', 'kurogane': 'bcc', 'rover': 'bccd', 'lodge': 'bccdd', 'traction': 'cdd'}
     sheet = Image.new('RGBA', (1560, 2 * 176 * len(rows) // 2 + 20), (106, 125, 84, 255))
-    tint = {'bus': (163, 36, 36), 'bus_cover': (163, 36, 36), 'isuzu': (115, 105, 83), 'kurogane': (115, 105, 83), 'rover': (201, 195, 181), 'traction': (58, 74, 58)}
+    tint = {'bus': (163, 36, 36), 'bus_cover': (163, 36, 36), 'isuzu': (115, 105, 83), 'kurogane': (115, 105, 83), 'rover': (201, 195, 181), 'lodge': (216, 208, 188), 'traction': (58, 74, 58)}
     y = 0
     for kind, order in rows.items():
         x = 8

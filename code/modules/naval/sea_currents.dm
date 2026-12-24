@@ -76,8 +76,8 @@ var/global/sea_current_phase = null
 	var/strength = weather_wind_at(T)
 	return strength >= 2 ? strength : 0
 
-/// Returns how many degrees a second the sea at T swings a heading (clockwise positive), for a ship making water_speed tiles a second.
-/proc/sea_yaw_rate(turf/T, heading, water_speed)
+/// Returns how many degrees a second the sea at T swings a heading (clockwise positive), for a ship making water_speed tiles a second, later deciseconds from now.
+/proc/sea_yaw_rate(turf/T, heading, water_speed, later = 0)
 	var/list/c = sea_current_at(T)
 	if (!c)
 		return 0
@@ -90,7 +90,7 @@ var/global/sea_current_phase = null
 	if (swell)
 		var/beam = abs(sin(orbit_heading_delta(heading, dir2angle(weather_wind_dir_at(T)))))
 		var/amplitude = (swell - 1) * SEA_SWELL_YAW
-		var/phase = world.time * 360 / SEA_SWELL_PERIOD + (T.x + T.y) * 20
+		var/phase = (world.time + later) * 360 / SEA_SWELL_PERIOD + (T.x + T.y) * 20
 		// The rate of a yaw of amplitude degrees each way, in degrees a second.
 		. += amplitude * 2 * 3.14159 / (SEA_SWELL_PERIOD / 10) * cos(phase) * beam
 
@@ -123,13 +123,13 @@ var/global/sea_current_phase = null
 	var/turf/T = centre()
 	return T ? sea_yaw_rate(T, course_angle(), course_water_speed()) : 0
 
-/// Returns what the sea multiplies her speed by on her course.
+/// Returns what the sea multiplies her speed by, the way she moves: ahead on her course or astern.
 /datum/craft/proc/course_sea_speed()
 	// Dived, she is under the current and the swell (hull_sea_storeys.dm).
 	if (!course_free() || sea_dived())
 		return 1
 	var/turf/T = centre()
-	return (T ? sea_speed_factor(T, course_angle(), course_water_speed()) : 1) * course_irons_factor()
+	return (T ? sea_speed_factor(T, course_way_angle(), course_water_speed()) : 1) * course_irons_factor()
 
 // ---- Frame ships (naval/ship_free_steer.dm) ---------------------------------
 

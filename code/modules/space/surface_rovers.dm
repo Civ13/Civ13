@@ -169,7 +169,7 @@
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_frames()
 	var/list/found = list()
 	for (var/obj/structure/vehicleparts/frame/F in components)
-		if (!QDELETED(F))
+		if (!QDELETED(F) && cabin_frame(F))
 			found += F
 	return found
 
@@ -184,8 +184,16 @@
 	cabin_co2 = 0
 	cabin_inert = ROVER_INERT_KPA * volume
 	cabin_temperature = ROVER_CABIN_C
-	oxygen_reserve = 4 * HABITAT_BREATH_PER_SECOND * 3600
+	oxygen_reserve = reserve_cap()
 	cabin_air = null
+
+/// Returns the oxygen reserve a new cabin starts with, and the most a hose fills it to.
+/obj/structure/vehicleparts/axis/car/rover_sealed/proc/reserve_cap()
+	return 4 * HABITAT_BREATH_PER_SECOND * 3600
+
+/// Returns TRUE when frame F is part of the sealed cabin.
+/obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_frame(obj/structure/vehicleparts/frame/F)
+	return TRUE
 
 /// Returns the cabin air ledger, creating it from the stored gas values if needed.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin()
@@ -317,7 +325,7 @@
 	for (var/obj/structure/vehicleparts/frame/F in loc)
 		var/obj/structure/vehicleparts/axis/car/rover_sealed/R = F.axis
 		// Someone on a building's storey over it is not inside.
-		if (istype(R) && !QDELETED(R) && !vehicle_ground_leaves(src, loc, R))
+		if (istype(R) && !QDELETED(R) && R.cabin_frame(F) && !vehicle_ground_leaves(src, loc, R))
 			return R.cabin()
 	return null
 
@@ -374,26 +382,36 @@
 	desc = "A rover assembly press. Feed steel, glass, cloth, cable and four unattached wheels. It builds a rover in the clear square northeast of the press, with a charged battery."
 
 /obj/structure/car_workshop/rover_bay/models()
-	return list("Open rover" = /obj/effects/premadevehicles/rover/open, "Sealed rover" = /obj/effects/premadevehicles/rover/sealed)
+	return list("Open rover" = /obj/effects/premadevehicles/rover/open, "Sealed rover" = /obj/effects/premadevehicles/rover/sealed, "Lodge rover" = /obj/effects/premadevehicles/rover/lodge)
 
 /obj/structure/car_workshop/rover_bay/required_nodes()
 	return list("surface_vehicles")
 
 /obj/structure/car_workshop/rover_bay/model_size(model)
+	if (model == "Lodge rover")
+		return 5
 	return (model in models()) ? 4 : 0
 
 /obj/structure/car_workshop/rover_bay/costs(model)
 	if (!(model in models()))
 		return null
+	if (model == "Lodge rover")
+		return list("steel" = 110, "glass" = 14, "cloth" = 8, "cable" = 25, "wheels" = 4)
 	if (model == "Sealed rover")
 		return list("steel" = 70, "glass" = 10, "cloth" = 6, "cable" = 20, "wheels" = 4)
 	return list("steel" = 50, "glass" = 4, "cloth" = 4, "cable" = 20, "wheels" = 4)
 
 /obj/structure/car_workshop/rover_bay/menu_text()
-	return "Stored: [stock["steel"]] steel, [stock["glass"]] glass, [stock["cloth"]] cloth, [stock["cable"]] cable, [stock["wheels"]] wheels. The open rover costs 50/4/4/20/4; the sealed rover costs 70/10/6/20/4. Keep the northeast 4x4 bay empty."
+	return "Stored: [stock["steel"]] steel, [stock["glass"]] glass, [stock["cloth"]] cloth, [stock["cable"]] cable, [stock["wheels"]] wheels. The open rover costs 50/4/4/20/4; the sealed rover costs 70/10/6/20/4; the Lodge costs 110/14/8/25/4. Keep the northeast 4x4 bay empty, or 5x5 for the Lodge."
 
 /obj/structure/car_workshop/rover_bay/assembled_message(model)
 	return "Your [model] is assembled with a charged battery."
+
+// A rover the builder's faction ordered counts for the order (groups/faction_rovers.dm).
+/obj/structure/car_workshop/rover_bay/assemble_for(mob/living/human/H, choice)
+	. = ..()
+	if (.)
+		faction_rover_built(src, choice, ., H)
 
 // Workshop layouts replace map fuel with an empty tank; a rover gets its
 // charged battery back, and a sealed rover a full cabin.

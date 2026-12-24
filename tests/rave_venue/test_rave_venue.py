@@ -67,8 +67,57 @@ class Venue(unittest.TestCase):
             self.assertGreater(len(boards), 300)
             alone = [(x, y) for x, y in boards if not boards & {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}]
             self.assertEqual(alone, [], storey)
-        hung = [tile for tile, things in at.items() if re.search(r"/concert/(?:mirror_ball|line_array)\{[^}]*storey_fitting = 2", things)]
-        self.assertEqual(len(hung), 3)
+        hung = [tile for tile, things in at.items() if re.search(r"/concert/mirror_ball\{[^}]*storey_fitting = 2", things)]
+        self.assertEqual(len(hung), 1)
+
+    def test_what_hangs_has_something_to_hang_from(self):
+        """The roof is open for cameras, so a thing hung from it would float: speakers stand on the floor, and the ball and the lamps are on truss."""
+        ground, first, second, roof = self.levels
+        for level in (first, second, roof):
+            self.assertFalse([tile for tile, things in level.things.items() if any("/concert/line_array" in t for t in things)], level.title)
+        speakers = [tile for tile, things in ground.things.items() if any("/concert/line_array" in t for t in things)]
+        self.assertEqual(sorted(speakers), [(22, 23), (39, 23)])
+        balls = [tile for tile, things in second.things.items() if any("/concert/mirror_ball" in t for t in things)]
+        self.assertEqual(len(balls), 1)
+        for x, y in balls:
+            self.assertTrue(any("/concert/truss{dir = 1; pixel_y = 14}" in t for t in second.things[x, y + 1]), (x, y))
+        for level in (first, second):
+            for tile, things in level.things.items():
+                if any(re.search(r"/light/(?:mover|laser|strobe)", t) for t in things):
+                    self.assertTrue(any("/concert/truss{" in t for t in things), (level.title, tile))
+
+    def test_no_wall_light_hangs_behind_something_tall(self):
+        """A picture two tiles high reaches up over the wall behind it, and over the light on that wall."""
+
+        def height(path):
+            with Image.open(path) as sheet:
+                return re.search(r"height = (\d+)", sheet.info["Description"]).group(1)
+
+        code = (ROOT / "code/modules/1713/concert_gear.dm").read_text()
+        tall = {kind for kind, sheet in re.findall(r"^(/obj/structure/concert/[\w/]+)\n(?:\t.*\n)*?\ticon = '([^']+)'", code, re.M) if int(height(ROOT / sheet)) > 32}
+        self.assertIn("/obj/structure/concert/amp_rack", tall)
+        lights = 0
+        for level in self.levels:
+            for (x, y), things in level.things.items():
+                if level.char[x, y] == "#" and any("/lamp/lamp_big" in t and "dir = 1" not in t and "dir = 4" not in t and "dir = 8" not in t for t in things):
+                    lights += 1
+                    below = level.things.get((x, y - 1), [])
+                    self.assertEqual([t for t in below if re.match(r"[\w/]+", t).group(0).startswith(tuple(tall))], [], (level.title, x, y))
+        self.assertGreater(lights, 20)
+
+    def test_cases_stand_in_groups_with_an_open_one(self):
+        """A shut case says nothing about why it is there: every group has one open, and there are few of them."""
+        for level in self.levels:
+            cases = {tile: any("flight_case/open" in t for t in things) for tile, things in level.things.items() if any("/flight_case" in t for t in things)}
+            self.assertLessEqual(len(cases), 12, level.title)
+            while cases:
+                group, reach = [], [next(iter(cases))]
+                while reach:
+                    x, y = reach.pop()
+                    if (x, y) in cases:
+                        group.append(cases.pop((x, y)))
+                        reach += [(x + dx, y + dy) for dx in range(-1, 2) for dy in range(-1, 2)]
+                self.assertTrue(len(group) == 1 or any(group), (level.title, x, y))
 
     def test_lamps_face_out_from_their_walkway(self):
         """Nobody hangs a lamp to shine at the catwalk it is reached from."""
@@ -101,10 +150,12 @@ class Venue(unittest.TestCase):
 
     def test_every_kind_of_gear_has_a_shape_in_the_tilted_view(self):
         """Gear with neither a shape nor pictures from every side lies flat there or turns to face the viewer. Only what is listed here may."""
-        facing = {"light", "confetti", "mirror_ball", "mic_stand"}  # lamps have a picture for each of eight ways, the others look alike all round
+        facing = {"light", "confetti", "mic_stand"}  # lamps have a picture for each of eight ways, the others look alike all round
         lying = {"cable_ramp"}
-        with Image.open(ROOT / "icons/obj/concert_tilt.dmi") as sheet:
-            pictures = re.findall(r'state = "([a-z_]+)-0"', sheet.info["Description"])
+        pictures = []
+        for name in ("concert_tilt", "concert_tilt_wide"):
+            with Image.open(ROOT / f"icons/obj/{name}.dmi") as sheet:
+                pictures += re.findall(r'state = "([a-z_]+)-0"', sheet.info["Description"])
         blocks = re.findall(r"^/obj/structure/concert/([\w/]+)\n((?:\t.*\n)+)", GEAR.read_text(), re.M)
         self.assertGreater(len(blocks), 25)
         own = {path: re.search(r"^\ttilt_(state|shape) = (\S+)", block, re.M) for path, block in blocks}
@@ -128,6 +179,36 @@ class Venue(unittest.TestCase):
                 self.assertEqual(beside, {-1: end != west_end, 1: end is None or end == west_end}, (level.title, x, y))
                 ends += end is not None
         self.assertGreater(ends, 40)
+
+    def test_seats_face_a_table_or_the_room(self):
+        """Nobody sits looking at the wall in front of their knees: a couch or chair faces its table, or the deeper side of the room."""
+        steps = {"1": (0, 1), "2": (0, -1), "4": (1, 0), "8": (-1, 0)}
+        tables = set("TtnqyWH@CLO$PB&_")  # what a person sits at, "_" being the second tile of a wide desk
+        seats = 0
+        for level in self.levels:
+            facing = {at: re.search(r"dir = (\d)", thing).group(1) for at, things in level.things.items() for thing in things if "/bed/chair/" in thing and "dir" in thing}
+
+            def depth(x, y, dx, dy):
+                """-> tiles from here to the wall, that way."""
+                n = 0
+                while level.char.get((x + dx * (n + 1), y + dy * (n + 1)), "#") not in "#=+~":
+                    n += 1
+                return n
+
+            for (x, y), way in facing.items():
+                dx, dy = steps[way]
+                row = [(x, y)]
+                if "fancy_sofa" in " ".join(level.things[x, y]):  # a table before any part of a couch will do
+                    for side in (-1, 1):
+                        at = x + side
+                        while facing.get((at, y)) == way and "fancy_sofa" in " ".join(level.things[at, y]):
+                            row.append((at, y))
+                            at += side
+                before = [(X + dx, Y + dy) for X, Y in row]
+                at_table = any(level.char.get(at) in tables or "/table/" in " ".join(level.things.get(at, ())) for at in before)
+                self.assertTrue(at_table or depth(x, y, dx, dy) > depth(x, y, -dx, -dy), (level.title, x, y, way))
+                seats += 1
+        self.assertGreater(seats, 150)
 
     def test_both_pieces_of_a_flight_face_the_way_it_climbs(self):
         """The view draws the steps by the direction of the pieces, so the upper one has to match the lower one."""

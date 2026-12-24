@@ -39,7 +39,7 @@
 	if (!loc)
 		return
 
-	if (client)
+	if (window_viewer(src))
 
 		var/near_rainy_area = FALSE
 		var/rdist = 100
@@ -249,6 +249,9 @@
 		// Across a hall to its galleries, in a tilted view (free_view/tilt.dm).
 		if (galleries_seen())
 			see_invisible = max(see_invisible, storey_hide_level(galleries_seen()))
+		// Up in a lift past a storey, in a tilted view (free_view/riding.dm).
+		if (storey_climb && lift_passes() > 0)
+			see_invisible = max(see_invisible, storey_hide_level(lift_passes()))
 
 /mob/living/proc/update_dead_sight()
 	sight |= SEE_TURFS
@@ -267,9 +270,11 @@
 // The server only starts it, changes its volume and stops it.
 /mob/living/proc/update_rain_sound(volume)
 	var/client/C = client
-	if (!C)
-		return
 	volume = clamp(round(volume), 0, 100)
+	if (!C)
+		var/datum/agent_character/discord/play = discord_play_session(src)
+		play?.hear_loop(SOUND_CHANNEL_RAIN, 'sound/ambience/rain.ogg', volume)
+		return
 	if (volume == C.rain_sound_volume)
 		return
 	if (!volume)

@@ -33,6 +33,9 @@ def source_for(control):
             # The generic persistence filter also skips declared tmp fields.
             # Disable both guards in the mutant so the lock can enter the save.
             replacements.append(('var/tmp/meal_cooking = FALSE', 'var/meal_cooking = FALSE'))
+        if control == 'heat':
+            # The explained refusal of an unlit pot is a guard of its own.
+            replacements.append(('if (!meal_cooking && meal_recipe() && !meal_heat())', 'if (FALSE)'))
         for old, new in replacements:
             if source.count(old) != 1:
                 raise RuntimeError(f'Mutation target missing or ambiguous: {old!r}')

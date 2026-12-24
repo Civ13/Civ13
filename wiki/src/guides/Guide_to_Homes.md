@@ -50,6 +50,15 @@ Each floor of a house is good for something:
 
 Keep the room clean and the walls in repair, renew the paint on the walls now and then, and keep papered rooms dry. Rubbish, stains, cracked walls and things left lying about each cost the room a point until you deal with them. Walls weather over the years and can be repaired with their building material (see **[Construction](Guide_to_Construction.md)**).
 
+## Boarding up doors and windows
+
+Hold a hammer in one hand and wood, iron or steel sheets in the other, and use either on a window, an empty window frame or a closed door. Each board takes one sheet, and up to four fit. All of them have to be of the same material; metal ones take more than twice the beating.
+
+- Nobody gets through, and the door does not open, until the boards are off. They break one at a time.
+- From the third board on, nobody can see through.
+- Some shots still get through, fewer with each board.
+- A crowbar, not on Harm intent, takes them off one by one, and you usually get the sheet back. A hammer does it too, more slowly.
+
 ## Limewash, paint and stain
 
 1. Burn stone or marble in a **lime kiln** to get **quicklime** (see **[Pottery and Lime](Guide_to_Pottery_and_Lime.md)**).
@@ -116,6 +125,15 @@ With **Basic Furniture** you can design your own chair, bed or portable stool, m
 4. Later, use a new sheet on the piece while nobody is using it to replace one part, or wirecutters to take one part off. The rest of the piece stays as it is. A removed part gives back one sheet without its dye, and taking the piece apart returns each fitted sheet once.
 
 These are looks and materials only; they do not make the furniture more comfortable.
+
+## Using and sitting on furniture
+
+People turn to the furniture they use, and move the way it asks: they type at a computer, look along a shelf, pull a drawer, lift a lid, turn a knob, crank a mill or hold their hands out to a fire.
+
+- **Furniture with a front**, such as a bookcase, a cabinet, a computer or a sink, is used from its front. From the side or from behind people only reach for it. It still works from there.
+- **Furniture without a front**, such as a table, a barrel, a crate or a campfire, is used the same way from every side.
+- **Sitting people** keep facing the way their seat faces. Put a chair so that it faces the desk or table, and whoever sits there works at it. Things beside the chair are still within reach.
+- **Stools and bar stools** can be sat on too. Stand on the stool's tile and press **B**, or drag yourself onto it. A stool has no front, so you keep facing the way you did and can still turn with **Ctrl** and a direction. Click the stool or press **B** to get up. Nobody can pick it up or drag it away while you sit on it. A stool gives you your breath back as a chair does, sooner when it is padded.
 
 ## Arranging things
 

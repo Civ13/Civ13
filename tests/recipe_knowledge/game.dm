@@ -63,7 +63,7 @@ var/knowledge_failures = 0
 		var/future_id
 		for (var/id in research_nodes)
 			var/datum/research_node/N = research_nodes[id]
-			if (N.tree == "Main" && N.era_tier <= 6) node_id = id
+			if (N.tree == "Main" && N.era_tier <= 6 && !N.book_only) node_id = id
 			if (N.tree == "Main" && N.era_tier > 6 && !N.book_only) future_id = id // book-only nodes sleep until book research
 		knowledge_check(node_id && future_id, "real node registry supplies era boundaries")
 		var/mob/living/human/knowledge_fixture/H = new(locate(2,2,1))
@@ -263,6 +263,10 @@ var/knowledge_failures = 0
 	knowledge_check(!journal.research_ticks("iron_tools"), "no progress without someone who knows the groundwork")
 	knowledge_check(scholar.can_learn_recipe_node("basic_tools") && scholar.learn_recipe_node("basic_tools"), "a root node can be learned without faction research")
 	knowledge_check(!scholar.can_learn_recipe_node("iron_smithing") && scholar.learn_recipe_node("bronze_working") && scholar.learn_recipe_node("iron_smithing"), "groundwork is learned in order: Iron Tools also needs Iron Smithing")
+	// Iron Tools is an opening-era node now: set it two eras up for the skill checks.
+	var/datum/research_node/N = get_research_node("iron_tools")
+	var/listed_era = N.era_tier
+	N.era_tier = 2
 	bench.analysis_tick()
 	knowledge_check(!journal.research_ticks("iron_tools") && node_discipline("iron_tools") == "engineering" && node_scholar_requirement("iron_tools") == 24, "no progress without the discipline's skill")
 	var/list/open_disciplines = list()
@@ -285,10 +289,10 @@ var/knowledge_failures = 0
 	var/before = scholar.scholar_level("engineering")
 	scholar.gain_scholarship("basic_tools", 1)
 	knowledge_check(scholar.scholar_level("engineering") - before < 0.2, "old low-tier work teaches little")
+	N.era_tier = listed_era
 	var/list/cleaned = clean_scholarship(list("engineering" = 150, "bogus" = 5, "medicine" = "x"))
 	knowledge_check(cleaned.len == 1 && cleaned["engineering"] == 100, "restored scholarship is validated and capped")
 	knowledge_check(research_node_known(scholar, "basic_tools") && !research_node_known(scholar, "field_defenses"), "older research checks follow personal knowledge")
-	var/datum/research_node/N = get_research_node("iron_tools")
 	knowledge_check(journal.add_research_work("iron_tools", N.cost_ticks) && journal.has_research_chapter("iron_tools") && !journal.research_ticks("iron_tools"), "finished work becomes a chapter")
 	knowledge_check(!scholar.knows_recipe_node("iron_tools") && !crafting_node_allowed(scholar, "iron_tools"), "finishing research teaches no one")
 	var/mob/living/human/knowledge_fixture/novice = new(locate(6,7,1))
@@ -684,7 +688,10 @@ var/knowledge_practice_waits = 0
 	used.add_written_page("Already written.")
 	press.base = list(original)
 	press.copy = list(used)
-	knowledge_check(press.whole_book_print_problem(original, used) == "The copy must be a blank book." && !press.finish_whole_book_print(), "the press prints only into a blank book")
+	// The press prints only documents that are still inside it.
+	for (var/obj/item/weapon/book/loaded in list(original, stock, used))
+		loaded.forceMove(press)
+	knowledge_check(findtext(press.whole_book_print_problem(original, used), "The copy must be a blank book.") == 1 && !press.finish_whole_book_print(), "the press prints only into a blank book")
 	press.copy = list(stock)
 	knowledge_check(findtext(press.whole_book_print_problem(original, stock), "needs 2 sheets") && !press.finish_whole_book_print() && !QDELETED(stock), "printing needs one sheet per chapter")
 	var/obj/item/weapon/paper/sheet = new(locate(3,3,1))

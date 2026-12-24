@@ -21,7 +21,7 @@
 // when it has none: its reading as a table of names and values, lists
 // flattened, so a vehicle's new page shows before it gets art. Renderers are
 // kept by the vehicle's kind and the page (PAGES in the script: 'train/DRIVE',
-// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'hull/SONAR', 'reactor/REACTOR', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK', 'spacecraft/DOCK', 'spacecraft/TRAFFIC', 'evidence/PEOPLE', 'grid/GRID'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
+// 'hull/HELM', 'aircraft/FLIGHT', 'vehicle/DRIVE', 'airship/HELM', 'submersible/DIVE', 'hull/SONAR', 'reactor/REACTOR', 'personal/HEALTH', 'train/TRAIN', 'building/PLAN', 'room/ROOM', 'travel/TRAVEL', 'work/WORK', 'spacecraft/DOCK', 'spacecraft/TRAFFIC', 'evidence/PEOPLE', 'grid/GRID', 'home/HOME'), from the reading's kind (/atom/proc/mfd_kind(); "personal" for a character), so two kinds
 // of vehicle may each have a page of the same name. A page's keys and orders
 // work only under its own kind.
 //
@@ -345,6 +345,11 @@
 //   control with the answers. Orders: answer (wilco, unable, again, dock,
 //   depart), xpdr, auto.
 //
+// The safehouse (kind "home", code/modules/mfd/home_mfd.dm): HOME, the building
+// the character stands in and whether it can be claimed, where their safehouse
+// lies, who lives there, whom to ask in and who asks them. It keeps no state
+// but the order that waits for its second press (HMASK).
+//
 // The investigator's notebook (kind "evidence", code/modules/mfd/evidence_mfd.dm;
 // a display of its own, opened by the Evidence Display verb):
 //
@@ -632,7 +637,7 @@ button.now{border-color:#ff5d4a;color:#ff7a66}
 .rud u.m{height:10px;background:#9fe8f0}
 .rud b{position:absolute;bottom:-1px;width:9px;height:12px;margin-left:-4px;background:#ffb53d}
 .rud b.mid{background:#7be495}
-#hctl button{padding-left:3px;padding-right:3px;font-size:11px;letter-spacing:-0.2px}
+#hctl button{padding-left:3px;padding-right:3px;font-size:11px;letter-spacing:-0.4px}
 #plot{cursor:crosshair}
 #cctl{display:flex;flex-wrap:wrap;margin-right:-4px}
 #c_legs .it .n{min-width:20px}
@@ -1032,6 +1037,31 @@ button.dis u,button.dis:hover u{color:#35626c}
 .rf .rk{flex:0 0 50px;width:50px;margin:0 0 0 4px;padding-left:0;padding-right:0;text-align:center}
 .rf .rk.first{margin-left:10px}
 .rnone{color:#4f8f9a;padding:6px 2px 7px 2px}
+#rm_home{width:100%;text-align:center;margin:4px 0 0 0}
+#rm_home small{color:#4f8f9a;font-size:10px;margin-right:8px}
+#rm_home:hover small,#rm_home:active small,#rm_home.hit small{color:inherit}
+#hm_left{flex:0 0 348px;width:348px}
+#hm_right{flex:1 1 0;min-width:0;margin-left:8px}
+#hm_here{flex:0 0 auto;font-size:20px;line-height:25px;color:#e6fdff;letter-spacing:1px}
+#hm_here.un{color:#4f8f9a}
+#hm_here.ok{color:#7be495}
+#hm_here.no{color:#ffc869}
+#hm_size{margin:6px 0 0 0;color:#e6fdff;letter-spacing:1px}
+#hm_size .k,#hm_way .k{margin-right:6px}
+.hmt{margin-top:7px;font-size:12px;line-height:17px;color:#9fe8f0}
+#hm_in button,#hm_mine button{width:100%;text-align:center;margin:9px 0 0 0}
+#hm_in button small,#hm_mine button small{color:#4f8f9a;font-size:10px;margin-right:8px}
+#hm_in button:hover small,#hm_in button.hit small,#hm_mine button:hover small,#hm_mine button.hit small{color:inherit}
+#hm_in button.dis small{color:#35626c}
+#p_home_HOME button.ask{border-color:#ff5d4a;color:#ff7a66}
+#p_home_HOME button.ask small{color:#ff7a66}
+#hm_way{display:flex;align-items:center;height:24px;white-space:nowrap}
+.hmr{display:flex;align-items:center;height:28px;box-sizing:border-box;border-bottom:1px solid #0e2a33;white-space:nowrap;padding:0 0 0 2px}
+.hmr .rk{flex:0 0 74px;width:74px;margin:0 0 0 6px;padding-left:0;padding-right:0;text-align:center}
+.hmr .tag{margin:0 0 0 6px}
+#hm_ask{border-color:#ffb53d}
+#hm_ask .hmr{height:32px}
+@media (max-width:760px){#hm_left{flex:0 0 250px;width:250px}#hm_ask .rdw{display:none}}
 #tv_left{flex:0 0 264px;width:264px}
 #tv_right{flex:1 1 0;min-width:0;margin-left:8px}
 #tv_rose{display:block;margin:0 auto;width:248px;height:190px}
@@ -1815,10 +1845,21 @@ button{box-sizing:border-box;padding-top:calc((28px - 1cap)/2);padding-bottom:ca
 <div class='sec secf' style='margin-bottom:6px'><h2>THIS ROOM <span id='rm_hn'></span></h2><div class='in' id='rm_in'><div id='rm_name'></div><div id='rm_meta'></div><div class='scr' id='rm_text'></div><div id='rm_more' style='display:none'></div></div></div>
 <div class='sec' id='rm_dsec'><h2>DETAILS <span id='rm_dn'></span></h2><div class='scr' id='rm_det'></div></div>
 <div class='pkeys' id='rm_keys'><button id='rm_around' onclick="rmKey('around')" title='Open Look Around for this room: L'><small>L</small>LOOK AROUND</button><button class='last' id='rm_plan' onclick="rmKey('plan')" title='Open the building plan: B'><small>B</small>BUILDING PLAN</button></div>
+<button id='rm_home' onclick="rmKey('home')" title='Open the safehouse display: H' style='display:none'><small>H</small>SAFEHOUSE</button>
 </div>
 <div class='col' id='rm_right'>
 <div class='sec'><h2>WAYS OUT <span id='rm_xn'></span></h2><div class='scr' id='rm_exits'></div></div>
 <div class='sec secf'><h2>FIXTURES <span id='rm_fn'></span></h2><div class='in scr' id='rm_fix'></div></div>
+</div></div></div>
+<div class='pg' id='p_home_HOME'><div style='display:flex;height:100%'>
+<div class='col' id='hm_left'>
+<div class='sec'><h2>THIS BUILDING</h2><div class='in' id='hm_in'><div id='hm_here'></div><div id='hm_size'></div><div class='hmt' id='hm_text'></div><button id='hm_claim' onclick="hmClaim()"><small>C</small>CLAIM AS SAFEHOUSE</button><div class='hmt' id='hm_ft'></div><button id='hm_fight' onclick="hmFight()"></button></div></div>
+<div class='sec secf'><h2>YOUR SAFEHOUSE</h2><div class='in' id='hm_mine'><div id='hm_way'></div><div class='hmt' id='hm_mt'></div><button id='hm_go' onclick="hmGo()"></button></div></div>
+</div>
+<div class='col' id='hm_right'>
+<div class='sec' id='hm_ask'><h2>YOU ARE ASKED IN BY <span id='hm_an'></span></h2><div class='in scr' id='hm_asks' style='max-height:100px'></div></div>
+<div class='sec secf' style='margin-bottom:6px'><h2>WHO LIVES IN YOUR SAFEHOUSE <span id='hm_pn'></span></h2><div class='in scr' id='hm_people'></div></div>
+<div class='sec' id='hm_nsec'><h2>PEOPLE BESIDE YOU <span id='hm_nn'></span></h2><div class='in scr' id='hm_near' style='max-height:116px'></div></div>
 </div></div></div>
 <div class='pg' id='p_evidence_PEOPLE'><div style='display:flex;height:100%'>
 <div class='col' id='ev_pl'>
@@ -1934,6 +1975,7 @@ else if(key=='submersible/DIVE')t='The rose is the last sonar ping, north up: ea
 else if(R.kind=='building'&&key.indexOf('building/')==0)t=bSay(d);
 else if(key=='room/ROOM')t=roomSay(d);
 else if(key=='travel/TRAVEL')t=travelSay(d);
+else if(key=='home/HOME')t='What runs in a safehouse goes on running while anyone who lives there is online, and nothing in it is restocked. It keeps nobody out: fit locks for that.';
 else if(key=='work/WORK')t=workSay(d);
 else if(key=='spacecraft/DOCK')t=dockSay(d);
 else if(key=='spacecraft/TRAFFIC')t='North up, in metres. Diamonds answer her transponder, rings are seen by radar alone, and the line from each is where it goes in five seconds. Amber and red mark what is on a path that meets hers.';
@@ -2515,12 +2557,16 @@ function known(v){return v!==null&&v!==undefined;}
 function hasCtl(name){var cs=(R.d&&R.d.controls)||[],i;for(i=0;i<cs.length;i++)if(cs[i]==name)return i;return -1;}
 function ord(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&(R.page=='HELM'||R.page=='CHART')&&i>=0&&i<cs.length)go('control',cs[i]);}
 function tel(n){var i=hasCtl(TEL[n]);if(i>=0)ord(i);}
+// the rudder orders of a ship's wheel, port to starboard
+var RUD=['Hard to port','Port rudder','Rudder amidships','Starboard rudder','Hard to starboard'];
 function comeRound(h,by){var i,at=-1;for(i=0;i<4;i++)if(CARD[i]==h)at=i;return at<0?'':'Head '+CARD[(at+by+4)%4];}
 // the order a key gives at the helm now: its menu words, '' when there is none to give, null when the key is not the helm's
 function helmOrder(k){
 var d=R.d||{},t=Number(d.telegraph)||0,cs=d.controls||[],i;
 if(k==87||k==38)return t<3?TEL[t+1]:'';
 if(k==83||k==40)return t>0?TEL[t-1]:'';
+if(d.wheel&&(k==81||k==37))return hasCtl(RUD[2])<0?'Turn left':RUD[(Number(d.rudder_set)||0)+1]||'';
+if(d.wheel&&(k==69||k==39))return hasCtl(RUD[2])<0?'Turn right':RUD[(Number(d.rudder_set)||0)+3]||'';
 if(k==81||k==37)return comeRound(d.turning||d.heading,-1);
 if(k==69||k==39)return comeRound(d.turning||d.heading,1);
 if(k==65){for(i=0;i<cs.length;i++)if(/^(Drop|Weigh) anchor$/.test(cs[i]))return cs[i];return '';}
@@ -2600,18 +2646,20 @@ var i,h='',t=Number(d.telegraph)||0,best=Number(d.best)||0,cs=d.controls||[];
 // the telegraph, full ahead at the top
 for(i=3;i>=0;i--){var can=hasCtl(TEL[i])>=0,lit=i==t,no=i>best,key=helmKeyOf(TEL[i]);
 h+='<div id="ht'+i+'" class="tl'+(i==0?' zero last':'')+(lit?' lit':no?' no':can?'':' off')+'"'+(can&&!lit?' onclick="tel('+i+')" title="'+esc(TEL[i])+'"':'')+'><span>'+TELW[i]+'</span><small>'+(lit?'ORDERED':no?'NOT TO BE HAD':key)+'</small></div>';}
+// under sail alone she has no telegraph
+if(d.telegraph===null)h='<div class="txt dim">Under sail she has no telegraph: the sails and the wind drive her.</div>';
 $('h_tel').innerHTML=h;
-$('h_best').innerHTML=best>0?'UP TO '+TELW[Math.min(3,best)]:'NO WAY TO BE HAD';
-$('h_lamps').innerHTML=lampH('ANCHOR DOWN',d.anchored?'amber':'')+lampH('RUNNING DARK',d.dark?'amber':'')+lampH('GRAPPLED',d.grappled?'red':'')+lampH('LOOKOUT',d.lookout?'green':'')+lampH('AT A BERTH',d.berth?'green':'');
+$('h_best').innerHTML=d.telegraph===null?'':best>0?'UP TO '+TELW[Math.min(3,best)]:'NO WAY TO BE HAD';
+$('h_lamps').innerHTML=lampH('ANCHOR DOWN',d.anchored?'amber':'')+(d.wheel?lampH('ASTERN',d.astern?'amber':'')+lampH('ON A LINE',d.line?'green':''):lampH('RUNNING DARK',d.dark?'amber':'')+lampH('GRAPPLED',d.grappled?'red':'')+lampH('LOOKOUT',d.lookout?'green':'')+lampH('AT A BERTH',d.berth?'green':''));
 // her drives
 var ds=d.drives||[],box=$('h_drives'),room=box.clientHeight-12,used=26,shown=0,ready=0;
 for(i=0;i<ds.length;i++)if(ds[i].ready)ready++;
 $('h_dn').innerHTML=ds.length?ready+' OF '+ds.length+' READY':'';
-h='<div class="g">'+cell('THRUST',num(d.thrust),Number(d.thrust)>0?'':'dim','odd')+cell('MASS',num(d.mass),'','even')+'</div>';
+h=known(d.mass)?'<div class="g">'+cell('THRUST',num(d.thrust),Number(d.thrust)>0?'':'dim','odd')+cell('MASS',num(d.mass),'','even')+'</div>':'';
 for(i=0;i<ds.length;i++){var D=ds[i],eng=known(D.fuel),need=eng?52:40;
 if(used+need>room-(i<ds.length-1?22:0))break;used+=need;shown++;
 h+='<div class="dv"><div class="gr"><span class="dn" title="'+esc(D.name)+'">'+up(D.name)+'</span><span class="'+(D.ready?'ok':'bad')+'">'+(D.ready?'READY':'NOT READY')+'</span></div>';
-h+='<div class="gr"><span class="k">'+up(D.kind)+(eng?' &middot; FUEL <span class="'+(D.fuel<0.15?'bad':'')+'">'+pct(D.fuel)+' %</span>':'')+'</span><span class="k">PUSH <span class="v'+(D.ready?'':' dim')+'">'+num(D.push)+'</span></span></div>';
+h+='<div class="gr"><span class="k">'+up(D.kind)+(eng?' &middot; FUEL <span class="'+(D.fuel<0.15?'bad':'')+'">'+pct(D.fuel)+' %</span>':'')+'</span><span class="k">'+(known(D.push)?'PUSH <span class="v'+(D.ready?'':' dim')+'">'+num(D.push)+'</span>':'')+'</span></div>';
 if(eng)h+='<div class="bar thin"><i style="width:'+pct(D.fuel)+'%;background:'+(D.fuel<0.15?C.red:C.fg)+'"></i><b style="left:15%"></b></div>';
 h+='</div>';}
 if(shown<ds.length)h+='<div class="dv dim">'+(ds.length-shown)+' more not shown</div>';
@@ -2632,6 +2680,7 @@ var ln=d.line;$('h_linesec').style.display=ln?'':'none';
 if(ln){var lo=Number(ln.off)||0;$('h_ln').innerHTML=ln.channel?'INTO '+up(ln.channel):num(ln.legs)+(Number(ln.legs)==1?' LEG LEFT':' LEGS LEFT');
 $('h_line').innerHTML=cell('OFF THE LINE',Math.abs(lo)<0.5?'<span class="ok">ON IT</span>':num(Math.abs(lo),1)+' <small>TILES TO '+sideW(lo)+'</small>',Math.abs(lo)>=3?'amb':'','wide')+cell(Number(ln.legs)==1?'THE END IN':'NEXT TURN IN',num(ln.left)+' <small>TILES</small>','','wide');}
 // what lies on her course
+$('h_ahead').parentNode.style.display=d.wheel?'none':'';
 $('h_lk').innerHTML=d.lookout?'LOOKOUT POSTED':'NO LOOKOUT';
 $('h_ahead').innerHTML=aheadH(d.ahead,'Nothing called on her course.');
 // what the helm has to say
@@ -2646,11 +2695,11 @@ $('h_wn').innerHTML=ws.length?String(ws.length):'';
 $('h_warns').innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
 // a key for every order of the tiller
 h='';var any=false,hdg=d.turning||d.heading;
-for(i=0;i<cs.length;i++){var k2=helmKeyOf(cs[i]),on=cs[i]==TEL[t]||cs[i]=='Head '+hdg,anc=/anchor/.test(cs[i]);if(k2)any=true;
+for(i=0;i<cs.length;i++){var k2=helmKeyOf(cs[i]),on=cs[i]==TEL[t]&&d.telegraph!==null||cs[i]=='Head '+hdg||(d.wheel&&cs[i]==RUD[(Number(d.rudder_set)||0)+2]),anc=/anchor/.test(cs[i]);if(k2)any=true;if(d.wheel&&/udder|^Hard to/.test(cs[i]))k2='';
 h+='<button id="hb'+i+'" class="'+(on?'on':anc?'stop':'')+'"'+(cs[i].length>20?' style="width:calc(100% - 4px)"':'')+' onclick="ord('+i+')" title="'+esc(cs[i])+'">'+(k2?'<u>'+k2+'</u>':'')+esc(cs[i])+'</button>';}
-$('h_os').innerHTML=cs.length?'AT THE TILLER':'';
+$('h_os').innerHTML=cs.length?(d.wheel?'AT THE WHEEL':'AT THE TILLER'):'';
 $('hctl').innerHTML=h||'<div class="watch">No order can be given from here just now.</div>';
-$('hkhelp').innerHTML=any?'Keys work while this window has the focus. W S or up down: the telegraph, a step at a time. Q E or left right: bring her round to port or starboard. A: the anchor.':'';
+$('hkhelp').innerHTML=any?'Keys work while this window has the focus. '+(d.telegraph===null?'':'W S or up down: the telegraph, a step at a time. ')+'Q E or left right: '+(d.wheel?'the rudder':'bring her round')+' to port or starboard. A: the anchor.':'';
 }
 
 // ---- HULL
@@ -2789,13 +2838,14 @@ h='';for(i=0;i<ct.length;i++){var m=ct[i],what=m.kind=='ship'?String(m.state||''
 h+='<div class="it" style="color:'+conCol(m)+'" title="'+esc(m.name)+(what?', '+esc(what):'')+(m.heading?', heading '+esc(m.heading):'')+', '+esc(m.bearing)+'"><span class="n">'+num(m.tiles)+'</span><span class="t">'+up(m.name)+(what?'<small>'+up(what)+'</small>':'')+'</span><span class="b">'+(BRGS[m.bearing]||up(m.bearing))+'</span></div>';}
 cb.innerHTML=h||'<div class="it dim"><span class="t">'+(d.afloat?'Nothing in sight.':'-')+'</span></div>';trimTo(cb,'in sight');
 h='';for(i=0;i<ht.length;i++){var q=ht[i],fr=Number(q.freight)||0;
-h+='<div class="it" style="color:'+(q.takes?C.green:C.red)+'" title="'+esc(q.name)+(q.takes?', would take her':', '+esc(q.why||'would not take her'))+', '+esc(q.bearing)+'"><span class="n">'+num(q.tiles)+'</span><span class="t">'+up(q.name)+(fr?'<small>'+fr+' FREIGHT</small>':'')+'</span><span class="b">'+(BRGS[q.bearing]||up(q.bearing))+'</span></div>';}
+h+='<div class="it" style="color:'+harCol(q)+'" title="'+esc(q.name)+(q.takes===null?'':q.takes?', would take her':', '+esc(q.why||'would not take her'))+', '+esc(q.bearing)+'"><span class="n">'+num(q.tiles)+'</span><span class="t">'+up(q.name)+(fr?'<small>'+fr+' FREIGHT</small>':'')+'</span><span class="b">'+(BRGS[q.bearing]||up(q.bearing))+'</span></div>';}
 var ch=d.channels||[];
 for(i=0;i<ch.length;i++){var w=ch[i],st=w.why?'SHUT TO HER':w.seen?'MARKS SEEN':'';
 h+='<div class="it" style="color:'+chCol(w)+'" title="The channel '+esc(w.name)+(w.why?': '+esc(w.why):'')+'"><span class="n">'+num(w.tiles)+'</span><span class="t">'+up(w.name)+(st?'<small>'+st+'</small>':'')+'</span><span class="b">'+(d.relative?'':'IN '+deg3(w.steer)+'&deg;')+'</span></div>';}
 hb.innerHTML=h||'<div class="it dim"><span class="t">'+(d.afloat?'No harbour on this sea.':'-')+'</span></div>';trimTo(hb,'harbours or channels');
 plot(d,ct,ht);
 }
+function harCol(q){return q.takes===null?C.fg:q.takes?C.green:C.red;}
 function chCol(w){return w.why?C.red:C.hot;}
 // the channels: the line through the two marks out to the seaward end, a bar at each mark
 function drawChannels(g,d,cx,cy,S,label){
@@ -2819,7 +2869,7 @@ function adding(){ADDING=!ADDING;render();}
 function lineH(d){
 var ln=d.line,i,h;$('c_linesec').style.display=ln?'':'none';if(!ln){ADDING=false;return;}
 var ls=ln.legs||[];
-$('c_ln').innerHTML=ln.channel?'INTO '+up(ln.channel):ln.draft?'NOT FOLLOWED YET':'SHE FOLLOWS IT';
+$('c_ln').innerHTML=ln.channel?'INTO '+up(ln.channel):ln.draft?(d.followed?'NEW, NOT FOLLOWED YET':'NOT FOLLOWED YET'):'SHE FOLLOWS IT';
 h=cell('TILES',num(ln.tiles),'','odd')+cell('MINUTES',mins(ln.seconds),known(ln.seconds)?'':'bad','even');
 h+=cell('HEADING SURE TO','&plusmn;'+num(ln.doubt,Number(ln.doubt)%1?1:0)+'&deg;'+(ln.by_eye?' <small>BY EYE</small>':''),ln.by_eye?'amb':'','wide');
 $('c_line').innerHTML=h;
@@ -2831,6 +2881,7 @@ $('c_legs').innerHTML=h;
 function drawLine(g,d,cx,cy,S,label){
 var ln=d.line,ls=ln&&ln.legs||[],i,w0=0,col=ln&&ln.draft?C.amber:C.green;if(!ls.length)return;
 function P(x,y){return [cx+Number(x)*S,cy-Number(y)*S];}
+var old=d.followed||[];if(old.length>1){g.strokeStyle=C.green;g.lineWidth=2;g.beginPath();for(i=0;i<old.length;i++){var o=P(old[i][0],old[i][1]);if(i)g.lineTo(o[0],o[1]);else g.moveTo(o[0],o[1]);}g.stroke();}
 g.fillStyle=ln.draft?'rgba(255,181,61,0.12)':'rgba(123,228,149,0.12)';g.beginPath();
 for(i=0;i<ls.length;i++){var a=P(ls[i].fx,ls[i].fy),b=P(ls[i].dx,ls[i].dy),th=Number(ls[i].steer)*Math.PI/180,nx=Math.cos(th),ny=Math.sin(th),w1=(Number(ls[i].off)||0)*S;
 g.moveTo(a[0]-nx*w0,a[1]-ny*w0);g.lineTo(b[0]-nx*w1,b[1]-ny*w1);g.lineTo(b[0]+nx*w1,b[1]+ny*w1);g.lineTo(a[0]+nx*w0,a[1]+ny*w0);g.closePath();g.moveTo(b[0]+w1,b[1]);g.arc(b[0],b[1],w1,0,Math.PI*2);g.closePath();w0=w1;}
@@ -2884,7 +2935,7 @@ return [cx+vx*t,cy+vy*t,t<1,vx,vy];}
 function pin(p,col){var l=Math.sqrt(p[3]*p[3]+p[4]*p[4])||1,ux=p[3]/l,uy=p[4]/l,x=p[0]+ux*10,y=p[1]+uy*10;
 g.fillStyle=col;g.beginPath();g.moveTo(x+ux*7,y+uy*7);g.lineTo(x-uy*4,y+ux*4);g.lineTo(x+uy*4,y-ux*4);g.closePath();g.fill();}
 var marks=[],p;
-for(i=0;i<ht.length;i++){p=place(ht[i]);marks.push([p,'harbour',0,ht[i].takes?C.green:C.red,clip(ht[i].name,22)+' '+num(ht[i].tiles),false]);}
+for(i=0;i<ht.length;i++){p=place(ht[i]);marks.push([p,'harbour',0,harCol(ht[i]),clip(ht[i].name,22)+' '+num(ht[i].tiles),false]);}
 for(i=0;i<ct.length;i++){p=place(ct[i]);marks.push([p,ct[i].kind,BRG[ct[i].heading]||0,conCol(ct[i]),clip(ct[i].name,20)+' '+num(ct[i].tiles),ct[i].kind=='unknown']);}
 for(i=0;i<marks.length;i++){taken.push([marks[i][0][0]-9,marks[i][0][1],18]);taken.push([marks[i][0][0]-9,marks[i][0][1]+9,18]);}
 taken.push([cx-12,cy+14,24]);taken.push([cx-12,cy,24]);
@@ -4015,7 +4066,7 @@ put('vs_ln',ln?String(ln):'');
 vList('vs_loose',vItems(ls)||'<div class="vsn">Nothing lies loose.</div>');
 }
 
-var PAGES={'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'aircraft/TRAFFIC':traffic,'aircraft/WEAPONS':weapons,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'vehicle/STORES':vStores,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'spacecraft/TRAFFIC':spTraffic,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage,'hull/SONAR':snSonar,'reactor/REACTOR':rpReactor};
+var PAGES={'home/HOME':home,'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage,'hull/HELM':helm,'hull/HULL':hullPage,'hull/WATCH':watch,'hull/CHART':chart,'aircraft/FLIGHT':flight,'aircraft/ILS':ils,'aircraft/AUTO':auto,'aircraft/TRAFFIC':traffic,'aircraft/WEAPONS':weapons,'vehicle/DRIVE':vDrive,'vehicle/HULL':vHull,'vehicle/GUN':vGun,'vehicle/CREW':vCrew,'vehicle/STORES':vStores,'airship/HELM':asHelm,'airship/GAS':asGas,'hull/DIVE':dvHull,'submersible/DIVE':sbDive,'personal/HEALTH':health,'personal/NEEDS':needs,'personal/GEAR':gear,'personal/CONDITIONS':conds,'building/PLAN':building,'building/SUPPORT':building,'building/SERVICES':building,'building/WATER':building,'building/EXITS':building,'building/SHEET':building,'room/ROOM':room,'travel/TRAVEL':travel,'work/WORK':work,'spacecraft/DOCK':dock,'spacecraft/TRAFFIC':spTraffic,'evidence/PEOPLE':evPeople,'evidence/THINGS':evThings,'evidence/RECORDS':evRecords,'evidence/CASE':evCase,'grid/GRID':gridPage,'hull/SONAR':snSonar,'reactor/REACTOR':rpReactor};
 
 // ---- a character's own pages (personal_mfd.dm): HEALTH, NEEDS, GEAR, CONDITIONS
 // A panel is rewritten only when what it shows changes: the readings come
@@ -4558,10 +4609,45 @@ put('rm_xn',ex.length?String(ex.length):'');put('rm_exits',h||'<div class="rnone
 h='';for(i=0;i<fx.length;i++){X=fx[i]||{};w=rmDist(X.dist,X.dir);h+='<div class="rf"><span class="rn" title=\''+esc(X.name)+'\'>'+esc(X.name)+'</span><span class="rc">'+(Number(X.count)>1?'x'+Math.round(Number(X.count)):'')+'</span>'+rmDir(X.dir)+'<span class="rdd">'+w+'</span><button class="rk first" onclick="rmGo(\'walk\','+i+')" title="Walk to it">WALK</button><button class="rk" onclick="rmGo(\'look\','+i+')" title="Look at it, as examining it does">LOOK</button></div>';}
 put('rm_fn',fx.length?(fx.length>=20?'NEAREST ':'')+fx.length:'');put('rm_fix',h||'<div class="rnone">'+(in_room?'Nothing stands in this room.':'-')+'</div>');
 $('rm_plan').className=d.plan?'last':'last dis';$('rm_plan').title=d.plan?'Open the building plan: B':'No building plan to show from here';
+$('rm_home').style.display=d.home?'block':'none';
 }
 function roomSay(d){
 if(!d.size&&!(d.exits||[]).length)return 'You are not standing in a closed room.';
-return (d.described?'The room you stand in, as Look Around reads it.':'Nobody has described this room: Describe This Room (IC tab) names it.')+' A way out walks you to it; WALK goes to a fixture and LOOK examines it; a detail key reads it. L opens Look Around, B the building plan.';
+return (d.described?'The room you stand in, as Look Around reads it.':'Nobody has described this room: Describe This Room (IC tab) names it.')+' A way out walks you to it; WALK goes to a fixture and LOOK examines it; a detail key reads it. L opens Look Around, B the building plan'+(d.home?', H your safehouse.':'.');
+}
+
+// ---- the safehouse (home_mfd.dm): HOME
+// Names are players' words: always through esc(), never into a script. A row's order is found by its number in the reading.
+// Orders that take something away go only on a second press of the same key within three seconds.
+var HMASK=null;
+function hmAsking(k){if(HMASK&&new Date().getTime()-HMASK.t>=3000)HMASK=null;return !!HMASK&&HMASK.k==k;}
+function hmTwice(k){if(hmAsking(k)){HMASK=null;return true;}HMASK={k:k,t:new Date().getTime()};setTimeout(function(){if(SHOWN=='home/HOME')render();},3050);render();return false;}
+function hmClaim(){var d=R.d||{};if(d.why||d.here!='free'){if(d.why)mfdSay(d.why);return;}go('claim');flash('hm_claim');}
+function hmGo(){var H=(R.d||{}).home;if(!H)return;var o=H.keeper?'giveup':'leave';if(hmTwice(o)){go(o);flash('hm_go');}}
+function hmFight(){var F=(R.d||{}).fight;if(!F||!F.can)return;if(hmTwice('fight')){go('fight');flash('hm_fight');}}
+function hmRow(l,i,o){var x=l?l[i]:null;if(!x)return;if(o=='remove'&&!hmTwice('r'+x.id))return;go(o,x.id);}
+function hmPerson(i){hmRow(((R.d||{}).home||{}).people,i,'remove');}
+function hmNear(i){hmRow((R.d||{}).near,i,'ask');}
+function hmAnswer(i,o){hmRow((R.d||{}).asks,i,o);}
+function home(d){
+var H=d.home,ps=H?H.people||[]:[],ns=d.near||[],as=d.asks||[],i,h='',X,ask,free=d.inside&&d.here=='free',e=$('hm_here');
+e.className=!d.inside?'un':d.here=='yours'?'ok':d.here=='taken'?'no':'';
+put('hm_here',!d.inside?'NOT IN A BUILDING':d.here=='yours'?'YOUR SAFEHOUSE':d.here=='taken'?'SOMEONE LIVES HERE':'UNCLAIMED');
+put('hm_size',d.inside&&d.size?'<span class="k">SIZE</span>'+Math.round(Number(d.size[0])||0)+' x '+Math.round(Number(d.size[1])||0)+' TILES':'');
+put('hm_text',!d.inside?'Go into a building to see whether it can be claimed.':free?(d.why?esc(d.why):'Claim it and you can ask others to live here with you.'):'');
+$('hm_text').style.display=!d.inside||free?'block':'none';
+var F=d.fight||null;put('hm_ft',F?esc(F.text):'');$('hm_ft').style.display=F?'block':'none';ask=hmAsking('fight');e=$('hm_fight');e.style.display=F&&F.can?'block':'none';e.className=ask?'ask':'';put('hm_fight',ask?'SURE? PRESS AGAIN':'FIGHT FOR THIS PLACE');
+$('hm_claim').style.display=free?'block':'none';$('hm_claim').className=d.why?'dis':'';
+put('hm_way',H?'<span class="k">WHERE</span>'+rmDir(H.dir)+(H.dir=='here'?'':'<span class="rdd" style="margin-left:8px">'+up(H.rough)+'</span>'):'<span class="dim">NONE</span>');
+put('hm_mt',!H?'Claim a building, or have someone who keeps one ask you in.':(H.keeper?'You keep it: you say who lives there. Giving it up ends it for everyone.':'Its keeper says who lives there.')+(Number(H.days)>0?' If nobody who lives there comes online for '+Math.round(Number(H.days))+' real days, it can be claimed again.':''));
+e=$('hm_go');e.style.display=H?'block':'none';
+if(H){ask=hmAsking(H.keeper?'giveup':'leave');e.className=ask?'ask':'';put('hm_go','<small>G</small>'+(ask?'SURE? PRESS AGAIN':H.keeper?'GIVE IT UP':'LEAVE IT'));}
+for(i=0;i<ps.length;i++){X=ps[i]||{};ask=hmAsking('r'+X.id);h+='<div class="hmr"><span class="rn" title=\''+esc(X.name)+'\'>'+esc(X.name)+'</span>'+(X.you?tag('you',C.green):'')+(X.keeper?tag('keeper',C.amber):'')+(H.keeper&&!X.you?'<button class="rk'+(ask?' ask':'')+'" onclick="hmPerson('+i+')" title="Take them off the list: press twice">'+(ask?'SURE?':'REMOVE')+'</button>':'')+'</div>';}
+put('hm_pn',ps.length?String(ps.length):'');put('hm_people',h||'<div class="rnone">You have no safehouse.</div>');
+h='';for(i=0;i<ns.length;i++){X=ns[i]||{};h+='<div class="hmr"><span class="rn" title=\''+esc(X.name)+'\'>'+esc(cap(X.name))+'</span>'+(X.asked?tag('asked',C.dim):'<button class="rk" onclick="hmNear('+i+')" title="Ask them to live there with you">ASK IN</button>')+'</div>';}
+$('hm_nsec').style.display=H&&H.keeper?'block':'none';put('hm_nn',ns.length?String(ns.length):'');put('hm_near',h||'<div class="rnone">Stand beside someone to ask them in.</div>');
+h='';for(i=0;i<as.length;i++){X=as[i]||{};h+='<div class="hmr"><span class="rn" title=\''+esc(X.by)+'\'>'+esc(cap(X.by))+'</span>'+rmDir(X.dir)+'<button class="rk" onclick="hmAnswer('+i+',\'accept\')" title="Live there. Everyone who lives there will read your name.">ACCEPT</button><button class="rk" onclick="hmAnswer('+i+',\'decline\')">DECLINE</button></div>';}
+$('hm_ask').style.display=as.length?'block':'none';put('hm_an',as.length>1?String(as.length):'');put('hm_asks',h);
 }
 
 // ---- the character out on foot (context_travel.dm): TRAVEL, on the context display
@@ -5238,7 +5324,8 @@ else if(R.kind=='aircraft'&&SHOWN=='aircraft/FLIGHT'){for(i=0;i<FKEYS.length;i++
 else if(R.kind=='train'&&SHOWN=='train/TRAIN'&&(k==37||k==39)){used=true;tpage(TPG+(k==39?1:-1));}
 else if(R.kind=='building'&&SHOWN.indexOf('building/')==0){var bo=k==33||k==38?'up':k==34||k==40?'down':k==36?'here':k==84?'trace':k==68?'designer':'';if(bo){used=true;if(!e.repeat){bGo(bo);flash('bp_'+bo);}}
 else if((k==67||k==80)&&BLD.sel&&BLD.E&&bFishable(BLD.page,bch(BLD.E.p,BLD.sel[0],BLD.sel[1]))){used=true;if(!e.repeat)bFish(k==67?'fish_cable':'fish_pipe');}}
-else if(R.kind=='room'&&SHOWN=='room/ROOM'&&(k==76||k==66)){used=true;if(!e.repeat)rmKey(k==76?'around':'plan');}
+else if(R.kind=='room'&&SHOWN=='room/ROOM'&&(k==76||k==66||(k==72&&R.d&&R.d.home))){used=true;if(!e.repeat)rmKey(k==76?'around':k==66?'plan':'home');}
+else if(R.kind=='home'&&SHOWN=='home/HOME'&&(k==67||k==71)){used=true;if(!e.repeat){if(k==67)hmClaim();else hmGo();}}
 else if(R.kind=='travel'&&SHOWN=='travel/TRAVEL'&&(k==88||k==70||k==82)){used=true;if(!e.repeat){if(k==88)tvStop();else if(k==70)tvForget();else tvRemember();}}
 else if(R.kind=='work'&&SHOWN=='work/WORK'&&k==79){used=true;if(!e.repeat)wkOpen();}
 else if(R.kind=='spacecraft'&&SHOWN=='spacecraft/DOCK'&&k==79){used=true;if(!e.repeat)dkOpen();}

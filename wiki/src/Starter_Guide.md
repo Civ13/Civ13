@@ -123,7 +123,7 @@ The easiest way to get food early on is by killing animals and eating the meat a
   - You can also roast meat in an **oven**.
 - To **dry** meat, cut the raw steak into **raw cutlets** with a knife, then place them on a **dehydrator** and wait.
   - Dehydrators are made of **wood** and need **Basic Toolmaking**.
-- To **stew** meat, place the raw steak into the **cooking pot** after filling it with **water**, and wait.
+- To **stew** meat, place the raw steak into the **cooking pot** after filling it with **water**, and wait. The pot needs a lit **campfire**, **fire pit**, **stove** or **oven** within one tile; a brazier can't heat it.
   - Cooking pots are made with **iron ingots**, but again, it requires research levels to make.
 
 There are many ways to find food. Start with the supplies available around you.
@@ -317,7 +317,7 @@ Crackling fires will keep you warm even without a coat.
 
 - A **campfire** warms you when you are right next to it, or within one tile.
 - A **brazier** (made with **stone**) provides more heat and warms you within three tiles.
-- Both campfire and brazier are refueled by adding **wood**, **coal**, or **charcoal**. Braziers can also be refueled with **paper- and cloth-based items**.
+- Both campfire and brazier are refueled by adding **wood**, **coal**, or **charcoal**. Braziers can also be refueled with **paper- and cloth-based items**. Set a small pot on a lit campfire or brazier to boil what is in it, which takes about half a minute.
 - A campfire or fire pit burns one **wood log** every 8 minutes, so about **5 logs** keep it going through a whole night. Examine the fire to see roughly how many minutes of fuel it has left.
 - To make **charcoal**, build a **charcoal clamp** from **4 wood** (it needs Primitive Construction). Stack up to **20 wood logs** on it, then light it by hand or with a flame. It is covered with earth and smoulders for about **5 minutes**, then every **2 logs** come out as **1 charcoal**.
   - You can't add logs or dig it out while it smoulders. A **shovel** takes down an unlit clamp and gives back its logs.

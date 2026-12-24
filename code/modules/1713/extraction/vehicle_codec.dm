@@ -46,6 +46,8 @@
 	var/allow_sky = FALSE
 	// Built up in the sky storey over the ground (aircraft_surface_flight.dm): any open tile, whatever stands on it.
 	var/aloft = FALSE
+	// Written down where it stands and built there again (streamed_ground/ground_vehicles.dm).
+	var/in_place = FALSE
 	var/list/objects
 	var/list/index
 	// Everything the last decode() built, so a caller can mark it for saving.
@@ -61,8 +63,8 @@
 		return extraction_vehicle_axis_path(path) || extraction_vehicle_frame_path(path) || extraction_vehicle_hull_path(path) || extraction_vehicle_ship_fitting_path(path) || ispath(path, /obj/item/sail) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam) || ispath(path, /obj/structure/heatsource) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
 	proc/scalars(path)
 		var/list/fields = list("name", "desc", "dir", "color", "icon_state", "anchored", "density", "opacity")
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left", "battery_charge", "hand_built", "vehicle_sheet_code")
-		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay", "headlight")
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left", "battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed", "engine_state", "exhaust_state")
+		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay", "headlight", "door_unlocked")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("broken", "reversed", "ntype", "base_icon", "movement_icon", "type_name", "condition", "upgrade")
 		if (ispath(path, /obj/structure/vehicleparts/license_plate)) fields |= "reg_number"
 		if (ispath(path, /obj/structure/engine/internal)) fields |= list("engineclass", "broken", "weight", "maxpower", "fuelefficiency", "enginesize")
@@ -77,7 +79,7 @@
 		if (extraction_vehicle_ship_path(path)) fields |= "anchor"
 		if (ispath(path, /obj/structure/vehicleparts/axis/ship/submarine)) fields |= list("submerged", "hull_class", "stripe_color", "battery", "floodlights", "hull_rating", "hull_leaks", "air_bank")
 		if (ispath(path, /obj/structure/vehicleparts/shipwheel)) fields |= list("sails_on", "reversed")
-		if (ispath(path, /obj/structure/vehicleparts/movement/sail)) fields |= list("sails_on", "canvas", "torn", "chafe", "aback")
+		if (ispath(path, /obj/structure/vehicleparts/movement/sail)) fields |= list("sails_on", "canvas", "torn", "chafe", "aback", "crows_nest")
 		// Aircraft maintenance (aircraft_maintenance.dm).
 		if (ispath(path, /obj/structure/vehicleparts/frame/car/aircraft)) fields |= list("blade_condition", "canopy_cracked")
 		return fields
@@ -85,9 +87,10 @@
 	// still loads, and the part keeps what a new one has.
 	proc/optional_scalars(path)
 		var/list/fields = list()
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += list("battery_charge", "hand_built", "vehicle_sheet_code")
-		if (ispath(path, /obj/structure/vehicleparts/frame)) fields += "headlight"
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += list("battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed", "engine_state", "exhaust_state")
+		if (ispath(path, /obj/structure/vehicleparts/frame)) fields += list("headlight", "door_unlocked")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields += list("condition", "upgrade")
+		if (ispath(path, /obj/structure/vehicleparts/movement/sail)) fields += "crows_nest"
 		if (ispath(path, /obj/structure/vehicleparts/frame/car/aircraft)) fields += list("blade_condition", "canopy_cracked")
 		return fields
 	proc/references(path)
@@ -154,8 +157,12 @@
 		else
 			T = new
 			T.ignore_ground = ignore_ground
+			T.in_place = in_place ? src : null
 			// Explicit legacy initial issuance for parked vehicles.
 			if (!T.capture(A, TRUE, TRUE, TRUE)) return fail("Vehicle cannot be packed: [T.last_error]")
+			// Whoever drives it holds its steering wheel.
+			if (in_place && ismob(A.wheel?.loc) && (A.wheel.drivingchair in T.parts))
+				held_wheel = A.wheel
 		objects = list(A)
 		objects |= T.parts - T.cargo - T.structures - T.turrets - T.turret_seats
 		if (held_wheel)
@@ -181,7 +188,7 @@
 		var/list/nodes = list()
 		for (var/obj/O in objects)
 			if (!supported(O.type)) return fail("Unsupported vehicle part [O.type]")
-			if (!crossing)
+			if (!crossing && !in_place)
 				O.should_save = FALSE
 			if (istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/engine/external/steam))
 				var/obj/structure/engine/engine = O
@@ -206,7 +213,8 @@
 			for (var/key in scalars(O.type))
 				if (!(key in O.vars)) continue
 				// Left out unless set, so a land running older code still takes a ready-made vehicle.
-				if ((key in list("hand_built", "vehicle_sheet_code")) && (!O.vars[key] || !plain(O.vars[key]))) continue
+				if ((key in list("hand_built", "vehicle_sheet_code", "ignition", "alarmed", "door_unlocked")) && (!O.vars[key] || !plain(O.vars[key]))) continue
+				if ((key in list("engine_state", "exhaust_state")) && isnull(O.vars[key])) continue
 				if (!plain(O.vars[key]) || islist(O.vars[key])) return fail("Unsupported vehicle scalar [key]")
 				values[key] = O.vars[key]
 			node["scalars"] = values
@@ -498,7 +506,7 @@
 		for (var/list/N in nodes)
 			if (N["parent"]) continue
 			var/turf/T = locate(destination.x + N["dx"], destination.y + N["dy"], destination.z)
-			if (aloft)
+			if (aloft || in_place)
 				if (!T || T.density) return null
 				targets |= T
 				continue

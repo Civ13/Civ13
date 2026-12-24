@@ -49,8 +49,22 @@
 /proc/tutorial_survival_step(id)
 	return id in list("branch", "twine", "whittle", "fire", "water")
 
+/// Returns the ids of the steps this map teaches besides the basics, in order, or null. A map with its own leaves out living off the land and books. Ids are saved in the prefs list: plain words.
+/obj/map_metadata/proc/tutorial_lessons()
+	return null
+
+/// Returns the text of lesson id: one line for the top of the screen when brief, or the full chat text.
+/obj/map_metadata/proc/tutorial_lesson_text(id, brief)
+	return ""
+
+/// Called as H begins lesson id, and again with each reminder.
+/obj/map_metadata/proc/tutorial_lesson_begun(id, mob/living/human/H)
+	return
+
 /// Returns TRUE when step id applies to the current map and rules.
 /proc/tutorial_step_applies(id)
+	if ((id == "research" || tutorial_survival_step(id)) && map?.tutorial_lessons())
+		return FALSE
 	if (id == "research")
 		return map && map.book_research_enabled()
 	if (tutorial_survival_step(id))
@@ -61,6 +75,8 @@
 /proc/tutorial_active_steps()
 	var/list/L = list()
 	for (var/id in tutorial_step_ids())
+		if (id == "help" && map?.tutorial_lessons())
+			L += map.tutorial_lessons()
 		if (tutorial_step_applies(id))
 			L += id
 	return L
@@ -101,7 +117,7 @@
 			return "Put a book on a research bench, or study a chapter from one."
 		if ("help")
 			return "Stuck? Use Ask for help in the Game Menu (Esc)."
-	return ""
+	return map?.tutorial_lesson_text(id, TRUE) || ""
 
 // The full chat text. client decides HUD-specific wording.
 /// Returns the full HTML instruction for tutorial step id, tailored to client C's interface.
@@ -141,7 +157,7 @@
 			return "Knowledge is kept in books. Place a book on a research bench and research there is written into it; anyone can then learn a finished chapter by using the book in hand and choosing <b>Study</b>. Pencil and paper are enough to start."
 		if ("help")
 			return "If you get stuck, open the <b>Game Menu</b> with <b>Esc</b> and choose <b>Ask for help</b>, or ask other players. The lobby also has a <b>Practice Room</b> for trying the basics safely."
-	return ""
+	return map?.tutorial_lesson_text(id, FALSE) || ""
 
 /datum/player_tutorial
 	var/client/owner
@@ -262,6 +278,7 @@
 		last_water = body.water
 	if (announce)
 		show_step()
+		map?.tutorial_lesson_begun(id, body)
 	show_hint()
 
 /// Shows the current step's instructions to the player in chat.
@@ -343,6 +360,7 @@
 	if (reminders < TUTORIAL_MAX_REMINDERS && world.time - step_started >= TUTORIAL_REMIND_AFTER * (reminders + 1))
 		reminders++
 		show_step()
+		map?.tutorial_lesson_begun(step_id, body)
 
 /// Marks the current step done and moves on to the next one.
 /datum/player_tutorial/proc/complete_step()
@@ -444,6 +462,8 @@
 
 /mob/living/human/Login()
 	. = ..()
+	if (streamed_ground)
+		verbs |= /mob/living/human/proc/safehouse_display // home_mfd.dm
 	if (client)
 		client.first_choices_login(src) // asks the first-join choices when due, then tutorial_login
 		client.context_display_login(src) // context_mfd.dm: opens the Context Display when the player asked for it
@@ -464,6 +484,30 @@
 			else
 				tutorial = new(src)
 				tutorial.start(H)
+			return
+	offer_lessons()
+
+/// Tells a player who knows the basics, once, that this map has lessons of its own.
+/client/proc/offer_lessons()
+	var/list/lessons = map?.tutorial_lessons()
+	if (!lessons || !islist(prefs.tutorial_done) || ("lessons_told" in prefs.tutorial_done) || length(lessons & prefs.tutorial_done))
+		return
+	prefs.tutorial_done += "lessons_told"
+	prefs.save_preferences()
+	to_chat(src, SPAN_NOTICE("[map.title] has [lessons.len] short lessons of its own: Game Menu (Esc), Tutorial, Lessons for this map."))
+
+/// Starts this map's own lessons from the first, without the basics.
+/client/proc/start_lessons()
+	var/list/lessons = map?.tutorial_lessons()
+	if (!prefs || !lessons)
+		return
+	if (tutorial)
+		tutorial.end()
+	prefs.tutorial_done = (tutorial_step_ids() | prefs.tutorial_done) - lessons
+	prefs.tutorial_state = TUTORIAL_ACTIVE
+	prefs.save_preferences()
+	if (ishuman(mob))
+		tutorial_login(mob)
 
 /// Tells this client's tutorial that event id happened.
 /client/proc/tutorial_event(id)
@@ -524,6 +568,8 @@
 		rows += list(picker_option("Stop the tutorial", "Keep your saved progress.", value = "stop"))
 	if (state != TUTORIAL_ACTIVE)
 		rows += list(picker_option("Start the tutorial", value = "start"))
+	if (map?.tutorial_lessons())
+		rows += list(picker_option("Lessons for this map", "What is different here, without the basics.", value = "lessons"))
 	rows += list(picker_option("Reset tutorial progress", "Clear your saved steps and start again.", value = "reset"))
 	var/pick = pick_option(user, "The tutorial is [tutorial_status_text()].", "Tutorial", rows)
 	if (!pick || !preference_choice_current(user, owner) || owner.tutorial_state != state || tutorial != session)
@@ -540,7 +586,7 @@
 			to_chat(src, SPAN_NOTICE("Tutorial stopped. Your progress is kept."))
 		if ("start")
 			var/list/done = owner.tutorial_done
-			if (islist(done) && done.len >= tutorial_active_steps().len)
+			if (islist(done) && !length(tutorial_active_steps() - done))
 				reset_tutorial()
 				return
 			owner.tutorial_state = TUTORIAL_ACTIVE
@@ -550,6 +596,9 @@
 				tutorial_login(H)
 			else
 				to_chat(src, SPAN_NOTICE("The tutorial starts when you next join as a character."))
+		if ("lessons")
+			if (json_encode(owner.tutorial_done) == progress)
+				start_lessons()
 		if ("reset")
 			if (json_encode(owner.tutorial_done) == progress)
 				reset_tutorial()

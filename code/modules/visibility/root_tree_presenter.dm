@@ -333,6 +333,8 @@ var/global/list/root_tree_presenters
 	var/turf/root = T.loc
 	if(context.body.see_invisible >= INVISIBILITY_LEVEL_TWO || (!root.lighting_overlay && root.needs_fullbright_coverage()))
 		return "#ffffff"
+	if(root.plain_daylight())
+		return root_light_rgb(root, context.body, TRUE)
 	// Pending corner work has not replaced the native displayed mask. Read
 	// only its still-committed matrix; missing/replaced/partial masks still deny.
 	var/list/sample = root_light_mask_snapshot(root, TRUE)

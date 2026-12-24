@@ -135,7 +135,7 @@
 		. += "Slow astern"
 	if (craft.course_free())
 		. += HULL_RUDDER_ORDERS
-		if (craft.sails_only() && isnum(craft.tack_course()))
+		if (isnum(craft.tack_course()))
 			. += "Tack"
 	// Steering for a compass heading needs a compass aboard (naval/sea_bearings.dm).
 	if (craft.heading_known())
@@ -220,23 +220,15 @@
 	R["rudder_at"] = craft.course_rudder_now()
 	R["swing"] = round(craft.course_swing(), 0.1)
 	R["pace"] = round(craft.course_pace_now() * 60, 0.1)
-	var/list/could = craft.course_paces(list(way))
+	// Backing her is never faster than slow ahead (hull_astern.dm).
+	var/list/could = craft.course_paces(list(way), craft.astern ? VESSEL_SPEED_SLOW : null)
 	R["pace_best"] = round(could[1] * 60, 0.1)
 	var/turf/at = craft.centre()
 	var/wind_from = at ? weather_wind_dir_at(at) : null
 	R["wind_off"] = wind_from ? round(orbit_heading_delta(craft.course_angle(), dir2angle(wind_from)), 1) : null
 	R["ring"] = craft.course_wind_ring(top)
 	R["luffing"] = craft.sails_only() && craft.in_irons()
-	var/datum/sea_passage/P = craft.passage
-	var/turf/from = P ? P.start_turf() : null
-	var/list/leg = from ? P.leg_place(from.x, from.y) : null
-	if (leg)
-		R["line"] = list(
-			"off" = round(leg[2], 0.1),
-			"left" = max(0, round(leg[3] - leg[1], 1)),
-			"legs" = P.points.len,
-			"channel" = P.channel,
-			"steer" = orbit_heading_normal(round(leg[4] - top, 1)))
+	R["line"] = sea_helm_line(craft.passage, top)
 
 /////////////////////////////////////////////////////////////////////////////
 // HULL
@@ -354,46 +346,12 @@
 		var/datum/chart_token/harbour/HT = T
 		if (istype(HT))
 			var/why = HT.quay.refusal(craft)
-			harbours += list(mfd_chart_mark(here, P, "[T.name]") + list("takes" = !why, "why" = why ? "[why]" : null, "freight" = length(HT.quay.contracts(CONTRACT_OPEN))))
+			harbours += list(sea_chart_mark(here, P, "[T.name]") + list("takes" = !why, "why" = why ? "[why]" : null, "freight" = length(HT.quay.contracts(CONTRACT_OPEN))))
 			continue
-		var/datum/craft/C = T.craft
-		if (C ? !craft.sights(C) : (get_dist(here, P) > sees))
-			continue
-		var/list/M
-		if (!C || !craft.knows(C))
-			M = mfd_chart_mark(here, P, "[T.contact_name()]")
-			M["kind"] = "unknown"
-		else
-			M = mfd_chart_mark(here, P, "[C.name]")
-			M["kind"] = "ship"
-			M["heading"] = dir2text(C.body.heading())
-			M["state"] = C.berth ? "moored" : (C.making_way() ? "under way" : "stopped")
-			M["dark"] = C.running_dark
-		contacts += list(M)
-	// Modular boats and aircraft as far as her lookout sees, as the chart lists them.
-	var/party = craft.party()
-	for (var/obj/structure/vehicleparts/axis/ship/V in ship_axes)
-		var/turf/P = get_turf(V)
-		if (!P || P.z != here.z || get_dist(P, here) > sees || !sea_same_waters(here, P) || V.in_cradle())
-			continue
-		var/list/M = mfd_chart_mark(here, P, sea_contact_name(V, party))
-		M["kind"] = "boat"
-		M["heading"] = dir2text(V.dir)
-		M["state"] = V.moving ? "under way" : "stopped"
-		contacts += list(M)
-	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
-		var/turf/T = get_turf(A)
-		// Flying in the sky storey over her own level (aircraft_surface_flight.dm), or over an open-air level above it.
-		if (!T || (multiz_level_below(T.z) != here.z && !(T.z == here.z && A.aloft_on_surface())))
-			continue
-		var/turf/P = locate(T.x, T.y, here.z)
-		if (!P || get_dist(P, here) > sees || !sea_same_waters(here, P))
-			continue
-		var/list/M = mfd_chart_mark(here, P, sea_contact_name(A, party))
-		M["kind"] = "aircraft"
-		M["heading"] = dir2text(A.dir)
-		M["state"] = A.flight_state == AIRCRAFT_CRUISE ? "high" : "low"
-		contacts += list(M)
+		var/list/M = sea_chart_ship(craft, T, here, P, sees)
+		if (M)
+			contacts += list(M)
+	contacts += sea_chart_small_craft(here, sees, craft.party())
 	R["contacts"] = contacts
 	R["harbours"] = harbours
 	// No compass aboard: the chart is plotted bow-up, bearings told against her bow (naval/sea_bearings.dm).
@@ -401,17 +359,12 @@
 		var/bow = craft.course_angle()
 		R["relative"] = TRUE
 		R["heading"] = "north"
-		for (var/list/M in contacts + harbours)
-			var/dx = M["dx"]
-			var/dy = M["dy"]
-			M["bearing"] = sea_side_words(bow, (dx || dy) ? orbit_heading_normal(90 - arctan(dx, dy)) : bow)
-			var/list/o = sea_bow_offset(bow, dx, dy)
-			M["dx"] = o[1]
-			M["dy"] = o[2]
-			if (M["heading"])
-				M["heading"] = sea_bow_up_word(bow, dir2angle(text2dir("[M["heading"]]")))
-	mfd_chart_channels(R, here)
-	mfd_chart_line(R, here)
+		sea_chart_bow_up(contacts + harbours, bow)
+	R["channels"] = sea_chart_channels(craft.channels(), here, craft.heading_known() ? null : craft.course_angle())
+	R["lays"] = craft.course_free() && !mfd_helm_away()
+	R["line"] = sea_chart_line(craft.chart_plan || craft.passage, here, craft.heading_known() ? null : craft.course_angle())
+	if (craft.chart_plan)
+		R["followed"] = sea_chart_followed(craft.passage, here, craft.heading_known() ? null : craft.course_angle())
 	var/ahead = craft.sea_approach_line()
 	R["voyage"] = craft.voyage_plan ? craft.voyage_plan.describe() : null
 	R["horizon"] = ahead ? trim(strip_html_properly("[ahead]")) : null
@@ -427,7 +380,8 @@
 	var/datum/sea_passage/plan = craft.chart_plan
 	if (plan)
 		. += list("Follow the line", "Clear the line")
-	else if (craft.passage)
+	// She may still follow one line while another is laid.
+	if (craft.passage)
 		. += "Leave the line"
 	var/datum/sea_passage/P = plan || craft.passage
 	if (P && !P.channel)
@@ -439,55 +393,65 @@
 			if (!craft.passage || craft.passage.channel != name)
 				. += "[HULL_MFD_CHANNEL][name]"
 
-/// Returns how far from her, in tiles each way, a line may be laid on the chart.
-/obj/structure/hull_tiller/proc/mfd_chart_reach()
-	var/sees = craft.lookout_range()
-	// The page plots a little past what her lookout sees.
-	return CEILING((sees || 30) * 1.16, 5)
-
 /// Lays a line on the chart to value, "starboard,ahead" or "east,north" of her in tiles as the page plots it, or adds it to the end of the line there (more). Returns a refusal, or null.
 /obj/structure/hull_tiller/proc/mfd_chart_lay(value, more = FALSE)
-	var/list/pressed = splittext("[value]", ",")
-	var/dx = pressed.len == 2 ? text2num(pressed[1]) : null
-	var/dy = pressed.len == 2 ? text2num(pressed[2]) : null
-	var/turf/here = craft.centre()
-	if (!isnum(dx) || !isnum(dy) || !here)
-		return "The chart makes nothing of that."
 	if (!craft.course_free())
 		return "She sails no free course to lay a line for."
 	var/away = mfd_helm_away()
 	if (away)
 		return away
-	// A bow-up page: turn the place pressed back to east and north.
-	if (!craft.heading_known())
-		var/bow = craft.course_angle()
-		var/east = dx * cos(bow) + dy * sin(bow)
-		dy = dy * cos(bow) - dx * sin(bow)
-		dx = east
-	var/reach = mfd_chart_reach() * 1.5
-	var/turf/T = locate(here.x + round(dx, 1), here.y + round(dy, 1), here.z)
-	if (!T || max(abs(dx), abs(dy)) > reach || !sea_same_waters(here, T))
-		return "That lies off the chart."
+	var/turf/T = sea_chart_spot(craft.centre(), value, craft.heading_known() ? null : craft.course_angle(), craft.lookout_range())
+	if (!istype(T))
+		return T
 	if (isnum(chart_laid_at) && world.time < chart_laid_at + HULL_MFD_PLOT_GAP)
 		return null
 	chart_laid_at = world.time
 	var/datum/sea_passage/before = more ? (craft.chart_plan || craft.passage) : null
-	var/list/places = before ? before.goals.Copy() : list()
-	if (places.len >= HULL_MFD_PLACES)
-		return "The line already goes through [HULL_MFD_PLACES] places."
-	places += T
+	var/list/places = sea_chart_places(before, T)
+	if (!islist(places))
+		return places
 	if (!craft.chart_lay(places))
 		return "No clear way there for a hull her size."
 	return null
 
-/// Adds the line laid on the chart, or the one she follows, to the CHART reading R, her middle lying on here.
-/obj/structure/hull_tiller/proc/mfd_chart_line(list/R, turf/here)
-	R["lays"] = craft.course_free() && !mfd_helm_away()
-	var/datum/sea_passage/P = craft.chart_plan || craft.passage
+/////////////////////////////////////////////////////////////////////////////
+// What the chart and helm pages of a hull's tiller and a frame ship's wheel
+// (wheel_mfd.dm) both show. bow is the angle of her bow when no compass is
+// aboard and the page is drawn bow-up, or null when north is up.
+
+/// Returns the tile pressed on a chart plotted round here, from value, "starboard,ahead" or "east,north" in tiles, or a refusal text.
+/proc/sea_chart_spot(turf/here, value, bow, sees)
+	var/list/pressed = splittext("[value]", ",")
+	var/dx = pressed.len == 2 ? text2num(pressed[1]) : null
+	var/dy = pressed.len == 2 ? text2num(pressed[2]) : null
+	if (!isnum(dx) || !isnum(dy) || !here)
+		return "The chart makes nothing of that."
+	// A bow-up page: turn the place pressed back to east and north.
+	if (isnum(bow))
+		var/east = dx * cos(bow) + dy * sin(bow)
+		dy = dy * cos(bow) - dx * sin(bow)
+		dx = east
+	// The page plots a little past what her lookout sees.
+	var/reach = CEILING((sees || 30) * 1.16, 5) * 1.5
+	var/turf/T = locate(here.x + round(dx, 1), here.y + round(dy, 1), here.z)
+	if (!T || max(abs(dx), abs(dy)) > reach || !sea_same_waters(here, T))
+		return "That lies off the chart."
+	return T
+
+/// Returns the places a line goes through with T at its end: those of the line before it, if any, and T. A refusal text when there is no room for more.
+/proc/sea_chart_places(datum/sea_passage/before, turf/T)
+	// A run in by a channel or to a sea edge ends there: the place starts a new line.
+	if (before && (before.channel || before.voyage))
+		before = null
+	. = before ? before.goals.Copy() : list()
+	if (length(.) >= HULL_MFD_PLACES)
+		return "The line already goes through [HULL_MFD_PLACES] places."
+	. += T
+
+/// Returns the line P (laid on the chart, or followed) as the CHART page draws it, her middle lying on here. Null without one.
+/proc/sea_chart_line(datum/sea_passage/P, turf/here, bow)
 	if (!P)
-		return
-	var/known = craft.heading_known()
-	var/bow = known ? 0 : craft.course_angle()
+		return null
 	var/list/legs = list()
 	var/whole = 0
 	var/whole_time = 0
@@ -496,7 +460,7 @@
 		var/turf/end = L[2]
 		var/list/a = list(from.x - here.x, from.y - here.y)
 		var/list/b = list(end.x - here.x, end.y - here.y)
-		if (!known)
+		if (isnum(bow))
 			a = sea_bow_offset(bow, a[1], a[2])
 			b = sea_bow_offset(bow, b[1], b[2])
 		whole += L[4]
@@ -504,31 +468,53 @@
 		whole_time = isnull(L[5]) || isnull(whole_time) ? null : whole_time + L[5]
 		legs += list(list(
 			"fx" = a[1], "fy" = a[2], "dx" = b[1], "dy" = b[2],
-			"steer" = orbit_heading_normal(round(L[3] - bow, 1)),
+			"steer" = orbit_heading_normal(round(L[3] - (bow || 0), 1)),
 			"tiles" = round(L[4], 1),
 			"seconds" = isnull(L[5]) ? null : round(L[5]),
 			"close" = L[6],
 			"off" = round(L[7], 0.1)))
-	var/fine = craft.heading_precision()
-	R["line"] = list(
+	var/datum/craft/her = P.papers()
+	var/list/size = P.hull_size()
+	return list(
 		"draft" = P.draft,
 		"legs" = legs,
 		"places" = length(P.goals),
 		"tiles" = round(whole, 1),
 		"seconds" = isnull(whole_time) ? null : round(whole_time),
 		"tacks" = P.under_sail,
-		"anchor" = P.anchor_at_end,
+		"anchor" = P.anchors_at_end(),
 		"channel" = P.channel,
-		"doubt" = round(craft.heading_doubt(), 0.1),
-		"by_eye" = !fine,
-		"length" = craft.body.length_tiles(),
-		"beam" = craft.body.beam_tiles())
+		"doubt" = her ? round(her.heading_doubt(), 0.1) : 0,
+		"by_eye" = !her || !her.heading_precision(),
+		"length" = size[1],
+		"beam" = size[2])
 
-/// Adds the channels on her sea to the CHART reading R, her middle lying on here: each as the way in, from its start to its front mark.
-/obj/structure/hull_tiller/proc/mfd_chart_channels(list/R, turf/here)
-	var/bow = craft.heading_known() ? null : craft.course_angle()
-	var/list/channels = list()
-	for (var/list/F in craft.channels())
+/// Returns the turning points of the line P she still follows while another is only laid, as list(x, y) from here, where her middle lies. Null without one.
+/proc/sea_chart_followed(datum/sea_passage/P, turf/here, bow)
+	if (!P)
+		return null
+	. = list()
+	for (var/turf/T in list(here) + P.points)
+		var/list/at = list(T.x - here.x, T.y - here.y)
+		. += list(isnull(bow) ? at : sea_bow_offset(bow, at[1], at[2]))
+
+/// Returns where she lies on the line P she follows, as the HELM page reads it: angles from top. Null without one.
+/proc/sea_helm_line(datum/sea_passage/P, top)
+	var/turf/from = P ? P.leg_turf() : null
+	var/list/leg = from ? P.leg_place(from.x, from.y) : null
+	if (!leg)
+		return null
+	return list(
+		"off" = round(leg[2], 0.1),
+		"left" = max(0, round(leg[3] - leg[1], 1)),
+		"legs" = P.points.len,
+		"channel" = P.channel,
+		"steer" = orbit_heading_normal(round(leg[4] - top, 1)))
+
+/// Returns the channels found (channels_for()) as the CHART page draws them, her middle lying on here: each as the way in, from its start to its front mark.
+/proc/sea_chart_channels(list/found, turf/here, bow)
+	. = list()
+	for (var/list/F in found)
 		var/list/C = list("name" = F["name"], "seen" = F["seen"], "why" = F["why"])
 		C["steer"] = orbit_heading_normal(F["way_in"] - (bow || 0))
 		var/turf/start = F["start"]
@@ -538,12 +524,64 @@
 			if (T)
 				var/list/at = list(T.x - here.x, T.y - here.y)
 				C[key] = isnull(bow) ? at : sea_bow_offset(bow, at[1], at[2])
-		channels += list(C)
-	R["channels"] = channels
+		. += list(C)
+
+/// Returns the chart mark of the ship whose token T lies at P as craft her sees it from here, or null when she is out of sight.
+/proc/sea_chart_ship(datum/craft/her, datum/chart_token/T, turf/here, turf/P, sees)
+	var/datum/craft/C = T.craft
+	if (C ? !her.sights(C) : (get_dist(here, P) > sees))
+		return null
+	if (!C || !her.knows(C))
+		. = sea_chart_mark(here, P, "[T.contact_name()]")
+		.["kind"] = "unknown"
+		return
+	. = sea_chart_mark(here, P, "[C.name]")
+	.["kind"] = "ship"
+	.["heading"] = dir2text(C.body.heading())
+	.["state"] = C.berth ? "moored" : (C.making_way() ? "under way" : "stopped")
+	.["dark"] = C.running_dark
+
+/// Returns the chart marks of the modular boats and aircraft within sees tiles of here, named as party knows them, leaving out her own boat skip.
+/proc/sea_chart_small_craft(turf/here, sees, party, obj/structure/vehicleparts/axis/skip = null)
+	. = list()
+	for (var/obj/structure/vehicleparts/axis/ship/V in ship_axes)
+		var/turf/P = get_turf(V)
+		if (V == skip || !P || P.z != here.z || get_dist(P, here) > sees || !sea_same_waters(here, P) || V.in_cradle())
+			continue
+		var/list/M = sea_chart_mark(here, P, sea_contact_name(V, party))
+		M["kind"] = "boat"
+		M["heading"] = dir2text(V.dir)
+		M["state"] = V.moving ? "under way" : "stopped"
+		. += list(M)
+	for (var/obj/structure/vehicleparts/axis/aircraft/A in airborne_aircraft)
+		var/turf/T = get_turf(A)
+		// Flying in the sky storey over her own level (aircraft_surface_flight.dm), or over an open-air level above it.
+		if (!T || (multiz_level_below(T.z) != here.z && !(T.z == here.z && A.aloft_on_surface())))
+			continue
+		var/turf/P = locate(T.x, T.y, here.z)
+		if (!P || get_dist(P, here) > sees || !sea_same_waters(here, P))
+			continue
+		var/list/M = sea_chart_mark(here, P, sea_contact_name(A, party))
+		M["kind"] = "aircraft"
+		M["heading"] = dir2text(A.dir)
+		M["state"] = A.flight_state == AIRCRAFT_CRUISE ? "high" : "low"
+		. += list(M)
+
+/// Turns chart marks to be read against her bow, which lies at angle bow.
+/proc/sea_chart_bow_up(list/marks, bow)
+	for (var/list/M in marks)
+		var/dx = M["dx"]
+		var/dy = M["dy"]
+		M["bearing"] = sea_side_words(bow, (dx || dy) ? orbit_heading_normal(90 - arctan(dx, dy)) : bow)
+		var/list/o = sea_bow_offset(bow, dx, dy)
+		M["dx"] = o[1]
+		M["dy"] = o[2]
+		if (M["heading"])
+			M["heading"] = sea_bow_up_word(bow, dir2angle(text2dir("[M["heading"]]")))
 
 // One mark on the chart: its name, distance, bearing and offset from here.
 /// Returns a chart mark for P seen from here: name, tiles, bearing and its east and north offset.
-/obj/structure/hull_tiller/proc/mfd_chart_mark(turf/here, turf/P, name)
+/proc/sea_chart_mark(turf/here, turf/P, name)
 	return list("name" = name, "tiles" = get_dist(here, P), "bearing" = submarine_bearing(here, P), "dx" = P.x - here.x, "dy" = P.y - here.y)
 
 #undef HULL_MFD_HEADINGS

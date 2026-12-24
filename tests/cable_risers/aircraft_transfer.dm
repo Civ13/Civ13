@@ -80,7 +80,7 @@
 	E.turn_on(H)
 	H.forceMove(get_turf(seat))
 	seat.buckle_mob(H)
-	riser_check("normal takeoff carries the crossing circuit", A.try_takeoff() && A.flight_z() == 2, TRUE)
+	riser_check("normal takeoff carries the crossing circuit", A.try_takeoff() && A.airborne() && A.flight_z() == 1 && aloft_aboard(L) && aloft_aboard(load), TRUE)
 	site = get_turf(L)
 	A.set_flight_state(AIRCRAFT_CRUISE)
 	A.currentspeed = 3

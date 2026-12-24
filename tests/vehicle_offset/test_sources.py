@@ -262,7 +262,7 @@ class VehicleOffsetSources(unittest.TestCase):
         self.assertIn('vehicle_offset_speed(vehicle_offset_tile_time())', proc(FRAME, '/obj/structure/vehicleparts/axis/proc/vehicle_offset_tick('))
         self.assertIn('istype(loc, /obj/structure/vehicleparts/frame)', proc(FRAME, '/obj/structure/vehicleparts/axis/proc/vehicle_offset_drives('))
         self.assertNotIn('spawn(', air)
-        for label in ('air_taxis_by_pixels', 'air_takes_off_after_her_roll', 'air_lift_off_squares_her', 'air_flies_by_pixels', 'air_edge_holds_course_square', 'airship_pedals_aloft_by_pixels', 'airship_sinks_square'):
+        for label in ('air_taxis_by_pixels', 'air_takes_off_after_her_roll', 'air_lifts_off_in_one_piece', 'air_flies_by_pixels', 'air_edge_holds_course_square', 'airship_pedals_aloft_by_pixels', 'airship_sinks_square'):
             self.assertIn(label, PROBE)
 
     def test_frame_ships_sail_by_pixels(self):

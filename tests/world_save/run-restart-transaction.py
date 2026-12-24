@@ -30,6 +30,16 @@ var/datum/fixture_tdm_battle/tdm_battle = null
 /datum/shared_records/proc/refresh(force = FALSE)
 	return
 var/datum/shared_records/shared_records = new
+/proc/log_game(text)
+	return
+// Ground that is loaded on demand: refusals is how often the disk still refuses it.
+/datum/fixture_ground/var/refusals = 0
+/datum/fixture_ground/proc/write_all()
+	return refusals ? refusals-- : 0
+var/datum/fixture_ground/streamed_ground = null
+// Only the Outbreak map has an Outbreak world.
+/proc/outbreak()
+	return null
 """
 
 
@@ -72,7 +82,7 @@ def prepare(root, output, control=None):
         raise RuntimeError('Production list macro changed')
     # Collaborators the transaction and reboot code gained later: per-level save
     # freezing (no clients are on any level here), staged-build handover (not a
-    # handover restart), TDM battle worlds (not one), and the click handler's
+    # handover restart), TDM battle worlds (not one), streamed ground, and the click handler's
     # agent and turned-view calls (no client clicks here).
     (output / 'adapters.dm').write_text(ADAPTERS, encoding='utf-8', newline='\n')
     (output / 'probe.dme').write_text(macro[0] + '\n#define SPAN_DANGER(text) text\n#define SPAN_NOTICE(text) text\n#include "probe.dm"\n#include "adapters.dm"\n#include "metadata.dm"\n#define fdel(path) restart_delete_adapter(path)\n#include "transaction.dm"\n#define sleep(delay) restart_sleep_adapter(delay)\n#include "reboot.dm"\n', encoding='utf-8')

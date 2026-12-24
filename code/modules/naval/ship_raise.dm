@@ -86,8 +86,9 @@
 	if (istext(packed))
 		return packed
 	var/list/R = packed["record"]
-	if (!sea_crossing_record_ok(R))
-		return "her record does not pass its own check"
+	var/fault = sea_crossing_record_fault(R)
+	if (fault)
+		return "her record does not pass its own check: [fault]"
 	var/list/offsets = list()
 	for (var/list/tile in R["tiles"])
 		offsets += list(list(tile[1], tile[2]))

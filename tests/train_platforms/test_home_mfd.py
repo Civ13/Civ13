@@ -1,0 +1,56 @@
+"""Source contracts for the safehouse display (code/modules/mfd/home_mfd.dm). Never launches BYOND."""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
+HOME = (ROOT / 'code/modules/mfd/home_mfd.dm').read_text(encoding='utf-8')
+
+
+def body(text, head):
+    start = text.index(head)
+    nxt = re.search(r'(?m)^/', text[start + 1:])
+    return text[start:start + 1 + nxt.start()] if nxt else text[start:]
+
+
+class HomeMfdSources(unittest.TestCase):
+    def test_compiled_and_drawn(self):
+        self.assertIn('#include "code\\modules\\mfd\\home_mfd.dm"', (ROOT / 'civ13.dme').read_text(encoding='utf-8'))
+        self.assertIn("'home/HOME':home", PAGE)
+        self.assertIn("id='p_home_HOME'", PAGE)
+
+    def test_only_the_owner(self):
+        for proc in ('mfd_pages(', 'mfd_usable('):
+            self.assertIn('user == owner', body(HOME, '/obj/home_survey/' + proc))
+        for proc in ('mfd_reading(', 'mfd_order('):
+            self.assertIn('user != owner', body(HOME, '/obj/home_survey/' + proc))
+
+    def test_reading_sends_no_account_names(self):
+        reading = body(HOME, '/obj/home_survey/mfd_reading(')
+        for row in re.findall(r'"(?:id|name|by)" = ([^,\n]+(?:\([^)]*\))?)', reading):
+            self.assertNotRegex(row, r'^(person|[\w.]*ckey)\b')
+        self.assertIn('home_row_id(person)', reading)
+
+    def test_every_order_the_page_sends_is_answered(self):
+        order = body(HOME, '/obj/home_survey/mfd_order(')
+        for name in ('claim', 'ask', 'remove', 'giveup', 'leave', 'accept', 'decline', 'fight'):
+            self.assertIn('"%s"' % name, order)
+            self.assertIn("'%s" % name, PAGE)
+
+    def test_what_takes_away_asks_twice(self):
+        for name in ('hmGo', 'hmRow', 'hmFight'):
+            line = next(l for l in PAGE.splitlines() if l.startswith('function %s(' % name))
+            self.assertIn('hmTwice(', line)
+
+    def test_names_are_escaped(self):
+        start = PAGE.index('\nfunction home(d){')
+        renderer = PAGE[start:PAGE.index('\n}\n', start)]
+        for name in ('X.name', 'X.by'):
+            uses = renderer.count(name)
+            self.assertGreater(uses, 1)
+            self.assertEqual(uses, renderer.count('esc(%s)' % name) + renderer.count('esc(cap(%s))' % name))
+
+
+if __name__ == '__main__':
+    unittest.main()

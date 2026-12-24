@@ -50,12 +50,14 @@ def execute(source_text, source, players, excluded=(), distance=1, footstep_stor
     def get_turf(value):
         return getattr(value, 'loc', None)
     env = {
-        'player_list': players, 'agent_characters': [],
+        'sound_listeners': lambda: players, 'agent_characters': [],
+        'discord_play_session': lambda listener: getattr(listener, 'discord', False),
         'isarea': lambda value: False, 'istype': istype, 'isnewplayer': isnewplayer,
         'get_sfx': lambda sound: sound, 'storey_sound_volume': lambda listener, source, vol: vol, 'get_rand_frequency': lambda: 123,
         'get_turf': get_turf, 'get_dist': lambda mob, turf: distance if turf is not None else 99,
         'echofiends_hear': lambda *args: events.append(('echo',)),
         'agent_hear_sound': lambda *args: events.append(('agent',)),
+        'outbreak_sound': lambda *args: None,
         'isnull': lambda value: value is None, 'length': len, 'loft_pieces': loft_pieces, 'aloft_any': lambda: aloft,
         'storey_of': lambda listener: getattr(listener, 'storey', 0),
         'storey_footstep_barriers': lambda source, origin, listener, storey: footstep_barriers.get(storey, 0),
@@ -150,6 +152,12 @@ class SoundDispatchTests(unittest.TestCase):
         guard = dispatch.index('storey_footstep_barriers(source, footstep_storey, T, storey_of(M))')
         agent_event = dispatch.index('C.hear_sound(source, label, vol, kind)')
         self.assertIn('continue', dispatch[guard:agent_event])
+
+    def test_a_character_played_from_discord_hears_without_a_client(self):
+        source = SimpleNamespace(atom=True, loc=SimpleNamespace(z=1))
+        played, idle = Listener('played', (), client=None), Listener('idle', (), client=None)
+        played.discord = True
+        self.assertEqual(execute(self.after, source, [played, idle])[1], ['played'])
 
     def test_out_of_range_does_not_play(self):
         source = SimpleNamespace(atom=True, loc=SimpleNamespace(z=1))

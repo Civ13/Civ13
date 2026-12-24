@@ -32,12 +32,12 @@ var/global/list/limb_work_words = null
 			"weld" = "weld", "solder" = "weld", "cutting torch" = "weld", "braz" = "weld",
 			"bolt" = "wrench", "wrench" = "wrench", "tighten" = "wrench", "loosen" = "wrench", "unscrew" = "wrench", "jack" = "wrench",
 			"prying" = "pry", "pry" = "pry", "prising" = "pry", "prise" = "pry", "forcing" = "pry", "lever" = "pry",
-			"crank" = "crank", "winding" = "crank", "winch" = "crank", "turning the" = "crank", "grind" = "grind", "milling" = "grind", "churn" = "churn", "pump" = "churn", "bellows" = "churn", "pestle" = "grind", "knead" = "grind",
+			"crank" = "crank", "winding" = "crank", "winch" = "crank", "turning the" = "crank", "grind" = "grind", "milling" = "grind", "churn" = "churn", "pump" = "pump handle", "bellows" = "pump handle", "pestle" = "grind", "knead" = "grind",
 			"running up" = "haul", "works the levers" = "crank", "flashing" = "tinker", "hauls" = "haul", "haul" = "haul", "hoist" = "haul", "pulling" = "haul", "pull " = "haul", "drag" = "haul", "lowering" = "haul", "reel" = "haul", "rigging" = "haul", "break free" = "struggle", "resist" = "struggle", "struggl" = "struggle", "squirm" = "struggle",
 			"climb" = "climb", "scal" = "climb", "clamber" = "climb",
 			"scrub" = "scrub", "washing" = "scrub", "wash" = "scrub", "clean" = "scrub", "wipe" = "scrub", "wiping" = "scrub", "polish" = "scrub", "paint" = "scrub", "coating" = "scrub", "mopping" = "sweep", "sweep" = "sweep", "raking" = "sweep", "rake" = "sweep", "hoeing" = "till", "tilling" = "till", "plough" = "till",
 			"reap" = "reap", "harvest" = "gather", "scyth" = "reap", "mow" = "reap",
-			"stitch" = "sew", "sewing" = "sew", "suture" = "sew", "mending" = "sew", "darn" = "sew", "weav" = "sew", "knit" = "sew", "spin" = "sew",
+			"stitch" = "sew", "sewing" = "sew", "suture" = "sew", "mending" = "sew", "darn" = "sew", "weav" = "weave", "knit" = "sew", "spin" = "spin thread",
 			"bandag" = "treat", "splint" = "treat", "tourniquet" = "treat", "ointment" = "treat", "treat" = "treat", "wound" = "treat", "surg" = "treat", "incision" = "treat", "inject" = "treat",
 			"butcher" = "butcher", "skinning" = "butcher", "gutting" = "butcher", "shear" = "butcher", "milk" = "milk",
 			"reload" = "load", "loading" = "load", "ramming" = "churn", "cleaning the gun" = "load",
@@ -65,7 +65,7 @@ var/global/list/limb_work_words = null
 	limb_work_named = kind
 	limb_work_named_time = world.time
 
-/// Returns the kind of work a timed action looks like.
+/// Returns the kind of work a timed action looks like: what was named, said, held, or is done at that thing.
 /mob/living/human/proc/limb_work_kind(atom/target, obj/item/tool)
 	if (limb_work_named && limb_work_named_time == world.time)
 		. = limb_work_named
@@ -89,24 +89,15 @@ var/global/list/limb_work_words = null
 	if (ismob(target) && target != src)
 		var/mob/living/patient = target
 		return istype(patient) && patient.lying ? "treat" : "dress"
-	if (istype(target, /obj/structure/anvil))
-		return "hammer"
 	if (istype(target, /obj/structure/cannon))
 		// A shell into the breech, a bomb down the tube, or the piece turned by hand.
 		return tool ? (istype(target, /obj/structure/cannon/mortar) ? "drop shell" : "shell") : "crank"
 	if (istype(target, /obj/structure/catapult))
 		return tool ? "lift" : "haul"
-	if (istype(target, /obj/structure/multiz) || istype(target, /obj/structure/wild/tree))
-		return "climb"
-	if (istype(target, /obj/structure/closet) || istype(target, /obj/item/weapon/storage))
-		return "search"
-	if (istype(target, /obj/structure/sink))
-		return "scrub"
-	if (istype(target, /obj/structure/wild) || isturf(target))
+	if (isturf(target))
 		return "gather"
-	if (istype(target, /obj/structure/vehicle) || istype(target, /obj/structure/vehicleparts) || istype(target, /obj/structure/engine) || istype(target, /obj/structure/trains))
-		return "wrench"
-	return "tinker"
+	var/obj/O = target
+	return istype(O) && O.work_act && O.way_to_use(src) ? O.work_act : "tinker" // furniture_use.dm
 
 /// Returns the kind of work a held tool is for, or null.
 /proc/limb_work_by_tool(obj/item/tool)
@@ -209,14 +200,15 @@ var/global/list/limb_work_words = null
 	set waitfor = FALSE
 	var/seated = dancer.buckled
 	while (run == me)
-		var/list/strokes = limb_work_strokes(kind, facing)
+		var/way = facing
+		var/list/strokes = limb_work_strokes(kind, way)
 		for (var/i = 1 to strokes.len)
 			var/list/stroke = strokes[i]
 			if (!dancer || !dancer.limbs_can())
 				qdel(src)
 				return
 			// Somebody turned them: the strokes are drawn for one way only.
-			if (limb_facing(dancer.dir) != facing)
+			if (limb_facing(dancer.dir) != way)
 				face_all(limb_facing(dancer.dir))
 				break
 			for (var/obj/effect/dance_rig/R in rigs())
@@ -414,6 +406,8 @@ var/global/list/limb_work_words = null
 			return list(list(4, "ease", A + brace), list(4, "ease", B + brace))
 		if ("climb")
 			var/list/A = side ? dance_pose(ra = 158, re = 10, la = 96, le = 50, rl = 26, rk = -40, ll = 74, lk = -92) : dance_pose(ra = 156, re = 10, la = 84, le = 74, rl = 14, rk = -10, ll = 48, lk = -78)
+			A["x"] = 0 // not null: strike() would take the change to 0 for a move of the whole body, and end the climb it is drawn in (multiz/hand_climbs.dm)
+			A["y"] = 0
 			var/list/B = side ? dance_pose(ra = 96, re = 50, la = 158, le = 10, rl = 74, rk = -92, ll = 26, lk = -40) : limb_pose_mirrored(A)
 			A["steady"] = 2
 			B["steady"] = 2

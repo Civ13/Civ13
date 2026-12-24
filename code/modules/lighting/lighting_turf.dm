@@ -70,6 +70,8 @@
 
 	if (opacity)
 		has_opaque_atom = TRUE
+	if (ground_placing)
+		return // lit a square at a time (streamed_ground.dm)
 	// Initial map turfs are covered by bulk startup, without one sleeper each.
 	// Replacements made during startup still retain their runtime request.
 	if (created_lighting_corners_and_overlays || lighting_startup_in_progress)
@@ -173,6 +175,8 @@
 // Used to get a scaled lumcount.
 /// Returns the light level of this turf, clamped between minlum and maxlum.
 /turf/proc/get_lumcount(var/minlum = 0, var/maxlum = 1, var/excluded_lum = 0)
+	if (plain_daylight())
+		return CLAMP01((daylight_lum(area_window_coeff(loc)) - excluded_lum - minlum) / (maxlum - minlum))
 	if (!lighting_overlay)
 		// Only an intentional omission can use the retained production graph.
 		// Ordinary mask-free cells and incomplete startup keep their fallback.
@@ -232,6 +236,8 @@
 	// Earlier area notifications may have superseded an unapplied transition.
 	// Reconcile the destination policy, not the old area's presumed mask state.
 	window_coeff_dirty = TRUE
+	if (streamed_ground?.light_new_area(src, new_area))
+		return
 	if (new_area.dynamic_lighting)
 		lighting_build_overlay()
 	// Building can wait for startup. Read the actual area again after that wait.

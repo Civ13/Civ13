@@ -49,6 +49,8 @@
 	var/far = 0
 	var/weight = 0
 	for (var/obj/item/I in map.faction_haul_goods(faction, z))
+		if (storey_of(I))
+			continue // no truck gets up there
 		var/dist = INFINITY
 		for (var/list/row in rows)
 			if (faction_stockpile_takes(row["kind"], I))
@@ -161,8 +163,8 @@
 /datum/agent_character/disconnect/away/proc/workshop_usable(obj/structure/car_workshop/W)
 	if (istype(W, /obj/structure/slipway))
 		return slipway_usable(W) // faction_away_ships.dm
-	if (istype(W, /obj/structure/car_workshop/airship_yard))
-		return airship_yard_usable(W) // faction_away_airships.dm
+	if (istype(W, /obj/structure/car_workshop/airship_yard) || istype(W, /obj/structure/car_workshop/rover_bay))
+		return yard_usable(W) // faction_away_airships.dm
 	if (istype(W, /obj/structure/rail_works))
 		return rail_works_usable(W) // faction_away_trains.dm
 	var/mob/living/human/H = body
@@ -306,6 +308,8 @@
 		return slipway_step(W)
 	if (istype(W, /obj/structure/car_workshop/airship_yard))
 		return airship_yard_step(W)
+	if (istype(W, /obj/structure/car_workshop/rover_bay))
+		return rover_bay_step(W) // faction_away_rovers.dm
 	if (istype(W, /obj/structure/rail_works))
 		return rail_works_step(W)
 	works_step = null
@@ -367,7 +371,7 @@
 		if ("parts")
 			return away_metal_part(I, works_want)
 		if ("load")
-			return away_stock_key(works_type, I) == works_want
+			return works_want == "wheels" ? !!build_recipe(I, /obj/structure/vehicleparts/movement) : away_stock_key(works_type, I) == works_want
 		if ("pay")
 			if (works_want == "wheels")
 				return !!build_recipe(I, /obj/structure/vehicleparts/movement)
@@ -383,7 +387,7 @@
 	var/best = INFINITY
 	var/turf/stand = works_stand
 	for (var/obj/item/I in stored_items())
-		var/dist = get_dist(I, H)
+		var/dist = away_dist(I, H)
 		if (dist < best && I.loc != stand && !claimed(I) && works_item_fits(I))
 			best = dist
 			. = I
@@ -427,7 +431,7 @@
 	var/turf/stand = works_turf(W)
 	if (!stand)
 		drop_site()
-	else if (get_turf(H) != stand)
+	else if (!stands_on(stand))
 		walk_short_route(stand, W)
 	else
 		use_workshop(W)
@@ -460,6 +464,8 @@
 		return slipway_action(W)
 	if (istype(W, /obj/structure/car_workshop/airship_yard))
 		return airship_yard_action(W)
+	if (istype(W, /obj/structure/car_workshop/rover_bay))
+		return rover_bay_action(W)
 	if (istype(W, /obj/structure/rail_works))
 		return rail_works_action(W)
 	switch (works_step)
@@ -532,7 +538,7 @@
 	S.produce_recipe(R, 1, H)
 	for (var/obj/structure/vehicleparts/movement/wheel in range(1, H))
 		if (wheel.type == /obj/structure/vehicleparts/movement && !wheel.axis && !wheel.connected && !wheel.broken && !wheel.anchored)
-			W.project_add(H, wheel)
+			W.MouseDrop_T(wheel, H) // dragged onto the workshop
 			return QDELETED(wheel)
 	return FALSE
 
@@ -544,12 +550,12 @@
 			return
 
 /// The nearest stockpile of any kind with room for I: for keys and design sheets, which no kind lists. Null when there is none.
-/datum/agent_character/disconnect/away/proc/any_store_for(obj/item/I)
+/datum/agent_character/disconnect/away/proc/any_store_for(obj/item/I, ground = FALSE)
 	var/mob/living/human/H = body
 	var/best = INFINITY
 	for (var/list/row in map.faction_stockpiles(H.civilization))
-		var/dist = get_dist(H, locate(row["x1"], row["y1"], row["z"]))
-		if (row["storey"] || row["z"] != H.z || (row["kind"] in faction_work_area_kinds()) || dist >= best || !length(store_tiles(row, I)))
+		var/dist = get_dist(H, locate(row["x1"], row["y1"], row["z"])) + away_stairs_dist(H, row["storey"])
+		if ((ground && row["storey"]) || row["z"] != H.z || (row["kind"] in faction_work_area_kinds()) || dist >= best || !length(store_tiles(row, I)))
 			continue
 		best = dist
 		. = row

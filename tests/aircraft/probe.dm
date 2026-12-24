@@ -965,6 +965,7 @@ var/aircraft_runtime_error = FALSE
 #include "bombs.dm"
 #include "aero.dm"
 #include "large.dm"
+#include "seat_aloft.dm"
 
 /proc/aircraft_run()
 	try
@@ -993,6 +994,7 @@ var/aircraft_runtime_error = FALSE
 		aircraft_bomb_checks()
 		aircraft_aero_checks()
 		aircraft_large_checks()
+		aircraft_seat_aloft_checks()
 	catch(var/exception/e)
 		aircraft_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = aircraft_failures, "runtime_error" = aircraft_runtime_error, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

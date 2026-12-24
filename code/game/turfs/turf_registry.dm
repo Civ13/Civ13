@@ -33,7 +33,7 @@ var/global/turf_registry_width = 0
 
 /// Returns TRUE when turf T is marked in the turf registry.
 /proc/turf_registry_has(turf/T)
-	if (!T || T.z < 1)
+	if (!T || T.z < 1 || streamed_ground)
 		return FALSE
 	var/list/plane = turf_registry_plane(T.z)
 	var/cell = (T.y - 1) * turf_registry_width + T.x - 1
@@ -44,7 +44,8 @@ var/global/turf_registry_width = 0
 
 /// TRUE when the cell was not registered before; the caller adds it to turfs.
 /proc/turf_registry_add(turf/T)
-	if (!T || T.z < 1)
+	// One bit per tile of a streamed map would cost more than its loaded ground.
+	if (!T || T.z < 1 || streamed_ground)
 		return FALSE
 	var/list/plane = turf_registry_plane(T.z)
 	var/cell = (T.y - 1) * turf_registry_width + T.x - 1

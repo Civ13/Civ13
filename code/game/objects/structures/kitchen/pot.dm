@@ -192,6 +192,8 @@
 			if (state == STATE_WATER)
 				state = STATE_BOILING
 				update_icon()
+			if (!meal_heat())
+				to_chat(H, SPAN_WARNING("\The [src] isn't being heated. [meal_heat_hint()]"))
 	if (state != STATE_STEWING)
 		return
 	if (stew_bowl)
@@ -372,7 +374,10 @@
 
 /obj/structure/pot/examine(mob/user)
 	..(user)
-	to_chat(user, "Prepare meal: full water, potato or corn, and carrot, cabbage or tomato. Add meat or beans for hearty stew; two different vegetables and half a unit of salt make it seasoned. Boiling kills germs in the water, but salt water leaves its salt in the pot: the meal comes out salty, never seasoned, even with salt added, and makes you thirsty. Keep a lit fire within one tile during preparation. Three bowls share the actual ingredients.")
+	to_chat(user, "Prepare meal: full water, potato or corn, and carrot, cabbage or tomato. Add meat or beans for hearty stew; two different vegetables and half a unit of salt make it seasoned. Boiling kills germs in the water, but salt water leaves its salt in the pot: the meal comes out salty, never seasoned, even with salt added, and makes you thirsty. Three bowls share the actual ingredients.")
+	var/heated = meal_heat()
+	if (!meal_portions && state != STATE_STEWING)
+		to_chat(user, heated ? SPAN_NOTICE("A fire is heating it.") : SPAN_WARNING("No fire is heating it. [meal_heat_hint()]"))
 	if (meal_portions)
 		to_chat(user, "Prepared meal quality [meal_quality]/3: [meal_portions] portions remain.")
 	if (state == STATE_STEWING)
@@ -384,7 +389,7 @@
 	else if (state == STATE_WATER)
 		to_chat(user, "<span class = 'notice'>It's a pot full of water.</span>")
 	else if (state == STATE_BOILING)
-		to_chat(user, "<span class = 'notice'>It's a pot with some things boiling inside.</span>")
+		to_chat(user, SPAN_NOTICE(heated ? "It's a pot with some things boiling inside." : "It's a pot with some things in cold water."))
 		var/message = "You can see "
 		for (var/obj/item/I in contents)
 			message += I.name

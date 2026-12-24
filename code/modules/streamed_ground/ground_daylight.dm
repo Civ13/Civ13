@@ -1,0 +1,175 @@
+// Daylight on streamed ground (streamed_ground.dm). A lighting overlay and its
+// corners take three quarters of a tile's memory, and all they say outdoors is
+// that it is day. Here an area draws the daylight on all its tiles at once, on
+// the lighting plane, and a tile gets an overlay and corners of its own only
+// when a lamp first shines on it (lighting_source.dm, lighting_corner.dm).
+// Those lie over the area's light, so nothing changes where they meet.
+
+/datum/streamed_ground
+	/// Area -> the image that lights its tiles.
+	var/list/daylit = list()
+	/// What the images were last drawn for.
+	var/daylight_key = null
+
+/// Returns TRUE when this tile has no light but daylight, drawn by its area.
+/turf/proc/plain_daylight()
+	return streamed_ground && !lighting_overlay && !streamed_ground.is_filler(src) && loc:dynamic_lighting
+
+/// Returns the colour of plain daylight on this tile, as list(red, green, blue) from 0 to 1.
+/turf/proc/plain_daylight_colour()
+	return daylight_colour(area_window_coeff(loc))
+
+/// Returns the share of daylight that reaches an area.
+/proc/area_window_coeff(area/A)
+	return (A.location == AREA_OUTSIDE && !istype(A, /area/caribbean/dark)) ? 1 : 0.5
+
+/// Returns the daylight now, cut to coeff, as list(red, green, blue), scaled so that the strongest is at most 1.
+/proc/daylight_colour(coeff)
+	var/light = daylight_lum(coeff)
+	var/list/tint = sun_daylight_tint()
+	. = tint ? list(light * tint[1], light * tint[2], light * tint[3]) : list(light, light, light)
+	var/most = max(.[1], .[2], .[3])
+	if (most > 1)
+		for (var/i in 1 to 3)
+			.[i] /= most
+
+/// Makes sure area A draws the light on its tiles.
+/datum/streamed_ground/proc/light_area(area/A)
+	if (daylit[A])
+		return
+	// Under the tiles' own overlays, layer 13. By far: Dream Seeker draws an area's pictures
+	// higher the further from the map's corner they are, by 2 to 3 layers at 19,800 x 16,000.
+	var/image/I = image('icons/effects/icon.png', layer = 2)
+	I.plane = LIGHTING_COMPOSITION_V2 ? LIGHTING_MASK_PLANE : LIGHTING_PLANE
+	I.blend_mode = LIGHTING_COMPOSITION_V2 ? BLEND_OVERLAY : BLEND_MULTIPLY
+	I.appearance_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
+	I.mouse_opacity = 0
+	daylit[A] = I
+	draw_daylight(A)
+
+/// Lights tile T, which a roof or its removal has just put in area A. Returns FALSE when T is not streamed ground.
+/datum/streamed_ground/proc/light_new_area(turf/T, area/A)
+	if (T.z != z)
+		return FALSE
+	light_area(A)
+	T.lighting_overlay?.update_overlay()
+	return TRUE
+
+/// Draws area A's light as it is now.
+/datum/streamed_ground/proc/draw_daylight(area/A)
+	var/image/I = daylit[A]
+	A.overlays -= I
+	if (!A.dynamic_lighting)
+		I.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 1,1,1,1)
+	else if (daylight_on_client())
+		// The plane master adds the daylight by this alpha (lighting_overlay.dm).
+		I.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,area_window_coeff(A))
+	else
+		var/list/day = daylight_colour(area_window_coeff(A))
+		I.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, day[1],day[2],day[3],1)
+	A.overlays += I
+
+/// Redraws every area's light when the daylight has changed.
+/datum/streamed_ground/proc/follow_daylight()
+	var/list/tint = sun_daylight_tint()
+	var/key = "[daylight_level()],[daylight_on_client()],[tint ? tint.Join(",") : ""]"
+	if (key == daylight_key)
+		return
+	daylight_key = key
+	for (var/area/A as anything in daylit)
+		draw_daylight(A)
+	// Trees are drawn for each viewer in the light of their tile.
+	for (var/datum/root_tree_presenter/P in root_tree_presenters)
+		if (!P.retired && P.owner)
+			P.owner.los_dirty = TRUE
+
+/// Gives tile T an overlay and corners of its own, for a lamp to shine on.
+/datum/streamed_ground/proc/light_tile(turf/T)
+	if (T.lighting_overlay || T.lighting_never || is_filler(T) || !T.loc:dynamic_lighting)
+		return
+	var/atom/movable/lighting_overlay/O
+	if (spare_overlays.len)
+		O = spare_overlays[spare_overlays.len]
+		spare_overlays.len--
+		O.loc = T
+		O.invisibility = initial(O.invisibility) // one made before the round began was hidden
+		T.lighting_overlay = O
+		T.luminosity = FALSE
+	else
+		O = new(T, TRUE)
+	for (var/i = 1 to 4)
+		var/datum/lighting_corner/C = T.get_corner(i) || neighbour_corner(T, i) || new /datum/lighting_corner(T, LIGHTING_CORNER_DIAGONAL[i], TRUE)
+		C.active = TRUE
+		T.set_corner(i, C)
+	O.update_overlay()
+	O.lighting_overlay_register()
+
+/// Takes the overlay and corners off T again once no lamp reaches it.
+/datum/streamed_ground/proc/unlight_tile(turf/T)
+	for (var/i = 1 to 4)
+		var/datum/lighting_corner/C = T.get_corner(i)
+		if (length(C?.affecting))
+			return
+	if (length(T.affecting_lights))
+		return
+	strip_lighting(T)
+	T.luminosity = initial(T.luminosity)
+
+/// Lets the lamps on and beside square S shine on its new ground.
+/datum/streamed_ground/proc/light_square(datum/ground_square/S)
+	if (!created_lighting_corners_and_overlays)
+		return
+	var/x0 = S.left()
+	var/y0 = S.bottom()
+	var/x1 = x0 + GROUND_SQUARE - 1
+	var/y1 = y0 + GROUND_SQUARE - 1
+	var/list/lamps = S.lamps
+	S.lamps = null
+	for (var/turf/T as anything in block(max(1, x0 - 1), max(1, y0 - 1), z, min(width, x1 + 1), min(height, y1 + 1), z))
+		if (T.affecting_lights && (T.x < x0 || T.x > x1 || T.y < y0 || T.y > y1))
+			if (!lamps)
+				lamps = list()
+			lamps |= T.affecting_lights
+	for (var/datum/light_source/L as anything in lamps)
+		L.force_update()
+
+/// Returns the corner another loaded tile already has where T's corner i lies, or null.
+/datum/streamed_ground/proc/neighbour_corner(turf/T, i)
+	var/diagonal = LIGHTING_CORNER_DIAGONAL[i]
+	var/corner_x = T.x + ((diagonal & EAST) ? 0.5 : -0.5)
+	var/corner_y = T.y + ((diagonal & NORTH) ? 0.5 : -0.5)
+	for (var/j = 1 to 4)
+		var/toward = LIGHTING_CORNER_DIAGONAL[j]
+		// The tile that has this point as its corner j lies opposite of it.
+		var/turf/N = locate(corner_x + ((toward & EAST) ? -0.5 : 0.5), corner_y + ((toward & NORTH) ? -0.5 : 0.5), z)
+		if (N && N != T)
+			var/datum/lighting_corner/C = N.get_corner(j)
+			if (C)
+				return C
+	return null
+
+/// Takes T out of the light: its overlay, and every lamp's memory of it and of the corners only it still has.
+/datum/streamed_ground/proc/strip_lighting(turf/T)
+	if (T.lighting_overlay)
+		var/atom/movable/lighting_overlay/O = T.lighting_overlay
+		O.loc = null
+		T.lighting_overlay = null
+		// One still queued for an update would be deleted when its turn comes.
+		if (spare_overlays.len < GROUND_SPARE_OVERLAYS && !O.needs_update)
+			O.lighting_overlay_unregister()
+			spare_overlays += O
+		else
+			qdel(O)
+	for (var/datum/light_source/L as anything in T.affecting_lights)
+		L.affecting_turfs -= T
+	if (T.affecting_lights)
+		T.affecting_lights = null
+	for (var/i = 1 to 4)
+		var/datum/lighting_corner/C = T.get_corner(i)
+		if (!C)
+			continue
+		T.set_corner(i, null)
+		if (C.affecting && !neighbour_corner(T, i))
+			for (var/datum/light_source/L as anything in C.affecting)
+				L.effect_str -= C
+			C.affecting = null

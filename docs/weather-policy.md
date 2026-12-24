@@ -21,7 +21,7 @@ keys, in **deciseconds**:
 | `mod_interval` | 3500 | Denominator of the existing intensity-modification probability |
 | `change_interval` | 3500 | Denominator of the existing weather-change probability |
 | `minimum_mod_delay` | 1000 | Cooldown after an admitted intensity modification |
-| `minimum_change_delay` | 1000 | Existing change-branch cooldown assignment |
+| `minimum_change_delay` | 1000 | Cooldown after an admitted weather change |
 
 Every supplied value must be between 10 and 864000 (1 second to 24 hours).
 Unspecified keys inherit the current process values, including restored process
@@ -97,9 +97,10 @@ restored current weather and existing process/deadline state. Repeated policy
 lookups have no side effects. No live config, map, save or server is changed here.
 
 Offline tests project production policy validation/filtering and the weather
-process's probability/cooldown prefix. Default behavior is compared against an
-immutable master; climate application and direct special-event bodies are checked
-unchanged. These are source/algorithm checks with Python adapters for native lists,
+process's whole tick. Default rolls and cooldowns are compared with the values in
+this page; climate application, direct changes, special events and season counters
+are checked to never ask the policy, and every climate's weather table is walked.
+These are source/algorithm checks with Python adapters for native lists,
 RNG outcomes and world time. They do not prove native timer/list behavior, rendering,
 fresh-process recovery or connected-client acceptance. Native tests remain held
 because the movement launch outcome is uncertain and process inventory was denied.

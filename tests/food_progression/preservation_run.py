@@ -141,7 +141,7 @@ def main():
                         replacement = '\t\t\t\t\t\t\tfor (var/nutrient in list("nutriment", "protein"))\n\t\t\t\t\t\t\t\tvar/excess = output_food.reagents.get_reagent_amount(nutrient) - input_food.reagents.get_reagent_amount(nutrient)\n\t\t\t\t\t\t\t\tif (excess > 0)\n\t\t\t\t\t\t\t\t\toutput_food.reagents.remove_reagent(nutrient, excess)\n'
                     production = production[:start] + replacement + production[end:]
                 else:
-                    age = '\t\t\t\t\t\t\t\toutput_food.decaytimer = max(output_food.decaytimer, input_food.decaytimer * output_food.decay / original_decay)'
+                    age = '\t\t\t\t\t\t\t\toutput_food.decaytimer = max(output_food.food_age(), input_food.food_age() * output_food.decay / original_decay)'
                     if production.count(age) != 1:
                         raise RuntimeError('Preservation age control marker changed')
                     production = production.replace(age, '\t\t\t\t\t\t\t\toutput_food.decaytimer = 0 // omission control')

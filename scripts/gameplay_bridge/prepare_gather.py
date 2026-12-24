@@ -77,7 +77,7 @@ def variants(helper, grass, profile):
     if profile not in PROFILES:
         raise ValueError("unknown typed gather profile")
     unguarded_source(helper)  # Exact reviewed helper, including supplied-only capture.
-    grass = replace_once(grass, "\treturn user && user.client\n",
+    grass = replace_once(grass, "\treturn user && (user.client || agent_character_for(user))\n",
                          "\treturn istype(user, /mob/living/human/gather_probe) // HEADLESS CLIENT SEAM\n")
     guards = {"omit_entry": "\t\tif (!gameplay_lease.claim_gather_wait(user, target))\n\t\t\treturn FALSE\n",
               "omit_wake": "\t\tif (gameplay_lease && !gameplay_lease.valid())\n\t\t\t. = FALSE\n\t\t\tbreak\n",

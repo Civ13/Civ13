@@ -1,20 +1,23 @@
 // Things drawn from every side for the 2.5D view.
 //
-// Flat faces (solid.dm) do for tables and lockers, but not for a barrel, a toilet or a drum kit. Those have sixteen
-// pictures in an icon of their own, each turned a sixteenth farther than the last, and the one that suits the bearing
+// Flat faces (solid.dm) do for tables and lockers, but not for a barrel, a toilet or a drum kit. Those have 16, 32 or 64
+// pictures all the way round in an icon of their own, more for what reaches farther, and the one that suits the bearing
 // is shown. tilt_models() names the things that have them; a structure of another file sets tilt_icon and tilt_state.
+// One that can look several ways names the pictures that suit it now in tilt_look(), as a chair does.
 //
-// The pictures of "toilet" are the states "toilet-0" to "toilet-15": 0 shows it facing south from the south, and each
-// next one is turned 22.5 degrees anticlockwise seen from above. The middle of the tile, at the height of the floor, is
-// half way across the picture and 24 pixels up. The ground is drawn at TILT_SQUASH of its depth, heights in full.
+// The pictures of "toilet" are the states from "toilet-0" up: 0 shows it facing south from the south, and each next one is
+// turned the same angle farther anticlockwise seen from above. The middle of the tile, at the height of the floor, is half
+// way across the picture and MODEL_FOOT pixels up. The ground is drawn at TILT_SQUASH of its depth, heights in full.
 
-#define MODEL_FOOT 24
-#define MODEL_TURNS 16
+#define MODEL_FOOT 16
+#define MODEL_STEPS_MOST 8 // most pictures changed in one step of a turn
 
-/obj/structure/var/icon/tilt_icon = null // The icon with its sixteen pictures for a tilted screen (models.dm),
+/obj/structure/var/icon/tilt_icon = null // The icon with its pictures from every side for a tilted screen (models.dm),
 /obj/structure/var/tilt_state = null // its name there,
 /obj/structure/var/tilt_foot = MODEL_FOOT // and how many pixels up them the middle of its tile is.
 /obj/structure/var/tilt_glows = FALSE // Whether it gives its own light there, and keeps its colour in the dark.
+/obj/structure/var/tilt_lower = 0 // How many pixels lower than a ceiling light it hangs there, so that a flat one meets its truss.
+/obj/structure/var/tilt_ceiling = FALSE // Whether it hangs from the ceiling, and is only drawn there with a floor or roof over it.
 
 /// Returns an object to hang in each picture of it on a tilted screen, for a light whose colour keeps changing, or null.
 /obj/structure/proc/tilt_shine()
@@ -28,8 +31,16 @@
 	return istype(S) && S.tilt_glows
 
 /// Returns type = list(its name in icons/effects/tilt_models.dmi, the icon_state it shows, or how those it shows begin and a *).
+/// The name "*" stands for the one its tilt_look() returns. A type below one with pictures has them too, unless it is listed as null.
 /proc/tilt_models()
 	return list(
+		/obj/structure/bed/chair = list("*", null),
+		/obj/structure/bed/chair/carseat = null,
+		/obj/structure/bed/chair/commander = null,
+		/obj/structure/bed/chair/drivers = null,
+		/obj/structure/bed/chair/gunner = null,
+		/obj/structure/bed/chair/loader = null,
+		/obj/structure/bed/chair/mgunner = null,
 		/obj/structure/toilet = list("toilet", "toilet*"),
 		/obj/structure/sink = list("sink", "sink"),
 		/obj/structure/modular_computer/desktop = list("computer", "desktop_off"),
@@ -54,6 +65,7 @@
 		/obj/structure/shelf/palette = list("pallet", "palette"),
 		/obj/structure/table/rack/shelf/store = list("bar_shelf", "storeshelf"),
 		/obj/structure/vending/sales/market_stall = list("food_stall", "market_stall"),
+		/obj/structure/props/slot_machine = list("slot_machine", "slotmachine0"),
 		/obj/structure/piano = list("grand_piano", "piano"),
 		/obj/structure/lamp/streetlight = list("street_light", "streetlight"))
 
@@ -70,19 +82,84 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 		for (var/kind in kinds)
 			if (istype(A, kind) && (!nearest || ispath(kind, nearest)))
 				nearest = kind
-				. = list('icons/effects/tilt_models.dmi') + kinds[kind] + MODEL_FOOT
+				. = kinds[kind] ? list('icons/effects/tilt_models.dmi') + kinds[kind] + MODEL_FOOT : 0
 		if (istype(A, /obj/structure))
 			var/obj/structure/S = A
 			if (S.tilt_icon && S.tilt_state)
 				. = list(S.tilt_icon, S.tilt_state, null, S.tilt_foot)
 		if (.)
-			. += !!tilt_art(A.icon, A.icon_state, EAST)
+			. += .[2] == "*" || !!tilt_art(A.icon, A.icon_state, EAST)
 		tilt_model_cache[A.type] = .
 	if (!.)
 		return null
+	if (.[2] == "*")
+		var/obj/structure/S = A
+		var/look = S.tilt_look()
+		return look ? list(.[1], look, null, .[4], .[5]) : null
 	var/state = .[3]
 	if (state && state != A.icon_state && !(text2ascii(state, -1) == 42 && findtext(A.icon_state, copytext(state, 1, -1), 1, length(state))))
 		return null // it is open, broken or alight, and drawn as its own picture is
+
+/// Returns the name of the pictures from every side that suit it as it looks now, or null when none do.
+/obj/structure/proc/tilt_look()
+	return null
+
+var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, where a chair with that picture has them
+
+/// A chair's pictures have the name of the one it shows, which update_icon() puts on it as an overlay for most kinds.
+/obj/structure/bed/chair/tilt_look()
+	if (modular_furniture_shape)
+		return null
+	if (!tilt_chair_looks)
+		tilt_chair_looks = list()
+		for (var/named in icon_states('icons/effects/tilt_models.dmi'))
+			if (copytext(named, -2) == "-0")
+				tilt_chair_looks[copytext(named, 1, -2)] = TRUE
+	. = tilt_padded() ? "chair_padding" : icon_state || base_icon
+	if (!tilt_chair_looks[.])
+		return null
+
+/// Returns whether cloth or leather covers the whole of its frame.
+/obj/structure/bed/chair/proc/tilt_padded()
+	return padding_material && !icon_state && base_icon == "chair"
+
+/// Returns the colour A's pictures from every side take before the light on its tile does its part.
+/proc/tilt_colour(atom/A)
+	. = A.color
+	var/obj/structure/bed/chair/C = A
+	if (!istype(C) || C.icon_state) // with an icon_state of its own it isn't put together from coloured overlays
+		return
+	var/own = C.tilt_padded() ? C.padding_shade() : C.applies_material_colour && C.material ? C.material.icon_colour : null
+	if (own)
+		return tilt_lit(., own)
+
+/// Returns the layer of the picture of standing thing A. A seat seen from behind goes over whoever sits in it.
+/datum/free_view/proc/standing_layer(atom/A)
+	. = tilt_layer(A, free_view_storey(A), TILT_THINGS)
+	if (istype(A, /obj/structure/bed/chair) && tilt_model(A))
+		var/turned = orbit_heading_normal(depth_bearing + tilt_model_turned(A))
+		if (turned > 101 && turned < 259)
+			. += TILT_ROW * 0.3
+
+/// Returns how many degrees A is turned anticlockwise from facing south, with the course of the vehicle it stands on.
+/proc/tilt_model_turned(atom/A)
+	return 180 - dir2angle(A.dir) - tilt_lean(A)
+
+var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how many pictures it has there)
+
+/// Returns how many pictures from every side "name" has in icon from.
+/proc/tilt_model_sides(from, name)
+	LAZYINITLIST(tilt_side_counts)
+	var/key = "\ref[from]"
+	var/list/counts = tilt_side_counts[key]
+	if (!counts)
+		counts = list()
+		for (var/state in icon_states(from))
+			var/dash = findlasttext(state, "-")
+			if (dash)
+				counts[copytext(state, 1, dash)]++
+		tilt_side_counts[key] = counts
+	return counts[name] || 1
 
 /// Returns the record of a picture of A from every side.
 /datum/free_view/proc/model_picture(atom/A, list/model)
@@ -91,14 +168,15 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER | PIXEL_SCALE
 	I.alpha = A.alpha
 	var/list/size = free_view_icon_size(model[1])
-	I.pixel_w = 16 - size[1] / 2
-	I.pixel_z = 16 - model[4]
+	var/list/hung = wide_corner(A)
+	I.pixel_w = 16 - size[1] / 2 - hung[1]
+	I.pixel_z = 16 - model[4] - hung[2]
 	if (ismovable(A))
 		// Where it stands in its tile is in the pictures.
 		I.pixel_x = -A.pixel_x
 		I.pixel_y = -A.pixel_y
 	I.plane = TILT_PLANE
-	I.layer = tilt_layer(A, storey_of(A), TILT_THINGS)
+	I.layer = standing_layer(A)
 	if (tilt_own_light(A))
 		var/obj/structure/S = A
 		var/obj/shine = S.tilt_shine()
@@ -107,22 +185,34 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 		else
 			I.color = A.color
 	else
-		I.color = tilt_lit(A.color, tile_light(get_turf(A)))
-	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? 180 - dir2angle(A.dir) : 0))
+		I.color = tilt_lit(tilt_colour(A), tile_light(get_turf(A)))
+	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? tilt_model_turned(A) : tilt_one_front(A) ? 180 - dir2angle(stand_way(A)) - tilt_lean(A) : 0))
 
 /// Turns the picture in record pic of A, which has one for every side, through angles, each lasting each.
 /datum/free_view/proc/run_model(atom/A, list/pic, list/angles, each, list/sets)
 	var/list/model = pic[FREE_PIC_MODEL]
-	var/list/states = list()
-	for (var/off in angles)
-		states += "[model[1]]-[tilt_model_side(quarter + off, model[2])]"
-	run_upright(pic[FREE_PIC_IMAGE], angles, each, pic[FREE_PIC_RISE], null, sets, lift_of(A) - TILT_FOOT, tips ? tip_shapes() : null, states)
+	var/image/I = pic[FREE_PIC_IMAGE]
+	var/sides = tilt_model_sides(I.icon, model[1])
+	// A step of a turn can be wider than the angle between two pictures. Then it is cut in parts, so that none is skipped.
+	var/parts = 1
+	if (straight)
+		var/widest = 0
+		for (var/k = 2 to angles.len)
+			widest = max(widest, abs(angles[k] - angles[k - 1]))
+		parts = clamp(-round(-widest * sides / 360), 1, MODEL_STEPS_MOST)
+	var/list/states = list("[model[1]]-[tilt_model_side(quarter + angles[1], model[2], sides)]")
+	for (var/k = 2 to angles.len)
+		for (var/part = 1 to parts)
+			// Each is shown for the whole of its part, so it is the one for the middle of that; the last stays when the turn ends.
+			var/done = k == angles.len && part == parts ? 1 : (part - 0.5) / parts
+			states += "[model[1]]-[tilt_model_side(quarter + angles[k - 1] + (angles[k] - angles[k - 1]) * done, model[2], sides)]"
+	run_upright(I, angles, each, pic[FREE_PIC_RISE], null, sets, lift_of(A) - TILT_FOOT, tips ? tip_shapes() : null, states)
 
-/// Returns which of its sixteen pictures a model that faces turned degrees anticlockwise from south shows at bearing.
-/proc/tilt_model_side(bearing, turned)
-	. = round((bearing + turned) / (360 / MODEL_TURNS), 1) % MODEL_TURNS
+/// Returns which of its pictures, sides of them all round, a model that faces turned degrees anticlockwise from south shows at bearing.
+/proc/tilt_model_side(bearing, turned, sides = 16)
+	. = round((bearing + turned) / (360 / sides), 1) % sides
 	if (. < 0)
-		. += MODEL_TURNS
+		. += sides
 
 #undef MODEL_FOOT
-#undef MODEL_TURNS
+#undef MODEL_STEPS_MOST

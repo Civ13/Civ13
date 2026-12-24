@@ -90,6 +90,8 @@
 	if(!control.axis)
 		return
 	if (!control.axis.key_access(H))
+		if (control.axis.ignition_refused(H))
+			return
 		to_chat(H, "A matching vehicle key is required; interrupted key service requires recovery.")
 		return
 	if (!(control.loc in range(1,loc)))
@@ -227,7 +229,7 @@
 			MW.forceMove(src)
 		// Using the wheel on the seat returns it before unbuckling.
 		var/obj/structure/vehicleparts/axis/vehicle = wheel?.control?.axis
-		if (vehicle?.engine?.on)
+		if (vehicle?.engine?.on && !vehicle.runs_on_unmanned(user))
 			vehicle.engine.on = FALSE
 			vehicle.moving = FALSE
 			vehicle.currentspeed = 0

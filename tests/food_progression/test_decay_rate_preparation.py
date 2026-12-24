@@ -42,7 +42,7 @@ class DecayRatePreparationTests(unittest.TestCase):
                 food = next(output.glob('*_food.dm')).read_text(encoding='utf-8')
                 production = next(output.glob('*_production.dm')).read_text(encoding='utf-8')
                 probe = (output / 'probe.dm').read_text(encoding='utf-8')
-                self.assertIn('spawn(20) //some spreading and randomness', food)
+                self.assertIn('#define FOOD_DECAY_MINUTE 20', food)
                 self.assertIn('second_restored == second_reference', probe)
                 self.assertIn('world.time == start', probe)
                 if control:

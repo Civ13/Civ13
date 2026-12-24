@@ -157,6 +157,7 @@
 		gunfire_heights_assert(ai_check_los(locate(2, 2, 1), locate(7, 2, 1)), "NPC lost sight on flat ground")
 		var/mob/living/simple_animal/hostile/wolf/W = new(locate(2, 1, 1))
 		W.faction = "gunfire_wolves"
+		W.simplehunger = 0 // a fed wolf leaves other animals alone
 		var/mob/living/simple_animal/hostile/wolf/prey = new(locate(8, 1, 1))
 		prey.faction = "gunfire_prey"
 		W.stance = HOSTILE_STANCE_IDLE

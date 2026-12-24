@@ -28,6 +28,11 @@ def source_for(control):
         if source.count(old) != 1:
             raise RuntimeError('Mutation target missing or ambiguous')
         source = source.replace(old, new, 1)
+        if control == 'persistence':
+            # The field is a tmp var as well, which alone keeps it out of a save.
+            if source.count('var/tmp/collection_seconds') != 1:
+                raise RuntimeError('Collection field declaration changed')
+            source = source.replace('var/tmp/collection_seconds', 'var/collection_seconds')
     return source
 
 

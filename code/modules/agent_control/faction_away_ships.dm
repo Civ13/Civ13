@@ -87,7 +87,7 @@
 		if (!best)
 			break
 		places -= best
-		if (slipway_way(D, best) && site_open(best) && (best == get_turf(H) || plan_short_route(best, best)))
+		if (slipway_way(D, best) && site_open(best) && (stands_on(best) || plan_short_route(best)))
 			. = best
 			break
 		CHECK_TICK
@@ -179,7 +179,7 @@
 	switch (works_step)
 		if ("turn")
 			var/way = S.dir
-			S.attackby(stock, H)
+			H.use_by_hand(S, stock)
 			return S.dir != way
 		if ("sheet")
 			var/obj/item/ship_draught/sheet = drawn_sheet_in_hand()

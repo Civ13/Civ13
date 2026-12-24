@@ -112,6 +112,7 @@
 		// Put down on her deck, or moved there by a whole tile: square on her.
 		if (M.vehicle_offset_moved_square())
 			seat_square(M)
+			deck_swing_join(M) // swing_join.dm
 			continue
 		// Someone boarding mid-step goes on with it from the plank they are filed on.
 		var/mob/living/human/H = M

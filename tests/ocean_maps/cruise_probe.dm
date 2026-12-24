@@ -98,6 +98,12 @@ var/cruise_runtime = FALSE
 	weather_systems += S
 	weather_storm_count = 1
 	cruise_check(!S.strength_at(22, 22) && C.ocean_sail_interval(base) == base, "a storm over the bow but not the pivot cancels a cached clear-water bonus")
+	// Reckoned for a leg of a line, the pace is that of the place, not of where she lies (naval/course_reckoning.dm).
+	var/turf/calm = locate(23, 34, 1)
+	cruise_check(C.ocean_sail_interval(base, calm) == 10 && C.ocean_sail_interval(base, C.centre()) == base, "in a storm here, she is still reckoned at the open sea's pace beyond it")
+	var/list/paces = C.course_paces(list(0, 0), VESSEL_SPEED_SLOW, list(C.centre(), calm))
+	cruise_check(paces[1] > 0 && abs(paces[2] / paces[1] - 5) < 0.01, "each leg of a line has the pace of its own place ([json_encode(paces)])")
+	cruise_check(C.ocean_sail_interval(base, locate(23, 4, 1)) == base, "a place close to the edge of the map is slow")
 	C.offset_tick()
 	var/slow_credit = C.offset_tile_progress
 	cruise_check(slow_credit > 0 && abs(slow_credit - C.offset_period() / base) < 0.0001 && !C.hops, "unwatched ship accrues only normal distance during a storm")

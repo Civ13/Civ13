@@ -538,6 +538,8 @@ RECIPE: /material/electronics/,loudspeaker,/obj/structure/radio/receiver/loudspe
 RECIPE: /material/electronics/,portable radio,/obj/item/weapon/radio,12,100,0,1,none,141,0,0,8,null
 RECIPE: /material/electronics/,walkie-talkie radio,/obj/item/weapon/radio/walkietalkie,16,100,0,1,none,178,0,0,8,null
 RECIPE: /material/electronics/,radio headset,/obj/item/weapon/radio/walkietalkie/headset,8,80,0,1,none,210,0,0,8,null
+RECIPE: /material/electronics/,alarm on a timer,/obj/item/alarm_device/loud,3,80,0,1,none,135,0,0,8,null
+RECIPE: /material/electronics/,motion alarm,/obj/item/alarm_device/motion,4,100,0,1,none,178,0,0,8,null
 RECIPE: /material/electronics/,cipher machine,/obj/structure/cipher_machine,8,200,1,1,none,0,0,0,8,null
 RECIPE: /material/electronics/,radio jammer,/obj/structure/radio_jammer,15,250,1,1,none,0,0,0,8,null
 RECIPE: /material/electronics/,voice scrambler,/obj/item/voice_scrambler,4,100,0,1,none,0,0,0,8,null
@@ -547,6 +549,7 @@ RECIPE: /material/electronics/,ILS localizer,/obj/structure/ils/localizer,10,200
 RECIPE: /material/electronics/,ILS glide slope antenna,/obj/structure/ils/glideslope,8,200,1,1,none,126,0,0,8,null
 RECIPE: /material/electronics/,aircraft transponder,/obj/item/aircraft_transponder,3,150,0,1,none,0,0,0,8,null
 RECIPE: /material/electronics/,control tower console,/obj/structure/control_tower,12,250,1,1,none,0,0,0,8,null
+RECIPE: /material/electronics/,car alarm,/obj/item/car_alarm,2,80,0,1,electrical,205,0,0,8,null
 RECIPE: /material/electronics/,mobile phone,/obj/item/weapon/telephone/mobile,20,100,0,1,none,212,0,0,8,null
 RECIPE: /material/electronics/,smartphone,/obj/item/weapon/telephone/mobile/smartphone,15,100,0,1,none,235,0,0,8,null
 RECIPE: /material/electronics/,LED panel,/obj/structure/lamp/lamp_big/led,2,55,0,1,electrical,235,0,0,8,null
@@ -595,6 +598,10 @@ RECIPE: /material/electronics/,mission console,/obj/structure/survey_console,20,
 RECIPE: /material/electronics/,advanced survey probe,/obj/item/space_probe/advanced,35,200,0,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,launch pad,/obj/structure/region_gate/trail_marker/launch_pad,40,300,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/electronics/,crewed lander,/obj/structure/crewed_lander,60,400,1,1,spaceflight,235,0,0,8,null
+RECIPE: /material/electronics/,Kettle lander,/obj/structure/crewed_lander/kettle,110,600,1,1,spaceflight,235,0,0,8,null
+RECIPE: /material/steel/,packed Lodge rover,/obj/item/rover_kit,180,500,0,1,spaceflight,235,0,0,8,null
+RECIPE: /material/steel/,transfer hose,/obj/item/transfer_hose,6,80,0,1,spaceflight,235,0,0,8,null
+RECIPE: /material/steel/,bulk tank,/obj/structure/bulk_tank,25,200,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,lunar surface kit,/obj/item/lunar_kit,40,300,0,1,spaceflight,235,0,0,8,null
 RECIPE: /material/electronics/,rocket works,/obj/structure/rocket_works,60,500,1,1,spaceflight,235,0,0,8,null
 RECIPE: /material/steel/,launch stand,/obj/structure/rocket_stand,40,300,1,1,spaceflight,235,0,0,8,null
@@ -2897,6 +2904,8 @@ RECIPE: /material/wood/,gun limber,/obj/structure/closet/crate/cart/limber,20,20
 RECIPE: /material/wood/,seed drill,/obj/structure/closet/crate/cart/seed_drill,20,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/iron/,reaping machine,/obj/structure/closet/crate/cart/reaper,10,150,1,1,logistics,0,0,0,8,null
 RECIPE: /material/steel/,gang plough,/obj/structure/closet/crate/rover_trailer/gang_plough,12,200,1,1,logistics,0,0,0,8,null
+RECIPE: /material/steel/,car trailer,/obj/structure/closet/crate/rover_trailer/goods,12,200,1,1,logistics,0,0,0,8,null
+RECIPE: /material/steel/,animal trailer,/obj/structure/closet/crate/rover_trailer/goods/livestock,18,220,1,1,logistics,0,0,0,8,null
 RECIPE: /material/steel/,combine harvester,/obj/structure/closet/crate/rover_trailer/combine,30,250,1,1,logistics,0,0,0,8,null
 RECIPE: /material/iron/,steam shovel,/obj/structure/workshop_machine/steam_site/steam_shovel,20,250,1,1,economy & production,0,0,0,8,null
 RECIPE: /material/wood/,wire drawing bench,/obj/structure/workshop_machine/wire_bench,8,150,1,1,economy & production,0,0,0,8,null
@@ -3141,6 +3150,8 @@ RECIPE: /material/wood/soft/,bounty board,/obj/structure/sea_bounty_board,4,60,1
 RECIPE: /material/iron/,ship's strongbox,/obj/structure/closet/crate/sea_strongbox,8,150,1,1,furniture,14,0,0,8,null
 RECIPE: /material/wood/,practice dummy,/obj/structure/practice_dummy,8,120,1,1,furniture,18,0,0,8,null
 RECIPE: /material/wood/,practice target,/obj/structure/practice_dummy/target,6,120,1,1,furniture,18,0,0,8,null
+RECIPE: /material/wood/,planter box,/obj/structure/hydroponics_tray/planter,6,100,1,1,furniture,0,0,0,8,null
+RECIPE: /material/wood/,mannequin,/obj/structure/mannequin,6,120,1,1,furniture,90,0,0,8,null
 RECIPE: /material/wood/soft/,large barrel,/obj/structure/reagent_dispensers/largebarrel,16,100,1,1,furniture,19,0,0,8,null
 RECIPE: /material/wood/soft/,wood mailbox,/obj/structure/closet/crate/wall_mailbox/wood_mailbox,3,65,1,1,furniture,40,0,0,8,null
 RECIPE: /material/wood/soft/,padded chair,/obj/structure/bed/chair/wood/red,6,50,1,1,furniture,40,0,0,8,null
@@ -4187,6 +4198,7 @@ RECIPE: /material/cloth/,cinema screen,/obj/structure/cinema_screen,6,100,1,1,en
 
 // Courts: the branding iron (faction_binding.dm)
 RECIPE: /material/iron/,branding iron,/obj/item/weapon/branding_iron,2,40,0,1,tools,0,0,0,8,iron
+RECIPE: /material/iron/,kitchen timer,/obj/item/alarm_device,2,80,0,1,tools,90,0,0,8,null
 
 RECIPE: /material/copper/,shore power outlet,/obj/structure/civ_generator/shore_port/outlet,4,65,1,1,electrical,105,0,0,8,null
 RECIPE: /material/copper/,vehicle power inlet,/obj/structure/civ_generator/shore_port/inlet,4,65,1,1,electrical,105,0,0,8,null

@@ -8,6 +8,8 @@
 // of parts that must all be in it, or the result type. Where several entries
 // match, the highest applies.
 var/global/list/recipe_skill_table = recipe_skill_needs_table()
+// "title|result type|map" -> its need, or FALSE for none; filled as asked.
+var/global/list/recipe_skill_answers
 /// Returns the table of skill requirements that gate specific recipes.
 /proc/recipe_skill_needs_table()
 	return list(
@@ -80,10 +82,17 @@ var/global/list/recipe_skill_table = recipe_skill_needs_table()
 		return null
 	if (istext(result_type)) // the Atlas names its results as text
 		result_type = text2path(result_type)
+	// One answer per recipe and map: the crafting lists ask about every row.
+	var/key = "[title]|[result_type]|[map ? map.ID : ""]"
+	LAZYINITLIST(recipe_skill_answers)
+	var/known = recipe_skill_answers[key]
+	if (!isnull(known))
+		return known || null
 	var/list/need = null
 	for (var/list/entry in recipe_skill_table)
 		if ((!need || entry[2] > need[2]) && recipe_skill_entry_matches_named(entry, title, result_type))
 			need = list(entry[1], entry[2])
+	recipe_skill_answers[key] = need || FALSE
 	return need
 
 // "Needs Crafting 170. Yours is 112.", or null when H has the skill for R.

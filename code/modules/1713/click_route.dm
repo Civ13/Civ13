@@ -75,7 +75,16 @@
 			if (D.density && !D.door_route_passable(M))
 				return FALSE
 			continue // a closed door opens when walked into
-		if (!O.CanPass(M, A, TRUE, FALSE))
+		var/obj/structure/vehicleparts/frame/F = O
+		if (istype(F) ? !F.entry_open(d) : !O.CanPass(M, A, TRUE, FALSE))
+			return FALSE
+	return TRUE
+
+/// Returns FALSE when a vehicle's wall on either side of the diagonal step d from A to B stops the second half of it.
+/proc/click_route_corner_clear(mob/living/M, turf/A, turf/B, d)
+	for (var/side in list(d & (NORTH|SOUTH), d & (EAST|WEST)))
+		var/turf/S = get_step(A, side)
+		if ((locate(/obj/structure/vehicleparts/frame) in S) && !storey_route_ground_step(M, S, B))
 			return FALSE
 	return TRUE
 
@@ -174,8 +183,8 @@
 /// Plans a route for mob M from start to goal. Returns the path, or text saying why none exists.
 // goal_storey: the storey the goal is on (0, the ground, when null). With
 // storeys near the way, storeys_out and stairs_out are filled for each tile
-// of the route (storey_routes.dm). On plain ground the route keeps off avoid.
-/proc/click_route_plan(mob/living/M, turf/start, turf/goal, goal_storey = null, list/storeys_out = null, list/stairs_out = null, turf/avoid = null)
+// of the route (storey_routes.dm). On plain ground the route keeps off avoid (a turf, or a list of them).
+/proc/click_route_plan(mob/living/M, turf/start, turf/goal, goal_storey = null, list/storeys_out = null, list/stairs_out = null, avoid = null)
 	if (!M || !start || !goal)
 		return "there is nowhere to go"
 	if (start.z != goal.z)
@@ -198,7 +207,7 @@
 	var/goal_standable = !goal.density && !click_route_hazard_turf(goal)
 	if (goal_standable)
 		for (var/atom/movable/O in storey_contents_at(goal, 0))
-			if (O != M && !ismob(O) && O.density && !istype(O, /obj/structure/simple_door) && !O.CanPass(M, goal, TRUE, FALSE))
+			if (O != M && !ismob(O) && O.density && !istype(O, /obj/structure/simple_door) && !istype(O, /obj/structure/vehicleparts/frame) && !O.CanPass(M, goal, TRUE, FALSE))
 				goal_standable = FALSE
 				break
 	if (goal_standable)
@@ -239,13 +248,15 @@
 			break
 		for (var/d in alldirs)
 			var/turf/N = get_step(T, d)
-			if (!N || N == avoid || closed[N] || N.x < minx || N.x > maxx || N.y < miny || N.y > maxy)
+			if (!N || N == avoid || (islist(avoid) && (N in avoid)) || closed[N] || N.x < minx || N.x > maxx || N.y < miny || N.y > maxy)
 				continue
 			if (!click_route_can_step(M, T, N))
 				continue
 			if (d in cornerdirs)
 				// No corner cutting: both sides of the diagonal must be open.
 				if (!click_route_can_step(M, T, get_step(T, d & (NORTH|SOUTH))) || !click_route_can_step(M, T, get_step(T, d & (EAST|WEST))))
+					continue
+				if (!click_route_corner_clear(M, T, N, d))
 					continue
 			if (isnull(ground[N]))
 				ground[N] = click_route_ground_cost(M, N)

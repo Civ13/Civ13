@@ -73,6 +73,11 @@
 		return null
 	return list(px / n, py / n)
 
+/// Returns the tile the middle of its frames lies on, or null when it has none on the map.
+/obj/structure/vehicleparts/axis/proc/steer_middle_turf()
+	var/list/mid = steer_goal_middle()
+	return mid ? locate(round(mid[1] / world.icon_size, 1), round(mid[2] / world.icon_size, 1), z) : null
+
 /// Returns TRUE when turf T lies under one of its own frames.
 /obj/structure/vehicleparts/axis/proc/steer_goal_aboard(turf/T)
 	for (var/obj/structure/vehicleparts/frame/F in T)
@@ -121,6 +126,8 @@
 /obj/structure/vehicleparts/axis/proc/steer_to_spot(mob/living/human/H, turf/T)
 	if (!istype(T) || T.z != z || !steer_goal_helmsman(H) || steer_goal_aboard(T) || !steer_on())
 		return FALSE
+	// A passage she was on would point her at its own next turning point.
+	steer_goal_end()
 	steer_goal = T
 	steer_goal_by = H
 	if (isnull(steer_goal_bearing()))

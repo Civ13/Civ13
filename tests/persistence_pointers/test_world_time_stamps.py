@@ -22,12 +22,18 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
+    'sail_paced': 'declared var/tmp on ships (naval/ship_free_steer.dm), so never saved; when a ship last took her pace from the wind',
+    'sails_luff_told': 'declared var/tmp on ships (naval/ship_free_steer.dm), so never saved; when the helm was last told the sails luff',
+    'steer_settle_next': 'declared var/tmp on frame vehicles (craft/vehicle_free_steer_frame.dm), so never saved; when a swing\'s end may be drawn a degree further on',
+    'steer_held_told': 'declared var/tmp on ships (naval/ship_free_steer.dm), so never saved; when the helm was last told there is no room to turn',
     'tower_orders': 'declared var/tmp on control tower consoles (control_tower.dm), so never saved; when each call to a craft in space was made',
     'quiet_until': 'declared var/tmp on air alarms (compartments/air_alarms.dm), so never saved; a reloaded alarm may tell Engineering at once',
     'changed_at': 'declared var/tmp on lighting overlays (lighting_overlay.dm), so never saved; when the light of a tile last changed',
     'dry_at': 'declared var/tmp on adobe bricks (earth_building.dm), so never saved; reloaded bricks are dry',
     'wet_until': 'declared var/tmp on half-built cob walls (earth_building.dm), so never saved; a reloaded lift is firm',
+    'loft_slide_kept': 'declared var/tmp on humans (multiz/loft_storeys.dm), so never saved; until when a climb between storeys draws its own slide',
     'human_tile_slide_start': 'declared var/tmp on humans (subtile_movement.dm), so never saved; a camera slide lasts one step',
+    'straight_slide': 'declared var/tmp on living mobs (free_view/straight.dm), so never saved; the slide of the step in hand, for tilted views',
     'water_slide_start': 'declared var/tmp on humans (water_line_slide.dm), so never saved; a water line slide lasts one step',
     'craft_drawn_until': 'declared var/tmp on mobs (core turn_swing.dm), so never saved; lasts one quarter-turn swing or slide',
     'turn_swing_arc': 'declared var/tmp on mobs (core turn_swing.dm), so never saved; when a craft\'s swing drawing the body began, to lay his arc again after a step',
@@ -57,6 +63,7 @@ REVIEWED = {
     'edge_hang_until': 'declared var/tmp on humans (gap_jump.dm), so never saved',
     'resource_stamina_until': 'declared var/tmp on humans (weighted_stamina.dm), so never saved',
     'npc_loft_moved_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
+    'storey_rests_at': 'declared var/tmp on lifts (storey_lifts.dm), so never saved; a loaded car is at rest',
     'npc_storey_failed_at': 'declared var/tmp on hostile human NPCs (storey_npcs.dm), so never saved',
     'decay_since': 'declared var/tmp on food (food.dm), so never saved; New() starts it at world.time',
     'decay_temp_at': 'declared var/tmp on food (food_temperature.dm), so never saved; a reload measures again',

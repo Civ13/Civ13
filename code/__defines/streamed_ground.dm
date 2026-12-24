@@ -1,0 +1,46 @@
+// Streamed ground (docs/streamed-ground.md).
+/// Tiles along one side of a square of streamed ground.
+#define GROUND_SQUARE 32
+/// Ground this close to a visitor, in tiles, is loaded.
+#define GROUND_LOAD_RANGE 40
+/// Ground this close to a visitor stays; it must be more than the load range, so walking to and fro loads nothing twice.
+#define GROUND_KEEP_RANGE 72
+/// Ground this close may be in sight: it loads before anything else.
+#define GROUND_URGENT_RANGE 14
+/// Ground this close is about to be stepped on: it loads in one go, however long the tick gets.
+#define GROUND_HURRY_RANGE 5
+/// Once a visitor is this close to a square, what is on it is noted, to tell later whether it was changed.
+#define GROUND_TOUCH_RANGE 24
+/// How long ground stays after its last visitor left it.
+#define GROUND_LINGER (30 SECONDS)
+/// How often a loaded square writes down what changed on it.
+#define GROUND_CHECKPOINT (10 MINUTES)
+/// A player idle this long keeps no ground loaded.
+#define GROUND_IDLE (5 MINUTES)
+/// The share of a tick, in percent, that loading and unloading may fill.
+#define GROUND_TICK_SHARE 60
+
+// The third kind of root for a generic travel record (region_travel_generic.dm): whatever stands on streamed ground.
+#define REGION_TRAVEL_ROOT_GROUND 2
+/// The same, but whoever is inside it is left out of the record.
+#define REGION_TRAVEL_ROOT_GROUND_LEFT 3
+/// Lighting overlays kept for the next lamp.
+#define GROUND_SPARE_OVERLAYS 4096
+/// With more squares than this loaded (about a quarter of a megabyte each), ground nobody needs right now goes at once.
+#define GROUND_PLENTY 3000
+/// The longest a well-visited square stays after its last visitor left it.
+#define GROUND_LINGER_WARM (5 MINUTES)
+/// How long it takes a place to lose half its heat.
+#define GROUND_HEAT_HALF (10 MINUTES)
+/// How often visitors warm the square they are on, by one a second each.
+#define GROUND_HEAT_EVERY (1 SECOND)
+/// Heat at which a square counts as fully warm: one visitor for five minutes.
+#define GROUND_HEAT_WARM 300
+/// Most tiles along one side of a home.
+#define GROUND_HOME_MAX 96
+/// Most tiles along one side of a building a player may claim as a safehouse.
+#define GROUND_HOME_CLAIM 40
+/// Real minutes in a game day (world_calendar.dm).
+#define GROUND_DAY_MINUTES 120
+/// A looted container that still holds more things than this does not fill again.
+#define GROUND_LOOT_LEFT 5

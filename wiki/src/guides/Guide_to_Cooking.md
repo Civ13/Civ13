@@ -48,7 +48,7 @@ When there is no fresh fruit or vegetables, as on a long voyage or in winter, pi
 
 1. Click a living pine with a knife (any intent except harm) to strip two handfuls of **pine bark and needles**. Without a knife, right-click the pine and choose **Strip Needles and Bark**. A pine can be stripped again after about ten minutes, and pines stay green all year.
 2. Put a handful in an open pot or wooden mug and add water: 4 units of water for each unit of needles. One handful makes 10 units of tea.
-3. Boil it: set the pot on a lit campfire, stove or oven until it finishes boiling, or use a wooden mug's hot-stone action beside a campfire.
+3. Boil it: set the pot on a lit campfire, brazier, stove or oven until it finishes boiling, or use a wooden mug's hot-stone action beside a campfire.
 
 The tea restores some vitamins, but only up to an adequate level, so it cures scurvy slowly and never replaces a varied diet. Fresh fruit and vegetables remain the better cure.
 
@@ -100,7 +100,7 @@ See the **[Full Crafting List](../Full_Crafting_List.md)** for more details abou
 <tr>
 <td><img src="../images/cooking_pot.png"></td>
 <td><b>Cooking pot</b></td>
-<td>Made with 8 iron. Used to cook <b>stew</b> and boil food in general. One of the benefits of this fascinating cooking pot is the fact that its contents will never go stale or decompose, allowing you to store food indefinitely!<br> To boil meat, pasta, vegetables etc. without stewing them, fill the pot with water, add a single item, wait for the message that says "X finishes boiling", then click the pot to remove what you have added.</td>
+<td>Made with 8 iron. Used to cook <b>stew</b> and boil food in general. One of the benefits of this fascinating cooking pot is the fact that its contents will never go stale or decompose, allowing you to store food indefinitely!<br> It needs a lit campfire, fire pit, stove or oven within one tile. A campfire or fire pit is easiest, because it keeps burning. Braziers and iron furnaces only heat small pots. Examine the pot to see whether a fire is heating it.<br> To boil meat, pasta, vegetables etc. without stewing them, fill the pot with water, add a single item, wait for the message that says "X finishes boiling", then click the pot to remove what you have added.</td>
 </tr>
 <tr>
 <td><img src="../images/dehydrator.png"></td>
@@ -579,7 +579,7 @@ Delicious Iberian ham.
 
 ## Syrups
 
-Syrups are made by boiling. Put the ingredients in a small pot, set the pot on a lit campfire, oven or wood stove, and let it finish boiling.
+Syrups are made by boiling. Put the ingredients in a small pot, set the pot on a lit campfire, brazier, oven or wood stove, and let it finish boiling.
 
 - **Tree sap**: at the end of winter and in spring, hold a knife in one hand and use an open container (a bucket or pot) on a living broadleaf tree in a temperate or northern forest. You catch 10 units of sap, and the same tree drips again after about 20 minutes. Pines give resin instead, and the sap does not run in summer or autumn.
 - **Maple syrup**: boil sap down. Every 8 units of sap give 1 unit of thick maple syrup.

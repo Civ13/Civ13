@@ -9,7 +9,7 @@
 // 2. thirst: drink a safe carried drink when the water bar is low.
 // 3. hunger: eat safe carried food when the hunger bar is low.
 // 4. warmth: when cold, walk to a lit fire, brazier or fireplace in sight.
-// 5. rest: walk to the slot's own assigned bed in sight and settle into ordinary sleep.
+// 5. rest: walk to the slot's own assigned bed nearby and settle into ordinary sleep.
 // A target that could not be reached is skipped for a minute, as the dwarves do.
 
 #define DISCONNECT_THINK_DELAY 5
@@ -17,8 +17,9 @@
 #define DISCONNECT_FLEE_RANGE 7
 #define DISCONNECT_HOSTILE_RANGE 4
 #define DISCONNECT_SIGHT 7
-#define DISCONNECT_ROUTE_MAX 12
+#define DISCONNECT_ROUTE_MAX 40
 #define DISCONNECT_FAIL_TIME (1 MINUTE)
+#define DISCONNECT_ROUTE_TRIES 4 // detours planned around things in the way
 // The same levels Ada treats as critical (needs.py CRITICAL): thirst 25, hunger 20, warmth band 300 K.
 #define DISCONNECT_THIRSTY 0.25
 #define DISCONNECT_HUNGRY 0.2
@@ -89,10 +90,11 @@
 	var/turf/from = get_turf(H)
 	var/turf/best
 	var/best_dist = get_dist(from, A)
+	var/storey = storey_of(H)
 	for (var/direction in alldirs)
 		var/turf/T = get_step(from, direction)
 		var/dist = get_dist(T, A)
-		if (T && dist > best_dist && route_step_safe(T) && click_route_can_step(H, from, T))
+		if (T && dist > best_dist && route_step_safe(T, storey) && route_way_open(from, T, storey))
 			best = T
 			best_dist = dist
 	return best ? route_move(best) : FALSE
@@ -166,7 +168,7 @@
 	if (H.get_active_hand())
 		return FALSE
 	usr = H
-	I.attack_hand(H)
+	H.use_by_hand(I)
 	return H.get_active_hand() == I && can_drive(controller)
 
 /// Eats or drinks I once, through the same procs as a player clicking their own mouth.
@@ -233,16 +235,17 @@
 			best = dist
 			. = S
 
-/// The safe open tiles beside S, nearest to the body first.
-/datum/agent_character/disconnect/proc/fireside_tiles(obj/structure/S)
+/// The safe open tiles beside S on its storey, nearest to the body first.
+/datum/agent_character/disconnect/proc/fireside_tiles(atom/S)
 	var/mob/living/human/H = body
+	var/storey = storey_of(S)
 	var/list/tiles = list()
 	for (var/direction in cardinal)
 		var/turf/T = get_step(S, direction)
-		if (!route_step_safe(T) || T.density)
+		if (!route_step_safe(T, storey))
 			continue
 		var/blocked = FALSE
-		for (var/atom/movable/AM in storey_contents(T, H))
+		for (var/atom/movable/AM in storey_contents_at(T, storey))
 			if (AM.density && AM != H)
 				blocked = TRUE
 				break
@@ -274,14 +277,15 @@
 // ---- routes ------------------------------------------------------------------------
 
 /// Starts a short walk to goal (a turf, or a list tried nearest first) in the background.
+/// It ends on storey, or on the target's own when that is left out.
 /// The target is skipped for the minute when none of them has a safe route.
-/datum/agent_character/disconnect/proc/walk_short_route(goal, atom/target, obj/structure/bed/bed)
+/datum/agent_character/disconnect/proc/walk_short_route(goal, atom/target, obj/structure/bed/bed, storey = null)
 	set waitfor = FALSE
 	if (route_running || queue.len || queue_running || !route_can_move())
 		return
 	route_running = TRUE
 	try
-		if (!run_short_route(goal, target, bed))
+		if (!run_short_route(goal, target, bed, isnull(storey) ? storey_of(target) : storey))
 			note_failed(target)
 	catch (var/exception/E)
 		route_running = FALSE
@@ -290,38 +294,51 @@
 	if (bed && assigned_bed_here() == bed)
 		start_bed_settling()
 
-/// A planned ground route of at most route_max safe steps to goal, or null.
-/datum/agent_character/disconnect/proc/plan_short_route(turf/goal, atom/target)
+/// A planned route of at most route_max safe steps to goal on storey, or null. Up and down stairs on the way,
+/// storeys_out and stairs_out get each tile's storey and the stairs taken onto it (storey_routes.dm).
+/datum/agent_character/disconnect/proc/plan_short_route(turf/goal, storey = 0, list/storeys_out = null, list/stairs_out = null)
 	var/mob/living/human/H = body
-	var/list/path_storeys = list()
-	var/list/path_stairs = list()
-	var/list/path = click_route_plan(H, get_turf(H), goal, storey_of(target), path_storeys, path_stairs)
-	if (!islist(path) || !path.len || path.len > route_max || path[path.len] != goal)
-		return null
-	// Only a walk on the ground: up on a storey or over stairs, they stay put (storey_routes.dm).
-	if (storey_of(H) || (path_storeys.len && (max(path_storeys) != 0 || min(path_storeys) != 0)))
-		return null
-	for (var/turf/T in path)
-		if (!route_step_safe(T))
+	var/list/path_storeys = storeys_out || list()
+	var/list/barred = list()
+	for (var/attempt in 1 to DISCONNECT_ROUTE_TRIES)
+		var/list/path = click_route_plan(H, get_turf(H), goal, storey, path_storeys, stairs_out, barred)
+		if (!islist(path) || !path.len || path.len > route_max || path[path.len] != goal)
 			return null
-	return path
+		var/turf/stopped
+		for (var/i in 1 to path.len)
+			if (!route_step_safe(path[i], path_storeys.len ? path_storeys[i] : 0))
+				stopped = path[i]
+				break
+		if (!stopped)
+			return path
+		// Someone asleep on the way or a snare: go around it, where a way around can be planned.
+		if (path_storeys.len || stopped == goal)
+			return null
+		barred += stopped
+	return null
 
 /// Walks the first plannable route among goals. Returns TRUE on arrival.
-/datum/agent_character/disconnect/proc/run_short_route(goals, atom/target, obj/structure/bed/bed)
+/datum/agent_character/disconnect/proc/run_short_route(goals, atom/target, obj/structure/bed/bed, storey = 0)
 	var/mob/living/human/H = body
 	var/turf/target_at = get_turf(target)
 	var/assignment = bed?.persistence_bed_assigned_at
 	var/turf/goal
 	var/list/path
+	var/list/storeys
+	var/list/stairs
 	for (var/turf/candidate in (islist(goals) ? goals : list(goals)))
-		path = plan_short_route(candidate, target)
+		storeys = list()
+		stairs = list()
+		path = plan_short_route(candidate, storey, storeys, stairs)
 		if (path)
 			goal = candidate
 			break
 	if (!path)
 		return FALSE
 	var/last_health = H.health
-	for (var/turf/T in path)
+	for (var/i in 1 to path.len)
+		if (route_reached(path, storeys, i))
+			continue // the step before already carried them up the stairs
 		if (next_action > world.time)
 			sleep(min(next_action, expires_at) - world.time)
 		refresh_authority()
@@ -332,14 +349,21 @@
 		// Danger ends the walk; the next think runs from it.
 		if (threat_animal())
 			return TRUE
-		if (H.health < last_health - 0.5 || length(click_route_hostiles_near(H)) || !route_move(T))
+		if (H.health < last_health - 0.5 || length(click_route_hostiles_near(H)))
+			return FALSE
+		var/obj/structure/loft_stairs/S = stairs.len ? stairs[i] : null
+		if (S ? !route_take_stairs(S, storeys[i] == S.storey) : (!route_move(path[i]) && !(i < path.len && route_reached(path, storeys, i + 1))))
 			return FALSE
 		last_health = H.health
-	return get_turf(H) == goal
+	return get_turf(H) == goal && storey_of(H) == storey
+
+/// TRUE when the body stands on step i of a planned route, on its storey.
+/datum/agent_character/disconnect/proc/route_reached(list/path, list/storeys, i)
+	return get_turf(body) == path[i] && storey_of(body) == (storeys.len ? storeys[i] : 0)
 
 // ---- rest --------------------------------------------------------------------------
 
-/// Settles at the assigned bed here, or walks to the one in sight.
+/// Settles at the assigned bed here, or walks to the one nearby.
 /datum/agent_character/disconnect/proc/tend_rest()
 	if (agent_control.disconnect_bed_settling?[account])
 		return TRUE
@@ -412,6 +436,7 @@
 #undef DISCONNECT_SIGHT
 #undef DISCONNECT_ROUTE_MAX
 #undef DISCONNECT_FAIL_TIME
+#undef DISCONNECT_ROUTE_TRIES
 #undef DISCONNECT_THIRSTY
 #undef DISCONNECT_HUNGRY
 #undef DISCONNECT_COLD

@@ -102,6 +102,8 @@
 	M.chart_cell = chart_cell
 	M.chart_cols = chart_cols
 	M.chart_rows = chart_rows
+	M.chart_x = chart_x
+	M.chart_y = chart_y
 	M.chart_ink = chart_valid() ? (cartography_ink_clean(chart_ink, chart_cols * chart_rows) || "") : ""
 	M.chart_notes = chart_valid() ? cartography_notes_copy(chart_notes, chart_cols, chart_rows) : null
 	M.name = name

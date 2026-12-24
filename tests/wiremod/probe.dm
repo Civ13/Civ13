@@ -4,9 +4,6 @@
 // contract of the real proc that matters to the module (noted where it does).
 #define islist(A) istype(A, /list)
 #define isatom(A) istype(A, /atom)
-#define PROC_REF(X) (nameof(.proc/##X))
-#define CALLBACK new /datum/callback
-#define QDELETED(X) (!X || X.gc_destroyed)
 #define QDEL_NULL(item) qdel(item); item = null
 #define STATUS_INTERACTIVE 2
 #define STATUS_CLOSE -1
@@ -72,6 +69,8 @@ var/global/list/computer_lan_state = list()
 	return null
 /obj/item/proc/pickup(mob/user)
 	return
+/obj/item/proc/dropped(mob/user)
+	return
 
 /datum/probe_globals
 	var/datum/probe_nanomanager/nanomanager = new
@@ -115,26 +114,6 @@ var/global/list/computer_lan_state = list()
 		for(var/datum/port/listener in event_sources[event_source])
 			.++
 
-// As core/core/datums/weakref.dm: one handle per thing, which resolves only while
-// the thing is alive.
-/datum/weakref
-	var/reference
-
-/datum/weakref/New(datum/thing)
-	reference = "\ref[thing]"
-
-/datum/weakref/proc/resolve()
-	var/datum/thing = locate(reference)
-	return (!QDELETED(thing) && thing.weak_reference == src) ? thing : null
-
-/proc/WEAKREF(datum/input)
-	if(istype(input) && !QDELETED(input))
-		if(istype(input, /datum/weakref))
-			return input
-		if(!input.weak_reference)
-			input.weak_reference = new /datum/weakref(input)
-		return input.weak_reference
-
 // As the real one: returns how many open windows it refreshed. `watchers` is
 // the number of editors the probe pretends are open.
 /datum/probe_nanomanager
@@ -150,10 +129,6 @@ var/global/list/computer_lan_state = list()
 
 /proc/stack_trace(message)
 	CRASH(message)
-
-/proc/trim(text)
-	var/static/regex/edges = regex(@"^\s+|\s+$", "g")
-	return edges.Replace(text, "")
 
 // Civ13's station clock is one o'clock in this fixture. time2text's real
 // argument is wall-clock time, so the probe reads the ticks instead.
@@ -175,13 +150,11 @@ var/global/list/computer_lan_state = list()
 		target = target.loc
 	return target
 
-// Civ13's qdel() calls Destroy() once and leaves the object to the garbage
-// collector. The probe does the same and never hard-deletes, so an object that
-// is still referenced afterwards stays findable by its ref: that is the leak check.
+// The core's qdel() calls Destroy() once and never hard-deletes, so an object
+// that is still referenced afterwards stays findable by its ref: that is the
+// leak check.
 /datum
-	var/gc_destroyed = 0
 	var/should_save = TRUE
-	var/datum/weakref/weak_reference
 
 // The rest of the game's world, as far as the Wiremod module can see it.
 /datum/gas_mixture
@@ -301,35 +274,16 @@ var/obj/probe_scrambled_sender
 	proc/update_icon()
 		return
 
-// As the real one: the listeners hear of the deletion while the object is
-// already marked deleted, and its weak reference is dropped.
-/datum/proc/Destroy()
+// As the real one (code/datums/observation/destroyed.dm): the listeners hear of
+// the deletion while the object is already marked deleted.
+/datum/Destroy()
 	GLOB.destroyed_event.raise_event(src)
+	. = ..()
 	GLOB.destroyed_event.event_sources -= src
-	weak_reference = null
-	return
 
 /atom/movable/Destroy()
+	. = ..()
 	loc = null
-	return ..()
-
-/proc/qdel(datum/target)
-	if(!istype(target) || target.gc_destroyed)
-		return
-	target.gc_destroyed = 1
-	target.Destroy()
-
-/datum/callback
-	var/datum/object
-	var/delegate
-
-/datum/callback/New(datum/target, procname)
-	object = target
-	delegate = procname
-
-/datum/callback/proc/Invoke()
-	if(object && !object.gc_destroyed)
-		return call(object, delegate)()
 
 // The waiting proc holds only the id, so a cancelled timer keeps nothing alive.
 /proc/addtimer(datum/callback/callback, wait, flags)

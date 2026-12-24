@@ -102,7 +102,8 @@ class DurationTests(unittest.TestCase):
         self.assertLess(timers.index("cancel_all()"), timers.index("schedule(key, state[key])"))
         world = body(read("code/modules/persistence/durable_world.dm"), "/map_storage/proc/restore_durable_world()")
         self.assertIn('abandonment_season_changes = E["abandonment_season_changes"]', world)
-        self.assertIn('map.season_loop_scheduled = "season_loop" in timers\n\tmap.durable_timer_queue().restore(timers)', world)
+        # The brackets matter: DM's "in" binds looser than "=", so without them the flag took the text and not the answer.
+        self.assertIn('map.season_loop_scheduled = ("season_loop" in timers)\n\tmap.durable_timer_queue().restore(timers)', world)
 
 
 if __name__ == "__main__":

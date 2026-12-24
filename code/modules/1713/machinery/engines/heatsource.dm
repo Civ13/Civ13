@@ -37,6 +37,7 @@
 	not_movable = FALSE
 	not_disassemblable = TRUE
 	var/list/fuels
+	var/pot_set = FALSE // a small pot stands on it (small_pot_boil.dm)
 
 /obj/structure/heatsource/New()
 	..()
@@ -70,11 +71,16 @@
 					fcont.reagents.remove_reagent(F, amount, safety = TRUE)
 					fuel_amount += amount
 			if (!fuel_amount)
+				if (set_small_pot(fcont, user)) // small_pot_boil.dm
+					pot_set = TRUE
+					return TRUE
 				to_chat(user, SPAN_WARNING("\The [fcont] contains no usable fuel."))
 				return
 			fuel += heat_source_liquid_fuel_energy(fuel_amount)
 			user.visible_message(SPAN_NOTICE("[user] pours the fuel into \the [src], refueling it."), SPAN_NOTICE("You pour the fuel into \the [src], refueling it."))
 			return
+		else if (keep_filled_vessel(W, user))
+			return TRUE
 		else if  (istype(W, /obj/item))
 			if (W.flammable)
 				fuel += heat_source_solid_fuel_energy(W)
@@ -93,6 +99,8 @@
 	if (on)
 		fuel -= burn_rate
 		pollution_emit(src, 0.05, 3)
+		if (pot_set)
+			pot_set = heat_small_pots()
 		if (fuel <= 0)
 			on = FALSE
 			icon_state = "furnace_open_off"

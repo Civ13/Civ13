@@ -33,20 +33,33 @@
 	var/chart_cell = 0 // tiles per cell edge
 	var/chart_cols = 0
 	var/chart_rows = 0
+	var/chart_x = 0 // tiles west and south of the chart's first cell
+	var/chart_y = 0
+
+/// Returns the part of a map too large for one chart that a chart begun at T shows, as list(tiles west of it, tiles south of it, tiles along a side, tiles per cell), or null for the whole level.
+/obj/map_metadata/proc/chart_window(turf/T)
+	return null
 
 // The land a turf belongs to: this world (its region in a shard group, else
 // the map) and the level. Charts never mix two lands.
 /// Returns a key naming the world and level of T for map records.
 /proc/cartography_land_key(turf/T)
 	var/world_id = shard_group && shard_group.enabled && shard_group.region ? shard_group.region : (map ? map.ID : "world")
+	var/list/window = map?.chart_window(T)
+	if (window)
+		return "[world_id]:[T.z]:[window[1]],[window[2]]"
 	return "[world_id]:[T.z]"
+
+/// Returns what a map drawn at T calls the land there, or null for the map's own title.
+/obj/map_metadata/proc/chart_place(turf/T)
+	return null
 
 // A readable name for the land at T, such as "Gaia" or "the Gaia caves".
 /// Returns the readable name of the land T belongs to.
 /proc/cartography_land_label(turf/T)
 	var/world_name = shard_group && shard_group.enabled && shard_group.name ? shard_group.name : null
 	if (!world_name && map)
-		world_name = map.title || map.ID
+		world_name = map.chart_place(T) || map.title || map.ID
 		// "Nomads (Gaia)" reads as "Gaia".
 		var/open = findtext(world_name, "(")
 		var/close = findtext(world_name, ")", open + 1)
@@ -162,9 +175,12 @@
 // Binds a blank (or stale) map to the land at T.
 /// Starts a blank chart grid sized to the world, recording the land at turf T.
 /obj/item/weapon/cartography_map/proc/start_chart(turf/T)
-	chart_cell = cartography_cell_size()
-	chart_cols = CEILING(world.maxx / chart_cell, 1)
-	chart_rows = CEILING(world.maxy / chart_cell, 1)
+	var/list/window = map?.chart_window(T)
+	chart_x = window ? window[1] : 0
+	chart_y = window ? window[2] : 0
+	chart_cell = window ? window[4] : cartography_cell_size()
+	chart_cols = CEILING((window ? window[3] : world.maxx) / chart_cell, 1)
+	chart_rows = CEILING((window ? window[3] : world.maxy) / chart_cell, 1)
 	var/list/row = list()
 	for (var/i = 1 to chart_cols)
 		row += CARTOGRAPHY_UNKNOWN
@@ -199,7 +215,11 @@
 		start_chart(here) // the world was resized since this map was drawn
 	var/list/votes = list() // cell index = list(terrain = votes)
 	for (var/turf/T in seen)
-		var/i = (CEILING(T.y / chart_cell, 1) - 1) * chart_cols + CEILING(T.x / chart_cell, 1)
+		var/column = CEILING((T.x - chart_x) / chart_cell, 1)
+		var/row = CEILING((T.y - chart_y) / chart_cell, 1)
+		if (column < 1 || row < 1 || column > chart_cols || row > chart_rows)
+			continue // past the edge of the sheet
+		var/i = (row - 1) * chart_cols + column
 		var/c = cartography_terrain(T)
 		var/list/cell_votes = votes["[i]"]
 		if (!cell_votes)
@@ -335,8 +355,8 @@
 	var/py = 0
 	var/here = "You cannot place yourself on this map."
 	if (T && chart_land == cartography_land_key(T))
-		px = CEILING(T.x / chart_cell, 1)
-		py = CEILING(T.y / chart_cell, 1)
+		px = CEILING((T.x - chart_x) / chart_cell, 1)
+		py = CEILING((T.y - chart_y) / chart_cell, 1)
 		here = "The red mark is where you stand."
 	var/scale = map_scale()
 	var/display_title = html_encode(html_decode(name))

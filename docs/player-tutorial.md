@@ -26,6 +26,16 @@ seconds. A step that is not done is shown again after 3 and 6 minutes.
 | research | a book was placed on a research bench or a chapter was studied; only on maps with `book_research_enabled()` |
 | help | read, or Ask for help was used |
 
+## Lessons of a map
+
+A map can add steps of its own, shown before **help**: `tutorial_lessons()` gives their ids, `tutorial_lesson_text()`
+their words and `tutorial_lesson_begun()` whatever has to happen when one begins. Code that sees one done calls
+`tutorial_event()` with its id. A map with lessons leaves out the survival and research steps.
+[Outbreak](outbreak.md#the-first-lessons) has three.
+
+Players who finished the tutorial elsewhere get one line about a map's lessons the first time they spawn on it, and can
+start them there or later from **Tutorial**, **Lessons for this map**.
+
 ## Progress and reset
 
 Progress lives in the player's preferences (`tutorial_state`, `tutorial_done`),

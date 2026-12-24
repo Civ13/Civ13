@@ -9,6 +9,11 @@
 /// Ticks of warning on the water before a hop or a turn covers it.
 #define VESSEL_PATH_WARNING 50
 
+// How a mast's sail is carried (naval/hull_rigging.dm).
+#define SAIL_FURLED 0
+#define SAIL_REEFED 1
+#define SAIL_FULL 2
+
 #define VESSEL_SPEED_STOP 0
 #define VESSEL_SPEED_SLOW 1
 #define VESSEL_SPEED_HALF 2
@@ -66,6 +71,8 @@
 #define SAIL_DELAY_CLOSE 2.5
 #define SAIL_DELAY_REACH 1
 #define SAIL_DELAY_RUNNING 1.3
+// Deciseconds before a helm is told again that her sails luff or she has no room to turn.
+#define SEA_HELM_TOLD 600
 
 // Rowing benches (naval/rowing_bench.dm): one manned bench pushes this many
 // tiles of built hull, and a rower spends this much stamina per telegraph

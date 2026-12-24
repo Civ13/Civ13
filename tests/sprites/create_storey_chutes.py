@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hand-placed 32px chutes, bins and dumbwaiters, icons/obj/storey_chutes.dmi.
 
-Twelve single-direction 32x32 states, no animation:
+Single-direction 32x32 states:
 
   trash_chute          a small wooden wall hatch in the upper part of the tile:
                        a plank frame around a flap that tilts out at the top
@@ -29,6 +29,18 @@ Twelve single-direction 32x32 states, no animation:
   dumbwaiter_away      the closed cabinet with the car on another floor: the
                        window is black with only the bare ropes in it and the
                        toggle has run up to the head.
+  dumbwaiter_leaves_up, dumbwaiter_leaves_down, dumbwaiter_comes_up,
+  dumbwaiter_comes_down
+                       played once: the lit car slides out of the window or
+                       into it and its light goes or comes, while the rope runs
+                       and its toggle goes from one end to the other.
+  dumbwaiter_rope_up, dumbwaiter_rope_down
+                       the closed cabinet while the car is between storeys and
+                       the rope runs. The car goes the way that is named.
+  dumbwaiter_car       the car from the front, which a tilted view shows on its
+                       way (code/modules/free_view/hauling.dm).
+  dumbwaiter_line, dumbwaiter_line_up, dumbwaiter_line_down
+                       its two ropes over one storey, still and running.
 
 Every pixel is placed by this script from the fixed palettes below (Pillow
 only); no external or generated artwork. The plank ramp is sampled from
@@ -373,8 +385,41 @@ def rope_run(im, x, y0, y1, dim=False):
         put(im, x, y, tone)
 
 
-def dumbwaiter(mode):
-    """mode: 'here' (closed, car behind the door), 'open' or 'away'."""
+# While the rope runs its strands move a pixel a frame, so it repeats after this many.
+ROPE_STEPS = 4
+# How far the car has gone behind the window in each frame of leaving, in rows, and how much of its lamp is left.
+CAR_LEAVES = ((0, 1.0), (1, 0.8), (1, 0.6), (2, 0.45), (2, 0.25), (3, 0.0))
+PANE = ((12, 13), (17, 15))                    # the window's glass, corner to corner
+NIGHT = (10, 8, 8)
+
+
+def car_behind_glass(im, rows, lamp):
+    """The car seen in the window, moved down by rows (up when below 0), as bright as its lamp still shines in."""
+    look = [[WOOD[3]] + [WOOD[1]] * 4 + [WOOD[3]],
+            [BRASS[0]] * 2 + [(255, 250, 200)] * 2 + [BRASS[0]] * 2,
+            [WOOD[3]] + [WOOD[0]] * 4 + [WOOD[3]]]
+    (x0, y0), (x1, y1) = PANE
+    for y in range(y0, y1 + 1):
+        row = y - y0 - rows
+        if not 0 <= row < 3:
+            continue
+        for x in range(x0, x1 + 1):
+            tone = look[row][x - x0]
+            put(im, x, y, tuple(round(n + (t - n) * lamp) for t, n in zip(tone, NIGHT)))
+
+
+def rope_runs(im, x, y0, y1, step):
+    """A rope with strands long enough to see which way it runs."""
+    for y in range(y0, y1 + 1):
+        put(im, x, y, ROPE[0 if (y - step) % ROPE_STEPS < 2 else 1])
+
+
+def dumbwaiter(mode, rope=0, down=True, gone=None, toggle=None):
+    """mode: 'here' (closed, car behind the door), 'open' or 'away'.
+
+    While the rope runs: rope is its step, down whether the strand in the channel runs down,
+    gone the car's place behind the glass as (rows, lamp), and toggle where the handle is.
+    """
     im = new()
     c = CABINET
     rect(im, 7, 5, 25, 23, c[7])
@@ -401,8 +446,11 @@ def dumbwaiter(mode):
     # haul rope in its channel
     rect(im, 22, 10, 23, 22, c[8])
     put(im, 21, 10, c[5])
-    rope_run(im, 22, 10, 22)
-    toggle = 11 if mode == 'away' else 19
+    if toggle is None:
+        rope_run(im, 22, 10, 22)
+        toggle = 11 if mode == 'away' else 19
+    else:
+        rope_runs(im, 22, 10, 22, rope if down else -rope)
     rect(im, 21, toggle, 23, toggle + 1, WOOD[0])
     rect(im, 21, toggle + 1, 23, toggle + 1, WOOD[3])
     rect(im, 21, toggle + 2, 23, toggle + 2, c[8])
@@ -456,9 +504,11 @@ def dumbwaiter(mode):
         put(im, 17, 15, WOOD[3])
         rect(im, 14, 14, 15, 14, (255, 250, 200))
     else:
-        rect(im, 12, 13, 17, 15, (10, 8, 8))
+        rect(im, 12, 13, 17, 15, NIGHT)
         rope_run(im, 14, 13, 15, dim=True)
         rope_run(im, 16, 13, 15, dim=True)
+        if gone:
+            car_behind_glass(im, *gone)
     box(im, 11, 18, 18, 21, c[5])               # lower panel
     rect(im, 12, 19, 17, 20, c[3])
     rect(im, 12, 19, 17, 19, c[1])
@@ -469,9 +519,64 @@ def dumbwaiter(mode):
     return im
 
 
+def dumbwaiter_leaves(up):
+    """The car goes off, up or down, and its light with it. The handle goes the way of the rope."""
+    frames = []
+    for i, (rows, lamp) in enumerate(CAR_LEAVES):
+        handle = 19 - round((i + 1) * 8 / len(CAR_LEAVES))
+        frames.append(dumbwaiter('away', i, up, (-rows if up else rows, lamp), handle))
+    return frames
+
+
+def dumbwaiter_comes(up):
+    """The car arrives going up or down."""
+    frames = []
+    for i, (rows, lamp) in enumerate(reversed(CAR_LEAVES)):
+        handle = 11 + round(i * 8 / len(CAR_LEAVES))
+        frames.append(dumbwaiter('away', i, up, (rows if up else -rows, lamp), handle))
+    return frames
+
+
+def dumbwaiter_rope(up):
+    """The rope runs while the car is between two storeys."""
+    return [dumbwaiter('away', i, up, None, 11) for i in range(ROPE_STEPS)]
+
+
+def dumbwaiter_car():
+    """The car itself between two storeys, from the front: the tilted view makes a box of it (free_view/hauling.dm)."""
+    im = new()
+    rect(im, 10, 20, 21, 31, WOOD[6])
+    rect(im, 10, 20, 21, 20, WOOD[1])
+    rect(im, 10, 21, 10, 31, WOOD[2])
+    rect(im, 21, 21, 21, 31, WOOD[5])
+    rect(im, 11, 21, 20, 29, WOOD[7])
+    rect(im, 11, 21, 20, 21, WOOD[8])
+    rect(im, 11, 25, 20, 25, WOOD[1])           # shelf
+    rect(im, 11, 26, 20, 26, WOOD[8])
+    rect(im, 11, 30, 20, 30, WOOD[0])           # its floor
+    rect(im, 10, 31, 21, 31, WOOD[4])
+    for y in (22, 23, 24, 27, 28, 29):
+        put(im, 13, y, WOOD[6])                 # back boards
+        put(im, 18, y, WOOD[6])
+    return im
+
+
+def dumbwaiter_line(step):
+    """The ropes of a shaft from one storey to the next: the one the car hangs on, and the one that is hauled."""
+    im = new()
+    for x, way in ((13, -1), (18, 1)):
+        for y in range(SIZE):
+            put(im, x, y, ROPE[0 if (y - way * step) % ROPE_STEPS < 2 else 1])
+    return im
+
+
 # ----------------------------------------------------------------------- sheet
 
+ONCE = 1                                        # how often a state is played; 0 goes on
+
+
 def all_states():
+    """Every state as (name, its picture) or (name, its frames, deciseconds for each, how often it is played)."""
     return [
         ('trash_chute', hatch(WOOD, 'wood')),
         ('trash_chute_iron', hatch(IRON, 'iron')),
@@ -485,20 +590,44 @@ def all_states():
         ('dumbwaiter', dumbwaiter('here')),
         ('dumbwaiter_open', dumbwaiter('open')),
         ('dumbwaiter_away', dumbwaiter('away')),
+        ('dumbwaiter_leaves_up', dumbwaiter_leaves(True), 1, ONCE),
+        ('dumbwaiter_leaves_down', dumbwaiter_leaves(False), 1, ONCE),
+        ('dumbwaiter_comes_up', dumbwaiter_comes(True), 1, ONCE),
+        ('dumbwaiter_comes_down', dumbwaiter_comes(False), 1, ONCE),
+        ('dumbwaiter_rope_up', dumbwaiter_rope(True), 1, 0),
+        ('dumbwaiter_rope_down', dumbwaiter_rope(False), 1, 0),
+        ('dumbwaiter_car', dumbwaiter_car()),
+        ('dumbwaiter_line', dumbwaiter_line(0)),
+        ('dumbwaiter_line_up', [dumbwaiter_line(i) for i in range(ROPE_STEPS)], 1, 0),
+        ('dumbwaiter_line_down', [dumbwaiter_line(-i) for i in range(ROPE_STEPS)], 1, 0),
     ]
 
 
 WALL_MOUNTED = ('trash_chute', 'trash_chute_iron', 'laundry_chute',
-                'dumbwaiter', 'dumbwaiter_open', 'dumbwaiter_away')
+                'dumbwaiter', 'dumbwaiter_open', 'dumbwaiter_away',
+                'dumbwaiter_leaves_up', 'dumbwaiter_leaves_down',
+                'dumbwaiter_comes_up', 'dumbwaiter_comes_down',
+                'dumbwaiter_rope_up', 'dumbwaiter_rope_down')
+
+
+def frames_of(state):
+    return state[1] if isinstance(state[1], list) else [state[1]]
 
 
 def build(states):
-    rows = (len(states) + COLS - 1) // COLS
+    cells = [im for state in states for im in frames_of(state)]
+    rows = (len(cells) + COLS - 1) // COLS
     sheet = Image.new('RGBA', (COLS * SIZE, rows * SIZE))
-    text = '# BEGIN DMI\nversion = 4.0\n\twidth = %d\n\theight = %d\n' % (SIZE, SIZE)
-    for i, (name, im) in enumerate(states):
+    for i, im in enumerate(cells):
         sheet.paste(im, ((i % COLS) * SIZE, (i // COLS) * SIZE))
-        text += 'state = "%s"\n\tdirs = 1\n\tframes = 1\n' % name
+    text = '# BEGIN DMI\nversion = 4.0\n\twidth = %d\n\theight = %d\n' % (SIZE, SIZE)
+    for state in states:
+        frames = frames_of(state)
+        text += 'state = "%s"\n\tdirs = 1\n\tframes = %d\n' % (state[0], len(frames))
+        if len(frames) > 1:
+            text += '\tdelay = %s\n' % ','.join([str(state[2])] * len(frames))
+            if state[3]:
+                text += '\tloop = %d\n' % state[3]
     text += '# END DMI\n'
     return sheet, text
 
@@ -520,7 +649,13 @@ def same(path, sheet, text):
 def check_drawing(states):
     problems = []
     seen = {}
-    for name, im in states:
+    cells = []
+    for state in states:
+        frames = frames_of(state)
+        cells += [(state[0] if len(frames) == 1 else '%s frame %d' % (state[0], i + 1), im) for i, im in enumerate(frames)]
+    moving = {name for name, im in cells if ' frame ' in name}
+    for name, im in cells:
+        kind = name.split(' ')[0]
         alpha = im.getchannel('A')
         if set(alpha.tobytes()) - {0, 255}:
             problems.append('%s: has half transparent pixels' % name)
@@ -528,15 +663,15 @@ def check_drawing(states):
         if not bbox:
             problems.append('%s: is empty' % name)
             continue
-        if name in WALL_MOUNTED and bbox[3] > 26:
+        if kind in WALL_MOUNTED and bbox[3] > 26:
             problems.append('%s: wall fitting reaches row %d' % (name, bbox[3] - 1))
-        if name not in WALL_MOUNTED and bbox[3] < 28:
+        if kind not in WALL_MOUNTED and bbox[3] < 28:
             problems.append('%s: does not stand on the floor' % name)
         raw = im.tobytes()
-        if raw in seen:
+        if raw in seen and name not in moving:  # a rope repeats itself
             problems.append('%s: identical to %s' % (name, seen[raw]))
         seen[raw] = name
-    by_name = dict(states)
+    by_name = dict(cells)
     here, away = by_name['dumbwaiter'], by_name['dumbwaiter_away']
     differing = sum(1 for a, b in zip(here.getdata(), away.getdata()) if a != b)
     if differing < 20:
@@ -560,14 +695,21 @@ def backdrop(name):
 
 
 def preview(path, states):
-    """Every state at 4x with its name, then rows at 2x and 1x on the same backdrops."""
+    """Every frame at 4x with its state's name, then rows at 2x and at 1x on the same backdrops."""
+    states = [(state[0], im) for state in states for im in frames_of(state)]
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     per_row, big, label = 6, 4, 14
     cell = SIZE * big + 8
     rows = (len(states) + per_row - 1) // per_row
-    small_top = rows * (cell + label) + 8
-    sheet = Image.new('RGB', (per_row * cell + 8, small_top + SIZE * 2 + 8 + SIZE + 8), (40, 40, 44))
+    width = per_row * cell + 8
+    top = rows * (cell + label) + 8
+    strips = []  # (scale, frames in a row, top)
+    for scale in (2, 1):
+        fit = (width - 8) // (SIZE * scale + 2)
+        strips.append((scale, fit, top))
+        top += (len(states) + fit - 1) // fit * (SIZE * scale + 2) + 8
+    sheet = Image.new('RGB', (width, top), (40, 40, 44))
     draw = ImageDraw.Draw(sheet)
     for i, (name, im) in enumerate(states):
         tile = backdrop(name)
@@ -576,8 +718,9 @@ def preview(path, states):
         x, y = 8 + (i % per_row) * cell, 8 + (i // per_row) * (cell + label)
         sheet.paste(tile.resize((SIZE * big, SIZE * big), Image.NEAREST), (x, y))
         draw.text((x, y + SIZE * big + 1), name, fill=(230, 230, 230))
-        sheet.paste(tile.resize((SIZE * 2, SIZE * 2), Image.NEAREST), (8 + i * (SIZE * 2 + 2), small_top))
-        sheet.paste(tile, (8 + i * (SIZE + 2), small_top + SIZE * 2 + 8))
+        for scale, fit, strip_top in strips:
+            size = SIZE * scale
+            sheet.paste(tile.resize((size, size), Image.NEAREST), (8 + i % fit * (size + 2), strip_top + i // fit * (size + 2)))
     sheet.save(path)
 
 

@@ -61,7 +61,7 @@ class ShipStocksContract(unittest.TestCase):
 
     def test_new_snapshot_requires_local_human_interaction_before_any_tally(self):
         tally = OPEN.index('tally_materials()')
-        self.assertLess(OPEN.index('!ishuman(user) || !user.client'), tally)
+        self.assertLess(OPEN.index('!ishuman(user) || !nano_viewer_present(user)'), tally)
         self.assertLess(OPEN.index('default_state.can_use_topic(src, user) != STATUS_INTERACTIVE'), tally)
         self.assertNotIn('original_job_title', OPEN)
         self.assertNotIn('Pirate Quartermaster', OPEN)

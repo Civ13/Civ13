@@ -302,6 +302,9 @@
 /datum/nanoui/tgui/proc/act_typed(action, list/params)
 	if (isnull(params["value"]))
 		params["value"] = 1
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		H.limb_window(src_object) // furniture_use.dm
 	if (!src_object.ui_act(action, params, user, src))
 		return FALSE
 	// A handler may wait on the player; the owner can be gone by then.

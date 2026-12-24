@@ -96,14 +96,13 @@ var/global/datum/map_fixture/map = new
     check(P.water == 60, "rain exceeds capacity")
     P.water = 40
     P.water_proc()
-    check(P.water == 55, "rain recharge changed")
-    P.water_proc()
-    check(P.water == 60, "rain recharge not bounded")
+    check(P.water == 60, "rain is a full watering")
 #endif
     A.icon_state = ""
     P.water = 60
     P.water_proc()
     check(P.water == 45, "temperate dry cost")
+#ifdef BASELINE
     A.climate = "desert"
     P.water = 60
     P.water_proc()
@@ -113,6 +112,11 @@ var/global/datum/map_fixture/map = new
     P.water_proc()
     check(P.water == 25, "heat-wave cost")
     map.heat_wave = FALSE
+#else
+    P.water = 15
+    P.water_proc()
+    check(P.water == 0 && P.stage == 1 && P.thirsty_minutes == 1, "a crop out of water wilts, it does not die")
+#endif
     A.climate = "temperate"
     var/turf/floor/beach/water/W = new(locate(7,1,1))
     P.water = 60
@@ -174,6 +178,10 @@ var/global/datum/map_fixture/map = new
 // Seed admission is exercised separately in tests/winter_crops; this fixture tests forage/water.
 /proc/winter_crop_plot_error(turf/T)
     return null
+
+// Poison crops never come up in forage (tests/poison_farming).
+/proc/poison_seed_types()
+    return list()
 
 /obj/item/stack/farming/seeds/proc/planting_error(turf/T)
     return null

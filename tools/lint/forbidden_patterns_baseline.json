@@ -285,7 +285,7 @@
       "code/modules/1713/siege/boiling_oil.dm": 4,
       "code/modules/1713/siege/cannon_types.dm": 4,
       "code/modules/1713/siege/catapult.dm": 4,
-      "code/modules/1713/siege/fire.dm": 6,
+      "code/modules/1713/siege/fire.dm": 1,
       "code/modules/1713/siege/piece.dm": 13,
       "code/modules/1713/siege/portcullis_runs.dm": 2,
       "code/modules/1713/siege/turret.dm": 4,
@@ -451,6 +451,7 @@
       "code/modules/multiz/storey_level_drop.dm": 1,
       "code/modules/multiz/storey_upper_migration.dm": 6,
       "code/modules/multiz/structures.dm": 1,
+      "code/modules/outbreak/utilities.dm": 2,
       "code/modules/paperwork/copy.dm": 1,
       "code/modules/persistence/bed_return.dm": 4,
       "code/modules/persistence/durable_world.dm": 1,
@@ -489,7 +490,7 @@
     },
     "unpruned_global_list": {
       "code/datums/observation/observation.dm": 1,
-      "code/modules/naval/sea_shadows.dm": 1
+      "code/modules/free_view/straight.dm": 1
     },
     "ambiguous_in": {},
     "misread_comparison": {},

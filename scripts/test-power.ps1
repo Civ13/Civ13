@@ -20,14 +20,15 @@ try {
         $source = Get-Content -LiteralPath (Join-Path $repo 'code/modules/1713/machinery/cables.dm') -Raw
         $fixture = Get-Content -LiteralPath (Join-Path $repo 'tests/power/fixture.dm') -Raw
         $fuelDefines = Get-Content -LiteralPath (Join-Path $repo 'code/__defines/liquid_fuels.dm') -Raw
-        $fixture = $fuelDefines + "`n" + $fixture
+        $gridStubs = Get-Content -LiteralPath (Join-Path $repo 'tests/power/grid_stubs.dm') -Raw
+        $fixture = $fuelDefines + "`n" + $gridStubs + "`n" + $fixture
         $engineSource = Get-Content -LiteralPath (Join-Path $repo 'code/modules/1713/machinery/engines/engines.dm') -Raw
         $engineDestroy = $engineSource.Substring($engineSource.IndexOf('/obj/structure/engine/proc/disconnect_cables()'))
         $objSource = Get-Content -LiteralPath (Join-Path $repo 'code/game/objects/objs.dm') -Raw
         $destroyStart = $objSource.IndexOf('/obj/Destroy()')
         $objDestroy = $objSource.Substring($destroyStart, $objSource.IndexOf('/obj/Topic(', $destroyStart) - $destroyStart)
         $processStart = $engineSource.IndexOf('/obj/structure/engine/proc/process_power_output()')
-        $engineProcess = $engineSource.Substring($processStart, $engineSource.IndexOf('/obj/structure/engine/proc/process_current_weight()', $processStart) - $processStart)
+        $engineProcess = $engineSource.Substring($processStart, $engineSource.IndexOf('// Torque in Nm at the crankshaft', $processStart) - $processStart)
         foreach ($consumerSpec in @(
             @('code/modules/1713/radio.dm', '/obj/structure/radio/proc/check_power()', '/obj/structure/radio/attack_hand('),
             @('code/modules/1713/modern_items.dm', '/obj/structure/lamp/proc/check_power()', '/obj/structure/lamp/bullet_act(')
@@ -48,7 +49,7 @@ try {
         if ($smartStart -lt 0 -or $smartEnd -le $smartStart) { throw 'Smart power predicate section not found.' }
         $fixture += "`n" + $smartSource.Substring($smartStart, $smartEnd - $smartStart)
         $cableDestroyStart = $source.IndexOf('/obj/structure/cable/Destroy()')
-        $cableDestroy = $source.Substring($cableDestroyStart, $source.IndexOf('///////////////////////////////////', $cableDestroyStart) - $cableDestroyStart)
+        $cableDestroy = $source.Substring($cableDestroyStart, $source.IndexOf('/obj/structure/cable/examine(', $cableDestroyStart) - $cableDestroyStart)
         $fixture += "`n" + $cableDestroy
         $fixture += "`n" + $engineProcess + "`n" + $engineDestroy + "`n" + $objDestroy
     }

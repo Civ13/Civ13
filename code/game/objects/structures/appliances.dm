@@ -104,6 +104,8 @@
 		qdel(src)
 
 /obj/structure/TV/attackby(obj/item/W as obj, mob/user as mob)
+	if (outbreak_used(user, W))
+		return
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 	switch(W.damtype)
 		if ("fire")
@@ -123,7 +125,7 @@
 	if (stored_unit)
 		if (user == stored_unit)
 			release_stored()
-	else
+	else if (!outbreak_used(user))
 		..()
 /// Stops the viewer using the TV and returns their view to their own mob.
 /obj/structure/TV/proc/release_stored()

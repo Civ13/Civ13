@@ -134,6 +134,19 @@ such as rafts, motorcycles and carriages keep a plain change of facing. The
 probes read `turn_swing_last` (pivot, angle, things swung and turned).
 Appearance only: nothing here moves anything or owns a timer.
 
+What is drawn from the side (`view_stands()`: a barrel, a chair, a sextant) or
+has one picture for every facing (`turn_swing_one_picture()`: an anchor, an
+axle) is not turned back to its old facing, which would tip it over: it only
+leans with the deck (`turn_swing_was_dir()`). Rails and hull sides have another picture for
+each facing, so `craft/swing_fade.dm` fades the old look into the new over the
+swing for every player whose view does not turn with her. On a view that does,
+her sides look the same whichever way she faces, and a gunwale is left to the
+client (`view_turns_itself()`).
+What is put down on her deck while she swings joins the swing where the deck under it
+has got to (`craft/swing_join.dm`). People aboard turn through `carried_round()`, which
+also turns the moving limbs of somebody in the middle of a movement
+(`human/dance_views.dm`): change nobody's `dir` directly when a deck turns.
+
 ### Pushing her off by hand
 
 A built hull only sails along her heading and swings round her pivot, so one

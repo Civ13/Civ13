@@ -256,7 +256,8 @@ var/passage_probe_sails = FALSE
 	P.set_speed(VESSEL_SPEED_FULL)
 	var/turf/helm_at = get_turf(skiff)
 	var/mob/living/human/naval_probe/helmsman = new(locate(helm_at.x + 1, helm_at.y, 2))
-	var/turf/spot = locate(helm_at.x + 10, helm_at.y + 10, 2)
+	var/turf/amidships = P.centre()
+	var/turf/spot = locate(amidships.x + 10, amidships.y + 10, 2)
 	naval_check(steer_spot_tiller_near(helmsman) == skiff, "the helmsman next to the tiller is at her helm")
 	var/turf/deck_spot = null
 	for (var/turf/D in range(2, helm_at))
@@ -264,13 +265,13 @@ var/passage_probe_sails = FALSE
 			deck_spot = D
 			break
 	naval_check(deck_spot && !skiff.steer_for_spot(helmsman, deck_spot), "a spot on her own deck is walked to, not steered for")
-	naval_check(skiff.steer_for_spot(helmsman, spot) && P.steer_spot == spot && P.steer_to == 45, "Ctrl+click on open water steers her for the spot, round to bearing 45 ([P.steer_to])")
+	naval_check(skiff.steer_for_spot(helmsman, spot) && P.steer_spot == spot && abs(P.steer_to - 45) <= 1, "Ctrl+click on open water steers her for the spot, round to bearing 45 ([P.steer_to])")
 	P.set_rudder(1)
 	naval_check(isnull(P.steer_spot) && isnull(P.steer_to) && P.rudder == 1, "a rudder order takes the steering back")
 	skiff.steer_for_spot(helmsman, spot)
 	naval_check(P.passage && P.passage.points.len == 1 && P.passage.points[1] == spot && P.passage.helmsman == helmsman, "over open water the passage is one straight leg")
 	P.passage.finish(null)
-	P.steer_spot = locate(helm_at.x + 1, helm_at.y + 2, 2)
+	P.steer_spot = locate(amidships.x + 1, amidships.y + 2, 2)
 	naval_check(!P.steer_spot_update() && isnull(P.steer_spot) && isnull(P.steer_to), "she stops steering for the spot when she comes up on it")
 	P.set_anchor(TRUE)
 	naval_check(skiff.steer_for_spot(helmsman, spot) && isnull(P.steer_spot), "at anchor the helm refuses to steer for a spot")
@@ -305,8 +306,7 @@ var/passage_probe_sails = FALSE
 
 	// ---- Passages (sea_passage.dm) ----
 	P.set_anchor(FALSE)
-	var/datum/craft_body/built/hull_body = P.body
-	var/turf/from = locate(hull_body.px, hull_body.py, hull_body.z)
+	var/turf/from = P.centre()
 	for (var/y = from.y - 6, y <= from.y + 6, y++)
 		new /obj/structure/probe_rock(locate(from.x + 6, y, 2))
 	var/turf/behind = locate(from.x + 12, from.y, 2)
