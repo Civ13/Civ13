@@ -8481,5 +8481,317 @@ class MultiHostTests(unittest.TestCase):
         self.assertTrue(any('remote host box2' in p for p in plan['problems']))
 
 
+class RemoteMeshMetricsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.state_dir = Path(self.tmp.name) / 'mesh'
+        self.state_dir.mkdir()
+        self.token = 'b' * 64
+
+    def _write_ipc(self, port, host='127.0.0.1'):
+        (self.state_dir / 'ipc.json').write_text(json.dumps({
+            'schema': 'rigmesh.ipc.v1',
+            'host': host,
+            'port': port,
+            'pid': os.getpid(),
+            'token_file': 'ipc-token',
+        }), encoding='utf-8')
+        (self.state_dir / 'ipc-token').write_text(self.token + '\n', encoding='utf-8')
+
+    def _start_rm01_server(self, handler):
+        import remote_mesh
+        import socket
+        import struct
+
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(('127.0.0.1', 0))
+        srv.listen(8)
+        srv.settimeout(0.2)
+        port = srv.getsockname()[1]
+        self._write_ipc(port)
+        requests = []
+        stop = threading.Event()
+
+        def handle_conn(conn):
+            with conn:
+                try:
+                    prefix = remote_mesh._recv_exact(conn, 12)
+                    hlen, plen = struct.unpack('>II', prefix[4:12])
+                    head = json.loads(remote_mesh._recv_exact(conn, hlen).decode('utf-8'))
+                    if plen:
+                        remote_mesh._recv_exact(conn, plen)
+                    requests.append(head)
+                    raw_reply = handler(head)
+                    if raw_reply is None:
+                        return
+                    if isinstance(raw_reply, bytes):
+                        conn.sendall(raw_reply)
+                    else:
+                        conn.sendall(remote_mesh.rm01_encode(raw_reply))
+                except OSError:
+                    return
+
+        def serve():
+            while not stop.is_set():
+                try:
+                    conn, _ = srv.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                threading.Thread(target=handle_conn, args=(conn,), daemon=True).start()
+
+        th = threading.Thread(target=serve, daemon=True)
+        th.start()
+
+        def shutdown():
+            stop.set()
+            srv.close()
+            th.join(timeout=2)
+
+        self.addCleanup(shutdown)
+        return port, requests
+
+    def test_fetch_local_bsm_metrics_and_sanitization(self):
+        import remote_mesh
+
+        def handler(head):
+            return {
+                'ok': True,
+                'metrics': {
+                    'schema': 'rigmesh.host.metrics.v1',
+                    'logical_cores': 8,
+                    'free_memory_mb': 4096.5,
+                    'total_memory_mb': 16384,
+                    'free_disk_mb': 20480.25,
+                    'os_env': 'linux',
+                    'provenance': 'measured',
+                    'disk_path': '/secret/local/path',
+                    'hostname': 'internal-box',
+                    'token': 'should-not-leak',
+                },
+            }
+
+        _port, requests = self._start_rm01_server(handler)
+        got = remote_mesh.fetch_peer_metrics(peer_id=None, state_dir=self.state_dir, timeout=2.0)
+
+        self.assertEqual(1, len(requests))
+        self.assertEqual('bsm.metrics', requests[0]['op'])
+        self.assertEqual(self.token, requests[0]['token'])
+        self.assertNotIn('peer', requests[0])
+        self.assertEqual({
+            'ok': True,
+            'peer_id': None,
+            'schema': 'rigmesh.host.metrics.v1',
+            'logical_cores': 8,
+            'free_memory_mb': 4096.5,
+            'total_memory_mb': 16384.0,
+            'free_disk_mb': 20480.25,
+            'os_env': 'linux',
+            'provenance': 'measured',
+        }, got)
+
+    def test_fetch_remote_peer_metrics_flat_and_honest_provenance(self):
+        import remote_mesh
+
+        def handler(head):
+            if head.get('peer') == 'peer-box2':
+                return {
+                    'ok': True,
+                    'schema': 'rigmesh.host.metrics.v1',
+                    'logical_cores': 4,
+                    'free_memory_mb': 2048,
+                    'total_memory_mb': 8192,
+                    'free_disk_mb': 10240,
+                    'os_env': 'windows',
+                    'provenance': 'measured',
+                }
+            if head.get('peer') == 'peer-unlabeled':
+                return {
+                    'ok': True,
+                    'logical_cores': 4,
+                    'free_memory_mb': 1024,
+                }
+            if head.get('peer') == 'peer-empty':
+                return {
+                    'ok': True,
+                    'provenance': 'measured',
+                    'logical_cores': 0,
+                    'free_memory_mb': -5,
+                    'total_memory_mb': True,
+                }
+            return {'ok': False, 'error': 'unknown peer'}
+
+        _port, requests = self._start_rm01_server(handler)
+        got = remote_mesh.fetch_peer_metrics(peer_id='peer-box2', state_dir=self.state_dir, timeout=2.0)
+        self.assertEqual('bsm.metrics', requests[0]['op'])
+        self.assertEqual('peer-box2', requests[0]['peer'])
+        self.assertEqual(2000, requests[0]['timeout_ms'])
+        self.assertEqual('measured', got['provenance'])
+        self.assertEqual('peer-box2', got['peer_id'])
+
+        unlabeled = remote_mesh.fetch_peer_metrics(peer_id='peer-unlabeled', state_dir=self.state_dir, timeout=2.0)
+        self.assertEqual('unknown', unlabeled['provenance'])
+        self.assertEqual(4, unlabeled['logical_cores'])
+
+        empty = remote_mesh.fetch_peer_metrics(peer_id='peer-empty', state_dir=self.state_dir, timeout=2.0)
+        self.assertEqual('unknown', empty['provenance'])
+        self.assertIsNone(empty['logical_cores'])
+        self.assertIsNone(empty['free_memory_mb'])
+        self.assertIsNone(empty['total_memory_mb'])
+
+    def test_fetch_peer_metrics_rejects_bad_peer_and_non_loopback_and_mutating_verbs(self):
+        import remote_mesh
+
+        for bad_peer in ('', 'bad peer', '../etc', 'a' * 65, 123):
+            with self.assertRaises(RuntimeError):
+                remote_mesh.fetch_peer_metrics(peer_id=bad_peer, state_dir=self.state_dir)
+
+        for bad_timeout in (0, -1, True, float('nan'), float('inf'), '5'):
+            with self.assertRaises(ValueError):
+                remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=bad_timeout)
+
+        # Non-loopback host in ipc.json is refused.
+        self._write_ipc(19000, host='0.0.0.0')
+        with self.assertRaises(RuntimeError) as ctx:
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir)
+        self.assertIn('127.0.0.1', str(ctx.exception))
+
+        # Mutating verbs remain strictly forbidden in remote invoke_shard_group.
+        group = {'group': 'earth', 'hosts': {'box2': {'peer_id': 'peer-box2'}}}
+        for verb in ('heal', 'kill', 'unlock', 'force-unlock', 'stop', 'restart'):
+            with self.assertRaises(RuntimeError):
+                remote_mesh.invoke_shard_group(group, 'box2', [verb], send=lambda *_a, **_k: {'ok': True})
+
+    def test_fetch_peer_metrics_malformed_timeout_and_offline(self):
+        import remote_mesh
+        import socket
+        import struct
+
+        # Offline / refused connection.
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        probe.bind(('127.0.0.1', 0))
+        closed_port = probe.getsockname()[1]
+        probe.close()
+        self._write_ipc(closed_port)
+        with self.assertRaises(OSError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=0.5)
+
+        # Bad magic bytes.
+        self._start_rm01_server(lambda _h: b'NOPE\x00\x00\x00\x02\x00\x00\x00\x00{}')
+        with self.assertRaises(RuntimeError) as magic_ctx:
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+        self.assertIn('magic', str(magic_ctx.exception))
+
+        # Invalid JSON body in RM01 header.
+        bad_json = b'{not-json'
+        self._start_rm01_server(lambda _h: b'RM01' + struct.pack('>II', len(bad_json), 0) + bad_json)
+        with self.assertRaises(ValueError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+
+        # Non-object metrics field.
+        self._start_rm01_server(lambda _h: {'ok': True, 'metrics': ['bad']})
+        with self.assertRaises(RuntimeError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+
+        # ok: True with no metrics fields.
+        self._start_rm01_server(lambda _h: {'ok': True})
+        with self.assertRaises(RuntimeError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+
+        # ok: False error reply.
+        self._start_rm01_server(lambda _h: {'ok': False, 'error': 'denied'})
+        with self.assertRaises(RuntimeError) as deny_ctx:
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=1.0)
+        self.assertIn('denied', str(deny_ctx.exception))
+
+        # Timeout when server stalls.
+        def slow(_h):
+            time.sleep(0.4)
+            return None
+
+        self._start_rm01_server(slow)
+        with self.assertRaises(TimeoutError):
+            remote_mesh.fetch_peer_metrics(state_dir=self.state_dir, timeout=0.1)
+
+    def test_aggregate_host_metrics_happy_and_partial_failure(self):
+        import remote_mesh
+
+        def handler(head):
+            peer = head.get('peer')
+            if peer is None:
+                return {
+                    'ok': True,
+                    'metrics': {
+                        'schema': 'rigmesh.host.metrics.v1',
+                        'logical_cores': 12,
+                        'free_memory_mb': 10240,
+                        'total_memory_mb': 32768,
+                        'free_disk_mb': 50000,
+                        'os_env': 'windows',
+                        'provenance': 'measured',
+                    },
+                }
+            if peer == 'peer-box2':
+                return {
+                    'ok': True,
+                    'metrics': {
+                        'schema': 'rigmesh.host.metrics.v1',
+                        'logical_cores': 6,
+                        'free_memory_mb': 4096,
+                        'total_memory_mb': 16384,
+                        'free_disk_mb': 20000,
+                        'os_env': 'linux',
+                        'provenance': 'measured',
+                    },
+                }
+            return {'ok': False, 'error': 'peer unreachable'}
+
+        self._start_rm01_server(handler)
+        group_ok = {
+            'group': 'earth',
+            'host_id': 'box1',
+            'hosts': {
+                'box1': {'primary': True},
+                'box2': {'peer_id': 'peer-box2'},
+            },
+        }
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('CIV13_HOST_ID', None)
+            agg_ok = remote_mesh.aggregate_host_metrics(group_ok, state_dir=self.state_dir, timeout=2.0)
+
+        self.assertTrue(agg_ok['ok'])
+        self.assertEqual('earth', agg_ok['group'])
+        self.assertEqual('measured', agg_ok['provenance'])
+        self.assertTrue(agg_ok['hosts']['box1']['local'])
+        self.assertFalse(agg_ok['hosts']['box2']['local'])
+        self.assertEqual(10240.0, agg_ok['hosts']['box1']['free_memory_mb'])
+        self.assertEqual(4096.0, agg_ok['hosts']['box2']['free_memory_mb'])
+
+        group_partial = {
+            'group': 'earth',
+            'host_id': 'box1',
+            'hosts': {
+                'box1': {'primary': True},
+                'box2': {'peer_id': 'peer-down'},
+                'box3': {},
+            },
+        }
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('CIV13_HOST_ID', None)
+            agg_partial = remote_mesh.aggregate_host_metrics(group_partial, state_dir=self.state_dir, timeout=2.0)
+
+        self.assertFalse(agg_partial['ok'])
+        self.assertEqual('unknown', agg_partial['provenance'])
+        self.assertTrue(agg_partial['hosts']['box1']['ok'])
+        self.assertEqual('measured', agg_partial['hosts']['box1']['provenance'])
+        self.assertFalse(agg_partial['hosts']['box2']['ok'])
+        self.assertEqual('unknown', agg_partial['hosts']['box2']['provenance'])
+        self.assertFalse(agg_partial['hosts']['box3']['ok'])
+        self.assertEqual('unknown', agg_partial['hosts']['box3']['provenance'])
+        self.assertIn('peer_id', agg_partial['hosts']['box3']['error'])
+
+
 def gaia_host_module():
     return shard_group.gaia_host
