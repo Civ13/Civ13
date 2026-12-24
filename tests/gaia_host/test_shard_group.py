@@ -7599,8 +7599,10 @@ class MultiHostTests(unittest.TestCase):
             self.assertEqual('box2', shard_group.this_host(group))
             self.assertEqual(['ocean'], [r['id'] for r in shard_group.local_regions(group)])
         self.assertEqual(
-            [{'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'address': 'box1.example:1724', 'host': 'box1'},
-             {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'address': 'box2.example:1725', 'host': 'box2'}],
+            [{'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'address': 'box1.example:1724',
+              'internal_address': '127.0.0.1:1724', 'host': 'box1'},
+             {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'address': 'box2.example:1725',
+              'internal_address': '127.0.0.1:1725', 'host': 'box2'}],
             shard_group.directory(group),
         )
         bad_cases = [
@@ -8132,6 +8134,294 @@ class MultiHostTests(unittest.TestCase):
                 isl_host.current_mainland_revision(ml_group, ask=lambda *_a, **_k: rec('mainland', new_rev, world=None))
         with mock.patch.object(isl_host, 'offline', return_value=True):
             self.assertEqual(new_rev, isl_host.current_mainland_revision(ml_group, ask=lambda *_a, **_k: rec('mainland', new_rev, frozen=True)))
+
+    def test_c6_relay_routing_directory_and_front_address(self):
+        cfg = self.base / 'c6.json'
+        group = shard_group.check_group(
+            self.multi_group(
+                host_id='box2',
+                relay_port=1750,
+                roles={'box1': ['relay', 'coordinator']},
+                regions=[
+                    {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724,
+                     'transfer_port': 1734, 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+                    {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2',
+                     'transfer_port': 1735, 'map': 'maps/nomads/nomads_earth_asia.dmm'},
+                ],
+            ),
+            cfg,
+        )
+        self.assertEqual('box1', shard_group.relay_owner(group))
+        self.assertEqual({'relay': 'box1.example:1750', 'relay_control': '127.0.0.1:1751', 'gate': 'mainland'},
+                         shard_group.relay_settings(group))
+        self.assertIn(1751, shard_group.tunnel_ports(group, 'box2'))
+        self.assertNotIn(1751, shard_group.tunnel_ports(group, 'box1'))
+        self.assertEqual('byond://box1.example:1724', shard_group.front_address(group))
+
+        # Non-ID host name (uppercase/dot) stays valid in shard_group.py but is omitted from core-facing directory host.
+        dotted = shard_group.check_group(
+            self.raw_group(
+                host_id='Box.One',
+                hosts={'Box.One': {'primary': True, 'public_host': 'one.example', 'doorman_port': 1800}},
+                regions=[{'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724,
+                          'map': 'maps/nomads/nomads_earth_europe.dmm'}],
+            ),
+            cfg,
+        )
+        dotted_dir = shard_group.directory(dotted)
+        self.assertEqual('127.0.0.1:1724', dotted_dir[0]['internal_address'])
+        self.assertNotIn('host', dotted_dir[0])
+
+        # write_region_files stamps region_id_valid host into shard_region.json.
+        ocean_dir = shard_group.region_dir(group, 'ocean')
+        ocean_dir.mkdir(parents=True, exist_ok=True)
+        shard_group.write_region_files(group, group['regions'][1], ocean_dir)
+        written = json.loads((ocean_dir / 'config' / 'shard_region.json').read_text(encoding='utf-8'))
+        self.assertEqual('box2', written['host'])
+        self.assertEqual('box1.example:1750', written['relay'])
+
+        # Single-host remains unchanged.
+        single = shard_group.check_group(self.raw_group(relay_port=1750), cfg)
+        self.assertIsNone(shard_group.relay_owner(single))
+        self.assertEqual('play.example:1750', shard_group.relay_settings(single)['relay'])
+        self.assertEqual('byond://play.example:1724', shard_group.front_address(single))
+
+    def test_c7_shared_replication_single_writer_and_security(self):
+        import base64
+        import hashlib
+        import io
+        import shared_replication
+        from contextlib import redirect_stdout
+
+        src_root = self.base / 'src-root'
+        dst_root = self.base / 'dst-root'
+        src_root.mkdir()
+        dst_root.mkdir()
+        src_cfg = self.base / 'src.json'
+        dst_cfg = self.base / 'dst.json'
+        hosts_map = {
+            'box1': {'primary': True, 'public_host': 'box1.example', 'doorman_port': 1800, 'roles': ['coordinator', 'relay']},
+            'box2': {'peer_id': 'peer-box2', 'public_host': 'box2.example', 'doorman_port': 1801},
+        }
+        regions = [
+            {'id': 'gate', 'name': 'Gate', 'kind': 'GATEWAY', 'port': 1726, 'transfer_port': 1736,
+             'map': 'maps/nomads/nomads_earth_europe.dmm'},
+            {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724, 'transfer_port': 1734,
+             'map': 'maps/nomads/nomads_earth_europe.dmm'},
+            {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2',
+             'transfer_port': 1735, 'map': 'maps/nomads/nomads_earth_asia.dmm'},
+        ]
+        src_group = shard_group.check_group(
+            self.raw_group(root=str(src_root), host_id='box1', hosts=hosts_map, regions=regions,
+                           mainland='mainland', relay_port=1750, gate='gate', gateway_verified_access=True),
+            src_cfg,
+        )
+        dst_group = shard_group.check_group(
+            self.raw_group(root=str(dst_root), host_id='box2', hosts=hosts_map, regions=regions,
+                           mainland='mainland', relay_port=1750, gate='gate', gateway_verified_access=True),
+            dst_cfg,
+        )
+
+        # Populate source single-writer files plus excluded config.local.txt and .tmp.
+        (src_root / 'shared-records' / 'karma').mkdir(parents=True)
+        (src_root / 'shared-records' / 'notes.txt').write_text('note-v1\n', encoding='utf-8')
+        (src_root / 'shared-records' / 'karma' / 'alice.txt').write_text('5\n', encoding='utf-8')
+        (src_root / 'shared-records' / 'ignore.tmp').write_text('tmp\n', encoding='utf-8')
+        (src_root / 'front-door' / 'SQL').mkdir(parents=True)
+        (src_root / 'front-door' / 'SQL' / 'admins.txt').write_text('alice = Host\n', encoding='utf-8')
+        (src_root / 'front-door' / 'SQL' / 'config.local.txt').write_text('WEBHOOK_KEY secret\n', encoding='utf-8')
+        va_v2 = {'schema': 1, 'group': 'earth', 'revision': 2, 'approved': 'alice=100000000000000001\n', 'whitelist': '\n'}
+        (src_root / 'front-door' / 'SQL' / 'verified-access.json').write_text(json.dumps(va_v2) + '\n', encoding='utf-8')
+
+        # Export from owner and apply on non-owner.
+        bundle = shared_replication.export_bundle(shard_group, src_group)
+        rels = {(f['scope'], f['relpath']) for f in bundle['files']}
+        self.assertEqual({('records', 'notes.txt'), ('records', 'karma/alice.txt'),
+                          ('front_door', 'admins.txt'), ('front_door', 'verified-access.json')}, rels)
+        self.assertNotIn(('front_door', 'config.local.txt'), rels)
+
+        # Owner refuses to export non-owned scope or apply its own bundle.
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.export_bundle(shard_group, dst_group)
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.apply_bundle(shard_group, src_group, bundle)
+
+        res = shared_replication.apply_bundle(shard_group, dst_group, bundle)
+        self.assertEqual(4, res['written'])
+        self.assertEqual('alice = Host\n', (dst_root / 'front-door' / 'SQL' / 'admins.txt').read_text(encoding='utf-8'))
+        self.assertFalse((dst_root / 'front-door' / 'SQL' / 'config.local.txt').exists())
+
+        # Revision downgrade refused for verified-access.json.
+        va_v1 = json.dumps({'schema': 1, 'group': 'earth', 'revision': 1, 'approved': '\n', 'whitelist': '\n'}).encode('utf-8')
+        downgrade = dict(bundle, files=[{
+            'scope': 'front_door', 'relpath': 'verified-access.json',
+            'sha256': hashlib.sha256(va_v1).hexdigest(),
+            'content_b64': base64.b64encode(va_v1).decode('ascii'),
+        }], deleted=[])
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.apply_bundle(shard_group, dst_group, downgrade)
+
+        # Path traversal, disallowed front_door file, bad hash, and wrong source_host all rejected.
+        bad_payload = b'evil'
+        for bad_label, bad_bundle in [
+            ('traversal', dict(bundle, files=[{'scope': 'records', 'relpath': '../escape.txt',
+                                               'sha256': hashlib.sha256(bad_payload).hexdigest(),
+                                               'content_b64': base64.b64encode(bad_payload).decode('ascii')}])),
+            ('config_local', dict(bundle, files=[{'scope': 'front_door', 'relpath': 'config.local.txt',
+                                                  'sha256': hashlib.sha256(bad_payload).hexdigest(),
+                                                  'content_b64': base64.b64encode(bad_payload).decode('ascii')}])),
+            ('hash_mismatch', dict(bundle, files=[{'scope': 'records', 'relpath': 'notes.txt',
+                                                   'sha256': '0' * 64,
+                                                   'content_b64': base64.b64encode(bad_payload).decode('ascii')}])),
+            ('wrong_source', dict(bundle, source_host='box9')),
+        ]:
+            with self.subTest(bad=bad_label):
+                with self.assertRaises(shard_group.Refused):
+                    shared_replication.apply_bundle(shard_group, dst_group, bad_bundle)
+
+        # CLI shared-export / shared-status print metadata only (no secrets/file contents).
+        bundle_path = self.base / 'rep.json'
+        src_cfg.write_text(json.dumps(self.raw_group(root=str(src_root), host_id='box1', hosts=hosts_map,
+                                                     regions=regions, mainland='mainland', relay_port=1750,
+                                                     gate='gate', gateway_verified_access=True)), encoding='utf-8')
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = shard_group.main(['--config', str(src_cfg), 'shared-export', '--bundle', str(bundle_path)])
+        self.assertEqual(0, rc)
+        self.assertNotIn('note-v1', buf.getvalue())
+        self.assertNotIn('WEBHOOK_KEY', buf.getvalue())
+        self.assertEqual(4, json.loads(buf.getvalue().splitlines()[-1])['files'])
+
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            rc2 = shard_group.main(['--config', str(src_cfg), 'shared-status'])
+        self.assertEqual(0, rc2)
+        st = json.loads(buf2.getvalue().splitlines()[-1])
+        self.assertEqual(['shared-prefs', 'shared-accounts'], st['host_local_multi_writer'])
+
+    def test_c8_remote_mesh_and_orchestration_guards(self):
+        import remote_mesh
+        import socket
+        import struct
+        import threading
+        import group_fresh_world
+        import group_ports
+
+        cfg = self.base / 'c8.json'
+        raw_c8 = self.multi_group(host_id='box1', relay_port=1750)
+        cfg.write_text(json.dumps(raw_c8), encoding='utf-8')
+        group = shard_group.check_group(raw_c8, cfg)
+        platform, _asked = self.fake_platform()
+
+        # Real loopback RM01 IPC roundtrip for invoke_shard_group.
+        state_dir = self.base / 'mesh'
+        state_dir.mkdir()
+        token = 'a' * 64
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(('127.0.0.1', 0))
+        srv.listen(1)
+        port = srv.getsockname()[1]
+        (state_dir / 'ipc.json').write_text(json.dumps({
+            'schema': 'rigmesh.ipc.v1', 'host': '127.0.0.1', 'port': port,
+            'pid': os.getpid(), 'token_file': 'ipc-token',
+        }), encoding='utf-8')
+        (state_dir / 'ipc-token').write_text(token + '\n', encoding='utf-8')
+        captured = {}
+
+        def serve_once():
+            conn, _ = srv.accept()
+            with conn:
+                prefix = remote_mesh._recv_exact(conn, 12)
+                hlen, plen = struct.unpack('>II', prefix[4:12])
+                head = json.loads(remote_mesh._recv_exact(conn, hlen).decode('utf-8'))
+                if plen:
+                    remote_mesh._recv_exact(conn, plen)
+                captured.update(head)
+                reply = {'ok': True, 'exit': 0, 'control_line': json.dumps({'ok': True, 'regions': {'ocean': {'state': 'awake'}}})}
+                conn.sendall(remote_mesh.rm01_encode(reply))
+
+        th = threading.Thread(target=serve_once, daemon=True)
+        th.start()
+        try:
+            got = remote_mesh.invoke_shard_group(group, 'box2', ['status'], state_dir=state_dir)
+            th.join(timeout=3)
+            self.assertEqual('bsm.invoke', captured['op'])
+            self.assertEqual(token, captured['token'])
+            self.assertEqual('peer-box2', captured['peer'])
+            self.assertEqual('awake', got['regions']['ocean']['state'])
+        finally:
+            srv.close()
+
+        # Non-observe verb is rejected.
+        with self.assertRaises(RuntimeError):
+            remote_mesh.invoke_shard_group(group, 'box2', ['kill'], send=lambda *_a, **_k: {'ok': True})
+
+        # aggregate_status / aggregate_diagnose / aggregate_check_update (happy + fail-closed).
+        ok_remote = lambda _g, _h, args, region=None: {
+            'status': {'ok': True, 'regions': {'ocean': {'port': 1725, 'state': 'awake', 'kind': 'SURFACE', 'name': 'Ocean'}}},
+            'diagnose': {'ok': True, 'findings': [{'id': 'L6', 'region': 'ocean', 'evidence': {'slot': 's1'}, 'detail': 'slot'}]},
+            'check-update': {'ok': True, 'regions': {'ocean': {'behind': 2, 'current': 'a', 'available': 'b', 'reason': 'behind'}}},
+        }[args[0]]
+        agg_st = remote_mesh.aggregate_status(shard_group, group, platform=platform, remote=ok_remote)
+        self.assertEqual('awake', agg_st['regions']['ocean']['state'])
+        self.assertEqual('box2', agg_st['regions']['ocean']['host'])
+        self.assertTrue(agg_st['remote_hosts']['box2']['ok'])
+
+        down_remote = lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError('mesh down'))
+        fail_st = remote_mesh.aggregate_status(shard_group, group, platform=platform, remote=down_remote)
+        self.assertEqual('unreachable', fail_st['regions']['ocean']['state'])
+        self.assertFalse(fail_st['remote_hosts']['box2']['ok'])
+
+        agg_diag = remote_mesh.aggregate_diagnose(shard_group, group, platform=platform,
+                                                  per_region=lambda _h: [], stuck=lambda *_a: [], versions=lambda *_a: [],
+                                                  remote=ok_remote)
+        self.assertTrue(any(f['id'] == 'L6' and f['host'] == 'box2' for f in agg_diag['findings']))
+        fail_diag = remote_mesh.aggregate_diagnose(shard_group, group, platform=platform,
+                                                   per_region=lambda _h: [], stuck=lambda *_a: [], versions=lambda *_a: [],
+                                                   remote=down_remote)
+        self.assertTrue(any(f['id'] == 'P17' and f['host'] == 'box2' for f in fail_diag['findings']))
+
+        with mock.patch.object(shard_group, 'group_check_update', return_value={
+            'component': 'server', 'current': 'b', 'available': 'b', 'behind': 0,
+            'can_update': False, 'reason': 'up to date', 'regions': {'mainland': {'behind': 0, 'current': 'b', 'available': 'b', 'reason': 'up to date'}},
+        }):
+            agg_upd = remote_mesh.aggregate_check_update(shard_group, group, platform=platform, remote=ok_remote)
+            self.assertEqual(2, agg_upd['behind'])
+            self.assertEqual('box2', agg_upd['regions']['ocean']['host'])
+            fail_upd = remote_mesh.aggregate_check_update(shard_group, group, platform=platform, remote=down_remote)
+            self.assertFalse(fail_upd['can_update'])
+            self.assertIn('unreachable', fail_upd['reason'])
+
+        # group_epoch: refuses on non-mainland host; annotates remote regions on mainland host.
+        with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}):
+            with self.assertRaises(shard_group.Refused) as ctx:
+                shard_group.group_epoch(group, '0', platform=platform)
+            self.assertIn('box1', str(ctx.exception))
+        ml_host = shard_group.RegionHost(shard_group.region_config(group, group['regions'][0]), platform)
+        platform.listening.side_effect = lambda p: p == 1724
+        platform.query.return_value = {'epoch': 'set'}
+        with mock.patch.object(shard_group, 'hosts', return_value=[(group['regions'][0], ml_host)]), \
+                mock.patch.object(ml_host, 'token', return_value='tok'), \
+                mock.patch.object(ml_host, 'frozen', return_value=False):
+            ep = shard_group.group_epoch(group, '0', platform=platform)
+        self.assertIn('remote: host box2', ep['regions']['ocean'])
+
+        # group_fresh_world: refuses multi-host groups naming remote regions.
+        with self.assertRaises(shard_group.Refused) as fw_ctx:
+            group_fresh_world.request(group, [(group['regions'][0], ml_host)], 'earth', lambda _g: None, lambda _p: None)
+        self.assertIn('ocean', str(fw_ctx.exception))
+
+        # group_ports: skips listening probe on remote ports and refuses remote-region port changes.
+        probed = []
+        port_plat = mock.Mock()
+        port_plat.listening.side_effect = lambda p: (probed.append(p) or False)
+        rows = group_ports.port_rows(shard_group, group, port_plat)
+        ocean_row = next(r for r in rows if r['region'] == 'ocean' and r['use'] == 'game')
+        self.assertEqual('box2', ocean_row['host'])
+        self.assertIsNone(ocean_row['listening'])
+        self.assertNotIn(1725, probed)
+        plan = group_ports.build_plan(shard_group, group, 'set-port', {'ocean': {'port': [1725, 1790]}}, None, port_plat, None)
+        self.assertTrue(any('remote host box2' in p for p in plan['problems']))
 
 
 def gaia_host_module():

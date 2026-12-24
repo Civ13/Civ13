@@ -75,6 +75,10 @@ def request(group, pairs, confirmation, coordinator_pid, terminate):
     if confirmation != group['group']:
         raise Refused('the group fresh world needs --confirm-group with the exact group id')
     if len(pairs) != len(group['regions']):
+        listed = {region['id'] for region, _host in pairs}
+        missing = [r['id'] for r in group['regions'] if r['id'] not in listed]
+        if group.get('hosts') or any(isinstance(r, dict) and r.get('host') is not None for r in group['regions']):
+            raise Refused('group-fresh-world requires coordinated two-phase archiving across all hosts; remote regions: ' + ', '.join(missing))
         raise Refused('the group fresh world acts on every region; leave out --region')
     if paused(group):
         raise Refused('an interrupted group fresh world needs manual recovery; see fresh-world-group.json')

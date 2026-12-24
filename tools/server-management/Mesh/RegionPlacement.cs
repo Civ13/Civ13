@@ -125,3 +125,66 @@ public static class RegionPlacement {
          + Math.Min(1.0, Math.Max(0.0, freeMemMb / 8192.0))
          + Math.Min(1.0, Math.Max(0.0, freeDiskMb / 51200.0))) / 3.0;
 }
+
+public sealed record RegionMovePlan(
+    bool Allowed,
+    string RegionId,
+    string FromHostId,
+    string ToHostId,
+    string? Refusal,
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<string> Steps,
+    bool OperatorApprovalRequired = true);
+
+// Builds an operator-approved runbook for moving one region between hosts (design sec. 2.3).
+// Never executes a move automatically.
+public static class RegionMovePlanner {
+    public static RegionMovePlan Build(
+            MeshGroupTopology topology,
+            string regionId,
+            string targetHostId,
+            IReadOnlySet<string>? sharedFileRegions = null) {
+        RegionMovePlan Refuse(string fromHost, string reason) =>
+            new(false, regionId, fromHost, targetHostId, reason, [], [], OperatorApprovalRequired: true);
+
+        if (!topology.IsMultiHost)
+            return Refuse(topology.LocalHostId ?? "", "group is single-host; configure hosts before planning a region move");
+        var region = topology.Regions.FirstOrDefault(r => string.Equals(r.Id, regionId, StringComparison.Ordinal));
+        if (region == null)
+            return Refuse("", "unknown region: " + regionId);
+        var fromHost = topology.EffectiveOwner(region) ?? "";
+        if (!topology.Hosts.TryGetValue(targetHostId, out var targetHost))
+            return Refuse(fromHost, "unknown target host: " + targetHostId);
+        if (string.Equals(fromHost, targetHostId, StringComparison.Ordinal))
+            return Refuse(fromHost, $"region {regionId} is already hosted on {targetHostId}");
+        if (string.IsNullOrEmpty(targetHost.PeerId) && !string.Equals(targetHostId, topology.LocalHostId, StringComparison.Ordinal))
+            return Refuse(fromHost, $"target host {targetHostId} has no peer_id configured");
+        if (string.Equals(region.Kind, "GATEWAY", StringComparison.OrdinalIgnoreCase)
+                && topology.RelayPort is > 0
+                && !targetHost.Primary
+                && !targetHost.Roles.Contains("relay"))
+            return Refuse(fromHost, $"gateway region {regionId} must stay on a host with the relay role");
+
+        var warnings = new List<string>();
+        if (string.Equals(region.Id, topology.MainlandRegionId, StringComparison.Ordinal))
+            warnings.Add($"moving mainland region {regionId} changes which host owns the version and epoch authority");
+        var othersOnSource = topology.Regions.Any(r =>
+            !string.Equals(r.Id, region.Id, StringComparison.Ordinal)
+            && string.Equals(topology.EffectiveOwner(r), fromHost, StringComparison.Ordinal));
+        if (othersOnSource || (sharedFileRegions != null && sharedFileRegions.Contains(regionId)))
+            warnings.Add("shared-prefs/ and shared-accounts/ are still host-local until a shared account route exists (audit Phase 7)");
+        if (region.Port != null || region.TransferPort != null)
+            warnings.Add("loopback tunnels must be resynced on every host after updating the group config");
+
+        var steps = new[] {
+            $"Confirm 0 players online in {regionId} (shard_group status --region {regionId}).",
+            $"Save and stop {regionId} on {fromHost} with a verified backup (shard_group stop --region {regionId}).",
+            $"Copy {regionId} map saves, transfers.sqlite, and transfer token from {fromHost} to {targetHostId}.",
+            $"Update regions.{regionId}.host = \"{targetHostId}\" in the group config on all hosts and run shard_group setup --region {regionId} on {targetHostId} at the same git revision.",
+            $"Run Civ13.exe --mesh tunnels --sync on all hosts, then shard_group enrol --region {regionId} and shard_group config-apply.",
+            $"Start {regionId} on {targetHostId} (shard_group start --region {regionId}).",
+        };
+        return new RegionMovePlan(true, regionId, fromHost, targetHostId, null, warnings, steps, OperatorApprovalRequired: true);
+    }
+}
+

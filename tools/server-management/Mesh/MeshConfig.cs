@@ -31,11 +31,29 @@ public sealed record MeshGroupTopology(
     string? LocalHostId,
     string? PrimaryHostId,
     IReadOnlyDictionary<string, MeshHostEntry> Hosts,
-    IReadOnlyList<MeshRegionEntry> Regions) {
+    IReadOnlyList<MeshRegionEntry> Regions,
+    int? RelayPort = null,
+    int? RelayControlPort = null,
+    string? GateRegionId = null,
+    string? MainlandRegionId = null) {
 
     public bool IsMultiHost => Hosts.Count > 0 || Regions.Any(r => r.HostId != null);
 
     public string? EffectiveOwner(MeshRegionEntry region) => region.HostId ?? PrimaryHostId ?? LocalHostId;
+
+    public string? RelayOwnerHostId() {
+        if (RelayPort is not > 0) return null;
+        var explicitRelay = Hosts.Values
+            .Where(h => h.Roles.Contains("relay"))
+            .OrderBy(h => h.HostId, StringComparer.Ordinal)
+            .FirstOrDefault();
+        if (explicitRelay != null) return explicitRelay.HostId;
+        if (PrimaryHostId != null) return PrimaryHostId;
+        var targetId = GateRegionId ?? MainlandRegionId;
+        if (targetId == null) return null;
+        var region = Regions.FirstOrDefault(r => string.Equals(r.Id, targetId, StringComparison.Ordinal));
+        return region != null ? EffectiveOwner(region) : null;
+    }
 
     public bool IsRemote(MeshRegionEntry region) =>
         IsMultiHost && LocalHostId != null
@@ -95,7 +113,7 @@ public sealed record MeshGroupTopology(
             return [];
         }
 
-        // Check group-wide port uniqueness across all regions and host doorman ports.
+        // Check group-wide port uniqueness across all regions, host doorman ports, and group relay ports.
         var portOwners = new Dictionary<int, string>();
         var duplicatePorts = new HashSet<int>();
         void ClaimPort(int? port, string owner) {
@@ -114,6 +132,10 @@ public sealed record MeshGroupTopology(
         }
         foreach (var host in Hosts.Values.OrderBy(h => h.HostId, StringComparer.Ordinal)) {
             ClaimPort(host.DoormanPort, $"host {host.HostId} doorman port");
+        }
+        if (RelayPort is >= 1024 and <= 65535) {
+            ClaimPort(RelayPort, "group relay port");
+            ClaimPort(RelayControlPort, "group relay control port");
         }
 
         var tunnels = new List<MeshTunnelSpec>();
@@ -138,6 +160,15 @@ public sealed record MeshGroupTopology(
             }
             if (!duplicatePorts.Contains(doormanPort))
                 tunnels.Add(new MeshTunnelSpec("doorman", host.HostId, host.HostId, host.PeerId, doormanPort, doormanPort));
+        }
+        if (RelayPort is > 0 && RelayControlPort is >= 1024 and <= 65535 and var ctrlPort
+                && RelayOwnerHostId() is { } relayOwner
+                && !string.Equals(relayOwner, LocalHostId, StringComparison.Ordinal)) {
+            if (!Hosts.TryGetValue(relayOwner, out var relayHost) || string.IsNullOrEmpty(relayHost.PeerId)) {
+                issues.Add($"remote relay host {relayOwner} has no peer_id configured for relay control port {ctrlPort}");
+            } else if (!duplicatePorts.Contains(ctrlPort)) {
+                tunnels.Add(new MeshTunnelSpec("relay_control", "relay", relayOwner, relayHost.PeerId, ctrlPort, ctrlPort));
+            }
         }
 
         problems = issues;
@@ -224,7 +255,26 @@ public static class MeshConfig {
             }
         }
 
-        return new MeshGroupTopology(rawHostId, primaryHostId, hosts, regions);
+        var mainlandRegionId = Str(root, "mainland") ?? (regions.Count > 0 ? regions[0].Id : null);
+        int? relayPort = null;
+        if (root.TryGetProperty("relay_port", out var relayJson) && relayJson.ValueKind != JsonValueKind.Null) {
+            if (relayJson.ValueKind != JsonValueKind.Number || !relayJson.TryGetInt32(out var rp) || (rp != 0 && rp is < 1024 or > 65535))
+                throw new InvalidDataException("relay_port must be 0 or a port from 1024 to 65535.");
+            relayPort = rp;
+        }
+        int? relayControlPort = null;
+        string? gateRegionId = null;
+        if (relayPort is > 0) {
+            relayControlPort = Port(root, "relay_control_port", "relay_control_port");
+            if (relayControlPort == null) {
+                if (relayPort.Value + 1 > 65535)
+                    throw new InvalidDataException("relay_control_port must be a port from 1024 to 65535.");
+                relayControlPort = relayPort.Value + 1;
+            }
+            gateRegionId = Str(root, "gate") ?? mainlandRegionId;
+        }
+
+        return new MeshGroupTopology(rawHostId, primaryHostId, hosts, regions, relayPort, relayControlPort, gateRegionId, mainlandRegionId);
     }
 
     private static string? Str(JsonElement obj, string name) =>
