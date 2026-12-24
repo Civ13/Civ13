@@ -8251,15 +8251,50 @@ class MultiHostTests(unittest.TestCase):
         self.assertEqual('alice = Host\n', (dst_root / 'front-door' / 'SQL' / 'admins.txt').read_text(encoding='utf-8'))
         self.assertFalse((dst_root / 'front-door' / 'SQL' / 'config.local.txt').exists())
 
-        # Revision downgrade refused for verified-access.json.
+        # Full-bundle revision downgrade refuses BEFORE writing records or admins.txt.
         va_v1 = json.dumps({'schema': 1, 'group': 'earth', 'revision': 1, 'approved': '\n', 'whitelist': '\n'}).encode('utf-8')
-        downgrade = dict(bundle, files=[{
-            'scope': 'front_door', 'relpath': 'verified-access.json',
-            'sha256': hashlib.sha256(va_v1).hexdigest(),
-            'content_b64': base64.b64encode(va_v1).decode('ascii'),
-        }], deleted=[])
+        new_note = b'note-should-not-write\n'
+        new_admins = b'bob = Host\n'
+        downgrade = dict(bundle, files=[
+            {'scope': 'records', 'relpath': 'notes.txt',
+             'sha256': hashlib.sha256(new_note).hexdigest(),
+             'content_b64': base64.b64encode(new_note).decode('ascii')},
+            {'scope': 'front_door', 'relpath': 'admins.txt',
+             'sha256': hashlib.sha256(new_admins).hexdigest(),
+             'content_b64': base64.b64encode(new_admins).decode('ascii')},
+            {'scope': 'front_door', 'relpath': 'verified-access.json',
+             'sha256': hashlib.sha256(va_v1).hexdigest(),
+             'content_b64': base64.b64encode(va_v1).decode('ascii')},
+        ], deleted=[])
         with self.assertRaises(shard_group.Refused):
             shared_replication.apply_bundle(shard_group, dst_group, downgrade)
+        self.assertEqual('note-v1\n', (dst_root / 'shared-records' / 'notes.txt').read_text(encoding='utf-8'))
+        self.assertEqual('alice = Host\n', (dst_root / 'front-door' / 'SQL' / 'admins.txt').read_text(encoding='utf-8'))
+
+        # CLI shared-apply --scope front_door leaves shared-records untouched and refuses missing scopes.
+        scoped_root = self.base / 'scoped-root'
+        scoped_root.mkdir()
+        scoped_cfg = self.base / 'scoped.json'
+        scoped_cfg.write_text(json.dumps(self.raw_group(root=str(scoped_root), host_id='box2', hosts=hosts_map,
+                                                        regions=regions, mainland='mainland', relay_port=1750,
+                                                        gate='gate', gateway_verified_access=True)), encoding='utf-8')
+        full_bundle_path = self.base / 'full-rep.json'
+        shared_replication.write_bundle(full_bundle_path, bundle)
+        buf_scope = io.StringIO()
+        with redirect_stdout(buf_scope):
+            rc_scope = shard_group.main(['--config', str(scoped_cfg), 'shared-apply', '--bundle', str(full_bundle_path), '--scope', 'front_door'])
+        self.assertEqual(0, rc_scope)
+        self.assertTrue((scoped_root / 'front-door' / 'SQL' / 'admins.txt').is_file())
+        self.assertFalse((scoped_root / 'shared-records').exists())
+        scoped_state = json.loads((scoped_root / shared_replication.STATE_FILE).read_text(encoding='utf-8'))
+        self.assertEqual(['front_door'], list(scoped_state['scopes']))
+        records_only_path = self.base / 'records-only.json'
+        shared_replication.write_bundle(records_only_path, shared_replication.export_bundle(shard_group, src_group, scopes=['records']))
+        buf_missing = io.StringIO()
+        with redirect_stdout(buf_missing):
+            rc_missing = shard_group.main(['--config', str(scoped_cfg), 'shared-apply', '--bundle', str(records_only_path), '--scope', 'front_door'])
+        self.assertNotEqual(0, rc_missing)
+        self.assertIn('front_door', json.loads(buf_missing.getvalue().splitlines()[-1])['refused'])
 
         # Path traversal, disallowed front_door file, bad hash, and wrong source_host all rejected.
         bad_payload = b'evil'
@@ -8348,6 +8383,7 @@ class MultiHostTests(unittest.TestCase):
             self.assertEqual('bsm.invoke', captured['op'])
             self.assertEqual(token, captured['token'])
             self.assertEqual('peer-box2', captured['peer'])
+            self.assertEqual('earth', captured['group'])
             self.assertEqual('awake', got['regions']['ocean']['state'])
         finally:
             srv.close()
@@ -8358,9 +8394,9 @@ class MultiHostTests(unittest.TestCase):
 
         # aggregate_status / aggregate_diagnose / aggregate_check_update (happy + fail-closed).
         ok_remote = lambda _g, _h, args, region=None: {
-            'status': {'ok': True, 'regions': {'ocean': {'port': 1725, 'state': 'awake', 'kind': 'SURFACE', 'name': 'Ocean'}}},
-            'diagnose': {'ok': True, 'findings': [{'id': 'L6', 'region': 'ocean', 'evidence': {'slot': 's1'}, 'detail': 'slot'}]},
-            'check-update': {'ok': True, 'regions': {'ocean': {'behind': 2, 'current': 'a', 'available': 'b', 'reason': 'behind'}}},
+            'status': {'ok': True, 'group': 'earth', 'regions': {'ocean': {'port': 1725, 'state': 'awake', 'kind': 'SURFACE', 'name': 'Ocean'}}},
+            'diagnose': {'ok': True, 'group': 'earth', 'findings': [{'id': 'L6', 'region': 'ocean', 'evidence': {'slot': 's1'}, 'detail': 'slot'}]},
+            'check-update': {'ok': True, 'group': 'earth', 'regions': {'ocean': {'behind': 2, 'current': 'a', 'available': 'b', 'reason': 'behind'}}},
         }[args[0]]
         agg_st = remote_mesh.aggregate_status(shard_group, group, platform=platform, remote=ok_remote)
         self.assertEqual('awake', agg_st['regions']['ocean']['state'])
@@ -8371,6 +8407,19 @@ class MultiHostTests(unittest.TestCase):
         fail_st = remote_mesh.aggregate_status(shard_group, group, platform=platform, remote=down_remote)
         self.assertEqual('unreachable', fail_st['regions']['ocean']['state'])
         self.assertFalse(fail_st['remote_hosts']['box2']['ok'])
+
+        wrong_group_remote = lambda _g, _h, args, region=None: {
+            'status': {'ok': True, 'group': 'mars', 'regions': {'ocean': {'port': 1725, 'state': 'awake', 'kind': 'SURFACE', 'name': 'Ocean'}}},
+            'diagnose': {'ok': True, 'group': 'mars', 'findings': []},
+            'check-update': {'ok': True, 'group': 'mars', 'regions': {'ocean': {'behind': 0, 'reason': 'up to date'}}},
+        }[args[0]]
+        mismatch_st = remote_mesh.aggregate_status(shard_group, group, platform=platform, remote=wrong_group_remote)
+        self.assertEqual('unreachable', mismatch_st['regions']['ocean']['state'])
+        self.assertIn('mars', mismatch_st['remote_hosts']['box2']['error'])
+        mismatch_diag = remote_mesh.aggregate_diagnose(shard_group, group, platform=platform,
+                                                         per_region=lambda _h: [], stuck=lambda *_a: [], versions=lambda *_a: [],
+                                                         remote=wrong_group_remote)
+        self.assertTrue(any(f['id'] == 'P17' and 'mars' in f['detail'] for f in mismatch_diag['findings']))
 
         agg_diag = remote_mesh.aggregate_diagnose(shard_group, group, platform=platform,
                                                   per_region=lambda _h: [], stuck=lambda *_a: [], versions=lambda *_a: [],
@@ -8391,6 +8440,13 @@ class MultiHostTests(unittest.TestCase):
             fail_upd = remote_mesh.aggregate_check_update(shard_group, group, platform=platform, remote=down_remote)
             self.assertFalse(fail_upd['can_update'])
             self.assertIn('unreachable', fail_upd['reason'])
+            mismatch_upd = remote_mesh.aggregate_check_update(shard_group, group, platform=platform, remote=wrong_group_remote)
+            self.assertFalse(mismatch_upd['can_update'])
+            self.assertIn('mars', mismatch_upd['remote_hosts']['box2']['error'])
+        with mock.patch.object(shard_group, 'hosts', side_effect=AssertionError('local hosts() must not run for remote-only check-update')):
+            remote_only_upd = remote_mesh.aggregate_check_update(shard_group, group, only='ocean', platform=platform, remote=ok_remote)
+            self.assertEqual(['ocean'], list(remote_only_upd['regions']))
+            self.assertEqual('box2', remote_only_upd['regions']['ocean']['host'])
 
         # group_epoch: refuses on non-mainland host; annotates remote regions on mainland host.
         with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}):
@@ -8405,6 +8461,7 @@ class MultiHostTests(unittest.TestCase):
                 mock.patch.object(ml_host, 'frozen', return_value=False):
             ep = shard_group.group_epoch(group, '0', platform=platform)
         self.assertIn('remote: host box2', ep['regions']['ocean'])
+        self.assertNotIn('run epoch on that host', ep['regions']['ocean'])
 
         # group_fresh_world: refuses multi-host groups naming remote regions.
         with self.assertRaises(shard_group.Refused) as fw_ctx:

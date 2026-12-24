@@ -633,10 +633,24 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     var goodMove = RegionMovePlanner.Build(moveTopo, "mainland", "box2");
     LCheck(goodMove is { Allowed: true, FromHostId: "box1", ToHostId: "box2", OperatorApprovalRequired: true }
         && goodMove.Steps.Count == 6
+        && goodMove.Steps[1].Contains("wait until") && goodMove.Steps[1].Contains("transfer-agent-stop") && goodMove.Steps[1].Contains("WAL")
+        && goodMove.Steps[2].Contains("shard_group setup") && goodMove.Steps[3].Contains("Copy")
+        && goodMove.Steps[3].Contains("-wal/-shm") && goodMove.Steps[4].Contains("enrol")
         && goodMove.Warnings.Any(w => w.Contains("version and epoch"))
         && goodMove.Warnings.Any(w => w.Contains("shared-prefs"))
         && goodMove.Warnings.Any(w => w.Contains("tunnels")),
-        "move-plan happy path emits 6 steps and advisory warnings");
+        "move-plan happy path waits for stop/WAL, runs setup before copy, and emits advisory warnings");
+    var noTransferTopo = MeshConfig.ParseGroupJson("""
+        {
+          "group": "plain",
+          "host_id": "box1",
+          "hosts": { "box1": { "primary": true }, "box2": { "peer_id": "peer-box2" } },
+          "regions": [ { "id": "mainland", "port": 1714 }, { "id": "ocean", "host": "box2", "port": 1720 } ]
+        }
+        """);
+    var noXferMove = RegionMovePlanner.Build(noTransferTopo, "mainland", "box2");
+    LCheck(noXferMove.Allowed && noXferMove.Steps.All(s => !s.Contains("transfers.sqlite") && !s.Contains("enrol")),
+        "move-plan omits transfer steps when group has no transfers");
     LCheck(RegionMovePlanner.Build(moveTopo, "missing", "box2").Refusal!.Contains("unknown region"), "move-plan refuses unknown region");
     LCheck(RegionMovePlanner.Build(moveTopo, "mainland", "missing").Refusal!.Contains("unknown target host"), "move-plan refuses unknown host");
     LCheck(RegionMovePlanner.Build(moveTopo, "ocean", "box2").Refusal!.Contains("already hosted"), "move-plan refuses same host");
@@ -863,6 +877,31 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     var singleRelay = MeshConfig.ParseGroupJson("""{"group":"g","relay_port":1750,"regions":[{"id":"mainland","port":1714}]}""");
     CCheck(singleRelay.RequiredTunnels(out var srProblems).Count == 0 && srProblems.Count == 0,
         "single-host with relay_port emits no tunnels");
+    var autoRelayJson = """
+        {
+          "group": "earth",
+          "host_id": "box2",
+          "mainland": "mainland",
+          "relay_port": "auto",
+          "hosts": {
+            "box1": { "primary": true, "peer_id": "peer-box1", "roles": ["relay"] },
+            "box2": { "peer_id": "peer-box2" }
+          },
+          "regions": [
+            { "id": "mainland", "port": 1714 },
+            { "id": "ocean", "host": "box2", "port": 1720 }
+          ]
+        }
+        """;
+    var autoRelay = MeshConfig.ParseGroupJson(autoRelayJson);
+    var autoTunnels = autoRelay.RequiredTunnels(out var autoProblems);
+    CCheck(autoRelay.RelayPortAuto && autoRelay.RelayPort == null && autoRelay.IsMultiHost
+        && autoRelay.LocalRegionIds().SetEquals(["ocean"])
+        && autoRelay.ToRegionMap().ResolveRegion("mainland") == (true, "box1", "peer-box1")
+        && autoTunnels.All(t => t.Purpose != "relay_control")
+        && autoProblems.Any(p => p.Contains("relay_port") && p.Contains("auto")),
+        "relay_port 'auto' parses cleanly and reports allocation warning on non-relay host");
+    CThrows<InvalidDataException>(() => MeshConfig.ParseGroupJson("""{"relay_port":"bad","regions":[]}"""), "invalid relay_port string rejected");
 
     CThrows<InvalidDataException>(() => MeshConfig.ParseGroupJson("""{"hosts":{"a":{"primary":true},"b":{"primary":true}},"regions":[]}"""), "multiple primaries rejected");
     CThrows<InvalidDataException>(() => MeshConfig.ParseGroupJson("""{"hosts":{"a":{"primary":true}},"regions":[{"id":"x","host":"missing"}]}"""), "unknown region host rejected");

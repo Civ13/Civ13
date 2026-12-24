@@ -12,10 +12,12 @@ shared account route exists (audit Phase 7).
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import json
 import os
 from pathlib import Path
+import tempfile
 import time
 
 import gaia_host
@@ -240,38 +242,33 @@ def _read_state(group):
         return {}
 
 
-def _write_file_atomic(target, raw):
+def _write_file_atomic(target, raw, mode=None):
     target = Path(target)
+    if target.is_symlink():
+        raise Refused('refusing to write through symlink: %s' % target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_name(target.name + '.tmp')
-    if tmp.is_symlink():
-        raise Refused('refusing symlink temp file: %s' % tmp)
-    tmp.write_bytes(raw)
-    gaia_host.replace_file(tmp, target)
-
-
-def _apply_verified_access(group, base, target, raw):
-    try:
-        text = raw.decode('utf-8')
-        incoming = json.loads(text, object_pairs_hook=verified_admission.unique_object)
-        verified_admission.validate_bundle(incoming, group['group'])
-    except (UnicodeDecodeError, ValueError) as error:
-        raise Refused('invalid verified-access.json in replication bundle: %s' % str(error)[:200])
-    with verified_admission.publisher_lock(base / '.verified-access.lock'):
+    with tempfile.NamedTemporaryFile(
+        dir=target.parent, prefix='.' + target.name + '.', suffix='.tmp', delete=False,
+    ) as stream:
+        tmp = Path(stream.name)
         try:
-            current = verified_admission.read_snapshot(target, group['group'])
-        except ValueError as error:
-            raise Refused('existing verified-access.json is invalid: %s' % str(error)[:200])
-        if current is not None and incoming['revision'] < current['revision']:
-            raise Refused('refusing verified-access.json revision downgrade (%d < %d)' % (
-                incoming['revision'], current['revision']))
-        if current is not None and incoming['revision'] == current['revision'] and incoming == current:
-            return False
-        _write_file_atomic(target, raw)
-        return True
+            if mode is not None and os.name != 'nt':
+                os.fchmod(stream.fileno(), mode)
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            stream.close()
+            tmp.unlink(missing_ok=True)
+            raise
+    try:
+        gaia_host.replace_file(tmp, target)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
-def apply_bundle(sg, group, bundle):
+def apply_bundle(sg, group, bundle, scopes=None):
     """Validate and apply a single-writer replication bundle from its owning host."""
     if not sg.is_multi_host(group):
         raise Refused('shared replication is only for multi-host groups')
@@ -289,11 +286,18 @@ def apply_bundle(sg, group, bundle):
         raise Refused('replication bundle is missing source_host')
     if source_host == me:
         raise Refused('owner host %s will not apply its own replication bundle' % me)
-    scopes = _normalize_scopes(bundle.get('scopes'))
-    for scope in scopes:
+    bundle_scopes = _normalize_scopes(bundle.get('scopes'))
+    for scope in bundle_scopes:
         owner = scope_owner(sg, group, scope)
         if source_host != owner:
             raise Refused('source_host %s is not owner %s for scope %s' % (source_host, owner, scope))
+    if scopes is None or scopes == 'all' or scopes == ['all'] or scopes == ('all',):
+        selected_scopes = list(bundle_scopes)
+    else:
+        selected_scopes = _normalize_scopes(scopes)
+        missing = [scope for scope in selected_scopes if scope not in bundle_scopes]
+        if missing:
+            raise Refused('requested scope(s) not present in bundle: %s' % ', '.join(missing))
 
     files = bundle.get('files')
     deleted = bundle.get('deleted') or []
@@ -302,12 +306,13 @@ def apply_bundle(sg, group, bundle):
 
     root = Path(group['root']).resolve()
     prepared_files = []
+    verified_access_entry = None
     total_raw = 0
     for item in files:
         if not isinstance(item, dict):
             raise Refused('invalid file entry in replication bundle')
         scope = item.get('scope')
-        if scope not in scopes:
+        if scope not in bundle_scopes:
             raise Refused('file entry scope %r is not declared in bundle scopes' % (scope,))
         rel = _safe_relpath(scope, item.get('relpath'))
         expected_hash = item.get('sha256')
@@ -342,12 +347,19 @@ def apply_bundle(sg, group, bundle):
             resolved_base.relative_to(root)
         except ValueError:
             raise Refused('scope directory escapes group root: %s' % scope)
+        incoming = None
         if scope == 'front_door' and rel == 'verified-access.json':
             try:
                 incoming = json.loads(raw.decode('utf-8'), object_pairs_hook=verified_admission.unique_object)
                 verified_admission.validate_bundle(incoming, group['group'])
             except (UnicodeDecodeError, ValueError) as error:
                 raise Refused('invalid verified-access.json in replication bundle: %s' % str(error)[:200])
+        if scope not in selected_scopes:
+            continue
+        if scope == 'front_door' and rel == 'verified-access.json':
+            if verified_access_entry is not None:
+                raise Refused('duplicate verified-access.json entry in replication bundle')
+            verified_access_entry = (base, target, raw, incoming)
         prepared_files.append((scope, rel, expected_hash, raw, base, target))
 
     prepared_deleted = []
@@ -355,7 +367,7 @@ def apply_bundle(sg, group, bundle):
         if not isinstance(item, dict):
             raise Refused('invalid delete entry in replication bundle')
         scope = item.get('scope')
-        if scope not in scopes:
+        if scope not in bundle_scopes:
             raise Refused('delete entry scope %r is not declared in bundle scopes' % (scope,))
         rel = _safe_relpath(scope, item.get('relpath'))
         base = scope_dir(group, scope)
@@ -371,49 +383,71 @@ def apply_bundle(sg, group, bundle):
             resolved_target.relative_to(resolved_base)
         except ValueError:
             raise Refused('delete path escapes scope directory: %s/%s' % (scope, rel))
+        if scope not in selected_scopes:
+            continue
         prepared_deleted.append((scope, rel, target))
 
     written = 0
     unchanged = 0
     removed = 0
-    for scope, rel, expected_hash, raw, base, target in prepared_files:
-        base.mkdir(parents=True, exist_ok=True)
-        if scope == 'front_door' and rel == 'verified-access.json':
-            if _apply_verified_access(group, base, target, raw):
-                written += 1
-            else:
+    with contextlib.ExitStack() as stack:
+        va_write = False
+        if verified_access_entry is not None:
+            va_base, va_target, _va_raw, va_incoming = verified_access_entry
+            va_base.mkdir(parents=True, exist_ok=True)
+            stack.enter_context(verified_admission.publisher_lock(va_base / '.verified-access.lock'))
+            try:
+                current = verified_admission.read_snapshot(va_target, group['group'])
+            except ValueError as error:
+                raise Refused('existing verified-access.json is invalid: %s' % str(error)[:200])
+            if current is not None and va_incoming['revision'] < current['revision']:
+                raise Refused('refusing verified-access.json revision downgrade (%d < %d)' % (
+                    va_incoming['revision'], current['revision']))
+            va_write = not (
+                current is not None
+                and va_incoming['revision'] == current['revision']
+                and va_incoming == current
+            )
+
+        for scope, rel, expected_hash, raw, base, target in prepared_files:
+            base.mkdir(parents=True, exist_ok=True)
+            if scope == 'front_door' and rel == 'verified-access.json':
+                if va_write:
+                    _write_file_atomic(target, raw)
+                    written += 1
+                else:
+                    unchanged += 1
+                continue
+            if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == expected_hash:
                 unchanged += 1
-            continue
-        if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == expected_hash:
-            unchanged += 1
-            continue
-        _write_file_atomic(target, raw)
-        written += 1
+                continue
+            _write_file_atomic(target, raw)
+            written += 1
 
-    for _scope, _rel, target in prepared_deleted:
-        if target.is_file():
-            target.unlink()
-            removed += 1
+        for _scope, _rel, target in prepared_deleted:
+            if target.is_file():
+                target.unlink()
+                removed += 1
 
-    state = _read_state(group)
-    applied_at = int(time.time())
-    by_scope = state.setdefault('scopes', {})
-    for scope in scopes:
-        entries = {}
-        for rel, path in sorted(_iter_scope_files(group, scope).items()):
-            data = path.read_bytes()
-            entries[rel] = hashlib.sha256(data).hexdigest()
-        by_scope[scope] = {
-            'source_host': source_host,
-            'applied_at': applied_at,
-            'bundle_created_at': bundle.get('created_at'),
-            'file_count': len(entries),
-            'hashes': entries,
-        }
-    _write_file_atomic(_state_path(group), (json.dumps(state, indent=1) + '\n').encode('utf-8'))
+        state = _read_state(group)
+        applied_at = int(time.time())
+        by_scope = state.setdefault('scopes', {})
+        for scope in selected_scopes:
+            entries = {}
+            for rel, path in sorted(_iter_scope_files(group, scope).items()):
+                data = path.read_bytes()
+                entries[rel] = hashlib.sha256(data).hexdigest()
+            by_scope[scope] = {
+                'source_host': source_host,
+                'applied_at': applied_at,
+                'bundle_created_at': bundle.get('created_at'),
+                'file_count': len(entries),
+                'hashes': entries,
+            }
+        _write_file_atomic(_state_path(group), (json.dumps(state, indent=1) + '\n').encode('utf-8'))
     return {
         'source_host': source_host,
-        'scopes': scopes,
+        'scopes': selected_scopes,
         'written': written,
         'unchanged': unchanged,
         'removed': removed,
@@ -429,23 +463,7 @@ def write_bundle(path, bundle):
     wire = (json.dumps(bundle, separators=(',', ':')) + '\n').encode('utf-8')
     if len(wire) > MAX_BUNDLE_BYTES:
         raise Refused('replication bundle exceeds %d byte budget' % MAX_BUNDLE_BYTES)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_name(target.name + '.tmp')
-    if tmp.is_symlink():
-        raise Refused('refusing symlink temp file: %s' % tmp)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0)
-    fd = os.open(tmp, flags, 0o600)
-    try:
-        with os.fdopen(fd, 'wb') as stream:
-            if os.name != 'nt':
-                os.fchmod(stream.fileno(), 0o600)
-            stream.write(wire)
-            stream.flush()
-            os.fsync(stream.fileno())
-        gaia_host.replace_file(tmp, target)
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
+    _write_file_atomic(target, wire, mode=0o600)
 
 
 def read_bundle(path):

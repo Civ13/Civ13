@@ -182,6 +182,44 @@ class ReviewRegressionTests(unittest.TestCase):
         self.assertIn('offline_ci.select(data, offline_ci.changed_paths(base), workflows)', run_all_block)
         self.assertNotIn("plan.get('comparison', {}).get('paths', [])", run_all_block)
 
+    def test_api_docs_os_excludes_macos(self):
+        api_docs = next(s for s in offline_ci.load()['suites'] if s['id'] == 'api-docs')
+        self.assertEqual(api_docs['os'], ['linux', 'windows'])
+
+    def test_keyboard_interrupt_terminates_descendant_processes(self):
+        import time
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / 'child-wrote.txt'
+            log = Path(tmp) / 'log.txt'
+            child_code = f'import pathlib, time; time.sleep(0.5); pathlib.Path({str(marker)!r}).write_text("late")'
+            parent_code = f'import subprocess, sys, time; subprocess.Popen([sys.executable, "-c", {child_code!r}]); time.sleep(5)'
+            real_popen = offline_ci.subprocess.Popen
+
+            class InterruptingPopen:
+                def __init__(self, *args, **kwargs):
+                    self._proc = real_popen(*args, **kwargs)
+                    self.pid = self._proc.pid
+                    self._interrupted = False
+
+                def wait(self, timeout=None):
+                    if not self._interrupted and timeout is not None:
+                        self._interrupted = True
+                        time.sleep(0.1)
+                        raise KeyboardInterrupt()
+                    return self._proc.wait(timeout=timeout)
+
+                def poll(self):
+                    return self._proc.poll()
+
+                def kill(self):
+                    return self._proc.kill()
+
+            with log.open('w', encoding='utf-8') as handle, mock.patch.object(offline_ci.subprocess, 'Popen', InterruptingPopen):
+                with self.assertRaises(KeyboardInterrupt):
+                    offline_ci._run_with_tree_timeout([sys.executable, '-c', parent_code], tmp, handle, os.environ.copy(), 5)
+            time.sleep(0.7)
+            self.assertFalse(marker.exists(), 'descendant process kept running after KeyboardInterrupt')
+
 
 if __name__ == '__main__':
     unittest.main()

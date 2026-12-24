@@ -8054,7 +8054,7 @@ def group_epoch(group, epoch, platform=None):
         for region in group['regions']:
             if region['id'] not in results and is_remote_region(group, region):
                 owner = region_owner(group, region)
-                results[region['id']] = 'remote: host %s (follows the mainland on poll or run epoch on that host)' % owner
+                results[region['id']] = 'remote: host %s (follows the mainland on poll)' % owner
     return {'epoch': ordinal, 'name': EPOCH_NAMES[ordinal], 'mainland': group['mainland'], 'regions': results}
 
 
@@ -8265,7 +8265,7 @@ def main(argv=None):
             if not args.bundle:
                 parser.error('shared-apply needs --bundle')
             bundle = shared_replication.read_bundle(args.bundle)
-            result = shared_replication.apply_bundle(this, group, bundle)
+            result = shared_replication.apply_bundle(this, group, bundle, scopes=args.scope)
         elif args.action == 'clear-travel-hold':
             if not args.region:
                 parser.error('clear-travel-hold needs --region')

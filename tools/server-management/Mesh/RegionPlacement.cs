@@ -160,11 +160,12 @@ public static class RegionMovePlanner {
         if (string.IsNullOrEmpty(targetHost.PeerId) && !string.Equals(targetHostId, topology.LocalHostId, StringComparison.Ordinal))
             return Refuse(fromHost, $"target host {targetHostId} has no peer_id configured");
         if (string.Equals(region.Kind, "GATEWAY", StringComparison.OrdinalIgnoreCase)
-                && topology.RelayPort is > 0
+                && (topology.RelayPort is > 0 || topology.RelayPortAuto)
                 && !targetHost.Primary
                 && !targetHost.Roles.Contains("relay"))
             return Refuse(fromHost, $"gateway region {regionId} must stay on a host with the relay role");
 
+        var hasTransfers = region.TransferPort != null || topology.Regions.Any(r => r.TransferPort != null);
         var warnings = new List<string>();
         if (string.Equals(region.Id, topology.MainlandRegionId, StringComparison.Ordinal))
             warnings.Add($"moving mainland region {regionId} changes which host owns the version and epoch authority");
@@ -178,10 +179,16 @@ public static class RegionMovePlanner {
 
         var steps = new[] {
             $"Confirm 0 players online in {regionId} (shard_group status --region {regionId}).",
-            $"Save and stop {regionId} on {fromHost} with a verified backup (shard_group stop --region {regionId}).",
-            $"Copy {regionId} map saves, transfers.sqlite, and transfer token from {fromHost} to {targetHostId}.",
-            $"Update regions.{regionId}.host = \"{targetHostId}\" in the group config on all hosts and run shard_group setup --region {regionId} on {targetHostId} at the same git revision.",
-            $"Run Civ13.exe --mesh tunnels --sync on all hosts, then shard_group enrol --region {regionId} and shard_group config-apply.",
+            hasTransfers
+                ? $"Save and stop {regionId} on {fromHost} (shard_group stop --region {regionId}), wait until shard_group status --region {regionId} reports stopped and not busy with a completed backup, then stop its transfer agent (shard_group transfer-agent-stop --region {regionId}) so transfers.sqlite checkpoints out of WAL mode."
+                : $"Save and stop {regionId} on {fromHost} (shard_group stop --region {regionId}) and wait until shard_group status --region {regionId} reports stopped and not busy with a completed backup.",
+            $"Update regions.{regionId}.host = \"{targetHostId}\" in the group config on all hosts, then create the target worktree on {targetHostId} at the same git revision (shard_group setup --region {regionId}).",
+            hasTransfers
+                ? $"Copy {regionId} map saves, a consistent checkpointed copy of transfers.sqlite (including any -wal/-shm files), and the transfer token from {fromHost} into the new {targetHostId} region folder."
+                : $"Copy {regionId} map saves from {fromHost} into the new {targetHostId} region folder.",
+            hasTransfers
+                ? $"Run Civ13.exe --mesh tunnels --sync on all hosts, then run shard_group enrol --region {regionId} and shard_group config-apply."
+                : $"Run Civ13.exe --mesh tunnels --sync on all hosts, then run shard_group config-apply.",
             $"Start {regionId} on {targetHostId} (shard_group start --region {regionId}).",
         };
         return new RegionMovePlan(true, regionId, fromHost, targetHostId, null, warnings, steps, OperatorApprovalRequired: true);
