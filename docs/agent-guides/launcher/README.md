@@ -11,6 +11,14 @@ activation still apply to those actions. Missing native, graphical or
 save/load evidence belongs in the report and never blocks a source fix.
 Do not turn an evidence limitation into a new approval requirement.
 
+<!-- 2026-12-24: Games tab -->
+Launcher 2.22.0 in byond-server-manager has a **Games** tab (LocalGames.cs, Gui/GamesPage.cs) that switches every
+game hosted beside the main world on and off through `shard_group.py games`, `game-on` and `game-off`
+(scripts/shard-group/host_games.py). The list, its words and its states come from the script, so a new game needs no
+launcher release. Each game's guide is `docs/hosting/<id>.md`; the tab links its headings Setup, Management,
+Configuration and Troubleshooting, so keep those four names. The older launcher copy in this repository does not have
+the tab.
+
 <!-- 2026-12-22: A second group, the station -->
 Launcher 1.7.0 (2.19.0 in byond-server-manager) runs the persistent station as a group of its own beside the main
 world (docs/persistent-station.md, Hosting). The main group's config names it in `also_serve`, never `host.json`, whose

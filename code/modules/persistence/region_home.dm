@@ -17,7 +17,7 @@
 	// everyone plays in both, so no account has a home there.
 	// An event region (region_event.dm) keeps no homes either: characters wait in their own land.
 	// Nobody lives in the tutorial region: it only runs practice rooms.
-	if(shard_group && (shard_group.kind in list("BARRACKS", "BATTLE", "EVENT", "TUTORIAL"))) return FALSE
+	if(shard_group && (shard_group.kind in list("BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "ROUNDS"))) return FALSE
 	return shard_group && shard_group.enabled && transfer_bridge && transfer_bridge.enabled()
 
 // The agent's verdict for one account: list("verdict" = HOME, ELSEWHERE or
