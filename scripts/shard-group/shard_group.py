@@ -318,6 +318,36 @@ def host_has_role(group, role, host_id=None):
     return target is not None and not is_remote_region(group, target, me)
 
 
+SINGLETON_ROLES = frozenset({'coordinator', 'relay', 'maintenance', 'discord_app', 'expeditions', 'fortresses'})
+
+
+def local_doorman_port(group, host_id=None):
+    """The doorman port this machine listens on (host map entry first, else group doorman_port or 1713)."""
+    if is_multi_host(group):
+        me = this_host(group) if host_id is None else host_id
+        entry = (group.get('hosts') or {}).get(me) if me else None
+        dport = entry.get('doorman_port') if isinstance(entry, dict) else None
+        if type(dport) is int and 1 <= dport <= 65535:
+            return dport
+    return group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port'])
+
+
+def all_doorman_ports(group):
+    """Every doorman port declared by this group or its host map."""
+    ports = {local_doorman_port(group)}
+    top = group.get('doorman_port')
+    if type(top) is int and 1 <= top <= 65535:
+        ports.add(top)
+    hosts_map = group.get('hosts')
+    if isinstance(hosts_map, dict):
+        for entry in hosts_map.values():
+            if isinstance(entry, dict):
+                dport = entry.get('doorman_port')
+                if type(dport) is int and 1 <= dport <= 65535:
+                    ports.add(dport)
+    return ports
+
+
 TUNNEL_IMAGES = frozenset({'php', 'php.exe', 'rigmesh', 'rigmesh.exe'})
 
 
@@ -715,6 +745,7 @@ def check_group(group, path):
         if type(hosts_map) is not dict:
             raise ValueError('hosts must be an object mapping host id to host settings')
         seen_primary = None
+        seen_singleton_roles = {}
         for hid, entry in hosts_map.items():
             if type(hid) is not str or not HOST_ID.match(hid):
                 raise ValueError('invalid host id %s' % hid)
@@ -742,8 +773,15 @@ def check_group(group, path):
                     raise ValueError('host %s doorman_port %d is reserved for the live server' % (hid, dport))
                 ports.add(dport)
             roles = entry.get('roles')
-            if roles is not None and (type(roles) is not list or not all(type(r) is str and r for r in roles)):
-                raise ValueError('host %s roles must be a list of non-empty strings' % hid)
+            if roles is not None:
+                if type(roles) is not list or not all(type(r) is str and r for r in roles):
+                    raise ValueError('host %s roles must be a list of non-empty strings' % hid)
+                for role in set(roles):
+                    if role in SINGLETON_ROLES:
+                        if role in seen_singleton_roles:
+                            raise ValueError('singleton role %s is assigned to multiple hosts: %s and %s'
+                                             % (role, seen_singleton_roles[role], hid))
+                        seen_singleton_roles[role] = hid
     for region in regions:
         owner = region.get('host')
         if owner is not None:
@@ -1096,7 +1134,7 @@ def check_groups_together(groups):
         if root in seen_roots:
             raise ValueError('groups %s and %s share the root %s' % (seen_roots[root], name, root))
         seen_roots[root] = name
-        doormen.add(group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port']))
+        doormen.add(local_doorman_port(group))
         if dormant(group):
             continue
         for port, label in listening_ports(group).items():
@@ -1119,7 +1157,7 @@ def resolve_standby_ports(group):
     taken = {r['port'] for r in regions} | {r['transfer_port'] for r in regions if r.get('transfer_port')}
     if group.get('relay_port'):
         taken |= {group['relay_port'], group['relay_control_port']}
-    taken.add(group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port']))
+    taken |= all_doorman_ports(group)
     beside = written_ports(group.get('also_serve') or ())
     for region in regions:
         standby = region.get('standby_port')
@@ -1288,6 +1326,7 @@ def region_config(group, region):
     if region['kind'] == 'EXPEDITION' and 'freeze_cold' not in group:
         config['freeze_cold'] = True
     if is_multi_host(group):
+        config['doorman_port'] = local_doorman_port(group)
         config['tunnel_ports'] = sorted(tunnel_ports(group))
     return config
 
@@ -1546,7 +1585,7 @@ def local_build_record(group, region_id, platform=None):
     built_again = host.built_revision()
     lock_after = host.lock.exists()
     return {
-        'schema': 1, 'ok': True, 'region': region_id,
+        'schema': 1, 'ok': True, 'group': group['group'], 'region': region_id,
         'built': built, 'built_again': built_again,
         'lock_held': bool(lock_before or lock_after),
         'frozen': frozen, 'listening': listening,
@@ -1566,16 +1605,18 @@ def remote_build_record(group, region, platform=None, ask=None):
         is_up = Platform.listening(platform, dport) if isinstance(platform, RegionPlatform) else platform.listening(dport)
         if not is_up:
             return None
+    query = 'build_record=1&group=%s&region=%s' % (group['group'], region['id'])
     try:
         if ask is None:
             import doorman
-            raw = doorman.topic(dport, 'build_record=1&region=%s' % region['id'], timeout=2)
+            raw = doorman.topic(dport, query, timeout=2)
         else:
-            raw = ask(dport, 'build_record=1&region=%s' % region['id'], timeout=2)
+            raw = ask(dport, query, timeout=2)
         payload = json.loads(raw) if isinstance(raw, str) else raw
     except (OSError, RuntimeError, ValueError, TypeError):
         return None
     if (not isinstance(payload, dict) or payload.get('ok') is not True
+            or payload.get('group') != group['group']
             or payload.get('region') != region['id']):
         return None
     built, built_again = payload.get('built'), payload.get('built_again')
@@ -1591,7 +1632,7 @@ def remote_build_record(group, region, platform=None, ask=None):
     if world_raw is not None and not isinstance(world_raw, dict):
         return None
     return {
-        'schema': 1, 'ok': True, 'region': region['id'],
+        'schema': 1, 'ok': True, 'group': group['group'], 'region': region['id'],
         'built': built, 'built_again': built_again,
         'lock_held': payload['lock_held'], 'frozen': payload['frozen'], 'listening': payload['listening'],
         'world': _project_build_world(world_raw),
@@ -4976,7 +5017,7 @@ def write_region_files(group, region, path):
                 'edge_travel_oceans': group['edge_travel_oceans'], 'mines': group['mines'], 'ruins': group['ruins'],
                 # The host service's doorman on this machine; regions ask it which peers
                 # sleep (a direct poll would wake them) and to wake one for a traveller.
-                'doorman': '127.0.0.1:%d' % group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port'])}
+                'doorman': '127.0.0.1:%d' % local_doorman_port(group)}
     if group.get('gateway_verified_access'):
         settings['gateway_verified_access'] = True
     if group['relay_port']:
@@ -5361,7 +5402,7 @@ def add_regions(group, apply=False, platform=None):
     path = Path(group['_path'])
     raw = json.loads(path.read_text(encoding='utf-8-sig'))
     taken = {r.get(key) for r in raw['regions'] for key in ('port', 'transfer_port', 'standby_port')}
-    taken |= {raw.get(key) for key in ('relay_port', 'relay_control_port', 'doorman_port')} | companion_ports(group)
+    taken |= {raw.get(key) for key in ('relay_port', 'relay_control_port', 'doorman_port')} | all_doorman_ports(group) | companion_ports(group)
     for region_id, name, kind, map_path, port, transfer in missing:
         entry = {'id': region_id, 'name': name, 'kind': kind, 'map': map_path}
         if port not in taken and not platform.listening(port):
@@ -5445,7 +5486,7 @@ def plan_beside(group, beside, path, port, platform):
     spec = BESIDE[beside]
     raw = json.loads(Path(group['_path']).read_text(encoding='utf-8-sig'))
     root = Path(group['root'])
-    taken = set(listening_ports(group)) | companion_ports(group) | {group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port'])}
+    taken = set(listening_ports(group)) | companion_ports(group) | all_doorman_ports(group)
     free = lambda p: p not in taken and p not in RESERVED_PORTS and not platform.listening(p)
     chosen = spec['port'] if port is None else port
     wanted = lambda first: range(first, first + 1 + len(spec.get('more', ())))
@@ -5709,7 +5750,7 @@ def ensure_relay(group, start=detach):
     argv = [group['python'], str(HERE.parent / 'gaia-host' / 'relay.py'), '--port', str(group['relay_port']),
             '--bind', group['relay_bind'], '--control-port', str(group['relay_control_port']),
             '--token-file', str(root / 'relay-token.txt'),
-            '--doorman-port', str(group.get('doorman_port', gaia_host.FREEZE_DEFAULTS['doorman_port']))]
+            '--doorman-port', str(local_doorman_port(group))]
     for region in group['regions']:
         argv += ['--region-port', str(region['port'])]
     if group['relay_capture']:
@@ -6088,7 +6129,7 @@ def ensure_coordinator(group, start=detach, refresh=False, terminate=None):
 
     With refresh, a coordinator started on other code than the source on disk is
     ended and started again (see transfer_code)."""
-    if not group['transfers']:
+    if not group['transfers'] or not host_has_role(group, 'coordinator'):
         return False
     root = Path(group['root'])
     code = transfer_code()
@@ -7595,14 +7636,14 @@ def supervise(group, start=detach):
                 started['relay_ports'] = True
         except OSError as error:
             started['relay_error'] = str(error)[:300]
-    if host_has_role(group, 'help'):
+    if owned or (help_dir(group) / 'regions.json').is_file():
         helped, help_errors = ensure_help(group, start)
         if helped:
             started['player_help'] = helped
         if help_errors:
             started['player_help_errors'] = help_errors
     # The chat translator: a side job too, so one that cannot start keeps nothing else down.
-    if host_has_role(group, 'translator'):
+    if owned:
         try:
             if ensure_translator(group, start):
                 started['chat_translator'] = True
@@ -7627,7 +7668,7 @@ def supervise(group, start=detach):
     # PLAYER_ACTIVITY_MINUTES, beside this pass so a slow disk holds nothing else up.
     start_player_activity(group)
     # Daily maintenance (daily_maintenance.py): today's run starts at its time; a side job too.
-    if host_has_role(group, 'maintenance'):
+    if owned:
         try:
             day = daily_maintenance.ensure(_THIS, group, start)
             if day:

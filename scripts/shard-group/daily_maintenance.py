@@ -351,11 +351,17 @@ class Run:
         translator and Civ13 inside Discord are started, clearing any stop on request; the launcher starts Civilizationbot when it
         sees the run finished (services.bot)."""
         services = {}
+        local = getattr(self.this, 'local_regions', lambda g: g.get('regions') or ())(self.group)
+        has_role = getattr(self.this, 'host_has_role', lambda _g, _r: True)
         for name, key, starter in (('player_help', 'player_help', 'help_start'),
                                    ('translator', 'chat_translator', 'translator_start'),
                                    ('discord_app', 'discord_activity', 'discord_app_start')):
             start = getattr(self.this, starter, None)
             if not self.group.get(key) or start is None:
+                continue
+            if name == 'discord_app' and not has_role(self.group, 'discord_app'):
+                continue
+            if name in ('player_help', 'translator') and not local:
                 continue
             try:
                 services[name] = start(self.group)
@@ -366,6 +372,16 @@ class Run:
             self.save(services=services)
         except OSError:
             pass
+
+    def _is_multi_host(self):
+        fn = getattr(self.this, 'is_multi_host', None)
+        return bool(fn(self.group)) if fn else False
+
+    def _is_remote(self, region):
+        if region is None:
+            return False
+        fn = getattr(self.this, 'is_remote_region', None)
+        return bool(fn(self.group, region)) if fn else False
 
     def may_wait(self):
         """Whether a mainland deferral is waited out: only a scheduled run (nobody is watching
@@ -387,6 +403,48 @@ class Run:
                     raise
                 self.save(phase='waiting for the mainland to settle', waiting=str(deferred)[:200])
                 self.sleep(POLL_SECONDS)
+
+    def remote_authority_revision(self, auth_region, is_gateway, wanted=None, targets=()):
+        """Confirm a remote gateway or mainland build over loopback doorman, waiting if scheduled."""
+        label = 'gateway' if is_gateway else 'mainland'
+        fetched_missing = False
+        while True:
+            rec = self.this.remote_build_record(self.group, auth_region, self.platform)
+            reason = None
+            rev = None
+            if is_gateway or not self.group.get('persistent', True):
+                if rec is None:
+                    reason = 'the remote %s build record is unavailable' % label
+                elif rec.get('lock_held'):
+                    reason = 'the remote %s is updating; wait for its build to settle' % label
+                else:
+                    rev = self.this._recorded_revision_from_record(rec)
+                    if not rev:
+                        reason = 'the remote %s has no verified installed build' % label
+            else:
+                try:
+                    rev = self.this._live_revision_from_record(rec)
+                except self.this.MainlandUpdateDeferred as deferred:
+                    reason = str(deferred)
+            if rev is not None and not self.forward_build(rev, rev):
+                if not fetched_missing:
+                    fetched_missing = True
+                    self.this.fetch_remote(self.group, self.platform)
+                if not self.forward_build(rev, rev):
+                    reason = 'the remote %s build is not available in the local repository' % label
+                    rev = None
+            if rev is not None and (wanted is None or rev == wanted or self.forward_build(wanted, rev)):
+                return rev
+            if rev is not None and reason is None:
+                reason = 'waiting for the remote %s to reach %s (currently %s)' % (label, wanted[:12], rev[:12])
+            if not self.may_wait():
+                if (self.scheduled and rev is not None and targets
+                        and any(h.built_revision() != rev for _r, h in targets)
+                        and all(self.forward_build(h.built_revision(), rev) for _r, h in targets)):
+                    return rev
+                raise Refused(reason or 'the remote %s build could not be verified' % label)
+            self.save(phase='waiting for the remote %s build' % label, waiting=(reason or '')[:200])
+            self.sleep(POLL_SECONDS)
 
     @staticmethod
     def left_stopped(host):
@@ -417,8 +475,22 @@ class Run:
         # other region then builds exactly its build. A match brings everyone to the gateway's
         # running build and leaves the gateway alone.
         listed = list(this.hosts(group, platform=self.platform))
-        doors = [pair[0]['id'] for pair in listed if pair[1].is_gateway()]
-        authority = (group.get('gate') if group.get('gate') in doors else doors[0]) if doors else None
+        if not listed and self._is_multi_host():
+            return {'revision': None, 'problems': {}}
+        all_regions = group.get('regions') or ()
+        local_doors = [pair[0]['id'] for pair in listed if pair[1].is_gateway()]
+        if self._is_multi_host():
+            all_doors = [r for r in all_regions if isinstance(r, dict) and r.get('kind') == 'GATEWAY']
+            if all_doors:
+                all_door_ids = [r['id'] for r in all_doors]
+                authority = group.get('gate') if group.get('gate') in all_door_ids else all_door_ids[0]
+                remote_gateway = next((r for r in all_doors if r['id'] == authority and self._is_remote(r)), None)
+            else:
+                authority = None
+                remote_gateway = None
+        else:
+            authority = (group.get('gate') if group.get('gate') in local_doors else local_doors[0]) if local_doors else None
+            remote_gateway = None
         authority_pair = None
         for region, host in listed:
             name = region['id']
@@ -441,82 +513,168 @@ class Run:
                 continue
             regions.append((region, host))
         mainland_pair = next((pair for pair in regions if pair[0]['id'] == group['mainland']), None)
-        if mainland_pair is None:
-            raise Refused('the mainland is not available to establish the update build')
-        mainland = mainland_pair[1]
-        if mainland_pair[0]['kind'] == 'STATION' and self.left_stopped(mainland):
-            # The station is the only world of its group and often switched off: no failed run every day for it.
-            self.note(group['mainland'], result='left stopped: its next start installs the update')
-            return {'revision': None, 'problems': {}}
-        self.save(phase='checking the mainland build')
-        current_mainland = self.mainland_revision(mainland)
-        if self.match_mainland and authority_pair:
-            revision = authority_pair[1].built_revision()
-            if not this.HEX40.match(revision or ''):
-                raise Refused('the gateway has no verified installed build to match')
-            blocked = [region['id'] for region, host in regions
-                       if not self.forward_build(host.built_revision(), revision)]
-            if blocked:
-                raise Refused('cannot safely match the gateway: these regions have newer, diverged, or unknown builds: '
-                              + ', '.join(blocked) + '. Use the latest group update instead.')
-        elif self.match_mainland:
-            revision = current_mainland
-            blocked = [region['id'] for region, host in regions
-                       if not self.forward_build(host.built_revision(), revision)]
-            if blocked:
-                raise Refused('cannot safely match the mainland: these regions have newer, diverged, or unknown builds: '
-                              + ', '.join(blocked) + '. Use the latest group update instead.')
-            if this.live_mainland_revision(mainland) != revision:
-                raise Refused('the mainland changed builds before the match started; try again')
-            self.note(group['mainland'], result='already on the build (mainland left running)')
-        else:
-            unpinned = group.get('unpinned_revision') or group['revision']
-            self.save(phase='checking for updates')
-            this.fetch_remote(group, self.platform)
-            code, out = (self.platform or this.Platform()).run([group['git'], 'rev-parse', unpinned],
-                                                               cwd=group['repository'], timeout=60)
-            revision = out.strip().splitlines()[-1] if code == 0 and out.strip() else ''
-            if not this.HEX40.match(revision):
-                raise RuntimeError('could not resolve the group revision %s' % unpinned)
-        pin = {'revision': revision, 'started': int(self.clock())}
-        if self.match_mainland:
-            pin['mode'] = 'match-mainland'
-        write_json(self.dir / 'pin.json', pin)
-        self.save(revision=revision)
-        if authority_pair and not self.match_mainland:
-            self.update_gateway(authority_pair, revision)
-            if authority_pair[1].built_revision() != revision:
-                why = self.state['regions'][authority_pair[0]['id']].get('result', 'not updated')
-                waiting = 'not updated: waiting for the gateway build'
-                for region, _host in regions + gateways:
-                    self.note(region['id'], result=waiting)
-                return {'revision': revision, 'problems': {authority_pair[0]['id']: why, **{
-                    region['id']: waiting for region, _host in regions + gateways}}}
-        regions.remove(mainland_pair)
-        if self.match_mainland and authority_pair:
-            regions.append(mainland_pair)  # the mainland is one more follower of the gateway
-        elif not self.match_mainland:
-            if current_mainland == revision:
-                self.note(group['mainland'], result='already on the build')
+        remote_mainland = next((r for r in all_regions if isinstance(r, dict) and r.get('id') == group['mainland'] and self._is_remote(r)), None)
+        if remote_gateway is not None or (authority_pair is None and remote_mainland is not None):
+            remote_auth = remote_gateway if remote_gateway is not None else remote_mainland
+            auth_is_gateway = remote_gateway is not None
+            targets = regions + gateways
+            if self.match_mainland:
+                revision = self.remote_authority_revision(remote_auth, auth_is_gateway, wanted=None)
             else:
-                if not self.forward_build(current_mainland, revision):
-                    raise Refused('the group revision would downgrade or diverge from the running mainland')
-                self.stage_or_fail([mainland_pair], revision, 'no region was updated')
-                if group['mainland'] not in self.warn([mainland_pair]):
-                    self.hand_over([mainland_pair], revision)
-                try:
-                    confirmed = this.live_mainland_revision(mainland) == revision
-                except Refused:
-                    confirmed = False
-                if not confirmed:
-                    why = self.state['regions'][group['mainland']].get('result', 'not updated')
-                    if why == 'handed over':
-                        why = 'handover not confirmed by the running mainland'
-                        self.note(group['mainland'], result=why)
+                unpinned = group.get('unpinned_revision') or group['revision']
+                self.save(phase='checking for updates')
+                this.fetch_remote(group, self.platform)
+                code, out = (self.platform or this.Platform()).run([group['git'], 'rev-parse', unpinned],
+                                                                   cwd=group['repository'], timeout=60)
+                wanted = out.strip().splitlines()[-1] if code == 0 and out.strip() else ''
+                if not this.HEX40.match(wanted):
+                    raise RuntimeError('could not resolve the group revision %s' % unpinned)
+                revision = self.remote_authority_revision(remote_auth, auth_is_gateway, wanted=wanted, targets=targets)
+            blocked = [region['id'] for region, host in targets
+                       if not self.forward_build(host.built_revision(), revision)]
+            if blocked:
+                label = 'gateway' if auth_is_gateway else 'mainland'
+                raise Refused('cannot safely update to the remote %s build: these regions have newer, diverged, or unknown builds: ' % label
+                              + ', '.join(blocked) + '.')
+            pin = {'revision': revision, 'started': int(self.clock())}
+            if self.match_mainland:
+                pin['mode'] = 'match-mainland'
+            write_json(self.dir / 'pin.json', pin)
+            self.save(revision=revision)
+            if mainland_pair is not None and not self.match_mainland:
+                regions.remove(mainland_pair)
+                current_mainland = self.mainland_revision(mainland_pair[1])
+                if current_mainland == revision:
+                    self.note(group['mainland'], result='already on the build')
+                else:
+                    if not self.forward_build(current_mainland, revision):
+                        raise Refused('the group revision would downgrade or diverge from the running mainland')
+                    self.stage_or_fail([mainland_pair], revision, 'no region was updated')
+                    if group['mainland'] not in self.warn([mainland_pair]):
+                        self.hand_over([mainland_pair], revision)
+                    try:
+                        confirmed = this.live_mainland_revision(mainland_pair[1]) == revision
+                    except Refused:
+                        confirmed = False
+                    if not confirmed:
+                        why = self.state['regions'][group['mainland']].get('result', 'not updated')
+                        if why == 'handed over':
+                            why = 'handover not confirmed by the running mainland'
+                            self.note(group['mainland'], result=why)
+                        for region, _host in regions + gateways:
+                            self.note(region['id'], result='not updated: waiting for the mainland build')
+                        return {'revision': revision, 'problems': {group['mainland']: why, **{
+                            region['id']: 'not updated: waiting for the mainland build' for region, _host in regions + gateways}}}
+        elif authority_pair is not None and mainland_pair is None and remote_mainland is not None:
+            if self.match_mainland:
+                revision = authority_pair[1].built_revision()
+                if not this.HEX40.match(revision or ''):
+                    raise Refused('the gateway has no verified installed build to match')
+                blocked = [region['id'] for region, host in regions + gateways
+                           if not self.forward_build(host.built_revision(), revision)]
+                if blocked:
+                    raise Refused('cannot safely match the gateway: these regions have newer, diverged, or unknown builds: '
+                                  + ', '.join(blocked) + '. Use the latest group update instead.')
+            else:
+                unpinned = group.get('unpinned_revision') or group['revision']
+                self.save(phase='checking for updates')
+                this.fetch_remote(group, self.platform)
+                code, out = (self.platform or this.Platform()).run([group['git'], 'rev-parse', unpinned],
+                                                                   cwd=group['repository'], timeout=60)
+                revision = out.strip().splitlines()[-1] if code == 0 and out.strip() else ''
+                if not this.HEX40.match(revision):
+                    raise RuntimeError('could not resolve the group revision %s' % unpinned)
+            pin = {'revision': revision, 'started': int(self.clock())}
+            if self.match_mainland:
+                pin['mode'] = 'match-mainland'
+            write_json(self.dir / 'pin.json', pin)
+            self.save(revision=revision)
+            if not self.match_mainland:
+                self.update_gateway(authority_pair, revision)
+                if authority_pair[1].built_revision() != revision:
+                    why = self.state['regions'][authority_pair[0]['id']].get('result', 'not updated')
+                    waiting = 'not updated: waiting for the gateway build'
                     for region, _host in regions + gateways:
-                        self.note(region['id'], result='not updated: waiting for the mainland build')
-                    return {'revision': revision, 'problems': {group['mainland']: why, **{
-                        region['id']: 'not updated: waiting for the mainland build' for region, _host in regions + gateways}}}
+                        self.note(region['id'], result=waiting)
+                    return {'revision': revision, 'problems': {authority_pair[0]['id']: why, **{
+                        region['id']: waiting for region, _host in regions + gateways}}}
+        else:
+            if mainland_pair is None:
+                raise Refused('the mainland is not available to establish the update build')
+            mainland = mainland_pair[1]
+            if mainland_pair[0]['kind'] == 'STATION' and self.left_stopped(mainland):
+                # The station is the only world of its group and often switched off: no failed run every day for it.
+                self.note(group['mainland'], result='left stopped: its next start installs the update')
+                return {'revision': None, 'problems': {}}
+            self.save(phase='checking the mainland build')
+            current_mainland = self.mainland_revision(mainland)
+            if self.match_mainland and authority_pair:
+                revision = authority_pair[1].built_revision()
+                if not this.HEX40.match(revision or ''):
+                    raise Refused('the gateway has no verified installed build to match')
+                blocked = [region['id'] for region, host in regions
+                           if not self.forward_build(host.built_revision(), revision)]
+                if blocked:
+                    raise Refused('cannot safely match the gateway: these regions have newer, diverged, or unknown builds: '
+                                  + ', '.join(blocked) + '. Use the latest group update instead.')
+            elif self.match_mainland:
+                revision = current_mainland
+                blocked = [region['id'] for region, host in regions
+                           if not self.forward_build(host.built_revision(), revision)]
+                if blocked:
+                    raise Refused('cannot safely match the mainland: these regions have newer, diverged, or unknown builds: '
+                                  + ', '.join(blocked) + '. Use the latest group update instead.')
+                if this.live_mainland_revision(mainland) != revision:
+                    raise Refused('the mainland changed builds before the match started; try again')
+                self.note(group['mainland'], result='already on the build (mainland left running)')
+            else:
+                unpinned = group.get('unpinned_revision') or group['revision']
+                self.save(phase='checking for updates')
+                this.fetch_remote(group, self.platform)
+                code, out = (self.platform or this.Platform()).run([group['git'], 'rev-parse', unpinned],
+                                                                   cwd=group['repository'], timeout=60)
+                revision = out.strip().splitlines()[-1] if code == 0 and out.strip() else ''
+                if not this.HEX40.match(revision):
+                    raise RuntimeError('could not resolve the group revision %s' % unpinned)
+            pin = {'revision': revision, 'started': int(self.clock())}
+            if self.match_mainland:
+                pin['mode'] = 'match-mainland'
+            write_json(self.dir / 'pin.json', pin)
+            self.save(revision=revision)
+            if authority_pair and not self.match_mainland:
+                self.update_gateway(authority_pair, revision)
+                if authority_pair[1].built_revision() != revision:
+                    why = self.state['regions'][authority_pair[0]['id']].get('result', 'not updated')
+                    waiting = 'not updated: waiting for the gateway build'
+                    for region, _host in regions + gateways:
+                        self.note(region['id'], result=waiting)
+                    return {'revision': revision, 'problems': {authority_pair[0]['id']: why, **{
+                        region['id']: waiting for region, _host in regions + gateways}}}
+            regions.remove(mainland_pair)
+            if self.match_mainland and authority_pair:
+                regions.append(mainland_pair)  # the mainland is one more follower of the gateway
+            elif not self.match_mainland:
+                if current_mainland == revision:
+                    self.note(group['mainland'], result='already on the build')
+                else:
+                    if not self.forward_build(current_mainland, revision):
+                        raise Refused('the group revision would downgrade or diverge from the running mainland')
+                    self.stage_or_fail([mainland_pair], revision, 'no region was updated')
+                    if group['mainland'] not in self.warn([mainland_pair]):
+                        self.hand_over([mainland_pair], revision)
+                    try:
+                        confirmed = this.live_mainland_revision(mainland) == revision
+                    except Refused:
+                        confirmed = False
+                    if not confirmed:
+                        why = self.state['regions'][group['mainland']].get('result', 'not updated')
+                        if why == 'handed over':
+                            why = 'handover not confirmed by the running mainland'
+                            self.note(group['mainland'], result=why)
+                        for region, _host in regions + gateways:
+                            self.note(region['id'], result='not updated: waiting for the mainland build')
+                        return {'revision': revision, 'problems': {group['mainland']: why, **{
+                            region['id']: 'not updated: waiting for the mainland build' for region, _host in regions + gateways}}}
         self.stage_or_fail(regions, revision, 'no other region was updated')
         behind = [(r, h) for r, h in regions if h.built_revision() != revision]
         live, offline = [], []
@@ -723,7 +881,9 @@ class Run:
             return None, False
         states = self.state['regions']
         finished = ('called off', 'not updated', 'handover failed', 'handed over, but', 'skipped:')
-        final = any(name not in states or str(states[name].get('result', '')).startswith(finished)
+        by_id = {r['id']: r for r in self.group.get('regions') or () if isinstance(r, dict)}
+        final = any(not self._is_remote(by_id.get(name))
+                    and (name not in states or str(states[name].get('result', '')).startswith(finished))
                     for name in blockers)
         return 'waiting for coastal land builds: ' + ', '.join(blockers), final
 

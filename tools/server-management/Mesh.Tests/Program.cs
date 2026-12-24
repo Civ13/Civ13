@@ -148,6 +148,57 @@ try {
 (await silentAccept).Dispose();
 silent.Stop();
 
+// DynamicMeshClient picks up ipc.json / ipc-token dynamically and follows restarts.
+var dynDir = Path.Combine(Path.GetTempPath(), "mesh-dyn-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(dynDir);
+try {
+    var dynamic = new DynamicMeshClient(dynDir, TimeSpan.FromSeconds(5));
+    var dynMissing = false;
+    try { await dynamic.Request("bsm.hello"); } catch (IOException) { dynMissing = true; }
+    Check(dynMissing, "DynamicMeshClient throws IOException when ipc.json is absent");
+
+    (TcpListener Listener, Task Task) StartOneReply(string expectedToken, string label) {
+        var l = new TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        var t = Task.Run(async () => {
+            using var conn = await l.AcceptTcpClientAsync();
+            var stream = conn.GetStream();
+            var buf = new MemoryStream();
+            var chunk = new byte[4096];
+            Rm01Frame? req = null;
+            while (req == null) {
+                var n = await stream.ReadAsync(chunk);
+                if (n == 0) break;
+                buf.Write(chunk, 0, n);
+                req = Rm01.TryDecode(buf.ToArray(), out _);
+            }
+            var ok = req?.Header["token"]?.GetValue<string>() == expectedToken;
+            await stream.WriteAsync(Rm01.Encode(new JsonObject { ["ok"] = ok, ["node"] = label }));
+        });
+        return (l, t);
+    }
+    void WriteIpc(int p, string tok) {
+        File.WriteAllText(Path.Combine(dynDir, MeshIpcInfo.TokenFile), tok);
+        File.WriteAllText(Path.Combine(dynDir, MeshIpcInfo.InfoFile), System.Text.Json.JsonSerializer.Serialize(new {
+            schema = MeshIpcInfo.Schema, host = "127.0.0.1", port = p, pid = Environment.ProcessId,
+            php_version = "8.6.1", started_unix = 1798000000, token_file = MeshIpcInfo.TokenFile,
+        }));
+    }
+    var tok1 = new string('1', 64);
+    var (l1, t1) = StartOneReply(tok1, "first");
+    WriteIpc(((IPEndPoint)l1.LocalEndpoint).Port, tok1);
+    var r1 = await dynamic.Request("bsm.hello");
+    await t1; l1.Stop();
+    Check(r1.Ok && r1.Text("node") == "first", "DynamicMeshClient hits first node");
+
+    var tok2 = new string('2', 64);
+    var (l2, t2) = StartOneReply(tok2, "second");
+    WriteIpc(((IPEndPoint)l2.LocalEndpoint).Port, tok2);
+    var r2 = await dynamic.Request("bsm.hello");
+    await t2; l2.Stop();
+    Check(r2.Ok && r2.Text("node") == "second", "DynamicMeshClient follows rotated port and token");
+} finally { Directory.Delete(dynDir, true); }
+
 Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
 
 // ---- MeshActionPolicy ----
@@ -280,6 +331,21 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     // Timeout surfaces as TimedOut=true.
     var timedOut = await runner.InvokeRemote("peer-timeout", "box2", "shard_group", "ocean", ["status", "--region", "ocean"], TimeSpan.FromSeconds(5));
     RCheck(timedOut.TimedOut && timedOut.Exit == -1, "timeout propagated");
+
+    // Caller limit bounds hanging bsm.invoke even when IMeshClient only honors CancellationToken.
+    var hangingRunner = new MeshHostRunner(fakeLocal, new HangingMeshClient(), map, MeshScopes.All);
+    var deadlineReply = await hangingRunner.InvokeRemote("peer-box2", "box2", "shard_group", "ocean", ["status", "--region", "ocean"], TimeSpan.FromMilliseconds(150), ct: CancellationToken.None);
+    RCheck(deadlineReply.TimedOut && deadlineReply.Exit == -1 && deadlineReply.Stderr.Contains("may have run"),
+        "InvokeRemote enforces caller limit on hanging request");
+    using (var callerCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50))) {
+        var cancelledPropagated = false;
+        try {
+            await hangingRunner.InvokeRemote("peer-box2", "box2", "shard_group", "ocean", ["status", "--region", "ocean"], TimeSpan.FromSeconds(30), ct: callerCts.Token);
+        } catch (OperationCanceledException) {
+            cancelledPropagated = true;
+        }
+        RCheck(cancelledPropagated, "InvokeRemote propagates caller cancellation");
+    }
 
     // Full ReconcileLoop tick across local + remote regions.
     var loopDir = Path.Combine(Path.GetTempPath(), "mesh-loop-" + Guid.NewGuid().ToString("N"));
@@ -414,6 +480,100 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     await brokerTask;
     brokerListener.Stop();
     WCheck(tcpOutcome.Kind == MeshWorkKind.Handled && receivedReply?["request_id"]?.GetValue<string>() == "tcp-1" && receivedReply["ok"]!.GetValue<bool>(), "TCP RM01 broker round-trip succeeded");
+
+    // GaiaConfig is used for gaia_host; missing GaiaConfig fails closed without calling runner.
+    var gaiaPaths = paths with { GaiaConfig = "/etc/gaia.json" };
+    var gaiaWorker = new MeshActionWorker(broker, workerRunner, gaiaPaths, MeshScopes.All, new HashSet<string> { "ocean" }, TimeSpan.FromMilliseconds(200));
+    var beforeGaia = executed.Count;
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-gaia-ok", ["script"] = "gaia_host",
+        ["args"] = new JsonArray("status"), ["scopes"] = new JsonArray("observe"),
+    });
+    WCheck((await gaiaWorker.StepOnce()).Kind == MeshWorkKind.Handled
+        && executed.Count == beforeGaia + 1
+        && executed[^1].Args.SequenceEqual(["--config", "/etc/gaia.json", "status"]),
+        "gaia_host uses GaiaConfig instead of GroupConfig");
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-gaia-missing", ["script"] = "gaia_host",
+        ["args"] = new JsonArray("status"), ["scopes"] = new JsonArray("observe"),
+    });
+    WCheck((await worker.StepOnce()).Kind == MeshWorkKind.Refused && executed.Count == beforeGaia + 1,
+        "gaia_host refused when GaiaConfig is absent");
+
+    // Confirmed clear-travel-hold appends trusted --apply; unconfirmed or wire-supplied --apply is refused.
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-hold-ok", ["script"] = "shard_group", ["region"] = "ocean",
+        ["args"] = new JsonArray("clear-travel-hold", "--region", "ocean"),
+        ["scopes"] = new JsonArray("control"), ["confirmed"] = true, ["receipt_id"] = "rcpt_12345678",
+    });
+    WCheck((await worker.StepOnce()).Kind == MeshWorkKind.Handled
+        && executed[^1].Args.SequenceEqual(["--config", "/etc/group.json", "clear-travel-hold", "--region", "ocean", "--apply"]),
+        "confirmed clear-travel-hold appends --apply");
+    var afterHold = executed.Count;
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-hold-wire-apply", ["script"] = "shard_group", ["region"] = "ocean",
+        ["args"] = new JsonArray("clear-travel-hold", "--region", "ocean", "--apply"),
+        ["scopes"] = new JsonArray("control"), ["confirmed"] = true, ["receipt_id"] = "rcpt_12345678",
+    });
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-hold-unconfirmed", ["script"] = "shard_group", ["region"] = "ocean",
+        ["args"] = new JsonArray("clear-travel-hold", "--region", "ocean"),
+        ["scopes"] = new JsonArray("control"),
+    });
+    WCheck((await worker.StepOnce()).Kind == MeshWorkKind.Refused
+        && (await worker.StepOnce()).Kind == MeshWorkKind.Refused
+        && executed.Count == afterHold, "wire --apply and unconfirmed clear-travel-hold refused");
+
+    // Null localRegions fails closed for region-scoped actions; empty set refuses region-scoped while allowing region-less status.
+    var nullOwnerWorker = new MeshActionWorker(broker, workerRunner, paths, MeshScopes.All, localRegions: null, TimeSpan.FromMilliseconds(200));
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-null-xfer", ["script"] = "transfer_agent", ["region"] = "ocean",
+        ["args"] = new JsonArray("stuck"), ["scopes"] = new JsonArray("observe"),
+    });
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-null-group", ["script"] = "shard_group", ["region"] = "ocean",
+        ["args"] = new JsonArray("status", "--region", "ocean"), ["scopes"] = new JsonArray("observe"),
+    });
+    WCheck((await nullOwnerWorker.StepOnce()).Kind == MeshWorkKind.Refused
+        && (await nullOwnerWorker.StepOnce()).Kind == MeshWorkKind.Refused
+        && executed.Count == afterHold, "null localRegions fails closed for region-scoped actions");
+
+    var emptyOwnerWorker = new MeshActionWorker(broker, workerRunner, paths, MeshScopes.All, new HashSet<string>(), TimeSpan.FromMilliseconds(200));
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-empty-region", ["script"] = "shard_group", ["region"] = "ocean",
+        ["args"] = new JsonArray("status", "--region", "ocean"), ["scopes"] = new JsonArray("observe"),
+    });
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-empty-groupless", ["script"] = "shard_group",
+        ["args"] = new JsonArray("status"), ["scopes"] = new JsonArray("observe"),
+    });
+    WCheck((await emptyOwnerWorker.StepOnce()).Kind == MeshWorkKind.Refused
+        && (await emptyOwnerWorker.StepOnce()).Kind == MeshWorkKind.Handled
+        && executed.Count == afterHold + 1, "empty localRegions refuses region-scoped but allows region-less status");
+
+    // bsm.reply Ok=false reports MeshWorkKind.Error for both executed (no retry) and refused actions.
+    var replyRejectBroker = new FakeMeshClient((op, _) => {
+        if (op == "bsm.next") return new MeshReply(true, null, new JsonObject { ["ok"] = true, ["request"] = queue.Dequeue() }, []);
+        return new MeshReply(false, "reply dropped", new JsonObject { ["ok"] = false, ["error"] = "reply dropped" }, []);
+    });
+    var rejectWorker = new MeshActionWorker(replyRejectBroker, workerRunner, paths, MeshScopes.All, new HashSet<string> { "ocean" }, TimeSpan.FromMilliseconds(200));
+    var beforeReject = executed.Count;
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-reply-fail-ok", ["script"] = "shard_group", ["region"] = "ocean",
+        ["args"] = new JsonArray("status", "--region", "ocean"), ["scopes"] = new JsonArray("observe"),
+    });
+    var failHandled = await rejectWorker.StepOnce();
+    WCheck(failHandled is { Kind: MeshWorkKind.Error, Exit: 0 } && (failHandled.Detail?.Contains("reply dropped") ?? false) && executed.Count == beforeReject + 1,
+        "rejected bsm.reply after execution reports Error preserving Exit=0 without re-running");
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-reply-fail-ref", ["script"] = "shard_group", ["region"] = "ocean",
+        ["args"] = new JsonArray("kill", "--region", "ocean"), ["scopes"] = new JsonArray("observe", "lifecycle", "control"),
+        ["confirmed"] = true, ["receipt_id"] = "rcpt_12345678",
+    });
+    var failRefused = await rejectWorker.StepOnce();
+    WCheck(failRefused.Kind == MeshWorkKind.Error && (failRefused.Detail?.Contains("reply dropped") ?? false) && executed.Count == beforeReject + 1,
+        "rejected bsm.reply after refusal reports Error");
+
     Console.WriteLine($"Mesh action worker tests passed ({workerAssertions} assertions).");
 }
 
@@ -530,6 +690,23 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
             File.WriteAllBytes(badZipPath, badZip);
             IThrows<InvalidDataException>(() => MeshPhpInstaller.ExtractVerifiedZip(badZipPath, extractDir), why);
         }
+
+        // Concurrent Ensure callers serialize the commit and keep a single clean installation.
+        var raceDir = Path.Combine(phpState, "race");
+        var raceCount = 0;
+        var raceReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task BarrierDownload(string _, string dest, CancellationToken __) {
+            if (Interlocked.Increment(ref raceCount) == 4) raceReady.TrySetResult();
+            await raceReady.Task;
+            await File.WriteAllBytesAsync(dest, goodZip);
+        }
+        var raceResults = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => MeshPhpInstaller.Ensure(pin, raceDir, BarrierDownload))));
+        ICheck(raceResults.Distinct().Count() == 1 && MeshPhpInstaller.InstalledExecutable(raceDir, pin) == raceResults[0],
+            "concurrent Ensure callers converge on one valid installation");
+        var raceLeftovers = Directory.EnumerateFileSystemEntries(Path.Combine(raceDir, MeshPhpInstaller.InstallFolder))
+            .Select(Path.GetFileName).ToList();
+        ICheck(!raceLeftovers.Any(name => name != null && (name.StartsWith(".staging-", StringComparison.Ordinal) || name.StartsWith(".stale-", StringComparison.Ordinal))),
+            "concurrent Ensure leaves no staging or stale folders: " + string.Join(",", raceLeftovers));
     } finally { Directory.Delete(phpState, true); }
     Console.WriteLine($"Mesh PHP installer tests passed ({pinAssertions} assertions).");
 }
@@ -644,7 +821,41 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     CCheck(peers.Ok && peers.Value!.Count == 1 && peers.Value[0] is { PeerId: "peer-box2", Connected: true }, "peers parsed");
     var offer = await ctrl.PairBegin([MeshScopes.Observe], 300);
     CCheck(offer.Ok && offer.Value!.Token == "tok-abc123" && lastOp == "bsm.pair.begin", "pair-begin parsed");
-    CCheck((await ctrl.PairAccept("tok-abc123", "10.0.0.2:7777", [MeshScopes.Observe])).Ok && lastOp == "bsm.pair.accept", "pair-accept ok");
+    CCheck((await ctrl.PairAccept("tok-abc123", "10.0.0.2:7777", [MeshScopes.Observe])).Ok
+        && lastOp == "bsm.pair.accept"
+        && lastFields?["pairing_token"]?.GetValue<string>() == "tok-abc123"
+        && !lastFields.ContainsKey("token"), "pair-accept sends pairing_token separately from IPC token");
+    // Real loopback TCP RM01 test verifies both distinct tokens survive MeshClient.Request's merge.
+    var pairListener = new TcpListener(IPAddress.Loopback, 0);
+    pairListener.Start();
+    var pairPort = ((IPEndPoint)pairListener.LocalEndpoint).Port;
+    var pairIpcToken = new string('d', 64);
+    const string pairOpToken = "pair-secret-token-xyz";
+    JsonObject? pairHeader = null;
+    var pairServer = Task.Run(async () => {
+        using var conn = await pairListener.AcceptTcpClientAsync();
+        var stream = conn.GetStream();
+        var buf = new MemoryStream();
+        var chunk = new byte[4096];
+        Rm01Frame? req = null;
+        while (req == null) {
+            var n = await stream.ReadAsync(chunk);
+            if (n == 0) break;
+            buf.Write(chunk, 0, n);
+            req = Rm01.TryDecode(buf.ToArray(), out _);
+        }
+        pairHeader = req?.Header;
+        await stream.WriteAsync(Rm01.Encode(new JsonObject { ["ok"] = true }));
+    });
+    var tcpPairClient = new MeshControlClient(new MeshClient(pairPort, pairIpcToken, TimeSpan.FromSeconds(5)));
+    var tcpPairRes = await tcpPairClient.PairAccept(pairOpToken, "10.0.0.2:7777", [MeshScopes.Observe]);
+    await pairServer;
+    pairListener.Stop();
+    CCheck(tcpPairRes.Ok
+        && pairHeader?["op"]?.GetValue<string>() == "bsm.pair.accept"
+        && pairHeader["token"]?.GetValue<string>() == pairIpcToken
+        && pairHeader["pairing_token"]?.GetValue<string>() == pairOpToken,
+        "TCP RM01 PairAccept preserves both distinct IPC token and pairing_token");
     CCheck((await ctrl.Revoke("peer-box2")).Ok && lastOp == "bsm.revoke", "revoke ok");
     CCheck((await ctrl.EmergencyStop("maintenance")).Ok && lastFields?["reason"]?.GetValue<string>() == "maintenance", "estop ok");
     var synced = await ctrl.SyncTunnels([new MeshTunnelSpec("game", "ocean", "box2", "peer-box2", 1720, 1720)]);
@@ -705,6 +916,13 @@ sealed class FakeHostRunner(Func<string, IReadOnlyList<string>, TimeSpan, Civ13.
 sealed class FakeMeshClient(Func<string, JsonObject?, MeshReply> handler) : IMeshClient {
     public Task<MeshReply> Request(string op, JsonObject? fields = null, byte[]? payload = null, CancellationToken ct = default) =>
         Task.FromResult(handler(op, fields));
+}
+
+sealed class HangingMeshClient : IMeshClient {
+    public async Task<MeshReply> Request(string op, JsonObject? fields = null, byte[]? payload = null, CancellationToken ct = default) {
+        await Task.Delay(Timeout.Infinite, ct);
+        return new MeshReply(false, "unreachable", new JsonObject(), []);
+    }
 }
 
 sealed class FixedTestClock(DateTimeOffset now) : Civ13.ServerManagement.Manager.IClock {

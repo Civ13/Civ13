@@ -7719,14 +7719,37 @@ class MultiHostTests(unittest.TestCase):
             self.assertIn(expected, called)
         self.assertNotIn('agent:ocean', called)
 
-        # Secondary box2 runs only its own agent, zero default singletons.
+        # Secondary box2 owns ocean, so it runs its own help, translator, maintenance, and agent,
+        # while skipping singleton relay, discord_app, coordinator, and remote agent:mainland.
         called.clear()
         with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}), contextlib.ExitStack() as stack:
             for p in patches:
                 stack.enter_context(p)
             shard_group.supervise(group)
-        self.assertIn('agent:ocean', called)
-        for skipped in ('agent:mainland', 'relay', 'help', 'translator', 'discord_app', 'maintenance', 'coordinator'):
+        for expected in ('agent:ocean', 'help', 'translator', 'maintenance'):
+            self.assertIn(expected, called)
+        for skipped in ('agent:mainland', 'relay', 'discord_app', 'coordinator'):
+            self.assertNotIn(skipped, called)
+
+        # Region-less host box3 skips help, translator, maintenance, singletons, and agents.
+        empty_group = shard_group.check_group(self.multi_group(
+            host_id='box3',
+            hosts={
+                'box1': {'primary': True, 'public_host': 'box1.example', 'doorman_port': 1800},
+                'box2': {'peer_id': 'peer-box2', 'public_host': 'box2.example', 'doorman_port': 1801},
+                'box3': {'doorman_port': 1802},
+            },
+            relay_port=1900,
+            player_help={'config': str(self.base / 'help.json')},
+            chat_translator={'port': 1910},
+            discord_activity={'config': str(self.base / 'act.json')},
+        ), cfg)
+        called.clear()
+        with contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            shard_group.supervise(empty_group)
+        for skipped in ('agent:mainland', 'agent:ocean', 'relay', 'help', 'translator', 'discord_app', 'maintenance', 'coordinator'):
             self.assertNotIn(skipped, called)
 
         # Explicit roles override moves coordinator and relay onto box2 only.
@@ -7748,7 +7771,66 @@ class MultiHostTests(unittest.TestCase):
             shard_group.supervise(roled)
         self.assertIn('coordinator', called)
         self.assertIn('relay', called)
-        self.assertNotIn('maintenance', called)
+        self.assertIn('maintenance', called)
+
+    def test_standby_ports_and_singleton_roles_and_local_doorman_port(self):
+        cfg = self.base / 'multi-ports.json'
+        # Remote doorman port 1734 equals local game port 1724 + 10 with transfers disabled:
+        # auto-allocated standby port must skip 1734.
+        raw = self.raw_group(
+            host_id='box1',
+            hosts={'box1': {'primary': True, 'doorman_port': 1800}, 'box2': {'doorman_port': 1734}},
+            regions=[
+                {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724,
+                 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+                {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2',
+                 'map': 'maps/nomads/nomads_earth_asia.dmm'},
+            ],
+        )
+        group = shard_group.check_group(raw, cfg)
+        self.assertNotEqual(1734, group['regions'][0]['standby_port'])
+        # Explicit standby_port colliding with any host-map doorman_port is rejected.
+        bad_standby = json.loads(json.dumps(raw))
+        bad_standby['regions'][0]['standby_port'] = 1734
+        with self.assertRaisesRegex(ValueError, 'standby_port'):
+            shard_group.check_group(bad_standby, cfg)
+
+        # Duplicate assignments of every singleton role are rejected.
+        for role in sorted(shard_group.SINGLETON_ROLES):
+            with self.subTest(role=role):
+                dup = self.multi_group(roles={'box1': [role], 'box2': [role]})
+                with self.assertRaisesRegex(ValueError, 'singleton role'):
+                    shard_group.check_group(dup, cfg)
+
+        # Host-map doorman_port propagates consistently without top-level doorman_port.
+        no_top = shard_group.check_group(self.multi_group(host_id='box1'), cfg)
+        self.assertEqual(1800, shard_group.local_doorman_port(no_top))
+        self.assertEqual(1800, shard_group.group_ports.doorman_port(shard_group, no_top))
+        self.assertEqual(1800, shard_group.region_config(no_top, no_top['regions'][0])['doorman_port'])
+        region_path = self.root / 'mainland'
+        region_path.mkdir(parents=True, exist_ok=True)
+        shard_group.write_region_files(no_top, no_top['regions'][0], region_path)
+        sreg = json.loads((region_path / 'config' / 'shard_region.json').read_text(encoding='utf-8'))
+        self.assertEqual('127.0.0.1:1800', sreg['doorman'])
+        with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}):
+            self.assertEqual(1801, shard_group.local_doorman_port(no_top))
+            self.assertEqual(1801, shard_group.region_config(no_top, no_top['regions'][1])['doorman_port'])
+        single = shard_group.check_group(self.raw_group(), cfg)
+        self.assertEqual(1713, shard_group.local_doorman_port(single))
+        relay_group = shard_group.check_group(self.multi_group(host_id='box1', relay_port=1900), cfg)
+        relay_calls = []
+        with mock.patch.object(shard_group, 'relay_pid', return_value=None):
+            self.assertTrue(shard_group.ensure_relay(relay_group, start=lambda argv, _c, _l: relay_calls.append(argv) or 456))
+        idx = relay_calls[0].index('--doorman-port')
+        self.assertEqual('1800', relay_calls[0][idx + 1])
+
+        # check_groups_together uses local_doorman_port too.
+        other = shard_group.check_group(self.raw_group(
+            group='other', root=str(self.base / 'other-root'), doorman_port=1800,
+            regions=[{'id': 'arena', 'name': 'Arena', 'kind': 'SURFACE', 'port': 1750,
+                      'map': 'maps/nomads/nomads_earth_europe.dmm'}],
+        ), cfg)
+        shard_group.check_groups_together([no_top, other])
 
     def test_tunnel_ports_and_listening_ignore_tunnel_listeners(self):
         single = shard_group.check_group(self.raw_group(), self.base / 'single.json')
@@ -7807,6 +7889,13 @@ class MultiHostTests(unittest.TestCase):
         self.assertEqual(expected_local, shard_group.transfer_token_path(group, group['regions'][0]))
         self.assertEqual(expected_remote, shard_group.transfer_token_path(group, group['regions'][1]))
 
+        # Calling ensure_coordinator directly on a secondary host never launches a duplicate coordinator.
+        secondary_started = []
+        with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}), \
+                mock.patch.object(shard_group, 'coordinator_pid', return_value=None):
+            self.assertFalse(shard_group.ensure_coordinator(group, start=lambda argv, _cwd, _log: secondary_started.append(argv) or 999))
+        self.assertEqual([], secondary_started)
+
         started = []
         with mock.patch.object(shard_group, 'coordinator_pid', return_value=None):
             self.assertTrue(shard_group.ensure_coordinator(group, start=lambda argv, _cwd, _log: started.append(argv) or 123))
@@ -7858,7 +7947,7 @@ class MultiHostTests(unittest.TestCase):
         with mock.patch.object(shard_group, 'hosts', return_value=[(group['regions'][0], fake_host)]):
             rec = shard_group.local_build_record(group, 'mainland')
         self.assertEqual({
-            'schema': 1, 'ok': True, 'region': 'mainland',
+            'schema': 1, 'ok': True, 'group': 'earth', 'region': 'mainland',
             'built': rev, 'built_again': rev, 'lock_held': False, 'frozen': False, 'listening': True,
             'world': {'revision': rev, 'ready': True, 'restart_hold': False, 'standby': False, 'session': 'b' * 32},
         }, rec)
@@ -7866,18 +7955,25 @@ class MultiHostTests(unittest.TestCase):
             shard_group.local_build_record(group, 'ocean')
 
         ocean = group['regions'][1]
-        valid = json.dumps({'schema': 1, 'ok': True, 'region': 'ocean',
+        asked_queries = []
+        valid = json.dumps({'schema': 1, 'ok': True, 'group': 'earth', 'region': 'ocean',
                             'built': rev, 'built_again': rev, 'lock_held': False,
                             'frozen': False, 'listening': True, 'world': None})
-        self.assertEqual(rev, shard_group.remote_build_record(group, ocean, ask=lambda _p, _q, timeout=2: valid)['built'])
+        self.assertEqual(rev, shard_group.remote_build_record(
+            group, ocean, ask=lambda _p, q, timeout=2: (asked_queries.append(q) or valid))['built'])
+        self.assertEqual(['build_record=1&group=earth&region=ocean'], asked_queries)
         for bad in (
             'not json',
-            json.dumps({'ok': False, 'region': 'ocean'}),
-            json.dumps({'ok': True, 'region': 'mainland', 'built': rev, 'built_again': rev,
-                        'lock_held': False, 'frozen': False, 'listening': True, 'world': None}),
-            json.dumps({'ok': True, 'region': 'ocean', 'built': 'short', 'built_again': rev,
+            json.dumps({'ok': False, 'group': 'earth', 'region': 'ocean'}),
+            json.dumps({'ok': True, 'group': 'other', 'region': 'ocean', 'built': rev, 'built_again': rev,
                         'lock_held': False, 'frozen': False, 'listening': True, 'world': None}),
             json.dumps({'ok': True, 'region': 'ocean', 'built': rev, 'built_again': rev,
+                        'lock_held': False, 'frozen': False, 'listening': True, 'world': None}),
+            json.dumps({'ok': True, 'group': 'earth', 'region': 'mainland', 'built': rev, 'built_again': rev,
+                        'lock_held': False, 'frozen': False, 'listening': True, 'world': None}),
+            json.dumps({'ok': True, 'group': 'earth', 'region': 'ocean', 'built': 'short', 'built_again': rev,
+                        'lock_held': False, 'frozen': False, 'listening': True, 'world': None}),
+            json.dumps({'ok': True, 'group': 'earth', 'region': 'ocean', 'built': rev, 'built_again': rev,
                         'lock_held': 'no', 'frozen': False, 'listening': True, 'world': None}),
         ):
             with self.subTest(bad=bad):
@@ -7926,7 +8022,7 @@ class MultiHostTests(unittest.TestCase):
         local_host.built_revision.return_value = old_rev
 
         def rec(region_id, rev, lock_held=False, frozen=False, listening=True, world=None):
-            return json.dumps({'schema': 1, 'ok': True, 'region': region_id,
+            return json.dumps({'schema': 1, 'ok': True, 'group': 'earth', 'region': region_id,
                                'built': rev, 'built_again': rev,
                                'lock_held': lock_held, 'frozen': frozen,
                                'listening': listening, 'world': world})

@@ -905,6 +905,9 @@ static class LocalHostingTests {
         Require(remoteCard is { Run: RegionRun.Remote, RunText: "Remote", Host: "box2", Problem: null, Notes: "on host box2, port 1720" }
             && string.Join("; ", HostBoard.Summary([remoteCard]).Select(c => c.Kind + "=" + c.Text)) == "remote=1 remote",
             "remote region card: " + remoteCard.Describe());
+        var underscoreCard = Problem("{\"state\": \"remote\", \"host\": \"box_2\", \"port\": 1720}");
+        Require(underscoreCard is { Run: RegionRun.Remote, RunText: "Remote", Host: "box_2", Problem: null, Notes: "on host box_2, port 1720" },
+            "remote region card preserves underscore in host id: " + underscoreCard.Describe());
         Require(HostBoard.BusyRegions("{\"ok\":true,\"regions\":{\"a\":{\"state\":\"remote\",\"host\":\"box2\"}}}", new HashSet<string> { "a" }).Count == 0,
             "remote region counts as known in BusyRegions so stale locks clear");
         Require(HostBoard.Server("civ13.dmb", "{\"state\": \"awake\", \"listening\": true, \"operation\": {\"action\": \"handover\", \"phase\": \"failed\", \"error\": \"boom\"}, \"ok\": true}", 0)

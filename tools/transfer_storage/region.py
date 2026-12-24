@@ -381,7 +381,10 @@ def peer_transfer_state_http(peer_url, token, source, peer, tid, seq, timeout=5)
     import urllib.request
     if not isinstance(peer_url, str) or not isinstance(token, str) or len(token) < 32:
         return 'unknown'
-    parsed = urllib.parse.urlsplit(peer_url.rstrip('/'))
+    try:
+        parsed = urllib.parse.urlsplit(peer_url.rstrip('/'))
+    except ValueError:
+        return 'unknown'
     if (parsed.scheme != 'http' or parsed.hostname != '127.0.0.1'
             or parsed.username or parsed.password or parsed.path not in ('', '/')
             or parsed.query or parsed.fragment):

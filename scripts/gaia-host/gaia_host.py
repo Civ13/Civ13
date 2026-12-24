@@ -3127,18 +3127,17 @@ def main(argv=None):
             print(json.dumps({'ok': False, 'error': 'group config: %s' % error}))
             return 2
         hosts += region_hosts
-    host = hosts[0]
     if args.worker:
-        host.work(*args.worker)
+        hosts[0].work(*args.worker)
         return 0
     if not args.action:
         parser.error('an action is required')
-    if args.action == 'watch':
-        host.watch()
-        return 0
     if args.action == 'serve':
         from doorman import Doorman
-        keep_host_log(watches[0].group['root'] if watches else host.state_dir)
+        if not hosts and not watches:
+            print(json.dumps({'ok': False, 'error': 'serve needs at least one host or group'}))
+            return 2
+        keep_host_log(watches[0].group['root'] if watches else hosts[0].state_dir)
         for watch in watches:
             for entry in watch.left_out:
                 print(json.dumps(dict(entry, time=int(time.time()))), flush=True)
@@ -3147,11 +3146,16 @@ def main(argv=None):
         for each in hosts:
             each.via = 'service'
         start_pager_first(hosts)
+        platform = hosts[0].platform if hosts else Platform()
         try:
-            Doorman(hosts, host.platform, supervisors=supervisors, groups=watches).run()
+            Doorman(hosts, platform, supervisors=supervisors, groups=watches).run()
         except (OSError, ValueError) as error:
             print(json.dumps({'ok': False, 'error': 'doorman: %s' % error}))
             return 2
+        return 0
+    host = hosts[0]
+    if args.action == 'watch':
+        host.watch()
         return 0
     try:
         if args.action == 'start' and not host.platform.listening(host.config['port']):

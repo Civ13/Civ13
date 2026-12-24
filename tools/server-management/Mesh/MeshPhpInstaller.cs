@@ -178,6 +178,8 @@ public static class MeshPhpInstaller {
             var receiptPath = Path.Combine(staging, ReceiptFile);
             File.WriteAllText(receiptPath, JsonSerializer.Serialize(new { schema = 1, version = pin.Version, sha256 = pin.Sha256 }));
 
+            var lockPath = Path.Combine(phpRoot, $".install-{pin.Version}.lock");
+            await using var installLock = await AcquireInstallLockAsync(lockPath, ct);
             var target = InstallDir(stateDir, pin);
             if (InstalledExecutable(stateDir, pin) is { } raced) return raced;
             if (Directory.Exists(target)) {
@@ -196,6 +198,17 @@ public static class MeshPhpInstaller {
             if (Directory.Exists(staging)) {
                 try { Directory.Delete(staging, true); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
+    }
+
+    private static async Task<FileStream> AcquireInstallLockAsync(string lockPath, CancellationToken ct) {
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(60);
+        while (true) {
+            try {
+                return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            } catch (IOException) when (DateTimeOffset.UtcNow < deadline) {
+                await Task.Delay(50, ct);
             }
         }
     }

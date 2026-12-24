@@ -314,6 +314,81 @@ static class ManagerWiringTests {
             .SequenceEqual(["abort-stale", "--store", Path.Combine(multiRoot, "ocean", "data", "shard-host", "transfers.sqlite"),
                 "--transfer", "tx2", "--min-age", "900", "--peer-store", Path.Combine(multiRoot, "mainland", "data", "shard-host", "transfers.sqlite")]),
             "multi-host HostPaths.Argv falls back to --peer-store for local peer");
+        Require(multiPaths.GaiaConfig == control.Config
+            && multiPaths.Argv(Scripts.Gaia, "", ["status"])!.SequenceEqual(["--config", control.Config, "status"])
+            && multiPaths.Argv(Scripts.Group, "mainland", ["status", "--region", "mainland"])!.SequenceEqual(["--config", multiPortCfg, "status", "--region", "mainland"]),
+            "ManagerPaths.From separates GaiaConfig from GroupConfig");
+
+        // DynamicMeshClient lets ManagerSession start before ipc.json exists and route once the node starts.
+        var dynState = Path.Combine(dir, "dyn-mesh-state");
+        Directory.CreateDirectory(dynState);
+        var dynClient = new Civ13.ServerManagement.Mesh.DynamicMeshClient(dynState, TimeSpan.FromSeconds(5));
+        var dynLocalCalls = new List<string>();
+        var dynControl = control with { Group = control.Group! with { Config = multiCfg } };
+        using (var dynSession = ManagerSession.Open(dynControl, clock,
+                step => {
+                    dynLocalCalls.Add(string.Join(" ", step.ArgumentList));
+                    if (step.ArgumentList.Contains("diagnose"))
+                        return (0, "{\"schema\":1,\"ok\":true,\"findings\":[" +
+                            "{\"id\":\"L7\",\"region\":\"ocean\",\"class\":\"safe\",\"detail\":\"remote\",\"evidence\":{},\"heal\":\"L7\",\"step\":null}]}", "");
+                    return (0, "{\"ok\":true,\"healed\":true,\"finding\":\"L7\"}", "");
+                }, dynClient)) {
+            await dynSession!.Tick(CancellationToken.None);
+            Require(!dynLocalCalls.Any(l => l.Contains("ocean")), "missing ipc.json fails closed without running remote region locally");
+        }
+
+        using (var dynListener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0)) {
+            dynListener.Start();
+            var dynPort = ((System.Net.IPEndPoint)dynListener.LocalEndpoint).Port;
+            var dynToken = new string('7', 64);
+            var dynSeen = new List<string>();
+            var dynServer = Task.Run(async () => {
+                using var conn = await dynListener.AcceptTcpClientAsync();
+                var stream = conn.GetStream();
+                var buf = new MemoryStream();
+                var chunk = new byte[4096];
+                Civ13.ServerManagement.Mesh.Rm01Frame? req = null;
+                while (req == null) {
+                    var n = await stream.ReadAsync(chunk);
+                    if (n == 0) break;
+                    buf.Write(chunk, 0, n);
+                    req = Civ13.ServerManagement.Mesh.Rm01.TryDecode(buf.ToArray(), out _);
+                }
+                if (req != null) {
+                    dynSeen.Add(req.Header["op"]!.GetValue<string>() + ":" + req.Header["region"]?.GetValue<string>());
+                    await stream.WriteAsync(Civ13.ServerManagement.Mesh.Rm01.Encode(new System.Text.Json.Nodes.JsonObject {
+                        ["ok"] = true, ["exit"] = 0, ["control_line"] = "{\"ok\":true,\"healed\":true,\"finding\":\"L7\"}",
+                    }));
+                }
+            });
+            File.WriteAllText(Path.Combine(dynState, Civ13.ServerManagement.Mesh.MeshIpcInfo.TokenFile), dynToken);
+            File.WriteAllText(Path.Combine(dynState, Civ13.ServerManagement.Mesh.MeshIpcInfo.InfoFile), JsonSerializer.Serialize(new {
+                schema = Civ13.ServerManagement.Mesh.MeshIpcInfo.Schema, host = "127.0.0.1", port = dynPort,
+                pid = Environment.ProcessId, php_version = "8.6.1", started_unix = 1798000000,
+                token_file = Civ13.ServerManagement.Mesh.MeshIpcInfo.TokenFile,
+            }));
+            using var dynSession2 = ManagerSession.Open(dynControl, new FixedClock(clock.Now + TimeSpan.FromMinutes(10)),
+                step => {
+                    dynLocalCalls.Add(string.Join(" ", step.ArgumentList));
+                    if (step.ArgumentList.Contains("diagnose"))
+                        return (0, "{\"schema\":1,\"ok\":true,\"findings\":[" +
+                            "{\"id\":\"L7\",\"region\":\"ocean\",\"class\":\"safe\",\"detail\":\"remote\",\"evidence\":{},\"heal\":\"L7\",\"step\":null}]}", "");
+                    return (0, "{\"ok\":true,\"healed\":true,\"finding\":\"L7\"}", "");
+                }, dynClient);
+            await dynSession2!.Tick(CancellationToken.None);
+            await dynServer;
+            Require(dynSeen.SequenceEqual(["bsm.invoke:ocean"]), "DynamicMeshClient routes remote heal once ipc.json appears: " + string.Join(",", dynSeen));
+        }
+
+        // Single-host ManagerSession with DynamicMeshClient pointing at nonexistent folder never touches it.
+        var missingDynState = Path.Combine(dir, "never-exists-mesh");
+        var missingDyn = new Civ13.ServerManagement.Mesh.DynamicMeshClient(missingDynState, TimeSpan.FromSeconds(5));
+        using (var singleDyn = ManagerSession.Open(control with { Group = control.Group! with { Config = singleCfg } }, clock,
+                _ => (0, "{\"schema\":1,\"ok\":true,\"findings\":[{\"id\":\"L7\",\"region\":\"mainland\",\"class\":\"safe\",\"detail\":\"local\",\"evidence\":{},\"heal\":\"L7\",\"step\":null}]}", ""),
+                missingDyn)) {
+            await singleDyn!.Tick(CancellationToken.None);
+        }
+        Require(!Directory.Exists(missingDynState), "single-host ManagerSession with DynamicMeshClient leaves runner unwrapped");
     }
 
     private sealed class TestMeshClient(Func<string, System.Text.Json.Nodes.JsonObject?, Civ13.ServerManagement.Mesh.MeshReply> handler)

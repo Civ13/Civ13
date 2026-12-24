@@ -104,7 +104,7 @@ def region_of(group, region_id):
 
 
 def doorman_port(sg, group):
-    return group.get('doorman_port', sg.gaia_host.FREEZE_DEFAULTS['doorman_port'])
+    return sg.local_doorman_port(group)
 
 
 def machine_of(sg, group, platform=None):
