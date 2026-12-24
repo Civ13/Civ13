@@ -110,7 +110,7 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'translator-status', 'translator-start', 'translator-stop', 'transfer-agents-status', 'transfer-agent-start', 'transfer-agent-stop', 'transfer-agent-restart',
                  'discord-app-status', 'discord-app-start', 'discord-app-stop', 'maintenance', 'maintenance-status', 'match-mainland',
                  'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'add-station', 'add-outbreak', 'games', 'game-on', 'game-off', 'clear-travel-hold', 'diagnose', 'heal',
-                 'switch-game')
+                 'switch-game', 'build-record')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
@@ -1527,7 +1527,105 @@ def recorded_mainland_revision(host):
     return first if host.built_revision() == first else None
 
 
-def travel_build_refusal(config_path, source, destination, platform=None):
+_BUILD_WORLD_KEYS = ('revision', 'ready', 'restart_hold', 'standby', 'session')
+
+
+def _project_build_world(world_raw):
+    return ({key: world_raw.get(key) for key in _BUILD_WORLD_KEYS}
+            if isinstance(world_raw, dict) else None)
+
+
+def local_build_record(group, region_id, platform=None):
+    """Build verification record for a local region (same shape as doorman build_record=1)."""
+    (_region, host), = hosts(group, region_id, platform)
+    lock_before = host.lock.exists()
+    frozen = bool(host.frozen())
+    listening = bool(host.platform.listening(host.config['port']))
+    built = host.built_revision()
+    world_raw = None if frozen else host.world()
+    built_again = host.built_revision()
+    lock_after = host.lock.exists()
+    return {
+        'schema': 1, 'ok': True, 'region': region_id,
+        'built': built, 'built_again': built_again,
+        'lock_held': bool(lock_before or lock_after),
+        'frozen': frozen, 'listening': listening,
+        'world': _project_build_world(world_raw),
+    }
+
+
+def remote_build_record(group, region, platform=None, ask=None):
+    """Query a remote host's doorman over loopback tunnel for its build record; None on any fault."""
+    owner = region_owner(group, region)
+    entry = (group.get('hosts') or {}).get(owner) if owner else None
+    dport = entry.get('doorman_port') if isinstance(entry, dict) else None
+    if type(dport) is not int or not (1024 <= dport <= 65535):
+        return None
+    if ask is None and platform is not None:
+        # Bypass RegionPlatform.listening so declared tunnel ports (remote doorman_port) are still probed.
+        is_up = Platform.listening(platform, dport) if isinstance(platform, RegionPlatform) else platform.listening(dport)
+        if not is_up:
+            return None
+    try:
+        if ask is None:
+            import doorman
+            raw = doorman.topic(dport, 'build_record=1&region=%s' % region['id'], timeout=2)
+        else:
+            raw = ask(dport, 'build_record=1&region=%s' % region['id'], timeout=2)
+        payload = json.loads(raw) if isinstance(raw, str) else raw
+    except (OSError, RuntimeError, ValueError, TypeError):
+        return None
+    if (not isinstance(payload, dict) or payload.get('ok') is not True
+            or payload.get('region') != region['id']):
+        return None
+    built, built_again = payload.get('built'), payload.get('built_again')
+    if built is not None and (not isinstance(built, str) or not HEX40.fullmatch(built)):
+        return None
+    if built_again is not None and (not isinstance(built_again, str) or not HEX40.fullmatch(built_again)):
+        return None
+    if (type(payload.get('lock_held')) is not bool
+            or type(payload.get('frozen')) is not bool
+            or type(payload.get('listening')) is not bool):
+        return None
+    world_raw = payload.get('world')
+    if world_raw is not None and not isinstance(world_raw, dict):
+        return None
+    return {
+        'schema': 1, 'ok': True, 'region': region['id'],
+        'built': built, 'built_again': built_again,
+        'lock_held': payload['lock_held'], 'frozen': payload['frozen'], 'listening': payload['listening'],
+        'world': _project_build_world(world_raw),
+    }
+
+
+def _live_revision_from_record(rec):
+    if not rec or rec['lock_held'] or rec['frozen']:
+        raise MainlandUpdateDeferred('the mainland is not awake and idle; wait for its active build to settle')
+    revision = rec['built']
+    if not HEX40.fullmatch(revision or ''):
+        raise MainlandUpdateDeferred('the mainland has no verified active build')
+    world = rec['world']
+    if (not world or world.get('revision') != revision or not world.get('ready') or world.get('restart_hold')
+            or world.get('standby') or not isinstance(world.get('session'), str)
+            or not gaia_host.HEX32.fullmatch(world['session'])
+            or not rec['listening'] or rec['built_again'] != revision):
+        raise MainlandUpdateDeferred('the mainland did not confirm its active build; try again when it is ready')
+    return revision
+
+
+def _recorded_revision_from_record(rec):
+    if not rec:
+        return None
+    first = rec['built']
+    if not HEX40.fullmatch(first or ''):
+        return None
+    world = None if rec['frozen'] else rec['world']
+    if world and world.get('revision') not in (None, '', first):
+        return None
+    return first if rec['built_again'] == first else None
+
+
+def travel_build_refusal(config_path, source, destination, platform=None, ask=None):
     """An authoritative source-agent check before creating any travel escrow."""
     pending = "The regions' builds cannot be verified right now. Try again later."
     try:
@@ -1536,29 +1634,40 @@ def travel_build_refusal(config_path, source, destination, platform=None):
         origin, target = by_id[source], by_id[destination]
         if origin['kind'] == 'GATEWAY' or target['kind'] == 'GATEWAY':
             return None  # the gateway is intentionally pinned
-        hosts = [RegionHost(region_config(group, region), platform) for region in (origin, target)]
+        local_platform = platform or Platform()
+        targets = [
+            (region, None if is_remote_region(group, region) else RegionHost(region_config(group, region), platform))
+            for region in (origin, target)
+        ]
 
-        def snapshot(host):
+        def snapshot(item):
+            region, host = item
             # A handover rewrites the active build record after port takeover. Never
             # trust either slot while a host operation could be changing custody.
+            if host is None:
+                rec = remote_build_record(group, region, local_platform, ask=ask)
+                if not rec or rec['lock_held'] or not HEX40.fullmatch(rec['built'] or '') or rec['built_again'] != rec['built']:
+                    return None
+                return rec['built']
             if host.lock.exists():
                 return None
             revision = host.built_revision()
             return revision if revision and not host.lock.exists() else None
 
-        before = [snapshot(host) for host in hosts]
+        before = [snapshot(item) for item in targets]
         if not all(before):
             return pending
         old, new = before
-        run = hosts[0].platform.run
+        first_local = next((host for _r, host in targets if host is not None), None)
+        run = (first_local.platform if first_local is not None else local_platform).run
         args = [group['git'], 'merge-base', '--is-ancestor']
         # Even equal stamps must name a real commit; --is-ancestor validates both.
         allowed, _ = run(args + [old, new], cwd=group['repository'], timeout=2)
-        if allowed == 0 and before == [snapshot(host) for host in hosts]:
+        if allowed == 0 and before == [snapshot(item) for item in targets]:
             return None
         if allowed == 1:
             reverse, _ = run(args + [new, old], cwd=group['repository'], timeout=2)
-            if reverse == 0 and before == [snapshot(host) for host in hosts]:
+            if reverse == 0 and before == [snapshot(item) for item in targets]:
                 return 'The destination is on an older build. Wait for it to update before travelling.'
     except (OSError, ValueError, KeyError, RuntimeError, Refused, subprocess.SubprocessError):
         pass
@@ -2478,7 +2587,7 @@ class RegionHost(Host):
         except (OSError, ValueError, KeyError):
             return True  # a missing policy must not turn an automatic update into a restart
 
-    def ocean_update_blockers(self, group, revision):
+    def ocean_update_blockers(self, group, revision, ask=None):
         """Required coastal land builds not confirmed to include this ocean revision."""
         region_id = self.config['region']
         region = next((r for r in group['regions'] if r['id'] == region_id), None)
@@ -2502,6 +2611,30 @@ class RegionHost(Host):
                                if r['kind'] == 'SURFACE' and r['id'] in borders)
         blockers = []
         for name in coastal_lands:
+            peer_region = next(r for r in group['regions'] if r['id'] == name)
+            if is_remote_region(group, peer_region):
+                rec = remote_build_record(group, peer_region, self.platform, ask=ask)
+                if rec is None or rec['lock_held']:
+                    blockers.append(name)
+                    continue
+                if not rec['frozen'] and not rec['listening']:
+                    continue  # cold or stopped: it is brought current before it next runs
+                try:
+                    active = rec['built']
+                    reached = bool(active and active == revision and rec['built_again'] == active)
+                    if active and not reached:
+                        code, _ = self.platform.run([group['git'], 'merge-base', '--is-ancestor', revision, active],
+                                                    cwd=group['repository'], timeout=10)
+                        reached = code == 0
+                        if reached:
+                            rec2 = remote_build_record(group, peer_region, self.platform, ask=ask)
+                            reached = bool(rec2 and not rec2['lock_held'] and rec2['built'] == active
+                                           and rec2['built_again'] == active)
+                except (OSError, RuntimeError, subprocess.SubprocessError):
+                    reached = False
+                if not reached:
+                    blockers.append(name)
+                continue
             _region, peer = hosts(group, name, self.platform)[0]
             if peer.lock.exists():
                 blockers.append(name)
@@ -2549,9 +2682,29 @@ class RegionHost(Host):
         failed to update while Gaia was still loading after the 516.1693 cutover)."""
         return bool(self.frozen() or not self.platform.listening(self.config['port']))
 
-    def current_mainland_revision(self, group):
+    def current_mainland_revision(self, group, ask=None):
         """The authority's installed build: the build this region may run."""
         authority = version_authority(group)
+        authority_region = next((r for r in group['regions'] if r['id'] == authority), None)
+        if authority_region is not None and is_remote_region(group, authority_region):
+            rec = remote_build_record(group, authority_region, self.platform, ask=ask)
+            if gateway_authority(group) or not group['persistent']:
+                label = authority_label(group)
+                if rec is not None and rec['lock_held']:
+                    raise MainlandUpdateDeferred('%s is updating; wait for its build to settle' % label.capitalize())
+                revision = _recorded_revision_from_record(rec)
+                if not revision or not self.mainland_ancestor(group, revision, revision):
+                    raise MainlandUpdateDeferred('%s has no verified installed build' % label.capitalize())
+                return revision
+            try:
+                revision = _live_revision_from_record(rec)
+            except MainlandUpdateDeferred:
+                revision = _recorded_revision_from_record(rec) if self.offline() else None
+                if not revision:
+                    raise
+            if not self.mainland_ancestor(group, revision, revision):
+                raise MainlandUpdateDeferred('the running mainland build is not available in the local repository')
+            return revision
         _region, mainland = hosts(group, authority, self.platform)[0]
         if gateway_authority(group) or not group['persistent']:
             # The gateway restarts in place and holds no game state, so its build record is
@@ -2590,7 +2743,7 @@ class RegionHost(Host):
             if not HEX40.fullmatch(revision or '') or not self.mainland_ancestor(group, revision, cap):
                 raise MainlandUpdateDeferred('update waiting for the mainland: the candidate is not on its running build history')
 
-    def require_loaded_build_still_wanted(self, group, revision):
+    def require_loaded_build_still_wanted(self, group, revision, ask=None):
         """The last check before a loaded standby takes over. The candidate was the gateway's
         build when this handover began. Gaia's load takes about eight minutes and the gateway
         restarts onto a new build in seconds, so asking for the same build again threw away every
@@ -2599,7 +2752,15 @@ class RegionHost(Host):
         if not self.bounded_by_mainland(group) or not gateway_authority(group):
             self.require_mainland_update_ready(group, revision)
             return
-        _region, gateway = hosts(group, version_authority(group), self.platform)[0]
+        authority = version_authority(group)
+        authority_region = next((r for r in group['regions'] if r['id'] == authority), None)
+        if authority_region is not None and is_remote_region(group, authority_region):
+            rec = remote_build_record(group, authority_region, self.platform, ask=ask)
+            built = rec['built'] if rec and rec['built_again'] == rec['built'] else None
+            if not HEX40.fullmatch(built or '') or not self.mainland_ancestor(group, revision, built):
+                raise MainlandUpdateDeferred('the gateway no longer runs this build or a newer one')
+            return
+        _region, gateway = hosts(group, authority, self.platform)[0]
         built = gateway.built_revision()  # its lock may be held: it is taking the newer build
         if not HEX40.fullmatch(built or '') or not self.mainland_ancestor(group, revision, built):
             raise MainlandUpdateDeferred('the gateway no longer runs this build or a newer one')
@@ -7888,7 +8049,7 @@ def main(argv=None):
     try:
         # These private publishers own the access snapshot, not the region ports; the games list and its
         # plans change nothing.
-        reading = args.action in ('publish-verified-access', 'consume-verified-access', 'games') or (
+        reading = args.action in ('publish-verified-access', 'consume-verified-access', 'games', 'build-record') or (
             args.action in ('game-on', 'game-off') and not args.apply)
         group = load_group(args.config, persist_ports=not reading)
     except (OSError, ValueError) as error:
@@ -7935,6 +8096,10 @@ def main(argv=None):
             if not args.region:
                 parser.error('enrol needs --region')
             result = enrol(group, args.region)
+        elif args.action == 'build-record':
+            if not args.region:
+                parser.error('build-record needs --region')
+            result = local_build_record(group, args.region)
         elif args.action == 'clear-travel-hold':
             if not args.region:
                 parser.error('clear-travel-hold needs --region')
