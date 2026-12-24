@@ -369,7 +369,7 @@ class BaselinePolicyTests(unittest.TestCase):
     def test_local_ci_suite_is_bounded_and_not_silently_omitted(self):
         name = 'local_ci'
         suite = ci.SUITES[name]
-        self.assertEqual(suite['files'], ('tests/local_ci/test_local_ci.py',))
+        self.assertEqual(suite['files'], ('tests/local_ci/test_local_ci.py', 'tests/local_ci/test_offline_ci.py'))
         for path in suite['files'] + suite['paths'] + suite['shared_paths']:
             self.assertIn(name, self.selected([path]))
         self.assertNotIn(name, self.selected(['README.md']))

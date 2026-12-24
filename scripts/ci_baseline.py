@@ -2728,9 +2728,10 @@ SUITES = {
         'shared_paths': ('.github/workflows/map-review.yml', '.github/workflows/sprite-review.yml')},
     # CI digest classifier/renderer and workflow contract; fake GitHub API only,
     # no network or BYOND runtime.
-    # Offline forgery checks for the local CI attestation gate; no network.
-    'local_ci': {'files': ('tests/local_ci/test_local_ci.py',),
-        'paths': ('tests/local_ci/', 'scripts/local_ci.py', 'tools/ci/'), 'shared_paths': (
+    # Offline forgery checks for the local CI attestation gate, and the offline
+    # workflow suite list covering every pull_request job; no network.
+    'local_ci': {'files': ('tests/local_ci/test_local_ci.py', 'tests/local_ci/test_offline_ci.py'),
+        'paths': ('tests/local_ci/', 'scripts/local_ci.py', 'scripts/offline_ci.py', 'tools/ci/'), 'shared_paths': (
             '.github/workflows/', 'scripts/source_export.py')},
     'agent_ci_digest': {'files': ('tests/agent_ci_digest/test_ci_digest.py',),
         'paths': ('tests/agent_ci_digest/', 'scripts/ci_digest.py'), 'shared_paths': (

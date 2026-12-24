@@ -3,7 +3,9 @@
 Modes:
   run       select like CI, run the offline baseline, compile (and dreamchecker
             when a binary is available), write a receipt, then optionally push
-            and attest. Works on Windows (py -3, Git Bash) and Linux.
+            and attest. Works on Windows (py -3, Git Bash) and Linux. `--all` also
+            runs the offline copies of the other pull_request workflows
+            (scripts/offline_ci.py); run it before marking a draft PR ready.
   attest    publish an existing receipt: a commit comment holding the receipt
             and a `local-ci/attested` commit status pointing at it.
   verify    hosted gate. Reads the status, comment, selection and allowlist and
@@ -56,7 +58,7 @@ DESCRIPTION = re.compile(r'local-ci v1 sha256=([0-9a-f]{64})')
 RECEIPT_BLOCK = re.compile(r'```json\n(.*?)\n```', re.S)
 # Changes here can alter what the gate or the selector does, so they always run hosted.
 CONTROL_PATHS = ('.github/', 'scripts/select-ci.py', 'scripts/ci_baseline.py',
-                 'scripts/ci_skill_prose.py', 'scripts/ci_checkout_refs.py', 'scripts/local_ci.py',
+                 'scripts/ci_skill_prose.py', 'scripts/ci_checkout_refs.py', 'scripts/local_ci.py', 'scripts/offline_ci.py',
                  'scripts/byond_toolchain.py', 'tools/byond/', 'tools/ci/')
 GAME_SUFFIXES = {'.dm', '.dme', '.dmm', '.dmi', '.rsc'}
 # The core submodule's pointer and address: a change there changes the game's source.
@@ -355,7 +357,7 @@ def local_run(args):
     scope = hosted_scope(plan)
     core = selection_core(plan)
     say(f'selection: compile={core["compile"]} suites={len(core["suites"])} new_tests={core["new_tests"]}')
-    if scope and not args.force_run:
+    if scope and not (args.force_run or args.all):
         for reason in scope:
             say('hosted CI is required: ' + reason)
         say('nothing to attest; push normally and let GitHub run CI')
@@ -409,17 +411,41 @@ def local_run(args):
 
     if git('rev-parse', 'HEAD') != head or git('status', '--porcelain', '--untracked-files=normal'):
         raise RuntimeError('The checkout changed while checks ran; nothing attested')
-    passed = baseline['status'] == 'passed' and compile_row['status'] in ('passed', 'skipped') and not scope
-    receipt = dict(schema=1, kind='local-ci', status='passed' if passed else 'failed', head=head, tree=tree,
+    offline = None
+    if args.all:
+        # After the clean-tree check: npm, dotnet and the wiki build leave ignored or
+        # untracked output, but no suite may change a tracked file.
+        import offline_ci
+        data, workflows = offline_ci.load(ROOT), offline_ci.pr_workflows(ROOT)
+        chosen = offline_ci.select(data, plan.get('comparison', {}).get('paths', []), workflows)
+        say(f'running {sum(1 for s in chosen if s.get("runner") != "local_ci")} offline workflow suites')
+        offline = offline_ci.run_selected(chosen, out / 'offline', say=say)
+        if git('rev-parse', 'HEAD') != head or git('status', '--porcelain', '--untracked-files=no'):
+            offline.update(status='failed', error='An offline suite changed tracked files or HEAD')
+        counts = offline['counts']
+        say(f'offline suites {offline["status"]}: ' + ', '.join(f'{k} {v}' for k, v in counts.items()))
+        for row in offline['suites']:
+            if row['status'] in ('skipped', 'partial'):
+                say(f'  {row["id"]} {row["status"]}: ' + (row.get('reason') or row.get('partial') or 'see receipt'))
+    checks_ok = (baseline['status'] == 'passed' and compile_row['status'] in ('passed', 'skipped')
+                 and (offline is None or offline['status'] == 'passed'))
+    passed = checks_ok and not scope
+    status = 'passed' if passed else 'hosted_required' if checks_ok else 'failed'
+    receipt = dict(schema=1, kind='local-ci', status=status, head=head, tree=tree,
                    base=base, branch=branch, byond=version, selection_core=core,
                    selection_core_sha256=sha256_text(canonical(core)), baseline=baseline,
                    compile=compile_row, forbidden_patterns=forbidden, dreamchecker=dreamchecker,
                    platform=f'{platform.system()} {platform.release()}', python=platform.python_version(),
                    finished=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+    if offline is not None:
+        receipt['offline'] = offline
     (out / 'receipt.json').write_text(canonical(receipt) + '\n', encoding='utf-8')
-    if not passed:
+    if not checks_ok:
         say('FAILED; nothing attested. Logs: ' + str(out))
         return 1
+    if scope:
+        say('all local checks passed, but hosted CI is still required (' + '; '.join(scope) + '); nothing attested')
+        return 0
     say('all checks passed; receipt ' + str(out / 'receipt.json'))
     if args.no_attest:
         return 0
@@ -559,6 +585,9 @@ def main(argv=None):
     run.add_argument('--dreamchecker', help='path to a verified dreamchecker binary')
     run.add_argument('--no-dreamchecker', action='store_true')
     run.add_argument('--force-run', action='store_true', help='run checks even when hosted CI is required (never attests)')
+    run.add_argument('--all', action='store_true',
+                     help='also run the offline copies of every selected pull_request workflow '
+                          '(tools/ci/offline_suites.json); run before marking a draft PR ready')
     run.add_argument('--output', default=str(ROOT / '.ci/local'))
     run.add_argument('--remote-wait', type=int, default=20, help='seconds to retry while GitHub learns a new push')
     run.add_argument('--suite-timeout', type=int, default=180, help='per-suite deadline in seconds (hosted uses 30)')

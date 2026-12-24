@@ -108,7 +108,7 @@ AGENT_PARITY_MANUAL_NATIVE = frozenset({
 AGENT_OBSERVE_MANUAL_NATIVE = frozenset({'tests/agent_observe/action_contract_probe.dm',
                                         'tests/agent_observe/inactive_slot_probe.dm'})
 AGENT_CI_DIGEST_OFFLINE_TESTS = frozenset({'tests/agent_ci_digest/test_ci_digest.py'})
-LOCAL_CI_OFFLINE_TESTS = frozenset({'tests/local_ci/test_local_ci.py'})
+LOCAL_CI_OFFLINE_TESTS = frozenset({'tests/local_ci/test_local_ci.py', 'tests/local_ci/test_offline_ci.py'})
 FARMERS_ALMANAC_OFFLINE_TESTS = frozenset({'tests/farmers_almanac/test_farmers_almanac.py'})
 # Run by hand with the isolated ecology fixture runner; not admitted to hosted execution.
 FARMERS_ALMANAC_MANUAL_NATIVE = frozenset({'tests/farmers_almanac/shelter_probe.dm'})
