@@ -102,6 +102,7 @@ try {
         LocalHelpTests.Run(root);
         LocalTranslatorTests.Run(root);
         LocalTransferAgentsTests.Run(root);
+        await LocalMeshTests.Run(root);
         StartMenuShortcutTests.Run(root);
         await ManagerWiringTests.Run(root);
         await WebPanelTests.Run(root);
@@ -144,6 +145,7 @@ try {
     assertions += LocalHelpTests.Run(root);
     assertions += LocalTranslatorTests.Run(root);
     assertions += LocalTransferAgentsTests.Run(root);
+    assertions += await LocalMeshTests.Run(root);
     assertions += StartMenuShortcutTests.Run(root);
     assertions += await WebPanelTests.Run(root);
     assertions += await ViewRenderTests.Run(root);

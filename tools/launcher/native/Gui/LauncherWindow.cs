@@ -16,6 +16,7 @@ internal sealed partial class LauncherWindow : Form {
 
     private readonly string root;
     private readonly Version version;
+    private readonly bool renderMode;
     private readonly ReleaseTransport transport;
     private readonly WindowsByondDesktop desktop = new();
     private readonly IServerDiscovery discovery;
@@ -180,6 +181,7 @@ internal sealed partial class LauncherWindow : Form {
         Func<long>? gatewayClock = null) {
         this.root = root;
         this.version = version;
+        renderMode = renderTo != null;
         this.discovery = discovery ?? new ServerDiscovery();
         this.gatewayClock = gatewayClock ?? (() => Environment.TickCount64);
         transport = new ReleaseTransport(new HttpClientHandler { AllowAutoRedirect = false }, Console.WriteLine);
@@ -231,7 +233,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); foreach (var (_, manager) in managers.Values) manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); voiceSession?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); foreach (var (_, manager) in managers.Values) manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); voiceSession?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); StopMeshOnClose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -718,6 +720,7 @@ internal sealed partial class LauncherWindow : Form {
         if (profile.Control is { Group: not null } helpControl) tabs.TabPages.Add(BuildHelpPage(helpControl));
         if (profile.Control is { Group: not null } translatorControl) tabs.TabPages.Add(BuildTranslatorPage(translatorControl));
         if (profile.Control is { Group: not null } transferAgentsControl) tabs.TabPages.Add(BuildTransferAgentsPage(transferAgentsControl));
+        if (profile.Mesh != null || profile.MeshProblem != null) tabs.TabPages.Add(BuildMeshPage(profile));
         if (profile.Control != null || profile.Bot != null) tabs.TabPages.Add(BuildUpdatesPage(profile));
     }
 

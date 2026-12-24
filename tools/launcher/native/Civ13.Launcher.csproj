@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>Civ13</AssemblyName>
-    <Version>1.8.0</Version>
+    <Version>1.9.0</Version>
     <Company>Civ13</Company>
     <Product>Civ13 Launcher</Product>
     <Description>Portable Civ13 launcher with verified client and launcher updates</Description>
@@ -57,6 +57,7 @@
     <Compile Include="LocalHelp.cs" />
     <Compile Include="LocalTranslator.cs" />
     <Compile Include="LocalTransferAgents.cs" />
+    <Compile Include="LocalMesh.cs" />
     <Compile Include="StartMenuShortcut.cs" />
     <Compile Include="DiscordPresence.cs" />
     <Compile Include="GamePresence.cs" />
@@ -72,6 +73,8 @@
     <Compile Include="../../server-management/Core/*.cs" />
     <!-- The self-healing manager (loop, playbook, journal, lock), compiled in the same way as Core. -->
     <Compile Include="../../server-management/Manager/*.cs" />
+    <!-- The rigmesh node client (RM01 over loopback), compiled in the same way. -->
+    <Compile Include="../../server-management/Mesh/*.cs" />
     <Compile Include="ManagerWiring.cs" />
     <!-- Offline fixtures construct clock-bound proofs without DNS or sockets. -->
     <InternalsVisibleTo Include="Civ13.Launcher.SocialContracts" />

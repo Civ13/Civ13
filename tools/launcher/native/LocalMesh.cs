@@ -1,0 +1,113 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using Civ13.ServerManagement.Mesh;
+
+namespace Civ13.Launcher;
+
+// What the Mesh tab shows: whether a node answers in this launcher's mesh folder, and its own words.
+public sealed record MeshStatus(bool Running, string Summary, IReadOnlyList<string> Details);
+
+// The rigmesh node beside this launcher (host.json "mesh"; BSM tools/mesh-node). The launcher owns the
+// node process like the bot (OwnedBot: a Windows job object ends it with the launcher). It only ever
+// talks to the node over 127.0.0.1 with the token the node wrote in <launcher data>\mesh, never to a peer.
+// The node starts and stops nothing else: servers keep starting and stopping through the launcher.
+public static class LocalMesh {
+    public const string StateFolder = "mesh";
+    public static readonly TimeSpan ProbeLimit = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan ReadyLimit = TimeSpan.FromSeconds(20);
+    public static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(10);
+
+    // Beside host.json in the launcher's data folder (%LOCALAPPDATA%\Civ13\mesh by default): a new
+    // subfolder, so nothing that is already there moves.
+    public static string StateDir(string launcherRoot) => Path.Combine(launcherRoot, StateFolder);
+
+    public static ProcessStartInfo Probe(string php) {
+        var step = new ProcessStartInfo(php) { UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in MeshPhp.ProbeArgs) step.ArgumentList.Add(argument);
+        return step.WithLimit(ProbeLimit);
+    }
+
+    // mesh.php if set, else the host's PHP (bot.php, then PATH). See MeshPhp for the rules.
+    public static (PhpProbe? Chosen, IReadOnlyList<PhpProbe> Tried) ChoosePhp(HostMesh mesh, HostBot? bot,
+            Func<ProcessStartInfo, (int Exit, string Output)>? run = null) {
+        var candidates = MeshPhp.Candidates(mesh.Php, bot?.Php, Environment.GetEnvironmentVariable("PATH"), OperatingSystem.IsWindows());
+        return MeshPhp.Choose(candidates, (path, source) => {
+            try {
+                var (exit, output) = (run ?? LocalHosting.RunCaptured)(Probe(path));
+                return MeshPhp.ParseProbe(path, source, exit, output);
+            } catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) {
+                return new PhpProbe(path, source, null, false, "could not run it: " + e.Message);
+            }
+        });
+    }
+
+    // One line per PHP tried, for the tab when none fits.
+    public static string DescribeNoPhp(IReadOnlyList<PhpProbe> tried) =>
+        tried.Count == 0
+            ? "No PHP 8.6 found: set host.json mesh.php to a PHP 8.6 (or newer) with the sodium extension."
+            : "No suitable PHP: " + string.Join("; ", tried.Select(p => $"{p.Path} ({p.Source}): {p.Problem}")) +
+              ". Set host.json mesh.php to a PHP 8.6 (or newer) with the sodium extension.";
+
+    // php <root>/bin/bsm-mesh serve --state <launcher data>\mesh. stderr is kept for the tab (OwnedBot reads it);
+    // stdout is not redirected because nothing reads it after the first line, and a full pipe would stall the node.
+    public static ProcessStartInfo Serve(HostMesh mesh, string php, string stateDir) {
+        if (!mesh.Enabled) throw new InvalidOperationException("host.json mesh is not enabled.");
+        var step = new ProcessStartInfo(php) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = mesh.Root,
+            RedirectStandardError = true };
+        foreach (var argument in new[] { Path.Combine(mesh.Root, "bin", "bsm-mesh"), "serve", "--state", stateDir }) step.ArgumentList.Add(argument);
+        return step;
+    }
+
+    // Waits for the node to write ipc.json and answer bsm.hello, while it is still running.
+    public static async Task<MeshStatus> WaitReady(string stateDir, Func<bool> alive, TimeSpan? limit = null, CancellationToken ct = default) {
+        var until = DateTimeOffset.UtcNow + (limit ?? ReadyLimit);
+        MeshStatus status = new(false, "Starting", []);
+        while (DateTimeOffset.UtcNow < until) {
+            status = await Status(stateDir, ct);
+            if (status.Running) return status;
+            if (!alive()) return status with { Summary = "The node stopped while starting" };
+            await Task.Delay(250, ct);
+        }
+        return status with { Summary = "The node did not answer within " + (limit ?? ReadyLimit).TotalSeconds + " seconds" };
+    }
+
+    public static async Task<MeshStatus> Status(string stateDir, CancellationToken ct = default) {
+        if (MeshIpcInfo.Read(stateDir, out var problem) is not { } info) return new(false, "Not running", problem == null ? [] : [problem]);
+        var client = MeshClient.For(info);
+        try {
+            var hello = await client.Request("bsm.hello", ct: ct);
+            if (!hello.Ok) return new(false, "Not answering", ["bsm.hello: " + hello.Error]);
+            var details = new List<string>();
+            void Add(string label, JsonNode? value) { if (value is JsonValue v && v.ToString() is { Length: > 0 } text) details.Add(label + ": " + text); }
+            Add("bsm-mesh", hello.Header["version"]);
+            Add("Peer ID", hello.Header["peer_id"]);
+            Add("System", hello.Header["os_env"]);
+            Add("PHP", hello.Header["php_version"]);
+            Add("Network", hello.Header["network_exposed"] is JsonValue n && n.TryGetValue<bool>(out var exposed) ? (exposed ? "listening" : "off (local only)") : null);
+            details.Add($"Local port: {info.Port} (127.0.0.1 only), pid {info.Pid}");
+            return new(true, "Running", details);
+        } catch (Exception e) when (e is IOException or TimeoutException or System.Net.Sockets.SocketException or InvalidDataException) {
+            // ipc.json left behind by a node that is gone: the next start replaces it.
+            return new(false, "Not answering", [e.Message]);
+        }
+    }
+
+    // The node's rigmesh-env doctor report, one line per check.
+    public static async Task<IReadOnlyList<string>> Doctor(string stateDir, CancellationToken ct = default) {
+        if (MeshIpcInfo.Read(stateDir, out var problem) is not { } info) return [problem ?? "Not running"];
+        var reply = await MeshClient.For(info, TimeSpan.FromSeconds(20)).Request("doctor", ct: ct);
+        if (!reply.Ok) return ["doctor: " + reply.Error];
+        var lines = new List<string>();
+        foreach (var (name, value) in reply.Header)
+            if (name != "ok") lines.Add(name + ": " + (value?.ToJsonString() ?? "null"));
+        return lines;
+    }
+
+    // Asks the node to stop (rigmesh's shutdown op). False when it could not be asked.
+    public static async Task<bool> Shutdown(string stateDir, CancellationToken ct = default) {
+        if (MeshIpcInfo.Read(stateDir, out _) is not { } info) return false;
+        try { return (await MeshClient.For(info).Request("shutdown", ct: ct)).Ok; }
+        catch (Exception e) when (e is IOException or TimeoutException or System.Net.Sockets.SocketException or InvalidDataException) { return false; }
+    }
+}
