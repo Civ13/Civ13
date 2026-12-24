@@ -30,7 +30,24 @@ import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO = 'Civ13/Civ13'
+
+
+def _repository():
+    """owner/name of the repository being attested: GITHUB_REPOSITORY on hosted
+    runners, else the origin remote, else Civ13/Civ13. Forks attest to themselves."""
+    name = os.environ.get('GITHUB_REPOSITORY', '').strip()
+    if not name:
+        try:
+            url = subprocess.run(['git', 'remote', 'get-url', 'origin'], cwd=ROOT, capture_output=True,
+                                 text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            url = ''
+        match = re.search(r'github\.com[:/]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$', url)
+        name = match.group(1) if match else ''
+    return name if re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', name) else 'Civ13/Civ13'
+
+
+REPO = _repository()
 API = 'https://api.github.com'
 CONTEXT = 'local-ci/attested'
 MARKER = '<!-- local-ci-receipt v1 -->'

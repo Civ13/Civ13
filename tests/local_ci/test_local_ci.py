@@ -54,6 +54,26 @@ def decide(selection, statuses=(), comments=None, labels=(), label_events=(), tr
                            label_events=list(label_events))
 
 
+class RepositoryTests(unittest.TestCase):
+    def remote(self, url):
+        done = subprocess.CompletedProcess([], 0, stdout=url + '\n', stderr='')
+        with mock.patch.dict(os.environ, {'GITHUB_REPOSITORY': ''}), \
+                mock.patch.object(local_ci.subprocess, 'run', return_value=done):
+            return local_ci._repository()
+
+    def test_hosted_runner_names_the_repository(self):
+        with mock.patch.dict(os.environ, {'GITHUB_REPOSITORY': 'valzargaming/Civ13'}):
+            self.assertEqual(local_ci._repository(), 'valzargaming/Civ13')
+
+    def test_forks_attest_to_their_origin(self):
+        self.assertEqual(self.remote('https://github.com/valzargaming/Civ13.git'), 'valzargaming/Civ13')
+        self.assertEqual(self.remote('git@github.com:Civ13/Civ13.git'), 'Civ13/Civ13')
+
+    def test_an_unknown_origin_falls_back_to_upstream(self):
+        self.assertEqual(self.remote('/srv/mirror/civ13'), 'Civ13/Civ13')
+        self.assertEqual(self.remote(''), 'Civ13/Civ13')
+
+
 class SubmoduleTests(unittest.TestCase):
     def test_only_a_submodule_never_downloaded_is_filled(self):
         environment = dict(GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='protocol.file.allow', GIT_CONFIG_VALUE_0='always')
