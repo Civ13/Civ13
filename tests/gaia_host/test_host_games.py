@@ -76,6 +76,52 @@ class HostGamesTests(unittest.TestCase):
                 (self.machine.up.add if up else self.machine.up.discard)(region['port'])
         return other
 
+    def restart_host_service(self):
+        """restart-host.bat: the service loads the main group and all it names, and records each one. The ids it serves."""
+        _hosts, _supervisors, watches = shard_group.gaia_host.group_hosts([str(self.path)])
+        return [watch.group['group'] for watch in watches[1:]]
+
+    def test_a_first_switch_on_that_broke_off_is_watched_after_the_next(self):
+        for game in ('deep-crew', 'tdm', 'fortress'):
+            with self.subTest(game=game):
+                self.live()
+                self.restart_host_service()  # it runs, and knows nothing of the game yet
+                with mock.patch.object(shard_group, 'start_front_worlds', side_effect=RuntimeError('the pager is not signed in')):
+                    with self.assertRaisesRegex(RuntimeError, 'pager'):
+                        self.on(game)
+                self.assertIn((self.base / (game + '.json')).as_posix(), self.raw()['also_serve'], 'it was added before it broke off')
+                again = self.on(game)
+                self.assertTrue(again['starting'])
+                self.assertTrue(again['restart_host'], 'the service has not loaded the game')
+                self.assertIn('Restart the host service', ' '.join(again['plan']['steps']))
+                self.assertIn(game, self.restart_host_service())
+                self.finish(game, up=True)
+                self.assertTrue(self.on(game)['plan']['already'])
+                self.assertIsNone(self.games()[game]['problem'])
+
+    def test_a_running_game_the_service_does_not_watch_is_shown_and_put_right(self):
+        self.live()
+        self.on('deep-crew')
+        self.finish('deep-crew', up=True)  # the restart of the service failed
+        entry = self.games()['deep-crew']
+        self.assertEqual((True, 'running'), (entry['enabled'], entry['state']))
+        self.assertIn('Restart host service', entry['problem'])
+        plan = self.on('deep-crew', apply=False)
+        self.assertEqual((False, False), (plan['accepted'], plan['plan']['already']))
+        answer = self.on('deep-crew')
+        self.assertEqual((True, True, {}), tuple(answer[key] for key in ('accepted', 'restart_host', 'starting')))
+        self.restart_host_service()
+        self.assertTrue(self.on('deep-crew')['plan']['already'])
+        self.assertIsNone(self.games()['deep-crew']['problem'])
+
+    def test_a_plan_leaves_a_stale_lock_alone(self):
+        self.live()
+        self.on('deep-crew')
+        self.finish('deep-crew', up=False)
+        (_region, host), = shard_group.hosts(shard_group.load_group(self.base / 'deep-crew.json'), platform=self.machine)
+        with mock.patch.object(type(host), 'busy', side_effect=AssertionError('a plan settled the lock')):
+            self.on('deep-crew', apply=False)
+
     def test_every_game_is_listed_with_its_guide(self):
         self.live()
         games = host_games.report(shard_group, self.group_now(), self.machine)['games']
@@ -99,7 +145,7 @@ class HostGamesTests(unittest.TestCase):
             with self.subTest(game=game):
                 answer = self.on(game, apply=False)
                 self.assertEqual((False, False, []), (answer['accepted'], answer['plan']['already'], answer['plan']['problems']))
-                self.assertIn('Start ', answer['plan']['steps'][-1])
+                self.assertEqual(['Start', 'Restart'], [step.split()[0] for step in answer['plan']['steps'][-2:]])
                 self.assertIn('router', ' '.join(answer['plan']['warnings']))
         self.assertEqual((before, files), (self.path.read_bytes(), sorted(p.name for p in self.base.iterdir())))
         self.assertFalse(self.machine.detached or self.cloned)
@@ -114,6 +160,7 @@ class HostGamesTests(unittest.TestCase):
                 self.assertEqual([shard_group.BESIDE[game].get('region', game)], front, 'only its way in is started')
                 self.assertEqual((True, 'starting'), (self.games()[game]['enabled'], self.games()[game]['state']))
                 other = self.finish(game, up=True)
+                self.restart_host_service()
                 self.assertEqual((True, 'running', 0), tuple(self.games()[game][key] for key in ('enabled', 'state', 'players')))
                 self.assertTrue(self.on(game)['plan']['already'])
                 written = (self.base / (game + '.json')).read_text()
