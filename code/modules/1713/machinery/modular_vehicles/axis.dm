@@ -354,6 +354,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 /obj/structure/vehicleparts/axis/proc/engine_overload_message(text)
 	visible_message(SPAN_WARNING(text))
 
+/// Returns TRUE when the running engine is left on as user gets whoever drives out of the driver's seat. On the ground it is switched off.
+/obj/structure/vehicleparts/axis/proc/runs_on_unmanned(mob/user)
+	return FALSE
+
 /// Returns TRUE when the engine exists, has fuel and can pull the vehicle's weight.
 /obj/structure/vehicleparts/axis/proc/check_engine()
 	if (!engine)

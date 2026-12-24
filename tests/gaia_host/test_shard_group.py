@@ -1764,7 +1764,9 @@ class ShardGroupTests(unittest.TestCase):
         # A recorded PID that is alive before its port opens is starting, not stopped.
         listening.discard(47202)
         listeners.pop(47202)
-        status = shard_group.transfer_agents_status(group, platform=platform, query=query)
+        ident = {'pid': 102, 'exe': r'C:\Python\python.exe', 'created': time.time() - 5}
+        with mock.patch.object(shard_group.process_safety, 'identity', return_value=ident):
+            status = shard_group.transfer_agents_status(group, platform=platform, query=query)
         deep = status['regions']['deep']
         self.assertEqual((False, True, 102, False, False),
                          (deep['running'], deep['starting'], deep['pid'], deep['stopped'], deep['answering']))
@@ -1917,6 +1919,73 @@ class ShardGroupTests(unittest.TestCase):
         self.assertEqual((False, True, 'not a Python process'),
                          (result['restarted'], result['running'], result['not_ended']))
         platform.start_agent.assert_not_called()
+
+    def test_transfer_agent_pending_start_validation_stop_settlement_and_fresh_world_barrier(self):
+        group = self.transfer_agent_group()
+        config = shard_group.region_config(group, group['regions'][0])
+        record = self.agent_state_path('gaia', 'agent.json')
+        record.write_text(json.dumps({'pid': 301, 'code': shard_group.transfer_code(),
+                                      'lobby_gateway': False, 'vehicle_lock_handoffs': False}))
+        now = time.time()
+        ident = {'pid': 301, 'exe': r'C:\Python\python.exe', 'created': now - 5}
+        with mock.patch.object(shard_group.process_safety, 'identity', return_value=ident):
+            self.assertEqual(301, shard_group.pending_transfer_agent(config))
+            for other in ({'pid': 301, 'exe': r'C:\Windows\notepad.exe', 'created': now - 5},
+                          {'pid': 301, 'exe': r'C:\Python\python.exe', 'created': now + 60},
+                          None):
+                with mock.patch.object(shard_group.process_safety, 'identity', return_value=other):
+                    self.assertIsNone(shard_group.pending_transfer_agent(config))
+        with mock.patch.object(shard_group.Platform, 'boot_time', return_value=now + 60):
+            self.assertIsNone(shard_group.pending_transfer_agent(config))
+
+        # Status reports Starting only for a validated pending Python process.
+        platform = mock.Mock(spec=['listening', 'listener_pids', 'alive', 'terminate', 'start_agent'])
+        platform.listening.return_value = False
+        platform.listener_pids.return_value = []
+        with mock.patch.object(shard_group, 'RegionPlatform', return_value=platform), \
+                mock.patch.object(shard_group.process_safety, 'identity', return_value=ident):
+            entry = shard_group.transfer_agent_status(group, group['regions'][0], query=lambda *args: {})
+        self.assertEqual((False, True, 301), (entry['running'], entry['starting'], entry['pid']))
+        with mock.patch.object(shard_group, 'RegionPlatform', return_value=platform), \
+                mock.patch.object(shard_group.process_safety, 'identity',
+                                  return_value={'pid': 301, 'exe': r'C:\Windows\notepad.exe', 'created': now - 5}):
+            entry = shard_group.transfer_agent_status(group, group['regions'][0], query=lambda *args: {})
+        self.assertEqual((False, False, None), (entry['running'], entry['starting'], entry['pid']))
+
+        # Stop settles a recorded pending start even before its port opens.
+        alive = {301}
+        killed = []
+        platform = mock.Mock(spec=['listening', 'listener_pids', 'alive', 'terminate', 'start_agent'])
+        platform.listening.side_effect = lambda port: False
+        platform.listener_pids.side_effect = lambda port: []
+        platform.alive.side_effect = lambda pid: pid in alive
+        platform.terminate.side_effect = lambda pid, expect=None: (killed.append(pid), alive.discard(pid))
+        with mock.patch.object(shard_group.process_safety, 'identity', return_value=ident):
+            result = shard_group.transfer_agent_stop(group, 'gaia', platform=platform, wait=0)
+        self.assertEqual((True, True, True, False), (result['was_running'], result['stopped'],
+                                                    result['running'] is False, 'not_ended' in result))
+        self.assertEqual([301], killed)
+
+        # Start and Restart refuse while a group fresh-world recovery journal exists.
+        stop_file = shard_group.agent_stop_file(config)
+        stop_file.parent.mkdir(parents=True, exist_ok=True)
+        stop_file.write_text('stopped on request\n', encoding='utf-8')
+        journal = Path(group['root']) / 'fresh-world-group.json'
+        journal.write_text('{"phase":"archiving"}\n', encoding='utf-8')
+        try:
+            with mock.patch.object(shard_group, 'end_transfer_agent', side_effect=AssertionError('agent touched')):
+                with self.assertRaisesRegex(shard_group.Refused, 'group fresh world'):
+                    shard_group.transfer_agent_start(group, 'gaia', start=lambda *args: self.fail('launched during recovery'))
+                with self.assertRaisesRegex(shard_group.Refused, 'group fresh world'):
+                    shard_group.transfer_agent_restart(group, 'gaia', platform=platform, wait=0)
+            self.assertTrue(stop_file.exists(), 'the stop marker survived a refused Start')
+        finally:
+            journal.unlink()
+        self.assertTrue(stop_file.exists(), 'the stop marker survived refused recovery actions')
+        with mock.patch.object(shard_group.RegionPlatform, 'listening', lambda self, port: False):
+            result = shard_group.transfer_agent_start(group, 'gaia', start=lambda *args: 5001)
+        self.assertEqual((True, True, False), (result['started'], result['running'] is False, result['stopped']))
+        self.assertFalse(stop_file.exists())
 
     def test_transfer_agent_actions_require_setup_and_region(self):
         self.group['regions'][0]['transfer_port'] = 47201

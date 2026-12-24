@@ -33,21 +33,24 @@ internal sealed partial class LauncherWindow {
         layout.Controls.Add(transferAgentsState);
         var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
         transferAgentsStart = new Button { Text = "Start", AutoSize = true, Enabled = false, Margin = new Padding(0, 6, 0, 6) };
-        transferAgentsStart.Click += async (_, _) => await RunTransferAgent(control, "transfer-agent-start");
+        transferAgentsStart.Click += async (_, _) => {
+            if (SelectedTransferAgent() is not { } region) return;
+            await RunTransferAgent(control, "transfer-agent-start", region);
+        };
         transferAgentsStop = new Button { Text = "Stop", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
         transferAgentsStop.Click += async (_, _) => {
             if (SelectedTransferAgent() is not { } region) return;
             if (MessageBox.Show(this, $"Stop the transfer agent for {region.Name}? Players cannot travel to or from this region " +
                     "until it is started again. The host service leaves it stopped until Start.",
                     "Civ13 Launcher", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
-                await RunTransferAgent(control, "transfer-agent-stop");
+                await RunTransferAgent(control, "transfer-agent-stop", region);
         };
         transferAgentsRestart = new Button { Text = "Restart", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
         transferAgentsRestart.Click += async (_, _) => {
             if (SelectedTransferAgent() is not { } region) return;
             if (MessageBox.Show(this, $"Restart the transfer agent for {region.Name}? Travel to and from it waits for a few seconds while it starts again.",
                     "Civ13 Launcher", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
-                await RunTransferAgent(control, "transfer-agent-restart");
+                await RunTransferAgent(control, "transfer-agent-restart", region);
         };
         transferAgentsClearHold = new Button { Text = "Clear travel hold...", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
         transferAgentsClearHold.Click += async (_, _) => {
@@ -55,7 +58,7 @@ internal sealed partial class LauncherWindow {
             if (MessageBox.Show(this, $"Clear the travel hold for {region.Name}? The travel store is backed up first, and the hold is lifted " +
                     "only when no transfer is in flight. The region must then be restarted from the Host server tab so its world picks it up.",
                     "Civ13 Launcher", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
-                await RunTransferAgent(control, "clear-travel-hold");
+                await RunTransferAgent(control, "clear-travel-hold", region);
         };
         buttons.Controls.Add(transferAgentsStart);
         buttons.Controls.Add(transferAgentsStop);
@@ -183,7 +186,7 @@ internal sealed partial class LauncherWindow {
         var selected = SelectedTransferAgent();
         var usable = !transferAgentsBusy && status is { Ok: true, Configured: true } && selected != null;
         if (transferAgentsStart != null)
-            transferAgentsStart.Enabled = usable && !selected!.Running && !selected.Starting;
+            transferAgentsStart.Enabled = usable && !selected!.Starting && (selected.Stopped || !selected.Running);
         if (transferAgentsStop != null)
             transferAgentsStop.Enabled = usable && (selected!.Running || selected.Starting);
         if (transferAgentsRestart != null)
@@ -209,8 +212,8 @@ internal sealed partial class LauncherWindow {
         if (atEnd) { transferAgentsLog.SelectionStart = transferAgentsLog.TextLength; transferAgentsLog.ScrollToCaret(); }
     }
 
-    private async Task RunTransferAgent(HostControl control, string action) {
-        if (transferAgentsBusy || transferAgentsState == null || SelectedTransferAgent() is not { } region) return;
+    private async Task RunTransferAgent(HostControl control, string action, TransferAgentRegion region) {
+        if (transferAgentsBusy || transferAgentsState == null) return;
         transferAgentsBusy = true;
         UpdateTransferAgentsButtons();
         var working = action switch {

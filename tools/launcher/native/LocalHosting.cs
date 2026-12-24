@@ -129,6 +129,7 @@ public static class LocalHosting {
     // worker answer in seconds; builds, deploys and git work keep the long limit (criticality plan,
     // scripts/gaia-host/README.md, Process safety).
     public static readonly TimeSpan StatusLimit = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan TransferAgentsStatusLimit = TimeSpan.FromSeconds(90);
     public static readonly TimeSpan RequestLimit = TimeSpan.FromMinutes(2);
     // A start after a reboot waits up to byond_pager_wait_seconds (5 min) for the BYOND pager to sign in.
     public static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(10);
@@ -243,7 +244,9 @@ public static class LocalHosting {
 
     // The limit for a host or group action: status reads, quick requests, or long work.
     public static TimeSpan ActionLimit(string action) => action switch {
-        "status" or "help-status" or "translator-status" or "transfer-agents-status" or "ports" or "maintenance-status" => StatusLimit,
+        "status" or "help-status" or "translator-status" or "ports" or "maintenance-status" => StatusLimit,
+        // A full 512-region group takes 32 batches of 16 two-second loopback queries, about 64 s.
+        "transfer-agents-status" => TransferAgentsStatusLimit,
         // Run maintenance now only starts the detached run (daily_maintenance.py); it answers at once.
         "maintenance" or "match-mainland" => RequestLimit,
         "start" or "restart" or "force-restart" => StartLimit,

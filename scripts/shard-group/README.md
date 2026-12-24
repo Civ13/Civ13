@@ -233,6 +233,7 @@ The host service runs PS13 worlds without `map_saves`. A fortress slot keeps its
 checks for a new `complete.txt` and backs the folder up. The lobby never saves, so stopping it
 ends it. PS13 has no standby handover: an update, including one installed while the world is
 empty, saves, stops and starts the world on the new build.
+A group of one `PS13_ROUND` region has no lobby and no slots: it plays the game's classic rounds.
 Civ13-only switches (`mines`, `ruins`, `edge_travel_oceans`, `vehicle_lock_handoffs`,
 transfer ports, gateway verified access, `compile_source_region`) are refused. A PS13 group can run
 next to Civ13 groups in one host service; the host service README (`scripts/gaia-host/README.md`, "Several games on one host") lists the clash checks.
@@ -611,6 +612,24 @@ the world stays up.
 The port commands of either group keep off the other's ports. Every other command
 takes one group: `--config station.json` acts on the station only.
 
+### Every game at once (`games`, `game-on`, `game-off`)
+
+`games` lists each game a host can run beside its main world, with its state, port, players and any problem.
+`game-on --game ID` does what `add-station` does for that game the first time, then starts it; `game-off --game ID`
+stops its worlds as `stop` does and keeps them down (`keep_down` on every region), so the host service, a restart and
+daily maintenance leave them alone and its ports count as free. Both print the plan and change nothing without
+`--apply`. The launcher's Games tab runs them. `BESIDE` in `shard_group.py` says how each group is made,
+[`host_games.py`](host_games.py) what a host reads about it, and [docs/hosting](../../docs/hosting/README.md) has the
+guide for each.
+
+Two kinds of region run a round-based game on a server of its own, alone in a `persistent: false` group:
+
+- `ROUNDS`: a Civ13 map played round after round (`deep-crew.json`). When a round ends it restarts onto the same map,
+  with no map vote.
+- `PS13_ROUND`: Pocket Stronghold's classic rounds, one fortress for everybody (`"game": "ps13"`).
+
+Both are always up, save nothing, stop at once, and restart onto an update by themselves while they are empty.
+
 ## Travel between regions
 
 Travel is off unless every region has a `transfer_port` (a free loopback
@@ -632,24 +651,30 @@ answer: whether its agent listens and answers `/status` (with the token from
 its region's `config/transfer-token.txt`, never printed), whether the code or
 flags it started with differ from the checkout (`outdated`), whether it is
 still starting, stopped on request, or waiting on a store hold, plus the
-active, waiting and journal counts and the log path. Each running agent is
-asked on loopback with a two-second timeout and a stalled agent does not delay
-the others.
+active, waiting and journal counts and the log path. Hold reasons and the
+active/waiting/journal counts are null when the agent is stopped or does not
+answer; they cannot establish that the store has no hold. Running agents are
+asked on loopback concurrently, each with a two-second timeout, but the
+command waits for every query before returning, so when all 16 workers are
+occupied a later region waits for a free worker and stalled agents can delay
+the group answer.
 
 `transfer-agent-start --region ID`, `transfer-agent-stop --region ID` and
 `transfer-agent-restart --region ID` act on one region and refuse when the
 group has no transfers, the region has no `transfer_port`, or the region is
-not set up yet (no `.git` or `config/transfer-token.txt`). **Stop** writes
+not set up yet (no `.git` or `config/transfer-token.txt`). Start and Restart
+also refuse while a group fresh-world journal is present. **Stop** writes
 `<state_dir>/agent.stopped`; both the host service's supervision and
 `start_agent` leave that region's agent stopped until **Start** (or
 **Restart**) removes the marker. It ends only processes listening on the
 transfer port whose image matches Python (`process_safety.python_expect()`),
-waits up to five seconds for the port to close, and reports the process it
-could not verify instead of killing it. Travel to and from that region waits
-while its agent is down. **Restart** ends the old agent the same way, refusing
-to start a fresh one if the old listener is still there. The launcher's
-Transfer agents tab uses these three actions and shows the status every five
-seconds; see `tools/launcher/native/README.md`.
+also settles a recorded agent that is still starting, waits up to five seconds
+for the port to close, and reports the process it could not verify instead of
+killing it. Travel to and from that region waits while its agent is down.
+**Restart** ends the old agent the same way, refusing to start a fresh one if
+the old listener is still there. The launcher's Transfer agents tab uses these
+three actions and shows the status every five seconds; see
+`tools/launcher/native/README.md`.
 
 The same agents and coordinator carry cross-region radio once players build
 and key long-range radio relays on both sides; see

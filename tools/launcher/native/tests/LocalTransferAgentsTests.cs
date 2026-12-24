@@ -24,7 +24,8 @@ static class LocalTransferAgentsTests {
             try { LocalHosting.GroupStep(control, action); throw new Exception("transfer action without a region accepted"); }
             catch (ArgumentException) { assertions++; }
         }
-        Require(LocalHosting.ActionLimit("transfer-agents-status") == LocalHosting.StatusLimit, "status limit");
+        Require(LocalHosting.ActionLimit("transfer-agents-status") == LocalHosting.TransferAgentsStatusLimit
+            && LocalHosting.TransferAgentsStatusLimit >= TimeSpan.FromSeconds(64), "status limit");
         try { LocalHosting.GroupStep(control, "transfer-agents-status", "gaia"); throw new Exception("status with a region accepted"); }
         catch (ArgumentException) { assertions++; }
         try { LocalHosting.GroupStep(control, "transfer-agent-stop", "Bad Id"); throw new Exception("bad region accepted"); }
