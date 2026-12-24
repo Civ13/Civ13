@@ -437,9 +437,9 @@ class SelectionTests(unittest.TestCase):
                 selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request')
 
     def test_local_ci_offline_admission_is_exact(self):
-        path = 'tests/local_ci/test_local_ci.py'
-        with patch.object(selection.subprocess, 'check_output', return_value=(path + '\0').encode()):
-            self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), [])
+        for path in ('tests/local_ci/test_local_ci.py', 'tests/local_ci/test_offline_ci.py'):
+            with patch.object(selection.subprocess, 'check_output', return_value=(path + '\0').encode()):
+                self.assertEqual(selection.introduced_tests('a' * 40, 'b' * 40, 'pull_request'), [])
         other = 'tests/local_ci/new_probe.py'
         with patch.object(selection.subprocess, 'check_output', return_value=(other + '\0').encode()):
             with self.assertRaisesRegex(RuntimeError, 'Unregistered local-ci'):

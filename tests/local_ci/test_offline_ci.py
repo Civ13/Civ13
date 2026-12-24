@@ -1,0 +1,132 @@
+import importlib.util
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location('offline_ci', ROOT / 'scripts/offline_ci.py')
+offline_ci = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(offline_ci)
+
+WORKFLOW = """name: Example
+on:
+  push:
+    branches: [master]
+  pull_request:
+    paths:
+      - 'tools/example/**'
+      - "!tools/example/README.md"
+      - .github/workflows/example.yml # this file
+  workflow_dispatch:
+
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo first
+  second-job:
+    needs: first
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo second
+"""
+
+
+class WorkflowReadingTests(unittest.TestCase):
+    def test_paths_and_jobs_are_read_without_yaml(self):
+        self.assertEqual(offline_ci.pr_trigger(WORKFLOW),
+                         (True, ['tools/example/**', '!tools/example/README.md', '.github/workflows/example.yml']))
+        self.assertEqual(offline_ci.job_names(WORKFLOW), ['first', 'second-job'])
+
+    def test_trigger_forms(self):
+        self.assertEqual(offline_ci.pr_trigger('on: [push, pull_request]\njobs:\n'), (True, None))
+        self.assertEqual(offline_ci.pr_trigger('on:\n  pull_request_target:\n'), (False, None))
+        self.assertEqual(offline_ci.pr_trigger('on:\n  pull_request:\n    types: [opened]\n'), (True, None))
+        self.assertEqual(offline_ci.pr_trigger('on:\n  push:\n'), (False, None))
+
+    def test_glob_rules_follow_github(self):
+        patterns = ['tools/example/**', '!tools/example/README.md']
+        self.assertTrue(offline_ci.path_matches('tools/example/a/b.py', patterns))
+        self.assertFalse(offline_ci.path_matches('tools/example/README.md', patterns))
+        self.assertFalse(offline_ci.path_matches('tools/other/a.py', patterns))
+        self.assertTrue(offline_ci.path_matches('code/x/y.dm', ['**.dm']))
+        self.assertTrue(offline_ci.path_matches('y.dm', ['**/*.dm']))
+        self.assertFalse(offline_ci.path_matches('code/y.dm', ['*.dm']))
+
+
+class CoverageTests(unittest.TestCase):
+    def test_every_pull_request_job_is_offline_or_hosted_only(self):
+        errors = offline_ci.coverage_errors(offline_ci.load(), offline_ci.pr_workflows())
+        self.assertEqual(errors, [])
+
+    def test_unlisted_and_stale_jobs_are_reported(self):
+        workflows = {'a.yml': (None, ['x', 'y'])}
+        data = dict(suites=[dict(id='s', workflow='a.yml', jobs=['x', 'gone'])], hosted_only={'b.yml': {'z': 'r'}})
+        errors = offline_ci.coverage_errors(data, workflows)
+        self.assertIn('s: a.yml has no job gone', errors)
+        self.assertIn('hosted_only b.yml:z does not exist', errors)
+        self.assertIn('a.yml:y is in no offline suite and not marked hosted_only', errors)
+
+    def test_selection_uses_suite_paths_then_workflow_filter(self):
+        workflows = {'a.yml': (['tools/a/**'], ['j']), 'b.yml': (None, ['j'])}
+        data = dict(suites=[dict(id='a', workflow='a.yml'), dict(id='b', workflow='b.yml'),
+                            dict(id='c', workflow='b.yml', paths=['tools/c/**'])])
+        ids = lambda changed: [s['id'] for s in offline_ci.select(data, changed, workflows)]
+        self.assertEqual(ids(['tools/a/x.py']), ['a', 'b'])
+        self.assertEqual(ids(['tools/c/x.py']), ['b', 'c'])
+
+
+class RunTests(unittest.TestCase):
+    def run_suite(self, suite):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(offline_ci, 'sparse_checkout', return_value=False):
+            row = offline_ci.run_suite(dict(dict(id='t', full_tree=False), **suite), Path(tmp), timeout=60)
+            for command in row['commands']:
+                command.pop('log', None)
+            return row
+
+    def test_pass_fail_and_expected_output(self):
+        say = ['{python}', '-c', 'print("PASS 3 assertions")']
+        self.assertEqual(self.run_suite(dict(needs=['python'], commands=[dict(run=say, expect=r'^PASS \d+')]))['status'],
+                         'passed')
+        row = self.run_suite(dict(needs=['python'], commands=[dict(run=say, expect='^nope')]))
+        self.assertEqual((row['status'], row['commands'][0]['reason']), ('failed', 'No line matched ^nope'))
+        stop = self.run_suite(dict(needs=['python'], commands=[dict(run=['{python}', '-c', 'raise SystemExit(4)']),
+                                                               dict(run=say)]))
+        self.assertEqual((stop['status'], stop['commands'][0]['exit'], len(stop['commands'])), ('failed', 4, 1))
+
+    def test_missing_tools_and_other_platforms_skip_without_failing(self):
+        self.assertEqual(self.run_suite(dict(needs=['no-such-tool-xyz'], commands=[]))['status'], 'skipped')
+        other = 'linux' if offline_ci.this_os() == 'windows' else 'windows'
+        self.assertEqual(self.run_suite(dict(os=[other], commands=[]))['status'], 'skipped')
+        row = self.run_suite(dict(needs=['python'], commands=[dict(run=['{absent-tool}'], needs=['absent-tool-xyz'])]))
+        self.assertEqual(row['status'], 'partial')
+
+    def test_sparse_checkout_refuses_full_tree_suites(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(offline_ci, 'sparse_checkout', return_value=True):
+            row = offline_ci.run_suite(dict(id='t', needs=['python'], commands=[]), Path(tmp), timeout=60)
+        self.assertEqual(row['status'], 'skipped')
+        self.assertIn('sparse', row['reason'])
+
+
+class ExtractCommitTests(unittest.TestCase):
+    def test_extracts_only_the_named_paths_of_a_commit(self):
+        spec = importlib.util.spec_from_file_location('extract_commit', ROOT / 'tools/ci/extract_commit.py')
+        extract_commit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(extract_commit)
+        path = 'scripts/offline_ci.py'
+        expected = offline_ci.git('show', f'HEAD:{path}')
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / 'out'
+            (dest / 'stale').mkdir(parents=True)
+            extract_commit.extract('HEAD', dest, [path])
+            self.assertEqual([path], [p.relative_to(dest).as_posix() for p in dest.rglob('*') if p.is_file()])
+            self.assertEqual(expected.strip(), (dest / path).read_text(encoding='utf-8').replace('\r\n', '\n').strip())
+
+
+if __name__ == '__main__':
+    unittest.main()

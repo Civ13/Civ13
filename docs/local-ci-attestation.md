@@ -21,7 +21,7 @@ py -3 scripts/local_ci.py run --push      # Linux: python3 scripts/local_ci.py r
 2. Stops with "hosted CI is required" when the selection admits extensive or
    newly introduced native suites, or when the diff touches CI-control paths
    (`.github/`, `scripts/select-ci.py`, `scripts/ci_baseline.py`,
-   `scripts/ci_checkout_refs.py`, `scripts/local_ci.py`,
+   `scripts/ci_checkout_refs.py`, `scripts/local_ci.py`, `scripts/offline_ci.py`,
    `scripts/byond_toolchain.py`, `tools/byond/`, `tools/ci/`).
 3. Runs `scripts/ci_baseline.py run` (the same offline suites the hosted
    `baseline` job runs) and the advisory `check_forbidden_patterns.py`.
@@ -39,6 +39,32 @@ py -3 scripts/local_ci.py run --push      # Linux: python3 scripts/local_ci.py r
 Without `--push` the branch must already be at `HEAD` on the remote. If hosted CI
 had already started its heavy jobs before the status landed, re-run that CI run
 from the Actions tab. `attest` republishes an existing passed receipt.
+
+## Every workflow before review (`--all`)
+
+`run --all` runs everything above, then the offline copies of the other
+pull_request workflows that the change selects: server management, native
+launcher, transfer storage, changelog, comment review, MCP, API docs, TGUI,
+chat, wiki, raw references, storey lookups, the map suites and the agent
+preflight. The list is `tools/ci/offline_suites.json`, and each suite is selected by
+its workflow's own `pull_request` paths filter. `tests/local_ci/test_offline_ci.py`
+fails when a pull_request job is neither in a suite nor marked hosted-only
+with a reason.
+
+```bash
+py -3 scripts/local_ci.py run --all --push   # Linux: python3 scripts/local_ci.py run --all --push
+py -3 scripts/offline_ci.py run              # only the workflow suites, no attestation
+py -3 scripts/offline_ci.py list             # what selects each suite
+```
+
+A suite whose tools are missing (`dotnet`, `node`, `pwsh`, `mdbook`, ...) or
+that runs on another OS is reported as skipped and does not fail the run;
+hosted CI still runs it. A suite that needs the full tree is skipped in a sparse
+checkout. Run `git sparse-checkout disable` first, or pass `--allow-sparse` to
+`offline_ci.py`. When the diff touches CI-control paths, `--all` still runs
+every check but does not attest: the receipt status is `hosted_required`.
+Hosted CI keeps running these workflows either way; the offline run makes sure
+a PR is green before anyone reviews it.
 
 ## What the hosted gate checks
 

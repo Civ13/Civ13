@@ -1,0 +1,317 @@
+{
+  "schema": 1,
+  "note": "Offline suites that scripts/offline_ci.py runs before a PR leaves draft. Each suite names the pull_request workflow jobs it reproduces. Every pull_request job in .github/workflows must appear in exactly one suite or in hosted_only with a reason (tests/local_ci/test_offline_ci.py). A suite is selected when its paths (or, without paths, its workflow's pull_request paths filter) match a changed file. Placeholders: {python} {node} {npm} {dotnet} {pwsh} {actionlint} {tmp}.",
+  "suites": [
+    {
+      "id": "game-ci",
+      "workflow": "test.yml",
+      "jobs": ["baseline", "baseline-0", "baseline-1", "baseline-2", "evidence-checker", "build", "dreamchecker"],
+      "runner": "local_ci",
+      "description": "Offline baseline, compile and dreamchecker; run by scripts/local_ci.py run itself."
+    },
+    {
+      "id": "agent-preflight",
+      "workflow": null,
+      "jobs": [],
+      "description": "Byte pins, generated crafting files, forbidden-pattern ratchet and Player Help wiki guides.",
+      "needs": ["python"],
+      "commands": [
+        {"run": ["{python}", "-B", "scripts/agent_preflight.py", "pins"]},
+        {"run": ["{python}", "-B", "scripts/agent_preflight.py", "generated"]},
+        {"run": ["{python}", "-B", "scripts/agent_preflight.py", "patterns"]},
+        {"run": ["{python}", "-B", "scripts/agent_preflight.py", "wiki-guides"]}
+      ]
+    },
+    {
+      "id": "server-management",
+      "workflow": "server-management.yml",
+      "jobs": ["contracts"],
+      "full_tree": false,
+      "needs": ["dotnet"],
+      "commands": [
+        {"run": ["{dotnet}", "restore", "tools/server-management/tests/Contracts.csproj", "--configfile", "tools/server-management/NuGet.Config", "-p:NuGetAudit=false", "--disable-parallel"]},
+        {"run": ["{dotnet}", "run", "--project", "tools/server-management/tests/Contracts.csproj", "--no-restore", "--configuration", "Release", "--disable-build-servers", "-p:UseSharedCompilation=false"]},
+        {"run": ["{dotnet}", "restore", "tools/manager-log-tests/ManagerLogTests.csproj", "--configfile", "tools/manager-log-tests/NuGet.Config", "-p:NuGetAudit=false", "--disable-parallel"]},
+        {"run": ["{dotnet}", "run", "--project", "tools/manager-log-tests/ManagerLogTests.csproj", "--no-restore", "--configuration", "Release", "--disable-build-servers", "-p:UseSharedCompilation=false"]},
+        {"run": ["{dotnet}", "restore", "tools/launcher/native/tests/ManagementPresentation/ManagementPresentation.csproj", "--configfile", "tools/launcher/native/tests/ManagementPresentation/NuGet.Config", "-p:NuGetAudit=false", "--disable-parallel"]},
+        {"run": ["{dotnet}", "run", "--project", "tools/launcher/native/tests/ManagementPresentation/ManagementPresentation.csproj", "--no-restore", "--configuration", "Release", "--disable-build-servers", "-p:UseSharedCompilation=false"]}
+      ]
+    },
+    {
+      "id": "native-launcher",
+      "workflow": "native-launcher.yml",
+      "jobs": ["launcher"],
+      "os": ["windows"],
+      "full_tree": false,
+      "needs": ["python", "dotnet", "pwsh"],
+      "partial": "Tab renders and the packaged registered-instance check stay hosted; they produce review artifacts.",
+      "commands": [
+        {"run": ["{python}", "-m", "unittest", "discover", "-s", "tools/launcher/native/tests", "-p", "test_release.py"]},
+        {"run": ["{pwsh}", "-NoProfile", "-File", "tools/launcher/native/Build.ps1", "-Dotnet", "{dotnet}", "-Python", "{python}"]},
+        {"run": ["{pwsh}", "-NoProfile", "-Command", "$v = (Get-Content tools/launcher/native/version.json -Raw | ConvertFrom-Json).version; & '{dotnet}' run --project tools/launcher/native/tests/Launcher.Tests.csproj -- tools/launcher/native/publish/Civ13.exe $v; exit $LASTEXITCODE"]},
+        {"run": ["{dotnet}", "run", "--project", "CompositionTests.csproj", "--configuration", "Release", "--disable-build-servers", "-p:UseSharedCompilation=false"], "cwd": "tools/launcher/native/composition-tests", "expect": "^PASS \\d+ composition assertions"},
+        {"run": ["{dotnet}", "run", "--project", "FileReaderTests.csproj", "--configuration", "Release", "--disable-build-servers", "-p:UseSharedCompilation=false"], "cwd": "tools/launcher/native/file-reader-tests", "expect": "^\\d+ file-reader assertions passed"},
+        {"run": ["{dotnet}", "run", "--project", "RegistrationTests.csproj", "--configuration", "Release", "--disable-build-servers", "-p:UseSharedCompilation=false"], "cwd": "tools/launcher/native/registration-tests", "expect": "^PASS \\d+ registration-provider assertions"},
+        {"run": ["{dotnet}", "restore", "SocialContracts.csproj", "--configfile", "NuGet.Config", "-p:NuGetAudit=false", "--disable-parallel"], "cwd": "tools/launcher/native/tests/SocialContracts"},
+        {"run": ["{dotnet}", "build", "SocialContracts.csproj", "--no-restore", "--disable-build-servers", "-p:UseSharedCompilation=false", "-nodeReuse:false"], "cwd": "tools/launcher/native/tests/SocialContracts"},
+        {"run": ["{dotnet}", "./bin/Debug/net8.0/Civ13.Launcher.SocialContracts.dll"], "cwd": "tools/launcher/native/tests/SocialContracts", "expect": "^PASS [1-9][0-9]* offline assertions"}
+      ]
+    },
+    {
+      "id": "social-companion",
+      "workflow": "social-companion.yml",
+      "jobs": ["managed", "contracts"],
+      "os": ["windows"],
+      "full_tree": false,
+      "needs": ["dotnet", "pwsh"],
+      "commands": [
+        {"run": ["{dotnet}", "restore", "SocialContracts.csproj", "--configfile", "NuGet.Config", "-p:NuGetAudit=false", "--disable-parallel"], "cwd": "tools/launcher/native/tests/SocialContracts"},
+        {"run": ["{dotnet}", "build", "SocialContracts.csproj", "--no-restore", "--disable-build-servers", "-p:UseSharedCompilation=false", "-nodeReuse:false"], "cwd": "tools/launcher/native/tests/SocialContracts"},
+        {"run": ["{dotnet}", "./bin/Debug/net8.0/Civ13.Launcher.SocialContracts.dll"], "cwd": "tools/launcher/native/tests/SocialContracts"},
+        {"run": ["{pwsh}", "-NoProfile", "-File", "tools/launcher/native/companion/Build-Offline.ps1"]}
+      ]
+    },
+    {
+      "id": "transfer-storage",
+      "workflow": "transfer-storage.yml",
+      "jobs": ["offline"],
+      "needs": ["python"],
+      "commands": [
+        {"run": ["{python}", "-I", "-B", "tests/transfer_storage/run.py"]}
+      ]
+    },
+    {
+      "id": "changelog",
+      "workflow": "changelog-checks.yml",
+      "jobs": ["changelog-contracts"],
+      "needs": ["node"],
+      "partial": "The PR description check (check-pr.mjs) reads the live PR body and stays hosted.",
+      "commands": [
+        {"run": ["{node}", "--test", "tools/changelog/*.test.mjs"]},
+        {"run": ["{node}", "tools/changelog/publish.mjs", "--validate"]},
+        {"run": ["{node}", "tools/changelog/check-queues.mjs"]},
+        {"run": ["{actionlint}", "-shellcheck=", "-ignore", "unexpected key \"queue\" for \"concurrency\" section", ".github/workflows/changelog.yml", ".github/workflows/changelog-merge.yml", ".github/workflows/changelog-checks.yml"], "needs": ["actionlint"]}
+      ]
+    },
+    {
+      "id": "comment-review",
+      "workflow": "comment-review-checks.yml",
+      "jobs": ["contracts", "workflows"],
+      "paths": ["tools/comment-review/**", ".github/workflows/comment-review*.yml"],
+      "full_tree": false,
+      "needs": ["node"],
+      "commands": [
+        {"run": ["{node}", "--test", "tools/comment-review/*.test.mjs"]},
+        {"run": ["{actionlint}", "-shellcheck=", ".github/workflows/comment-review-checks.yml", ".github/workflows/comment-review-events.yml", ".github/workflows/comment-review-worker.yml", ".github/workflows/comment-review.yml"], "needs": ["actionlint"]}
+      ]
+    },
+    {
+      "id": "mcp",
+      "workflow": "mcp.yml",
+      "jobs": ["mcp"],
+      "paths": ["tools/mcp/**", "tests/nomads_lifecycle/**", ".github/workflows/mcp.yml"],
+      "needs": ["node", "npm", "python"],
+      "commands": [
+        {"run": ["{npm}", "ci", "--prefix", "tools/mcp"]},
+        {"run": ["{npm}", "test", "--prefix", "tools/mcp"]},
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/nomads_lifecycle", "-p", "test_agent_debug.py"]},
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tools/mcp", "-p", "test_mcp_runtime_bridge.py"]},
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tools/mcp", "-p", "test_recovery_phases.py"]}
+      ]
+    },
+    {
+      "id": "api-docs",
+      "workflow": "api-docs.yml",
+      "jobs": ["api-docs"],
+      "paths": ["**/*.dm", "scripts/build-api-docs.py", ".github/workflows/api-docs.yml"],
+      "needs": ["python"],
+      "commands": [
+        {"run": ["{python}", "scripts/build-api-docs.py"]}
+      ]
+    },
+    {
+      "id": "tgui",
+      "workflow": "tgui.yml",
+      "jobs": ["frontend"],
+      "needs": ["node", "npm", "python"],
+      "partial": "The Chromium smoke test and UI preview screenshots stay hosted.",
+      "commands": [
+        {"run": ["{npm}", "ci", "--ignore-scripts", "--prefix", "tgui"]},
+        {"run": ["{npm}", "--prefix", "tgui", "run", "check"]},
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/tgui", "-p", "test_*.py"]},
+        {"run": ["{python}", "-B", "tests/tgui/flavor_negative_controls.py"]},
+        {"run": ["{python}", "-B", "tests/tgui/notes_negative_controls.py"]},
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/character_discoveries", "-p", "test_*.py"]},
+        {"run": ["{node}", "tests/tgui/bootstrap.test.cjs"]},
+        {"run": ["git", "diff", "--exit-code", "--", "UI/tgui", "tgui/THIRD_PARTY.md"]},
+        {"run": ["{python}", "-B", "scripts/tgui_build.py", "check"]}
+      ]
+    },
+    {
+      "id": "chat",
+      "workflow": "chat-browser.yml",
+      "jobs": ["browser"],
+      "needs": ["node", "python"],
+      "partial": "The Chromium chat layout tests stay hosted.",
+      "commands": [
+        {"run": ["{node}", "tests/chat/workflow-contract.test.js"]},
+        {"run": ["{python}", "-B", "tests/chat/test_local_voice_worker.py"]}
+      ]
+    },
+    {
+      "id": "wiki",
+      "workflow": "wiki.yml",
+      "jobs": ["build", "markdownlint"],
+      "needs": ["python", "mdbook"],
+      "partial": "markdownlint runs only when markdownlint-cli2 is on PATH.",
+      "commands": [
+        {"run": ["{python}", "-B", "-m", "unittest", "tests/pages/test_publish_pages.py"]},
+        {"run": ["{python}", "scripts/check_tools.py"], "cwd": "wiki"},
+        {"run": ["{python}", "scripts/nav.py"], "cwd": "wiki"},
+        {"run": ["{python}", "scripts/check_assets.py"], "cwd": "wiki"},
+        {"run": ["{python}", "scripts/test_previews.py"], "cwd": "wiki"},
+        {"run": ["{python}", "scripts/build.py"], "cwd": "wiki"},
+        {"run": ["{python}", "scripts/check_player_guides.py"], "cwd": "wiki"},
+        {"run": ["{python}", "-B", "-m", "unittest", "tests.player_help.test_wiki_guides", "tests.player_help.test_wiki_answers", "tests.player_help.test_context_quality", "tests.player_help.test_wiki_links"]},
+        {"run": ["{markdownlint-cli2}", "--config", "wiki/.markdownlint.jsonc", "wiki/src/**/*.md", "!wiki/src/Full_Crafting_List.md", "!wiki/src/Food_Decay_Times.md"], "needs": ["markdownlint-cli2"]}
+      ]
+    },
+    {
+      "id": "wiki-links",
+      "workflow": "wiki-links.yml",
+      "jobs": ["regression"],
+      "needs": ["python", "lychee"],
+      "commands": [
+        {"run": ["{python}", "scripts/test_external_links.py"], "cwd": "wiki"}
+      ]
+    },
+    {
+      "id": "raw-refs",
+      "workflow": "raw-refs.yml",
+      "jobs": ["tests", "check"],
+      "needs": ["python"],
+      "partial": "The new-reference check against the merge base stays hosted; the tool tests run here.",
+      "commands": [
+        {"run": ["{python}", "-B", "tools/refs/test_check_refs.py"]},
+        {"run": ["{python}", "-B", "tools/refs/test_ci_review.py"]}
+      ]
+    },
+    {
+      "id": "storey-lookups",
+      "workflow": "storey-lookups.yml",
+      "jobs": ["tests", "check"],
+      "needs": ["python"],
+      "commands": [
+        {"run": ["{python}", "-B", "tools/storeys/test_check_storey_lookups.py"]},
+        {"run": ["{python}", "-B", "tools/refs/test_ci_review.py"]},
+        {"run": ["{python}", "-B", "tools/storeys/check_storey_lookups.py", "check", "--dme", "civ13.dme", "--config", "tools/storeys/storeys.json", "--baseline", "tools/storeys/storey-baseline.json"]}
+      ]
+    },
+    {
+      "id": "procedural-maps",
+      "workflow": "procedural-maps.yml",
+      "jobs": ["offline"],
+      "needs": ["python"],
+      "description": "The three pinned catalog checkouts come from local history (code, civ13.dme and the icons and map the tests read).",
+      "commands": [
+        {"run": ["{python}", "tools/ci/extract_commit.py", "067478b82c7ad9f1b83759a221e6f22080ba865a", "{tmp}/historical-catalog", "code", "civ13.dme", "icons/obj/flora", "icons/turf/floors.dmi", "maps/nomads"]},
+        {"run": ["{python}", "tools/ci/extract_commit.py", "eedc9862fcb7b2b7c3617c6972965fafa650e51a", "{tmp}/intermediate-catalog", "code", "civ13.dme", "icons/obj/flora", "icons/turf/floors.dmi", "maps/nomads"]},
+        {"run": ["{python}", "tools/ci/extract_commit.py", "c39f4d6846c8882df0097a6bba021cc5288a9229", "{tmp}/v3-catalog", "code", "civ13.dme", "icons/obj/flora", "icons/turf/floors.dmi", "maps/nomads"]},
+        {"run": ["{python}", "-I", "-B", "tests/procedural_maps/run.py", "--historical-catalog-root", "{tmp}/historical-catalog", "--intermediate-catalog-root", "{tmp}/intermediate-catalog", "--v3-catalog-root", "{tmp}/v3-catalog", "--report", "{tmp}/procedural-maps.json"]}
+      ]
+    },
+    {
+      "id": "liminal-maps",
+      "workflow": "liminal-maps.yml",
+      "jobs": ["offline"],
+      "needs": ["python"],
+      "commands": [
+        {"run": ["{python}", "-I", "-B", "tests/liminal_maps/run.py", "--report", "{tmp}/liminal-maps.json"]}
+      ]
+    },
+    {
+      "id": "dagger-map",
+      "workflow": "dagger-map.yml",
+      "jobs": ["static-layout"],
+      "needs": ["python"],
+      "commands": [
+        {"run": ["{python}", "tests/dagger_map/build_map.py", "--check"]},
+        {"run": ["{python}", "tests/dagger_map/validate_map.py"]},
+        {"run": ["{python}", "tests/dagger_map/build_raid_train.py", "--check"]},
+        {"run": ["{python}", "tests/dagger_map/validate_raid_train.py"]},
+        {"run": ["{python}", "-m", "unittest", "discover", "-s", "tests/dagger_map", "-p", "test_*.py"]}
+      ]
+    },
+    {
+      "id": "dreamseeker-smoke",
+      "workflow": "dreamseeker-smoke.yml",
+      "jobs": ["offline-contracts"],
+      "os": ["windows"],
+      "needs": ["python"],
+      "commands": [
+        {"run": ["{python}", "-m", "unittest", "discover", "-s", "tests/dreamseeker_smoke", "-p", "test_*.py"]}
+      ]
+    },
+    {
+      "id": "reserved-lighting",
+      "workflow": "reserved-lighting-containment.yml",
+      "jobs": ["offline"],
+      "needs": ["python"],
+      "commands": [
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/reserved_lighting", "-p", "test_containment_pilot.py"]}
+      ]
+    },
+    {
+      "id": "moving-save-chunks",
+      "workflow": "moving-save-chunks.yml",
+      "jobs": [],
+      "needs": ["python"],
+      "description": "The offline source controls of isolated-native; the native matrix stays hosted.",
+      "commands": [
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/movement_save_chunks"]},
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/save_debug_lossy", "-p", "test*.py"]},
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/save_debug_fixture", "-p", "test*.py"]},
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/save_debug_combined", "-p", "test*.py"]}
+      ]
+    }
+  ],
+  "hosted_only": {
+    "admin-map-browser.yml": {"browser": "Runner Chromium browser test"},
+    "comment-review-checks.yml": {"changes": "Hosted change selection"},
+    "dagger-map.yml": {"changes": "Hosted change selection"},
+    "dreamseeker-smoke.yml": {"guest-renderer": "Manual native DreamSeeker guest client on Windows"},
+    "environment-sweeps.yml": {"changes": "Hosted change selection", "environment-sweeps": "Native BYOND sweep"},
+    "immutable-capture.yml": {"changes": "Hosted change selection", "capture": "Native BYOND capture controls"},
+    "map-review.yml": {"review": "Map render review bot with BYOND devtools"},
+    "mcp.yml": {"changes": "Hosted change selection"},
+    "moving-save-chunks.yml": {
+      "isolated-native": "Native BYOND save matrix (its offline source controls run in the moving-save-chunks suite)",
+      "lighting-interleave": "Manual native fixture",
+      "human-spatial": "Manual native fixture",
+      "human-scale": "Manual native fixture",
+      "debug-lossy": "Manual native fixture",
+      "debug-combined": "Manual native fixture",
+      "capture-budget-pilot": "Manual native pilot"
+    },
+    "native-consumer.yml": {"offline": "Needs a pinned producer checkout, PHP and Composer"},
+    "native-runner-sweep.yml": {"sweep": "Native BYOND runner sweep"},
+    "natural-bootstrap.yml": {"walkthrough": "Native BYOND full-game walkthrough"},
+    "nomads-persistence.yml": {"synthetic-nomads": "Native BYOND persistence profiles"},
+    "raw-refs.yml": {"compile": "Hosted auto-fix compile", "push": "Hosted auto-fix push", "report": "Hosted review report"},
+    "reserved-lighting-containment.yml": {"changes": "Hosted change selection", "containment": "Manual hosted containment pilot"},
+    "sprite-review.yml": {"review": "Sprite diff review bot with BYOND devtools"},
+    "storey-lookups.yml": {"compile": "Hosted auto-fix compile", "push": "Hosted auto-fix push", "report": "Hosted review report"},
+    "test.yml": {
+      "changes": "Hosted change selection",
+      "extraction-instances": "Native standalone BYOND extraction instances",
+      "ci-required": "Hosted required aggregate",
+      "local-attestation": "Hosted attestation gate",
+      "attested-policy": "Hosted attestation policy",
+      "load-construction": "Native BYOND load construction sweep"
+    },
+    "transfer-storage.yml": {"pilot": "Manual native two-region pilot"},
+    "wiki-links.yml": {"links": "Scheduled external link check"},
+    "wiki-render-preview.yml": {"render": "Playwright Chromium previews"},
+    "wiki.yml": {"publish": "Publishes gh-pages from master"}
+  }
+}
