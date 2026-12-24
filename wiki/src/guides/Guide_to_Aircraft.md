@@ -102,6 +102,7 @@ After **Rotorcraft** the hangar also builds a **UH-1 helicopter**. It is 3 tiles
 - **Moving.** Stopped in the air it hangs in a hover. From a hover it backs up slowly in reverse.
 - **Leaving the seat.** If the pilot unbuckles in the air, the engine keeps running and the helicopter hovers until someone sits down at the controls again.
 - **Landing.** Lower the collective close to the ground at low speed to set it down on any dry, fairly level ground.
+- **Water.** It cannot land on water. Flying or hovering over deep water does not sink the helicopter, its parts or its cargo.
 
 **The instrument panel.** While you sit in the pilot's seat, the vehicle buttons on the right of the screen become the helicopter's panel:
 - **Collective row:** buttons to lower and raise the collective, with the lever between them showing its notch: idle, spooling, hover, or how many notches up or down.

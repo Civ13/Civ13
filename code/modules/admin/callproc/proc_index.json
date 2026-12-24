@@ -23910,6 +23910,7 @@
 ":num2hex": ["num, placeholder", "Returns the hex value of a number given a value assumed to be a base-ten value"],
 ":nvg_dazzle_near": ["atom/source", "Dazzles every night vision wearer within sight of source. Returns how many were affected."],
 ":oakum_dip": ["obj/item/stack/material/rope/R, obj/item/weapon/reagent_containers/C, mob/user", "Dips rope R in pitch from container C to make tarred oakum for user. Returns TRUE when the dip was handled."],
+":obj_sinks_in_deep_water": ["obj/O", "Returns TRUE when O is sinkable and loose: not aboard a vehicle or aircraft."],
 ":object_interval_probability": ["percent, configured_seconds", "Preserve a probability calibrated per two-second legacy object callback. Independent-event survival composes across configured intervals."],
 ":object_wake_at": ["obj/O, when", "Files O to have deadline_wake() called at world.time `when`."],
 ":object_wake_cancel": ["obj/O", "Takes O out of the wake queue."],

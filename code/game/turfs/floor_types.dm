@@ -345,6 +345,25 @@
 	..()
 	check_sinking(A)
 
+/// Returns TRUE when O is sinkable and loose: not aboard a vehicle or aircraft.
+/proc/obj_sinks_in_deep_water(obj/O)
+	if (!O || QDELETED(O) || !O.sinkable || !isturf(O.loc))
+		return FALSE
+	if (aloft_aboard(O))
+		return FALSE
+	// Only things sink: never a tile's lighting overlay (moved onto a new
+	// turf when a ship's deck turns back into sea), which left the water
+	// behind her black.
+	if (istype(O,/obj/structure/vehicleparts/axis) || istype(O, /obj/structure/vehicle) || istype(O, /obj/structure/fishing_cage) || istype(O, /obj/covers) || istype(O, /obj/structure/barricade) || istype(O, /obj/effect/sailing_effect))
+		return FALSE
+	if (istype(O, /obj/structure/vehicleparts/frame))
+		var/obj/structure/vehicleparts/frame/F = O
+		return isnull(F.axis)
+	for (var/obj/structure/vehicleparts/frame/F in O.loc)
+		if (F.axis && !vehicle_ground_leaves(O, O.loc, F.axis) && O.craft_cargo() && O.modular_cargo_on(F) && F.axis.cargo_aboard_ok(O))
+			return FALSE
+	return TRUE
+
 /turf/floor/beach/water/proc/check_sinking(atom/movable/A)
 	if(iscovered())
 		return
@@ -352,20 +371,17 @@
 	if (river_ford_at(src))
 		return
 	if (A)
-		// Only things sink: never a tile's lighting overlay (moved onto a new
-		// turf when a ship's deck turns back into sea), which left the water
-		// behind her black.
-		if (isobj(A) && !istype(A,/obj/structure/vehicleparts/axis) && !istype(A, /obj/structure/vehicle) && !istype(A, /obj/structure/fishing_cage) && !istype(A, /obj/covers) && !istype(A, /obj/structure/barricade) && !istype(A, /obj/effect/sailing_effect))
+		if (isobj(A) && obj_sinks_in_deep_water(A))
 			spawn(60)
 				var/obj/O = A
-				if (QDELETED(O) || !O.sinkable)
+				if (!obj_sinks_in_deep_water(O))
 					return
-				var/turf/TF = A.loc
+				var/turf/TF = O.loc
 				if (istype(TF,/turf/floor/beach/water/deep) && !TF.iscovered())
 					// Down the water storeys it lies on the bottom instead (storey_sea_works.dm).
 					if (sea_storey_sinks_to_bottom(O, TF))
 						return
-					qdel(A)
+					qdel(O)
 		if(istype(A, /mob/living))
 			var/mob/living/ML = A
 			if (ishuman(ML))
