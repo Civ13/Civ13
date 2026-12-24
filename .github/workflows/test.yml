@@ -126,8 +126,10 @@ jobs:
     needs: [changes, local-attestation, baseline-0, baseline-1, baseline-2]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.local-attestation.result == 'success' && needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'
     runs-on: ubuntu-latest
-    # The full offline fallback takes about 5.5 minutes on its own (2026-11-15).
-    timeout-minutes: 10
+    # Public repositories, forks included, shard the baseline across
+    # baseline-0..2. A private repository runs the full offline fallback here,
+    # which outgrew 10 minutes (cancelled at 10m38s on 2026-12-24).
+    timeout-minutes: 25
     # Reused by a re-run of failed jobs, a job keeps its original attempt and
     # artifact names; consumers download by these outputs, not their own attempt.
     outputs:
@@ -154,29 +156,29 @@ jobs:
       # The weather and sprite generator suites decode icons with Pillow; the
       # ship hull generator also needs numpy.
       - name: Install Pillow and numpy for the icon generator suites
-        if: ${{ !(github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false') }}
+        if: toJSON(github.event.repository.private) != 'false'
         timeout-minutes: 3
         shell: bash
         run: timeout -k 5 120 python3 -m pip install --disable-pip-version-check Pillow==11.3.0 numpy==2.5.3
       - name: Require all offline baseline shard jobs
-        if: github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false'
+        if: toJSON(github.event.repository.private) == 'false'
         env:
           SHARD_0_RESULT: ${{ needs.baseline-0.result }}
           SHARD_1_RESULT: ${{ needs.baseline-1.result }}
           SHARD_2_RESULT: ${{ needs.baseline-2.result }}
         run: test "$SHARD_0_RESULT" = success && test "$SHARD_1_RESULT" = success && test "$SHARD_2_RESULT" = success
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false'
+        if: toJSON(github.event.repository.private) == 'false'
         with:
           name: ci-baseline-shard-0-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ needs.baseline-0.outputs.attempt }}
           path: .ci/baseline-shards/0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false'
+        if: toJSON(github.event.repository.private) == 'false'
         with:
           name: ci-baseline-shard-1-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ needs.baseline-1.outputs.attempt }}
           path: .ci/baseline-shards/1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false'
+        if: toJSON(github.event.repository.private) == 'false'
         with:
           name: ci-baseline-shard-2-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}-${{ needs.baseline-2.outputs.attempt }}
           path: .ci/baseline-shards/2
@@ -186,7 +188,7 @@ jobs:
           CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           CI_BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.comparison_base || github.event.pull_request.base.sha || github.event.before || '' }}
           SELECTION_ATTEMPT: ${{ needs.changes.outputs.attempt }}
-          SHARDED: ${{ github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false' }}
+          SHARDED: ${{ toJSON(github.event.repository.private) == 'false' }}
           SHARD_0_ATTEMPT: ${{ needs.baseline-0.outputs.attempt }}
           SHARD_1_ATTEMPT: ${{ needs.baseline-1.outputs.attempt }}
           SHARD_2_ATTEMPT: ${{ needs.baseline-2.outputs.attempt }}
@@ -665,7 +667,7 @@ jobs:
           python3 -B tests/map_area_export/run.py --byond-bin "$PWD/BYOND/byond/bin"
       # Keep the serial route for manual runs, private copies, and forks.
       - name: Verify every saveable type constructs the way a load does
-        if: needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success' && (github.event.repository.full_name != 'Civ13/Civ13' || toJSON(github.event.repository.private) != 'false' || github.event_name == 'workflow_dispatch')
+        if: needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success' && (toJSON(github.event.repository.private) != 'false' || github.event_name == 'workflow_dispatch')
         timeout-minutes: ${{ inputs.load_construction_benchmark && 60 || 20 }}
         shell: bash
         env:
@@ -3184,7 +3186,7 @@ jobs:
           printf '{"status":"failed","reason":"baseline job did not succeed","result":"%s"}\n' "$BASELINE_RESULT" > .ci/aggregate/baseline-failed.json
           exit 1
       - name: Require the selected parallel load construction sweep
-        if: always() && needs.changes.result == 'success' && needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true' && needs.local-attestation.outputs.skip != 'true' && github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false' && github.event_name != 'workflow_dispatch'
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true' && needs.local-attestation.outputs.skip != 'true' && toJSON(github.event.repository.private) == 'false' && github.event_name != 'workflow_dispatch'
         env:
           LOAD_CONSTRUCTION_RESULT: ${{ needs.load-construction.result }}
         run: |
@@ -3415,7 +3417,7 @@ jobs:
 
   baseline-0:
     needs: [changes, local-attestation]
-    if: github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false' && needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'
+    if: toJSON(github.event.repository.private) == 'false' && needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'
     uses: ./.github/workflows/ci-baseline-shard.yml
     with:
       shard: 0
@@ -3424,7 +3426,7 @@ jobs:
 
   baseline-1:
     needs: [changes, local-attestation]
-    if: github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false' && needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'
+    if: toJSON(github.event.repository.private) == 'false' && needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'
     uses: ./.github/workflows/ci-baseline-shard.yml
     with:
       shard: 1
@@ -3433,7 +3435,7 @@ jobs:
 
   baseline-2:
     needs: [changes, local-attestation]
-    if: github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false' && needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'
+    if: toJSON(github.event.repository.private) == 'false' && needs.changes.outputs.skip_duplicate != 'true' && (needs.changes.outputs.gating == '1' || needs.changes.outputs.game == 'true' || github.event_name == 'workflow_dispatch') && needs.local-attestation.outputs.skip != 'true'
     uses: ./.github/workflows/ci-baseline-shard.yml
     with:
       shard: 2
@@ -3444,7 +3446,7 @@ jobs:
   # with the game build, and stays on a free standard public-repository runner.
   load-construction:
     needs: [changes, local-attestation]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true' && needs.local-attestation.outputs.skip != 'true' && github.event.repository.full_name == 'Civ13/Civ13' && toJSON(github.event.repository.private) == 'false' && github.event_name != 'workflow_dispatch'
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.skip_duplicate != 'true' && needs.changes.outputs.game == 'true' && needs.local-attestation.outputs.skip != 'true' && toJSON(github.event.repository.private) == 'false' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 37
     steps:

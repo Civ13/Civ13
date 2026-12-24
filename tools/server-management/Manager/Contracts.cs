@@ -38,12 +38,19 @@ public sealed record TransferAgentEndpoint(string Url, string TokenFile);
 // Where the host scripts and config live. Script paths are resolved by the IHostRunner.
 // TransferStores maps a region id to its travel store (agent.py --store); TransferStore is the fallback.
 // TransferAgents optionally maps remote region ids to authenticated loopback transfer agent endpoints.
+// GaiaConfig optionally holds the single-host gaia_host.py config path.
 public sealed record HostPaths(string GroupConfig, string? TransferStore = null, IReadOnlyDictionary<string, string>? TransferStores = null,
-    IReadOnlyDictionary<string, TransferAgentEndpoint>? TransferAgents = null) {
+    IReadOnlyDictionary<string, TransferAgentEndpoint>? TransferAgents = null, string? GaiaConfig = null) {
     public string? StoreFor(string region) => TransferStores != null && TransferStores.TryGetValue(region, out var s) ? s : TransferStore;
-    public string[] Prefix(string script) => script == Scripts.Transfer ? [] : ["--config", GroupConfig];
+    public string[] Prefix(string script) => script switch {
+        Scripts.Transfer => [],
+        Scripts.Gaia when !string.IsNullOrWhiteSpace(GaiaConfig) => ["--config", GaiaConfig],
+        _ => ["--config", GroupConfig],
+    };
     // Full argv for an action. agent.py wants its subcommand first: "abort-stale --store DB --transfer ID --min-age S".
     public string[]? Argv(string script, string region, string[] args) {
+        if (script == Scripts.Gaia && args.Contains("--region") && (args.Length == 0 || (args[0] != "diagnose" && args[0] != "heal")))
+            return null;
         if (script != Scripts.Transfer) return [.. Prefix(script), .. args];
         var store = StoreFor(region);
         if (store == null) return null;

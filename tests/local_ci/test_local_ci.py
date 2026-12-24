@@ -54,6 +54,62 @@ def decide(selection, statuses=(), comments=None, labels=(), label_events=(), tr
                            label_events=list(label_events))
 
 
+class RepositoryTests(unittest.TestCase):
+    def remote(self, url):
+        done = subprocess.CompletedProcess([], 0, stdout=url + '\n', stderr='')
+        with mock.patch.dict(os.environ, {'GITHUB_REPOSITORY': ''}), \
+                mock.patch.object(local_ci.subprocess, 'run', return_value=done):
+            return local_ci._repository()
+
+    def test_hosted_runner_names_the_repository(self):
+        with mock.patch.dict(os.environ, {'GITHUB_REPOSITORY': 'valzargaming/Civ13'}):
+            self.assertEqual(local_ci._repository(), 'valzargaming/Civ13')
+
+    def test_forks_attest_to_their_origin(self):
+        self.assertEqual(self.remote('https://github.com/valzargaming/Civ13.git'), 'valzargaming/Civ13')
+        self.assertEqual(self.remote('git@github.com:Civ13/Civ13.git'), 'Civ13/Civ13')
+
+    def test_an_unknown_origin_falls_back_to_upstream(self):
+        self.assertEqual(self.remote('/srv/mirror/civ13'), 'Civ13/Civ13')
+        self.assertEqual(self.remote(''), 'Civ13/Civ13')
+
+
+class ReadyGateTests(unittest.TestCase):
+    OFFLINE = dict(status='passed', counts=dict(passed=1, partial=0, skipped=1, failed=0),
+                   suites=[dict(id='mcp', status='passed'), dict(id='native-launcher', status='skipped')])
+
+    def ready(self, value, creator=VAL, tree=TREE):
+        statuses, comments = published(value, creator=creator)
+        return local_ci.readiness(head=HEAD, tree=tree, statuses=statuses, get_comment=comments.get,
+                                  attesters={VAL, TAISLIN})
+
+    def test_a_trusted_run_all_covers_the_head_and_names_what_it_skipped(self):
+        verdict = self.ready(receipt(plan(), offline=self.OFFLINE))
+        self.assertTrue(verdict['covered'], verdict)
+        self.assertEqual(verdict['not_run'], ['native-launcher'])
+
+    def test_hosted_required_runs_still_count_for_review(self):
+        self.assertTrue(self.ready(receipt(plan(), status='hosted_required', offline=self.OFFLINE))['covered'])
+
+    def test_missing_failed_foreign_or_untrusted_runs_do_not_cover(self):
+        cases = {
+            'Local run did not include the workflow suites (run --all)': self.ready(receipt(plan())),
+            'Offline workflow suites did not pass': self.ready(receipt(plan(), offline=dict(self.OFFLINE, status='failed'))),
+            'Local run did not pass': self.ready(receipt(plan(), status='failed', offline=self.OFFLINE)),
+            'Receipt is for another commit or tree': self.ready(receipt(plan(), offline=self.OFFLINE), tree=OTHER),
+            'Status creator is not a trusted attester': self.ready(receipt(plan(), offline=self.OFFLINE), creator=STRANGER),
+        }
+        for reason, verdict in cases.items():
+            self.assertFalse(verdict['covered'], reason)
+            self.assertEqual(verdict['reasons'], [reason])
+
+    def test_a_hosted_required_receipt_never_skips_hosted_jobs(self):
+        selection = plan()
+        value = receipt(selection, status='hosted_required', offline=self.OFFLINE)
+        statuses, comments = published(value)
+        self.assertFalse(decide(selection, statuses, comments)['skip'])
+
+
 class SubmoduleTests(unittest.TestCase):
     def test_only_a_submodule_never_downloaded_is_filled(self):
         environment = dict(GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='protocol.file.allow', GIT_CONFIG_VALUE_0='always')

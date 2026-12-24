@@ -3,7 +3,9 @@
 Modes:
   run       select like CI, run the offline baseline, compile (and dreamchecker
             when a binary is available), write a receipt, then optionally push
-            and attest. Works on Windows (py -3, Git Bash) and Linux.
+            and attest. Works on Windows (py -3, Git Bash) and Linux. `--all` also
+            runs the offline copies of the other pull_request workflows
+            (scripts/offline_ci.py); run it before marking a draft PR ready.
   attest    publish an existing receipt: a commit comment holding the receipt
             and a `local-ci/attested` commit status pointing at it.
   verify    hosted gate. Reads the status, comment, selection and allowlist and
@@ -30,7 +32,24 @@ import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO = 'Civ13/Civ13'
+
+
+def _repository():
+    """owner/name of the repository being attested: GITHUB_REPOSITORY on hosted
+    runners, else the origin remote, else Civ13/Civ13. Forks attest to themselves."""
+    name = os.environ.get('GITHUB_REPOSITORY', '').strip()
+    if not name:
+        try:
+            url = subprocess.run(['git', 'remote', 'get-url', 'origin'], cwd=ROOT, capture_output=True,
+                                 text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            url = ''
+        match = re.search(r'github\.com[:/]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$', url)
+        name = match.group(1) if match else ''
+    return name if re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', name) else 'Civ13/Civ13'
+
+
+REPO = _repository()
 API = 'https://api.github.com'
 CONTEXT = 'local-ci/attested'
 MARKER = '<!-- local-ci-receipt v1 -->'
@@ -39,7 +58,7 @@ DESCRIPTION = re.compile(r'local-ci v1 sha256=([0-9a-f]{64})')
 RECEIPT_BLOCK = re.compile(r'```json\n(.*?)\n```', re.S)
 # Changes here can alter what the gate or the selector does, so they always run hosted.
 CONTROL_PATHS = ('.github/', 'scripts/select-ci.py', 'scripts/ci_baseline.py',
-                 'scripts/ci_skill_prose.py', 'scripts/ci_checkout_refs.py', 'scripts/local_ci.py',
+                 'scripts/ci_skill_prose.py', 'scripts/ci_checkout_refs.py', 'scripts/local_ci.py', 'scripts/offline_ci.py',
                  'scripts/byond_toolchain.py', 'tools/byond/', 'tools/ci/')
 GAME_SUFFIXES = {'.dm', '.dme', '.dmm', '.dmi', '.rsc'}
 # The core submodule's pointer and address: a change there changes the game's source.
@@ -105,8 +124,12 @@ def hosted_scope(plan):
     return reasons
 
 
-def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, version):
-    """Return (receipt, []) for a valid attestation, else (None, reasons)."""
+def trusted_receipt(*, head, statuses, get_comment, attesters):
+    """The receipt behind the latest trusted local-ci/attested status on `head`.
+
+    Returns (receipt, []) when the status, its creator, the linked commit comment
+    and the digest all check out, else (None, reasons). Says nothing about whether
+    the receipt passed; callers check that."""
     mine = [s for s in statuses if s.get('context') == CONTEXT]
     if not mine:
         return None, ['No local-ci/attested status']
@@ -135,8 +158,14 @@ def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, ver
     text = block.group(1)
     if sha256_text(text) != match.group(1):
         return None, ['Receipt differs from the digest in the status']
-    receipt = json.loads(text)
-    reasons = []
+    return json.loads(text), []
+
+
+def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, version):
+    """Return (receipt, []) for a valid attestation, else (None, reasons)."""
+    receipt, reasons = trusted_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    if not receipt:
+        return None, reasons
     expect = dict(schema=1, kind='local-ci', status='passed', head=head, tree=tree)
     for key, value in expect.items():
         if receipt.get(key) != value:
@@ -154,6 +183,29 @@ def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, ver
     if compile_row.get('status') != wanted:
         reasons.append('Local compile status is not ' + wanted)
     return (None, reasons) if reasons else (receipt, [])
+
+
+def readiness(*, head, tree, statuses, get_comment, attesters):
+    """Ready-gate verdict: did a trusted `run --all` cover this exact head?"""
+    verdict = dict(head=head, covered=False, reasons=[])
+    receipt, reasons = trusted_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    if not receipt:
+        verdict['reasons'] = reasons
+        return verdict
+    verdict.update(attester=receipt.get('attester'), status=receipt.get('status'), platform=receipt.get('platform'))
+    if receipt.get('kind') != 'local-ci' or receipt.get('head') != head or receipt.get('tree') != tree:
+        verdict['reasons'] = ['Receipt is for another commit or tree']
+    elif receipt.get('status') not in ('passed', 'hosted_required'):
+        verdict['reasons'] = ['Local run did not pass']
+    elif not isinstance(receipt.get('offline'), dict):
+        verdict['reasons'] = ['Local run did not include the workflow suites (run --all)']
+    elif receipt['offline'].get('status') != 'passed':
+        verdict['reasons'] = ['Offline workflow suites did not pass']
+    else:
+        rows = receipt['offline'].get('suites') or []
+        verdict.update(covered=True, counts=receipt['offline'].get('counts'),
+                       not_run=sorted(r.get('id') for r in rows if r.get('status') in ('skipped', 'partial')))
+    return verdict
 
 
 def check_waiver(*, head, plan, labels, label_events, attesters):
@@ -338,7 +390,7 @@ def local_run(args):
     scope = hosted_scope(plan)
     core = selection_core(plan)
     say(f'selection: compile={core["compile"]} suites={len(core["suites"])} new_tests={core["new_tests"]}')
-    if scope and not args.force_run:
+    if scope and not (args.force_run or args.all):
         for reason in scope:
             say('hosted CI is required: ' + reason)
         say('nothing to attest; push normally and let GitHub run CI')
@@ -392,18 +444,46 @@ def local_run(args):
 
     if git('rev-parse', 'HEAD') != head or git('status', '--porcelain', '--untracked-files=normal'):
         raise RuntimeError('The checkout changed while checks ran; nothing attested')
-    passed = baseline['status'] == 'passed' and compile_row['status'] in ('passed', 'skipped') and not scope
-    receipt = dict(schema=1, kind='local-ci', status='passed' if passed else 'failed', head=head, tree=tree,
+    offline = None
+    if args.all:
+        # After the clean-tree check: npm, dotnet and the wiki build leave ignored or
+        # untracked output, but no suite may change a tracked file.
+        import offline_ci
+        data, workflows = offline_ci.load(ROOT), offline_ci.pr_workflows(ROOT)
+        chosen = offline_ci.select(data, offline_ci.changed_paths(base), workflows)
+        say(f'running {sum(1 for s in chosen if s.get("runner") != "local_ci")} offline workflow suites')
+        offline = offline_ci.run_selected(chosen, out / 'offline', say=say)
+        if git('rev-parse', 'HEAD') != head or git('status', '--porcelain', '--untracked-files=no'):
+            offline.update(status='failed', error='An offline suite changed tracked files or HEAD')
+        counts = offline['counts']
+        say(f'offline suites {offline["status"]}: ' + ', '.join(f'{k} {v}' for k, v in counts.items()))
+        for row in offline['suites']:
+            if row['status'] in ('skipped', 'partial'):
+                say(f'  {row["id"]} {row["status"]}: ' + (row.get('reason') or row.get('partial') or 'see receipt'))
+    checks_ok = (baseline['status'] == 'passed' and compile_row['status'] in ('passed', 'skipped')
+                 and (offline is None or offline['status'] == 'passed'))
+    passed = checks_ok and not scope
+    status = 'passed' if passed else 'hosted_required' if checks_ok else 'failed'
+    receipt = dict(schema=1, kind='local-ci', status=status, head=head, tree=tree,
                    base=base, branch=branch, byond=version, selection_core=core,
                    selection_core_sha256=sha256_text(canonical(core)), baseline=baseline,
                    compile=compile_row, forbidden_patterns=forbidden, dreamchecker=dreamchecker,
                    platform=f'{platform.system()} {platform.release()}', python=platform.python_version(),
                    finished=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+    if offline is not None:
+        receipt['offline'] = offline
     (out / 'receipt.json').write_text(canonical(receipt) + '\n', encoding='utf-8')
-    if not passed:
+    if not checks_ok:
         say('FAILED; nothing attested. Logs: ' + str(out))
         return 1
-    say('all checks passed; receipt ' + str(out / 'receipt.json'))
+    if scope:
+        say('all local checks passed, but hosted CI is still required (' + '; '.join(scope) + ')')
+        if not args.all:
+            say('nothing attested')
+            return 0
+        say('the receipt is published for the ready gate only; hosted CI still runs every job')
+    else:
+        say('all checks passed; receipt ' + str(out / 'receipt.json'))
     if args.no_attest:
         return 0
     if args.push:
@@ -421,7 +501,9 @@ def publish(receipt, wait_seconds=0):
     me = api('GET', '/user', auth=auth)
     receipt = dict(receipt, attester=me['login'])
     text = canonical(receipt)
-    body = f'{MARKER}\nLocal CI pass for `{receipt["head"]}` by @{me["login"]} on {receipt["platform"]}.\n\n```json\n{text}\n```\n'
+    what = ('Local CI pass' if receipt['status'] == 'passed'
+            else 'Local checks passed; hosted CI is still required (CI-control paths changed). Local run')
+    body = f'{MARKER}\n{what} for `{receipt["head"]}` by @{me["login"]} on {receipt["platform"]}.\n\n```json\n{text}\n```\n'
     head = receipt['head']
     for attempt in range(max(1, wait_seconds // 2)):
         try:
@@ -441,7 +523,7 @@ def publish(receipt, wait_seconds=0):
 
 def attest(args):
     receipt = json.loads(Path(args.receipt).read_text(encoding='utf-8'))
-    if receipt.get('status') != 'passed' or receipt.get('kind') != 'local-ci':
+    if receipt.get('status') not in ('passed', 'hosted_required') or receipt.get('kind') != 'local-ci':
         raise RuntimeError('Receipt did not pass')
     receipt.pop('attester', None)
     return publish(receipt, args.remote_wait)
@@ -501,6 +583,43 @@ def verify(args):
     return 0
 
 
+def ready(args):
+    """Hosted ready gate. Always exits 0; a missing receipt is a warning, not a red check."""
+    verdict = dict(head=args.head, covered=False, reasons=[])
+    try:
+        if not SHA.fullmatch(args.head or ''):
+            raise ValueError('Invalid head')
+        tree = git('rev-parse', args.head + '^{tree}', cwd=Path(args.checkout))
+        attesters = load_attesters(args.attesters)
+        auth = os.environ.get('GITHUB_TOKEN')
+        statuses = api('GET', f'/repos/{REPO}/commits/{args.head}/statuses?per_page=100', auth=auth)
+
+        def get_comment(number):
+            try:
+                return api('GET', f'/repos/{REPO}/comments/{number}', auth=auth)
+            except urllib.error.HTTPError:
+                return None
+        verdict = readiness(head=args.head, tree=tree, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    except Exception as error:  # Fail open: report, never block.
+        verdict['reasons'] = ['Gate error: ' + str(error)[:300]]
+    if verdict['covered']:
+        text = (f'Ready gate: a trusted `local_ci.py run --all` by @{verdict.get("attester")} on '
+                f'{verdict.get("platform")} covers this head.')
+        if verdict.get('not_run'):
+            text += ' Not run locally (hosted CI runs them): ' + ', '.join(verdict['not_run']) + '.'
+        print(text)
+    else:
+        text = ('Ready gate: no trusted local run covers this head. Before review, run '
+                '`py -3 scripts/local_ci.py run --all --push` (Linux: `python3 ...`), or '
+                '`scripts/offline_ci.py run` if you cannot attest. ' + ' '.join(verdict['reasons']))
+        print('::warning title=Ready gate::' + text.replace('\n', ' '))
+    summary = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary:
+        with open(summary, 'a', encoding='utf-8') as handle:
+            handle.write(text + '\n')
+    return 0
+
+
 def aggregate(args):
     jobs = json.loads(os.environ['CI_NEEDS'])
     gate = jobs.get('local-attestation', {})
@@ -542,6 +661,9 @@ def main(argv=None):
     run.add_argument('--dreamchecker', help='path to a verified dreamchecker binary')
     run.add_argument('--no-dreamchecker', action='store_true')
     run.add_argument('--force-run', action='store_true', help='run checks even when hosted CI is required (never attests)')
+    run.add_argument('--all', action='store_true',
+                     help='also run the offline copies of every selected pull_request workflow '
+                          '(tools/ci/offline_suites.json); run before marking a draft PR ready')
     run.add_argument('--output', default=str(ROOT / '.ci/local'))
     run.add_argument('--remote-wait', type=int, default=20, help='seconds to retry while GitHub learns a new push')
     run.add_argument('--suite-timeout', type=int, default=180, help='per-suite deadline in seconds (hosted uses 30)')
@@ -555,12 +677,17 @@ def main(argv=None):
     gate.add_argument('--attesters', required=True, help='allowlist read from the base commit')
     gate.add_argument('--verdict', required=True)
     gate.add_argument('--output', default=os.environ.get('GITHUB_OUTPUT'))
+    gate_ready = sub.add_parser('ready', help='hosted ready gate: report local coverage (always exits 0)')
+    gate_ready.add_argument('--head', required=True)
+    gate_ready.add_argument('--checkout', default='.')
+    gate_ready.add_argument('--attesters', required=True, help='allowlist read from the base commit')
     agg = sub.add_parser('aggregate', help='hosted required aggregate for a skipped head')
     agg.add_argument('--head', required=True)
     agg.add_argument('--output', required=True)
     args = parser.parse_args(argv)
     try:
-        return {'run': local_run, 'attest': attest, 'verify': verify, 'aggregate': aggregate}[args.mode](args)
+        return {'run': local_run, 'attest': attest, 'verify': verify, 'ready': ready,
+                'aggregate': aggregate}[args.mode](args)
     except (RuntimeError, subprocess.CalledProcessError, urllib.error.URLError) as error:
         say('error: ' + str(error))
         return 2

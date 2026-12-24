@@ -109,6 +109,18 @@ public static class LocalMesh {
             .ToList();
     }
 
+    public static (RegionMovePlan? Plan, string? Error) PlanRegionMove(HostControl? control, string regionId, string targetHostId) {
+        if (control?.Group is not { } group)
+            return (null, "No region group configured.");
+        MeshGroupTopology topology;
+        try {
+            topology = MeshConfig.ReadGroupFile(group.Config);
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) {
+            return (null, "Could not read group config: " + e.Message);
+        }
+        return (RegionMovePlanner.Build(topology, regionId, targetHostId), null);
+    }
+
     public static ProcessStartInfo Probe(string php) {
         var step = new ProcessStartInfo(php) { UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };

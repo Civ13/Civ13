@@ -258,6 +258,90 @@ static class LocalMeshTests {
         Require(ran == 1 && serveReplies.Count == 2 && serveReplies[0]["ok"]!.GetValue<bool>() && !serveReplies[1]["ok"]!.GetValue<bool>(),
             "mesh-serve executed only authorized action and replied to both");
 
+        // Invalid topology fails closed with exit 2 without connecting to node.
+        var badGroupPath = Path.Combine(dir, "bad-group.json");
+        File.WriteAllText(badGroupPath, JsonSerializer.Serialize(new {
+            group = "g", root = Path.Combine(dir, "group-root"), host_id = "box1",
+            hosts = new Dictionary<string, object> {
+                ["box1"] = new { primary = true },
+                ["box2"] = new { peer_id = "bad peer" },
+            },
+            regions = new object[] { new { id = "mainland" }, new { id = "ocean", host = "box2" } },
+        }));
+        Require(!MeshServeCommand.TryLocalRegions(badGroupPath, out var badRegions, out var badErr) && badRegions == null && badErr != null,
+            "TryLocalRegions fails on invalid peer_id");
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = badGroupPath },
+            mesh = new { enabled = true, root = node, php },
+        });
+        var connectedOnBad = false;
+        using (var output = new StringWriter()) {
+            var code = await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", launcher], output, CancellationToken.None,
+                _ => { connectedOnBad = true; return null; });
+            Require(code == 2 && !connectedOnBad && output.ToString().Contains("local region ownership"),
+                "mesh-serve rejects invalid topology before connecting: " + output);
+        }
+
+        // Valid coordinator-only host (0 owned regions) returns empty non-null set, starts cleanly, and refuses remote region.
+        var emptyOwnerPath = Path.Combine(dir, "box3-group.json");
+        File.WriteAllText(emptyOwnerPath, JsonSerializer.Serialize(new {
+            group = "g", root = Path.Combine(dir, "group-root"), host_id = "box3",
+            hosts = new Dictionary<string, object> {
+                ["box1"] = new { primary = true },
+                ["box2"] = new { },
+                ["box3"] = new { },
+            },
+            regions = new object[] { new { id = "mainland" }, new { id = "ocean", host = "box2" } },
+        }));
+        Require(MeshServeCommand.TryLocalRegions(emptyOwnerPath, out var box3Regions, out var box3Err)
+            && box3Regions != null && box3Regions.Count == 0 && box3Err == null,
+            "coordinator-only host yields valid empty non-null ownership set");
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = emptyOwnerPath },
+            mesh = new { enabled = true, root = node, php },
+        });
+        var box3Replies = new List<JsonObject>();
+        var box3Queue = new Queue<JsonObject>(new[] {
+            new JsonObject {
+                ["request_id"] = "b3-1", ["script"] = "shard_group", ["region"] = "ocean",
+                ["args"] = new JsonArray("status", "--region", "ocean"), ["scopes"] = new JsonArray("observe"),
+            },
+        });
+        var box3Fake = new InlineMeshClient((op, fields) => {
+            if (op == "bsm.next") return new MeshReply(true, null, new JsonObject { ["ok"] = true, ["request"] = box3Queue.Dequeue() }, []);
+            if (op == "bsm.reply") { box3Replies.Add((JsonObject)fields!.DeepClone()); return new MeshReply(true, null, new JsonObject { ["ok"] = true }, []); }
+            return new MeshReply(false, "unexpected", new JsonObject(), []);
+        });
+        using (var output = new StringWriter()) {
+            var code = await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", launcher], output, CancellationToken.None,
+                _ => box3Fake, _ => fakeRunner, TimeSpan.FromMilliseconds(200));
+            Require(code == 0 && output.ToString().Contains("refused b3-1") && box3Replies.Count == 1 && !box3Replies[0]["ok"]!.GetValue<bool>(),
+                "coordinator-only mesh-serve refuses remote ocean: " + output);
+        }
+
+        // --once returns 1 on bsm.next error and 0 on idle.
+        using (var output = new StringWriter()) {
+            var errCode = await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", launcher], output, CancellationToken.None,
+                _ => new InlineMeshClient((_, _) => new MeshReply(false, "poll boom", new JsonObject(), [])),
+                _ => fakeRunner, TimeSpan.FromMilliseconds(200));
+            Require(errCode == 1 && output.ToString().Contains("poll boom"), "mesh-serve --once exits 1 on bsm.next error: " + output);
+        }
+        using (var output = new StringWriter()) {
+            var idleCode = await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", launcher], output, CancellationToken.None,
+                _ => new InlineMeshClient((_, _) => new MeshReply(true, null, new JsonObject { ["ok"] = true, ["empty"] = true }, [])),
+                _ => fakeRunner, TimeSpan.FromMilliseconds(200));
+            Require(idleCode == 0 && output.ToString().Contains("idle"), "mesh-serve --once exits 0 on idle: " + output);
+        }
+
+        // Restore groupPath host.json for subsequent tests.
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = groupPath },
+            mesh = new { enabled = true, root = node, php },
+        });
+
         // ---- Embedded PHP pin & EnsurePhp fallback (D3 / B1b) ----
         var embeddedPin = Civ13.Launcher.Program.RequiredMeshPhp();
         Require(embeddedPin is { Schema: 1, Version: "8.6.1", Platform: "win-x64" }
@@ -326,6 +410,8 @@ static class LocalMeshTests {
         Require(MeshCommand.Parse(["--mesh", "revoke", "peer-box2"]).Target == "peer-box2", "revoke parse");
         Require(MeshCommand.Parse(["--mesh", "estop", "--reason", "test"]).Reason == "test", "estop parse");
         Require(MeshCommand.Parse(["--mesh", "tunnels", "--sync"]).Sync, "tunnels --sync parse");
+        Require(MeshCommand.Parse(["--mesh", "placement", "--root", launcher]).Action == "placement", "placement parse");
+        Require(MeshCommand.Parse(["--mesh", "move-plan", "ocean", "--to", "box2", "--root", launcher]) is { Action: "move-plan", Target: "ocean", ToHost: "box2" }, "move-plan parse");
         foreach (var badArgs in new[] {
             new[] { "--mesh" },
             new[] { "--mesh", "bogus" },
@@ -333,6 +419,11 @@ static class LocalMeshTests {
             new[] { "--mesh", "revoke", "../bad" },
             new[] { "--mesh", "pair-begin", "--scopes", "admin" },
             new[] { "--mesh", "status", "--sync" },
+            new[] { "--mesh", "placement", "--to", "box2" },
+            new[] { "--mesh", "move-plan" },
+            new[] { "--mesh", "move-plan", "ocean" },
+            new[] { "--mesh", "move-plan", "bad/region", "--to", "box2" },
+            new[] { "--mesh", "move-plan", "ocean", "--to", "bad host" },
         }) {
             var bad = false;
             try { MeshCommand.Parse(badArgs); } catch (ArgumentException) { bad = true; }
@@ -353,6 +444,12 @@ static class LocalMeshTests {
         using (var output = new StringWriter())
             Require(await MeshCommand.Run(["--mesh", "tunnels", "--root", launcher], output, CancellationToken.None) == 0
                 && output.ToString().Contains("No remote tunnels needed"), "single-host tunnels output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "placement", "--root", launcher], output, CancellationToken.None) == 0
+                && output.ToString().Contains("Single-host group"), "single-host placement output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "move-plan", "mainland", "--to", "box2", "--root", launcher], output, CancellationToken.None) == 1
+                && output.ToString().Contains("Move plan refused:"), "single-host move-plan refused: " + output);
 
         var multiGroup = Path.Combine(dir, "multi-group.json");
         File.WriteAllText(multiGroup, JsonSerializer.Serialize(new {
@@ -375,6 +472,33 @@ static class LocalMeshTests {
             Require(await MeshCommand.Run(["--mesh", "tunnels", "--root", launcher], output, CancellationToken.None) == 0
                 && output.ToString().Contains("Planned loopback tunnels (3):") && output.ToString().Contains("127.0.0.1:1720"),
                 "multi-host planned tunnels output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "placement", "--root", launcher], output, CancellationToken.None) == 0
+                && output.ToString().Contains("Placement proposals (advisory):"), "multi-host placement output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "move-plan", "mainland", "--to", "box2", "--root", launcher], output, CancellationToken.None) == 0
+                && output.ToString().Contains("Move plan for mainland: box1 -> box2")
+                && output.ToString().Contains("Operator approval required; no changes were made."),
+                "multi-host move-plan output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "move-plan", "ocean", "--to", "box2", "--root", launcher], output, CancellationToken.None) == 1
+                && output.ToString().Contains("already hosted"), "multi-host same-host move-plan refused: " + output);
+
+        var badGroup = Path.Combine(dir, "bad-group.json");
+        File.WriteAllText(badGroup, "{not valid json");
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = badGroup },
+            mesh = new { enabled = true, root = node, php },
+        });
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "placement", "--root", launcher], output, CancellationToken.None) == 2
+                && output.ToString().Contains("could not read group config"), "malformed group placement exits 2: " + output);
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = multiGroup },
+            mesh = new { enabled = true, root = node, php },
+        });
 
         using (var output = new StringWriter())
             Require(await MeshCommand.Run(["--mesh", "status", "--root", launcher], output, CancellationToken.None, _ => null) == 3,
@@ -402,6 +526,10 @@ static class LocalMeshTests {
                 if (req == null) continue;
                 var op = req.Header["op"]!.GetValue<string>();
                 lock (cliOps) cliOps.Add(op);
+                if (op == "bsm.pair.accept") {
+                    if (req.Header["token"]?.GetValue<string>() != cliToken || req.Header["pairing_token"]?.GetValue<string>() != "tok-xyz")
+                        throw new Exception("bsm.pair.accept did not preserve distinct IPC token and pairing_token");
+                }
                 JsonObject reply = op switch {
                     "bsm.hello" => new JsonObject { ["ok"] = true, ["version"] = "0.1.0" },
                     "bsm.peers" => new JsonObject { ["ok"] = true, ["peers"] = new JsonArray(new JsonObject { ["peer_id"] = "peer-box2", ["connected"] = true, ["scopes"] = new JsonArray("observe") }) },
@@ -468,5 +596,10 @@ static class LocalMeshTests {
     private sealed class ServeFakeRunner(Func<string> json) : Civ13.ServerManagement.Manager.IHostRunner {
         public Task<Civ13.ServerManagement.Manager.HostReply> Run(string script, IReadOnlyList<string> args, TimeSpan limit, CancellationToken ct) =>
             Task.FromResult(new Civ13.ServerManagement.Manager.HostReply(0, JsonDocument.Parse(json()).RootElement.Clone(), "", false));
+    }
+
+    private sealed class InlineMeshClient(Func<string, JsonObject?, MeshReply> handler) : IMeshClient {
+        public Task<MeshReply> Request(string op, JsonObject? fields = null, byte[]? payload = null, CancellationToken ct = default) =>
+            Task.FromResult(handler(op, fields));
     }
 }

@@ -110,7 +110,7 @@ public static class ManagerPaths {
                 }
             } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) { }
         }
-        return new HostPaths(group.Config, null, stores, agents);
+        return new HostPaths(group.Config, null, stores, agents, control.Config);
     }
 
     public static string StateDir(HostControl control) {
@@ -212,9 +212,9 @@ public static class ManageCommand {
             output.WriteLine("Manager: no host.json with control.group in " + root + ". Set up a region group first (Host server tab > Setup details).");
             return 2;
         }
-        Civ13.ServerManagement.Mesh.IMeshClient? mesh = null;
-        if (host.Mesh is { Enabled: true } && Civ13.ServerManagement.Mesh.MeshIpcInfo.Read(LocalMesh.StateDir(root), out _) is { } meshInfo)
-            mesh = Civ13.ServerManagement.Mesh.MeshClient.For(meshInfo, Limits.Long);
+        Civ13.ServerManagement.Mesh.IMeshClient? mesh = host.Mesh is { Enabled: true }
+            ? new Civ13.ServerManagement.Mesh.DynamicMeshClient(LocalMesh.StateDir(root), Limits.Long)
+            : null;
         using var session = ManagerSession.Open(control, clock, run, mesh);
         if (session == null) {
             output.WriteLine("Manager: another manager (headless or a launcher window) already runs for " + ManagerPaths.StateDir(control) + ". Close it first, or view it in the launcher.");

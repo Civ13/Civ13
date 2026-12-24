@@ -373,7 +373,7 @@ class RegressionPolicyTests(unittest.TestCase):
                     # Reviewed exception (Val, 2026-11-18): the constructor
                     # sweep runs on every game build. Its controls stay opt-in.
                     self.assertEqual(re.findall(r'^        if: (.+)$', block, re.M),
-                                     ["needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success' && (github.event.repository.full_name != 'Civ13/Civ13' || toJSON(github.event.repository.private) != 'false' || github.event_name == 'workflow_dispatch')"])
+                                     ["needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success' && (toJSON(github.event.repository.private) != 'false' || github.event_name == 'workflow_dispatch')"])
                     self.assertIn('timeout-minutes: ${{ inputs.load_construction_benchmark && 60 || 20 }}\n', block)
                     self.assertIn('BENCHMARK_SWEEP: ${{ inputs.load_construction_benchmark }}\n', block)
                     self.assertIn('tests/load_construction/run.py --byond-bin', block)

@@ -312,6 +312,8 @@ class RemotePeerEvidence(unittest.TestCase):
             (self.url, 'short', 'beta'),
             (self.url, self.token, 'gamma'),
             ('http://127.0.0.1:1', self.token, 'beta'),
+            ('http://[127.0.0.1:1719', self.token, 'beta'),
+            ('http://[bad', self.token, 'beta'),
         ):
             with self.subTest(url=bad_url, peer=peer_name):
                 self.assertEqual('unknown', peer_transfer_state_http(bad_url, bad_tok, 'alpha', peer_name, tid, seq, timeout=2))
@@ -323,6 +325,11 @@ class RemotePeerEvidence(unittest.TestCase):
                                  check=True).stdout
             return json.loads(out.strip().splitlines()[-1])
 
+        malformed = run('abort-stale', '--store', self.a.path, '--transfer', tid, '--min-age', '900',
+                        '--peer-url', 'http://[127.0.0.1:1719', '--peer-token-file', self.token_file)
+        self.assertFalse(malformed['aborted'])
+        self.assertIn('refused', malformed)
+        self.assertEqual(['Escrowed'], phase(self.a, tid))
         missing_tok = os.path.join(self.tmp.name, 'missing.txt')
         self.assertIn('cannot read', run('abort-stale', '--store', self.a.path, '--transfer', tid, '--min-age', '900',
                                        '--peer-url', self.url, '--peer-token-file', missing_tok)['refused'])

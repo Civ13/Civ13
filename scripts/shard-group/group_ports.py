@@ -104,7 +104,7 @@ def region_of(group, region_id):
 
 
 def doorman_port(sg, group):
-    return group.get('doorman_port', sg.gaia_host.FREEZE_DEFAULTS['doorman_port'])
+    return sg.local_doorman_port(group)
 
 
 def machine_of(sg, group, platform=None):
@@ -145,24 +145,54 @@ def service_state(sg, group, machine):
 # -- the report ----------------------------------------------------------------------
 def port_rows(sg, group, machine):
     gate = gate_of(group)
+    multi = sg.is_multi_host(group)
+    me = sg.this_host(group) if multi else None
+    relay_owner = sg.relay_owner(group, me) if multi else None
     rows = []
     for region in group['regions']:
         routed = bool(group.get('relay_port')) and region['id'] != gate
-        rows.append({'port': region['port'], 'use': 'game', 'region': region['id'], 'name': region['name'],
-                     # Forward on the router: the gate's port, or every game port without a relay.
-                     'public': not routed, 'gate': region['id'] == gate})
+        owner = sg.region_owner(group, region, me) if multi else None
+        remote = multi and sg.is_remote_region(group, region, me)
+        game_row = {'port': region['port'], 'use': 'game', 'region': region['id'], 'name': region['name'],
+                    # Forward on the router: the gate's port, or every game port without a relay.
+                    'public': not routed, 'gate': region['id'] == gate}
+        if multi:
+            game_row['host'] = owner
+            game_row['_remote'] = remote
+        rows.append(game_row)
         if region.get('transfer_port'):
-            rows.append({'port': region['transfer_port'], 'use': 'transfer agent', 'region': region['id'],
-                         'name': region['name'], 'public': False})
-        rows.append({'port': region['standby_port'], 'use': 'standby (handover)', 'region': region['id'],
-                     'name': region['name'], 'public': False})
+            xfer_row = {'port': region['transfer_port'], 'use': 'transfer agent', 'region': region['id'],
+                        'name': region['name'], 'public': False}
+            if multi:
+                xfer_row['host'] = owner
+                xfer_row['_remote'] = remote
+            rows.append(xfer_row)
+        standby_row = {'port': region['standby_port'], 'use': 'standby (handover)', 'region': region['id'],
+                       'name': region['name'], 'public': False}
+        if multi:
+            standby_row['host'] = owner
+            standby_row['_remote'] = remote
+        rows.append(standby_row)
     if group.get('relay_port'):
-        rows.append({'port': group['relay_port'], 'use': 'relay', 'region': None, 'public': True})
-        rows.append({'port': group['relay_control_port'], 'use': 'relay control', 'region': None, 'public': False})
-    rows.append({'port': doorman_port(sg, group), 'use': 'doorman', 'region': None, 'public': True})
+        relay_remote = multi and bool(me) and bool(relay_owner) and relay_owner != me
+        r_row = {'port': group['relay_port'], 'use': 'relay', 'region': None, 'public': True}
+        rc_row = {'port': group['relay_control_port'], 'use': 'relay control', 'region': None, 'public': False}
+        if multi:
+            r_row['host'] = relay_owner
+            r_row['_remote'] = relay_remote
+            rc_row['host'] = relay_owner
+            rc_row['_remote'] = relay_remote
+        rows.append(r_row)
+        rows.append(rc_row)
+    door_row = {'port': doorman_port(sg, group), 'use': 'doorman', 'region': None, 'public': True}
+    if multi:
+        door_row['host'] = me
+        door_row['_remote'] = False
+    rows.append(door_row)
     for row in rows:
-        # A standby port is only held during a handover; asking would say nothing.
-        row['listening'] = None if row['use'].startswith('standby') else bool(machine.listening(row['port']))
+        is_remote = row.pop('_remote', False)
+        # A standby port is only held during a handover; remote ports are never probed locally.
+        row['listening'] = None if (row['use'].startswith('standby') or is_remote) else bool(machine.listening(row['port']))
     return sorted(rows, key=lambda row: (row['port'], row['use']))
 
 
@@ -279,11 +309,17 @@ def build_plan(sg, group, kind, changes, gate, platform, bot_profile):
                 sg.check_groups_together([new_group, other])
             except ValueError as error:
                 problems.append(str(error))
-        door = doorman_port(sg, new_group)
-        for region in new_group['regions']:
-            for key in ('port', 'transfer_port'):
-                if region.get(key) == door:
-                    problems.append('region %s %s %d is the doorman port' % (region['id'], key.replace('_', ' '), door))
+        for door in sorted(sg.all_doorman_ports(new_group)):
+            for region in new_group['regions']:
+                for key in ('port', 'transfer_port'):
+                    if region.get(key) == door:
+                        problems.append('region %s %s %d is the doorman port' % (region['id'], key.replace('_', ' '), door))
+    if sg.is_multi_host(group):
+        for rid in sorted(set(changes) | set(gate or ())):
+            target = next((r for r in group['regions'] if r['id'] == rid), None)
+            if target is not None and sg.is_remote_region(group, target):
+                problems.append('region %s belongs to remote host %s; coordinate a two-phase port change across all hosts'
+                                % (rid, sg.region_owner(group, target)))
     vacated = {old for change in changes.values() for key, (old, _new) in change.items() if key in PORT_KEYS and old}
     for region_id, change in sorted(changes.items()):
         for key, (_old, value) in change.items():

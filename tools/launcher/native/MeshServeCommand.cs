@@ -8,7 +8,7 @@ namespace Civ13.Launcher;
 // rigmesh control actions (design D5). Cross-OS: runs on Linux and Windows without WinForms or WMI.
 // It polls the local rigmesh node over 127.0.0.1 (bsm.next), enforces MeshActionPolicy and local region
 // ownership, executes authorized actions through LocalHostRunner, and replies over bsm.reply.
-// Exit 0 ran, 2 not configured (missing host.json / control.group / enabled mesh), 3 local node not running.
+// Exit 0 ran, 1 poll/delivery error in --once mode, 2 not configured or invalid topology, 3 local node not running.
 public static class MeshServeCommand {
     public const string Option = "--mesh-serve";
 
@@ -28,19 +28,29 @@ public static class MeshServeCommand {
         return (once, root, readOnly);
     }
 
-    // Reads the region ids owned by this host from the group config. If host_id (or CIV13_HOST_ID) is set and
-    // any region specifies a host, returns only regions matching host_id (plus hostless regions when host_id is
-    // the primary host). When multi-host fields are absent, returns all region ids in the config (or null if
-    // none could be read).
-    public static IReadOnlySet<string>? LocalRegions(string groupConfigPath) {
+    // Reads the region ids owned by this host from the group config. Distinguishes a valid empty owned set
+    // (returns true with an empty non-null set) from a failed topology load or region-less group (returns false).
+    public static bool TryLocalRegions(string groupConfigPath, out IReadOnlySet<string>? regions, out string? error) {
         try {
             var topology = MeshConfig.ReadGroupFile(groupConfigPath);
-            if (topology.Regions.Count == 0) return null;
-            return topology.LocalRegionIds();
+            if (topology.Regions.Count == 0) {
+                regions = null;
+                error = "group config defines no regions";
+                return false;
+            }
+            regions = topology.LocalRegionIds();
+            error = null;
+            return true;
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) {
-            return null;
+            regions = null;
+            error = e.Message;
+            return false;
         }
     }
+
+    // Convenience wrapper returning null when ownership could not be established.
+    public static IReadOnlySet<string>? LocalRegions(string groupConfigPath) =>
+        TryLocalRegions(groupConfigPath, out var regions, out _) ? regions : null;
 
     public static async Task<int> Run(string[] args, TextWriter output, CancellationToken cancel,
             Func<string, IMeshClient?>? connect = null,
@@ -59,6 +69,10 @@ public static class MeshServeCommand {
         }
         if (host.Mesh is not { Enabled: true }) {
             output.WriteLine("Mesh serve: host.json mesh is not enabled in " + root + ".");
+            return 2;
+        }
+        if (!TryLocalRegions(control.Group.Config, out var localRegions, out var topologyError) || localRegions == null) {
+            output.WriteLine("Mesh serve: could not establish local region ownership: " + (topologyError ?? "unknown error"));
             return 2;
         }
 
@@ -84,7 +98,6 @@ public static class MeshServeCommand {
         var allowedScopes = readOnly
             ? new HashSet<string>(StringComparer.Ordinal) { MeshScopes.Observe }
             : MeshScopes.All;
-        var localRegions = LocalRegions(control.Group.Config);
         var worker = new MeshActionWorker(client, runner, paths, allowedScopes, localRegions, wait);
 
         void Report(MeshWorkOutcome outcome) {
@@ -98,11 +111,12 @@ public static class MeshServeCommand {
         }
 
         if (once) {
-            Report(await worker.StepOnce(cancel));
-        } else {
-            output.WriteLine($"Mesh serve: polling {stateDir} ({(readOnly ? "observe only" : "observe/lifecycle/control")}).");
-            await worker.RunAsync(cancel, Report);
+            var outcome = await worker.StepOnce(cancel);
+            Report(outcome);
+            return outcome.Kind == MeshWorkKind.Error ? 1 : 0;
         }
+        output.WriteLine($"Mesh serve: polling {stateDir} ({(readOnly ? "observe only" : "observe/lifecycle/control")}).");
+        await worker.RunAsync(cancel, Report);
         return 0;
     }
 }

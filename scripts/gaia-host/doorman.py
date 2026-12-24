@@ -56,7 +56,7 @@ READY_SECONDS = 30           # how often lands next to players are checked (keep
 READY_RETRY_SECONDS = 600    # after a refused or failed start ahead, wait this long before trying that land again
 REMOTE_REFRESH_SECONDS = 15  # how often peer hosts' doormen are polled over loopback rigmesh tunnels
 REMOTE_TTL_SECONDS = 60      # expire cached remote host instances older than this
-_REGION_ID = re.compile(r'^[a-z0-9][a-z0-9_-]{0,31}$')
+_REGION_ID = re.compile(r'^[a-z0-9_-]{1,32}$')
 
 
 def keeps_sleepers(host):
@@ -205,8 +205,24 @@ class Doorman:
             self.port = first['doorman_port']
             self.bind = first['doorman_bind']
         elif self.groups:
-            group = self.groups[0].group
-            self.port = group.get('doorman_port', 1713)
+            watch = self.groups[0]
+            group = watch.group
+            sg = getattr(watch, 'shard_group', None)
+            port = None
+            if sg is not None and hasattr(sg, 'local_doorman_port'):
+                candidate = sg.local_doorman_port(group)
+                if type(candidate) is int and 1 <= candidate <= 65535:
+                    port = candidate
+            if port is None:
+                me = sg.this_host(group) if sg is not None and hasattr(sg, 'this_host') else None
+                if not isinstance(me, str) or not me:
+                    me = group.get('host_id')
+                hosts_map = group.get('hosts') or {}
+                entry = hosts_map.get(me) if isinstance(hosts_map, dict) and isinstance(me, str) else None
+                host_port = entry.get('doorman_port') if isinstance(entry, dict) else None
+                if type(host_port) is int and 1 <= host_port <= 65535:
+                    port = host_port
+            self.port = port if port is not None else group.get('doorman_port', 1713)
             self.bind = group.get('doorman_bind', '0.0.0.0')
         else:
             raise ValueError('doorman needs at least one host or group')
@@ -484,15 +500,27 @@ class Doorman:
                     instances.append(dict(meta['entry']))
             instances.sort(key=lambda entry: entry['port'])
             return {'schema': SCHEMA, 'instances': instances}
-        if values.get('build_record') == ['1'] and set(values) == {'build_record', 'region'} \
-                and len(values.get('region', [])) == 1:
+        if values.get('build_record') == ['1'] and set(values) in ({'build_record', 'region'}, {'build_record', 'group', 'region'}) \
+                and len(values.get('region', [])) == 1 \
+                and ('group' not in values or len(values.get('group', [])) == 1):
             if not is_loopback(address):
                 return None
             region_id = values['region'][0]
             if not _REGION_ID.fullmatch(region_id):
                 return {'schema': SCHEMA, 'ok': False, 'error': 'invalid region'}
+            group_id = values['group'][0] if 'group' in values else None
+            if group_id is not None and not _REGION_ID.fullmatch(group_id):
+                return {'schema': SCHEMA, 'ok': False, 'error': 'invalid group'}
             with self.lock:
-                instance = next((i for i in self.instances.values() if i.host.config.get('region') == region_id), None)
+                if group_id is not None:
+                    matches = [i for i in self.instances.values()
+                               if i.host.config.get('group') == group_id and i.host.config.get('region') == region_id]
+                else:
+                    matches = [i for i in self.instances.values()
+                               if i.host.config.get('region') == region_id]
+            if len(matches) > 1:
+                return {'schema': SCHEMA, 'ok': False, 'error': 'ambiguous region'}
+            instance = matches[0] if matches else None
             if instance is None:
                 return {'schema': SCHEMA, 'ok': False, 'error': 'unknown region'}
             host = instance.host
@@ -508,7 +536,7 @@ class Doorman:
                 if isinstance(world_raw, dict) else None
             )
             return {
-                'schema': SCHEMA, 'ok': True, 'region': region_id,
+                'schema': SCHEMA, 'ok': True, 'group': host.config.get('group'), 'region': region_id,
                 'built': built, 'built_again': built_again,
                 'lock_held': bool(lock_before or lock_after),
                 'frozen': frozen, 'listening': listening, 'world': world_proj,

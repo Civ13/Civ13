@@ -137,8 +137,12 @@ public sealed class MeshHostRunner(IHostRunner local, IMeshClient mesh, MeshRegi
         }
 
         MeshReply reply;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(limit);
         try {
-            reply = await mesh.Request("bsm.invoke", fields, ct: ct);
+            reply = await mesh.Request("bsm.invoke", fields, ct: deadline.Token);
+        } catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
+            return new HostReply(-1, null, "remote invoke did not reply within " + limit.TotalSeconds.ToString("0.#") + " seconds; it may have run", true);
         } catch (TimeoutException e) {
             return new HostReply(-1, null, e.Message, true);
         } catch (Exception e) when (e is IOException or SocketException or InvalidDataException) {

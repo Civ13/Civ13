@@ -630,6 +630,176 @@ class DailyMaintenanceTests(unittest.TestCase):
         self.assertIn('planned_shutdown_countdown("update", seconds, "daily maintenance")', lifecycle)
         self.assertIn('"planned_notice" = TRUE)', lifecycle)
 
+    def test_secondary_host_waits_for_remote_mainland_and_updates_local_region(self):
+        group = self.load(
+            host_id='box2',
+            hosts={'box1': {'primary': True, 'doorman_port': 1800}, 'box2': {'doorman_port': 1801}},
+            regions=[
+                {'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1720, 'map': 'maps/a.dmm'},
+                {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2', 'map': 'maps/a.dmm'},
+            ],
+        )
+        ocean = FakeHost('ocean', built=OLD, up=True)
+        calls = {'n': 0}
+
+        def fake_remote_record(_g, region, _p=None, ask=None):
+            calls['n'] += 1
+            rev = OLD if calls['n'] == 1 else NEW
+            return {
+                'schema': 1, 'ok': True, 'group': 'earth', 'region': region['id'],
+                'built': rev, 'built_again': rev, 'lock_held': False, 'frozen': False, 'listening': True,
+                'world': {'revision': rev, 'ready': True, 'restart_hold': False, 'standby': False, 'session': 'c' * 32},
+            }
+
+        def fake_run(argv, cwd=None, timeout=None):
+            if argv[1:3] == ['merge-base', '--is-ancestor']:
+                older, newer = argv[-2], argv[-1]
+                return (0, '') if (older == newer or (older == OLD and newer == NEW)) else (1, '')
+            return 0, NEW + '\n'
+
+        ocean.platform.run = fake_run
+        this = types.SimpleNamespace(
+            hosts=lambda g, only=None, platform=None: [(group['regions'][1], ocean)],
+            local_regions=shard_group.local_regions,
+            is_multi_host=shard_group.is_multi_host,
+            is_remote_region=shard_group.is_remote_region,
+            host_has_role=shard_group.host_has_role,
+            remote_build_record=fake_remote_record,
+            _live_revision_from_record=shard_group._live_revision_from_record,
+            _recorded_revision_from_record=shard_group._recorded_revision_from_record,
+            fetch_remote=lambda g, platform=None: True,
+            update_offline=lambda *a, **kw: {'accepted': {}, 'skipped': {}},
+            Platform=lambda: ocean.platform,
+            HEX40=shard_group.HEX40,
+            fresh_world=types.SimpleNamespace(pending=lambda host: Path('/nonexistent/fresh-world')),
+            process_alive=lambda pid: False,
+            live_mainland_revision=shard_group.live_mainland_revision,
+            MainlandUpdateDeferred=shard_group.MainlandUpdateDeferred,
+        )
+        res = daily_maintenance.run(this, group, scheduled=True, platform=ocean.platform,
+                                    sleep=self.clock.sleep, clock=self.clock)
+        self.assertEqual({}, res['problems'])
+        self.assertEqual(2, calls['n'])
+        self.assertEqual(NEW, ocean.built)
+
+        # Remote unreachable refuses cleanly.
+        this.remote_build_record = lambda *_a, **_kw: None
+        with self.assertRaises(shard_group.Refused):
+            daily_maintenance.run(this, group, scheduled=False, platform=ocean.platform,
+                                  sleep=self.clock.sleep, clock=self.clock)
+
+        # match_mainland against remote gateway follows gateway's recorded build.
+        gw_group = self.load(
+            host_id='box2', relay_port=1900,
+            hosts={'box1': {'primary': True, 'doorman_port': 1800}, 'box2': {'doorman_port': 1801}},
+            regions=[
+                {'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1720, 'map': 'maps/a.dmm'},
+                {'id': 'gate', 'name': 'Gate', 'kind': 'GATEWAY', 'port': 1721, 'map': 'maps/a.dmm'},
+                {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2', 'map': 'maps/a.dmm'},
+            ],
+        )
+        ocean2 = FakeHost('ocean', built=OLD, up=True)
+        ocean2.platform.run = fake_run
+        this_gw = types.SimpleNamespace(**dict(this.__dict__,
+            hosts=lambda g, only=None, platform=None: [(gw_group['regions'][2], ocean2)],
+            remote_build_record=lambda _g, r, _p=None, ask=None: {
+                'schema': 1, 'ok': True, 'group': 'earth', 'region': r['id'],
+                'built': NEW, 'built_again': NEW, 'lock_held': False, 'frozen': False, 'listening': True, 'world': None,
+            },
+        ))
+        gw_res = daily_maintenance.run(this_gw, gw_group, scheduled=False, platform=ocean2.platform,
+                                       sleep=self.clock.sleep, clock=self.clock, match_mainland=True)
+        self.assertEqual({}, gw_res['problems'])
+        self.assertEqual(NEW, ocean2.built)
+
+        # Remote coastal land blocker is non-final in ocean_waiting.
+        ocean_coastal = FakeHost('ocean', built=OLD, up=True, coasts=[FakeHost('gaia', built=OLD)])
+        runner = daily_maintenance.Run(this, group, platform=ocean.platform, sleep=self.clock.sleep, clock=self.clock)
+        runner.state = {'regions': {}}
+        reason, final = runner.ocean_waiting(ocean_coastal, NEW)
+        self.assertIn('gaia', reason)
+        self.assertFalse(final)
+
+        # start_services skips discord_app on secondary host without discord_app role, starts help & translator.
+        started_services = []
+        svc_group = self.load(
+            host_id='box2',
+            hosts={'box1': {'primary': True, 'doorman_port': 1800}, 'box2': {'doorman_port': 1801}},
+            regions=[
+                {'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1720, 'map': 'maps/a.dmm'},
+                {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2', 'map': 'maps/a.dmm'},
+            ],
+            player_help={'config': 'h.json'}, chat_translator={'port': 1910}, discord_activity={'config': 'd.json'},
+        )
+        svc_this = types.SimpleNamespace(**dict(this.__dict__,
+            help_start=lambda _g: started_services.append('help') or {'started': True},
+            translator_start=lambda _g: started_services.append('translator') or {'started': True},
+            discord_app_start=lambda _g: started_services.append('discord_app') or {'started': True},
+        ))
+        daily_maintenance.Run(svc_this, svc_group, clock=self.clock).start_services()
+        self.assertEqual(['help', 'translator'], started_services)
+
+        # Region-less host box3 returns empty no-op result.
+        empty_group = self.load(
+            host_id='box3',
+            hosts={'box1': {'primary': True, 'doorman_port': 1800}, 'box2': {'doorman_port': 1801}, 'box3': {'doorman_port': 1802}},
+            regions=[
+                {'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1720, 'map': 'maps/a.dmm'},
+                {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2', 'map': 'maps/a.dmm'},
+            ],
+        )
+        this_empty = types.SimpleNamespace(**dict(this.__dict__, hosts=lambda g, only=None, platform=None: []))
+        empty_res = daily_maintenance.run(this_empty, empty_group, scheduled=True, platform=ocean.platform,
+                                          sleep=self.clock.sleep, clock=self.clock)
+        self.assertEqual({'revision': None, 'problems': {}}, empty_res)
+
+    def test_local_gateway_authority_with_remote_mainland_updates_local_regions(self):
+        group = self.load(
+            host_id='box1', relay_port=1900,
+            hosts={'box1': {'primary': True, 'doorman_port': 1800}, 'box2': {'doorman_port': 1801}},
+            regions=[
+                {'id': 'gaia', 'name': 'Gaia', 'kind': 'SURFACE', 'port': 1720, 'host': 'box2', 'map': 'maps/a.dmm'},
+                {'id': 'gate', 'name': 'Gate', 'kind': 'GATEWAY', 'port': 1721, 'host': 'box1', 'map': 'maps/a.dmm'},
+                {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box1', 'map': 'maps/a.dmm'},
+            ],
+        )
+        gate = FakeHost('gate', built=OLD, up=True, gateway=True)
+        ocean = FakeHost('ocean', built=OLD, up=True)
+        remote_calls = []
+
+        def fake_run(argv, cwd=None, timeout=None):
+            if argv[1:3] == ['merge-base', '--is-ancestor']:
+                older, newer = argv[-2], argv[-1]
+                return (0, '') if (older == newer or (older == OLD and newer == NEW)) else (1, '')
+            return 0, NEW + '\n'
+
+        gate.platform.run = fake_run
+        ocean.platform.run = fake_run
+        this = types.SimpleNamespace(
+            hosts=lambda g, only=None, platform=None: [(group['regions'][1], gate), (group['regions'][2], ocean)],
+            local_regions=shard_group.local_regions,
+            is_multi_host=shard_group.is_multi_host,
+            is_remote_region=shard_group.is_remote_region,
+            host_has_role=shard_group.host_has_role,
+            remote_build_record=lambda _g, region, _p=None, ask=None: remote_calls.append(region['id']),
+            _live_revision_from_record=shard_group._live_revision_from_record,
+            _recorded_revision_from_record=shard_group._recorded_revision_from_record,
+            fetch_remote=lambda g, platform=None: True,
+            update_offline=lambda *a, **kw: {'accepted': {}, 'skipped': {}},
+            Platform=lambda: gate.platform,
+            HEX40=shard_group.HEX40,
+            fresh_world=types.SimpleNamespace(pending=lambda host: Path('/nonexistent/fresh-world')),
+            process_alive=lambda pid: False,
+            live_mainland_revision=shard_group.live_mainland_revision,
+            MainlandUpdateDeferred=shard_group.MainlandUpdateDeferred,
+        )
+        res = daily_maintenance.run(this, group, scheduled=False, platform=gate.platform,
+                                    sleep=self.clock.sleep, clock=self.clock)
+        self.assertEqual({}, res['problems'])
+        self.assertEqual([], remote_calls)
+        self.assertEqual((NEW, 1), (gate.built, gate.restarts))
+        self.assertEqual((NEW, 1), (ocean.built, ocean.handovers))
+
 
 if __name__ == '__main__':
     unittest.main()

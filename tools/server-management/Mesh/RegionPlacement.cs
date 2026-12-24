@@ -125,3 +125,73 @@ public static class RegionPlacement {
          + Math.Min(1.0, Math.Max(0.0, freeMemMb / 8192.0))
          + Math.Min(1.0, Math.Max(0.0, freeDiskMb / 51200.0))) / 3.0;
 }
+
+public sealed record RegionMovePlan(
+    bool Allowed,
+    string RegionId,
+    string FromHostId,
+    string ToHostId,
+    string? Refusal,
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<string> Steps,
+    bool OperatorApprovalRequired = true);
+
+// Builds an operator-approved runbook for moving one region between hosts (design sec. 2.3).
+// Never executes a move automatically.
+public static class RegionMovePlanner {
+    public static RegionMovePlan Build(
+            MeshGroupTopology topology,
+            string regionId,
+            string targetHostId,
+            IReadOnlySet<string>? sharedFileRegions = null) {
+        RegionMovePlan Refuse(string fromHost, string reason) =>
+            new(false, regionId, fromHost, targetHostId, reason, [], [], OperatorApprovalRequired: true);
+
+        if (!topology.IsMultiHost)
+            return Refuse(topology.LocalHostId ?? "", "group is single-host; configure hosts before planning a region move");
+        var region = topology.Regions.FirstOrDefault(r => string.Equals(r.Id, regionId, StringComparison.Ordinal));
+        if (region == null)
+            return Refuse("", "unknown region: " + regionId);
+        var fromHost = topology.EffectiveOwner(region) ?? "";
+        if (!topology.Hosts.TryGetValue(targetHostId, out var targetHost))
+            return Refuse(fromHost, "unknown target host: " + targetHostId);
+        if (string.Equals(fromHost, targetHostId, StringComparison.Ordinal))
+            return Refuse(fromHost, $"region {regionId} is already hosted on {targetHostId}");
+        if (string.IsNullOrEmpty(targetHost.PeerId) && !string.Equals(targetHostId, topology.LocalHostId, StringComparison.Ordinal))
+            return Refuse(fromHost, $"target host {targetHostId} has no peer_id configured");
+        if (string.Equals(region.Kind, "GATEWAY", StringComparison.OrdinalIgnoreCase)
+                && (topology.RelayPort is > 0 || topology.RelayPortAuto)
+                && !targetHost.Primary
+                && !targetHost.Roles.Contains("relay"))
+            return Refuse(fromHost, $"gateway region {regionId} must stay on a host with the relay role");
+
+        var hasTransfers = region.TransferPort != null || topology.Regions.Any(r => r.TransferPort != null);
+        var warnings = new List<string>();
+        if (string.Equals(region.Id, topology.MainlandRegionId, StringComparison.Ordinal))
+            warnings.Add($"moving mainland region {regionId} changes which host owns the version and epoch authority");
+        var othersOnSource = topology.Regions.Any(r =>
+            !string.Equals(r.Id, region.Id, StringComparison.Ordinal)
+            && string.Equals(topology.EffectiveOwner(r), fromHost, StringComparison.Ordinal));
+        if (othersOnSource || (sharedFileRegions != null && sharedFileRegions.Contains(regionId)))
+            warnings.Add("shared-prefs/ and shared-accounts/ are still host-local until a shared account route exists (audit Phase 7)");
+        if (region.Port != null || region.TransferPort != null)
+            warnings.Add("loopback tunnels must be resynced on every host after updating the group config");
+
+        var steps = new[] {
+            $"Confirm 0 players online in {regionId} (shard_group status --region {regionId}).",
+            hasTransfers
+                ? $"Save and stop {regionId} on {fromHost} (shard_group stop --region {regionId}), wait until shard_group status --region {regionId} reports stopped and not busy with a completed backup, then stop its transfer agent (shard_group transfer-agent-stop --region {regionId}) so transfers.sqlite checkpoints out of WAL mode."
+                : $"Save and stop {regionId} on {fromHost} (shard_group stop --region {regionId}) and wait until shard_group status --region {regionId} reports stopped and not busy with a completed backup.",
+            $"Update regions.{regionId}.host = \"{targetHostId}\" in the group config on all hosts, then create the target worktree on {targetHostId} at the same git revision (shard_group setup --region {regionId}).",
+            hasTransfers
+                ? $"Copy {regionId} map saves, a consistent checkpointed copy of transfers.sqlite (including any -wal/-shm files), and the transfer token from {fromHost} into the new {targetHostId} region folder."
+                : $"Copy {regionId} map saves from {fromHost} into the new {targetHostId} region folder.",
+            hasTransfers
+                ? $"Run Civ13.exe --mesh tunnels --sync on all hosts, then run shard_group enrol --region {regionId} and shard_group config-apply."
+                : $"Run Civ13.exe --mesh tunnels --sync on all hosts, then run shard_group config-apply.",
+            $"Start {regionId} on {targetHostId} (shard_group start --region {regionId}).",
+        };
+        return new RegionMovePlan(true, regionId, fromHost, targetHostId, null, warnings, steps, OperatorApprovalRequired: true);
+    }
+}
+

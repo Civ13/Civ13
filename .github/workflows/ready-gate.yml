@@ -1,0 +1,64 @@
+name: Ready gate
+# Reports whether a trusted `scripts/local_ci.py run --all` covers the exact head
+# of a PR that is ready for review. Fail-open: it never fails, never skips other
+# jobs and never blocks a merge. A missing local run shows as a warning on the
+# PR, so authors run the offline suites before asking for review instead of
+# discovering failures in hosted CI. The checker and the attester list come
+# from the PR base, never the head. See docs/local-ci-attestation.md.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+permissions:
+  contents: read
+  statuses: read
+concurrency:
+  group: ready-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  ready:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the trusted gate from the PR base
+        id: trusted
+        continue-on-error: true
+        timeout-minutes: 2
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/local_ci.py
+            tools/ci/local_attesters.json
+          sparse-checkout-cone-mode: false
+      - name: Check out the exact head
+        id: head
+        if: steps.trusted.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            tools/ci/offline_suites.json
+          sparse-checkout-cone-mode: false
+      - name: Report local coverage for this exact head
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TRUSTED_OK: ${{ steps.trusted.outcome == 'success' && steps.head.outcome == 'success' }}
+        run: |
+          if [ "$TRUSTED_OK" = true ] && grep -q "add_parser('ready'" trusted/scripts/local_ci.py; then
+            python3 -I -B trusted/scripts/local_ci.py ready --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json
+          else
+            echo '::notice title=Ready gate::The PR base has no ready gate yet; run scripts/local_ci.py run --all before review.'
+          fi

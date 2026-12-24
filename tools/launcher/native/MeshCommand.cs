@@ -11,20 +11,21 @@ public sealed record MeshCliArgs(
     IReadOnlyList<string> Scopes,
     int TtlSeconds,
     bool Sync,
-    string? Reason);
+    string? Reason,
+    string? ToHost = null);
 
-// Cross-OS CLI for inspecting and controlling the local rigmesh node (B2/B4).
-// Usage: Civ13.exe --mesh status|doctor|peers|tunnels|pair-begin|pair-accept|revoke|estop [options]
+// Cross-OS CLI for inspecting and controlling the local rigmesh node (B2/B4/B5).
+// Usage: Civ13.exe --mesh status|doctor|peers|tunnels|placement|move-plan|pair-begin|pair-accept|revoke|estop [options]
 // Exit 0 ok, 1 node refused/failed, 2 missing/invalid host.json or group config, 3 local node not running.
 public static class MeshCommand {
     public const string Option = "--mesh";
     private static readonly HashSet<string> Actions = new(StringComparer.Ordinal) {
-        "status", "doctor", "peers", "pair-begin", "pair-accept", "revoke", "estop", "tunnels",
+        "status", "doctor", "peers", "pair-begin", "pair-accept", "revoke", "estop", "tunnels", "placement", "move-plan",
     };
 
     public static MeshCliArgs Parse(string[] args) {
         if (args.Length < 2 || args[0] != Option)
-            throw new ArgumentException("Usage: --mesh status|doctor|peers|tunnels|pair-begin|pair-accept|revoke|estop [options]");
+            throw new ArgumentException("Usage: --mesh status|doctor|peers|tunnels|placement|move-plan|pair-begin|pair-accept|revoke|estop [options]");
         var action = args[1];
         if (!Actions.Contains(action))
             throw new ArgumentException("Unknown --mesh action: " + action);
@@ -36,6 +37,7 @@ public static class MeshCommand {
         int? ttl = null;
         var sync = false;
         string? reason = null;
+        string? toHost = null;
 
         for (var i = 2; i < args.Length; i++) {
             var arg = args[i];
@@ -68,10 +70,16 @@ public static class MeshCommand {
                 if (action != "estop") throw new ArgumentException("--reason is only allowed for estop.");
                 if (reason != null || i + 1 >= args.Length) throw new ArgumentException("--reason takes one message.");
                 reason = args[++i];
+            } else if (arg == "--to") {
+                if (action != "move-plan") throw new ArgumentException("--to is only allowed for move-plan.");
+                if (toHost != null || i + 1 >= args.Length) throw new ArgumentException("--to takes one host id.");
+                toHost = args[++i];
+                if (!MeshActionPolicy.PeerId.IsMatch(toHost))
+                    throw new ArgumentException("--to must be a valid host id.");
             } else if (arg.StartsWith("--", StringComparison.Ordinal)) {
                 throw new ArgumentException("Unknown --mesh option: " + arg);
             } else {
-                if (action is not ("pair-accept" or "revoke"))
+                if (action is not ("pair-accept" or "revoke" or "move-plan"))
                     throw new ArgumentException($"Unexpected argument for --mesh {action}: {arg}");
                 if (target != null)
                     throw new ArgumentException($"--mesh {action} accepts only one argument.");
@@ -83,6 +91,12 @@ public static class MeshCommand {
             throw new ArgumentException("--mesh pair-accept requires a pairing token.");
         if (action == "revoke" && (string.IsNullOrEmpty(target) || !MeshActionPolicy.PeerId.IsMatch(target)))
             throw new ArgumentException("--mesh revoke requires a valid peer id.");
+        if (action == "move-plan") {
+            if (string.IsNullOrEmpty(target) || !MeshActionPolicy.RegionId.IsMatch(target))
+                throw new ArgumentException("--mesh move-plan requires a valid region id.");
+            if (string.IsNullOrEmpty(toHost))
+                throw new ArgumentException("--mesh move-plan requires --to <host>.");
+        }
 
         return new MeshCliArgs(
             action,
@@ -92,7 +106,8 @@ public static class MeshCommand {
             scopes ?? [MeshScopes.Observe],
             ttl ?? 300,
             sync,
-            reason);
+            reason,
+            toHost);
     }
 
     public static async Task<int> Run(string[] args, TextWriter output, CancellationToken cancel,
@@ -103,6 +118,10 @@ public static class MeshCommand {
 
         if (parsed.Action == "tunnels" && !parsed.Sync)
             return PrintPlannedTunnels(root, output);
+        if (parsed.Action == "placement")
+            return PrintPlacement(root, output);
+        if (parsed.Action == "move-plan")
+            return PrintMovePlan(root, parsed.Target!, parsed.ToHost!, output);
 
         IMeshClient? raw;
         if (connect != null) {
@@ -207,6 +226,32 @@ public static class MeshCommand {
         output.WriteLine($"Planned loopback tunnels ({specs.Count}):");
         foreach (var spec in specs)
             output.WriteLine($"  {spec.Purpose} {spec.RegionId} ({spec.HostId}/{spec.PeerId}) 127.0.0.1:{spec.LocalPort} -> {spec.RemotePort}");
+        return 0;
+    }
+
+    private static int PrintPlacement(string root, TextWriter output) {
+        if (LoadTopology(root, output) == null) return 2;
+        var host = LocalHosting.Load(root);
+        output.WriteLine("Placement proposals (advisory):");
+        foreach (var line in LocalMesh.FormatPlacementPreview(host!.Control))
+            output.WriteLine("  " + line);
+        return 0;
+    }
+
+    private static int PrintMovePlan(string root, string regionId, string targetHostId, TextWriter output) {
+        var topology = LoadTopology(root, output);
+        if (topology == null) return 2;
+        var plan = RegionMovePlanner.Build(topology, regionId, targetHostId);
+        if (!plan.Allowed) {
+            output.WriteLine("Move plan refused: " + (plan.Refusal ?? "not allowed"));
+            return 1;
+        }
+        output.WriteLine($"Move plan for {plan.RegionId}: {plan.FromHostId} -> {plan.ToHostId}");
+        foreach (var warning in plan.Warnings)
+            output.WriteLine("  warning: " + warning);
+        for (var i = 0; i < plan.Steps.Count; i++)
+            output.WriteLine($"  {i + 1}. {plan.Steps[i]}");
+        output.WriteLine("Operator approval required; no changes were made.");
         return 0;
     }
 

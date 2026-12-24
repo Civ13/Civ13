@@ -29,6 +29,9 @@ For the saved Codex Cloud checkout, see [Codex Cloud setup and debugging](CODEX.
   `python3 scripts/agent_preflight.py all --write`, then push. Report exact
   commands and results. Unverified native, in-game, graphical or save/load
   behavior is a report note, never a reason to block a source fix.
+- Open PRs as drafts. Before marking one ready for review, run
+  `python3 scripts/local_ci.py run --all` (maintainers, with `--push`) or
+  `python3 scripts/offline_ci.py run` on the head and report the result.
 
 ## Build, test and conventions
 
