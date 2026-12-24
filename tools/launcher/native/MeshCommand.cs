@@ -230,18 +230,10 @@ public static class MeshCommand {
     }
 
     private static int PrintPlacement(string root, TextWriter output) {
-        HostProfile? host;
-        try { host = LocalHosting.Load(root); }
-        catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException) {
-            output.WriteLine("Mesh: could not read host.json: " + e.Message);
-            return 2;
-        }
-        if (host?.Control is not { Group: not null } control) {
-            output.WriteLine("Mesh: no host.json with control.group in " + root + ".");
-            return 2;
-        }
+        if (LoadTopology(root, output) == null) return 2;
+        var host = LocalHosting.Load(root);
         output.WriteLine("Placement proposals (advisory):");
-        foreach (var line in LocalMesh.FormatPlacementPreview(control))
+        foreach (var line in LocalMesh.FormatPlacementPreview(host!.Control))
             output.WriteLine("  " + line);
         return 0;
     }

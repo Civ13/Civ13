@@ -247,6 +247,27 @@ def expand(argv, tools, tmp):
     return [re.sub(r'\{([a-z0-9-]+)\}', lambda m: values.get(m.group(1)) or m.group(0), part) for part in argv]
 
 
+def _kill_process_tree(proc):
+    if os.name == 'nt':
+        subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'], capture_output=True, check=False)
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+
+
 def _run_with_tree_timeout(argv, cwd, handle, env, timeout):
     kwargs = dict(cwd=cwd, stdout=handle, stderr=subprocess.STDOUT, env=env, text=True)
     if os.name == 'nt':
@@ -256,25 +277,8 @@ def _run_with_tree_timeout(argv, cwd, handle, env, timeout):
     proc = subprocess.Popen(argv, **kwargs)
     try:
         return proc.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        if os.name == 'nt':
-            subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'], capture_output=True, check=False)
-            if proc.poll() is None:
-                proc.kill()
-            proc.wait()
-        else:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                proc.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                proc.wait()
+    except (subprocess.TimeoutExpired, KeyboardInterrupt):
+        _kill_process_tree(proc)
         raise
 
 

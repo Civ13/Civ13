@@ -484,6 +484,22 @@ static class LocalMeshTests {
             Require(await MeshCommand.Run(["--mesh", "move-plan", "ocean", "--to", "box2", "--root", launcher], output, CancellationToken.None) == 1
                 && output.ToString().Contains("already hosted"), "multi-host same-host move-plan refused: " + output);
 
+        var badGroup = Path.Combine(dir, "bad-group.json");
+        File.WriteAllText(badGroup, "{not valid json");
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = badGroup },
+            mesh = new { enabled = true, root = node, php },
+        });
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "placement", "--root", launcher], output, CancellationToken.None) == 2
+                && output.ToString().Contains("could not read group config"), "malformed group placement exits 2: " + output);
+        Write(new {
+            schema = 1, game_directory = game, world = "civ13.dmb", port = 1714,
+            control = new { python = php, script = Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), config = serverConfig, group = multiGroup },
+            mesh = new { enabled = true, root = node, php },
+        });
+
         using (var output = new StringWriter())
             Require(await MeshCommand.Run(["--mesh", "status", "--root", launcher], output, CancellationToken.None, _ => null) == 3,
                 "mesh status exits 3 when no node runs");

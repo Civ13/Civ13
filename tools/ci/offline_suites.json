@@ -141,6 +141,7 @@
       "id": "api-docs",
       "workflow": "api-docs.yml",
       "jobs": ["api-docs"],
+      "os": ["linux", "windows"],
       "paths": ["**/*.dm", "civ13.dme", "docs/api/**", "core", "core/**", "scripts/build-api-docs.py", ".github/workflows/api-docs.yml"],
       "needs": ["python"],
       "commands": [

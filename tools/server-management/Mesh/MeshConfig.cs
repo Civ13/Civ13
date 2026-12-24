@@ -35,14 +35,15 @@ public sealed record MeshGroupTopology(
     int? RelayPort = null,
     int? RelayControlPort = null,
     string? GateRegionId = null,
-    string? MainlandRegionId = null) {
+    string? MainlandRegionId = null,
+    bool RelayPortAuto = false) {
 
     public bool IsMultiHost => Hosts.Count > 0 || Regions.Any(r => r.HostId != null);
 
     public string? EffectiveOwner(MeshRegionEntry region) => region.HostId ?? PrimaryHostId ?? LocalHostId;
 
     public string? RelayOwnerHostId() {
-        if (RelayPort is not > 0) return null;
+        if (RelayPort is not > 0 && !RelayPortAuto) return null;
         var explicitRelay = Hosts.Values
             .Where(h => h.Roles.Contains("relay"))
             .OrderBy(h => h.HostId, StringComparer.Ordinal)
@@ -161,7 +162,10 @@ public sealed record MeshGroupTopology(
             if (!duplicatePorts.Contains(doormanPort))
                 tunnels.Add(new MeshTunnelSpec("doorman", host.HostId, host.HostId, host.PeerId, doormanPort, doormanPort));
         }
-        if (RelayPort is > 0 && RelayControlPort is >= 1024 and <= 65535 and var ctrlPort
+        if (RelayPortAuto && RelayOwnerHostId() is { } autoOwner
+                && !string.Equals(autoOwner, LocalHostId, StringComparison.Ordinal)) {
+            issues.Add("group relay_port is 'auto' (not yet allocated); run shard_group setup or status to allocate before syncing relay_control tunnel");
+        } else if (RelayPort is > 0 && RelayControlPort is >= 1024 and <= 65535 and var ctrlPort
                 && RelayOwnerHostId() is { } relayOwner
                 && !string.Equals(relayOwner, LocalHostId, StringComparison.Ordinal)) {
             if (!Hosts.TryGetValue(relayOwner, out var relayHost) || string.IsNullOrEmpty(relayHost.PeerId)) {
@@ -257,10 +261,15 @@ public static class MeshConfig {
 
         var mainlandRegionId = Str(root, "mainland") ?? (regions.Count > 0 ? regions[0].Id : null);
         int? relayPort = null;
+        var relayPortAuto = false;
         if (root.TryGetProperty("relay_port", out var relayJson) && relayJson.ValueKind != JsonValueKind.Null) {
-            if (relayJson.ValueKind != JsonValueKind.Number || !relayJson.TryGetInt32(out var rp) || (rp != 0 && rp is < 1024 or > 65535))
-                throw new InvalidDataException("relay_port must be 0 or a port from 1024 to 65535.");
-            relayPort = rp;
+            if (relayJson.ValueKind == JsonValueKind.String && string.Equals(relayJson.GetString(), "auto", StringComparison.Ordinal)) {
+                relayPortAuto = true;
+            } else if (relayJson.ValueKind != JsonValueKind.Number || !relayJson.TryGetInt32(out var rp) || (rp != 0 && rp is < 1024 or > 65535)) {
+                throw new InvalidDataException("relay_port must be 0, 'auto', or a port from 1024 to 65535.");
+            } else {
+                relayPort = rp;
+            }
         }
         int? relayControlPort = null;
         string? gateRegionId = null;
@@ -272,9 +281,11 @@ public static class MeshConfig {
                 relayControlPort = relayPort.Value + 1;
             }
             gateRegionId = Str(root, "gate") ?? mainlandRegionId;
+        } else if (relayPortAuto) {
+            gateRegionId = Str(root, "gate") ?? mainlandRegionId;
         }
 
-        return new MeshGroupTopology(rawHostId, primaryHostId, hosts, regions, relayPort, relayControlPort, gateRegionId, mainlandRegionId);
+        return new MeshGroupTopology(rawHostId, primaryHostId, hosts, regions, relayPort, relayControlPort, gateRegionId, mainlandRegionId, relayPortAuto);
     }
 
     private static string? Str(JsonElement obj, string name) =>

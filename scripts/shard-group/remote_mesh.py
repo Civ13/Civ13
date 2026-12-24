@@ -151,6 +151,7 @@ def invoke_shard_group(group, host_id, args, region=None, state_dir=None, timeou
     fields = {
         'peer': peer_id,
         'host': host_id,
+        'group': group['group'],
         'script': 'shard_group',
         'args': list(args),
         'timeout_ms': int(max(1000, timeout * 1000)),
@@ -216,6 +217,14 @@ def _call_remote(invoke_fn, group, targets, verb, only=None):
     return [one(hid) for hid in ordered]
 
 
+def _group_mismatch(group, payload):
+    remote_group = payload.get('group') if isinstance(payload, dict) else None
+    expected = group.get('group')
+    if remote_group is not None and expected is not None and remote_group != expected:
+        return 'remote reply group %r does not match %r' % (remote_group, expected)
+    return None
+
+
 def aggregate_status(sg, group, only=None, view=None, platform=None, observations=None, remote=None):
     """Run local group_status and merge read-only status from remote hosts."""
     kwargs = {'only': only, 'platform': platform, 'observations': observations}
@@ -229,8 +238,9 @@ def aggregate_status(sg, group, only=None, view=None, platform=None, observation
     remote_hosts = {}
     report = result.setdefault('regions', {})
     for host_id, payload, err in _call_remote(invoke_fn, group, targets, 'status', only):
-        if err is not None or not isinstance(payload, dict) or payload.get('ok') is False:
-            reason = err or (payload.get('refused') or payload.get('error') if isinstance(payload, dict) else 'invalid reply')
+        mismatch = _group_mismatch(group, payload)
+        if err is not None or mismatch is not None or not isinstance(payload, dict) or payload.get('ok') is False:
+            reason = err or mismatch or (payload.get('refused') or payload.get('error') if isinstance(payload, dict) else 'invalid reply')
             remote_hosts[host_id] = {'ok': False, 'error': str(reason)[:200]}
             for region in targets[host_id]:
                 report[region['id']] = {
@@ -307,8 +317,9 @@ def aggregate_diagnose(sg, group, only=None, platform=None, per_region=None, stu
             findings.append(stamped)
     remote_hosts = {}
     for host_id, payload, err in _call_remote(invoke_fn, group, targets, 'diagnose', only):
-        if err is not None or not isinstance(payload, dict) or payload.get('ok') is False or not isinstance(payload.get('findings'), list):
-            reason = err or (payload.get('refused') or payload.get('error') if isinstance(payload, dict) else 'invalid diagnose reply')
+        mismatch = _group_mismatch(group, payload)
+        if err is not None or mismatch is not None or not isinstance(payload, dict) or payload.get('ok') is False or not isinstance(payload.get('findings'), list):
+            reason = err or mismatch or (payload.get('refused') or payload.get('error') if isinstance(payload, dict) else 'invalid diagnose reply')
             remote_hosts[host_id] = {'ok': False, 'error': str(reason)[:200]}
             findings.append({
                 'id': 'P17',
@@ -340,8 +351,11 @@ def aggregate_diagnose(sg, group, only=None, platform=None, per_region=None, stu
 
 def aggregate_check_update(sg, group, only=None, platform=None, remote=None):
     """Run local group_check_update and merge read-only update checks from remote hosts."""
-    result = sg.group_check_update(group, only=only, platform=platform)
     targets = _remote_hosts_for(sg, group, only)
+    if only is not None and targets:
+        result = {'regions': {}}
+    else:
+        result = sg.group_check_update(group, only=only, platform=platform)
     if not targets:
         return result
     invoke_fn = remote or invoke_shard_group
@@ -349,8 +363,9 @@ def aggregate_check_update(sg, group, only=None, platform=None, remote=None):
     remote_hosts = {}
     unreachable = []
     for host_id, payload, err in _call_remote(invoke_fn, group, targets, 'check-update', only):
-        if err is not None or not isinstance(payload, dict) or payload.get('ok') is False or not isinstance(payload.get('regions'), dict):
-            reason = err or (payload.get('refused') or payload.get('error') if isinstance(payload, dict) else 'invalid check-update reply')
+        mismatch = _group_mismatch(group, payload)
+        if err is not None or mismatch is not None or not isinstance(payload, dict) or payload.get('ok') is False or not isinstance(payload.get('regions'), dict):
+            reason = err or mismatch or (payload.get('refused') or payload.get('error') if isinstance(payload, dict) else 'invalid check-update reply')
             remote_hosts[host_id] = {'ok': False, 'error': str(reason)[:200]}
             unreachable.append('%s (%s)' % (host_id, str(reason)[:120]))
             continue
