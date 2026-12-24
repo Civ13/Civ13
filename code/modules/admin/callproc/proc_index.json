@@ -1250,7 +1250,7 @@
 "/datum/agent_identity:get_proxy": ["", "Returns this agent's proxy mob, creating it if needed."],
 "/datum/agent_identity:has_scope": ["scope", "Returns TRUE when this agent has the given scope or all scopes."],
 "/datum/agent_job:report": ["", "Returns a list reporting this job's state, result, error and output."],
-"/datum/agent_view_dump:app_index": ["source, key", "Returns the index of the appearance of source in the dump, adding it under key, that appearance, when new."],
+"/datum/agent_view_dump:app_index": ["source, key, no_step_slide = FALSE", "Returns the index of the appearance of source in the dump, adding it under key, that appearance, when new. With no_step_slide, pixel_w/pixel_z are left out for a page that draws a walk itself."],
 "/datum/agent_view_dump:icon_index": ["icon", "Returns the index of icon in the dump's icon table, adding it when new."],
 "/datum/agent_view_dump:value": ["v", "Returns v for the dump, copying it when it is a list."],
 "/datum/air_draught:balance": ["", "Returns where the weight of the drawn airship sits: col across (col 1 is port), row along (row 1 is the bow)."],

@@ -23,6 +23,7 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 	// Appearance -> index. In a dump used frame after frame (agent_discord_watch.dm) holding the appearances also
 	// keeps their icons' refs from being given to something else.
 	var/list/apps = list()
+	var/list/slide_free_apps = list() // the same without the Dream Seeker walk slide
 	var/list/app_rows = list()
 	var/list/icons = list() // icon key -> index
 	var/list/icon_rows = list()
@@ -61,17 +62,19 @@ var/global/list/agent_view_plane_masters // built once: plane masters as a playe
 
 // Index of one appearance (an atom's, or an overlay/underlay entry), recorded once.
 /// Returns the index of the appearance of source in the dump, adding it under key, that appearance, when new.
-/datum/agent_view_dump/proc/app_index(source, key)
-	if (apps[key])
-		return apps[key]
+/// With no_step_slide, pixel_w/pixel_z are left out for a page that draws a walk itself.
+/datum/agent_view_dump/proc/app_index(source, key, no_step_slide = FALSE)
+	var/list/cache = no_step_slide ? slide_free_apps : apps
+	if (cache[key])
+		return cache[key]
 	var/mutable_appearance/M = new(source)
 	app_rows += list(null)
 	var/n = app_rows.len
-	apps[key] = n
+	cache[key] = n
 	var/list/row = list(
 		"icon" = icon_index(M.icon), "icon_state" = "[M.icon_state]", "dir" = M.dir,
 		"layer" = M.layer, "plane" = M.plane, "pixel_x" = M.pixel_x, "pixel_y" = M.pixel_y,
-		"pixel_w" = M.pixel_w, "pixel_z" = M.pixel_z, "color" = value(M.color), "alpha" = M.alpha,
+		"pixel_w" = no_step_slide ? 0 : M.pixel_w, "pixel_z" = no_step_slide ? 0 : M.pixel_z, "color" = value(M.color), "alpha" = M.alpha,
 		"blend_mode" = M.blend_mode, "appearance_flags" = M.appearance_flags, "invisibility" = M.invisibility,
 		"filters" = length(M.filters), "maptext" = length(M.maptext) ? 1 : 0, "mouse_opacity" = M.mouse_opacity)
 	// Maptext, when there is any: the markup and its box (the renderer writes it approximately).
