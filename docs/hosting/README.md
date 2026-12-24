@@ -55,7 +55,8 @@ python scripts/shard-group/shard_group.py --config earth.json game-off --game de
 ```
 
 `game-on` and `game-off` print the plan and change nothing without `--apply`. When `game-on --apply` answers
-`"restart_host": true`, restart the host service (`restart-host.bat`).
+`"restart_host": true`, restart the host service (`restart-host.bat`). It keeps answering that until the service has
+loaded the game, so running it again after a switch-on that broke off is safe.
 
 ## Trouble with any game
 
@@ -66,6 +67,9 @@ python scripts/shard-group/shard_group.py --config earth.json game-off --game de
   **Host server > All regions > More > Front door and ports…** with this game chosen under **Server**.
 - **It stays on "Starting".** It is compiling. Choose the game under **Server** in the Host server tab to see the step
   it is at. If the compile fails, the reason is on that board.
+- **"The host service does not watch it."** Its restart did not finish when the game was first switched on. The game runs,
+  but nothing restarts it after a crash or updates it. Use **Restart host service** in the Host server tab. Running
+  worlds keep running.
 - **Players cannot join, but it runs.** The port is not forwarded on the router, or the firewall blocks it.
 - **It is missing from the Server list.** Restart the launcher once after switching a game on for the first time from
   the command line.

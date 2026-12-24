@@ -64,6 +64,13 @@ def game_group(sg, group, game):
     return found, False
 
 
+def watched(sg, other, platform=None):
+    """Whether the running host service has loaded this game's group (its host-service.json). It takes a new
+    game only when it starts, so being named in also_serve is not enough: a switch-on that broke off, or a
+    restart that failed, leaves a game nothing restarts after a crash or updates."""
+    return sg.group_ports.service_state(sg, other, platform or sg.Platform()) == 'reloads'
+
+
 def main_game(sg, group):
     """The id of the game the main group itself is, by its mainland, or None for the persistent world."""
     kind = next(region['kind'] for region in group['regions'] if region['id'] == group['mainland'])
@@ -133,6 +140,8 @@ def server_entry(sg, group, game, platform=None):
         state, problem = describe(enabled, worlds)
         if state == 'off' and not served and not sg.dormant(other):
             problem = 'It is set up, but the host service does not run it. Switch it on to add it.'
+        elif enabled and state in ('running', 'asleep') and not problem and not watched(sg, other, platform):
+            problem = 'It runs, but the host service does not watch it. Use Restart host service on the Host server tab.'
         front = next(w for w in worlds if w['front'])
         entry.update(enabled=enabled, set_up=True, state=state, problem=problem, worlds=worlds, config=other['_path'],
                      port=other.get('relay_port') or front['port'], players=head_count(worlds))
@@ -283,7 +292,12 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
         plan['port'] = next(r['port'] for r in other['regions'] if r['kind'] == spec['kind'])
     fronts = sg.front_worlds(other, platform) if other else []
     down = [(r, h) for r, h in fronts if not h.frozen(reconcile=False) and not h.platform.listening(r['port'])]
+    owed = not ready or not watched(sg, other, platform)  # a restart of the host service, whoever began the switch
+    restart = 'Restart the host service, so that it watches %s. Running worlds keep running.' % plan['name']
     if ready and not sg.dormant(other) and not down:
+        if owed:
+            plan['steps'] = ['%s is on, but the host service does not watch it yet.' % plan['name'], restart]
+            return answer(game, plan, apply, starting={}, refused={}, restart_host=apply)
         plan.update(already=True, steps=['%s is already on.' % plan['name']])
         return answer(game, plan, False)
     if other:
@@ -293,10 +307,12 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
         for region, host in fronts:
             if sg.dormant(other) and not host.frozen(reconcile=False) and host.platform.listening(region['port']) and host.world() is None:
                 plan['problems'].append('another program uses port %d, which %s needs' % (region['port'], region['name']))
-            elif (region, host) in down and host.busy():
+            elif (region, host) in down and (host.busy() if apply else host.lock.exists()):  # only a switch settles a stale lock
                 plan['problems'].append('%s is busy (%s); switch it on once that finishes' % (region['name'], host.read_state().get('action') or 'an action'))
     names = ' and '.join(r['name'] for r, _h in fronts) or spec['name']
     plan['steps'].append('Start %s. A new build is compiled first, which can take several minutes.' % names)
+    if owed:
+        plan['steps'].append(restart)
     if GAMES[game].get('memory'):
         plan['warnings'].append(GAMES[game]['memory'])
     if not apply:
@@ -320,7 +336,7 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
             waited = True
             host.wait_for_byond()
     starting, refused = sg.start_front_worlds(other, platform)
-    return answer(game, plan, True, starting=starting, refused=refused, restart_host=not served)
+    return answer(game, plan, True, starting=starting, refused=refused, restart_host=owed)
 
 
 # -- off -----------------------------------------------------------------------------

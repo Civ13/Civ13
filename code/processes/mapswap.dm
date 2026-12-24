@@ -151,16 +151,16 @@
 	// no SCHECK here
 	done = FALSE
 	if (is_ready())
+		// A server of rounds keeps the one map it is built with.
+		if (round_server_active())
+			ready = FALSE
+			return
 		var/selected = selected_extraction_map()
 		if (selected)
 			var/obj/map_metadata/extraction_survival/M = map
 			maps = M.hub_map_catalog()
 			ready = FALSE
 			swap(selected)
-			return
-		// A server of rounds keeps the one map it is built with.
-		if (round_server_active())
-			ready = FALSE
 			return
 		// A battle with a fixed map holds no vote: it moves onto that map if it is not on it,
 		// and otherwise keeps its map (the update between rounds builds it again).
