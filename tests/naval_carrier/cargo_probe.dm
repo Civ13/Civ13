@@ -127,6 +127,10 @@ var/naval_runtime_error = FALSE
 	qdel(watcher)
 	qdel(sparkle)
 
+	// A canopy on her deck raises one roof, and that roof crosses with it.
+	new /obj/structure/tent(locate(44, 30, 2))
+	naval_check(count_in(locate(44, 30, 2), /obj/roof/canopy) == 1, "a canopy on her deck raises one roof")
+
 	// ---- Packing her with her hold ----
 	var/list/packed = sea_crossing_pack(tiller)
 	naval_check(islist(packed), "with a hold she packs for the crossing ([istext(packed) ? packed : "ok"])")
@@ -155,7 +159,7 @@ var/naval_runtime_error = FALSE
 	for (var/x = 40, x <= 45, x++)
 		for (var/y = 30, y <= 32, y++)
 			var/turf/T = locate(x, y, 2)
-			left += count_in(T, /obj/covers) + count_in(T, /obj/structure) + count_in(T, /obj/item) + count_in(T, /obj/machinery)
+			left += count_in(T, /obj/covers) + count_in(T, /obj/roof) + count_in(T, /obj/structure) + count_in(T, /obj/item) + count_in(T, /obj/machinery)
 	naval_check(!left, "stripped, nothing of her is left on the water ([left])")
 
 	// ---- The far side: her hold needs no ground under it ----
@@ -183,6 +187,13 @@ var/naval_runtime_error = FALSE
 		naval_check(locate(/obj/structure/shopping_cart) in locate(anchorage.x + 1, anchorage.y - 1, 2), "so is the cart")
 		naval_check(locate(/obj/machinery/microscope) in locate(anchorage.x + 1, anchorage.y + 1, 2), "so is the microscope")
 		naval_check(locate(/mob/living/simple_animal/goat) in locate(anchorage.x - 1, anchorage.y, 2), "and the goat")
+		var/obj/structure/tent/new_tent = null
+		for (var/turf/T in NB.cells())
+			new_tent = locate(/obj/structure/tent) in T
+			if (new_tent)
+				break
+		var/new_canopies = new_tent ? count_in(get_turf(new_tent), /obj/roof/canopy) : 0
+		naval_check(new_tent && new_canopies == 1, "her canopy crosses with one roof ([new_tent ? new_canopies : "no canopy"])")
 		var/turf/NO = NB.origin()
 		naval_check(NB.move_to(NO.x - 1, NO.y, EAST) && NB.lower_tile_count() == 2, "the rebuilt hold sails with her ([NB.last_refusal])")
 
