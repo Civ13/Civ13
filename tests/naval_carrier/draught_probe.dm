@@ -690,6 +690,13 @@ var/naval_runtime_error = FALSE
 		qdel(broken_plank)
 		naval_check(!way.planks.len && !(locate(/obj/covers/repairedfloor/rope/boarding/gangplank) in gap2) && !petrel_tiller.craft.gangplank_refusal(), "a broken plank brings the rest in")
 		qdel(pier)
+		var/turf/frozen_turf = pier_turf.ChangeTurf(/turf/floor/beach/water/ice/salty/deep)
+		var/list/ice_plan = hull_gangplank_plan(way)
+		naval_check(hull_gangplank_has_landing(frozen_turf, FALSE) && islist(ice_plan) && ice_plan.len == 2 && ice_plan[1] == gap1, "frozen water three tiles off takes a two-tile gangplank")
+		naval_check(isnull(hull_run_out_gangplank(way)) && way.planks.len == 2 && petrel_tiller.craft.gangplank_refusal(), "the gangplank runs out onto frozen water and holds her")
+		var/obj/covers/repairedfloor/rope/boarding/gangplank/ice_plank = way.planks[2]
+		frozen_turf.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+		naval_check(!petrel_tiller.craft.gangplank_refusal() && !way.planks.len && QDELETED(ice_plank), "when the ice turns back to open water the plank comes in and releases her")
 
 		// ---- Going aloft (naval/hull_masts.dm) ----
 		var/turf/mast_turf
