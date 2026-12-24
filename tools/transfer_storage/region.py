@@ -327,6 +327,26 @@ def stuck(store, now, older_than):
     return rows
 
 
+def store_transfer_state(db, expected_peer, source, tid, seq):
+    """Inspect an open SQLite store handle for an outgoing transfer's state at the destination."""
+    try:
+        region = db.execute("SELECT value FROM meta WHERE key = 'region'").fetchone()
+        if region is None or region[0] != expected_peer:
+            return 'unknown'
+        fence = db.execute('SELECT settled_seq FROM fence WHERE direction = ? AND peer = ?', (IN, source)).fetchone()
+        if fence is None:
+            return 'unknown'
+        if fence[0] >= seq:
+            return 'settled'
+        row = db.execute('SELECT phase FROM active WHERE transfer_id = ?', (tid,)).fetchone()
+        if row is not None:
+            return row[0]
+        other = db.execute('SELECT 1 FROM active WHERE direction = ? AND peer = ?', (IN, source)).fetchone()
+        return 'unknown' if other else 'absent'
+    except sqlite3.Error:
+        return 'unknown'
+
+
 def peer_transfer_state(peer_store, source, peer, tid, seq):
     """What the destination's own store says about an outgoing transfer, read only.
 
@@ -343,34 +363,67 @@ def peer_transfer_state(peer_store, source, peer, tid, seq):
     except sqlite3.Error:
         return 'unknown'
     try:
-        region = db.execute("SELECT value FROM meta WHERE key = 'region'").fetchone()
-        if region is None or region[0] != peer:
-            return 'unknown'
-        fence = db.execute('SELECT settled_seq FROM fence WHERE direction = ? AND peer = ?', (IN, source)).fetchone()
-        if fence is None:
-            return 'unknown'
-        if fence[0] >= seq:
-            return 'settled'
-        row = db.execute('SELECT phase FROM active WHERE transfer_id = ?', (tid,)).fetchone()
-        if row is not None:
-            return row[0]
-        other = db.execute('SELECT 1 FROM active WHERE direction = ? AND peer = ?', (IN, source)).fetchone()
-        return 'unknown' if other else 'absent'
-    except sqlite3.Error:
-        return 'unknown'
+        return store_transfer_state(db, peer, source, tid, seq)
     finally:
         db.close()
 
 
-def abort_stale(store, tid, min_age, now, peer_store=None):
+_VALID_PEER_STATES = frozenset(('absent', 'settled', 'Requested', 'Escrowed', 'Prepared', 'CommitDecided', 'Imported'))
+
+
+def peer_transfer_state_http(peer_url, token, source, peer, tid, seq, timeout=5):
+    """Ask the destination agent over strict loopback HTTP (or rigmesh tunnel) for transfer state.
+
+    Fails closed to 'unknown' on any non-loopback URL, proxy, auth error, region mismatch, or error.
+    """
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    if not isinstance(peer_url, str) or not isinstance(token, str) or len(token) < 32:
+        return 'unknown'
+    parsed = urllib.parse.urlsplit(peer_url.rstrip('/'))
+    if (parsed.scheme != 'http' or parsed.hostname != '127.0.0.1'
+            or parsed.username or parsed.password or parsed.path not in ('', '/')
+            or parsed.query or parsed.fragment):
+        return 'unknown'
+    try:
+        port = parsed.port
+    except ValueError:
+        return 'unknown'
+    if port is None or not 1024 <= port <= 65535:
+        return 'unknown'
+    body = json.dumps({'source': source, 'transfer_id': tid, 'seq': seq}).encode('utf-8')
+    req = urllib.request.Request(
+        'http://127.0.0.1:%d/transfer-state' % port,
+        data=body,
+        headers={'Content-Type': 'application/json', 'X-Transfer-Token': token},
+        method='POST',
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read(65536))
+    except (OSError, ValueError, urllib.error.URLError):
+        return 'unknown'
+    if not isinstance(payload, dict) or payload.get('ok') is not True:
+        return 'unknown'
+    result = payload.get('result')
+    if not isinstance(result, dict) or result.get('region') != peer:
+        return 'unknown'
+    state = result.get('state')
+    return state if isinstance(state, str) and state in _VALID_PEER_STATES else 'unknown'
+
+
+def abort_stale(store, tid, min_age, now, peer_store=None, peer_url=None, peer_token=None):
     """Guarded abort for T1. Returns {"ok", "aborted", "refused"?}.
 
     Aborts only an outgoing transfer that is Escrowed (so the peer's PREPARE
     has not been applied here), has been Escrowed for at least min_age
     seconds, whose outbox to the peer still holds only our ESCROW, and whose
-    peer store (peer_store, read only) shows the peer has not taken the ESCROW,
-    so it has not sent PREPARE (DESIGN 3.3). Every other case, including a peer
-    store that cannot be read, is refused; RegionStore.abort re-checks the
+    peer store (peer_store, read only) or authenticated loopback peer agent
+    (peer_url + peer_token) shows the peer has not taken the ESCROW,
+    so it has not sent PREPARE (DESIGN 3.3). Every other case, including missing
+    or unreadable peer evidence, is refused; RegionStore.abort re-checks the
     phase in its own transaction, and a PREPARE that crosses the ABORT still
     leaves one copy.
     """
@@ -391,7 +444,12 @@ def abort_stale(store, tid, min_age, now, peer_store=None):
     sent = store.db.execute('SELECT body FROM outbox WHERE direction = ? AND peer = ?', (OUT, peer)).fetchone()
     if sent is None or json.loads(sent[0]).get('step') != 'ESCROW' or json.loads(sent[0]).get('transfer_id') != tid:
         return refuse('outbox does not hold this escrow')
-    seen = peer_transfer_state(peer_store, store.region, peer, tid, seq)
+    if peer_store and os.path.isfile(peer_store):
+        seen = peer_transfer_state(peer_store, store.region, peer, tid, seq)
+    elif peer_url and peer_token:
+        seen = peer_transfer_state_http(peer_url, peer_token, store.region, peer, tid, seq)
+    else:
+        seen = 'unknown'
     if seen != 'absent':
         if seen == 'unknown':
             return refuse('cannot read %s\'s transfer store to confirm it has not prepared' % peer)
@@ -663,6 +721,10 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
             raise TransferError('direction must be out or in')
         with self._tx():
             self.db.execute('INSERT OR IGNORE INTO fence VALUES (?, ?, ?, 0)', (direction, peer, epoch))
+
+    def transfer_state(self, source, tid, seq):
+        """Read-only view of an incoming transfer from source (for remote abort-stale checks)."""
+        return store_transfer_state(self.db, self.region, source, tid, seq)
 
     # -- world effects (called by DM before it changes the world) --------
 

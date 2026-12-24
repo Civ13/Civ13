@@ -7470,5 +7470,535 @@ class OutbreakBesideTests(StationBesideTests):
         self.assertFalse([argv for argv, _ in self.machine.calls if argv[0] == 'standby'], 'two worlds never write the same records')
 
 
+class MultiHostTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.repo = self.base / 'repo'
+        self.repo.mkdir()
+        self.root = self.base / 'regions'
+        self.root.mkdir()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def raw_group(self, **extra):
+        group = {
+            'group': 'earth',
+            'repository': str(self.repo),
+            'root': str(self.root),
+            'compiler': 'dm',
+            'daemon': 'dd',
+            'git': 'git',
+            'public_host': 'play.example',
+            'regions': [
+                {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724,
+                 'transfer_port': 1734, 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+                {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725,
+                 'transfer_port': 1735, 'map': 'maps/nomads/nomads_earth_asia.dmm'},
+            ],
+        }
+        group.update(extra)
+        return group
+
+    def multi_group(self, host_id='box1', roles=None, hosts=None, regions=None, **extra):
+        if hosts is None:
+            hosts = {
+                'box1': {'primary': True, 'public_host': 'box1.example', 'doorman_port': 1800},
+                'box2': {'peer_id': 'peer-box2', 'public_host': 'box2.example', 'doorman_port': 1801},
+            }
+        if roles:
+            for hid, role_list in roles.items():
+                hosts[hid]['roles'] = role_list
+        if regions is None:
+            regions = [
+                {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724,
+                 'transfer_port': 1734, 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+                {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2',
+                 'transfer_port': 1735, 'map': 'maps/nomads/nomads_earth_asia.dmm'},
+            ]
+        return self.raw_group(host_id=host_id, hosts=hosts, regions=regions, **extra)
+
+    def fake_platform(self, listening_ports=None):
+        asked = []
+        up = set(listening_ports or ())
+        platform = mock.Mock(spec=['listening', 'listener_pids', 'alive', 'terminate', 'start_agent', 'run', 'query', 'free_memory_mb'])
+        platform.listening.side_effect = lambda port: (asked.append(('listening', port)) or (port in up))
+        platform.listener_pids.side_effect = lambda port: (asked.append(('listener_pids', port)) or [])
+        platform.alive.side_effect = lambda pid: False
+        platform.free_memory_mb.return_value = 8192
+
+        def fake_run(argv, cwd=None, timeout=None):
+            if 'worktree' in argv and 'add' in argv:
+                Path(argv[4]).mkdir(parents=True, exist_ok=True)
+                return (0, '')
+            return (0, REVISION + '\n')
+        platform.run.side_effect = fake_run
+        return platform, asked
+
+    def test_single_host_configs_and_directory_stay_unchanged(self):
+        cfg = self.base / 'single.json'
+        group = shard_group.check_group(self.raw_group(), cfg)
+        for key in ('hosts', 'host_id'):
+            self.assertNotIn(key, group)
+        self.assertFalse(shard_group.is_multi_host(group))
+        self.assertEqual(['mainland', 'ocean'], [r['id'] for r in shard_group.local_regions(group)])
+        self.assertTrue(shard_group.host_has_role(group, 'coordinator'))
+        directory = shard_group.directory(group)
+        self.assertEqual(
+            [{'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'address': 'play.example:1724'},
+             {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'address': 'play.example:1725'}],
+            directory,
+        )
+        self.assertTrue(all('host' not in entry for entry in directory))
+
+    def test_check_group_validates_multi_host_topology_and_env_override(self):
+        cfg = self.base / 'multi.json'
+        group = shard_group.check_group(self.multi_group(), cfg)
+        self.assertTrue(shard_group.is_multi_host(group))
+        self.assertEqual('box1', shard_group.this_host(group, env={}))
+        with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}):
+            self.assertEqual('box2', shard_group.this_host(group))
+            self.assertEqual(['ocean'], [r['id'] for r in shard_group.local_regions(group)])
+        self.assertEqual(
+            [{'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'address': 'box1.example:1724', 'host': 'box1'},
+             {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'address': 'box2.example:1725', 'host': 'box2'}],
+            shard_group.directory(group),
+        )
+        bad_cases = [
+            ('two primaries', self.raw_group(hosts={'a': {'primary': True}, 'b': {'primary': True}})),
+            ('unknown region host', self.multi_group(regions=[
+                {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724,
+                 'host': 'ghost', 'map': 'maps/nomads/nomads_earth_europe.dmm'}])),
+            ('invalid host id', self.raw_group(host_id='bad host')),
+            ('invalid hosts key', self.raw_group(hosts={'bad host': {}})),
+            ('duplicate doorman port', self.raw_group(hosts={'a': {'doorman_port': 1724}, 'b': {}})),
+            ('privileged doorman port', self.raw_group(hosts={'a': {'doorman_port': 80}})),
+            ('unknown host_id', self.multi_group(host_id='box9')),
+            ('bad roles entry', self.raw_group(hosts={'a': {'roles': ['']}})),
+            ('bad peer_id', self.raw_group(hosts={'a': {'peer_id': 'bad peer'}})),
+            ('bad public_host', self.raw_group(hosts={'a': {'public_host': 'bad host'}})),
+        ]
+        for label, bad in bad_cases:
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    shard_group.check_group(bad, cfg)
+
+    def test_status_summary_and_diagnose_skip_remote_regions_and_authority(self):
+        cfg = self.base / 'multi.json'
+        group = shard_group.check_group(self.multi_group(host_id='box1'), cfg)
+        platform, asked = self.fake_platform()
+        status = shard_group.group_status(group, platform=platform)
+        self.assertEqual('remote', status['regions']['ocean']['state'])
+        self.assertEqual('box2', status['regions']['ocean']['host'])
+        self.assertNotIn(('listening', 1725), asked)
+        self.assertIn(('listening', 1724), asked)
+
+        asked.clear()
+        only_remote = shard_group.group_status(group, only='ocean', platform=platform)
+        self.assertEqual({'ocean': {'port': 1725, 'state': 'remote', 'host': 'box2', 'kind': 'SURFACE', 'name': 'Ocean'}},
+                         only_remote['regions'])
+        self.assertEqual([], asked)
+
+        summary = shard_group.region_summary(group, platform=platform)
+        self.assertEqual('remote', summary[1]['state'])
+        self.assertEqual('box2', summary[1]['host'])
+        self.assertIsNone(summary[1]['players'])
+        self.assertNotIn(('listening', 1725), asked)
+
+        # Remote diagnose returns empty findings without probing; remote version authority returns [].
+        asked.clear()
+        diag_remote = shard_group.diagnose_group(group, only='ocean', platform=platform)
+        self.assertEqual([], diag_remote['findings'])
+        self.assertEqual([], asked)
+        with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}):
+            self.assertEqual([], shard_group.version_findings(group, platform=platform))
+            diag_box2 = shard_group.diagnose_group(group, platform=platform)
+            self.assertEqual([], diag_box2['findings'])
+            self.assertNotIn(('listening', 1724), asked)
+
+    def test_hosts_and_transfer_target_refuse_remote_regions(self):
+        group = shard_group.check_group(self.multi_group(host_id='box1'), self.base / 'multi.json')
+        self.assertEqual(['mainland'], [r['id'] for r, _h in shard_group.hosts(group)])
+        with self.assertRaises(shard_group.Refused):
+            shard_group.hosts(group, only='ocean')
+        with self.assertRaises(shard_group.Refused):
+            shard_group.transfer_agent_target(group, 'ocean')
+        with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}):
+            with self.assertRaises(shard_group.Refused):
+                shard_group.hosts(group, only='mainland')
+        empty = shard_group.check_group(self.multi_group(host_id='box3', hosts={
+            'box1': {'primary': True}, 'box2': {}, 'box3': {},
+        }), self.base / 'multi3.json')
+        self.assertEqual([], shard_group.hosts(empty))
+        self.assertEqual('no local regions on this host', shard_group.group_check_update(empty)['reason'])
+        self.assertIsNotNone(shard_group.group_ports.machine_of(shard_group, empty))
+
+    def test_setup_busy_update_offline_agents_validator_and_activity_are_local_only(self):
+        cfg = self.base / 'multi.json'
+        group = shard_group.check_group(self.multi_group(host_id='box1'), cfg)
+        platform, asked = self.fake_platform(listening_ports={1725})
+        result = shard_group.setup(group, platform=platform)
+        self.assertEqual(['mainland'], result['regions'])
+        self.assertEqual(['mainland'], result['created'])
+        self.assertTrue((self.root / 'mainland' / 'config' / 'shard_region.json').is_file())
+        self.assertFalse((self.root / 'ocean').exists())
+        self.assertNotIn(('listening', 1725), asked)
+        with self.assertRaises(shard_group.Refused):
+            shard_group.setup(group, platform=platform, region_id='ocean')
+
+        # action.lock on remote region does not mark group busy.
+        ocean_state = Path(shard_group.region_config(group, group['regions'][1])['state_dir'])
+        ocean_state.mkdir(parents=True, exist_ok=True)
+        (ocean_state / 'action.lock').write_text('{}')
+        self.assertFalse(shard_group.group_busy(group))
+
+        # update_offline skips remote without probing it.
+        offline = shard_group.update_offline(group, platform=platform)
+        self.assertEqual(['mainland'], list(offline['skipped'].keys()))
+
+        # transfer_agents_status lists local agents only.
+        with mock.patch.object(shard_group, 'coordinator_pid', return_value=None):
+            agents = shard_group.transfer_agents_status(group, platform=platform, query=lambda _c, _p: {})
+        self.assertEqual(['mainland'], list(agents['regions'].keys()))
+
+        # ensure_save_validation ignores remote saves.
+        ocean_saves = self.root / 'ocean' / 'map_saves'
+        ocean_saves.mkdir(parents=True, exist_ok=True)
+        (ocean_saves / 'world.json').write_text('{"v": 1}')
+        seen_saves = []
+        with mock.patch.object(shard_group, 'save_generation', side_effect=lambda p: (seen_saves.append(Path(p)) or None)):
+            self.assertEqual({}, shard_group.ensure_save_validation(group))
+        self.assertEqual([self.root / 'mainland' / 'map_saves'], seen_saves)
+
+        # ingest_player_activity ignores remote player_activity dirs.
+        (self.root / 'ocean' / 'data' / 'player_activity').mkdir(parents=True, exist_ok=True)
+        self.assertIsNone(shard_group.ingest_player_activity(group, now=10000))
+
+    def test_supervise_filters_agents_and_gates_singletons_by_role(self):
+        import contextlib
+        cfg = self.base / 'multi.json'
+        group = shard_group.check_group(self.multi_group(host_id='box1', relay_port=1900,
+                                                         player_help={'config': str(self.base / 'help.json')},
+                                                         chat_translator={'port': 1910},
+                                                         discord_activity={'config': str(self.base / 'act.json')}), cfg)
+        for rid in ('mainland', 'ocean'):
+            (self.root / rid / '.git').mkdir(parents=True, exist_ok=True)
+        called = []
+
+        def mark(name, ret=True):
+            def fn(*_a, **_kw):
+                called.append(name)
+                return ret
+            return fn
+
+        fake_rp = mock.Mock()
+        fake_rp.side_effect = lambda config: mock.Mock(start_agent=lambda _r: (called.append('agent:' + config['region']) or True))
+        patches = [
+            mock.patch.object(shard_group, 'serve_game_switch', mark('game_switch', None)),
+            mock.patch.object(shard_group, 'refresh_relay', mark('relay', False)),
+            mock.patch.object(shard_group, 'ensure_relay', mark('ensure_relay', False)),
+            mock.patch.object(shard_group, 'sync_relay_ports', mark('sync_relay_ports', False)),
+            mock.patch.object(shard_group, 'ensure_help', mark('help', (False, []))),
+            mock.patch.object(shard_group, 'ensure_translator', mark('translator', False)),
+            mock.patch.object(shard_group, 'ensure_discord_app', mark('discord_app', False)),
+            mock.patch.object(shard_group, 'serve_expeditions', mark('expeditions', None)),
+            mock.patch.object(shard_group, 'start_player_activity', mark('activity', None)),
+            mock.patch.object(shard_group.daily_maintenance, 'ensure', mark('maintenance', None)),
+            mock.patch.object(shard_group, 'serve_fortresses', mark('fortresses', None)),
+            mock.patch.object(shard_group, 'ensure_save_validation', mark('validator', {})),
+            mock.patch.object(shard_group, 'ensure_coordinator', mark('coordinator', False)),
+            mock.patch.object(shard_group, 'RegionPlatform', fake_rp),
+        ]
+        # Primary box1 runs all default singletons + only its own agent.
+        with contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            shard_group.supervise(group)
+        for expected in ('relay', 'help', 'translator', 'discord_app', 'maintenance', 'coordinator', 'agent:mainland'):
+            self.assertIn(expected, called)
+        self.assertNotIn('agent:ocean', called)
+
+        # Secondary box2 runs only its own agent, zero default singletons.
+        called.clear()
+        with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}), contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            shard_group.supervise(group)
+        self.assertIn('agent:ocean', called)
+        for skipped in ('agent:mainland', 'relay', 'help', 'translator', 'discord_app', 'maintenance', 'coordinator'):
+            self.assertNotIn(skipped, called)
+
+        # Explicit roles override moves coordinator and relay onto box2 only.
+        roled = shard_group.check_group(
+            self.multi_group(host_id='box1', roles={'box2': ['coordinator', 'relay']}, relay_port=1900), cfg)
+        called.clear()
+        with contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            shard_group.supervise(roled)
+        self.assertNotIn('coordinator', called)
+        self.assertNotIn('relay', called)
+        self.assertIn('maintenance', called)
+
+        called.clear()
+        with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}), contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            shard_group.supervise(roled)
+        self.assertIn('coordinator', called)
+        self.assertIn('relay', called)
+        self.assertNotIn('maintenance', called)
+
+    def test_tunnel_ports_and_listening_ignore_tunnel_listeners(self):
+        single = shard_group.check_group(self.raw_group(), self.base / 'single.json')
+        self.assertEqual(set(), shard_group.tunnel_ports(single))
+        self.assertNotIn('tunnel_ports', shard_group.region_config(single, single['regions'][0]))
+
+        cfg = self.base / 'multi.json'
+        multi = shard_group.check_group(self.multi_group(
+            host_id='box1',
+            hosts={'box1': {'primary': True, 'doorman_port': 1701}, 'box2': {'doorman_port': 1702}},
+        ), cfg)
+        ocean_tport = multi['regions'][1]['transfer_port']
+        self.assertEqual({1725, ocean_tport, 1702}, shard_group.tunnel_ports(multi))
+        mainland_cfg = shard_group.region_config(multi, multi['regions'][0])
+        self.assertEqual([1702, 1725, ocean_tport], mainland_cfg['tunnel_ports'])
+
+        rp = shard_group.RegionPlatform(mainland_cfg)
+        with mock.patch.object(shard_group.Platform, 'listening', return_value=True):
+            self.assertFalse(rp.listening(1725))
+            self.assertFalse(rp.listening(ocean_tport))
+            self.assertFalse(rp.listening(1702))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42]), \
+                    mock.patch.object(shard_group.process_safety, 'identity', return_value={'exe': '/usr/bin/php'}):
+                self.assertFalse(rp.listening(mainland_cfg['port']))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42]), \
+                    mock.patch.object(shard_group.process_safety, 'identity', return_value={'exe': r'C:\rigmesh\rigmesh.exe'}):
+                self.assertFalse(rp.listening(mainland_cfg['transfer_port']))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42]), \
+                    mock.patch.object(shard_group.process_safety, 'identity', return_value={'exe': '/opt/byond/bin/DreamDaemon'}):
+                self.assertTrue(rp.listening(mainland_cfg['port']))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42]), \
+                    mock.patch.object(shard_group.process_safety, 'identity', side_effect=OSError('denied')):
+                self.assertTrue(rp.listening(mainland_cfg['port']))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42, 43]), \
+                    mock.patch.object(shard_group.process_safety, 'identity',
+                                      side_effect=[{'exe': '/usr/bin/php'}, {'exe': '/opt/byond/bin/DreamDaemon'}]):
+                self.assertTrue(rp.listening(mainland_cfg['port']))
+
+    def test_check_groups_together_reserves_remote_region_ports(self):
+        first = shard_group.check_group(self.multi_group(host_id='box1'), self.base / 'g1.json')
+        other_root = self.base / 'other-root'
+        second_raw = self.raw_group(
+            group='other', root=str(other_root),
+            regions=[{'id': 'arena', 'name': 'Arena', 'kind': 'SURFACE', 'port': 1725,
+                      'map': 'maps/nomads/nomads_earth_europe.dmm'}],
+        )
+        second = shard_group.check_group(second_raw, self.base / 'g2.json')
+        with self.assertRaisesRegex(ValueError, 'port 1725'):
+            shard_group.check_groups_together([first, second])
+
+    def test_ensure_coordinator_and_enrol_region_support_remote_peers(self):
+        cfg = self.base / 'multi.json'
+        group = shard_group.check_group(self.multi_group(host_id='box1'), cfg)
+        expected_local = shard_group.region_dir(group, 'mainland') / 'config' / 'transfer-token.txt'
+        expected_remote = self.root / 'remote-tokens' / 'ocean-transfer-token.txt'
+        self.assertEqual(expected_local, shard_group.transfer_token_path(group, group['regions'][0]))
+        self.assertEqual(expected_remote, shard_group.transfer_token_path(group, group['regions'][1]))
+
+        started = []
+        with mock.patch.object(shard_group, 'coordinator_pid', return_value=None):
+            self.assertTrue(shard_group.ensure_coordinator(group, start=lambda argv, _cwd, _log: started.append(argv) or 123))
+        argv = started[0]
+        self.assertTrue(any(str(expected_local) in a for a in argv))
+        self.assertTrue(any(str(expected_remote) in a for a in argv))
+
+        # enrol_region sends HTTP /enroll (out and in) to remote peers with a valid token file.
+        expected_remote.parent.mkdir(parents=True, exist_ok=True)
+        remote_tok = 'r' * 40
+        expected_remote.write_text(remote_tok, encoding='utf-8')
+        local_tok = expected_local
+        local_tok.parent.mkdir(parents=True, exist_ok=True)
+        local_tok.write_text('l' * 40, encoding='utf-8')
+        calls = []
+
+        def fake_enroll(port, token, peer_id, direction):
+            calls.append((port, token, peer_id, direction))
+            return True
+
+        enrolled = shard_group.enrol_region(group, 'mainland', enroll_http=fake_enroll)
+        self.assertIn('ocean', enrolled)
+        ocean_tport = group['regions'][1]['transfer_port']
+        self.assertEqual([(ocean_tport, remote_tok, 'mainland', 'out'), (ocean_tport, remote_tok, 'mainland', 'in')], calls)
+
+        # Short/missing token file skips remote enroll without raising.
+        calls.clear()
+        expected_remote.write_text('short', encoding='utf-8')
+        self.assertNotIn('ocean', shard_group.enrol_region(group, 'mainland', enroll_http=fake_enroll))
+        self.assertEqual([], calls)
+
+    def test_local_and_remote_build_record_and_tunnel_probe(self):
+        cfg = self.base / 'multi.json'
+        group = shard_group.check_group(self.multi_group(
+            host_id='box1',
+            hosts={'box1': {'primary': True, 'doorman_port': 1701}, 'box2': {'doorman_port': 1702}},
+        ), cfg)
+        rev = 'a' * 40
+        fake_host = mock.Mock()
+        fake_host.config = {'port': 1724}
+        fake_host.lock = mock.Mock()
+        fake_host.lock.exists.return_value = False
+        fake_host.frozen.return_value = None
+        fake_host.built_revision.return_value = rev
+        fake_host.world.return_value = {'revision': rev, 'ready': True, 'restart_hold': False,
+                                        'standby': False, 'session': 'b' * 32, 'secret': 'drop'}
+        fake_host.platform = mock.Mock()
+        fake_host.platform.listening.return_value = True
+        with mock.patch.object(shard_group, 'hosts', return_value=[(group['regions'][0], fake_host)]):
+            rec = shard_group.local_build_record(group, 'mainland')
+        self.assertEqual({
+            'schema': 1, 'ok': True, 'region': 'mainland',
+            'built': rev, 'built_again': rev, 'lock_held': False, 'frozen': False, 'listening': True,
+            'world': {'revision': rev, 'ready': True, 'restart_hold': False, 'standby': False, 'session': 'b' * 32},
+        }, rec)
+        with self.assertRaises(shard_group.Refused):
+            shard_group.local_build_record(group, 'ocean')
+
+        ocean = group['regions'][1]
+        valid = json.dumps({'schema': 1, 'ok': True, 'region': 'ocean',
+                            'built': rev, 'built_again': rev, 'lock_held': False,
+                            'frozen': False, 'listening': True, 'world': None})
+        self.assertEqual(rev, shard_group.remote_build_record(group, ocean, ask=lambda _p, _q, timeout=2: valid)['built'])
+        for bad in (
+            'not json',
+            json.dumps({'ok': False, 'region': 'ocean'}),
+            json.dumps({'ok': True, 'region': 'mainland', 'built': rev, 'built_again': rev,
+                        'lock_held': False, 'frozen': False, 'listening': True, 'world': None}),
+            json.dumps({'ok': True, 'region': 'ocean', 'built': 'short', 'built_again': rev,
+                        'lock_held': False, 'frozen': False, 'listening': True, 'world': None}),
+            json.dumps({'ok': True, 'region': 'ocean', 'built': rev, 'built_again': rev,
+                        'lock_held': 'no', 'frozen': False, 'listening': True, 'world': None}),
+        ):
+            with self.subTest(bad=bad):
+                self.assertIsNone(shard_group.remote_build_record(group, ocean, ask=lambda _p, _q, timeout=2, b=bad: b))
+
+        # RegionPlatform bypass probes base Platform.listening instead of RegionPlatform.listening.
+        rp = shard_group.RegionPlatform(shard_group.region_config(group, group['regions'][0]))
+        with mock.patch.object(shard_group.RegionPlatform, 'listening', return_value=False), \
+                mock.patch.object(shard_group.Platform, 'listening', return_value=True) as base_listen, \
+                mock.patch('doorman.topic', return_value=valid):
+            self.assertEqual(rev, shard_group.remote_build_record(group, ocean, platform=rp)['built'])
+            base_listen.assert_called_once_with(rp, 1702)
+
+    def test_cross_host_travel_ocean_and_authority_checks(self):
+        cfg = self.base / 'multi.json'
+        old_rev, new_rev = '1' * 40, '2' * 40
+        raw = self.multi_group(
+            host_id='box1',
+            hosts={'box1': {'primary': True, 'doorman_port': 1701}, 'box2': {'doorman_port': 1702}},
+            regions=[
+                {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724,
+                 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+                {'id': 'atlantic', 'name': 'Atlantic', 'kind': 'OCEANIC', 'port': 1726,
+                 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+                {'id': 'coast', 'name': 'Coast', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2',
+                 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+            ],
+        )
+        cfg.write_text(json.dumps(raw), encoding='utf-8')
+        group = shard_group.check_group(raw, cfg)
+        platform, _ = self.fake_platform(listening_ports={1702, 1724, 1726})
+
+        def run_git(args, cwd=None, timeout=10, low_priority=False):
+            if args[1] == 'merge-base':
+                older, newer = args[3], args[4]
+                if older == newer or (older == old_rev and newer == new_rev):
+                    return 0, ''
+                return 1, ''
+            return 0, ''
+
+        platform.run = run_git
+        local_host = mock.Mock()
+        local_host.platform = platform
+        local_host.lock = mock.Mock()
+        local_host.lock.exists.return_value = False
+        local_host.built_revision.return_value = old_rev
+
+        def rec(region_id, rev, lock_held=False, frozen=False, listening=True, world=None):
+            return json.dumps({'schema': 1, 'ok': True, 'region': region_id,
+                               'built': rev, 'built_again': rev,
+                               'lock_held': lock_held, 'frozen': frozen,
+                               'listening': listening, 'world': world})
+
+        with mock.patch.object(shard_group, 'RegionHost', return_value=local_host):
+            # Equal or newer remote destination allowed; older refused; locked or unreachable pending.
+            with mock.patch('doorman.topic', return_value=rec('coast', new_rev)):
+                self.assertIsNone(shard_group.travel_build_refusal(cfg, 'mainland', 'coast', platform=platform))
+            local_host.built_revision.return_value = new_rev
+            with mock.patch('doorman.topic', return_value=rec('coast', old_rev)):
+                self.assertIn('older build', shard_group.travel_build_refusal(cfg, 'mainland', 'coast', platform=platform))
+            with mock.patch('doorman.topic', return_value=rec('coast', new_rev, lock_held=True)):
+                self.assertIn('cannot be verified', shard_group.travel_build_refusal(cfg, 'mainland', 'coast', platform=platform))
+            with mock.patch('doorman.topic', side_effect=OSError('down')):
+                self.assertIn('cannot be verified', shard_group.travel_build_refusal(cfg, 'mainland', 'coast', platform=platform))
+
+        # ocean_update_blockers against remote coastal land.
+        ocean_host = shard_group.RegionHost(shard_group.region_config(group, group['regions'][1]), platform)
+        with mock.patch.object(ocean_host, 'built_revision', return_value=old_rev), \
+                mock.patch.object(shard_group, 'world_neighbours', return_value={'atlantic': {'coast'}}):
+            self.assertEqual(['coast'], ocean_host.ocean_update_blockers(group, new_rev, ask=lambda *_a, **_k: rec('coast', old_rev)))
+            self.assertEqual(['coast'], ocean_host.ocean_update_blockers(group, new_rev, ask=lambda *_a, **_k: rec('coast', new_rev, lock_held=True)))
+            self.assertEqual(['coast'], ocean_host.ocean_update_blockers(group, new_rev, ask=lambda *_a, **_k: (_ for _ in ()).throw(OSError('down'))))
+            self.assertEqual([], ocean_host.ocean_update_blockers(group, new_rev, ask=lambda *_a, **_k: rec('coast', new_rev)))
+            self.assertEqual([], ocean_host.ocean_update_blockers(group, new_rev, ask=lambda *_a, **_k: rec('coast', old_rev, frozen=False, listening=False)))
+
+        # Remote gateway authority (current_mainland_revision & require_loaded_build_still_wanted).
+        gw_raw = self.multi_group(
+            host_id='box1',
+            relay_port=1740,
+            hosts={'box1': {'primary': True, 'doorman_port': 1701}, 'box2': {'doorman_port': 1702}},
+            regions=[
+                {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724,
+                 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+                {'id': 'gate', 'name': 'Gate', 'kind': 'GATEWAY', 'port': 1728, 'host': 'box2',
+                 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+            ],
+        )
+        gw_group = shard_group.check_group(gw_raw, cfg)
+        main_host = shard_group.RegionHost(shard_group.region_config(gw_group, gw_group['regions'][0]), platform)
+        self.assertEqual(new_rev, main_host.current_mainland_revision(gw_group, ask=lambda *_a, **_k: rec('gate', new_rev)))
+        with self.assertRaises(shard_group.MainlandUpdateDeferred):
+            main_host.current_mainland_revision(gw_group, ask=lambda *_a, **_k: rec('gate', new_rev, lock_held=True))
+        with self.assertRaises(shard_group.MainlandUpdateDeferred):
+            main_host.current_mainland_revision(gw_group, ask=lambda *_a, **_k: (_ for _ in ()).throw(OSError('down')))
+        # require_loaded_build_still_wanted allows lock_held when gateway only moved forward.
+        main_host.require_loaded_build_still_wanted(gw_group, old_rev, ask=lambda *_a, **_k: rec('gate', new_rev, lock_held=True))
+        with self.assertRaises(shard_group.MainlandUpdateDeferred):
+            main_host.require_loaded_build_still_wanted(gw_group, new_rev, ask=lambda *_a, **_k: rec('gate', old_rev))
+
+        # Remote persistent mainland authority: awake requires live world; offline falls back to recorded.
+        ml_raw = self.multi_group(
+            host_id='box1',
+            hosts={'box1': {'primary': True, 'doorman_port': 1701}, 'box2': {'doorman_port': 1702}},
+            regions=[
+                {'id': 'island', 'name': 'Island', 'kind': 'SURFACE', 'port': 1724,
+                 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+                {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1729, 'host': 'box2',
+                 'map': 'maps/nomads/nomads_earth_europe.dmm'},
+            ],
+            mainland='mainland',
+        )
+        ml_group = shard_group.check_group(ml_raw, cfg)
+        isl_host = shard_group.RegionHost(shard_group.region_config(ml_group, ml_group['regions'][0]), platform)
+        live_world = {'revision': new_rev, 'ready': True, 'restart_hold': False, 'standby': False, 'session': 'c' * 32}
+        self.assertEqual(new_rev, isl_host.current_mainland_revision(ml_group, ask=lambda *_a, **_k: rec('mainland', new_rev, world=live_world)))
+        with mock.patch.object(isl_host, 'offline', return_value=False):
+            with self.assertRaises(shard_group.MainlandUpdateDeferred):
+                isl_host.current_mainland_revision(ml_group, ask=lambda *_a, **_k: rec('mainland', new_rev, world=None))
+        with mock.patch.object(isl_host, 'offline', return_value=True):
+            self.assertEqual(new_rev, isl_host.current_mainland_revision(ml_group, ask=lambda *_a, **_k: rec('mainland', new_rev, frozen=True)))
+
+
 def gaia_host_module():
     return shard_group.gaia_host

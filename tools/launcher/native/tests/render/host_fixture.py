@@ -179,7 +179,8 @@ def make(target, single):
     if not single:
         control['group'] = str(group)
     host = {'schema': 1, 'game_directory': str(game), 'world': 'civ13.dmb', 'port': REGIONS[0][2], 'control': control,
-            'bot': {'php': sys.executable, 'root': str(bot), 'profile': str(profile)}}
+            'bot': {'php': sys.executable, 'root': str(bot), 'profile': str(profile)},
+            'mesh': {'enabled': False, 'root': str(target / 'mesh-node')}}
     (target / 'launcher' / 'host.json').write_text(json.dumps(host, indent=2), encoding='utf-8')
     print(target / 'launcher')
 

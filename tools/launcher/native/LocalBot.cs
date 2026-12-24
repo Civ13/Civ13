@@ -186,8 +186,9 @@ public static class LocalBot {
 
 // The bot supervisor this launcher started. A Windows job object with kill-on-close ties it (and the
 // bot.php child it spawns) to the launcher process, so even a crashed launcher does not leave it behind.
-// Normal closing asks control.php to stop first; the job is only the backstop.
-public sealed class OwnedBot : IDisposable {
+// Normal closing asks control.php to stop first; the job is only the backstop. The mesh node (LocalMesh)
+// is owned the same way, under its own name.
+public sealed class OwnedBot(string name = "Civilizationbot") : IDisposable {
     private Process? process;
     private readonly StringBuilder errors = new();
     private IntPtr job;
@@ -197,7 +198,7 @@ public sealed class OwnedBot : IDisposable {
     public string Errors { get { lock (errors) return errors.ToString().Trim(); } }
 
     public void Start(ProcessStartInfo start) {
-        if (Running) throw new InvalidOperationException("The launcher's Civilizationbot is already running.");
+        if (Running) throw new InvalidOperationException($"The launcher's {name} is already running.");
         process?.Dispose();
         lock (errors) errors.Clear();
         var started = Process.Start(start) ?? throw new IOException("Could not start " + Path.GetFileName(start.FileName) + ".");

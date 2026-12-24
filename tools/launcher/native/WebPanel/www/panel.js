@@ -37,6 +37,7 @@
     running: ['good', 'dot', 'Running'],
     asleep: ['info', 'moon', 'Asleep'],
     working: ['busy', 'arc', 'Working'],
+    remote: ['info', 'box', 'Remote'],
     stopped: ['idle', 'ring', 'Stopped'],
     unknown: ['bad', 'alert', 'Unknown']
   };
@@ -456,7 +457,7 @@
       return (b[0].mainland ? 1 : 0) - (a[0].mainland ? 1 : 0) || a[1] - b[1];
     }).map(function (pair) { return pair[0]; });
 
-    var counts = { running: 0, asleep: 0, stopped: 0, working: 0, unknown: 0 };
+    var counts = { running: 0, asleep: 0, stopped: 0, working: 0, remote: 0, unknown: 0 };
     var needs = [];
     regions.forEach(function (region, index) {
       counts[RUN[region.run] ? region.run : 'unknown']++;
@@ -481,9 +482,10 @@
     summary.appendChild(tile(counts.stopped, 'idle', 'ring', 'Stopped'));
     summary.appendChild(tile(needs.length, 'bad', 'alert', 'Needs you', true));
     root.appendChild(summary);
-    if (counts.working || counts.unknown) {
+    if (counts.working || counts.remote || counts.unknown) {
       var extra = el('p', 'extra');
       if (counts.working) extra.appendChild(pill('busy', 'arc', counts.working + ' working'));
+      if (counts.remote) extra.appendChild(pill('info', 'box', counts.remote + ' remote'));
       if (counts.unknown) extra.appendChild(pill('bad', 'alert', counts.unknown + ' unknown'));
       root.appendChild(extra);
     }

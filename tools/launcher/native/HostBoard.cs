@@ -7,7 +7,7 @@ namespace Civ13.Launcher;
 // What the Host server tab's region board shows for each server: three separate answers an operator
 // needs at a glance. Is it running (Run), is its build current (Build), and is anything wrong (Problem).
 // Parsed from the same shard_group.py / gaia_host.py status and check-update lines as the text status.
-public enum RegionRun { Running, Asleep, Stopped, Working, Unknown }
+public enum RegionRun { Running, Asleep, Stopped, Working, Remote, Unknown }
 public enum RegionBuild { Unknown, Current, Behind, Built, Building, Failed }
 
 // RunText and BuildText are the short labels ("Running", "3 behind"); Activity is what a working region is
@@ -15,6 +15,9 @@ public enum RegionBuild { Unknown, Current, Behind, Built, Building, Failed }
 // Problem is null unless something needs the operator.
 public sealed record RegionCard(string Id, string Name, bool Mainland, RegionRun Run, string RunText, int? Players,
     RegionBuild Build, string BuildText, string? Activity, string Notes, string? Problem) {
+    // The owning host id when a multi-host group reports this region on another machine; null on single-host groups.
+    public string? Host { get; init; }
+
     // The region's local time on the shared world calendar, or null when it does not report one.
     public RegionClock? Clock { get; init; }
 
@@ -281,7 +284,7 @@ public static class HostBoard {
                 var known = value.ValueKind == JsonValueKind.Object;
                 // A partially failed status is not proof that this region settled.
                 // Keep only this region's prior lock; other rows still update.
-                bool incomplete = !known || Str(value, "state") is not ("awake" or "asleep" or "cold" or "stopped");
+                bool incomplete = !known || Str(value, "state") is not ("awake" or "asleep" or "cold" or "stopped" or "remote");
                 if ((known && (Bool(value, "busy") || (value.TryGetProperty("standby", out var standby)
                             && standby.ValueKind == JsonValueKind.Object)))
                         || (incomplete && previous?.Contains(region.Name) == true))
@@ -429,8 +432,10 @@ public static class HostBoard {
         if (Str(entry, "kind") == "GATEWAY") notes.Insert(0, "gateway: sends players on, never sleeps");
         if (LocalHosting.SlotText(entry) is { } slot) notes.Insert(0, slot);
         if (LocalHosting.LandText(entry) is { } land) notes.Add(land);
+        var host = Str(entry, "host") is { Length: > 0 } h ? Clean(h) : null;
         if (entry.TryGetProperty("port", out var portValue) && portValue.ValueKind == JsonValueKind.Number && portValue.TryGetInt32(out var port) && port is > 0 and < 65536)
             notes.Insert(0, "port " + port);
+        if (state == "remote" && host != null) notes.Insert(0, "on host " + host);
 
         if (working == null && state == "awake" && loading) working = "loading the world";
         var (run, runText) = working != null ? (RegionRun.Working, "Working") : state switch {
@@ -438,6 +443,7 @@ public static class HostBoard {
             "asleep" => (RegionRun.Asleep, "Asleep"),
             "cold" => (RegionRun.Asleep, "Asleep"),
             "stopped" => (RegionRun.Stopped, "Stopped"),
+            "remote" => (RegionRun.Remote, "Remote"),
             _ => (RegionRun.Unknown, "Unknown"),
         };
         if (state == "cold") notes.Insert(0, "saved and shut down; a wake or travel starts it");
@@ -445,7 +451,7 @@ public static class HostBoard {
         if (id == "server") problems = problems.Select(BoardAdvice.ForServer).ToList();
         return new RegionCard(id, name, mainland, run, runText, players, build, buildText, working, string.Join(", ", notes),
             problems.Count == 0 ? null : string.Join(". ", problems.Select(problem => problem.Text)) + ".") {
-            Clock = clock, Problems = problems, Revision = revision, LastSuccessfulSave = lastSave
+            Host = host, Clock = clock, Problems = problems, Revision = revision, LastSuccessfulSave = lastSave
         };
     }
 
@@ -484,7 +490,7 @@ public static class HostBoard {
         };
     }
 
-    // The counts above the board, most urgent first; kinds: problem, working, behind, running, asleep, stopped, players.
+    // The counts above the board, most urgent first; kinds: problem, working, behind, running, asleep, stopped, remote, unknown, players.
     // shown: false for a problem the operator dismissed; only problems that need the operator and are shown count.
     public static IReadOnlyList<BoardCount> Summary(IReadOnlyList<RegionCard> cards, Func<RegionCard, RegionProblem, bool>? shown = null) {
         var counts = new List<BoardCount>();
@@ -497,6 +503,8 @@ public static class HostBoard {
         Add("running", cards.Count(card => card.Run == RegionRun.Running), cards.Count(card => card.Run == RegionRun.Running) + " running");
         Add("asleep", cards.Count(card => card.Run == RegionRun.Asleep), cards.Count(card => card.Run == RegionRun.Asleep) + " asleep");
         Add("stopped", cards.Count(card => card.Run == RegionRun.Stopped), cards.Count(card => card.Run == RegionRun.Stopped) + " stopped");
+        var remote = cards.Count(card => card.Run == RegionRun.Remote);
+        Add("remote", remote, remote + " remote");
         var unknown = cards.Count(card => card.Run == RegionRun.Unknown);
         Add("unknown", unknown, unknown + " unknown");
         var players = cards.Sum(card => card.Players ?? 0);

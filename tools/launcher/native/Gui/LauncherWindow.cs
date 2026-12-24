@@ -16,6 +16,7 @@ internal sealed partial class LauncherWindow : Form {
 
     private readonly string root;
     private readonly Version version;
+    private readonly bool renderMode;
     private readonly ReleaseTransport transport;
     private readonly WindowsByondDesktop desktop = new();
     private readonly IServerDiscovery discovery;
@@ -180,6 +181,7 @@ internal sealed partial class LauncherWindow : Form {
         Func<long>? gatewayClock = null) {
         this.root = root;
         this.version = version;
+        renderMode = renderTo != null;
         this.discovery = discovery ?? new ServerDiscovery();
         this.gatewayClock = gatewayClock ?? (() => Environment.TickCount64);
         transport = new ReleaseTransport(new HttpClientHandler { AllowAutoRedirect = false }, Console.WriteLine);
@@ -231,7 +233,7 @@ internal sealed partial class LauncherWindow : Form {
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
-        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); foreach (var (_, manager) in managers.Values) manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); voiceSession?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); };
+        FormClosed += (_, _) => { phonePanel?.Dispose(); viewPictures?.Dispose(); foreach (var (_, manager) in managers.Values) manager?.Dispose(); waitTimer.Dispose(); hostPoll?.Dispose(); hostIdlePoll?.Dispose(); transport.Dispose(); signInHttp?.Dispose(); teamChat?.Dispose(); voiceSession?.Dispose(); presencePump.Dispose(); presence?.Clear(); presence?.Dispose(); ownedBot.Dispose(); StopMeshOnClose(); };
         waitTimer.Tick += (_, _) => UpdatePendingWait();
     }
 
@@ -718,6 +720,7 @@ internal sealed partial class LauncherWindow : Form {
         if (profile.Control is { Group: not null } helpControl) tabs.TabPages.Add(BuildHelpPage(helpControl));
         if (profile.Control is { Group: not null } translatorControl) tabs.TabPages.Add(BuildTranslatorPage(translatorControl));
         if (profile.Control is { Group: not null } transferAgentsControl) tabs.TabPages.Add(BuildTransferAgentsPage(transferAgentsControl));
+        if (profile.Mesh != null || profile.MeshProblem != null) tabs.TabPages.Add(BuildMeshPage(profile));
         if (profile.Control != null || profile.Bot != null) tabs.TabPages.Add(BuildUpdatesPage(profile));
     }
 
@@ -2470,7 +2473,10 @@ internal sealed partial class LauncherWindow : Form {
         var what = served.Group.Beside ? $"Automatic fixes for {served.Name}" : "Automatic fixes";
         try {
             var stateDir = ManagerPaths.StateDir(control);
-            var manager = ManagerHost.Start(control);
+            Civ13.ServerManagement.Mesh.IMeshClient? mesh = null;
+            if (hostMain?.Mesh is { Enabled: true } && Civ13.ServerManagement.Mesh.MeshIpcInfo.Read(LocalMesh.StateDir(root), out _) is { } meshInfo)
+                mesh = Civ13.ServerManagement.Mesh.MeshClient.For(meshInfo, Civ13.ServerManagement.Manager.Limits.Long);
+            var manager = ManagerHost.Start(control, mesh: mesh);
             managers[served.Group.Config] = (stateDir, manager);
             HostLine(manager != null ? what + ": this launcher runs the manager (records in " + ManagerPaths.Folder(stateDir) + ")."
                 : what + ": another manager runs (Civ13.exe --manage or another window); this window shows its state.");

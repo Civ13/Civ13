@@ -18,14 +18,16 @@ public static class PanelStatus {
                 });
             if (card.Problems.Count == 0 && card.Problem != null)
                 problems.Add(new JsonObject { ["text"] = card.Problem, ["nextStep"] = "", ["severity"] = "needs-you" });
-            regions.Add(new JsonObject {
+            var row = new JsonObject {
                 ["id"] = card.Id, ["name"] = card.Name, ["mainland"] = card.Mainland,
                 ["run"] = card.Run.ToString().ToLowerInvariant(), ["runText"] = card.RunText, ["players"] = card.Players,
                 ["build"] = card.Build.ToString().ToLowerInvariant(), ["buildText"] = card.BuildText,
                 ["activity"] = card.Activity, ["notes"] = card.Notes,
                 ["lastSave"] = card.LastSuccessfulSave?.UtcDateTime.ToString("O"),
                 ["clock"] = card.Clock?.Describe(), ["problems"] = problems,
-            });
+            };
+            if (card.Host != null) row["host"] = card.Host;
+            regions.Add(row);
         }
         return new JsonObject {
             ["checkedAt"] = checkedAt?.UtcDateTime.ToString("O"), ["problem"] = problem,

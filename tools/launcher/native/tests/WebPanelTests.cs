@@ -271,6 +271,11 @@ static class WebPanelTests {
         Require(first["problems"]![0]!.AsObject().Select(property => property.Key).Order().SequenceEqual(new[] { "nextStep", "severity", "text" })
             && first["problems"]![0]!["severity"]!.GetValue<string>() == "needs-you", "problems without fix actions");
         Require(json["manager"]![0]!.GetValue<string>() == "Manager, x: y" && json["checkedAt"]!.GetValue<string>().StartsWith("2026-12-06T06:00"), "manager lines and time");
+        var remote = card with { Id = "box2-land", Name = "Far", Mainland = false, Run = RegionRun.Remote, RunText = "Remote", Host = "box2", Problems = [] };
+        var remoteJson = PanelStatus.Project([remote], [], DateTimeOffset.Parse("2026-12-06T06:00:00Z"), null);
+        var remoteRow = remoteJson["regions"]![0]!.AsObject();
+        Require(remoteRow["run"]!.GetValue<string>() == "remote" && remoteRow["host"]!.GetValue<string>() == "box2", "remote region emits host");
+        Require(PanelCatalog.ForRegion(remote, false, DateTimeOffset.Parse("2026-12-06T06:00:00Z")).Count == 0, "remote card offers no local panel actions");
     }
 
     private static async Task Board(string root) {

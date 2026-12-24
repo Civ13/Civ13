@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "version": "8.6.1",
+  "platform": "win-x64",
+  "url": "https://downloads.php.net/~windows/releases/archives/php-8.6.1-nts-Win32-vs18-x64.zip",
+  "sha256": "48dc7691fd204713785e348f1556abf799524ef53694d5b237de388342dbe397"
+}
