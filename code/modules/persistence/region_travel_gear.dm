@@ -274,7 +274,8 @@
 	if(copytext(kind, 1, 6) == "ammo:") return list(kind, region_travel_ammo_count(I))
 	if(copytext(kind, 1, 7) == "stack:")
 		var/obj/item/stack/S = I
-		return list(kind, S.amount)
+		// A part of a coin, or more than one stack holds, is refused on arrival.
+		return region_travel_item_path(kind, S.amount) ? list(kind, S.amount) : null
 	return list(kind, 1)
 
 // TRUE when a worn entry (kind, amount) may be rebuilt.

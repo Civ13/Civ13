@@ -395,10 +395,115 @@ var/naval_runtime_error = FALSE
 	new /obj/structure/probe_rock(landing)
 	naval_check(!ocean.pick_new_player_ground(), "an obstructed ocean landing refuses a new start")
 
+// Ships the packing took and the arrival check then refused, with one message
+// for every cause (live report 2026-12-23: a boat that could not leave Gaia).
+/proc/refused_ship(name, x, y, w, h)
+	for (var/i = x, i < x + w, i++)
+		for (var/j = y, j < y + h, j++)
+			hull_lay(i, j)
+	var/obj/structure/hull_tiller/T = new(locate(x, y + 1, 2))
+	var/why = T.commission(name, EAST)
+	naval_check(isnull(why), "the [name] is commissioned ([why || "ok"])")
+	return T
+
+/// Returns the record of T's ship when the arrival check takes it, else null.
+/proc/refused_record(obj/structure/hull_tiller/T, label)
+	var/list/packed = sea_crossing_pack(T)
+	var/list/R = islist(packed) ? packed["record"] : null
+	var/ok = R && sea_crossing_record_ok(json_decode(json_encode(R)))
+	naval_check(ok, "[label] can cross ([istext(packed) ? packed : (ok ? "ok" : "fails the arrival check")])")
+	naval_check(isnum(sea_crossing_load(T)), "[label] is told how full she is, not refused, before she sets out")
+	return ok ? R : null
+
+/proc/refused_strip(obj/structure/hull_tiller/T)
+	sea_crossing_strip(T)
+	qdel(T)
+
+/proc/naval_refused_ships()
+	// ---- A floor gone from her hull: named and placed, before anyone is woken ----
+	var/obj/structure/hull_tiller/T = refused_ship("Leaky", 40, 10, 5, 3)
+	qdel(locate(/obj/covers) in locate(42, 11, 2))
+	var/told = sea_crossing_pack(T)
+	naval_check(istext(told) && findtext(told, "42, 11") && findtext(told, "Patch") + findtext(told, "patch"), "a hole in her hull is named with its place and how to mend it ([istext(told) ? told : "packs"])")
+	naval_check(sea_crossing_load(T) == told, "and her crew hear it before she sets out")
+	naval_check(locate(/obj/effect/decal/point) in locate(42, 11, 2), "an arrow marks the hole")
+	qdel(locate(/obj/covers) in locate(44, 12, 2))
+	told = sea_crossing_pack(T)
+	naval_check(istext(told) && findtext(told, "42, 11") && findtext(told, "44, 12") && findtext(told, "refit"), "so is a floor lifted from her edge, with the refit that cuts it away ([istext(told) ? told : "packs"])")
+	hull_lay(42, 11)
+	hull_lay(44, 12)
+	refused_record(T, "mended, she")
+	refused_strip(T)
+
+	// ---- A heap of gear on one tile, on deck and below ----
+	T = refused_ship("Hoarder", 40, 10, 5, 3)
+	for (var/i in 1 to 70)
+		new /obj/item/weapon/crowbar(locate(42, 11, 2))
+	new /obj/structure/loft/below_deck/hold(locate(43, 11, 2))
+	for (var/i in 1 to 40)
+		var/obj/item/weapon/crowbar/bar = new(locate(43, 11, 2))
+		bar.loft_item_put_up(-1)
+	var/list/R = refused_record(T, "a boat with 70 things on one tile and 40 on one below deck")
+	refused_strip(T)
+	if (R)
+		var/obj/structure/hull_tiller/built = sea_crossing_build(R, locate(40, 50, 2), "v-heap")
+		var/on_deck = 0
+		var/below = 0
+		for (var/obj/item/weapon/crowbar/bar in locate(42, 50, 2))
+			on_deck += storey_of(bar) == 0
+		for (var/obj/item/weapon/crowbar/bar in locate(43, 50, 2))
+			below += storey_of(bar) == -1
+		naval_check(built && on_deck == 70 && below == 40, "every one of them arrives on its own deck ([on_deck] on deck, [below] below)")
+		if (built)
+			refused_strip(built)
+
+	// ---- Quote marks in her name, saved as six letters each ----
+	T = refused_ship("Quoted", 40, 10, 5, 3)
+	var/quoted = sanitize("Doggy's 'Unsinkable' Old Tub o' War")
+	T.body().hull_name = quoted
+	R = refused_record(T, "a boat with quote marks in her name")
+	naval_check(R && R["name"] == quoted, "and keeps her name")
+	refused_strip(T)
+
+	// ---- Longer than 30 tiles from her tiller ----
+	T = refused_ship("Longship", 25, 10, 35, 3)
+	R = refused_record(T, "a hull 35 tiles long")
+	refused_strip(T)
+	if (R)
+		var/obj/structure/hull_tiller/built = sea_crossing_build(R, locate(25, 50, 2), "v-long")
+		var/datum/craft_body/built/B = built ? built.body() : null
+		naval_check(B && B.tile_count() == 105, "and is built again whole ([B ? B.tile_count() : "not built"])")
+		if (built)
+			refused_strip(built)
+
+	// ---- A part of a coin: named, not left to the arrival check ----
+	T = refused_ship("Purser", 40, 10, 5, 3)
+	var/obj/item/stack/money/coppercoin/coins = new(locate(42, 11, 2), 5)
+	refused_record(T, "a boat with whole coins on deck")
+	coins.amount = 2.5
+	told = sea_crossing_pack(T)
+	naval_check(istext(told) && findtext(told, coins.name), "a part of a coin is named as what must go ashore ([istext(told) ? told : "packs"])")
+	coins.amount = 5
+
+	// ---- Anything else the check refuses says what and where ----
+	var/list/packed = sea_crossing_pack(T)
+	var/list/bad = json_decode(json_encode(packed["record"]))
+	for (var/list/tile in bad["tiles"])
+		if (tile[1] == 2 && !tile[2])
+			tile[3] += list(list("o", "/obj/structure/probe_rock", 2))
+	var/fault = sea_crossing_record_fault(bad)
+	naval_check(findtext(fault, "probe rock") && findtext(fault, "42, 11"), "a bad entry is named with its place ([fault])")
+	T.body().dir = NORTHEAST
+	told = sea_crossing_load(T)
+	naval_check(istext(told) && findtext(told, "north, east, south or west") && findtext(told, "admin"), "a record that fails its own check tells the crew why before she sets out ([told])")
+	T.body().dir = EAST
+	refused_strip(T)
+
 /proc/naval_run()
 	try
 		naval_checks()
 		var/list/wired = naval_wired_crossing()
+		naval_refused_ships()
 		probe_ocean_landings(wired)
 	catch(var/exception/e)
 		naval_check(FALSE, "exception [e] [e.file]:[e.line]")
