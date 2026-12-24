@@ -88,12 +88,29 @@ public static class ManagerPaths {
     public static HostPaths From(HostControl control) {
         var group = Group(control, out var config);
         Dictionary<string, string> stores = [];
-        if (Root(config) is { } root && config.TryGetProperty("regions", out var regions) && regions.ValueKind == JsonValueKind.Array)
+        var root = Root(config);
+        if (root != null && config.TryGetProperty("regions", out var regions) && regions.ValueKind == JsonValueKind.Array)
             foreach (var region in regions.EnumerateArray())
                 if (region.ValueKind == JsonValueKind.Object && region.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } name
                         && name.IndexOfAny(['/', '\\', ':']) < 0 && name is not ("." or ".."))
                     stores[name] = Path.Combine(root, name, "data", "shard-host", "transfers.sqlite");
-        return new HostPaths(group.Config, null, stores);
+        Dictionary<string, TransferAgentEndpoint>? agents = null;
+        if (root != null) {
+            try {
+                var topology = Civ13.ServerManagement.Mesh.MeshConfig.ReadGroupFile(group.Config);
+                if (topology.HasRemoteRegions) {
+                    foreach (var region in topology.Regions) {
+                        if (topology.IsRemote(region) && region.TransferPort is >= 1024 and <= 65535 and var transferPort) {
+                            agents ??= new Dictionary<string, TransferAgentEndpoint>(StringComparer.Ordinal);
+                            agents[region.Id] = new TransferAgentEndpoint(
+                                $"http://127.0.0.1:{transferPort}",
+                                Path.Combine(root, "remote-tokens", $"{region.Id}-transfer-token.txt"));
+                        }
+                    }
+                }
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) { }
+        }
+        return new HostPaths(group.Config, null, stores, agents);
     }
 
     public static string StateDir(HostControl control) {
@@ -145,7 +162,7 @@ public sealed class ManagerSession : IDisposable {
                 var topology = Civ13.ServerManagement.Mesh.MeshConfig.ReadGroupFile(control.Group!.Config);
                 if (topology.HasRemoteRegions)
                     hostRunner = new Civ13.ServerManagement.Mesh.MeshHostRunner(
-                        hostRunner, mesh, topology.ToRegionMap(paths.TransferStores),
+                        hostRunner, mesh, topology.ToRegionMap(paths.TransferStores, paths.TransferAgents),
                         meshScopes ?? Civ13.ServerManagement.Mesh.MeshScopes.All);
             } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) { }
         }

@@ -434,7 +434,34 @@ static class LocalMeshTests {
         Require(cliOps.SequenceEqual(["bsm.hello", "bsm.peers", "bsm.pair.begin", "bsm.pair.accept", "bsm.revoke", "bsm.estop", "bsm.tunnels"]),
             "mesh CLI sent all ops over loopback: " + string.Join(",", cliOps));
 
-        Console.WriteLine($"PASS local mesh: {assertions} assertions; host.json mesh, PHP choice, serve argv, loopback status/doctor/shutdown, --mesh-serve, portable PHP fallback, --mesh CLI.");
+        // Mesh tab helpers: PlanTunnels, FormatPeers, FormatPlacementPreview, ControlClient.
+        var singleControl = new HostControl(php, Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), serverConfig,
+            new HostGroup(singleGroup, Path.Combine(repo, "scripts", "shard-group", "shard_group.py"), Path.Combine(dir, "deploy.bat"), Path.Combine(dir, "restart-host.bat")));
+        var multiControl = new HostControl(php, Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), serverConfig,
+            new HostGroup(multiGroup, Path.Combine(repo, "scripts", "shard-group", "shard_group.py"), Path.Combine(dir, "deploy.bat"), Path.Combine(dir, "restart-host.bat")));
+        var noTunnels = LocalMesh.PlanTunnels(singleControl);
+        Require(noTunnels.Specs.Count == 0 && noTunnels.Header.Contains("No remote tunnels"), "single-host PlanTunnels");
+        var planned = LocalMesh.PlanTunnels(multiControl);
+        Require(planned.Specs.Count == 3 && planned.Lines.Any(l => l.Contains("127.0.0.1:1720 -> 1720")), "multi-host PlanTunnels");
+        Require(LocalMesh.FormatPeers([]).SequenceEqual(["No paired peers."]), "FormatPeers empty");
+        Require(LocalMesh.FormatPeers([new MeshPeerSummary("peer-box2", "Box 2", true, ["observe"], 1)])[0].Contains("peer-box2 (connected) scopes=observe label=Box 2"),
+            "FormatPeers populated");
+        Require(LocalMesh.FormatPlacementPreview(singleControl)[0].Contains("Single-host group"), "single-host placement preview");
+        var offlinePreview = LocalMesh.FormatPlacementPreview(multiControl);
+        Require(offlinePreview.Count == 2 && offlinePreview.All(l => l.Contains("unknown") && l.Contains("operator approval required")),
+            "multi-host offline placement preview stays unknown");
+        var liveMetrics = new MeshHostMetrics[] {
+            new("box1", Online: true, IsPrimary: true, HasRelay: true, FreeCores: 1.5, FreeMemoryMb: 1024, FreeDiskMb: 4096, UsedPorts: new HashSet<int> { 1714 }),
+            new("box2", Online: true, IsPrimary: false, HasRelay: false, FreeCores: 8.0, FreeMemoryMb: 8192, FreeDiskMb: 51200, UsedPorts: new HashSet<int> { 1720 }),
+        };
+        var livePlayers = new Dictionary<string, int> { ["mainland"] = 0, ["ocean"] = 0 };
+        var livePreview = LocalMesh.FormatPlacementPreview(multiControl, liveMetrics, DateTimeOffset.UtcNow, livePlayers);
+        Require(livePreview.Any(l => l.StartsWith("mainland: benefits (box1 -> box2)") && l.Contains("operator approval required")),
+            "multi-host live placement preview proposes move with operator approval: " + string.Join(" | ", livePreview));
+        var missingClient = LocalMesh.ControlClient(Path.Combine(dir, "missing-ipc"));
+        Require(missingClient.Client == null && missingClient.Problem != null, "ControlClient missing ipc.json");
+
+        Console.WriteLine($"PASS local mesh: {assertions} assertions; host.json mesh, PHP choice, serve argv, loopback status/doctor/shutdown, --mesh-serve, portable PHP fallback, --mesh CLI, tab helpers.");
         return assertions;
     }
 

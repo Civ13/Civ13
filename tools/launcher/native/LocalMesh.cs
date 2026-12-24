@@ -7,6 +7,9 @@ namespace Civ13.Launcher;
 // What the Mesh tab shows: whether a node answers in this launcher's mesh folder, and its own words.
 public sealed record MeshStatus(bool Running, string Summary, IReadOnlyList<string> Details);
 
+// Summary of planned loopback tunnels derived from control.group (works offline without a running node).
+public sealed record MeshTunnelSummary(string Header, IReadOnlyList<string> Lines, IReadOnlyList<string> Warnings, IReadOnlyList<MeshTunnelSpec> Specs);
+
 // The rigmesh node beside this launcher (host.json "mesh"; BSM tools/mesh-node). The launcher owns the
 // node process like the bot (OwnedBot: a Windows job object ends it with the launcher). It only ever
 // talks to the node over 127.0.0.1 with the token the node wrote in <launcher data>\mesh, never to a peer.
@@ -20,6 +23,91 @@ public static class LocalMesh {
     // Beside host.json in the launcher's data folder (%LOCALAPPDATA%\Civ13\mesh by default): a new
     // subfolder, so nothing that is already there moves.
     public static string StateDir(string launcherRoot) => Path.Combine(launcherRoot, StateFolder);
+
+    public static (MeshControlClient? Client, string? Problem) ControlClient(string stateDir, TimeSpan? timeout = null) {
+        if (MeshIpcInfo.Read(stateDir, out var problem) is not { } info)
+            return (null, problem ?? "The mesh node is not running.");
+        return (new MeshControlClient(MeshClient.For(info, timeout ?? TimeSpan.FromSeconds(15))), null);
+    }
+
+    public static MeshTunnelSummary PlanTunnels(HostControl? control) {
+        if (control?.Group is not { } group)
+            return new("No region group configured.", [], [], []);
+        MeshGroupTopology topology;
+        try {
+            topology = MeshConfig.ReadGroupFile(group.Config);
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) {
+            return new("Could not read group config for tunnels.", [], [e.Message], []);
+        }
+        var specs = topology.RequiredTunnels(out var warnings);
+        if (specs.Count == 0)
+            return new("No remote tunnels needed (single-host or no remote regions).", [], warnings, []);
+        var lines = specs
+            .Select(s => $"{s.Purpose}  {s.RegionId}  ({s.HostId}/{s.PeerId})  127.0.0.1:{s.LocalPort} -> {s.RemotePort}")
+            .ToList();
+        return new($"Planned loopback tunnels ({specs.Count}):", lines, warnings, specs);
+    }
+
+    public static IReadOnlyList<string> FormatPeers(IReadOnlyList<MeshPeerSummary> peers) {
+        if (peers.Count == 0) return ["No paired peers."];
+        return peers.Select(p => {
+            var state = p.Connected ? "connected" : "offline";
+            var scopes = p.Scopes.Count > 0 ? string.Join(",", p.Scopes) : "none";
+            return $"{p.PeerId} ({state}) scopes={scopes}" + (p.Label != null ? $" label={p.Label}" : "");
+        }).ToList();
+    }
+
+    public static IReadOnlyList<string> FormatPlacementPreview(
+            HostControl? control,
+            IReadOnlyList<MeshHostMetrics>? metrics = null,
+            DateTimeOffset? now = null,
+            IReadOnlyDictionary<string, int>? players = null) {
+        if (control?.Group is not { } group)
+            return ["Single-host group: no multi-machine placement proposals."];
+        MeshGroupTopology topology;
+        try {
+            topology = MeshConfig.ReadGroupFile(group.Config);
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) {
+            return ["Placement preview unavailable: " + e.Message];
+        }
+        if (!topology.IsMultiHost || topology.Regions.Count == 0)
+            return ["Single-host group: no multi-machine placement proposals."];
+
+        var hostMetrics = metrics ?? topology.Hosts.Values
+            .OrderBy(h => h.HostId, StringComparer.Ordinal)
+            .Select(h => new MeshHostMetrics(
+                h.HostId,
+                Online: false,
+                IsPrimary: h.Primary,
+                HasRelay: h.Roles.Contains("relay") || h.Primary,
+                FreeCores: null,
+                FreeMemoryMb: null,
+                FreeDiskMb: null,
+                UsedPorts: new HashSet<int>()))
+            .ToList();
+
+        var demands = topology.Regions.Select(r => {
+            var ports = new List<int>();
+            if (r.Port is { } p) ports.Add(p);
+            if (r.TransferPort is { } tp) ports.Add(tp);
+            var owner = topology.EffectiveOwner(r) ?? "";
+            int? count = players != null && players.TryGetValue(r.Id, out var c) ? c : null;
+            return new RegionDemand(
+                r.Id,
+                owner,
+                Players: count,
+                CoresNeeded: 1.0,
+                MemoryMbNeeded: 512.0,
+                DiskMbNeeded: 1024.0,
+                RequiredPorts: ports,
+                IsGateway: string.Equals(r.Kind, "GATEWAY", StringComparison.OrdinalIgnoreCase));
+        }).ToList();
+
+        var plans = RegionPlacement.Plan(demands, hostMetrics, now ?? DateTimeOffset.UtcNow);
+        return plans
+            .Select(p => $"{p.RegionId}: {RegionPlacement.VerdictName(p.Verdict)} ({p.FromHostId} -> {p.ToHostId ?? "stay"}) - {p.Reason} [operator approval required]")
+            .ToList();
+    }
 
     public static ProcessStartInfo Probe(string php) {
         var step = new ProcessStartInfo(php) { UseShellExecute = false, CreateNoWindow = true,

@@ -192,7 +192,7 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     PCheck(!MeshActionPolicy.Authorize("gaia_host", "ocean", ["start"], all).Allowed, "gaia_host mutating verb refused");
     foreach (var bad in new[] { "kill", "force-restart", "update-unsaved", "fresh-world", "group-fresh-world", "epoch", "unlock", "force-unlock", "setup", "config-apply", "deploy", "maintenance", "update-offline", "match-mainland", "update" })
         PCheck(!MeshActionPolicy.Authorize("shard_group", "ocean", [bad, "--region", "ocean"], all, confirmed: true, receiptId: receipt).Allowed, "forbidden verb refused: " + bad);
-    foreach (var flag in new[] { "--config", "--store", "--peer-store", "--root", "--force", "--skip-countdown", "--unsaved" }) {
+    foreach (var flag in new[] { "--config", "--store", "--peer-store", "--peer-url", "--peer-token-file", "--root", "--force", "--skip-countdown", "--unsaved" }) {
         PCheck(!MeshActionPolicy.Authorize("shard_group", "ocean", ["status", flag, "x"], all).Allowed, "forbidden flag refused: " + flag);
         PCheck(!MeshActionPolicy.Authorize("shard_group", "ocean", ["status", flag + "=x"], all).Allowed, "forbidden flag= refused: " + flag);
     }
@@ -235,7 +235,8 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     var map = new MeshRegionMap("box1",
         new Dictionary<string, string> { ["mainland"] = "box1", ["ocean"] = "box2", ["orphan"] = "box3" },
         new Dictionary<string, string> { ["box2"] = "peer-box2" },
-        new Dictionary<string, string> { [mainStore] = "mainland", [oceanStore] = "ocean" });
+        new Dictionary<string, string> { [mainStore] = "mainland", [oceanStore] = "ocean" },
+        new Dictionary<string, string> { ["http://127.0.0.1:1814"] = "mainland", ["http://127.0.0.1:1820"] = "ocean" });
     var runner = new MeshHostRunner(fakeLocal, fakeMesh, map, MeshScopes.All);
 
     // Local region goes straight to local runner unchanged.
@@ -255,9 +256,18 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
         && meshCalls[1].Fields["args"]!.AsArray().Select(x => x!.GetValue<string>()).SequenceEqual(["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer", "mainland"]),
         "remote transfer mapped --peer-store to --peer without paths");
 
-    // Unmapped --peer-store fails closed without calling mesh or local.
+    // Remote transfer maps --peer-url to --peer and strips --peer-token-file.
+    var remoteUrlTransfer = await runner.Run("transfer_agent", ["abort-stale", "--store", oceanStore, "--transfer", "tx9", "--min-age", "900", "--peer-url", "HTTP://127.0.0.1:1814/", "--peer-token-file", "/tok/main.txt"], TimeSpan.FromSeconds(10), CancellationToken.None);
+    RCheck(remoteUrlTransfer.Exit == 0
+        && meshCalls[2].Fields["args"]!.AsArray().Select(x => x!.GetValue<string>()).SequenceEqual(["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer", "mainland"]),
+        "remote transfer mapped --peer-url to --peer and stripped --peer-token-file");
+
+    // Unmapped --peer-url and --peer-store fail closed without calling mesh or local.
     var badPeerStore = await runner.Run("transfer_agent", ["abort-stale", "--store", oceanStore, "--transfer", "tx9", "--min-age", "900", "--peer-store", "/unknown/db"], TimeSpan.FromSeconds(10), CancellationToken.None);
-    RCheck(badPeerStore.Exit == -1 && meshCalls.Count == 2, "unmapped --peer-store fails closed");
+    var badPeerUrl = await runner.Run("transfer_agent", ["abort-stale", "--store", oceanStore, "--transfer", "tx9", "--min-age", "900", "--peer-url", "http://127.0.0.1:9999", "--peer-token-file", "/tok/x.txt"], TimeSpan.FromSeconds(10), CancellationToken.None);
+    var danglingTok = await runner.Run("transfer_agent", ["abort-stale", "--store", oceanStore, "--transfer", "tx9", "--min-age", "900", "--peer-token-file"], TimeSpan.FromSeconds(10), CancellationToken.None);
+    RCheck(badPeerStore.Exit == -1 && badPeerUrl.Exit == -1 && danglingTok.Exit == -1 && meshCalls.Count == 3, "unmapped --peer-store/--peer-url/dangling token file fail closed");
+    meshCalls.RemoveAt(2);
 
     // Unmapped remote host fails closed (never falls back to local).
     var orphanReply = await runner.Run("shard_group", ["--config", "/c.json", "status", "--region", "orphan"], TimeSpan.FromSeconds(10), CancellationToken.None);
@@ -291,7 +301,11 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
 {
     var workerAssertions = 0;
     void WCheck(bool cond, string name) { workerAssertions++; if (!cond) throw new Exception("Worker failed: " + name); }
-    var paths = new Civ13.ServerManagement.Manager.HostPaths("/etc/group.json", null, new Dictionary<string, string> { ["ocean"] = "/data/ocean/transfers.sqlite" });
+    var paths = new Civ13.ServerManagement.Manager.HostPaths("/etc/group.json", null,
+        new Dictionary<string, string> { ["ocean"] = "/data/ocean/transfers.sqlite" },
+        new Dictionary<string, Civ13.ServerManagement.Manager.TransferAgentEndpoint> {
+            ["mainland"] = new("http://127.0.0.1:1814", "/data/remote-tokens/mainland-transfer-token.txt"),
+        });
     var executed = new List<(string Script, string[] Args, TimeSpan Limit)>();
     var workerRunner = new FakeHostRunner((s, a, limit) => {
         executed.Add((s, [.. a], limit));
@@ -326,6 +340,18 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
         && executed[0].Limit == Civ13.ServerManagement.Manager.Limits.For("heal"), "authorized heal executed with clamped timeout");
     WCheck(replies[0]["control_line"]!.GetValue<string>() == "{\"ok\":true,\"healed\":true}" && replies[0]["ok"]!.GetValue<bool>(), "reply carries verbatim control_line");
 
+    // Incoming remote abort-stale --peer mainland expands locally to --peer-url / --peer-token-file via TransferAgents.
+    queue.Enqueue(new JsonObject {
+        ["request_id"] = "req-xfer", ["script"] = "transfer_agent", ["region"] = "ocean",
+        ["args"] = new JsonArray("abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer", "mainland"),
+        ["scopes"] = new JsonArray("control"),
+    });
+    var xferHandled = await worker.StepOnce();
+    WCheck(xferHandled is { Kind: MeshWorkKind.Handled, Exit: 0 } && executed.Count == 2
+        && executed[1].Args.SequenceEqual(["abort-stale", "--store", "/data/ocean/transfers.sqlite", "--transfer", "tx9", "--min-age", "900",
+            "--peer-url", "http://127.0.0.1:1814", "--peer-token-file", "/data/remote-tokens/mainland-transfer-token.txt"]),
+        "worker expanded abort-stale --peer via TransferAgents");
+
     // Missing scope, forbidden verb, and non-owned region are refused without running runner.
     queue.Enqueue(new JsonObject {
         ["request_id"] = "req-2", ["script"] = "shard_group", ["region"] = "ocean",
@@ -344,7 +370,7 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     WCheck((await worker.StepOnce()).Kind == MeshWorkKind.Refused, "missing scopes fails closed");
     WCheck((await worker.StepOnce()).Kind == MeshWorkKind.Refused, "kill refused on receiver");
     WCheck((await worker.StepOnce()).Kind == MeshWorkKind.Refused, "non-owned region refused on receiver");
-    WCheck(executed.Count == 1 && replies.Count == 4 && replies[1..].All(r => !r["ok"]!.GetValue<bool>()), "refusals never invoked runner");
+    WCheck(executed.Count == 2 && replies.Count == 5 && replies[2..].All(r => !r["ok"]!.GetValue<bool>()), "refusals never invoked runner");
 
     // Loopback TCP RM01 broker round-trip.
     var brokerListener = new TcpListener(IPAddress.Loopback, 0);
@@ -545,10 +571,17 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     CCheck(box1.IsMultiHost && box1.HasRemoteRegions && box1.LocalRegionIds().SetEquals(["mainland"]), "box1 owns only hostless primary region");
     var box2 = MeshConfig.ParseGroupJson(multiJson, envHostId: "box2");
     CCheck(box2.LocalHostId == "box2" && box2.LocalRegionIds().SetEquals(["ocean"]), "CIV13_HOST_ID overrides host_id");
-    var map = box1.ToRegionMap(new Dictionary<string, string> { ["ocean"] = "/data/ocean/transfers.sqlite" });
+    var map = box1.ToRegionMap(
+        new Dictionary<string, string> { ["ocean"] = "/data/ocean/transfers.sqlite" },
+        new Dictionary<string, Civ13.ServerManagement.Manager.TransferAgentEndpoint> {
+            ["desert"] = new("http://127.0.0.1:1830/", "/tok/desert.txt"),
+        });
     CCheck(map.ResolveRegion("mainland").IsRemote == false && map.ResolveRegion("ocean") == (true, "box2", "peer-box2")
         && map.ResolveRegion("desert") == (true, "box3", null), "ToRegionMap omits unpaired host peer_id so it fails closed");
     CCheck(map.RegionForStore("/data/ocean/transfers.sqlite") == "ocean", "ToRegionMap inverts transferStores");
+    CCheck(map.RegionForAgentUrl("HTTP://127.0.0.1:1820/") == "ocean"
+        && map.RegionForAgentUrl("http://127.0.0.1:1830") == "desert"
+        && map.RegionForAgentUrl("http://127.0.0.1:1999") == null, "ToRegionMap populates RegionForAgentUrl from TransferPort and transferAgents");
     var tunnels = box1.RequiredTunnels(out var tProblems);
     CCheck(tunnels.Select(t => $"{t.Purpose}:{t.RegionId}:{t.LocalPort}").SequenceEqual(["doorman:box2:1701", "game:ocean:1720", "transfer:ocean:1820"]),
         "RequiredTunnels emits sorted game/transfer/doorman tunnels");

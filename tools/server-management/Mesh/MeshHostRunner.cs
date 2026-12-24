@@ -11,7 +11,8 @@ public sealed record MeshRegionMap(
     string LocalHostId,
     IReadOnlyDictionary<string, string> RegionHosts,
     IReadOnlyDictionary<string, string>? HostPeers = null,
-    IReadOnlyDictionary<string, string>? StoreRegions = null) {
+    IReadOnlyDictionary<string, string>? StoreRegions = null,
+    IReadOnlyDictionary<string, string>? AgentUrlRegions = null) {
 
     public (bool IsRemote, string? HostId, string? PeerId) ResolveRegion(string? region) {
         if (region == null || !RegionHosts.TryGetValue(region, out var hostId) || string.IsNullOrEmpty(hostId))
@@ -28,6 +29,15 @@ public sealed record MeshRegionMap(
         var normalized = NormalizePath(storePath);
         foreach (var (path, region) in StoreRegions) {
             if (string.Equals(NormalizePath(path), normalized, comparison)) return region;
+        }
+        return null;
+    }
+
+    public string? RegionForAgentUrl(string url) {
+        if (AgentUrlRegions == null || string.IsNullOrWhiteSpace(url)) return null;
+        var normalized = url.Trim().TrimEnd('/');
+        foreach (var (key, region) in AgentUrlRegions) {
+            if (string.Equals(key.Trim().TrimEnd('/'), normalized, StringComparison.OrdinalIgnoreCase)) return region;
         }
         return null;
     }
@@ -64,17 +74,38 @@ public sealed class MeshHostRunner(IHostRunner local, IMeshClient mesh, MeshRegi
         if (peerId == null) return Task.FromResult(new HostReply(-1, null, "no mesh peer configured for host " + hostId, false));
         var logical = new List<string>();
         for (var i = 0; i < args.Count; i++) {
-            if (args[i] == "--store" && i + 1 < args.Count) {
+            if (args[i] == "--store") {
+                if (i + 1 >= args.Count)
+                    return Task.FromResult(new HostReply(-1, null, "missing value for --store", false));
                 i++;
                 continue;
             }
-            if (args[i] == "--peer-store" && i + 1 < args.Count) {
+            if (args[i] == "--peer-store") {
+                if (i + 1 >= args.Count)
+                    return Task.FromResult(new HostReply(-1, null, "missing value for --peer-store", false));
                 var peerStore = args[++i];
                 var peerRegion = map.RegionForStore(peerStore);
                 if (peerRegion == null)
                     return Task.FromResult(new HostReply(-1, null, "cannot map --peer-store to a region id for remote call", false));
                 logical.Add("--peer");
                 logical.Add(peerRegion);
+                continue;
+            }
+            if (args[i] == "--peer-url") {
+                if (i + 1 >= args.Count)
+                    return Task.FromResult(new HostReply(-1, null, "missing value for --peer-url", false));
+                var peerUrl = args[++i];
+                var peerRegion = map.RegionForAgentUrl(peerUrl);
+                if (peerRegion == null)
+                    return Task.FromResult(new HostReply(-1, null, "cannot map --peer-url to a region id for remote call", false));
+                logical.Add("--peer");
+                logical.Add(peerRegion);
+                continue;
+            }
+            if (args[i] == "--peer-token-file") {
+                if (i + 1 >= args.Count)
+                    return Task.FromResult(new HostReply(-1, null, "missing value for --peer-token-file", false));
+                i++;
                 continue;
             }
             logical.Add(args[i]);

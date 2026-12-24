@@ -285,6 +285,35 @@ static class ManagerWiringTests {
             "multi-host ManagerSession healed mainland locally without touching ocean locally");
         Require(meshOps.SequenceEqual(["bsm.invoke:ocean"]),
             "multi-host ManagerSession routed ocean heal through IMeshClient: " + string.Join(",", meshOps));
+
+        var singlePaths = ManagerPaths.From(control with { Group = control.Group! with { Config = singleCfg } });
+        Require(singlePaths.TransferAgents == null, "single-host ManagerPaths.From leaves TransferAgents null");
+
+        var multiPortCfg = Path.Combine(dir, "multi-port.json");
+        File.WriteAllText(multiPortCfg, JsonSerializer.Serialize(new {
+            group = "m", root = multiRoot, host_id = "box1",
+            hosts = new Dictionary<string, object> { ["box1"] = new { primary = true }, ["box2"] = new { peer_id = "peer-box2" } },
+            regions = new object[] {
+                new { id = "mainland", transfer_port = 1814 },
+                new { id = "ocean", host = "box2", transfer_port = 1820 },
+                new { id = "desert", host = "box2" },
+            },
+        }));
+        var multiPaths = ManagerPaths.From(control with { Group = control.Group! with { Config = multiPortCfg } });
+        Require(multiPaths.TransferAgents != null && multiPaths.TransferAgents.Count == 1
+            && multiPaths.TransferAgents.TryGetValue("ocean", out var ep)
+            && ep.Url == "http://127.0.0.1:1820"
+            && ep.TokenFile == Path.Combine(multiRoot, "remote-tokens", "ocean-transfer-token.txt"),
+            "multi-host ManagerPaths.From populates TransferAgents only for remote regions with TransferPort");
+        Require(multiPaths.Argv(Scripts.Transfer, "mainland", ["abort-stale", "--transfer", "tx1", "--min-age", "900", "--peer", "ocean"])!
+            .SequenceEqual(["abort-stale", "--store", Path.Combine(multiRoot, "mainland", "data", "shard-host", "transfers.sqlite"),
+                "--transfer", "tx1", "--min-age", "900", "--peer-url", "http://127.0.0.1:1820",
+                "--peer-token-file", Path.Combine(multiRoot, "remote-tokens", "ocean-transfer-token.txt")]),
+            "multi-host HostPaths.Argv emits --peer-url and --peer-token-file for remote peer");
+        Require(multiPaths.Argv(Scripts.Transfer, "ocean", ["abort-stale", "--transfer", "tx2", "--min-age", "900", "--peer", "mainland"])!
+            .SequenceEqual(["abort-stale", "--store", Path.Combine(multiRoot, "ocean", "data", "shard-host", "transfers.sqlite"),
+                "--transfer", "tx2", "--min-age", "900", "--peer-store", Path.Combine(multiRoot, "mainland", "data", "shard-host", "transfers.sqlite")]),
+            "multi-host HostPaths.Argv falls back to --peer-store for local peer");
     }
 
     private sealed class TestMeshClient(Func<string, System.Text.Json.Nodes.JsonObject?, Civ13.ServerManagement.Mesh.MeshReply> handler)

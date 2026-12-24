@@ -33,7 +33,7 @@ public static class MeshActionPolicy {
     public static readonly Regex RequestId = new("^[A-Za-z0-9._-]{1,128}$", RegexOptions.CultureInvariant);
 
     private static readonly string[] ForbiddenFlags = [
-        "--config", "--store", "--peer-store", "--root", "--force", "--skip-countdown", "--unsaved",
+        "--config", "--store", "--peer-store", "--peer-url", "--peer-token-file", "--root", "--force", "--skip-countdown", "--unsaved",
     ];
 
     private static readonly HashSet<string> ObserveVerbs = new(StringComparer.Ordinal) { "status", "diagnose", "check-update" };

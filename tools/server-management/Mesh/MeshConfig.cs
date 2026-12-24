@@ -52,11 +52,25 @@ public sealed record MeshGroupTopology(
         return ids;
     }
 
-    public MeshRegionMap ToRegionMap(IReadOnlyDictionary<string, string>? transferStores = null) {
+    public MeshRegionMap ToRegionMap(IReadOnlyDictionary<string, string>? transferStores = null,
+            IReadOnlyDictionary<string, Manager.TransferAgentEndpoint>? transferAgents = null) {
         var regionHosts = new Dictionary<string, string>(StringComparer.Ordinal);
+        Dictionary<string, string>? agentUrlRegions = null;
         foreach (var region in Regions) {
             if (EffectiveOwner(region) is { Length: > 0 } owner)
                 regionHosts[region.Id] = owner;
+            if (region.TransferPort is >= 1024 and <= 65535 and var transferPort) {
+                agentUrlRegions ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                agentUrlRegions[$"http://127.0.0.1:{transferPort}"] = region.Id;
+            }
+        }
+        if (transferAgents is { Count: > 0 }) {
+            foreach (var (regionId, endpoint) in transferAgents) {
+                if (!string.IsNullOrWhiteSpace(regionId) && !string.IsNullOrWhiteSpace(endpoint.Url)) {
+                    agentUrlRegions ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    agentUrlRegions[endpoint.Url.Trim().TrimEnd('/')] = regionId;
+                }
+            }
         }
         var hostPeers = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (hostId, entry) in Hosts) {
@@ -71,7 +85,7 @@ public sealed record MeshGroupTopology(
                     storeRegions[storePath] = regionId;
             }
         }
-        return new MeshRegionMap(LocalHostId ?? "", regionHosts, hostPeers, storeRegions);
+        return new MeshRegionMap(LocalHostId ?? "", regionHosts, hostPeers, storeRegions, agentUrlRegions);
     }
 
     public IReadOnlyList<MeshTunnelSpec> RequiredTunnels(out IReadOnlyList<string> problems) {
