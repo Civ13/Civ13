@@ -345,7 +345,7 @@
 	..()
 	check_sinking(A)
 
-/// Returns TRUE when O is loose in deep water and can sink: not aboard a vehicle or aircraft.
+/// Returns TRUE when O is sinkable and loose: not aboard a vehicle or aircraft.
 /proc/obj_sinks_in_deep_water(obj/O)
 	if (!O || QDELETED(O) || !O.sinkable || !isturf(O.loc))
 		return FALSE
@@ -360,7 +360,7 @@
 		var/obj/structure/vehicleparts/frame/F = O
 		return isnull(F.axis)
 	for (var/obj/structure/vehicleparts/frame/F in O.loc)
-		if (F.axis && !vehicle_ground_leaves(O, O.loc, F.axis) && O.modular_cargo_on(F))
+		if (F.axis && !vehicle_ground_leaves(O, O.loc, F.axis) && O.craft_cargo() && O.modular_cargo_on(F) && F.axis.cargo_aboard_ok(O))
 			return FALSE
 	return TRUE
 
