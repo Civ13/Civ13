@@ -113,5 +113,20 @@ class RunTests(unittest.TestCase):
         self.assertIn('sparse', row['reason'])
 
 
+class ExtractCommitTests(unittest.TestCase):
+    def test_extracts_only_the_named_paths_of_a_commit(self):
+        spec = importlib.util.spec_from_file_location('extract_commit', ROOT / 'tools/ci/extract_commit.py')
+        extract_commit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(extract_commit)
+        path = 'scripts/offline_ci.py'
+        expected = offline_ci.git('show', f'HEAD:{path}')
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / 'out'
+            (dest / 'stale').mkdir(parents=True)
+            extract_commit.extract('HEAD', dest, [path])
+            self.assertEqual([path], [p.relative_to(dest).as_posix() for p in dest.rglob('*') if p.is_file()])
+            self.assertEqual(expected.strip(), (dest / path).read_text(encoding='utf-8').replace('\r\n', '\n').strip())
+
+
 if __name__ == '__main__':
     unittest.main()

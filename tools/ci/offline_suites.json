@@ -212,9 +212,12 @@
       "workflow": "procedural-maps.yml",
       "jobs": ["offline"],
       "needs": ["python"],
-      "partial": "Runs without the three pinned historical catalog checkouts; the hosted job adds them.",
+      "description": "The three pinned catalog checkouts come from local history (code, civ13.dme and the icons and map the tests read).",
       "commands": [
-        {"run": ["{python}", "-I", "-B", "tests/procedural_maps/run.py", "--report", "{tmp}/procedural-maps.json"]}
+        {"run": ["{python}", "tools/ci/extract_commit.py", "067478b82c7ad9f1b83759a221e6f22080ba865a", "{tmp}/historical-catalog", "code", "civ13.dme", "icons/obj/flora", "icons/turf/floors.dmi", "maps/nomads"]},
+        {"run": ["{python}", "tools/ci/extract_commit.py", "eedc9862fcb7b2b7c3617c6972965fafa650e51a", "{tmp}/intermediate-catalog", "code", "civ13.dme", "icons/obj/flora", "icons/turf/floors.dmi", "maps/nomads"]},
+        {"run": ["{python}", "tools/ci/extract_commit.py", "c39f4d6846c8882df0097a6bba021cc5288a9229", "{tmp}/v3-catalog", "code", "civ13.dme", "icons/obj/flora", "icons/turf/floors.dmi", "maps/nomads"]},
+        {"run": ["{python}", "-I", "-B", "tests/procedural_maps/run.py", "--historical-catalog-root", "{tmp}/historical-catalog", "--intermediate-catalog-root", "{tmp}/intermediate-catalog", "--v3-catalog-root", "{tmp}/v3-catalog", "--report", "{tmp}/procedural-maps.json"]}
       ]
     },
     {
@@ -243,6 +246,7 @@
       "id": "dreamseeker-smoke",
       "workflow": "dreamseeker-smoke.yml",
       "jobs": ["offline-contracts"],
+      "os": ["windows"],
       "needs": ["python"],
       "commands": [
         {"run": ["{python}", "-m", "unittest", "discover", "-s", "tests/dreamseeker_smoke", "-p", "test_*.py"]}
