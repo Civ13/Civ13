@@ -410,6 +410,8 @@ static class LocalMeshTests {
         Require(MeshCommand.Parse(["--mesh", "revoke", "peer-box2"]).Target == "peer-box2", "revoke parse");
         Require(MeshCommand.Parse(["--mesh", "estop", "--reason", "test"]).Reason == "test", "estop parse");
         Require(MeshCommand.Parse(["--mesh", "tunnels", "--sync"]).Sync, "tunnels --sync parse");
+        Require(MeshCommand.Parse(["--mesh", "placement", "--root", launcher]).Action == "placement", "placement parse");
+        Require(MeshCommand.Parse(["--mesh", "move-plan", "ocean", "--to", "box2", "--root", launcher]) is { Action: "move-plan", Target: "ocean", ToHost: "box2" }, "move-plan parse");
         foreach (var badArgs in new[] {
             new[] { "--mesh" },
             new[] { "--mesh", "bogus" },
@@ -417,6 +419,11 @@ static class LocalMeshTests {
             new[] { "--mesh", "revoke", "../bad" },
             new[] { "--mesh", "pair-begin", "--scopes", "admin" },
             new[] { "--mesh", "status", "--sync" },
+            new[] { "--mesh", "placement", "--to", "box2" },
+            new[] { "--mesh", "move-plan" },
+            new[] { "--mesh", "move-plan", "ocean" },
+            new[] { "--mesh", "move-plan", "bad/region", "--to", "box2" },
+            new[] { "--mesh", "move-plan", "ocean", "--to", "bad host" },
         }) {
             var bad = false;
             try { MeshCommand.Parse(badArgs); } catch (ArgumentException) { bad = true; }
@@ -437,6 +444,12 @@ static class LocalMeshTests {
         using (var output = new StringWriter())
             Require(await MeshCommand.Run(["--mesh", "tunnels", "--root", launcher], output, CancellationToken.None) == 0
                 && output.ToString().Contains("No remote tunnels needed"), "single-host tunnels output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "placement", "--root", launcher], output, CancellationToken.None) == 0
+                && output.ToString().Contains("Single-host group"), "single-host placement output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "move-plan", "mainland", "--to", "box2", "--root", launcher], output, CancellationToken.None) == 1
+                && output.ToString().Contains("Move plan refused:"), "single-host move-plan refused: " + output);
 
         var multiGroup = Path.Combine(dir, "multi-group.json");
         File.WriteAllText(multiGroup, JsonSerializer.Serialize(new {
@@ -459,6 +472,17 @@ static class LocalMeshTests {
             Require(await MeshCommand.Run(["--mesh", "tunnels", "--root", launcher], output, CancellationToken.None) == 0
                 && output.ToString().Contains("Planned loopback tunnels (3):") && output.ToString().Contains("127.0.0.1:1720"),
                 "multi-host planned tunnels output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "placement", "--root", launcher], output, CancellationToken.None) == 0
+                && output.ToString().Contains("Placement proposals (advisory):"), "multi-host placement output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "move-plan", "mainland", "--to", "box2", "--root", launcher], output, CancellationToken.None) == 0
+                && output.ToString().Contains("Move plan for mainland: box1 -> box2")
+                && output.ToString().Contains("Operator approval required; no changes were made."),
+                "multi-host move-plan output: " + output);
+        using (var output = new StringWriter())
+            Require(await MeshCommand.Run(["--mesh", "move-plan", "ocean", "--to", "box2", "--root", launcher], output, CancellationToken.None) == 1
+                && output.ToString().Contains("already hosted"), "multi-host same-host move-plan refused: " + output);
 
         using (var output = new StringWriter())
             Require(await MeshCommand.Run(["--mesh", "status", "--root", launcher], output, CancellationToken.None, _ => null) == 3,

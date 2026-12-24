@@ -31,7 +31,7 @@ public sealed record MeshTunnelStatus(
 
 // Typed client over IMeshClient for B2/B4 rigmesh node control operations (design sec. 2.1).
 public sealed class MeshControlClient(IMeshClient client) {
-    public static readonly HashSet<string> AllowedTunnelPurposes = new(StringComparer.Ordinal) { "game", "transfer", "doorman" };
+    public static readonly HashSet<string> AllowedTunnelPurposes = new(StringComparer.Ordinal) { "game", "transfer", "doorman", "relay_control" };
 
     public async Task<MeshControlResult<JsonObject>> Hello(CancellationToken ct = default) {
         var reply = await client.Request("bsm.hello", ct: ct);

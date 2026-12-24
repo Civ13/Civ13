@@ -522,5 +522,48 @@ class DisconnectTest(unittest.TestCase):
         self.assertEqual(rows.get(timeout=1), 'recover')
 
 
+class FederatedRelayTests(unittest.TestCase):
+    def test_relay_wakes_remote_port_via_federated_doorman_and_pipes_over_loopback(self):
+        # Simulate a loopback tunnel backed by a remote world and a federated doorman.
+        tunnel = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        tunnel.bind(('127.0.0.1', 0))
+        tunnel.listen(1)
+        remote_port = tunnel.getsockname()[1]
+        received = []
+
+        def fake_remote_world():
+            conn, _ = tunnel.accept()
+            with conn:
+                data = conn.recv(4096)
+                received.append(data)
+                conn.sendall(b'REMOTE_OK:' + data)
+
+        world_thread = threading.Thread(target=fake_remote_world, daemon=True)
+        world_thread.start()
+        wakes = []
+
+        def fake_wake(port):
+            wakes.append(port)
+            return 'awake'
+
+        token = 'a' * 32
+        r = relay.Relay([remote_port], token, ('127.0.0.1', 0), ('127.0.0.1', 0), doorman_port=1700, wake=fake_wake)
+        pub, ctl = r.start()
+        try:
+            self.assertTrue(r.routes.set('127.0.0.1', 'playerone', remote_port))
+            with socket.create_connection(('127.0.0.1', pub.getsockname()[1]), timeout=3) as client:
+                payload = b'\x00\x01\x00\x04test'
+                client.sendall(payload)
+                reply = client.recv(4096)
+            world_thread.join(timeout=3)
+            self.assertEqual([remote_port], wakes)
+            self.assertEqual([payload], received)
+            self.assertEqual(b'REMOTE_OK:' + payload, reply)
+        finally:
+            pub.close()
+            ctl.close()
+            tunnel.close()
+
+
 if __name__ == '__main__':
     unittest.main()

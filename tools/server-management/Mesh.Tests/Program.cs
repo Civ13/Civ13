@@ -607,6 +607,41 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     LCheck(RegionPlacement.Evaluate(tied, hosts, [tied], now).ToHostId == "box2", "deterministic tie-break picks box2 over box3");
     var planned = RegionPlacement.Plan([pairB, empty], hosts, now);
     LCheck(planned.Select(p => p.RegionId).SequenceEqual(["desert", "ocean"]), "Plan returns deterministic sorted order");
+
+    // RegionMovePlanner
+    var singleTopo = MeshConfig.ParseGroupJson("""{"group":"g","regions":[{"id":"mainland","port":1714}]}""");
+    LCheck(!RegionMovePlanner.Build(singleTopo, "mainland", "box2").Allowed, "move-plan refuses single-host");
+    var moveTopo = MeshConfig.ParseGroupJson("""
+        {
+          "group": "earth",
+          "host_id": "box1",
+          "mainland": "mainland",
+          "relay_port": 1750,
+          "gate": "gateway",
+          "hosts": {
+            "box1": { "primary": true, "roles": ["relay"] },
+            "box2": { "peer_id": "peer-box2" },
+            "box3": {}
+          },
+          "regions": [
+            { "id": "mainland", "kind": "SURFACE", "port": 1714, "transfer_port": 1814 },
+            { "id": "gateway", "kind": "GATEWAY", "port": 1716, "transfer_port": 1816 },
+            { "id": "ocean", "kind": "SURFACE", "host": "box2", "port": 1720, "transfer_port": 1820 }
+          ]
+        }
+        """);
+    var goodMove = RegionMovePlanner.Build(moveTopo, "mainland", "box2");
+    LCheck(goodMove is { Allowed: true, FromHostId: "box1", ToHostId: "box2", OperatorApprovalRequired: true }
+        && goodMove.Steps.Count == 6
+        && goodMove.Warnings.Any(w => w.Contains("version and epoch"))
+        && goodMove.Warnings.Any(w => w.Contains("shared-prefs"))
+        && goodMove.Warnings.Any(w => w.Contains("tunnels")),
+        "move-plan happy path emits 6 steps and advisory warnings");
+    LCheck(RegionMovePlanner.Build(moveTopo, "missing", "box2").Refusal!.Contains("unknown region"), "move-plan refuses unknown region");
+    LCheck(RegionMovePlanner.Build(moveTopo, "mainland", "missing").Refusal!.Contains("unknown target host"), "move-plan refuses unknown host");
+    LCheck(RegionMovePlanner.Build(moveTopo, "ocean", "box2").Refusal!.Contains("already hosted"), "move-plan refuses same host");
+    LCheck(RegionMovePlanner.Build(moveTopo, "mainland", "box3").Refusal!.Contains("peer_id"), "move-plan refuses target without peer_id");
+    LCheck(RegionMovePlanner.Build(moveTopo, "gateway", "box2").Refusal!.Contains("relay role"), "move-plan refuses gateway move off relay host");
     Console.WriteLine($"Region placement tests passed ({placeAssertions} assertions).");
 }
 
@@ -779,6 +814,56 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     CCheck(dupProblems.Any(p => p.Contains("duplicate port 1714")) && dupTunnels.Select(t => t.LocalPort).SequenceEqual([1820]),
         "duplicate port reported and excluded from tunnels");
 
+    var relayJson = """
+        {
+          "group": "earth",
+          "host_id": "box2",
+          "mainland": "mainland",
+          "relay_port": 1750,
+          "hosts": {
+            "box1": { "primary": true, "peer_id": "peer-box1", "roles": ["relay"] },
+            "box2": { "peer_id": "peer-box2" }
+          },
+          "regions": [
+            { "id": "mainland", "port": 1714 },
+            { "id": "ocean", "host": "box2", "port": 1720 }
+          ]
+        }
+        """;
+    var nonRelayTunnels = MeshConfig.ParseGroupJson(relayJson).RequiredTunnels(out var nrProblems);
+    CCheck(nrProblems.Count == 0 && nonRelayTunnels.Any(t => t.Purpose == "relay_control" && t.RegionId == "relay" && t.LocalPort == 1751 && t.PeerId == "peer-box1"),
+        "relay_control tunnel emitted on non-relay host with default port relay_port+1");
+    var relayHostTunnels = MeshConfig.ParseGroupJson(relayJson, envHostId: "box1").RequiredTunnels(out var rhProblems);
+    CCheck(rhProblems.Count == 0 && relayHostTunnels.All(t => t.Purpose != "relay_control"),
+        "relay_control tunnel omitted on relay host");
+    var unpairedRelayJson = """
+        {
+          "host_id": "box2",
+          "relay_port": 1750,
+          "relay_control_port": 1755,
+          "hosts": { "box1": { "primary": true, "roles": ["relay"] }, "box2": {} },
+          "regions": [ { "id": "mainland", "port": 1714 } ]
+        }
+        """;
+    var unpairedRelayTunnels = MeshConfig.ParseGroupJson(unpairedRelayJson).RequiredTunnels(out var urProblems);
+    CCheck(unpairedRelayTunnels.Count == 0 && urProblems.Any(p => p.Contains("relay control port 1755") && p.Contains("peer_id")),
+        "missing relay host peer_id reported as problem");
+    var dupRelayJson = """
+        {
+          "host_id": "box2",
+          "relay_port": 1750,
+          "relay_control_port": 1714,
+          "hosts": { "box1": { "primary": true, "peer_id": "peer-box1", "roles": ["relay"] }, "box2": {} },
+          "regions": [ { "id": "mainland", "port": 1714 } ]
+        }
+        """;
+    var dupRelayTunnels = MeshConfig.ParseGroupJson(dupRelayJson).RequiredTunnels(out var drProblems);
+    CCheck(dupRelayTunnels.Count == 0 && drProblems.Any(p => p.Contains("duplicate port 1714")),
+        "duplicate relay_control port reported and excluded");
+    var singleRelay = MeshConfig.ParseGroupJson("""{"group":"g","relay_port":1750,"regions":[{"id":"mainland","port":1714}]}""");
+    CCheck(singleRelay.RequiredTunnels(out var srProblems).Count == 0 && srProblems.Count == 0,
+        "single-host with relay_port emits no tunnels");
+
     CThrows<InvalidDataException>(() => MeshConfig.ParseGroupJson("""{"hosts":{"a":{"primary":true},"b":{"primary":true}},"regions":[]}"""), "multiple primaries rejected");
     CThrows<InvalidDataException>(() => MeshConfig.ParseGroupJson("""{"hosts":{"a":{"primary":true}},"regions":[{"id":"x","host":"missing"}]}"""), "unknown region host rejected");
     CThrows<InvalidDataException>(() => MeshConfig.ParseGroupJson("""{"hosts":{"a":{"doorman_port":80}},"regions":[]}"""), "privileged doorman port rejected");
@@ -858,8 +943,11 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
         "TCP RM01 PairAccept preserves both distinct IPC token and pairing_token");
     CCheck((await ctrl.Revoke("peer-box2")).Ok && lastOp == "bsm.revoke", "revoke ok");
     CCheck((await ctrl.EmergencyStop("maintenance")).Ok && lastFields?["reason"]?.GetValue<string>() == "maintenance", "estop ok");
-    var synced = await ctrl.SyncTunnels([new MeshTunnelSpec("game", "ocean", "box2", "peer-box2", 1720, 1720)]);
-    CCheck(synced.Ok && synced.Value!.Count == 1 && synced.Value[0].Active && lastFields?["action"]?.GetValue<string>() == "sync", "tunnels sync ok");
+    var synced = await ctrl.SyncTunnels([
+        new MeshTunnelSpec("game", "ocean", "box2", "peer-box2", 1720, 1720),
+        new MeshTunnelSpec("relay_control", "relay", "box1", "peer-box1", 1751, 1751),
+    ]);
+    CCheck(synced.Ok && synced.Value!.Count == 1 && synced.Value[0].Active && lastFields?["action"]?.GetValue<string>() == "sync", "tunnels sync ok (including relay_control)");
     CCheck((await ctrl.Tunnels()).Ok, "tunnels list ok");
     await CThrowsAsync<ArgumentException>(() => ctrl.PairBegin(["admin"]), "bad scope rejected in PairBegin");
     await CThrowsAsync<ArgumentOutOfRangeException>(() => ctrl.PairBegin([MeshScopes.Observe], 5), "short TTL rejected");
