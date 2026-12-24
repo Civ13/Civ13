@@ -65,8 +65,8 @@ Code: `code/modules/naval/hull_gangway.dm`.
 - A wooden gangway (4 soft wood) or steel gangway (4 steel) is a gate in her
   gunwale: it closes her side like a railing and opens like any railing gate.
 - Alt-click it (or use its "Run out or take in the gangplank" verb) to run a
-  plank across up to 3 tiles of open water to a pier, the shore or another
-  ship (`hull_gangplank_plan`). She must be stopped. A ship lying right
+  plank across up to 3 tiles of open water to a pier, the shore, ice or
+  another ship (`hull_gangplank_plan`). She must be stopped. A ship lying right
   alongside needs no plank.
 - A gangway on her upper deck (on open air, `building_open_turf()`) runs the
   plank over open air instead, to a quay or pier floor on that level, so she
@@ -181,7 +181,8 @@ committed sheets, `--preview <png>` writes a review sheet):
 `tests/naval_carrier/draught_probe.dm` ("Her sides"): draught gunwale sides
 and costs, the slipway gunwale stages and markers, a launched boat with no open
 side, the crossing entry, the refit refusal, `hull_rail_sides_free`, and the
-gangway: plank plan, stopped-only, the hold, taking it in and a broken plank.
+gangway: plank plan, stopped-only, the hold, taking it in, a broken plank and
+frozen water as a landing that comes in when the ice opens.
 
 `tests/naval_carrier/chart_probe.dm` ("Grapnels thrown by hand"): refusals,
 hooks adding to the lines from both ships, the cut time, hooks coming back

@@ -3,8 +3,8 @@
 // ------------------------------------------------------------
 // A gangway is a gate in her gunwale (or bulwark). Like any railing it closes
 // her side. Alt-click it, or use "Run out the gangplank", to run a plank from
-// it across up to HULL_GANGPLANK_MAX tiles of water to a pier, the shore or
-// another ship. A gangway on her upper deck runs it over open air to a quay
+// it across up to HULL_GANGPLANK_MAX tiles of water to a pier, the shore, ice
+// or another ship. A gangway on her upper deck runs it over open air to a quay
 // or pier floor on that level. While the plank is out she is held: she will not get under
 // way, turn, make for a berth or leave these waters until it is taken in. The
 // plank is not saved, and falls in if she is moved anyway.
@@ -72,9 +72,9 @@ var/global/list/hull_gangways_out = list()
 		planks -= P
 	hull_take_in_gangplank(G)
 
-// A real floor can support the end of a gangplank over water or open air.
+// A real floor or frozen water can support the end of a gangplank over water or open air.
 /proc/hull_gangplank_has_landing(turf/T, aloft)
-	return T && !T.density && (hull_floor_in(T) || (!istype(T, /turf/floor/beach/water) && !(aloft && building_open_turf(T))))
+	return T && !T.density && (hull_floor_in(T) || istype(T, /turf/floor/beach/water/ice) || (!istype(T, /turf/floor/beach/water) && !(aloft && building_open_turf(T))))
 
 // Where the plank from gangway G would run: list of water (or, a level up,
 // open air) turfs to lay it over, or a refusal text.
@@ -101,7 +101,7 @@ var/global/list/hull_gangways_out = list()
 		if (locate(/obj/covers) in T)
 			return "Lines or another plank already cross that water."
 		over += T
-	return "There is no pier, quay, shore or ship within [HULL_GANGPLANK_MAX] tiles to run the gangplank out to."
+	return "There is no pier, quay, shore, ice or ship within [HULL_GANGPLANK_MAX] tiles to run the gangplank out to."
 
 // Runs the gangplank out from gangway G. Returns null, or why not.
 /// Runs the gangplank out from gunwale G, optionally by H. Returns a refusal text if it cannot go out.
@@ -237,11 +237,11 @@ var/global/list/hull_gangways_out = list()
 
 /obj/structure/railing/built/gunwale/gangway/examine(mob/user)
 	. = ..()
-	to_chat(user, SPAN_NOTICE(planks.len ? "Her gangplank is out. Alt-click to take it in." : "Alt-click to run out the gangplank, up to [HULL_GANGPLANK_MAX] tiles to a pier, the shore or another ship."))
+	to_chat(user, SPAN_NOTICE(planks.len ? "Her gangplank is out. Alt-click to take it in." : "Alt-click to run out the gangplank, up to [HULL_GANGPLANK_MAX] tiles to a pier, the shore, ice or another ship."))
 
 /obj/structure/railing/built/gunwale/bulwark/gangway/examine(mob/user)
 	. = ..()
-	to_chat(user, SPAN_NOTICE(planks.len ? "Her gangplank is out. Alt-click to take it in." : "Alt-click to run out the gangplank, up to [HULL_GANGPLANK_MAX] tiles to a pier, the shore or another ship."))
+	to_chat(user, SPAN_NOTICE(planks.len ? "Her gangplank is out. Alt-click to take it in." : "Alt-click to run out the gangplank, up to [HULL_GANGPLANK_MAX] tiles to a pier, the shore, ice or another ship."))
 
 // A gangway that goes takes its plank in.
 /obj/structure/railing/built/gunwale/gangway/Destroy()
