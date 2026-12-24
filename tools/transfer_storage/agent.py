@@ -224,6 +224,8 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
         '/orbit-actions/claim': orbital.claim,
         '/orbit-actions/finish': orbital.finish,
         '/orbit-actions/settle': orbital.settle,
+        '/enroll': lambda body: _enroll(store, body),
+        '/transfer-state': lambda body: _transfer_state(store, body),
     }
     if lobby is not None:
         routes.update({
@@ -232,6 +234,33 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
             '/lobby/home-result': lambda body: lobby.publish(body['owner'], body['id'], body['answer']),
         })
     return routes
+
+
+def _enroll(store, body):
+    peer = body.get('peer')
+    direction = body.get('direction')
+    epoch = body.get('epoch', 1)
+    if not isinstance(peer, str) or not peer or len(peer) > 64:
+        raise ValueError('peer must be a non-empty string')
+    if direction not in ('out', 'in'):
+        raise ValueError('direction must be out or in')
+    if type(epoch) is not int or epoch < 1:
+        raise ValueError('epoch must be a positive integer')
+    store.enroll(peer, direction, epoch)
+    return {'enrolled': True, 'peer': peer, 'direction': direction}
+
+
+def _transfer_state(store, body):
+    source = body.get('source')
+    tid = body.get('transfer_id')
+    seq = body.get('seq')
+    if not isinstance(source, str) or not source:
+        raise ValueError('source must be a non-empty string')
+    if not isinstance(tid, str) or not tid:
+        raise ValueError('transfer_id must be a non-empty string')
+    if type(seq) is not int or seq < 0:
+        raise ValueError('seq must be a non-negative integer')
+    return {'region': store.region, 'state': store.transfer_state(source, tid, seq)}
 
 
 def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_refusal=None, vehicle_lock_root=None):
@@ -339,10 +368,10 @@ class _ReadOnlyStore:
 
 def maintenance(argv):
     """`stuck --store DB --older-than S` and
-    `abort-stale --store DB --transfer ID --min-age S --peer-store PEER_DB`.
-    abort-stale reads the destination's store (read only) to confirm it has not
-    prepared; without a readable --peer-store it refuses. Print one JSON line;
-    abort-stale exits 0 even when it refuses (see "refused")."""
+    `abort-stale --store DB --transfer ID --min-age S [--peer-store PEER_DB | --peer-url URL --peer-token-file PATH]`.
+    abort-stale checks the destination's store (read only) or authenticated loopback
+    agent to confirm it has not prepared; without readable peer evidence it refuses.
+    Print one JSON line; abort-stale exits 0 even when it refuses (see "refused")."""
     import time
     from tools.transfer_storage.region import abort_stale, stuck
     parser = argparse.ArgumentParser(prog='agent.py ' + argv[0])
@@ -353,6 +382,8 @@ def maintenance(argv):
         parser.add_argument('--transfer', required=True)
         parser.add_argument('--min-age', type=int, required=True)
         parser.add_argument('--peer-store')
+        parser.add_argument('--peer-url')
+        parser.add_argument('--peer-token-file')
     args = parser.parse_args(argv[1:])
     store = _ReadOnlyStore(args.store) if argv[0] == 'stuck' else _open_store(args.store)
     try:
@@ -360,7 +391,15 @@ def maintenance(argv):
         if argv[0] == 'stuck':
             result = {'ok': True, 'rows': stuck(store, now, args.older_than)}
         else:
-            result = abort_stale(store, args.transfer, args.min_age, now, args.peer_store)
+            peer_token = None
+            if args.peer_token_file:
+                try:
+                    with open(args.peer_token_file, encoding='utf-8') as f:
+                        peer_token = f.read().strip()
+                except OSError:
+                    peer_token = None
+            result = abort_stale(store, args.transfer, args.min_age, now, args.peer_store,
+                                 peer_url=args.peer_url, peer_token=peer_token)
     finally:
         store.close()
     print(json.dumps(result, sort_keys=True))

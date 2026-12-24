@@ -7750,6 +7750,94 @@ class MultiHostTests(unittest.TestCase):
         self.assertIn('relay', called)
         self.assertNotIn('maintenance', called)
 
+    def test_tunnel_ports_and_listening_ignore_tunnel_listeners(self):
+        single = shard_group.check_group(self.raw_group(), self.base / 'single.json')
+        self.assertEqual(set(), shard_group.tunnel_ports(single))
+        self.assertNotIn('tunnel_ports', shard_group.region_config(single, single['regions'][0]))
+
+        cfg = self.base / 'multi.json'
+        multi = shard_group.check_group(self.multi_group(
+            host_id='box1',
+            hosts={'box1': {'primary': True, 'doorman_port': 1701}, 'box2': {'doorman_port': 1702}},
+        ), cfg)
+        ocean_tport = multi['regions'][1]['transfer_port']
+        self.assertEqual({1725, ocean_tport, 1702}, shard_group.tunnel_ports(multi))
+        mainland_cfg = shard_group.region_config(multi, multi['regions'][0])
+        self.assertEqual([1702, 1725, ocean_tport], mainland_cfg['tunnel_ports'])
+
+        rp = shard_group.RegionPlatform(mainland_cfg)
+        with mock.patch.object(shard_group.Platform, 'listening', return_value=True):
+            self.assertFalse(rp.listening(1725))
+            self.assertFalse(rp.listening(ocean_tport))
+            self.assertFalse(rp.listening(1702))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42]), \
+                    mock.patch.object(shard_group.process_safety, 'identity', return_value={'exe': '/usr/bin/php'}):
+                self.assertFalse(rp.listening(mainland_cfg['port']))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42]), \
+                    mock.patch.object(shard_group.process_safety, 'identity', return_value={'exe': r'C:\rigmesh\rigmesh.exe'}):
+                self.assertFalse(rp.listening(mainland_cfg['transfer_port']))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42]), \
+                    mock.patch.object(shard_group.process_safety, 'identity', return_value={'exe': '/opt/byond/bin/DreamDaemon'}):
+                self.assertTrue(rp.listening(mainland_cfg['port']))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42]), \
+                    mock.patch.object(shard_group.process_safety, 'identity', side_effect=OSError('denied')):
+                self.assertTrue(rp.listening(mainland_cfg['port']))
+            with mock.patch.object(rp, 'listener_pids', return_value=[42, 43]), \
+                    mock.patch.object(shard_group.process_safety, 'identity',
+                                      side_effect=[{'exe': '/usr/bin/php'}, {'exe': '/opt/byond/bin/DreamDaemon'}]):
+                self.assertTrue(rp.listening(mainland_cfg['port']))
+
+    def test_check_groups_together_reserves_remote_region_ports(self):
+        first = shard_group.check_group(self.multi_group(host_id='box1'), self.base / 'g1.json')
+        other_root = self.base / 'other-root'
+        second_raw = self.raw_group(
+            group='other', root=str(other_root),
+            regions=[{'id': 'arena', 'name': 'Arena', 'kind': 'SURFACE', 'port': 1725,
+                      'map': 'maps/nomads/nomads_earth_europe.dmm'}],
+        )
+        second = shard_group.check_group(second_raw, self.base / 'g2.json')
+        with self.assertRaisesRegex(ValueError, 'port 1725'):
+            shard_group.check_groups_together([first, second])
+
+    def test_ensure_coordinator_and_enrol_region_support_remote_peers(self):
+        cfg = self.base / 'multi.json'
+        group = shard_group.check_group(self.multi_group(host_id='box1'), cfg)
+        expected_local = shard_group.region_dir(group, 'mainland') / 'config' / 'transfer-token.txt'
+        expected_remote = self.root / 'remote-tokens' / 'ocean-transfer-token.txt'
+        self.assertEqual(expected_local, shard_group.transfer_token_path(group, group['regions'][0]))
+        self.assertEqual(expected_remote, shard_group.transfer_token_path(group, group['regions'][1]))
+
+        started = []
+        with mock.patch.object(shard_group, 'coordinator_pid', return_value=None):
+            self.assertTrue(shard_group.ensure_coordinator(group, start=lambda argv, _cwd, _log: started.append(argv) or 123))
+        argv = started[0]
+        self.assertTrue(any(str(expected_local) in a for a in argv))
+        self.assertTrue(any(str(expected_remote) in a for a in argv))
+
+        # enrol_region sends HTTP /enroll (out and in) to remote peers with a valid token file.
+        expected_remote.parent.mkdir(parents=True, exist_ok=True)
+        remote_tok = 'r' * 40
+        expected_remote.write_text(remote_tok, encoding='utf-8')
+        local_tok = expected_local
+        local_tok.parent.mkdir(parents=True, exist_ok=True)
+        local_tok.write_text('l' * 40, encoding='utf-8')
+        calls = []
+
+        def fake_enroll(port, token, peer_id, direction):
+            calls.append((port, token, peer_id, direction))
+            return True
+
+        enrolled = shard_group.enrol_region(group, 'mainland', enroll_http=fake_enroll)
+        self.assertIn('ocean', enrolled)
+        ocean_tport = group['regions'][1]['transfer_port']
+        self.assertEqual([(ocean_tport, remote_tok, 'mainland', 'out'), (ocean_tport, remote_tok, 'mainland', 'in')], calls)
+
+        # Short/missing token file skips remote enroll without raising.
+        calls.clear()
+        expected_remote.write_text('short', encoding='utf-8')
+        self.assertNotIn('ocean', shard_group.enrol_region(group, 'mainland', enroll_http=fake_enroll))
+        self.assertEqual([], calls)
+
     def test_local_and_remote_build_record_and_tunnel_probe(self):
         cfg = self.base / 'multi.json'
         group = shard_group.check_group(self.multi_group(
