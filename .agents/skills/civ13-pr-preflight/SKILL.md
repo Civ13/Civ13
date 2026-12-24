@@ -159,6 +159,15 @@ jobs. Agents cannot attest: their token is not on `tools/ci/local_attesters.json
 Native/introduced suites and CI-control paths always run hosted. See
 `docs/local-ci-attestation.md`; the CI digest shows the skipped jobs as skipped.
 
+### Before marking a PR ready for review
+
+Open PRs as drafts. Before `gh pr ready`, run every offline workflow suite the
+change selects on the exact head: a maintainer runs
+`py -3 scripts/local_ci.py run --all --push` (Linux: `python3 ...`); anyone else,
+agents included, runs `python3 scripts/offline_ci.py run` and reports the
+result in the PR. Then mark the PR ready. The `Ready gate` check warns (it does
+not fail) when no trusted `run --all` receipt covers the head.
+
 ## 5. Known red jobs that are not your fault
 
 After pushing to a PR, wait for the `agent-ci-digest` comment for the new head

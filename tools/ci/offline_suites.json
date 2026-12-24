@@ -297,6 +297,7 @@
     "native-runner-sweep.yml": {"sweep": "Native BYOND runner sweep"},
     "natural-bootstrap.yml": {"walkthrough": "Native BYOND full-game walkthrough"},
     "nomads-persistence.yml": {"synthetic-nomads": "Native BYOND persistence profiles"},
+    "ready-gate.yml": {"ready": "Hosted report of the trusted local run for the head"},
     "raw-refs.yml": {"compile": "Hosted auto-fix compile", "push": "Hosted auto-fix push", "report": "Hosted review report"},
     "reserved-lighting-containment.yml": {"changes": "Hosted change selection", "containment": "Manual hosted containment pilot"},
     "sprite-review.yml": {"review": "Sprite diff review bot with BYOND devtools"},
