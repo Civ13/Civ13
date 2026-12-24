@@ -21,8 +21,13 @@ never saves, and needs nothing of that world.
 - **Switch off…** takes the link and the way in away. Guests are sent out, and the tutorial and the game's page keep
   running.
 - Nothing in the hotel is saved. Rooms go back to their plan when the tutorial restarts.
-- Who may come in is read when the page starts: after a change run `shard_group.py discord-app-stop`, then
-  `discord-app-start`.
+- Who may come in is read when the page starts: after a change run these from the Civ13 checkout, with your main
+  group file:
+
+  ```
+  python scripts/shard-group/shard_group.py --config earth.json discord-app-stop
+  python scripts/shard-group/shard_group.py --config earth.json discord-app-start
+  ```
 
 ## Configuration
 
@@ -34,7 +39,9 @@ old and the new region.
 
 - **"This host has not set up" the page, or "has none" for the tutorial.** Do steps 1 and 2 above.
 - **"The Discord page is open to everyone".** Turn `everyone` off in the page's config, then start the page again.
-- **"The Discord page was stopped by hand".** Run `shard_group.py discord-app-start`.
+- **"The Discord page was stopped by hand".** Run the second command under [Management](#management).
+- **The tab says to switch it on or off again.** The tutorial region's settings could not be written the last time. The
+  answer said why. Put that right and press the button again.
 - **The link is there but the hotel does not open.** The tutorial region is not running, or it runs a build from before
   the hotel. Update it.
 - The page's own log is `discord-app\service.log` in the main group's root.

@@ -16,12 +16,13 @@ Survival among the dead in one shared county, which goes on over restarts. [How 
 - Choose the game under **Server** in the Host server tab to start, stop, restart or update it.
 - The world writes its own records instead of a save. A stop gives players the countdown, waits until everything is
   written, ends the world and copies the records to its backups.
-- It restarts onto an update by itself once it has been empty for a while. It has no daily maintenance.
+- It restarts onto an update by itself once it is empty. It has no daily maintenance.
 
 ## Configuration
 
 - Game settings and the hub name: **Host settings** and **Hub names** with this game chosen under **Server**.
-- `update_quiet_minutes` in `outbreak.json` is how long the county must be empty before an update goes in.
+- `update_quiet_minutes` in `outbreak.json` is how old the newest change to the game must be before the host builds an update,
+  so several close together become one restart.
 - Leave `persistent` at `false`: the host refuses the group otherwise.
 - Admins: the main world's list is copied once. Later changes to one list do not reach the other.
 

@@ -309,7 +309,7 @@ BESIDE = {
     'fortress': {'game': 'ps13', 'kind': 'PS13_LOBBY', 'region': 'lobby', 'name': 'Fortress Lobby', 'port': 2001,
                  'save_minutes': 15, 'hub_name': 'Pocket Stronghold 13 - Fortress Mode', 'noun': 'Fortress Mode',
                  'more': ({'id': 'fort1', 'name': 'Fortress 1', 'kind': 'PS13_FORT'}, {'id': 'fort2', 'name': 'Fortress 2', 'kind': 'PS13_FORT'}),
-                 # Its worlds take updates while they are empty.
+                 # Its lobby is updated by hand; an empty fortress then follows it.
                  'extra': {'maintenance': {'enabled': False}}},
 }
 # What such a server takes over from the main group's file: this machine's tools and address, and
@@ -5066,6 +5066,9 @@ def plan_beside(group, beside, path, port, platform):
     if ps13:
         server.update(game='ps13', repository=ps13_checkout(group).as_posix())
         server.pop('rust_g', None)
+        # Never the main group's: a commit or branch of Civ13's is not in this repository, and the
+        # launcher's deploy pulls only Civ13's checkout, so this one fetches its own updates.
+        server.update(fetch='origin', revision='origin/master')
     server.update(json.loads(json.dumps(spec.get('extra', {}))))
     if saves and 'maintenance' not in server:
         # An hour after the main world's, so the two never compile and save at once.
@@ -7206,9 +7209,11 @@ def main(argv=None):
         RegionHost(config).work(*args.worker)
         return 0
     try:
-        # These private publishers own the access snapshot, not the region ports.
-        publishing_access = args.action in ('publish-verified-access', 'consume-verified-access')
-        group = load_group(args.config, persist_ports=not publishing_access)
+        # These private publishers own the access snapshot, not the region ports; the games list and its
+        # plans change nothing.
+        reading = args.action in ('publish-verified-access', 'consume-verified-access', 'games') or (
+            args.action in ('game-on', 'game-off') and not args.apply)
+        group = load_group(args.config, persist_ports=not reading)
     except (OSError, ValueError) as error:
         print(json.dumps({'ok': False, 'error': 'config: %s' % error}))
         return 2

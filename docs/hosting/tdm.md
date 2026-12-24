@@ -17,7 +17,8 @@ A `tdm.json` that you already have beside the main world's group file is used as
 
 - Choose the game under **Server** in the Host server tab to start, stop, restart or update either world.
 - Neither world saves. A stop or restart ends a battle at once, without a countdown, so look at the player count first.
-- The battle takes an update with its next map, and the Barracks follows once it is empty.
+- The battle takes an update with its next map. The Barracks does not update by itself: **Stop** it, then press
+  **Update** and **Start**.
 
 ## Configuration
 

@@ -279,6 +279,42 @@ class HostGamesTests(unittest.TestCase):
         with self.assertRaisesRegex(Refused, 'that saves'):
             self.on('station', apply=False)
 
+    def test_no_main_world_of_any_kind_is_switched(self):
+        for game, spec in shard_group.BESIDE.items():
+            if spec.get('game') == 'ps13' or game == 'tdm':
+                continue
+            with self.subTest(game=game):
+                path = self.base / (game + '.json')
+                raw = {**self.group, 'persistent': spec['save_minutes'] is not None,
+                       'regions': [{'id': game, 'name': spec['name'], 'kind': spec['kind'], 'port': 1720, 'map': 'maps/small/tiny.dmm'}]}
+                raw.pop('mainland', None)
+                path.write_text(json.dumps(raw))
+                group = shard_group.load_group(path)
+                self.assertEqual(('main', game), tuple(host_games.report(shard_group, group, self.machine)['games'][0][key] for key in ('kind', 'id')))
+                with self.assertRaisesRegex(Refused, 'main world'):
+                    host_games.turn_off(shard_group, group, game, True, self.machine)
+                self.assertEqual((None, False), host_games.game_group(shard_group, group, game))
+                path.unlink()
+
+    def test_a_world_that_does_not_answer_leaves_the_count_unknown(self):
+        self.live()
+        self.on('tdm')
+        self.finish('tdm', up=True)
+        self.machine.up.add(1962)
+        self.players = {1961: 3, 1962: None}
+        self.assertIsNone(self.games()['tdm']['players'])
+        plan = self.off('tdm', apply=False)['plan']
+        self.assertIsNone(plan['players'])
+        self.assertIn('At least 3 players are on it now.', plan['warnings'])
+        self.assertIn('somebody may be playing', ' '.join(plan['warnings']))
+
+    def test_pocket_stronghold_follows_its_own_repository(self):
+        self.live(revision='c' * 40)
+        self.on('pocket-stronghold')
+        self.on('deep-crew')
+        self.assertEqual(('origin', 'origin/master'), tuple(self.raw('pocket-stronghold.json')[key] for key in ('fetch', 'revision')))
+        self.assertEqual('c' * 40, self.raw('deep-crew.json')['revision'])
+
     def page(self, **config):
         (self.base / 'page.json').write_text(json.dumps(config))
         self.group['regions'].append({'id': 'tutorial', 'name': 'Practice Rooms', 'kind': 'TUTORIAL', 'port': 1723, 'map': 'maps/small/tiny.dmm'})
@@ -309,6 +345,25 @@ class HostGamesTests(unittest.TestCase):
         self.assertNotIn('hotel', self.raw()['discord_activity'])
         self.assertNotIn('hotel', agents())
 
+    def test_a_hotel_switch_that_was_cut_short_is_tried_again(self):
+        self.page(everyone=False)
+        broken = lambda: mock.patch.object(shard_group, 'write_region_settings', side_effect=RuntimeError('checkout failed'))
+        with broken():
+            self.assertEqual({'tutorial': 'checkout failed'}, self.on('hotel')['config_apply']['refused'])
+        self.machine.up.add(1723)
+        entry = self.games()['hotel']
+        self.assertEqual((True, 'stopped'), (entry['enabled'], entry['state']))
+        self.assertIn('Switch it on again', entry['problem'])
+        self.assertEqual(['tutorial'], self.on('hotel')['config_apply']['done'])
+        self.assertTrue(self.on('hotel')['plan']['already'])
+        with broken():
+            self.off('hotel')
+        entry = self.games()['hotel']
+        self.assertEqual((False, 'running'), (entry['enabled'], entry['state']))
+        self.assertIn('Switch it off again', entry['problem'])
+        self.assertEqual(['tutorial'], self.off('hotel')['config_apply']['done'])
+        self.assertTrue(self.off('hotel')['plan']['already'])
+
     def test_the_hotel_stays_shut_without_a_page_or_with_one_open_to_everyone(self):
         self.live()
         self.assertEqual('not_set_up', self.games()['hotel']['state'])
@@ -327,6 +382,14 @@ class HostGamesTests(unittest.TestCase):
         with mock.patch.object(shard_group, 'Platform', lambda: self.machine), mock.patch('sys.stdout', out):
             self.assertEqual([0, 0, 1, 1], [call('games'), call('game-on', '--game', 'tdm', '--port', '1970'), call('game-off', '--game', 'nothing'),
                                             call('game-on')])
+        # A port the group file leaves out is chosen for the answer and written down only by --apply.
+        raw = self.raw()
+        del raw['regions'][0]['port']
+        self.path.write_text(json.dumps(raw))
+        before = self.path.read_bytes()
+        with mock.patch.object(shard_group, 'Platform', lambda: self.machine), mock.patch('sys.stdout', base.io.StringIO()):
+            self.assertEqual([0, 0], [call('games'), call('game-on', '--game', 'tdm')])
+        self.assertEqual(before, self.path.read_bytes())
         games, plan, unknown, missing = (json.loads(line) for line in out.getvalue().splitlines())
         self.assertEqual((True, 8), (games['ok'], len(games['games'])))
         self.assertEqual((True, False, 'ports 1970 to 1971'), (plan['ok'], plan['accepted'], re.search(r'ports \d+ to \d+', plan['plan']['steps'][0]).group()))
