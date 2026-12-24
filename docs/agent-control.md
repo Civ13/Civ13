@@ -824,7 +824,7 @@ A view card shows the 15x15 tiles around a character
 
 ### Discord Activity
 
-`discord_watch`, `discord_play` and `discord_plan` serve the page players open inside Discord
+`discord_watch`, `discord_play` and `discord_plan` serve the page players open inside Discord or, after signing in with Discord, in a browser
 ([tools/discord_activity](../tools/discord_activity/README.md),
 [agent_discord_watch.dm](../code/modules/agent_control/agent_discord_watch.dm),
 [agent_discord_play.dm](../code/modules/agent_control/agent_discord_play.dm),

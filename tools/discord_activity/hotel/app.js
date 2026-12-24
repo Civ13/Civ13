@@ -5,10 +5,11 @@ import { Art, project, Room, turnedOnce } from './room.js';
 
 const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
 const canvas = $('view'), QUIET = "The hotel isn't answering. Trying again.";
+const signin = $('signin'), signinLink = $('signin-link');
 
 // The handshake of Discord's Embedded App SDK: without it Discord keeps its loading screen up.
-const params = new URLSearchParams(location.search), frame = params.get('frame_id');
-if (frame && window.parent !== window) {
+const params = new URLSearchParams(location.search), frame = params.get('frame_id'), inDiscord = Boolean(frame && window.parent !== window);
+if (inDiscord) {
   const hello = { v: 1, encoding: 'json', client_id: document.querySelector('script[data-application]').dataset.application, frame_id: frame, ...(params.get('platform') === 'desktop' ? { sdk_version: '2.5.0' } : {}) };
   (window.parent.opener ?? window.parent).postMessage([0, hello], document.referrer || '*');
 }
@@ -20,13 +21,29 @@ for (const link of document.querySelectorAll('a[href]')) link.href += location.s
 async function ask(path, body, signal) {
   const response = await fetch(`/api/hotel/${path}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { signal });
   const answer = await response.json().catch(() => ({}));
-  return response.ok ? answer : { error: 'failed', message: QUIET, ...answer };
+  if (response.status === 401 && !inDiscord) showSignIn(answer);
+  return { status: response.status, ...(response.ok ? answer : { error: 'failed', message: QUIET, ...answer }) };
+}
+
+/** Shows the browser sign-in prompt in the entry card. */
+function showSignIn(answer) {
+  if (!signin || inDiscord) return;
+  if (signinLink && answer.login) signinLink.href = `${answer.login}?next=${encodeURIComponent(location.pathname)}`;
+  $('entry').hidden = false;
+  $('top').hidden = $('bar').hidden = true;
+  shut();
+  $('entry-said').textContent = answer.message ?? QUIET;
+  signin.hidden = false;
+  $('name').hidden = true;
+  $('entry').querySelector('button.main').hidden = true;
+  $('entry').querySelector('label').hidden = true;
 }
 
 /** Does something in the hotel, and says why when it can't be done. */
 async function act(what, more = {}) {
   const answer = await ask('do', { do: what, ...more }).catch(() => ({ error: 'offline', message: QUIET }));
   if (answer.error === 'absent') { leave(answer.message); return answer; }
+  if (answer.status === 401 && !inDiscord) { leave(answer.message); showSignIn(answer); return answer; }
   if (answer.said ?? answer.message) toast(answer.said ?? answer.message);
   return answer;
 }
@@ -51,6 +68,7 @@ const ready = painter && (async () => {
   for (;;) {
     const answer = await ask('start').catch(() => ({ message: QUIET }));
     if (answer.things) { lists = answer; break; }
+    if (answer.status === 401 && !inDiscord) { showSignIn(answer); return; }
     $('entry-said').textContent = answer.message ?? QUIET;
     await sleep(2000);
   }
@@ -109,6 +127,7 @@ async function follow(id) {
     try { news = await ask(`room?id=${encodeURIComponent(id)}&got=${got}`, null, mine.signal); }
     catch { if (mine.signal.aborted) return; news = { message: QUIET }; }
     if (following !== mine) return;
+    if (news.status === 401 && !inDiscord) { leave(news.message); showSignIn(news); return; }
     if (!news.number) { toast(news.message ?? QUIET); await sleep(1500); continue; }
     got = news.number;
     room.take(news, heard);

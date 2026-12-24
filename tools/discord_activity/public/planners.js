@@ -39,6 +39,7 @@ function ask(body) {
       try {
         const response = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const answer = await response.json();
+        if (response.status === 401) window.dispatchEvent(new CustomEvent('civ13-signin', { detail: answer }));
         if (response.status !== 409 || tries > 4) return answer;
       } catch { return { error: 'offline', message: 'The connection dropped. Try again.' }; }
       await new Promise(r => setTimeout(r, 300));

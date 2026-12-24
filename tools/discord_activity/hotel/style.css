@@ -23,6 +23,10 @@ h3 { font-size: 14px; color: var(--muted); font-weight: 600; margin: 14px 0 8px;
 #entry { position: fixed; inset: 0; margin: auto; width: min(360px, calc(100% - 32px)); height: max-content; padding: 28px; background: var(--shell); border-radius: 18px; border-top: 6px solid var(--brass); display: grid; gap: 10px; box-shadow: 0 18px 60px #0008; }
 #entry h1 { font-size: 34px; line-height: 1.1; margin-bottom: 12px; }
 #entry .over { color: var(--muted); }
+#signin { display: grid; gap: 10px; text-align: center; }
+#signin[hidden] { display: none; }
+#signin h2 { font-size: 22px; }
+#signin a { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 10px; background: var(--ink); color: var(--paper); text-decoration: none; }
 .said { color: #a1321f; min-height: 1.4em; }
 
 #top { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; padding: 8px 14px; background: var(--shell); border-radius: 12px; display: flex; gap: 10px; align-items: baseline; }

@@ -17,6 +17,10 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
 nav { display: flex; gap: 6px; }
 nav a { display: flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid #66513b; border-radius: 4px; color: #e9dfc8; background: #30271e; text-decoration: none; }
 nav a:hover { border-color: #ffd985; }
+#signin { max-width: 44ch; margin: 12px auto; }
+#signin a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid #d9b45b; border-radius: 4px; color: #211c16; background: #d9b45b; text-decoration: none; }
+#signin a:hover { background: #ffd985; }
+#signin a:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 nav button[aria-pressed="true"] { color: #211c16; background: #d9b45b; border-color: #d9b45b; }
 #character { display: flex; align-items: center; gap: 12px; min-width: 0; }
 h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
