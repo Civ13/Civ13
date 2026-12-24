@@ -72,7 +72,7 @@ try {
         Require(help.Contains("process state, ownership and readiness remain unknown") &&
             help.Contains("inspect the displayed status for freshness"), "help implied parsed registrations prove readiness");
         Require(help.Contains("launcher is optional for BYOND gameplay"), "help omitted the ordinary BYOND path");
-        Require(help.Contains("--root") && help.Contains("--local-dreamdaemon") && help.Contains("--console"), "help omitted existing options");
+        Require(help.Contains("--root") && help.Contains("--local-dreamdaemon") && help.Contains("--console") && help.Contains("--mesh-serve") && help.Contains("--mesh "), "help omitted existing options");
         Require(!help.Contains("--server-port"), "help offers the removed port override");
     }
     if (args.Length is 1 or 2 && args[0] == "--byond-only") {
@@ -102,6 +102,7 @@ try {
         LocalHelpTests.Run(root);
         LocalTranslatorTests.Run(root);
         LocalTransferAgentsTests.Run(root);
+        await LocalMeshTests.Run(root);
         StartMenuShortcutTests.Run(root);
         await ManagerWiringTests.Run(root);
         await WebPanelTests.Run(root);
@@ -144,6 +145,7 @@ try {
     assertions += LocalHelpTests.Run(root);
     assertions += LocalTranslatorTests.Run(root);
     assertions += LocalTransferAgentsTests.Run(root);
+    assertions += await LocalMeshTests.Run(root);
     assertions += StartMenuShortcutTests.Run(root);
     assertions += await WebPanelTests.Run(root);
     assertions += await ViewRenderTests.Run(root);

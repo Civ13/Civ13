@@ -32,9 +32,14 @@ public static class Scripts {
     public const string Transfer = "transfer_agent";
 }
 
+// Remote transfer agent endpoint reachable over a loopback rigmesh tunnel (agent.py abort-stale --peer-url / --peer-token-file).
+public sealed record TransferAgentEndpoint(string Url, string TokenFile);
+
 // Where the host scripts and config live. Script paths are resolved by the IHostRunner.
 // TransferStores maps a region id to its travel store (agent.py --store); TransferStore is the fallback.
-public sealed record HostPaths(string GroupConfig, string? TransferStore = null, IReadOnlyDictionary<string, string>? TransferStores = null) {
+// TransferAgents optionally maps remote region ids to authenticated loopback transfer agent endpoints.
+public sealed record HostPaths(string GroupConfig, string? TransferStore = null, IReadOnlyDictionary<string, string>? TransferStores = null,
+    IReadOnlyDictionary<string, TransferAgentEndpoint>? TransferAgents = null) {
     public string? StoreFor(string region) => TransferStores != null && TransferStores.TryGetValue(region, out var s) ? s : TransferStore;
     public string[] Prefix(string script) => script == Scripts.Transfer ? [] : ["--config", GroupConfig];
     // Full argv for an action. agent.py wants its subcommand first: "abort-stale --store DB --transfer ID --min-age S".
@@ -43,11 +48,22 @@ public sealed record HostPaths(string GroupConfig, string? TransferStore = null,
         var store = StoreFor(region);
         if (store == null) return null;
         var rest = args[1..].ToList();
-        // "--peer REGION" names the destination; agent.py wants that region's own store, never the fallback.
+        // "--peer REGION" names the destination; prefer a configured remote transfer agent endpoint, else its local store.
         var at = rest.IndexOf("--peer");
         if (at >= 0) {
-            if (at + 1 >= rest.Count || TransferStores == null || !TransferStores.TryGetValue(rest[at + 1], out var peerStore)) return null;
-            rest[at] = "--peer-store"; rest[at + 1] = peerStore;
+            if (at + 1 >= rest.Count) return null;
+            var dest = rest[at + 1];
+            if (TransferAgents != null && TransferAgents.TryGetValue(dest, out var endpoint)
+                    && !string.IsNullOrWhiteSpace(endpoint.Url) && !string.IsNullOrWhiteSpace(endpoint.TokenFile)) {
+                rest.RemoveAt(at + 1);
+                rest[at] = "--peer-url";
+                rest.InsertRange(at + 1, [endpoint.Url, "--peer-token-file", endpoint.TokenFile]);
+            } else if (TransferStores != null && TransferStores.TryGetValue(dest, out var peerStore)) {
+                rest[at] = "--peer-store";
+                rest[at + 1] = peerStore;
+            } else {
+                return null;
+            }
         }
         return [args[0], "--store", store, .. rest];
     }

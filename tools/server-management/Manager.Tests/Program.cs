@@ -352,6 +352,22 @@ var paths = new HostPaths("C:/g.json", "C:/store");
     var p1 = new HostPaths("C:/g.json", "C:/fallback.db", new Dictionary<string, string> { ["land"] = "C:/land.db" });
     Check(p1.Argv(Scripts.Transfer, "land", ["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer", "ocean"]) == null, "no peer store -> no argv");
     Check(p1.Argv(Scripts.Transfer, "land", ["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer"]) == null, "dangling --peer -> no argv");
+    var p2 = new HostPaths("C:/g.json", null,
+        new Dictionary<string, string> { ["land"] = "C:/land.db", ["island"] = "C:/island.db", ["ocean"] = "C:/ocean.db" },
+        new Dictionary<string, TransferAgentEndpoint> {
+            ["ocean"] = new("http://127.0.0.1:1820", "C:/remote-tokens/ocean-transfer-token.txt"),
+            ["blank"] = new("", "C:/remote-tokens/blank.txt"),
+        });
+    Check(p2.Argv(Scripts.Transfer, "land", ["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer", "ocean"])!
+        .SequenceEqual(["abort-stale", "--store", "C:/land.db", "--transfer", "tx9", "--min-age", "900", "--peer-url", "http://127.0.0.1:1820", "--peer-token-file", "C:/remote-tokens/ocean-transfer-token.txt"]),
+        "TransferAgents preferred over TransferStores -> --peer-url + --peer-token-file");
+    Check(p2.Argv(Scripts.Transfer, "land", ["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer", "island"])!
+        .SequenceEqual(["abort-stale", "--store", "C:/land.db", "--transfer", "tx9", "--min-age", "900", "--peer-store", "C:/island.db"]),
+        "local peer without TransferAgents entry falls back to --peer-store");
+    Check(p2.Argv(Scripts.Transfer, "land", ["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer", "blank"]) == null,
+        "blank TransferAgentEndpoint url fails closed");
+    Check(p2.Argv(Scripts.Transfer, "land", ["abort-stale", "--transfer", "tx9", "--min-age", "900", "--peer", "unknown"]) == null,
+        "unknown peer fails closed even when TransferAgents is set");
     Check(C(F("T1", ev: [("transfer_id", "tx9"), ("phase", "Escrowed"), ("age_s", "1200"), ("channel", "in:ocean"), ("hold_reason", "")]), H(attempts: 1, lastAgo: 100)) is Escalate, "T1 without a known peer escalates");
     Check(C(F("T1", ev: [("transfer_id", "tx9"), ("phase", "Escrowed"), ("age_s", "1200"), ("channel", "out:ocean"), ("hold_reason", "")]), H(attempts: 1, lastAgo: 100)) is Act { Args: var ap } && ap[^2..].SequenceEqual(new[] { "--peer", "ocean" }), "T1 takes the peer from the channel");
 }

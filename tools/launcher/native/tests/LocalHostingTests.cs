@@ -901,6 +901,12 @@ static class LocalHostingTests {
         Require(Problem("{\"state\": \"stopped\", \"operation\": {\"action\": \"update-unsaved\", \"phase\": \"failed\", \"error\": \"x\"}}").Problems
             is [{ Fixes: [{ Action: RegionFix.OpenLog }] }], "a forceful action is never offered again from a problem");
         Require(Problem("{\"state\": \"weird\"}").Problems is [{ Kind: "unknown" }], "unknown state advice");
+        var remoteCard = Problem("{\"state\": \"remote\", \"host\": \"box2\", \"port\": 1720}");
+        Require(remoteCard is { Run: RegionRun.Remote, RunText: "Remote", Host: "box2", Problem: null, Notes: "on host box2, port 1720" }
+            && string.Join("; ", HostBoard.Summary([remoteCard]).Select(c => c.Kind + "=" + c.Text)) == "remote=1 remote",
+            "remote region card: " + remoteCard.Describe());
+        Require(HostBoard.BusyRegions("{\"ok\":true,\"regions\":{\"a\":{\"state\":\"remote\",\"host\":\"box2\"}}}", new HashSet<string> { "a" }).Count == 0,
+            "remote region counts as known in BusyRegions so stale locks clear");
         Require(HostBoard.Server("civ13.dmb", "{\"state\": \"awake\", \"listening\": true, \"operation\": {\"action\": \"handover\", \"phase\": \"failed\", \"error\": \"boom\"}, \"ok\": true}", 0)
             is { Problems: [{ Fixes: [{ Action: "update" }, { Action: RegionFix.OpenLog }] }] }, "the single server's handover fix is its update");
         Require(BoardAdvice.MessageStep("Group status unavailable: did not answer within 60 s").Contains("Windows process check") && BoardAdvice.MessageStep("x").Contains("Check status"), "message steps");
