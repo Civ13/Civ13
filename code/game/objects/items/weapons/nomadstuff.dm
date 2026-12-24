@@ -149,7 +149,9 @@
 		for(var/obj/structure/tent/T in range(1,src))
 			T.update_icon()
 		update_icon()
-		new/obj/roof/canopy(loc)
+		// A restored canopy already has its roof as a saved entry.
+		if (!persistence_saved_atom_construction)
+			new/obj/roof/canopy(loc)
 
 /// Returns TRUE when user may keep working on the canopy at site, with no save in progress and the save epoch unchanged.
 /proc/canopy_actor_ready(mob/user, turf/site, datum/save_epoch)
