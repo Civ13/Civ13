@@ -359,8 +359,11 @@
 	if (istype(O, /obj/structure/vehicleparts/frame))
 		var/obj/structure/vehicleparts/frame/F = O
 		return isnull(F.axis)
-	for (var/obj/structure/vehicleparts/frame/F in O.loc)
-		if (F.axis && !vehicle_ground_leaves(O, O.loc, F.axis) && O.craft_cargo() && O.modular_cargo_on(F) && F.axis.cargo_aboard_ok(O))
+	var/turf/T = O.loc
+	if (T.vehicle_transforming && !QDELETED(T.vehicle_transforming) && ((O in T.vehicle_transforming.transporting) || (O in T.vehicle_transforming.components)))
+		return FALSE
+	for (var/obj/structure/vehicleparts/frame/F in T)
+		if (F.loc == T && F.axis && !vehicle_ground_leaves(O, T, F.axis) && O.craft_cargo() && O.modular_cargo_on(F) && F.axis.cargo_aboard_ok(O))
 			return FALSE
 	return TRUE
 
@@ -390,6 +393,8 @@
 					return
 				if (istype(H.wear_suit, /obj/item/clothing/suit/lifejacket))
 					return
+			if (aloft_aboard(ML) || (vehicle_transforming && !QDELETED(vehicle_transforming) && (ML in vehicle_transforming.transporting)))
+				return
 			if (ML && ML.stat == DEAD && !ML.floats_when_dead()) // whales and seals float (whaling.dm)
 				spawn(60)
 					if (A && A.loc == src && !iscovered())
