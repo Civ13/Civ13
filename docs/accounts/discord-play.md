@@ -1,6 +1,6 @@
 # Playing from Discord without a BYOND key
 
-People play Civ13 from the page inside Discord ([tools/discord_activity](../../tools/discord_activity/README.md)).
+People play Civ13 from the page inside Discord or, after signing in with Discord, in a browser ([tools/discord_activity](../../tools/discord_activity/README.md)).
 Someone whose Discord account is linked to a BYOND key plays their own characters there. Someone
 without one can make a single character, saved under their account key `d:<Discord ID>`
 ([discord-accounts.md](discord-accounts.md)). It is off until staff turn it on with the bot's

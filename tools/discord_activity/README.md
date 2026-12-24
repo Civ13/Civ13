@@ -10,9 +10,12 @@ and building planner of the game, with or without a character.
 Discord client -> Discord's proxy -> HTTPS tunnel -> server.mjs (127.0.0.1) -> each land's world/Topic
 ```
 
-- **Who is asking** comes from Discord: with proxy authentication on, its proxy
-  signs every request with the application's key. There is no sign-in, password
-  or client secret. A request without a valid signature gets only the page.
+- **Who is asking** comes from Discord. Inside Discord, with proxy
+  authentication on, its proxy signs every request with the application's key.
+  Opened in a browser, the page asks the visitor to sign in with Discord using
+  OAuth2 with PKCE (no client secret) and keeps a signed session cookie; the
+  Discord access token is used once to identify them and is not stored. A
+  request with neither gets only the page, or a JSON `signed_out` refusal.
 - **Who may see what** is decided by the game on every frame: a player sees the
   characters of the BYOND keys verified to their Discord account, nobody else's
   ([docs/agent-control.md](../../docs/agent-control.md), "Discord Activity").
@@ -78,6 +81,7 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   "port": 47302,
   "application_id": "<Discord application ID>",
   "public_key": "<its public key, from General Information>",
+  "public_url": "https://discord-app.valzargaming.com",
   "group_root": "D:/Civ13Regions/earth",
   "devtools": "D:/GitHub/byond-devtools",
   "servers": ["<Discord server ID>"]
@@ -86,7 +90,14 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
 
 - `servers` lists the Discord servers whose members may use it. `players` (user
   IDs) lets single people in anywhere, and `"everyone": true` lets in anyone who
-  can open it. With none of them it answers nobody.
+  can open it. With none of them it answers nobody. Browser sign-in asks for the
+  `guilds` scope when `servers` is used, so server membership is checked the
+  same way as inside Discord.
+- `public_url` is the address browsers use to reach it, such as
+  `https://discord-app.valzargaming.com`. Discord sign-in returns to
+  `<public_url>/auth/callback`. If it is left out, the service derives the
+  address from the request's forwarded host and protocol; set it on a host so
+  sign-in does not depend on the `Host` header.
 - On a host, the host service keeps it running: put
   `"discord_activity": {"config": "D:/private/discord-activity.json"}` (optional
   `"node"`) in the group file and run `config-apply`, so the worlds accept its
@@ -95,6 +106,7 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   starts again by itself when an update changes its files. Its log is
   `<group root>/discord-app/service.log`.
 - To run it by hand instead, set `"discord_play_agent": true` in the group file.
+
 - **Player records**: `/profile`, `/profile/<name>` and their `/profile/assets/...` and `/profile/images/...`
   files, plus the `/card/<id>` pages they link to, are fetched from `https://civ13.com` and passed through
   unchanged. The same HTTPS tunnel can therefore serve Civ13's player records at
@@ -105,6 +117,25 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   page. It is a prototype and off by default. On a host, `"hotel": "<region id>"` inside `discord_activity` in the
   group file opens it in that region at the next `config-apply`; by hand, use `--hotel <land id>`.
 
+## Browser sign-in
+
+Outside Discord the page shows a **Sign in with Discord** prompt linking to
+`/auth/login`. That sends the browser to Discord's OAuth2 authorization page and
+returns to `/auth/callback`, where the one-time code is exchanged with S256 PKCE
+and no client secret. The service then asks Discord who signed in, checks the
+same `everyone`, `servers` and `players` rules, and sets an `HttpOnly` session
+cookie for seven days. The Discord token is forgotten after that check. A
+service restart signs everyone out.
+
+`GET /api/auth/me` reports whether the visitor is signed in. `POST /api/auth/logout`
+and `GET /auth/logout` clear the browser session. The page also handles an
+expired session by showing the sign-in prompt again.
+
+On a host, add `https://<public host>/auth/callback` to the application's
+**OAuth2 -> Redirects** in the Developer Portal, for example
+`https://discord-app.valzargaming.com/auth/callback`. The application ID is the
+OAuth2 client ID; no client secret is needed for this code exchange.
+
 ## Set up the Discord application
 
 1. In the [Developer Portal](https://discord.com/developers/applications), open
@@ -112,11 +143,14 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
 2. In the Activities settings, turn on **proxy authentication** and tick the
    platforms it should open on.
 3. Under **URL Mappings**, point `/` at the tunnel's host name.
-4. Add that host name to the tunnel, pointing at `http://127.0.0.1:47302`.
+4. Under **OAuth2 -> Redirects**, add `https://<that host>/auth/callback`.
+5. Add that host name to the tunnel, pointing at `http://127.0.0.1:47302`.
 
 ## Tests
 
 `python3 tests/agent_control/test_discord_watch.py` runs the source contracts
 and, where Node is installed,
-`tests/discord_activity/activity.test.mjs`. `python3 tests/hotel/test_hotel.py` does the same for the hotel. The
+`tests/discord_activity/activity.test.mjs`.
+`tests/discord_activity/browser_login.test.mjs` checks browser sign-in.
+`python3 tests/hotel/test_hotel.py` does the same for the hotel. The
 native checks are in `tests/faction_work_orders/probe.dm`.

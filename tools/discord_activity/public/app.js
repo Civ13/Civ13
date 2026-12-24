@@ -10,21 +10,41 @@ import { asDump, Scene, TILES, VIEW } from './scene.js';
 const applicationId = document.querySelector('script[data-application]').dataset.application;
 const LINES = 4; // requests kept open, so that frames keep coming however long one travels
 const $ = id => document.getElementById(id), canvas = $('view'), note = $('note'), slot = $('slot');
+const signin = $('signin'), signinSaid = $('signin-said'), signinLink = $('signin-link');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // The handshake of Discord's Embedded App SDK, the only part of it needed here: without it
 // Discord keeps its loading screen up.
-const params = new URLSearchParams(location.search), frame = params.get('frame_id');
-if (frame && window.parent !== window) {
+const params = new URLSearchParams(location.search), frame = params.get('frame_id'), inDiscord = Boolean(frame && window.parent !== window);
+if (inDiscord) {
   discord([0, { v: 1, encoding: 'json', client_id: applicationId, frame_id: frame, ...(params.get('platform') === 'desktop' ? { sdk_version: '2.5.0' } : {}) }]);
 }
 for (const link of document.querySelectorAll('nav a')) link.href += location.search; // the hotel's page needs them too
 function discord(message) { (window.parent.opener ?? window.parent).postMessage(message, document.referrer || '*'); }
 /** Opens a web page in the player's browser. Only Discord may leave this page. */
 function browse(url) {
-  if (frame && window.parent !== window) discord([1, { cmd: 'OPEN_EXTERNAL_LINK', args: { url }, nonce: crypto.randomUUID() }]);
+  if (inDiscord) discord([1, { cmd: 'OPEN_EXTERNAL_LINK', args: { url }, nonce: crypto.randomUUID() }]);
   else window.open(url, '_blank', 'noopener');
 }
+
+const AUTH_SAID = {
+  failed: "Discord sign-in didn't finish. Try again.",
+  cancelled: 'Discord sign-in was cancelled.',
+  not_invited: "This app isn't open here yet.",
+};
+/** Shows the browser sign-in prompt instead of the Discord Activity message. */
+function promptSignIn(message, login = '/auth/login') {
+  if (inDiscord || !signin) return say(message);
+  const reason = params.get('auth');
+  if (reason && AUTH_SAID[reason]) message = AUTH_SAID[reason];
+  signinSaid.textContent = message || 'Sign in with your Discord account to use this page in a browser.';
+  signinLink.href = `${login}?next=${encodeURIComponent(location.pathname)}`;
+  signin.hidden = false;
+  say('');
+}
+addEventListener('civ13-signin', event => {
+  if (!inDiscord && event.detail?.login) promptSignIn(event.detail.message, event.detail.login);
+});
 
 // --- Drawing -----------------------------------------------------------------------------
 
@@ -109,6 +129,7 @@ function say(text) {
 
 async function ask(url, options) {
   const response = await fetch(url, options), body = await response.json().catch(() => ({}));
+  if (response.status === 401 && body.login && !inDiscord) promptSignIn(body.message, body.login);
   return { status: response.status, body };
 }
 const post = (url, body) => ask(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -171,12 +192,14 @@ async function follow({ fresh = false, ask = false } = {}) {
       const opened = await post('/api/watch', { slot: fresh ? null : Number(slot.value) || null, fresh, ask, tilt: tilted });
       if (mine !== run) return;
       if (opened.status !== 200) {
-        say(opened.body.message ?? "The game isn't answering right now.");
+        if (opened.status === 401 && opened.body.login && !inDiscord) promptSignIn(opened.body.message, opened.body.login);
+        else say(opened.body.message ?? "The game isn't answering right now.");
         if (opened.status === 401 || opened.status === 403) return;
         offer('Open the planners', () => show('plan'));
         await sleep(5000);
         continue;
       }
+      if (signin) signin.hidden = true;
       view = opened.body.view;
       made = false;
       const ended = await read(view, mine);
@@ -186,7 +209,10 @@ async function follow({ fresh = false, ask = false } = {}) {
       wait = 1000;
       if (body.restart) continue;
       if (status === 410) { quiet(); say(body.message); return offer('Watch here', () => follow()); }
-      if (status === 401 || status === 403) return say(body.message);
+      if (status === 401 || status === 403) {
+        if (status === 401 && body.login && !inDiscord) return promptSignIn(body.message, body.login);
+        return say(body.message);
+      }
       if (status !== 200) throw new Error(String(status));
       quiet();
       birth(false);

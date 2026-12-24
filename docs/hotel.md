@@ -1,6 +1,6 @@
 # Hotel Delphine (prototype)
 
-A separate social server on Civ13's code, played in the page inside Discord. This is the look and crowd prototype: a
+A separate social server on Civ13's code, played in the page inside Discord or, after signing in with Discord, in a browser. This is the look and crowd prototype: a
 lobby and one furnished room. It is off until a host sets it up.
 
 ## Open it on a host

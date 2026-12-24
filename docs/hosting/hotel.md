@@ -1,6 +1,6 @@
 # Hosting Hotel Delphine
 
-A hotel to meet, dance and furnish a room in, played on the Civ13 page inside Discord. It is a prototype.
+A hotel to meet, dance and furnish a room in, played on the Civ13 page inside Discord or, after signing in with Discord, in a browser. It is a prototype.
 [How it works](../hotel.md).
 
 It is not a server: it has no port and no world of its own. It opens inside the tutorial region, which is always up and

@@ -5,10 +5,11 @@
  *   node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
  *
  * See README.md. It binds 127.0.0.1 and is reached through Discord's proxy and an HTTPS
- * tunnel. Discord signs who is asking; a request without that signature gets nothing but the
- * page itself. Standard library only, plus byond-devtools' icon reader and renderer.
+ * tunnel. Inside Discord the proxy signs who is asking; in a browser the visitor signs in
+ * with Discord over OAuth2 (PKCE, no client secret) and gets a signed session cookie.
+ * Standard library only, plus byond-devtools' icon reader and renderer.
  */
-import { createPublicKey, randomBytes, verify } from 'node:crypto';
+import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto';
 import { readFile, readdir, realpath } from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
@@ -57,11 +58,20 @@ const MESSAGES = {
 const SAID = new Set(['refused', 'banned', 'review', 'closed', 'wait', 'died']); // the world says why in words a player can read
 const VERIFY_MS = 30000;  // how long the bot may take to look at a BYOND profile
 const DEVICE_DAYS = 400;  // the longest a browser keeps a cookie
+const DISCORD_API = 'https://discord.com/api/v10';
+const DISCORD_AUTHORIZE = 'https://discord.com/oauth2/authorize';
+const OAUTH_TIMEOUT_MS = 15000;
+const OAUTH_STATE_MS = 10 * 60 * 1000;
+const SESSION_DAYS = 7;
+const SESSION_COOKIE = 'civ13_session';
+const STATE_COOKIE = 'civ13_oauth_state';
 const isId = v => typeof v === 'string' && /^[1-9]\d{16,19}$/.test(v);
+const safeNext = value => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') &&
+  !/[\u0000-\u001f\\]/.test(value) && value.length <= 512 ? value : '/';
 
 /** Checks a config object and fills its defaults. */
 export function checkConfig(raw) {
-  const c = { port: 47302, everyone: false, servers: [], players: [], hotel: null, ...raw };
+  const c = { port: 47302, everyone: false, servers: [], players: [], hotel: null, public_url: null, ...raw };
   if (!Number.isInteger(c.port) || c.port < 0 || c.port > 65535) throw new Error('port must be a port number');
   if (!isId(c.application_id)) throw new Error('application_id must be the Discord application ID');
   if (!/^[0-9a-f]{64}$/i.test(c.public_key ?? '')) throw new Error("public_key must be the application's public key (64 hex characters)");
@@ -69,6 +79,15 @@ export function checkConfig(raw) {
   if (typeof c.everyone !== 'boolean') throw new Error('everyone must be true or false');
   for (const key of ['servers', 'players']) if (!Array.isArray(c[key]) || !c[key].every(isId)) throw new Error(`${key} must be a list of Discord IDs`);
   if (c.hotel !== null && !(typeof c.hotel === 'string' && /^[a-z0-9_-]{1,24}$/.test(c.hotel))) throw new Error('hotel must be the id of the land the hotel is in');
+  if (c.public_url !== null) {
+    if (typeof c.public_url !== 'string') throw new Error('public_url must be an http(s) address');
+    let url;
+    try { url = new URL(c.public_url); } catch { throw new Error('public_url must be an http(s) address'); }
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== '')) {
+      throw new Error('public_url must be an http(s) address like https://discord-app.example.com');
+    }
+    c.public_url = url.origin;
+  }
   return c;
 }
 
@@ -87,6 +106,66 @@ export function signedUser(headers, applicationId, key, now = Date.now() / 1000)
 
 /** The device id a page's cookie holds, or null. A ban follows it, as it follows a computer in the game. */
 export const deviceOf = headers => /(?:^|;\s*)civ13_device=([0-9a-f]{32})(?:;|$)/.exec(headers.cookie ?? '')?.[1] ?? null;
+
+/** One cookie's value from a request's Cookie header, or null. */
+export function cookieOf(headers, name) {
+  for (const part of String(headers.cookie ?? '').split(';')) {
+    const at = part.indexOf('=');
+    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+  }
+  return null;
+}
+
+/** The Discord OAuth2 calls browser sign-in makes: PKCE code exchange, then the user and their servers. */
+export class DiscordOAuth {
+  constructor(applicationId, { apiBase = DISCORD_API, authorizeBase = DISCORD_AUTHORIZE, fetch: fetchImpl = globalThis.fetch } = {}) {
+    this.applicationId = applicationId;
+    this.apiBase = apiBase.replace(/\/+$/, '');
+    this.authorizeBase = authorizeBase;
+    this.fetch = fetchImpl;
+  }
+
+  /** The URL the browser is sent to so Discord can sign the visitor in. */
+  authorizeUrl({ redirectUri, state, challenge, guilds = false }) {
+    const url = new URL(this.authorizeBase);
+    const query = {
+      response_type: 'code', client_id: this.applicationId, scope: guilds ? 'identify guilds' : 'identify',
+      redirect_uri: redirectUri, state, code_challenge: challenge, code_challenge_method: 'S256',
+    };
+    for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+    return url.href.replace(/\+/g, '%20');
+  }
+
+  async #json(url, options = {}) {
+    const response = await this.fetch(url, { ...options, signal: AbortSignal.timeout(OAUTH_TIMEOUT_MS) });
+    const text = await response.text();
+    if (text.length > 65536) throw new Error('Discord answer too large');
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* not JSON */ }
+    return { ok: response.ok, status: response.status, body };
+  }
+
+  /** Trades the one-time code for an access token, or null when Discord refuses it. */
+  async exchange({ code, redirectUri, verifier }) {
+    const form = new URLSearchParams({ client_id: this.applicationId, grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: verifier });
+    const answer = await this.#json(`${this.apiBase}/oauth2/token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'Civ13DiscordActivity (civ13, 1)' }, body: form.toString(),
+    });
+    return answer.ok && typeof answer.body?.access_token === 'string' && answer.body.access_token.length > 0 && answer.body.access_token.length <= 512 ? answer.body.access_token : null;
+  }
+
+  /** The Discord user behind an access token, or null. */
+  async user(accessToken) {
+    const answer = await this.#json(`${this.apiBase}/users/@me`, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', 'User-Agent': 'Civ13DiscordActivity (civ13, 1)' } });
+    return answer.ok && isId(answer.body?.id) ? answer.body.id : null;
+  }
+
+  /** The IDs of the Discord servers the user is in, or null when Discord does not answer. */
+  async guilds(accessToken) {
+    const answer = await this.#json(`${this.apiBase}/users/@me/guilds`, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', 'User-Agent': 'Civ13DiscordActivity (civ13, 1)' } });
+    return answer.ok && Array.isArray(answer.body) ? answer.body.map(row => row?.id).filter(isId) : null;
+  }
+}
 
 /** An ed25519 public key object from its 32 bytes in hex. */
 export const publicKey = hex => createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(hex, 'hex')]), format: 'der', type: 'spki' });
@@ -306,8 +385,8 @@ class Viewer {
   }
 }
 
-export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN } = {}) {
-  const config = checkConfig(raw), key = publicKey(config.public_key);
+export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, discord = null } = {}) {
+  const config = checkConfig(raw), key = publicKey(config.public_key), oauth = discord ?? new DiscordOAuth(config.application_id);
   const profile = new URL(profileOrigin);
   if (!['http:', 'https:'].includes(profile.protocol) || profile.username || profile.password) throw new Error('profileOrigin must be an http(s) origin');
   const profileBase = profile.origin;
@@ -319,12 +398,14 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN } = 
   const { viewers } = app;
   const planners = new Planners(app.game, config.group_root), planning = new Set(), verifying = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
+  const signInHtml = next => `<div id="signin" class="notice" hidden><h2>Sign in with Discord</h2><p id="signin-said">Sign in with your Discord account to use this page in a browser.</p><p><a id="signin-link" href="/auth/login?next=${encodeURIComponent(next)}">Sign in with Discord</a></p></div>`;
   const statics = { '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js') };
   for (const [folder, at] of [['public', '/'], ...config.hotel ? [['hotel', '/hotel/']] : []]) {
     const pages = path.join(HERE, folder);
     for (const name of await readdir(pages)) statics[at + (name === 'index.html' ? '' : name)] = await page(path.join(pages, name), path.extname(name));
     statics[at].body = Buffer.from(statics[at].body.toString('utf8').replace('APPLICATION_ID', config.application_id)
-      .replace('<!-- hotel -->', config.hotel ? '<a href="hotel/">Hotel</a>' : ''));
+      .replace('<!-- hotel -->', config.hotel ? '<a href="hotel/">Hotel</a>' : '')
+      .replace('<!-- signin -->', signInHtml(at === '/hotel/' ? '/hotel/' : '/')));
   }
   const hotel = config.hotel && new Hotel(app.game, app.files, config.hotel, path.join(config.group_root, config.hotel));
 
@@ -335,6 +416,105 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN } = 
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
   };
+
+  const redirect = (res, location, setCookie = null) => {
+    const headers = { Location: location, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Length': 0 };
+    if (setCookie) headers['Set-Cookie'] = setCookie;
+    res.writeHead(302, headers);
+    res.end();
+  };
+
+  // Browser sign-in. The session key is only in memory and the Discord token is used once,
+  // then forgotten: a restart asks visitors to sign in again.
+  const sessionKey = randomBytes(32), oauthStates = new Map(); // state -> { verifier, next, redirectUri, expires }
+  const pruneStates = () => { const now = Date.now(); for (const [state, row] of oauthStates) if (row.expires <= now) oauthStates.delete(state); };
+  const signSession = data => {
+    const body = Buffer.from(JSON.stringify(data)).toString('base64url');
+    return `${body}.${createHmac('sha256', sessionKey).update(body).digest('base64url')}`;
+  };
+  const readSession = headers => {
+    const raw = cookieOf(headers, SESSION_COOKIE);
+    if (!raw || raw.length > 1024) return null;
+    const [body, signature, ...rest] = raw.split('.');
+    if (!body || !signature || rest.length) return null;
+    const want = createHmac('sha256', sessionKey).update(body).digest('base64url');
+    const a = Buffer.from(signature), b = Buffer.from(want);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+    try {
+      const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+      if (data?.v !== 1 || !isId(data.user) || (data.server !== null && !isId(data.server)) || !(data.exp > Date.now() / 1000)) return null;
+      return { user: data.user, server: data.server };
+    } catch { return null; }
+  };
+  const browserUser = headers => readSession(headers);
+  const oauthOrigin = req => {
+    if (config.public_url) return config.public_url;
+    const first = value => String(Array.isArray(value) ? value[0] : value ?? '').split(',')[0].trim();
+    const host = first(req.headers['x-forwarded-host']) || first(req.headers.host);
+    const local = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?$/i.test(host);
+    const proto = first(req.headers['x-forwarded-proto']).toLowerCase() || (req.socket.encrypted || !local ? 'https' : 'http');
+    if (!['http', 'https'].includes(proto) || !/^(?:\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(?::\d{1,5})?$/.test(host)) return null;
+    try { const url = new URL(`${proto}://${host}`); return url.username || url.password || url.pathname !== '/' ? null : url.origin; } catch { return null; }
+  };
+
+  function authLogin(req, res, url) {
+    if (req.method !== 'GET') return send(req, res, 405, { error: 'method_not_allowed' });
+    const origin = oauthOrigin(req);
+    if (!origin) return redirect(res, '/?auth=failed');
+    pruneStates();
+    if (oauthStates.size >= 1000) return send(req, res, 503, { error: 'busy', message: 'Too many Discord sign-ins are waiting. Try again shortly.' });
+    const state = randomBytes(32).toString('base64url'), verifier = randomBytes(48).toString('base64url');
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const redirectUri = `${origin}/auth/callback`, next = safeNext(url.searchParams.get('next'));
+    oauthStates.set(state, { verifier, next, redirectUri, expires: Date.now() + OAUTH_STATE_MS });
+    const location = oauth.authorizeUrl({ redirectUri, state, challenge, guilds: !config.everyone && config.servers.length > 0 });
+    redirect(res, location, `${STATE_COOKIE}=${state}; Path=/; Max-Age=${Math.floor(OAUTH_STATE_MS / 1000)}; HttpOnly; Secure; SameSite=Lax`);
+  }
+
+  async function authCallback(req, res, url) {
+    if (req.method !== 'GET') return send(req, res, 405, { error: 'method_not_allowed' });
+    const clear = `${STATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+    const fail = reason => redirect(res, `/?auth=${reason}`, clear);
+    const state = url.searchParams.get('state'), cookieState = cookieOf(req.headers, STATE_COOKIE);
+    if (!state || !cookieState) return fail('failed');
+    const a = Buffer.from(state), b = Buffer.from(cookieState);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return fail('failed');
+    const row = oauthStates.get(state);
+    oauthStates.delete(state);
+    if (!row || row.expires <= Date.now()) return fail('failed');
+    const iss = url.searchParams.get('iss');
+    if (iss !== null && iss !== 'https://discord.com') return fail('failed');
+    if (url.searchParams.get('error')) return fail(url.searchParams.get('error') === 'access_denied' ? 'cancelled' : 'failed');
+    const code = url.searchParams.get('code');
+    if (typeof code !== 'string' || !code || code.length > 512) return fail('failed');
+    try {
+      const token = await oauth.exchange({ code, redirectUri: row.redirectUri, verifier: row.verifier });
+      if (!token) return fail('failed');
+      const user = await oauth.user(token);
+      if (!user) return fail('failed');
+      let server = null;
+      if (!config.everyone && !config.players.includes(user)) {
+        if (!config.servers.length) return fail('not_invited');
+        const guilds = await oauth.guilds(token);
+        if (!guilds) return fail('failed');
+        server = config.servers.find(id => guilds.includes(id)) ?? null;
+        if (!server) return fail('not_invited');
+      }
+      const session = signSession({ v: 1, user, server, exp: Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400 });
+      const cookies = [`${STATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`, `${SESSION_COOKIE}=${session}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`];
+      return redirect(res, row.next, cookies);
+    } catch (error) {
+      console.error('Discord sign-in failed:', error?.message ?? error);
+      return fail('failed');
+    }
+  }
+
+  function authLogout(req, res) {
+    if (req.method !== 'GET' && req.method !== 'POST') return send(req, res, 405, { error: 'method_not_allowed' });
+    res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+    if (req.method === 'POST') return send(req, res, 200, { ok: true });
+    return redirect(res, '/');
+  }
 
   const nominated = headers => new Set(
     (Array.isArray(headers.connection) ? headers.connection : [headers.connection ?? ''])
@@ -441,8 +621,16 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN } = 
   }
 
   async function api(req, res, url) {
-    const who = signedUser(req.headers, config.application_id, key);
-    if (!who) return send(req, res, 401, { error: 'signed_out', message: 'Open this from Discord. If you already did, close it and open it again.' });
+    if (req.method === 'GET' && url.pathname === '/api/auth/me') {
+      const who = signedUser(req.headers, config.application_id, key) ?? browserUser(req.headers);
+      return send(req, res, 200, { signed_in: Boolean(who), user: who?.user ?? null, login: '/auth/login' });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/auth/logout') {
+      res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      return send(req, res, 200, { ok: true });
+    }
+    const who = signedUser(req.headers, config.application_id, key) ?? browserUser(req.headers);
+    if (!who) return send(req, res, 401, { error: 'signed_out', message: 'Sign in with Discord to use this page, or open it from Discord.', login: '/auth/login' });
     const { user, server } = who;
     if (!config.everyone && !config.servers.includes(server) && !config.players.includes(user)) return send(req, res, 403, { error: 'not_invited', message: "This app isn't open here yet." });
     if (hotel && url.pathname.startsWith('/api/hotel/')) {
@@ -521,6 +709,13 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN } = 
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/auth/login') return authLogin(req, res, url);
+    if (url.pathname === '/auth/callback') return authCallback(req, res, url).catch(error => {
+      console.error('Discord sign-in failed:', error?.message ?? error);
+      if (!res.headersSent) redirect(res, '/?auth=failed');
+      else res.destroy();
+    });
+    if (url.pathname === '/auth/logout') return authLogout(req, res);
     const file = req.method === 'GET' && Object.hasOwn(statics, url.pathname) ? statics[url.pathname] : null;
     if (file && url.pathname === '/' && !deviceOf(req.headers)) {
       res.setHeader('Set-Cookie', `civ13_device=${randomBytes(16).toString('hex')}; Path=/; Max-Age=${DEVICE_DAYS * 86400}; HttpOnly; Secure; SameSite=None; Partitioned`);
