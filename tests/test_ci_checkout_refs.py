@@ -525,7 +525,7 @@ class CheckoutRefsTests(unittest.TestCase):
         # compilation; ordinary public upstream runs use a dedicated job.
         always_on = 'Verify every saveable type constructs the way a load does'
         self.assertEqual(re.findall(r'^        if: (.*)$', named[always_on], re.M),
-                         ["needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success' && (github.event.repository.full_name != 'Civ13/Civ13' || toJSON(github.event.repository.private) != 'false' || github.event_name == 'workflow_dispatch')"])
+                         ["needs.changes.outputs.game == 'true' && steps.compile.outcome == 'success' && (toJSON(github.event.repository.private) != 'false' || github.event_name == 'workflow_dispatch')"])
         self.assertIn('tests/load_construction/run.py --byond-bin', named[always_on])
         self.assertNotIn('--negative-control', named[always_on])
         for name in named.keys() - plumbing - {always_on}:
@@ -582,7 +582,8 @@ class CheckoutRefsTests(unittest.TestCase):
             self.assertEqual(parallel, required)
             self.assertFalse(parallel and serial)
             self.assertEqual(parallel or serial, selected and not duplicate and not waived and game)
-            self.assertEqual(parallel, selected and not duplicate and not waived and game and upstream and public and not manual)
+            # Forks shard like upstream; only privacy and manual runs pick the serial sweep.
+            self.assertEqual(parallel, selected and not duplicate and not waived and game and public and not manual)
 
     def test_build_rejects_missing_and_invalid_suite_output(self):
         workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')

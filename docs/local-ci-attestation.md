@@ -77,6 +77,14 @@ outside `.agents/`, `code/`, `maps/`, `config/`, `wiki/`, `html/`, `UI/` and
 `tgui/`, for `.claude/**/*.md`, and for `LICENSE`, `.gitattributes`,
 `.gitignore` and `.editorconfig`. The offline baseline still runs for those.
 
+## Forks
+
+The gate attests to the repository it runs in: `GITHUB_REPOSITORY` on hosted
+runners, the `origin` remote locally, falling back to `Civ13/Civ13`. A public
+fork such as `valzargaming/Civ13` shards the baseline across `baseline-0..2`
+and runs the parallel load construction sweep exactly like upstream; only a
+private repository runs the single-job baseline fallback.
+
 ## Changing who can attest
 
 Edit `tools/ci/local_attesters.json` (login plus numeric user id). The change
