@@ -207,6 +207,7 @@ var/global/era_loss_next_check = 0
 	if (ordinal_age <= 0)
 		return FALSE
 	var/lost = ordinal_age
+	note_research_era()
 	ordinal_age = lost - 1
 	var/year = ordinal_age_year(ordinal_age)
 	if (year)

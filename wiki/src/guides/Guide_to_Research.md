@@ -146,9 +146,9 @@ Notes work on any tick-accumulating node — which today means every node except
 
 ## Bench tiers
 
-A bench's tier is the **current global era**: Stone Age (era 0) benches are tier 0, Bronze Age (era 1) benches tier 1, and so on, up to tier 8. Higher-tier nodes need a bench of at least their tier before they can be worked at all.
+A bench's tier is the **current era**: Stone Age (era 0) benches are tier 0, Bronze Age (era 1) benches tier 1, and so on, up to tier 8. A bench keeps the highest era tier it has reached, even when carried to a land in an earlier age; a newly built bench starts at the tier of the land it stands in. Higher-tier nodes need a bench of at least their tier before they can be worked at all.
 
-You don't pay anything to raise it. When the world advances an era, every bench rises to the new tier on its own. So you can only ever be as advanced as the age you're in, and the node's prerequisites and other requirements still apply.
+You don't pay anything to raise it. When the world advances an era, every bench rises to the new tier on its own. The node's prerequisites and other requirements still apply.
 
 ---
 

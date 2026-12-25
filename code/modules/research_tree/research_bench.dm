@@ -30,6 +30,7 @@ var/global/list/research_benches = list()
 	not_disassemblable = FALSE
 	var/assigned_node = null   // node id this bench researches (persists)
 	var/tier = 0               // floor under the era tier (admin benches); read bench_tier() (persists)
+	var/era_floor = 0          // highest era tier this bench has reached; carried when she changes region (persists)
 	var/faction = null         // owning faction, set on assignment (persists)
 	var/base_tick_rate = 1     // analysis ticks contributed per process fire
 	// Queue of node ids to auto-advance to as the current subject completes,
@@ -867,10 +868,12 @@ var/global/list/research_benches = list()
 		S.loc = get_turf(src)
 	qdel(src) // Destroy removes this bench from research_benches and frees its slot.
 
-// The tier the current GLOBAL era allows: Stone Age (era 0) is tier 0, Bronze
-// Age (era 1) tier 1, and so on -- never above the absolute ceiling.
+// The tier this bench's era allows: Stone Age (era 0) is tier 0, Bronze Age
+// (era 1) tier 1, and so on -- never above the absolute ceiling. A bench
+// carried from a more advanced region keeps the highest era she reached, so
+// crossing into a younger one does not reset her.
 /obj/structure/research_bench/proc/era_max_tier()
-	return min(MAX_BENCH_TIER, map ? map.ordinal_age : 0)
+	return max(era_floor, min(MAX_BENCH_TIER, map ? map.ordinal_age : 0))
 
 // The tier this bench works at. Every bench reaches the current era's tier on
 // its own, with no coins or other payment; `tier` only lifts a bench above
@@ -879,13 +882,47 @@ var/global/list/research_benches = list()
 /obj/structure/research_bench/proc/bench_tier()
 	return max(tier, era_max_tier())
 
+// Keeps the highest era tier this bench has reached; age beyond the tree's ceiling is capped.
+/obj/structure/research_bench/proc/note_era(age)
+	if (!isnum(age) || age != age)
+		return
+	era_floor = max(era_floor, clamp(round(age), 0, MAX_BENCH_TIER))
+
+// Records the land's current era on every research bench, before or after its era changes.
+/obj/map_metadata/proc/note_research_era()
+	for (var/obj/structure/research_bench/B in research_benches)
+		if (B && !QDELETED(B))
+			B.note_era(ordinal_age)
+
+// Keep the era this bench has reached before a world save or region crossing.
+/obj/structure/research_bench/before_save()
+	era_floor = era_max_tier()
+	return ..()
+
+// Saved fields may come from a crossing record: keep them within the tree.
+/obj/structure/research_bench/after_load()
+	..()
+	if (!isnum(era_floor) || era_floor != era_floor)
+		era_floor = 0
+	else
+		era_floor = clamp(round(era_floor), 0, MAX_BENCH_TIER)
+	if (!isnum(tier) || tier != tier)
+		tier = 0
+	else
+		tier = clamp(round(tier), 0, MAX_BENCH_TIER)
+
 /obj/structure/research_bench/examine(mob/user, distance = -1)
 	..()
 	if (book_mode())
 		book_examine(user)
 		return
 	to_chat(user, "Use Help intent to submit research samples, including tools. Use Harm intent with a wrench to fasten or unfasten the bench, or with a hammer to dismantle it. Only members of the owning faction can maintain it.")
-	to_chat(user, "It is tier [bench_tier()][bench_tier() < MAX_BENCH_TIER ? ", the highest the current era allows; it rises on its own when your civilization reaches the next era" : " (maximum)"].")
+	var/tier_now = bench_tier()
+	var/local_cap = min(MAX_BENCH_TIER, map ? map.ordinal_age : 0)
+	var/tier_note = " (maximum)"
+	if (tier_now < MAX_BENCH_TIER)
+		tier_note = tier_now > local_cap ? ", kept from a more advanced age; it stays at this tier until your civilization reaches a later age" : ", the highest the current era allows; it rises on its own when your civilization reaches the next era"
+	to_chat(user, "It is tier [tier_now][tier_note].")
 	if (!assigned_node)
 		to_chat(user, "It has no research subject assigned.")
 		return

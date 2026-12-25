@@ -46,7 +46,7 @@ def istype(item, path='/obj/item'):
     return bool(item and (item.type == path or item.type.startswith(path + '/')))
 
 
-FIELDS = ('assigned_node', 'faction', 'tier', 'studied_samples', 'not_movable',
+FIELDS = ('assigned_node', 'faction', 'tier', 'era_floor', 'studied_samples', 'not_movable',
           'not_disassemblable', 'powersource', 'anchored', 'contents', 'loc')
 METHODS = ('maintain_bench', 'bench_tier', 'era_max_tier', 'try_advance_queue',
            'anchor_changed', 'toggle_anchor', 'book_mode', 'book_attackby')
@@ -113,7 +113,7 @@ class Case:
         self.user = NS(type='/mob/living/human', civilization='A', a_intent=intent,
                        deleted=False, hand=self.item)
         self.user.get_active_hand = lambda: self.user.hand
-        self.bench = NS(type=BENCH, assigned_node='tools', faction='A', tier=0,
+        self.bench = NS(type=BENCH, assigned_node='tools', faction='A', tier=0, era_floor=0,
                         studied_samples=None, not_movable=False, not_disassemblable=False,
                         powersource=None, anchored=True, contents=[], loc='bench turf', deleted=False)
         self.registry = DMList([self.bench])
@@ -156,8 +156,10 @@ class Case:
         tier = project(source, BENCH + '/proc/bench_tier', 'src', self.env)
         self.bench.maintain_bench = lambda W, user: self.maintain(self.bench, W, user)
         self.bench.bench_tier = lambda: tier(self.bench)
-        # Mirror of era_max_tier(): min(MAX_BENCH_TIER, map ? map.ordinal_age : 0).
-        self.bench.era_max_tier = lambda: min(8, self.env['map'].ordinal_age if self.env['map'] else 0)
+        # Mirror of era_max_tier(): max(era_floor, min(MAX_BENCH_TIER, map ? map.ordinal_age : 0)).
+        self.bench.era_max_tier = lambda: max(
+            self.bench.era_floor,
+            min(8, self.env['map'].ordinal_age if self.env['map'] else 0))
         self.bench.try_advance_queue = lambda: self.events.append(('queue',))
         self.bench.anchor_changed = lambda: self.events.append(('anchor',))
         # Mirror of /obj/proc/toggle_anchor (code/_helpers/tools.dm): toggle, then anchor_changed().
@@ -334,6 +336,23 @@ class BenchMaintenance(unittest.TestCase):
         c.bench.tier = 8  # admin benches keep their fixed tier above the era
         c.node.mode, c.node.prototype_type = CONSTANTS['RESEARCH_MODE_PROTOTYPE'], WRENCH
         c.node.min_bench_tier = 8
+        c.click()
+        self.assertTrue(c.prototype)
+        # A bench carried in from a higher-era region keeps that era's floor
+        # in a younger one; it does not reset to the destination's tier.
+        c = Case(kind=WRENCH, intent='help')
+        c.bench.era_floor = 3
+        c.map.ordinal_age = 0
+        c.node.mode, c.node.prototype_type = CONSTANTS['RESEARCH_MODE_PROTOTYPE'], WRENCH
+        c.node.min_bench_tier = 3
+        c.click()
+        self.assertTrue(c.prototype)
+        c = Case(kind=WRENCH, intent='help')
+        c.bench.era_floor = 3
+        c.bench.tier = 5
+        c.map.ordinal_age = 0
+        c.node.mode, c.node.prototype_type = CONSTANTS['RESEARCH_MODE_PROTOTYPE'], WRENCH
+        c.node.min_bench_tier = 5
         c.click()
         self.assertTrue(c.prototype)
 

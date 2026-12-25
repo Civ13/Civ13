@@ -437,6 +437,54 @@ var/naval_runtime_error = FALSE
 				var/turf/car_turf = new_car ? get_turf(new_car) : null
 				naval_check(moved && car_turf && car_turf.y == c_at.y + 4, "she sails on with the car aboard ([FB.last_refusal])")
 
+	// ---- A research bench keeps the era it has reached when she crosses ----
+	var/old_age = map.ordinal_age
+	var/turf/bench_yard = locate(60, 46, 2)
+	map.ordinal_age = 3
+	var/obj/structure/research_bench/bench_a = new(bench_yard)
+	bench_a.assigned_node = "steelmaking"
+	bench_a.faction = "A"
+	naval_check(bench_a.bench_tier() == 3, "a bench in an older region works at that region's era tier ([bench_a.bench_tier()])")
+	var/list/bench_entry = sea_crossing_cargo_entry(bench_a)
+	naval_check(islist(bench_entry), "a research bench crosses on deck ([istext(bench_entry) ? bench_entry : "ok"])")
+	qdel(bench_a)
+	map.ordinal_age = 0
+	var/obj/structure/research_bench/bench_crossed = islist(bench_entry) ? sea_crossing_cargo_build(bench_entry, bench_yard) : null
+	naval_check(istype(bench_crossed) && bench_crossed.bench_tier() == 3 && bench_crossed.era_floor == 3, "in a younger region it keeps the era it reached ([bench_crossed ? bench_crossed.bench_tier() : "none"], floor [bench_crossed ? bench_crossed.era_floor : "none"])")
+	naval_check(istype(bench_crossed) && bench_crossed.assigned_node == "steelmaking" && bench_crossed.faction == "A", "with its subject and faction")
+	if (bench_crossed)
+		qdel(bench_crossed)
+	map.ordinal_age = 4
+	var/obj/structure/research_bench/bench_admin = new(bench_yard)
+	bench_admin.tier = 8
+	var/list/admin_entry = sea_crossing_cargo_entry(bench_admin)
+	qdel(bench_admin)
+	map.ordinal_age = 0
+	var/obj/structure/research_bench/admin_crossed = islist(admin_entry) ? sea_crossing_cargo_build(admin_entry, bench_yard) : null
+	naval_check(istype(admin_crossed) && admin_crossed.bench_tier() == 8 && admin_crossed.era_floor == 4, "an admin bench keeps both its tier and the era reached ([admin_crossed ? admin_crossed.bench_tier() : "none"], floor [admin_crossed ? admin_crossed.era_floor : "none"])")
+	if (admin_crossed)
+		qdel(admin_crossed)
+	var/obj/structure/research_bench/bench_fresh = new(bench_yard)
+	naval_check(bench_fresh.bench_tier() == 0 && bench_fresh.era_floor == 0, "a fresh bench follows the region it stands in")
+	bench_fresh.era_floor = 99
+	bench_fresh.tier = 99
+	bench_fresh.after_load()
+	naval_check(bench_fresh.era_floor == 8 && bench_fresh.tier == 8, "a forged saved tier or era floor is clamped")
+	bench_fresh.era_floor = "bad"
+	bench_fresh.tier = -5
+	bench_fresh.after_load()
+	naval_check(bench_fresh.era_floor == 0 && bench_fresh.tier == 0, "a malformed or negative saved tier is discarded")
+	qdel(bench_fresh)
+	var/obj/structure/research_bench/bench_fallback = new(bench_yard)
+	map.ordinal_age = 3
+	map.note_research_era()
+	map.ordinal_age = 0
+	naval_check(bench_fallback.era_floor == 3 && bench_fallback.bench_tier() == 3, "a bench keeps the highest era it has reached when the land falls back ([bench_fallback.bench_tier()], floor [bench_fallback.era_floor])")
+	bench_fallback.note_era("bad")
+	naval_check(bench_fallback.era_floor == 3, "a malformed era does not lower a bench")
+	qdel(bench_fallback)
+	map.ordinal_age = old_age
+
 	// ---- No anchorage beside another hull ----
 	hull_lay(36, 56)
 	naval_check(!sea_crossing_fits(list(list(0, 0)), 37, 56, 2) && sea_crossing_fits(list(list(0, 0)), 38, 56, 2), "a ship is never built against another ship's floor, which would join the two")

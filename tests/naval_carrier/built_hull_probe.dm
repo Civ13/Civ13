@@ -675,6 +675,144 @@ var/naval_runtime_error = FALSE
 				qdel(plank)
 	naval_check(crafts.len == 1, "the second hull is gone ([crafts.len])")
 
+	// ---- Pumping by hand while her deck moves (naval/hull_pumps.dm) ----
+	for (var/x = 44, x <= 46, x++)
+		for (var/y = 44, y <= 45, y++)
+			hull_lay(x, y)
+	var/obj/structure/hull_tiller/pump_tiller = new(locate(44, 44, 2))
+	naval_check(isnull(pump_tiller.commission("Pump Skiff", EAST)) && pump_tiller.craft, "a third hull is commissioned to pump under way")
+	var/datum/craft/PC = pump_tiller.craft
+	var/datum/hull_ledger/PL = PC.ledger
+	PL.seep_tiles = 0
+	PL.water = 1.5
+	var/obj/structure/cellar_pump/lever/run_pump = new(locate(45, 44, 2))
+	var/mob/living/human/naval_probe/pump_hand = new(locate(45, 45, 2))
+	hull_probe_watched = TRUE
+	PC.set_anchor(FALSE)
+	PC.set_speed(VESSEL_SPEED_SLOW)
+	for (var/i = 1 to 14)
+		PC.offset_tick()
+	var/pump_start_x = pump_tiller.x
+	var/list/pump_run = list(TRUE)
+	spawn(0)
+		while (pump_run[1])
+			sleep(1)
+			if (!pump_run[1])
+				break
+			PC.offset_tick()
+	var/pumped = run_pump.bilge_pump(pump_hand, PL)
+	pump_run[1] = FALSE
+	sleep(2)
+	naval_check(pumped > 0 && PL.water < 0.01, "a lever pump finishes its stroke while the hull carries her pump and hand under way ([pumped] pumped, [PL.water] left)")
+	naval_check(pump_tiller.x != pump_start_x && !run_pump.busy, "the hull crossed a tile meanwhile ([pump_start_x] to [pump_tiller.x])")
+	PC.set_speed(VESSEL_SPEED_STOP)
+	PC.set_anchor(TRUE)
+	PC.offset_tick()
+	PL.water = 1.5
+	var/list/pump_run_rest = list(TRUE)
+	spawn(0)
+		sleep(4)
+		if (!QDELETED(PC) && PC.speed <= 0)
+			PC.set_anchor(FALSE)
+			PC.set_speed(VESSEL_SPEED_SLOW)
+		while (pump_run_rest[1])
+			sleep(1)
+			if (!pump_run_rest[1])
+				break
+			PC.offset_tick()
+	var/rest_start_x = pump_tiller.x
+	var/rest_pumped = run_pump.bilge_pump(pump_hand, PL)
+	pump_run_rest[1] = FALSE
+	sleep(2)
+	naval_check(rest_pumped > 0 && PL.water < 0.01 && pump_tiller.x != rest_start_x && !run_pump.busy, "a lever stroke started at rest goes on when she gets under way ([rest_pumped] pumped, [PL.water] left)")
+	var/turf/run_deck = get_step(get_turf(run_pump), NORTH)
+	var/mob/living/human/naval_probe/pump_hand2 = new(run_deck)
+	PC.offset_tick()
+	PL.water = 50
+	var/list/pump_run2 = list(TRUE)
+	spawn(0)
+		while (pump_run2[1])
+			sleep(1)
+			if (!pump_run2[1])
+				break
+			PC.offset_tick()
+	spawn(0)
+		sleep(6)
+		if (!QDELETED(pump_hand2))
+			pump_hand2.forceMove(locate(44, 49, 2))
+	var/interrupt_start = world.time
+	var/interrupted = run_pump.bilge_pump(pump_hand2, PL)
+	var/interrupted_elapsed = world.time - interrupt_start
+	pump_run2[1] = FALSE
+	sleep(2)
+	naval_check(interrupted == 0 && PL.water == 50 && interrupted_elapsed < 20 && !run_pump.busy, "walking off her deck breaks the stroke off before it lifts water ([interrupted_elapsed] ds, [PL.water] left)")
+	PC.set_speed(VESSEL_SPEED_STOP)
+	PC.set_anchor(TRUE)
+	qdel(pump_hand2)
+	qdel(pump_hand)
+	qdel(run_pump)
+	qdel(pump_tiller)
+	for (var/x = 44, x <= 48, x++)
+		for (var/y = 44, y <= 45, y++)
+			for (var/obj/covers/plank in locate(x, y, 2))
+				qdel(plank)
+
+	// ---- Walking and shoving cargo on her moving deck ----
+	for (var/x = 44, x <= 47, x++)
+		for (var/y = 40, y <= 42, y++)
+			hull_lay(x, y)
+	var/obj/structure/hull_tiller/cargo_tiller = new(locate(44, 40, 2))
+	naval_check(isnull(cargo_tiller.commission("Cargo Skiff", EAST)) && cargo_tiller.craft, "a fourth hull is commissioned to walk her deck under way")
+	var/datum/craft/SC = cargo_tiller.craft
+	SC.set_anchor(FALSE)
+	SC.set_speed(VESSEL_SPEED_SLOW)
+	for (var/i = 1 to 6)
+		SC.offset_tick()
+	var/datum/vehicle_offset/hull/SO = SC.offset_mover
+	var/mob/living/human/naval_probe/cargo_walker = new(locate(45, 41, 2))
+	var/obj/structure/closet/crate/block_crate = new(locate(46, 42, 2))
+	block_crate.anchored = TRUE
+	block_crate.density = TRUE
+	SO.carry_at(cargo_walker, 0, 14)
+	SO.carry_at(block_crate, 0, 0)
+	SO.draw()
+	var/old_ox = SO.ox
+	var/old_oy = SO.oy
+	SO.ox = 6
+	SO.oy = 0
+	SO.carry_at(cargo_walker, -2, 14)
+	SO.draw_one(cargo_walker)
+	var/list/deck_seam = cargo_walker.human_subtile_deck_ll()
+	naval_check(deck_seam[1] == 44 && deck_seam[3] == 30 && deck_seam[2] == 41 && deck_seam[4] == 14, "a deck position across a world tile seam is read from her grid ([json_encode(deck_seam)])")
+	SO.ox = old_ox
+	SO.oy = old_oy
+	SO.carry_at(cargo_walker, 0, 14)
+	SO.draw_one(cargo_walker)
+	var/list/deck_ll = cargo_walker.human_subtile_deck_ll()
+	naval_check(deck_ll[1] == 45 && deck_ll[2] == 41 && deck_ll[3] == 0 && deck_ll[4] == 14, "walking offsets and corners are read from her deck grid, not the world's ([json_encode(deck_ll)])")
+	var/list/slide_try = cargo_walker.human_subtile_slide_attempts(EAST)
+	naval_check(slide_try.len == 1 && slide_try[1][1] == 0 && slide_try[1][2] == -2, "a crate ahead on her deck makes the walker slip along the open side ([json_encode(slide_try)])")
+	qdel(block_crate)
+	var/obj/structure/closet/crate/push_crate = new(locate(46, 41, 2))
+	push_crate.anchored = FALSE
+	SO.carry_at(push_crate, 0, 0)
+	SO.draw()
+	cargo_walker.human_tile_drag_ref = null
+	naval_check(shove_step(push_crate, EAST, cargo_walker) && push_crate.loc == locate(47, 41, 2), "a crate walked into on her deck is shoved one deck tile east")
+	naval_check(cargo_walker.human_tile_drag_ref == "\ref[push_crate]" && push_crate.animate_movement == NO_STEPS, "and is drawn sliding there instead of hopping")
+	SO.settle()
+	SC.offset_tick()
+	naval_check(push_crate.loc == locate(47, 41, 2) && (push_crate in SO.carried) && push_crate.step_x == SO.ox && push_crate.step_y == SO.oy, "the shoved crate stays square on her deck as she moves on ([push_crate.step_x], [SO.ox])")
+	SC.set_speed(VESSEL_SPEED_STOP)
+	SC.set_anchor(TRUE)
+	qdel(push_crate)
+	qdel(cargo_walker)
+	qdel(cargo_tiller)
+	for (var/x = 44, x <= 48, x++)
+		for (var/y = 40, y <= 42, y++)
+			for (var/obj/covers/plank in locate(x, y, 2))
+				qdel(plank)
+
 	// ---- Striking her ----
 	tiller.decommission()
 	naval_check(!corner.afloat, "struck, her planks are plain planks")

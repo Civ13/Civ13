@@ -156,6 +156,7 @@
 		if (!(N.id in era_local_capstone_subjects()) || era_record_tier_for(era_record_items, list(N.id)) <= ordinal_age)
 			return
 	ordinal_age = N.era_tier
+	note_research_era()
 	var/new_year = ordinal_age_year(N.era_tier)
 	if (new_year)
 		age = new_year
@@ -176,6 +177,7 @@
 	var/gained = ordinal_age + 1
 	var/datum/research_node/cap = era_capstone_node(gained)
 	ordinal_age = gained
+	note_research_era()
 	var/year = ordinal_age_year(gained)
 	if (year)
 		age = year
@@ -742,14 +744,19 @@
 /// Prints the book-mode description of the bench to user when it is examined.
 /obj/structure/research_bench/proc/book_examine(mob/user)
 	to_chat(user, "Anyone can use this bench. Place a book on it and choose a subject; research done here is written into that book. Researchers need a pencil, pen or writing slate in hand, and better tools work faster. Bookcases within 3 tiles holding related chapters speed research up. Research needs light, and supplies for its discipline used on the bench keep it at full speed. From the Imperial Age, a subject needs its discipline's instrument on or next to the bench. Use Harm intent with a wrench to fasten or unfasten it, or with a hammer to dismantle it.")
-	to_chat(user, "It is tier [bench_tier()].")
+	var/tier_now = bench_tier()
+	var/local_cap = min(MAX_BENCH_TIER, map ? map.ordinal_age : 0)
+	to_chat(user, "It is tier [tier_now].")
 	var/list/supplies = supply_map()
 	var/list/stock = list()
 	for (var/discipline in supplies)
 		stock += "[scholar_disciplines[discipline]] [supplies[discipline]]/[SCHOLAR_SUPPLY_CAP]"
 	to_chat(user, stock.len ? "Bench supplies: [jointext(stock, ", ")]. Unused supplies stay here when you change subjects or books." : "The bench has no supplies. You can stock it before placing a book or choosing a subject.")
-	if (bench_tier() < MAX_BENCH_TIER)
-		to_chat(user, "That is the highest tier the current era allows. Finishing the next era's discovery (such as Bronze Working) raises every bench to the next tier on its own.")
+	if (tier_now < MAX_BENCH_TIER)
+		if (tier_now > local_cap)
+			to_chat(user, "That tier is kept from a more advanced age; it stays at this tier until your civilization reaches a later age.")
+		else
+			to_chat(user, "That is the highest tier the current era allows. Finishing the next era's discovery (such as Bronze Working) raises every bench to the next tier on its own.")
 	var/obj/item/weapon/book/B = placed_book()
 	if (!B)
 		to_chat(user, "There is no book on it.")

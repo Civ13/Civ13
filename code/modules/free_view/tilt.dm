@@ -472,8 +472,6 @@
 		if (carrier == T)
 			leaning_tiles -= T
 		else
-			if (lean)
-				straight_hold()
 			leaning_tiles[T] = lean
 		var/list/pieces = raised_pieces(T, cut)
 		var/list/same_ones = had && carrier == T && !turned ? raised_keep(had[TILT_REC_PIECES], pieces) : null

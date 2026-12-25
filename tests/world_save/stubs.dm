@@ -461,6 +461,8 @@ var/datum/agent_control/agent_control = new
 	return FALSE
 /obj/map_metadata/proc/autoresearch_proc()
 	return
+/obj/map_metadata/proc/note_research_era()
+	return
 /datum/persistence_world_operation/var/datum/persistence_zone_restore/zone_restore
 /datum/persistence_zone_restore
 	var/clearing_old_world = FALSE
