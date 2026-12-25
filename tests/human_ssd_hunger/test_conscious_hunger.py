@@ -214,7 +214,7 @@ class PoolMigrationTests(unittest.TestCase):
         body = body.replace('\t. = ..()\n', '')
         wrapped = body.replace('/mob/living/human/after_load()', '/check()') + '\treturn (nutrition, max_nutrition, water, max_water)\n'
         initial = {'max_nutrition': 600, 'max_water': 500}
-        env = {'initial': lambda name: initial[name]}
+        env = {'initial': lambda name: initial[name], 'species': None, 'body_build': None, 'regenerate_icons': lambda refresh_hud=True: None}
         # initial(max_nutrition) reads the field name, not its current value.
         wrapped = wrapped.replace('initial(max_nutrition)', 'initial("max_nutrition")').replace('initial(max_water)', 'initial("max_water")')
         return ADAPTER.project(wrapped, '/check', 'nutrition, max_nutrition, water, max_water', env)(
