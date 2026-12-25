@@ -111,6 +111,17 @@ class WiremodSource(unittest.TestCase):
                 self.assertNotRegex(line, r'(\|\||&&)\s*!?[\w.\[\]?]+\s+in\s', '%s:%d' % (path, number))
                 self.assertNotRegex(line, r'[^(\s!]\s*[\w.\[\]?]+\s+in\s+(list\([^()]*\)|[\w.]+)\s*(\|\||&&)', '%s:%d' % (path, number))
 
+    def test_for_loops_do_not_mix_commas_and_semicolons(self):
+        # Mixing ',' and ';' in a DM for(...) header breaks the standard
+        # comma-separated 3-clause loop syntax (assoc_literal.dm, join.dm).
+        for path, source in self.sources.items():
+            for number, line in enumerate(code(source).splitlines(), 1):
+                match = re.match(r'\s*for\s*\((.*)\)\s*$', line)
+                if not match:
+                    continue
+                header = match.group(1)
+                self.assertFalse(',' in header and ';' in header, '%s:%d: %s' % (path, number, header))
+
     def test_ports_hold_plain_values_only(self):
         base = proc_body(self.types, '/datum/circuit_datatype/proc/convert(value)')
         self.assertIn('wiremod_safe_value(value)', base)

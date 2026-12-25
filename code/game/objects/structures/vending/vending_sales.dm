@@ -397,11 +397,9 @@
 				var/inp = 1
 				if (R.amount > 1)
 					inp = player_input(user, "How many do you want to buy? (1 to [R.amount])", 1, null, "num", null, FALSE)
-					inp = round(inp)
-					if (inp>R.amount)
-						inp = R.amount
-					else if (inp<=1)
-						inp = 1
+					if (isnull(inp) || !isnum(inp) || inp < 1)
+						return
+					inp = min(round(inp), R.amount)
 
 				if (company_sales_buyer_disqualified(user))
 					to_chat(user, SPAN_WARNING("You can't buy from a company you operate or hold shares in."))

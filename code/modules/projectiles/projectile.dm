@@ -388,13 +388,13 @@
 					var/obj/item/clothing/head/helmet/helmet = H.head
 					if (helmet.block_check(src))
 						visible_message(SPAN_WARNING("[H]'s helmet deflects the shrapnel!"))
-						return
+						return TRUE
 			else if (hit_zone == "chest")
 				if (H.wear_suit && istype(H.wear_suit, /obj/item/clothing/suit/armor))
 					var/obj/item/clothing/suit/armor/armor = H.wear_suit
 					if (armor.block_check(src))
-						visible_message(SPAN_WARNING("[H]'s armor deflects the shrapnel!<"))
-						return
+						visible_message(SPAN_WARNING("[H]'s armor deflects the shrapnel!"))
+						return TRUE
 
 		do_bullet_act(target_mob, hit_zone)
 		if (blockedhit == FALSE)
@@ -433,12 +433,37 @@
 		hit_zone = def_zone
 	else
 		for(var/part in redirection_parts)
-			hitchance = clamp(target_mob.body_part_size[def_zone], 0, 100)
+			hitchance = clamp(target_mob.body_part_size[part], 0, 100)
 			if (prob(hitchance) && !hit_zone)
 				hit_zone = part
 
 	if (hit_zone)
+		// Variable damage that stays within the boundaries of the bullet's damage tier for this hit only.
+		var/variation = 0
+		switch (damage)
+			if (DAMAGE_LOW-5 to DAMAGE_LOW+5)
+				variation = damage - DAMAGE_LOW
+			if (DAMAGE_MEDIUM-5 to DAMAGE_MEDIUM+5)
+				variation = damage - DAMAGE_MEDIUM
+			if (DAMAGE_MEDIUM_HIGH-5 to DAMAGE_MEDIUM_HIGH+5)
+				variation = damage - DAMAGE_MEDIUM_HIGH
+			if (DAMAGE_HIGH-5 to DAMAGE_HIGH+5)
+				variation = damage - DAMAGE_HIGH
+			if (DAMAGE_VERY_HIGH-5 to DAMAGE_VERY_HIGH+5)
+				variation = damage - DAMAGE_VERY_HIGH
+			if (DAMAGE_OH_GOD-5 to DAMAGE_OH_GOD+5)
+				variation = damage - DAMAGE_OH_GOD
+		var/base_hit_damage = damage
+		var/damage_delta = 0
+		if (variation > 0)
+			damage_delta = rand(-variation, variation)
+			damage += damage_delta
 		do_bullet_act(target_mob, hit_zone)
+		if (damage_delta && !QDELETED(src))
+			if (damage == base_hit_damage + damage_delta)
+				damage = base_hit_damage
+			else if (base_hit_damage + damage_delta)
+				damage *= base_hit_damage / (base_hit_damage + damage_delta)
 
 	if (!target_mob)
 		return
@@ -448,24 +473,6 @@
 		if(S.initiated)
 			S.initiate(get_turf(target_mob))
 			return
-
-	// 50% chance of variable damage that stays within the boundaries of the bullet's damage tier
-	var/variation = 0
-	switch (damage)
-		if (DAMAGE_LOW-5 to DAMAGE_LOW+5)
-			variation = damage - DAMAGE_LOW
-		if (DAMAGE_MEDIUM-5 to DAMAGE_MEDIUM+5)
-			variation = damage - DAMAGE_MEDIUM
-		if (DAMAGE_MEDIUM_HIGH-5 to DAMAGE_MEDIUM_HIGH+5)
-			variation = damage - DAMAGE_MEDIUM_HIGH
-		if (DAMAGE_HIGH-5 to DAMAGE_HIGH+5)
-			variation = damage - DAMAGE_HIGH
-		if (DAMAGE_VERY_HIGH-5 to DAMAGE_VERY_HIGH+5)
-			variation = damage - DAMAGE_VERY_HIGH
-		if (DAMAGE_OH_GOD-5 to DAMAGE_OH_GOD+5)
-			variation = damage - DAMAGE_OH_GOD
-	if (variation > 0)
-		damage += rand(-variation, variation)
 
 	//hit messages
 	if (blockedhit == FALSE)
@@ -573,11 +580,11 @@
 	else
 		passed_trenches = 0
 
-	if (!is_trench && launch_from_trench && firer.prone && !overcoming_trench)
+	if (!is_trench && launch_from_trench && firer && firer.prone && !overcoming_trench)
 		T.visible_message(SPAN_WARNING("\The [name] hits the wall of the trench!"))
 		on_impact(previous_step)
 		qdel(src)
-		return
+		return FALSE
 
 	if (!is_trench && launch_from_trench && !overcoming_trench)
 		overcoming_trench = TRUE
@@ -824,7 +831,6 @@
 			S.initiate(T)
 
 	//penetrating projectiles can pass through things that otherwise would not let them
-	++penetrating
 	if (((T.density || istype(T, /obj/structure/window/barrier)) && penetrating > 0))
 		if (check_penetrate(T))
 			passthrough = TRUE
@@ -940,7 +946,8 @@
 					if (get_dist(firer, B) == 1)
 						_untouchable += B
 
-		handleTurf(loc, untouchable = _untouchable)
+		if (!handleTurf(loc, untouchable = _untouchable) || QDELETED(src))
+			return
 		before_move()
 		forceMove(location.return_turf())
 		update_icon()

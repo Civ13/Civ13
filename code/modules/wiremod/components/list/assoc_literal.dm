@@ -19,7 +19,7 @@
 
 /obj/item/circuit_component/assoc_literal/proc/build_list(datum/port/input/input)
 	var/list/built = list()
-	for(var/index = 1, index <= length(key_inputs) && length(built) < CIRCUIT_MAX_ASSOC_ENTRIES; index++)
+	for(var/index = 1, index <= length(key_inputs) && length(built) < CIRCUIT_MAX_ASSOC_ENTRIES, index++)
 		var/key = wiremod_safe_text(key_inputs[index].value)
 		var/value = wiremod_safe_value(value_inputs[index].value)
 		if(!length(key) || isnull(value))
