@@ -163,9 +163,11 @@ def call_arguments(text, start):
     return count, False
 
 
-def wwinput_matches(text):
+def wwinput_matches(text, lines=None):
     """WWinput calls whose result is used although fewer than five arguments are given."""
-    lines = list(code_lines(text))
+    if 'WWinput' not in text:
+        return []
+    lines = list(lines if lines is not None else code_lines(text))
     hits = []
     for position, (number, line) in enumerate(lines):
         if not WWINPUT_USE.search(line):
@@ -359,7 +361,7 @@ def scan(root=ROOT):
                 cache[path] = path.read_text(encoding='utf-8', errors='replace')
             text = cache[path]
             if name == 'wwinput_untyped_result':
-                found = wwinput_matches(text)
+                found = wwinput_matches(text, dm_lines.get(path))
             elif name == 'unpruned_global_list':
                 found = unpruned_matches(text, unpruned, dm_lines.get(path))
             elif name == 'ambiguous_in':
