@@ -96,6 +96,20 @@ python3 tests/ecology_spawning/run_linux.py . tests/<area>/probe.dm 300
   `hidden` desktop draws Civ13's map wrong) and closes it after each step. byond-devtools renders only where parity with Dream Seeker is checked;
   flag gaps as byond-devtools issues. Windows Sandbox: one instance only.
   Order and rules: the verification guide's "Dream Seeker client windows".
+- Standalone or WIP map filming probes (such as `maps/WIP/rave_venue.dmm`)
+  have no `/obj/map_metadata` datum; follow `tests/free_view/hall_rate.dm`
+  (`if (!map) new /obj/map_metadata/event_city` before starting `ticker`,
+  `update_lighting()` wait on `created_lighting_corners_and_overlays`, and
+  copying `maps/heights` into the run folder) or every `lighting_overlay`
+  stays at pregame `invisibility = 100` (pitch black under
+  `LIGHTING_MASK_PLANE`). Attach the filming client to an invisible `GODMODE`
+  `/mob/living/human` (not `/mob/new_player` or ghost) so `tilt.dm`
+  `hall_look()`/`hall_hide()` run, call `free_view.turn_to(0, 360)` before
+  and after `tilt_view(FALSE)` so flat shots return north-up, wait for the
+  offscreen Dream Seeker map-pane bounds to stabilize after resize before the
+  first take (avoiding chat-sidebar capture), and run sprite generator checks
+  such as `create_concert.py --check` / `create_concert_solids.py --check`
+  during scouting.
 - Isolated native fixtures, ports and graphical acceptance:
   [Verification guide](../../../docs/agent-guides/verification/README.md) and
   `docs/game-verification.md`. Compile errors inside fixtures: `civ13-fixture-compile`.
