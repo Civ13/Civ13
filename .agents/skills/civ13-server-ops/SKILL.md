@@ -29,6 +29,28 @@ save/import or cleanup.
 - One busy region never blocks work on the others.
 - DreamDaemon always runs `-trusted`, never `-safe`.
 
+## Diagnosing launcher and transfer-agent issues
+
+- An installed Windows launcher folder holds binaries only, not a Git
+  checkout. Read `%LOCALAPPDATA%\Civ13\host.json` to find the configured
+  `control.script`, `control.group`, and host checkout. Launcher UI source
+  lives in `valzargaming/byond-server-manager` (`tools/launcher/native/`);
+  host and transfer-agent scripts (`scripts/gaia-host/`,
+  `scripts/shard-group/shard_group.py`, `tools/transfer_storage/`) live in
+  `Civ13/Civ13`.
+- Query transfer-agent state with
+  `shard_group.py --config <group.json> transfer-agents-status` (not
+  `gaia_host.py`, which does not accept transfer-agent actions).
+- Summarize exception counts in per-region
+  `<group-root>/<region>/data/shard-host/agent.log` rather than dumping
+  multi-MB logs into context.
+- Correlate `agent.py` process state (`WorkingSet64`, `Threads.Count`,
+  `LISTENING` socket) with a read-only loopback `POST /status` probe: a
+  process still `LISTENING` with 1 thread and minimal working set while
+  refusing or timing out `/status` indicates a deadlocked server loop (for
+  example, a CPython `Thread._bootstrap` `MemoryError` deadlock under
+  per-request threading).
+
 ## Rigmesh integrations (opt-in)
 
 All Rigmesh integrations in `Civ13/Civ13` are opt-in and talk only to local

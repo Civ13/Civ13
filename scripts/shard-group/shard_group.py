@@ -1552,13 +1552,29 @@ class RegionPlatform(Platform):
         pid = self.server_pid(port)
         return [pid] if pid else []
 
+    def agent_unresponsive(self, port):
+        """True when a recorded agent past the startup grace window stops answering /status.
+
+        Only transport/timeout/refusal failures count; token or HTTP error responses mean
+        the server loop is still alive and should not be restarted by supervise."""
+        record_path = self.agent_record()
+        try:
+            age = time.time() - record_path.stat().st_mtime
+        except OSError:
+            return False
+        if age <= TRANSFER_AGENT_STUCK_SECONDS:
+            return False
+        snapshot = transfer_agent_query(self.config, port)
+        return isinstance(snapshot, dict) and snapshot.get('error') == 'the agent did not answer its status request'
+
     def start_agent(self, refresh=False, start=None):
         """Start this region's transfer agent unless it already listens or was stopped
         on request (transfer-agent-stop writes agent.stopped until transfer-agent-start).
 
         With refresh, an agent that runs other code than the source on disk (or one this
-        host did not start and record) is ended, with any duplicate on its port, and
-        started again. Callers pass refresh only while no action or handover runs."""
+        host did not start and record, or one stuck past the startup grace window) is
+        ended, with any duplicate on its port, and started again. Callers pass refresh
+        only while no action or handover runs."""
         port = self.config.get('transfer_port')
         if not port:
             return False
@@ -1568,9 +1584,10 @@ class RegionPlatform(Platform):
                 return False
             if self.listening(port):
                 record = self.agent_record_now()
-                if not refresh or (record.get('code') == code and self.listener_pids(port) in ([], [record.get('pid')])
-                                   and record.get('lobby_gateway', False) == bool(self.config.get('lobby_gateway'))
-                                   and record.get('vehicle_lock_handoffs', False) == bool(self.config.get('vehicle_lock_handoffs'))):
+                healthy = (record.get('code') == code and self.listener_pids(port) in ([], [record.get('pid')])
+                           and record.get('lobby_gateway', False) == bool(self.config.get('lobby_gateway'))
+                           and record.get('vehicle_lock_handoffs', False) == bool(self.config.get('vehicle_lock_handoffs')))
+                if not refresh or (healthy and not self.agent_unresponsive(port)):
                     return False
                 for pid in self.listener_pids(port):
                     try:
@@ -1594,7 +1611,9 @@ class RegionPlatform(Platform):
             for peer in self.config['peers']:
                 argv += ['--enroll', peer + ':out', '--enroll', peer + ':in']
             Path(self.config['state_dir']).mkdir(parents=True, exist_ok=True)
-            pid = (start or detach)(argv, path, Path(self.config['state_dir']) / 'agent.log')
+            log_path = Path(self.config['state_dir']) / 'agent.log'
+            _rotate_agent_log(log_path)
+            pid = (start or detach)(argv, path, log_path)
             write_record(self.agent_record(), pid=pid, code=code, lobby_gateway=bool(self.config.get('lobby_gateway')),
                          vehicle_lock_handoffs=key_handoffs)
             return True
@@ -6337,6 +6356,19 @@ def version_findings(group, platform=None):
 TRANSFER_STUCK_SECONDS = 300
 TRANSFER_AGENT_QUERY_SECONDS = 2
 TRANSFER_AGENT_STOP_SECONDS = 5
+TRANSFER_AGENT_STUCK_SECONDS = 120
+TRANSFER_AGENT_LOG_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _rotate_agent_log(log_path, max_bytes=TRANSFER_AGENT_LOG_MAX_BYTES):
+    """Rotate agent.log to agent.log.1 once it reaches max_bytes.
+
+    An open handle on Windows must never keep the replacement agent from starting."""
+    try:
+        if log_path.exists() and log_path.stat().st_size >= max_bytes:
+            os.replace(log_path, log_path.with_name(log_path.name + '.1'))
+    except OSError:
+        pass
 # Agents listen on loopback: never route their status request through a proxy.
 _TRANSFER_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 _AGENT_STOP_LOCK = threading.Lock()

@@ -471,8 +471,9 @@ class RegionStore(TrainLeaseQueue, VehicleLockQueue):
         self._homes_received_at = None
         # One agent thread owns the store; the HTTP agent serves requests one
         # at a time, so the connection is never used concurrently.
-        self.db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+        self.db = sqlite3.connect(path, timeout=15, isolation_level=None, check_same_thread=False)
         try:
+            self.db.execute('PRAGMA busy_timeout=15000')
             self.db.execute('PRAGMA journal_mode=WAL')
             self.db.execute('PRAGMA synchronous=FULL')
             self.db.execute('PRAGMA foreign_keys=ON')

@@ -167,6 +167,19 @@ locally too. Prefer it to bare `pytest tests`, which hits module-name
 collisions. If a suite fails, rerun it on master before blaming your change.
 Any unmapped path makes CI run every suite, so run them all for broad edits.
 
+- Fresh `git worktree add` checkouts do not initialize the `core/` submodule
+  automatically, so `scripts/build_proc_index.py` (inside `agent_preflight.py
+  generated`) and suites that read `core/` (such as `region_admin_send`) fail
+  with `FileNotFoundError` until submodules are initialized. For Python-only
+  host or transfer changes in an uninitialized worktree, run targeted
+  `unittest` modules plus individual preflight subcommands (`pins`,
+  `generated`, `patterns`, `text`, `wiki-guides`) instead of waiting on a
+  long fallback `all` run, and report `core`-dependent skips explicitly.
+- When running `tests/gaia_host/test_shard_group.py` directly via `unittest`,
+  set `PYTHONPATH=tests/gaia_host` (or run
+  `unittest discover -s tests/gaia_host`) so sibling helper modules such as
+  `test_wait_group` import cleanly.
+
 ### Verify hosted selection as well as local execution
 
 For the exact base/head diff, inspect `docs/ci-selection.md`,

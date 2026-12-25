@@ -2222,6 +2222,76 @@ class ShardGroupTests(unittest.TestCase):
         # A real fingerprint covers the helpers' source.
         self.assertEqual(16, len(shard_group.transfer_code()))
 
+    def test_start_agent_refresh_restarts_unresponsive_agent_after_grace_window(self):
+        self.group['regions'][0]['transfer_port'] = 47201
+        self.group['regions'][1]['transfer_port'] = 47202
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        config = shard_group.region_config(group, group['regions'][0])
+        platform = shard_group.RegionPlatform(config)
+        code = shard_group.transfer_code()
+        record_path = platform.agent_record()
+        record_path.parent.mkdir(parents=True, exist_ok=True)
+        record_path.write_text(json.dumps({'pid': 5001, 'code': code, 'lobby_gateway': False,
+                                           'vehicle_lock_handoffs': False}))
+        listening = {47201}
+        listeners = {47201: [5001]}
+        ended, started = [], []
+
+        def start(argv, cwd, log):
+            started.append(argv)
+            return 5002
+
+        def terminate(self_platform, pid, expect=None):
+            ended.append(pid)
+            listeners[47201].remove(pid)
+            if not listeners[47201]:
+                listening.discard(47201)
+
+        with mock.patch.object(shard_group.RegionPlatform, 'listening', lambda self, port: port in listening), \
+                mock.patch.object(shard_group.RegionPlatform, 'listener_pids', lambda self, port: list(listeners[port])), \
+                mock.patch.object(shard_group.RegionPlatform, 'terminate', terminate), \
+                mock.patch.object(shard_group, 'transfer_agent_query',
+                                  return_value={'error': 'the agent did not answer its status request'}):
+            # Inside the startup grace window, leave it alone.
+            self.assertFalse(platform.start_agent(refresh=True, start=start))
+            self.assertEqual(([], []), (ended, started))
+
+            old = time.time() - (shard_group.TRANSFER_AGENT_STUCK_SECONDS + 30)
+            os.utime(record_path, (old, old))
+
+            # Answering agent past grace stays running.
+            with mock.patch.object(shard_group, 'transfer_agent_query', return_value={'ledger_seq': 1}):
+                self.assertFalse(platform.start_agent(refresh=True, start=start))
+            # Token or HTTP refusal does not trigger a restart loop.
+            with mock.patch.object(shard_group, 'transfer_agent_query',
+                                   return_value={'error': 'the transfer token file is unreadable'}):
+                self.assertFalse(platform.start_agent(refresh=True, start=start))
+            self.assertEqual(([], []), (ended, started))
+
+            # Unanswered status request past grace restarts the hung agent.
+            self.assertTrue(platform.start_agent(refresh=True, start=start))
+            self.assertEqual([5001], ended)
+            self.assertEqual(1, len(started))
+
+    def test_start_agent_rotates_oversized_agent_log(self):
+        self.group['regions'][0]['transfer_port'] = 47201
+        self.group['regions'][1]['transfer_port'] = 47202
+        group = self.write_group()
+        shard_group.setup(group, self.machine)
+        config = shard_group.region_config(group, group['regions'][0])
+        platform = shard_group.RegionPlatform(config)
+        log_path = Path(config['state_dir']) / 'agent.log'
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = b'old-log-line\n' * ((shard_group.TRANSFER_AGENT_LOG_MAX_BYTES // 13) + 10)
+        log_path.write_bytes(payload)
+        with mock.patch.object(shard_group.RegionPlatform, 'listening', return_value=False):
+            self.assertTrue(platform.start_agent(start=lambda argv, cwd, log: 6001))
+        rotated = log_path.with_name('agent.log.1')
+        self.assertTrue(rotated.exists())
+        self.assertEqual(payload, rotated.read_bytes())
+        self.assertFalse(log_path.exists())
+
     def test_the_host_service_serves_every_region_of_a_group(self):
         group = self.write_group()
         shard_group.setup(group, self.machine)
