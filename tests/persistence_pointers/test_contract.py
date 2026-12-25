@@ -203,7 +203,7 @@ class PointerContracts(unittest.TestCase):
         self.assertRegex(saving, r'if\(A.persistence_runtime_var\(v\)\)\s+continue')
         self.assertLess(saving.index('if(A.persistence_runtime_var(v))'), saving.index('A.vars[v]'))
         loading = read('code/modules/persistence/loading.dm')
-        fields = loading.split('for(var/v in savefile.dir)', 1)[1]
+        fields = loading.split('for(var/v in saved_fields)', 1)[1]
         gated = fields.split('if(object.persistence_runtime_var(v))', 1)[1].split('if(v == "type")', 1)[0]
         self.assertRegex(gated, r'\bcontinue\b')
         self.assertLess(fields.index('if(object.persistence_runtime_var(v))'), fields.index('decode_saved_value('))

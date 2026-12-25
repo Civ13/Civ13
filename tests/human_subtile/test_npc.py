@@ -214,7 +214,7 @@ class NpcContracts(unittest.TestCase):
 
     def test_save_import_owns_offsets_before_raw_decode_and_restores_malformed_aligned(self):
         loader = read('code/modules/persistence/loading.dm')
-        self.assertLess(loader.index('restored_npc.npc_subtile_prepare_import(savefile)'), loader.index('for(var/v in savefile.dir)'))
+        self.assertLess(loader.index('restored_npc.npc_subtile_prepare_import(savefile)'), loader.index('for(var/v in saved_fields)'))
         source = read(MODULE)
         self.assertIn('npc_subtile_import_owned = ("npc_subtile_position" in F.dir)', source)
         self.assertIn('!human_subtile_same(S, S)', source)

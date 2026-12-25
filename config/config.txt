@@ -289,6 +289,9 @@ PERSISTENCE_MEMORY_LIMIT_MB 3072
 #if uncommented, a save's candidate check re-reads every stream level from disk
 #(several minutes on a large world) instead of checking the objects it just wrote.
 #PERSISTENCE_CANDIDATE_READBACK
+#optional absolute directory for Windows stream scratch savefiles (for example a RAM disk).
+#Relative paths, '..' segments, or unwritable paths fall back to data/scratch-saves/.
+#PERSISTENCE_SCRATCH_DIR R:/civ13-scratch
 
 ## In-game bug reports (Help > Report bug). Admins approve them in Admin > Bug Reports.
 ## With a token, an approved report becomes a GitHub issue in this repository. Without one,

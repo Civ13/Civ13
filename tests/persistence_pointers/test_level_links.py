@@ -85,7 +85,7 @@ class LevelLinkContracts(unittest.TestCase):
         load = extract(loading, '/map_storage/proc/load_world_contents')
         self.assertLess(load.index('begin_level_link_import()'), load.index('for(var/B = 1, B <= world.maxz, B++)'))
         self.assertLess(load.index('restore_level_links()'), load.index('verify_restored_roof_areas()'))
-        self.assertIn('object.vars[v] = decode_saved_value(savefile, savefile[v])', loading)
+        self.assertIn('object.vars[v] = decode_saved_value(savefile, raw_value)', loading)
         for enabled in (False, True):
             from source_adapter import DEFAULT_DEFINES
             defines = {**DEFAULT_DEFINES, 'CIV13_HUMAN_SPATIAL_EXPERIMENTAL': enabled}

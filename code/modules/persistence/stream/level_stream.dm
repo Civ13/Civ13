@@ -233,12 +233,15 @@
 	owner.saving_stream_native_paths = null
 
 /datum/level_segment_reader/stream
+	format_version = 5
 	var/datum/save_stream/stream
 	var/list/scratch_names = list()
 	var/list/list_filled = list()
 	var/shards_per_file = 1
 	var/tmp/part_needs_import = FALSE // Set by part_file(): the part is not in its file yet.
 	var/list/file_parts = list() // Cache key -> shards/blocks already imported into that file.
+	var/tmp/last_entry_shard = -1
+	var/tmp/savefile/last_entry_file
 
 /datum/level_segment_reader/stream/New(savefile/F, cache_limit)
 	index = F
@@ -280,6 +283,8 @@
 	stream = null
 	scratch_names = list()
 	file_parts = list()
+	last_entry_shard = -1
+	last_entry_file = null
 	..()
 
 /datum/level_segment_reader/stream/owns_file(savefile/F)
@@ -288,8 +293,9 @@
 /datum/level_segment_reader/stream/proc/scratch(key)
 	var/savefile/S = open_files[key]
 	if(S)
-		open_order -= key
-		open_order += key
+		if(!open_order.len || open_order[open_order.len] != key)
+			open_order -= key
+			open_order += key
 		return S
 	S = new_scratch_savefile()
 	S["/format_version"] << 3
@@ -301,6 +307,9 @@
 	while(open_order.len > limit)
 		var/oldest = open_order[1]
 		open_order.Cut(1, 2)
+		if(last_entry_file && open_files[oldest] == last_entry_file)
+			last_entry_shard = -1
+			last_entry_file = null
 		// Keep the evicted file's name: an entry frame may still hold it and
 		// must keep routing its list lookups through this reader.
 		open_files -= oldest
@@ -329,10 +338,17 @@
 	if(!isnum(ref)) ref = text2num("[ref]")
 	if(!isnum(ref) || ref < 1 || ref != round(ref)) throw EXCEPTION("Invalid saved entry [ref]")
 	var/shard = round((ref - 1) / 512)
+	if(shard == last_entry_shard && last_entry_file)
+		return last_entry_file
 	var/savefile/S = part_file("e", shard)
-	if(!part_needs_import) return S
+	if(!part_needs_import)
+		last_entry_shard = shard
+		last_entry_file = S
+		return S
 	if(isnull(stream.import_text(S, "/entries/[shard]")))
 		fill(S, "/entries/[shard]", 256)
+	last_entry_shard = shard
+	last_entry_file = S
 	return S
 
 /datum/level_segment_reader/stream/list_file(id)
