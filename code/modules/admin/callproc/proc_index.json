@@ -1103,6 +1103,7 @@
 "/datum/agent_character/discord:session_speaker": ["", "Returns the account key and display name used for OOC, LOOC and adminhelp messages."],
 "/datum/agent_character/discord:show_picture": ["name, icon, state", "Names the picture a window uses under a file name. Returns FALSE when the icon isn't one of the game's files."],
 "/datum/agent_character/discord:sounds_since": ["told", "Returns the sounds the page has not been told of, without those that are over by now."],
+"/datum/agent_character/discord:status_snapshot": ["", "Returns a compact, client-free status snapshot for the Discord side drawer."],
 "/datum/agent_character/discord:still_playing": ["", "Returns TRUE while the player still drives this character, and ends the play when they can't."],
 "/datum/agent_character/discord:switched_on": ["", "Returns the keys of the page that are on: the intent, stance and speed of the character, and whether they aim or keep facing one way."],
 "/datum/agent_character/discord:target": ["datum/agent_discord_watch/W, number, x, y", "The thing or tile an input names, if the page was shown it."],

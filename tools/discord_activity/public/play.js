@@ -4,10 +4,12 @@ import { VIEW } from './scene.js';
 import { choices, chooseByKey, number, tabs } from './choices.js';
 import { fitting, spoken, topics } from './commands.js';
 import { ACTIONS, ALSO, covering, meaning, PAGE, PHONE, PHONE_NAMES, saying, shown } from './keys.js';
+import { createDrawerState, filterMenuGroups, formatStatusSnapshot, handleMenuNavKey, hoverLabelForHit, openTileInspector, recordRecentCommand, selectDrawerTab, shouldShowMenuFilter, toggleDrawer } from './inspector.js';
 import { Sounds } from './sound.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const precise = matchMedia('(pointer: fine)'); // a mouse, not a finger
+const narrowView = matchMedia('(max-width: 900px), (pointer: coarse)');
 const HOLD_MS = 450, WALK_MS = 500, LINES = 400, SLOP = 10;
 const el = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
 
@@ -16,6 +18,20 @@ let loops = {}, land = ''; // what goes on and on where the character is
 let link = null; // {scene, post(body), note(text)}, from app.js
 let playing = false, asleep = false, sending = false;
 let line = []; // what the player did that isn't sent yet
+let recentCommands = []; // in-memory last 6 executed commands for the self context menu
+let lastStatus = null; // latest play.status snapshot from frames
+let drawer = createDrawerState({ narrow: narrowView.matches });
+let verbsCache = null, verbsTab = 0, verbsQuery = '', verbsLoading = false;
+let tileResult = null, tileLoading = false, tileLabel = '';
+
+const remember = entry => { recentCommands = recordRecentCommand(recentCommands, entry); };
+const setHover = text => {
+  const bar = $('hover-bar');
+  canvas.title = text;
+  if (!bar) return;
+  bar.textContent = text;
+  bar.hidden = !text;
+};
 
 /** Sends what the player did. While one request travels, the rest wait and go together. */
 async function flush() {
@@ -71,6 +87,7 @@ function talk(how) {
 }
 addEventListener('keydown', event => {
   if (!playing || $('live').hidden) return;
+  if (!$('menu').hidden && $('menu').contains(event.target)) return;
   if (chooseByKey(event)) { event.preventDefault(); return; }
   if (document.querySelector('dialog[open]')) return;
   const what = meaning(event);
@@ -144,8 +161,12 @@ canvas.onpointerdown = event => {
 };
 canvas.onpointermove = event => {
   if (down && Math.hypot(event.clientX - down.at[0], event.clientY - down.at[1]) > SLOP) clearTimeout(holding);
-  if (event.pointerType === 'mouse' && playing) { const { hit } = aim(event); canvas.title = hit?.hud ? hinted(hit.name) : ''; }
+  if (event.pointerType === 'mouse' && playing) {
+    const { hit } = aim(event);
+    setHover(hoverLabelForHit(hit, hinted));
+  }
 };
+canvas.onpointerleave = () => setHover('');
 canvas.onpointercancel = () => { clearTimeout(holding); down = null; };
 canvas.onpointerup = event => {
   clearTimeout(holding);
@@ -159,6 +180,9 @@ canvas.onpointerup = event => {
     const over = named(to.hit);
     return send({ do: 'drag', id: from.hit.id, ...(over.id ? { to: over.id } : { tx: over.x, ty: over.y }) });
   }
+  if (!dragged && event.altKey && event.button === 0 && from.hit && !from.hit.hud) {
+    return inspectTile(from);
+  }
   if (!dragged || from.hit?.id === to.hit?.id) click('click', from, event, 'left');
 };
 canvas.ondblclick = event => { if (playing) click('double', aim(event), event, 'left'); };
@@ -167,14 +191,94 @@ canvas.oncontextmenu = event => { event.preventDefault(); if (playing && down ==
 // --- The right-click menu --------------------------------------------------------------
 
 let menus = 0;
-function closeMenu() { menus++; $('menu').hidden = true; }
+function closeMenu(returnFocus = false) {
+  menus++;
+  $('menu').hidden = true;
+  if (returnFocus) canvas.focus({ preventScroll: true });
+}
 function place(at) {
   const menu = $('menu');
   menu.hidden = false;
   menu.style.left = `${Math.max(4, Math.min(at[0], innerWidth - menu.offsetWidth - 4))}px`;
   menu.style.top = `${Math.max(4, Math.min(at[1], innerHeight - menu.offsetHeight - 4))}px`;
 }
-/** Opens the menu of what was pointed at: its commands, and a tab for each other thing on the tile. */
+function menuFocusables() {
+  const menu = $('menu');
+  return [...menu.querySelectorAll('summary, .item')].filter(node => {
+    if (node.hidden || node.closest('[hidden]')) return false;
+    if (node.tagName === 'SUMMARY') return true;
+    const details = node.closest('details');
+    return !details || details.open;
+  });
+}
+function runMenuItem(entry, target = { own: 1 }) {
+  closeMenu(true);
+  if (entry.custom) return entry.custom();
+  if (entry.itemId) {
+    remember({ id: entry.id, name: entry.text, own: false, itemId: entry.itemId });
+    send({ do: 'verb', verb: entry.id, id: entry.itemId });
+    return;
+  }
+  if (target.own) {
+    ran(entry.id);
+    remember({ id: entry.id, name: entry.text, own: true });
+  }
+  send({ do: 'verb', verb: entry.id, ...target });
+}
+$('menu').addEventListener('keydown', event => {
+  if ($('menu').hidden) return;
+  const search = $('menu').querySelector('.menu-filter');
+  const hasSearchFocus = Boolean(search && document.activeElement === search);
+  const focusables = menuFocusables();
+  const active = document.activeElement;
+  const currentIndex = focusables.indexOf(active);
+  const isSummary = active?.tagName === 'SUMMARY';
+  const parentDetails = active?.closest('details');
+  const action = handleMenuNavKey(event.key, {
+    currentIndex,
+    count: focusables.length,
+    isSummary,
+    isOpen: Boolean(parentDetails?.open),
+    hasSearchFocus,
+  });
+  if (!action) {
+    if (!hasSearchFocus && search && !event.ctrlKey && !event.altKey && !event.metaKey && /^\p{L}$/u.test(event.key)) {
+      search.focus();
+    }
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  if (action.type === 'close') return closeMenu(true);
+  if (action.type === 'move') {
+    const next = focusables[action.index];
+    next?.focus();
+    next?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (action.type === 'expand' && parentDetails) {
+    parentDetails.open = true;
+    return;
+  }
+  if (action.type === 'collapse' && parentDetails) {
+    parentDetails.open = false;
+    parentDetails.querySelector('summary')?.focus();
+    return;
+  }
+  if (action.type === 'activate') {
+    if (hasSearchFocus) {
+      const firstItem = focusables.find(node => node.classList.contains('item'));
+      firstItem?.click();
+      return;
+    }
+    if (isSummary && parentDetails) {
+      parentDetails.open = !parentDetails.open;
+      return;
+    }
+    active?.click();
+  }
+});
+/** Opens the menu of what was pointed at: grouped collapsible sections, optional filter, and recent commands for self. */
 async function openMenu(aimed) {
   const { hit, at } = aimed;
   if (!hit) return;
@@ -185,23 +289,72 @@ async function openMenu(aimed) {
   // The HUD's own buttons have no menu: for them this is a right click.
   if (!answer.things.length) return click('click', aimed, {}, 'right');
   const things = [], alike = new Map();
-  // What was pointed at comes first, and things that are alike share a tab.
+  // What was pointed at comes first, and things that are alike share a group.
   for (const thing of answer.things.sort((a, b) => (b.here ?? 0) - (a.here ?? 0))) {
     const key = JSON.stringify([thing.name, thing.commands]);
     if (alike.has(key)) alike.get(key).count++; else { things.push(thing); alike.set(key, thing); thing.count = 1; }
   }
-  const body = document.createElement('div');
-  const pick = i => {
-    const thing = things[i], target = named(thing), rows = Object.entries(thing.commands).filter(([id]) => !thing.me || OWN.has(id));
-    body.replaceChildren(choices([
-      ...rows.map(([id, name]) => ({ text: name, pick() { closeMenu(); canvas.focus({ preventScroll: true }); send({ do: 'verb', verb: id, ...target }); } })),
-      ...(thing.me ? [{ text: 'All commands', pick() { closeMenu(); openCommands(); } }] : []),
-    ]));
-    place(at);
-    if (precise.matches) body.querySelector('button')?.focus();
+  const clickedSelf = Boolean(things[0]?.me);
+  const groups = [];
+  if (clickedSelf && recentCommands.length) {
+    groups.push({
+      label: 'Recent',
+      recent: true,
+      defaultOpen: true,
+      items: recentCommands.map(cmd => ({
+        id: cmd.id,
+        text: cmd.name,
+        itemId: cmd.itemId,
+        target: cmd.itemId ? { id: cmd.itemId } : { own: 1 },
+      })),
+    });
+  }
+  things.forEach((thing, idx) => {
+    const target = thing.me ? { own: 1 } : named(thing);
+    const rows = Object.entries(thing.commands).filter(([id]) => !thing.me || OWN.has(id));
+    const items = rows.map(([id, name]) => ({ id, text: name, target }));
+    if (thing.me) items.push({ id: '__all__', text: 'All commands', custom: () => openCommands() });
+    if (!items.length) return;
+    groups.push({
+      label: thing.count > 1 ? `${thing.name} (${thing.count})` : thing.name,
+      defaultOpen: idx === 0,
+      items,
+    });
+  });
+  const totalButtons = groups.reduce((sum, group) => sum + group.items.length, 0);
+  const showFilter = shouldShowMenuFilter(totalButtons);
+  const container = el('div', { className: 'menu-groups' });
+  const renderGroups = (query = '') => {
+    const filtering = Boolean(query.trim());
+    const visible = filterMenuGroups(groups, query);
+    if (!visible.length) {
+      container.replaceChildren(el('div', { className: 'menu-empty', textContent: 'No matching actions.' }));
+      return;
+    }
+    container.replaceChildren(...visible.map(group => {
+      const details = el('details', { className: group.recent ? 'menu-group recent' : 'menu-group', open: filtering || group.defaultOpen });
+      const summary = el('summary', { textContent: group.label });
+      const list = el('div', { className: 'choices' }, ...group.items.map(entry =>
+        el('button', { type: 'button', className: 'item', onclick: () => runMenuItem(entry, entry.target) }, el('span', { textContent: entry.text }))
+      ));
+      details.append(summary, list);
+      return details;
+    }));
   };
-  $('menu').replaceChildren(tabs(things.map(({ name, count }) => count > 1 ? `${name} (${count})` : name), 0, pick), body);
-  pick(0);
+  const nodes = [];
+  if (showFilter) {
+    const filter = el('input', { type: 'search', className: 'menu-filter', placeholder: 'Filter actions', ariaLabel: 'Filter menu actions' });
+    filter.oninput = () => renderGroups(filter.value);
+    nodes.push(filter);
+  }
+  nodes.push(container);
+  renderGroups('');
+  $('menu').replaceChildren(...nodes);
+  place(at);
+  if (precise.matches) {
+    const firstItem = menuFocusables().find(node => node.classList.contains('item'));
+    firstItem?.focus();
+  }
 }
 // Of the character's own hundred commands, the few that belong in the menu over them.
 const OWN = new Set(['examinate', 'lay_down', 'body_status', 'open_emote_panel', 'introduce_yourself', 'bathe', 'memory']);
@@ -209,6 +362,224 @@ addEventListener('pointerdown', event => {
   if (!$('menu').hidden && !$('menu').contains(event.target)) closeMenu();
   if (!event.target.closest('header, #open-top, #acts')) openTop(false);
 }, true);
+
+// --- Collapsible inspector drawer (Status / Tile / Verbs) -------------------------------
+
+function renderDrawerChrome() {
+  const sec = $('inspector'), toggle = $('inspector-toggle'), tabsRow = $('inspector-tabs'), panel = $('inspector-panel');
+  if (!sec || !toggle || !tabsRow || !panel) return;
+  sec.classList.toggle('collapsed', !drawer.open);
+  toggle.setAttribute('aria-expanded', String(drawer.open));
+  tabsRow.hidden = !drawer.open;
+  panel.hidden = !drawer.open;
+  for (const btn of tabsRow.querySelectorAll('[data-inspector-tab]')) {
+    const active = btn.dataset.inspectorTab === drawer.tab;
+    btn.setAttribute('aria-selected', String(active));
+  }
+  for (const tab of ['status', 'tile', 'verbs']) {
+    const pane = $(`inspector-${tab}`);
+    if (pane) pane.hidden = !drawer.open || drawer.tab !== tab;
+  }
+}
+
+function renderStatusPanel() {
+  const pane = $('inspector-status');
+  if (!pane) return;
+  const view = formatStatusSnapshot(lastStatus);
+  if (!view) {
+    pane.replaceChildren(el('p', { className: 'hint', textContent: 'Waiting for character status...' }));
+    return;
+  }
+  const badgeClass = view.condition === 'Dead' || view.condition === 'Critical' ? 'stat-badge bad'
+    : view.condition === 'Injured' || view.condition === 'Unconscious' ? 'stat-badge warn' : 'stat-badge';
+  const head = el('div', { className: 'stat-head' },
+    el('b', { textContent: view.name || 'Character' }),
+    el('span', { className: badgeClass, textContent: view.condition }),
+  );
+  const bars = el('div', { className: 'stat-bars' }, ...view.bars.map(bar => {
+    const fill = el('div', { className: `stat-fill${bar.tone === 'good' ? '' : ` ${bar.tone}`}` });
+    fill.style.width = `${bar.pct}%`;
+    return el('div', { className: 'stat-bar' },
+      el('span', { textContent: bar.label }),
+      el('div', { className: 'stat-track' }, fill),
+      el('small', { textContent: bar.value }),
+    );
+  }));
+  const rows = el('dl', { className: 'stat-rows' }, ...view.rows.flatMap(row => [
+    el('dt', { textContent: row.label }),
+    el('dd', { textContent: row.value }),
+  ]));
+  const nodes = [head];
+  if (view.bars.length) nodes.push(bars);
+  nodes.push(rows);
+  if (view.flags.length) {
+    nodes.push(el('div', { className: 'stat-flags' }, ...view.flags.map(flag => el('span', { className: 'stat-flag', textContent: flag }))));
+  }
+  pane.replaceChildren(...nodes);
+}
+
+function renderTilePanel() {
+  const pane = $('inspector-tile');
+  if (!pane) return;
+  if (tileLoading) {
+    pane.replaceChildren(el('p', { className: 'hint', textContent: 'Inspecting tile...' }));
+    return;
+  }
+  if (!tileResult || !tileResult.length) {
+    pane.replaceChildren(
+      el('p', { className: 'hint', textContent: 'Alt-click a tile or press Inspect to list objects there.' }),
+    );
+    return;
+  }
+  const head = el('div', { className: 'tile-head' },
+    el('span', { textContent: tileLabel || 'Tile contents' }),
+    el('span', { textContent: `${tileResult.length} atom${tileResult.length === 1 ? '' : 's'}` }),
+  );
+  const atoms = tileResult.map(thing => {
+    const target = thing.me ? { own: 1 } : named(thing);
+    const cmds = Object.entries(thing.commands ?? {});
+    const priority = ['examinate', 'pointed', 'pulled'];
+    cmds.sort(([a], [b]) => {
+      const ia = priority.indexOf(a), ib = priority.indexOf(b);
+      if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      return a.localeCompare(b);
+    });
+    const actions = cmds.map(([id, label]) => el('button', {
+      type: 'button',
+      className: 'plain',
+      textContent: label,
+      onclick: () => {
+        if (target.own) {
+          ran(id);
+          remember({ id, name: label, own: true });
+        }
+        send({ do: 'verb', verb: id, ...target });
+      },
+    }));
+    return el('div', { className: 'tile-atom' },
+      el('div', { className: 'tile-atom-name', textContent: thing.name || 'Unknown' }),
+      actions.length ? el('div', { className: 'tile-actions' }, ...actions) : el('p', { className: 'hint', textContent: 'No actions' }),
+    );
+  });
+  pane.replaceChildren(head, ...atoms);
+}
+
+async function inspectTile(aimed) {
+  if (!playing) return;
+  const hit = aimed?.hit ?? (link?.scene?.center ? { x: link.scene.center[0], y: link.scene.center[1] } : null);
+  if (!hit || hit.hud) return;
+  drawer = openTileInspector(drawer);
+  tileLoading = true;
+  tileLabel = Number.isFinite(hit.x) && Number.isFinite(hit.y) ? `Tile (${hit.x}, ${hit.y})` : (hit.name || 'Tile contents');
+  renderDrawerChrome();
+  renderTilePanel();
+  const answer = await link.post({ op: 'menu', ...(hit.id ? { id: hit.id } : {}), ...(Number.isFinite(hit.x) && Number.isFinite(hit.y) ? { x: hit.x, y: hit.y } : {}) });
+  tileLoading = false;
+  if (answer.error) {
+    tileResult = null;
+    tell(answer.message);
+  } else {
+    tileResult = (answer.things ?? []).slice().sort((a, b) => (b.here ?? 0) - (a.here ?? 0));
+  }
+  renderTilePanel();
+}
+
+function renderVerbsPanel() {
+  const pane = $('inspector-verbs');
+  if (!pane) return;
+  if (verbsLoading && !verbsCache) {
+    pane.replaceChildren(el('p', { className: 'hint', textContent: 'Loading verbs...' }));
+    return;
+  }
+  if (!verbsCache) {
+    pane.replaceChildren(el('button', { type: 'button', className: 'plain', textContent: 'Load verbs', onclick: () => loadVerbs(true) }));
+    return;
+  }
+  const items = Array.isArray(verbsCache.items) ? verbsCache.items : [];
+  const groups = topics(verbsCache.tabs, items);
+  if (verbsTab >= groups.length) verbsTab = 0;
+  const search = el('input', { type: 'search', value: verbsQuery, placeholder: 'Filter verbs', ariaLabel: 'Filter verbs' });
+  const refresh = el('button', { type: 'button', className: 'plain', textContent: 'Refresh', onclick: () => loadVerbs(true) });
+  const list = el('div', { className: 'verbs-list' });
+  const showRows = rows => {
+    if (!rows.length) {
+      list.replaceChildren(el('p', { className: 'hint', textContent: 'No matching verbs.' }));
+      return;
+    }
+    list.replaceChildren(el('div', { className: 'choices' }, ...rows.map(({ id, name, itemId }) =>
+      el('button', {
+        type: 'button',
+        className: 'item',
+        onclick: () => {
+          if (itemId) {
+            remember({ id, name, own: false, itemId });
+            send({ do: 'verb', verb: id, id: itemId });
+          } else {
+            ran(id);
+            remember({ id, name, own: true });
+            send({ do: 'verb', verb: id, own: 1 });
+          }
+        },
+      }, el('span', { textContent: name }))
+    )));
+  };
+  const tabsBar = groups.length ? tabs(groups.map(([name]) => name), verbsTab, i => {
+    verbsTab = i;
+    verbsQuery = '';
+    search.value = '';
+    tabsBar.classList.remove('off');
+    showRows(groups[i][1]);
+  }) : el('div');
+  const applyFilter = () => {
+    const want = verbsQuery.trim();
+    tabsBar.classList.toggle('off', want !== '');
+    showRows(want ? fitting(verbsCache.tabs, want, items) : (groups[verbsTab]?.[1] ?? []));
+  };
+  search.oninput = () => {
+    verbsQuery = search.value;
+    applyFilter();
+  };
+  applyFilter();
+  pane.replaceChildren(el('div', { className: 'verbs-top' }, search, refresh), tabsBar, list);
+}
+
+async function loadVerbs(force = false) {
+  if (!playing || (verbsLoading && !force)) return;
+  if (verbsCache && !force) return renderVerbsPanel();
+  verbsLoading = true;
+  if (!verbsCache) renderVerbsPanel();
+  const answer = await link.post({ op: 'commands' });
+  verbsLoading = false;
+  if (answer.error) {
+    tell(answer.message);
+  } else {
+    verbsCache = { tabs: answer.tabs ?? {}, items: Array.isArray(answer.items) ? answer.items : [] };
+    known = verbsCache.tabs;
+    knownItems = verbsCache.items;
+  }
+  renderVerbsPanel();
+}
+
+if ($('inspector-toggle')) {
+  $('inspector-toggle').onclick = () => {
+    drawer = toggleDrawer(drawer);
+    renderDrawerChrome();
+    if (drawer.open && drawer.tab === 'verbs' && !verbsCache) loadVerbs();
+  };
+  for (const btn of $('inspector-tabs').querySelectorAll('[data-inspector-tab]')) {
+    btn.onclick = () => {
+      drawer = selectDrawerTab(drawer, btn.dataset.inspectorTab);
+      renderDrawerChrome();
+      if (drawer.tab === 'verbs' && !verbsCache) loadVerbs();
+      if (drawer.tab === 'status') renderStatusPanel();
+      if (drawer.tab === 'tile') renderTilePanel();
+    };
+  }
+  $('tile-inspect-btn').onclick = () => inspectTile(null);
+  renderDrawerChrome();
+  renderStatusPanel();
+  renderTilePanel();
+}
 
 function openSheet(title, ...body) {
   openTop(false);
@@ -230,8 +601,11 @@ async function openCommands() {
   if ($('choose').open || !playing) return;
   const items = Array.isArray(answer.items) ? answer.items : [];
   const find = el('input', { type: 'search', placeholder: 'Find a command', ariaLabel: 'Find a command' }), list = el('div', { className: 'fill' });
-  const dispatch = ({ id, itemId }) => send(itemId ? { do: 'verb', verb: id, id: itemId } : { do: 'verb', verb: id, own: 1 });
-  const show = rows => list.replaceChildren(choices(rows.map(({ id, name, itemId }) => ({ text: name, pick() { $('choose').close(); if (!itemId) ran(id); dispatch({ id, itemId }); } }))));
+  const dispatch = ({ id, name, itemId }) => {
+    remember({ id, name, own: !itemId, itemId });
+    send(itemId ? { do: 'verb', verb: id, id: itemId } : { do: 'verb', verb: id, own: 1 });
+  };
+  const show = rows => list.replaceChildren(choices(rows.map(({ id, name, itemId }) => ({ text: name, pick() { $('choose').close(); if (!itemId) ran(id); dispatch({ id, name, itemId }); } }))));
   const groups = topics(answer.tabs, items), all = groups.flatMap(([, rows]) => rows), last = used().map(id => all.find(row => !row.itemId && row.id === id)).filter(Boolean);
   if (last.length) groups.unshift(['Used last', last]);
   let at = 0;
@@ -345,7 +719,8 @@ async function learn() {
   knownItems = Array.isArray(answer.items) ? answer.items : [];
   suggest();
 }
-function run({ id, itemId }) {
+function run({ id, name, itemId }) {
+  remember({ id, name, own: !itemId, itemId });
   send(itemId ? { do: 'verb', verb: id, id: itemId } : { do: 'verb', verb: id, own: 1 });
   said();
   if (!precise.matches) $('words').blur(); // the list and the keyboard cover a phone
@@ -529,6 +904,10 @@ export function hear(frame) {
   if (news) {
     $('wake').textContent = news.waking ? 'Waking up' : 'Wake up';
     $('wake').disabled = Boolean(news.waking);
+    if (news.status) {
+      lastStatus = news.status;
+      renderStatusPanel();
+    }
     const on = new Set([...news.on ?? [], ...(news.throwing ? ['throw'] : [])]);
     if (on.has('sprint')) on.add('run');
     if (overlay.get('unpull')?.picture === 'pull1') on.add('unpull');
@@ -549,6 +928,15 @@ export function quiet() {
   line = [];
   known = null;
   knownItems = [];
+  lastStatus = null;
+  verbsCache = null;
+  verbsQuery = '';
+  tileResult = null;
+  tileLabel = '';
+  setHover('');
+  renderStatusPanel();
+  renderTilePanel();
+  renderVerbsPanel();
   loops = {};
   sounds.quiet();
   held.clear();

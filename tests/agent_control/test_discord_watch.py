@@ -213,6 +213,39 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertIn("return window_viewer(src)", foraging.split("/proc/foraging_connected()", 1)[1].split("\n/", 1)[0])
         self.assertIn("if (!window_viewer(src))", foraging.split("/proc/foraging_show_panel()", 1)[1].split("\n/", 1)[0])
 
+    def test_status_snapshot_and_world_hover_names(self):
+        snap = PLAY.split("/datum/agent_character/discord/proc/status_snapshot()", 1)[1].split("\n/", 1)[0]
+        for field in (
+            '"name"',
+            '"health"',
+            '"max_health"',
+            '"stat"',
+            '"condition"',
+            '"intent"',
+            '"zone"',
+            '"active_hand"',
+            '"inactive_hand"',
+            '"active_side"',
+            '"area"',
+            '"resting"',
+            '"pulling"',
+            '"asleep"',
+            '"deep_sleep"',
+            '"hunger"',
+            '"thirst"',
+            '"blood"',
+            '"stamina"',
+        ):
+            self.assertIn(field, snap, field)
+        self.assertNotIn(".client", snap)
+        self.assertNotIn(".rights", PLAY)
+        news = PLAY.split("/datum/agent_character/discord/proc/news(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('"status" = status_snapshot()', news)
+        for name in re.findall(r"(?m)^#define (\w+)", PLAY):
+            self.assertIn(f"#undef {name}", PLAY)
+        self.assertIn('out["names"] = new_names', WATCH)
+        self.assertIn('out["turf_names"] = new_turf_names', WATCH)
+
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_web_service(self):
         run = subprocess.run(["node", "--test", "tests/discord_activity/activity.test.mjs", "tests/discord_activity/browser_login.test.mjs"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)
