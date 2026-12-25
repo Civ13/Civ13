@@ -145,7 +145,7 @@ def generated(args):
         shutil.copyfile(index, scratch)
         subprocess.run([sys.executable, 'scripts/audit-crafting-recipes.py', '--summary', '--output', str(scratch)],
                        cwd=ROOT, check=True)
-        if scratch.read_bytes() == index.read_bytes():
+        if scratch.read_bytes().replace(b'\r\n', b'\n') == index.read_bytes().replace(b'\r\n', b'\n'):
             print('docs/crafting-recipe-audit-index.json: current')
         elif args.write:
             shutil.copyfile(scratch, index)

@@ -39,4 +39,4 @@ if __name__ == '__main__':
         previous.update({key: data[key] for key in ('scope', 'catalogs', 'categories')})
         previous['current_furniture_candidates'] = len(data['furniture'])
         data = previous
-    args.output.write_text(json.dumps(data, indent=2) + '\n')
+    args.output.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8', newline='\n')
