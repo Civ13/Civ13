@@ -733,6 +733,7 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 
 /datum/save_stream/proc/decode_value_file(file_name)
 	var/key
+	var/list/known
 	for(var/attempt = 1, attempt <= 10, attempt++)
 		try
 			key = md5(file(file_name))
@@ -741,25 +742,36 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 		if(key) break
 		if(attempt < 10) sleep(1)
 	if(key && decoded_values)
-		var/list/known = decoded_values[key]
+		known = decoded_values[key]
 		if(known)
 			fdel(file_name)
 			return known[1]
 	var/savefile/value_file
 	var/active_copy
 	var/last_open_error
-	for(var/attempt = 1, attempt <= 12, attempt++)
-		if(attempt <= 3)
+	for(var/attempt = 1, attempt <= 20, attempt++)
+		if(!key)
+			try
+				key = md5(file(file_name))
+			catch
+				key = null
+			if(key && decoded_values)
+				known = decoded_values[key]
+				if(known)
+					fdel(file_name)
+					return known[1]
+		if(attempt <= 3 || (attempt % 4) == 0)
 			try
 				value_file = new(file_name)
 				if(value_file) break
 			catch(var/exception/open_error)
 				last_open_error = open_error
-			sleep(2)
-		else
+		if(!value_file && attempt >= 4)
 			// Windows Defender/AV can hold a newly written value file with no
-			// write share, blocking new(file_name) while fcopy() still succeeds
-			// with read-only access.
+			// write share, blocking new(file_name) while fcopy() may succeed
+			// with read-only access. On FILE_SHARE_NONE, fcopy() returns 0 and
+			// still leaves a 0-byte copy, so delete copy_name unconditionally
+			// whenever it is not opened as active_copy.
 			var/copy_name = "[persistence_scratch_dir()]savestream_read_[++persistence_scratch_serial]_[attempt].sav"
 			if(fexists(copy_name)) fdel(copy_name)
 			if(fcopy(file_name, copy_name))
@@ -770,9 +782,11 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 						break
 				catch(var/exception/copy_open_error)
 					last_open_error = copy_open_error
-				fdel(copy_name)
-			if(attempt < 12) sleep(5)
+			if(!active_copy && fexists(copy_name)) fdel(copy_name)
+		if(!value_file && attempt < 20)
+			sleep(attempt <= 3 ? 2 : (attempt <= 10 ? 5 : 15))
 	if(!value_file)
+		world.log << "decode_value_file failed for [file_name] after 20 attempts (exists=[fexists(file_name)] key=[key ? "yes" : "no"] err=[last_open_error])"
 		fdel(file_name)
 		if(last_open_error) throw last_open_error
 		throw EXCEPTION("Could not open stream value file [file_name]; another process may hold it")

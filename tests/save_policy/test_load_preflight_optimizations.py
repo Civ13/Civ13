@@ -102,15 +102,20 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
 
     def test_decode_value_file_retries_sharing_locks_and_cleans_up(self):
         body = proc_body(SAVE_STREAM, '/datum/save_stream/proc/decode_value_file(file_name)')
+        self.assertIn('var/list/known\n', body)
+        self.assertEqual(body.count('var/list/known'), 1)
         self.assertIn('for(var/attempt = 1, attempt <= 10, attempt++)', body)
-        self.assertIn('for(var/attempt = 1, attempt <= 12, attempt++)', body)
+        self.assertIn('for(var/attempt = 1, attempt <= 20, attempt++)', body)
+        self.assertEqual(body.count('known = decoded_values[key]'), 2)
         self.assertEqual(body.count('del(value_file)'), 1)
         self.assertIn('key = md5(file(file_name))', body)
+        self.assertIn('if(attempt <= 3 || (attempt % 4) == 0)', body)
         self.assertIn('value_file = new(file_name)', body)
         self.assertIn('fcopy(file_name, copy_name)', body)
         self.assertIn('active_copy = copy_name', body)
-        self.assertIn('sleep(2)', body)
-        self.assertIn('sleep(5)', body)
+        self.assertIn('if(!active_copy && fexists(copy_name)) fdel(copy_name)', body)
+        self.assertIn('sleep(attempt <= 3 ? 2 : (attempt <= 10 ? 5 : 15))', body)
+        self.assertIn('decode_value_file failed for [file_name] after 20 attempts', body)
         after_catch = body.split('catch(var/exception/err)', 1)[1]
         self.assertLess(after_catch.index('del(value_file)'), after_catch.index('if(read_error) throw read_error'))
         self.assertLess(after_catch.index('fdel(file_name)'), after_catch.index('if(read_error) throw read_error'))
