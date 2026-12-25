@@ -808,7 +808,7 @@ class CoordinatorQueries:
         """Fulfil one expiring request on an enrolled region's private agent."""
         url, token = endpoint
         try:
-            reply = call(url, token, '/inactive-custody/pending', timeout=0.2)
+            reply = call(url, token, '/inactive-custody/pending', timeout=1.0)
             result = reply.get('result') if type(reply) is dict and reply.get('ok') is True else None
             requests = result.get('requests') if type(result) is dict else None
             if type(requests) is not list or len(requests) != 1 or type(requests[0]) is not dict:
@@ -824,7 +824,7 @@ class CoordinatorQueries:
             else:
                 answer = self.inactive_custody(origin, owner) if self.regions().get(origin) == endpoint else {'state': 'UNAVAILABLE'}
             done = call(url, token, '/inactive-custody/result',
-                        {'owner': owner, 'id': lookup, 'operation': operation, 'grant': grant, 'answer': answer}, timeout=0.2)
+                        {'owner': owner, 'id': lookup, 'operation': operation, 'grant': grant, 'answer': answer}, timeout=1.0)
             return (type(done) is dict and done.get('ok') is True and type(done.get('result')) is dict
                     and done['result'].get('accepted') is True)
         except (OSError, ValueError, TypeError, sqlite3.Error, http.client.HTTPException):
@@ -857,7 +857,7 @@ class CoordinatorQueries:
     def inactive_dispatch_once(self, origin, endpoint):
         """Relay only typed Characters commands among enrolled agents."""
         def agent(peer, path, body=None):
-            reply = call(*peer, '/inactive-dispatch/' + path, body, timeout=0.2)
+            reply = call(*peer, '/inactive-dispatch/' + path, body, timeout=1.0)
             return reply.get('result', {}) if reply.get('ok') is True else {}
 
         try:
@@ -909,7 +909,7 @@ class CoordinatorQueries:
             return False
         url, token = endpoint
         try:
-            reply = call(url, token, '/lobby/home-pending', timeout=0.2)
+            reply = call(url, token, '/lobby/home-pending', timeout=1.0)
             if type(reply) is not dict or reply.get('ok') is not True or type(reply.get('result')) is not dict:
                 return False
             requests = reply['result'].get('requests')
@@ -924,7 +924,7 @@ class CoordinatorQueries:
             if answer.get('region') == gateway:
                 answer = {'state': 'UNAVAILABLE'}
             done = call(url, token, '/lobby/home-result',
-                        {'owner': key, 'id': request_id, 'answer': answer}, timeout=0.2)
+                        {'owner': key, 'id': request_id, 'answer': answer}, timeout=1.0)
             return (type(done) is dict and done.get('ok') is True and type(done.get('result')) is dict
                     and done['result'].get('accepted') is True)
         except (OSError, ValueError, TypeError, http.client.HTTPException):
