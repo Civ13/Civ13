@@ -735,3 +735,108 @@ test('inspector helpers: recent commands, menu filtering, keyboard nav, drawer s
   assert.equal(hoverLabelForHit({ id: 5, name: 'wooden spear' }, n => `HUD ${n}`), 'wooden spear');
   assert.equal(hoverLabelForHit({ id: 0, name: 'grass' }, n => `HUD ${n}`), 'grass');
 });
+
+test('dialog bridge validates requests, replays one-shot confirm/prompt grants, and shares one host per dialog', async () => {
+  const { createDialogState, createFrameDialogHost, parseDialogRequest } = await import('../../tools/discord_activity/public/dialog-bridge.js');
+  const shim = await readFile(new URL('../../tools/discord_activity/public/page-shim.js', import.meta.url), 'utf8');
+  assert.ok(!shim.includes('Press again for yes.'));
+  assert.ok(shim.includes("op: 'dialog'"));
+  assert.ok(shim.includes("data.op === 'dialog_reply'"));
+  assert.ok(shim.includes('if (event.defaultPrevented) return;'));
+  assert.ok(!shim.includes('innerHTML =') || shim.includes('DOMParser'));
+  const gamePage = await readFile(new URL('../../tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
+  assert.ok(gamePage.includes('if (event.defaultPrevented) return;'));
+
+  assert.equal(parseDialogRequest(null), null);
+  assert.equal(parseDialogRequest({ op: 'dialog', kind: 'bogus', id: 1, text: 'hi' }), null);
+  assert.equal(parseDialogRequest({ op: 'dialog', kind: 'confirm', id: 0, text: 'hi' }), null);
+  assert.deepEqual(parseDialogRequest({ op: 'dialog', kind: 'confirm', id: 2, text: 'Sure?' }), { kind: 'confirm', id: 2, text: 'Sure?' });
+  assert.deepEqual(parseDialogRequest({ op: 'dialog', kind: 'prompt', id: 3, text: 'Name?', defaultValue: 'Ada' }), { kind: 'prompt', id: 3, text: 'Name?', defaultValue: 'Ada' });
+
+  let clock = 1000;
+  const state = createDialogState({ now: () => clock, ttlMs: 500 });
+  const a = state.alert('Saved');
+  assert.deepEqual(a, { op: 'dialog', kind: 'alert', id: 1, text: 'Saved' });
+
+  // Confirm: first call sends request and returns false; duplicate while pending doesn't spam; OK grants one replay.
+  const trigger = { kind: 'click', id: 'btn' };
+  const c1 = state.confirm('Delete?', trigger);
+  assert.equal(c1.result, false);
+  assert.deepEqual(c1.request, { op: 'dialog', kind: 'confirm', id: 2, text: 'Delete?' });
+  assert.deepEqual(state.confirm('Delete?', trigger), { result: false, request: null });
+  const r1 = state.reply({ op: 'dialog_reply', id: 2, ok: true });
+  assert.deepEqual(r1, { replay: true, trigger, kind: 'confirm', text: 'Delete?' });
+  assert.deepEqual(state.confirm('Delete?'), { result: true, request: null });
+  // One-shot grant is gone on next call.
+  const c2 = state.confirm('Delete?', trigger);
+  assert.equal(c2.result, false);
+  assert.ok(c2.request);
+  // Cancel never replays.
+  assert.deepEqual(state.reply({ op: 'dialog_reply', id: c2.request.id, ok: false }), { replay: false, trigger: null, kind: 'confirm', text: 'Delete?' });
+
+  // Prompt: returns entered string once, expires if unused past TTL.
+  const p1 = state.prompt('Label?', 'Crate', trigger);
+  assert.equal(p1.result, null);
+  assert.deepEqual(p1.request, { op: 'dialog', kind: 'prompt', id: 4, text: 'Label?', defaultValue: 'Crate' });
+  state.reply({ op: 'dialog_reply', id: 4, ok: true, value: 'Tools' });
+  assert.deepEqual(state.prompt('Label?', 'Crate'), { result: 'Tools', request: null });
+  const p2 = state.prompt('Title?', '', trigger);
+  state.reply({ op: 'dialog_reply', id: p2.request.id, ok: true, value: 'Late' });
+  clock += 600;
+  assert.equal(state.prompt('Title?', '').request !== null, true);
+
+  // Singleton host queues requests and cancels ones for a closed frame.
+  const makeEl = () => ({ open: false, hidden: false, textContent: '', value: '', focused: false, selected: false,
+    showModal() { this.open = true; }, close() { this.open = false; }, focus() { this.focused = true; }, select() { this.selected = true; } });
+  const parts = { dialog: makeEl(), title: makeEl(), text: makeEl(), input: makeEl(), form: {}, ok: makeEl(), cancel: makeEl() };
+  const hostA = createFrameDialogHost(parts);
+  const hostB = createFrameDialogHost(parts);
+  assert.equal(hostA, hostB);
+  const sent1 = [], sent2 = [];
+  const win1 = { postMessage: msg => sent1.push(msg) }, win2 = { postMessage: msg => sent2.push(msg) };
+  hostA.enqueue(win1, { op: 'dialog', kind: 'confirm', id: 10, text: 'First?' }, 'Win 1');
+  hostB.enqueue(win2, { op: 'dialog', kind: 'prompt', id: 11, text: 'Second?', defaultValue: 'x' }, 'Win 2');
+  assert.equal(parts.dialog.open, true);
+  assert.equal(parts.title.textContent, 'Win 1');
+  assert.equal(parts.text.textContent, 'First?');
+  parts.form.onsubmit({ preventDefault() {} });
+  assert.deepEqual(sent1, [{ op: 'dialog_reply', id: 10, ok: true, value: '' }]);
+  assert.equal(parts.title.textContent, 'Win 2');
+  assert.equal(parts.input.hidden, false);
+  assert.equal(parts.input.value, 'x');
+  hostA.cancelFor(win2);
+  assert.equal(parts.dialog.open, false);
+  assert.deepEqual(sent2, []);
+});
+
+test('keys.js supports Space sights, saved action_keybindings overrides, and mobile modifier toggles', async () => {
+  const { consumeModifiers, createModifierState, cycleModifier, meaning, normalizeBindingKey, resolveBindings, shown } = await import('../../tools/discord_activity/public/keys.js');
+  assert.deepEqual(meaning({ key: ' ', code: 'Space' }), { press: 'sights' });
+  assert.equal(shown('space'), 'Space');
+  assert.equal(normalizeBindingKey('CTRL+SHIFT+C'), 'ctrl+shift+c');
+  assert.equal(normalizeBindingKey('Space'), 'space');
+  assert.equal(normalizeBindingKey('NONE'), 'none');
+  assert.equal(normalizeBindingKey('alt+bad+key'), null);
+
+  const custom = resolveBindings({ prone: 'K', storage_belt: 'NONE', craft: 'CTRL+SHIFT+C', crouch: 'w', run: 't', aim: 'bad+!' });
+  assert.equal(meaning({ key: 'k', code: 'KeyK' }, custom.map)?.press, 'prone');
+  assert.equal(meaning({ key: ',', code: 'Comma' }, custom.map), null);
+  assert.equal(custom.keysByAction.get('belt'), null);
+  assert.equal(meaning({ key: 'C', code: 'KeyC', ctrlKey: true, shiftKey: true }, custom.map)?.press, 'craft');
+  // Walk ('w') and page ('t') collisions and invalid strings are ignored cleanly.
+  assert.equal(meaning({ key: 'w', code: 'KeyW' }, custom.map)?.walk, 1);
+  assert.equal(meaning({ key: 't', code: 'KeyT' }, custom.map)?.page, 'say');
+  assert.equal(custom.keysByAction.get('aim'), 'j');
+
+  // Modifier toggles: off -> once -> lock -> off
+  let mods = createModifierState();
+  mods = cycleModifier(mods, 'shift');
+  assert.equal(mods.shift, 'once');
+  const first = consumeModifiers(mods, { ctrlKey: true });
+  assert.deepEqual([first.shiftKey, first.ctrlKey, first.altKey, first.next.shift], [true, true, false, 'off']);
+  mods = cycleModifier(cycleModifier(first.next, 'alt'), 'alt');
+  assert.equal(mods.alt, 'lock');
+  const locked = consumeModifiers(mods, {});
+  assert.deepEqual([locked.altKey, locked.next.alt], [true, 'lock']);
+  assert.equal(cycleModifier(locked.next, 'alt').alt, 'off');
+});

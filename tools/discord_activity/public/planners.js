@@ -1,6 +1,17 @@
 // The planners: picks one, shows its page from the game in a frame, and keeps designs in this
 // browser. A design is its code, which any design sheet in the game can import.
+import { createFrameDialogHost } from './dialog-bridge.js';
+
 const $ = id => document.getElementById(id);
+const frameDialogs = $('frame-dialog') ? createFrameDialogHost({
+  dialog: $('frame-dialog'),
+  title: $('frame-dialog-title'),
+  text: $('frame-dialog-text'),
+  input: $('frame-dialog-input'),
+  form: $('frame-dialog-form'),
+  ok: $('frame-dialog-ok'),
+  cancel: $('frame-dialog-cancel'),
+}) : null;
 // kind: [name, what it plans, the window's width and height in the game]
 const KINDS = {
   CAR: ['Vehicle or plane', 'Cars, trucks, tanks and planes', 1000, 730],
@@ -83,6 +94,7 @@ async function open(wanted, code) {
   $('shelf').hidden = true;
   $('desk').hidden = false;
   $('kind').textContent = KINDS[kind][0];
+  if (frame?.contentWindow) frameDialogs?.cancelFor(frame.contentWindow);
   $('paper').replaceChildren();
   frame = null;
   say('Opening');
@@ -117,6 +129,7 @@ function save({ code, name }) {
 const told = {
   ready() { frame.contentWindow.postMessage(first, '*'); },
   say({ text }) { say(text); },
+  dialog(data) { frameDialogs?.enqueue(frame.contentWindow, data, $('kind')?.textContent || 'Planner'); },
   import() { paste(); },
   async room({ room, size, layout, side, stone, wooden }) { answerPage(await ask({ op: 'room', kind, room, size, layout, side, stone, wooden })); },
   async check({ mode, code, name }) {
@@ -191,6 +204,7 @@ function button(text, action, plain) {
 
 function shelf() {
   turn++;
+  if (frame?.contentWindow) frameDialogs?.cancelFor(frame.contentWindow);
   kind = frame = null;
   $('paper').replaceChildren();
   $('desk').hidden = true;

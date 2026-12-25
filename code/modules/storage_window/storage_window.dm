@@ -100,13 +100,15 @@
 	set_preference("STORAGE_WINDOW", !is_preference_enabled("STORAGE_WINDOW"))
 
 // The window can run for this player at all (agents and failed browsers can't).
-/// Returns TRUE when this human has a client able to show the storage window.
+/// Returns TRUE when this human has a client or Discord session able to show the storage window.
 /mob/living/human/proc/storage_window_possible()
+	if (discord_play_session(src))
+		return TRUE
 	return client && !client.storage_window_classic && !client.modern_ui_failed
 
 /// Returns TRUE when the storage window is possible and enabled in preferences.
 /mob/living/human/proc/storage_window_wanted()
-	return storage_window_possible() && client.is_preference_enabled("STORAGE_WINDOW")
+	return storage_window_possible() && client && client.is_preference_enabled("STORAGE_WINDOW")
 
 // Called first by /obj/item/weapon/storage/open(). TRUE when the window (or a
 // strip click) took it, FALSE to show the classic strip.
@@ -228,9 +230,9 @@
 	served_items = list()
 	served_groups = list()
 
-/// Returns TRUE when user is still this window's viewer with a client.
+/// Returns TRUE when user is still this window's viewer.
 /datum/storage_window/proc/still_valid(mob/user)
-	return user && user == viewer && !QDELETED(viewer) && viewer.client
+	return user && user == viewer && !QDELETED(viewer) && window_viewer(viewer)
 
 // A body: someone who can't stop you going through their things.
 /// Returns TRUE when M is unconscious or restrained, so its body can be searched.
@@ -363,11 +365,15 @@
 /// Returns the picture markup for item I, limited by the icon budget.
 /datum/storage_window/proc/picture(obj/item/I, list/budget)
 	var/client/C = viewer.client
-	if (!C || !I || !I.icon || !istext(I.icon_state))
+	var/datum/agent_character/discord/play = discord_play_session(viewer)
+	if ((!C && !play) || !I || !I.icon || !istext(I.icon_state))
 		return ""
+	var/key = "[I.icon]|[I.icon_state]"
+	if (play)
+		var/name = "stor_[md5(key)].png"
+		return play.show_picture(name, I.icon, I.icon_state) ? name : ""
 	if (!islist(C.storage_icon_cache))
 		C.storage_icon_cache = list()
-	var/key = "[I.icon]|[I.icon_state]"
 	var/known = C.storage_icon_cache[key]
 	if (known)
 		return known == "-" ? "" : known
@@ -518,11 +524,15 @@
 /// Returns the picture markup for atom A, limited by the icon budget.
 /datum/storage_window/proc/picture_of_atom(atom/A, list/budget)
 	var/client/C = viewer.client
-	if (!C || !A.icon || !istext(A.icon_state))
+	var/datum/agent_character/discord/play = discord_play_session(viewer)
+	if ((!C && !play) || !A.icon || !istext(A.icon_state))
 		return ""
+	var/key = "[A.icon]|[A.icon_state]"
+	if (play)
+		var/name = "stor_[md5(key)].png"
+		return play.show_picture(name, A.icon, A.icon_state) ? name : ""
 	if (!islist(C.storage_icon_cache))
 		C.storage_icon_cache = list()
-	var/key = "[A.icon]|[A.icon_state]"
 	var/known = C.storage_icon_cache[key]
 	if (known)
 		return known == "-" ? "" : known
@@ -587,7 +597,7 @@
 
 /// Refreshes the window for its viewer.
 /datum/storage_window/proc/refresh()
-	if (viewer && viewer.client)
+	if (viewer && window_viewer(viewer))
 		GLOB.nanomanager.update_uis(src)
 
 /datum/storage_window/ui_act(action, list/params, mob/user, datum/nanoui/ui)

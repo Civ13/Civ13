@@ -35,8 +35,9 @@
 	var/list/lines = list() // list(serial, html)
 	var/list/asks = list() // "serial" -> what is asked
 	var/list/answers = list() // "serial" -> the answer, while its asker waits
-	var/list/pages = list() // window -> list(serial, title, width, height, html, modern, latest data, its serial)
+	var/list/pages = list() // window -> list(serial, title, width, height, html, modern, latest data, its serial, owner ref)
 	var/list/pictures = list() // file name a window uses -> list(serial, icon file, state)
+	var/tmp/list/saved_keybindings // cached hotkeymode overrides from saved preferences
 
 /// Returns the play session of M when a player drives it from Discord, or null.
 /proc/discord_play_session(mob/M)
@@ -150,9 +151,9 @@
 	var/static/regex/title_rx = regex(@"<title>([\s\S]*?)</title>", "i")
 	show_page(window, title_rx.Find(html) ? trim(agent_plain_text(title_rx.group[1])) : null, text2num(size[1]), size.len > 1 ? text2num(size[2]) : null, html, FALSE)
 
-/datum/agent_character/discord/proc/show_page(window, title, width, height, html, modern)
+/datum/agent_character/discord/proc/show_page(window, title, width, height, html, modern, owner_ref = null)
 	pages -= window
-	pages[window] = list(++serial, title, width, height, html, modern, null, 0)
+	pages[window] = list(++serial, title, width, height, html, modern, null, 0, istext(owner_ref) && length(owner_ref) ? owner_ref : null)
 	while (pages.len > DISCORD_PLAY_WINDOWS)
 		close_page(pages[1])
 
@@ -242,10 +243,38 @@
 			snap["stamina"] = clamp(round(stam[1] * 100 / stam[2]), 0, 100)
 	return snap
 
+/// Returns the player's saved hotkeymode action keybindings without dereferencing a game client.
+/datum/agent_character/discord/proc/keybindings_snapshot()
+	if (islist(saved_keybindings))
+		return saved_keybindings
+	var/datum/preferences/P = setup_choices
+	if (!istype(P))
+		var/account = owner_key_account(owner)
+		if (istext(account) && length(account) && !is_account_key(account))
+			P = preferences_datums[account]
+			if (!istype(P))
+				var/datum/preferences/loaded = new
+				loaded.client_ckey = account
+				if (loaded.load_preferences())
+					P = loaded
+	var/list/out = list()
+	if (istype(P))
+		P.sanitize_action_keybindings()
+		var/list/records = P.action_keybindings
+		if (islist(records) && records.len)
+			for (var/record in records)
+				if (!istext(record))
+					continue
+				var/list/parts = splittext(record, "/")
+				if (parts.len == 3 && parts[1] == "hotkeymode" && action_keybinding_entry(parts[2]))
+					out[parts[2]] = parts[3]
+	saved_keybindings = out
+	return saved_keybindings
+
 /// Returns what W's page has not been told yet, or null.
 /datum/agent_character/discord/proc/news(datum/agent_discord_watch/W)
 	var/list/state = list("stat" = body.stat, "waking" = waking_until > world.time ? round((waking_until - world.time) / 10) : 0,
-		"throwing" = body.in_throw_mode ? 1 : 0, "on" = switched_on(), "status" = status_snapshot(), "loops" = loops, "asks" = asks, "open" = list())
+		"throwing" = body.in_throw_mode ? 1 : 0, "on" = switched_on(), "status" = status_snapshot(), "keybindings" = ishuman(body) ? keybindings_snapshot() : list(), "loops" = loops, "asks" = asks, "open" = list())
 	for (var/window in pages)
 		state["open"] += window
 	var/now = json_encode(state)
@@ -555,6 +584,8 @@
 			H.set_stance(H.current_stance() == key ? "stand" : key)
 		if ("aim")
 			H.toggle_gun_mode()
+		if ("sights")
+			H.on_press_spacebar()
 		if ("face")
 			H.face_direction()
 		if ("buckle")
@@ -604,12 +635,14 @@
 	if (!D)
 		return
 	// Only what they were shown, as its own links would.
+	var/src_ref = istext(fields["src"]) && length(fields["src"]) ? fields["src"] : null
 	var/shown = page && fields["_src_"] ? TRUE : FALSE
 	if (page)
-		shown = shown || findtextEx(page[5], fields["src"])
-	else if (istext(fields["src"]))
+		var/owner_ref = page.len >= 9 ? page[9] : null
+		shown = shown || (src_ref && owner_ref && src_ref == owner_ref) || (src_ref && findtextEx(page[5], src_ref))
+	else if (src_ref)
 		for (var/list/line in lines)
-			if (findtextEx(line[2], fields["src"]))
+			if (findtextEx(line[2], src_ref))
 				shown = TRUE
 				break
 	if (!shown)

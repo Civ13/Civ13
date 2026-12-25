@@ -91,6 +91,11 @@
         <button data-dir="8" aria-label="West">&#8592;</button><button data-press="use" aria-label="Use what you hold">Use</button><button data-dir="4" aria-label="East">&#8594;</button>
         <button data-dir="10" aria-label="South-west">&#8601;</button><button data-dir="2" aria-label="South">&#8595;</button><button data-dir="6" aria-label="South-east">&#8600;</button>
       </div>
+      <div id="mods" role="group" aria-label="Click modifiers">
+        <button type="button" class="plain mod-btn" data-mod="shift" aria-pressed="false" data-state="off" title="Shift for next click (tap twice to lock)">Shift</button>
+        <button type="button" class="plain mod-btn" data-mod="ctrl" aria-pressed="false" data-state="off" title="Ctrl for next click (tap twice to lock)">Ctrl</button>
+        <button type="button" class="plain mod-btn" data-mod="alt" aria-pressed="false" data-state="off" title="Alt for next click (tap twice to lock)">Alt</button>
+      </div>
       <div id="acts"></div>
     </div>
   </aside>
@@ -105,6 +110,17 @@
 <dialog id="choose" class="wide" aria-labelledby="choose-title">
   <div class="top"><h2 id="choose-title"></h2><button id="choose-close" class="plain">Close</button></div>
   <div id="choose-body"></div>
+</dialog>
+<dialog id="frame-dialog" aria-labelledby="frame-dialog-title">
+  <h2 id="frame-dialog-title"></h2>
+  <p id="frame-dialog-text"></p>
+  <form id="frame-dialog-form">
+    <input id="frame-dialog-input" type="text" autocomplete="off" aria-labelledby="frame-dialog-text" hidden>
+    <div class="row">
+      <button id="frame-dialog-ok" type="submit">OK</button>
+      <button id="frame-dialog-cancel" type="button" class="plain">Cancel</button>
+    </div>
+  </form>
 </dialog>
 <section id="plan" hidden>
   <div id="shelf">

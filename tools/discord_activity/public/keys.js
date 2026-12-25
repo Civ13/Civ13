@@ -23,6 +23,7 @@ export const ACTIONS = [
   ['resist', 'Resist', 'ctrl+b', 'Break free, or put out a fire on you', 'Fighting'],
   ['unpull', 'Let go', 'delete', 'Stop pulling', 'Moving'],
   ['aim', 'Aim', 'j', 'Aim a gun at people, or stop', 'Fighting'],
+  ['sights', 'Sights', 'space', 'Use sights, drone or tank gun', 'Fighting'],
   ['holster', 'Holster', 'h', 'Holster or draw', 'Fighting'],
   ['buckle', '', 'b', 'Sit down on the seat here, or get up', 'Moving'],
   ['sprint', '', 'shift+m', 'Sprint', 'Moving'],
@@ -38,7 +39,7 @@ export const ACTIONS = [
 export const PHONE = [
   ['help', 'disarm', 'grab', 'harm', 'swap', 'drop', 'throw', 'resist', 'run', 'bag', 'equip'],
   ['crouch', 'prone', 'sprint', 'buckle', 'belt', 'pockets', 'craft', 'unpull', 'other', 'commands'],
-  ['aim', 'holster', 'face', 'mode', 'tactic', 'secondary attack', 'combat stance'],
+  ['aim', 'sights', 'holster', 'face', 'mode', 'tactic', 'secondary attack', 'combat stance'],
 ];
 /** Names for the ones that have no button beside a keyboard. */
 export const PHONE_NAMES = { sprint: 'Sprint', buckle: 'Sit', other: 'Second use', face: 'Face', mode: 'Dodge', tactic: 'Charge', 'secondary attack': 'Kick', 'combat stance': 'Stance' };
@@ -68,24 +69,122 @@ export const ALSO = [
 ].map(([shown, does, group]) => ({ shown, does, group }));
 
 const WALK = { w: 1, arrowup: 1, s: 2, arrowdown: 2, d: 4, arrowright: 4, a: 8, arrowleft: 8 };
-const known = new Map([...ACTIONS.map(a => [a.key, { press: a.id }]), ['y', { press: 'use' }], ...PAGE.map(p => [p.key, { page: p.id }])]);
-const NAMES = { escape: 'Esc', delete: 'Del', enter: 'Enter', tab: 'Tab' };
+const BASE_ENTRIES = [...ACTIONS.map(a => [a.key, { press: a.id }]), ['y', { press: 'use' }], ...PAGE.map(p => [p.key, { page: p.id }])];
+const known = new Map(BASE_ENTRIES);
+const NAMES = { escape: 'Esc', delete: 'Del', enter: 'Enter', tab: 'Tab', space: 'Space' };
+const BINDING_TO_ACTION = {
+  prone: 'prone',
+  crouch: 'crouch',
+  aim: 'aim',
+  sights: 'sights',
+  run: 'run',
+  sprint: 'sprint',
+  defense: 'mode',
+  secondary: 'secondary attack',
+  tactics: 'tactic',
+  face: 'face',
+  buckle: 'buckle',
+  equip: 'equip',
+  holster: 'holster',
+  attack: 'attack',
+  storage_back: 'bag',
+  storage_belt: 'belt',
+  storage_clothing: 'pockets',
+  resist: 'resist',
+  craft: 'craft',
+};
+
+/** Normalizes a BYOND hotkeymode keybinding string (e.g. 'CTRL+SHIFT+C', 'Space', 'NONE'), or null if invalid. */
+export function normalizeBindingKey(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed || trimmed === 'none') return 'none';
+  const parts = trimmed.split('+').map(p => p.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  let ctrl = false, shift = false;
+  const keyParts = [];
+  for (const part of parts) {
+    if (part === 'ctrl' || part === 'control') ctrl = true;
+    else if (part === 'shift') shift = true;
+    else if (part === 'spacebar' || part === ' ') keyParts.push('space');
+    else if (part === 'comma') keyParts.push(',');
+    else keyParts.push(part);
+  }
+  if (keyParts.length !== 1) return null;
+  const base = keyParts[0];
+  if (!/^([a-z0-9,.]|space|delete|f([1-9]|1[0-2]))$/.test(base)) return null;
+  return `${ctrl ? 'ctrl+' : ''}${shift ? 'shift+' : ''}${base}`;
+}
+
+/** Applies saved hotkeymode overrides on top of defaults without colliding with page or walk keys. */
+export function resolveBindings(overrides = null) {
+  const map = new Map(BASE_ENTRIES);
+  const keysByAction = new Map(ACTIONS.map(a => [a.id, a.key]));
+  if (overrides && typeof overrides === 'object' && !Array.isArray(overrides)) {
+    const pageKeys = new Set(PAGE.map(p => p.key));
+    for (const [bindingId, rawKey] of Object.entries(overrides)) {
+      const actionId = Object.hasOwn(BINDING_TO_ACTION, bindingId) ? BINDING_TO_ACTION[bindingId] : null;
+      if (!actionId || !keysByAction.has(actionId)) continue;
+      const norm = normalizeBindingKey(rawKey);
+      if (!norm) continue;
+      if (norm !== 'none' && (WALK[norm] || pageKeys.has(norm))) continue;
+      const prev = keysByAction.get(actionId);
+      if (prev && map.get(prev)?.press === actionId) map.delete(prev);
+      if (norm === 'none') {
+        keysByAction.set(actionId, null);
+      } else {
+        keysByAction.set(actionId, norm);
+        map.set(norm, { press: actionId });
+      }
+    }
+  }
+  return { map, keysByAction };
+}
 
 /** A key as it is written on a button. */
-export const shown = key => key.split('+').map(part => part === 'shift' ? '⇧' : part === 'ctrl' ? 'Ctrl ' : NAMES[part] ?? part.toUpperCase()).join('');
+export const shown = key => key ? key.split('+').map(part => part === 'shift' ? '⇧' : part === 'ctrl' ? 'Ctrl ' : NAMES[part] ?? part.toUpperCase()).join('') : '';
 
 /** What a key press means: {walk: direction}, {press: action}, {page: part of the page} or null. */
-export function meaning(event) {
+export function meaning(event, keymap = known) {
   if (event.altKey || event.metaKey) return null;
-  const key = event.key.toLowerCase(), pad = /^Numpad([1-9])$/.exec(event.code ?? '');
-  if (event.ctrlKey) return known.get(`ctrl+${key}`) ?? null;
-  if (pad && /^\d$/.test(key)) return pad[1] === '7' || pad[1] === '9' ? null : { press: `zone${pad[1]}` };
+  const rawKey = String(event.key ?? '').toLowerCase();
+  const key = rawKey === ' ' || event.code === 'Space' ? 'space' : rawKey;
+  const pad = /^Numpad([1-9])$/.exec(event.code ?? '');
+  if (event.ctrlKey) {
+    if (event.shiftKey) return keymap.get(`ctrl+shift+${event.code === 'Comma' ? ',' : key}`) ?? null;
+    return keymap.get(`ctrl+${event.code === 'Comma' ? ',' : key}`) ?? null;
+  }
+  if (pad && /^\d$/.test(rawKey)) return pad[1] === '7' || pad[1] === '9' ? null : { press: `zone${pad[1]}` };
   if (WALK[key]) return { walk: WALK[key] };
   // Some keyboards need Shift for a mark or a digit that others don't.
   const digit = /^Digit([1-4])$/.exec(event.code ?? '')?.[1];
   if (key === 'tab' && event.shiftKey) return null; // the way off the view without a mouse
-  if (known.get(key)?.page) return known.get(key);
-  if (digit) return known.get(digit);
+  if (keymap.get(key)?.page) return keymap.get(key);
+  if (digit) return keymap.get(digit);
   const plain = event.code === 'Comma' ? ',' : key;
-  return known.get(event.shiftKey ? `shift+${plain}` : plain) ?? null;
+  return keymap.get(event.shiftKey ? `shift+${plain}` : plain) ?? null;
+}
+
+/** Touch/mobile modifier toggle state: 'off' | 'once' | 'lock' for shift, ctrl and alt. */
+export function createModifierState() {
+  return { shift: 'off', ctrl: 'off', alt: 'off' };
+}
+
+/** Cycles one modifier button between off -> once -> lock -> off. */
+export function cycleModifier(state, mod) {
+  if (!['shift', 'ctrl', 'alt'].includes(mod)) return state;
+  const order = { off: 'once', once: 'lock', lock: 'off' };
+  return { ...state, [mod]: order[state[mod]] ?? 'once' };
+}
+
+/** Combines toggled modifiers with physical event keys, clearing any 'once' toggles. */
+export function consumeModifiers(state, event = {}) {
+  const next = { ...state };
+  const shiftKey = Boolean(event.shiftKey) || state.shift !== 'off';
+  const ctrlKey = Boolean(event.ctrlKey) || state.ctrl !== 'off';
+  const altKey = Boolean(event.altKey) || state.alt !== 'off';
+  for (const mod of ['shift', 'ctrl', 'alt']) {
+    if (next[mod] === 'once') next[mod] = 'off';
+  }
+  return { shiftKey, ctrlKey, altKey, next };
 }
