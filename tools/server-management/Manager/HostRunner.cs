@@ -5,6 +5,8 @@ namespace Civ13.ServerManagement.Manager;
 
 // Runs host scripts with a hard limit. Only kills its own child on timeout; no tasklist, taskkill or WMI.
 public sealed class HostRunner(IReadOnlyDictionary<string, string> scriptPaths, string python = "python") : IHostRunner {
+    private static readonly TimeSpan DrainLimit = TimeSpan.FromSeconds(10);
+
     public async Task<HostReply> Run(string script, IReadOnlyList<string> args, TimeSpan limit, CancellationToken ct) {
         if (!scriptPaths.TryGetValue(script, out var path)) return new HostReply(-1, null, "unknown script " + script, false);
         var psi = new ProcessStartInfo(python) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
@@ -12,6 +14,8 @@ public sealed class HostRunner(IReadOnlyDictionary<string, string> scriptPaths, 
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("could not start " + python);
         var outTask = p.StandardOutput.ReadToEndAsync(CancellationToken.None);
         var errTask = p.StandardError.ReadToEndAsync(CancellationToken.None);
+        ObserveFault(outTask);
+        ObserveFault(errTask);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(limit);
         var timedOut = false;
@@ -23,9 +27,17 @@ public sealed class HostRunner(IReadOnlyDictionary<string, string> scriptPaths, 
             try { p.Kill(entireProcessTree: false); } catch (InvalidOperationException) { }
             if (!timedOut) throw;
         }
-        var stdout = await outTask; var stderr = await errTask;
+        // Keep any completed stream even when a detached child still holds stdout or stderr open.
+        try { await Task.WhenAll(outTask, errTask).WaitAsync(DrainLimit, CancellationToken.None); }
+        catch (TimeoutException) { }
+        var stdout = outTask.IsCompletedSuccessfully ? outTask.Result : "";
+        var stderr = errTask.IsCompletedSuccessfully ? errTask.Result : "";
         return new HostReply(timedOut ? -1 : p.ExitCode, ParseControl(stdout), stderr, timedOut);
     }
+
+    private static void ObserveFault(Task task) =>
+        _ = task.ContinueWith(static t => _ = t.Exception, CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     // The control line is the last stdout line starting with "{".
     public static JsonElement? ParseControl(string stdout) {

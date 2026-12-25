@@ -131,8 +131,22 @@ public sealed class ViewRenderer {
                 Extract(archive, staging);
                 var got = TreeHash(staging);
                 if (got != treeHash) throw new InvalidDataException($"The renderer download does not match its pin (got {got[..12]}, want {treeHash[..Math.Min(12, treeHash.Length)]}).");
-                if (Directory.Exists(target)) Directory.Delete(target, true);
-                Directory.Move(staging, target);
+                string? backup = null;
+                if (Directory.Exists(target)) {
+                    backup = Path.Combine(parent, ".backup-" + Guid.NewGuid().ToString("N"));
+                    Directory.Move(target, backup);
+                }
+                try {
+                    Directory.Move(staging, target);
+                } catch {
+                    if (backup != null && Directory.Exists(backup) && !Directory.Exists(target)) {
+                        try { Directory.Move(backup, target); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    }
+                    throw;
+                }
+                if (backup != null && Directory.Exists(backup)) {
+                    try { Directory.Delete(backup, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                }
             } finally {
                 if (Directory.Exists(staging)) try { Directory.Delete(staging, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
@@ -145,6 +159,7 @@ public sealed class ViewRenderer {
         using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
         Directory.CreateDirectory(into);
         long total = 0;
+        var buffer = new byte[81920];
         foreach (var entry in zip.Entries) {
             var name = entry.FullName.Replace('\\', '/');
             var cut = name.IndexOf('/');
@@ -154,12 +169,27 @@ public sealed class ViewRenderer {
             if (inner.EndsWith('/')) continue;
             if (inner.Split('/').Any(part => part is "" or "." or ".." || part.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))))
                 throw new InvalidDataException("The renderer download has an unexpected file name: " + Clip(inner, 80));
-            total += entry.Length;
-            if (entry.Length > MaxArchiveBytes || total > MaxArchiveBytes) throw new InvalidDataException("The renderer download is too large.");
+            if (entry.Length > MaxArchiveBytes) throw new InvalidDataException("The renderer download is too large.");
             var path = Path.GetFullPath(Path.Combine(into, inner.Replace('/', Path.DirectorySeparatorChar)));
             if (!path.StartsWith(Path.GetFullPath(into) + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidDataException("The renderer download leaves its folder.");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            entry.ExtractToFile(path, overwrite: false);
+            // Enforce actual decompressed byte limits instead of trusting zip header entry.Length.
+            long entryBytes = 0;
+            try {
+                using var input = entry.Open();
+                using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0) {
+                    entryBytes += read;
+                    total += read;
+                    if (entryBytes > MaxArchiveBytes || total > MaxArchiveBytes)
+                        throw new InvalidDataException("The renderer download is too large.");
+                    output.Write(buffer, 0, read);
+                }
+            } catch {
+                try { if (File.Exists(path)) File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
         }
     }
 
@@ -198,10 +228,12 @@ public sealed class ViewRenderer {
             start.ArgumentList.Add("--version");
             using var process = Process.Start(start);
             if (process == null) return null;
-            var text = process.StandardOutput.ReadToEndAsync();
+            var stdout = Drain(process.StandardOutput);
+            var stderr = Drain(process.StandardError);
             if (!process.WaitForExit(5000)) { try { process.Kill(true); } catch (InvalidOperationException) { } return null; }
-            return ParseNodeMajor(text.Result);
-        } catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) { return null; }
+            if (!Task.WhenAll(stdout, stderr).Wait(1000)) return null;
+            return stdout.IsCompletedSuccessfully ? ParseNodeMajor(stdout.GetAwaiter().GetResult()) : null;
+        } catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or AggregateException) { return null; }
     }
 
     public static int? ParseNodeMajor(string text) {

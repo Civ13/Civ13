@@ -332,6 +332,16 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     var timedOut = await runner.InvokeRemote("peer-timeout", "box2", "shard_group", "ocean", ["status", "--region", "ocean"], TimeSpan.FromSeconds(5));
     RCheck(timedOut.TimedOut && timedOut.Exit == -1, "timeout propagated");
 
+    // timeout_ms preserves Limits.Start (10 min) and Limits.Long (30 min) and clamps larger values to MaxInvokeTimeoutMs.
+    var beforeLimit = meshCalls.Count;
+    await runner.InvokeRemote("peer-box2", "box2", "shard_group", "ocean", ["start", "--region", "ocean"], Civ13.ServerManagement.Manager.Limits.Start);
+    await runner.InvokeRemote("peer-box2", "box2", "shard_group", "ocean", ["stage", "--region", "ocean"], Civ13.ServerManagement.Manager.Limits.Long);
+    await runner.InvokeRemote("peer-box2", "box2", "shard_group", "ocean", ["stage", "--region", "ocean"], TimeSpan.FromHours(2));
+    RCheck(meshCalls[beforeLimit].Fields["timeout_ms"]!.GetValue<int>() == 600_000
+        && meshCalls[beforeLimit + 1].Fields["timeout_ms"]!.GetValue<int>() == 1_800_000
+        && meshCalls[beforeLimit + 2].Fields["timeout_ms"]!.GetValue<int>() == MeshActionPolicy.MaxInvokeTimeoutMs,
+        "InvokeRemote preserves Limits.Start/Long and clamps to MaxInvokeTimeoutMs");
+
     // Caller limit bounds hanging bsm.invoke even when IMeshClient only honors CancellationToken.
     var hangingRunner = new MeshHostRunner(fakeLocal, new HangingMeshClient(), map, MeshScopes.All);
     var deadlineReply = await hangingRunner.InvokeRemote("peer-box2", "box2", "shard_group", "ocean", ["status", "--region", "ocean"], TimeSpan.FromMilliseconds(150), ct: CancellationToken.None);
@@ -381,6 +391,7 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     var replies = new List<JsonObject>();
     var broker = new FakeMeshClient((op, fields) => {
         if (op == "bsm.next") {
+            WCheck(fields != null && fields.ContainsKey("timeout_ms") && !fields.ContainsKey("wait_ms"), "bsm.next sends timeout_ms");
             return queue.Count > 0
                 ? new MeshReply(true, null, new JsonObject { ["ok"] = true, ["request"] = queue.Dequeue() }, [])
                 : new MeshReply(true, null, new JsonObject { ["ok"] = true, ["empty"] = true }, []);
@@ -945,13 +956,15 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     CCheck((await ctrl.Hello()).Ok && (await ctrl.Doctor()).Ok, "hello and doctor");
     var peers = await ctrl.Peers();
     CCheck(peers.Ok && peers.Value!.Count == 1 && peers.Value[0] is { PeerId: "peer-box2", Connected: true }, "peers parsed");
+    var pairPubKey = Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray());
     var offer = await ctrl.PairBegin([MeshScopes.Observe], 300);
     CCheck(offer.Ok && offer.Value!.Token == "tok-abc123" && lastOp == "bsm.pair.begin", "pair-begin parsed");
-    CCheck((await ctrl.PairAccept("tok-abc123", "10.0.0.2:7777", [MeshScopes.Observe])).Ok
+    CCheck((await ctrl.PairAccept("tok-abc123", "10.0.0.2:7777", [MeshScopes.Observe], pairPubKey)).Ok
         && lastOp == "bsm.pair.accept"
         && lastFields?["pairing_token"]?.GetValue<string>() == "tok-abc123"
-        && !lastFields.ContainsKey("token"), "pair-accept sends pairing_token separately from IPC token");
-    // Real loopback TCP RM01 test verifies both distinct tokens survive MeshClient.Request's merge.
+        && lastFields?["public_key_b64"]?.GetValue<string>() == pairPubKey
+        && !lastFields.ContainsKey("token"), "pair-accept sends pairing_token and public_key_b64 separately from IPC token");
+    // Real loopback TCP RM01 test verifies both distinct tokens and public_key_b64 survive MeshClient.Request's merge.
     var pairListener = new TcpListener(IPAddress.Loopback, 0);
     pairListener.Start();
     var pairPort = ((IPEndPoint)pairListener.LocalEndpoint).Port;
@@ -974,14 +987,15 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
         await stream.WriteAsync(Rm01.Encode(new JsonObject { ["ok"] = true }));
     });
     var tcpPairClient = new MeshControlClient(new MeshClient(pairPort, pairIpcToken, TimeSpan.FromSeconds(5)));
-    var tcpPairRes = await tcpPairClient.PairAccept(pairOpToken, "10.0.0.2:7777", [MeshScopes.Observe]);
+    var tcpPairRes = await tcpPairClient.PairAccept(pairOpToken, "10.0.0.2:7777", [MeshScopes.Observe], pairPubKey);
     await pairServer;
     pairListener.Stop();
     CCheck(tcpPairRes.Ok
         && pairHeader?["op"]?.GetValue<string>() == "bsm.pair.accept"
         && pairHeader["token"]?.GetValue<string>() == pairIpcToken
-        && pairHeader["pairing_token"]?.GetValue<string>() == pairOpToken,
-        "TCP RM01 PairAccept preserves both distinct IPC token and pairing_token");
+        && pairHeader["pairing_token"]?.GetValue<string>() == pairOpToken
+        && pairHeader["public_key_b64"]?.GetValue<string>() == pairPubKey,
+        "TCP RM01 PairAccept preserves IPC token, pairing_token, and public_key_b64");
     CCheck((await ctrl.Revoke("peer-box2")).Ok && lastOp == "bsm.revoke", "revoke ok");
     CCheck((await ctrl.EmergencyStop("maintenance")).Ok && lastFields?["reason"]?.GetValue<string>() == "maintenance", "estop ok");
     var synced = await ctrl.SyncTunnels([
@@ -992,7 +1006,10 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     CCheck((await ctrl.Tunnels()).Ok, "tunnels list ok");
     await CThrowsAsync<ArgumentException>(() => ctrl.PairBegin(["admin"]), "bad scope rejected in PairBegin");
     await CThrowsAsync<ArgumentOutOfRangeException>(() => ctrl.PairBegin([MeshScopes.Observe], 5), "short TTL rejected");
-    await CThrowsAsync<ArgumentException>(() => ctrl.PairAccept("bad token", null, [MeshScopes.Observe]), "whitespace token rejected");
+    await CThrowsAsync<ArgumentException>(() => ctrl.PairAccept("bad token", null, [MeshScopes.Observe], pairPubKey), "whitespace token rejected");
+    await CThrowsAsync<ArgumentException>(() => ctrl.PairAccept("tok-abc123", null, [MeshScopes.Observe], ""), "empty public_key_b64 rejected");
+    await CThrowsAsync<ArgumentException>(() => ctrl.PairAccept("tok-abc123", null, [MeshScopes.Observe], "not-base64!"), "invalid base64 public_key_b64 rejected");
+    await CThrowsAsync<ArgumentException>(() => ctrl.PairAccept("tok-abc123", null, [MeshScopes.Observe], Convert.ToBase64String([1, 2, 3])), "wrong-length public_key_b64 rejected");
     await CThrowsAsync<ArgumentException>(() => ctrl.Revoke("../bad"), "invalid peer id rejected");
     await CThrowsAsync<ArgumentException>(() => ctrl.SyncTunnels([
         new MeshTunnelSpec("game", "a", "b", "peer-1", 1720, 1720),

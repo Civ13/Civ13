@@ -892,6 +892,78 @@ static class WebPanelTests {
         new PanelReceipts(dir).Save(new PanelReceipt("0123456789abcdef0123456789abcdef", "Phone", "Save and stop", "gaia", "running", "Sent.", now, null));
         var restarted = new PanelBackend(host, dir, runners, () => now);
         Require(restarted.Receipts()["receipts"]!.AsArray().Any(item => item!["id"]!.GetValue<string>() == "0123456789abcdef0123456789abcdef" && item["result"]!.GetValue<string>() == "unknown"), "interrupted action marked unknown");
+
+        // Two phones sharing the same display name are isolated by Device.Id.
+        var phoneTwin = new PanelDevice("aaaa0099", "Phone", now);
+        var twinPrep = await Prepare(phone, "freeze", "gaia");
+        var twinTok = twinPrep["confirmation"]!.GetValue<string>();
+        Act(phone, twinTok, 200);
+        await backend.Idle();
+        Act(phoneTwin, twinTok, 403);
+        Act(phone, twinTok, 200);
+
+        // Malformed receipt JSON (non-string values / bad date) does not throw in PanelReceipts.Find.
+        File.WriteAllText(Path.Combine(dir, "receipts", "badreceipt0000000000000000000000.json"), "{\"id\":123,\"device\":null,\"at\":\"not-a-date\",\"finished\":42}");
+        Require(new PanelReceipts(dir).Find("badreceipt0000000000000000000000") == null, "malformed receipt ignored safely");
+
+        // Faulted PanelBoard read is not permanently cached and recovers on next poll.
+        var failOnce = 1;
+        var flakyBoard = new PanelBoard(host, step => {
+            if (step.ArgumentList.Contains("status") && Interlocked.Exchange(ref failOnce, 0) == 1)
+                throw new FormatException("transient fault");
+            return (0, status);
+        }, () => now);
+        var faulted = false;
+        try { await flakyBoard.Read(); } catch (FormatException) { faulted = true; }
+        Require(faulted && (await flakyBoard.Read()).Cards.Count > 0, "PanelBoard retries after a faulted read");
+
+        // Non-string request_id from world returns 502 instead of throwing.
+        var badGroupRoot = Path.Combine(dir, "op-bad-req");
+        Directory.CreateDirectory(badGroupRoot);
+        var badGroupCfg = Path.Combine(dir, "op-bad-req.json");
+        File.WriteAllText(badGroupCfg, JsonSerializer.Serialize(new { root = badGroupRoot, regions = new object[] { new { id = "gaia", name = "Gaia", port = 5001 } } }));
+        File.WriteAllText(Path.Combine(badGroupRoot, PanelOperator.TokenFile), new string('c', 48));
+        var badOpHost = host with { Control = control with { Group = control.Group! with { Config = badGroupCfg } } };
+        var nonStringReq = await new PanelOperator(badOpHost, (_, _, _) => Task.FromResult("{\"ok\":true,\"request_id\":12345,\"result\":{}}"), () => now)
+            .Read(new PanelDevice("dddd0001", "Op", now, true), JsonNode.Parse("{\"region\":\"gaia\",\"action\":\"status\"}")!.AsObject());
+        Require(nonStringReq.Status == 502, "non-string request_id returns 502");
+
+        // Oversized view chunk is rejected before building the full dump.
+        var hugeChunk = new string('z', Civ13.Launcher.ViewRender.ViewRenderer.MaxDumpBytes + 16);
+        var hugeViewOp = new PanelOperator(badOpHost, (_, query, _) => {
+            var q = query.TrimStart('?').Split('&').Select(part => part.Split('=', 2)).ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1]));
+            return Task.FromResult(new JsonObject {
+                ["ok"] = true, ["request_id"] = q["request_id"],
+                ["result"] = new JsonObject { ["view"] = 1, ["part"] = 1, ["parts"] = 2, ["text"] = hugeChunk },
+            }.ToJsonString());
+        }, () => now).WithViews((_, _) => throw new Exception("renderer must not be called for oversized view"));
+        var opDev = new PanelDevice("dddd0002", "Op2", now, true);
+        var hugeStart = await Task.FromResult(hugeViewOp.View(opDev, JsonNode.Parse("{\"region\":\"gaia\",\"action\":\"view\",\"target\":\"ckey:ada\"}")!.AsObject()));
+        var hugeJob = JsonNode.Parse(hugeStart.Body)!["job"]!.GetValue<string>();
+        PanelResponse hugeAns = hugeStart;
+        for (var i = 0; i < 500; i++) {
+            await Task.Delay(10);
+            hugeAns = hugeViewOp.ViewResult(opDev, new JsonObject { ["action"] = "view-result", ["job"] = hugeJob });
+            if (JsonNode.Parse(hugeAns.Body)!["pending"] == null) break;
+        }
+        Require(hugeAns.Status == 413, "oversized view part rejected with 413");
+
+        // Unexpected FormatException inside Run still releases busy lane for the next action.
+        var throwOnce = true;
+        var wedgeRunners = runners with {
+            Captured = step => {
+                if (throwOnce && step.ArgumentList.Contains("freeze")) { throwOnce = false; throw new FormatException("boom"); }
+                return Captured(step);
+            },
+        };
+        var wedgeBackend = new PanelBackend(host, Path.Combine(dir, "wedge-state"), wedgeRunners, () => now);
+        var wedgePrep1 = JsonNode.Parse((await wedgeBackend.Prepare(phone, new JsonObject { ["action"] = "freeze", ["target"] = "gaia" })).Body)!.AsObject();
+        wedgeBackend.Act(phone, new JsonObject { ["confirmation"] = wedgePrep1["confirmation"]!.GetValue<string>() });
+        await wedgeBackend.Idle();
+        var wedgePrep2 = JsonNode.Parse((await wedgeBackend.Prepare(phone, new JsonObject { ["action"] = "freeze", ["target"] = "gaia" })).Body)!.AsObject();
+        Require(wedgeBackend.Act(phone, new JsonObject { ["confirmation"] = wedgePrep2["confirmation"]!.GetValue<string>() }).Status == 200, "busy lane released after exception in Run");
+        await wedgeBackend.Idle();
+
         _ = second;
     }
 }

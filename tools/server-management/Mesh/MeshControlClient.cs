@@ -88,13 +88,29 @@ public sealed class MeshControlClient(IMeshClient client) {
             reply.Header);
     }
 
+    public static string ValidatePublicKeyB64(string? publicKeyB64, string paramName = "publicKeyB64") {
+        if (string.IsNullOrWhiteSpace(publicKeyB64))
+            throw new ArgumentException("Ed25519 public key (base64) is required.", paramName);
+        var trimmed = publicKeyB64.Trim();
+        if (trimmed.Length > 128 || trimmed.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+            throw new ArgumentException("Ed25519 public key must be base64 without whitespace.", paramName);
+        byte[] raw;
+        try { raw = Convert.FromBase64String(trimmed); }
+        catch (FormatException e) { throw new ArgumentException("Ed25519 public key must be valid base64.", paramName, e); }
+        if (raw.Length != 32)
+            throw new ArgumentException("Ed25519 public key must decode to exactly 32 bytes.", paramName);
+        return Convert.ToBase64String(raw);
+    }
+
     public async Task<MeshControlResult<JsonObject>> PairAccept(
         string token,
         string? peerAddress,
         IReadOnlyCollection<string> scopes,
+        string publicKeyB64,
         CancellationToken ct = default) {
         ValidateToken(token, nameof(token));
         var cleanScopes = ValidateScopes(scopes);
+        var cleanPublicKey = ValidatePublicKeyB64(publicKeyB64, nameof(publicKeyB64));
         if (peerAddress != null) {
             if (peerAddress.Length == 0 || peerAddress.Length > 256 || peerAddress.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
                 throw new ArgumentException("Peer address must be a non-empty host:port without whitespace.", nameof(peerAddress));
@@ -104,6 +120,7 @@ public sealed class MeshControlClient(IMeshClient client) {
         var fields = new JsonObject {
             ["pairing_token"] = token,
             ["scopes"] = scopeArr,
+            ["public_key_b64"] = cleanPublicKey,
         };
         if (peerAddress != null) fields["address"] = peerAddress;
         var reply = await client.Request("bsm.pair.accept", fields, ct: ct);

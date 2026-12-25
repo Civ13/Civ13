@@ -80,7 +80,7 @@ public sealed partial class PanelOperator {
         var id = PanelReceipts.IdOf(token);
         PendingVerb run;
         lock (gate) {
-            if (receipts?.Find(id) is { } done) return done.Device == device.Name ? PanelResponse.Json(200, done.ToJson()) : PanelResponse.Error(403, "That confirmation belongs to another phone.");
+            if (receipts?.Find(id) is { } done) return done.DeviceId == device.Id ? PanelResponse.Json(200, done.ToJson()) : PanelResponse.Error(403, "That confirmation belongs to another phone.");
             if (!pendingVerbs.TryGetValue(device.Id, out var mine) || mine.Token != token || now() >= mine.Expires)
                 return PanelResponse.Error(410, "That confirmation has expired. Ask again.");
             if (!Allow(writes, device.Id, WritesPerMinute)) return PanelResponse.Error(429, "Too many changes from this phone. Wait a minute.");
@@ -91,7 +91,7 @@ public sealed partial class PanelOperator {
         // The PC's list may have changed while the phone was asking.
         if (verbsDir == null || !PanelVerbs.List(verbsDir).Any(each => each.Verb == run.Verb.Verb)) return PanelResponse.Error(403, "That verb is no longer on the PC's list for the phone.");
         var label = "Run " + run.Verb.Label + run.Shown;
-        var receipt = new PanelReceipt(id, device.Name, label, run.Region.Id, "running", "Sent.", now(), null);
+        var receipt = new PanelReceipt(id, device.Name, label, run.Region.Id, "running", "Sent.", now(), null, device.Id);
         receipts?.Save(receipt);
         PanelResponse Finish(string result, string message) {
             var final = receipt with { Result = result, Message = message, Finished = now() };

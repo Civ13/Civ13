@@ -76,9 +76,18 @@ public static class RegionPlayers {
             foreach (var entry in list.EnumerateArray().Take(500)) {
                 if (entry.ValueKind != JsonValueKind.Object || Str(entry, "ckey") is not { } ckey || !Key.IsMatch(ckey)) continue;
                 string? at = null;
-                if (entry.TryGetProperty("at", out var spot) && spot.ValueKind == JsonValueKind.Array && spot.GetArrayLength() == 3
-                        && spot.EnumerateArray().All(n => n.ValueKind == JsonValueKind.Number))
-                    at = string.Join(",", spot.EnumerateArray().Select(n => n.GetInt32()));
+                if (entry.TryGetProperty("at", out var spot) && spot.ValueKind == JsonValueKind.Array && spot.GetArrayLength() == 3) {
+                    var coords = new int[3];
+                    var validCoords = true;
+                    var idx = 0;
+                    foreach (var n in spot.EnumerateArray()) {
+                        if (n.ValueKind != JsonValueKind.Number || !n.TryGetInt32(out coords[idx++])) {
+                            validCoords = false;
+                            break;
+                        }
+                    }
+                    if (validCoords) at = string.Join(",", coords);
+                }
                 players.Add(new Player(ckey, Short(Str(entry, "name") ?? "(in the lobby)"), Bool(entry, "playing"), Str(entry, "aboard") is { } ship ? Short(ship) : null, at, Bool(entry, "held")));
             }
         var destinations = new List<Destination>();

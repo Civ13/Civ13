@@ -327,9 +327,13 @@ try {
         Directory.CreateDirectory(outside);
         File.WriteAllText(Path.Combine(outside, "save.txt"), "keep");
         var link = Path.Combine(data, "launcher-stage-" + Guid.NewGuid().ToString("N"));
-        using (var junction = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{outside}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!) {
+        if (OperatingSystem.IsWindows()) {
+            using var junction = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{outside}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
             junction.WaitForExit();
             Require(junction.ExitCode == 0 && Directory.Exists(link), "junction fixture missing");
+        } else {
+            Directory.CreateSymbolicLink(link, outside);
+            Require(Directory.Exists(link), "symlink fixture missing");
         }
         var runtimes = current + Path.DirectorySeparatorChar + Path.PathSeparator;
         using (new FileStream(Path.Combine(busy, "UpdateHelper.exe"), FileMode.Open, FileAccess.Read, FileShare.Read)) {

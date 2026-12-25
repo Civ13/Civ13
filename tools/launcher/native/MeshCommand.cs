@@ -12,7 +12,8 @@ public sealed record MeshCliArgs(
     int TtlSeconds,
     bool Sync,
     string? Reason,
-    string? ToHost = null);
+    string? ToHost = null,
+    string? PublicKeyB64 = null);
 
 // Cross-OS CLI for inspecting and controlling the local rigmesh node (B2/B4/B5).
 // Usage: Civ13.exe --mesh status|doctor|peers|tunnels|placement|move-plan|pair-begin|pair-accept|revoke|estop [options]
@@ -33,6 +34,7 @@ public static class MeshCommand {
         string? root = null;
         string? target = null;
         string? address = null;
+        string? publicKeyB64 = null;
         IReadOnlyList<string>? scopes = null;
         int? ttl = null;
         var sync = false;
@@ -62,6 +64,10 @@ public static class MeshCommand {
                 address = args[++i];
                 if (string.IsNullOrWhiteSpace(address) || address.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
                     throw new ArgumentException("--address must be a non-empty host:port without whitespace.");
+            } else if (arg == "--public-key") {
+                if (action != "pair-accept") throw new ArgumentException("--public-key is only allowed for pair-accept.");
+                if (publicKeyB64 != null || i + 1 >= args.Length) throw new ArgumentException("--public-key takes one base64 Ed25519 public key.");
+                publicKeyB64 = MeshControlClient.ValidatePublicKeyB64(args[++i], "--public-key");
             } else if (arg == "--sync") {
                 if (action != "tunnels") throw new ArgumentException("--sync is only allowed for tunnels.");
                 if (sync) throw new ArgumentException("Repeated --sync.");
@@ -87,8 +93,12 @@ public static class MeshCommand {
             }
         }
 
-        if (action == "pair-accept" && string.IsNullOrEmpty(target))
-            throw new ArgumentException("--mesh pair-accept requires a pairing token.");
+        if (action == "pair-accept") {
+            if (string.IsNullOrEmpty(target))
+                throw new ArgumentException("--mesh pair-accept requires a pairing token.");
+            if (string.IsNullOrEmpty(publicKeyB64))
+                throw new ArgumentException("--mesh pair-accept requires --public-key <base64 Ed25519 public key>.");
+        }
         if (action == "revoke" && (string.IsNullOrEmpty(target) || !MeshActionPolicy.PeerId.IsMatch(target)))
             throw new ArgumentException("--mesh revoke requires a valid peer id.");
         if (action == "move-plan") {
@@ -107,7 +117,8 @@ public static class MeshCommand {
             ttl ?? 300,
             sync,
             reason,
-            toHost);
+            toHost,
+            publicKeyB64);
     }
 
     public static async Task<int> Run(string[] args, TextWriter output, CancellationToken cancel,
@@ -179,7 +190,7 @@ public static class MeshCommand {
                 return 0;
             }
             case "pair-accept": {
-                var res = await control.PairAccept(parsed.Target!, parsed.Address, parsed.Scopes, cancel);
+                var res = await control.PairAccept(parsed.Target!, parsed.Address, parsed.Scopes, parsed.PublicKeyB64!, cancel);
                 if (!res.Ok) { output.WriteLine("Mesh pair-accept error: " + res.Error); return 1; }
                 output.WriteLine("Pairing accepted (scopes: " + string.Join(",", parsed.Scopes) + ").");
                 return 0;

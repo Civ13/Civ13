@@ -24,6 +24,7 @@ public sealed record MeshActionVerdict(bool Allowed, string? RequiredScope, stri
 // caller can never approve its own actions, bypass scopes, supply filesystem paths, or invoke desktop-only verbs.
 public static class MeshActionPolicy {
     public const int MaxArgs = 16;
+    public const int MaxInvokeTimeoutMs = 1_800_000;
 
     public static readonly Regex RegionId = new("^[a-z0-9][a-z0-9_-]{0,31}$", RegexOptions.CultureInvariant);
     public static readonly Regex FindingId = new("^[A-Z][0-9]{1,2}$", RegexOptions.CultureInvariant);

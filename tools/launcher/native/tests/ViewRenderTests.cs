@@ -75,6 +75,20 @@ static class ViewRenderTests {
             try { ViewRenderer.Extract(Zip((bad, "x")), Path.Combine(top, "bad-" + Guid.NewGuid().ToString("N"))); throw new Exception("odd name accepted: " + bad); }
             catch (InvalidDataException) { assertions++; }
         }
+        // Compressed entry exceeding MaxArchiveBytes must be aborted based on streamed bytes.
+        var bombDir = Path.Combine(top, "bomb");
+        byte[] bombZip;
+        using (var ms = new MemoryStream()) {
+            using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true)) {
+                using var stream = zip.CreateEntry("t/src/big.js", CompressionLevel.Fastest).Open();
+                var zeros = new byte[1024 * 1024];
+                for (var i = 0; i < (ViewRenderer.MaxArchiveBytes / zeros.Length) + 1; i++) stream.Write(zeros);
+            }
+            bombZip = ms.ToArray();
+        }
+        try { ViewRenderer.Extract(bombZip, bombDir); throw new Exception("oversized decompressed entry accepted"); }
+        catch (InvalidDataException) { assertions++; }
+        Require(!File.Exists(Path.Combine(bombDir, "src", "big.js")), "oversized extracted file was not cleaned up");
     }
 
     private static async Task Pinned(string top) {

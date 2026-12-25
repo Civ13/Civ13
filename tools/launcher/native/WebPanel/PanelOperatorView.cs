@@ -109,12 +109,16 @@ public sealed partial class PanelOperator {
             var (view, parts, text) = opened;
             var name = first is JsonObject head && head["name"] is JsonValue called && called.TryGetValue<string>(out var said) && said.Length > 0
                 ? (said.Length > 60 ? said[..60] : said) : target;
+            var totalBytes = Encoding.UTF8.GetByteCount(text);
+            if (totalBytes > ViewRenderer.MaxDumpBytes) return PanelResponse.Error(413, "That view is too large to draw. Try a smaller radius.");
             var dump = new StringBuilder(text);
             for (var part = 2; part <= parts; part++) {
                 if ((part - 1) % ViewPartsPerSecond == 0) await pause(TimeSpan.FromSeconds(1));
                 var (failed, next) = await Ask(device, region, "panel_view", new JsonObject { ["view"] = view, ["part"] = part });
                 if (failed != null) return failed;
                 if (Part(next, part) is not { } more || more.View != view || more.Parts != parts) return PanelResponse.Error(502, "The world's view was not readable.");
+                totalBytes += Encoding.UTF8.GetByteCount(more.Text);
+                if (totalBytes > ViewRenderer.MaxDumpBytes) return PanelResponse.Error(413, "That view is too large to draw. Try a smaller radius.");
                 dump.Append(more.Text);
             }
             var bytes = Encoding.UTF8.GetBytes(dump.ToString());
