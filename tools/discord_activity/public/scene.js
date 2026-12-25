@@ -47,6 +47,8 @@ export class Scene {
     this.knows = false; // the land takes every button of the page
     this.limbs = new Map(); // thing number -> Limbs, for those whose limbs move
     this.wet = new Map(); // thing number -> how many of its lowest rows are under water
+    this.names = new Map(); // thing number -> display name
+    this.turfNames = new Map(); // "x,y" -> turf display name
     this.kinds = new Map(); // thing number -> how it stands, when the view is tilted
     this.walls = new Map(); // "x,y" -> what is raised there
     this.bricks = null; // material -> sprite, once the land said what stands: then the view is tilted
@@ -68,7 +70,7 @@ export class Scene {
     for (const a of frame.appearances) this.appearances.push(a);
     const [x1, y1, x2, y2, z] = frame.region, [cx, cy] = frame.center, moved = this.z === z && this.center;
     const inside = (x, y) => x >= x1 && y >= y1 && x <= x2 && y <= y2;
-    if (this.z !== z) this.cells.clear();
+    if (this.z !== z) { this.cells.clear(); this.turfNames.clear(); }
     this.z = z;
     this.region = frame.region;
     this.plane_masters = frame.plane_masters ?? [];
@@ -91,6 +93,8 @@ export class Scene {
       }
     }
     if (frame.wet) this.wet = new Map(Object.entries(frame.wet).map(([id, rows]) => [Number(id), rows]));
+    for (const [id, name] of Object.entries(frame.names ?? {})) this.names.set(Number(id), name);
+    for (const [key, name] of Object.entries(frame.turf_names ?? {})) this.turfNames.set(key, name);
     for (const [id, kind] of Object.entries(frame.kinds ?? {})) this.kinds.set(Number(id), kind);
     for (const [key, wall] of Object.entries(frame.walls ?? {})) if (wall) this.walls.set(key, wall); else this.walls.delete(key);
     if (frame.kinds || frame.walls) this.bricks ??= { '': this.#blank() };
@@ -132,7 +136,7 @@ export class Scene {
   #forget() {
     const seen = new Set();
     for (const { row } of this.cells.values()) for (let i = 7; i < row.length; i += 5) seen.add(row[i]);
-    for (const id of this.places.keys()) if (!seen.has(id)) this.places.delete(id);
+    for (const id of this.places.keys()) if (!seen.has(id)) { this.places.delete(id); this.names.delete(id); }
   }
 
   /** The pictures of one appearance tree, back to front, placed from the bottom left of its tile. */
@@ -334,7 +338,8 @@ export class Scene {
         if (!pixels?.[((draw.height - 1 - iy) * draw.width + ix) * 4 + 3]) continue;
       }
       const row = Math.floor(py - oy) + 1;
-      return { ...thing, ix: Math.floor(px - ox) + 1, iy: this.bricks && !thing.hud ? Math.min(TILE, row) : row };
+      const name = thing.name ?? (thing.id ? this.names.get(thing.id) : this.turfNames.get(`${thing.x},${thing.y}`));
+      return { ...thing, ...(name !== undefined && name !== '' ? { name } : {}), ix: Math.floor(px - ox) + 1, iy: this.bricks && !thing.hud ? Math.min(TILE, row) : row };
     }
     return null;
   }

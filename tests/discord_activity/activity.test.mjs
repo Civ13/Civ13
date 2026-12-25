@@ -606,3 +606,132 @@ test('the dark is drawn as strong as the land says, once it tells the time of da
   s.apply(frame, 10); // a land that isn't updated yet tells the light of when it started
   assert.equal(s.list(10).some(item => item.draw.plane === LIGHT), false);
 });
+
+test('world atoms and turfs expose display names via Scene.under()', async () => {
+  const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
+  const solid = (icon, alpha = 255) => ({ icon, state: '', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(alpha)] });
+  const look = (icon, layer, extra = {}) => ({ icon, icon_state: '', dir: 2, layer, plane: 0, alpha: 255, overlays: [], underlays: [], mouse_opacity: 1, ...extra });
+  const frame = { region: [1, 1, 15, 15, 1], center: [8, 8], see_invisible: 0, plane_masters: [], me: 5, delta: 1, flat: 1, gone: [], playing: 1 };
+  s.apply({
+    ...frame,
+    reset: 1,
+    sprites: [solid(1)],
+    appearances: [look(1, 1), look(1, 4)],
+    cells: [[8, 8, 0, 1, 2, 0, 0, 5, 0], [9, 8, 0, 1]],
+    names: { 5: 'Ada' },
+    turf_names: { '8,8': 'wooden floor', '9,8': 'grass' },
+  }, 0);
+  assert.equal(s.under(7 * 32 + 5, 7 * 32 + 5, 0).name, 'Ada');
+  assert.equal(s.under(8 * 32 + 5, 7 * 32 + 5, 0).name, 'grass');
+  s.apply({ ...frame, sprites: [], appearances: [], cells: [], names: { 5: 'Ada Lovelace' } }, 10);
+  assert.equal(s.under(7 * 32 + 5, 7 * 32 + 5, 10).name, 'Ada Lovelace');
+});
+
+test('inspector helpers: recent commands, menu filtering, keyboard nav, drawer state, status, and hover labels', async () => {
+  const {
+    createDrawerState,
+    filterMenuGroups,
+    formatStatusSnapshot,
+    handleMenuNavKey,
+    hoverLabelForHit,
+    nextMenuFocusIndex,
+    openTileInspector,
+    recordRecentCommand,
+    selectDrawerTab,
+    shouldShowMenuFilter,
+    toggleDrawer,
+  } = await import('../../tools/discord_activity/public/inspector.js');
+
+  // Recent commands tracking: dedupe, newest first, cap at 6
+  let recent = [];
+  for (let i = 1; i <= 8; i++) recent = recordRecentCommand(recent, { id: `v${i}`, name: `Verb ${i}` });
+  assert.equal(recent.length, 6);
+  assert.deepEqual(recent.map(r => r.id), ['v8', 'v7', 'v6', 'v5', 'v4', 'v3']);
+  recent = recordRecentCommand(recent, { id: 'v5', name: 'Verb 5' });
+  assert.deepEqual(recent.map(r => r.id), ['v5', 'v8', 'v7', 'v6', 'v4', 'v3']);
+  recent = recordRecentCommand(recent, { id: 'unload', name: 'Rifle: Unload', own: false, itemId: 42 });
+  assert.deepEqual(recent[0], { id: 'unload', name: 'Rifle: Unload', own: false, itemId: 42 });
+  assert.equal(recent.length, 6);
+
+  // Menu filter threshold & group filtering
+  assert.equal(shouldShowMenuFilter(8), false);
+  assert.equal(shouldShowMenuFilter(9), true);
+  const groups = [
+    { label: 'Wooden crate', items: [{ text: 'Examine' }, { text: 'Pull' }] },
+    { label: 'Ada (you)', items: [{ text: 'Examine' }, { text: 'Rest' }] },
+  ];
+  assert.deepEqual(filterMenuGroups(groups, ''), groups);
+  assert.deepEqual(filterMenuGroups(groups, 'pull').map(g => [g.label, g.items.map(i => i.text)]), [['Wooden crate', ['Pull']]]);
+  assert.deepEqual(filterMenuGroups(groups, 'crate').map(g => g.items.length), [2]);
+  assert.deepEqual(filterMenuGroups(groups, 'zzz'), []);
+
+  // Wrapping index & keyboard nav actions
+  assert.equal(nextMenuFocusIndex(0, 4, -1), 3);
+  assert.equal(nextMenuFocusIndex(3, 4, 1), 0);
+  assert.equal(nextMenuFocusIndex(-1, 4, 1), 0);
+  assert.equal(nextMenuFocusIndex(-1, 4, -1), 3);
+  assert.equal(nextMenuFocusIndex(0, 0, 1), -1);
+  assert.deepEqual(handleMenuNavKey('ArrowDown', { currentIndex: 2, count: 3 }), { type: 'move', index: 0 });
+  assert.deepEqual(handleMenuNavKey('ArrowUp', { currentIndex: 0, count: 3 }), { type: 'move', index: 2 });
+  assert.deepEqual(handleMenuNavKey('ArrowRight', { isSummary: true, isOpen: false }), { type: 'expand' });
+  assert.equal(handleMenuNavKey('ArrowRight', { isSummary: true, isOpen: true }), null);
+  assert.deepEqual(handleMenuNavKey('ArrowLeft', { isSummary: true, isOpen: true }), { type: 'collapse' });
+  assert.deepEqual(handleMenuNavKey('ArrowLeft', { isSummary: false, isOpen: true }), { type: 'collapse' });
+  assert.deepEqual(handleMenuNavKey('Enter', { currentIndex: 1, count: 3 }), { type: 'activate' });
+  assert.deepEqual(handleMenuNavKey(' ', { currentIndex: 1, count: 3 }), { type: 'activate' });
+  assert.equal(handleMenuNavKey(' ', { currentIndex: -1, count: 3, hasSearchFocus: true }), null);
+  assert.deepEqual(handleMenuNavKey('Enter', { currentIndex: -1, count: 3, hasSearchFocus: true }), { type: 'activate' });
+  assert.deepEqual(handleMenuNavKey('Escape', { currentIndex: 1, count: 3 }), { type: 'close' });
+
+  // Drawer state: collapsed on narrow, open on wide
+  assert.deepEqual(createDrawerState({ narrow: true }), { open: false, tab: 'status' });
+  assert.deepEqual(createDrawerState({ narrow: false }), { open: true, tab: 'status' });
+  let d = createDrawerState({ narrow: true });
+  d = toggleDrawer(d);
+  assert.equal(d.open, true);
+  d = selectDrawerTab(d, 'verbs');
+  assert.deepEqual(d, { open: true, tab: 'verbs' });
+  assert.deepEqual(selectDrawerTab(d, 'bogus'), d);
+  d = openTileInspector(toggleDrawer(d));
+  assert.deepEqual(d, { open: true, tab: 'tile' });
+
+  // Status snapshot formatting
+  assert.equal(formatStatusSnapshot(null), null);
+  const formatted = formatStatusSnapshot({
+    name: 'Ada',
+    health: 40,
+    max_health: 100,
+    stat: 0,
+    condition: 'Injured',
+    intent: 'grab',
+    zone: 'r_arm',
+    active_hand: 'spear',
+    inactive_hand: '',
+    active_side: 'Right',
+    area: 'Market',
+    resting: 1,
+    pulling: 'cart',
+    asleep: 1,
+    deep_sleep: 0,
+    stance: 'crouch',
+    speed: 'walk',
+    hunger: 15,
+    thirst: 60,
+    blood: 90,
+    stamina: 35,
+  });
+  assert.equal(formatted.name, 'Ada');
+  assert.equal(formatted.condition, 'Injured');
+  assert.equal(formatted.bars.find(b => b.key === 'health').tone, 'warn');
+  assert.equal(formatted.bars.find(b => b.key === 'hunger').tone, 'bad');
+  assert.equal(formatted.bars.find(b => b.key === 'blood').tone, 'good');
+  assert.deepEqual(formatted.flags, ['Resting', 'Asleep', 'Pulling: cart']);
+  assert.ok(formatted.rows.some(r => r.label === 'Right (active)' && r.value === 'spear'));
+  assert.ok(formatted.rows.some(r => r.label === 'Left' && r.value === 'Empty'));
+
+  // Hover labels for HUD vs world atoms vs null
+  assert.equal(hoverLabelForHit(null, n => n), '');
+  assert.equal(hoverLabelForHit({ hud: true, name: 'drop' }, n => `Drop (${n})`), 'Drop (drop)');
+  assert.equal(hoverLabelForHit({ id: 5, name: 'wooden spear' }, n => `HUD ${n}`), 'wooden spear');
+  assert.equal(hoverLabelForHit({ id: 0, name: 'grass' }, n => `HUD ${n}`), 'grass');
+});

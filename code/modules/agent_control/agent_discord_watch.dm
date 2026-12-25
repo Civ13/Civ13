@@ -41,6 +41,11 @@
 	var/list/mob_tiles // tiles that had somebody on them in the last look
 	var/list/wet // thing number -> how many of its lowest rows are under water
 	var/list/wet_told // that, as last sent
+	var/list/names_told // thing id -> last sent display name
+	var/list/new_names // thing id -> display name changed since last frame
+	var/list/turf_names_told // "x,y" -> last sent turf name
+	var/list/new_turf_names // "x,y" -> turf name changed since last frame
+	var/names_z = 0 // z-level tracked in turf_names_told
 	var/tmp/list/rigs // thing number -> the rig of somebody in view whose limbs move (agent_discord_limbs.dm)
 	var/list/things // thing ref -> its number
 	var/tmp/list/near // things of the last frame -> their number, which is much faster to look up; dropped by discord_watch_sweep()
@@ -73,6 +78,11 @@
 	cells = list()
 	next_whole = 0
 	wet_told = list()
+	names_told = list()
+	new_names = list()
+	turf_names_told = list()
+	new_turf_names = list()
+	names_z = 0
 	limbs_over()
 	new_kinds = list()
 	walls_told = list()
@@ -124,6 +134,10 @@
 		agent_fail("invalid_state", "the character is not on the map")
 	var/see = H.see_invisible
 	var/here_z = here.z
+	if (names_z != here_z || length(turf_names_told) > 2000)
+		turf_names_told = list()
+		new_turf_names = list()
+		names_z = here_z
 	var/list/basis = H.storey_sight_basis()
 	level = basis ? basis[1] : 0
 	var/list/hidden = basis ? storey_view_hidden(H, here, basis[1], basis[2], rows + 1, see) : null
@@ -147,6 +161,11 @@
 			area_app = dump.app_index(place, place.appearance)
 			areas[place] = area_app
 		var/key = T.appearance
+		var/tkey = "[T.x],[T.y]"
+		var/tname = "[T.name]"
+		if (turf_names_told[tkey] != tname)
+			turf_names_told[tkey] = tname
+			new_turf_names[tkey] = tname
 		var/list/cell = list(T.x, T.y, area_app, apps[key] || dump.app_index(T, key))
 		for (var/atom/movable/A as anything in T) // any storey: hidden leaves out what they cannot see
 			if (A.invisibility > see || (hidden && hidden[A]))
@@ -162,6 +181,11 @@
 			var/id = numbers[A] || thing_id(A)
 			next[A] = id
 			seen_at[id] = now
+			var/id_key = "[id]"
+			var/aname = "[A.name]"
+			if (names_told[id_key] != aname)
+				names_told[id_key] = aname
+				new_names[id_key] = aname
 			// How long a walking body's step takes, for a page that draws the walk itself.
 			var/glide = 0
 			if (ismob(A))
@@ -269,6 +293,14 @@
 		out["limbs"] = limbs
 		out["tracks"] = limb_rows
 		limb_rows = list()
+	if (new_names.len)
+		changed = TRUE
+		out["names"] = new_names
+		new_names = list()
+	if (new_turf_names.len)
+		changed = TRUE
+		out["turf_names"] = new_turf_names
+		new_turf_names = list()
 	if (!changed)
 		return null
 	out["plane_masters"] = masters

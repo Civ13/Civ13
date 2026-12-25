@@ -195,10 +195,57 @@
 	if (H.facing_dir)
 		. += "face"
 
+/// Returns a compact, client-free status snapshot for the Discord side drawer.
+/datum/agent_character/discord/proc/status_snapshot()
+	var/mob/living/human/H = body
+	var/turf/T = get_turf(H)
+	var/area/A = T ? get_area(T) : null
+	var/obj/item/active = H.get_active_hand()
+	var/obj/item/inactive = H.get_inactive_hand()
+	var/condition = "Conscious"
+	if (H.stat == DEAD)
+		condition = "Dead"
+	else if (H.stat == UNCONSCIOUS)
+		condition = "Unconscious"
+	else if (H.health <= 0)
+		condition = "Critical"
+	else if (H.health < round(H.maxHealth * 0.5))
+		condition = "Injured"
+	var/list/snap = list(
+		"name" = H.real_name || H.name || "",
+		"health" = round(H.health),
+		"max_health" = round(H.maxHealth),
+		"stat" = H.stat,
+		"condition" = condition,
+		"intent" = H.a_intent || "help",
+		"zone" = H.targeted_organ || "chest",
+		"active_hand" = active ? "[active.name]" : "",
+		"inactive_hand" = inactive ? "[inactive.name]" : "",
+		"active_side" = H.hand ? "Left" : "Right",
+		"area" = A ? "[A.name]" : "",
+		"resting" = H.resting ? 1 : 0,
+		"pulling" = H.pulling ? "[H.pulling.name]" : "",
+		"asleep" = (H.inducedSSD || H.sleeping) ? 1 : 0,
+		"deep_sleep" = H.inducedSSD ? 1 : 0,
+	)
+	if (ishuman(H))
+		snap["stance"] = H.current_stance()
+		snap["speed"] = H.current_speed()
+		if (H.max_nutrition > 0)
+			snap["hunger"] = clamp(round(H.nutrition * 100 / H.max_nutrition), 0, 100)
+		if (H.max_water > 0)
+			snap["thirst"] = clamp(round(H.water * 100 / H.max_water), 0, 100)
+		if (H.vessel && H.species?.blood_volume > 0)
+			snap["blood"] = clamp(round(H.vessel.get_reagent_amount("blood") * 100 / H.species.blood_volume), 0, 100)
+		var/list/stam = H.stats?["stamina"]
+		if (islist(stam) && stam.len >= 2 && stam[2] > 0)
+			snap["stamina"] = clamp(round(stam[1] * 100 / stam[2]), 0, 100)
+	return snap
+
 /// Returns what W's page has not been told yet, or null.
 /datum/agent_character/discord/proc/news(datum/agent_discord_watch/W)
 	var/list/state = list("stat" = body.stat, "waking" = waking_until > world.time ? round((waking_until - world.time) / 10) : 0,
-		"throwing" = body.in_throw_mode ? 1 : 0, "on" = switched_on(), "loops" = loops, "asks" = asks, "open" = list())
+		"throwing" = body.in_throw_mode ? 1 : 0, "on" = switched_on(), "status" = status_snapshot(), "loops" = loops, "asks" = asks, "open" = list())
 	for (var/window in pages)
 		state["open"] += window
 	var/now = json_encode(state)

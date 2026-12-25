@@ -35,6 +35,7 @@
 <main id="live">
   <div id="stage">
     <canvas id="view" width="480" height="480" tabindex="0" role="img" aria-label="The area around your character"></canvas>
+    <div id="hover-bar" aria-live="polite" hidden></div>
     <p id="note" role="status">Connecting to the game</p>
     <button id="play" hidden>Play</button>
     <button id="open-top" class="plain" aria-label="Menu">&#9776;</button>
@@ -60,6 +61,22 @@
     </div>
   </div>
   <aside id="side">
+    <section id="inspector" class="collapsed" aria-label="Inspector">
+      <div id="inspector-bar">
+        <button type="button" id="inspector-toggle" class="plain" aria-expanded="false" aria-controls="inspector-panel">Inspector</button>
+        <div id="inspector-tabs" role="tablist" aria-label="Inspector tabs" hidden>
+          <button type="button" role="tab" data-inspector-tab="status" aria-selected="true">Status</button>
+          <button type="button" role="tab" data-inspector-tab="tile" aria-selected="false">Tile</button>
+          <button type="button" role="tab" data-inspector-tab="verbs" aria-selected="false">Verbs</button>
+        </div>
+        <button type="button" id="tile-inspect-btn" class="plain" title="Inspect your tile (or Alt-click any tile)">Inspect</button>
+      </div>
+      <div id="inspector-panel" hidden>
+        <div id="inspector-status" role="tabpanel" aria-label="Status"></div>
+        <div id="inspector-tile" role="tabpanel" aria-label="Tile" hidden></div>
+        <div id="inspector-verbs" role="tabpanel" aria-label="Verbs" hidden></div>
+      </div>
+    </section>
     <div id="log" role="log" aria-label="Chat"></div>
     <form id="talk">
       <div id="fits" role="listbox" aria-label="Commands" hidden></div>
