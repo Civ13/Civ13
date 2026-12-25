@@ -10,15 +10,21 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  statuses: read
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: dagger-map
+      os: any
   changes:
     uses: ./.github/workflows/ci-selection.yml
     with:
       extensive: ${{ github.event_name == 'workflow_dispatch' }}
       base: ${{ github.event.pull_request.base.sha || '' }}
   static-layout:
-    needs: changes
-    if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests), 'tests/dagger_map')
+    needs: [changes, local-attestation]
+    if: (github.event_name != 'pull_request' || needs.local-attestation.outputs.skip != 'true') && (needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests), 'tests/dagger_map'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

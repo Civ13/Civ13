@@ -57,32 +57,58 @@ py -3 scripts/offline_ci.py run              # only the workflow suites, no atte
 py -3 scripts/offline_ci.py list             # what selects each suite
 ```
 
-A suite whose tools are missing (`dotnet`, `node`, `pwsh`, `mdbook`, ...) or
-that runs on another OS is reported as skipped and does not fail the run;
-hosted CI still runs it. A suite that needs the full tree is skipped in a sparse
-checkout. Run `git sparse-checkout disable` first, or pass `--allow-sparse` to
-`offline_ci.py`. When the diff touches CI-control paths, `--all` still runs
-every check but does not attest: the receipt status is `hosted_required`.
-Hosted CI skips attested OS legs on `pull_request` for `server-management.yml`,
-`transfer-storage.yml`, `mcp.yml` and `api-docs.yml` via `local_ci.py verify-suite`
-(base-trusted and fail-open, running only the unattested OSes or falling back to
-all runners on any doubt); the other workflows still run hosted either way.
+A suite whose tools are missing (`dotnet`, `node`, `pwsh`, `mdbook`, `chromium`,
+`dm`, ...) or that runs on another OS is reported as skipped (or partial when
+only an optional command lacked a tool) and does not fail the run; hosted CI
+still runs it. `scripts/offline_ci.py` supports `{base}` (exact merge base),
+`{chromium}` (auto-detected Chrome/Chromium/Edge or `CHROMIUM_PATH`), `{dm}`
+(pinned BYOND compiler) and per-command `env` maps. A suite that needs the full
+tree is skipped in a sparse checkout. Run `git sparse-checkout disable` first,
+or pass `--allow-sparse` to `offline_ci.py`. When the diff touches CI-control
+paths, `--all` still runs every check but does not attest: the receipt status is
+`hosted_required`.
+
+Both `scripts/offline_ci.py run` and `scripts/local_ci.py run --all` write a
+compact Markdown summary containing an `<!-- offline-ci-report v1 -->` JSON block
+bound to the exact `head` and `tree`:
+
+- `.ci/offline/summary.md` (from `scripts/offline_ci.py run`)
+- `.ci/local/summary.md` (from `scripts/local_ci.py run --all`)
+
+Hosted CI skips attested offline jobs on `pull_request` via base-trusted
+`local_ci.py verify-suite` (fail-open; falling back to hosted runners on any
+doubt). `server-management.yml`, `transfer-storage.yml`, `mcp.yml` and
+`api-docs.yml` run the check inline; `comment-review-checks.yml`,
+`changelog-checks.yml`, `raw-refs.yml`, `storey-lookups.yml`, `wiki.yml`,
+`wiki-links.yml`, `liminal-maps.yml`, `procedural-maps.yml`, `dagger-map.yml`,
+`reserved-lighting-containment.yml`, `dreamseeker-smoke.yml`,
+`social-companion.yml`, `admin-map-browser.yml`, `chat-browser.yml` and
+`tgui.yml` call the reusable `.github/workflows/local-attestation.yml` workflow.
+Single-OS/portable workflows pass `os: any` (so a complete pass on Linux,
+Windows or macOS skips the PR job), Windows-only workflows pass `os: windows`,
+and dual-OS matrices (`liminal-maps.yml`, `procedural-maps.yml`) run only the
+unattested OS leg(s). Push runs to `master` are never skipped.
 
 ## Ready gate
 
-`.github/workflows/ready-gate.yml` runs `scripts/local_ci.py ready` from the
-base branch when a non-draft PR is opened, updated or marked ready for review.
-It looks for a trusted receipt comment (the same attesters and checks as
-`local-attestation`) from a `run --all` on the exact head and tree whose
-offline suites passed. A `hosted_required` receipt counts: `run --all --push`
-publishes it for CI-control changes, but it never posts `local-ci/attested`
-and never lets hosted jobs skip.
+`.github/workflows/ready-gate.yml` runs `scripts/local_ci.py ready --pr <n> --require`
+from the base branch when a non-draft PR is opened, updated, edited or marked
+ready for review. It passes when EITHER:
 
-The gate fails open. When no receipt covers the head it prints a warning and a
-step summary, and the check still passes. Drafts are not checked, and drafts
-still run hosted CI: `ready_for_review` stays outside `test.yml` on purpose.
-Contributors who cannot attest run `offline_ci.py run` and report the result in
-the PR instead.
+1. A trusted receipt comment (same attesters and checks as `local-attestation`)
+   from a `run --all` covers the exact head and tree with passing offline suites
+   (`hosted_required` counts for CI-control changes without letting hosted jobs
+   skip), OR
+2. An exact-head `<!-- offline-ci-report v1 -->` JSON block from
+   `.ci/offline/summary.md` or `.ci/local/summary.md` appears in the PR body or
+   a PR comment with matching `head` and `tree` and passing status (for
+   `kind: "local-ci"`, `baseline` must be `passed`, `compile` `passed` or
+   `skipped`, and `offline.status` `passed`).
+
+With `--require`, missing, stale (wrong head/tree) or failed reports fail the
+`Ready gate` check with the exact commands needed to regenerate them. Drafts
+are not checked, and drafts still run hosted CI: `ready_for_review` stays
+outside `test.yml` on purpose.
 
 ## What the hosted gate checks
 

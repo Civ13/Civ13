@@ -13,10 +13,16 @@ Do not turn an evidence limitation into a new approval requirement.
 
 <!-- 2026-11-05: local CI attestation -->
 `scripts/local_ci.py` lets an attester in `tools/ci/local_attesters.json` (read
-from the PR base) run selection, baseline and compile locally and post a
-`local-ci/attested` status; the `local-attestation` job in test.yml then skips
-the heavy jobs for that exact head. A `skip-ci:<head sha>` label waives non-game
-diffs. The gate fails open to hosted CI. See docs/local-ci-attestation.md.
+from the PR base) run selection, baseline, compile and the selected offline
+workflow suites (`--all`) locally and post a `local-ci/attested` status;
+`local-attestation` in `test.yml`, the reusable
+`.github/workflows/local-attestation.yml` workflow and the four inline workflow
+gates skip attested offline PR jobs for that exact head. `ready-gate.yml` runs
+`local_ci.py ready --pr <n> --require` and accepts either that trusted receipt
+or an exact-head `<!-- offline-ci-report v1 -->` summary from
+`scripts/offline_ci.py run` or `scripts/local_ci.py run --all` in the PR body
+or comments. A `skip-ci:<head sha>` label waives non-game diffs. See
+docs/local-ci-attestation.md.
 
 <!-- 2026-10-24: target BYOND version and historical fixture boundary -->
 tools/byond/version.json pins target 516.1694 and observed official HTTPS archive

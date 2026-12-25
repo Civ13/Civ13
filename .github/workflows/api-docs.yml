@@ -2,8 +2,24 @@ name: API documentation
 on:
   push:
     branches: [master]
+    paths:
+      - '**/*.dm'
+      - 'civ13.dme'
+      - 'docs/api/**'
+      - 'core'
+      - 'core/**'
+      - 'scripts/build-api-docs.py'
+      - '.github/workflows/api-docs.yml'
   pull_request:
     branches: [master]
+    paths:
+      - '**/*.dm'
+      - 'civ13.dme'
+      - 'docs/api/**'
+      - 'core'
+      - 'core/**'
+      - 'scripts/build-api-docs.py'
+      - '.github/workflows/api-docs.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -63,7 +79,11 @@ jobs:
           TRUSTED_OK: ${{ steps.trusted.outcome == 'success' && steps.head.outcome == 'success' }}
         run: |
           if [ "$EVENT_NAME" = pull_request ] && [ "$TRUSTED_OK" = true ] && grep -q "add_parser('verify-suite'" trusted/scripts/local_ci.py; then
-            python3 -I -B trusted/scripts/local_ci.py verify-suite --suite api-docs --os linux --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json --output "$GITHUB_OUTPUT"
+            os_flag=linux
+            if grep -q "'macos', 'any'" trusted/scripts/local_ci.py; then
+              os_flag=any
+            fi
+            python3 -I -B trusted/scripts/local_ci.py verify-suite --suite api-docs --os "$os_flag" --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json --output "$GITHUB_OUTPUT"
           else
             {
               echo 'skip=false'

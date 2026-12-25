@@ -29,9 +29,17 @@ jobs:
       base: ${{ github.event.pull_request.base.sha }}
     permissions:
       contents: read
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: reserved-lighting
+      os: any
+    permissions:
+      contents: read
+      statuses: read
   offline:
-    needs: changes
-    if: needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests), 'tests/reserved_lighting')
+    needs: [changes, local-attestation]
+    if: (github.event_name != 'pull_request' || needs.local-attestation.outputs.skip != 'true') && (needs.changes.outputs.extensive == 'true' || contains(fromJSON(needs.changes.outputs.new_tests), 'tests/reserved_lighting'))
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:

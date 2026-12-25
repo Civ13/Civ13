@@ -8,11 +8,19 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  statuses: read
 concurrency:
   group: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' && format('changelog-checks-pr-{0}', github.event.pull_request.number) || format('changelog-checks-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' }}
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: changelog
+      os: any
   changelog-contracts:
+    needs: local-attestation
+    if: github.event_name != 'pull_request' || github.event.action != 'synchronize' || needs.local-attestation.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

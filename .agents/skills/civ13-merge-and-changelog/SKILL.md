@@ -24,8 +24,11 @@ Source PR work alone grants no merge authority; merge only with the user's
 authorization. Where the maintainer has given standing merge authorization
 for agent PRs:
 
-- Admin-merge (merge commit) once the exact head compiles locally and the
-  focused tests and `python3 scripts/agent_preflight.py all --write` pass.
+- Admin-merge (merge commit) once the exact head compiles locally, the
+  focused tests and `python3 scripts/agent_preflight.py all --write` pass, and
+  either a trusted `local-ci/attested` `run --all` receipt or an exact-head
+  `<!-- offline-ci-report v1 -->` summary from `scripts/offline_ci.py run` /
+  `scripts/local_ci.py run --all` is posted on the PR (so `Ready gate` passes).
   Hosted CI need not finish first, but a real compile or test failure blocks.
 - Contributor (non-agent) PRs are never merged without the maintainer's
   explicit OK for that PR. Approval to merge covers only the PRs open at the

@@ -23,6 +23,7 @@ on:
       - '.github/workflows/storey-lookups.yml'
 permissions:
   contents: read
+  statuses: read
 concurrency:
   group: storey-lookups-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -33,8 +34,14 @@ env:
   HEAD_REF: ${{ github.event.pull_request.head.ref }}
   SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: storey-lookups
+      os: any
   tests:
-    if: github.repository == 'Civ13/Civ13'
+    needs: local-attestation
+    if: github.repository == 'Civ13/Civ13' && (github.event_name != 'pull_request' || needs.local-attestation.outputs.skip != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -65,7 +72,8 @@ jobs:
             --baseline tools/storeys/storey-baseline.json --base-scan "$RUNNER_TEMP/inherited.json"
 
   check:
-    if: github.repository == 'Civ13/Civ13'
+    needs: local-attestation
+    if: github.repository == 'Civ13/Civ13' && (github.event_name != 'pull_request' || needs.local-attestation.outputs.skip != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

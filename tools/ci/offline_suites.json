@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "Offline suites that scripts/offline_ci.py runs before a PR leaves draft. Each suite names the pull_request workflow jobs it reproduces. Every pull_request job in .github/workflows must appear in exactly one suite or in hosted_only with a reason (tests/local_ci/test_offline_ci.py). A suite is selected when its paths (or, without paths, its workflow's pull_request paths filter) match a changed file. Placeholders: {python} {node} {npm} {dotnet} {pwsh} {actionlint} {tmp}.",
+  "note": "Offline suites that scripts/offline_ci.py runs before a PR leaves draft. Each suite names the pull_request workflow jobs it reproduces. Every pull_request job in .github/workflows must appear in exactly one suite or in hosted_only with a reason (tests/local_ci/test_offline_ci.py). A suite is selected when its paths (or, without paths, its workflow's pull_request paths filter) match a changed file. Placeholders: {python} {node} {npm} {dotnet} {pwsh} {actionlint} {chromium} {dm} {base} {tmp}.",
   "suites": [
     {
       "id": "game-ci",
@@ -153,7 +153,7 @@
       "workflow": "tgui.yml",
       "jobs": ["frontend"],
       "needs": ["node", "npm", "python"],
-      "partial": "The Chromium smoke test and UI preview screenshots stay hosted.",
+      "partial": "UI preview screenshot artifacts stay hosted.",
       "commands": [
         {"run": ["{npm}", "ci", "--ignore-scripts", "--prefix", "tgui"]},
         {"run": ["{npm}", "--prefix", "tgui", "run", "check"]},
@@ -163,7 +163,8 @@
         {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/character_discoveries", "-p", "test_*.py"]},
         {"run": ["{node}", "tests/tgui/bootstrap.test.cjs"]},
         {"run": ["git", "diff", "--exit-code", "--", "UI/tgui", "tgui/THIRD_PARTY.md"]},
-        {"run": ["{python}", "-B", "scripts/tgui_build.py", "check"]}
+        {"run": ["{python}", "-B", "scripts/tgui_build.py", "check"]},
+        {"run": ["{npm}", "--prefix", "tgui", "run", "test:browser"], "needs": ["chromium"]}
       ]
     },
     {
@@ -171,10 +172,32 @@
       "workflow": "chat-browser.yml",
       "jobs": ["browser"],
       "needs": ["node", "python"],
-      "partial": "The Chromium chat layout tests stay hosted.",
       "commands": [
         {"run": ["{node}", "tests/chat/workflow-contract.test.js"]},
-        {"run": ["{python}", "-B", "tests/chat/test_local_voice_worker.py"]}
+        {"run": ["{python}", "-B", "tests/chat/test_local_voice_worker.py"]},
+        {"run": ["{npm}", "ci", "--ignore-scripts", "--prefix", "tgui"], "needs": ["npm", "chromium"]},
+        {"run": ["{node}", "tests/chat/warm-browser.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}"}},
+        {"run": ["{node}", "tests/chat/chat-scroll.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}"}},
+        {"run": ["{node}", "tests/chat/chat-scroll.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}", "CHAT_NO_RESIZE_OBSERVER": "1"}},
+        {"run": ["{node}", "tests/chat/chat-scroll.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}", "CHAT_NEGATIVE_CONTROL": "1"}},
+        {"run": ["{node}", "tests/chat/chat-filter.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}"}},
+        {"run": ["{node}", "tests/chat/chat-connection.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}"}},
+        {"run": ["{node}", "tests/chat/chat-history.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}"}},
+        {"run": ["{node}", "tests/chat/chat-repeat.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}"}},
+        {"run": ["{node}", "tests/chat/chat-translate.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}"}},
+        {"run": ["{node}", "tests/chat/chat-plain.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}"}},
+        {"run": ["{node}", "tests/chat/chat-local-speech.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}"}},
+        {"run": ["{node}", "tests/chat/chat-local-speech.browser.test.js"], "needs": ["npm", "chromium"], "env": {"CHAT_TEST_TMP": "{tmp}", "CHAT_TEST_HUB_STORAGE": "1"}}
+      ]
+    },
+    {
+      "id": "admin-map-browser",
+      "workflow": "admin-map-browser.yml",
+      "jobs": ["browser"],
+      "needs": ["node", "npm", "chromium"],
+      "commands": [
+        {"run": ["{npm}", "ci", "--ignore-scripts", "--prefix", "tgui"]},
+        {"run": ["{node}", "tests/admin_map/layout.browser.test.js"], "env": {"ADMIN_MAP_TEST_TMP": "{tmp}"}}
       ]
     },
     {
@@ -182,7 +205,6 @@
       "workflow": "wiki.yml",
       "jobs": ["build", "markdownlint"],
       "needs": ["python", "mdbook"],
-      "partial": "markdownlint runs only when markdownlint-cli2 is on PATH.",
       "commands": [
         {"run": ["{python}", "-B", "-m", "unittest", "tests/pages/test_publish_pages.py"]},
         {"run": ["{python}", "scripts/check_tools.py"], "cwd": "wiki"},
@@ -192,6 +214,7 @@
         {"run": ["{python}", "scripts/build.py"], "cwd": "wiki"},
         {"run": ["{python}", "scripts/check_player_guides.py"], "cwd": "wiki"},
         {"run": ["{python}", "-B", "-m", "unittest", "tests.player_help.test_wiki_guides", "tests.player_help.test_wiki_answers", "tests.player_help.test_context_quality", "tests.player_help.test_wiki_links"]},
+        {"run": ["{python}", "scripts/check_decay_times.py"], "cwd": "wiki"},
         {"run": ["{markdownlint-cli2}", "--config", "wiki/.markdownlint.jsonc", "wiki/src/**/*.md", "!wiki/src/Full_Crafting_List.md", "!wiki/src/Food_Decay_Times.md"], "needs": ["markdownlint-cli2"]}
       ]
     },
@@ -209,10 +232,11 @@
       "workflow": "raw-refs.yml",
       "jobs": ["tests", "check"],
       "needs": ["python"],
-      "partial": "The new-reference check against the merge base stays hosted; the tool tests run here.",
       "commands": [
         {"run": ["{python}", "-B", "tools/refs/test_check_refs.py"]},
-        {"run": ["{python}", "-B", "tools/refs/test_ci_review.py"]}
+        {"run": ["{python}", "-B", "tools/refs/test_ci_review.py"]},
+        {"run": ["{python}", "tools/ci/extract_commit.py", "{base}", "{tmp}/base-refs", "tools/refs/refs-baseline.json"]},
+        {"run": ["{python}", "-B", "tools/refs/check_refs.py", "check", "--dme", "civ13.dme", "--config", "tools/refs/refs.json", "--baseline", "tools/refs/refs-baseline.json", "--allowed-baseline", "{tmp}/base-refs/tools/refs/refs-baseline.json"]}
       ]
     },
     {
@@ -290,18 +314,23 @@
         {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/movement_save_chunks"]},
         {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/save_debug_lossy", "-p", "test*.py"]},
         {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/save_debug_fixture", "-p", "test*.py"]},
-        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/save_debug_combined", "-p", "test*.py"]}
+        {"run": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/save_debug_combined", "-p", "test*.py"]},
+        {"run": ["{python}", "-B", "-c", "import pathlib, sys; sys.path.insert(0, 'tests/movement_save_chunks'); import prepare; p = pathlib.Path(sys.argv[1]); p.mkdir(parents=True, exist_ok=True); prepare.prepare(p)", "{tmp}/probe-src"], "needs": ["dm"]},
+        {"run": ["{dm}", "{tmp}/probe-src/probe.dme"], "needs": ["dm"], "expect": "- 0 errors?, 0 warnings?"}
       ]
     }
   ],
   "hosted_only": {
-    "admin-map-browser.yml": {"browser": "Runner Chromium browser test"},
+    "admin-map-browser.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "api-docs.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
-    "comment-review-checks.yml": {"changes": "Hosted change selection"},
-    "dagger-map.yml": {"changes": "Hosted change selection"},
-    "dreamseeker-smoke.yml": {"guest-renderer": "Manual native DreamSeeker guest client on Windows"},
+    "changelog-checks.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
+    "chat-browser.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
+    "comment-review-checks.yml": {"changes": "Hosted change selection", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
+    "dagger-map.yml": {"changes": "Hosted change selection", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
+    "dreamseeker-smoke.yml": {"guest-renderer": "Manual native DreamSeeker guest client on Windows", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "environment-sweeps.yml": {"changes": "Hosted change selection", "environment-sweeps": "Native BYOND sweep"},
     "immutable-capture.yml": {"changes": "Hosted change selection", "capture": "Native BYOND capture controls"},
+    "liminal-maps.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "map-review.yml": {"review": "Map render review bot with BYOND devtools"},
     "mcp.yml": {"changes": "Hosted change selection", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "moving-save-chunks.yml": {
@@ -317,12 +346,14 @@
     "native-runner-sweep.yml": {"sweep": "Native BYOND runner sweep"},
     "natural-bootstrap.yml": {"walkthrough": "Native BYOND full-game walkthrough"},
     "nomads-persistence.yml": {"synthetic-nomads": "Native BYOND persistence profiles"},
+    "procedural-maps.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "ready-gate.yml": {"ready": "Hosted report of the trusted local run for the head"},
-    "raw-refs.yml": {"compile": "Hosted auto-fix compile", "push": "Hosted auto-fix push", "report": "Hosted review report"},
-    "reserved-lighting-containment.yml": {"changes": "Hosted change selection", "containment": "Manual hosted containment pilot"},
+    "raw-refs.yml": {"compile": "Hosted auto-fix compile", "push": "Hosted auto-fix push", "report": "Hosted review report", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
+    "reserved-lighting-containment.yml": {"changes": "Hosted change selection", "containment": "Manual hosted containment pilot", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "server-management.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
+    "social-companion.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "sprite-review.yml": {"review": "Sprite diff review bot with BYOND devtools"},
-    "storey-lookups.yml": {"compile": "Hosted auto-fix compile", "push": "Hosted auto-fix push", "report": "Hosted review report"},
+    "storey-lookups.yml": {"compile": "Hosted auto-fix compile", "push": "Hosted auto-fix push", "report": "Hosted review report", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "test.yml": {
       "changes": "Hosted change selection",
       "extraction-instances": "Native standalone BYOND extraction instances",
@@ -331,9 +362,10 @@
       "attested-policy": "Hosted attestation policy",
       "load-construction": "Native BYOND load construction sweep"
     },
+    "tgui.yml": {"local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "transfer-storage.yml": {"pilot": "Manual native two-region pilot", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
-    "wiki-links.yml": {"links": "Scheduled external link check"},
+    "wiki-links.yml": {"links": "Scheduled external link check", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."},
     "wiki-render-preview.yml": {"render": "Playwright Chromium previews"},
-    "wiki.yml": {"publish": "Publishes gh-pages from master"}
+    "wiki.yml": {"publish": "Publishes gh-pages from master", "local-attestation": "Reads GitHub commit statuses and base-commit attesters to skip already-attested offline runs."}
   }
 }

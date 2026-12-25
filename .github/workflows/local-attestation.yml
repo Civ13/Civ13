@@ -1,0 +1,116 @@
+name: Local attestation check
+# Reusable base-trusted gate that lets pull_request workflows skip offline jobs
+# when an attester in tools/ci/local_attesters.json (read from the PR base,
+# never the head) published a complete passed `local_ci.py run --all` receipt
+# covering the exact head, tree and suite. Fail-open: any error or non-PR event
+# emits skip=false and os_matrix=["ubuntu-latest","windows-latest"].
+on:
+  workflow_call:
+    inputs:
+      suite:
+        description: Suite id in tools/ci/offline_suites.json
+        required: true
+        type: string
+      os:
+        description: Optional OS filter (linux, windows, macos, any); omit for dual-OS matrix outputs
+        required: false
+        type: string
+        default: ''
+    outputs:
+      skip:
+        description: Whether the requested OS filter is covered by a trusted local pass
+        value: ${{ jobs.check.outputs.skip }}
+      skip_linux:
+        description: Whether the suite passed completely on Linux
+        value: ${{ jobs.check.outputs.skip_linux }}
+      skip_windows:
+        description: Whether the suite passed completely on Windows
+        value: ${{ jobs.check.outputs.skip_windows }}
+      skip_all:
+        description: Whether both Linux and Windows are covered
+        value: ${{ jobs.check.outputs.skip_all }}
+      os_matrix:
+        description: Remaining hosted OS runners as a JSON array
+        value: ${{ jobs.check.outputs.os_matrix }}
+permissions:
+  contents: read
+  statuses: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.gate.outputs.skip }}
+      skip_linux: ${{ steps.gate.outputs.skip_linux }}
+      skip_windows: ${{ steps.gate.outputs.skip_windows }}
+      skip_all: ${{ steps.gate.outputs.skip_all }}
+      os_matrix: ${{ steps.gate.outputs.os_matrix }}
+    steps:
+      - name: Check out the trusted gate from the PR base
+        id: trusted
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 2
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/local_ci.py
+            tools/ci/local_attesters.json
+          sparse-checkout-cone-mode: false
+      - name: Check out the exact head
+        id: head
+        if: github.event_name == 'pull_request' && steps.trusted.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            tools/ci/offline_suites.json
+          sparse-checkout-cone-mode: false
+      - name: Check attested suite pass
+        id: gate
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SUITE_ID: ${{ inputs.suite }}
+          OS_FILTER: ${{ inputs.os }}
+          TRUSTED_OK: ${{ steps.trusted.outcome == 'success' && steps.head.outcome == 'success' }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ] && [ "$TRUSTED_OK" = true ] && grep -q "add_parser('verify-suite'" trusted/scripts/local_ci.py; then
+            os_arg=()
+            if [ -n "$OS_FILTER" ]; then
+              if [ "$OS_FILTER" != any ] || grep -q "'macos', 'any'" trusted/scripts/local_ci.py; then
+                os_arg=(--os "$OS_FILTER")
+              else
+                {
+                  echo 'skip=false'
+                  echo 'skip_linux=false'
+                  echo 'skip_windows=false'
+                  echo 'skip_all=false'
+                  echo 'os_matrix=["ubuntu-latest","windows-latest"]'
+                } >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
+            python3 -I -B trusted/scripts/local_ci.py verify-suite --suite "$SUITE_ID" "${os_arg[@]}" --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json --output "$GITHUB_OUTPUT"
+          else
+            {
+              echo 'skip=false'
+              echo 'skip_linux=false'
+              echo 'skip_windows=false'
+              echo 'skip_all=false'
+              echo 'os_matrix=["ubuntu-latest","windows-latest"]'
+            } >> "$GITHUB_OUTPUT"
+          fi

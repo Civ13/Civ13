@@ -11,8 +11,16 @@ on:
       - '.github/workflows/admin-map-browser.yml'
 permissions:
   contents: read
+  statuses: read
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: admin-map-browser
+      os: any
   browser:
+    needs: local-attestation
+    if: needs.local-attestation.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

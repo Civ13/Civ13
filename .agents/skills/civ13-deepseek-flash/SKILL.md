@@ -91,6 +91,10 @@ On Windows use `py -3`, never bare `python`; in Git Bash use relative or
 3. `py -3 scripts/agent_preflight.py all --write`, and
    `py -3 scripts/agent_preflight.py text` if you changed text players read
    (reread each listed string against `docs/player-text-check.md`).
+4. `py -3 scripts/offline_ci.py run` to run the offline workflow suites your
+   branch selects and generate `.ci/offline/summary.md`. Include that file's
+   `<!-- offline-ci-report v1 -->` block in the PR description or a comment so
+   `Ready gate` passes for the exact head.
 
 Copy the exact commands and the last lines of their output into the PR. If a
 check fails and you cannot see why after two tries, stop and report the

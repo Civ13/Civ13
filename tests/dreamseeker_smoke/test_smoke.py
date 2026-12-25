@@ -1024,7 +1024,7 @@ class WorkflowSelectionContracts(unittest.TestCase):
         jobs = self.workflow.split('\njobs:\n', 1)[1]
         blocks = dict(re.findall(r'^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:\n|\Z)',
                                  jobs, re.MULTILINE | re.DOTALL))
-        self.assertEqual(set(blocks), {'offline-contracts', 'guest-renderer'})
+        self.assertEqual(set(blocks), {'local-attestation', 'offline-contracts', 'guest-renderer'})
         return blocks[name]
 
     def selected(self, event, paths, enabled=False, selected_sha='', head=SHA):

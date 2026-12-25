@@ -23,14 +23,21 @@ on:
       - .github/workflows/procedural-maps.yml
 permissions:
   contents: read
+  statuses: read
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: procedural-maps
   offline:
+    needs: local-attestation
+    if: github.event_name != 'pull_request' || needs.local-attestation.outputs.skip_all != 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && needs.local-attestation.outputs.os_matrix || '["ubuntu-latest","windows-latest"]') }}
         python: ['3.13']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

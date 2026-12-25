@@ -42,8 +42,16 @@ on:
     paths: ['tgui/**', 'UI/tgui/**', 'tests/tgui/**', '.github/workflows/tgui.yml']
 permissions:
   contents: read
+  statuses: read
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: tgui
+      os: any
   frontend:
+    needs: local-attestation
+    if: github.event_name != 'pull_request' || needs.local-attestation.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

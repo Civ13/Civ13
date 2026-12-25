@@ -19,6 +19,7 @@ on:
       - '.github/workflows/raw-refs*.yml'
 permissions:
   contents: read
+  statuses: read
 concurrency:
   group: raw-refs-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -29,8 +30,14 @@ env:
   HEAD_REF: ${{ github.event.pull_request.head.ref }}
   SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: raw-refs
+      os: any
   tests:
-    if: github.repository == 'Civ13/Civ13'
+    needs: local-attestation
+    if: github.repository == 'Civ13/Civ13' && needs.local-attestation.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -44,7 +51,8 @@ jobs:
           python3 -B tools/refs/test_ci_review.py
 
   check:
-    if: github.repository == 'Civ13/Civ13'
+    needs: local-attestation
+    if: github.repository == 'Civ13/Civ13' && needs.local-attestation.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

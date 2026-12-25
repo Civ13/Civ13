@@ -53,6 +53,7 @@ REPO = _repository()
 API = 'https://api.github.com'
 CONTEXT = 'local-ci/attested'
 MARKER = '<!-- local-ci-receipt v1 -->'
+REPORT_MARKER = '<!-- offline-ci-report v1 -->'
 ATTESTERS = 'tools/ci/local_attesters.json'
 DESCRIPTION = re.compile(r'local-ci v1 sha256=([0-9a-f]{64})')
 RECEIPT_BLOCK = re.compile(r'```json\n(.*?)\n```', re.S)
@@ -185,26 +186,163 @@ def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, ver
     return (None, reasons) if reasons else (receipt, [])
 
 
-def readiness(*, head, tree, statuses, get_comment, attesters):
-    """Ready-gate verdict: did a trusted `run --all` cover this exact head?"""
-    verdict = dict(head=head, covered=False, reasons=[])
+def parse_offline_reports(text):
+    """Extract all `<!-- offline-ci-report v1 -->` JSON payloads from Markdown text."""
+    normalized = (text or '').replace('\r\n', '\n')
+    reports = []
+    if REPORT_MARKER not in normalized:
+        return reports
+    for chunk in normalized.split(REPORT_MARKER)[1:]:
+        match = RECEIPT_BLOCK.search(chunk)
+        if not match:
+            continue
+        try:
+            payload = json.loads(match.group(1))
+        except (ValueError, TypeError):
+            continue
+        if isinstance(payload, dict):
+            reports.append(payload)
+    return reports
+
+
+def _validate_pr_report(report, *, head, tree):
+    """Validate one parsed `offline-ci-report v1` payload against exact head & tree."""
+    if report.get('schema') != 1:
+        return False, 'Report schema is not 1'
+    kind = report.get('kind')
+    if kind not in ('offline-ci', 'local-ci'):
+        return False, f'Unknown report kind: {kind!r}'
+    if report.get('head') != head or report.get('tree') != tree:
+        return False, 'Report is for another commit or tree'
+    if kind == 'offline-ci':
+        if report.get('status') != 'passed':
+            return False, 'Offline report did not pass'
+        suites = report.get('suites')
+        if not isinstance(suites, list):
+            return False, 'Offline report has no suites list'
+        return True, dict(
+            source_kind=kind,
+            status=report.get('status'),
+            platform=report.get('platform'),
+            counts=report.get('counts'),
+            not_run=sorted(r.get('id') for r in suites if isinstance(r, dict) and r.get('status') in ('skipped', 'partial')),
+        )
+    if report.get('status') not in ('passed', 'hosted_required'):
+        return False, 'Local CI report did not pass'
+    if (report.get('baseline') or {}).get('status') != 'passed':
+        return False, 'Local CI report baseline did not pass'
+    if (report.get('compile') or {}).get('status') not in ('passed', 'skipped'):
+        return False, 'Local CI report compile did not pass'
+    offline = report.get('offline')
+    if not isinstance(offline, dict) or offline.get('status') != 'passed':
+        return False, 'Local CI report offline suites did not pass'
+    suites = offline.get('suites') or []
+    return True, dict(
+        source_kind=kind,
+        status=report.get('status'),
+        platform=report.get('platform'),
+        counts=offline.get('counts'),
+        not_run=sorted(r.get('id') for r in suites if isinstance(r, dict) and r.get('status') in ('skipped', 'partial')),
+    )
+
+
+def format_local_summary(receipt):
+    """Render a compact Markdown summary with an `offline-ci-report v1` block."""
+    offline = receipt.get('offline') or {}
+    suites = offline.get('suites') or []
+    compact_suites = [
+        {
+            k: v for k, v in (
+                ('id', r.get('id')),
+                ('status', r.get('status')),
+                ('os', r.get('os')),
+                ('partial', r.get('partial')),
+                ('reason', r.get('reason')),
+            ) if v is not None
+        }
+        for r in suites if isinstance(r, dict)
+    ]
+    payload = dict(
+        schema=1,
+        kind='local-ci',
+        status=receipt['status'],
+        head=receipt['head'],
+        tree=receipt['tree'],
+        byond=receipt.get('byond'),
+        platform=receipt.get('platform'),
+        baseline=dict(
+            status=(receipt.get('baseline') or {}).get('status'),
+            suites_run=(receipt.get('baseline') or {}).get('suites_run'),
+            failed=(receipt.get('baseline') or {}).get('failed') or [],
+        ),
+        compile=dict(
+            status=(receipt.get('compile') or {}).get('status'),
+            result=(receipt.get('compile') or {}).get('result'),
+        ),
+        offline=dict(
+            status=offline.get('status'),
+            counts=offline.get('counts') or {},
+            suites=compact_suites,
+        ),
+    )
+    lines = [
+        REPORT_MARKER,
+        f'Local CI **{receipt["status"]}** for `{receipt["head"][:12]}` ({receipt.get("platform", "")}, BYOND {receipt.get("byond", "")}).',
+        f'- Baseline: `{payload["baseline"]["status"]}` ({payload["baseline"]["suites_run"]} suites)',
+        f'- Compile: `{payload["compile"]["status"]}`' + (f' ({payload["compile"]["result"]})' if payload['compile']['result'] else ''),
+        f'- Offline suites: `{offline.get("status")}` (' + ', '.join(f'{k} {v}' for k, v in (offline.get('counts') or {}).items()) + ')',
+        '',
+        '| Suite | Status | OS | Notes |',
+        '| --- | --- | --- | --- |',
+    ]
+    for r in compact_suites:
+        note = r.get('reason') or r.get('partial') or ''
+        lines.append(f'| `{r["id"]}` | {r["status"]} | {r.get("os", "")} | {note} |')
+    lines += ['', '```json', json.dumps(payload, indent=2, sort_keys=True), '```', '']
+    return '\n'.join(lines)
+
+
+def readiness(*, head, tree, statuses, get_comment, attesters, pr_body=None, pr_comments=None):
+    """Ready-gate verdict: did a trusted `run --all` or exact-head PR report cover this head?"""
+    verdict = dict(head=head, covered=False, source=None, reasons=[])
     receipt, reasons = trusted_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
-    if not receipt:
-        verdict['reasons'] = reasons
-        return verdict
-    verdict.update(attester=receipt.get('attester'), status=receipt.get('status'), platform=receipt.get('platform'))
-    if receipt.get('kind') != 'local-ci' or receipt.get('head') != head or receipt.get('tree') != tree:
-        verdict['reasons'] = ['Receipt is for another commit or tree']
-    elif receipt.get('status') not in ('passed', 'hosted_required'):
-        verdict['reasons'] = ['Local run did not pass']
-    elif not isinstance(receipt.get('offline'), dict):
-        verdict['reasons'] = ['Local run did not include the workflow suites (run --all)']
-    elif receipt['offline'].get('status') != 'passed':
-        verdict['reasons'] = ['Offline workflow suites did not pass']
+    if receipt:
+        verdict.update(attester=receipt.get('attester'), status=receipt.get('status'), platform=receipt.get('platform'))
+        if receipt.get('kind') != 'local-ci' or receipt.get('head') != head or receipt.get('tree') != tree:
+            verdict['reasons'] = ['Receipt is for another commit or tree']
+        elif receipt.get('status') not in ('passed', 'hosted_required'):
+            verdict['reasons'] = ['Local run did not pass']
+        elif not isinstance(receipt.get('offline'), dict):
+            verdict['reasons'] = ['Local run did not include the workflow suites (run --all)']
+        elif receipt['offline'].get('status') != 'passed':
+            verdict['reasons'] = ['Offline workflow suites did not pass']
+        else:
+            rows = receipt['offline'].get('suites') or []
+            verdict.update(covered=True, source='trusted-attestation', counts=receipt['offline'].get('counts'),
+                           not_run=sorted(r.get('id') for r in rows if r.get('status') in ('skipped', 'partial')))
+            return verdict
     else:
-        rows = receipt['offline'].get('suites') or []
-        verdict.update(covered=True, counts=receipt['offline'].get('counts'),
-                       not_run=sorted(r.get('id') for r in rows if r.get('status') in ('skipped', 'partial')))
+        verdict['reasons'] = list(reasons)
+
+    # Check PR comments (newest first) then PR body for an `offline-ci-report v1` block.
+    candidates = []
+    if pr_comments:
+        for comment in reversed(list(pr_comments)):
+            body = (comment or {}).get('body') or ''
+            for report in reversed(parse_offline_reports(body)):
+                candidates.append(('pr-comment', report))
+    if pr_body:
+        for report in reversed(parse_offline_reports(pr_body)):
+            candidates.append(('pr-body', report))
+    report_reasons = []
+    for source, report in candidates:
+        ok, info = _validate_pr_report(report, head=head, tree=tree)
+        if ok:
+            verdict.update(covered=True, source=source, reasons=[], **info)
+            return verdict
+        report_reasons.append(f'{source}: {info}')
+    if report_reasons:
+        verdict['reasons'].extend(report_reasons[:5])
     return verdict
 
 
@@ -234,7 +372,7 @@ def suite_verdict(*, suite, head, tree, statuses, get_comment, attesters, os_nam
     matched_os = row.get('os')
     skip_linux = matched_os == 'linux'
     skip_windows = matched_os == 'windows'
-    skip = True if os_name is None else (matched_os == os_name)
+    skip = True if os_name in (None, 'any') else (matched_os == os_name)
     return dict(head=head, suite=suite, skip=skip, skip_linux=skip_linux, skip_windows=skip_windows,
                 os=matched_os, attester=receipt.get('attester'), reasons=[])
 
@@ -482,8 +620,9 @@ def local_run(args):
         import offline_ci
         data, workflows = offline_ci.load(ROOT), offline_ci.pr_workflows(ROOT)
         chosen = offline_ci.select(data, offline_ci.changed_paths(base), workflows)
+        merge_base = git('merge-base', base, head)
         say(f'running {sum(1 for s in chosen if s.get("runner") != "local_ci")} offline workflow suites')
-        offline = offline_ci.run_selected(chosen, out / 'offline', say=say)
+        offline = offline_ci.run_selected(chosen, out / 'offline', say=say, base=merge_base)
         if git('rev-parse', 'HEAD') != head or git('status', '--porcelain', '--untracked-files=no'):
             offline.update(status='failed', error='An offline suite changed tracked files or HEAD')
         counts = offline['counts']
@@ -504,6 +643,9 @@ def local_run(args):
     if offline is not None:
         receipt['offline'] = offline
     (out / 'receipt.json').write_text(canonical(receipt) + '\n', encoding='utf-8')
+    if offline is not None:
+        (out / 'summary.md').write_text(format_local_summary(receipt), encoding='utf-8')
+        say('summary ' + str(out / 'summary.md'))
     if not checks_ok:
         say('FAILED; nothing attested. Logs: ' + str(out))
         return 1
@@ -615,8 +757,8 @@ def verify(args):
 
 
 def ready(args):
-    """Hosted ready gate. Always exits 0; a missing receipt is a warning, not a red check."""
-    verdict = dict(head=args.head, covered=False, reasons=[])
+    """Hosted ready gate: accept trusted attestation or an exact-head offline report."""
+    verdict = dict(head=args.head, covered=False, source=None, reasons=[])
     try:
         if not SHA.fullmatch(args.head or ''):
             raise ValueError('Invalid head')
@@ -630,25 +772,49 @@ def ready(args):
                 return api('GET', f'/repos/{REPO}/comments/{number}', auth=auth)
             except urllib.error.HTTPError:
                 return None
+
+        pr_body, pr_comments = None, None
         verdict = readiness(head=args.head, tree=tree, statuses=statuses, get_comment=get_comment, attesters=attesters)
-    except Exception as error:  # Fail open: report, never block.
+        if not verdict['covered'] and args.pr:
+            try:
+                pr_data = api('GET', f'/repos/{REPO}/pulls/{args.pr}', auth=auth)
+                pr_body = (pr_data or {}).get('body') or ''
+            except urllib.error.HTTPError:
+                pr_body = ''
+            try:
+                pr_comments = paged(f'/repos/{REPO}/issues/{args.pr}/comments', auth=auth)
+            except urllib.error.HTTPError:
+                pr_comments = []
+            verdict = readiness(head=args.head, tree=tree, statuses=statuses, get_comment=get_comment,
+                                attesters=attesters, pr_body=pr_body, pr_comments=pr_comments)
+    except Exception as error:
         verdict['reasons'] = ['Gate error: ' + str(error)[:300]]
     if verdict['covered']:
-        text = (f'Ready gate: a trusted `local_ci.py run --all` by @{verdict.get("attester")} on '
-                f'{verdict.get("platform")} covers this head.')
+        if verdict.get('source') == 'trusted-attestation':
+            text = (f'Ready gate: a trusted `local_ci.py run --all` by @{verdict.get("attester")} on '
+                    f'{verdict.get("platform")} covers this head.')
+        else:
+            where = 'PR body' if verdict.get('source') == 'pr-body' else 'PR comment'
+            text = (f'Ready gate: an offline report (`{verdict.get("source_kind")}`) in the {where} on '
+                    f'{verdict.get("platform")} covers exact head `{args.head[:12]}`.')
         if verdict.get('not_run'):
             text += ' Not run locally (hosted CI runs them): ' + ', '.join(verdict['not_run']) + '.'
         print(text)
+        code = 0
     else:
-        text = ('Ready gate: no trusted local run covers this head. Before review, run '
-                '`py -3 scripts/local_ci.py run --all --push` (Linux: `python3 ...`), or '
-                '`scripts/offline_ci.py run` if you cannot attest. ' + ' '.join(verdict['reasons']))
-        print('::warning title=Ready gate::' + text.replace('\n', ' '))
+        text = ('Ready gate: no trusted local run or exact-head offline report covers this head. '
+                'Before review, run `py -3 scripts/local_ci.py run --all --push` (Linux: `python3 ...`), '
+                'or run `py -3 scripts/offline_ci.py run` and paste `.ci/offline/summary.md` '
+                '(or `.ci/local/summary.md`) into the PR description or a comment. '
+                + ' '.join(verdict['reasons']))
+        level = 'error' if args.require else 'warning'
+        print(f'::{level} title=Ready gate::' + text.replace('\n', ' '))
+        code = 1 if args.require else 0
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
         with open(summary, 'a', encoding='utf-8') as handle:
             handle.write(text + '\n')
-    return 0
+    return code
 
 
 def verify_suite(args):
@@ -754,16 +920,18 @@ def main(argv=None):
     gate.add_argument('--attesters', required=True, help='allowlist read from the base commit')
     gate.add_argument('--verdict', required=True)
     gate.add_argument('--output', default=os.environ.get('GITHUB_OUTPUT'))
-    gate_ready = sub.add_parser('ready', help='hosted ready gate: report local coverage (always exits 0)')
+    gate_ready = sub.add_parser('ready', help='hosted ready gate: verify local coverage or exact-head offline report')
     gate_ready.add_argument('--head', required=True)
     gate_ready.add_argument('--checkout', default='.')
     gate_ready.add_argument('--attesters', required=True, help='allowlist read from the base commit')
+    gate_ready.add_argument('--pr', type=int, help='pull request number to check for offline-ci-report v1 blocks')
+    gate_ready.add_argument('--require', action='store_true', help='exit 1 when no valid receipt or report covers the head')
     gate_suite = sub.add_parser('verify-suite', help='hosted per-workflow gate (always exits 0)')
     gate_suite.add_argument('--suite', required=True)
     gate_suite.add_argument('--head', required=True)
     gate_suite.add_argument('--checkout', default='.')
     gate_suite.add_argument('--attesters', required=True, help='allowlist read from the base commit')
-    gate_suite.add_argument('--os', choices=('linux', 'windows', 'macos'))
+    gate_suite.add_argument('--os', choices=('linux', 'windows', 'macos', 'any'))
     gate_suite.add_argument('--output', default=os.environ.get('GITHUB_OUTPUT'))
     agg = sub.add_parser('aggregate', help='hosted required aggregate for a skipped head')
     agg.add_argument('--head', required=True)

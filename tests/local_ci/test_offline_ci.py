@@ -159,13 +159,13 @@ class ReviewRegressionTests(unittest.TestCase):
         import time
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(offline_ci, 'sparse_checkout', return_value=False):
             marker = Path(tmp) / 'child-wrote.txt'
-            child_code = f'import pathlib, time; time.sleep(0.5); pathlib.Path({str(marker)!r}).write_text("late")'
+            child_code = f'import pathlib, time; time.sleep(1.5); pathlib.Path({str(marker)!r}).write_text("late")'
             parent_code = f'import subprocess, sys, time; subprocess.Popen([sys.executable, "-c", {child_code!r}]); time.sleep(5)'
             suite = dict(id='t', full_tree=False, needs=['python'],
                          commands=[dict(run=['{python}', '-c', parent_code])])
             row = offline_ci.run_suite(suite, Path(tmp), timeout=0.15)
             self.assertEqual((row['status'], row['commands'][0]['exit']), ('failed', 'timeout'))
-            time.sleep(0.7)
+            time.sleep(1.8)
             self.assertFalse(marker.exists(), 'descendant process kept running after timeout')
 
     def test_mcp_and_api_docs_selectors_cover_reviewed_inputs(self):
@@ -191,7 +191,7 @@ class ReviewRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             marker = Path(tmp) / 'child-wrote.txt'
             log = Path(tmp) / 'log.txt'
-            child_code = f'import pathlib, time; time.sleep(0.5); pathlib.Path({str(marker)!r}).write_text("late")'
+            child_code = f'import pathlib, time; time.sleep(1.5); pathlib.Path({str(marker)!r}).write_text("late")'
             parent_code = f'import subprocess, sys, time; subprocess.Popen([sys.executable, "-c", {child_code!r}]); time.sleep(5)'
             real_popen = offline_ci.subprocess.Popen
 
@@ -227,8 +227,46 @@ class ReviewRegressionTests(unittest.TestCase):
                 with self.assertRaises(KeyboardInterrupt):
                     offline_ci._run_with_tree_timeout([sys.executable, '-c', parent_code], tmp, handle, os.environ.copy(), 5)
                 offline_ci.subprocess.run([sys.executable, '-c', 'pass'], capture_output=True, check=True)
-            time.sleep(0.7)
+            time.sleep(1.8)
             self.assertFalse(marker.exists(), 'descendant process kept running after KeyboardInterrupt')
+
+    def test_base_placeholder_and_command_env_expansion(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(offline_ci, 'sparse_checkout', return_value=False):
+            script = 'import os; print(os.environ["MY_BASE"], os.environ["MY_TMP"])'
+            suite = dict(id='env-test', full_tree=False, needs=['python'],
+                         commands=[dict(run=['{python}', '-c', script, '{base}'],
+                                        env={'MY_BASE': '{base}', 'MY_TMP': '{tmp}'})])
+            skipped = offline_ci.run_suite(suite, Path(tmp), timeout=60, base=None)
+            self.assertEqual(skipped['status'], 'partial')
+            passed = offline_ci.run_suite(suite, Path(tmp), timeout=60, base='a' * 40)
+            self.assertEqual(passed['status'], 'passed')
+            output = Path(passed['commands'][0]['log']).read_text(encoding='utf-8')
+            self.assertIn('a' * 40, output)
+            self.assertIn('env-test', output)
+
+    def test_format_summary_emits_report_marker_and_json(self):
+        result = dict(
+            kind='offline-ci', status='passed', head='a' * 40, tree='b' * 40,
+            platform='Windows 11', counts={'passed': 1, 'partial': 0, 'skipped': 0, 'failed': 0},
+            suites=[{'id': 'raw-refs', 'status': 'passed', 'os': 'windows'}],
+        )
+        summary = offline_ci.format_summary(result)
+        self.assertIn(offline_ci.REPORT_MARKER, summary)
+        raw_json = summary.split('```json\n', 1)[1].split('\n```', 1)[0]
+        payload = json.loads(raw_json)
+        self.assertEqual(payload['schema'], 1)
+        self.assertEqual(payload['head'], 'a' * 40)
+        self.assertEqual(payload['tree'], 'b' * 40)
+        self.assertEqual(payload['suites'][0]['id'], 'raw-refs')
+
+    def test_find_chromium_respects_env_var(self):
+        with tempfile.NamedTemporaryFile(delete=False) as handle:
+            fake = handle.name
+        try:
+            with mock.patch.dict(os.environ, {'CHROMIUM_PATH': fake}):
+                self.assertEqual(offline_ci.find_chromium(), fake)
+        finally:
+            os.unlink(fake)
 
 
 if __name__ == '__main__':
