@@ -15,6 +15,8 @@
 /obj/effect/autoassembler/New()
 	..()
 	spawn(10)
+		if (QDELETED(src) || !loc)
+			return
 		var/rangeto = range(rangef,loc)
 		//first we assign the axis
 		var/done1 = FALSE
@@ -28,6 +30,7 @@
 						central = F
 		if (!central)
 			world.log << "<b>Axis error! ([x],[y])</b>"
+			qdel(src)
 			return
 		//now connect all the frames
 		for (var/obj/structure/vehicleparts/frame/A in rangeto)
@@ -35,7 +38,7 @@
 				SET_LAZY_ON(A, axis, central.axis)
 				var/found = FALSE
 				for (var/obj/structure/vehicleparts/frame/F in central.axis.components)
-					if (F == src)
+					if (F == A)
 						found = TRUE
 				if (!found)
 					central.axis.components += A
@@ -49,7 +52,7 @@
 				SET_LAZY_ON(AA, axis, central.axis)
 				var/found = FALSE
 				for (var/obj/structure/vehicleparts/frame/F in central.axis.components)
-					if (F == src)
+					if (F == AA)
 						found = TRUE
 				if (!found)
 					central.axis.components += AA
@@ -93,7 +96,8 @@
 			if (!done3)
 				if (istype(central.axis,/obj/structure/vehicleparts/axis/car))
 					E.icon_state = "fueltank_incar"
-				SET_LAZY_ON(central.axis.engine, fueltank, E)
+				if (central.axis.engine)
+					SET_LAZY_ON(central.axis.engine, fueltank, E)
 				E.anchored = TRUE
 				done3 = TRUE
 //		if (!done3)
@@ -158,7 +162,7 @@
 		if (central.axis.reg_number == "000")
 			central.axis.new_number()
 		for (var/obj/structure/vehicleparts/license_plate/LP in rangeto)
-			if (!LP.axis || LP.axis != src)
+			if (!LP.axis || LP.axis != central.axis)
 				SET_LAZY_ON(LP, axis, central.axis)
 				LP.reg_number = central.axis.reg_number
 				LP.name = "[LP.reg_number]"

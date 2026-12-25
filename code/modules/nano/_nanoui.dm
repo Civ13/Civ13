@@ -473,11 +473,13 @@ nanoui is used to open and update nano browser uis
   * @return nothing
   */
 /datum/nanoui/proc/on_close_winset()
-	if (!user.client)
+	if (!user || !user.client)
 		return
 	var/params = "\ref[src]"
 
 	spawn(2)
+		if (!user || !user.client)
+			return
 		winset(user.client, window_id, "on-close=\"nanoclose [params]\"")
 
  /**

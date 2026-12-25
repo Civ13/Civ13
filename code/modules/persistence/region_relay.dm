@@ -173,6 +173,8 @@
 		if(!peer_wakeable(id))
 			refresh_peer(id)
 		if(peer["state"] != "UP")
+			if(!C)
+				return FALSE
 			var/why = wake_peer(id, C.mob)
 			if(why)
 				if(C) to_chat(C, SPAN_WARNING(why))
@@ -199,8 +201,10 @@
 			log_game("Region relay: the relay did not know [id]'s port [port]; added it.")
 			reply = ask_relay(route)
 	if(!reply || !reply["ok"])
+		if(!C)
+			return FALSE
 		log_game("Region relay: could not route [C.ckey] to [id].")
-		if(C) to_chat(C, SPAN_WARNING("The way to [html_encode(peer["name"])] is closed right now. Try again in a minute or ask an admin."))
+		to_chat(C, SPAN_WARNING("The way to [html_encode(peer["name"])] is closed right now. Try again in a minute or ask an admin."))
 		return FALSE
 	if(!C)
 		return FALSE
