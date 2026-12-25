@@ -1337,7 +1337,13 @@
             const div = document.createElement('div');
             div.className = 'message restored';
             if (typeof DOMPurify === 'undefined') {
-                div.textContent = entry.h.replace(/<[^>]*>/g, '');
+                let plain = entry.h;
+                let prev;
+                do {
+                    prev = plain;
+                    plain = plain.replace(/<[^>]*>/g, '');
+                } while (plain !== prev);
+                div.textContent = plain.replace(/[<>]/g, '');
             } else {
                 div.innerHTML = DOMPurify.sanitize(entry.h, {
                     USE_PROFILES: { html: true },

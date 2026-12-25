@@ -14,7 +14,16 @@ spec.loader.exec_module(adapter)
 
 def proc_body(source, signature):
     """The proc without the /// lines that document the one after it."""
-    return re.sub(r'\n+(?:///[^\n]*\n?)+\Z', '\n', adapter.procedure(source, signature))
+    text = adapter.procedure(source, signature)
+    lines = text.splitlines()
+    end = len(lines)
+    while end > 0 and lines[end - 1].startswith('///'):
+        end -= 1
+    if end == len(lines):
+        return text
+    while end > 0 and lines[end - 1] == '':
+        end -= 1
+    return '\n'.join(lines[:end]) + '\n'
 
 
 class FixtureDependencies(unittest.TestCase):

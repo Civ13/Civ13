@@ -64,11 +64,34 @@
         search.value = '';
         filter();
     };
+    function safeByondHref(url) {
+        if (typeof url !== 'string') return '';
+        var m = /^(byond:\/\/)?\?([A-Za-z0-9_.,:;=&%\[\]-]*)$/i.exec(url);
+        if (!m) return '';
+        var parts = m[2].split(';');
+        var rebuilt = [];
+        for (var j = 0; j < parts.length; j++) {
+            var eq = parts[j].indexOf('=');
+            if (eq === -1) {
+                rebuilt.push(encodeURIComponent(parts[j]).replace(/%5B/gi, '[').replace(/%5D/gi, ']'));
+            } else {
+                var k = parts[j].slice(0, eq);
+                var v = parts[j].slice(eq + 1);
+                try { k = decodeURIComponent(k); } catch (e) {}
+                try { v = decodeURIComponent(v); } catch (e) {}
+                rebuilt.push(
+                    encodeURIComponent(k).replace(/%5B/gi, '[').replace(/%5D/gi, ']') + '=' +
+                    encodeURIComponent(v).replace(/%5B/gi, '[').replace(/%5D/gi, ']')
+                );
+            }
+        }
+        return (m[1] ? 'byond://?' : '?') + rebuilt.join(';');
+    }
     if (makeable) {
         // The server remembers the choice per player; this request never crafts.
         makeable.onclick = function () {
             filter();
-            var pref = makeable.getAttribute('data-pref');
+            var pref = safeByondHref(makeable.getAttribute('data-pref'));
             if (pref) window.location.href = pref + (makeable.checked ? '1' : '0');
         };
     }
@@ -96,7 +119,8 @@
             var select = document.getElementById(this.getAttribute('data-craft-quantity'));
             // Values are server-produced links retaining original sublist/index.
             // Changing a quantity alone never submits a craft action.
-            if (select && select.value) window.location.href = select.value;
+            var href = select && safeByondHref(select.value);
+            if (href) window.location.href = href;
         };
     }
     filter();
