@@ -38,6 +38,26 @@ class ExactReagentTransferTests(unittest.TestCase):
         self.assertIn('if (current.volume >= check_reagents[current.id])\n\t\t\t\treturn TRUE\n\treturn FALSE', proc)
         self.assertNotIn('else\n\t\t\t\treturn FALSE', proc)
 
+    def test_update_total_prunes_depleted_without_recursion(self):
+        holder = read('code/modules/reagents/Chemistry-Holder.dm')
+        proc = holder.split('/datum/reagents/proc/update_total()', 1)[1].split('\n/', 1)[0]
+        self.assertNotIn('del_reagent(', proc)
+        self.assertIn('R.volume < MINIMUM_CHEMICAL_VOLUME', proc)
+        self.assertIn('depleted += R', proc)
+        self.assertIn('reagent_list -= R\n\t\t\tqdel(R)', proc)
+        self.assertIn('if (depleted && my_atom)\n\t\tmy_atom.on_reagent_change()', proc)
+        self.assertLess(proc.index('qdel(R)'), proc.index('total_volume = 0'))
+
+    def test_mutating_reagent_loops_iterate_copy_and_skip_qdeleted(self):
+        holder = read('code/modules/reagents/Chemistry-Holder.dm')
+        for name in ('del_reagent', 'clear_reagents', 'remove_any', 'trans_to_holder'):
+            with self.subTest(proc=name):
+                proc = holder.split(f'/datum/reagents/proc/{name}(', 1)[1].split('\n/', 1)[0]
+                self.assertIn('for (var/datum/reagent/current in reagent_list.Copy())\n\t\tif (QDELETED(current))\n\t\t\tcontinue', proc)
+        glass = read('code/modules/reagents/reagent_containers/glass.dm')
+        pierced = glass.split('/obj/item/weapon/reagent_containers/glass/proc/pierced_reagent_lost(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('for (var/datum/reagent/current in reagents.reagent_list.Copy())\n\t\t\t\tif (QDELETED(current))\n\t\t\t\t\tcontinue', pierced)
+
 
 if __name__ == '__main__':
     unittest.main()
