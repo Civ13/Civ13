@@ -36,6 +36,46 @@ class LegacyMailRenderingTests(unittest.TestCase):
         rendered = MAIL.index(r'return replacetext(encoded, "\n", "<br>")')
         self.assertLess(escaped, rendered)
 
+    def test_mail_and_replymail_validate_index_and_mailbox(self):
+        helper = MAIL.split("/datum/program/monkeysoftmail/proc/valid_email", 1)[1].split(
+            "/datum/program/monkeysoftmail/program_action", 1)[0]
+        for guard in (
+            "!map",
+            "!istext(cname)",
+            "!istext(raw_code)",
+            "!length(raw_code)",
+            "var/list/email_list = map.emails[cname]",
+            "!islist(email_list)",
+            "var/tcode = text2num(raw_code)",
+            "!isnum(tcode)",
+            "round(tcode) != tcode",
+            "tcode < 1",
+            "tcode > email_list.len",
+            '"[tcode]" != raw_code',
+            "istype(chosen)",
+        ):
+            self.assertIn(guard, helper)
+
+        action = MAIL.split("/datum/program/monkeysoftmail/program_action", 1)[1]
+        inbox = action.split('if (href_list["mail"]=="99999")', 1)[1].split("else", 1)[0]
+        self.assertIn("if (map)", inbox)
+        mail_open = action.split('if (href_list["mail"]=="99999")', 1)[1].split(
+            'if (href_list["sendmail"])', 1)[0]
+        self.assertIn('findtext(href_list["mail"], "c") == 1 ? copytext(href_list["mail"], 2) : href_list["mail"]', mail_open)
+        self.assertLess(mail_open.index("valid_email(cname, raw_code)"), mail_open.index("chosen.read = TRUE"))
+        self.assertNotIn("replacetext(href_list[\"mail\"]", mail_open)
+
+        reply = action.split('if (href_list["replymail"])', 1)[1]
+        self.assertLess(reply.index('valid_email(cname, href_list["replymail"])'),
+                        reply.index('tmp_comp_vars["mail_subj"]'))
+
+    def test_mail_send_rejects_missing_map_or_invalid_recipient(self):
+        send = MAIL.split('if (href_list["mail_send"])', 1)[1].split(
+            'if (href_list["replymail"])', 1)[0]
+        guard = 'if (!map || !istext(tmp_comp_vars["mail_rec"]) || !length(tmp_comp_vars["mail_rec"]) || tmp_comp_vars["mail_rec"] == "Recipient")'
+        self.assertIn(guard, send)
+        self.assertLess(send.index(guard), send.index("new/datum/email"))
+
 
 if __name__ == "__main__":
     unittest.main()
