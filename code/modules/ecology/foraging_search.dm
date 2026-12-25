@@ -207,6 +207,8 @@
 		return FALSE
 	if (!do_after(user, SEARCH_PICK, T) || QDELETED(src) || loc != T || !search)
 		return FALSE
+	if (QDELETED(user) || !user.foraging_connected() || !user.Adjacent(src) || user.incapacitated(INCAPACITATION_DEFAULT) || !map?.foraging_active() || (category == FORAGE_RUBBISH ? !length(map.forage_rubbish(T)) : !foraging_site(T)) || !foraging_persistence_ready(identity))
+		return FALSE
 	var/datum/forage_search/by = search
 	if (category == FORAGE_RUBBISH)
 		. = foraging_debit(T) && (ispath(path, /obj/item/stack) ? new path(T, 1) : new path(T))

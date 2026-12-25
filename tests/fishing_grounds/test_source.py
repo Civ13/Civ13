@@ -55,7 +55,9 @@ class FishingGrounds(unittest.TestCase):
     def test_casts_and_longlines_share_stock_and_contamination(self):
         landing = self.source.split('/proc/fish_land_one(', 1)[1].split('\n/proc/', 1)[0]
         self.assertRegex(self.source, r'(?m)^#define FISH_SHOAL_FREE 50$')
-        self.assertIn('if (!(shoal && prob(FISH_SHOAL_FREE)) && !G.take(1))\n\t\treturn null', landing)
+        self.assertIn('var/took_ground = !(shoal && prob(FISH_SHOAL_FREE))\n'
+                      '\tif (took_ground && !G.take(1))\n\t\treturn null\n'
+                      '\tif (islist(debit_out))\n\t\tdebit_out["took_ground"] = took_ground', landing)
         self.assertLess(landing.index('G.take(1)'), landing.index('fish_catch_type(water, kind, baited, towed, shoal)'))
         self.assertLess(landing.index('new catch_path(get_turf(H))'), landing.index('river_mercury_taint_catch(fish, water)'))
         self.assertLess(landing.index('river_mercury_taint_catch(fish, water)'), landing.index('return fish'))
@@ -70,6 +72,19 @@ class FishingGrounds(unittest.TestCase):
         self.assertIn('if (!prob(round(chance)))\n\t\t\tcontinue\n'
                       '\t\tif (!fish_land_one(H, T, G, G.kind, B.baited, FALSE, shoal))\n'
                       '\t\t\tbreak\n\t\t.++', longline)
+
+    def test_fish_fight_only_refunds_debited_ground_stock(self):
+        line = (ROOT / 'code/modules/1713/fishing_line.dm').read_text(encoding='utf-8')
+        self.assertIn('var/took_ground = FALSE', line)
+        play = line.split('/proc/fish_play(', 1)[1].split('\n/datum/', 1)[0]
+        self.assertIn('var/list/debit = list()', play)
+        self.assertIn('fish_land_one(H, water, G, kind, baited, FALSE, fish_shoal_at(water), debit)', play)
+        self.assertIn('new /datum/fish_fight(H, water, G, fish, !!debit["took_ground"])', play)
+        ctor = line.split('/datum/fish_fight/New(', 1)[1].split('\n/datum/', 1)[0]
+        self.assertIn('obj/item/caught, debited_ground = FALSE)', ctor)
+        self.assertIn('took_ground = !!debited_ground', ctor)
+        lose = line.split('/datum/fish_fight/proc/lose(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (ground && took_ground)\n\t\tground.stock = min(ground.capacity, ground.stock + 1)', lose)
 
     def test_cast_rechecks_current_water_before_using_bait_or_stock(self):
         water_kind = self.source.split('/proc/fish_water_kind(turf/T)\n', 1)[1].split('\n/proc/', 1)[0]

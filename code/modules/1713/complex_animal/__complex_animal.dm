@@ -98,9 +98,13 @@
 				var/list/possible_wander_locations = list()
 				for (var/turf/T in range(1, src))
 					if (!T.density && !istype(T, /turf/wall))
+						var/blocked = FALSE
 						for (var/atom/movable/AM in storey_contents(T, src))
-							if (AM.density)
-								continue
+							if (AM != src && AM.density)
+								blocked = TRUE
+								break
+						if (blocked)
+							continue
 						if (get_area(T) != get_area(src))
 							if (!allow_moving_outside_home)
 								continue

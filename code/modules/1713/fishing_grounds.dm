@@ -566,9 +566,12 @@ var/global/list/fishing_grounds_published = null
 	fish_land(H, src, G, kind, chance, profile[4], baited, spear)
 
 // Land one successful bite from a shoal or the ground beneath it.
-/proc/fish_land_one(mob/living/human/H, turf/water, datum/fishing_ground/G, kind, baited, towed, shoal)
-	if (!(shoal && prob(FISH_SHOAL_FREE)) && !G.take(1))
+/proc/fish_land_one(mob/living/human/H, turf/water, datum/fishing_ground/G, kind, baited, towed, shoal, list/debit_out = null)
+	var/took_ground = !(shoal && prob(FISH_SHOAL_FREE))
+	if (took_ground && !G.take(1))
 		return null
+	if (islist(debit_out))
+		debit_out["took_ground"] = took_ground
 	var/catch_path = fish_catch_type(water, kind, baited, towed, shoal)
 	var/obj/item/fish = new catch_path(get_turf(H))
 	river_mercury_taint_catch(fish, water) // amalgam.dm

@@ -200,7 +200,7 @@
 		var/sminy = max(1, min(start.y, goal.y) - CLICK_ROUTE_MARGIN)
 		var/smaxy = min(world.maxy, max(start.y, goal.y) + CLICK_ROUTE_MARGIN)
 		if (start_storey || goal_storey || storey_routes_near(start.z, sminx, smaxx, sminy, smaxy))
-			return storey_route_plan(M, start, start_storey, goal, goal_storey, sminx, smaxx, sminy, smaxy, click_route_base_step(M), CLICK_ROUTE_MAX_EXPANSIONS, storeys_out, stairs_out)
+			return storey_route_plan(M, start, start_storey, goal, goal_storey, sminx, smaxx, sminy, smaxy, click_route_base_step(M), CLICK_ROUTE_MAX_EXPANSIONS, storeys_out, stairs_out, avoid)
 	else if (goal_storey)
 		return "there is no way to get there"
 	var/list/targets = list()
