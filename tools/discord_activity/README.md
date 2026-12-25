@@ -98,6 +98,45 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   `<public_url>/auth/callback`. If it is left out, the service derives the
   address from the request's forwarded host and protocol; set it on a host so
   sign-in does not depend on the `Host` header.
+- When `games` is omitted, `group_root` is served as the single default game
+  `civ13` with slots `[1, 2, 3, 4]` and planners enabled. To host more than one
+  game in the same Activity (for example Civ13 and Kepler Station), pass a
+  `games` map instead:
+
+```json
+{
+  "port": 47302,
+  "application_id": "<Discord application ID>",
+  "public_key": "<its public key, from General Information>",
+  "devtools": "D:/GitHub/byond-devtools",
+  "servers": ["<Discord server ID>"],
+  "games": {
+    "civ13": {
+      "name": "Civ13",
+      "group_root": "D:/Civ13Regions/earth",
+      "tgui_dir": "UI/tgui",
+      "tgui_regex": "^(civ13-tgui(?:-bootstrap)?)(?:\\.[0-9a-f]{1,32})?\\.(js|css)$",
+      "slots": [1, 2, 3, 4],
+      "planners": true
+    },
+    "kepler-station": {
+      "name": "Kepler Station",
+      "group_root": "D:/KeplerStation",
+      "token_file": "D:/KeplerStation/discordplay-token.txt",
+      "tgui_dir": "tgui/public",
+      "tgui_regex": "^(tgui(?:-common|-panel)?\\.bundle)\\.(js|css)$",
+      "slots": [],
+      "planners": false,
+      "single_world": { "id": "station", "port": 2506 }
+    }
+  }
+}
+```
+
+  `single_world` is used only when `launcher-host-status.json` is absent. Window
+  assets are served from `/window/<game>/<land>/<name>` (and
+  `/window/<land>/<name>` for the first configured game) and restricted to
+  `tgui_dir` and `tgui_regex` with symlink-escape checks.
 - On a host, the host service keeps it running: put
   `"discord_activity": {"config": "D:/private/discord-activity.json"}` (optional
   `"node"`) in the group file and run `config-apply`, so the worlds accept its

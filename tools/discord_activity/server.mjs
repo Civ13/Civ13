@@ -10,7 +10,7 @@
  * Standard library only, plus byond-devtools' icon reader and renderer.
  */
 import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto';
-import { readFile, readdir, realpath } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
@@ -30,6 +30,10 @@ const HOLD_MS = 15000;    // how long a request waits for something to change
 const IDLE_MS = 60000;
 const MAX_VIEWERS = 20;
 const SLOTS = [1, 2, 3, 4]; // character_slots_max in the game
+const GAME_ID = /^[a-z0-9_-]{1,24}$/;
+const DEFAULT_GAME_ID = 'civ13';
+const DEFAULT_TGUI_DIR = 'UI/tgui';
+const DEFAULT_TGUI_REGEX = '^(civ13-tgui(?:-bootstrap)?)(?:\\.[0-9a-f]{1,32})?\\.(js|css)$';
 const REJOIN_MS = 10000;  // how often a view of a saved character looks for one being played
 const MAX_BODY = 1024, MAX_DESIGN = 32768, MAX_PLAY = 32768;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -69,16 +73,83 @@ const isId = v => typeof v === 'string' && /^[1-9]\d{16,19}$/.test(v);
 const safeNext = value => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') &&
   !/[\u0000-\u001f\\]/.test(value) && value.length <= 512 ? value : '/';
 
+function checkTguiDir(dir) {
+  if (typeof dir !== 'string' || !dir || dir.includes('\0') || path.isAbsolute(dir) || /^[A-Za-z]:/.test(dir)) {
+    throw new Error('tgui_dir must be a relative folder inside the game root');
+  }
+  const parts = dir.replace(/[\\/]+$/, '').split(/[\\/]+/);
+  if (parts.some(part => !part || part === '.' || part === '..')) {
+    throw new Error('tgui_dir must be a relative folder without .. segments');
+  }
+  return parts.join('/');
+}
+
+function checkTguiRegex(pattern) {
+  if (typeof pattern !== 'string' || !pattern || pattern.length > 200) {
+    throw new Error('tgui_regex must be a pattern up to 200 characters');
+  }
+  if (!pattern.startsWith('^') || !pattern.endsWith('$')) {
+    throw new Error('tgui_regex must be anchored with ^ and $');
+  }
+  if (/\(\?[=!<>]/.test(pattern) || /\\[1-9]/.test(pattern) || /\([^)]*[+*][^)]*\)\s*[+*{]/.test(pattern) || /[+*]\s*[+*?{]/.test(pattern)) {
+    throw new Error('tgui_regex contains an unsafe pattern');
+  }
+  try { new RegExp(pattern); } catch { throw new Error('tgui_regex must be a valid regular expression'); }
+  return pattern;
+}
+
+function checkGameEntry(id, entry) {
+  if (!GAME_ID.test(id)) throw new Error(`game id "${id}" must match ${GAME_ID}`);
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error(`games.${id} must be an object`);
+  const name = entry.name === undefined ? id : entry.name;
+  if (typeof name !== 'string' || !name.trim() || name.length > 64) throw new Error(`games.${id}.name must be a short string`);
+  if (typeof entry.group_root !== 'string' || !entry.group_root) throw new Error(`games.${id}.group_root must be a folder`);
+  const tokenFile = entry.token_file ?? null;
+  if (tokenFile !== null && (typeof tokenFile !== 'string' || !tokenFile || tokenFile.includes('\0'))) {
+    throw new Error(`games.${id}.token_file must be a file path`);
+  }
+  const tguiDir = checkTguiDir(entry.tgui_dir ?? DEFAULT_TGUI_DIR);
+  const tguiRegex = checkTguiRegex(entry.tgui_regex ?? DEFAULT_TGUI_REGEX);
+  const slots = entry.slots === undefined ? [...SLOTS] : entry.slots;
+  if (!Array.isArray(slots) || !slots.every(s => Number.isInteger(s) && s >= 1 && s <= 16)) {
+    throw new Error(`games.${id}.slots must be a list of slot numbers (1-16)`);
+  }
+  const planners = entry.planners === undefined ? true : entry.planners;
+  if (typeof planners !== 'boolean') throw new Error(`games.${id}.planners must be true or false`);
+  let singleWorld = null;
+  if (entry.single_world !== undefined && entry.single_world !== null) {
+    const sw = entry.single_world;
+    if (typeof sw !== 'object' || Array.isArray(sw)) throw new Error(`games.${id}.single_world must be { id, port }`);
+    if (typeof sw.id !== 'string' || !GAME_ID.test(sw.id)) throw new Error(`games.${id}.single_world.id must match ${GAME_ID}`);
+    if (!Number.isInteger(sw.port) || sw.port < 1 || sw.port > 65535) throw new Error(`games.${id}.single_world.port must be a port number (1-65535)`);
+    singleWorld = { id: sw.id, port: sw.port };
+  }
+  return { name, group_root: entry.group_root, token_file: tokenFile, tgui_dir: tguiDir, tgui_regex: tguiRegex, slots: [...slots], planners, single_world: singleWorld };
+}
+
 /** Checks a config object and fills its defaults. */
 export function checkConfig(raw) {
   const c = { port: 47302, everyone: false, servers: [], players: [], hotel: null, public_url: null, ...raw };
   if (!Number.isInteger(c.port) || c.port < 0 || c.port > 65535) throw new Error('port must be a port number');
   if (!isId(c.application_id)) throw new Error('application_id must be the Discord application ID');
   if (!/^[0-9a-f]{64}$/i.test(c.public_key ?? '')) throw new Error("public_key must be the application's public key (64 hex characters)");
-  for (const key of ['group_root', 'devtools']) if (typeof c[key] !== 'string' || !c[key]) throw new Error(`${key} must be a folder`);
+  if (typeof c.devtools !== 'string' || !c.devtools) throw new Error('devtools must be a folder');
+  if (c.games === undefined) {
+    if (typeof c.group_root !== 'string' || !c.group_root) throw new Error('group_root must be a folder');
+    c.games = { [DEFAULT_GAME_ID]: checkGameEntry(DEFAULT_GAME_ID, { name: 'Civ13', group_root: c.group_root, tgui_dir: DEFAULT_TGUI_DIR, tgui_regex: DEFAULT_TGUI_REGEX, slots: [...SLOTS], planners: true }) };
+  } else {
+    if (!c.games || typeof c.games !== 'object' || Array.isArray(c.games)) throw new Error('games must be an object mapping game ids to settings');
+    const entries = Object.entries(c.games);
+    if (!entries.length) throw new Error('games must contain at least one game');
+    const normalized = {};
+    for (const [id, entry] of entries) normalized[id] = checkGameEntry(id, entry);
+    c.games = normalized;
+    if (c.group_root === undefined) c.group_root = normalized[entries[0][0]].group_root;
+    else if (typeof c.group_root !== 'string' || !c.group_root) throw new Error('group_root must be a folder');
+  }
   if (typeof c.everyone !== 'boolean') throw new Error('everyone must be true or false');
   for (const key of ['servers', 'players']) if (!Array.isArray(c[key]) || !c[key].every(isId)) throw new Error(`${key} must be a list of Discord IDs`);
-  if (c.hotel !== null && !(typeof c.hotel === 'string' && /^[a-z0-9_-]{1,24}$/.test(c.hotel))) throw new Error('hotel must be the id of the land the hotel is in');
+  if (c.hotel !== null && !(typeof c.hotel === 'string' && GAME_ID.test(c.hotel))) throw new Error('hotel must be the id of the land the hotel is in');
   if (c.public_url !== null) {
     if (typeof c.public_url !== 'string') throw new Error('public_url must be an http(s) address');
     let url;
@@ -209,9 +280,10 @@ export const spacing = (busy, rate = 200) => Math.max(FRAME_MS, busy * 1000 / (0
  * world while a request waits for it: a slow connection gets fewer, never late ones.
  */
 class Viewer {
-  constructor(app, user, slot, before, { device = null, fresh = false, ask = false, tilt = false } = {}) {
+  constructor(app, gameEntry, user, slot, before, { device = null, fresh = false, ask = false, tilt = false } = {}) {
     // The world keeps one watch for each person, so their last view has to finish first.
-    Object.assign(this, { app, before: before?.ran, ran: null, user, slot, device, fresh, tilt, asks: ask, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, unread: new Map(), waiting: [], running: false,
+    Object.assign(this, { app, gameId: gameEntry.id, gameConfig: gameEntry.config, game: gameEntry.game,
+      before: before?.ran, ran: null, user, slot, device, fresh, tilt, asks: ask, at: slot, tried: 0, id: randomBytes(16).toString('hex'), number: 0, unread: new Map(), waiting: [], running: false,
       playing: false, moved: Date.now(), land: null, watch: null, icons: [], sent: new Set(), polled: 0, used: Date.now(), closed: false });
   }
 
@@ -219,10 +291,10 @@ class Viewer {
   async #look(slot) {
     const args = { discord: this.user, ...(this.device && { device: this.device }), ...(slot ? { slot } : {}), ...(this.tilt && { tilt: 1 }) };
     let last = new GameError('absent');
-    for (const land of await this.app.game.lands()) {
+    for (const land of await this.game.lands()) {
       if (this.closed) break;
       try {
-        const got = await this.app.game.frame(land.port, args);
+        const got = await this.game.frame(land.port, args);
         this.land = land; this.watch = got.watch; this.at = slot;
         return got.frame;
       } catch (error) {
@@ -237,14 +309,14 @@ class Viewer {
   /** Character setup for a new character, in the land the world directory names for it. */
   async #enter() {
     const args = { discord: this.user, new: 1, ...(this.device && { device: this.device }), ...(this.asks && { ask: 1 }) };
-    const lands = await this.app.game.lands(), tried = new Set();
+    const lands = await this.game.lands(), tried = new Set();
     let last = new GameError('offline'), next = lands[0];
     while (next && !this.closed) {
       tried.add(next.id);
       const land = next;
       next = lands.find(l => !tried.has(l.id));
       try {
-        const got = await this.app.game.frame(land.port, args);
+        const got = await this.game.frame(land.port, args);
         this.land = land; this.watch = got.watch;
         return got.frame;
       } catch (error) {
@@ -263,7 +335,8 @@ class Viewer {
     this.tried = Date.now();
     if (this.slot) return this.#look(this.slot);
     let last = new GameError('absent');
-    for (const slot of [null, ...SLOTS]) {
+    const slots = this.gameConfig.slots.length ? [null, ...this.gameConfig.slots] : [null];
+    for (const slot of slots) {
       try { return await this.#look(slot); } catch (error) {
         if (['not_found', 'unconfigured', 'banned'].includes(error.code)) throw error;
         if (last.code === 'absent') last = error;
@@ -276,8 +349,8 @@ class Viewer {
   #pace() {
     if (!this.playing && Date.now() - this.moved > LIVELY_MS) return QUIET_MS;
     let busy = 0;
-    for (const v of this.app.viewers.values()) if (v.running && v.land?.id === this.land?.id) busy++;
-    return spacing(busy, this.app.game.rate?.(this.land?.port));
+    for (const v of this.app.viewers.values()) if (v.running && v.gameId === this.gameId && v.land?.id === this.land?.id) busy++;
+    return spacing(busy, this.game.rate?.(this.land?.port));
   }
 
   async #read() {
@@ -290,7 +363,7 @@ class Viewer {
       try { return await this.#look(null); } catch { /* still playing none: keep watching this one */ }
     }
     try {
-      return (await this.app.game.frame(this.land.port, { discord: this.user, watch: this.watch, ...(this.at ? { slot: this.at } : {}), ...(this.tilt && { tilt: 1 }) })).frame;
+      return (await this.game.frame(this.land.port, { discord: this.user, watch: this.watch, ...(this.at ? { slot: this.at } : {}), ...(this.tilt && { tilt: 1 }) })).frame;
     } catch (error) {
       // Travelled, logged off, or the land restarted: look for them again.
       this.land = this.watch = null;
@@ -300,9 +373,16 @@ class Viewer {
     }
   }
 
+  async #landRoot() {
+    const nested = path.join(this.gameConfig.group_root, this.land.id);
+    if (!this.gameConfig.single_world) return nested;
+    try { if ((await stat(nested)).isDirectory()) return nested; } catch { /* single checkout directly at group_root */ }
+    return this.gameConfig.group_root;
+  }
+
   async #answer(frame) {
     if (frame.reset) { this.icons = []; this.sent.clear(); }
-    const root = path.join(this.app.config.group_root, this.land.id), sprites = [];
+    const root = await this.#landRoot(), sprites = [];
     for (const row of frame.icons) this.icons.push(await this.app.files.load(root, row));
     for (const a of frame.appearances) {
       const icon = a?.icon && this.icons[a.icon - 1], key = `${a?.icon}\n${a?.icon_state}`;
@@ -327,10 +407,11 @@ class Viewer {
     const { icons, ...scene } = frame, { play } = scene, land = this.land.id;
     this.playing = Boolean(frame.playing);
     if (!frame.lobby) this.fresh = false; // the character is made: from now on it is watched like any other
-    for (const [name, [source, state]] of Object.entries(play?.pictures ?? {})) this.app.pictures.set(name, { root, source, state });
+    for (const [name, [source, state]] of Object.entries(play?.pictures ?? {})) this.app.pictures.set(`${this.gameId}/${land}/${name}`, { root, source, state });
     delete play?.pictures;
-    for (const page of Object.values(play?.pages ?? {})) page.html = pageForFrame(page.html, `/window/${land}/`, '/game-page.js');
-    return { number: ++this.number, land, ...scene, sprites, ...(masks && { masks }), ...(bricks && { bricks }) };
+    const windowBase = this.gameId === this.app.defaultGameId ? `/window/${land}/` : `/window/${this.gameId}/${land}/`;
+    for (const page of Object.values(play?.pages ?? {})) page.html = pageForFrame(page.html, windowBase, '/game-page.js');
+    return { number: ++this.number, game: this.gameId, land, ...scene, sprites, ...(masks && { masks }), ...(bricks && { bricks }) };
   }
 
   /** Reads frames for as long as a request waits for one. */
@@ -381,7 +462,7 @@ class Viewer {
   async play(ask) {
     this.used = Date.now();
     if (!this.land) throw new GameError('absent');
-    return this.app.game.play(this.land.port, { discord: this.user, watch: this.watch, ...ask });
+    return this.game.play(this.land.port, { discord: this.user, watch: this.watch, ...ask });
   }
 }
 
@@ -392,11 +473,25 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
   const profileBase = profile.origin;
   const devtools = path.resolve(config.devtools);
   const { decodeDmi } = await import(pathToFileURL(path.join(devtools, 'src', 'dmi.js')));
-  const app = { config, game: game ?? new Game(config.group_root), files: new IconFiles(decodeDmi),
-    viewers: new Map(), // Discord user ID -> their one view
-    pictures: new Map() }; // file name a game window uses -> {root, source, state}
+  const games = new Map();
+  for (const [id, gameConfig] of Object.entries(config.games)) {
+    const instance = game ?? new Game(gameConfig.group_root, { singleWorld: gameConfig.single_world, tokenFile: gameConfig.token_file });
+    const planners = gameConfig.planners ? new Planners(instance, gameConfig.group_root) : null;
+    games.set(id, { id, config: gameConfig, game: instance, planners, tguiRegex: new RegExp(gameConfig.tgui_regex) });
+  }
+  const defaultGameId = Object.keys(config.games)[0];
+  const defaultEntry = games.get(defaultGameId);
+  const app = { config, games, defaultGameId, game: defaultEntry.game, files: new IconFiles(decodeDmi),
+    viewers: new Map(), // `${user}:${gameId}` -> their one view for that game
+    pictures: new Map() }; // `${gameId}/${land}/${name}` -> {root, source, state}
   const { viewers } = app;
-  const planners = new Planners(app.game, config.group_root), planning = new Set(), verifying = new Set();
+  const viewerKey = (user, gameId) => `${user}:${gameId}`;
+  const viewerFor = (user, viewId) => {
+    if (!viewId) return null;
+    for (const v of viewers.values()) if (v.user === user && v.id === viewId) return v;
+    return null;
+  };
+  const planning = new Set(), verifying = new Set();
   const page = async (file, type) => ({ body: await readFile(file), type });
   const signInHtml = next => `<div id="signin" class="notice" hidden><h2>Sign in with Discord</h2><p id="signin-said">Sign in with your Discord account to use this page in a browser.</p><p><a id="signin-link" href="/auth/login?next=${encodeURIComponent(next)}">Sign in with Discord</a></p></div>`;
   const statics = { '/ingame-render.js': await page(path.join(devtools, 'src', 'ingame-render.js'), '.js') };
@@ -409,10 +504,10 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
   }
   const hotel = config.hotel && new Hotel(app.game, app.files, config.hotel, path.join(config.group_root, config.hotel));
 
-  const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store') => {
+  const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store', extraHeaders = null) => {
     let bytes = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
-    const headers = { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
-    if (bytes.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) { bytes = gzipSync(bytes, { level: 4 }); headers['Content-Encoding'] = 'gzip'; }
+    const headers = { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...extraHeaders };
+    if (bytes.length > 1024 && !type.startsWith('audio/') && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) { bytes = gzipSync(bytes, { level: 4 }); headers['Content-Encoding'] = 'gzip'; }
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
   };
@@ -564,50 +659,87 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
     upstream.end();
   }
 
-  /** A file a game window asks for: a picture it was given, or its own land's scripts and styles. */
+  /** A file a game window asks for: a picture it was given, or its own game's allowlisted scripts and styles. */
   async function windowFile(url) {
-    const [, land, name] = /^\/window\/([a-z0-9_-]{1,24})\/([\w.-]{1,80})$/.exec(url) ?? [];
-    const picture = app.pictures.get(name);
+    const three = /^\/window\/([a-z0-9_-]{1,24})\/([a-z0-9_-]{1,24})\/([\w.-]{1,80})$/.exec(url);
+    const two = three ? null : /^\/window\/([a-z0-9_-]{1,24})\/([\w.-]{1,80})$/.exec(url);
+    const gameId = three ? three[1] : two ? defaultGameId : null;
+    const land = three ? three[2] : two ? two[1] : null;
+    const name = three ? three[3] : two ? two[2] : null;
+    if (!gameId || !land || !name || name === '.' || name === '..' || name.includes('..')) return null;
+    const gameEntry = games.get(gameId);
+    if (!gameEntry) return null;
+    const picture = app.pictures.get(`${gameId}/${land}/${name}`);
     if (picture) {
       const icon = await app.files.load(picture.root, { source: picture.source });
       return icon && { body: pngOf(icon, picture.state), type: 'image/png' };
     }
-    const [, base, ext] = /^(civ13-tgui(?:-bootstrap)?)(?:\.[0-9a-f]{1,32})?\.(js|css)$/.exec(name ?? '') ?? [];
-    if (!base) return null;
-    for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
-      try { return { body: await readFile(path.join(root, 'UI', 'tgui', `${base}.${ext}`)), type: TYPES[`.${ext}`] }; } catch { /* not kept there */ }
+    const match = gameEntry.tguiRegex.exec(name);
+    if (!match) return null;
+    const fileName = match[1] && match[2] ? `${match[1]}.${match[2]}` : match[0];
+    if (!/^[\w.-]{1,80}\.(?:js|css)$/i.test(fileName) || fileName.includes('..')) return null;
+    const ext = path.extname(fileName).toLowerCase();
+    if (!TYPES[ext]) return null;
+    const roots = [
+      path.join(gameEntry.config.group_root, land),
+      ...(gameEntry.config.single_world ? [gameEntry.config.group_root] : []),
+      ...(gameId === defaultGameId ? [path.join(HERE, '..', '..')] : []),
+    ];
+    for (const root of roots) {
+      try {
+        const base = await realpath(path.join(root, ...gameEntry.config.tgui_dir.split('/')));
+        const at = await realpath(path.join(base, fileName));
+        const rel = path.relative(base, at);
+        if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.includes('/') || rel.includes('\\')) continue;
+        return { body: await readFile(at), type: TYPES[ext] };
+      } catch { /* not kept there */ }
     }
     return null;
   }
 
-  /** One of the game's sound files, as a land has it: /sound/<land>/<path under sound/>. */
+  const SOUND_TYPES = { '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+
+  /** One of a game's sound files: /sound/<game>/<land>/<path> or legacy /sound/<land>/<path>. */
   async function soundFile(url) {
     let name;
     try { name = decodeURIComponent(url); } catch { return null; }
-    const [, land, file] = /^\/sound\/([a-z0-9_-]{1,24})\/([^\\\0]{1,160}\.(?:ogg|mp3|wav))$/i.exec(name) ?? [];
-    if (!file) return null;
-    for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
+    const three = /^\/sound\/([a-z0-9_-]{1,24})\/([a-z0-9_-]{1,24})\/([^\\\0]{1,160}\.(?:ogg|mp3|wav))$/i.exec(name);
+    const useThree = three && games.has(three[1]);
+    const two = useThree ? null : /^\/sound\/([a-z0-9_-]{1,24})\/([^\\\0]{1,160}\.(?:ogg|mp3|wav))$/i.exec(name);
+    const gameId = useThree ? three[1] : two ? defaultGameId : null;
+    const land = useThree ? three[2] : two ? two[1] : null;
+    const file = useThree ? three[3] : two ? two[2] : null;
+    if (!gameId || !land || !file) return null;
+    const gameEntry = games.get(gameId);
+    if (!gameEntry) return null;
+    const type = SOUND_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+    const roots = [
+      path.join(gameEntry.config.group_root, land),
+      ...(gameEntry.config.single_world ? [gameEntry.config.group_root] : []),
+      ...(gameId === defaultGameId ? [path.join(HERE, '..', '..')] : []),
+    ];
+    for (const root of roots) {
       try {
         const base = await realpath(path.join(root, 'sound')), at = await realpath(path.join(base, file));
-        if (at.startsWith(base + path.sep)) return await readFile(at);
+        if (at.startsWith(base + path.sep)) return { body: await readFile(at), type };
       } catch { /* not kept there */ }
     }
     return null;
   }
 
   /** Asks the first land that answers about a player's BYOND account, and waits there for the bot's word. */
-  async function verified(who, ask) {
+  async function verified(who, ask, targetGame = app.game) {
     let last = new GameError('offline');
-    for (const { port } of await app.game.lands()) {
+    for (const { port } of await targetGame.lands()) {
       let got;
-      try { got = await app.game.play(port, { ...who, ...ask }); } catch (error) {
+      try { got = await targetGame.play(port, { ...who, ...ask }); } catch (error) {
         if (error.code === 'refused' || error.code === 'banned') throw error;
         last = error;
         continue;
       }
       for (const until = Date.now() + VERIFY_MS; got.busy && Date.now() < until;) {
         await new Promise(r => setTimeout(r, 500));
-        got = await app.game.play(port, who);
+        got = await targetGame.play(port, who);
       }
       return got;
     }
@@ -633,23 +765,29 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
     if (!who) return send(req, res, 401, { error: 'signed_out', message: 'Sign in with Discord to use this page, or open it from Discord.', login: '/auth/login' });
     const { user, server } = who;
     if (!config.everyone && !config.servers.includes(server) && !config.players.includes(user)) return send(req, res, 403, { error: 'not_invited', message: "This app isn't open here yet." });
+    if (req.method === 'GET' && url.pathname === '/api/games') {
+      const list = [...games.values()].map(({ id, config: g }) => ({ id, name: g.name, slots: g.slots, planners: g.planners }));
+      return send(req, res, 200, { games: list });
+    }
     if (hotel && url.pathname.startsWith('/api/hotel/')) {
       return send(req, res, ...await hotel.answer(user, req.method, url, max => readBody(req, max), res));
     }
     if (req.method === 'POST' && url.pathname === '/api/watch') {
-      let slot, fresh, ask, tilt;
-      try { ({ slot = null, fresh = false, ask = false, tilt = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      let slot, fresh, ask, tilt, gameId;
+      try { ({ slot = null, fresh = false, ask = false, tilt = false, game: gameId = defaultGameId } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      if (typeof gameId !== 'string' || !games.has(gameId)) return send(req, res, 400, { error: 'bad_request' });
       if (slot !== null && !(Number.isInteger(slot) && slot >= 1 && slot <= 16)) return send(req, res, 400, { error: 'bad_request' });
+      const gameEntry = games.get(gameId), key_ = viewerKey(user, gameId);
       for (const [id, v] of viewers) if (Date.now() - v.used > IDLE_MS) { v.close(); viewers.delete(id); }
-      if (!viewers.has(user) && viewers.size >= MAX_VIEWERS) return send(req, res, 503, { error: 'full', message: 'Too many people are watching. Try again later.' });
-      const before = viewers.get(user), viewer = new Viewer(app, user, slot, before, { device: deviceOf(req.headers), fresh: fresh === true, ask: ask === true, tilt: tilt === true });
+      if (!viewers.has(key_) && viewers.size >= MAX_VIEWERS) return send(req, res, 503, { error: 'full', message: 'Too many people are watching. Try again later.' });
+      const before = viewers.get(key_), viewer = new Viewer(app, gameEntry, user, slot, before, { device: deviceOf(req.headers), fresh: fresh === true, ask: ask === true, tilt: tilt === true });
       before?.close(); // opened again somewhere else
-      viewers.set(user, viewer);
-      return send(req, res, 200, { view: viewer.id });
+      viewers.set(key_, viewer);
+      return send(req, res, 200, { view: viewer.id, game: gameId });
     }
     if (req.method === 'GET' && url.pathname === '/api/frame') {
-      const viewer = viewers.get(user);
-      if (!viewer || viewer.id !== url.searchParams.get('view')) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
+      const viewer = viewerFor(user, url.searchParams.get('view'));
+      if (!viewer) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
       try {
         return send(req, res, 200, await viewer.next(Number(url.searchParams.get('got')) || 0, Number(url.searchParams.get('lost')) || 0, res));
       } catch (error) {
@@ -660,8 +798,8 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
     if (req.method === 'POST' && url.pathname === '/api/tilt') {
       let body;
       try { body = await readBody(req); } catch { return send(req, res, 400, { error: 'bad_request' }); }
-      const viewer = viewers.get(user);
-      if (!viewer || viewer.id !== body?.view) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
+      const viewer = viewerFor(user, body?.view);
+      if (!viewer) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
       viewer.tilt = body.tilt === true;
       return send(req, res, 200, { tilt: viewer.tilt });
     }
@@ -669,8 +807,8 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
       let body, ask = null;
       try { body = await readBody(req, MAX_PLAY); ask = playRequest(body); } catch { /* refused below */ }
       if (!ask) return send(req, res, 400, { error: 'bad_request' });
-      const viewer = viewers.get(user);
-      if (!viewer || viewer.id !== body.view) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
+      const viewer = viewerFor(user, body.view);
+      if (!viewer) return send(req, res, 410, { error: 'ended', message: 'This view was opened somewhere else or timed out.' });
       try {
         return send(req, res, 200, await viewer.play(ask));
       } catch (error) {
@@ -679,22 +817,27 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
       }
     }
     if (req.method === 'POST' && url.pathname === '/api/verify') {
-      let name, check;
-      try { ({ name = null, check = false } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      let name, check, gameId;
+      try { ({ name = null, check = false, game: gameId = defaultGameId } = await readBody(req)); } catch { return send(req, res, 400, { error: 'bad_request' }); }
+      if (typeof gameId !== 'string' || !games.has(gameId)) return send(req, res, 400, { error: 'bad_request' });
       if (name !== null && !(typeof name === 'string' && name.length <= 64)) return send(req, res, 400, { error: 'bad_request' });
       if (verifying.has(user)) return send(req, res, 409, { error: 'busy', message: 'Your last request is still running.' });
       if (name !== null) verifying.add(user);
       try {
-        return send(req, res, 200, await verified({ discord: user, op: 'verify' }, name === null ? {} : { name, check: check ? 1 : 0, ...(deviceOf(req.headers) && { device: deviceOf(req.headers) }) }));
+        return send(req, res, 200, await verified({ discord: user, op: 'verify' }, name === null ? {} : { name, check: check ? 1 : 0, ...(deviceOf(req.headers) && { device: deviceOf(req.headers) }) }, games.get(gameId).game));
       } catch (error) {
         if (!(error instanceof GameError)) throw error;
         return send(req, res, 200, { error: error.code, message: SAID.has(error.code) && error.message || MESSAGES.offline });
       } finally { if (name !== null) verifying.delete(user); }
     }
     if (req.method === 'POST' && url.pathname === '/api/plan') {
-      let ask = null;
-      try { ask = planRequest(await readBody(req, MAX_DESIGN)); } catch { /* refused below */ }
+      let rawBody, ask = null;
+      try { rawBody = await readBody(req, MAX_DESIGN); ask = planRequest(rawBody); } catch { /* refused below */ }
       if (!ask) return send(req, res, 400, { error: 'bad_request', message: 'That design is too big for one sheet.' });
+      const gameId = rawBody?.game ?? defaultGameId;
+      if (typeof gameId !== 'string' || !games.has(gameId)) return send(req, res, 400, { error: 'bad_request' });
+      const planners = games.get(gameId).planners;
+      if (!planners) return send(req, res, 403, { error: 'forbidden', message: "Planners aren't available for this game." });
       if (planning.has(user)) return send(req, res, 409, { error: 'busy' });
       planning.add(user);
       try {
@@ -723,13 +866,20 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
     if (file) return send(req, res, 200, file.body, TYPES[file.type]);
     if (PROFILE_PATHS.test(url.pathname)) return profileProxy(req, res, url);
     if (req.method === 'GET' && url.pathname.startsWith('/plan/')) {
-      return planners.picture(url.pathname).then(png => png ? send(req, res, 200, png, 'image/png') : send(req, res, 404, { error: 'not_found' }));
+      return (async () => {
+        for (const entry of games.values()) {
+          if (!entry.planners) continue;
+          const png = await entry.planners.picture(url.pathname);
+          if (png) return send(req, res, 200, png, 'image/png');
+        }
+        return send(req, res, 404, { error: 'not_found' });
+      })();
     }
     if (req.method === 'GET' && url.pathname.startsWith('/window/')) {
-      return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type) : send(req, res, 404, { error: 'not_found' }));
+      return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type, 'no-store', { 'Access-Control-Allow-Origin': '*' }) : send(req, res, 404, { error: 'not_found' }));
     }
     if (req.method === 'GET' && url.pathname.startsWith('/sound/')) {
-      return soundFile(url.pathname).then(file => file ? send(req, res, 200, file, 'audio/ogg', 'public, max-age=86400') : send(req, res, 404, { error: 'not_found' }));
+      return soundFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type, 'public, max-age=86400') : send(req, res, 404, { error: 'not_found' }));
     }
     if (!url.pathname.startsWith('/api/')) return send(req, res, 404, { error: 'not_found' });
     api(req, res, url).catch(error => {

@@ -95,8 +95,16 @@ export class Game {
   #pace = new Map(); // port -> {next: when it may be asked again, rate: how often a second}
   #refused = new Map(); // port -> {code, until}
   #known = new Map(); // port -> the first login there, which the others wait for
-  /** root: the shard group's root folder, holding discordplay-token.txt and launcher-host-status.json. */
-  constructor(root) { this.root = root; }
+  /**
+   * root: the shard group's root folder, holding discordplay-token.txt and launcher-host-status.json.
+   * singleWorld: optional { id, port } fallback when no launcher-host-status.json exists.
+   * tokenFile: optional path to the agent token file.
+   */
+  constructor(root, { singleWorld = null, tokenFile = null } = {}) {
+    this.root = root;
+    this.singleWorld = singleWorld ? { id: singleWorld.id, port: singleWorld.port } : null;
+    this.tokenFile = tokenFile || path.join(root, 'discordplay-token.txt');
+  }
 
   /** Requests a second a land last said it can take, or undefined before it said. */
   rate(port) { return this.#pace.get(port)?.said; }
@@ -104,7 +112,13 @@ export class Game {
   /** Awake lands and oceans: [{id, port}], in the group's order. */
   async lands(now = Date.now() / 1000) {
     let status;
-    try { status = JSON.parse(await readFile(path.join(this.root, 'launcher-host-status.json'), 'utf8')); } catch { return []; }
+    try { status = JSON.parse(await readFile(path.join(this.root, 'launcher-host-status.json'), 'utf8')); } catch (error) {
+      if (error?.code === 'ENOENT' && this.singleWorld && /^[a-z0-9_-]{1,24}$/.test(this.singleWorld.id) &&
+        Number.isInteger(this.singleWorld.port) && this.singleWorld.port > 0 && this.singleWorld.port < 65536) {
+        return [{ id: this.singleWorld.id, port: this.singleWorld.port }];
+      }
+      return [];
+    }
     const age = now - status?.sampled_at;
     if (status?.schema !== 1 || !(age <= STATUS_MAX_AGE_S && age >= -60)) return [];
     return Object.entries(status.status?.regions ?? {})
@@ -115,7 +129,7 @@ export class Game {
   async #readToken() {
     if (this.#token) return this.#token;
     let text = '';
-    try { text = (await readFile(path.join(this.root, 'discordplay-token.txt'), 'utf8')).trim(); } catch { /* not set up */ }
+    try { text = (await readFile(this.tokenFile, 'utf8')).trim(); } catch { /* not set up */ }
     if (!/^[A-Za-z0-9_-]{32,128}$/.test(text)) throw new GameError('unconfigured');
     return this.#token = text;
   }

@@ -15,7 +15,7 @@ const HOLD_MS = 450, WALK_MS = 500, LINES = 400, SLOP = 10;
 const el = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
 
 const sounds = new Sounds();
-let loops = {}, land = ''; // what goes on and on where the character is
+let loops = {}, land = '', soundScope = ''; // what goes on and on where the character is
 let link = null; // {scene, post(body), note(text)}, from app.js
 let playing = false, asleep = false, sending = false;
 let line = []; // what the player did that isn't sent yet
@@ -718,7 +718,7 @@ function openKeys() {
   $('acts').addEventListener('click', event => { if (event.detail && precise.matches && !document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true }); });
 }
 // Not only with the news: sound may start, or be turned on, long after a loop was named.
-setInterval(() => { if (playing) sounds.loops(land, loops); }, 500);
+setInterval(() => { if (playing) sounds.loops(soundScope, loops); }, 500);
 $('volume').value = sounds.volume;
 $('volume').oninput = () => { sounds.volume = Number($('volume').value); };
 $('wake').onclick = () => send({ do: 'press', key: 'wake' });
@@ -930,6 +930,11 @@ addEventListener('message', event => {
     if (event.source !== panel.frame?.contentWindow) continue;
     const { op, href, y, text } = event.data ?? {};
     if (op === 'link' && typeof href === 'string') send({ do: 'link', window: name, href });
+    if (op === 'tgui' && typeof event.data.type === 'string') {
+      const qs = new URLSearchParams({ tgui: '1', type: event.data.type });
+      if (event.data.payload !== undefined) qs.set('payload', typeof event.data.payload === 'string' ? event.data.payload : JSON.stringify(event.data.payload));
+      send({ do: 'link', window: name, href: `byond://?${qs.toString()}` });
+    }
     if (op === 'close') { shut(name); send({ do: 'close', window: name }); }
     if (op === 'scrolled') panel.scroll = Number(y) || 0;
     if (op === 'say') tell(String(text));
@@ -975,6 +980,7 @@ export function hear(frame) {
   }
   asleep = Boolean(frame.asleep);
   land = frame.land;
+  soundScope = frame.game ? `${frame.game}/${frame.land}` : frame.land;
   buttons();
   if (frame.screen) read(link.scene);
   const news = frame.play;
@@ -991,7 +997,8 @@ export function hear(frame) {
     if (overlay.get('unpull')?.picture === 'pull1') on.add('unpull');
     for (const button of $('acts').querySelectorAll('[data-press]')) if (LIT.has(button.dataset.press)) button.ariaPressed = on.has(button.dataset.press);
     loops = Array.isArray(news.loops) ? {} : news.loops ?? {};
-    for (const sound of news.sounds ?? []) sounds.play(land, sound);
+    if (playing) sounds.loops(soundScope, loops);
+    for (const sound of news.sounds ?? []) sounds.play(soundScope, sound);
     if (news.lines) chat(...news.lines.map(clean));
     const open = new Set(news.open);
     for (const name of panels.keys()) if (!open.has(name)) shut(name);
@@ -1036,6 +1043,7 @@ export const hearing = () => sounds.state; // for the tests
 export function connect(to) { link = to; }
 /** Starts playing the character on view. */
 export async function start() {
+  sounds.wake();
   $('log').replaceChildren();
   const answer = await link.post({ op: 'start' });
   if (answer.error) return answer.message;

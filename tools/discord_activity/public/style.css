@@ -22,7 +22,7 @@ nav a:hover { border-color: #ffd985; }
 #signin a:hover { background: #ffd985; }
 #signin a:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 nav button[aria-pressed="true"] { color: #211c16; background: #d9b45b; border-color: #d9b45b; }
-#character { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#character { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
 h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 label { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: #c5b48e; }
 select { color: #e9dfc8; background: #30271e; border: 1px solid #66513b; padding: 0 8px; }
