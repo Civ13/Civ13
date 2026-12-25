@@ -2,10 +2,25 @@
 // HTTP service with a stand-in for Edge. Run: node tools/edge-translator/test/test.js
 'use strict';
 const assert = require('assert');
+const fs = require('fs');
 const http = require('http');
+const net = require('net');
+const os = require('os');
+const path = require('path');
 const { detect } = require('../detect');
-const { createService, launchWithRetry, PAGE } = require('../edge_translator');
+const {
+  createService,
+  parseArgs,
+  launchWithRetry,
+  PAGE,
+  readIpcInfo,
+  rm01Encode,
+  clampMeshTimeoutMs,
+  translateViaMesh,
+  MeshFallbackBackend,
+} = require('../edge_translator');
 const vm = require('vm');
+const MESH_TOKEN = 'b'.repeat(64);
 
 const cases = [
   ['hola amigo, vendo hierro junto al rio', 'es'], ['¿dónde está el barco?', 'es'],
@@ -106,5 +121,227 @@ function post(port, body) {
   starts = 0;
   await assert.rejects(launchWithRetry(async () => { starts++; throw new Error('no Edge'); }, 2, 1, () => {}), /no Edge/);
   assert.strictEqual(starts, 2, 'gives up after the last attempt');
+
+  // CLI argument parsing and timeout bounds.
+  assert.strictEqual(parseArgs([]).meshState, null);
+  assert.strictEqual(parseArgs(['--mesh-state']).meshState, '');
+  const parsedArgs = parseArgs(['--mesh-state', '/tmp/mesh-dir', '--mesh-timeout-ms', '900']);
+  assert.strictEqual(parsedArgs.meshState, '/tmp/mesh-dir');
+  assert.strictEqual(parsedArgs.meshTimeoutMs, 900);
+  assert.strictEqual(clampMeshTimeoutMs(99999), 5000);
+  assert.strictEqual(clampMeshTimeoutMs(250), 250);
+  for (const bad of [0, -1, NaN, Infinity, '1000']) {
+    assert.throws(() => clampMeshTimeoutMs(bad));
+  }
+
+  function makeStateDir() {
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'civ13-edge-mesh-'));
+  }
+
+  function writeIpc(dir, port, overrides = {}) {
+    const info = Object.assign({
+      schema: 'rigmesh.ipc.v1',
+      host: '127.0.0.1',
+      port,
+      token_file: 'ipc-token',
+    }, overrides.info || {});
+    fs.writeFileSync(path.join(dir, 'ipc.json'), JSON.stringify(info), 'utf8');
+    fs.writeFileSync(path.join(dir, 'ipc-token'), overrides.token !== undefined ? overrides.token : MESH_TOKEN, 'utf8');
+  }
+
+  async function withMockRm01(handler, fn) {
+    const received = [];
+    const serverSockets = new Set();
+    const timers = new Set();
+    const tcp = net.createServer(socket => {
+      serverSockets.add(socket);
+      socket.on('close', () => serverSockets.delete(socket));
+      socket.on('error', () => {});
+      let chunks = [];
+      let buffered = 0;
+      let handled = false;
+      socket.on('data', chunk => {
+        if (handled) return;
+        chunks.push(chunk);
+        buffered += chunk.length;
+        if (buffered < 12) return;
+        const all = Buffer.concat(chunks, buffered);
+        const headLen = all.readUInt32BE(4);
+        const payloadLen = all.readUInt32BE(8);
+        if (buffered < 12 + headLen + payloadLen) return;
+        handled = true;
+        const header = JSON.parse(all.subarray(12, 12 + headLen).toString('utf8'));
+        received.push(header);
+        const out = handler(header, socket, timers);
+        if (Buffer.isBuffer(out)) socket.end(out);
+      });
+    });
+    await new Promise(r => tcp.listen(0, '127.0.0.1', r));
+    const meshPort = tcp.address().port;
+    try {
+      await fn(meshPort, received);
+    } finally {
+      for (const t of timers) clearTimeout(t);
+      for (const s of serverSockets) s.destroy();
+      await new Promise(r => tcp.close(r));
+    }
+  }
+
+  // Happy path: delegated ai.translate bypasses local Edge fallback and preserves emoji.
+  {
+    const dir = makeStateDir();
+    const edgeCalls = [];
+    const fallback = { async translate(s, t, text) { edgeCalls.push(text); return 'fallback'; } };
+    const captured = [];
+    const origLog = console.log;
+    const origErr = console.error;
+    const origOut = process.stdout.write;
+    const origErrW = process.stderr.write;
+    const secretText = 'hola amigo PRIVACY_CHAT_8831';
+    const secretOut = 'hello friend PRIVACY_OUT_8831';
+    try {
+      await withMockRm01(header => {
+        if (header.text.includes('😀')) return rm01Encode({ ok: true, source: 'es', translation: 'hello friend 😀' });
+        return rm01Encode({ ok: true, source: 'es', translation: secretOut });
+      }, async (meshPort, received) => {
+        writeIpc(dir, meshPort);
+        const wrapped = new MeshFallbackBackend(fallback, dir, 1500);
+        const svc = createService(wrapped);
+        await new Promise(r => svc.listen(0, '127.0.0.1', r));
+        const svcPort = svc.address().port;
+        console.log = (...a) => captured.push(a.join(' '));
+        console.error = (...a) => captured.push(a.join(' '));
+        process.stdout.write = c => { captured.push(String(c)); return true; };
+        process.stderr.write = c => { captured.push(String(c)); return true; };
+        try {
+          const res = await post(svcPort, { text: secretText, target: 'en' });
+          assert.deepStrictEqual(res, { status: 200, body: { source: 'es', translation: secretOut } });
+          const emojiRes = await post(svcPort, { text: 'hola amigo 😀', target: 'en' });
+          assert.deepStrictEqual(emojiRes, { status: 200, body: { source: 'es', translation: 'hello friend 😀' } });
+        } finally {
+          console.log = origLog;
+          console.error = origErr;
+          process.stdout.write = origOut;
+          process.stderr.write = origErrW;
+          await new Promise(r => svc.close(r));
+        }
+        assert.strictEqual(edgeCalls.length, 0, 'local Edge never called on delegated success');
+        assert.strictEqual(received.length, 2);
+        assert.strictEqual(received[0].op, 'ai.translate');
+        assert.strictEqual(received[0].token, MESH_TOKEN);
+        assert.strictEqual(received[0].source, 'es');
+        assert.strictEqual(received[0].target, 'en');
+        assert.strictEqual(received[0].text, secretText);
+        assert.strictEqual(received[0].timeout_ms, 1500);
+        const joined = captured.join('\n');
+        assert.ok(!joined.includes(secretText) && !joined.includes(secretOut), 'chat text never logged');
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  // Timeout, error, offline, and malformed reply fallback to local Edge without logging chat text.
+  {
+    const dir = makeStateDir();
+    const edgeCalls = [];
+    const fallback = { async translate(s, t, text) { edgeCalls.push(s + '>' + t + ':' + text); return 'edge-fallback'; } };
+    const secret = 'hola secreto PRIVACY_ERR_991';
+    const captured = [];
+    const origLog = console.log;
+    const origErr = console.error;
+    try {
+      // Missing ipc.json -> offline fallback.
+      let wrapped = new MeshFallbackBackend(fallback, dir, 200);
+      assert.strictEqual(await wrapped.translate('es', 'en', 'hola amigo'), 'edge-fallback');
+
+      // Timeout fallback.
+      await withMockRm01((header, socket, timers) => {
+        const t = setTimeout(() => socket.end(rm01Encode({ ok: true, translation: 'too late' })), 1000);
+        timers.add(t);
+        return null;
+      }, async meshPort => {
+        writeIpc(dir, meshPort);
+        wrapped = new MeshFallbackBackend(fallback, dir, 150);
+        const started = Date.now();
+        assert.strictEqual(await wrapped.translate('es', 'en', 'hola amigo'), 'edge-fallback');
+        const elapsed = Date.now() - started;
+        assert.ok(elapsed < 700, 'timeout fired promptly');
+      });
+
+      // Error & malformed replies -> fallback.
+      const replies = [
+        h => rm01Encode({ ok: false, error: 'echo ' + h.text }),
+        () => rm01Encode({ ok: true, source: 'xx', translation: 'bad source' }),
+        () => rm01Encode({ ok: true, source: 'es' }),
+        () => rm01Encode({ ok: true, source: 'es', translation: 'z'.repeat(2001) }),
+        () => Buffer.from('NOPE\x00\x00\x00\x02\x00\x00\x00\x00{}'),
+        () => Buffer.concat([Buffer.from('RM01'), Buffer.from([0, 0, 0, 2, 0, 0, 0, 0]), Buffer.from('{x')]),
+        () => rm01Encode({ ok: true, source: 'es', translation: '   ' }),
+      ];
+      console.log = (...a) => captured.push(a.join(' '));
+      console.error = (...a) => captured.push(a.join(' '));
+      try {
+        for (const makeReply of replies) {
+          await withMockRm01(makeReply, async meshPort => {
+            writeIpc(dir, meshPort);
+            wrapped = new MeshFallbackBackend(fallback, dir, 500);
+            assert.strictEqual(await wrapped.translate('es', 'en', secret), 'edge-fallback');
+          });
+        }
+      } finally {
+        console.log = origLog;
+        console.error = origErr;
+      }
+      assert.strictEqual(edgeCalls.length, 2 + replies.length);
+      assert.ok(!captured.join('\n').includes(secret), 'chat text never logged on fallback');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  // Invalid language / oversized text refusal and non-loopback ipc.json refusal never contact RM01.
+  {
+    const dir = makeStateDir();
+    try {
+      await withMockRm01(() => rm01Encode({ ok: true, translation: 'should not happen' }), async (meshPort, received) => {
+        writeIpc(dir, meshPort);
+        for (const [s, t, text] of [
+          ['xx', 'en', 'hola'],
+          ['es', 'xx', 'hola'],
+          ['und', 'en', 'hola'],
+          ['en', 'en', 'hello'],
+          ['es', 'en', ''],
+          ['es', 'en', 'a'.repeat(501)],
+          ['es', 'en', 'hola\namigo'],
+          ['es', 'en', 'hola\uD800'],
+        ]) {
+          await assert.rejects(translateViaMesh(dir, s, t, text, { timeoutMs: 500 }));
+        }
+        assert.strictEqual(received.length, 0, 'invalid lang/text refused before connecting');
+
+        for (const badHost of ['0.0.0.0', 'localhost', '::1', '192.0.2.10']) {
+          writeIpc(dir, meshPort, { info: { host: badHost } });
+          assert.throws(() => readIpcInfo(dir), /127\.0\.0\.1/);
+          await assert.rejects(translateViaMesh(dir, 'es', 'en', 'hola amigo', { timeoutMs: 500 }));
+        }
+        writeIpc(dir, meshPort, { info: { schema: 'wrong.v1' } });
+        assert.throws(() => readIpcInfo(dir));
+        writeIpc(dir, meshPort, { info: { token_file: '../ipc-token' } });
+        assert.throws(() => readIpcInfo(dir));
+        writeIpc(dir, meshPort, { token: 'not-hex' });
+        assert.throws(() => readIpcInfo(dir));
+        const realInfo = path.join(dir, 'real-ipc.json');
+        fs.writeFileSync(realInfo, JSON.stringify({ schema: 'rigmesh.ipc.v1', host: '127.0.0.1', port: meshPort, token_file: 'ipc-token' }));
+        fs.unlinkSync(path.join(dir, 'ipc.json'));
+        fs.symlinkSync(realInfo, path.join(dir, 'ipc.json'));
+        assert.throws(() => readIpcInfo(dir));
+        assert.strictEqual(received.length, 0, 'non-loopback/malformed/symlink ipc.json refused before connecting');
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
   console.log('edge translator: all checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

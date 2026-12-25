@@ -17,26 +17,124 @@ resetting homes. Explicit bootstrap is only for a genuinely new group.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import hmac
 import http.client
+import importlib.util
 import json
+import math
 import os
 from pathlib import Path
+import re
 import secrets
+import socket
 import sqlite3
+import struct
 import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 
 # Agents are on loopback: never route these requests through a proxy.
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
+TRANSFER_ENVELOPE_OP = 'transfer.envelope'
+VALID_TRANSPORTS = ('http', 'rm01', 'auto')
+ALLOWED_ENVELOPE_STEPS = frozenset({'ESCROW', 'PREPARE', 'COMMIT', 'IMPORTED', 'ABORT', 'TOMBSTONE', 'FINALIZE', 'ACK'})
+MAX_ENVELOPE_BYTES = 1 << 20  # 1 MiB, matching agent.py MAX_BODY
+DEFAULT_MESH_TIMEOUT_S = 5.0
+MAX_MESH_TIMEOUT_S = 15.0
+TRANSFER_ID_RE = re.compile(r'^[0-9a-f]{64}$')
+PEER_ID_RE = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
+EPOCH_STR_RE = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
+TOKEN_RE = re.compile(r'^[0-9a-f]{64}$')
+
+_REMOTE_MESH = None
+_REMOTE_MESH_LOCK = threading.Lock()
+
+
+def _load_remote_mesh():
+    """Lazily load scripts/shard-group/remote_mesh.py without mutating sys.path."""
+    global _REMOTE_MESH
+    if _REMOTE_MESH is not None:
+        return _REMOTE_MESH
+    with _REMOTE_MESH_LOCK:
+        if _REMOTE_MESH is None:
+            mesh_path = Path(__file__).resolve().parents[2] / 'scripts' / 'shard-group' / 'remote_mesh.py'
+            spec = importlib.util.spec_from_file_location('civ13_remote_mesh', mesh_path)
+            if spec is None or spec.loader is None:
+                raise RuntimeError('remote_mesh helper unavailable')
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            _REMOTE_MESH = module
+    return _REMOTE_MESH
+
+
+def verify_rm01_token(presented, expected):
+    """Constant-time validation for 64-hex RM01 IPC tokens."""
+    if not isinstance(presented, str) or not isinstance(expected, str):
+        return False
+    if not TOKEN_RE.fullmatch(presented) or not TOKEN_RE.fullmatch(expected):
+        return False
+    return hmac.compare_digest(presented, expected)
+
+
+def _validate_loopback_http_url(url):
+    """Strictly require http://127.0.0.1:<port> with no userinfo, path, query, or fragment."""
+    if not isinstance(url, str) or not url or any(ord(c) < 32 for c in url):
+        raise ValueError('the pilot coordinator only reaches loopback agents')
+    parsed = urllib.parse.urlsplit(url)
+    if (parsed.scheme != 'http' or parsed.hostname != '127.0.0.1'
+            or parsed.username is not None or parsed.password is not None
+            or parsed.query or parsed.fragment or parsed.path not in ('', '/')):
+        raise ValueError('the pilot coordinator only reaches loopback agents')
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError('the pilot coordinator only reaches loopback agents') from exc
+    if type(port) is not int or not (1 <= port <= 65535):
+        raise ValueError('the pilot coordinator only reaches loopback agents')
+    if parsed.netloc != '127.0.0.1:%d' % port:
+        raise ValueError('the pilot coordinator only reaches loopback agents')
+    return 'http://127.0.0.1:%d' % port
+
+
+def _validate_port(port, label='tunnel_port'):
+    if type(port) is not int or not (1 <= port <= 65535):
+        raise ValueError('%s must be an integer port between 1 and 65535' % label)
+    return port
+
+
+def _validate_peer_id(peer_id):
+    if not isinstance(peer_id, str) or not PEER_ID_RE.fullmatch(peer_id):
+        raise ValueError('mesh_peer_id must match [A-Za-z0-9._-]{1,64}')
+    return peer_id
+
+
+def _validate_transport(transport):
+    if not isinstance(transport, str) or transport not in VALID_TRANSPORTS:
+        raise ValueError('transport must be one of: %s' % ', '.join(VALID_TRANSPORTS))
+    return transport
+
+
+def _validate_timeout(timeout):
+    if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout) or timeout <= 0):
+        raise ValueError('timeout must be a positive finite number')
+    return min(float(timeout), MAX_MESH_TIMEOUT_S)
+
+
+def _tunnel_http_url(tunnel_port):
+    return 'http://127.0.0.1:%d' % _validate_port(tunnel_port, 'tunnel_port')
+
 
 def call(url, token, path, body=None, timeout=5):
+    safe_url = _validate_loopback_http_url(url)
     data = json.dumps(body or {}).encode('utf-8')
-    request = urllib.request.Request(url + path, data=data, method='POST',
+    request = urllib.request.Request(safe_url + path, data=data, method='POST',
                                      headers={'Content-Type': 'application/json', 'X-Transfer-Token': token})
     try:
         with _OPENER.open(request, timeout=timeout) as response:
@@ -59,6 +157,392 @@ from tools.transfer_storage.nations import Nations
 from tools.transfer_storage.mine_service import MineService
 from tools.transfer_storage import records as player_records
 from tools.transfer_storage import karma as player_karma
+
+
+def _validate_transfer_envelope(envelope, expected_group):
+    """Validate envelope bounds, routing IDs, replay fields, and confirmed-only guard."""
+    if type(envelope) is not dict:
+        raise ValueError('transfer envelope must be an object')
+    group = envelope.get('group')
+    if not isinstance(group, str) or not group or len(group) > 64 or group != expected_group:
+        raise ValueError('transfer envelope group mismatch')
+    sender = envelope.get('sender')
+    recipient = envelope.get('recipient')
+    if not land_id_valid(sender) or not land_id_valid(recipient) or sender == recipient:
+        raise ValueError('transfer envelope has invalid sender or recipient region_id')
+    step = envelope.get('step')
+    if not isinstance(step, str) or step not in ALLOWED_ENVELOPE_STEPS:
+        raise ValueError('transfer envelope has invalid step')
+    tid = envelope.get('transfer_id')
+    if not isinstance(tid, str) or not TRANSFER_ID_RE.fullmatch(tid):
+        raise ValueError('transfer envelope has invalid transfer_id')
+    seq = envelope.get('seq')
+    if type(seq) is not int or seq < 1:
+        raise ValueError('transfer envelope seq must be a positive integer')
+    # Confirmed-only guard: never emit explicitly tentative / unconfirmed envelopes.
+    if 'confirmed' in envelope and envelope['confirmed'] is not True:
+        raise ValueError('refusing to relay unconfirmed transfer envelope')
+    if 'save_complete' in envelope and envelope['save_complete'] is not True:
+        raise ValueError('refusing to relay transfer envelope without save_complete confirmation')
+    if 'effect_state' in envelope and envelope['effect_state'] not in ('confirmed', 'journaled'):
+        raise ValueError('refusing to relay transfer envelope with unconfirmed effect_state')
+    top_epoch = envelope.get('epoch')
+    if 'epoch' in envelope and (type(top_epoch) is not int or top_epoch < 1):
+        raise ValueError('transfer envelope epoch must be a positive integer')
+    manifest = envelope.get('manifest')
+    manifest_epoch = None
+    if step == 'ESCROW':
+        if type(manifest) is not dict:
+            raise ValueError('ESCROW envelope requires a manifest object')
+        manifest_epoch = manifest.get('epoch')
+        if type(manifest_epoch) is not int or manifest_epoch < 1:
+            raise ValueError('ESCROW manifest epoch must be a positive integer')
+        if manifest.get('seq') != seq:
+            raise ValueError('ESCROW manifest seq does not match envelope seq')
+        items = manifest.get('items')
+        if not isinstance(items, list) or not items or any(type(p) is not str for p in items):
+            raise ValueError('ESCROW manifest requires a non-empty list of serialized items')
+    elif isinstance(manifest, dict) and 'epoch' in manifest:
+        manifest_epoch = manifest.get('epoch')
+        if type(manifest_epoch) is not int or manifest_epoch < 1:
+            raise ValueError('manifest epoch must be a positive integer')
+    if top_epoch is not None and manifest_epoch is not None and top_epoch != manifest_epoch:
+        raise ValueError('transfer envelope epoch does not match manifest epoch')
+    effective_epoch = top_epoch if top_epoch is not None else manifest_epoch
+    custody_epoch = envelope.get('train_custody_epoch')
+    if 'train_custody_epoch' in envelope and (not isinstance(custody_epoch, str) or not EPOCH_STR_RE.fullmatch(custody_epoch)):
+        raise ValueError('transfer envelope has invalid train_custody_epoch')
+    payload_bytes = json.dumps(envelope, sort_keys=True, separators=(',', ':')).encode('utf-8')
+    if len(payload_bytes) > MAX_ENVELOPE_BYTES:
+        raise ValueError('transfer envelope exceeds maximum payload size (%d bytes)' % MAX_ENVELOPE_BYTES)
+    return {
+        'group': group,
+        'sender': sender,
+        'recipient': recipient,
+        'step': step,
+        'transfer_id': tid,
+        'seq': seq,
+        'epoch': effective_epoch,
+        'payload_bytes': payload_bytes,
+        'payload_sha256': hashlib.sha256(payload_bytes).hexdigest(),
+    }
+
+
+def _read_loopback_ipc(state_dir=None):
+    """Read and validate local RM01 ipc.json + ipc-token; distinguish missing (OSError) from invalid (ValueError)."""
+    rm = _load_remote_mesh()
+    folder = Path(state_dir) if state_dir is not None else rm.default_state_dir()
+    info_path = folder / 'ipc.json'
+    if info_path.is_symlink():
+        raise ValueError('mesh node ipc.json must not be a symlink')
+    if not info_path.exists():
+        raise FileNotFoundError('mesh node ipc.json not found in %s' % folder)
+    token_path = folder / 'ipc-token'
+    if token_path.is_symlink():
+        raise ValueError('mesh node ipc-token must not be a symlink')
+    try:
+        host, port, token = rm.read_ipc_info(folder)
+    except RuntimeError as exc:
+        msg = str(exc)
+        if 'not found' in msg and not info_path.is_symlink() and not token_path.is_symlink():
+            raise FileNotFoundError(msg) from exc
+        raise ValueError(msg) from exc
+    if host != '127.0.0.1':
+        raise ValueError('RM01 IPC only permits 127.0.0.1')
+    _validate_port(port, 'ipc.port')
+    if not TOKEN_RE.fullmatch(token):
+        raise ValueError('mesh node ipc-token is malformed')
+    return host, port, token
+
+
+def _ipc_available(state_dir=None):
+    rm = _load_remote_mesh()
+    folder = Path(state_dir) if state_dir is not None else rm.default_state_dir()
+    info_path = folder / 'ipc.json'
+    return info_path.is_file() and not info_path.is_symlink()
+
+
+def _recv_exact_deadline(sock, count, deadline):
+    chunks = []
+    remaining = count
+    while remaining > 0:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise socket.timeout('RM01 transfer relay timed out')
+        sock.settimeout(left)
+        piece = sock.recv(min(65536, remaining))
+        if not piece:
+            raise OSError('mesh node closed connection before replying')
+        chunks.append(piece)
+        remaining -= len(piece)
+    return b''.join(chunks)
+
+
+def _recv_rm01_frame(sock, rm, deadline):
+    prefix = _recv_exact_deadline(sock, 12, deadline)
+    if prefix[:4] != rm.RM01_MAGIC:
+        raise ValueError('RM01 frame magic mismatch')
+    header_len, payload_len = struct.unpack('>II', prefix[4:12])
+    if not (1 <= header_len <= rm.MAX_HEADER_BYTES):
+        raise ValueError('RM01 reply header length out of bounds')
+    if payload_len > MAX_ENVELOPE_BYTES:
+        raise ValueError('RM01 reply payload length out of bounds')
+    head_bytes = _recv_exact_deadline(sock, header_len, deadline)
+    payload = _recv_exact_deadline(sock, payload_len, deadline) if payload_len else b''
+    parsed = json.loads(head_bytes.decode('utf-8'))
+    if parsed == []:
+        parsed = {}
+    if type(parsed) is not dict:
+        raise ValueError('RM01 reply header must be a JSON object')
+    return parsed, payload
+
+
+def _rm01_transfer_envelope(meta, peer_id, state_dir=None, timeout=DEFAULT_MESH_TIMEOUT_S):
+    """Send one validated transfer.envelope RM01 request over loopback 127.0.0.1."""
+    rm = _load_remote_mesh()
+    _validate_peer_id(peer_id)
+    timeout_s = _validate_timeout(timeout)
+    host, port, token = _read_loopback_ipc(state_dir)
+    if host != '127.0.0.1':
+        raise ValueError('RM01 IPC only permits 127.0.0.1')
+    header = {
+        'op': TRANSFER_ENVELOPE_OP,
+        'token': token,
+        'peer': peer_id,
+        'group': meta['group'],
+        'region': meta['recipient'],
+        'sender': meta['sender'],
+        'recipient': meta['recipient'],
+        'step': meta['step'],
+        'transfer_id': meta['transfer_id'],
+        'seq': meta['seq'],
+        'payload_sha256': meta['payload_sha256'],
+        'payload_bytes': len(meta['payload_bytes']),
+        'timeout_ms': int(max(1000, timeout_s * 1000)),
+    }
+    if meta['epoch'] is not None:
+        header['epoch'] = meta['epoch']
+    frame = rm.rm01_encode(header, meta['payload_bytes'])
+    deadline = time.monotonic() + timeout_s
+    with socket.create_connection((host, port), timeout=timeout_s) as sock:
+        sock.settimeout(max(0.05, deadline - time.monotonic()))
+        sock.sendall(frame)
+        return _recv_rm01_frame(sock, rm, deadline)
+
+
+def _validate_reply_envelope(reply, meta):
+    if type(reply) is not dict:
+        raise ValueError('transfer reply envelope must be an object')
+    if (reply.get('group') != meta['group']
+            or reply.get('sender') != meta['recipient']
+            or reply.get('recipient') != meta['sender']
+            or reply.get('transfer_id') != meta['transfer_id']
+            or reply.get('seq') != meta['seq']
+            or reply.get('step') not in ALLOWED_ENVELOPE_STEPS):
+        raise ValueError('transfer reply envelope failed identity validation')
+    if len(json.dumps(reply, sort_keys=True, separators=(',', ':')).encode('utf-8')) > MAX_ENVELOPE_BYTES:
+        raise ValueError('transfer reply envelope exceeds size limit')
+    return reply
+
+
+def _normalize_relay_response(header, payload, meta, transport):
+    if type(header) is not dict:
+        return {'ok': False, 'transport': transport, 'error': 'invalid relay response'}
+    settled_seq = None
+    if 'settled_seq' in header and header['settled_seq'] is not None:
+        if type(header['settled_seq']) is not int or header['settled_seq'] < 0:
+            return {'ok': False, 'transport': transport, 'error': 'invalid settled_seq in relay response'}
+        settled_seq = header['settled_seq']
+    if header.get('ok') is not True:
+        out = {
+            'ok': False,
+            'transport': transport,
+            'error': str(header.get('error') or 'transfer relay refused')[:200],
+        }
+        if header.get('held') is True:
+            out['held'] = True
+        if header.get('stale') is True:
+            out['stale'] = True
+        if settled_seq is not None:
+            out['settled_seq'] = settled_seq
+        return out
+    result = header.get('result')
+    if result is None and payload:
+        try:
+            decoded = json.loads(payload.decode('utf-8'))
+        except ValueError:
+            return {'ok': False, 'transport': transport, 'error': 'malformed relay response payload'}
+        if type(decoded) is not dict:
+            return {'ok': False, 'transport': transport, 'error': 'relay response payload must be an object'}
+        result = decoded
+    if result is None:
+        result = {}
+    if type(result) is not dict:
+        return {'ok': False, 'transport': transport, 'error': 'relay response result must be an object'}
+    if settled_seq is None and 'settled_seq' in result and result['settled_seq'] is not None:
+        if type(result['settled_seq']) is not int or result['settled_seq'] < 0:
+            return {'ok': False, 'transport': transport, 'error': 'invalid settled_seq in relay result'}
+        settled_seq = result['settled_seq']
+    clean_result = {}
+    if 'duplicate' in result:
+        if not isinstance(result['duplicate'], bool):
+            return {'ok': False, 'transport': transport, 'error': 'invalid duplicate flag in relay result'}
+        clean_result['duplicate'] = result['duplicate']
+    if settled_seq is not None:
+        clean_result['settled_seq'] = settled_seq
+    reply = result.get('reply')
+    if reply is None and 'reply' in header:
+        reply = header['reply']
+    if reply is not None:
+        try:
+            clean_result['reply'] = _validate_reply_envelope(reply, meta)
+        except ValueError as exc:
+            return {'ok': False, 'transport': transport, 'error': str(exc)[:200]}
+    out = {'ok': True, 'transport': transport, 'result': clean_result}
+    if settled_seq is not None:
+        out['settled_seq'] = settled_seq
+    if clean_result.get('duplicate'):
+        out['duplicate'] = True
+    return out
+
+
+def _check_channel_fence(fences, meta):
+    key = (meta['sender'], meta['recipient'])
+    fence = fences.get(key)
+    if fence is None:
+        return None
+    if meta['epoch'] is not None and fence['epoch'] is not None and meta['epoch'] < fence['epoch']:
+        return 'stale epoch %d below observed epoch %d' % (meta['epoch'], fence['epoch'])
+    if meta['seq'] < fence['settled_seq']:
+        return 'stale sequence %d below settled_seq %d' % (meta['seq'], fence['settled_seq'])
+    if meta['seq'] == fence['last_seq'] and meta['step'] in fence['last_steps']:
+        if fence['last_steps'][meta['step']] != (meta['transfer_id'], meta['payload_sha256']):
+            return 'conflicting replay for sequence %d step %s' % (meta['seq'], meta['step'])
+    return None
+
+
+def _update_channel_fence(fences, meta, normalized):
+    key = (meta['sender'], meta['recipient'])
+    fence = fences.setdefault(key, {'epoch': None, 'settled_seq': 0, 'last_seq': 0, 'last_steps': {}})
+    settled = normalized.get('settled_seq')
+    if settled is not None:
+        if settled < fence['settled_seq']:
+            return 'non-monotonic settled_seq regression (%d < %d)' % (settled, fence['settled_seq'])
+        fence['settled_seq'] = settled
+    if normalized.get('ok') is True:
+        if meta['epoch'] is not None and (fence['epoch'] is None or meta['epoch'] > fence['epoch']):
+            fence['epoch'] = meta['epoch']
+        if meta['seq'] > fence['last_seq']:
+            fence['last_seq'] = meta['seq']
+            fence['last_steps'] = {meta['step']: (meta['transfer_id'], meta['payload_sha256'])}
+        elif meta['seq'] == fence['last_seq']:
+            fence['last_steps'][meta['step']] = (meta['transfer_id'], meta['payload_sha256'])
+        reply = (normalized.get('result') or {}).get('reply')
+        if meta['step'] == 'FINALIZE' and isinstance(reply, dict) and reply.get('step') == 'ACK':
+            if meta['seq'] > fence['settled_seq']:
+                fence['settled_seq'] = meta['seq']
+                normalized['settled_seq'] = meta['seq']
+                normalized['result']['settled_seq'] = meta['seq']
+    return None
+
+
+def relay_envelope_via_mesh(
+    group,
+    envelope,
+    *,
+    recipient_url=None,
+    recipient_token=None,
+    tunnel_port=None,
+    mesh_peer_id=None,
+    transport='auto',
+    state_dir=None,
+    timeout=DEFAULT_MESH_TIMEOUT_S,
+    _channel_fences=None,
+    _held_regions=None,
+):
+    """Relay one confirmed transfer envelope over loopback R6 tunnel HTTP or RM01 transfer.envelope.
+
+    Holds no custody. Strictly enforces 127.0.0.1 loopback, bounded payload size,
+    confirmed-only emission, replay-fence monotonicity, idempotent retransmissions,
+    and hold-state propagation.
+    """
+    _validate_transport(transport)
+    timeout_s = _validate_timeout(timeout)
+    meta = _validate_transfer_envelope(envelope, group)
+    if recipient_url is not None:
+        recipient_url = _validate_loopback_http_url(recipient_url)
+    if tunnel_port is not None:
+        tunnel_port = _validate_port(tunnel_port, 'tunnel_port')
+    if mesh_peer_id is not None:
+        mesh_peer_id = _validate_peer_id(mesh_peer_id)
+
+    if transport == 'rm01':
+        if mesh_peer_id is None:
+            raise ValueError('rm01 transport requires a valid mesh_peer_id')
+        selected = 'rm01'
+        dest_url = None
+    elif transport == 'http':
+        selected = 'http'
+        if tunnel_port is not None:
+            dest_url = _tunnel_http_url(tunnel_port)
+        elif recipient_url is not None:
+            dest_url = recipient_url
+        else:
+            raise ValueError('http transport requires a loopback recipient URL or tunnel_port')
+        if not isinstance(recipient_token, str) or not recipient_token:
+            raise ValueError('http transport requires a recipient token')
+    else:
+        if mesh_peer_id is not None and tunnel_port is None:
+            selected = 'rm01'
+            dest_url = None
+        elif mesh_peer_id is not None and tunnel_port is not None and _ipc_available(state_dir):
+            selected = 'rm01'
+            dest_url = None
+        elif tunnel_port is not None:
+            selected = 'http'
+            dest_url = _tunnel_http_url(tunnel_port)
+            if not isinstance(recipient_token, str) or not recipient_token:
+                raise ValueError('http transport requires a recipient token')
+        elif recipient_url is not None:
+            selected = 'http'
+            dest_url = recipient_url
+            if not isinstance(recipient_token, str) or not recipient_token:
+                raise ValueError('http transport requires a recipient token')
+        else:
+            raise ValueError('no loopback HTTP URL, tunnel_port, or mesh_peer_id configured for recipient %s' % meta['recipient'])
+
+    if _channel_fences is not None:
+        stale_reason = _check_channel_fence(_channel_fences, meta)
+        if stale_reason is not None:
+            return {'ok': False, 'stale': True, 'transport': selected, 'error': stale_reason}
+
+    if selected == 'rm01':
+        try:
+            header, payload = _rm01_transfer_envelope(meta, mesh_peer_id, state_dir=state_dir, timeout=timeout_s)
+        except (OSError, socket.timeout) as exc:
+            return {'ok': False, 'offline': True, 'transport': 'rm01', 'error': str(exc)[:200]}
+        normalized = _normalize_relay_response(header, payload, meta, 'rm01')
+    else:
+        try:
+            raw_reply = call(dest_url, recipient_token, '/receive', {'envelope': envelope}, timeout=timeout_s)
+        except (OSError, socket.timeout, http.client.HTTPException) as exc:
+            return {'ok': False, 'offline': True, 'transport': 'http', 'error': str(exc)[:200]}
+        except ValueError as exc:
+            return {'ok': False, 'transport': 'http', 'error': str(exc)[:200]}
+        normalized = _normalize_relay_response(raw_reply, b'', meta, 'http')
+
+    if _channel_fences is not None:
+        regression = _update_channel_fence(_channel_fences, meta, normalized)
+        if regression is not None:
+            return {'ok': False, 'stale': True, 'transport': selected, 'error': regression}
+
+    if _held_regions is not None:
+        if normalized.get('held'):
+            _held_regions[meta['recipient']] = normalized.get('error', 'held')
+        elif normalized.get('ok'):
+            _held_regions.pop(meta['recipient'], None)
+    return normalized
+
 
 
 # Land readiness (docs/land-stages.md). Placeholder thresholds for Val to tune:
@@ -169,6 +653,17 @@ class CoordinatorQueries:
 
     def regions(self):
         return {r: (u, t) for r, u, t in self.db.execute('SELECT region, url, token FROM region ORDER BY region')}
+
+    def region_mesh(self):
+        try:
+            return {
+                r: {'tunnel_port': tp, 'mesh_peer_id': mp, 'transport': tr}
+                for r, tp, mp, tr in self.db.execute(
+                    'SELECT region, tunnel_port, mesh_peer_id, transport FROM region_mesh ORDER BY region'
+                )
+            }
+        except sqlite3.OperationalError:
+            return {}
 
     def _ledger(self, key):
         return self.db.execute('SELECT value FROM ledger WHERE key = ?', (key,)).fetchone()[0]
@@ -488,12 +983,17 @@ class CoordinatorQueries:
 
 class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
     def __init__(self, path, group, mainland=None, bootstrap_new_group=False, slots=(), expeditions=None, start_region=None,
-                 records_dir=None, activity_db=None):
+                 records_dir=None, activity_db=None, mesh_state_dir=None):
         self.group = group
         self.mainland = mainland
         # Where new characters (and fallen ones with no bed keeping their home)
         # start: the mainland unless the host chose another region.
         self.start_region = start_region or mainland
+        self.mesh_state_dir = mesh_state_dir
+        # In-memory advisory replay-fence observations and hold status; the
+        # coordinator never persists escrow, inventory, or transfer phases.
+        self._channel_fences = {}
+        self._held_regions = {}
         self.relay_errors_path = os.path.join(os.path.dirname(os.path.abspath(path)), 'relay-errors.jsonl')
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.execute('PRAGMA journal_mode=WAL')
@@ -501,6 +1001,8 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         init_inactive_assignments(self.db)
         self.db.execute('''CREATE TABLE IF NOT EXISTS region(
             region TEXT PRIMARY KEY, url TEXT NOT NULL, token TEXT NOT NULL)''')
+        self.db.execute('''CREATE TABLE IF NOT EXISTS region_mesh(
+            region TEXT PRIMARY KEY, tunnel_port INTEGER, mesh_peer_id TEXT, transport TEXT)''')
         self.db.execute('''CREATE TABLE IF NOT EXISTS home(
             ckey TEXT PRIMARY KEY, region TEXT, rev INTEGER NOT NULL)''')
         self.db.execute('CREATE TABLE IF NOT EXISTS ledger(key TEXT PRIMARY KEY, value TEXT NOT NULL)')
@@ -617,15 +1119,25 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
             raise
         return len(seen)
 
-    def enroll(self, region, url, token):
-        if not url.startswith('http://127.0.0.1:'):
-            raise ValueError('the pilot coordinator only reaches loopback agents')
+    def enroll(self, region, url, token, tunnel_port=None, mesh_peer_id=None, transport=None):
+        safe_url = _validate_loopback_http_url(url)
+        if tunnel_port is not None:
+            tunnel_port = _validate_port(tunnel_port, 'tunnel_port')
+        if mesh_peer_id is not None:
+            mesh_peer_id = _validate_peer_id(mesh_peer_id)
+        if transport is not None:
+            transport = _validate_transport(transport)
         self.db.execute('BEGIN IMMEDIATE')
         try:
             old = self.regions().get(region)
             roster = json.loads(self._ledger('roster'))
-            self.db.execute('INSERT OR REPLACE INTO region VALUES (?, ?, ?)', (region, url, token))
-            if roster and old != (url, token):
+            self.db.execute('INSERT OR REPLACE INTO region VALUES (?, ?, ?)', (region, safe_url, token))
+            if tunnel_port is not None or mesh_peer_id is not None or transport is not None:
+                self.db.execute(
+                    'INSERT OR REPLACE INTO region_mesh(region, tunnel_port, mesh_peer_id, transport) VALUES (?, ?, ?, ?)',
+                    (region, tunnel_port, mesh_peer_id, transport),
+                )
+            if roster and old != (safe_url, token):
                 roster = sorted(set(roster) | {region})
                 self.db.execute("UPDATE ledger SET value = ? WHERE key = 'roster'", (json.dumps(roster),))
                 if self._ledger('recovery') != 'quarantined':
@@ -634,6 +1146,21 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         except Exception:
             self.db.execute('ROLLBACK')
             raise
+
+    def configure_mesh(self, region, tunnel_port=None, mesh_peer_id=None, transport=None):
+        """Configure optional R6 tunnel_port, RM01 mesh_peer_id, or transport for an enrolled region."""
+        if region not in self.regions():
+            raise ValueError('region %r is not enrolled' % (region,))
+        if tunnel_port is not None:
+            tunnel_port = _validate_port(tunnel_port, 'tunnel_port')
+        if mesh_peer_id is not None:
+            mesh_peer_id = _validate_peer_id(mesh_peer_id)
+        if transport is not None:
+            transport = _validate_transport(transport)
+        self.db.execute(
+            'INSERT OR REPLACE INTO region_mesh(region, tunnel_port, mesh_peer_id, transport) VALUES (?, ?, ?, ?)',
+            (region, tunnel_port, mesh_peer_id, transport),
+        )
 
     def homes(self):
         return {c: r for c, r in self.db.execute('SELECT ckey, region FROM home WHERE region IS NOT NULL ORDER BY ckey')}
@@ -1168,12 +1695,14 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
 
     RELAY_ERRORS_MAX = 5 << 20
 
-    def relay_error(self, region, envelope, error):
+    def relay_error(self, region, envelope, error, held=False):
         """Keep a relay failure for the stuck report (T9): stderr plus one line
         in relay-errors.jsonl beside the coordinator store (rotated at 5 MB)."""
         print('relay pass failed for %s: %s' % (region, error), file=sys.stderr)
         line = {'ts': int(time.time()), 'region': region, 'error': str(error),
                 'kind': type(error).__name__ if isinstance(error, BaseException) else 'refused'}
+        if held:
+            line['held'] = True
         if envelope:
             line.update({k: envelope.get(k) for k in ('step', 'sender', 'transfer_id', 'seq')})
         try:
@@ -1185,24 +1714,89 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         except OSError:
             pass  # the log is advisory; the relay carries on
 
-    def relay_once(self):
+    def relay_envelope_via_mesh(
+        self,
+        envelope,
+        *,
+        recipient_url=None,
+        recipient_token=None,
+        tunnel_port=None,
+        mesh_peer_id=None,
+        transport='auto',
+        state_dir=None,
+        timeout=DEFAULT_MESH_TIMEOUT_S,
+    ):
+        """Relay one confirmed envelope via R6 loopback tunnel HTTP or RM01 transfer.envelope."""
+        recipient = envelope.get('recipient') if isinstance(envelope, dict) else None
+        region_entry = self.regions().get(recipient) if isinstance(recipient, str) else None
+        mesh_meta = self.region_mesh().get(recipient, {}) if isinstance(recipient, str) else {}
+        if recipient_url is None and region_entry is not None:
+            recipient_url = region_entry[0]
+        if recipient_token is None and region_entry is not None:
+            recipient_token = region_entry[1]
+        if tunnel_port is None:
+            tunnel_port = mesh_meta.get('tunnel_port')
+        if mesh_peer_id is None:
+            mesh_peer_id = mesh_meta.get('mesh_peer_id')
+        effective_state_dir = state_dir if state_dir is not None else self.mesh_state_dir
+        result = relay_envelope_via_mesh(
+            self.group,
+            envelope,
+            recipient_url=recipient_url,
+            recipient_token=recipient_token,
+            tunnel_port=tunnel_port,
+            mesh_peer_id=mesh_peer_id,
+            transport=transport,
+            state_dir=effective_state_dir,
+            timeout=timeout,
+            _channel_fences=self._channel_fences,
+            _held_regions=self._held_regions,
+        )
+        if not result.get('ok'):
+            self.relay_error(recipient, envelope, result.get('error'), held=bool(result.get('held')))
+        return result
+
+    def relay_once(self, transport=None, state_dir=None, timeout=None):
         """Deliver every outbox envelope once. Returns the number delivered.
         An agent that is down (restarting, say) only holds up its own envelopes
         and those sent to it: they wait in the durable outboxes for the next pass."""
+        if transport is not None:
+            _validate_transport(transport)
+        if timeout is not None:
+            timeout = _validate_timeout(timeout)
         self.vehicle_lock_reservations()
         regions = self.regions()
+        mesh_map = self.region_mesh()
         delivered = 0
         for name, (url, token) in regions.items():
+            sender_meta = mesh_map.get(name, {})
+            outbox_url = _tunnel_http_url(sender_meta['tunnel_port']) if sender_meta.get('tunnel_port') is not None else url
             try:
-                answer = call(url, token, '/outbox')
+                if timeout is None:
+                    answer = call(outbox_url, token, '/outbox')
+                else:
+                    answer = call(outbox_url, token, '/outbox', timeout=timeout)
             except (OSError, ValueError) as e:
                 self.relay_error(name, None, e)
                 continue
+            if answer.get('held') is True:
+                err = answer.get('error') or 'region held'
+                self._held_regions[name] = str(err)[:200]
+                self.relay_error(name, None, err, held=True)
+                continue
+            if answer.get('ok') is True:
+                self._held_regions.pop(name, None)
             for envelope in (answer.get('result') or {}).get('envelopes', []):
-                target = regions.get(envelope.get('recipient'))
+                recipient = envelope.get('recipient')
+                target = regions.get(recipient)
                 if target is None or envelope.get('group') != self.group:
                     continue
                 if envelope.get('sender') != name:
+                    continue
+                if ('confirmed' in envelope and envelope['confirmed'] is not True) or (
+                    'save_complete' in envelope and envelope['save_complete'] is not True
+                ) or ('effect_state' in envelope and envelope['effect_state'] not in ('confirmed', 'journaled')):
+                    self.relay_error(recipient, envelope, 'refusing to relay unconfirmed transfer envelope')
                     continue
                 try:
                     is_train = self.train_envelope(name, envelope)
@@ -1216,14 +1810,77 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
                     forwarded['vehicle_lock'] = lock_record
                 if is_train:
                     forwarded['train_custody_epoch'] = self._ledger('epoch')
+                target_meta = mesh_map.get(recipient, {})
+                use_mesh = (
+                    transport is not None
+                    or target_meta.get('tunnel_port') is not None
+                    or target_meta.get('mesh_peer_id') is not None
+                    or target_meta.get('transport') is not None
+                )
+                if use_mesh:
+                    effective_transport = transport or target_meta.get('transport') or 'auto'
+                    try:
+                        result = self.relay_envelope_via_mesh(
+                            forwarded,
+                            recipient_url=target[0],
+                            recipient_token=target[1],
+                            tunnel_port=target_meta.get('tunnel_port'),
+                            mesh_peer_id=target_meta.get('mesh_peer_id'),
+                            transport=effective_transport,
+                            state_dir=state_dir,
+                            timeout=timeout if timeout is not None else DEFAULT_MESH_TIMEOUT_S,
+                        )
+                    except (OSError, ValueError) as e:
+                        self.relay_error(recipient, envelope, e)
+                        continue
+                    if result.get('ok'):
+                        delivered += 1
+                        reply = (result.get('result') or {}).get('reply')
+                        if reply:
+                            sender_transport = sender_meta.get('transport') or (
+                                'auto' if (sender_meta.get('tunnel_port') is not None or sender_meta.get('mesh_peer_id') is not None)
+                                else ('http' if transport == 'http' else None)
+                            )
+                            if transport == 'rm01' and sender_meta.get('mesh_peer_id') is None:
+                                sender_transport = 'http'
+                            elif transport is not None and sender_meta.get('mesh_peer_id') is not None:
+                                sender_transport = transport
+                            try:
+                                if sender_transport is not None and (
+                                    sender_meta.get('tunnel_port') is not None
+                                    or sender_meta.get('mesh_peer_id') is not None
+                                    or sender_meta.get('transport') is not None
+                                ):
+                                    self.relay_envelope_via_mesh(
+                                        reply,
+                                        recipient_url=url,
+                                        recipient_token=token,
+                                        tunnel_port=sender_meta.get('tunnel_port'),
+                                        mesh_peer_id=sender_meta.get('mesh_peer_id'),
+                                        transport=sender_transport,
+                                        state_dir=state_dir,
+                                        timeout=timeout if timeout is not None else DEFAULT_MESH_TIMEOUT_S,
+                                    )
+                                else:
+                                    call(url, token, '/receive', {'envelope': reply})
+                            except (OSError, ValueError):
+                                pass  # the sender's agent went down meanwhile; this pass carries on
+                    continue
                 try:
-                    result = call(target[0], target[1], '/receive', {'envelope': forwarded})
+                    if timeout is None:
+                        result = call(target[0], target[1], '/receive', {'envelope': forwarded})
+                    else:
+                        result = call(target[0], target[1], '/receive', {'envelope': forwarded}, timeout=timeout)
                 except (OSError, ValueError) as e:
-                    self.relay_error(envelope.get('recipient'), envelope, e)
+                    self.relay_error(recipient, envelope, e)
                     continue
                 if not result.get('ok'):
-                    self.relay_error(envelope.get('recipient'), envelope, result.get('error'))
+                    is_held = result.get('held') is True
+                    if is_held:
+                        self._held_regions[recipient] = str(result.get('error') or 'held')[:200]
+                    self.relay_error(recipient, envelope, result.get('error'), held=is_held)
                 if result.get('ok'):
+                    self._held_regions.pop(recipient, None)
                     delivered += 1
                     reply = result['result'].get('reply')
                     if reply:
@@ -1339,9 +1996,12 @@ def start_read_lane(path, coordinator, stop, interval, gateway, custody=False, d
     return worker
 
 
-def run_ledger_pass(coordinator):
+def run_ledger_pass(coordinator, transport=None):
     try:
-        coordinator.relay_once()
+        if transport is None:
+            coordinator.relay_once()
+        else:
+            coordinator.relay_once(transport=transport)
     except (OSError, ValueError) as e:
         # An agent is down or answered garbage: its outbox waits for the next pass.
         print('relay pass failed: %s' % e, file=sys.stderr)
@@ -1372,6 +2032,11 @@ def main(argv=None):
     parser.add_argument('--group', required=True)
     parser.add_argument('--region', action='append', default=[], metavar='NAME=URL=TOKEN_FILE',
                         help='enroll a loopback agent; repeatable')
+    parser.add_argument('--region-mesh', action='append', default=[], metavar='NAME=TUNNEL_PORT=PEER_ID[=TRANSPORT]',
+                        help='optional cross-host R6 loopback tunnel_port and/or RM01 mesh_peer_id per enrolled region')
+    parser.add_argument('--transport', choices=VALID_TRANSPORTS,
+                        help='optional cross-host relay transport override (http, rm01, or auto)')
+    parser.add_argument('--mesh-state-dir', help='optional state directory holding loopback RM01 ipc.json and ipc-token')
     parser.add_argument('--mainland', help="the group's main region: era source and land-stage reference")
     parser.add_argument('--start-region', help='region where new characters start, and fallen ones with no bed '
                         'keeping their home (default: the mainland)')
@@ -1402,8 +2067,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if bool(args.import_frozen_vehicle_locks) != bool(args.vehicle_lock_checkpoint_epoch):
         parser.error('vehicle lock migration requires both checkpoint directory and epoch')
-    if args.import_frozen_vehicle_locks and (args.region or args.bootstrap_new_group or args.once or args.lands
-            or args.set_land or args.chart is not None or args.chart_reveal or args.chart_reroll or args.chart_pin):
+    if args.import_frozen_vehicle_locks and (args.region or args.region_mesh or args.bootstrap_new_group or args.once
+            or args.lands or args.set_land or args.chart is not None or args.chart_reveal or args.chart_reroll
+            or args.chart_pin):
         parser.error('offline vehicle lock migration cannot enroll, bootstrap, relay or change lands')
     if args.import_frozen_vehicle_locks and not os.path.isfile(args.db):
         parser.error('offline vehicle lock migration needs the existing coordinator database')
@@ -1414,12 +2080,27 @@ def main(argv=None):
             parser.error('--region takes NAME=URL=TOKEN_FILE, got %r' % item)
         with open(parts[2], encoding='utf-8') as f:
             enrollments.append((parts[0], parts[1], f.read().strip()))
+    mesh_configs = []
+    for item in args.region_mesh:
+        parts = item.split('=')
+        if len(parts) not in (3, 4) or not parts[0]:
+            parser.error('--region-mesh takes NAME=TUNNEL_PORT=PEER_ID[=TRANSPORT], got %r' % item)
+        raw_port = parts[1].strip()
+        tunnel_port = None
+        if raw_port:
+            try:
+                tunnel_port = _validate_port(int(raw_port), 'tunnel_port')
+            except ValueError:
+                parser.error('invalid tunnel_port in --region-mesh: %r' % item)
+        mesh_peer_id = parts[2].strip() or None
+        mesh_transport = parts[3].strip() if len(parts) == 4 and parts[3].strip() else None
+        mesh_configs.append((parts[0].strip(), tunnel_port, mesh_peer_id, mesh_transport))
     if args.lobby_gateway and (args.lobby_gateway not in {region for region, _, _ in enrollments} or
                                args.lobby_gateway in (args.mainland, args.start_region)):
         parser.error('--lobby-gateway must name an enrolled non-playable region')
     coordinator = Coordinator(args.db, args.group, args.mainland, args.bootstrap_new_group,
                               [s for s in args.slots.split(',') if s], args.expeditions, args.start_region,
-                              args.records_dir, args.activity_db)
+                              args.records_dir, args.activity_db, mesh_state_dir=args.mesh_state_dir)
     if args.import_frozen_vehicle_locks:
         from tools.transfer_storage.vehicle_lock_checkpoint import read_lock_roster
         try:
@@ -1452,8 +2133,13 @@ def main(argv=None):
     try:
         for name, url, token in enrollments:
             coordinator.enroll(name, url, token)
+        for name, tunnel_port, mesh_peer_id, mesh_transport in mesh_configs:
+            coordinator.configure_mesh(name, tunnel_port=tunnel_port, mesh_peer_id=mesh_peer_id, transport=mesh_transport)
         if args.once:
-            run_ledger_pass(coordinator)
+            if args.transport is None:
+                run_ledger_pass(coordinator)
+            else:
+                run_ledger_pass(coordinator, transport=args.transport)
             coordinator.relay_radio_once()
             if args.lobby_gateway:
                 coordinator.lobby_once(args.lobby_gateway)
@@ -1473,7 +2159,10 @@ def main(argv=None):
                 lanes.append(start_read_lane(args.db, coordinator, stop, radio_interval, args.lobby_gateway))
             while not stop.is_set():
                 started = time.monotonic()
-                run_ledger_pass(coordinator)
+                if args.transport is None:
+                    run_ledger_pass(coordinator)
+                else:
+                    run_ledger_pass(coordinator, transport=args.transport)
                 stop.wait(max(0.1, args.interval - (time.monotonic() - started)))
         finally:
             stop.set()

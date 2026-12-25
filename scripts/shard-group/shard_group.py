@@ -3806,12 +3806,15 @@ class RegionHost(Host):
         # standby that never comes up is stopped here: left running, it holds
         # region.rsc and the next build fails on locked icons.
         boot_timeout = max(self.config['start_timeout_seconds'], self.config.get('load_timeout_seconds', 0))
+        self._standby_pid = standby_pid
         try:
             standby = self.wait_world(spare_port, token, lambda s: s.get('standby') == 'waiting',
                                      boot_timeout, 'the standby world did not boot', standby=True)
         except BaseException:
             self.stop_standby(spare_port, standby_pid)
             raise
+        finally:
+            self._standby_pid = None
         standby_session = standby.get('session', '')
         if not gaia_host.HEX32.match(standby_session or ''):
             self.stop_standby(spare_port, standby_pid)
@@ -3856,10 +3859,13 @@ class RegionHost(Host):
                             'the save did not finish in time; the world was left running')
             self.record(phase='backing up')
             saves = self.repo / 'map_saves'
-            for _ in range(30):
+            for _ in range(120):
                 if not any(p.name.endswith('.lk') for p in saves.iterdir()):
                     break
-                self.platform.sleep(2)
+                self.platform.sleep(0.5)
+            else:
+                if any(p.name.endswith('.lk') for p in saves.iterdir()):
+                    raise RuntimeError('the save still has BYOND lock files after waiting')
             generation = gaia_host.check_save(saves)
             # The old world saved with its own helper programs; the standby loads with the new ones.
             self.renew_natives(operation, revision, '*.exe')
@@ -3927,7 +3933,7 @@ class RegionHost(Host):
                     continue
                 self.stop_standby(spare_port, standby_pid)
                 raise RuntimeError('the old world kept port %d; %s' % (port, STANDBY_ENDED))
-            self.platform.sleep(2)
+            self.platform.sleep(0.25)
         # The region is offline from here until the standby opens its port, so keep trying for
         # a while. Each try uses the session the standby reports now: on 2026-11-08 every
         # standby_open after a live Gaia load was refused for a minute and the region stayed
@@ -3961,14 +3967,23 @@ class RegionHost(Host):
             if self.platform.now() > deadline:
                 self.stop_standby(spare_port, standby_pid)
                 raise RuntimeError('the new world did not open port %d; %s' % (port, STANDBY_ENDED))
-            self.platform.sleep(2)
+            self.platform.sleep(0.25)
         self.stop_if_killed(operation)  # a forced stop now must not leave running.json for the watchdog
         self.drop_old_natives()  # the new world is the region now, whatever a later step does
         self.mark_running()
         gaia_host.remove_file(self.freeze_file)
         gaia_host.remove_file(self.cold_file)
         self.clear_watchdog_holds()
-        (self.repo / 'config' / 'lifecycle-revision.txt').write_text(revision + '\n', encoding='utf-8')
+        rev_file = self.repo / 'config' / 'lifecycle-revision.txt'
+        rev_tmp = rev_file.with_name('%s.%d.tmp' % (rev_file.name, os.getpid()))
+        try:
+            rev_tmp.write_text(revision + '\n', encoding='utf-8')
+            gaia_host.replace_file(rev_tmp, rev_file)
+        finally:
+            try:
+                rev_tmp.unlink()
+            except OSError:
+                pass
         self.record_build(revision, spare)
         self.write_server_build(revision, self.repo / spare)
         self.write_player_changelog(revision)
@@ -4008,14 +4023,16 @@ class RegionHost(Host):
                 if untaken(status):
                     break  # send it again
 
-    def wait_world(self, port, token, done, timeout, what, standby=False):
+    def wait_world(self, port, token, done, timeout, what, standby=False, standby_pid=None):
         """Poll a world's lifecycle status until done(status) is true; its status.
 
-        A status error fails at once, as does a world whose port closed. A status that
-        does not answer (a busy load) only counts against the timeout."""
+        A status error fails at once, as does a world whose port closed or a standby process
+        that exited. A status that does not answer (a busy load) only counts against the timeout."""
         now = self.platform.now()
         deadline = now + timeout
         grace = now + 30 if standby else now  # a standby's port opens a moment after its process starts
+        alive = getattr(self.platform, 'alive', None)
+        pid = standby_pid if standby_pid is not None else (getattr(self, '_standby_pid', None) if standby else None)
         while True:
             status = None
             if self.platform.listening(port):
@@ -4023,6 +4040,8 @@ class RegionHost(Host):
                     status = self.platform.query(port, token)
                 except (OSError, RuntimeError, ValueError):
                     status = None
+            elif pid and callable(alive) and not alive(pid):
+                raise RuntimeError('%s: the standby world exited before answering' % what)
             elif self.platform.now() > grace:
                 raise RuntimeError('%s: the %s is not listening' % (what, 'standby world' if standby else 'world'))
             if status:
@@ -4032,7 +4051,7 @@ class RegionHost(Host):
                     return status
             if self.platform.now() > deadline:
                 raise RuntimeError(what)
-            self.platform.sleep(5)
+            self.platform.sleep(1)
 
     def kill(self, reason='forced stop', keep_running=False):
         """A forced stop during a handover also ends its standby, so the update cannot bring
@@ -4056,8 +4075,12 @@ class RegionHost(Host):
                 gaia_host.prune_stream_leftovers(self.repo)
                 gaia_host.copy_save(saves, backups / operation)
                 kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
-                for old in kept[:-keep]:
-                    shutil.rmtree(old)
+                if keep > 0:
+                    for old in kept[:-keep]:
+                        try:
+                            shutil.rmtree(old)
+                        except OSError as prune_error:
+                            self.record(backup_warning='could not prune old backup %s: %s' % (old.name, str(prune_error)[:200]))
             except BaseException as error:  # reported by finish_backup
                 worker.error = error
         worker = threading.Thread(target=copy, name='handover-backup', daemon=True)
@@ -7760,7 +7783,7 @@ def supervise(group, start=detach):
             day = daily_maintenance.ensure(_THIS, group, start)
             if day:
                 started['maintenance'] = day
-        except (OSError, ValueError, KeyError) as error:
+        except (Refused, RuntimeError, OSError, ValueError, KeyError) as error:
             started['maintenance_error'] = str(error)[:300]
     # Fortress Mode: lend PS13 fortress slots to the lobby's queued fortresses (ps13_slots.py).
     if host_has_role(group, 'fortresses'):

@@ -202,7 +202,7 @@ class GatewayTests(unittest.TestCase):
         shard_group.setup(group, self.machine)
         requested = []
 
-        def request(host, action):
+        def request(host, action, skip_warning=False):
             requested.append((host.config['region'], action))
             return {'accepted': True, 'action': action}
 
@@ -225,7 +225,10 @@ class GatewayTests(unittest.TestCase):
             self.assertNotIn('door', result.get('refused') or {}, action)
             self.assertEqual({('gaia', action), ('door', action)}, set(requested), action)
         run('restart', '--region', 'door')
-        self.assertEqual([('door', 'restart')], requested, 'naming the gateway still restarts it')
+        self.assertEqual([('door', 'start')], requested, 'naming a stopped gateway starts it')
+        with mock.patch.object(shard_group.RegionPlatform, 'listening', lambda _self, port: port == group['regions'][1]['port']):
+            run('restart', '--region', 'door')
+        self.assertEqual([('door', 'restart')], requested, 'naming a running gateway restarts it')
 
     def test_add_gateway_plans_then_adds_sets_up_and_starts_it(self):
         self.group['relay_port'] = 1740

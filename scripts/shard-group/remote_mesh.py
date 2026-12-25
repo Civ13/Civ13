@@ -2,13 +2,14 @@
 
 Connects only to 127.0.0.1 using the local rigmesh node's ipc.json + ipc-token
 (schema rigmesh.ipc.v1). Remote invocations are strictly limited to the observe
-allowlist (status, diagnose, check-update); mutating verbs (heal, kill, unlock,
-force-unlock) are never dispatched remotely.
+allowlist (status, diagnose, check-update) and read-only metrics (bsm.metrics);
+mutating verbs (heal, kill, unlock, force-unlock) are never dispatched remotely.
 """
 from __future__ import annotations
 
 import concurrent.futures
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -21,7 +22,11 @@ MAX_HEADER_BYTES = 262_144
 MAX_PAYLOAD_BYTES = 16_777_216
 MAX_INFO_BYTES = 4096
 TOKEN_RE = re.compile(r'^[0-9a-f]{64}$')
+PEER_ID_RE = re.compile(r'^[A-Za-z0-9._-]{1,64}$')
+SCHEMA_RE = re.compile(r'^[a-z0-9._-]{1,64}$')
+OS_ENV_RE = re.compile(r'^[a-z0-9._-]{1,32}$')
 ALLOWED_OBSERVE_VERBS = frozenset({'status', 'diagnose', 'check-update'})
+METRICS_KEYS = ('schema', 'logical_cores', 'free_memory_mb', 'total_memory_mb', 'free_disk_mb', 'os_env', 'provenance')
 
 
 def default_state_dir(env=None):
@@ -404,4 +409,207 @@ def aggregate_check_update(sg, group, only=None, platform=None, remote=None):
         'reason': None if behind and not reasons else ('; '.join(reasons) or 'up to date'),
         'regions': regions,
         'remote_hosts': remote_hosts,
+    }
+
+
+def _validate_timeout(timeout):
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError('timeout must be a positive finite number')
+    return float(timeout)
+
+
+def _sanitize_positive_int(value):
+    return value if type(value) is int and value > 0 else None
+
+
+def _sanitize_nonneg_float(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value < 0:
+        return None
+    return float(value)
+
+
+def _sanitize_token(value, pattern):
+    return value if isinstance(value, str) and pattern.fullmatch(value) else None
+
+
+def _extract_metrics_dict(header, payload):
+    if not isinstance(header, dict) or header.get('ok') is not True:
+        reason = header.get('error') if isinstance(header, dict) else None
+        raise RuntimeError(str(reason or 'mesh metrics request failed')[:200])
+    exit_code = header.get('exit')
+    if type(exit_code) is int and exit_code != 0:
+        err = header.get('stderr') or header.get('error') or ('exit %d' % exit_code)
+        raise RuntimeError(str(err)[:200])
+    for key in ('metrics', 'host_metrics', 'result'):
+        if key in header:
+            val = header[key]
+            if isinstance(val, dict):
+                return val
+            raise RuntimeError('mesh metrics reply field %r must be an object' % (key,))
+    if 'control_line' in header:
+        val = header['control_line']
+        if isinstance(val, dict):
+            return val
+        if isinstance(val, str):
+            parsed = _parse_control_line(val)
+            if parsed is not None:
+                return parsed
+        raise RuntimeError('mesh metrics reply control_line is malformed')
+    if any(key in header for key in METRICS_KEYS):
+        return header
+    if payload:
+        parsed = _parse_control_line(payload.decode('utf-8', errors='replace'))
+        if parsed is not None:
+            return parsed
+    raise RuntimeError('mesh metrics reply contained no metrics object')
+
+
+def _sanitize_metrics_payload(raw, peer_id=None):
+    schema = _sanitize_token(raw.get('schema'), SCHEMA_RE)
+    logical_cores = _sanitize_positive_int(raw.get('logical_cores'))
+    free_memory_mb = _sanitize_nonneg_float(raw.get('free_memory_mb'))
+    total_memory_mb = _sanitize_nonneg_float(raw.get('total_memory_mb'))
+    free_disk_mb = _sanitize_nonneg_float(raw.get('free_disk_mb'))
+    os_env = _sanitize_token(raw.get('os_env'), OS_ENV_RE)
+    has_measurement = any(
+        value is not None for value in (logical_cores, free_memory_mb, total_memory_mb, free_disk_mb)
+    )
+    raw_provenance = raw.get('provenance')
+    if raw_provenance == 'measured' and has_measurement:
+        provenance = 'measured'
+    elif raw_provenance in ('simulated', 'untested'):
+        provenance = raw_provenance
+    else:
+        provenance = 'unknown'
+    return {
+        'ok': True,
+        'peer_id': peer_id,
+        'schema': schema,
+        'logical_cores': logical_cores,
+        'free_memory_mb': free_memory_mb,
+        'total_memory_mb': total_memory_mb,
+        'free_disk_mb': free_disk_mb,
+        'os_env': os_env,
+        'provenance': provenance,
+    }
+
+
+def _unknown_host_metrics(host_id, local, peer_id, error):
+    safe_peer = peer_id if isinstance(peer_id, str) and PEER_ID_RE.fullmatch(peer_id) else None
+    return {
+        'ok': False,
+        'host': host_id,
+        'local': local,
+        'peer_id': safe_peer,
+        'schema': None,
+        'logical_cores': None,
+        'free_memory_mb': None,
+        'total_memory_mb': None,
+        'free_disk_mb': None,
+        'os_env': None,
+        'provenance': 'unknown',
+        'error': str(error)[:200],
+    }
+
+
+def fetch_peer_metrics(peer_id=None, state_dir=None, timeout=5.0, send=None):
+    """Fetch read-only sanitized host headroom metrics over loopback 127.0.0.1 RM01.
+
+    Uses op ``bsm.metrics`` (observe scope only, no mutating verbs or filesystem paths).
+    Queries the local node when ``peer_id`` is None, or targets a validated peer id
+    when ``peer_id`` is provided.
+    """
+    timeout_s = _validate_timeout(timeout)
+    if peer_id is not None:
+        if not isinstance(peer_id, str) or not PEER_ID_RE.fullmatch(peer_id):
+            raise RuntimeError('invalid peer_id for mesh metrics')
+        fields = {
+            'peer': peer_id,
+            'timeout_ms': int(max(1000, timeout_s * 1000)),
+        }
+    else:
+        fields = {}
+    if send is None:
+        host, port, token = read_ipc_info(state_dir)
+        header, payload = rm01_request(host, port, token, 'bsm.metrics', fields, timeout=timeout_s)
+    else:
+        reply = send('bsm.metrics', fields, timeout=timeout_s)
+        if isinstance(reply, tuple) and len(reply) == 2:
+            header, payload = reply
+        else:
+            header, payload = reply, b''
+    raw = _extract_metrics_dict(header, payload)
+    return _sanitize_metrics_payload(raw, peer_id=peer_id)
+
+
+def aggregate_host_metrics(group, state_dir=None, timeout=5.0, send=None):
+    """Aggregate read-only sanitized host headroom metrics across hosts in a group.
+
+    Fails closed per host with ``provenance: 'unknown'`` when a host is offline,
+    times out, lacks a valid ``peer_id``, or returns a malformed response.
+    """
+    if not isinstance(group, dict):
+        raise ValueError('group must be an object')
+    timeout_s = _validate_timeout(timeout)
+    env_host = os.environ.get('CIV13_HOST_ID')
+    if isinstance(env_host, str) and env_host.strip():
+        me = env_host.strip()
+    else:
+        raw_host = group.get('host_id')
+        me = raw_host.strip() if isinstance(raw_host, str) and raw_host.strip() else None
+
+    hosts_map = group.get('hosts')
+    jobs = []
+    if isinstance(hosts_map, dict) and hosts_map:
+        for host_id in sorted(hosts_map):
+            entry = hosts_map[host_id]
+            if me is not None and host_id == me:
+                jobs.append((host_id, None, None))
+            elif me is None and isinstance(entry, dict) and entry.get('primary') is True and not entry.get('peer_id'):
+                jobs.append((host_id, None, None))
+            else:
+                peer_id = entry.get('peer_id') if isinstance(entry, dict) else None
+                if not isinstance(peer_id, str) or not PEER_ID_RE.fullmatch(peer_id):
+                    jobs.append((host_id, None, 'host has no valid peer_id configured'))
+                else:
+                    jobs.append((host_id, peer_id, None))
+    else:
+        jobs.append((me or 'local', None, None))
+
+    def one(job):
+        host_id, peer_id, pre_error = job
+        is_local = peer_id is None and pre_error is None
+        if pre_error is not None:
+            return host_id, _unknown_host_metrics(host_id, False, None, pre_error)
+        try:
+            metrics = fetch_peer_metrics(peer_id=peer_id, state_dir=state_dir, timeout=timeout_s, send=send)
+            entry = dict(metrics)
+            entry['host'] = host_id
+            entry['local'] = is_local
+            return host_id, entry
+        except Exception as error:  # noqa: BLE001 - fail closed per host
+            return host_id, _unknown_host_metrics(host_id, is_local, peer_id, error)
+
+    if len(jobs) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(jobs))) as pool:
+            results = list(pool.map(one, jobs))
+    else:
+        results = [one(job) for job in jobs]
+
+    hosts_out = dict(results)
+    all_ok = bool(hosts_out) and all(item['ok'] for item in hosts_out.values())
+    provenances = {item['provenance'] for item in hosts_out.values()}
+    if all_ok and provenances == {'measured'}:
+        overall_provenance = 'measured'
+    elif len(provenances) == 1:
+        overall_provenance = next(iter(provenances))
+    else:
+        overall_provenance = 'unknown'
+    return {
+        'ok': all_ok,
+        'group': group.get('group'),
+        'provenance': overall_provenance,
+        'hosts': hosts_out,
     }
