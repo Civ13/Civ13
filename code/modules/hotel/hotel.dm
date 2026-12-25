@@ -38,13 +38,16 @@ var/global/datum/hotel/hotel = null
 /// Wears the hotel's clothes. It has no place on the map, never lives a tick and is on no list of people.
 /mob/living/human/dummy/hotel_model
 	should_save = FALSE
+	persistence_restored = TRUE // no starting kit of a people or nomad spawn hook for it
 
 /mob/living/human/dummy/hotel_model/New()
 	..()
-	persistence_restored = TRUE // no starting kit of a people for it
 	unregister_living_mob(src)
 	human_mob_list -= src
 	mob_list -= src
+
+/mob/living/human/dummy/hotel_model/nomads_spawn(area/birth_area = null)
+	return
 
 /datum/hotel_guest
 	var/id
@@ -286,10 +289,11 @@ var/global/datum/hotel/hotel = null
 		return "Nobody here knows that dance."
 	if (path && name)
 		// Only the step under way is finished first.
+		var/list/keep = (arrives <= world.time && path.len) ? list(path[1]) : list()
 		stop()
-		path = list()
+		path = keep
 		then_dance = name
-		room.tell("walk", id, list(list(x, y)), arrives)
+		room.tell("walk", id, list(list(x, y)) + keep, arrives)
 		return null
 	if (!name)
 		if (findtext(doing, "dance:") == 1)
