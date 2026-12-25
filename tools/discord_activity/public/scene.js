@@ -42,6 +42,7 @@ export class Scene {
     this.trees = []; // appearance number -> its flat list of pictures
     this.cells = new Map(); // "x,y" -> the tile's row, with `left` once it scrolled out
     this.places = new Map(); // thing number -> Place
+    this.appSince = new Map(); // thing number -> { app, since } so re-entered animations restart at frame 0
     this.hud = [];
     this.overlay = []; // the HUD as the land sent it
     this.knows = false; // the land takes every button of the page
@@ -88,6 +89,8 @@ export class Scene {
       for (let i = 4; i < row.length; i += 5) {
         const id = row[i + 3], px = x * TILE + row[i + 1], py = y * TILE + row[i + 2], ms = row[i + 4] * 100 || STEP_MS, place = this.places.get(id);
         if (!id) continue;
+        const prevApp = this.appSince.get(id);
+        if (!prevApp || prevApp.app !== row[i]) this.appSince.set(id, { app: row[i], since: now });
         if (id === frame.me) glide = ms;
         if (place) place.go(px, py, now, ms); else this.places.set(id, new Place(px, py));
       }
@@ -136,7 +139,7 @@ export class Scene {
   #forget() {
     const seen = new Set();
     for (const { row } of this.cells.values()) for (let i = 7; i < row.length; i += 5) seen.add(row[i]);
-    for (const id of this.places.keys()) if (!seen.has(id)) { this.places.delete(id); this.names.delete(id); }
+    for (const id of this.places.keys()) if (!seen.has(id)) { this.places.delete(id); this.names.delete(id); this.appSince.delete(id); }
   }
 
   /** The pictures of one appearance tree, back to front, placed from the bottom left of its tile. */
@@ -243,7 +246,7 @@ export class Scene {
     if (this.draws) return this.draws;
     const out = [];
     let atom = 0, laid = false; // whether a table stands on the tile
-    const add = (id, x, y, row, place, thing) => {
+    const add = (id, x, y, row, place, thing, since = undefined) => {
       const a = this.appearances[id - 1];
       if (!a || (a.invisibility ?? 0) > this.see) return;
       const mine = { ...thing, atom: atom++, opacity: a.mouse_opacity ?? 1 }, wet = thing?.id && !thing.hud ? this.wet.get(thing.id) : 0;
@@ -251,7 +254,7 @@ export class Scene {
       for (const draw of this.tree(id)) {
         let own = null;
         if (draw.group) { if (!group.has(draw.group)) group.set(draw.group, { blend: draw.group.blend }); own = group.get(draw.group); }
-        out.push({ draw, place, x, y, row, thing: mine, group: own, wet, seq: out.length });
+        out.push({ draw, place, x, y, row, thing: mine, group: own, wet, since, seq: out.length });
       }
       const limbs = thing && !thing.hud && this.masks && this.limbs.get(thing.id);
       // Seen, never pointed at: the still picture under them is what a click finds.
@@ -279,7 +282,7 @@ export class Scene {
       if (this.bricks) for (let i = 7; i < row.length; i += 5) if (way(this.kinds.get(row[i])) === 'top') laid = true;
       for (let i = 4; i < row.length; i += 5) {
         const place = this.places.get(row[i + 3]);
-        add(row[i], place ? 0 : x * TILE + row[i + 1], place ? 0 : y * TILE + row[i + 2], y, place ?? null, { id: row[i + 3], ...tile });
+        add(row[i], place ? 0 : x * TILE + row[i + 1], place ? 0 : y * TILE + row[i + 2], y, place ?? null, { id: row[i + 3], ...tile }, this.appSince.get(row[i + 3])?.since);
       }
     }
     for (const [id, loc, thing, name] of this.hud) {
@@ -334,7 +337,7 @@ export class Scene {
       const x = px - ox - c, y = py - oy - f, ix = Math.floor((e * x - b * y) / det), iy = Math.floor((a * y - d * x) / det);
       if (ix < 0 || iy < 0 || ix >= draw.width || iy >= draw.height) continue;
       if (thing.opacity !== 2) {
-        const pixels = draw.sprite.pixels[pictureAt(draw.sprite, draw.dir, now)];
+        const pixels = draw.sprite.pixels[pictureAt(draw.sprite, draw.dir, now, item.since)];
         if (!pixels?.[((draw.height - 1 - iy) * draw.width + ix) * 4 + 3]) continue;
       }
       const row = Math.floor(py - oy) + 1;
@@ -352,11 +355,11 @@ export class Scene {
 }
 
 /** Which picture of a sprite shows for a direction at a time. */
-export function pictureAt(sprite, dir, now) {
+export function pictureAt(sprite, dir, now, since = undefined) {
   const steps = sprite.dirs[dir] ?? sprite.dirs[2] ?? Object.values(sprite.dirs)[0];
   if (!steps || steps.length < 2) return steps?.[0];
   sprite.length ??= sprite.delays.reduce((sum, ms) => sum + ms, 0);
-  let t = now - sprite.since;
+  let t = Math.max(0, now - (since ?? sprite.since));
   if (sprite.loop && t >= sprite.length * sprite.loop) return steps.at(-1);
   t %= sprite.length;
   for (let i = 0; i < steps.length; i++) if ((t -= sprite.delays[i]) < 0) return steps[i];

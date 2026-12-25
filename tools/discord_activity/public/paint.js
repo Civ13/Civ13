@@ -215,7 +215,7 @@ export class Painter {
     for (const sprite of scene.cuts.splice(0)) this.add(sprite);
     let n = 0, run = null;
     for (const item of list) {
-      const { draw } = item, spot = draw.text ? this.#text(draw) : draw.sprite.spots?.[pictureAt(draw.sprite, draw.dir, now)];
+      const { draw } = item, spot = draw.text ? this.#text(draw) : draw.sprite.spots?.[pictureAt(draw.sprite, draw.dir, now, item.since)];
       if (!spot || n === MOST) continue;
       const [x, y] = scene.spot(item, corner, now), [a, b, c, d, e, f] = scene.shape(item, now), m = draw.matrix ?? PLAIN, o = n * FLOATS;
       const left = snap(x + c), low = snap(y + f), reach = draw.width + draw.height;

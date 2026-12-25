@@ -3,7 +3,10 @@
 // calls the page's functions with the app's answers.
 (function () {
   const tell = message => parent.postMessage(message, '*');
-  const call = (fn, text) => { if (typeof window[fn] === 'function') window[fn](text === null ? undefined : text); };
+  const call = (fn, text) => {
+    if (typeof window[fn] === 'function') window[fn](text === null ? undefined : text);
+    else if (fn === 'receiveUpdateData' && typeof window.update === 'function') window.update(text);
+  };
   window.civ13 = { tell, call, follow() {}, set go(link) { this.follow(String(link)); } };
 
   // Discord blocks pop-ups and sandboxed iframes suppress native alert/confirm/prompt.

@@ -504,9 +504,9 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
   }
   const hotel = config.hotel && new Hotel(app.game, app.files, config.hotel, path.join(config.group_root, config.hotel));
 
-  const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store') => {
+  const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store', extraHeaders = null) => {
     let bytes = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
-    const headers = { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+    const headers = { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...extraHeaders };
     if (bytes.length > 1024 && !type.startsWith('audio/') && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) { bytes = gzipSync(bytes, { level: 4 }); headers['Content-Encoding'] = 'gzip'; }
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
@@ -876,7 +876,7 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
       })();
     }
     if (req.method === 'GET' && url.pathname.startsWith('/window/')) {
-      return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type) : send(req, res, 404, { error: 'not_found' }));
+      return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type, 'no-store', { 'Access-Control-Allow-Origin': '*' }) : send(req, res, 404, { error: 'not_found' }));
     }
     if (req.method === 'GET' && url.pathname.startsWith('/sound/')) {
       return soundFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type, 'public, max-age=86400') : send(req, res, 404, { error: 'not_found' }));

@@ -1218,3 +1218,67 @@ test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', asy
   assert.deepEqual(got, [['state', { hp: 100 }]]);
   assert.deepEqual(gotTyped, [{ hp: 100 }]);
 });
+
+test('window bundles allow CORS for sandboxed iframes and Scene restarts loop:1 animations on re-entry', async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const keplerRoot = await mkdtemp(path.join(tmpdir(), 'da-win-cors-'));
+  let multiApp;
+  try {
+    await mkdir(path.join(keplerRoot, 'tgui', 'public'), { recursive: true });
+    await writeFile(path.join(keplerRoot, 'tgui', 'public', 'tgui.bundle.js'), '// ok');
+    multiApp = await createApp({
+      port: 0,
+      application_id: APP,
+      public_key: PUBLIC,
+      devtools: path.join(root, 'devtools'),
+      servers: [SERVER],
+      games: {
+        kepler: {
+          name: 'Kepler',
+          group_root: keplerRoot,
+          tgui_dir: 'tgui/public',
+          tgui_regex: '^(tgui\\.bundle)\\.(js|css)$',
+          single_world: { id: 'station', port: 1925 },
+          slots: [],
+          planners: false,
+        },
+      },
+    });
+    await new Promise(resolve => multiApp.server.listen(0, '127.0.0.1', resolve));
+    const mbase = `http://127.0.0.1:${multiApp.server.address().port}`;
+    const res = await fetch(`${mbase}/window/kepler/station/tgui.bundle.js`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('access-control-allow-origin'), '*');
+  } finally {
+    if (multiApp) { multiApp.server.closeAllConnections(); await new Promise(resolve => multiApp.server.close(resolve)); }
+    await rm(keplerRoot, { recursive: true, force: true });
+  }
+
+  const { Scene, pictureAt } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href);
+  const scene = new Scene();
+  const baseFrame = {
+    reset: 1, delta: 1, flat: 1, region: [1, 1, 1, 1, 1], center: [1, 1], me: 1, playing: 0, see_invisible: 25,
+    sprites: [
+      { icon: 1, state: 'closed', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4)] },
+      { icon: 1, state: 'opening', width: 32, height: 32, dirs: { 2: [0, 1, 2] }, delays: [100, 100, 100], loop: 1, pixels: [new Uint8Array(4), new Uint8Array(4), new Uint8Array(4)] },
+    ],
+    appearances: [
+      { icon: 1, icon_state: 'closed', dir: 2, layer: 3, plane: -1, overlays: [], underlays: [] },
+      { icon: 1, icon_state: 'opening', dir: 2, layer: 3, plane: -1, overlays: [], underlays: [] },
+    ],
+    cells: [[1, 1, 0, 1, 1, 0, 0, 10, 0]],
+    gone: [],
+  };
+  scene.apply(baseFrame, 0);
+  // First open at t=100 -> plays frames 0..2 over 300ms
+  scene.apply({ ...baseFrame, reset: 0, sprites: [], appearances: [], cells: [[1, 1, 0, 1, 2, 0, 0, 10, 0]] }, 100);
+  const firstOpen = scene.list(100).find(i => i.thing?.id === 10);
+  assert.equal(pictureAt(firstOpen.draw.sprite, 2, 100, firstOpen.since), 0);
+  assert.equal(pictureAt(firstOpen.draw.sprite, 2, 500, firstOpen.since), 2);
+  // Back to closed at t=600, then re-open at t=1000 -> MUST restart at frame 0, not stay stuck on frame 2
+  scene.apply({ ...baseFrame, reset: 0, sprites: [], appearances: [], cells: [[1, 1, 0, 1, 1, 0, 0, 10, 0]] }, 600);
+  scene.apply({ ...baseFrame, reset: 0, sprites: [], appearances: [], cells: [[1, 1, 0, 1, 2, 0, 0, 10, 0]] }, 1000);
+  const secondOpen = scene.list(1000).find(i => i.thing?.id === 10);
+  assert.equal(pictureAt(secondOpen.draw.sprite, 2, 1000, secondOpen.since), 0);
+});
