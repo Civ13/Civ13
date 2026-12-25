@@ -26641,7 +26641,7 @@
 ":storey_route_floor": ["turf/T, storey, mob/living/M = null", "Returns the floor of storey on T someone could stand on (people there aside), or null. A shut door M would open by hand is no obstacle."],
 ":storey_route_ground_step": ["mob/living/M, turf/A, turf/B", "Returns TRUE when M, on the ground storey, could step from A onto B, minding nothing built on other storeys."],
 ":storey_route_other_storey": ["atom/movable/O", "Returns TRUE when O stands on a storey other than the ground: a loft piece, or a fitting built up there or below."],
-":storey_route_plan": ["mob/living/M, turf/start, start_storey, turf/goal, goal_storey, minx, maxx, miny, maxy, base, max_expansions, list/storeys_out, list/stairs_out", "Plans a click route across storeys. Returns the path of turfs, or text saying why none exists."],
+":storey_route_plan": ["mob/living/M, turf/start, start_storey, turf/goal, goal_storey, minx, maxx, miny, maxy, base, max_expansions, list/storeys_out, list/stairs_out, avoid = null", "Plans a click route across storeys. Returns the path of turfs, or text saying why none exists."],
 ":storey_route_stairs_down_toward": ["turf/T, turf/N, storey", "Returns TRUE when, on storey from tile T, a step toward N goes down stairs whose top is T."],
 ":storey_route_stairs_end": ["obj/structure/loft_stairs/S, up", "Returns TRUE when the place at the top of stairs S (or its foot, when up is FALSE) can be stood on."],
 ":storey_route_step": ["mob/living/M, turf/A, turf/B, storey", "Returns TRUE when someone could step from A to B on storey (0: the ground)."],

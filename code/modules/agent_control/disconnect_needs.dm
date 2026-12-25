@@ -298,21 +298,33 @@
 /// storeys_out and stairs_out get each tile's storey and the stairs taken onto it (storey_routes.dm).
 /datum/agent_character/disconnect/proc/plan_short_route(turf/goal, storey = 0, list/storeys_out = null, list/stairs_out = null)
 	var/mob/living/human/H = body
-	var/list/path_storeys = storeys_out || list()
+	var/start_storey = storey_of(H)
 	var/list/barred = list()
 	for (var/attempt in 1 to DISCONNECT_ROUTE_TRIES)
-		var/list/path = click_route_plan(H, get_turf(H), goal, storey, path_storeys, stairs_out, barred)
+		var/list/attempt_storeys = list()
+		var/list/attempt_stairs = list()
+		var/list/path = click_route_plan(H, get_turf(H), goal, storey, attempt_storeys, attempt_stairs, barred)
 		if (!islist(path) || !path.len || path.len > route_max || path[path.len] != goal)
 			return null
 		var/turf/stopped
 		for (var/i in 1 to path.len)
-			if (!route_step_safe(path[i], path_storeys.len ? path_storeys[i] : 0))
+			if (!route_step_safe(path[i], attempt_storeys.len ? attempt_storeys[i] : 0))
 				stopped = path[i]
 				break
 		if (!stopped)
+			if (storeys_out)
+				storeys_out += attempt_storeys
+			if (stairs_out)
+				stairs_out += attempt_stairs
 			return path
 		// Someone asleep on the way or a snare: go around it, where a way around can be planned.
-		if (path_storeys.len || stopped == goal)
+		var/uses_storey = !!storey || !!start_storey
+		if (!uses_storey)
+			for (var/step_storey in attempt_storeys)
+				if (step_storey)
+					uses_storey = TRUE
+					break
+		if (uses_storey || stopped == goal)
 			return null
 		barred += stopped
 	return null

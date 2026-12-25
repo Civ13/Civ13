@@ -406,6 +406,18 @@ class Trees(unittest.TestCase):
                 outcomes.append((plant.stage, plant.growth_time_left, plant.calls))
             self.assertNotEqual(*outcomes, msg=old)
 
+    def test_wild_destroy_does_not_leak_nullspace_wood(self):
+        destroy = proc(WILD, '/obj/structure/wild/Destroy()')
+        self.assertNotIn('/obj/item/stack/material/wood', destroy)
+        self.assertNotIn('amount > 0', destroy)
+        for subtype in ('/obj/structure/wild/tree/try_destroy()',
+                        '/obj/structure/wild/tree/dead_tree/try_destroy()',
+                        '/obj/structure/wild/tree/live_tree/try_destroy()',
+                        '/obj/structure/wild/palm/try_destroy()',
+                        '/obj/structure/wild/jungle/try_destroy()'):
+            body = proc(WILD, subtype)
+            self.assertTrue('new /obj/item/stack/material/wood(' in body or 'finish_felling()' in body, subtype)
+
 
 if __name__ == '__main__':
     unittest.main()

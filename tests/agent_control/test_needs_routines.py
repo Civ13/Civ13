@@ -1239,6 +1239,26 @@ class AutospawnSourceTests(unittest.TestCase):
         self.assertIn('side["flood_band"]', source)
         self.assertIn('!istype(AM, /obj/structure/stone_age_trap/pit)', source)
 
+    def test_plan_short_route_isolates_attempts_and_forwards_avoid(self):
+        needs_dm = (ROOT / "code/modules/agent_control/disconnect_needs.dm").read_text(encoding="utf-8")
+        plan = needs_dm.split("/datum/agent_character/disconnect/proc/plan_short_route(", 1)[1].split("\n/", 1)[0]
+        loop = plan.split("for (var/attempt in 1 to DISCONNECT_ROUTE_TRIES)\n", 1)[1]
+        self.assertIn("var/list/attempt_storeys = list()", loop)
+        self.assertIn("var/list/attempt_stairs = list()", loop)
+        self.assertIn("click_route_plan(H, get_turf(H), goal, storey, attempt_storeys, attempt_stairs, barred)", loop)
+        self.assertLess(loop.index("if (!stopped)"), loop.index("storeys_out += attempt_storeys"))
+        self.assertLess(loop.index("if (!stopped)"), loop.index("stairs_out += attempt_stairs"))
+        self.assertNotIn("if (path_storeys.len || stopped == goal)", loop)
+        self.assertIn("if (step_storey)\n\t\t\t\t\tuses_storey = TRUE", loop)
+        self.assertIn("if (uses_storey || stopped == goal)", loop)
+        click = (ROOT / "code/modules/1713/click_route.dm").read_text(encoding="utf-8")
+        self.assertIn("storey_route_plan(M, start, start_storey, goal, goal_storey, sminx, smaxx, sminy, smaxy, click_route_base_step(M), CLICK_ROUTE_MAX_EXPANSIONS, storeys_out, stairs_out, avoid)", click)
+        storey = (ROOT / "code/modules/multiz/storey_routes.dm").read_text(encoding="utf-8")
+        splan = storey.split("/proc/storey_route_plan(", 1)[1].split("\n/", 1)[0]
+        self.assertIn("list/stairs_out, avoid = null)", splan)
+        self.assertIn("!es && avoid && (E == avoid || (islist(avoid) && (E in avoid)))", splan)
+        self.assertIn("!s && avoid && (N == avoid || (islist(avoid) && (N in avoid)))", splan)
+
 
 if __name__ == "__main__":
     unittest.main()

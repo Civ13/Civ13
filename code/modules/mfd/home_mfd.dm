@@ -82,6 +82,8 @@
 
 /// Returns TRUE when T is under a roof.
 /proc/ground_roofed(turf/T)
+	if (!isturf(T))
+		return FALSE
 	if (locate(/obj/roof) in T)
 		return TRUE
 	for (var/obj/covers/C in T) // any storey
@@ -100,6 +102,8 @@
 	for (var/i = 1, i <= found.len, i++)
 		var/turf/at = found[i]
 		for (var/turf/next in list(get_step(at, NORTH), get_step(at, SOUTH), get_step(at, EAST), get_step(at, WEST)))
+			if (!isturf(next))
+				continue
 			var/roofed = ground_roofed(next)
 			// A wall belongs to the building; the ground outside a door or window does not.
 			if (found[next] || !(roofed || next.density || (locate(/obj/covers) in next)))
