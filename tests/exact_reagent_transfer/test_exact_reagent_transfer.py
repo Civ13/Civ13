@@ -32,6 +32,12 @@ class ExactReagentTransferTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(call, read(path))
 
+    def test_has_any_reagent_continues_after_short_match(self):
+        holder = read('code/modules/reagents/Chemistry-Holder.dm')
+        proc = holder.split('/datum/reagents/proc/has_any_reagent(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('if (current.volume >= check_reagents[current.id])\n\t\t\t\treturn TRUE\n\treturn FALSE', proc)
+        self.assertNotIn('else\n\t\t\t\treturn FALSE', proc)
+
 
 if __name__ == '__main__':
     unittest.main()

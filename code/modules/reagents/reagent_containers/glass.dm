@@ -816,7 +816,7 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 		..()
 		flags &= ~OPENCONTAINER
 		base_name = "wood barrel"
-		reagents.add_reagent("tequila",250)
+		reagents.add_reagent("tequilla",250)
 
 /obj/item/weapon/reagent_containers/glass/barrel/gin
 	name = "wood barrel (gin)"

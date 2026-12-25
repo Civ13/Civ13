@@ -726,7 +726,7 @@ bullet_act
 			var/obj/item/weapon/material/sword/S = I
 			if (S.atk_mode == 1) //slash
 				var/mob/living/human/HH = user
-				if(affecting.name != "groin" && prob((I.force * HH.getStatCoeff("strength")/6)))
+				if(affecting.limb_name != "groin" && prob((I.force * HH.getStatCoeff("strength")/6)))
 					affecting.droplimb(0, DROPLIMB_EDGE)
 					for(var/mob/living/human/NB in view(6,src))
 						if (!NB.orc)

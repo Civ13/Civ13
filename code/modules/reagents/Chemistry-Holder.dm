@@ -289,8 +289,6 @@
 		if (current.id in check_reagents)
 			if (current.volume >= check_reagents[current.id])
 				return TRUE
-			else
-				return FALSE
 	return FALSE
 
 /// Returns TRUE when every listed reagent is present in at least its listed amount.

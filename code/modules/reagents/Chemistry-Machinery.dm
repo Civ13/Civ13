@@ -44,14 +44,14 @@
 /obj/structure/chemical_dispenser/drugs
 	New()
 		..()
-		var/list/elements = list("thc", "ketamine", "pervitin", "cocaine", "oxygen")
+		var/list/elements = list("thc", "ketamine", "methamphetamine", "cocaine", "oxygen")
 		for (var/i in elements)
 			dispensable_reagents += list(list(i,100))
 
 /obj/structure/chemical_dispenser/debug
 	New()
 		..()
-		var/list/elements = list("thc", "ketamine", "pervitin", "cocaine", "hydrogen", "helium", "lithium", "nitrogen", "oxygen", "fluorine", "sodium", "magnesium", "aluminum", "silicon", "phosphorus", "chlorine", "potassium", "calcium", "arsenic", "iodine", "tungsten", "radium", "thorium", "bromine", "blood", "phosgene_gas", "zyklon_b", "Chlorine Gas", "White Phosphorus Gas", "mustard_gas", "Xylyl Bromide", "plasticide", "amatoxin", "carpotoxin", "plasma", "cyanide", "cholera", "potassium_chloride", "potassium_chlorophoride", "zombiepowder", "fertilizer", "eznutrient", "left4zed", "robustharvest", "pacid", "lexorin", "stoxin", "chloralhydrate", "peyote", "serotrotium", "cryptobiolin", "impedrezene", "mindbreaker", "psilocybin", "nicotine", "bleach", "solanine", "nitroglycerin", "gunpowder", "lube", "biodiesel", "diesel", "gasoline", "petroleum", "luminol", "glue", "cleaner", "adminordrazine", "adrenaline", "anti_toxin", "charcoal", "tricordrazine", "paracetamol", "tramadol", "oxycodone", "synaptizine", "alkysine", "imidazoline", "peridaxon", "hyperzine", "potassium_iodide", "penicillin", "prontosil", "opium", "methamphetamine", "paroxetine", "citalopram", "methylphenidate", "morphine", "pen_acid", "sal_acid")
+		var/list/elements = list("thc", "ketamine", "cocaine", "hydrogen", "helium", "lithium", "nitrogen", "oxygen", "fluorine", "sodium", "magnesium", "aluminum", "silicon", "phosphorus", "chlorine", "potassium", "calcium", "arsenic", "iodine", "tungsten", "radium", "thorium", "bromine", "blood", "phosgene_gas", "zyklon_b", "white_phosphorus_gas", "mustard_gas", "xylyl_bromide", "plasticide", "amatoxin", "carpotoxin", "plasma", "cyanide", "cholera", "potassium_chloride", "potassium_chlorophoride", "zombiepowder", "fertilizer", "eznutrient", "left4zed", "robustharvest", "pacid", "lexorin", "stoxin", "chloralhydrate", "peyote", "serotrotium", "cryptobiolin", "impedrezene", "mindbreaker", "psilocybin", "nicotine", "bleach", "solanine", "nitroglycerin", "gunpowder", "lube", "biodiesel", "diesel", "gasoline", "petroleum", "luminol", "glue", "cleaner", "adminordrazine", "adrenaline", "anti_toxin", "charcoal", "tricordrazine", "paracetamol", "tramadol", "oxycodone", "synaptizine", "alkysine", "imidazoline", "peridaxon", "hyperzine", "potassium_iodide", "penicillin", "prontosil", "opium", "methamphetamine", "paroxetine", "citalopram", "methylphenidate", "morphine", "pen_acid", "sal_acid")
 		for (var/i in elements)
 			dispensable_reagents += list(list(i,1000))
 
@@ -948,8 +948,10 @@
 		else if (href_list["addcustom"])
 
 			var/id = href_list["addcustom"]
-			useramount = player_input(usr, "Select the amount to transfer.", 30, useramount, "num", null, FALSE)
-			useramount = Clamp(useramount, FALSE, 200)
+			var/amount = player_input(usr, "Select the amount to transfer.", 30, useramount, "num", null, FALSE)
+			if (QDELETED(src) || !isnum(amount))
+				return
+			useramount = Clamp(amount, FALSE, 200)
 			Topic(null, list("amount" = "[useramount]", "add" = "[id]"))
 
 		else if (href_list["remove"])
@@ -966,8 +968,10 @@
 		else if (href_list["removecustom"])
 
 			var/id = href_list["removecustom"]
-			useramount = player_input(usr, "Select the amount to transfer.", 30, useramount, "num", null, FALSE)
-			useramount = Clamp(useramount, FALSE, 200)
+			var/amount = player_input(usr, "Select the amount to transfer.", 30, useramount, "num", null, FALSE)
+			if (QDELETED(src) || !isnum(amount))
+				return
+			useramount = Clamp(amount, FALSE, 200)
 			Topic(null, list("amount" = "[useramount]", "remove" = "[id]"))
 
 		else if (href_list["toggle"])
@@ -1026,8 +1030,12 @@
 						updateUsrDialog()
 
 		else if (href_list["createbottle"])
+			if (!reagents || reagents.total_volume < 1)
+				return
 			if (!condi)
 				var/name = sanitizeSafe(player_input(usr, "Name:", "Name your bottle!", reagents.get_master_reagent_name(), "text", null, FALSE), MAX_NAME_LEN)
+				if (QDELETED(src) || !beaker || !reagents || reagents.total_volume < 1 || CanUseTopic(usr, default_state) != STATUS_INTERACTIVE)
+					return
 				var/obj/item/weapon/reagent_containers/glass/bottle/P = new/obj/item/weapon/reagent_containers/glass/bottle(get_turf(src))
 				if (!name) name = reagents.get_master_reagent_name()
 				P.name = "[name] bottle"

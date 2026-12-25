@@ -550,5 +550,38 @@ class MedicalCare(unittest.TestCase):
         self.assertIn("(E.status & ORGAN_BROKEN) && !E.is_held_still() && E.brute_dam > E.min_broken_damage", movement)
         self.assertIn("tally += 1 // splinted or held ribs", movement)
 
+    def test_update_damages_resets_blunt_dam(self):
+        body = block(ORGAN, "/obj/item/organ/external/proc/update_damages()")
+        reset = body.index("blunt_dam = 0")
+        self.assertLess(reset, body.index("for (var/datum/wound/W in wounds)"))
+
+    def test_sterilize_end_step_validates_disinfects_and_frees_temp_holder(self):
+        end = block(SURGERY, "/datum/surgery_step/sterilize/end_step(")
+        affected_guard = end.index("if (!istype(affected))\n\t\treturn")
+        reagents_guard = end.index("if (!container.reagents)\n\t\treturn")
+        reagent_check = end.index('if (!container.reagents.has_reagent("sterilizine") && !(istype(booze) && booze.strength < 40))')
+        alloc = end.index("var/datum/reagents/temp = new(amount)")
+        trans = end.index("var/trans = temp.trans_to_mob(")
+        free = end.index("qdel(temp)")
+        disinfect = end.index("affected.disinfect()")
+        self.assertLess(affected_guard, alloc)
+        self.assertLess(reagents_guard, reagent_check)
+        self.assertLess(reagent_check, alloc)
+        self.assertLess(trans, free)
+        self.assertLess(free, end.index("if (trans > 0)"))
+        self.assertLess(end.index("if (trans > 0)"), disinfect)
+
+    def test_treat_necrosis_snapshots_peridaxon_before_transfer(self):
+        step = block(SURGERY, "/datum/surgery_step/treat_necrosis")
+        end = step[step.index("end_step("):step.index("fail_step(")]
+        guard = end.index("if (!istype(affected) || !container.reagents)\n\t\t\treturn")
+        snapshot = end.index('var/has_peridaxon = container.reagents.has_reagent("peridaxon")')
+        trans = end.index("var/trans = container.reagents.trans_to_mob(")
+        clear = end.index("affected.status &= ~ORGAN_DEAD")
+        self.assertLess(guard, snapshot)
+        self.assertLess(snapshot, trans)
+        self.assertLess(trans, end.index("if (has_peridaxon)"))
+        self.assertLess(end.index("if (has_peridaxon)"), clear)
+
 if __name__ == "__main__":
     unittest.main()

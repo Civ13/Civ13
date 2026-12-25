@@ -1136,6 +1136,8 @@
 
 /mob/living/Topic(href, href_list)
 	if (href_list["default_lang"])
+		if (usr != src)
+			return TRUE
 		if (href_list["default_lang"] == "reset")
 			set_default_language(null)
 		else
