@@ -35,6 +35,8 @@ runtime = ''.join(proc('code/modules/persistence/functions.dm', name) for name i
     'var/global/list/persistence_builtin_tmp_vars =',
     '/proc/persistence_builtin_tmp_vars_table(',
     '/proc/persistence_declared_tmp(',
+    'var/global/list/persistence_type_var_names =',
+    '/proc/persistence_type_vars(',
 ))
 
 def mutate(old, new):
