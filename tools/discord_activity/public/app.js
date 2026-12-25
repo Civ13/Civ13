@@ -9,7 +9,7 @@ import { asDump, Scene, TILES, VIEW } from './scene.js';
 
 const applicationId = document.querySelector('script[data-application]').dataset.application;
 const LINES = 4; // requests kept open, so that frames keep coming however long one travels
-const $ = id => document.getElementById(id), canvas = $('view'), note = $('note'), slot = $('slot');
+const $ = id => document.getElementById(id), canvas = $('view'), note = $('note'), slot = $('slot'), gameSelect = $('game'), gamePicker = $('game-picker'), slotPicker = $('slot-picker');
 const signin = $('signin'), signinSaid = $('signin-said'), signinLink = $('signin-link');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -134,7 +134,43 @@ async function ask(url, options) {
 }
 const post = (url, body) => ask(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-let run = 0, view = null;
+let run = 0, view = null, games = [], activeGame = null;
+
+function applyGameFeatures(game) {
+  const hasPlanners = game ? game.planners !== false : true;
+  $('tab-plan').hidden = !hasPlanners;
+  if (!hasPlanners && !$('plan').hidden) show('live');
+  const slots = game?.slots ?? [1, 2, 3, 4];
+  const current = slot.value;
+  slot.replaceChildren(
+    Object.assign(document.createElement('option'), { value: '', textContent: 'My character' }),
+    ...slots.map(n => Object.assign(document.createElement('option'), { value: String(n), textContent: `Slot ${n}` })),
+  );
+  slot.value = slots.includes(Number(current)) ? current : '';
+  if (slotPicker) slotPicker.hidden = slots.length === 0;
+}
+
+async function loadGames() {
+  try {
+    const { status, body } = await ask('/api/games');
+    if (status === 401 || status === 403) {
+      if (status !== 401 || inDiscord || !body.login) say(body.message ?? "This app isn't open here yet.");
+      return false;
+    }
+    if (status !== 200 || !Array.isArray(body.games) || !body.games.length) return true;
+    games = body.games;
+    activeGame = games.find(g => g.id === activeGame?.id) ?? games[0];
+    if (gameSelect && gamePicker) {
+      gameSelect.replaceChildren(...games.map(g => Object.assign(document.createElement('option'), { value: g.id, textContent: g.name })));
+      gameSelect.value = activeGame.id;
+      gamePicker.hidden = games.length <= 1;
+    }
+    applyGameFeatures(activeGame);
+    return true;
+  } catch {
+    return true;
+  }
+}
 
 // The tilted view is a choice this device remembers. It needs a graphics chip (tilt.js).
 const TILTED = 'civ13-tilted';
@@ -189,7 +225,7 @@ async function follow({ fresh = false, ask = false } = {}) {
   say('Connecting to the game');
   while (mine === run) {
     try {
-      const opened = await post('/api/watch', { slot: fresh ? null : Number(slot.value) || null, fresh, ask, tilt: tilted });
+      const opened = await post('/api/watch', { slot: fresh ? null : Number(slot.value) || null, fresh, ask, tilt: tilted, ...(activeGame && { game: activeGame.id }) });
       if (mine !== run) return;
       if (opened.status !== 200) {
         if (opened.status === 401 && opened.body.login && !inDiscord) promptSignIn(opened.body.message, opened.body.login);
@@ -259,6 +295,7 @@ function offer(text, action) {
 
 /** Shows one of the two halves of the page: 'live' or 'plan'. A character being played stays so. */
 function show(tab) {
+  if (tab === 'plan' && activeGame && !activeGame.planners) tab = 'live';
   const live = tab === 'live', followed = run && isPlaying();
   for (const [name, on] of [['live', live], ['plan', !live]]) {
     $(name).hidden = !on;
@@ -289,7 +326,18 @@ $('join').onclick = async () => {
 $('setup').onclick = () => openSetup();
 $('leave').onclick = async () => { await stop(); follow(); };
 slot.onchange = async () => { if (isPlaying()) await stop(); follow(); };
+if (gameSelect) {
+  gameSelect.onchange = async () => {
+    const next = games.find(g => g.id === gameSelect.value);
+    if (!next || next === activeGame) return;
+    if (isPlaying()) await stop();
+    activeGame = next;
+    applyGameFeatures(activeGame);
+    slot.value = '';
+    if (!$('live').hidden) follow();
+  };
+}
 startVerify({ post, browse });
 $('tab-live').onclick = () => show('live');
 $('tab-plan').onclick = () => show('plan');
-show('live');
+loadGames().then(ok => { if (ok) show('live'); });

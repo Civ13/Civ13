@@ -930,6 +930,11 @@ addEventListener('message', event => {
     if (event.source !== panel.frame?.contentWindow) continue;
     const { op, href, y, text } = event.data ?? {};
     if (op === 'link' && typeof href === 'string') send({ do: 'link', window: name, href });
+    if (op === 'tgui' && typeof event.data.type === 'string') {
+      const qs = new URLSearchParams({ tgui: '1', type: event.data.type });
+      if (event.data.payload !== undefined) qs.set('payload', typeof event.data.payload === 'string' ? event.data.payload : JSON.stringify(event.data.payload));
+      send({ do: 'link', window: name, href: `byond://?${qs.toString()}` });
+    }
     if (op === 'close') { shut(name); send({ do: 'close', window: name }); }
     if (op === 'scrolled') panel.scroll = Number(y) || 0;
     if (op === 'say') tell(String(text));

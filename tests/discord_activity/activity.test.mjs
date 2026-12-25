@@ -840,3 +840,227 @@ test('keys.js supports Space sights, saved action_keybindings overrides, and mob
   assert.deepEqual([locked.altKey, locked.next.alt], [true, 'lock']);
   assert.equal(cycleModifier(locked.next, 'alt').alt, 'off');
 });
+
+test('legacy single-game config synthesizes civ13 and serves /api/games', async () => {
+  const cfg = checkConfig({ application_id: APP, public_key: PUBLIC, group_root: root, devtools: path.join(root, 'devtools'), servers: [SERVER] });
+  assert.deepEqual(Object.keys(cfg.games), ['civ13']);
+  assert.deepEqual(cfg.games.civ13.slots, [1, 2, 3, 4]);
+  assert.equal(cfg.games.civ13.planners, true);
+  assert.equal(cfg.games.civ13.tgui_dir, 'UI/tgui');
+  assert.equal((await fetch(base + '/api/games')).status, 401);
+  assert.equal((await fetch(base + '/api/games', { headers: signed({ guild_id: '4444444444444444444' }) })).status, 403);
+  const res = await fetch(base + '/api/games', { headers: signed() });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { games: [{ id: 'civ13', name: 'Civ13', slots: [1, 2, 3, 4], planners: true }] });
+});
+
+test('checkConfig validates game IDs, tgui_dir, tgui_regex safety, slots, planners, and single_world ports', () => {
+  const baseCfg = { application_id: APP, public_key: PUBLIC, devtools: 'b' };
+  const kepler = {
+    name: 'Kepler Station',
+    group_root: 'k',
+    tgui_dir: 'tgui/public',
+    tgui_regex: '^(tgui(?:-common|-panel)?\\.bundle)\\.(js|css)$',
+    slots: [],
+    planners: false,
+    single_world: { id: 'station', port: 2506 },
+  };
+  const valid = checkConfig({ ...baseCfg, games: { 'kepler-station': kepler } });
+  assert.equal(valid.group_root, 'k');
+  assert.deepEqual(valid.games['kepler-station'].single_world, { id: 'station', port: 2506 });
+  for (const badGames of [
+    {},
+    [],
+    { 'Bad ID': kepler },
+    { 'a': { ...kepler, tgui_dir: '../escape' } },
+    { 'a': { ...kepler, tgui_dir: '/abs/path' } },
+    { 'a': { ...kepler, tgui_regex: 'tgui\\.js' } }, // unanchored
+    { 'a': { ...kepler, tgui_regex: '^(a+)+$' } }, // nested quantifier ReDoS
+    { 'a': { ...kepler, tgui_regex: '^(?=a).*$' } }, // lookahead
+    { 'a': { ...kepler, tgui_regex: '^([a$' } }, // invalid syntax
+    { 'a': { ...kepler, slots: [0] } },
+    { 'a': { ...kepler, planners: 'no' } },
+    { 'a': { ...kepler, single_world: { id: 'BAD', port: 2506 } } },
+    { 'a': { ...kepler, single_world: { id: 'station', port: 0 } } },
+    { 'a': { ...kepler, single_world: { id: 'station', port: 70000 } } },
+  ]) assert.throws(() => checkConfig({ ...baseCfg, games: badGames }));
+});
+
+test('multi-game viewers, picture namespaces, Kepler tgui/public bundles, and symlink refusal', async () => {
+  const keplerRoot = await mkdtemp(path.join(os.tmpdir(), 'kepler-activity-'));
+  const keplerToken = 'b'.repeat(48);
+  const keplerTokenFile = path.join(keplerRoot, 'custom-kepler-token.txt');
+  const keplerAsked = [];
+  const keplerSockets = new Set();
+  const keplerWorld = net.createServer(socket => {
+    keplerSockets.add(socket);
+    let kept = Buffer.alloc(0);
+    socket.on('error', () => {});
+    socket.on('data', data => {
+      kept = Buffer.concat([kept, data]);
+      while (kept.length >= 4 && kept.length >= 4 + kept.readUInt16BE(2)) {
+        const packet = kept.subarray(0, 4 + kept.readUInt16BE(2));
+        const query = new URLSearchParams(packet.subarray(10, -1).toString('latin1'));
+        const args = JSON.parse(query.get('args'));
+        kept = kept.subarray(packet.length);
+        keplerAsked.push({ token: query.get('token'), swift: query.get('swift'), action: query.get('action'), args });
+        const payload = JSON.stringify({
+          region: [1, 1, 1, 1], center: [1, 1], cells: [[1, 1, 1, null, []]], name: 'Cmdr', reset: 1, playing: 1,
+          icons: [{ source: 'icons/k.dmi' }], appearances: [{ icon: 1, icon_state: '' }],
+          play: { open: ['tgui_1'], pictures: { 'panel.png': ['icons/k.dmi', ''] }, pages: { tgui_1: { title: 'TGUI', html: '<div id="react-root"></div>' } } },
+        });
+        socket.write(reply({ ok: 1, result: { watch: 99, frame: 1, part: 1, parts: 1, text: payload } }));
+      }
+    });
+  });
+  let multiApp;
+  try {
+    await new Promise(r => keplerWorld.listen(0, '127.0.0.1', r));
+    await mkdir(path.join(keplerRoot, 'station', 'icons'), { recursive: true });
+    await writeFile(path.join(keplerRoot, 'station', 'icons', 'k.dmi'), 'k');
+    const tguiDir = path.join(keplerRoot, 'station', 'tgui', 'public');
+    await mkdir(tguiDir, { recursive: true });
+    await writeFile(keplerTokenFile, keplerToken + '\n');
+    const bundles = [
+      ['tgui-common.bundle.js', /javascript/],
+      ['tgui.bundle.js', /javascript/],
+      ['tgui.bundle.css', /text\/css/],
+      ['tgui-panel.bundle.js', /javascript/],
+      ['tgui-panel.bundle.css', /text\/css/],
+    ];
+    for (const [name] of bundles) await writeFile(path.join(tguiDir, name), `/* ${name} */`);
+    await writeFile(path.join(keplerRoot, 'escape.js'), 'secret');
+    await symlink(path.join(keplerRoot, 'escape.js'), path.join(tguiDir, 'tgui-escape.bundle.js'));
+
+    multiApp = await createApp({
+      port: 0,
+      application_id: APP,
+      public_key: PUBLIC,
+      devtools: path.join(root, 'devtools'),
+      servers: [SERVER],
+      games: {
+        civ13: { name: 'Civ13', group_root: root, slots: [1, 2, 3, 4], planners: true },
+        'kepler-station': {
+          name: 'Kepler Station',
+          group_root: keplerRoot,
+          token_file: keplerTokenFile,
+          tgui_dir: 'tgui/public',
+          tgui_regex: '^(tgui(?:-common|-panel|-escape)?\\.bundle)\\.(js|css)$',
+          slots: [],
+          planners: false,
+          single_world: { id: 'station', port: keplerWorld.address().port },
+        },
+      },
+    }, { profileOrigin: `http://127.0.0.1:${profileServer.address().port}` });
+    await new Promise(r => multiApp.server.listen(0, '127.0.0.1', r));
+    const mBase = `http://127.0.0.1:${multiApp.server.address().port}`;
+
+    // /api/games lists both games
+    const gamesRes = await fetch(`${mBase}/api/games`, { headers: signed() });
+    assert.deepEqual(await gamesRes.json(), {
+      games: [
+        { id: 'civ13', name: 'Civ13', slots: [1, 2, 3, 4], planners: true },
+        { id: 'kepler-station', name: 'Kepler Station', slots: [], planners: false },
+      ],
+    });
+
+    // Unknown game rejected; planners rejected for Kepler
+    const badWatch = await fetch(`${mBase}/api/watch`, { method: 'POST', headers: signed(), body: JSON.stringify({ game: 'unknown' }) });
+    assert.equal(badWatch.status, 400);
+    const badPlan = await fetch(`${mBase}/api/plan`, { method: 'POST', headers: signed(), body: JSON.stringify({ game: 'kepler-station', op: 'page', kind: 'CAR' }) });
+    assert.equal(badPlan.status, 403);
+
+    // Open Civ13 and Kepler simultaneously for the same user without clobbering either view
+    const civWatch = await (await fetch(`${mBase}/api/watch`, { method: 'POST', headers: signed(), body: JSON.stringify({ game: 'civ13', slot: 1 }) })).json();
+    const kepWatch = await (await fetch(`${mBase}/api/watch`, { method: 'POST', headers: signed(), body: JSON.stringify({ game: 'kepler-station' }) })).json();
+    answer = () => whole(scene({ playing: 1, play: { open: ['w'], pictures: { 'panel.png': ['icons/a.dmi', ''] }, pages: { w: { title: 'W', html: '<div>c</div>' } } } }));
+    const civFrame = await (await fetch(`${mBase}/api/frame?view=${civWatch.view}&got=0`, { headers: signed() })).json();
+    const kepFrame = await (await fetch(`${mBase}/api/frame?view=${kepWatch.view}&got=0`, { headers: signed() })).json();
+    assert.equal(civFrame.game, 'civ13');
+    assert.equal(kepFrame.game, 'kepler-station');
+    assert.equal(kepFrame.land, 'station');
+    assert.equal(keplerAsked[0].token, keplerToken);
+    assert.equal(keplerAsked[0].swift, '1');
+    assert.equal(keplerAsked[0].args.slot, undefined); // no slot probing when slots: []
+    assert.match(civFrame.play.pages.w.html, /^<head><base href="\/window\/gaia\/">/);
+    assert.match(kepFrame.play.pages.tgui_1.html, /^<head><base href="\/window\/kepler-station\/station\/">/);
+
+    // Picture namespace isolation
+    assert.equal((await fetch(`${mBase}/window/gaia/panel.png`)).status, 200);
+    assert.equal((await fetch(`${mBase}/window/civ13/gaia/panel.png`)).status, 200);
+    assert.equal((await fetch(`${mBase}/window/kepler-station/station/panel.png`)).status, 200);
+    assert.equal((await fetch(`${mBase}/window/station/panel.png`)).status, 404);
+    assert.equal((await fetch(`${mBase}/window/civ13/station/panel.png`)).status, 404);
+    assert.equal((await fetch(`${mBase}/window/kepler-station/gaia/panel.png`)).status, 404);
+
+    // Reopening Civ13 view does not close Kepler view
+    await fetch(`${mBase}/api/watch`, { method: 'POST', headers: signed(), body: JSON.stringify({ game: 'civ13', slot: 2 }) });
+    assert.equal((await fetch(`${mBase}/api/frame?view=${civWatch.view}&got=1`, { headers: signed() })).status, 410);
+    assert.equal((await fetch(`${mBase}/api/frame?view=${kepWatch.view}&got=0&lost=1`, { headers: signed() })).status, 200);
+
+    // Kepler tgui/public bundle serving and security refusals
+    for (const [name, typeRe] of bundles) {
+      const r = await fetch(`${mBase}/window/kepler-station/station/${name}`);
+      assert.equal(r.status, 200, name);
+      assert.match(r.headers.get('content-type'), typeRe);
+    }
+    for (const bad of ['tgui-escape.bundle.js', 'other.js', 'civ13-tgui.js', '..%2fescape.js', 'tgui..bundle.js']) {
+      assert.equal((await fetch(`${mBase}/window/kepler-station/station/${bad}`)).status, 404, bad);
+    }
+
+    // Single-world fallback does not override an existing launcher-host-status.json
+    const swGame = new Game(keplerRoot, { singleWorld: { id: 'station', port: keplerWorld.address().port }, tokenFile: keplerTokenFile });
+    assert.deepEqual(await swGame.lands(), [{ id: 'station', port: keplerWorld.address().port }]);
+    await writeFile(path.join(keplerRoot, 'launcher-host-status.json'), JSON.stringify({ schema: 1, sampled_at: Date.now() / 1000, status: { regions: {} } }));
+    assert.deepEqual(await swGame.lands(), []);
+  } finally {
+    multiApp?.server.closeAllConnections();
+    multiApp?.server.close();
+    keplerSockets.forEach(s => s.destroy());
+    keplerWorld.close();
+    await rm(keplerRoot, { recursive: true, force: true });
+  }
+});
+
+test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', async () => {
+  const vm = await import('node:vm');
+  const src = await readFile(new URL('../../tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
+  const sent = [], listeners = {};
+  const parent = { postMessage: () => {} };
+  const sandbox = {
+    URLSearchParams,
+    navigator: { userAgent: 'Chrome/123' },
+    civ13: { tell: msg => sent.push(msg), follow() {} },
+    parent,
+    document: { getElementById: () => null },
+    scrollY: 0,
+    scrollTo: () => {},
+    setTimeout,
+    clearTimeout,
+    addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(src, sandbox);
+
+  sandbox.Byond.sendMessage('act', { action: 'toggle' });
+  sandbox.Byond.sendMessage({ type: 'ready', payload: { w: 1 } });
+  sandbox.Byond.topic({ tgui: 1, window_id: 'w1', type: 'ping' });
+  sandbox.Byond.winset('w1', 'is-visible', 'false');
+  sandbox.window.cef_to_byond('byond://?src=42');
+  assert.deepEqual(JSON.parse(JSON.stringify(sent.slice(0, 5))), [
+    { op: 'tgui', type: 'act', payload: { action: 'toggle' } },
+    { op: 'tgui', type: 'ready', payload: { w: 1 } },
+    { op: 'link', href: 'byond://?tgui=1&window_id=w1&type=ping' },
+    { op: 'close' },
+    { op: 'link', href: 'byond://?src=42' },
+  ]);
+  assert.equal(sandbox.Byond.parseJson('{"n":{"__number__":"3.5"}}').n, 3.5);
+  assert.deepEqual(JSON.parse(JSON.stringify(await sandbox.Byond.winget('w1', '*'))), {});
+
+  const got = [], gotTyped = [];
+  sandbox.Byond.subscribe((type, payload) => got.push([type, payload]));
+  sandbox.Byond.subscribeTo('state', payload => gotTyped.push(payload));
+  for (const fn of listeners.message) fn({ source: parent, data: { op: 'tgui', type: 'state', payload: { hp: 100 } } });
+  assert.deepEqual(got, [['state', { hp: 100 }]]);
+  assert.deepEqual(gotTyped, [{ hp: 100 }]);
+});
