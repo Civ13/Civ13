@@ -312,6 +312,49 @@ class CraftNeeds(unittest.TestCase):
             text = (ROOT / 'config/crafting' / f'material_recipes_{race}.txt').read_text(encoding='utf-8')
             self.assertRegex(text, r'(?m)^RECIPE: /material/gold/,gold laurel crown,')
 
+    def test_plague_doctor_or_fire_lance_and_goose_totem(self):
+        self.assertIn('findtext(recipe.title, "plague doctor mask") || findtext(recipe.title, "plague doctor suit") || findtext(recipe.title, "plague doctor hat")', STACK)
+        self.assertNotIn('"plague doctor suit") | findtext(', STACK)
+        self.assertIn('\n\tif (findtext(recipe.title, "fire lance"))\n\t\tif (!istype(H.l_hand, /obj/item/weapon/material/spear)', STACK)
+        goose = STACK.split('if (H.original_job_title == "Red Goose Tribesman")', 1)[1].split('else if', 1)[0]
+        self.assertIn('newtotem.name = "Stone Goose Totem"', goose)
+        self.assertNotIn('customname = "Stone Goose Totem"', goose)
+
+    def test_legacy_secondary_material_branches_scale_and_refuse_missing_other_hand(self):
+        self.assertNotIn('one your hands', STACK)
+        cases = (
+            ('else if (recipe.result_type == /obj/structure/sawmill/powered)', 'var/needed = 1 * quantity', 'else if (recipe.result_type == /obj/structure/religious/totem)'),
+            ('else if (findtext(recipe.title, "bell stand"))', 'var/needed = 3 * quantity', 'else if (findtext(recipe.title, "chimalli"))'),
+            ('else if (findtext(recipe.title, "chimalli"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "aztec harness"))'),
+            ('else if (findtext(recipe.title, "aztec harness"))', 'var/needed = (2 * quantity) / 10', 'else if (findtext(recipe.title, "primitive wood armor"))'),
+            ('else if (findtext(recipe.title, "primitive wood armor"))', 'var/needed = 3 * quantity', 'else if (findtext(recipe.title, "primitive bone hair-pipe armor"))'),
+            ('else if (findtext(recipe.title, "primitive bone hair-pipe armor"))', 'var/needed = 3 * quantity', 'else if (findtext(recipe.title, "doge hat"))'),
+            ('else if (findtext(recipe.title, "leaf crown") || findtext(recipe.title, "ceremonial leaf crown"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "fiendish headdress"))'),
+            ('else if (findtext(recipe.title, "black african mask") || findtext(recipe.title, "ceremonial black african mask"))', 'var/needed = 2 * quantity', '/*\n\telse if (findtext(recipe.title, "armorbench"))'),
+            ('else if (findtext(recipe.title, "fortress wall"))', 'var/needed = 8 * quantity', 'else if (findtext(recipe.title, "sandstone fortress wall"))'),
+            ('else if (findtext(recipe.title, "sandstone fortress wall"))', 'var/needed = 5 * quantity', 'else if (findtext(recipe.title, "purple arabic turban helmet")'),
+            ('else if (findtext(recipe.title, "leather samurai armor")', 'var/needed = 5 * quantity', 'else if (findtext(recipe.title, "leather samurai helmet")'),
+            ('else if (findtext(recipe.title, "leather samurai helmet")', 'var/needed = 3 * quantity', 'else if (findtext(recipe.title, "grandfather clock"))'),
+            ('else if (findtext(recipe.title, "grandfather clock"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "standing clock"))'),
+            ('else if (findtext(recipe.title, "standing clock"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "wooden house door"))'),
+            ('else if (findtext(recipe.title, "wooden house door"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "plague doctor mask"))'),
+            ('else if (findtext(recipe.title, "khepresh war crown"))', 'var/needed = 1 * quantity', 'else if (findtext(recipe.title, "steppe leather helmet"))'),
+            ('else if (findtext(recipe.title, "steppe leather helmet"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "leather skullcap helmet"))'),
+            ('else if (findtext(recipe.title, "leather skullcap helmet"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "television"))'),
+            ('else if (findtext(recipe.title, "television"))', 'var/needed = 4 * quantity', 'else if (needs_drill_steel(recipe))'),
+            ('else if (findtext(recipe.title, "brown napoleonic bearskin hat"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "black napoleonic bearskin hat"))'),
+            ('else if (findtext(recipe.title, "black napoleonic bearskin hat"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "white napoleonic bearskin hat"))'),
+            ('else if (findtext(recipe.title, "white napoleonic bearskin hat"))', 'var/needed = 2 * quantity', '// Vertically paired sleeves'),
+        )
+        for start, needed_expr, end in cases:
+            with self.subTest(branch=start):
+                block = STACK.split(start, 1)[1].split(end, 1)[0]
+                self.assertIn(needed_expr, block)
+                self.assertEqual(block.count('amount >= needed'), 2)
+                self.assertEqual(block.count(', needed, H)'), 2)
+                self.assertEqual(block.count('secondary_refund(H)'), 5 if 'sawmill' in start else 4)
+                self.assertIn('\t\t\telse\n\t\t\t\tto_chat(user, SPAN_WARNING("Hold at least [needed]' if 'sawmill' not in start else '\t\telse\n\t\t\tto_chat(user, SPAN_WARNING("Hold at least [needed]', block)
+
 
 if __name__ == '__main__':
     unittest.main()

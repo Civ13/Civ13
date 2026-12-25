@@ -711,7 +711,7 @@
 		if (H.getStatCoeff("medical") < 0.5)
 			to_chat(H, "<span class = 'danger'>This is too complex for your current medical skill level.</span>")
 			return
-	else if (findtext(recipe.title, "plague doctor mask") || findtext(recipe.title, "plague doctor suit") | findtext(recipe.title, "plague doctor hat"))
+	else if (findtext(recipe.title, "plague doctor mask") || findtext(recipe.title, "plague doctor suit") || findtext(recipe.title, "plague doctor hat"))
 		if (H.getStatCoeff("medical") < 1.0)
 			to_chat(H, "<span class = 'danger'>This is too complex for your current medical skill level.</span>")
 			return
@@ -787,7 +787,7 @@
 		if (recipe_skill_short(H, recipe))
 			secondary_refund(H)
 			return
-	else if (findtext(recipe.title, "fire lance"))
+	if (findtext(recipe.title, "fire lance"))
 		if (!istype(H.l_hand, /obj/item/weapon/material/spear) && !istype(H.r_hand, /obj/item/weapon/material/spear))
 			to_chat(user, "<span class = 'warning'>You need to have a spear in one of your hands in order to make this.</span>")
 			secondary_refund(H)
@@ -829,25 +829,40 @@
 		if (recipe_skill_short(H, recipe))
 			secondary_refund(H)
 			return
+		var/needed = 1 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/electronics) && !istype(H.r_hand, /obj/item/stack/material/electronics))
-			to_chat(user, SPAN_WARNING("You need to have electronic circuits in the other hand to craft the powered saw mill."))
+			to_chat(user, SPAN_WARNING("Hold at least [needed] electronic circuits in one hand."))
 			secondary_refund(H)
 			return
 		if (istype(H.l_hand, /obj/item/stack/material/electronics))
 			var/obj/item/stack/material/electronics/NR = H.l_hand
-			secondary_take(NR, 1, H)
-			if (NR.amount <= 0)
-				qdelHandReturn(H.l_hand, H)
+			if (NR.amount >= needed)
+				secondary_take(NR, needed, H)
+				if (NR.amount <= 0)
+					qdelHandReturn(H.l_hand, H)
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] electronic circuits in one hand."))
+				secondary_refund(H)
+				return
 		else if (istype(H.r_hand, /obj/item/stack/material/electronics))
 			var/obj/item/stack/material/electronics/NR = H.r_hand
-			secondary_take(NR, 1, H)
-			if (NR.amount <= 0)
-				qdelHandReturn(H.r_hand, H)
+			if (NR.amount >= needed)
+				secondary_take(NR, needed, H)
+				if (NR.amount <= 0)
+					qdelHandReturn(H.r_hand, H)
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] electronic circuits in one hand."))
+				secondary_refund(H)
+				return
+		else
+			to_chat(user, SPAN_WARNING("Hold at least [needed] electronic circuits in one hand."))
+			secondary_refund(H)
+			return
 
 	else if (recipe.result_type == /obj/structure/religious/totem)
 		newtotem = new /obj/structure/religious/totem
 		if (H.original_job_title == "Red Goose Tribesman")
-			customname = "Stone Goose Totem"
+			newtotem.name = "Stone Goose Totem"
 			newtotem.icon_state = "goose"
 			newtotem.desc = "A stone goose totem."
 		else if (H.original_job_title == "Blue Turkey Tribesman")
@@ -946,139 +961,164 @@
 			return
 
 	else if (findtext(recipe.title, "bell stand"))
+		var/needed = 3 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/copper) && !istype(H.r_hand, /obj/item/stack/material/copper))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 3 copper ingots in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least [needed] copper ingots in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/copper))
 				var/obj/item/stack/material/copper/NB = H.l_hand
-				if (NB.amount >= 3)
-					secondary_take(NB, 3, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 3 copper ingots in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] copper ingots in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/copper))
 				var/obj/item/stack/material/copper/NB = H.r_hand
-				if (NB.amount >= 3)
-					secondary_take(NB, 3, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 3 copper ingots in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] copper ingots in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] copper ingots in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "chimalli"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/leather) && !istype(H.r_hand, /obj/item/stack/material/leather))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 2 leather sheets in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least [needed] leather sheets in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/leather))
 				var/obj/item/stack/material/leather/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 leather sheets in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] leather sheets in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/leather))
 				var/obj/item/stack/material/leather/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 leather sheets in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] leather sheets in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] leather sheets in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "aztec harness"))
+		var/needed = (2 * quantity) / 10
 		if (!istype(H.l_hand, /obj/item/stack/material/leather) && !istype(H.r_hand, /obj/item/stack/material/leather))
-			to_chat(user, "<span class = 'warning'>You need at least 0.2 parts of a leather sheet in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least [needed] leather sheet in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/leather))
 				var/obj/item/stack/material/leather/NB = H.l_hand
-				if (NB.amount >= 0.2)
-					secondary_take(NB, 0.2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need at least 0.2 parts of a leather sheet in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] leather sheet in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/leather))
 				var/obj/item/stack/material/leather/NB = H.r_hand
-				if (NB.amount >= 0.2)
-					secondary_take(NB, 0.2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need at least 0.2 parts of a leather sheet in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] leather sheet in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] leather sheet in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "primitive wood armor"))
+		var/needed = 3 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/wood) && !istype(H.r_hand, /obj/item/stack/material/wood))
-			to_chat(user, "<span class = 'warning'>You need at least 15 units of wood in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 15 wood in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/rope))
 				var/obj/item/stack/material/rope/NB = H.l_hand
-				if (NB.amount >= 3)
-					secondary_take(NB, 3, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need at least 3 lengths of rope in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/rope))
 				var/obj/item/stack/material/rope/NB = H.r_hand
-				if (NB.amount >= 3)
-					secondary_take(NB, 3, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need at least 3 lengths of rope in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "primitive bone hair-pipe armor"))
+		var/needed = 3 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/bone) && !istype(H.r_hand, /obj/item/stack/material/bone))
-			to_chat(user, "<span class = 'warning'>You need at least 5 pieces of bone in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 5 bone in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/rope))
 				var/obj/item/stack/material/rope/NB = H.l_hand
-				if (NB.amount >= 3)
-					secondary_take(NB, 3, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need at least 3 lengths of rope in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/rope))
 				var/obj/item/stack/material/rope/NB = H.r_hand
-				if (NB.amount >= 3)
-					secondary_take(NB, 3, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need at least 3 lengths of rope in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] rope in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "doge hat"))
 		if (!cloth_payment || !cloth_payment.select_secondary(/obj/item/stack/material/gold, 1 * quantity) || !cloth_payment.valid())
@@ -1155,31 +1195,36 @@
 				return
 
 	else if (findtext(recipe.title, "leaf crown") || findtext(recipe.title, "ceremonial leaf crown"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/leaf) && !istype(H.r_hand, /obj/item/stack/material/leaf))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 4 leaves in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 4 leaves in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/leather))
 				var/obj/item/stack/material/leather/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 leather in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] leather in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/leather))
 				var/obj/item/stack/material/leather/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 leather in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] leather in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] leather in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "fiendish headdress"))
 		if (!cloth_payment || !cloth_payment.select_secondary(/obj/item/stack/material/bone, 2 * quantity) || !cloth_payment.valid())
@@ -1188,31 +1233,36 @@
 			return
 
 	else if (findtext(recipe.title, "black african mask") || findtext(recipe.title, "ceremonial black african mask"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/wood) && !istype(H.r_hand, /obj/item/stack/material/wood))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 3 wood in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 3 wood in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/pelt/cowpelt))
 				var/obj/item/stack/material/pelt/cowpelt/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 cowpelts in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] cowpelts in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/pelt/cowpelt))
 				var/obj/item/stack/material/pelt/cowpelt/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 cowpelts in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] cowpelts in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] cowpelts in one hand."))
+				secondary_refund(H)
+				return
 /*
 	else if (findtext(recipe.title, "armorbench"))
 		if (!istype(H.l_hand, /obj/item/stack/material/wood) && !istype(H.r_hand, /obj/item/stack/material/wood))
@@ -1242,57 +1292,67 @@
 					return
 */
 	else if (findtext(recipe.title, "fortress wall"))
+		var/needed = 8 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/stone) && !istype(H.r_hand, /obj/item/stack/material/stone))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 8 stone in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 8 stone in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/stonebrick))
 				var/obj/item/stack/material/stonebrick/NB = H.l_hand
-				if (NB.amount >= 8)
-					secondary_take(NB, 8, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 8 stone bricks in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] stone bricks in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/stonebrick))
 				var/obj/item/stack/material/stonebrick/NB = H.r_hand
-				if (NB.amount >= 8)
-					secondary_take(NB, 8, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 8 stone bricks in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] stone bricks in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] stone bricks in one hand."))
+				secondary_refund(H)
+				return
 	else if (findtext(recipe.title, "sandstone fortress wall"))
+		var/needed = 5 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/sandstone) && !istype(H.r_hand, /obj/item/stack/material/sandstone))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 8 sandstone in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 8 sandstone in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/stonebrick))
 				var/obj/item/stack/material/stonebrick/NB = H.l_hand
-				if (NB.amount >= 5)
-					secondary_take(NB, 5, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 5 stone bricks in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] stone bricks in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/stonebrick))
 				var/obj/item/stack/material/stonebrick/NB = H.r_hand
-				if (NB.amount >= 5)
-					secondary_take(NB, 5, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 5 stone bricks in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] stone bricks in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] stone bricks in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "purple arabic turban helmet") || findtext(recipe.title, "red arabic turban helmet") || findtext(recipe.title, "green arabic turban helmet") || findtext(recipe.title, "blue arabic turban helmet"))
 		if (!cloth_payment || !cloth_payment.select_secondary(/obj/item/stack/material/iron, 3 * quantity) || !cloth_payment.valid())
@@ -1307,139 +1367,164 @@
 			return
 
 	else if (findtext(recipe.title, "leather samurai armor") || findtext(recipe.title, "red leather samurai armor") || findtext(recipe.title, "blue leather samurai armor") || findtext(recipe.title, "black leather samurai armor"))
+		var/needed = 5 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/leather) && !istype(H.r_hand, /obj/item/stack/material/leather))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 10 leather in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 10 leather in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.l_hand
-				if (NB.amount >= 5)
-					secondary_take(NB, 5, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 5 iron in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.r_hand
-				if (NB.amount >= 5)
-					secondary_take(NB, 5, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 5 iron in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "leather samurai helmet") || findtext(recipe.title, "red leather samurai helmet") || findtext(recipe.title, "blue leather samurai helmet") || findtext(recipe.title, "black leather samurai helmet"))
+		var/needed = 3 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/leather) && !istype(H.r_hand, /obj/item/stack/material/leather))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 7 leather in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 7 leather in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.l_hand
-				if (NB.amount >= 3)
-					secondary_take(NB, 3, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 3 iron in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.r_hand
-				if (NB.amount >= 3)
-					secondary_take(NB, 3, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 3 iron in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "grandfather clock"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/woodplank) && !istype(H.r_hand, /obj/item/stack/material/woodplank))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 9 wood in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 9 wood in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/glass))
 				var/obj/item/stack/material/glass/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 glass in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] glass in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/glass))
 				var/obj/item/stack/material/glass/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 glass in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] glass in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] glass in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "standing clock"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/woodplank) && !istype(H.r_hand, /obj/item/stack/material/woodplank))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 6 wood in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 6 wood in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/glass))
 				var/obj/item/stack/material/glass/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 glass in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] glass in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/glass))
 				var/obj/item/stack/material/glass/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 glass in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] glass in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] glass in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "wooden house door"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/woodplank) && !istype(H.r_hand, /obj/item/stack/material/woodplank))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 5 wood in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 5 wood in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/glass))
 				var/obj/item/stack/material/glass/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 glass in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] glass in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/glass))
 				var/obj/item/stack/material/glass/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 glass in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] glass in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] glass in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "plague doctor mask"))
 		if (!cloth_payment || !cloth_payment.select_secondary(/obj/item/stack/medical/advanced/herbs, 2 * quantity) || !cloth_payment.valid())
@@ -1448,112 +1533,132 @@
 			return
 
 	else if (findtext(recipe.title, "khepresh war crown"))
+		var/needed = 1 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/leather) && !istype(H.r_hand, /obj/item/stack/material/leather))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 3 leather in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 3 leather in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/gold))
 				var/obj/item/stack/material/gold/NB = H.l_hand
-				if (NB.amount >= 1)
-					secondary_take(NB, 1, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 1 gold in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] gold in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/gold))
 				var/obj/item/stack/material/gold/NB = H.r_hand
-				if (NB.amount >= 1)
-					secondary_take(NB, 1, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 1 gold in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] gold in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] gold in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "steppe leather helmet"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/leather) && !istype(H.r_hand, /obj/item/stack/material/leather))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 3 leather in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 3 leather in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 iron in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 iron in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "leather skullcap helmet"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/leather) && !istype(H.r_hand, /obj/item/stack/material/leather))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 5 leather in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 5 leather in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 iron in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 iron in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "television"))
+		var/needed = 4 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/electronics) && !istype(H.r_hand, /obj/item/stack/material/electronics))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 3 electronics in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 3 electronics in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.l_hand
-				if (NB.amount >= 4)
-					secondary_take(NB, 4, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 4 iron in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/iron))
 				var/obj/item/stack/material/iron/NB = H.r_hand
-				if (NB.amount >= 4)
-					secondary_take(NB, 4, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 4 iron in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] iron in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (needs_drill_steel(recipe))
 		if (!drill_construction_steel(H))
@@ -1561,85 +1666,100 @@
 			secondary_refund(H)
 			return
 	else if (findtext(recipe.title, "brown napoleonic bearskin hat"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/pelt/bearpelt/brown) && !istype(H.r_hand, /obj/item/stack/material/pelt/bearpelt/brown))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 4 brown bear pelts in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 4 brown bear pelts in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/bronze))
 				var/obj/item/stack/material/bronze/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 bronze in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] bronze in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/bronze))
 				var/obj/item/stack/material/bronze/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 bronze in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] bronze in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] bronze in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "black napoleonic bearskin hat"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/pelt/bearpelt/black) && !istype(H.r_hand, /obj/item/stack/material/pelt/bearpelt/black))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 4 black bear pelts in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 4 black bear pelts in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/bronze))
 				var/obj/item/stack/material/bronze/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 bronze in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] bronze in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/bronze))
 				var/obj/item/stack/material/bronze/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 bronze in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] bronze in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] bronze in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "white napoleonic bearskin hat"))
+		var/needed = 2 * quantity
 		if (!istype(H.l_hand, /obj/item/stack/material/pelt/bearpelt/white) && !istype(H.r_hand, /obj/item/stack/material/pelt/bearpelt/white))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 4 white bear pelts in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 4 white bear pelts in one hand."))
 			secondary_refund(H)
 			return
 		else
 			if (istype(H.l_hand, /obj/item/stack/material/bronze))
 				var/obj/item/stack/material/bronze/NB = H.l_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 bronze in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] bronze in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/bronze))
 				var/obj/item/stack/material/bronze/NB = H.r_hand
-				if (NB.amount >= 2)
-					secondary_take(NB, 2, H)
+				if (NB.amount >= needed)
+					secondary_take(NB, needed, H)
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 2 bronze in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least [needed] bronze in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least [needed] bronze in one hand."))
+				secondary_refund(H)
+				return
 
 	// Vertically paired sleeves and their sewer pieces may overlap in x/y
 	// on different built storeys, but remain unique on the builder's floor.
