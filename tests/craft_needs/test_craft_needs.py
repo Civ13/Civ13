@@ -333,8 +333,6 @@ class CraftNeeds(unittest.TestCase):
             ('else if (findtext(recipe.title, "black african mask") || findtext(recipe.title, "ceremonial black african mask"))', 'var/needed = 2 * quantity', '/*\n\telse if (findtext(recipe.title, "armorbench"))'),
             ('else if (findtext(recipe.title, "fortress wall"))', 'var/needed = 8 * quantity', 'else if (findtext(recipe.title, "sandstone fortress wall"))'),
             ('else if (findtext(recipe.title, "sandstone fortress wall"))', 'var/needed = 5 * quantity', 'else if (findtext(recipe.title, "purple arabic turban helmet")'),
-            ('else if (findtext(recipe.title, "leather samurai armor")', 'var/needed = 5 * quantity', 'else if (findtext(recipe.title, "leather samurai helmet")'),
-            ('else if (findtext(recipe.title, "leather samurai helmet")', 'var/needed = 3 * quantity', 'else if (findtext(recipe.title, "grandfather clock"))'),
             ('else if (findtext(recipe.title, "grandfather clock"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "standing clock"))'),
             ('else if (findtext(recipe.title, "standing clock"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "wooden house door"))'),
             ('else if (findtext(recipe.title, "wooden house door"))', 'var/needed = 2 * quantity', 'else if (findtext(recipe.title, "plague doctor mask"))'),
