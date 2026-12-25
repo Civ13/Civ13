@@ -562,7 +562,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 
 /// Returns the pieces of door A: its picture, which shows it from the front, shut or open, upright in the middle of its wall.
 /datum/free_view/proc/door_pieces(atom/A, seen, lift, storey)
-	if (door_in_wall(A))
+	if (door_in_wall(A) || (reader && storey > round(tilt_cut(get_turf(A)))))
 		return list(blank_piece(A))
 	// It is seen from both sides, always the right way round.
 	var/turned = door_way(A) == SOUTH ? (seen & SOUTH ? 1 : -1) : (seen & EAST ? 1 : -1)
@@ -704,7 +704,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	if (shape == TILT_SHAPE_CAR)
 		key += car_key(A)
 	if (shape == TILT_SHAPE_DOOR)
-		key += ",[door_in_wall(A)],[door_way(A)]"
+		key += ",[door_in_wall(A)],[door_way(A)],[reader ? storey_of(A) > round(tilt_cut(get_turf(A))) : 0]"
 	if (istype(A, /obj/structure/closet/crate/dumbwaiter))
 		key += shaft_key(A)
 	if (shape == TILT_SHAPE_LIFT)
