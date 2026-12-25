@@ -142,10 +142,28 @@ function rtOpenDetail(nodeId) {
 		(function (el) {
 			el.onclick = function (e) {
 				e.preventDefault();
-				var href = el.getAttribute('data-href');
-				if (typeof href === 'string' && /^(?:byond:\/\/)?\?/i.test(href)) {
-					window.location.href = href;
+				var raw = el.getAttribute('data-href');
+				if (typeof raw !== 'string') return;
+				var m = /^(byond:\/\/)?\?([A-Za-z0-9_.,:;=&%\[\]-]*)$/i.exec(raw);
+				if (!m) return;
+				var parts = m[2].split(';');
+				var rebuilt = [];
+				for (var j = 0; j < parts.length; j++) {
+					var eq = parts[j].indexOf('=');
+					if (eq === -1) {
+						rebuilt.push(encodeURIComponent(parts[j]).replace(/%5B/gi, '[').replace(/%5D/gi, ']'));
+					} else {
+						var k = parts[j].slice(0, eq);
+						var v = parts[j].slice(eq + 1);
+						try { k = decodeURIComponent(k); } catch (err) {}
+						try { v = decodeURIComponent(v); } catch (err) {}
+						rebuilt.push(
+							encodeURIComponent(k).replace(/%5B/gi, '[').replace(/%5D/gi, ']') + '=' +
+							encodeURIComponent(v).replace(/%5B/gi, '[').replace(/%5D/gi, ']')
+						);
+					}
 				}
+				window.location.href = (m[1] ? 'byond://?' : '?') + rebuilt.join(';');
 			};
 		})(links[i]);
 	}

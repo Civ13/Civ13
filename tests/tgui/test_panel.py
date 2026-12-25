@@ -7,7 +7,59 @@ ROOT = Path(__file__).resolve().parents[2]
 PANEL = (ROOT / 'code/modules/nano/tgui_panel.dm').read_text(encoding='utf-8')
 SCREEN = (ROOT / 'tgui/src/interfaces/Panel.tsx').read_text(encoding='utf-8')
 TYPES = (ROOT / 'tgui/src/data.ts').read_text(encoding='utf-8')
-ACTION = re.compile(r'panel_button\((?:"(?:[^"\\]|\\.)*"|[^,"()]+|\([^()]*\))+?,\s*"([A-Za-z_]+)"')
+ACTION_NAME = re.compile(r'^[A-Za-z_]+$')
+
+
+def panel_actions(source):
+    """Extract literal second-argument action names from panel_button(...) calls."""
+    actions = []
+    marker = 'panel_button('
+    pos = 0
+    while True:
+        start = source.find(marker, pos)
+        if start == -1:
+            break
+        i = start + len(marker)
+        pos = i
+        # Skip the first argument, respecting nested (), quotes, and DM [...] interpolation.
+        paren = 0
+        bracket = 0
+        in_str = False
+        while i < len(source):
+            ch = source[i]
+            if in_str:
+                if ch == '\\':
+                    i += 2
+                    continue
+                if ch == '[':
+                    bracket += 1
+                elif ch == ']' and bracket > 0:
+                    bracket -= 1
+                elif ch == '"' and bracket == 0:
+                    in_str = False
+            else:
+                if ch == '"':
+                    in_str = True
+                elif ch == '(':
+                    paren += 1
+                elif ch == ')':
+                    if paren == 0:
+                        break
+                    paren -= 1
+                elif ch == ',' and paren == 0:
+                    i += 1
+                    break
+            i += 1
+        while i < len(source) and source[i].isspace():
+            i += 1
+        if i < len(source) and source[i] == '"':
+            end = source.find('"', i + 1)
+            if end != -1:
+                name = source[i + 1:end]
+                if ACTION_NAME.fullmatch(name):
+                    actions.append(name)
+                pos = end + 1
+    return actions
 
 
 def owners():
@@ -26,7 +78,7 @@ def owners():
 def undeclared(source):
     # A shared set of windows (shop_till.dm) declares its buttons in its own x_ui_actions().
     declared = set(re.findall(r'"([A-Za-z_]+)"', ''.join(re.findall(r'/(?:\w+_)?ui_actions\([^)]*\)\n((?:\t.*\n)+)', source))))
-    used = set(ACTION.findall(source))
+    used = set(panel_actions(source))
     # The shared document row adds an open action of the caller's choice plus rename and remove.
     rows = re.findall(r'paper_document_container_row\(\w+, "([A-Za-z_]+)"', source)
     if rows:
@@ -56,7 +108,7 @@ class PanelTest(unittest.TestCase):
         found = list(owners())
         self.assertGreaterEqual(len(found), 3)
         for path, source in found:
-            self.assertTrue(ACTION.findall(source) or 'panel_row(' in source or 'paper_document_container_row(' in source or 'panel_section(' in source, path.name)
+            self.assertTrue(panel_actions(source) or 'panel_row(' in source or 'paper_document_container_row(' in source or 'panel_section(' in source, path.name)
             self.assertEqual(undeclared(source), [], path.name)
             self.assertNotRegex(source, r'show_browse\([^\n]*window=(safe|filingcabinet|tablet_press)', path.name)
 
