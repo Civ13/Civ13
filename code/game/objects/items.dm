@@ -670,6 +670,8 @@ var/list/global/slot_flags_enumeration = slot_flags_enumeration_table()
 
 /obj/item/clean_blood()
 	. = ..()
+	if (!blood_overlay && blood_DNA && blood_DNA.len)
+		generate_blood_overlay()
 	if (remove_blood_appearance())
 		. = TRUE
 	if (shit_overlay)
@@ -683,6 +685,8 @@ var/list/global/slot_flags_enumeration = slot_flags_enumeration_table()
 	if (was_bloodied && !fluorescent)
 		fluorescent = TRUE
 		blood_color = COLOR_LUMINOL
+		if (!blood_overlay)
+			generate_blood_overlay()
 		blood_overlay.color = COLOR_LUMINOL
 		update_icon()
 
@@ -749,6 +753,9 @@ var/global/list/item_blood_overlay_cache = list()
 /// Drains the item's power. Unused; returns FALSE.
 /obj/item/proc/pwr_drain()
 	return FALSE // Process Kill
+
+/obj/item/persistence_runtime_var(key)
+	return key == "blood_overlay" || ..()
 
 /// The item's weight.
 /obj/item/proc/get_weight()

@@ -521,6 +521,9 @@ var/global/train_step_plain = FALSE
 	..()
 	apply_layout()
 
+/obj/structure/trains/platform/persistence_runtime_var(key)
+	return key == "overlays" || ..()
+
 /obj/structure/trains/platform/Destroy()
 	clear_parts()
 	for (var/obj/structure/trains/TR in range(2, src))

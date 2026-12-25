@@ -488,7 +488,7 @@
 // Roof images live in the client's image list, which a reconnect or a world
 // load starts empty. The flag alone would be restored from the save.
 /mob/living/human/persistence_runtime_var(key)
-	return key == "roofs_removed" || key == "roofs_client" || key == "roofs_hidden" || key == "roofs_hidden_cover" || key == "roofs_underground" || key == "character_picker_waking" || ..()
+	return key == "roofs_removed" || key == "roofs_client" || key == "roofs_hidden" || key == "roofs_hidden_cover" || key == "roofs_underground" || key == "character_picker_waking" || key == "overlays" || key == "overlays_standing" || key == "hud_list" || ..()
 
 /client/var/tmp/list/turret_images_shown
 

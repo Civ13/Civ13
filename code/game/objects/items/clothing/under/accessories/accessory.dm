@@ -22,6 +22,9 @@
 		on_removed()
 	return ..()
 
+/obj/item/clothing/accessory/persistence_runtime_var(key)
+	return key == "inv_overlay" || key == "mob_overlay" || ..()
+
 /// Returns the overlay image shown when the accessory is attached to a suit, creating it if needed.
 /obj/item/clothing/accessory/proc/get_inv_overlay()
 	if (!inv_overlay)

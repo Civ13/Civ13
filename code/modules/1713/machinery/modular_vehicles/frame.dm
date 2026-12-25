@@ -68,6 +68,9 @@
 		// A wreck left too long falls to scrap (vehicle_wrecks.dm).
 		wreck_decay_check()
 
+/obj/structure/vehicleparts/frame/persistence_runtime_var(key)
+	return key == "overlays" || key == "roof" || key == "roof_turret" || key == "movemento" || ..()
+
 /// Sets the wall types on each side of the frame and syncs the legacy wall lists.
 /obj/structure/vehicleparts/frame/proc/initialize_walls(f_type="", b_type="", l_type="", r_type="")
 	walls.set_wall(NORTH, f_type)

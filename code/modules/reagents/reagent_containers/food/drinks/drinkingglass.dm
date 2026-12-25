@@ -19,6 +19,15 @@
 /obj/item/weapon/reagent_containers/food/drinks/drinkingglass/on_reagent_change()
 	update_icon()
 
+/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/persistence_runtime_var(key)
+	return key == "overlays" || key == "fluid_image" || ..()
+
+/obj/item/weapon/reagent_containers/food/drinks/drinkingglass/after_load()
+	..()
+	fluid_image = image('icons/obj/drinks.dmi', "fluid-[glass_type]")
+	if (reagents)
+		update_icon()
+
 /obj/item/weapon/reagent_containers/food/drinks/drinkingglass/update_icon()
 	overlays = null
 	if (umbrella)
