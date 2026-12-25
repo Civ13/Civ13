@@ -162,6 +162,11 @@ class ShipwheelInteractAndOrderTests(unittest.TestCase):
         self.assertIn('ship.engine.update_icon()\n\t\t\t\treturn TRUE\n\t\t\treturn FALSE', dec)
         self.assertNotRegex(dec, r'(?m)^\s+return\s*$')
 
+    def test_turndir_has_no_unreachable_return(self):
+        turndir = self.wheels.split('/obj/structure/vehicleparts/shipwheel/proc/turndir(', 1)[1].split('\n/obj/structure/vehicleparts/shipwheel/attack_hand(', 1)[0]
+        self.assertTrue(turndir.rstrip().endswith('return ship.do_matrix(ship.dir,TURN_RIGHT(ship.dir), newdir, mob)'))
+        self.assertNotIn('\n\treturn TRUE', turndir)
+
 
 class SailAttachAndSiphonTests(unittest.TestCase):
     def test_sail_attach_rechecks_after_do_after_and_returns(self):

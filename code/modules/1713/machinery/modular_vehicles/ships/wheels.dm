@@ -337,7 +337,6 @@
 		return ship.do_matrix(ship.dir,TURN_LEFT(ship.dir), newdir, mob)
 	else
 		return ship.do_matrix(ship.dir,TURN_RIGHT(ship.dir), newdir, mob)
-	return TRUE
 
 /obj/structure/vehicleparts/shipwheel/attack_hand(var/mob/attacker)
 	if (!anchored || !ship)
