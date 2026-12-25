@@ -2,9 +2,10 @@
 // the game through the app around it.
 (function () {
   const { tell } = civ13;
+  const isTgui = () => Boolean(document.getElementById('tgui:windowId') || window.Byond?.windowId);
   civ13.follow = link => {
     if (/^(byond:\/\/)?\?/i.test(link)) return tell({ op: 'link', href: link });
-    if (/^byond:\/\/winset\?.*(windowclose|is-visible=(false|0))/i.test(link)) return tell({ op: 'close' });
+    if (/^byond:\/\/winset\?.*windowclose/i.test(link) || (!isTgui() && /^byond:\/\/winset\?.*is-visible=(false|0)/i.test(link))) return tell({ op: 'close' });
     if (link[0] === '#') document.getElementById(link.slice(1))?.scrollIntoView();
   };
   window.cef_to_byond = link => civ13.follow(String(link));

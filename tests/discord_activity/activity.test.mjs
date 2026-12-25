@@ -1219,6 +1219,53 @@ test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', asy
   assert.deepEqual(gotTyped, [{ hp: 100 }]);
 });
 
+test('game-page.js ignores is-visible=false/0 for TGUI 5 windows while honoring windowclose and legacy close', async () => {
+  const vm = await import('node:vm');
+  const src = await readFile(new URL('../../tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
+  const makeSandbox = (getElementById, initialByond) => {
+    const sent = [];
+    const sandbox = {
+      URLSearchParams,
+      navigator: { userAgent: 'Chrome/123' },
+      civ13: { tell: msg => sent.push(msg), follow() {} },
+      parent: { postMessage: () => {} },
+      document: { getElementById },
+      scrollY: 0,
+      scrollTo: () => {},
+      setTimeout,
+      clearTimeout,
+      addEventListener: () => {},
+    };
+    if (initialByond) sandbox.Byond = initialByond;
+    sandbox.window = sandbox;
+    vm.runInNewContext(src, sandbox);
+    return { sandbox, sent };
+  };
+
+  // Case 1: TGUI 5 meta tag present
+  const metaCase = makeSandbox(id => (id === 'tgui:windowId' ? {} : null));
+  metaCase.sandbox.window.cef_to_byond('byond://winset?tgui-window-1.is-visible=false');
+  metaCase.sandbox.Byond.winset('tgui-window-1', 'is-visible', false);
+  metaCase.sandbox.Byond.winset('tgui-window-1', 'is-visible', 0);
+  assert.deepEqual(metaCase.sent, []);
+  metaCase.sandbox.window.cef_to_byond('byond://winset?command=windowclose');
+  assert.deepEqual(JSON.parse(JSON.stringify(metaCase.sent)), [{ op: 'close' }]);
+
+  // Case 2: No meta tag, window.Byond.windowId set (simulating TGUI's own window.Byond replacement)
+  const idCase = makeSandbox(() => null);
+  idCase.sandbox.window.Byond = { windowId: 'tgui-window-2' };
+  idCase.sandbox.window.cef_to_byond('byond://winset?tgui-window-2.is-visible=false');
+  idCase.sandbox.window.cef_to_byond('byond://winset?tgui-window-2.is-visible=0');
+  assert.deepEqual(idCase.sent, []);
+  idCase.sandbox.window.cef_to_byond('byond://winset?command=windowclose');
+  assert.deepEqual(JSON.parse(JSON.stringify(idCase.sent)), [{ op: 'close' }]);
+
+  // Case 3: Legacy non-TGUI page
+  const legacyCase = makeSandbox(() => null);
+  legacyCase.sandbox.window.cef_to_byond('byond://winset?win.is-visible=0');
+  assert.deepEqual(JSON.parse(JSON.stringify(legacyCase.sent)), [{ op: 'close' }]);
+});
+
 test('window bundles allow CORS for sandboxed iframes and Scene restarts loop:1 animations on re-entry', async () => {
   const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
