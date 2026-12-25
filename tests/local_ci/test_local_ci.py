@@ -452,23 +452,14 @@ class SuiteAttestationTests(unittest.TestCase):
         self.assertIn('pull-requests: read', ready_wf)
         self.assertIn("grep -q -- '--require' trusted/scripts/local_ci.py", ready_wf)
 
-        for wf_name, suite_id in (
-            ('comment-review-checks.yml', 'comment-review'),
-            ('changelog-checks.yml', 'changelog'),
-            ('raw-refs.yml', 'raw-refs'),
-            ('storey-lookups.yml', 'storey-lookups'),
-            ('wiki.yml', 'wiki'),
-            ('wiki-links.yml', 'wiki-links'),
-            ('liminal-maps.yml', 'liminal-maps'),
-            ('procedural-maps.yml', 'procedural-maps'),
-            ('dagger-map.yml', 'dagger-map'),
-            ('reserved-lighting-containment.yml', 'reserved-lighting'),
-            ('dreamseeker-smoke.yml', 'dreamseeker-smoke'),
-            ('social-companion.yml', 'social-companion'),
-            ('admin-map-browser.yml', 'admin-map-browser'),
-            ('chat-browser.yml', 'chat'),
-            ('tgui.yml', 'tgui'),
-        ):
+        suites = json.loads((ROOT / 'tools/ci/offline_suites.json').read_text(encoding='utf-8'))['suites']
+        excluded = {
+            'test.yml', 'native-launcher.yml', 'moving-save-chunks.yml',
+            'server-management.yml', 'transfer-storage.yml', 'mcp.yml', 'api-docs.yml',
+        }
+        wired = [(s['workflow'], s['id']) for s in suites if s.get('workflow') and s['workflow'] not in excluded]
+        self.assertEqual(len(wired), 15)
+        for wf_name, suite_id in wired:
             with self.subTest(workflow=wf_name):
                 content = (ROOT / '.github/workflows' / wf_name).read_text(encoding='utf-8')
                 self.assertIn('statuses: read', content)
