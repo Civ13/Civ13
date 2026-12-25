@@ -1200,6 +1200,10 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 			if(structure)
 				if(F["/format_version"] != 5 || !isnum(structure["entries"])) throw EXCEPTION("Candidate structure record does not match the saved level")
 				continue
+			if(F["/format_version"] == 5)
+				var/list/stream_preflight = stream_level_preflight(F, round_state["generation"])
+				if(islist(stream_preflight) && (!stream_preflight["ok"] || !stream_preflight["valid"] || !stream_preflight["generation_ok"]))
+					throw EXCEPTION("Stream level [z] failed helper preflight: [stream_preflight["first_error"] ? stream_preflight["first_error"] : json_encode(stream_preflight)]")
 			var/project_roofs = roof_root && validated_roof_walk_levels["[z]"]
 			var/list/validated_lists = alist()
 			// Grid turf entry -> y * 4096 + x. The entry's type, irrigation
@@ -2194,6 +2198,9 @@ var/global/persistence_memory_probe_error
 
 /map_storage/proc/stream_level_entries(datum/level_segment_reader/R)
 	throw EXCEPTION("Stream-backed levels need the stream save module")
+
+/map_storage/proc/stream_level_preflight(savefile/F, expected_generation = null)
+	return null
 
 /map_storage/proc/drop_segment_reader()
 	var/datum/level_segment_reader/R = segment_reader
