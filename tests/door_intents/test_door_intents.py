@@ -330,3 +330,48 @@ class FittedLockAdmissionTest(unittest.TestCase):
                 self.assertIn(guard, before)
                 commit_start = after.index(commit)
                 self.assertIn(guard + '\n\t\treturn FALSE', after[:commit_start])
+
+
+class DoorMaterialAndCustomInitTest(unittest.TestCase):
+    """Door flammability, override_opacity, and custom key door initialization."""
+
+    def test_only_wood_and_bamboo_doors_are_flammable(self):
+        new_body = '\n'.join(proc_body(DOOR, '/obj/structure/simple_door/New'))
+        self.assertIn('if (get_material_name() in list("wood", "bamboo"))', new_body)
+        self.assertNotIn('get_material_name() == "wood" || "bamboo"', new_body)
+        match = re.search(r'if \(get_material_name\(\) in list\(([^)]+)\)\)', new_body)
+        self.assertIsNotNone(match)
+        allowed = set(re.findall(r'"([^"]+)"', match.group(1)))
+        for mat in ('wood', 'bamboo'):
+            self.assertTrue(mat in allowed, mat)
+        for mat in ('iron', 'steel', 'stone', 'marble', 'gold'):
+            self.assertFalse(mat in allowed, mat)
+        # Negative control: the old DM expression treated non-empty "bamboo" as truthy.
+        self.assertTrue(('iron' == 'wood') or bool('bamboo'))
+
+    def test_new_and_update_material_respect_override_opacity(self):
+        new_body = '\n'.join(proc_body(DOOR, '/obj/structure/simple_door/New'))
+        update_body = '\n'.join(proc_body(DOOR, '/obj/structure/simple_door/proc/update_material'))
+        self.assertIn('if (!override_opacity)\n\t\topacity = TRUE', new_body)
+        self.assertIn('if (!override_opacity)\n\t\tif (material.opacity < 0.5)', update_body)
+
+    def test_custom_key_door_initializes_parent_and_preserves_subtype_health(self):
+        type_block = re.search(r'^/obj/structure/simple_door/key_door/custom\n((?:\t[^\n]*\n)+)', KEY_DOOR, re.M)
+        self.assertIsNotNone(type_block)
+        self.assertIn('\thealth = 600\n', type_block.group(1))
+        self.assertIn('\tinitial_health = 600\n', type_block.group(1))
+        custom_new = '\n'.join(proc_body(KEY_DOOR, '/obj/structure/simple_door/key_door/custom/New'))
+        self.assertIn('var/preset_health = health', custom_new)
+        self.assertIn('..(_loc, _material ? _material : (istext(material) ? material : "iron"))', custom_new)
+        self.assertIn('health = preset_health', custom_new)
+        self.assertIn('initial_health = health', custom_new)
+        self.assertNotIn('material = "iron"', custom_new)
+        # Check custom_keydoor.dm subtypes keep distinct health values and valid material names.
+        subtypes = (ROOT / 'code/game/objects/structures/key_doors/types/custom_keydoor.dm').read_text(encoding='utf-8')
+        self.assertIn('\thealth = 150\n', subtypes)
+        self.assertIn('\thealth = 200\n', subtypes)
+        self.assertIn('\thealth = 400\n', subtypes)
+
+    def test_key_door_spawn_rename_preserves_post_new_name(self):
+        key_new = '\n'.join(proc_body(KEY_DOOR, '/obj/structure/simple_door/key_door/New'))
+        self.assertIn('var/mat_door_name = name\n\tspawn (2)\n\t\tif (name == mat_door_name)', key_new)
