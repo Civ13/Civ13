@@ -1097,7 +1097,13 @@
 	return null
 
 /obj/structure/chem_master/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
-	if (user.client && !(user.client in has_sprites))
+	var/datum/agent_character/discord/play = discord_play_session(user)
+	if (play)
+		for (var/i = TRUE to MAX_PILL_SPRITE)
+			play.show_picture("pill[i].png", 'icons/obj/chemical.dmi', "pill" + num2text(i))
+		for (var/sprite in BOTTLE_SPRITES)
+			play.show_picture("[sprite].png", 'icons/obj/chemical.dmi', sprite)
+	else if (user.client && !(user.client in has_sprites))
 		has_sprites += user.client
 		for (var/i = TRUE to MAX_PILL_SPRITE)
 			user << browse_rsc(icon('icons/obj/chemical.dmi', "pill" + num2text(i)), "pill[i].png")

@@ -1018,15 +1018,23 @@ h2 { color: #ffd700; border-bottom: 2px solid #5a3a1a; padding-bottom: 8px; marg
 </body>
 </html>
 "}
-	H << browse_rsc(icon('icons/obj/magic_items.dmi', "rumbottle"), "shop_item1.png")
-	H << browse_rsc(icon('icons/obj/magic_items.dmi', "mac_jacket"), "shop_item2.png")
-	H << browse_rsc(icon('icons/obj/magic_items.dmi', "ditch_weed"), "shop_item3.png")
-	H << browse_rsc(icon('icons/obj/magic_items.dmi', "tesco_bag"), "shop_item4.png")
-	H << browse_rsc(icon('icons/obj/magic_items.dmi', "car_battery"), "shop_item5.png")
+	var/datum/agent_character/discord/play = discord_play_session(H)
+	if (play)
+		play.show_picture("shop_item1.png", 'icons/obj/magic_items.dmi', "rumbottle")
+		play.show_picture("shop_item2.png", 'icons/obj/magic_items.dmi', "mac_jacket")
+		play.show_picture("shop_item3.png", 'icons/obj/magic_items.dmi', "ditch_weed")
+		play.show_picture("shop_item4.png", 'icons/obj/magic_items.dmi', "tesco_bag")
+		play.show_picture("shop_item5.png", 'icons/obj/magic_items.dmi', "car_battery")
+	else
+		H << browse_rsc(icon('icons/obj/magic_items.dmi', "rumbottle"), "shop_item1.png")
+		H << browse_rsc(icon('icons/obj/magic_items.dmi', "mac_jacket"), "shop_item2.png")
+		H << browse_rsc(icon('icons/obj/magic_items.dmi', "ditch_weed"), "shop_item3.png")
+		H << browse_rsc(icon('icons/obj/magic_items.dmi', "tesco_bag"), "shop_item4.png")
+		H << browse_rsc(icon('icons/obj/magic_items.dmi', "car_battery"), "shop_item5.png")
 	show_browse(H, dat, "window=leaky_sheep;size=520x420")
 
 /mob/living/simple_animal/wizard/big_brenda/Topic(href, href_list)
-	if (!usr || !usr.client || !ishuman(usr) || src.stat != CONSCIOUS)
+	if (!usr || !window_viewer(usr) || !ishuman(usr) || src.stat != CONSCIOUS)
 		return
 	var/mob/living/human/H = usr
 	if (H.stat != CONSCIOUS || H.incapacitated() || H.restrained())

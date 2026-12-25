@@ -166,15 +166,19 @@
 	parts -= P
 	return configuration_stats_for(parts, rail)
 
-/// Sends the picture of icon_file/state to H once per client and returns its file name, or "".
+/// Sends the picture of icon_file/state to H once per viewer and returns its file name, or "".
 /proc/weapon_inspect_picture(mob/living/human/H, icon_file, state)
 	var/client/C = H.client
-	if (!C || !icon_file || !istext(state))
+	var/datum/agent_character/discord/play = discord_play_session(H)
+	if ((!C && !play) || !icon_file || !istext(state))
 		return ""
-	if (!islist(C.storage_icon_cache))
-		C.storage_icon_cache = list()
 	// Same key and file name as the storage window, so the two share pictures.
 	var/key = "[icon_file]|[state]"
+	if (play)
+		var/file_name = "stor_[md5(key)].png"
+		return play.show_picture(file_name, icon_file, state) ? file_name : ""
+	if (!islist(C.storage_icon_cache))
+		C.storage_icon_cache = list()
 	var/known = C.storage_icon_cache[key]
 	if (known)
 		return known == "-" ? "" : known

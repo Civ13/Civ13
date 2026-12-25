@@ -88,7 +88,11 @@ input:focus-visible { outline: 2px solid #ffd985; outline-offset: 1px; }
 #fits .item[aria-selected="true"] { background: #3b3025; color: #ffd985; }
 #fits small { color: #c5b48e; }
 #wake { margin: 0 8px 6px; }
-#hands { display: flex; gap: 10px; padding: 0 8px 8px; }
+#hands { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 0 8px 8px; }
+#mods { display: flex; flex: 0 0 100%; gap: 4px; }
+.mod-btn { flex: 1; min-height: 28px; padding: 0 6px; font-size: 12px; }
+.mod-btn[data-state="once"] { color: #211c16; background: #d9b45b; border-color: #ffd985; font-weight: 600; }
+.mod-btn[data-state="lock"] { color: #211c16; background: #ffd985; border-color: #fff0c2; font-weight: 700; box-shadow: inset 0 0 0 1px #211c16; }
 #pad { display: none; }
 #acts { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-content: start; gap: 4px; }
 #acts button { display: flex; align-items: center; justify-content: space-between; gap: 2px; min-width: 0; min-height: 30px; padding: 0 6px; font-size: 13px; }
@@ -134,8 +138,9 @@ body:not(.playing) #loud { display: none; }
 }
 /* A phone on its side: walking on the left, everything else on the right. */
 @media (pointer: coarse) and (min-aspect-ratio: 1/1) and (max-height: 560px) {
-  .playing #live { display: grid; grid-template: "inspector view talk" auto "log view wake" auto "log view ." 1fr "pad view acts" auto / 1fr min(100vh, 52vw) 1fr; }
+  .playing #live { display: grid; grid-template: "inspector view talk" auto "log view wake" auto "log view ." 1fr "pad view mods" auto "pad view acts" auto / 1fr min(100vh, 52vw) 1fr; }
   .playing #side, .playing #hands { display: contents; }
+  #mods { grid-area: mods; margin: 0 8px; }
   #inspector { grid-area: inspector; max-height: 45vh; }
   #stage { grid-area: view; }
   #log { grid-area: log; font-size: 13px; }
@@ -208,8 +213,9 @@ dialog.wide { width: min(860px, calc(100vw - 16px)); }
   .choices .item { min-height: 44px; }
 }
 #ask-text { white-space: pre-line; overflow-wrap: anywhere; }
-#ask-body > input, #choose-body > input { width: 100%; }
-#ask-body .row { flex-wrap: wrap; margin-top: 12px; }
+#ask-body > input, #choose-body > input, #frame-dialog-input { width: 100%; }
+#ask-body .row, #frame-dialog-form .row { flex-wrap: wrap; margin-top: 12px; }
+#frame-dialog-text { white-space: pre-line; overflow-wrap: anywhere; }
 
 .window { position: fixed; display: flex; flex-direction: column; background: #211c16; border: 1px solid #806040; border-radius: 5px; overflow: hidden; box-shadow: 0 6px 24px #000a; resize: both; }
 .window .bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 40px; padding: 0 4px 0 12px; background: #30271e; cursor: move; touch-action: none; user-select: none; }

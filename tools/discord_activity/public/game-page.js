@@ -12,6 +12,7 @@
   if (!/(Chrome|Edg)\/\d/.test(navigator.userAgent)) Object.defineProperty(navigator, 'userAgent', { value: `${navigator.userAgent} Chrome/123` });
 
   addEventListener('submit', event => {
+    if (event.defaultPrevented) return;
     event.preventDefault();
     const form = event.target, fields = new URLSearchParams();
     for (const [name, value] of new FormData(form, event.submitter)) if (typeof value === 'string') fields.append(name, value);

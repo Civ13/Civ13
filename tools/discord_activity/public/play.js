@@ -3,7 +3,8 @@
 import { VIEW } from './scene.js';
 import { choices, chooseByKey, number, tabs } from './choices.js';
 import { fitting, spoken, topics } from './commands.js';
-import { ACTIONS, ALSO, covering, meaning, PAGE, PHONE, PHONE_NAMES, saying, shown } from './keys.js';
+import { ACTIONS, ALSO, consumeModifiers, covering, createModifierState, cycleModifier, meaning, PAGE, PHONE, PHONE_NAMES, resolveBindings, saying, shown } from './keys.js';
+import { createFrameDialogHost } from './dialog-bridge.js';
 import { createDrawerState, filterMenuGroups, formatStatusSnapshot, handleMenuNavKey, hoverLabelForHit, openTileInspector, recordRecentCommand, selectDrawerTab, shouldShowMenuFilter, toggleDrawer } from './inspector.js';
 import { Sounds } from './sound.js';
 
@@ -23,6 +24,53 @@ let lastStatus = null; // latest play.status snapshot from frames
 let drawer = createDrawerState({ narrow: narrowView.matches });
 let verbsCache = null, verbsTab = 0, verbsQuery = '', verbsLoading = false;
 let tileResult = null, tileLoading = false, tileLabel = '';
+let bindings = resolveBindings();
+let lastKeybindingsJson = '';
+let modState = createModifierState();
+const frameDialogs = $('frame-dialog') ? createFrameDialogHost({
+  dialog: $('frame-dialog'),
+  title: $('frame-dialog-title'),
+  text: $('frame-dialog-text'),
+  input: $('frame-dialog-input'),
+  form: $('frame-dialog-form'),
+  ok: $('frame-dialog-ok'),
+  cancel: $('frame-dialog-cancel'),
+}) : null;
+
+function renderModifiers() {
+  if (!$('mods')) return;
+  for (const btn of $('mods').querySelectorAll('[data-mod]')) {
+    const state = modState[btn.dataset.mod] ?? 'off';
+    btn.dataset.state = state;
+    btn.setAttribute('aria-pressed', String(state !== 'off'));
+  }
+}
+if ($('mods')) {
+  for (const btn of $('mods').querySelectorAll('[data-mod]')) {
+    btn.onclick = () => {
+      modState = cycleModifier(modState, btn.dataset.mod);
+      renderModifiers();
+      if (precise.matches) canvas.focus({ preventScroll: true });
+    };
+  }
+}
+function applyKeybindings(overrides) {
+  const normalized = overrides && typeof overrides === 'object' && !Array.isArray(overrides) ? overrides : {};
+  const json = JSON.stringify(normalized);
+  if (json === lastKeybindingsJson) return;
+  lastKeybindingsJson = json;
+  bindings = resolveBindings(normalized);
+  for (const btn of $('acts').querySelectorAll('[data-press]')) {
+    const id = btn.dataset.press;
+    if (!bindings.keysByAction.has(id)) continue;
+    const key = bindings.keysByAction.get(id);
+    const kbd = btn.querySelector('kbd');
+    if (kbd) {
+      kbd.textContent = shown(key);
+      kbd.hidden = !key;
+    }
+  }
+}
 
 const remember = entry => { recentCommands = recordRecentCommand(recentCommands, entry); };
 const setHover = text => {
@@ -90,7 +138,7 @@ addEventListener('keydown', event => {
   if (!$('menu').hidden && $('menu').contains(event.target)) return;
   if (chooseByKey(event)) { event.preventDefault(); return; }
   if (document.querySelector('dialog[open]')) return;
-  const what = meaning(event);
+  const what = meaning(event, bindings.map);
   if (what?.page === 'back') {
     event.preventDefault();
     if (typing(event.target)) canvas.focus({ preventScroll: true }); else if (!back()) openTop(true);
@@ -138,14 +186,15 @@ function aim(event) {
   return { sx, sy, hit, at: [event.clientX, event.clientY] };
 }
 const named = ({ id, x, y }) => id ? { id } : { x, y };
-const click = (what, { hit, sx, sy }, event, button) => {
-  if (hit) send({ do: what, ...named(hit), button, ix: hit.ix, iy: hit.iy, sx, sy, ...(event.shiftKey && { shift: 1 }), ...(event.ctrlKey && { ctrl: 1 }), ...(event.altKey && { alt: 1 }) });
+const click = (what, { hit, sx, sy }, mods, button) => {
+  if (hit) send({ do: what, ...named(hit), button, ix: hit.ix, iy: hit.iy, sx, sy, ...(mods.shiftKey && { shift: 1 }), ...(mods.ctrlKey && { ctrl: 1 }), ...(mods.altKey && { alt: 1 }) });
 };
 
 /** A HUD button's name with the key that does the same. */
 function hinted(name) {
   const action = ACTIONS.find(a => a.id === name);
-  return action ? `${action.does} (${shown(action.key)})` : name;
+  const key = action ? bindings.keysByAction.get(action.id) : null;
+  return action ? (key ? `${action.does} (${shown(key)})` : action.does) : name;
 }
 
 let down = null, holding = 0;
@@ -174,18 +223,37 @@ canvas.onpointerup = event => {
   down = null;
   if (!from || event.pointerId !== from.id) return;
   const to = aim(event);
-  if (event.button === 1) return click('click', from, event, 'middle');
+  if (event.button === 1) {
+    const mods = consumeModifiers(modState, event);
+    modState = mods.next;
+    renderModifiers();
+    return click('click', from, mods, 'middle');
+  }
   const dragged = Math.hypot(event.clientX - from.at[0], event.clientY - from.at[1]) > SLOP;
   if (dragged && from.hit?.id && to.hit && (to.hit.id !== from.hit.id)) {
     const over = named(to.hit);
-    return send({ do: 'drag', id: from.hit.id, ...(over.id ? { to: over.id } : { tx: over.x, ty: over.y }) });
+    const mods = consumeModifiers(modState, event);
+    modState = mods.next;
+    renderModifiers();
+    return send({ do: 'drag', id: from.hit.id, ...(over.id ? { to: over.id } : { tx: over.x, ty: over.y }), ...(mods.shiftKey && { shift: 1 }), ...(mods.ctrlKey && { ctrl: 1 }), ...(mods.altKey && { alt: 1 }) });
   }
   if (!dragged && event.altKey && event.button === 0 && from.hit && !from.hit.hud) {
     return inspectTile(from);
   }
-  if (!dragged || from.hit?.id === to.hit?.id) click('click', from, event, 'left');
+  if (!dragged || from.hit?.id === to.hit?.id) {
+    const mods = consumeModifiers(modState, event);
+    modState = mods.next;
+    renderModifiers();
+    click('click', from, mods, 'left');
+  }
 };
-canvas.ondblclick = event => { if (playing) click('double', aim(event), event, 'left'); };
+canvas.ondblclick = event => {
+  if (!playing) return;
+  const mods = consumeModifiers(modState, event);
+  modState = mods.next;
+  renderModifiers();
+  click('double', aim(event), mods, 'left');
+};
 canvas.oncontextmenu = event => { event.preventDefault(); if (playing && down === null && event.pointerType !== 'touch') openMenu(aim(event)); };
 
 // --- The right-click menu --------------------------------------------------------------
@@ -624,8 +692,10 @@ $('choose').onclose = () => canvas.focus({ preventScroll: true });
 
 function openKeys() {
   const groups = new Map(['Moving', 'This page', 'Hands', 'Bags', 'Talking', 'Fighting'].map(name => [name, []]));
-  for (const { group, does, key, shown: text } of [...ALSO, ...ACTIONS, ...PAGE]) {
-    groups.get(group).push(el('div', {}, el('kbd', { textContent: text ?? shown(key) }), el('span', { textContent: does })));
+  for (const { group, does, key, shown: text, id } of [...ALSO, ...ACTIONS, ...PAGE]) {
+    const effective = id && bindings.keysByAction.has(id) ? bindings.keysByAction.get(id) : key;
+    const label = text ?? (effective ? shown(effective) : 'Unbound');
+    groups.get(group).push(el('div', {}, el('kbd', { textContent: label }), el('span', { textContent: does })));
   }
   openSheet('Keys', el('div', { className: 'keys' }, ...[...groups].map(([name, rows]) => el('section', {}, el('h3', { textContent: name }), ...rows))));
 }
@@ -812,7 +882,13 @@ const places = new Map(); // window -> where the player put it
 let top = 1;
 /** Before a window goes: a key held down in it can no longer tell that it was let go. */
 function leave(panel) { if (panel?.frame && document.activeElement === panel.frame) stand(); }
-function shut(name) { const panel = panels.get(name); leave(panel); panel?.box.remove(); panels.delete(name); }
+function shut(name) {
+  const panel = panels.get(name);
+  if (panel?.frame?.contentWindow) frameDialogs?.cancelFor(panel.frame.contentWindow);
+  leave(panel);
+  panel?.box.remove();
+  panels.delete(name);
+}
 /** A window's place, kept where its bar can be reached. */
 const within = (left, top, w) => ({ left: `${Math.max(60 - w, Math.min(innerWidth - 60, left))}px`, top: `${Math.max(0, Math.min(innerHeight - 40, top))}px` });
 function openWindow(name, { title, width, height, html }) {
@@ -857,9 +933,10 @@ addEventListener('message', event => {
     if (op === 'close') { shut(name); send({ do: 'close', window: name }); }
     if (op === 'scrolled') panel.scroll = Number(y) || 0;
     if (op === 'say') tell(String(text));
+    if (op === 'dialog') frameDialogs?.enqueue(event.source, event.data, panel.box.querySelector('b')?.textContent || 'Window');
     // Its keys reach the game too, but only those that walk or close it.
     if (op === 'key') {
-      const { key, code, up } = event.data, what = meaning({ key: String(key), code: String(code) });
+      const { key, code, up } = event.data, what = meaning({ key: String(key), code: String(code) }, bindings.map);
       if (up ? held.delete(code) : what?.walk && playing && !held.has(code) && held.set(code, what.walk)) walk();
       if (!up && what?.page === 'back') back();
     }
@@ -908,6 +985,7 @@ export function hear(frame) {
       lastStatus = news.status;
       renderStatusPanel();
     }
+    if ('keybindings' in news) applyKeybindings(news.keybindings);
     const on = new Set([...news.on ?? [], ...(news.throwing ? ['throw'] : [])]);
     if (on.has('sprint')) on.add('run');
     if (overlay.get('unpull')?.picture === 'pull1') on.add('unpull');
@@ -933,6 +1011,11 @@ export function quiet() {
   verbsQuery = '';
   tileResult = null;
   tileLabel = '';
+  lastKeybindingsJson = '';
+  applyKeybindings({});
+  modState = createModifierState();
+  renderModifiers();
+  for (const panel of panels.values()) if (panel.frame?.contentWindow) frameDialogs?.cancelFor(panel.frame.contentWindow);
   setHover('');
   renderStatusPanel();
   renderTilePanel();

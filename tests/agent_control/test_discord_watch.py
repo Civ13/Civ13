@@ -246,6 +246,41 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertIn('out["names"] = new_names', WATCH)
         self.assertIn('out["turf_names"] = new_turf_names', WATCH)
 
+    def test_follow_owner_hardening_keybindings_and_window_routing(self):
+        show_page = PLAY.split("/datum/agent_character/discord/proc/show_page(", 1)[1].split("\n/", 1)[0]
+        self.assertIn("owner_ref = null", show_page)
+        self.assertIn("istext(owner_ref) && length(owner_ref) ? owner_ref : null", show_page)
+        follow = PLAY.split("/datum/agent_character/discord/proc/follow(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('var/src_ref = istext(fields["src"]) && length(fields["src"]) ? fields["src"] : null', follow)
+        self.assertIn("page.len >= 9 ? page[9] : null", follow)
+        self.assertIn("src_ref && owner_ref && src_ref == owner_ref", follow)
+        screens = (AGENT / "agent_screens.dm").read_text(encoding="utf-8")
+        self.assertIn("play.show_page(window_id, title, width, height, get_html(), !plain_page, src_object ? ref(src_object) : null)", screens)
+        kb = PLAY.split("/datum/agent_character/discord/proc/keybindings_snapshot()", 1)[1].split("\n/", 1)[0]
+        self.assertNotRegex(kb, r"\.client\b")
+        self.assertIn("sanitize_action_keybindings()", kb)
+        self.assertIn('parts[1] == "hotkeymode"', kb)
+        news = PLAY.split("/datum/agent_character/discord/proc/news(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('"keybindings" = ishuman(body) ? keybindings_snapshot() : list()', news)
+        press = PLAY.split("/datum/agent_character/discord/proc/press(key)", 1)[1].split("\n/", 1)[0]
+        self.assertIn('if ("sights")', press)
+        self.assertIn("H.on_press_spacebar()", press)
+        self.assertNotIn(".rights", PLAY)
+        for name in re.findall(r"(?m)^#define (\w+)", PLAY):
+            self.assertIn(f"#undef {name}", PLAY)
+        storage = (ROOT / "code/modules/storage_window/storage_window.dm").read_text(encoding="utf-8")
+        self.assertIn("if (discord_play_session(src))", storage.split("/mob/living/human/proc/storage_window_possible()", 1)[1].split("\n/", 1)[0])
+        self.assertIn("window_viewer(viewer)", storage.split("/datum/storage_window/proc/still_valid(", 1)[1].split("\n/", 1)[0])
+        self.assertIn("play.show_picture(", storage.split("/datum/storage_window/proc/picture(", 1)[1].split("\n/", 1)[0])
+        self.assertIn("play.show_picture(", storage.split("/datum/storage_window/proc/picture_of_atom(", 1)[1].split("\n/", 1)[0])
+        inspect = (ROOT / "code/modules/1713/weapons/weapon_inspect.dm").read_text(encoding="utf-8")
+        self.assertIn("play.show_picture(", inspect.split("/proc/weapon_inspect_picture(", 1)[1].split("\n/", 1)[0])
+        chem = (ROOT / "code/modules/reagents/Chemistry-Machinery.dm").read_text(encoding="utf-8")
+        self.assertIn('play.show_picture("pill[i].png"', chem.split("/obj/structure/chem_master/ui_interact(", 1)[1].split("\n/", 1)[0])
+        magic = (ROOT / "code/modules/magic/magic_npcs_friendly.dm").read_text(encoding="utf-8")
+        self.assertIn('play.show_picture("shop_item1.png"', magic)
+        self.assertIn("!window_viewer(usr)", magic.split("/mob/living/simple_animal/wizard/big_brenda/Topic(", 1)[1].split("\n/", 1)[0])
+
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_web_service(self):
         run = subprocess.run(["node", "--test", "tests/discord_activity/activity.test.mjs", "tests/discord_activity/browser_login.test.mjs"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)

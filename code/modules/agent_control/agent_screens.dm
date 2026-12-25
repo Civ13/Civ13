@@ -32,7 +32,7 @@
 		. = agent_open()
 		var/datum/agent_character/discord/play = discord_play_session(user)
 		if (play && state && status != STATUS_CLOSE)
-			play.show_page(window_id, title, width, height, get_html(), !plain_page)
+			play.show_page(window_id, title, width, height, get_html(), !plain_page, src_object ? ref(src_object) : null)
 		else if (!play && !plain_page)
 			// No browser reports in for an agent: it reads the data itself.
 			frontend_ready = TRUE
