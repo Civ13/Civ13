@@ -1496,15 +1496,18 @@ static void preflight_stream(const char *payload, buf_t *reply) {
 	}
 
 	uint64_t missing_entries = 0, first_missing_entry = 0;
+	bitset_t null_turfs_seen; memset(&null_turfs_seen, 0, sizeof null_turfs_seen);
 	for (size_t i = 0; i < pf.entry_refs.n; i++) {
 		uint64_t ref = pf.entry_refs.v[i];
 		if (!bit_get(&pf.entries_defined, ref)) {
 			if (!missing_entries++) { first_missing_entry = ref; pf_err(&pf, "missing entry ref %llu", (unsigned long long)ref); }
-		} else if (bit_get(&pf.turf_refs, ref) && bit_get(&pf.null_type_entries, ref)) {
+		} else if (bit_get(&pf.turf_refs, ref) && bit_get(&pf.null_type_entries, ref) && !bit_get(&null_turfs_seen, ref)) {
+			bit_set(&null_turfs_seen, ref);
 			pf.null_type_turfs++;
 			pf_err(&pf, "turf entry %llu has removed/null type", (unsigned long long)ref);
 		}
 	}
+	free(null_turfs_seen.bits);
 	uint64_t missing_content = 0, first_missing_content = 0;
 	for (size_t i = 0; i < pf.content_refs.n; i++) {
 		uint64_t ref = pf.content_refs.v[i];
