@@ -303,6 +303,44 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
                 raise
 
 
+FETCH_ATTEMPTS = 3
+FETCH_ATTEMPT_TIMEOUT_SECONDS = 30
+FETCH_TOTAL_BUDGET_SECONDS = 100
+FETCH_RETRY_DELAY_SECONDS = 2
+TRANSIENT_FETCH_ERROR = re.compile(
+    r'(?i)(?:'
+    r'RPC failed|early EOF|index-pack failed|remote end hung up unexpectedly'
+    r'|connection (?:timed out|reset|refused|closed|aborted)|operation timed out'
+    r'|failed to connect|could not resolve host|temporary failure'
+    r'|recv failure|send failure|http/2 stream'
+    r'|returned error: 5\d\d|ssl_error_|gnutls|openssl ssl_'
+    r'|internal server error|service unavailable|bad gateway|gateway time-?out'
+    r')'
+)
+
+
+def _fetch_comparison_commit(base):
+    """Fetch one exact comparison commit with bounded retries inside the 2-minute step."""
+    deadline = time.monotonic() + FETCH_TOTAL_BUDGET_SECONDS
+    for attempt in range(1, FETCH_ATTEMPTS + 1):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired('git fetch', FETCH_TOTAL_BUDGET_SECONDS)
+        try:
+            git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', 'origin', base,
+                timeout=min(FETCH_ATTEMPT_TIMEOUT_SECONDS, remaining))
+            return
+        except (subprocess.TimeoutExpired, ShallowBoundaryChanged, RuntimeError) as error:
+            retryable = (isinstance(error, (subprocess.TimeoutExpired, ShallowBoundaryChanged))
+                         or bool(TRANSIENT_FETCH_ERROR.search(str(error))))
+            if not retryable or attempt == FETCH_ATTEMPTS:
+                raise
+            sleep_for = min(FETCH_RETRY_DELAY_SECONDS * attempt, deadline - time.monotonic())
+            if sleep_for <= 0:
+                raise
+            time.sleep(sleep_for)
+
+
 def prepare(head, base, event, payload=None, *, atlas_ancestry=False):
     if not SHA.fullmatch(head) or head == '0' * 40:
         raise ValueError('Expected a nonzero full head SHA')
@@ -319,7 +357,7 @@ def prepare(head, base, event, payload=None, *, atlas_ancestry=False):
     if not SHA.fullmatch(base):
         raise ValueError('Expected a full comparison SHA')
     if git('cat-file', '-e', base + '^{commit}', check=False).returncode:
-        git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', 'origin', base)
+        _fetch_comparison_commit(base)
     if git('cat-file', '-e', base + '^{commit}', check=False).returncode:
         raise RuntimeError('Comparison commit unavailable after fetch')
     if git('rev-parse', '--verify', 'HEAD^{commit}').stdout.strip() != head:

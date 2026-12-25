@@ -694,6 +694,80 @@ class CheckoutRefsTests(unittest.TestCase):
             with self.assertRaises(subprocess.TimeoutExpired):
                 refs.prepare('1' * 40, '2' * 40, 'pull_request')
 
+    def test_fetch_retries_transient_errors_then_succeeds(self):
+        head, base = '1' * 40, '2' * 40
+        ok_head = subprocess.CompletedProcess(['git'], 0, stdout=head + '\n', stderr='')
+        ok_missing = subprocess.CompletedProcess(['git'], 1, stdout='', stderr='')
+        ok_present = subprocess.CompletedProcess(['git'], 0, stdout='', stderr='')
+        cases = (
+            ('timeout', [subprocess.TimeoutExpired('git', 30), ok_present]),
+            ('shallow_boundary', [refs.ShallowBoundaryChanged('Git preparation failed: shallow.lock'), ok_present]),
+            ('transport_502', [RuntimeError('Git preparation failed: error: RPC failed; HTTP 502 returned error: 502'),
+                               RuntimeError('Git preparation failed: fatal: early EOF'),
+                               ok_present]),
+        )
+        for name, fetch_outcomes in cases:
+            with self.subTest(case=name):
+                outcomes = iter([ok_head, ok_missing, *fetch_outcomes, ok_present, ok_head])
+                calls = []
+                def fake_git(*args, **kwargs):
+                    calls.append((args, kwargs))
+                    item = next(outcomes)
+                    if isinstance(item, BaseException):
+                        raise item
+                    return item
+                with patch.object(refs, 'git', side_effect=fake_git), \
+                     patch.object(refs.time, 'sleep') as sleep_mock:
+                    refs.prepare(head, base, 'pull_request')
+                fetches = [(args, kwargs) for args, kwargs in calls if args[0] == 'fetch']
+                self.assertEqual(len(fetches), len(fetch_outcomes))
+                for args, kwargs in fetches:
+                    self.assertEqual(args, ('fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', 'origin', base))
+                    self.assertLessEqual(kwargs['timeout'], refs.FETCH_ATTEMPT_TIMEOUT_SECONDS)
+                    self.assertGreater(kwargs['timeout'], 0)
+                self.assertEqual([c.args[0] for c in sleep_mock.call_args_list],
+                                 [refs.FETCH_RETRY_DELAY_SECONDS * i for i in range(1, len(fetch_outcomes))])
+
+    def test_fetch_retries_exhausted_and_non_transient_errors_fail_closed(self):
+        head, base = '1' * 40, '2' * 40
+        ok_head = subprocess.CompletedProcess(['git'], 0, stdout=head + '\n', stderr='')
+        ok_missing = subprocess.CompletedProcess(['git'], 1, stdout='', stderr='')
+        # Exhausted timeouts raise TimeoutExpired after FETCH_ATTEMPTS attempts.
+        timeout_outcomes = iter([ok_head, ok_missing, *(subprocess.TimeoutExpired('git', 30) for _ in range(refs.FETCH_ATTEMPTS))])
+        calls = []
+        def fake_timeout(*args, **kwargs):
+            calls.append((args, kwargs))
+            item = next(timeout_outcomes)
+            if isinstance(item, BaseException):
+                raise item
+            return item
+        with patch.object(refs, 'git', side_effect=fake_timeout), \
+             patch.object(refs.time, 'sleep') as sleep_mock:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                refs.prepare(head, base, 'pull_request')
+        self.assertEqual(sum(args[0] == 'fetch' for args, _ in calls), refs.FETCH_ATTEMPTS)
+        self.assertEqual(sleep_mock.call_count, refs.FETCH_ATTEMPTS - 1)
+        # Non-transient fetch error fails on the first attempt without sleeping or retrying.
+        fatal_outcomes = iter([ok_head, ok_missing, RuntimeError("Git preparation failed: fatal: couldn't find remote ref " + base)])
+        calls = []
+        def fake_fatal(*args, **kwargs):
+            calls.append((args, kwargs))
+            item = next(fatal_outcomes)
+            if isinstance(item, BaseException):
+                raise item
+            return item
+        with patch.object(refs, 'git', side_effect=fake_fatal), \
+             patch.object(refs.time, 'sleep') as sleep_mock:
+            with self.assertRaisesRegex(RuntimeError, "couldn't find remote ref"):
+                refs.prepare(head, base, 'pull_request')
+        self.assertEqual(sum(args[0] == 'fetch' for args, _ in calls), 1)
+        sleep_mock.assert_not_called()
+        # Worst-case retry budget stays safely inside the 2-minute workflow step.
+        worst_case = (refs.FETCH_ATTEMPTS * refs.FETCH_ATTEMPT_TIMEOUT_SECONDS
+                      + sum(refs.FETCH_RETRY_DELAY_SECONDS * i for i in range(1, refs.FETCH_ATTEMPTS)))
+        self.assertLessEqual(worst_case, refs.FETCH_TOTAL_BUDGET_SECONDS)
+        self.assertLess(refs.FETCH_TOTAL_BUDGET_SECONDS, 120)
+
     def test_failed_selection_step_writes_verdict_and_fails(self):
         workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
         block = workflow.split('      - name: Record failed selection verdict\n', 1)[1].split('\n      - ', 1)[0]
