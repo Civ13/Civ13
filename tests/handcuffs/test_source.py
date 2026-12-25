@@ -128,6 +128,22 @@ class HandcuffsSource(unittest.TestCase):
         old = old.replace('if (!isnull(last_chew) && last_chew + 26', 'if (last_chew + 26', 1)
         self.assertEqual(project_chew(old, attempts), ['a'])
 
+    def test_all_strip_waits_revalidate_state_and_items(self):
+        strip = STRIP.read_text(encoding="utf-8").split('// Empty out', 1)[0]
+        actor_guard = 'if (QDELETED(user) || QDELETED(src) || user.incapacitated() || !user.Adjacent(src) || offline_sleep_refuses(user))'
+        for label, call in (('pockets', 'empty_pockets(user)'), ('splints', 'remove_splints(user)')):
+            block = strip.split(f'if ("{label}")', 1)[1].split('\n\t\t\treturn', 1)[0]
+            after_wait = block.split('do_mob(user,src,HUMAN_STRIP_DELAY,progress = FALSE)', 1)[1]
+            self.assertLess(after_wait.index(actor_guard), after_wait.index(call))
+        tie = strip.split('if ("tie")', 1)[1].split('\n\t// Are we placing or stripping?', 1)[0]
+        after_tie = tie.split('do_mob(user,src,HUMAN_STRIP_DELAY,progress=0)', 1)[1]
+        self.assertLess(after_tie.index(actor_guard), after_tie.index('append_attack_log('))
+        self.assertIn('QDELETED(A) || QDELETED(suit) || suit.loc != src || w_uniform != suit || !(A in suit.accessories)', after_tie)
+        main = strip.split('if (!do_mob(user,src,HUMAN_STRIP_DELAY,progress = FALSE))', 1)[1]
+        self.assertLess(main.index(actor_guard), main.index('if (stripping)'))
+        self.assertIn('if (!stripping && (QDELETED(held) || user.get_active_hand() != held))', main)
+        self.assertIn('else if (QDELETED(target_slot) || target_slot.loc != src || get_equipped_item(slot_id) != target_slot || !target_slot.canremove)', main)
+
 
 if __name__ == "__main__":
     unittest.main()

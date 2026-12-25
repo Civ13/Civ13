@@ -59,6 +59,10 @@ class DivineSightSource(unittest.TestCase):
     def test_hidden_mechanic_header(self):
         self.assertIn('Hidden mechanic', TEXT.split('\n', 3)[1] + TEXT.split('\n', 3)[2])
 
+    def test_ghost_topic_requires_owning_usr(self):
+        topic = body(read('code/game/mob/observer/ghost/ghost.dm'), '/mob/observer/ghost/Topic(')
+        self.assertLess(topic.index('if (usr != src)'), topic.index('divine_topic(href_list)'))
+
 
 if __name__ == '__main__':
     unittest.main()

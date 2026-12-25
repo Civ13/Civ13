@@ -77,7 +77,7 @@
 	open_tgui(user, ui_key, "faction_creation.tmpl", name, 620, 900, data, ui, force_open)
 
 /datum/nano_module/faction_creation/Topic(href, href_list)
-	if (!istype(owner) || owner.stat)
+	if (!istype(owner) || usr != owner || owner.stat)
 		return
 	if (!map || !map.allows_custom_factions())
 		return
@@ -136,7 +136,7 @@
 		var/y = text2num(href_list["y"])
 		if (tool == "bucket")
 			faction_symbol_bucket_fill_grid(draft_grid, x, y, paint_color, undo_stack)
-		else if (x >= 1 && x <= FACTION_SYMBOL_SIZE && y >= 1 && y <= FACTION_SYMBOL_SIZE)
+		else if (isnum(x) && isnum(y) && x == round(x) && y == round(y) && x >= 1 && x <= FACTION_SYMBOL_SIZE && y >= 1 && y <= FACTION_SYMBOL_SIZE)
 			faction_symbol_push_undo(undo_stack, draft_grid)
 			draft_grid[faction_symbol_grid_index(x, y)] = paint_color
 	else if (href_list["stroke"])

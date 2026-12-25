@@ -27,11 +27,15 @@
 		if ("pockets")
 			visible_message("<span class='danger'>\The [user] is trying to empty \the [src]'s pockets!</span>")
 			if (do_mob(user,src,HUMAN_STRIP_DELAY,progress = FALSE))
+				if (QDELETED(user) || QDELETED(src) || user.incapacitated() || !user.Adjacent(src) || offline_sleep_refuses(user))
+					return
 				empty_pockets(user)
 			return
 		if ("splints")
 			visible_message("<span class='danger'>\The [user] is trying to remove \the [src]'s splints!</span>")
 			if (do_mob(user,src,HUMAN_STRIP_DELAY,progress = FALSE))
+				if (QDELETED(user) || QDELETED(src) || user.incapacitated() || !user.Adjacent(src) || offline_sleep_refuses(user))
+					return
 				remove_splints(user)
 			return
 		if ("internals")
@@ -49,7 +53,9 @@
 			if (!do_mob(user,src,HUMAN_STRIP_DELAY,progress=0))
 				return
 
-			if (!A || suit.loc != src || !(A in suit.accessories))
+			if (QDELETED(user) || QDELETED(src) || user.incapacitated() || !user.Adjacent(src) || offline_sleep_refuses(user))
+				return
+			if (!A || QDELETED(A) || QDELETED(suit) || suit.loc != src || w_uniform != suit || !(A in suit.accessories))
 				return
 
 			if (istype(A, /obj/item/clothing/accessory/medal))
@@ -80,7 +86,10 @@
 	if (!do_mob(user,src,HUMAN_STRIP_DELAY,progress = FALSE))
 		return
 
-	if (!stripping && user.get_active_hand() != held)
+	if (QDELETED(user) || QDELETED(src) || user.incapacitated() || !user.Adjacent(src) || offline_sleep_refuses(user))
+		return
+
+	if (!stripping && (QDELETED(held) || user.get_active_hand() != held))
 		return
 
 	if (stripping)
@@ -89,6 +98,8 @@
 				return
 			if (QDELETED(target_slot) || target_slot.loc != src || get_equipped_item(slot_id) != target_slot || !target_slot.canremove)
 				return
+		else if (QDELETED(target_slot) || target_slot.loc != src || get_equipped_item(slot_id) != target_slot || !target_slot.canremove)
+			return
 		admin_attack_log(user, src, "Attempted to remove \a [target_slot]", "Target of an attempt to remove \a [target_slot].", "attempted to remove \a [target_slot] from")
 		unEquip(target_slot)
 	else if (user.unEquip(held))
