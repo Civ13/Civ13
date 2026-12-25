@@ -524,7 +524,7 @@
 	if (connected && !train_solo_move)
 		connected.Move(oldloc, fdir)
 
-	for (var/obj/O in transporting)
+	for (var/obj/O in transporting.Copy())
 		if (get_dist(O, src) >= 2)
 			transporting -= O
 	for (var/obj/item/I in transporting)

@@ -162,9 +162,9 @@
 				shell[key] = hull_pressure_shell(T)
 			// Water fills her from the bottom: her deck and what is under it.
 			if (s <= 0 && depth_disabled && hull_depth_underwater(T))
-				var/bay = split ? cell_bay[index[T]] : 1
+				var/bay = split ? cell_bay[index[T]] : (bay_water.len ? 1 : 0)
 				var/cap = bay ? bay_capacity(bay) : 0
-				wet[key] = cap <= 0 || bay_water[bay] >= cap * 0.98
+				wet[key] = cap <= 0 || (split ? (bay_water[bay] >= cap * 0.98) : (water >= cap * 0.98))
 	// Ladders and hatches join the rooms they climb between.
 	var/list/links = list()
 	for (var/turf/T in index)

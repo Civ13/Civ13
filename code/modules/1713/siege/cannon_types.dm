@@ -186,7 +186,7 @@
 			distance = 13+rand(-5,5)
 			get_target_coords()
 			target_x += rand(-5,5)
-			var/turf/TF = locate(src.x + target_x, src.y + target_y)
+			var/turf/TF = locate(src.x + target_x, src.y + target_y, src.z)
 			if (!TF)
 				return FALSE
 

@@ -135,7 +135,7 @@
 	var/far = clamp(round(force * 1.5, 1), 1, 3)
 	// Cargo chained down on a transport wagon breaks loose in a hard crash.
 	if (force >= 1)
-		for (var/obj/O in transporting)
+		for (var/obj/O in transporting.Copy())
 			O.anchored = FALSE
 			transporting -= O
 	for (var/turf/T in crash_tiles())
