@@ -746,14 +746,32 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 			fdel(file_name)
 			return known[1]
 	var/savefile/value_file
+	var/active_copy
 	var/last_open_error
-	for(var/attempt = 1, attempt <= 10, attempt++)
-		try
-			value_file = new(file_name)
-			if(value_file) break
-		catch(var/exception/open_error)
-			last_open_error = open_error
-		if(attempt < 10) sleep(1)
+	for(var/attempt = 1, attempt <= 12, attempt++)
+		if(attempt <= 3)
+			try
+				value_file = new(file_name)
+				if(value_file) break
+			catch(var/exception/open_error)
+				last_open_error = open_error
+			sleep(2)
+		else
+			// Windows Defender/AV can hold a newly written value file with no
+			// write share, blocking new(file_name) while fcopy() still succeeds
+			// with read-only access.
+			var/copy_name = "[persistence_scratch_dir()]savestream_read_[++persistence_scratch_serial]_[attempt].sav"
+			if(fexists(copy_name)) fdel(copy_name)
+			if(fcopy(file_name, copy_name))
+				try
+					value_file = new(copy_name)
+					if(value_file)
+						active_copy = copy_name
+						break
+				catch(var/exception/copy_open_error)
+					last_open_error = copy_open_error
+				fdel(copy_name)
+			if(attempt < 12) sleep(5)
 	if(!value_file)
 		fdel(file_name)
 		if(last_open_error) throw last_open_error
@@ -770,6 +788,7 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 		read_error = err
 	del(value_file)
 	fdel(file_name)
+	if(active_copy) fdel(active_copy)
 	if(read_error) throw read_error
 	if(key && !isnull(value) && !istype(value, /datum))
 		if(!decoded_values) decoded_values = list()

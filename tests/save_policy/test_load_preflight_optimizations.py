@@ -102,14 +102,19 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
 
     def test_decode_value_file_retries_sharing_locks_and_cleans_up(self):
         body = proc_body(SAVE_STREAM, '/datum/save_stream/proc/decode_value_file(file_name)')
-        self.assertEqual(body.count('for(var/attempt = 1, attempt <= 10, attempt++)'), 2)
+        self.assertIn('for(var/attempt = 1, attempt <= 10, attempt++)', body)
+        self.assertIn('for(var/attempt = 1, attempt <= 12, attempt++)', body)
         self.assertEqual(body.count('del(value_file)'), 1)
         self.assertIn('key = md5(file(file_name))', body)
         self.assertIn('value_file = new(file_name)', body)
-        self.assertIn('sleep(1)', body)
+        self.assertIn('fcopy(file_name, copy_name)', body)
+        self.assertIn('active_copy = copy_name', body)
+        self.assertIn('sleep(2)', body)
+        self.assertIn('sleep(5)', body)
         after_catch = body.split('catch(var/exception/err)', 1)[1]
         self.assertLess(after_catch.index('del(value_file)'), after_catch.index('if(read_error) throw read_error'))
         self.assertLess(after_catch.index('fdel(file_name)'), after_catch.index('if(read_error) throw read_error'))
+        self.assertLess(after_catch.index('if(active_copy) fdel(active_copy)'), after_catch.index('if(read_error) throw read_error'))
 
 
 
