@@ -437,7 +437,8 @@ var/global/list/persistence_field_allowlists = list()
 				if (!instance_key)
 					cached = runtime_cache[key]
 				if (isnull(cached))
-					if (persistence_runtime_var(key))
+					var/is_runtime = persistence_runtime_var(key)
+					if (is_runtime)
 						cached = TRUE
 					else
 						cached = FALSE
