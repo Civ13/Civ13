@@ -68,6 +68,8 @@
 	var/list/on_phases = list("Evening", "Night", "Dark Night") // saved
 
 /obj/structure/power_protection/line_switch/time_switch/scheduled_on(phase)
+	if (!length(on_phases))
+		return null
 	return (phase in on_phases) ? TRUE : FALSE
 
 /obj/structure/power_protection/line_switch/time_switch/switch_schedule_examine(mob/user)

@@ -25597,6 +25597,7 @@
 ":sea_crossing_pack_vehicles": ["list/tiles, list/deck, turf/pivot", "Packs the vehicles on the deck tiles into entries. Returns the list of entries."],
 ":sea_crossing_packed_mob": ["atom/movable/M", "Returns TRUE when M is a mob that may cross as cargo: a clientless animal or a dead human."],
 ":sea_crossing_payload_ok": ["list/P", "Returns TRUE when crossing payload P is well formed."],
+":sea_crossing_put_on_storey": ["atom/movable/last_made, storey", "Puts an item, structure or loft piece just built onto storey."],
 ":sea_crossing_rail_ok": ["path", "Returns TRUE when path is a built railing type."],
 ":sea_crossing_record_fault": ["list/R", "Returns which part of ship record R could not be built, in words, or null when all of it could."],
 ":sea_crossing_record_ok": ["list/R", "Returns TRUE when R is a valid saved ship record."],

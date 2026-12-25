@@ -68,10 +68,15 @@ class Tile:
         self.flooding_owner = owner
         self.water_sealed = sealed
         self.transfers = []
+        self.removed = []
 
     def add_water(self, amount):
         self.water_depth += amount
         self.transfers.append(amount)
+
+    def remove_water(self, amount):
+        self.water_depth = max(0, self.water_depth - amount)
+        self.removed.append(amount)
 
 
 def opening(kind, first=100, opposite=9.5, health=25, owner='ours', sealed=False):
@@ -85,20 +90,41 @@ def result(impl, bulkheads, doors):
     bulkheads, doors = deepcopy((bulkheads, doors))
     tiles = [t for obj in bulkheads + doors for t in obj.neighbors.values()]
     impl(Registry(bulkheads), Registry(doors), 'ours')
-    return [(t.water_depth, t.transfers) for t in tiles]
+    return [(t.water_depth, t.transfers, t.removed) for t in tiles]
+
+
+def expected_conserving_block(text):
+    text = text.replace('list(NORTH, SOUTH, EAST, WEST)', 'flood_directions')
+    text = text.replace(
+        'if(other_side && istype(other_side) && !other_side.water_sealed)\n'
+        '\t\t\t\t\t\tvar/flow = min(neighbor.water_depth * leak_fraction, leak_cap)\n'
+        '\t\t\t\t\t\tother_side.add_water(flow)',
+        'if(other_side && istype(other_side) && !other_side.water_sealed && neighbor.water_depth > other_side.water_depth)\n'
+        '\t\t\t\t\t\tvar/flow = min(neighbor.water_depth * leak_fraction, leak_cap, (neighbor.water_depth - other_side.water_depth) * 0.5)\n'
+        '\t\t\t\t\t\tneighbor.remove_water(flow)\n'
+        '\t\t\t\t\t\tother_side.add_water(flow)',
+    )
+    text = text.replace(
+        'if(other_side && istype(other_side) && !other_side.water_sealed)\n'
+        '\t\t\t\t\tvar/flow = min(neighbor.water_depth * 0.1, 3)\n'
+        '\t\t\t\t\tother_side.add_water(flow)',
+        'if(other_side && istype(other_side) && !other_side.water_sealed && neighbor.water_depth > other_side.water_depth)\n'
+        '\t\t\t\t\tvar/flow = min(neighbor.water_depth * 0.1, 3, (neighbor.water_depth - other_side.water_depth) * 0.5)\n'
+        '\t\t\t\t\tneighbor.remove_water(flow)\n'
+        '\t\t\t\t\tother_side.add_water(flow)',
+    )
+    return text
 
 
 class FloodingDirectionsTests(unittest.TestCase):
-    def test_only_direction_storage_changes(self):
+    def test_only_direction_storage_and_conservation_change(self):
         # Freeze only the reviewed loops, not unrelated controller procedures.
         before = (HERE / 'before.dm.txt').read_text()
-        self.assertEqual(block(source()), before.replace(
-            'list(NORTH, SOUTH, EAST, WEST)', 'flood_directions'))
+        self.assertEqual(block(source()), expected_conserving_block(before))
         self.assertEqual(source().count('var/static/list/flood_directions = '), 1)
         self.assertIn('var/static/list/flood_directions = list(NORTH, SOUTH, EAST, WEST)', source())
 
-    def test_bulkhead_and_door_flows_match_in_each_orientation(self):
-        old = project((HERE / 'before.dm.txt').read_text() + '\t// A vessel lists and sinks')
+    def test_bulkhead_and_door_flows_conserve_water_in_each_orientation(self):
         new = project(source())
         for kind in ('bulkhead', 'door'):
             for direction in DIRECTIONS:
@@ -107,8 +133,11 @@ class FloodingDirectionsTests(unittest.TestCase):
                     obj.neighbors = {direction: obj.neighbors['NORTH'],
                                      OPPOSITE[direction]: obj.neighbors['SOUTH']}
                     args = ([obj], []) if kind == 'bulkhead' else ([], [obj])
+                    cap = 3 if (kind == 'door' or health > 0) else 8
                     with self.subTest(kind=kind, direction=direction, health=health):
-                        self.assertEqual(result(old, *args), result(new, *args))
+                        rows = result(new, *args)
+                        self.assertEqual(rows, [(100 - cap, [], [cap]), (9.5 + cap, [cap], [])])
+                        self.assertAlmostEqual(sum(r[0] for r in rows), 109.5)
 
     def test_skipped_openings_and_empty_registries(self):
         impl = project(source())
@@ -116,29 +145,41 @@ class FloodingDirectionsTests(unittest.TestCase):
         for changes in (dict(deleted=True), dict(watertight=True)):
             obj, _ = opening('bulkhead')
             obj.__dict__.update(changes)
-            self.assertEqual(result(impl, [obj], []), [(100, []), (9.5, [])])
+            self.assertEqual(result(impl, [obj], []), [(100, [], []), (9.5, [], [])])
         for changes in (dict(deleted=True), dict(state=False)):
             obj, _ = opening('door')
             obj.__dict__.update(changes)
-            self.assertEqual(result(impl, [], [obj]), [(100, []), (9.5, [])])
+            self.assertEqual(result(impl, [], [obj]), [(100, [], []), (9.5, [], [])])
         for kind in ('bulkhead', 'door'):
-            for options in (dict(owner='another'), dict(sealed=True), dict(first=10, opposite=0)):
+            for options in (dict(owner='another', first=100, opposite=9.5),
+                            dict(sealed=True, first=100, opposite=9.5),
+                            dict(first=10, opposite=0),
+                            dict(first=50, opposite=50)):
                 obj, _ = opening(kind, **options)
                 args = ([obj], []) if kind == 'bulkhead' else ([], [obj])
-                self.assertEqual(result(impl, *args), result(project(
-                    (HERE / 'before.dm.txt').read_text() + '\t// A vessel lists and sinks'), *args))
+                self.assertEqual(result(impl, *args),
+                                 [(options['first'], [], []), (options['opposite'], [], [])])
 
-    def test_direction_order_negative_control_changes_actual_water(self):
+    def test_flow_capped_at_half_difference_and_never_reverses(self):
+        impl = project(source())
+        for kind in ('bulkhead', 'door'):
+            obj, _ = opening(kind, first=12, opposite=10, health=25)
+            args = ([obj], []) if kind == 'bulkhead' else ([], [obj])
+            rows = result(impl, *args)
+            self.assertEqual(rows, [(11.0, [], [1.0]), (11.0, [1.0], [])])
+            self.assertAlmostEqual(sum(r[0] for r in rows), 22.0)
+
+    def test_unconserved_negative_control_creates_water(self):
         good = project(source())
-        bad = project(source().replace('list(NORTH, SOUTH, EAST, WEST)',
-                                       'list(SOUTH, NORTH, EAST, WEST)', 1))
+        bad = project(source().replace('\t\t\t\t\t\tneighbor.remove_water(flow)\n', '', 1)
+                      .replace('\t\t\t\t\tneighbor.remove_water(flow)\n', '', 1))
         for kind in ('bulkhead', 'door'):
             obj, _ = opening(kind)
             args = ([obj], []) if kind == 'bulkhead' else ([], [obj])
             expected = result(good, *args)
-            self.assertNotEqual(expected, result(bad, *args))
-            self.assertEqual(expected, [(101.25, [1.25]), (12.5, [3])])
-            self.assertTrue(all(row[0] >= 0 for row in expected))
+            broken = result(bad, *args)
+            self.assertAlmostEqual(sum(row[0] for row in expected), 109.5)
+            self.assertGreater(sum(row[0] for row in broken), 109.5)
 
 
 if __name__ == '__main__':
