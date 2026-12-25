@@ -320,7 +320,13 @@ class Wiring(unittest.TestCase):
         self.assertIn('I.mouse_opacity = 0', MODULE)
         # Floor icon rebuilds clear overlays; the shading must go back on.
         floor_icon = (ROOT / 'code/game/turfs/floor_icon.dm').read_text(encoding='utf-8')
-        self.assertIn('\tsnowfall_ground_icon()\n\tterrain_shade_icon()\n', floor_icon)
+        self.assertIn(
+            '\tif (weather_snow > 0 || weather_snow_overlay || snowfall_snowy_index)\n'
+            '\t\tsnowfall_ground_icon()\n'
+            '\tif (terrain_shade_overlay || terrain_terrace_overlay)\n'
+            '\t\tterrain_shade_icon()\n',
+            floor_icon,
+        )
 
     def test_shading_is_an_overlay_not_vis_contents(self):
         # Turf vis_contents shading was held by the server but never drawn by

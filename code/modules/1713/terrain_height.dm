@@ -865,6 +865,8 @@ var/global/list/terrain_terrace_images = list()
 // Floor icon rebuilds clear every overlay; this puts the shading back.
 /// Re-adds this turf's terrain shading overlay so it stays on top.
 /turf/proc/terrain_shade_icon()
+	if (!terrain_shade_overlay && !terrain_terrace_overlay)
+		return
 	if (terrain_shade_overlay)
 		overlays -= terrain_shade_overlay
 		overlays += terrain_shade_overlay

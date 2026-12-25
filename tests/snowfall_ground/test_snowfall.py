@@ -69,6 +69,15 @@ def project(signature):
         'if (available_snow <= 0)': 'if self.available_snow <= 0:',
         'available_snow--': 'self.available_snow -= 1',
         '..()': 'pass',
+        'var/eligible = snowfall_ground_eligible()': 'eligible = self.eligible()',
+        'weather_snow = eligible && isnum(weather_snow) ? clamp(round(weather_snow), 0, SNOWFALL_MAX_UNITS) : 0':
+            'self.weather_snow = min(4, max(0, round(self.weather_snow))) if eligible and isinstance(self.weather_snow, (int, float)) else 0',
+        'if (eligible)': 'if eligible:',
+        'if (!snowfall_ground_index)': 'if not self.registered:',
+        'snowfall_ground += src': 'self.registered = True',
+        'snowfall_ground_index = snowfall_ground.len': 'pass',
+        'if (weather_snow > 0 || weather_snow_overlay || snowfall_snowy_index)':
+            'if self.weather_snow > 0 or self.images or getattr(self, "snowy_index", 0):',
         'weather_snow = snowfall_ground_eligible() && isnum(weather_snow) ? clamp(round(weather_snow), 0, SNOWFALL_MAX_UNITS) : 0':
             'self.weather_snow = min(4, max(0, round(self.weather_snow))) if self.eligible() and isinstance(self.weather_snow, (int, float)) else 0',
         'snowfall_ground_register()': 'self.register()',
