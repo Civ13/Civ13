@@ -759,18 +759,18 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 		if(last_open_error) throw last_open_error
 		throw EXCEPTION("Could not open stream value file [file_name]; another process may hold it")
 	var/value
+	var/read_error
 	try
 		var/list/rebuilt = decode_inline_appearance(value_file.ExportText("v"))
 		if(rebuilt)
 			value = rebuilt[1]
 		else
 			value_file["v"] >> value
-	catch(var/exception/read_error)
-		del(value_file)
-		fdel(file_name)
-		throw read_error
+	catch(var/exception/err)
+		read_error = err
 	del(value_file)
 	fdel(file_name)
+	if(read_error) throw read_error
 	if(key && !isnull(value) && !istype(value, /datum))
 		if(!decoded_values) decoded_values = list()
 		decoded_values[key] = list(value)
