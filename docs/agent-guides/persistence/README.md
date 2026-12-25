@@ -1,5 +1,10 @@
 # Persistence: scoped agent notes
 
+For the consolidated architecture map, invariants, Windows/BYOND `516.1694`
+format-5 stream pitfalls, 3-stage rehearsal playbook, and verification
+checklist, start with the
+[`civ13-save-system` skill](../../../.agents/skills/civ13-save-system/SKILL.md).
+
 <!-- 2026-10-29: pointer classification audit -->
 See [the #3407 pointer audit](../../persistence-pointer-audit.md) and
 `tests/persistence_pointers` for the bounded typed inventory, safe runtime

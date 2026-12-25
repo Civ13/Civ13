@@ -107,6 +107,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 | [`civ13-server-ops`](.agents/skills/civ13-server-ops/SKILL.md) | Launcher, server, bot or deployment work |
 | [`civ13-operator-api`](.agents/skills/civ13-operator-api/SKILL.md) | Reading or fixing live in-game objects and variables, live bug reports, running an admin verb on a live world |
 | [`civ13-byond-upgrade`](.agents/skills/civ13-byond-upgrade/SKILL.md) | Moving the BYOND pin to a new build or cutting servers over to one |
+| [`civ13-save-system`](.agents/skills/civ13-save-system/SKILL.md) | World saves, loads, format-5 streams, `code/modules/persistence/`, `tools/savestream/`, or real-save rehearsals |
 | [`github-workflow-troubleshooting`](.agents/skills/github-workflow-troubleshooting/SKILL.md) | Ambiguous PR, branch, permission or Actions state |
 
 ## Scoped reading index
