@@ -10,9 +10,9 @@ namespace Civ13.Launcher.Gui;
 // launcher update check, BYOND setup, public server status and joining, BYOND sign in,
 // community links, optional local hosting and server management (the Host server tab).
 internal sealed partial class LauncherWindow : Form {
-    private static readonly Color HeaderBack = Color.FromArgb(32, 38, 46);
+    private static readonly Color HeaderBack = UiChrome.HeaderLight;
     private static readonly Color HeaderText = Color.FromArgb(236, 239, 243);
-    private static readonly Color HeaderMuted = Color.FromArgb(160, 170, 184);
+    private static readonly Color HeaderMuted = Color.FromArgb(170, 182, 198);
 
     private readonly string root;
     private readonly Version version;
@@ -41,7 +41,12 @@ internal sealed partial class LauncherWindow : Form {
     private readonly Button signInButton = new() { Text = "BYOND sign in", AutoSize = true, Enabled = false, FlatStyle = FlatStyle.System };
     private readonly Button setupButton = new() { Text = "Set up BYOND", AutoSize = true, Visible = false, FlatStyle = FlatStyle.System };
     private readonly CheckBox darkMode = new() { Text = "Dark mode", AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = HeaderText };
-    private readonly TabControl tabs = new() { Dock = DockStyle.Fill };
+    private readonly DeckTabControl tabs = new() { Dock = DockStyle.Fill };
+    private readonly NavRail navRail = new();
+    private readonly Label logPreview = new() { AutoSize = false, AutoEllipsis = true, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false, Text = "Ready", Margin = new Padding(8, 0, 8, 0), ForeColor = StatusPaint.Muted };
+    private readonly Button logToggle = new() { Text = "Expand ▲", AutoSize = true, Margin = new Padding(4, 2, 0, 2) };
+    private Panel? logDrawer;
+    private bool logExpanded;
     private readonly RadioButton officialRadio = new() { Text = "Civ13.com", AutoSize = true, Enabled = false };
     private readonly RadioButton valRadio = new() { Text = "ValZarGaming.com", AutoSize = true, Enabled = false };
     private readonly Button refreshButton = new() { Text = "Refresh", AutoSize = true, Enabled = false };
@@ -185,24 +190,33 @@ internal sealed partial class LauncherWindow : Form {
         this.discovery = discovery ?? new ServerDiscovery();
         this.gatewayClock = gatewayClock ?? (() => Environment.TickCount64);
         transport = new ReleaseTransport(new HttpClientHandler { AllowAutoRedirect = false }, Console.WriteLine);
-        Text = "Civ13 Launcher " + version.ToString(3);
+        Text = "Civ13 Server Manager " + version.ToString(3);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9.75f);
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(760, 560);
-        Size = new Size(1040, 780);
+        MinimumSize = new Size(900, 620);
+        Size = new Size(1240, 860);
         try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? ""); } catch (Exception e) when (e is ArgumentException or IOException) { }
 
-        var body = new SplitContainer {
-            Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel2, Padding = new Padding(10, 8, 10, 0)
-        };
-        body.Panel1.Controls.Add(tabs);
-        var logGroup = new GroupBox { Text = "Launcher log", Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 8) };
-        logGroup.Controls.Add(log);
-        body.Panel2.Controls.Add(logGroup);
-        tabs.TabPages.Add(BuildPlayPage());
+        var workspace = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty, Padding = Padding.Empty };
+        workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, LogicalToDeviceUnits(212)));
+        workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        workspace.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        navRail.Dock = DockStyle.Fill;
+        navRail.Margin = Padding.Empty;
+        tabs.Dock = DockStyle.Fill;
+        tabs.Margin = Padding.Empty;
+        workspace.Controls.Add(navRail, 0, 0);
+        workspace.Controls.Add(tabs, 1, 0);
+        navRail.SelectedChanged += page => { if (tabs.TabPages.Contains(page)) tabs.SelectedTab = page; };
+        tabs.SelectedIndexChanged += (_, _) => navRail.SyncSelection(tabs.SelectedTab);
 
-        Controls.Add(body);
+        var drawer = BuildLogDrawer();
+        tabs.TabPages.Add(BuildPlayPage());
+        RebuildNavRail();
+
+        Controls.Add(workspace);
+        Controls.Add(drawer);
         Controls.Add(BuildFooter());
         Controls.Add(BuildHeader());
         darkMode.Checked = LauncherSkin.Load(root);
@@ -213,6 +227,7 @@ internal sealed partial class LauncherWindow : Form {
             effectiveDark = LauncherSkin.Dark;
             foreach (var form in Application.OpenForms.Cast<Form>().ToArray()) LauncherSkin.Apply(form);
             RefreshPlayStatusColors();
+            navRail.Invalidate();
         }
         // High Contrast changes the system colors at runtime. Reapply all open launcher
         // forms on the UI thread without altering the player's stored preference.
@@ -227,9 +242,6 @@ internal sealed partial class LauncherWindow : Form {
                 ReportError("Could not save launcher appearance", e);
             }
         };
-        Load += (_, _) => {
-            body.SplitterDistance = Math.Max(body.Panel1MinSize, body.Height - LogicalToDeviceUnits(120));
-        };
         if (renderTo == null) Shown += async (_, _) => await Startup();
         else Shown += async (_, _) => await RenderTabsTo(renderTo);
         FormClosing += async (_, e) => await StopBotBeforeClosing(e);
@@ -239,49 +251,109 @@ internal sealed partial class LauncherWindow : Form {
 
     private Control BuildHeader() {
         var header = new TableLayoutPanel {
-            Dock = DockStyle.Top, AutoSize = true, BackColor = HeaderBack, ColumnCount = 2, RowCount = 2, Padding = new Padding(14, 10, 14, 10)
+            Dock = DockStyle.Top, AutoSize = true, BackColor = HeaderBack, ColumnCount = 2, RowCount = 2, Padding = new Padding(16, 10, 16, 10)
         };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var titleRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Color.Transparent };
         var title = new Label {
-            Text = "Civ13", AutoSize = true, ForeColor = HeaderText, Font = new Font("Segoe UI Semibold", 18f), Margin = new Padding(0)
+            Text = "Civ13 Server Manager", AutoSize = true, ForeColor = HeaderText, Font = new Font("Segoe UI Semibold", 15.5f), Margin = new Padding(0, 0, 10, 0)
         };
-        var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0) };
+        var badge = new Label {
+            Text = "v" + version.ToString(3), AutoSize = true, ForeColor = LauncherSkin.Accent,
+            Font = new Font("Segoe UI Semibold", 8.5f), Margin = new Padding(0, 7, 0, 0), BackColor = Color.Transparent
+        };
+        titleRow.Controls.Add(title);
+        titleRow.Controls.Add(badge);
+        var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0, 4, 0, 0) };
         signInButton.Click += (_, _) => { if (byond != null) Program.StartByondPager(byond); };
         setupButton.Click += async (_, _) => await SetUpByond();
         buttons.Controls.Add(darkMode);
         buttons.Controls.Add(setupButton);
         buttons.Controls.Add(signInButton);
-        header.Controls.Add(title, 0, 0);
+        header.Controls.Add(titleRow, 0, 0);
         header.Controls.Add(buttons, 1, 0);
         header.SetRowSpan(buttons, 2);
         header.Controls.Add(statusLabel, 0, 1);
         return header;
     }
 
+    private Control BuildLogDrawer() {
+        var drawer = logDrawer = new Panel { Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(renderMode ? 124 : 34), Margin = Padding.Empty };
+        var bar = new TableLayoutPanel {
+            Dock = DockStyle.Top, Height = LogicalToDeviceUnits(34), ColumnCount = 4, RowCount = 1,
+            Padding = new Padding(12, 3, 12, 3), Margin = Padding.Empty
+        };
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bar.Controls.Add(new Label {
+            Text = "Activity log", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 5, 4, 0)
+        }, 0, 0);
+        bar.Controls.Add(logPreview, 1, 0);
+        var copyBtn = new Button { Text = "Copy", AutoSize = true, Margin = new Padding(4, 2, 4, 2) };
+        copyBtn.Click += (_, _) => {
+            if (log.TextLength > 0) try { Clipboard.SetText(log.Text); } catch (System.Runtime.InteropServices.ExternalException) { }
+        };
+        bar.Controls.Add(copyBtn, 2, 0);
+        logToggle.Click += (_, _) => SetLogExpanded(!logExpanded);
+        bar.Controls.Add(logToggle, 3, 0);
+        bar.Paint += (_, e) => {
+            using var pen = new Pen(StatusPaint.Line);
+            e.Graphics.DrawLine(pen, 0, 0, bar.ClientSize.Width, 0);
+            if (logExpanded) e.Graphics.DrawLine(pen, 0, bar.ClientSize.Height - 1, bar.ClientSize.Width, bar.ClientSize.Height - 1);
+        };
+        var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10, 4, 10, 6) };
+        body.Controls.Add(log);
+        drawer.Controls.Add(body);
+        drawer.Controls.Add(bar);
+        logExpanded = renderMode;
+        logToggle.Text = logExpanded ? "Collapse ▼" : "Expand ▲";
+        log.TextChanged += (_, _) => {
+            var lines = log.Lines;
+            for (var i = lines.Length - 1; i >= 0; i--) {
+                var line = lines[i].Trim();
+                if (line.Length > 0) { logPreview.Text = line.Replace('\r', ' ').Replace('\n', ' '); return; }
+            }
+        };
+        return drawer;
+    }
+
+    private void SetLogExpanded(bool expanded) {
+        logExpanded = expanded;
+        if (logDrawer != null) logDrawer.Height = LogicalToDeviceUnits(expanded ? 156 : 34);
+        logToggle.Text = expanded ? "Collapse ▼" : "Expand ▲";
+    }
+
     private TabPage BuildPlayPage() {
-        var page = new TabPage("Play") { Padding = new Padding(10) };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        var page = new TabPage("Play") { Padding = new Padding(16, 12, 16, 12), BackColor = UiChrome.LightCanvas };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var providers = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 0, 0, 6) };
-        providers.Controls.Add(new Label { Text = "Servers:", AutoSize = true, Margin = new Padding(0, 6, 8, 0) });
+        layout.Controls.Add(UiChrome.PageHeader(this, "Play", "Browse public servers and join with verified game addresses."), 0, 0);
+
+        var toolbarCard = new CardPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(12, 7, 12, 7) };
+        var providers = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty, BackColor = Color.Transparent };
+        providers.Controls.Add(new Label { Text = "Server list:", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 6, 8, 0), BackColor = Color.Transparent });
         providers.Controls.Add(officialRadio);
         providers.Controls.Add(valRadio);
         providers.Controls.Add(refreshButton);
         providers.Controls.Add(gatewayCheckButton);
         providers.Controls.Add(gatewayCheckStatus);
-        officialRadio.Margin = valRadio.Margin = new Padding(0, 4, 12, 0);
+        officialRadio.Margin = valRadio.Margin = new Padding(0, 4, 14, 0);
         officialRadio.CheckedChanged += async (_, _) => { if (officialRadio.Checked) await Fetch(); };
         valRadio.CheckedChanged += async (_, _) => { if (valRadio.Checked) await Fetch(); };
         refreshButton.Click += async (_, _) => await Fetch();
         gatewayCheckButton.Click += async (_, _) => await CheckGateway();
+        toolbarCard.Controls.Add(providers);
 
-        foreach (var (name, width) in new[] { ("Server", 170), ("Players", 64), ("Map", 130), ("Mode", 110), ("Epoch", 90),
-            ("Round", 80), ("Elapsed", 72), ("Status", 160) })
+        foreach (var (name, width) in new[] { ("Server", 180), ("Players", 66), ("Map", 140), ("Mode", 115), ("Epoch", 95),
+            ("Round", 80), ("Elapsed", 74), ("Status", 160) })
             serverList.Columns.Add(name, LogicalToDeviceUnits(width));
         serverList.SelectedIndexChanged += (_, _) => {
             if (pending != null && (Selected()?.Target ?? SelectedDormant()?.Target) is { } target && target != pending.Target)
@@ -292,28 +364,36 @@ internal sealed partial class LauncherWindow : Form {
         // Let the last column take the remaining width so the list never scrolls sideways.
         serverList.ClientSizeChanged += (_, _) => FillLastColumn();
 
+        var listCard = new CardPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 6), Padding = new Padding(1) };
+        listCard.Controls.Add(serverList);
+
         var actions = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, 6, 0, 0) };
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         actions.Controls.Add(joinStatus, 0, 0);
         actions.Controls.Add(cancelButton, 1, 0);
+        UiChrome.MakePrimary(joinButton);
         actions.Controls.Add(joinButton, 2, 0);
         joinButton.Click += async (_, _) => await Join();
         cancelButton.Click += (_, _) => CancelPending();
 
         notesLabel.Text = "Choose a server list. The game address is verified again before joining.";
-        layout.Controls.Add(providers, 0, 0);
-        layout.Controls.Add(serverList, 0, 1);
-        layout.Controls.Add(notesLabel, 0, 2);
-        layout.Controls.Add(actions, 0, 3);
+        layout.Controls.Add(toolbarCard, 0, 1);
+        layout.Controls.Add(listCard, 0, 2);
+        layout.Controls.Add(notesLabel, 0, 3);
+        layout.Controls.Add(actions, 0, 4);
         page.Controls.Add(layout);
         notesLabel.SizeChanged += (_, _) => notesLabel.MaximumSize = new Size(layout.ClientSize.Width, 0);
         return page;
     }
 
     private Control BuildFooter() {
-        var footer = new TableLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, ColumnCount = 2, Padding = new Padding(10, 6, 10, 8) };
+        var footer = new TableLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, ColumnCount = 2, Padding = new Padding(12, 6, 12, 7) };
+        footer.Paint += (_, e) => {
+            using var pen = new Pen(StatusPaint.Line);
+            e.Graphics.DrawLine(pen, 0, 0, footer.ClientSize.Width, 0);
+        };
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var community = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
@@ -357,87 +437,127 @@ internal sealed partial class LauncherWindow : Form {
     }
 
     private TabPage BuildHostPage(HostProfile profile) {
-        var page = new TabPage("Host server") { Padding = new Padding(10) };
+        var page = new TabPage("Host server") { Padding = new Padding(14, 10, 14, 10), BackColor = UiChrome.LightCanvas };
         var group = profile.Control?.Group;
-        // The board answers "what is running, what is out of date, what is broken"; the rows below act on it.
-        // Plain docking: the board fills the tab and each button row sits under it, wrapping at the tab's width.
+        // Plain docked 3-zone layout (add Fill first, then Bottom/Top/spacers) with explicit Height=0
+        // on AutoSize containers so RegionBoardView gets every remaining vertical pixel.
+        var rootPanel = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = Color.Transparent };
+
+        // --- Zone 2: Center Board Card (RegionBoardView keeps Surface/White contract for RenderTabs) ---
         hostBoard = new RegionBoardView { Choosable = group != null, Dismissed = new DismissedProblems(root) };
         hostBoard.FixRequested += RunFix;
-        page.Controls.Add(hostBoard);
-        FlowLayoutPanel Row(string caption) {
-            var flow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Bottom, Margin = new Padding(0), Padding = new Padding(0, 3, 0, 0) };
-            flow.Controls.Add(new Label { Text = caption, AutoSize = false, Width = LogicalToDeviceUnits(112), Height = LogicalToDeviceUnits(26),
-                TextAlign = ContentAlignment.MiddleLeft, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 3, 4, 3) });
-            // Rows added later dock first, so each new row goes under the ones before it.
-            page.Controls.Add(flow);
-            return flow;
+        var boardCard = new CardPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(1) };
+        boardCard.Controls.Add(hostBoard);
+        rootPanel.Controls.Add(boardCard);
+
+        // --- Zone 3: Bottom Selected Region / Server Action Card ---
+        var bottomSpacer = new Panel { Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(8), BackColor = Color.Transparent };
+        var bottomCard = new CardPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Size = Size.Empty, Margin = Padding.Empty, Padding = new Padding(12, 6, 12, 6) };
+        var bottomStack = new FlowLayoutPanel { Dock = DockStyle.Top, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Size = Size.Empty, Margin = Padding.Empty, Padding = Padding.Empty, BackColor = Color.Transparent };
+        if (group != null) {
+            var regionRow = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Size = Size.Empty, WrapContents = true, Margin = Padding.Empty, Padding = Padding.Empty, BackColor = Color.Transparent };
+            regionRow.Controls.Add(new Label {
+                Text = "Region:", AutoSize = false, Width = LogicalToDeviceUnits(54), Height = LogicalToDeviceUnits(26),
+                TextAlign = ContentAlignment.MiddleLeft, Font = new Font(Font, FontStyle.Bold), ForeColor = StatusPaint.Muted,
+                Margin = new Padding(0, 3, 4, 3), BackColor = Color.Transparent
+            });
+            BuildRegionRow(group, regionRow);
+            bottomStack.Controls.Add(regionRow);
+        }
+        // When host.json's server is one of the regions, the region row already acts on it; otherwise show this server's own controls.
+        var ownRow = group == null || !controlInGroup;
+        if (ownRow) {
+            var server = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Size = Size.Empty, WrapContents = true, Margin = new Padding(0, group != null ? 4 : 0, 0, 0), Padding = Padding.Empty, BackColor = Color.Transparent };
+            server.Controls.Add(new Label {
+                Text = group == null ? "Server:" : "This server:", AutoSize = false, Width = LogicalToDeviceUnits(82), Height = LogicalToDeviceUnits(26),
+                TextAlign = ContentAlignment.MiddleLeft, Font = new Font(Font, FontStyle.Bold), ForeColor = StatusPaint.Muted,
+                Margin = new Padding(0, 3, 4, 3), BackColor = Color.Transparent
+            });
+            hostStart = new Button { Text = "Start server", AutoSize = true, Enabled = false, Margin = new Padding(0, 3, 6, 3) };
+            UiChrome.MakePrimary(hostStart);
+            hostStart.Click += async (_, _) => await StartHosting();
+            server.Controls.Add(hostStart);
+            if (profile.Control != null) {
+                var daily = new[] { ("Save and stop", "stop"), ("Restart", "restart"), ("Update", "update") };
+                var forceful = new[] { ("Update and restart without saving…", "update-unsaved"), ("Force stop", "kill"), ("Force restart", "force-restart"),
+                    ("Clear lock files", "unlock"), ("Force clear lock files", "force-unlock") };
+                var menu = new List<(string, Func<Task>?, HostGate?)>();
+                foreach (var (text, action) in daily) {
+                    if (group == null) server.Controls.Add(HostButton(text, () => HostAction(action, text), HostGate.Server));
+                    else menu.Add((text, () => HostAction(action, text), HostGate.Server));
+                }
+                if (menu.Count > 0) menu.Add(("-", null, null));
+                foreach (var (text, action) in forceful) menu.Add((text, () => HostAction(action, text), action == "kill" ? HostGate.ServerRescue : HostGate.Server));
+                var worldLogBtn = new Button { Text = "World log", AutoSize = true, Margin = new Padding(0, 3, 6, 3) };
+                worldLogBtn.Click += (_, _) => Open(new ProcessStartInfo(Path.Combine(profile.GameDirectory, "logs", "world.log")) { UseShellExecute = true }, "the world log");
+                server.Controls.Add(worldLogBtn);
+                server.Controls.Add(MoreButton([.. menu]));
+            }
+            bottomStack.Controls.Add(server);
+        }
+        bottomCard.Controls.Add(bottomStack);
+        bottomCard.SizeChanged += (_, _) => {
+            var innerW = Math.Max(200, bottomCard.ClientSize.Width - bottomCard.Padding.Horizontal);
+            foreach (Control c in bottomStack.Controls) c.MaximumSize = new Size(innerW, 0);
+        };
+        rootPanel.Controls.Add(bottomSpacer);
+        rootPanel.Controls.Add(bottomCard);
+
+        // --- Zone 1: Top Command Card (header + quick controls + fleet lifecycle bar) ---
+        var topSpacer = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(8), BackColor = Color.Transparent };
+        var topCard = new CardPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Size = Size.Empty, Margin = Padding.Empty, Padding = new Padding(12, 8, 12, 8) };
+        var topStack = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Size = Size.Empty, ColumnCount = 1, Margin = Padding.Empty, BackColor = Color.Transparent };
+        topStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        var quickRight = new List<Control>();
+        var refresh = new Button { Text = "Check status", AutoSize = true, Margin = new Padding(0, 2, 6, 2) };
+        refresh.Click += async (_, _) => await RefreshHostState();
+        quickRight.Add(refresh);
+        if (profile.Control != null) {
+            var phone = new Button { Text = "Phone panel…", AutoSize = true, Margin = new Padding(0, 2, 6, 2), AccessibleName = "Phone panel" };
+            phone.Click += (_, _) => ShowPhonePanel(profile);
+            quickRight.Add(phone);
         }
         if (group != null) {
-            groupRow = Row("Server");
-            groupRow.Visible = false;
+            var opsBtn = new Button { Text = "Operations…", AutoSize = true, Margin = new Padding(0, 2, 6, 2), AccessibleName = "Operations" };
+            opsBtn.Click += (_, _) => { if (operationsPage != null) tabs.SelectedTab = operationsPage; };
+            quickRight.Add(opsBtn);
+        }
+        var details = new LinkLabel { Text = "Setup details", AutoSize = true, Margin = new Padding(4, 7, 0, 2) };
+        details.LinkClicked += (_, _) => MessageBox.Show(this, SetupDetails(profile, servedGroups), "Host server setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        quickRight.Add(details);
+        topStack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        topStack.Controls.Add(UiChrome.PageHeader(this, "Host server", "Manage regions, fleet lifecycle, and live host health.", [.. quickRight]));
+
+        if (group != null) {
+            groupRow = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Size = Size.Empty, Dock = DockStyle.Top, Margin = new Padding(0, 0, 0, 4), Padding = Padding.Empty, BackColor = Color.Transparent, Visible = false };
+            groupRow.Controls.Add(new Label { Text = "Server:", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 7, 6, 2), BackColor = Color.Transparent });
             groupRow.Controls.Add(groupPicker);
             otherGroups.MaximumSize = new Size(LogicalToDeviceUnits(720), 0);
             groupRow.Controls.Add(otherGroups);
             groupPicker.SelectedIndexChanged += (_, _) => { if (!fillingGroups && groupPicker.SelectedIndex >= 0) ShowGroup(servedGroups[groupPicker.SelectedIndex]); };
-            BuildRegionRow(group, Row("Selected region"));
-            var all = Row("All regions");
+            topStack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            topStack.Controls.Add(groupRow);
+
+            var all = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Size = Size.Empty, Dock = DockStyle.Top, Margin = Padding.Empty, Padding = new Padding(0, 2, 0, 0), BackColor = Color.Transparent };
+            all.Controls.Add(new Label {
+                Text = "All regions:", AutoSize = false, Width = LogicalToDeviceUnits(82), Height = LogicalToDeviceUnits(26),
+                TextAlign = ContentAlignment.MiddleLeft, Font = new Font(Font, FontStyle.Bold), ForeColor = StatusPaint.Muted,
+                Margin = new Padding(0, 3, 4, 3), BackColor = Color.Transparent
+            });
             foreach (var (text, action) in new[] { ("Start", "start"), ("Save and stop", "stop"), ("Restart", "restart"),
-                    ("Update offline regions", "update-offline"), ("Save, update and restart", "deploy") })
-                all.Controls.Add(HostButton(text, () => GroupAction(action, text), HostGate.All));
+                    ("Update offline", "update-offline"), ("Save, update and restart", "deploy") }) {
+                var btn = HostButton(text, () => GroupAction(action, text), HostGate.All);
+                if (action == "deploy") UiChrome.MakePrimary(btn);
+                all.Controls.Add(btn);
+            }
             all.Controls.Add(MoreButton(
-                ("Update (stopped and asleep regions)", () => GroupAction("update", "Update"), HostGate.All),
                 ("Build update", () => GroupAction("stage", "Build update"), HostGate.All),
+                ("Update (stopped and asleep)", () => GroupAction("update", "Update"), HostGate.All),
                 ("Run daily maintenance now", () => GroupAction("maintenance", "Run daily maintenance now"), HostGate.All),
                 ("Match gateway build…", () => GroupAction("match-mainland", "Match gateway build"), HostGate.All),
                 ("Restart host service", () => GroupAction("restart-host", "Restart host service"), HostGate.AllIdle),
-                ("Pause automatic fixes", () => { ManagerCommand("pause"); return Task.CompletedTask; }, null),
-                ("Resume automatic fixes", () => { ManagerCommand("resume"); return Task.CompletedTask; }, null),
-                ("Advance epoch…", AdvanceEpoch, HostGate.AllIdle),
-                ("-", null, null),
-                ("Host settings…", () => { ShowHostSettings(); return Task.CompletedTask; }, null),
-                ("Players' warning…", () => { ShowShutdownWarning(); return Task.CompletedTask; }, null),
-                ("Update when empty…", () => { ShowUpdateWhenEmpty(); return Task.CompletedTask; }, null),
-                ("Daily maintenance…", () => { ShowDailyMaintenance(); return Task.CompletedTask; }, null),
-                ("Start region…", () => { ShowStartRegion(); return Task.CompletedTask; }, null),
-                ("Travel and ready lands…", () => { ShowTravelStarts(); return Task.CompletedTask; }, null),
-                ("Front door and ports…", () => {
-                    // Which region players join first, and every port of the group (GroupPorts, shard_group.py set-gate / ports).
-                    if (host?.Control is not { Group: not null } control) return Task.CompletedTask;
-                    // The bot watches the main world only.
-                    var bot = control.Group.Beside ? null : host?.Bot;
-                    using var dialog = new FrontDoorDialog(control, bot?.Profile, HostLine, bot != null ? RestartBotForFrontDoor : null);
-                    LauncherSkin.Show(dialog, this);
-                    return Task.CompletedTask;
-                }, null),
                 ("Station server…", SetUpStation, HostGate.AllIdle),
-                ("Hub names…", () => { ShowHubNames(); return Task.CompletedTask; }, null),
-                ("AI characters…", () => {
-                    // Ada and other autopilot runs on this host (AgentRuns, shard_group.py agents): status, logs, stop and restart.
-                    if (host?.Control is not { Group: not null } control) return Task.CompletedTask;
-                    using var dialog = new AgentRunsDialog(control);
-                    LauncherSkin.Show(dialog, this);
-                    return Task.CompletedTask;
-                }, null),
-                ("Player activity…", () => {
-                    // Read-only host report for the whole group (PlayerActivity, shard_group.py activity): no host gate.
-                    if (host?.Control is not { Group: not null } control) return Task.CompletedTask;
-                    using var dialog = new PlayerActivityDialog(control);
-                    LauncherSkin.Show(dialog, this);
-                    return Task.CompletedTask;
-                }, null),
-                ("Windows process check (experimental)…", () => {
-                    // Is Windows' WMI service answering? Read-only check plus one-click repairs, each elevated only on a click (WmiHealth).
-                    using var dialog = new WmiHealthDialog(root);
-                    LauncherSkin.Show(dialog, this);
-                    return Task.CompletedTask;
-                }, null),
-                ("Player records…", () => {
-                    // Read-only shared notes, warnings, bans, watchlist and memos (PlayerRecords, shard_group.py records): no host gate.
-                    if (host?.Control is not { Group: not null } control) return Task.CompletedTask;
-                    using var dialog = new PlayerRecordsDialog(control);
-                    LauncherSkin.Show(dialog, this);
-                    return Task.CompletedTask;
-                }, null),
                 ("-", null, null),
                 ("Update and restart without saving…", () => GroupAction("update-unsaved", "Update and restart without saving"), HostGate.All),
                 ("Force stop", () => GroupAction("kill", "Force stop"), HostGate.All),
@@ -447,55 +567,23 @@ internal sealed partial class LauncherWindow : Form {
                 ("Fresh world (all regions)…", GroupFreshWorld, HostGate.AllIdle)));
             // Shown only while deploy.bat or restart-host.bat runs; never gated, so a hung script can always be ended.
             hostScriptCancel = new Button { Text = "Cancel running script", AutoSize = true, Margin = new Padding(0, 3, 6, 3), Visible = false };
+            UiChrome.MakeDanger(hostScriptCancel);
             hostScriptCancel.Click += (_, _) => CancelGroupScript();
             all.Controls.Add(hostScriptCancel);
+            topStack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            topStack.Controls.Add(all);
         }
-        // When host.json's server is one of the regions, the region rows already act on it: offering it again here
-        // (start, stop, update on its old single-server config) would only take that region down, so the row keeps the checks.
-        var ownRow = group == null || !controlInGroup;
-        var server = Row(group == null ? "Server" : ownRow ? "This server" : "This host");
-        if (ownRow) {
-            hostStart = new Button { Text = "Start server", AutoSize = true, Enabled = false, Margin = new Padding(0, 3, 6, 3) };
-            hostStart.Click += async (_, _) => await StartHosting();
-            server.Controls.Add(hostStart);
-        }
-        if (profile.Control != null && ownRow) {
-            var daily = new[] { ("Save and stop", "stop"), ("Restart", "restart"), ("Update", "update") };
-            var forceful = new[] { ("Update and restart without saving…", "update-unsaved"), ("Force stop", "kill"), ("Force restart", "force-restart"),
-                ("Clear lock files", "unlock"), ("Force clear lock files", "force-unlock") };
-            var menu = new List<(string, Func<Task>?, HostGate?)>();
-            foreach (var (text, action) in daily) {
-                // With a region group these repeat the region rows for the one server host.json names, so they wait in the menu.
-                if (group == null) server.Controls.Add(HostButton(text, () => HostAction(action, text), HostGate.Server));
-                else menu.Add((text, () => HostAction(action, text), HostGate.Server));
-            }
-            if (menu.Count > 0) menu.Add(("-", null, null));
-            foreach (var (text, action) in forceful) menu.Add((text, () => HostAction(action, text), action == "kill" ? HostGate.ServerRescue : HostGate.Server));
-            menu.Add(("-", null, null));
-            menu.Add(("Open world log", () => {
-                Open(new ProcessStartInfo(Path.Combine(profile.GameDirectory, "logs", "world.log")) { UseShellExecute = true }, "the world log");
-                return Task.CompletedTask;
-            }, null));
-            server.Controls.Add(MoreButton([.. menu]));
-        }
+        topCard.Controls.Add(topStack);
+        rootPanel.Controls.Add(topSpacer);
+        rootPanel.Controls.Add(topCard);
+
+        page.Controls.Add(rootPanel);
         if (group != null) ReadGroups(true);
         if (profile.Control != null) {
             // Group actions poll faster too (ApplyHostGates), so the timer does not depend on the server's own buttons.
             hostPoll = new System.Windows.Forms.Timer { Interval = 5000 };
             hostPoll.Tick += async (_, _) => await RefreshHostState(live: false);
         }
-        var refresh = new Button { Text = "Check status", AutoSize = true, Margin = new Padding(0, 3, 6, 3) };
-        refresh.Click += async (_, _) => await RefreshHostState();
-        server.Controls.Add(refresh);
-        if (profile.Control != null) {
-            // The phone panel only reads the board, so its window is never held back by a running action.
-            var phone = new Button { Text = "Phone panel…", AutoSize = true, Margin = new Padding(0, 3, 6, 3), AccessibleName = "Phone panel" };
-            phone.Click += (_, _) => ShowPhonePanel(profile);
-            server.Controls.Add(phone);
-        }
-        var details = new LinkLabel { Text = "Setup details", AutoSize = true, Margin = new Padding(8, 8, 0, 3) };
-        details.LinkClicked += (_, _) => MessageBox.Show(this, SetupDetails(profile, servedGroups), "Host server setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        server.Controls.Add(details);
         page.Enter += async (_, _) => await RefreshHostState(live: false);
         // While the tab is open the board follows the servers by itself; a running action polls faster (hostPoll).
         hostIdlePoll = new System.Windows.Forms.Timer { Interval = 30000, Enabled = true };
@@ -580,7 +668,7 @@ internal sealed partial class LauncherWindow : Form {
                 AutoSize = true, MaximumSize = new Size(LogicalToDeviceUnits(720), 0), Margin = new Padding(0, 9, 0, 3) });
             return;
         }
-        var picker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190, Margin = new Padding(0, 4, 8, 3) };
+        var picker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Margin = new Padding(0, 4, 6, 3) };
         void Fill(string? keep) {
             picker.Items.Clear();
             foreach (var region in regions) {
@@ -612,22 +700,23 @@ internal sealed partial class LauncherWindow : Form {
             };
         }
         row.Controls.Add(picker);
-        foreach (var (text, action) in new[] { ("Start", "start"), ("Save and stop", "stop"), ("Restart", "restart"), ("Sleep now", "freeze"), ("Wake", "thaw"),
-                ("Save, update and restart", "deploy") })
+        foreach (var (text, action) in new[] { ("Start", "start"), ("Stop", "stop"), ("Restart", "restart"), ("Update", "update"), ("Sleep", "freeze"), ("Wake", "thaw") })
             row.Controls.Add(HostButton(text, () => GroupAction(action, text, Chosen()),
                 action is "start" or "stop" ? HostGate.RegionStartStop : HostGate.Region));
-        var menu = new List<(string, Func<Task>?, HostGate?)>();
-        foreach (var (text, action) in new[] { ("Update", "update"), ("Build update", "stage"), ("Apply host settings", "config-apply"), ("Set up", "setup") })
-            menu.Add((text, () => GroupAction(action, text, Chosen()), HostGate.Region));
-        // Send Player to Region from the launcher (RegionPlayers, PlayersDialog): the world answers, so no host gate.
-        menu.Add(("Players…", () => {
-            if (host?.Control is not { Group: not null } control) return Task.CompletedTask;
+        var playersBtn = new Button { Text = "Players…", AutoSize = true, Margin = new Padding(0, 3, 6, 3) };
+        playersBtn.Click += (_, _) => {
+            if (host?.Control is not { Group: not null } control) return;
             var chosen = regions[Math.Max(0, picker.SelectedIndex)];
             using var dialog = new PlayersDialog(control, chosen.Id, chosen.Name, HostLine);
             LauncherSkin.Show(dialog, this);
-            return Task.CompletedTask;
-        }, null));
-        menu.Add(("Open its world log", () => { OpenWorldLog(Chosen()); return Task.CompletedTask; }, null));
+        };
+        row.Controls.Add(playersBtn);
+        var worldLogBtn = new Button { Text = "World log", AutoSize = true, Margin = new Padding(0, 3, 6, 3) };
+        worldLogBtn.Click += (_, _) => OpenWorldLog(Chosen());
+        row.Controls.Add(worldLogBtn);
+        var menu = new List<(string, Func<Task>?, HostGate?)>();
+        foreach (var (text, action) in new[] { ("Save, update and restart", "deploy"), ("Build update", "stage"), ("Apply host settings", "config-apply"), ("Set up", "setup") })
+            menu.Add((text, () => GroupAction(action, text, Chosen()), HostGate.Region));
         menu.Add(("-", null, null));
         foreach (var (text, action) in new[] { ("Update and restart without saving…", "update-unsaved"), ("Force stop", "kill"), ("Force restart", "force-restart"), ("Clear lock files", "unlock"),
                 ("Force clear lock files", "force-unlock"), ("Fresh world…", "fresh-world") })
@@ -713,15 +802,35 @@ internal sealed partial class LauncherWindow : Form {
         UpdateReadiness();
     }
 
+    private void RebuildNavRail() {
+        var items = new List<(string Section, TabPage Page)>();
+        foreach (TabPage page in tabs.TabPages) {
+            var section = page.Text switch {
+                "Host server" or "Operations" => "Server Management",
+                var t when t.StartsWith("Updates", StringComparison.Ordinal) => "Server Management",
+                "Civilizationbot" or "Player help" or "Translator" or "Transfer agents" or "Mesh" => "Services",
+                _ => "Player",
+            };
+            items.Add((section, page));
+        }
+        var order = new Dictionary<string, int> { ["Server Management"] = 0, ["Services"] = 1, ["Player"] = 2 };
+        items.Sort((a, b) => order[a.Section].CompareTo(order[b.Section]));
+        navRail.SetPages(items);
+        navRail.SyncSelection(tabs.SelectedTab);
+    }
+
     private void AddHostTabs(HostProfile profile) {
         hostMain = profile;
         tabs.TabPages.Add(hostPage = BuildHostPage(profile));
+        if (profile.Control is { Group: not null }) tabs.TabPages.Add(BuildOperationsPage(profile));
         if (profile.Bot is { } bot) tabs.TabPages.Add(BuildBotPage(bot));
         if (profile.Control is { Group: not null } helpControl) tabs.TabPages.Add(BuildHelpPage(helpControl));
         if (profile.Control is { Group: not null } translatorControl) tabs.TabPages.Add(BuildTranslatorPage(translatorControl));
         if (profile.Control is { Group: not null } transferAgentsControl) tabs.TabPages.Add(BuildTransferAgentsPage(transferAgentsControl));
         if (profile.Mesh != null || profile.MeshProblem != null) tabs.TabPages.Add(BuildMeshPage(profile));
         if (profile.Control != null || profile.Bot != null) tabs.TabPages.Add(BuildUpdatesPage(profile));
+        RebuildNavRail();
+        if (!renderMode && hostPage != null) tabs.SelectedTab = hostPage;
     }
 
     private async Task EnsureByond() {
@@ -1250,6 +1359,12 @@ internal sealed partial class LauncherWindow : Form {
         if (hostStatusProblem == null) hostBoard.Dismissed?.Prune(cards);
         if (cards.Count > 0 || hostStatusProblem == null) hostBoard.ShowCards(cards, coordinator, "Checked " + hostCheckedAt.ToString("T"));
         if (hostStatusProblem != null) hostBoard.ShowMessage(hostStatusProblem, true);
+        if (hostPage != null) {
+            var tone = hostStatusProblem != null || cards.Any(c => c.Problems.Count > 0) ? Tone.Bad
+                : cards.Any(c => c.Run == RegionRun.Working) ? Tone.Busy
+                : cards.Any(c => c.Run == RegionRun.Running) ? Tone.Good : Tone.Idle;
+            navRail.SetStatus(hostPage, tone);
+        }
     }
 
     private async Task StartHosting() {
