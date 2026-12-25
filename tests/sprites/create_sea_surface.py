@@ -22,7 +22,7 @@ Run with Pillow to reproduce icons/mob/sea_surface.dmi
 
     python3 tests/sprites/create_sea_surface.py [--preview sheet.png] [--check]
 
-`--check` verifies the committed sheet byte for byte, `--preview <png>` writes
+`--check` verifies the committed sheet, `--preview <png>` writes
 a 4x review sheet of every state over the deep salt water tile. Released under
 Civ13 AGPL-3.0.
 """
@@ -32,6 +32,9 @@ import re
 import sys
 from pathlib import Path
 from PIL import Image, PngImagePlugin
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dmi_compare import same_dmi  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DMI = ROOT / 'icons/mob/sea_surface.dmi'
@@ -594,7 +597,7 @@ def main():
     if '--check' in args:
         if not DMI.exists():
             problems.append('missing sheet: %s' % DMI)
-        elif DMI.read_bytes() != dmi_bytes(table):
+        elif not same_dmi(DMI, dmi_bytes(table)):
             problems.append('stale sheet: %s' % DMI)
         for line in problems:
             print(line)

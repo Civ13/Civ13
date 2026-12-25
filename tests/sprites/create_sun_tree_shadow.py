@@ -33,6 +33,9 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, PngImagePlugin
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dmi_compare import same_dmi  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 SHEET = ROOT / 'icons/effects/sun_shadow.dmi'
 SIZE = 64
@@ -152,7 +155,7 @@ def sheet_bytes():
 def main(argv):
     data, sheet = sheet_bytes()
     if '--check' in argv:
-        if not SHEET.exists() or SHEET.read_bytes() != data:
+        if not same_dmi(SHEET, data):
             print('%s is out of date: rerun %s' % (SHEET.relative_to(ROOT), Path(__file__).name))
             return 1
         print('ok: %s matches' % SHEET.relative_to(ROOT))

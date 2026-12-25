@@ -13,6 +13,7 @@ import sys
 
 from create_concert import CABLES, GELS, MICS
 from create_solid_models import CASE, DARK, INK, ROOT, STEEL, Picture, Solid, dmi_bytes, mix
+from dmi_compare import same_dmi
 
 #: the size of a picture in each sheet, how far up it the middle of the tile's floor is, and what is in it (None: all the rest)
 SHEETS = {
@@ -313,7 +314,7 @@ def main():
         drawn = dmi_bytes(size, {name: left.pop(name)().views(size, foot) for name in names or list(left)})
         if not args.check:
             sheet.write_bytes(drawn)
-        elif not sheet.is_file() or sheet.read_bytes() != drawn:
+        elif not same_dmi(sheet, drawn):
             sys.exit(f"{sheet.name} is out of date: run tests/sprites/create_concert_solids.py")
 
 

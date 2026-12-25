@@ -13,7 +13,7 @@ Run with Pillow to reproduce
 
     python3 tests/sprites/create_life_ring.py [--preview sheet.png] [--check]
 
-`--check` verifies the three committed sheets byte for byte, `--preview <png>`
+`--check` verifies the three committed sheets, `--preview <png>`
 writes a 4x review sheet of every state. Released under Civ13 AGPL-3.0.
 """
 import io
@@ -25,6 +25,7 @@ from PIL import Image, PngImagePlugin
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import create_machine_parts as parts  # noqa: E402
 from create_diving_gear import base_body  # noqa: E402
+from dmi_compare import same_dmi  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEETS = {
@@ -250,7 +251,7 @@ def main():
             path = SHEETS[key]
             if not path.exists():
                 problems.append('missing sheet: %s' % path)
-            elif path.read_bytes() != dmi_bytes(states):
+            elif not same_dmi(path, dmi_bytes(states)):
                 problems.append('stale sheet: %s' % path)
         for line in problems:
             print(line)
