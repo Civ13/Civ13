@@ -305,7 +305,10 @@
 					visible_message("<span class = 'notice'>[F] finishes boiling.</span>")
 					if (BOIL_MAP[F.type])
 						var/newtype = BOIL_MAP[F.type]
-						new newtype (src)
+						var/obj/item/weapon/reagent_containers/food/cooked = new newtype (src)
+						if (istype(cooked))
+							cooked.boiled = TRUE
+							cooked.raw = FALSE
 						contents -= F
 						qdel(F)
 

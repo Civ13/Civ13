@@ -291,6 +291,27 @@ class CraftNeeds(unittest.TestCase):
                        "icon_override = 'icons/mob/tool_handle_worn.dmi'", 'item_state_slots = list(slot_shoulder_str = "handle_shoulder")'):
             self.assertIn(needle, handle)
 
+    def test_gold_laurel_crown_requires_leaf_stack_and_gold_hand(self):
+        imperial_header = 'else if (istype(src, /obj/item/stack/material/leaf) && findtext(recipe.title, "imperial gold laurel crown"))'
+        standard_header = 'else if (istype(src, /obj/item/stack/material/leaf) && findtext(recipe.title, "gold laurel crown"))'
+        leaf_header = 'else if (findtext(recipe.title, "leaf crown") || findtext(recipe.title, "ceremonial leaf crown"))'
+        imp_idx = STACK.index(imperial_header)
+        std_idx = STACK.index(standard_header)
+        leaf_idx = STACK.index(leaf_header)
+        self.assertLess(imp_idx, std_idx)
+        self.assertLess(std_idx, leaf_idx)
+        self.assertNotIn('one your hands', STACK[imp_idx:leaf_idx])
+        for label, block in (('imperial', STACK[imp_idx:std_idx]), ('standard', STACK[std_idx:leaf_idx])):
+            with self.subTest(branch=label):
+                self.assertIn('\t\t\telse\n\t\t\t\tto_chat(user, SPAN_WARNING("Hold at least 1 gold in one hand."))\n\t\t\t\tsecondary_refund(H)\n\t\t\t\treturn', block)
+                self.assertEqual(block.count('secondary_refund(H)'), 4)
+        self.assertIn('Hold at least 3 leaves in one hand.', STACK[imp_idx:std_idx])
+        self.assertIn('Hold at least 6 leaves in one hand.', STACK[std_idx:leaf_idx])
+        # Pure-gold crown recipes in carib/gorilla/pygmy must bypass the leaf branch.
+        for race in ('carib', 'gorilla', 'pygmy'):
+            text = (ROOT / 'config/crafting' / f'material_recipes_{race}.txt').read_text(encoding='utf-8')
+            self.assertRegex(text, r'(?m)^RECIPE: /material/gold/,gold laurel crown,')
+
 
 if __name__ == '__main__':
     unittest.main()

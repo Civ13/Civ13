@@ -144,11 +144,13 @@ var/list/nonbreaking_types = list(
 		initial_health = health
 
 
+	var/mat_door_name = name
 	spawn (2)
-		if (unique_door_name && map_door_name == "door")
-			name = "[unique_door_name] door"
-		else if (map_door_name != "door" && !is_window_door() && !is_trapdoor())
-			name = "[map_door_name] door"
+		if (name == mat_door_name)
+			if (unique_door_name && map_door_name == "door")
+				name = "[unique_door_name] door"
+			else if (map_door_name != "door" && !is_window_door() && !is_trapdoor())
+				name = "[map_door_name] door"
 
 	// should fix doors always being the wrong type
 	spawn (5)
@@ -160,10 +162,15 @@ var/list/nonbreaking_types = list(
 		if (starts_open)
 			Open()
 
-/obj/structure/simple_door/key_door/custom/New(_loc, _material = null)
+/obj/structure/simple_door/key_door/custom
 	health = 600
+	initial_health = 600
+
+/obj/structure/simple_door/key_door/custom/New(_loc, _material = null)
+	var/preset_health = health
+	..(_loc, _material ? _material : (istext(material) ? material : "iron"))
+	health = preset_health
 	initial_health = health
-	material = "iron"
 
 
 /obj/structure/simple_door/key_door/Open()

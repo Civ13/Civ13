@@ -66,7 +66,8 @@
 
 /obj/structure/simple_door/New(var/newloc, var/material_name)
 	..()
-	opacity = TRUE
+	if (!override_opacity)
+		opacity = TRUE
 	update_material(material_name)
 	door_list += src
 	if (mapped_lock)
@@ -75,7 +76,7 @@
 		update_fitting_overlays()
 	escape_dock_register() // station_shift.dm
 	if (material)
-		if (get_material_name() == "wood" || "bamboo")
+		if (get_material_name() in list("wood", "bamboo"))
 			flammable = TRUE
 	for(var/obj/roof/R in range(1,src))
 		R.update_transparency(0)
@@ -105,10 +106,11 @@
 		basic_icon = material.door_icon_base
 		name = "[material.display_name] door"
 		color = material.icon_colour
-	if (material.opacity < 0.5)
-		opacity = FALSE
-	else
-		opacity = TRUE
+	if (!override_opacity)
+		if (material.opacity < 0.5)
+			opacity = FALSE
+		else
+			opacity = TRUE
 	if (istype(src,/obj/structure/simple_door/key_door/anyone/doubledoor/steel/store_door))
 		opacity = FALSE
 	if (isturf(loc))

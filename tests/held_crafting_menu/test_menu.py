@@ -82,7 +82,34 @@ class HeldCraftingMenu(unittest.TestCase):
         topic = SOURCE.split('/obj/item/stack/Topic(href, href_list)', 1)[1].split('// The normal menu', 1)[0]
         # Narrow frozen contract, not a whole-file pin: the UI cannot replace
         # held-stack admission, actor busy flag, or production dispatch.
-        self.assertEqual(hashlib.sha256(topic.encode()).hexdigest(), '2b2160ac2f0e33abe69d384c2e35cd5df48a9da85a00698a08649457c9c047d8')
+        # Updated for Topic hardening: check ..(), validate sublist/make integer
+        # bounds and types, and enforce integer multiplier in [1, max_mult].
+        self.assertEqual(hashlib.sha256(topic.encode()).hexdigest(), '967a837c45270d1d3b998b5dae58689eed1c319ee764082e21aedc435784af82')
+
+    def test_topic_validates_indices_types_and_integer_multiplier(self):
+        topic = SOURCE.split('/obj/item/stack/Topic(href, href_list)', 1)[1].split('// The normal menu', 1)[0]
+        self.assertIn('if (..())\n\t\treturn', topic)
+        self.assertIn('if (islist(recipes) && isnum(sublist_idx) && sublist_idx == round(sublist_idx) && sublist_idx >= 1 && sublist_idx <= recipes.len)', topic)
+        self.assertIn('if (!islist(recipes) || !recipes.len)\n\t\t\treturn', topic)
+        self.assertIn('if (!istype(srl) || !islist(srl.recipes) || !srl.recipes.len)\n\t\t\t\treturn', topic)
+        self.assertIn('if (!istype(R))\n\t\t\treturn', topic)
+        self.assertIn('var/max_mult = R.max_res_amount > 1 ? max(1, round(R.max_res_amount / max(1, R.res_amount))) : 1', topic)
+        self.assertIn('if (!isnum(multiplier) || multiplier != round(multiplier) || !(multiplier >= 1 && multiplier <= max_mult))', topic)
+
+        def accept_mult(raw, max_res, res):
+            max_mult = max(1, int(max_res / max(1, res))) if max_res > 1 else 1
+            if not isinstance(raw, (int, float)) or isinstance(raw, bool):
+                return False
+            if raw != raw or raw in (float('inf'), float('-inf')):
+                return False
+            return raw == int(raw) and 1 <= raw <= max_mult
+
+        for bad in (0, -1, 0.5, 1.25, float('nan'), float('inf'), None, '2', 6):
+            self.assertFalse(accept_mult(bad, 10, 2), bad)
+        for good in (1, 2, 5):
+            self.assertTrue(accept_mult(good, 10, 2), good)
+        self.assertFalse(accept_mult(2, 1, 1))
+        self.assertTrue(accept_mult(1, 0, 1))
 
 
 if __name__ == '__main__':

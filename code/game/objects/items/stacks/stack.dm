@@ -1092,9 +1092,9 @@
 			secondary_refund(H)
 			return
 
-	else if (findtext(recipe.title, "gold laurel crown"))
+	else if (istype(src, /obj/item/stack/material/leaf) && findtext(recipe.title, "imperial gold laurel crown")) // for crabs
 		if (!istype(H.l_hand, /obj/item/stack/material/leaf) && !istype(H.r_hand, /obj/item/stack/material/leaf))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 6 leaves in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 3 leaves in one hand."))
 			secondary_refund(H)
 			return
 		else
@@ -1105,7 +1105,7 @@
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 1 gold in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least 1 gold in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/gold))
@@ -1115,13 +1115,17 @@
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 1 gold in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least 1 gold in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least 1 gold in one hand."))
+				secondary_refund(H)
+				return
 
-	else if (findtext(recipe.title, "imperial gold laurel crown")) // for crabs
+	else if (istype(src, /obj/item/stack/material/leaf) && findtext(recipe.title, "gold laurel crown"))
 		if (!istype(H.l_hand, /obj/item/stack/material/leaf) && !istype(H.r_hand, /obj/item/stack/material/leaf))
-			to_chat(user, "<span class = 'warning'>You need a stack of at least 3 leaves in one of your hands in order to make this.</span>")
+			to_chat(user, SPAN_WARNING("Hold at least 6 leaves in one hand."))
 			secondary_refund(H)
 			return
 		else
@@ -1132,7 +1136,7 @@
 					if (NB.amount <= 0)
 						qdelHandReturn(H.l_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 1 gold in one of your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least 1 gold in one hand."))
 					secondary_refund(H)
 					return
 			else if (istype(H.r_hand, /obj/item/stack/material/gold))
@@ -1142,9 +1146,13 @@
 					if (NB.amount <= 0)
 						qdelHandReturn(H.r_hand, H)
 				else
-					to_chat(user, "<span class = 'warning'>You need a stack of at least 1 gold in one your hands in order to make this.</span>")
+					to_chat(user, SPAN_WARNING("Hold at least 1 gold in one hand."))
 					secondary_refund(H)
 					return
+			else
+				to_chat(user, SPAN_WARNING("Hold at least 1 gold in one hand."))
+				secondary_refund(H)
+				return
 
 	else if (findtext(recipe.title, "leaf crown") || findtext(recipe.title, "ceremonial leaf crown"))
 		if (!istype(H.l_hand, /obj/item/stack/material/leaf) && !istype(H.r_hand, /obj/item/stack/material/leaf))
@@ -2481,12 +2489,15 @@
 		secondary_refund(H)
 
 /obj/item/stack/Topic(href, href_list)
-	..()
+	if (..())
+		return
 	if ((usr.restrained() || usr.stat || usr.get_active_hand() != src))
 		return
 
 	if (href_list["sublist"] && !href_list["make"])
-		list_recipes(usr, text2num(href_list["sublist"]))
+		var/sublist_idx = text2num(href_list["sublist"])
+		if (islist(recipes) && isnum(sublist_idx) && sublist_idx == round(sublist_idx) && sublist_idx >= 1 && sublist_idx <= recipes.len)
+			list_recipes(usr, sublist_idx)
 
 	if (href_list["make"])
 
@@ -2494,14 +2505,28 @@
 			qdel(src)
 			return
 
+		if (!islist(recipes) || !recipes.len)
+			return
+
 		var/list/recipes_list = recipes
 		if (href_list["sublist"])
-			var/datum/stack_recipe_list/srl = recipes_list[text2num(href_list["sublist"])]
+			var/sublist_idx = text2num(href_list["sublist"])
+			if (!isnum(sublist_idx) || sublist_idx != round(sublist_idx) || !(sublist_idx >= 1 && sublist_idx <= recipes_list.len))
+				return
+			var/datum/stack_recipe_list/srl = recipes_list[sublist_idx]
+			if (!istype(srl) || !islist(srl.recipes) || !srl.recipes.len)
+				return
 			recipes_list = srl.recipes
 
-		var/datum/stack_recipe/R = recipes_list[text2num(href_list["make"])]
+		var/make_idx = text2num(href_list["make"])
+		if (!isnum(make_idx) || make_idx != round(make_idx) || !(make_idx >= 1 && make_idx <= recipes_list.len))
+			return
+		var/datum/stack_recipe/R = recipes_list[make_idx]
+		if (!istype(R))
+			return
 		var/multiplier = text2num(href_list["multiplier"])
-		if (!multiplier || (multiplier <= 0)) //href exploit protection
+		var/max_mult = R.max_res_amount > 1 ? max(1, round(R.max_res_amount / max(1, R.res_amount))) : 1
+		if (!isnum(multiplier) || multiplier != round(multiplier) || !(multiplier >= 1 && multiplier <= max_mult)) //href exploit protection
 			return
 
 		if (ishuman(usr))

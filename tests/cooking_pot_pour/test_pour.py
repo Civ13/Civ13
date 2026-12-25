@@ -330,6 +330,25 @@ class PotStewServingHintTest(PotSourceTest):
         self.assertIn('#define STEW_SERVING_HINT "Take a portion with an empty wooden bowl, snack bowl or fired clay bowl."', defines)
 
 
+class BoilMapMarksCookedTest(PotSourceTest):
+    """Mapped boiled foods start boiled and not raw so the pot never re-boils them."""
+
+    def test_boil_map_sets_boiled_and_clears_raw(self):
+        cook = self.body(self.pot, '/obj/structure/pot/process()')
+        branch = cook[cook.index('if (BOIL_MAP[F.type])'):cook.index('\n\t\t\t\t\telse\n', cook.index('if (BOIL_MAP[F.type])'))]
+        self.assertIn('var/obj/item/weapon/reagent_containers/food/cooked = new newtype (src)', branch)
+        self.assertIn('if (istype(cooked))', branch)
+        self.assertIn('cooked.boiled = TRUE', branch)
+        self.assertIn('cooked.raw = FALSE', branch)
+        self.assertLess(branch.index('cooked.boiled = TRUE'), branch.index('contents -= F'))
+        self.assertLess(branch.index('cooked.raw = FALSE'), branch.index('qdel(F)'))
+
+    def test_negative_control_unmarked_boil_map_output_would_reboil(self):
+        old_branch = '\tif (BOIL_MAP[F.type])\n\t\tvar/newtype = BOIL_MAP[F.type]\n\t\tnew newtype (src)\n\t\tcontents -= F\n\t\tqdel(F)\n'
+        self.assertNotIn('cooked.boiled = TRUE', old_branch)
+        self.assertNotIn('cooked.raw = FALSE', old_branch)
+
+
 if __name__ == '__main__':
     unittest.main()
 
