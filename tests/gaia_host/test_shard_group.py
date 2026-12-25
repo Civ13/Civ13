@@ -5342,6 +5342,29 @@ class HandoverTests(unittest.TestCase):
         host.work('handover', host.request('handover')['operation'])
         self.assertIn(('the standby world did not boot', 1800), waits)
 
+    def test_wait_world_fails_fast_when_standby_exits(self):
+        group, host = self.staged()
+        host.platform.alive = lambda pid: False
+        host.platform.listening = lambda port: False
+        with self.assertRaisesRegex(RuntimeError, 'standby world exited before answering'):
+            host.wait_world(1999, 'f' * 32, lambda s: False, 300, 'boot failed', standby=True, standby_pid=99999)
+
+    def test_start_backup_ignores_prune_error_and_zero_keep(self):
+        group, host = self.staged()
+        saves = host.repo / 'map_saves'
+        backups = host.state_dir / 'backups'
+        backups.mkdir(parents=True, exist_ok=True)
+        (backups / 'old1').mkdir()
+        host.config['backups_kept'] = 0
+        with mock.patch.object(shard_group.gaia_host, 'copy_save'):
+            worker = host.start_backup(saves, backups, 'newop')
+            host.finish_backup(worker)
+        self.assertTrue((backups / 'old1').exists(), 'keep=0 never slices all backups via [:-0]')
+        host.config['backups_kept'] = 1
+        with mock.patch.object(shard_group.gaia_host, 'copy_save'),                 mock.patch.object(shard_group.shutil, 'rmtree', side_effect=PermissionError('locked')):
+            worker = host.start_backup(saves, backups, 'newop2')
+            host.finish_backup(worker)
+
     def test_a_failed_save_leaves_the_world_running_and_stops_the_standby(self):
         group, host = self.staged(save_error='World save failed; server remains running')
         host.work('handover', host.request('handover')['operation'])
