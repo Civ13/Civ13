@@ -202,8 +202,9 @@ var/global/list/sub_blast_doors = list()
 				if(neighbor && istype(neighbor) && neighbor.flooding_owner == src && neighbor.water_depth > 10)
 					// Spread water through the now-open bulkhead
 					var/turf/floor/sub_deck/other_side = get_step(B, turn(direction, 180))
-					if(other_side && istype(other_side) && !other_side.water_sealed)
-						var/flow = min(neighbor.water_depth * leak_fraction, leak_cap)
+					if(other_side && istype(other_side) && !other_side.water_sealed && neighbor.water_depth > other_side.water_depth)
+						var/flow = min(neighbor.water_depth * leak_fraction, leak_cap, (neighbor.water_depth - other_side.water_depth) * 0.5)
+						neighbor.remove_water(flow)
 						other_side.add_water(flow)
 
 	// Open blast door check: propagate water through open doors between compartments
@@ -218,8 +219,9 @@ var/global/list/sub_blast_doors = list()
 			if(!neighbor || !istype(neighbor) || neighbor.flooding_owner != src) continue
 			if(neighbor.water_depth > 10)
 				var/turf/floor/sub_deck/other_side = get_step(D, turn(direction, 180))
-				if(other_side && istype(other_side) && !other_side.water_sealed)
-					var/flow = min(neighbor.water_depth * 0.1, 3)
+				if(other_side && istype(other_side) && !other_side.water_sealed && neighbor.water_depth > other_side.water_depth)
+					var/flow = min(neighbor.water_depth * 0.1, 3, (neighbor.water_depth - other_side.water_depth) * 0.5)
+					neighbor.remove_water(flow)
 					other_side.add_water(flow)
 
 	// A vessel lists and sinks on what its compartments hold.

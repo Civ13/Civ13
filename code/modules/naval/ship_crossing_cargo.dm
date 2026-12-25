@@ -329,23 +329,13 @@
 	var/turf/at = get_turf(A)
 	if (!at || A.driver || A.moving || A.currentspeed || (A.engine && A.engine.on))
 		return "stop \the [A.name], switch its engine off and get out of it"
-	var/list/flags = list()
-	for (var/obj/O in vehicle_storage_objects(A.components | list(A)))
-		flags[O] = O.should_save
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
-	var/list/record = codec.encode(A)
+	var/list/record = codec.encode(A, null, FALSE)
 	var/datum/extraction_vehicle_transfer/transfer = new
 	transfer.ignore_ground = TRUE
 	var/held = record && transfer.capture(A, TRUE)
 	var/list/claimed = held ? vehicle_storage_objects(transfer.parts) : list()
-	for (var/obj/O in claimed)
-		if (!(O in flags))
-			flags[O] = O.should_save
-	// Encoding marks the parts unsaved for a garage; she is not gone yet.
-	for (var/obj/O in flags)
-		if (!QDELETED(O))
-			O.should_save = flags[O]
 	if (!held)
 		var/why = codec.last_error || transfer.last_error
 		return "\the [A.name] cannot be carried[why ? " ([why])" : ""]. Only a car or light plane that fits a garage, with nothing loose on it but what is in its boot, can cross"

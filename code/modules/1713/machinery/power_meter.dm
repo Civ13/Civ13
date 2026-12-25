@@ -283,7 +283,7 @@ var/global/list/power_meters = list()
 	powersource.rebuild_supply()
 	var/list/choices = list()
 	for (var/obj/structure/load in range(1, H))
-		if (priority_load_reachable(H, load) && load.powersource.component_id == powersource.component_id)
+		if (priority_load_reachable(H, load) && powersource.component_id && load.powersource.component_id == powersource.component_id)
 			choices += load
 	if (!choices.len)
 		to_chat(H, SPAN_NOTICE("There are no reachable machines on this grid."))
@@ -292,7 +292,7 @@ var/global/list/power_meters = list()
 	if (QDELETED(src) || !priority_load_reachable(H, selected))
 		return
 	powersource.rebuild_supply()
-	if (selected.powersource.component_id != powersource.component_id)
+	if (!powersource.component_id || selected.powersource.component_id != powersource.component_id)
 		return
 	selected.grid_power_priority = !selected.grid_power_priority
 	to_chat(H, SPAN_NOTICE("[selected] now has [selected.grid_power_priority ? "priority" : "normal"] power. This setting lasts until the world restarts."))

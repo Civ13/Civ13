@@ -51,6 +51,8 @@ class PressureSource(unittest.TestCase):
         self.assertIn("!N || isnull(shell[N])", graph)
         self.assertIn("!shell[T] || wet[T]", graph)
         self.assertIn("bay_water[bay] >= cap * 0.98", graph)
+        self.assertIn("water >= cap * 0.98", graph)
+        self.assertIn("bay_water.len ? 1 : 0", graph)
         self.assertIn("if (walls[N])", graph)
         self.assertIn("if (!shell[N])", graph)
         self.assertIn("pressure_rooms[key] = keys", graph)

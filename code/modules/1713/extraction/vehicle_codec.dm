@@ -52,7 +52,13 @@
 	var/list/index
 	// Everything the last decode() built, so a caller can mark it for saving.
 	var/list/built
+	var/list/saved_should_save
 	proc/fail(message)
+		if (saved_should_save)
+			for (var/obj/O in saved_should_save)
+				if (!QDELETED(O))
+					O.should_save = saved_should_save[O]
+			saved_should_save = null
 		last_error = message
 		objects = null
 		index = null
@@ -140,8 +146,9 @@
 			if (!(key in D.vars) || !plain(D.vars[key]) || islist(D.vars[key])) return null
 			result[key] = D.vars[key]
 		return result
-	proc/encode(obj/structure/vehicleparts/axis/A, datum/extraction_vehicle_transfer/T = null)
+	proc/encode(obj/structure/vehicleparts/axis/A, datum/extraction_vehicle_transfer/T = null, mutate_persistence = TRUE)
 		last_error = null
+		saved_should_save = null
 		// A folded wing stands loose over the plane and isn't packed (vehicle_joints.dm).
 		if (istype(A, /obj/structure/vehicleparts/axis/aircraft))
 			var/obj/structure/vehicleparts/axis/aircraft/folded = A
@@ -188,13 +195,15 @@
 		var/list/nodes = list()
 		for (var/obj/O in objects)
 			if (!supported(O.type)) return fail("Unsupported vehicle part [O.type]")
-			if (!crossing && !in_place)
+			if (!crossing && !in_place && mutate_persistence)
+				if (!saved_should_save) saved_should_save = list()
+				saved_should_save[O] = O.should_save
 				O.should_save = FALSE
 			if (istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/engine/external/steam))
 				var/obj/structure/engine/engine = O
 				if (engine.connections.len && (isnull(wiring) || !istype(O, /obj/structure/engine/internal))) return fail("Engine has external power connections")
 			var/id = O.extraction_vehicle_part_id || new_extraction_item_id()
-			if (!crossing)
+			if (!crossing && mutate_persistence)
 				O.extraction_vehicle_part_id = id
 			var/atom/parent = O == held_wheel ? held_wheel.drivingchair : O.loc
 			// The axis of a vehicle put together by hand or from a sheet stands on the
@@ -290,7 +299,10 @@
 				record["sections"] = plane.section_damage.Copy()
 		objects = null
 		index = null
-		return validate(record, !isnull(wiring)) ? record : fail(last_error ? last_error : "Encoded vehicle failed schema validation")
+		if (!validate(record, !isnull(wiring)))
+			return fail(last_error ? last_error : "Encoded vehicle failed schema validation")
+		saved_should_save = null
+		return record
 	proc/config_valid(list/C, kind)
 		if (!islist(C) || C.len != config_fields(kind).len) return FALSE
 		for (var/key in C)

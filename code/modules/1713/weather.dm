@@ -486,7 +486,7 @@
 		var/mob/living/human/cellar_human = A
 		var/cellar_flue = istype(cellar_human) ? cellar_human.life_flue_heat() : nearby_flue_heat(A)
 		var/cellar_heat = max(cellar_room?.heat_on_storey(storey_of(A)) || 0, clamp(cellar_flue / 4, 0, 1))
-		if (cellar_heat > 0)
+		if (cellar_heat > 0 && loc_temp < 22)
 			loc_temp = round(loc_temp + (22 - loc_temp) * cellar_heat)
 		if (istype(cellar_human) ? cellar_human.life_nearby_heat() : nearby_heat_source(A))
 			loc_temp = max(loc_temp, 22)

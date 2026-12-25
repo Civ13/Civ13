@@ -21,6 +21,7 @@ class CoolCellarsSource(unittest.TestCase):
         weather = read('code/modules/1713/weather.dm')
         self.assertIn('if (turf_in_cool_cellar(A))', weather)
         self.assertIn('loc_temp = cool_cellar_temperature(loc_temp, A)', weather)
+        self.assertIn('if (cellar_heat > 0 && loc_temp < 22)', weather)
         # The cellar answer is taken before the weather changes it.
         self.assertLess(weather.index('turf_in_cool_cellar(A)'), weather.index('var/local_weather = weather_at(A)'))
 

@@ -507,7 +507,6 @@ var/global/list/persistence_removed_fields_logged = list()
 		if(istype(object, /datum/wound/lost_limb))
 			var/datum/wound/lost_limb/restored_wound = object
 			restored_wound.validate_restored_state()
-		savefile.cd = ".."
 		if (ishuman(object))
 			var/mob/living/human/H = object
 			// A saved corpse must stay dead; do not replay death hooks on import.
@@ -515,6 +514,7 @@ var/global/list/persistence_removed_fields_logged = list()
 				H.rejuvenate()
 			if (!H.name && savefile["name"])
 				H.name = savefile["name"]
+		savefile.cd = ".."
 		if(isturf(object))
 			var/turf/coverage_turf = object
 			coverage_turf.sync_fullbright_coverage()

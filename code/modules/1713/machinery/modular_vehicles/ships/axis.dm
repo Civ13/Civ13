@@ -152,6 +152,7 @@
 					ship_edge_sail_on(FR, dir)
 				moving = FALSE
 				stopmovementloop()
+				return FALSE
 			for(var/mob/living/L in TT) // any storey: vehicle_ground_leaves() checks the storey
 				if (L.loc == TT && sea_wildlife_in_water(L, TT))
 					continue

@@ -83,6 +83,9 @@ class PowerServiceContracts(unittest.TestCase):
         self.assertLess(supply.index('shed_grid_reservations(cables, demand - capacity, FALSE)'),
                         supply.index('shed_grid_reservations(cables, demand - capacity, TRUE)'))
         self.assertLess(supply.index('record_grid_denial(requester, request)'), supply.index('CB.currentflow = demand'))
+        self.assertIn('if (nonconducting && nonconducting[CB])', supply)
+        self.assertIn('CB.powerflow = 0', supply)
+        self.assertIn('CB.component_id = 0', supply)
         self.assertIn('C.record_grid_denial(load, amount)', cable)
 
 class AccountingFixturePreparation(unittest.TestCase):
