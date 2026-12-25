@@ -270,10 +270,14 @@ def ambiguous_in_matches(text, lines=None):
             if is_ambiguous_in(line)]
 
 
-def raw_input_alert_matches(text, rel_path=None):
+def raw_input_alert_matches(text, rel_path=None, lines=None):
     """Raw DM input()/alert() calls outside prompt wrappers, comments, and string literals."""
     if rel_path in RAW_INPUT_ALERT_EXCLUDED:
         return []
+    if not RAW_INPUT_ALERT.search(text):
+        return []
+    if '{"' not in text:
+        return regex_matches(text, RAW_INPUT_ALERT, 'dm', lines)
     hits = []
     in_block = False
     in_heredoc = False
@@ -291,6 +295,8 @@ def raw_input_alert_matches(text, rel_path=None):
                 continue
             line = line[end + 2:]
             in_heredoc = False
+        if '/*' not in line and '{"' not in line and not RAW_INPUT_ALERT.search(line):
+            continue
         while True:
             clean = strip_comment(line)
             b_start = clean.find('/*')
@@ -359,7 +365,7 @@ def scan(root=ROOT):
             elif name == 'ambiguous_in':
                 found = ambiguous_in_matches(text, dm_lines.get(path))
             elif name == 'raw_input_alert':
-                found = raw_input_alert_matches(text, path.relative_to(root).as_posix())
+                found = raw_input_alert_matches(text, path.relative_to(root).as_posix(), dm_lines.get(path))
             else:
                 found = regex_matches(text, regex, 'dm' if path.suffix in ('.dm', '.dme') else 'any', dm_lines.get(path))
             if found:

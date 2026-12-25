@@ -113,7 +113,7 @@ class RepeatClickPayment(unittest.TestCase):
 
     def test_mould_pour_is_exclusive(self):
         body = proc('code/game/objects/structures/blacksmithing/molds.dm', '/obj/item/weapon/clay/mold/attackby')
-        self.assert_order(body, 'if (ML.pouring || pouring)', ') as num', 'if (!can_receive_pour(ML, user))',
+        self.assert_order(body, 'if (ML.pouring || pouring)', 'player_input(user,', 'if (!can_receive_pour(ML, user))',
                           'amt_to_transfer = min(input,', '\tcapacity += amt_to_transfer')
 
     def test_vehicle_and_ship_walls_pay_after_prompts(self):
