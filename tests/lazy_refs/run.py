@@ -35,7 +35,7 @@ CONTROLS = {
     'no-last-place': (LAZY_REF, 'var/atom/movable/candidate = lazy_ref_last_place_candidate(id)\n',
                       'var/atom/movable/candidate = null\n',
                       'FAIL: a raw field to an object saved before it had an id comes back after load'),
-    'no-adoption': (LOADING, '\t\t\tif(lazy_field_saved_raw(object, v, savefile.dir))\n', '\t\t\tif(FALSE)\n',
+    'no-adoption': (LOADING, '\t\t\tif(lazy_field_saved_raw(object, v, saved_fields))\n', '\t\t\tif(FALSE)\n',
                     'FAIL: a field converted since the save keeps its link'),
 }
 

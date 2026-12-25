@@ -105,7 +105,7 @@ class SourceContracts(unittest.TestCase):
 
     def test_owned_import_precedes_assignments_without_legacy_global_exclusion(self):
         source = read("code/modules/persistence/loading.dm")
-        self.assertLess(source.index("restored_human.human_subtile_prepare_import(savefile)"), source.index("for(var/v in savefile.dir)"))
+        self.assertLess(source.index("restored_human.human_subtile_prepare_import(savefile)"), source.index("for(var/v in saved_fields)"))
         module = read(MODULE)
         self.assertIn('human_subtile_glide_owned || human_subtile_import_owned || human_subtile_position)', module)
         self.assertIn('human_subtile_import_owned = ("human_subtile_position" in F.dir)', module)
