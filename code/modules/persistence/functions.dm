@@ -227,10 +227,10 @@ var/global/list/persistence_last_save = null
 var/global/list/persistence_builtin_tmp_vars = persistence_builtin_tmp_vars_table()
 /proc/persistence_builtin_tmp_vars_table()
 	return list(
-	"animate_movement" = TRUE, "loc" = TRUE, "x" = TRUE, "y" = TRUE, "z" = TRUE,
+	"loc" = TRUE, "x" = TRUE, "y" = TRUE, "z" = TRUE,
 	"locs" = TRUE, "bound_x" = TRUE, "bound_y" = TRUE, "bound_width" = TRUE,
 	"bound_height" = TRUE, "vis_locs" = TRUE, "pixloc" = TRUE, "visibility" = TRUE,
-	"verbs" = TRUE, "override" = TRUE, "group" = TRUE, "type" = TRUE,
+	"verbs" = TRUE, "group" = TRUE, "type" = TRUE,
 	"parent_type" = TRUE, "vars" = TRUE, "key" = TRUE, "ckey" = TRUE, "client" = TRUE,
 	"mouse_drag_pointer" = TRUE, "mouse_drop_pointer" = TRUE, "mouse_opacity" = TRUE,
 	"mouse_over_pointer" = TRUE, "particles" = TRUE, "pixel_step_size" = TRUE)
@@ -240,9 +240,112 @@ var/global/list/persistence_builtin_tmp_vars = persistence_builtin_tmp_vars_tabl
 // with the rest of persistence_runtime_var. A field the type no longer has
 // (an old save's removed var) is not tmp.
 /proc/persistence_declared_tmp(datum/D, key)
-	if (persistence_builtin_tmp_vars[key] || !(key in D.vars))
+	if (persistence_builtin_tmp_vars[key] || !persistence_type_vars(D)[key])
 		return FALSE
 	return !issaved(D.vars[key])
+
+// TRUE when value is an identity /matrix (no scale, shear, rotation or offset).
+/proc/persistence_identity_matrix(value)
+	if (!istype(value, /matrix))
+		return FALSE
+	var/matrix/M = value
+	return M.a == 1 && M.b == 0 && M.c == 0 && M.d == 0 && M.e == 1 && M.f == 0
+
+// Saveable types whose New() assigns a non-identity transform even under
+// restore, so omitting an identity transform would rotate/scale them on load.
+/proc/persistence_default_transform_is_identity(atom/A)
+	var/init_transform = initial(A.vars["transform"])
+	if (!isnull(init_transform) && !persistence_identity_matrix(init_transform))
+		return FALSE
+	var/static/list/non_identity_ctor_types = null
+	if (!non_identity_ctor_types)
+		non_identity_ctor_types = list()
+		for (var/path_text in list(
+			"/obj/structure/poster/religious",
+			"/obj/item/weapon/cigbutt",
+			"/obj/structure/payload",
+			"/obj/structure/raider_engine"
+		))
+			var/resolved = text2path(path_text)
+			if (resolved)
+				non_identity_ctor_types += resolved
+	for (var/T in non_identity_ctor_types)
+		if (istype(A, T))
+			return FALSE
+	return TRUE
+
+// Engine/forensic list fields whose compiled default is empty (null or len 0).
+/proc/persistence_empty_engine_list_field(key)
+	return key == "filters" || key == "vis_contents" || key == "fingerprintshidden"
+
+// Lazily initialized per-type default snapshots for static /obj/item lists
+// (kept null at boot for civ13-global-init-limit).
+var/global/list/persistence_item_static_list_defaults = null
+
+// TRUE when value matches the restore-constructor default of an /obj/item's
+// static list field (attack_verb, armor, basematerials, item_state_slots).
+// Skips types whose New() has unsafe async or noisy side effects when qdel'd.
+/proc/persistence_item_static_list_matches_default(datum/A, key, value)
+	if (key != "attack_verb" && key != "armor" && key != "basematerials" && key != "item_state_slots")
+		return FALSE
+	if (!istype(A, /obj/item) || !islist(value) || !persistence_scalar_list(value))
+		return FALSE
+	if (!persistence_item_static_list_defaults)
+		persistence_item_static_list_defaults = list()
+	var/T = A.type
+	var/defaults = persistence_item_static_list_defaults[T]
+	if (isnull(defaults))
+		defaults = persistence_build_item_static_list_defaults(T)
+		persistence_item_static_list_defaults[T] = defaults
+	if (!islist(defaults))
+		return FALSE
+	var/list/expected = defaults[key]
+	if (!islist(expected))
+		return FALSE
+	var/list/actual = value
+	return actual ~= expected
+
+/proc/persistence_build_item_static_list_defaults(T)
+	var/static/list/unsafe_roots = null
+	if (!unsafe_roots)
+		unsafe_roots = list()
+		for (var/path_text in list(
+			"/obj/item/weapon/reagent_containers/food/snacks",
+			"/obj/item/organ",
+			"/obj/item/weapon/paper/official",
+			"/obj/item/weapon/book/holybook",
+			"/obj/item/weapon/poster",
+			"/obj/item/weapon/can/filled",
+			"/obj/item/weapon/can/JPNMRE",
+			"/obj/item/weapon/telephone/mobile/mobilefaction",
+			"/obj/item/stack/material/bone"
+		))
+			var/resolved = text2path(path_text)
+			if (resolved)
+				unsafe_roots += resolved
+	for (var/root in unsafe_roots)
+		if (ispath(T, root))
+			return FALSE
+	var/obj/item/proto = null
+	persistence_saved_atom_construction++
+	try
+		proto = new T(null)
+	catch
+		persistence_saved_atom_construction--
+		return FALSE
+	persistence_saved_atom_construction--
+	if (!istype(proto) || proto.gc_destroyed)
+		return FALSE
+	var/list/snap = list()
+	for (var/field in list("attack_verb", "armor", "basematerials", "item_state_slots"))
+		if (!persistence_type_vars(proto)[field])
+			continue
+		var/val = proto.vars[field]
+		if (islist(val) && persistence_scalar_list(val))
+			var/list/L = val
+			snap[field] = L.Copy()
+	qdel(proto)
+	return snap
 
 // Durable links which may point at a movable on another level. Only top-level
 // fields named here use the cross-level codec; every other field keeps the
@@ -314,6 +417,44 @@ var/global/list/persistence_field_allowlists = list()
 		if (!runtime_cache)
 			runtime_cache = list()
 			persistence_runtime_var_cache[type] = runtime_cache
+#ifndef CIV13_VARIABLE_OBSERVABILITY
+		var/static/list/field_tables = null
+		if (!field_tables)
+			field_tables = list()
+		var/list/table = field_tables[type]
+		if (!table)
+			table = list()
+			field_tables[type] = table
+			for (var/key in src.vars)
+				if (key == "verbs" || key == "locs" || key == "group")
+					continue
+				var/instance_key = persistence_runtime_var_instance_keys[key]
+				if (instance_key)
+					table |= key
+					table[key] = initial(src.vars[key])
+					continue
+				var/cached = null
+				if (!instance_key)
+					cached = runtime_cache[key]
+				if (isnull(cached))
+					if (persistence_runtime_var(key))
+						cached = TRUE
+					else
+						cached = FALSE
+					if (!instance_key)
+						runtime_cache[key] = cached
+				if (cached)
+					continue
+				table |= key
+				table[key] = initial(src.vars[key])
+		to_save |= "name"
+		for (var/key in table)
+			if (src.vars[key] != table[key])
+				if (persistence_runtime_var_instance_keys[key] && persistence_runtime_var(key))
+					continue
+				to_save |= key
+		return to_save
+#endif
 		for (var/key in src.vars)
 #ifdef CIV13_VARIABLE_OBSERVABILITY
 			// Every field is classified here, so this check uses the cache too.
