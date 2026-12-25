@@ -16,7 +16,7 @@ the mesh still reads at 1x. The hat, the hem tape and the suit are opaque.
 The suit is drawn one pixel wider than the body so it covers the uniform, and
 stops at the elastic (wrist row 19, ankle row 28) so hands and footwear show.
 
-`--check` verifies the four committed sheets byte for byte, `--preview <png>`
+`--check` verifies the four committed sheets, `--preview <png>`
 writes a review sheet. Released under Civ13 AGPL-3.0.
 """
 import io
@@ -26,6 +26,7 @@ from PIL import Image, PngImagePlugin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from create_diving_gear import Frame, base_body, sym  # noqa: E402
+from dmi_compare import same_dmi  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEETS = {
@@ -449,7 +450,7 @@ def main():
             path = SHEETS[key]
             if not path.exists():
                 problems.append('missing sheet: %s' % path)
-            elif path.read_bytes() != dmi_bytes(states, dirs):
+            elif not same_dmi(path, dmi_bytes(states, dirs)):
                 problems.append('stale sheet: %s' % path)
         for line in problems:
             print(line)

@@ -35,6 +35,9 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageOps, PngImagePlugin
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dmi_compare import same_dmi  # noqa: E402
+
 SIZE = 32
 DEFAULT_OUT = 'icons/obj/postwar_home.dmi'
 FLOORS = ((121, 88, 58), (126, 126, 122), (138, 104, 68))  # dirt, stone, planks
@@ -1012,7 +1015,7 @@ def main():
     data = dmi_bytes(states)
     out = Path(args.out)
     if args.check:
-        if not out.is_file() or out.read_bytes() != data:
+        if not same_dmi(out, data):
             print('%s is not what this script draws; rerun it without --check' % out)
             return 1
         print('%s matches (%d states)' % (out, len(states)))

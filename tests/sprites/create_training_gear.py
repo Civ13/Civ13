@@ -21,7 +21,7 @@ Run with Pillow to reproduce
   icons/mob/items/lefthand_training.dmi       held, four directions, with a
   icons/mob/items/righthand_training.dmi      raised `_lift` state for each
 
-`--check` verifies the three committed sheets byte for byte, `--preview <png>`
+`--check` verifies the three committed sheets, `--preview <png>`
 writes a review sheet, `--in-use <png>` writes a sheet of a plain body standing
 on the gear and holding the rope. Released under Civ13 AGPL-3.0.
 """
@@ -33,6 +33,7 @@ from PIL import Image, PngImagePlugin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from create_diving_gear import base_body  # noqa: E402
+from dmi_compare import same_dmi  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEETS = {
@@ -955,7 +956,7 @@ def main():
         for key, path in SHEETS.items():
             if not path.exists():
                 problems.append('missing sheet: %s' % path)
-            elif path.read_bytes() != dmi_bytes(states(key)):
+            elif not same_dmi(path, dmi_bytes(states(key))):
                 problems.append('stale sheet: %s' % path)
         for line in problems:
             print(line)

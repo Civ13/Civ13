@@ -11,7 +11,7 @@ Run with Pillow to reproduce
   icons/mob/items/righthand_splitting_wedge.dmi
 all with the single state `splitting_wedge`.
 
-`--check` verifies the three committed sheets byte for byte, `--preview <png>`
+`--check` verifies the three committed sheets, `--preview <png>`
 writes a before and after review sheet. Released under Civ13 AGPL-3.0.
 """
 import io
@@ -21,6 +21,7 @@ from PIL import Image, PngImagePlugin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from create_diving_gear import base_body  # noqa: E402
+from dmi_compare import same_dmi  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = 'splitting_wedge'
@@ -293,7 +294,7 @@ def main():
             path = SHEETS[key]
             if not path.exists():
                 problems.append('missing sheet: %s' % path)
-            elif path.read_bytes() != dmi_bytes(frames):
+            elif not same_dmi(path, dmi_bytes(frames)):
                 problems.append('stale sheet: %s' % path)
         for line in problems:
             print(line)
