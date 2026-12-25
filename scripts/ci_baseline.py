@@ -4519,6 +4519,10 @@ SUITES = {
         'tests/sprites/create_postwar_home.py', 'tests/sprites/create_sea_surface.py',
         'tests/sprites/create_splitting_wedge.py', 'tests/sprites/create_sun_tree_shadow.py',
         'tests/sprites/create_training_gear.py')},
+    # Hardcoded hidden admin-escalation verbs (#10498, #10499) must not return under code/.
+    'admin_hidden_verbs': {'files': ('tests/admin_hidden_verbs/test_removed_verbs.py',),
+        'paths': ('tests/admin_hidden_verbs/', 'code/modules/admin/verbs/staffsay.dm'),
+        'shared_paths': ('code/modules/client/client_procs.dm',)},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
