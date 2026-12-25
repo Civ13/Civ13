@@ -86,5 +86,52 @@ class AlcoholDistilleryTest(unittest.TestCase):
         self.assertIn('return FALSE', body[add:clear])
 
 
+class ChemMasterTopicGuardsTest(unittest.TestCase):
+    def setUp(self):
+        self.topic = SOURCE.read_text(encoding='utf-8').split('/obj/structure/chem_master/Topic(href, href_list)', 1)[1].split('\n/obj/structure/chem_master/', 1)[0]
+
+    def test_custom_amounts_check_isnum_before_clamp(self):
+        for key in ('addcustom', 'removecustom'):
+            branch = self.topic.split(f'else if (href_list["{key}"])', 1)[1].split('\n\t\telse if ', 1)[0]
+            guard = branch.index('if (QDELETED(src) || !isnum(amount))\n\t\t\t\treturn')
+            self.assertLess(guard, branch.index('useramount = Clamp(amount, FALSE, 200)'))
+
+    def test_createbottle_guards_volume_and_revalidates_after_input(self):
+        branch = self.topic.split('else if (href_list["createbottle"])', 1)[1].split('\n\t\telse if ', 1)[0]
+        pre_guard = branch.index('if (!reagents || reagents.total_volume < 1)\n\t\t\t\treturn')
+        self.assertLess(pre_guard, branch.index('if (!condi)'))
+        prompt = branch.index('player_input(')
+        post_guard = branch.index('if (QDELETED(src) || !beaker || !reagents || reagents.total_volume < 1 || CanUseTopic(usr, default_state) != STATUS_INTERACTIVE)\n\t\t\t\t\treturn')
+        self.assertLess(prompt, post_guard)
+        self.assertLess(post_guard, branch.index('new/obj/item/weapon/reagent_containers/glass/bottle('))
+
+
+class ReagentIdFixesTest(unittest.TestCase):
+    def test_fixed_dispenser_and_container_ids_exist(self):
+        import re
+        ids = set()
+        for path in (ROOT / 'code/modules/reagents/Chemistry-Reagents').rglob('*.dm'):
+            for match in re.finditer(r'(?m)^\s+id\s*=\s*"([^"]+)"', path.read_text(encoding='utf-8', errors='ignore')):
+                ids.add(match.group(1))
+        mach = SOURCE.read_text(encoding='utf-8')
+        for cls in ('/obj/structure/chemical_dispenser/drugs', '/obj/structure/chemical_dispenser/debug'):
+            block = mach.split(cls, 1)[1].split('\n/', 1)[0]
+            listed = re.findall(r'"([^"]+)"', block.split('var/list/elements = list(', 1)[1].split(')', 1)[0])
+            self.assertEqual([x for x in listed if x not in ids], [], cls)
+            self.assertEqual(len(listed), len(set(listed)), cls)
+        checks = {
+            'code/modules/reagents/reagent_containers/glass.dm': ('reagents.add_reagent("tequilla",250)', 'add_reagent("tequila"'),
+            'code/modules/reagents/reagent_containers/food/snacks.dm': ('reagents.add_reagent("methamphetamine", 1)', 'add_reagent("pervitin"'),
+            'code/modules/reagents/reagent_containers/syringe.dm': ('reagents.add_reagent("dragon_powder", 5)', 'add_reagent("dragonpowder"'),
+        }
+        for rel, (expected, banned) in checks.items():
+            text = (ROOT / rel).read_text(encoding='utf-8')
+            self.assertIn(expected, text, rel)
+            self.assertNotIn(banned, text, rel)
+        syringe = (ROOT / 'code/modules/reagents/reagent_containers/syringe.dm').read_text(encoding='utf-8')
+        self.assertIn('reagents.add_reagent("methamphetamine", 1)', syringe)
+        self.assertNotIn('add_reagent("pervitin"', syringe)
+
+
 if __name__ == '__main__':
     unittest.main()

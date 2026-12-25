@@ -15,8 +15,12 @@ class CharacterFlavorContract(unittest.TestCase):
   original=(ROOT/'tests/tgui/fixtures/flavor-legacy-topic.dm.txt').read_text(encoding='utf-8').rstrip('\n')
   current='/mob/Topic(href, href_list)\n'+proc(MOB,'/mob/Topic(href, href_list)')
   # #4308 routed classic windows through show_browse(); map it back to the frozen preimage.
-  self.assertEqual(current.count('\t\tshow_browse(src, null, t1)'),1)
-  current=current.replace('\t\tshow_browse(src, null, t1)','\t\tsrc << browse(null, t1)')
+  self.assertEqual(current.count('\n\t\tshow_browse(src, null, t1)'),0)
+  self.assertEqual(current.count('\n\t\t\tshow_browse(src, null, t1)'),1)
+  self.assertIn('\tif (href_list["mach_close"])\n\t\tif (usr == src)\n',current)
+  self.assertIn('\tif (href_list["flavor_change"])\n\t\tif (usr == src)\n',current)
+  current=current.replace('\tif (href_list["mach_close"])\n\t\tif (usr == src)\n\t\t\tvar/t1 = text("window=[href_list["mach_close"]]")\n\t\t\tunset_using_object()\n\t\t\tshow_browse(src, null, t1)','\tif (href_list["mach_close"])\n\t\tvar/t1 = text("window=[href_list["mach_close"]]")\n\t\tunset_using_object()\n\t\tsrc << browse(null, t1)')
+  current=current.replace('\tif (href_list["flavor_change"])\n\t\tif (usr == src)\n\t\t\tupdate_flavor_text()','\tif (href_list["flavor_change"])\n\t\tupdate_flavor_text()')
   start=current.index('\t\t\tvar/legacy_snapshot = ');end=current.index('\n',current.index('\t\t\t\tonclose(usr, window_name)',start))
   old='\t\t\tusr << browse(text("<HTML><HEAD><TITLE>[]</TITLE></HEAD><BODY><TT>[]</TT></BODY></HTML>", name, replacetext(flavor_text, "\\n", "<BR>")), "window=[window_name];size=500x200")\n\t\t\tonclose(usr, window_name)'
   self.assertEqual((current[:start]+old+current[end:]).rstrip('\n'),original)
@@ -78,4 +82,30 @@ class CharacterFlavorContract(unittest.TestCase):
   self.assertNotRegex(SOURCE,r'using_object|set_auto_update|spawn\(|/Topic\(')
   self.assertNotIn('character_flavor.tmpl',(ROOT/'code/modules/nano/tgui.dm').read_text())
   self.assertIn('code/game/mob/flavor_reader.dm',(ROOT/'.github/workflows/tgui.yml').read_text())
+ def test_human_topic_self_guards_and_examine_bounds(self):
+  human=(ROOT/'code/game/mob/living/carbon/human/human.dm').read_text(encoding='utf-8')
+  topic=proc(human,'/mob/living/human/Topic(href, href_list)')
+  refresh=topic.split('if (href_list["refresh"])',1)[1].split('\n\tif (href_list["mach_close"])',1)[0]
+  self.assertIn('usr == src && (ismob(using_object))',refresh)
+  close=topic.split('if (href_list["mach_close"])',1)[1].split('\n\tif (href_list["item"])',1)[0]
+  self.assertIn('if (usr == src)\n\t\t\tvar/t1 = text("window=[]", href_list["mach_close"])',close)
+  item=topic.split('if (href_list["item"])',1)[1].split('\n\tif (href_list["lookitem"])',1)[0]
+  self.assertNotIn('usr == src',item)
+  self.assertIn('handle_strip(href_list["item"],usr)',item)
+  lookitem=topic.split('if (href_list["lookitem"])',1)[1].split('\n\tif (href_list["lookmob"])',1)[0]
+  self.assertIn('if (usr == src)',lookitem)
+  self.assertIn('if (istype(I, /obj/item) && ((I in view(src)) || (I in GetAllContents())))',lookitem)
+  lookmob=topic.split('if (href_list["lookmob"])',1)[1].split('\n\t..()',1)[0]
+  self.assertIn('if (usr == src)',lookmob)
+  self.assertIn('if (istype(M, /mob) && (M in view(src)))',lookmob)
+ def test_limb_name_checks_in_blast_and_dismemberment(self):
+  human=(ROOT/'code/game/mob/living/carbon/human/human.dm').read_text(encoding='utf-8')
+  ex_act=proc(human,'/mob/living/human/ex_act(severity)')
+  self.assertIn('switch(temp.limb_name)',ex_act)
+  self.assertNotIn('switch(temp.name)',ex_act)
+  for limb in ('head','chest','l_arm','r_arm','l_leg','r_leg','r_foot','l_foot','r_hand','l_hand'):
+   self.assertEqual(ex_act.count(f'if ("{limb}")'),1,limb)
+  defense=(ROOT/'code/game/mob/living/carbon/human/human_defense.dm').read_text(encoding='utf-8')
+  self.assertIn('affecting.limb_name != "groin"',defense)
+  self.assertNotIn('affecting.name != "groin"',defense)
 if __name__=='__main__':unittest.main()

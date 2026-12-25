@@ -76,12 +76,21 @@
 
 /// Recalculates the total volume, removing reagents below the minimum amount.
 /datum/reagents/proc/update_total() // Updates volume.
-	total_volume = 0
+	var/list/depleted
 	for (var/datum/reagent/R in reagent_list)
 		if (R.volume < MINIMUM_CHEMICAL_VOLUME)
-			del_reagent(R.id)
-		else
-			total_volume += R.volume
+			if (!depleted)
+				depleted = list()
+			depleted += R
+	if (depleted)
+		for (var/datum/reagent/R in depleted)
+			reagent_list -= R
+			qdel(R)
+	total_volume = 0
+	for (var/datum/reagent/R in reagent_list)
+		total_volume += R.volume
+	if (depleted && my_atom)
+		my_atom.on_reagent_change()
 	return
 
 /// Detaches the reagents from this holder and its owning atom.
@@ -255,7 +264,9 @@
 
 /// Deletes the reagent with the given id entirely.
 /datum/reagents/proc/del_reagent(var/id)
-	for (var/datum/reagent/current in reagent_list)
+	for (var/datum/reagent/current in reagent_list.Copy())
+		if (QDELETED(current))
+			continue
 		if (current.id == id || id == TRUE)
 			reagent_list -= current
 			qdel(current)
@@ -289,8 +300,6 @@
 		if (current.id in check_reagents)
 			if (current.volume >= check_reagents[current.id])
 				return TRUE
-			else
-				return FALSE
 	return FALSE
 
 /// Returns TRUE when every listed reagent is present in at least its listed amount.
@@ -305,7 +314,9 @@
 
 /// Removes every reagent from this holder.
 /datum/reagents/proc/clear_reagents()
-	for (var/datum/reagent/current in reagent_list)
+	for (var/datum/reagent/current in reagent_list.Copy())
+		if (QDELETED(current))
+			continue
 		del_reagent(current.id)
 	return
 
@@ -345,7 +356,9 @@
 	if (!amount)
 		return 0
 	var/part = amount / total_volume
-	for (var/datum/reagent/current in reagent_list)
+	for (var/datum/reagent/current in reagent_list.Copy())
+		if (QDELETED(current))
+			continue
 		var/amount_to_remove = current.volume * part
 		remove_reagent(current.id, amount_to_remove, TRUE, exact = TRUE)
 	update_total()
@@ -361,7 +374,9 @@
 		return 0
 	var/part = amount / total_volume
 	var/carried_toxin = FALSE
-	for (var/datum/reagent/current in reagent_list)
+	for (var/datum/reagent/current in reagent_list.Copy())
+		if (QDELETED(current))
+			continue
 		var/amount_to_transfer = current.volume * part
 		if (medicine_is_poison(current))
 			carried_toxin = TRUE
