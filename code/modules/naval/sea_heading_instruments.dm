@@ -322,9 +322,10 @@ var/global/list/sea_rdf_stations // lazy (GLOBALS RULE)
 	var/start = world.time
 	// By pixels: two things on one deck can cross into their next tiles a moment apart.
 	var/reach = beside ? sea_pixels_apart(user, beside) + SEA_WAIT_SLIP : 0
+	var/holding = user.get_active_hand()
 	. = TRUE
 	while (world.time < start + delay)
-		if (!do_after(user, 1, target, progress = FALSE, can_move = TRUE) || !vehicle_offset_deck_still(user, place) || (beside && (QDELETED(beside) || sea_pixels_apart(user, beside) > reach)))
+		if (!do_after(user, 1, target, progress = FALSE, can_move = TRUE) || !user || QDELETED(user) || user.get_active_hand() != holding || !vehicle_offset_deck_still(user, place) || (beside && (QDELETED(beside) || sea_pixels_apart(user, beside) > reach)))
 			. = FALSE
 			break
 		bar.update(world.time - start)

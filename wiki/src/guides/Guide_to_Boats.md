@@ -985,7 +985,7 @@ A bucket only goes so far. The pumps that keep a cellar dry also pump a hull's b
 | **Steam mine pump** | Feed it coal, charcoal or wood and start it. It lifts 80 bucketfuls a minute while the fire burns, enough to stay ahead of three holes. |
 | **Sump pump** | Lifts 40 bucketfuls a minute on cable power or its battery. It starts by itself when there is water in the bilge and stops when she is dry. |
 
-- You can work a hand bilge pump while she sails: a stroke goes on while she carries you and the pump together, and breaks off if you step away. On a ship divided into watertight compartments, a pump or bucket in a dry bay will not drain a different, flooded bay. See [Ship Damage Control](Guide_to_Ship_Damage_Control.md#the-pump-is-running-but-water-isnt-going-down).
+- You can work a hand bilge pump while she sails: a stroke goes on while she carries you and the pump together, and breaks off if you step away or she turns a quarter turn; start it again after that. On a ship divided into watertight compartments, a pump or bucket in a dry bay will not drain a different, flooded bay. See [Ship Damage Control](Guide_to_Ship_Damage_Control.md#the-pump-is-running-but-water-isnt-going-down).
 - The steam and sump pumps only run, and only burn fuel or battery, while someone is aboard or she is under way. A boat left at anchor is as you left her.
 - The tiller counts the pumps on her deck and how many are working.
 - A pump built down in her [bilge](#below-deck-and-the-bilge), where her water gathers, lifts a quarter more than one on her deck.

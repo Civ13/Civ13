@@ -705,6 +705,26 @@ var/naval_runtime_error = FALSE
 	sleep(2)
 	naval_check(pumped > 0 && PL.water < 0.01, "a lever pump finishes its stroke while the hull carries her pump and hand under way ([pumped] pumped, [PL.water] left)")
 	naval_check(pump_tiller.x != pump_start_x && !run_pump.busy, "the hull crossed a tile meanwhile ([pump_start_x] to [pump_tiller.x])")
+	PC.set_speed(VESSEL_SPEED_STOP)
+	PC.set_anchor(TRUE)
+	PC.offset_tick()
+	PL.water = 1.5
+	var/list/pump_run_rest = list(TRUE)
+	spawn(0)
+		sleep(4)
+		if (!QDELETED(PC) && PC.speed <= 0)
+			PC.set_anchor(FALSE)
+			PC.set_speed(VESSEL_SPEED_SLOW)
+		while (pump_run_rest[1])
+			sleep(1)
+			if (!pump_run_rest[1])
+				break
+			PC.offset_tick()
+	var/rest_start_x = pump_tiller.x
+	var/rest_pumped = run_pump.bilge_pump(pump_hand, PL)
+	pump_run_rest[1] = FALSE
+	sleep(2)
+	naval_check(rest_pumped > 0 && PL.water < 0.01 && pump_tiller.x != rest_start_x && !run_pump.busy, "a lever stroke started at rest goes on when she gets under way ([rest_pumped] pumped, [PL.water] left)")
 	var/turf/run_deck = get_step(get_turf(run_pump), NORTH)
 	var/mob/living/human/naval_probe/pump_hand2 = new(run_deck)
 	PC.offset_tick()
@@ -756,6 +776,18 @@ var/naval_runtime_error = FALSE
 	SO.carry_at(cargo_walker, 0, 14)
 	SO.carry_at(block_crate, 0, 0)
 	SO.draw()
+	var/old_ox = SO.ox
+	var/old_oy = SO.oy
+	SO.ox = 6
+	SO.oy = 0
+	SO.carry_at(cargo_walker, -2, 14)
+	SO.draw_one(cargo_walker)
+	var/list/deck_seam = cargo_walker.human_subtile_deck_ll()
+	naval_check(deck_seam[1] == 44 && deck_seam[3] == 30 && deck_seam[2] == 41 && deck_seam[4] == 14, "a deck position across a world tile seam is read from her grid ([json_encode(deck_seam)])")
+	SO.ox = old_ox
+	SO.oy = old_oy
+	SO.carry_at(cargo_walker, 0, 14)
+	SO.draw_one(cargo_walker)
 	var/list/deck_ll = cargo_walker.human_subtile_deck_ll()
 	naval_check(deck_ll[1] == 45 && deck_ll[2] == 41 && deck_ll[3] == 0 && deck_ll[4] == 14, "walking offsets and corners are read from her deck grid, not the world's ([json_encode(deck_ll)])")
 	var/list/slide_try = cargo_walker.human_subtile_slide_attempts(EAST)

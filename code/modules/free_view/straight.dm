@@ -28,6 +28,7 @@
 	var/list/straight_angles = null
 	var/list/straight_since = null // lazy: thing that moved this tick = where it was when its pictures were put in place later in the tick
 	var/list/straight_at = list() // creature or thing that flies by = where its picture was put last
+	var/list/straight_raised_at = null // lazy: raised picture = where its carrier was when it was put in place
 
 /// Returns where A is drawn on the map, as list(x, y) in pixels.
 /proc/free_view_place(atom/A)
@@ -202,6 +203,9 @@
 	var/list/at = free_view_place(A)
 	if (straight_at[A])
 		straight_at[A] = at
+	if (!straight_raised_at)
+		straight_raised_at = list()
+	straight_raised_at[I] = at
 	if (free_view_moved?[A])
 		LAZYSET(straight_since, A, at)
 	var/x = at[1] - straight_x + I.pixel_x
@@ -309,6 +313,32 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	for (var/datum/free_view/V as anything in free_view_straights)
 		V.straight_step(moved)
 
+/// Notes where one raised piece hangs on the straight plane and returns TRUE when its carrier has moved since it was drawn.
+/datum/free_view/proc/straight_raised_moved(list/piece, list/seen)
+	var/image/I = piece[1]
+	if (!I || I.plane != TILT_PLANE)
+		return FALSE
+	var/list/at = free_view_place(I.loc)
+	seen[I] = at
+	var/list/was = straight_raised_at?[I]
+	return !was || was[1] != at[1] || was[2] != at[2]
+
+/// Keeps the raised pieces and solids on the straight plane in step with a deck or thing that moved under them by pixels.
+/datum/free_view/proc/straight_raised(list/angles, each)
+	var/list/seen = list()
+	var/list/moved = list()
+	for (var/turf/T as anything in raised)
+		for (var/list/piece as anything in raised[T][2])
+			if (straight_raised_moved(piece, seen))
+				moved += list(piece)
+	for (var/atom/A as anything in solids)
+		for (var/list/piece as anything in solids[A][3])
+			if (straight_raised_moved(piece, seen))
+				moved += list(piece)
+	straight_raised_at = seen
+	for (var/list/piece as anything in moved)
+		run_raised(piece, angles, each, list())
+
 /// Does that for this view.
 /datum/free_view/proc/straight_step(list/moved)
 	var/list/since = straight_since
@@ -381,6 +411,8 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 		if (solids[A])
 			for (var/list/piece as anything in solids[A][3])
 				straight_shift(piece[1], now[1] - was[1], now[2] - was[2], null, angles, each)
+	if (raised.len || solids.len)
+		straight_raised(angles, each)
 
 /// Moves picture I, whose thing went x, y pixels across the map and is drawn in slide.
 /datum/free_view/proc/straight_shift(image/I, x, y, list/slide, list/angles, each)

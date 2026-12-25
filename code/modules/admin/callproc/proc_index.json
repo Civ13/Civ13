@@ -2873,6 +2873,8 @@
 "/datum/free_view:straight_matrices": ["image/I, list/matrices, list/grounds, each = 0, list/slide = null", "Returns these matrices of picture I, made for a plane that is turned by grounds, for one that isn't. each: the time between two. slide: what straight_slide_of() returns for its thing."],
 "/datum/free_view:straight_middle": ["", "Returns the point of the map in the middle of the view, as list(x, y) in pixels."],
 "/datum/free_view:straight_plane": ["list/grounds, each = 0, list/slide = null", "Returns the matrices that move TILT_PLANE where the ground goes by those in grounds. each: the time between two. slide: the one the player's body is in (straight_slide_of()); with only one matrix, the start and the end of that are returned."],
+"/datum/free_view:straight_raised": ["list/angles, each", "Keeps the raised pieces and solids on the straight plane in step with a deck or thing that moved under them by pixels."],
+"/datum/free_view:straight_raised_moved": ["list/piece, list/seen", "Notes where one raised piece hangs on the straight plane and returns TRUE when its carrier has moved since it was drawn."],
 "/datum/free_view:straight_shift": ["image/I, x, y, list/slide, list/angles, each", "Moves picture I, whose thing went x, y pixels across the map and is drawn in slide."],
 "/datum/free_view:straight_slide_of": ["atom/A", "Returns the slide A is in as list(pixels right and up on this screen at the start, when that was, how long it takes), or null."],
 "/datum/free_view:straight_slide_off": ["list/slide, later = 0", "Returns how far off its place slide has its thing in later deciseconds, as list(pixels right, up) on this screen."],

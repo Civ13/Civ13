@@ -699,6 +699,15 @@ var/tilt_runtime_error = FALSE
 	lean_wall.loc = lane_b
 	lean.carried(list(lane_a), list(lane_b))
 	tilt_check(lean.straight_fits() && lean.straight_until == 0 && lean.raised[lane_b] && !lean.raised[lane_a], "carrying her cabin a tile keeps the plane straight too")
+	lean_deck.step_y = 4
+	var/before_raised_step = json_encode(lean_piece[1].transform)
+	lean.straight_raised(list(0), 0)
+	var/list/raised_at = lean.straight_raised_at?[lean_piece[1]]
+	tilt_check(json_encode(lean_piece[1].transform) != before_raised_step && raised_at && raised_at[1] == lane_b.x * 32 && raised_at[2] == lane_b.y * 32 + 4, "a raised piece follows her deck when it creeps by pixels on the straight plane")
+	var/after_raised_step = json_encode(lean_piece[1].transform)
+	lean.straight_raised(list(0), 0)
+	tilt_check(json_encode(lean_piece[1].transform) == after_raised_step, "and stays put when her deck has not moved further")
+	lean_deck.step_y = 0
 	var/obj/structure/closet/crate/lean_crate = new(lane_b)
 	var/list/lean_solid = lean.solid_piece(lean_crate, lean_crate.icon, lean_crate.icon_state, null, lean.flat_place(0, 0), 0, 32, 0, 0, 0, FALSE)
 	lean.solids[lean_crate] = list("key", list(), list(lean_solid))

@@ -173,8 +173,22 @@
 	while (TRUE)
 		// A shanty aboard keeps the stroke (crew_life.dm). On a moving deck
 		// the hull carries pump and hand together; step or slip away and the
-		// stroke breaks off.
-		if (!sea_wait_aboard(H, max(1, round(BILGE_LEVER_TIME * sea_shanty_factor(H))), null, src))
+		// stroke breaks off. Started at rest, her getting under way carries
+		// both and the stroke goes on.
+		var/stroke = max(1, round(BILGE_LEVER_TIME * sea_shanty_factor(H)))
+		var/aboard = vehicle_offset_deck_place(H) ? TRUE : FALSE
+		var/list/hand_at = sea_pixel_place(H)
+		var/list/pump_at = sea_pixel_place(src)
+		var/holding = H.get_active_hand()
+		var/began = world.time
+		if (!sea_wait_aboard(H, stroke, null, src))
+			if (QDELETED(src) || QDELETED(L) || QDELETED(H) || world.time <= began || H.get_active_hand() != holding)
+				break
+			if (!aboard && vehicle_offset_deck_place(H) && L.under_way() && !bilge_refusal(H, L))
+				var/list/now_hand = sea_pixel_place(H)
+				var/list/now_pump = sea_pixel_place(src)
+				if (now_hand[1] - now_pump[1] == hand_at[1] - pump_at[1] && now_hand[2] - now_pump[2] == hand_at[2] - pump_at[2])
+					continue
 			break
 		if (QDELETED(src) || bilge_refusal(H, L))
 			break

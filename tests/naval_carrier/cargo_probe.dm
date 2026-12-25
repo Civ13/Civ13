@@ -475,6 +475,14 @@ var/naval_runtime_error = FALSE
 	bench_fresh.after_load()
 	naval_check(bench_fresh.era_floor == 0 && bench_fresh.tier == 0, "a malformed or negative saved tier is discarded")
 	qdel(bench_fresh)
+	var/obj/structure/research_bench/bench_fallback = new(bench_yard)
+	map.ordinal_age = 3
+	map.note_research_era()
+	map.ordinal_age = 0
+	naval_check(bench_fallback.era_floor == 3 && bench_fallback.bench_tier() == 3, "a bench keeps the highest era it has reached when the land falls back ([bench_fallback.bench_tier()], floor [bench_fallback.era_floor])")
+	bench_fallback.note_era("bad")
+	naval_check(bench_fallback.era_floor == 3, "a malformed era does not lower a bench")
+	qdel(bench_fallback)
 	map.ordinal_age = old_age
 
 	// ---- No anchorage beside another hull ----

@@ -54,6 +54,7 @@ var/global/list/epoch_default_research = list(0, 25, 50, 80, 105, 120, 145, 175,
 /obj/map_metadata/proc/set_epoch(ordinal)
 	if (!isnum(ordinal) || ordinal < 0 || ordinal >= epoch_names.len)
 		return FALSE
+	note_research_era()
 	ordinal_age = ordinal
 	age = epoch_names[ordinal + 1]
 	// Earlier ages count as done; a later age already done stays done, as the
@@ -69,6 +70,7 @@ var/global/list/epoch_default_research = list(0, 25, 50, 80, 105, 120, 145, 175,
 	if (ordinal >= 9) age9_done = TRUE
 	if (ordinal >= 1)
 		default_research = epoch_default_research[ordinal + 1]
+	note_research_era()
 	return TRUE
 
 //needs to be defined for some atoms
