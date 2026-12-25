@@ -3,19 +3,22 @@
 DM reaches it with rustg_http_request_async; the coordinator reaches it to move
 envelopes. It listens on 127.0.0.1 only, refuses other client addresses, and
 requires the shared token from the region's token file on every request.
-Each connection is read on its own thread with a socket timeout, so a client
-that connects and never sends (or a slow one) cannot stall the others; the
-routes still run one at a time under a lock, so the store sees no concurrency.
+Each connection is handled by a fixed pool of worker threads with a socket
+timeout, so a client that connects and never sends (or a slow one) cannot stall
+the others without spawning a new OS thread per request; the routes still run
+one at a time under a lock, so the store sees no concurrency.
 """
 import argparse
+import errno
 import hmac
 import json
 import os
+import queue
 import socket
 import sys
 import threading
 from pathlib import Path
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -28,6 +31,27 @@ from tools.transfer_storage.vehicle_lock_protocol import lock_profile, wire_lock
 
 MAX_BODY = 1 << 20  # 1 MiB per request
 READ_TIMEOUT = 10  # seconds a connection may take to send its request
+WORKER_THREADS = 8
+MAX_QUEUED_REQUESTS = 64
+REQUEST_QUEUE_SIZE = 64
+_DISCONNECT_ERRNOS = frozenset(
+    code for code in (
+        getattr(errno, 'EPIPE', None),
+        getattr(errno, 'ECONNRESET', None),
+        getattr(errno, 'ECONNABORTED', None),
+        getattr(errno, 'ESHUTDOWN', None),
+    ) if code is not None
+)
+_DISCONNECT_WINERRORS = frozenset((10053, 10054, 10058))
+
+
+def _is_client_disconnect(exc):
+    if isinstance(exc, (BrokenPipeError, ConnectionAbortedError, ConnectionResetError, TimeoutError, socket.timeout)):
+        return True
+    if isinstance(exc, OSError):
+        if exc.errno in _DISCONNECT_ERRNOS or getattr(exc, 'winerror', None) in _DISCONNECT_WINERRORS:
+            return True
+    return False
 
 
 def _load(store, body):
@@ -279,11 +303,17 @@ def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_re
 
         def _answer(self, status, payload):
             data = json.dumps(payload, sort_keys=True).encode('utf-8')
-            self.send_response(status)
-            self.send_header('Content-Type', 'application/json')
-            self.send_header('Content-Length', str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            try:
+                self.send_response(status)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            except OSError as exc:
+                if _is_client_disconnect(exc):
+                    self.close_connection = True
+                    return
+                raise
 
         def do_POST(self):
             if self.client_address[0] != '127.0.0.1':
@@ -321,16 +351,85 @@ def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_re
     return server
 
 
-class AgentServer(ThreadingHTTPServer):
-    """One agent per port. On Windows SO_REUSEADDR lets a second agent bind a port that
-    one already listens on, and either may answer (Rail Yard had four on 1725,
-    2026-11-08), so it is off there and the port is held exclusively."""
+class AgentServer(HTTPServer):
+    """One agent per port, served by a fixed pool of daemon worker threads.
+
+    Spawning a new OS thread per HTTP request eventually hit MemoryError inside
+    Thread._bootstrap on busy Windows hosts, leaving serve_forever() deadlocked
+    waiting for Thread._started while still holding the listening socket.
+    On Windows SO_REUSEADDR lets a second agent bind a port that one already
+    listens on, and either may answer (Rail Yard had four on 1725, 2026-11-08),
+    so it is off there and the port is held exclusively."""
     allow_reuse_address = os.name != 'nt'
+    request_queue_size = REQUEST_QUEUE_SIZE
+    daemon_threads = True
+
+    def __init__(self, server_address, RequestHandlerClass, bind_and_activate=True,
+                 workers=WORKER_THREADS, max_queue=MAX_QUEUED_REQUESTS):
+        self._work_queue = queue.Queue(maxsize=max_queue)
+        self._workers_stop = threading.Event()
+        self._workers = []
+        super().__init__(server_address, RequestHandlerClass, bind_and_activate=bind_and_activate)
+        for index in range(workers):
+            worker = threading.Thread(target=self._worker_loop, name='transfer-agent-%d' % index, daemon=True)
+            worker.start()
+            self._workers.append(worker)
 
     def server_bind(self):
         if os.name == 'nt' and hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
+
+    def _worker_loop(self):
+        while True:
+            item = self._work_queue.get()
+            if item is None:
+                return
+            request, client_address = item
+            try:
+                self.finish_request(request, client_address)
+            except Exception:
+                self.handle_error(request, client_address)
+            finally:
+                self.shutdown_request(request)
+
+    def process_request(self, request, client_address):
+        try:
+            self._work_queue.put_nowait((request, client_address))
+        except queue.Full:
+            self.shutdown_request(request)
+
+    def handle_error(self, request, client_address):
+        exc = sys.exc_info()[1]
+        if _is_client_disconnect(exc):
+            return
+        super().handle_error(request, client_address)
+
+    def server_close(self):
+        super().server_close()
+        if not self._workers_stop.is_set():
+            self._workers_stop.set()
+            while True:
+                try:
+                    item = self._work_queue.get_nowait()
+                except queue.Empty:
+                    break
+                if item is not None:
+                    self.shutdown_request(item[0])
+            for _ in self._workers:
+                while True:
+                    try:
+                        self._work_queue.put(None, timeout=0.1)
+                        break
+                    except queue.Full:
+                        try:
+                            dropped = self._work_queue.get_nowait()
+                        except queue.Empty:
+                            continue
+                        if dropped is not None:
+                            self.shutdown_request(dropped[0])
+            for worker in self._workers:
+                worker.join(timeout=1.0)
 
 
 def _open_store(path):

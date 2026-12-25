@@ -348,6 +348,72 @@ class AgentTests(unittest.TestCase):
                 agent.main(['--db', 'x', '--region', 'r', '--group', 'g', '--port', '1', '--token-file', 'x',
                             '--enroll', bad])
 
+    def test_worker_pool_reuses_threads_across_requests(self):
+        server = self.servers['alpha']
+        self.assertEqual(agent.WORKER_THREADS, len(server._workers))
+        initial_idents = [worker.ident for worker in server._workers]
+        self.assertTrue(all(ident is not None for ident in initial_idents))
+        for _ in range(40):
+            self.assertTrue(self.a('/status')['ok'])
+        self.assertEqual(initial_idents, [worker.ident for worker in server._workers])
+        self.assertTrue(all(worker.is_alive() for worker in server._workers))
+
+    def test_client_disconnect_does_not_spam_stderr(self):
+        import socket
+        import struct
+        win_abort = ConnectionAbortedError('aborted')
+        win_abort.winerror = 10053
+        self.assertTrue(agent._is_client_disconnect(win_abort))
+        self.assertTrue(agent._is_client_disconnect(ConnectionResetError('reset')))
+        self.assertTrue(agent._is_client_disconnect(BrokenPipeError('pipe')))
+        self.assertTrue(agent._is_client_disconnect(TimeoutError('timeout')))
+        self.assertFalse(agent._is_client_disconnect(RuntimeError('boom')))
+
+        server = self.servers['alpha']
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            sock = socket.create_connection(('127.0.0.1', server.server_address[1]))
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+            sock.close()
+            self.assertTrue(self.a('/status')['ok'])
+            try:
+                raise win_abort
+            except ConnectionAbortedError:
+                server.handle_error(None, ('127.0.0.1', 1234))
+            try:
+                raise ConnectionResetError('reset')
+            except ConnectionResetError:
+                server.handle_error(None, ('127.0.0.1', 1234))
+            try:
+                raise BrokenPipeError('pipe')
+            except BrokenPipeError:
+                server.handle_error(None, ('127.0.0.1', 1234))
+        self.assertEqual('', errors.getvalue())
+
+        # Unexpected errors must still be logged to stderr.
+        unexpected = io.StringIO()
+        with contextlib.redirect_stderr(unexpected):
+            try:
+                raise RuntimeError('unexpected failure')
+            except RuntimeError:
+                server.handle_error(None, ('127.0.0.1', 1234))
+        self.assertIn('RuntimeError: unexpected failure', unexpected.getvalue())
+
+        # Handler._answer must suppress client disconnects without raising.
+        handler = server.RequestHandlerClass.__new__(server.RequestHandlerClass)
+        handler.close_connection = False
+
+        def raise_abort(*_args, **_kwargs):
+            raise win_abort
+
+        handler.send_response = raise_abort
+        handler._answer(200, {'ok': True})
+        self.assertTrue(handler.close_connection)
+
+    def test_region_store_sets_busy_timeout(self):
+        timeout = self.stores['alpha'].db.execute('PRAGMA busy_timeout').fetchone()[0]
+        self.assertEqual(15000, timeout)
+
 
 if __name__ == '__main__':
     unittest.main()
