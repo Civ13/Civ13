@@ -88,7 +88,7 @@ button:disabled { cursor: default; opacity: .6; }
 .primary { width: 100%; min-height: 48px; margin-top: 20px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
 
 /* Board header */
-.top { position: sticky; top: 0; z-index: 2; background: var(--canvas); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+.top { position: sticky; top: 0; z-index: 2; background: var(--canvas); border-bottom: 1px solid var(--line); box-shadow: 0 1px 0 rgba(0, 0, 0, .06); padding-top: env(safe-area-inset-top); }
 .top-in, .page { max-width: 1080px; margin: 0 auto; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
 .top-in { display: flex; align-items: center; gap: 12px; padding-top: 8px; padding-bottom: 8px; }
 .top-text { flex: 1; min-width: 0; }
@@ -368,8 +368,14 @@ button.crumb:active { background: var(--raised); border-radius: 8px; }
 .empty { padding: 20px 12px; text-align: center; color: var(--muted); background: var(--surface); border: 1px dashed var(--edge); border-radius: 10px; }
 .foot { margin-top: 22px; text-align: center; color: var(--muted); font-size: .8125rem; }
 
+@media (min-width: 780px) {
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .services { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .page { padding-top: 16px; }
+  .card { box-shadow: 0 1px 3px rgba(0, 0, 0, .06); }
+}
 @media (min-width: 560px) {
-  .summary { max-width: 520px; }
+  .summary { max-width: 600px; }
   .tile-l { font-size: .8125rem; }
   .acts { display: flex; flex-wrap: wrap; }
 }

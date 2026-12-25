@@ -13,6 +13,7 @@ internal sealed partial class LauncherWindow {
     private static readonly TimeSpan BotStopWait = TimeSpan.FromSeconds(90);
     private readonly OwnedBot ownedBot = new();
     private HostBot? botProfile;
+    private TabPage? botPage;
     private StatusLine? botState;
     private TextBox? botLog;
     private ComboBox? botLogChoice;
@@ -29,21 +30,26 @@ internal sealed partial class LauncherWindow {
 
     private TabPage BuildBotPage(HostBot bot) {
         botProfile = bot;
-        var page = new TabPage("Civilizationbot") { Padding = new Padding(10) };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var page = botPage = new TabPage("Civilizationbot") { Padding = new Padding(16, 12, 16, 12), BackColor = UiChrome.LightCanvas };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, BackColor = Color.Transparent };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.Controls.Add(UiChrome.PageHeader(this, "Civilizationbot", "Start, stop, update, and inspect logs for the Discord bot."));
+
+        var topCard = new CardPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(14, 10, 14, 10) };
+        var meta = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty, BackColor = Color.Transparent };
+        meta.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        meta.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         void Row(string name, string value) {
-            layout.Controls.Add(new Label { Text = name, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 3, 12, 3) });
-            layout.Controls.Add(new Label { Text = value, AutoSize = true, Margin = new Padding(0, 3, 0, 3) });
+            meta.Controls.Add(new Label { Text = name, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 2, 12, 2), BackColor = Color.Transparent });
+            meta.Controls.Add(new Label { Text = value, AutoSize = true, Margin = new Padding(0, 2, 0, 2), BackColor = Color.Transparent });
         }
         Row("Bot folder", bot.Root);
         Row("Profile", bot.Profile);
-        Row("When the launcher closes", "A bot started here is stopped first; one started outside the launcher keeps running");
-        layout.Controls.Add(new Label { Text = "When the launcher opens", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 7, 12, 3) });
+        Row("On close", "A bot started here stops first; an external bot keeps running");
+        meta.Controls.Add(new Label { Text = "On open", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 5, 12, 2), BackColor = Color.Transparent });
         var autoStart = new CheckBox {
-            Text = "Start Civilizationbot if it is not already running", AutoSize = true, Margin = new Padding(0, 5, 0, 3),
-            Checked = BotAutoStart.Enabled(root)
+            Text = "Start Civilizationbot if it is not already running", AutoSize = true, Margin = new Padding(0, 3, 0, 2),
+            Checked = BotAutoStart.Enabled(root), BackColor = Color.Transparent
         };
         autoStart.CheckedChanged += (_, _) => {
             try {
@@ -53,58 +59,65 @@ internal sealed partial class LauncherWindow {
                 BotLine("Could not save the start-up choice: " + e.Message);
             }
         };
-        layout.Controls.Add(autoStart);
-        layout.Controls.Add(new Label { Text = "Log level", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 7, 12, 3) });
-        var levelRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0), WrapContents = false };
-        botLogLevel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Margin = new Padding(0, 3, 8, 3) };
+        meta.Controls.Add(autoStart);
+        meta.Controls.Add(new Label { Text = "Log level", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 5, 12, 2), BackColor = Color.Transparent });
+        var levelRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, WrapContents = false, BackColor = Color.Transparent };
+        botLogLevel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Margin = new Padding(0, 2, 8, 2) };
         botLogLevel.Items.AddRange(LocalBot.LogLevels);
         botLogLevelLoading = true;
         botLogLevel.SelectedItem = LocalBot.ReadLogLevel(bot.Profile);
         botLogLevelLoading = false;
         botLogLevel.SelectedIndexChanged += async (_, _) => await SetBotLogLevel();
         levelRow.Controls.Add(botLogLevel);
-        levelRow.Controls.Add(new Label { Text = "How much the bot writes to its logs (info by default; debug is the most). Used from its next start.", AutoSize = true, Margin = new Padding(0, 7, 0, 3) });
-        layout.Controls.Add(levelRow);
-        botState = new StatusLine { Margin = new Padding(0, 10, 0, 6) };
+        levelRow.Controls.Add(new Label { Text = "Applies from its next start (info by default; debug is the most).", AutoSize = true, ForeColor = StatusPaint.Muted, Margin = new Padding(0, 6, 0, 2), BackColor = Color.Transparent });
+        meta.Controls.Add(levelRow);
+        botState = new StatusLine { Margin = new Padding(0, 8, 0, 4) };
         botState.Set(Tone.Idle, Glyph.Arc, "Checking", "");
-        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
+        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, BackColor = Color.Transparent };
         foreach (var (text, action) in new (string, Func<Task>)[] { ("Start", StartBot), ("Stop", () => StopBot(true)), ("Restart", RestartBot), ("Update", UpdateBot), ("Repair and update", () => RepairBot(true)) }) {
-            var button = new Button { Text = text, AutoSize = true, Enabled = false, Margin = new Padding(botButtons.Count == 0 ? 0 : 8, 6, 0, 6) };
+            var button = new Button { Text = text, AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
+            if (text == "Start") UiChrome.MakePrimary(button);
             button.Click += async (_, _) => await action();
             botButtons.Add(button);
             buttons.Controls.Add(button);
         }
         foreach (var (text, action) in new (string, Func<Task>)[] { ("Force stop", () => ForceStopBot(false)), ("Force restart", () => ForceStopBot(true)) }) {
-            var button = new Button { Text = text, AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
+            var button = new Button { Text = text, AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
             button.Click += async (_, _) => await action();
             botForceButtons.Add(button);
             buttons.Controls.Add(button);
         }
-        botClearStop = new Button { Text = "Clear old stop request", AutoSize = true, Visible = false, Margin = new Padding(8, 6, 0, 6) };
+        botClearStop = new Button { Text = "Clear old stop request", AutoSize = true, Visible = false, Margin = new Padding(0, 4, 6, 2) };
         botClearStop.Click += async (_, _) => await ClearBotStop();
         buttons.Controls.Add(botClearStop);
-        var folder = new LinkLabel { Text = "Open log folder", AutoSize = true, Margin = new Padding(12, 11, 0, 6) };
+        var folder = new LinkLabel { Text = "Open log folder", AutoSize = true, Margin = new Padding(8, 9, 0, 2) };
         folder.LinkClicked += (_, _) => {
             if (botStatus?.StdoutLog is { } stdout && Path.GetDirectoryName(stdout) is { } dir)
                 Open(new ProcessStartInfo(dir) { UseShellExecute = true }, "the bot's log folder");
         };
         buttons.Controls.Add(folder);
-        botLogChoice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, Margin = new Padding(12, 8, 0, 6) };
+        botLogChoice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140, Margin = new Padding(10, 5, 0, 2) };
         botLogChoice.Items.AddRange(["Output log", "Error log"]);
         botLogChoice.SelectedIndex = 0;
         botLogChoice.SelectedIndexChanged += (_, _) => RefreshBotLog(true);
         buttons.Controls.Add(botLogChoice);
-        layout.Controls.Add(botState);
-        layout.SetColumnSpan(botState, 2);
-        layout.Controls.Add(buttons);
-        layout.SetColumnSpan(buttons, 2);
+        meta.Controls.Add(botState);
+        meta.SetColumnSpan(botState, 2);
+        meta.Controls.Add(buttons);
+        meta.SetColumnSpan(buttons, 2);
+        for (var row = 0; row < 7; row++) meta.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        topCard.Controls.Add(meta);
+        layout.Controls.Add(topCard);
+
         botLog = new TextBox {
             Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false,
-            Font = new Font(FontFamily.GenericMonospace, 9f)
+            Font = new Font(FontFamily.GenericMonospace, 9f), BorderStyle = BorderStyle.None
         };
-        layout.Controls.Add(botLog);
-        layout.SetColumnSpan(botLog, 2);
-        for (var row = 0; row < 7; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var logCard = new CardPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(1) };
+        logCard.Controls.Add(botLog);
+        layout.Controls.Add(logCard);
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         page.Controls.Add(layout);
         // Status every few seconds while anything could change: the tab is open, or a bot here is running.
@@ -197,6 +210,7 @@ internal sealed partial class LauncherWindow {
         var (tone, glyph, pill) = !status.Running ? status.StopPending ? (Tone.Bad, Glyph.Alert, "Blocked") : (Tone.Idle, Glyph.Ring, "Stopped")
             : status.StopPending ? (Tone.Busy, Glyph.Arc, "Stopping") : (Tone.Good, Glyph.Dot, "Running");
         botState.Set(tone, glyph, pill, text);
+        if (botPage != null) navRail.SetStatus(botPage, tone);
         if (botClearStop != null) botClearStop.Visible = status.StopPending && !status.Running;
         UpdateBotButtons();
     }

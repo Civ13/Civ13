@@ -11,6 +11,7 @@ internal sealed partial class LauncherWindow {
     private readonly OwnedBot ownedMesh = new("mesh node");
     private HostMesh? meshProfile;
     private string? meshConfigProblem;
+    private TabPage? meshPage;
     private StatusLine? meshState;
     private ListView? meshPeers;
     private TextBox? meshDetails;
@@ -24,14 +25,19 @@ internal sealed partial class LauncherWindow {
     private TabPage BuildMeshPage(HostProfile profile) {
         meshProfile = profile.Mesh;
         meshConfigProblem = profile.MeshProblem;
-        var page = new TabPage("Mesh") { Padding = new Padding(10) };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var page = meshPage = new TabPage("Mesh") { Padding = new Padding(16, 12, 16, 12), BackColor = UiChrome.LightCanvas };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, BackColor = Color.Transparent };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.Controls.Add(UiChrome.PageHeader(this, "Mesh", "Local rigmesh sidecar over loopback IPC, peer pairing, tunnels, and placement preview."));
+
+        var topCard = new CardPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(14, 10, 14, 10) };
+        var meta = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty, BackColor = Color.Transparent };
+        meta.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        meta.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var rowCount = 0;
         void Row(string name, string value) {
-            layout.Controls.Add(new Label { Text = name, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 3, 12, 3) });
-            layout.Controls.Add(new Label { Text = value, AutoSize = true, Margin = new Padding(0, 3, 0, 3) });
+            meta.Controls.Add(new Label { Text = name, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 2, 12, 2), BackColor = Color.Transparent });
+            meta.Controls.Add(new Label { Text = value, AutoSize = true, Margin = new Padding(0, 2, 0, 2), BackColor = Color.Transparent });
             rowCount++;
         }
         if (profile.Mesh is { } mesh) {
@@ -44,79 +50,94 @@ internal sealed partial class LauncherWindow {
             Row("State folder", LocalMesh.StateDir(root));
         }
 
-        meshState = new StatusLine { Margin = new Padding(0, 10, 0, 6) };
-        layout.Controls.Add(meshState);
-        layout.SetColumnSpan(meshState, 2);
+        meshState = new StatusLine { Margin = new Padding(0, 8, 0, 4) };
+        meta.Controls.Add(meshState);
+        meta.SetColumnSpan(meshState, 2);
 
-        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
-        meshStart = new Button { Text = "Start", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 0, 4) };
+        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, BackColor = Color.Transparent };
+        meshStart = new Button { Text = "Start", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
+        UiChrome.MakePrimary(meshStart);
         meshStart.Click += async (_, _) => await StartMesh();
-        meshStop = new Button { Text = "Stop", AutoSize = true, Enabled = false, Margin = new Padding(8, 4, 0, 4) };
+        meshStop = new Button { Text = "Stop", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
         meshStop.Click += async (_, _) => await StopMesh(confirm: true);
-        meshRefreshButton = new Button { Text = "Refresh", AutoSize = true, Enabled = false, Margin = new Padding(8, 4, 0, 4) };
+        meshRefreshButton = new Button { Text = "Refresh", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
         meshRefreshButton.Click += async (_, _) => { meshShowingSpecial = false; await RefreshMesh(); };
-        meshDoctor = new Button { Text = "Doctor", AutoSize = true, Enabled = false, Margin = new Padding(8, 4, 0, 4) };
+        meshDoctor = new Button { Text = "Doctor", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
         meshDoctor.Click += async (_, _) => await RunMeshDoctor();
         buttons.Controls.Add(meshStart);
         buttons.Controls.Add(meshStop);
         buttons.Controls.Add(meshRefreshButton);
         buttons.Controls.Add(meshDoctor);
-        layout.Controls.Add(buttons);
-        layout.SetColumnSpan(buttons, 2);
+        meta.Controls.Add(buttons);
+        meta.SetColumnSpan(buttons, 2);
 
-        var controlButtons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
-        meshPairBegin = new Button { Text = "Pair begin...", AutoSize = true, Enabled = false, Margin = new Padding(0, 2, 0, 6) };
+        var controlButtons = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, BackColor = Color.Transparent };
+        meshPairBegin = new Button { Text = "Pair begin...", AutoSize = true, Enabled = false, Margin = new Padding(0, 2, 6, 2) };
         meshPairBegin.Click += async (_, _) => await BeginMeshPair();
-        meshPairAccept = new Button { Text = "Pair accept...", AutoSize = true, Enabled = false, Margin = new Padding(8, 2, 0, 6) };
+        meshPairAccept = new Button { Text = "Pair accept...", AutoSize = true, Enabled = false, Margin = new Padding(0, 2, 6, 2) };
         meshPairAccept.Click += async (_, _) => await AcceptMeshPair();
-        meshRevoke = new Button { Text = "Revoke...", AutoSize = true, Enabled = false, Margin = new Padding(8, 2, 0, 6) };
+        meshRevoke = new Button { Text = "Revoke...", AutoSize = true, Enabled = false, Margin = new Padding(0, 2, 6, 2) };
         meshRevoke.Click += async (_, _) => await RevokeMeshPeer();
-        meshSyncTunnels = new Button { Text = "Sync tunnels", AutoSize = true, Enabled = false, Margin = new Padding(8, 2, 0, 6) };
+        meshSyncTunnels = new Button { Text = "Sync tunnels", AutoSize = true, Enabled = false, Margin = new Padding(0, 2, 6, 2) };
         meshSyncTunnels.Click += async (_, _) => await SyncMeshTunnels();
-        meshEstop = new Button { Text = "Emergency stop...", AutoSize = true, Enabled = false, Margin = new Padding(8, 2, 0, 6) };
+        meshEstop = new Button { Text = "Emergency stop...", AutoSize = true, Enabled = false, Margin = new Padding(0, 2, 0, 2) };
+        UiChrome.MakeDanger(meshEstop);
         meshEstop.Click += async (_, _) => await EmergencyStopMesh();
         controlButtons.Controls.Add(meshPairBegin);
         controlButtons.Controls.Add(meshPairAccept);
         controlButtons.Controls.Add(meshRevoke);
         controlButtons.Controls.Add(meshSyncTunnels);
         controlButtons.Controls.Add(meshEstop);
-        layout.Controls.Add(controlButtons);
-        layout.SetColumnSpan(controlButtons, 2);
+        meta.Controls.Add(controlButtons);
+        meta.SetColumnSpan(controlButtons, 2);
+        for (var row = 0; row < rowCount + 3; row++) meta.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        topCard.Controls.Add(meta);
+        layout.Controls.Add(topCard);
 
-        var peersHeading = new Label { Text = "Paired peers", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 4, 0, 2) };
-        layout.Controls.Add(peersHeading);
-        layout.SetColumnSpan(peersHeading, 2);
+        layout.Controls.Add(UiChrome.SectionLabel(this, "Paired peers"));
 
         meshPeers = new ListView {
             View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false,
             HeaderStyle = ColumnHeaderStyle.Nonclickable, Dock = DockStyle.Fill, Height = 88, MinimumSize = new Size(0, 88),
-            Margin = new Padding(0, 0, 0, 6), AccessibleName = "Paired mesh peers"
+            Margin = Padding.Empty, BorderStyle = BorderStyle.None, AccessibleName = "Paired mesh peers"
         };
         meshPeers.Columns.Add("Peer ID", 170);
         meshPeers.Columns.Add("State", 90);
         meshPeers.Columns.Add("Scopes", 180);
         meshPeers.Columns.Add("Label", 160);
-        layout.Controls.Add(meshPeers);
-        layout.SetColumnSpan(meshPeers, 2);
+        meshPeers.ClientSizeChanged += (_, _) => {
+            if (meshPeers.Columns.Count == 0) return;
+            var used = 0;
+            for (var i = 0; i < meshPeers.Columns.Count - 1; i++) used += meshPeers.Columns[i].Width;
+            meshPeers.Columns[^1].Width = Math.Max(120, meshPeers.ClientSize.Width - used);
+        };
+        var peersCard = new CardPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 6), Padding = new Padding(1) };
+        peersCard.Controls.Add(meshPeers);
+        layout.Controls.Add(peersCard);
 
         meshDetails = new TextBox {
             Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false,
-            Font = new Font(FontFamily.GenericMonospace, 9f), AccessibleName = "Mesh status, tunnels and placement preview"
+            Font = new Font(FontFamily.GenericMonospace, 9f), BorderStyle = BorderStyle.None, AccessibleName = "Mesh status, tunnels and placement preview"
         };
-        layout.Controls.Add(meshDetails);
-        layout.SetColumnSpan(meshDetails, 2);
+        var detailsCard = new CardPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(1) };
+        detailsCard.Controls.Add(meshDetails);
+        layout.Controls.Add(detailsCard);
 
-        for (var row = 0; row < rowCount + 4; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 94));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 96));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         page.Controls.Add(layout);
 
         if (meshConfigProblem != null) {
             meshState.Set(Tone.Bad, Glyph.Alert, "Problem", meshConfigProblem);
+            navRail.SetStatus(page, Tone.Bad);
             meshDetails.Text = BuildMeshOverview([meshConfigProblem]);
             UpdateMeshButtons();
         } else if (meshProfile is { Enabled: false }) {
             meshState.Set(Tone.Idle, Glyph.Dash, "Disabled", "host.json mesh.enabled is false. Set it to true to run the node from this launcher.");
+            navRail.SetStatus(page, Tone.Idle);
             meshDetails.Text = BuildMeshOverview(["Mesh node is disabled in host.json."]);
             UpdateMeshButtons();
         } else if (meshProfile is { Enabled: true }) {
@@ -209,6 +230,7 @@ internal sealed partial class LauncherWindow {
                 ? (Tone.Bad, Glyph.Alert, "Not answering", detail.Length > 0 ? detail : "The mesh node is not answering.")
                 : (Tone.Idle, Glyph.Ring, "Stopped", detail.Length > 0 ? detail : "Not running.");
         meshState.Set(tone, glyph, pill, text);
+        if (meshPage != null) navRail.SetStatus(meshPage, tone);
         if (peers != null) UpdatePeerList(peers);
         else if (!status.Running && meshPeers != null) meshPeers.Items.Clear();
         if (!meshShowingSpecial && meshDetails != null)

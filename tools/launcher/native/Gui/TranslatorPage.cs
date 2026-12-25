@@ -10,6 +10,7 @@ namespace Civ13.Launcher.Gui;
 // meanwhile chat is shown untranslated. Like Player help it belongs to the host service, so closing
 // the launcher leaves it as it is.
 internal sealed partial class LauncherWindow {
+    private TabPage? translatorPage;
     private StatusLine? translatorState;
     private TextBox? translatorLog;
     private Button? translatorStart, translatorStop;
@@ -18,36 +19,44 @@ internal sealed partial class LauncherWindow {
     private Task translatorRefresh = Task.CompletedTask;
 
     private TabPage BuildTranslatorPage(HostControl control) {
-        var page = new TabPage("Translator") { Padding = new Padding(10) };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1 };
+        var page = translatorPage = new TabPage("Translator") { Padding = new Padding(16, 12, 16, 12), BackColor = UiChrome.LightCanvas };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, BackColor = Color.Transparent };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.Controls.Add(new Label { AutoSize = true, Margin = new Padding(0, 3, 0, 6),
-            Text = "Translates chat into each player's language with Microsoft Edge's built-in translator, on this computer only. " +
-                "The host service starts it with the server and restarts it if it exits." });
-        translatorState = new StatusLine { Margin = new Padding(0, 4, 0, 6) };
+        layout.Controls.Add(UiChrome.PageHeader(this, "Translator", "Translates chat into each player's language locally using Microsoft Edge."));
+
+        var controlCard = new CardPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(12, 8, 12, 8) };
+        var controlStack = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1, Margin = Padding.Empty, BackColor = Color.Transparent };
+        controlStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        translatorState = new StatusLine { Margin = new Padding(0, 0, 0, 4) };
         translatorState.Set(Tone.Idle, Glyph.Arc, "Checking", "");
-        layout.Controls.Add(translatorState);
-        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
-        translatorStart = new Button { Text = "Start", AutoSize = true, Enabled = false, Margin = new Padding(0, 6, 0, 6) };
+        controlStack.Controls.Add(translatorState);
+        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, BackColor = Color.Transparent };
+        translatorStart = new Button { Text = "Start", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
+        UiChrome.MakePrimary(translatorStart);
         translatorStart.Click += async (_, _) => await RunTranslator(control, "translator-start");
-        translatorStop = new Button { Text = "Stop", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
+        translatorStop = new Button { Text = "Stop", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
         translatorStop.Click += async (_, _) => {
             if (MessageBox.Show(this, "Stop the chat translator? Chat is shown untranslated until it is started again.", "Civ13 Launcher",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK) await RunTranslator(control, "translator-stop");
         };
         buttons.Controls.Add(translatorStart);
         buttons.Controls.Add(translatorStop);
-        var folder = new LinkLabel { Text = "Open log folder", AutoSize = true, Margin = new Padding(12, 11, 0, 6) };
+        var folder = new LinkLabel { Text = "Open log folder", AutoSize = true, Margin = new Padding(10, 9, 0, 2) };
         folder.LinkClicked += (_, _) => {
             if (translatorStatus?.Log is { } log && Path.GetDirectoryName(log) is { } dir && Directory.Exists(dir))
                 Open(new ProcessStartInfo(dir) { UseShellExecute = true }, "the chat translator log folder");
         };
         buttons.Controls.Add(folder);
-        layout.Controls.Add(buttons);
+        controlStack.Controls.Add(buttons);
+        controlCard.Controls.Add(controlStack);
+        layout.Controls.Add(controlCard);
+
         translatorLog = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false,
-            Font = new Font(FontFamily.GenericMonospace, 9f) };
-        layout.Controls.Add(translatorLog);
-        for (var row = 0; row < 3; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Font = new Font(FontFamily.GenericMonospace, 9f), BorderStyle = BorderStyle.None };
+        var logCard = new CardPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(1) };
+        logCard.Controls.Add(translatorLog);
+        layout.Controls.Add(logCard);
+        for (var row = 0; row < 2; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         page.Controls.Add(layout);
         var poll = new System.Windows.Forms.Timer { Interval = 5000, Enabled = true };
@@ -83,6 +92,7 @@ internal sealed partial class LauncherWindow {
                 : !status.Answering ? (Tone.Busy, Glyph.Arc, "Starting")
                 : (Tone.Good, Glyph.Dot, "Running");
             translatorState.Set(tone, glyph, pill, status.Describe());
+            if (translatorPage != null) navRail.SetStatus(translatorPage, tone);
         }
         UpdateTranslatorButtons();
     }

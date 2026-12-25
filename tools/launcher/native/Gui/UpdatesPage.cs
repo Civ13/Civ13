@@ -26,15 +26,23 @@ internal sealed partial class LauncherWindow {
     private System.Windows.Forms.Timer? updateTimer;
 
     private TabPage BuildUpdatesPage(HostProfile profile) {
-        var page = updatesPage = new TabPage("Updates") { Padding = new Padding(10) };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4 };
+        var page = updatesPage = new TabPage("Updates") { Padding = new Padding(16, 12, 16, 12), BackColor = UiChrome.LightCanvas };
+        var rootStack = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, Margin = Padding.Empty, BackColor = Color.Transparent };
+        rootStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var checkAll = new Button { Text = "Check all", AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
+        checkAll.Click += async (_, _) => await CheckAllUpdates();
+        checkButtons.Add(checkAll);
+        rootStack.Controls.Add(UiChrome.PageHeader(this, "Updates", "Check and apply updates for the launcher, server regions, and Civilizationbot.", checkAll));
+
+        var card = new CardPanel { Dock = DockStyle.Top, AutoSize = true, Margin = new Padding(0, 0, 0, 10), Padding = new Padding(14, 10, 14, 10) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, BackColor = Color.Transparent };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         Label? rowName = null;
         (StatusLine, Button) Row(string name, Func<Task> update) {
-            layout.Controls.Add(rowName = new Label { Text = name, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 9, 12, 3) });
+            layout.Controls.Add(rowName = new Label { Text = name, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 9, 12, 3), BackColor = Color.Transparent });
             var state = new StatusLine { Margin = new Padding(0, 6, 12, 3) };
             state.Set(Tone.Idle, Glyph.Dash, "Not checked", "");
             layout.Controls.Add(state);
@@ -53,21 +61,25 @@ internal sealed partial class LauncherWindow {
             // One check and one deploy cover every region, so the row is named for them, not for host.json's one server.
             (serverUpdate, serverUpdateButton) = Row("Regions", ServerDeploy);
             serverUpdateButton!.Text = "Save, update and restart";
+            UiChrome.MakePrimary(serverUpdateButton);
             regionsRowName = rowName;
             ShowUpdatesGroup();
         } else if (profile.Control != null) (serverUpdate, serverUpdateButton) = Row("Server", () => HostAction("update", "Update"));
         if (profile.Bot != null) (botUpdate, botUpdateButton) = Row("Civilizationbot", UpdateBot);
+        card.Controls.Add(layout);
+        rootStack.Controls.Add(card);
+
         var note = new Label {
-            AutoSize = true, Margin = new Padding(0, 14, 0, 0),
+            AutoSize = true, Margin = new Padding(0, 2, 0, 0), ForeColor = StatusPaint.Muted, BackColor = Color.Transparent,
             Text = (profile.Control?.Group != null
                        ? "Checking only fetches; nothing changes until you press a button. Save, update and restart builds the update beside the " +
                          "running worlds, then hands each running region you tick over to it: its players see a frozen world while it saves and the new build loads, then reconnect within seconds. A region that will not save or load keeps running on its old build. "
                        : "Checking only fetches; nothing changes until you press Update. The server must be stopped before it updates. ") +
                    "Updating the bot stops it, pulls main and starts it again."
         };
-        layout.Controls.Add(note);
-        layout.SetColumnSpan(note, 4);
-        page.Controls.Add(layout);
+        rootStack.Controls.Add(note);
+        page.Controls.Add(rootStack);
+        rootStack.SizeChanged += (_, _) => note.MaximumSize = new Size(Math.Max(120, rootStack.ClientSize.Width - 4), 0);
         page.Enter += async (_, _) => { if (DateTime.UtcNow - lastUpdateCheckUtc > TimeSpan.FromMinutes(1)) await CheckAllUpdates(); };
         updateTimer = new System.Windows.Forms.Timer { Interval = (int)UpdateCheckEvery.TotalMilliseconds, Enabled = true };
         updateTimer.Tick += async (_, _) => await CheckAllUpdates();
@@ -164,7 +176,11 @@ internal sealed partial class LauncherWindow {
 
     private void CountUpdates() {
         var count = (serverCheck?.HasUpdate == true ? 1 : 0) + (botCheck?.HasUpdate == true ? 1 : 0) + (launcherLatest != null ? 1 : 0);
-        if (updatesPage != null) updatesPage.Text = count == 0 ? "Updates" : $"Updates ({count})";
+        if (updatesPage != null) {
+            updatesPage.Text = count == 0 ? "Updates" : $"Updates ({count})";
+            navRail.SetStatus(updatesPage, count > 0 ? Tone.Busy : Tone.Good);
+            navRail.Invalidate();
+        }
     }
 
     private void ShowServerUpdateBusy() {

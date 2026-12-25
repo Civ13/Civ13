@@ -74,6 +74,8 @@ internal static class LauncherSkin {
             state = original.GetValue(control, _ => new Original());
             control.ControlAdded += (_, e) => { if (e.Control is { } child) Apply(child); };
             if (control is Form form) form.HandleCreated += (_, _) => PaintCaption(form);
+            if (control is Button roleBtn && roleBtn.Tag is UiChrome.PrimaryTag or UiChrome.DangerTag)
+                roleBtn.EnabledChanged += (_, _) => UiChrome.ApplyButtonRole(roleBtn);
         }
 
         if (Dark && !state.DarkApplied) {
@@ -89,6 +91,10 @@ internal static class LauncherSkin {
             state.Restore = () => { };
         }
 
+        if (control is CardPanel card) card.BackColor = Dark ? Surface : Color.White;
+        if (control is Button semantic && semantic.Tag is UiChrome.PrimaryTag or UiChrome.DangerTag)
+            UiChrome.ApplyButtonRole(semantic);
+
         if (control.ContextMenuStrip is { } menu) Apply(menu);
         if (control is Form caption) PaintCaption(caption);
         foreach (Control child in control.Controls) Apply(child);
@@ -101,6 +107,7 @@ internal static class LauncherSkin {
         if (control.BackColor != Color.Transparent || control is TabPage)
             control.BackColor = control switch {
                 Button => Raised,
+                CardPanel => Surface,
                 TextBoxBase or ListView or ListBox or ComboBox or NumericUpDown or RegionBoardView => Surface,
                 _ => Canvas
             };
@@ -115,7 +122,7 @@ internal static class LauncherSkin {
             button.FlatStyle = FlatStyle.Flat;
             button.UseVisualStyleBackColor = false;
         }
-        if (control is Button or CheckBox or RadioButton or LinkLabel)
+        if (control is Button or CheckBox or RadioButton or LinkLabel && control.Tag is not (UiChrome.PrimaryTag or UiChrome.DangerTag))
             control.Paint += PaintDisabledText;
         if (control is ComboBox { DropDownStyle: ComboBoxStyle.DropDownList, DrawMode: DrawMode.Normal } combo) {
             combo.DrawMode = DrawMode.OwnerDrawFixed;
@@ -207,8 +214,18 @@ internal static class LauncherSkin {
         e.Graphics.DrawLine(edge, e.Bounds.Right - 1, e.Bounds.Top, e.Bounds.Right - 1, e.Bounds.Bottom);
     }
 
-    private static void DefaultListItem(object? sender, DrawListViewItemEventArgs e) => e.DrawDefault = true;
-    private static void DefaultListCell(object? sender, DrawListViewSubItemEventArgs e) => e.DrawDefault = true;
+    private static void DefaultListItem(object? sender, DrawListViewItemEventArgs e) => e.DrawDefault = false;
+    private static void DefaultListCell(object? sender, DrawListViewSubItemEventArgs e) {
+        var list = (ListView)sender!;
+        var selected = e.Item?.Selected == true;
+        var bg = selected ? Selection : Surface;
+        var fg = selected ? Color.White : (e.Item?.ForeColor is { IsEmpty: false } c && c != SystemColors.WindowText ? c : Ink);
+        using var fill = new SolidBrush(bg);
+        e.Graphics.FillRectangle(fill, e.Bounds);
+        var textBounds = Rectangle.Inflate(e.Bounds, -4, 0);
+        TextRenderer.DrawText(e.Graphics, e.SubItem?.Text ?? "", list.Font, textBounds, fg,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+    }
 
     internal static DialogResult Show(Form dialog, Form owner) {
         Apply(dialog);

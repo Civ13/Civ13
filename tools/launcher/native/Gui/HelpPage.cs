@@ -9,6 +9,7 @@ namespace Civ13.Launcher.Gui;
 // every region. Stop asks it to finish the answers in progress and stay stopped until Start.
 // Closing the launcher leaves the host service and its help service running.
 internal sealed partial class LauncherWindow {
+    private TabPage? helpPage;
     private StatusLine? helpState;
     private TextBox? helpLog;
     private Button? helpStart, helpStop, helpRestart;
@@ -16,23 +17,27 @@ internal sealed partial class LauncherWindow {
     private bool helpBusy;
 
     private TabPage BuildHelpPage(HostControl control) {
-        var page = new TabPage("Player help") { Padding = new Padding(10) };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1 };
+        var page = helpPage = new TabPage("Player help") { Padding = new Padding(16, 12, 16, 12), BackColor = UiChrome.LightCanvas };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, BackColor = Color.Transparent };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.Controls.Add(new Label { AutoSize = true, Margin = new Padding(0, 3, 0, 6),
-            Text = "\"Ask for help\" answers players through the local model. The host service starts it with the server and restarts it if it exits." });
-        helpState = new StatusLine { Margin = new Padding(0, 4, 0, 6) };
+        layout.Controls.Add(UiChrome.PageHeader(this, "Player help", "\"Ask for help\" answers players through the local model. Managed by the host service."));
+
+        var controlCard = new CardPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(12, 8, 12, 8) };
+        var controlStack = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1, Margin = Padding.Empty, BackColor = Color.Transparent };
+        controlStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        helpState = new StatusLine { Margin = new Padding(0, 0, 0, 4) };
         helpState.Set(Tone.Idle, Glyph.Arc, "Checking", "");
-        layout.Controls.Add(helpState);
-        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
-        helpStart = new Button { Text = "Start", AutoSize = true, Enabled = false, Margin = new Padding(0, 6, 0, 6) };
+        controlStack.Controls.Add(helpState);
+        var buttons = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty, BackColor = Color.Transparent };
+        helpStart = new Button { Text = "Start", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
+        UiChrome.MakePrimary(helpStart);
         helpStart.Click += async (_, _) => await RunHelp(control, "help-start");
-        helpStop = new Button { Text = "Stop", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
+        helpStop = new Button { Text = "Stop", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
         helpStop.Click += async (_, _) => {
             if (MessageBox.Show(this, "Stop player help? Players in every region are told help is unavailable until it is started again.", "Civ13 Launcher",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK) await RunHelp(control, "help-stop");
         };
-        helpRestart = new Button { Text = "Restart", AutoSize = true, Enabled = false, Margin = new Padding(8, 6, 0, 6) };
+        helpRestart = new Button { Text = "Restart", AutoSize = true, Enabled = false, Margin = new Padding(0, 4, 6, 2) };
         helpRestart.Click += async (_, _) => {
             if (MessageBox.Show(this, "Restart player help? Answers in progress finish first; players get a busy reply for a moment.", "Civ13 Launcher",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK) await RunHelp(control, "help-restart");
@@ -40,17 +45,22 @@ internal sealed partial class LauncherWindow {
         buttons.Controls.Add(helpStart);
         buttons.Controls.Add(helpStop);
         buttons.Controls.Add(helpRestart);
-        var folder = new LinkLabel { Text = "Open log folder", AutoSize = true, Margin = new Padding(12, 11, 0, 6) };
+        var folder = new LinkLabel { Text = "Open log folder", AutoSize = true, Margin = new Padding(10, 9, 0, 2) };
         folder.LinkClicked += (_, _) => {
             if (helpStatus?.Service?.Log is { } log && Path.GetDirectoryName(log) is { } dir && Directory.Exists(dir))
                 Open(new ProcessStartInfo(dir) { UseShellExecute = true }, "the player help log folder");
         };
         buttons.Controls.Add(folder);
-        layout.Controls.Add(buttons);
+        controlStack.Controls.Add(buttons);
+        controlCard.Controls.Add(controlStack);
+        layout.Controls.Add(controlCard);
+
         helpLog = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false,
-            Font = new Font(FontFamily.GenericMonospace, 9f) };
-        layout.Controls.Add(helpLog);
-        for (var row = 0; row < 3; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Font = new Font(FontFamily.GenericMonospace, 9f), BorderStyle = BorderStyle.None };
+        var logCard = new CardPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(1) };
+        logCard.Controls.Add(helpLog);
+        layout.Controls.Add(logCard);
+        for (var row = 0; row < 2; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         page.Controls.Add(layout);
         var poll = new System.Windows.Forms.Timer { Interval = 5000, Enabled = true };
@@ -80,6 +90,7 @@ internal sealed partial class LauncherWindow {
                 : status.Running ? (Tone.Good, Glyph.Dot, "Running")
                 : (Tone.Bad, Glyph.Alert, "Not running");
             helpState.Set(tone, glyph, pill, status.Describe());
+            if (helpPage != null) navRail.SetStatus(helpPage, tone);
         }
         UpdateHelpButtons();
     }
