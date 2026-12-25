@@ -39,6 +39,14 @@ class ExamineLinkTests(unittest.TestCase):
         for slot in SLOTS:
             self.assertIn(slot, body)
 
+    def test_remove_embedded_link_targets_src_and_keeps_examine_item_open(self):
+        self.assertIn("<a href='?src=\\ref[src];remove_embedded=[v]'>", SOURCE)
+        topic = SOURCE.split("/mob/living/human/Topic(href, href_list[], hsrc)", 1)[1].split("\n///", 1)[0]
+        before_examine = topic.split('if (href_list["examine_item"])', 1)[0]
+        self.assertNotIn("if (..())", before_examine)
+        self.assertIn('var/mob/living/user = usr', before_examine)
+        self.assertIn('embedded_obj.forceMove(get_turf(src))', before_examine)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -116,14 +116,19 @@ h2 { color: #cc0000; border-bottom: 2px solid #cc0000; padding-bottom: 8px; marg
 	show_browse(H, dat, "window=pepelsibirsk_trader;size=540x500")
 
 /mob/living/simple_animal/pepelsibirsk_trader/Topic(href, href_list)
-	if (!usr || !usr.client)
+	if (!usr || !usr.client || !ishuman(usr) || src.stat != CONSCIOUS)
 		return
 	var/mob/living/human/H = usr
+	if (H.stat != CONSCIOUS || H.incapacitated() || H.restrained())
+		return
 	if (!within_reach(src, H, 2))
 		to_chat(H, SPAN_WARNING("You're too far away from the trader!"))
 		return
 	if (href_list["buy"])
 		var/item_id = text2num(href_list["buy"])
+		if (!isnum(item_id) || round(item_id) != item_id || item_id < 1 || item_id > products.len)
+			src.say("I don't have that anymore, comrade.")
+			return
 		var/i = 1
 		var/picked_path = null
 		var/picked_price = 0

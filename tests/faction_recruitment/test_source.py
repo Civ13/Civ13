@@ -496,5 +496,18 @@ class StationLimitSource(unittest.TestCase):
         self.assertEqual(verbs.count('/client/proc/set_recruitment_station_limit,'), 1)
 
 
+class FactionTopicSecuritySource(unittest.TestCase):
+    def test_faction_topics_require_owner_and_integer_paint_coords(self):
+        creation = read('code/game/mob/groups/faction_creation.dm')
+        c_topic = run.proc_text(creation, '/datum/nano_module/faction_creation/Topic(')
+        self.assertIn('if (!istype(owner) || usr != owner || owner.stat)', c_topic)
+        paint = c_topic.split('else if (href_list["paint"])', 1)[1].split('else if (href_list["stroke"])', 1)[0]
+        self.assertIn('isnum(x) && isnum(y) && x == round(x) && y == round(y)', paint)
+        self.assertLess(paint.index('isnum(x)'), paint.index('draft_grid[faction_symbol_grid_index(x, y)]'))
+        symbol = read('code/game/mob/groups/faction_symbol.dm')
+        s_topic = run.proc_text(symbol, '/datum/nano_module/faction_symbol_editor/Topic(')
+        self.assertIn('if (usr != owner || !can_edit())', s_topic)
+
+
 if __name__ == '__main__':
     unittest.main()

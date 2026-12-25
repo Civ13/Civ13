@@ -1026,9 +1026,11 @@ h2 { color: #ffd700; border-bottom: 2px solid #5a3a1a; padding-bottom: 8px; marg
 	show_browse(H, dat, "window=leaky_sheep;size=520x420")
 
 /mob/living/simple_animal/wizard/big_brenda/Topic(href, href_list)
-	if (!usr || !usr.client)
+	if (!usr || !usr.client || !ishuman(usr) || src.stat != CONSCIOUS)
 		return
 	var/mob/living/human/H = usr
+	if (H.stat != CONSCIOUS || H.incapacitated() || H.restrained())
+		return
 	if (!within_reach(src, H, 2))
 		to_chat(H, SPAN_WARNING("You're too far away from Big Brenda!"))
 		return
@@ -1041,7 +1043,7 @@ h2 { color: #ffd700; border-bottom: 2px solid #5a3a1a; padding-bottom: 8px; marg
 			list("path" = /obj/item/weapon/storage/tesco_bag, "name" = "\"Bottomless\" Tesco Carrier Bag", "price" = 80),
 			list("path" = /obj/item/weapon/dead_zone_battery, "name" = "\"Dead-Zone\" Car Battery", "price" = 120),
 		)
-		if (item_id < 1 || item_id > shop_items.len)
+		if (!isnum(item_id) || round(item_id) != item_id || item_id < 1 || item_id > shop_items.len)
 			src.say("Not yet stocked, love. Check back later.")
 			return
 		var/list/entry = shop_items[item_id]
@@ -1071,16 +1073,21 @@ h2 { color: #ffd700; border-bottom: 2px solid #5a3a1a; padding-bottom: 8px; marg
 				to_deduct -= stack_value
 				qdel(S)
 			else
-				var/remove_amount = istype(S, /obj/item/stack/money/goldcoin) ? round((to_deduct + 3) / 4) : to_deduct
-				if (istype(S, /obj/item/stack/money/goldcoin))
-					S.amount -= remove_amount
+				var/is_gold = istype(S, /obj/item/stack/money/goldcoin)
+				var/remove_amount = is_gold ? round((to_deduct + 3) / 4) : to_deduct
+				if (!S.use(remove_amount))
+					return
+				if (is_gold)
 					to_deduct -= remove_amount * 4
 					if (to_deduct < 0)
 						var/obj/item/stack/money/silvercoin/change = new(get_turf(H))
 						change.amount = -to_deduct
 						H.put_in_hands(change)
 						to_deduct = 0
-				S.update_icon()
+				else
+					to_deduct -= remove_amount
+				if (!QDELETED(S))
+					S.update_icon()
 				break
 
 		var/obj/item/new_item = new item_path(get_turf(H))

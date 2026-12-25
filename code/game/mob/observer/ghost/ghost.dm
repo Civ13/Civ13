@@ -88,6 +88,8 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 	return ..()
 
 /mob/observer/ghost/Topic(href, href_list)
+	if (usr != src)
+		return
 	if (divine_topic(href_list)) // divine_sight.dm
 		return
 	if (liminal_creature_topic(href_list)) // playable_creatures.dm

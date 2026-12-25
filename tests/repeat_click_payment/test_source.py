@@ -693,6 +693,33 @@ class RouletteSettlement(unittest.TestCase):
         self.assertNotIn('user.drop_item()', store)
         self.assertNotIn('I.loc = src', store)
 
+    def test_safe_topic_guards_entry_waits_and_retrieve(self):
+        safe = (ROOT / 'code/game/objects/structures/safe.dm').read_text(encoding='utf-8')
+        topic = safe.split('/obj/structure/safe/Topic(', 1)[1].split('\n/obj/structure/safe/attackby(', 1)[0]
+        self.assertIn('if (..())\n\t\treturn', topic)
+        entry = topic.split('var/mob/living/human/user = usr', 1)[0]
+        for guard in ('!ishuman(usr)', 'usr.incapacitated()', 'usr.restrained()', '!within_reach(src, usr)'):
+            self.assertIn(guard, entry)
+        for branch in ('href_list["combination"]', 'href_list["listen"]'):
+            block = topic.split(branch, 1)[1].split('\n\t\treturn', 1)[0]
+            wait = block[block.index('do_after('):block.index('updateUsrDialog()')]
+            for guard in ('!QDELETED(src)', '!QDELETED(user)', '!user.incapacitated()', '!user.restrained()', 'within_reach(src, user)'):
+                self.assertIn(guard, wait)
+        retrieve = topic.split('if (href_list["retrieve"])', 1)[1]
+        for guard in ('!QDELETED(P)', 'P.loc == src', 'within_reach(src, user)'):
+            self.assertIn(guard, retrieve)
+
+    def test_pepelsibirsk_trader_topic_validates_state_and_item_index(self):
+        trader = (ROOT / 'code/modules/1713/pepelsibirsk_traders.dm').read_text(encoding='utf-8')
+        topic = trader.split('/mob/living/simple_animal/pepelsibirsk_trader/Topic(', 1)[1].split('\n// ===', 1)[0]
+        cast = topic.index('var/mob/living/human/H = usr')
+        for guard in ('!ishuman(usr)', 'src.stat != CONSCIOUS'):
+            self.assertIn(guard, topic[:cast])
+        buy = topic.index('if (href_list["buy"])')
+        for guard in ('H.stat != CONSCIOUS', 'H.incapacitated()', 'H.restrained()', '!within_reach(src, H, 2)'):
+            self.assertIn(guard, topic[cast:buy])
+        self.assertIn('if (!isnum(item_id) || round(item_id) != item_id || item_id < 1 || item_id > products.len)', topic[buy:])
+
 
 if __name__ == '__main__':
     unittest.main()

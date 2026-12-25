@@ -148,7 +148,10 @@ FLOOR SAFES
 
 
 /obj/structure/safe/Topic(href, href_list)
-	if (!ishuman(usr))	return
+	if (..())
+		return
+	if (!ishuman(usr) || usr.incapacitated() || usr.restrained() || !within_reach(src, usr))
+		return
 	var/mob/living/human/user = usr
 
 	var/canhear = hears_tumblers(user)
@@ -172,7 +175,7 @@ FLOOR SAFES
 	if (href_list["combination"] && !open)
 		if (!is_combination(href_list["combination"]))
 			to_chat(user, SPAN_WARNING("You dial it, and the lock stays shut."))
-		else if (do_after(user, SAFE_DIAL_TIME, src) && !open)
+		else if (do_after(user, SAFE_DIAL_TIME, src) && !QDELETED(src) && !QDELETED(user) && !user.incapacitated() && !user.restrained() && within_reach(src, user) && !open)
 			dial_combination()
 			to_chat(user, SPAN_NOTICE("You dial the combination and the lock clicks open."))
 			updateUsrDialog()
@@ -183,7 +186,7 @@ FLOOR SAFES
 			to_chat(user, SPAN_WARNING("Hold a stethoscope to hear the tumblers."))
 			return
 		user.visible_message(SPAN_WARNING("[user] holds a stethoscope to [src] and turns the dial slowly."), SPAN_NOTICE("You listen to [src] and turn the dial slowly."))
-		if (do_after(user, listen_time, src) && !open && hears_tumblers(user))
+		if (do_after(user, listen_time, src) && !QDELETED(src) && !QDELETED(user) && !user.incapacitated() && !user.restrained() && within_reach(src, user) && !open && hears_tumblers(user))
 			dial_combination()
 			to_chat(user, SPAN_NOTICE("The lock clicks open. The combination is [combination()]."))
 			updateUsrDialog()
@@ -198,7 +201,7 @@ FLOOR SAFES
 	if (href_list["retrieve"])
 		var/obj/item/P = locate(href_list["retrieve"]) in src
 		if (open)
-			if (P && in_range(src, user))
+			if (!QDELETED(P) && P.loc == src && within_reach(src, user))
 				space -= P.w_class
 				user.put_in_hands(P)
 				updateUsrDialog()

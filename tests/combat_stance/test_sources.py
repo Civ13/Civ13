@@ -167,6 +167,22 @@ class CombatStanceSources(unittest.TestCase):
             self.assertIn('if ("%s")' % school, REACTIONS)
             self.assertIn('return "%s"' % reflex, REACTIONS)
 
+    def test_remove_embedded_validates_target_and_waits(self):
+        self.assertIn("<a href='?src=\\ref[src];remove_embedded=[v]'>", EXAMINE)
+        self.assertNotIn("<a href='?src=\\ref[user];remove_embedded=[v]'>", EXAMINE)
+        topic = EXAMINE.split('if (href_list["remove_embedded"])', 1)[1].split('if (href_list["examine_item"])', 1)[0]
+        self.assertIn('var/mob/living/user = usr', topic)
+        self.assertNotIn('hsrc', topic)
+        self.assertIn('!isnum(v) || round(v) != v || v < 1 || v > embedded.len', topic)
+        self.assertIn('!istype(embedded_obj) || QDELETED(embedded_obj)', topic)
+        before, after = topic.split('if (do_after(user, 15 * embedded_obj.w_class, src))', 1)
+        for guard in ('!istype(user)', 'QDELETED(user)', 'QDELETED(src)', 'user.incapacitated()', 'user.restrained()', '!user.Adjacent(src)'):
+            self.assertIn(guard, before)
+        for guard in ('QDELETED(user)', 'QDELETED(src)', 'user.incapacitated()', 'user.restrained()', '!user.Adjacent(src)', '!(embedded_obj in embedded)', 'QDELETED(embedded_obj)'):
+            self.assertIn(guard, after)
+        self.assertIn('embedded -= embedded_obj', after)
+        self.assertIn('embedded_obj.forceMove(get_turf(src))', after)
+
 
 if __name__ == '__main__':
     unittest.main()
