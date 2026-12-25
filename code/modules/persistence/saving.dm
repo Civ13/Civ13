@@ -580,10 +580,11 @@
 			// movement fractions or the prior exact-offset restore schema.
 			changing_vars -= list("step_x", "step_y", "glide_size", "human_subtile_position", "human_subtile_restore_schema")
 #endif
+		var/list/type_vars = persistence_type_vars(A)
 		if(istype(A, /atom/movable))
 			var/atom/movable/AM = A
-			if(contents && AM.load_datums)
-				changing_vars += "reagents"
+			if(contents && AM.load_datums && type_vars["reagents"] && !isnull(AM.vars["reagents"]))
+				changing_vars |= "reagents"
 		// Allowlisted fields still at their compiled default are not written;
 		// the loader restores missing allowlisted fields to that default.
 		var/list/default_fields = A.persistence_field_allowlist()
@@ -595,7 +596,6 @@
 		// for persistence_runtime_var_instance_keys (functions.dm): ask it once
 		// per type and field, and every time for those.
 		var/list/runtime_cache = persistence_runtime_var_type_cache(A, changing_vars)
-		var/list/type_vars = persistence_type_vars(A)
 		// Scalars need no envelope or encoder; moving chunks and debug
 		// recovery still count every value through encode_saved_value.
 		var/datum/persistence_world_operation/field_operation = persistence_active_operation
@@ -605,9 +605,14 @@
 		if(field_operation && ishuman(A))
 			if((("managed_destination_receipt" in A.vars) && A.vars["managed_destination_receipt"]) || (!field_operation.debug_recovery && ("managed_source_death" in A.vars) && A.vars["managed_source_death"]))
 				managed_fields = list()
+		save_work_check()
+		require_export_frame(frame)
+		savefile.cd = entry_dir
+		var/plain_written = 0
 		for(var/v in changing_vars)
-			save_work_check()
-			require_export_frame(frame)
+			if(!plain_scalars)
+				save_work_check()
+				require_export_frame(frame)
 			var/cached_runtime = runtime_cache[v]
 			if(cached_runtime) continue
 			if(isnull(cached_runtime))
@@ -625,21 +630,35 @@
 				var/raw_scalar = persistence_default_scalar(raw)
 				if(default_fields && raw_scalar && (v in default_fields) && raw == initial(A.vars[v]))
 					continue
+				if(v == "transform" && persistence_identity_matrix(raw) && persistence_default_transform_is_identity(A))
+					continue
+				if(persistence_empty_engine_list_field(v) && (isnull(raw) || length(raw) == 0))
+					continue
+				if(plain_scalars && !raw_scalar && persistence_item_static_list_matches_default(A, v, raw))
+					continue
 				frame.current_field = v
 				var/value
+				var/fast_scalar = plain_scalars && raw_scalar
 				// tests/persistence_pointers/level_links patches the encode_level_link line.
-				if(plain_scalars && raw_scalar)
+				if(fast_scalar)
 					value = raw
 				else if(level_link_target(A, v, raw))
 					value = encode_level_link(A.vars[v])
 				else
 					value = encode_saved_value(savefile, A.vars[v])
 				// Value format 2: a scalar field is written raw, not enveloped.
-				if(islist(value) && value["kind"] == "value" && persistence_default_scalar(value["value"]))
+				if(!fast_scalar && islist(value) && value["kind"] == "value" && persistence_default_scalar(value["value"]))
 					value = value["value"]
 				frame.current_field = null
-				require_export_frame(frame)
-				savefile.cd = entry_dir
+				if(!fast_scalar)
+					require_export_frame(frame)
+					savefile.cd = entry_dir
+					save_work_check()
+				else if(++plain_written >= 32)
+					plain_written = 0
+					save_work_check()
+					require_export_frame(frame)
+					savefile.cd = entry_dir
 				record_save_capture_path(savefile, v)
 				if(saving_stream_native_paths) value = note_stream_native_value(savefile, v, value)
 				savefile[v] << value
