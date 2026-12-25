@@ -268,6 +268,7 @@ var/global/list/ground_crossing_vehicles = null
 		return reason
 	capture = new
 	capture.ignore_ground = TRUE
+	capture.include_wiring = !vehicle_axis.keyed_vehicle_id
 	capture.ground_crew = ready
 	if (!capture.capture(vehicle_axis, TRUE, TRUE))
 		return "The vehicle cannot go on: [capture.last_error || "the vehicle or crew changed"]."
@@ -349,7 +350,7 @@ var/global/list/ground_crossing_vehicles = null
 	if (!voyage_plan_ok(V["plan"]) || (V["plan"] && !V["sea"]))
 		return FALSE
 	var/datum/extraction_vehicle_codec/codec = new
-	return codec.validate(V["record"])
+	return codec.validate(V["record"], include_wiring = TRUE)
 
 /// Returns TRUE when the ground crossing payload P is valid.
 /proc/ground_crossing_payload_ok(list/P)
@@ -377,7 +378,7 @@ var/global/list/ground_crossing_vehicles = null
 		return null
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
-	var/obj/structure/vehicleparts/axis/A = codec.decode(V["record"], pivot)
+	var/obj/structure/vehicleparts/axis/A = codec.decode(V["record"], pivot, include_wiring = TRUE)
 	if (!istype(A))
 		if (A)
 			qdel(A)
@@ -491,7 +492,7 @@ var/global/list/ground_crossing_vehicles = null
 	if (!istype(H) || !islist(P) || !istext(P["ground_trip"]))
 		return
 	var/obj/structure/vehicleparts/axis/A = ground_crossing_find(P["ground_trip"])
-	if (!A || get_dist(H, A) > 8)
+	if (!A || get_dist(H, A) >= VEHICLE_MAX_TURNING_SQUARE)
 		to_chat(H, SPAN_WARNING("There was no open ground to bring the vehicle in on. You were set down here."))
 		return
 	var/driving = (P["ground_driver"] || islist(P["vehicle"])) && !A.driver
@@ -527,6 +528,20 @@ var/global/list/ground_crossing_vehicles = null
 	for (var/mob/living/human/M in crew)
 		if (QDELETED(M) || M == driver)
 			continue
+		if (!M.buckled)
+			var/obj/structure/bed/chair/best = null
+			for (var/obj/structure/vehicleparts/frame/F in A.components)
+				if (F.axis != A)
+					continue
+				for (var/obj/structure/bed/chair/C in get_turf(F)) // any storey: vehicle_ground_leaves() checks the storey
+					if (C.buckled_mob || vehicle_ground_leaves(C, get_turf(F), A) || istype(C, /obj/structure/bed/chair/drivers))
+						continue
+					if (!best || get_dist(M, C) < get_dist(M, best))
+						best = C
+			if (best)
+				M.forceMove(get_turf(best))
+				best.buckle_mob(M)
+				continue
 		if (decks.len && !(get_turf(M) in decks))
 			M.forceMove(pick(decks))
 	if (istype(driver) && !QDELETED(driver) && A.wheel && A.wheel.drivingchair)

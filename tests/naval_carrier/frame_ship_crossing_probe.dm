@@ -21,6 +21,12 @@
 	return
 /mob/living/human/frame_ship_probe/travel_held()
 	return TRUE
+/mob/living/human/frame_ship_probe/regenerate_icons()
+	return
+/mob/living/human/frame_ship_probe/update_icons()
+	return
+/mob/living/human/frame_ship_probe/limb_seat()
+	return
 var/fs_failures = 0
 var/fs_runtime_error = FALSE
 /proc/fs_check(condition, label)
@@ -190,6 +196,114 @@ var/fs_runtime_error = FALSE
 					stations2++
 			fs_check(stations && stations2 == stations, "her ballast station is fitted to her again ([stations2] of [stations])")
 			fs_check(locate(/obj/structure/closet/dive_locker) in range(5, get_turf(sub2)), "her dive locker comes along")
+
+	// ---- Returning from Atlantic Ocean breakers to Gaia ----
+	var/old_enabled = shard_group ? shard_group.enabled : FALSE
+	var/old_oceans = shard_group ? shard_group.edge_travel_oceans : FALSE
+	var/old_region = shard_group ? shard_group.region : null
+	var/list/old_atlantic_insets = world_insets["atlantic"]
+	if (!shard_group)
+		shard_group = new
+	shard_group.enabled = TRUE
+	shard_group.edge_travel_oceans = TRUE
+	shard_group.region = "atlantic"
+	world_insets["atlantic"] = list("gaia" = list(45, 25, 50, 30))
+	for (var/bx = 45, bx <= 50, bx++)
+		for (var/by = 25, by <= 30, by++)
+			var/turf/BT = locate(bx, by, 1)
+			BT.ChangeTurf(/turf/floor/beach/water/deep/saltwater/breakers)
+	var/turf/ret_start = locate(43, 27, 1)
+	for (var/rdx = 0, rdx < 2, rdx++)
+		for (var/rdy = 0, rdy < 2, rdy++)
+			new /obj/structure/vehicleparts/frame/ship(locate(43 + rdx, 27 + rdy, 1))
+	var/obj/structure/vehicleparts/movement/sail/premade/ret_mast = new(ret_start)
+	var/obj/structure/vehicleparts/shipwheel/ret_wheel = new(ret_start)
+	var/obj/structure/vehicleparts/axis/ship/ret_boat = new(ret_start)
+	var/mob/living/human/frame_ship_probe/ret_helm = new(ret_start)
+	var/ret_why = ret_boat.assemble(EAST)
+	ret_boat.anchor = FALSE
+	ret_boat.dir = EAST
+	ret_wheel.user = ret_helm
+	ret_mast.sails_on = TRUE
+	var/list/ret_route = ret_boat.ship_edge_route()
+	fs_check(isnull(ret_why) && islist(ret_route) && ret_route[1] == "gaia", "frame ship beside Atlantic breakers routes to Gaia ([ret_why || (islist(ret_route) ? jointext(ret_route, ",") : ret_route)])")
+	ret_boat.ground_edge_refused_at = -1000
+	var/ret_ok = ret_boat.do_vehicle_check()
+	fs_check(!ret_ok && (ret_boat.ground_edge_asking || ret_boat.ground_edge_refused_at > -1000), "sailing into Atlantic breakers triggers ship_edge_sail_on()")
+	qdel(ret_helm)
+	qdel(ret_wheel)
+	qdel(ret_mast)
+	for (var/atom/movable/rp in ret_boat.components.Copy())
+		if (rp != ret_boat)
+			qdel(rp)
+	qdel(ret_boat)
+	for (var/bx = 45, bx <= 50, bx++)
+		for (var/by = 25, by <= 30, by++)
+			var/turf/BT = locate(bx, by, 1)
+			BT.ChangeTurf(/turf/floor/beach/water/deep/saltwater)
+	world_insets["atlantic"] = old_atlantic_insets
+	shard_group.enabled = old_enabled
+	shard_group.edge_travel_oceans = old_oceans
+	shard_group.region = old_region
+
+	// ---- Wired frame ship crossing ----
+	var/turf/w_a = locate(15, 10, 1)
+	var/turf/w_b = locate(16, 10, 1)
+	var/obj/structure/vehicleparts/frame/ship/wf_a = new(w_a)
+	new /obj/structure/vehicleparts/frame/ship(w_b)
+	new /obj/structure/vehicleparts/frame/ship(locate(15, 11, 1))
+	new /obj/structure/vehicleparts/frame/ship(locate(16, 11, 1))
+	new /obj/structure/vehicleparts/movement/sail/premade(w_a)
+	var/obj/structure/vehicleparts/shipwheel/w_wheel = new(w_a)
+	var/obj/structure/vehicleparts/axis/ship/w_boat = new(w_a)
+	var/mob/living/human/frame_ship_probe/w_helm = new(w_a)
+	var/mob/living/human/frame_ship_probe/w_pass = new(w_a)
+	var/w_why = w_boat.assemble(EAST)
+	w_wheel.user = w_helm
+	var/obj/structure/cable/w_cab = new(w_a)
+	w_cab.anchored = TRUE
+	w_cab.wiring_frame = wf_a
+	w_cab.d1 = 0
+	w_cab.d2 = EAST
+	w_cab.tiledir = "horizontal"
+	w_cab.tilepos = "under"
+	w_cab.cable_color = cable_colors[1]
+	var/obj/structure/lamp/lamp_small/w_lamp = new(w_b)
+	w_lamp.anchored = TRUE
+	w_lamp.powersource = w_cab
+	w_cab.connections |= w_lamp
+	w_boat.ground_edge_asking = TRUE
+	var/datum/extraction_vehicle_transfer/wt = new
+	wt.ignore_ground = TRUE
+	wt.include_wiring = TRUE
+	wt.ground_crew = list(w_helm, w_pass)
+	var/w_cap = wt.capture(w_boat, TRUE, TRUE)
+	var/datum/extraction_vehicle_codec/w_codec = new
+	w_codec.ignore_ground = TRUE
+	var/list/w_rec = w_cap ? w_codec.encode(w_boat, wt) : null
+	fs_check(isnull(w_why) && islist(w_rec) && w_rec["schema"] == 2, "wired frame ship encodes schema 2 ([w_why || wt.last_error || w_codec.last_error || "ok"])")
+	if (islist(w_rec))
+		var/list/w_wire = list("v" = 1, "record" = json_decode(json_encode(w_rec)), "name" = "WiredBoat", "dir" = EAST, "gear" = 0, "from" = list(15, 10, 1), "edge" = list("east", 0.5, "beyond"), "sea" = list("west", 0.5))
+		fs_check(ground_crossing_vehicle_ok(w_wire), "wired frame ship passes ground_crossing_vehicle_ok()")
+		fs_remove(w_boat, wt)
+		var/obj/structure/vehicleparts/axis/ship/w_back = ground_crossing_build(w_wire, locate(35, 35, 1), "wired-ship-1")
+		fs_check(istype(w_back), "wired frame ship rebuilds via ground_crossing_build()")
+		if (istype(w_back))
+			var/obj/structure/lamp/lamp_small/w_lamp2 = null
+			var/obj/structure/cable/w_cab2 = null
+			for (var/obj/structure/vehicleparts/frame/wf2 in w_back.components)
+				if (!w_lamp2)
+					w_lamp2 = locate(/obj/structure/lamp/lamp_small) in get_turf(wf2)
+				if (!w_cab2)
+					w_cab2 = locate(/obj/structure/cable) in get_turf(wf2)
+			fs_check(w_lamp2 && w_cab2 && w_lamp2.powersource == w_cab2 && (w_lamp2 in w_cab2.connections), "wired frame ship restores cable-to-lamp links")
+			// ---- Passenger seating ----
+			var/obj/structure/bed/chair/carseat/p_seat = new(get_turf(w_back))
+			ground_crossing_seat(w_back, w_helm, list(w_helm, w_pass))
+			fs_check(w_pass.buckled == p_seat, "ground_crossing_seat seats non-driver passengers in a free chair")
+			qdel(p_seat)
+		qdel(w_helm)
+		qdel(w_pass)
 	fs_check(!fs_runtime_error, "the fixture completed cleanly")
 
 /proc/fs_run()

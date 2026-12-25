@@ -380,8 +380,8 @@ var/naval_runtime_error = FALSE
 		naval_check(isnull(c_tiller.commission("Ferry", EAST)), "the Ferry is commissioned with the car aboard")
 		if (istype(car))
 			var/obj/item/weapon/crowbar/under = new(get_turf(car.components[1]))
-			var/under_refusal = sea_crossing_pack(c_tiller)
-			naval_check(istext(under_refusal) && findtext(under_refusal, "cannot be carried"), "something loose on the car keeps her in port ([under_refusal])")
+			var/list/under_packed = sea_crossing_pack(c_tiller)
+			naval_check(islist(under_packed) && findtext(json_encode(under_packed["record"]["vehicles"]), "crowbar"), "loose items on the car ride along as deck cargo ([istext(under_packed) ? under_packed : "ok"])")
 			qdel(under)
 			car.engine.on = TRUE
 			var/running = sea_crossing_pack(c_tiller)
@@ -501,6 +501,92 @@ var/naval_runtime_error = FALSE
 		qdel(thing)
 		if (again)
 			qdel(again)
+
+	// ---- Outrigger crossing_rebuilt() re-links detached engine/fueltank pointers ----
+	var/obj/structure/vehicle/raft/dugout/outrigger/oc = new(yard)
+	var/obj/structure/engine/internal/diesel/oc_eng = new(oc)
+	var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small/oc_tank = new(oc)
+	oc.engine = null
+	oc.fueltank = null
+	oc.motor_on = TRUE
+	oc.crossing_rebuilt()
+	naval_check(oc.engine == oc_eng && oc.fueltank == oc_tank && !oc.motor_on && isnull(oc_eng.fueltank), "outrigger crossing_rebuilt() re-links contained engine and tank")
+	qdel(oc)
+
+	// ---- Personal submersible docked in hull_sub_bay ----
+	for (var/x = 45, x <= 47, x++)
+		for (var/y = 20, y <= 22, y++)
+			hull_lay(x, y)
+	var/obj/structure/hull_sub_bay/sb_bay = new(locate(46, 21, 2))
+	var/obj/structure/submersible/sb_sub = new(locate(46, 21, 2))
+	SET_LAZY_ON(sb_sub, docked, sb_bay)
+	var/mob/living/human/naval_probe/sb_pilot = new(sb_sub)
+	var/list/sb_occ_err = sea_crossing_cargo_entry(sb_sub)
+	naval_check(istext(sb_occ_err) && findtext(sb_occ_err, "get out"), "an occupied submersible cannot cross as cargo ([sb_occ_err])")
+	sb_pilot.forceMove(locate(45, 20, 2))
+	qdel(sb_pilot)
+	var/obj/structure/railing/built/gunwale/bulwark/b_rail = new(locate(45, 21, 2))
+	b_rail.dir = WEST
+	b_rail.health = 111
+	var/obj/structure/closet/crate/open_crate = new(locate(47, 21, 2))
+	open_crate.opened = TRUE
+	var/obj/structure/hull_tiller/sb_tiller = new(locate(46, 20, 2))
+	naval_check(isnull(sb_tiller.commission("Nautilus", EAST)), "the Nautilus is commissioned with a submersible bay")
+	sb_tiller.craft.colours = "blue"
+	sb_tiller.craft.piracy = 12
+	sb_tiller.craft.magnetic_wipe = 42.5
+	sb_tiller.craft.set_dark(TRUE)
+	var/list/sb_packed = sea_crossing_pack(sb_tiller)
+	naval_check(islist(sb_packed), "the Nautilus packs with docked submersible and craft state ([istext(sb_packed) ? sb_packed : "ok"])")
+	if (islist(sb_packed))
+		var/list/SR = json_decode(json_encode(sb_packed["record"]))
+		naval_check(sea_crossing_record_ok(SR), "Nautilus record survives JSON and validates")
+		var/list/p_ledger = SR["ledger"] ? SR["ledger"].Copy() : list()
+		p_ledger["pressure_air"] = list("0,0,0" = 101.3)
+		naval_check(sea_crossing_ledger_ok(p_ledger, length(SR["tiles"])), "pressure_air ledger field is accepted")
+		p_ledger["pressure_air"] = list("0,0,0" = -1)
+		naval_check(!sea_crossing_ledger_ok(p_ledger, length(SR["tiles"])), "negative pressure_air ledger value is refused")
+		sea_crossing_strip(sb_tiller)
+		qdel(sb_tiller)
+		var/turf/sb_at = locate(55, 20, 2)
+		var/obj/structure/hull_tiller/nautilus = sea_crossing_build(SR, sb_at, "v-sub")
+		naval_check(nautilus && nautilus.craft, "the Nautilus rebuilds on open water")
+		if (nautilus && nautilus.craft)
+			naval_check(nautilus.craft.colours == "blue" && nautilus.craft.piracy == 12 && abs(nautilus.craft.magnetic_wipe - 42.5) < 0.05 && nautilus.craft.running_dark, "rebuilt ship keeps colours, piracy, magnetic_wipe, and running_dark")
+			var/obj/structure/hull_sub_bay/sb_bay2 = locate() in locate(sb_at.x, sb_at.y + 1, 2)
+			var/obj/structure/submersible/sb_sub2 = locate() in locate(sb_at.x, sb_at.y + 1, 2)
+			naval_check(sb_bay2 && sb_sub2 && sb_sub2.docked == sb_bay2, "docked submersible re-docks into rebuilt hull_sub_bay")
+			var/obj/structure/railing/built/gunwale/bulwark/b_rail2 = locate() in locate(sb_at.x - 1, sb_at.y + 1, 2)
+			naval_check(b_rail2 && b_rail2.health == 111, "rebuilt bulwark keeps its damaged health")
+			var/obj/structure/closet/crate/open_crate2 = locate() in locate(sb_at.x + 1, sb_at.y + 1, 2)
+			naval_check(open_crate2 && open_crate2.opened, "rebuilt closet keeps its opened state")
+
+	// ---- Engineless glider packed as ship deck cargo ----
+	var/turf/g_at = locate(4, 48, 2)
+	var/obj/structure/vehicleparts/axis/aircraft/glider/g_axis = build_glider(g_at)
+	naval_check(istype(g_axis) && !g_axis.engine, "build_glider builds an engineless glider")
+	if (istype(g_axis))
+		var/turf/g_pivot = get_turf(g_axis)
+		var/list/g_tiles = list()
+		for (var/obj/structure/vehicleparts/frame/gf in g_axis.components)
+			g_tiles |= get_turf(gf)
+		var/list/g_entry = sea_crossing_vehicle_entry(g_axis, g_pivot)
+		naval_check(islist(g_entry), "an engineless glider packs as ship deck cargo ([istext(g_entry) ? g_entry : "ok"])")
+		if (islist(g_entry))
+			var/list/g_built = list()
+			var/obj/structure/vehicleparts/axis/aircraft/glider/g_back = sea_crossing_vehicle_decode(g_entry["entry"][3], locate(15, 48, 2), g_built)
+			naval_check(istype(g_back) && (g_back in g_built), "the glider decodes with built_out populated")
+			sea_crossing_strip_vehicles(g_tiles)
+			naval_check(QDELETED(g_axis), "sea_crossing_strip_vehicles removes the glider cleanly")
+			if (g_back)
+				for (var/obj/PO in g_built)
+					if (!QDELETED(PO))
+						qdel(PO)
+		else
+			for (var/obj/gf in g_axis.components.Copy())
+				if (gf != g_axis)
+					qdel(gf)
+			qdel(g_axis)
 
 /proc/naval_run()
 	try
