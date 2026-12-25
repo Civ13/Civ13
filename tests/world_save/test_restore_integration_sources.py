@@ -116,8 +116,8 @@ class RestoreIntegrationSources(unittest.TestCase):
     def test_lighting_refresh_yields_between_callbacks_without_losing_ownership(self):
         source = (ROOT / 'code/modules/persistence/loading.dm').read_text()
         refresh = source.split('var/list/lighting_entries = all_loaded', 1)[1].split('log_startup_progress(', 1)[0]
-        opacity, lights = refresh.split('for(var/atom/light_owner in lighting_entries)', 1)
-        self.assertIn('for(var/turf/light_turf in lighting_entries)', opacity)
+        opacity, lights = refresh.split('for(var/atom/light_owner in loaded_light_atoms)', 1)
+        self.assertIn('for(var/turf/light_turf in loaded_turfs)', opacity)
         for phase, guard, callback in ((opacity, 'if(!QDELETED(light_turf) && !light_turf.gcDestroyed)', 'light_turf.recalc_atom_opacity()'),
                                        (lights, 'if(!QDELETED(light_owner) && !light_owner.gcDestroyed)', 'light_owner.update_light()')):
             self.assertLess(phase.index(guard), phase.index(callback))

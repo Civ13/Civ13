@@ -31,27 +31,86 @@
 // Private names new_scratch_savefile() tries before the shared cache.
 #define PERSISTENCE_SCRATCH_OPEN_ATTEMPTS 8
 var/global/persistence_scratch_run
+var/global/persistence_scratch_base
 var/global/persistence_scratch_serial = 0
 var/global/list/persistence_scratch_files = list()
 var/global/persistence_scratch_sweep_pending
+
+// Normalizes an opt-in PERSISTENCE_SCRATCH_DIR value to an absolute directory
+// path ending in "/", or returns null when relative, containing "..", or
+// holding invalid path characters.
+/proc/persistence_normalize_scratch_dir(raw)
+	if(!istext(raw)) return null
+	var/path = trim(raw)
+	if(!length(path)) return null
+	if(findtext(path, "..")) return null
+	for(var/i = 1, i <= length(path), i++)
+		if(text2ascii(path, i) < 32) return null
+	for(var/bad in list("\"", "*", "?", "<", ">", "|"))
+		if(findtext(path, bad)) return null
+	path = replacetext(path, "\\", "/")
+	var/drive = FALSE
+	if(length(path) >= 3 && copytext(path, 2, 3) == ":" && copytext(path, 3, 4) == "/")
+		var/letter = text2ascii(copytext(path, 1, 2))
+		if((letter >= 65 && letter <= 90) || (letter >= 97 && letter <= 122))
+			drive = TRUE
+	var/posix = (copytext(path, 1, 2) == "/" && copytext(path, 1, 3) != "//")
+	if(!drive && !posix) return null
+	while(length(path) > 1 && copytext(path, length(path)) == "/")
+		if(drive && length(path) == 3) break
+		path = copytext(path, 1, length(path))
+	if(copytext(path, length(path)) != "/") path += "/"
+	return path
+
+// Base folder holding per-run scratch savefile directories, ending in "/".
+/proc/persistence_scratch_root()
+	if(persistence_scratch_base) return persistence_scratch_base
+	var/default_root = "data/scratch-saves/"
+	var/datum/settings = ("config" in global.vars) ? global.vars["config"] : null
+	var/configured = (settings && ("persistence_scratch_dir" in settings.vars)) ? settings.vars["persistence_scratch_dir"] : null
+	if(!configured)
+		persistence_scratch_base = default_root
+		return persistence_scratch_base
+	var/normalized = persistence_normalize_scratch_dir(configured)
+	if(!normalized)
+		world.log << "PERSISTENCE_SCRATCH_DIR '[configured]' rejected (must be an absolute path without '..'); using [default_root]."
+		persistence_scratch_base = default_root
+		return persistence_scratch_base
+	var/probe_path = "[normalized].civ13_scratch_probe_[world.port]_[rand(100000, 999999)]"
+	var/writable = FALSE
+	try
+		if(fexists(probe_path)) fdel(probe_path)
+		if(text2file("ok", probe_path) && fexists(probe_path))
+			writable = TRUE
+			fdel(probe_path)
+	catch(var/exception/probe_error)
+		world.log << "PERSISTENCE_SCRATCH_DIR '[normalized]' is not writable ([probe_error]); using [default_root]."
+		writable = FALSE
+	if(!writable)
+		world.log << "PERSISTENCE_SCRATCH_DIR '[normalized]' is not writable; using [default_root]."
+		persistence_scratch_base = default_root
+		return persistence_scratch_base
+	persistence_scratch_base = normalized
+	return persistence_scratch_base
 
 // This world's scratch folder, ending in "/".
 /proc/persistence_scratch_dir()
 	if(!persistence_scratch_run)
 		sweep_old_scratch_runs()
 		persistence_scratch_run = "[num2text(world.realtime, 12)]-[world.port]-[rand(100000, 999999)]"
-	return "data/scratch-saves/[persistence_scratch_run]/"
+	return "[persistence_scratch_root()][persistence_scratch_run]/"
 
 /proc/new_scratch_savefile()
 	if(world.system_type != MS_WINDOWS) return new /savefile
-	persistence_scratch_dir()
+	var/base_dir = persistence_scratch_dir()
+	var/use_default = (base_dir == "data/scratch-saves/[persistence_scratch_run]/")
 	if(!(persistence_scratch_serial % 32)) sweep_released_scratch_savefiles()
 	// Windows can still refuse a brand-new file ("file is in use": a scanner
 	// holding it, or BYOND's temporary copy colliding in the shared cache).
 	// That stopped Gaia's load at 00:36 and 09:07 on 2026-11-14, so a refused
 	// name is skipped for the next one instead of failing the load.
 	for(var/attempt = 1, attempt <= PERSISTENCE_SCRATCH_OPEN_ATTEMPTS, attempt++)
-		var/path = "data/scratch-saves/[persistence_scratch_run]/[++persistence_scratch_serial].sav"
+		var/path = use_default ? "data/scratch-saves/[persistence_scratch_run]/[++persistence_scratch_serial].sav" : "[base_dir][++persistence_scratch_serial].sav"
 		if(fexists(path)) fdel(path)
 		try
 			var/savefile/S = new(path)
@@ -92,10 +151,11 @@ var/global/persistence_scratch_sweep_pending
 	sweep_released_scratch_savefiles()
 
 /proc/sweep_old_scratch_runs()
+	var/root = persistence_scratch_root()
 	var/oldest = world.realtime - 864000
-	for(var/run in flist("data/scratch-saves/"))
+	for(var/run in flist(root))
 		var/started = text2num(copytext(run, 1, findtext(run, "-")))
-		if(isnum(started) && started < oldest) fdel("data/scratch-saves/[run]")
+		if(isnum(started) && started < oldest) fdel("[root][run]")
 
 /datum/save_stream
 	var/lib

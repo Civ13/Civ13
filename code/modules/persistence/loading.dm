@@ -315,13 +315,17 @@
 				sleep(10)
 				so_far = 0
 		if(old_turf)
-			var/xa = old_turf.x
-			var/ya = old_turf.y
-			var/za = old_turf.z
-			old_turf.ChangeTurf(type, FALSE, FALSE)
-			object = locate(xa,ya,za)
+			if(old_turf.type != type)
+				var/xa = old_turf.x
+				var/ya = old_turf.y
+				var/za = old_turf.z
+				old_turf.ChangeTurf(type, FALSE, FALSE)
+				object = locate(xa,ya,za)
+				var/turf/restored_new_turf = object
+				restored_new_turf.activate_reserved_lighting()
+			else
+				object = old_turf
 			var/turf/restored_turf = object
-			restored_turf.activate_reserved_lighting()
 			if (istype(restored_turf, /turf/floor))
 				var/turf/floor/restored_floor = restored_turf
 				restored_floor.irrigation_prepare_load()
@@ -407,11 +411,11 @@ var/global/list/persistence_removed_fields_logged = list()
 		var/nextContents
 		if(nocontents)
 			nextContents = 2
+		var/list/saved_fields = savefile.dir.Copy()
 		// Fields that hold a saved value from before they became lazy fields (lazy_fields.dm).
 		var/list/legacy_lazy_fields = null
-		for(var/v in savefile.dir)
-			savefile.cd = entry_dir
-			if(lazy_field_saved_raw(object, v, savefile.dir))
+		for(var/v in saved_fields)
+			if(lazy_field_saved_raw(object, v, saved_fields))
 				legacy_lazy_fields = (legacy_lazy_fields || list()) + v
 				object.set_lazy_field(v, null) // drops a link its New() made
 			else if(object.persistence_runtime_var(v))
@@ -427,9 +431,10 @@ var/global/list/persistence_removed_fields_logged = list()
 			if(v != "content" && !persistence_type_vars(object)[v])
 				persistence_note_removed_field(object, v)
 				continue
+			var/raw_value = savefile[v]
 			if(v == "content")
 				if(nocontents != 2)
-					var/list/refs = saved_content_refs(savefile[v], format_version)
+					var/list/refs = saved_content_refs(raw_value, format_version)
 					var/atom/container = object
 					if(container)
 						for(var/obj/ob in container.contents.Copy())
@@ -443,13 +448,16 @@ var/global/list/persistence_removed_fields_logged = list()
 								qdel(ob)
 					for(var/x in refs)
 						Load_Entry(savefile, x, null, object, nocontents = nextContents, lag_fix = lag_fix)
-			else if((format_version == 2 || format_version == 3) && is_level_link_value(savefile[v]))
+					savefile.cd = entry_dir
+			else if((format_version == 2 || format_version == 3) && is_level_link_value(raw_value))
 				// The target may be on a later level; assign after all levels load.
-				loading_level_link_fields += list(list(object, v, level_link_row(savefile[v])))
+				loading_level_link_fields += list(list(object, v, level_link_row(raw_value)))
 			else if(format_version == 2 || format_version == 3)
-				object.vars[v] = decode_saved_value(savefile, savefile[v])
-			else if(istext(savefile[v]) && findtext(savefile[v], "**list") == 1)
-				var/x = savefile[v]
+				object.vars[v] = decode_saved_value(savefile, raw_value)
+				if(islist(raw_value))
+					savefile.cd = entry_dir
+			else if(istext(raw_value) && findtext(raw_value, "**list") == 1)
+				var/x = raw_value
 				var/list/fixed = string_explode(x, "list")
 				x = fixed[2]
 				var/list/lis = params2list(x)
@@ -465,30 +473,28 @@ var/global/list/persistence_removed_fields_logged = list()
 							final_list += "**unique**"
 							final_list[final_list.len] = Numeric(xa)
 				object.vars[v] = final_list
-			else if(istext(savefile[v]) && findtext(savefile[v], "**entry") == 1)
-				var/x = savefile[v]
+				savefile.cd = entry_dir
+			else if(istext(raw_value) && findtext(raw_value, "**entry") == 1)
+				var/x = raw_value
 				var/list/fixed = string_explode(x, "entry")
 				x = fixed[2]
 				var/atom/movable/A = Load_Entry(savefile, x, nocontents = nextContents, lag_fix = lag_fix)
 				object.vars[v] = A
-			else if(savefile[v] == "**null")
+				savefile.cd = entry_dir
+			else if(raw_value == "**null")
 				object.vars[v] = null
 			else if(v == "req_access_txt")
-				object.vars[v] = savefile[v]
-			else if(savefile[v] == "**emptylist")
+				object.vars[v] = raw_value
+			else if(raw_value == "**emptylist")
 				object.vars[v] = list()
 			else
-				savefile.cd = entry_dir
-				object.vars[v] = savefile[v]
-			savefile.cd = entry_dir
+				object.vars[v] = raw_value
 			TICK_CHECK
 		// The saver omits map_storage_saved_vars scalars still at their compiled
 		// default. Constructors may have changed them (random turf states), so
 		// restore the default the save recorded by omission.
 		var/list/default_fields = object.persistence_field_allowlist()
 		if(default_fields)
-			savefile.cd = entry_dir
-			var/list/saved_fields = savefile.dir
 			for(var/v in default_fields)
 				if((v in saved_fields) || !persistence_type_vars(object)[v] || persistence_runtime_field(object, v))
 					continue
@@ -496,11 +502,9 @@ var/global/list/persistence_removed_fields_logged = list()
 				if(persistence_default_scalar(default_value) && object.vars[v] != default_value)
 					object.vars[v] = default_value
 		// Let a type rebuild state its saved fields describe only by presence.
-		savefile.cd = entry_dir
-		var/list/import_fields = savefile.dir.Copy()
-		object.persistence_reset_omitted_fields(import_fields)
-		object.persistence_import_fields(import_fields)
-		lazy_ref_guard_restore_fields(object, import_fields)
+		object.persistence_reset_omitted_fields(saved_fields)
+		object.persistence_import_fields(saved_fields)
+		lazy_ref_guard_restore_fields(object, saved_fields)
 		if(legacy_lazy_fields)
 			lazy_fields_adopt(object, legacy_lazy_fields)
 		lazy_ref_note_restored(object)
@@ -685,7 +689,8 @@ var/global/list/persistence_removed_fields_logged = list()
 							var/saved_type = sparse_grid ? sparse_grid[(y - 1) * world.maxx + x] : null
 							if(!saved_type) saved_type = level_entry_value(F, F["/map/[z]/[y]/[x]"], "type")
 							var/list/markings = base.floor_markings(T, saved_type)
-							T.ChangeTurf(saved_type, FALSE, FALSE)
+							if(T.type != saved_type)
+								T.ChangeTurf(saved_type, FALSE, FALSE)
 							if(markings) base.lay_markings(locate(x,y,z), markings)
 							continue
 						var/plain_template = plain_cells ? plain_cells[(y - 1) * world.maxx + x] : 0
@@ -710,7 +715,8 @@ var/global/list/persistence_removed_fields_logged = list()
 					if(grid) type = grid[++cell]
 					if(!type) type = level_entry_value(F, F["/map/[z]/[y]/[x]"], "type")
 					var/turf/T = locate(x,y,z)
-					T.ChangeTurf(type, FALSE, FALSE)
+					if(T.type != type)
+						T.ChangeTurf(type, FALSE, FALSE)
 					TICK_CHECK
 		// References may precede the roof object in the saved graph. Rebuild only
 		// the roof topology proven by preflight, before any object fields decode.
@@ -731,14 +737,14 @@ var/global/list/persistence_removed_fields_logged = list()
 			set_floor_icon_updates_deferred(TRUE)
 			existing_references = alist()
 			all_loaded = list()
-			loaded_lists = list()
+			loaded_lists = alist()
 			if(!fexists("map_saves/[B].sav"))
 				throw EXCEPTION("Missing saved level [B]")
 			var/savefile/savefile = open_saved_level(B)
 #ifdef CIV13_HUMAN_SPATIAL_EXPERIMENTAL
 			if(operation.human_direct_preflight_generation && savefile["/generation"] != operation.human_direct_preflight_generation) throw EXCEPTION("Human direct generation changed during import")
 #endif
-			saved_turfs = list()
+			saved_turfs = alist()
 			// Index every turf before recursive contents/variable references load.
 			var/list/sparse_level = sparse_level_header(savefile)
 			// Read before entries load: Load_Entry moves the savefile's directory.
@@ -780,12 +786,23 @@ var/global/list/persistence_removed_fields_logged = list()
 			// each icon once before after_load adds snow and irrigation overlays.
 			refresh_deferred_floor_icons_level(B)
 			set_floor_icon_updates_deferred(FALSE)
+			var/has_lighting_vars = null
+			var/list/loaded_turfs = list()
+			var/list/loaded_light_atoms = list()
 			for(var/i in 1 to all_loaded.len)
 				var/datum/ob = all_loaded[i]
 				if (ob)
 					ob.after_load()
 					register_restored_player(ob)
 					ob.persistence_restore_finished()
+					if(!QDELETED(ob) && !ob.gcDestroyed && istype(ob, /atom))
+						var/atom/light_candidate = ob
+						if(isnull(has_lighting_vars))
+							has_lighting_vars = ("light_range" in light_candidate.vars) && ("light_power" in light_candidate.vars) && ("light" in light_candidate.vars)
+						if(isturf(light_candidate))
+							loaded_turfs += light_candidate
+						if(!has_lighting_vars || (light_candidate.vars["light_range"] && light_candidate.vars["light_power"]) || light_candidate.vars["light"])
+							loaded_light_atoms += light_candidate
 				if(istype(ob, /obj))
 					var/obj/obbie = ob
 					if(obbie.load_datums)
@@ -805,11 +822,11 @@ var/global/list/persistence_removed_fields_logged = list()
 			// Constructors see defaults before saved fields/contents are restored.
 			// Rebuild obstruction caches before queuing any final source updates.
 			var/list/lighting_entries = all_loaded
-			for(var/turf/light_turf in lighting_entries)
+			for(var/turf/light_turf in loaded_turfs)
 				if(!QDELETED(light_turf) && !light_turf.gcDestroyed) light_turf.recalc_atom_opacity()
 				if(TICK_CHECK)
 					if(!operation.current(src, "load") || all_loaded != lighting_entries || loading_z != B) throw EXCEPTION("Load ownership changed during lighting restoration")
-			for(var/atom/light_owner in lighting_entries)
+			for(var/atom/light_owner in loaded_light_atoms)
 				if(!QDELETED(light_owner) && !light_owner.gcDestroyed) light_owner.update_light()
 				if(TICK_CHECK)
 					if(!operation.current(src, "load") || all_loaded != lighting_entries || loading_z != B) throw EXCEPTION("Load ownership changed during lighting restoration")
@@ -822,7 +839,7 @@ var/global/list/persistence_removed_fields_logged = list()
 			world.log << "World-save restoration failed: [last_error]"
 			message_admins("EXCEPTION IN MAP LOADING!! [e] on [e.file]:[e.line]")
 			clear_bookkeeping()
-			saved_turfs = list()
+			saved_turfs = alist()
 			return FALSE
 	set_floor_icon_updates_deferred(FALSE)
 	var/links_started = world.timeofday
@@ -836,12 +853,12 @@ var/global/list/persistence_removed_fields_logged = list()
 		world.log << "World-save restoration failed: [last_error]"
 		message_admins("EXCEPTION IN MAP LOADING!! [link_error] on [link_error.file]:[link_error.line]")
 		clear_bookkeeping()
-		saved_turfs = list()
+		saved_turfs = alist()
 		return FALSE
 	verify_restored_roof_areas()
 	clear_bookkeeping()
 	clear_saved_roof_areas()
-	saved_turfs = list()
+	saved_turfs = alist()
 	if (surface_inventory)
 		while (!surface_inventory.world_inventory_complete)
 			if (!surface_inventory.finish_world_inventory()) return FALSE
@@ -1158,6 +1175,7 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 		// Area references are checked once every level's roofs are projected.
 		var/list/pending_areas = list()
 		if(world.maxx >= 4096 || world.maxy >= 4096) throw EXCEPTION("World too wide for the preflight cell index")
+		var/first_segmented_path = null
 		for(var/z = 1, z <= save_validation_maxz(), z++)
 			if(!fexists("map_saves/[z].sav"))
 				throw EXCEPTION("Missing saved z-level [z]")
@@ -1166,6 +1184,8 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 			if(round_state.len && F["/generation"] != round_state["generation"])
 				throw EXCEPTION("Saved level belongs to another round generation")
 			var/version = level_content_version(F)
+			if(!first_segmented_path && segment_reader && segment_reader.base_path == "[F.name]")
+				first_segmented_path = segment_reader.base_path
 			if(version && version != 2 && version != 3)
 				throw EXCEPTION("Unsupported save version [version]")
 			if((version == 2 || version == 3) && (F["/maxx"] != world.maxx || F["/maxy"] != world.maxy || F["/maxz"] != save_validation_maxz()))
@@ -1181,11 +1201,11 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 				if(F["/format_version"] != 5 || !isnum(structure["entries"])) throw EXCEPTION("Candidate structure record does not match the saved level")
 				continue
 			var/project_roofs = roof_root && validated_roof_walk_levels["[z]"]
-			var/list/validated_lists = list()
+			var/list/validated_lists = alist()
 			// Grid turf entry -> y * 4096 + x. The entry's type, irrigation
 			// fields and contents are checked when the walk reaches it, so
 			// the grid pass reads the index alone.
-			var/list/turf_refs = list()
+			var/list/turf_refs = alist()
 #ifdef CIV13_HUMAN_SPATIAL_EXPERIMENTAL
 			var/list/human_direct_parents = list()
 			var/list/human_direct_parent_counts = list()
@@ -1256,18 +1276,18 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 			// turf and the ancestry of the durable metadata targets. Reading a
 			// stream level materializes its shards, so every extra pass cost
 			// about as much as the walk itself.
-			var/list/entry_set = list()
+			var/list/entry_set = alist()
 			// Roof entry -> list(type, switch_area, current_area_type).
 			var/list/roof_fields = list()
 			// Content edges whose child entry the walk has not reached yet.
 			var/list/pending_children = list()
 			var/list/pending_parents = list()
 			// Referenced entries the walk has not reached yet.
-			var/list/pending_refs = list()
+			var/list/pending_refs = alist()
 			// Durable metadata targets on this level and, as the walk finds
 			// them, their containers up to a turf.
-			var/list/tracked = list()
-			var/list/parent_of = list()
+			var/list/tracked = alist()
+			var/list/parent_of = alist()
 			var/level_prefix = "[z]:"
 			for(var/key in durable_targets)
 				if(findtext(key, level_prefix) == 1) tracked[copytext(key, length(level_prefix) + 1)] = TRUE
@@ -1413,7 +1433,15 @@ var/global/persistence_boot_build_identity = persistence_build_identity()
 				catch(var/exception/record_error)
 					world.log << "Validation record failed after the full preflight: [record_error]"
 #endif
-		drop_segment_reader() // Preflight keeps no segment handles open.
+		if(!candidate && persistence_active_operation && persistence_active_operation.current(src, "load") && segment_reader && first_segmented_path && segment_reader.base_path == first_segmented_path)
+			// Keep the first segmented/stream level's reader warm so
+			// load_world_contents() reuses cached scratch files instead of
+			// reopening savestream_helper.exe and re-importing every shard.
+			// Drop the preflight index handle so ClearMap()/open_saved_level()
+			// never contend with it; level_segments() rebinds index on reuse.
+			segment_reader.index = null
+		else
+			drop_segment_reader() // Preflight keeps no segment handles open.
 		return TRUE
 	catch(var/exception/e)
 		drop_segment_reader()
@@ -2149,6 +2177,9 @@ var/global/persistence_memory_probe_error
 	var/version = F["/format_version"]
 	if(version != 4 && version != 5) return null
 	if(!segment_reader || segment_reader.index != F)
+		if(segment_reader && segment_reader.base_path == "[F.name]" && segment_reader.generation == F["/generation"] && segment_reader.format_version == version)
+			segment_reader.index = F
+			return segment_reader
 		drop_segment_reader()
 		segment_reader = version == 5 ? new_stream_level_reader(F, segment_cache_limit()) : new /datum/level_segment_reader(F, segment_cache_limit())
 	return segment_reader
@@ -2219,6 +2250,7 @@ var/global/persistence_memory_probe_error
 	var/base_path
 	var/part_prefix
 	var/generation
+	var/format_version = 4
 	var/count = 0
 	var/list/entry_last
 	var/list/list_last
@@ -2278,8 +2310,9 @@ var/global/persistence_memory_probe_error
 	var/key = "[number]"
 	var/savefile/S = open_files[key]
 	if(S)
-		open_order -= key
-		open_order += key
+		if(!open_order.len || open_order[open_order.len] != key)
+			open_order -= key
+			open_order += key
 		return S
 	var/path = level_segment_path(base_path, number)
 	if(!fexists(path)) throw EXCEPTION("Missing level segment [path]")

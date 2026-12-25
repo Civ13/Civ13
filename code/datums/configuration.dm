@@ -165,6 +165,7 @@
 	var/persistence_low_memory_always = FALSE
 	var/persistence_segment_size = 4096 // saved entries plus lists per low-memory level segment.
 	var/persistence_stream_saves = TRUE // write levels through the savestream helper when its files are present.
+	var/persistence_scratch_dir = null // optional absolute path for Windows stream scratch savefiles; unset uses data/scratch-saves/.
 	var/persistence_candidate_readback = FALSE // walk every stream level back from disk during a save's candidate check instead of checking the pinned objects.
 	/// Mirrors the accepted allocator settings; the controller enforces hard bounds.
 	var/new_z_cell_budget = 11500000
@@ -556,6 +557,39 @@
 
 				if ("persistence_no_stream_saves")
 					config.persistence_stream_saves = FALSE
+
+				if ("persistence_scratch_dir")
+					var/scratch_path = trim(value)
+					var/scratch_valid = length(scratch_path) && !findtext(scratch_path, "..")
+					if (scratch_valid)
+						for (var/i = 1, i <= length(scratch_path), i++)
+							if (text2ascii(scratch_path, i) < 32)
+								scratch_valid = FALSE
+								break
+					if (scratch_valid)
+						for (var/bad in list("\"", "*", "?", "<", ">", "|"))
+							if (findtext(scratch_path, bad))
+								scratch_valid = FALSE
+								break
+					if (scratch_valid)
+						scratch_path = replacetext(scratch_path, "\\", "/")
+						var/scratch_drive = (length(scratch_path) >= 3 && copytext(scratch_path, 2, 3) == ":" && copytext(scratch_path, 3, 4) == "/")
+						if (scratch_drive)
+							var/letter = text2ascii(copytext(scratch_path, 1, 2))
+							scratch_drive = ((letter >= 65 && letter <= 90) || (letter >= 97 && letter <= 122))
+						var/scratch_posix = (copytext(scratch_path, 1, 2) == "/" && copytext(scratch_path, 1, 3) != "//")
+						scratch_valid = scratch_drive || scratch_posix
+					if (scratch_valid)
+						while (length(scratch_path) > 1 && copytext(scratch_path, length(scratch_path)) == "/")
+							if (length(scratch_path) == 3 && copytext(scratch_path, 2, 3) == ":")
+								break
+							scratch_path = copytext(scratch_path, 1, length(scratch_path))
+						if (copytext(scratch_path, length(scratch_path)) != "/")
+							scratch_path += "/"
+						config.persistence_scratch_dir = scratch_path
+					else
+						config.persistence_scratch_dir = null
+						log_misc("Configuration: PERSISTENCE_SCRATCH_DIR '[value]' rejected (must be an absolute path without '..'); using data/scratch-saves/.")
 
 				if ("persistence_candidate_readback")
 					config.persistence_candidate_readback = TRUE
