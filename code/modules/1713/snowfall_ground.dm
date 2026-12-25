@@ -95,6 +95,8 @@ var/global/snowfall_snowy_cursor = 1
 
 /// Updates the snow overlay on this turf to match its current snow cover.
 /turf/proc/snowfall_ground_icon()
+	if (!weather_snow && !weather_snow_overlay && !snowfall_snowy_index)
+		return
 	if (weather_snow_overlay)
 		overlays -= weather_snow_overlay
 	if (weather_snow > 0)
@@ -243,11 +245,15 @@ var/global/snowfall_near_at = 1
 
 /turf/floor/after_load()
 	..()
-	weather_snow = snowfall_ground_eligible() && isnum(weather_snow) ? clamp(round(weather_snow), 0, SNOWFALL_MAX_UNITS) : 0
-	snowfall_ground_register()
-	if (snowfall_ground_eligible())
+	var/eligible = snowfall_ground_eligible()
+	weather_snow = eligible && isnum(weather_snow) ? clamp(round(weather_snow), 0, SNOWFALL_MAX_UNITS) : 0
+	if (eligible)
+		if (!snowfall_ground_index)
+			snowfall_ground += src
+			snowfall_ground_index = snowfall_ground.len
 		snowfall_ground_generation = ++next_snowfall_ground_generation
-	snowfall_ground_icon() // No weather sampling or accumulation during restore.
+	if (weather_snow > 0 || weather_snow_overlay || snowfall_snowy_index)
+		snowfall_ground_icon() // No weather sampling or accumulation during restore.
 
 /turf/get_saved_vars()
 	. = ..()

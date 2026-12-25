@@ -114,52 +114,58 @@ EXPECTED_FLIP = {
     'NORTHEAST': 'SOUTHEAST', 'SOUTHEAST': 'NORTHEAST',
     'NORTHWEST': 'SOUTHWEST', 'SOUTHWEST': 'NORTHWEST',
 }
-EXPECTED_LOOKUPS = [
-    'step_dir', 'NORTHEAST', 'NORTHWEST', 'SOUTHEAST', 'SOUTHWEST',
+EXPECTED_REVERSE = {
+    'NORTH': 'SOUTH', 'SOUTH': 'NORTH', 'EAST': 'WEST', 'WEST': 'EAST',
+    'NORTHEAST': 'SOUTHWEST', 'SOUTHEAST': 'NORTHWEST',
+    'NORTHWEST': 'SOUTHEAST', 'SOUTHWEST': 'NORTHEAST',
+}
+EXPECTED_SITES = [
+    'NORTH', 'SOUTH', 'EAST', 'WEST',
+    'NORTHEAST', 'NORTHWEST', 'SOUTHEAST', 'SOUTHWEST',
     'NORTHEAST', 'NORTHWEST', 'SOUTHEAST', 'SOUTHWEST',
 ]
 
 
 def project_direction_selection(source):
-    """Extract the map and ensure every use is a read in its original branch."""
-    match = re.search(r'var/(?:static/)?list/ns_flip = list\((.*?)\n\s*\)', source, re.S)
-    if not match:
-        raise ValueError('missing direction map')
-    entries = re.findall(r'"\[([A-Z]+)\]"\s*=\s*([A-Z]+)', match.group(1))
-    if len(entries) != 8 or dict(entries) != EXPECTED_FLIP:
-        raise ValueError('direction map changed')
-
-    references = [line.strip() for line in source.splitlines() if 'ns_flip' in line]
-    if len(references) != 10 or 'list/ns_flip = list(' not in references[0]:
-        raise ValueError('direction map escaped or was modified')
+    """Extract every natural-edge render_dir selection and verify both modes."""
+    if 'ns_flip' in source or 'cardinal_TFs' in source:
+        raise ValueError('legacy string-keyed direction map returned')
+    natural = source.split('if (unique_TFs)', 1)[1].split('else // Non-SMOOTH_ONLY', 1)[0]
     pattern = re.compile(
-        r'^var/render_dir = use_reverse \? reverse_dir\[([A-Za-z_]+)\] : '
-        r'ns_flip\["\[([A-Za-z_]+)\]"\]$'
+        r'^\t+var/render_dir = (?:use_reverse \? ([A-Z]+) : ([A-Z]+)|([A-Z]+))$',
+        re.M,
     )
-    lookups = []
-    for line in references[1:]:
-        lookup = pattern.fullmatch(line)
-        if not lookup or lookup.group(1) != lookup.group(2):
-            raise ValueError('direction selection changed')
-        lookups.append(lookup.group(1))
-    if lookups != EXPECTED_LOOKUPS:
-        raise ValueError('direction selection sites changed')
-    return dict(entries), lookups
+    matches = list(pattern.finditer(natural))
+    if len(matches) != len(EXPECTED_SITES):
+        raise ValueError(f'expected {len(EXPECTED_SITES)} direction sites, found {len(matches)}')
+    resolved = []
+    for direction, match in zip(EXPECTED_SITES, matches):
+        rev, flip, same = match.groups()
+        if same is not None:
+            rev = flip = same
+        if rev != EXPECTED_REVERSE[direction] or flip != EXPECTED_FLIP[direction]:
+            raise ValueError(f'direction selection changed for {direction}: {(rev, flip)}')
+        resolved.append((direction, rev, flip))
+    return resolved
 
 
 class FloorEdgeDirectionSelection(unittest.TestCase):
-    def test_reused_table_preserves_the_prior_source_contract(self):
+    def test_inlined_directions_preserve_both_reverse_and_flip_contracts(self):
         current = SOURCE.read_text(encoding='utf-8')
-        self.assertIn('var/static/list/ns_flip = list(', current)
-        prior = current.replace('var/static/list/ns_flip = list(', 'var/list/ns_flip = list(', 1)
-        self.assertEqual(project_direction_selection(prior), project_direction_selection(current))
+        resolved = project_direction_selection(current)
+        self.assertEqual(len(resolved), 12)
+        for direction, rev, flip in resolved:
+            self.assertEqual(rev, EXPECTED_REVERSE[direction])
+            self.assertEqual(flip, EXPECTED_FLIP[direction])
 
-    def test_negative_controls_reject_wrong_map_branch_and_mutation(self):
+    def test_negative_controls_reject_wrong_dir_missing_site_and_legacy_map(self):
         source = SOURCE.read_text(encoding='utf-8')
         variants = (
-            source.replace('"[NORTHEAST]" = SOUTHEAST', '"[NORTHEAST]" = NORTHWEST', 1),
-            source.replace('reverse_dir[NORTHEAST]', 'reverse_dir[NORTHWEST]', 1),
-            source.replace('for (var/step_dir in cardinal)', 'ns_flip["[NORTH]"] = NORTH\n\t\t\t\t\tfor (var/step_dir in cardinal)', 1),
+            source.replace('use_reverse ? SOUTHWEST : SOUTHEAST', 'use_reverse ? NORTHWEST : SOUTHEAST', 1),
+            source.replace('use_reverse ? WEST : EAST', 'use_reverse ? EAST : WEST', 1),
+            source.replace('var/render_dir = SOUTH', 'var/render_dir = NORTH', 1),
+            source.replace('var/render_dir = SOUTH\n', '', 1),
+            source + '\n// ns_flip\n',
         )
         for variant in variants:
             with self.subTest(variant=variants.index(variant)), self.assertRaises(ValueError):
