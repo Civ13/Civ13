@@ -50,6 +50,8 @@
 
 /mob/living/simple_animal/pepelsibirsk_trader/death()
 	for(var/product_key in products)
+		if (!isnum(products[product_key]) || products[product_key] <= 0)
+			continue
 		for(var/i in 1 to products[product_key])
 			if (prob(25))
 				new product_key(get_turf(src))
@@ -102,7 +104,10 @@ h2 { color: #cc0000; border-bottom: 2px solid #cc0000; padding-bottom: 8px; marg
 "}
 	var/i = 1
 	for(var/item_path in products)
-		var/obj/item/I = new item_path
+		if (!isnum(products[item_path]) || products[item_path] <= 0 || !isnum(prices[item_path]) || prices[item_path] <= 0)
+			i++
+			continue
+		var/atom/movable/I = new item_path
 		var/item_name = I.name
 		var/price = prices[item_path]
 		dat += {"<div class=\"item\">
@@ -138,7 +143,10 @@ h2 { color: #cc0000; border-bottom: 2px solid #cc0000; padding-bottom: 8px; marg
 				picked_price = prices[item_path]
 				break
 			i++
-		if (!picked_path)
+		if (!picked_path || !ispath(picked_path) || !isnum(products[picked_path]) || products[picked_path] <= 0)
+			src.say("I don't have that anymore, comrade.")
+			return
+		if (!isnum(picked_price) || picked_price <= 0)
 			src.say("I don't have that anymore, comrade.")
 			return
 		var/total_rubles = 0
@@ -161,8 +169,14 @@ h2 { color: #cc0000; border-bottom: 2px solid #cc0000; padding-bottom: 8px; marg
 				to_deduct = 0
 				S.update_icon()
 				break
-		var/obj/item/new_item = new picked_path(get_turf(H))
-		H.put_in_hands(new_item)
+		products[picked_path]--
+		var/atom/movable/new_item
+		if (ispath(picked_path, /obj/item))
+			var/obj/item/bought_item = new picked_path(get_turf(H))
+			H.put_in_hands(bought_item)
+			new_item = bought_item
+		else
+			new_item = new picked_path(get_turf(H))
 		if (faction_relations)
 			external_relations.npc_faction_relations[faction_relations] += picked_price * 0.02
 			to_chat(H, SPAN_NOTICE("Relations with [faction_name] have increased by [picked_price * 0.02]."))

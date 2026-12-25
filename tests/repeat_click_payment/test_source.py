@@ -719,6 +719,26 @@ class RouletteSettlement(unittest.TestCase):
         for guard in ('H.stat != CONSCIOUS', 'H.incapacitated()', 'H.restrained()', '!within_reach(src, H, 2)'):
             self.assertIn(guard, topic[cast:buy])
         self.assertIn('if (!isnum(item_id) || round(item_id) != item_id || item_id < 1 || item_id > products.len)', topic[buy:])
+        buy_body = topic[buy:]
+        tokens = (
+            '!picked_path || !ispath(picked_path) || !isnum(products[picked_path]) || products[picked_path] <= 0',
+            '!isnum(picked_price) || picked_price <= 0',
+            'var/to_deduct = picked_price',
+            'products[picked_path]--',
+            'if (ispath(picked_path, /obj/item))',
+            'H.put_in_hands(bought_item)',
+            'else\n\t\t\tnew_item = new picked_path(get_turf(H))',
+        )
+        last = -1
+        for token in tokens:
+            idx = buy_body.find(token, last + 1)
+            self.assertGreater(idx, last, f'{token!r} must follow the previous step')
+            last = idx
+        death = trader.split('/mob/living/simple_animal/pepelsibirsk_trader/death()', 1)[1].split('\n/mob/living/', 1)[0]
+        self.assertIn('if (!isnum(products[product_key]) || products[product_key] <= 0)', death)
+        shop = trader.split('/mob/living/simple_animal/pepelsibirsk_trader/proc/show_shop(', 1)[1].split('\n/mob/living/', 1)[0]
+        self.assertIn('if (!isnum(products[item_path]) || products[item_path] <= 0 || !isnum(prices[item_path]) || prices[item_path] <= 0)', shop)
+        self.assertIn('var/atom/movable/I = new item_path', shop)
 
 
 if __name__ == '__main__':
