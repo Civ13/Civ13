@@ -406,8 +406,17 @@ def _normalize_relay_response(header, payload, meta, transport):
     return out
 
 
+_FORWARD_ENVELOPE_STEPS = frozenset({'ESCROW', 'COMMIT', 'ABORT', 'FINALIZE'})
+
+
+def _channel_fence_key(meta):
+    if meta['step'] in _FORWARD_ENVELOPE_STEPS:
+        return (meta['sender'], meta['recipient'])
+    return (meta['recipient'], meta['sender'])
+
+
 def _check_channel_fence(fences, meta):
-    key = (meta['sender'], meta['recipient'])
+    key = _channel_fence_key(meta)
     fence = fences.get(key)
     if fence is None:
         return None
@@ -422,7 +431,7 @@ def _check_channel_fence(fences, meta):
 
 
 def _update_channel_fence(fences, meta, normalized):
-    key = (meta['sender'], meta['recipient'])
+    key = _channel_fence_key(meta)
     fence = fences.setdefault(key, {'epoch': None, 'settled_seq': 0, 'last_seq': 0, 'last_steps': {}})
     settled = normalized.get('settled_seq')
     if settled is not None:
@@ -1722,7 +1731,7 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         recipient_token=None,
         tunnel_port=None,
         mesh_peer_id=None,
-        transport='auto',
+        transport=None,
         state_dir=None,
         timeout=DEFAULT_MESH_TIMEOUT_S,
     ):
@@ -1738,6 +1747,8 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
             tunnel_port = mesh_meta.get('tunnel_port')
         if mesh_peer_id is None:
             mesh_peer_id = mesh_meta.get('mesh_peer_id')
+        if transport is None:
+            transport = mesh_meta.get('transport') or 'auto'
         effective_state_dir = state_dir if state_dir is not None else self.mesh_state_dir
         result = relay_envelope_via_mesh(
             self.group,
@@ -1755,6 +1766,36 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
         if not result.get('ok'):
             self.relay_error(recipient, envelope, result.get('error'), held=bool(result.get('held')))
         return result
+
+    def _relay_reply(self, reply, url, token, sender_meta, *, transport=None, state_dir=None, timeout=None):
+        sender_transport = sender_meta.get('transport') or (
+            'auto' if (sender_meta.get('tunnel_port') is not None or sender_meta.get('mesh_peer_id') is not None)
+            else ('http' if transport == 'http' else None)
+        )
+        if transport == 'rm01' and sender_meta.get('mesh_peer_id') is None:
+            sender_transport = 'http'
+        elif transport is not None and sender_meta.get('mesh_peer_id') is not None:
+            sender_transport = transport
+        try:
+            if sender_transport is not None and (
+                sender_meta.get('tunnel_port') is not None
+                or sender_meta.get('mesh_peer_id') is not None
+                or sender_meta.get('transport') is not None
+            ):
+                self.relay_envelope_via_mesh(
+                    reply,
+                    recipient_url=url,
+                    recipient_token=token,
+                    tunnel_port=sender_meta.get('tunnel_port'),
+                    mesh_peer_id=sender_meta.get('mesh_peer_id'),
+                    transport=sender_transport,
+                    state_dir=state_dir,
+                    timeout=timeout if timeout is not None else DEFAULT_MESH_TIMEOUT_S,
+                )
+            else:
+                call(url, token, '/receive', {'envelope': reply})
+        except (OSError, ValueError):
+            pass  # the sender's agent went down meanwhile; this pass carries on
 
     def relay_once(self, transport=None, state_dir=None, timeout=None):
         """Deliver every outbox envelope once. Returns the number delivered.
@@ -1837,34 +1878,15 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
                         delivered += 1
                         reply = (result.get('result') or {}).get('reply')
                         if reply:
-                            sender_transport = sender_meta.get('transport') or (
-                                'auto' if (sender_meta.get('tunnel_port') is not None or sender_meta.get('mesh_peer_id') is not None)
-                                else ('http' if transport == 'http' else None)
+                            self._relay_reply(
+                                reply,
+                                url,
+                                token,
+                                sender_meta,
+                                transport=transport,
+                                state_dir=state_dir,
+                                timeout=timeout,
                             )
-                            if transport == 'rm01' and sender_meta.get('mesh_peer_id') is None:
-                                sender_transport = 'http'
-                            elif transport is not None and sender_meta.get('mesh_peer_id') is not None:
-                                sender_transport = transport
-                            try:
-                                if sender_transport is not None and (
-                                    sender_meta.get('tunnel_port') is not None
-                                    or sender_meta.get('mesh_peer_id') is not None
-                                    or sender_meta.get('transport') is not None
-                                ):
-                                    self.relay_envelope_via_mesh(
-                                        reply,
-                                        recipient_url=url,
-                                        recipient_token=token,
-                                        tunnel_port=sender_meta.get('tunnel_port'),
-                                        mesh_peer_id=sender_meta.get('mesh_peer_id'),
-                                        transport=sender_transport,
-                                        state_dir=state_dir,
-                                        timeout=timeout if timeout is not None else DEFAULT_MESH_TIMEOUT_S,
-                                    )
-                                else:
-                                    call(url, token, '/receive', {'envelope': reply})
-                            except (OSError, ValueError):
-                                pass  # the sender's agent went down meanwhile; this pass carries on
                     continue
                 try:
                     if timeout is None:
@@ -1884,10 +1906,15 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
                     delivered += 1
                     reply = result['result'].get('reply')
                     if reply:
-                        try:
-                            call(url, token, '/receive', {'envelope': reply})
-                        except (OSError, ValueError):
-                            pass  # the sender's agent went down meanwhile; this pass carries on
+                        self._relay_reply(
+                            reply,
+                            url,
+                            token,
+                            sender_meta,
+                            transport=transport,
+                            state_dir=state_dir,
+                            timeout=timeout,
+                        )
         return delivered
 
 

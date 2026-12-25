@@ -1098,8 +1098,11 @@ def sync_via_rigmesh(
         fields['allowed_suffixes'] = list(BUILD_ARTIFACT_SUFFIXES)
 
     if send is None:
-        host, port, token = remote_mesh.read_ipc_info(state_dir)
-        header, payload = remote_mesh.rm01_request(host, port, token, STORAGE_SYNC_OP, fields, timeout=timeout_s)
+        try:
+            host, port, token = remote_mesh.read_ipc_info(state_dir)
+            header, payload = remote_mesh.rm01_request(host, port, token, STORAGE_SYNC_OP, fields, timeout=timeout_s)
+        except ValueError as error:
+            raise Refused('invalid RM01 storage sync reply: %s' % str(error)[:200])
     else:
         reply = send(STORAGE_SYNC_OP, fields, timeout=timeout_s)
         if isinstance(reply, tuple) and len(reply) == 2:
@@ -1310,7 +1313,7 @@ def replicate_with_backend(
                 target_dir=eff_target_dir,
                 root_dir=root_dir,
             )
-        except (ConnectionRefusedError, FileNotFoundError, RuntimeError) as error:
+        except (OSError, RuntimeError) as error:
             raise Refused('rigmesh-storage unavailable for scope %s: %s' % (scope, str(error)[:200]))
         result['fallback'] = False
         return result
@@ -1341,7 +1344,17 @@ def replicate_with_backend(
             target_dir=eff_target_dir,
             root_dir=root_dir,
         )
-    except (ConnectionRefusedError, FileNotFoundError):
+    except OSError:
+        if scope not in VALID_SCOPES:
+            raise Refused('rigmesh-storage is unavailable for scope %s (loopback mesh node is not running)' % scope)
+        return _legacy_bundle_replicate(
+            scope, sg, group, direction, bundle=bundle, since=since,
+            fallback=True, fallback_reason='loopback mesh node is not running',
+        )
+    except RuntimeError as error:
+        message = str(error).lower()
+        if 'not found' not in message and 'closed connection' not in message:
+            raise Refused('rigmesh-storage error for scope %s: %s' % (scope, str(error)[:200]))
         if scope not in VALID_SCOPES:
             raise Refused('rigmesh-storage is unavailable for scope %s (loopback mesh node is not running)' % scope)
         return _legacy_bundle_replicate(

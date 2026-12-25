@@ -7990,6 +7990,15 @@ class MultiHostTests(unittest.TestCase):
         self.assertNotIn('ocean', shard_group.enrol_region(group, 'mainland', enroll_http=fake_enroll))
         self.assertEqual([], calls)
 
+        # shard_group.enrol(group, 'ocean') checks the remote token path, not local region config/.
+        expected_remote.unlink()
+        with self.assertRaisesRegex(shard_group.Refused, r'remote region ocean has no transfer token'):
+            shard_group.enrol(group, 'ocean')
+        expected_remote.write_text(remote_tok, encoding='utf-8')
+        with mock.patch.object(shard_group, 'enrol_region', return_value=['mainland', 'coordinator']) as mocked_enrol:
+            self.assertEqual({'region': 'ocean', 'enrolled': ['mainland', 'coordinator']}, shard_group.enrol(group, 'ocean'))
+        mocked_enrol.assert_called_once_with(group, 'ocean')
+
     def test_local_and_remote_build_record_and_tunnel_probe(self):
         cfg = self.base / 'multi.json'
         group = shard_group.check_group(self.multi_group(
@@ -9440,6 +9449,100 @@ class RigmeshStorageReplicationTests(unittest.TestCase):
         self.assertEqual('rigmesh-storage', auto_rec['backend'])
         self.assertFalse(auto_rec['fallback'])
         self.assertEqual('simulated', auto_rec['provenance'])
+
+    def test_rm01_timeout_close_and_malformed_json_handling(self):
+        import shared_replication
+        import remote_mesh
+        import socket
+        import struct
+
+        src_root, _dst_root, src_group, _dst_group = self._multi_host_pair()
+        (src_root / 'shared-records').mkdir(parents=True)
+        (src_root / 'shared-records' / 'notes.txt').write_text('hello\n', encoding='utf-8')
+
+        # Active ipc.json so replicate_with_backend enters sync_via_rigmesh in auto mode.
+        self._write_ipc(12345)
+
+        # TimeoutError (OSError subclass): auto falls back for records, refuses savestream/builds, rigmesh refuses.
+        with mock.patch.object(remote_mesh, 'rm01_request', side_effect=TimeoutError('timed out')):
+            rec_to = shared_replication.replicate_with_backend(
+                'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir,
+            )
+            self.assertEqual('legacy-bundle', rec_to['backend'])
+            self.assertTrue(rec_to['fallback'])
+            for scope in ('savestream', 'builds'):
+                with self.subTest(timeout_scope=scope):
+                    with self.assertRaises(shard_group.Refused):
+                        shared_replication.replicate_with_backend(scope, backend='auto', state_dir=self.state_dir)
+            with self.assertRaises(shard_group.Refused):
+                shared_replication.replicate_with_backend(
+                    'records', shard_group, src_group, direction='plan', backend='rigmesh', state_dir=self.state_dir,
+                )
+
+        # Transient RuntimeError ('closed connection' and 'not found'): auto falls back for records, refuses savestream/builds.
+        for msg in ('mesh node closed connection before replying', 'mesh node ipc.json not found'):
+            with mock.patch.object(remote_mesh, 'rm01_request', side_effect=RuntimeError(msg)):
+                with self.subTest(transient=msg):
+                    rec_fb = shared_replication.replicate_with_backend(
+                        'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir,
+                    )
+                    self.assertEqual('legacy-bundle', rec_fb['backend'])
+                    self.assertTrue(rec_fb['fallback'])
+                    with self.assertRaises(shard_group.Refused):
+                        shared_replication.replicate_with_backend('savestream', backend='auto', state_dir=self.state_dir)
+                    with self.assertRaises(shard_group.Refused):
+                        shared_replication.replicate_with_backend(
+                            'records', shard_group, src_group, direction='plan', backend='rigmesh', state_dir=self.state_dir,
+                        )
+
+        # Tampered / protocol RuntimeError refuses even in auto mode for legacy scopes.
+        with mock.patch.object(remote_mesh, 'rm01_request', side_effect=RuntimeError('RM01 frame magic mismatch')):
+            with self.assertRaisesRegex(shard_group.Refused, 'RM01 frame magic mismatch'):
+                shared_replication.replicate_with_backend(
+                    'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir,
+                )
+
+        # Real loopback server sending malformed JSON header: sync_via_rigmesh raises Refused (not ValueError).
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(('127.0.0.1', 0))
+        srv.listen(4)
+        port = srv.getsockname()[1]
+        self._write_ipc(port)
+        bad_head = b'{not-valid-json'
+        bad_frame = remote_mesh.RM01_MAGIC + struct.pack('>II', len(bad_head), 0) + bad_head
+        stop = threading.Event()
+
+        def serve_bad():
+            srv.settimeout(0.2)
+            while not stop.is_set():
+                try:
+                    conn, _ = srv.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                with conn:
+                    try:
+                        prefix = remote_mesh._recv_exact(conn, 12)
+                        hlen, plen = struct.unpack('>II', prefix[4:12])
+                        remote_mesh._recv_exact(conn, hlen + plen)
+                        conn.sendall(bad_frame)
+                    except OSError:
+                        pass
+
+        th = threading.Thread(target=serve_bad, daemon=True)
+        th.start()
+        try:
+            with self.assertRaises(shard_group.Refused):
+                shared_replication.sync_via_rigmesh('records', direction='plan', state_dir=self.state_dir, timeout=2.0)
+            with self.assertRaises(shard_group.Refused):
+                shared_replication.replicate_with_backend(
+                    'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir, timeout=2.0,
+                )
+        finally:
+            stop.set()
+            srv.close()
+            th.join(timeout=2)
 
 
 def gaia_host_module():
