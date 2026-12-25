@@ -169,11 +169,11 @@
 
 	if (admin_rights & new_permission) //This admin already has this permission, so we are removing it.
 		if (islist(admincheck) && !isemptylist(admincheck))
-			for(var/i in admincheck)
+			for(var/i in admincheck.Copy())
 				var/list/admincheck_two = splittext(i, ";")
 				if (admincheck_two.len && admincheck_two[1] == "[adm_ckey]")
 					admincheck -= i
-					admincheck += list("[admincheck_two[1]];[admincheck_two[2]];[admin_rights & ~new_permission]|||")
+					admincheck += list("[admincheck_two[1]];[admincheck_two[2]];[admin_rights & ~new_permission]")
 		//clean the list. Start from the end and skip repeated entries.
 		var/list/admincheck2 = list()
 		var/list/ckeyschecked = list()
@@ -191,11 +191,11 @@
 		to_chat(usr, "<span class = 'notice'>Permission removed.</span>")
 	else //This admin doesn't have this permission, so we are adding it.
 		if (islist(admincheck) && !isemptylist(admincheck))
-			for(var/i in admincheck)
+			for(var/i in admincheck.Copy())
 				var/list/admincheck_two = splittext(i, ";")
 				if (admincheck_two.len && admincheck_two[1] == "[adm_ckey]")
 					admincheck -= i
-					admincheck += list("[admincheck_two[1]];[admincheck_two[2]];[admin_rights | new_permission]|||")
+					admincheck += list("[admincheck_two[1]];[admincheck_two[2]];[admin_rights | new_permission]")
 		//clean the list. Start from the end and skip repeated entries.
 		var/list/admincheck2 = list()
 		var/list/ckeyschecked = list()
