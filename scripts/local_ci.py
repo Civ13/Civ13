@@ -125,7 +125,7 @@ def hosted_scope(plan):
     return reasons
 
 
-def trusted_receipt(*, head, statuses, get_comment, attesters):
+def verified_receipt(*, head, statuses, get_comment, attesters):
     """The receipt behind the latest trusted local-ci/attested status on `head`.
 
     Returns (receipt, []) when the status, its creator, the linked commit comment
@@ -164,7 +164,7 @@ def trusted_receipt(*, head, statuses, get_comment, attesters):
 
 def check_attestation(*, head, tree, plan, statuses, get_comment, attesters, version):
     """Return (receipt, []) for a valid attestation, else (None, reasons)."""
-    receipt, reasons = trusted_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    receipt, reasons = verified_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
     if not receipt:
         return None, reasons
     expect = dict(schema=1, kind='local-ci', status='passed', head=head, tree=tree)
@@ -305,7 +305,7 @@ def format_local_summary(receipt):
 def readiness(*, head, tree, statuses, get_comment, attesters, pr_body=None, pr_comments=None):
     """Ready-gate verdict: did a trusted `run --all` or exact-head PR report cover this head?"""
     verdict = dict(head=head, covered=False, source=None, reasons=[])
-    receipt, reasons = trusted_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    receipt, reasons = verified_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
     if receipt:
         verdict.update(attester=receipt.get('attester'), status=receipt.get('status'), platform=receipt.get('platform'))
         if receipt.get('kind') != 'local-ci' or receipt.get('head') != head or receipt.get('tree') != tree:
@@ -349,7 +349,7 @@ def readiness(*, head, tree, statuses, get_comment, attesters, pr_body=None, pr_
 def suite_verdict(*, suite, head, tree, statuses, get_comment, attesters, os_name=None):
     """Per-workflow attestation check: skips only when a full passed run covers this suite."""
     verdict = dict(head=head, suite=suite, skip=False, skip_linux=False, skip_windows=False, os=None, reasons=[])
-    receipt, reasons = trusted_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
+    receipt, reasons = verified_receipt(head=head, statuses=statuses, get_comment=get_comment, attesters=attesters)
     if not receipt:
         verdict['reasons'] = reasons
         return verdict

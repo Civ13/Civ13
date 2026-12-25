@@ -64,12 +64,15 @@
         search.value = '';
         filter();
     };
+    function isByondHref(url) {
+        return typeof url === 'string' && /^(?:byond:\/\/)?\?/i.test(url);
+    }
     if (makeable) {
         // The server remembers the choice per player; this request never crafts.
         makeable.onclick = function () {
             filter();
             var pref = makeable.getAttribute('data-pref');
-            if (pref) window.location.href = pref + (makeable.checked ? '1' : '0');
+            if (isByondHref(pref)) window.location.href = pref + (makeable.checked ? '1' : '0');
         };
     }
     document.getElementById('craft-clear').onclick = function () {
@@ -96,7 +99,7 @@
             var select = document.getElementById(this.getAttribute('data-craft-quantity'));
             // Values are server-produced links retaining original sublist/index.
             // Changing a quantity alone never submits a craft action.
-            if (select && select.value) window.location.href = select.value;
+            if (select && isByondHref(select.value)) window.location.href = select.value;
         };
     }
     filter();

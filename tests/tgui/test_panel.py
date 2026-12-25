@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PANEL = (ROOT / 'code/modules/nano/tgui_panel.dm').read_text(encoding='utf-8')
 SCREEN = (ROOT / 'tgui/src/interfaces/Panel.tsx').read_text(encoding='utf-8')
 TYPES = (ROOT / 'tgui/src/data.ts').read_text(encoding='utf-8')
-ACTION = re.compile(r'panel_button\((?:"(?:[^"\\]|\\.)*"|[^,()]+|\([^()]*\))+?,\s*"([A-Za-z_]+)"')
+ACTION = re.compile(r'panel_button\((?:"(?:[^"\\]|\\.)*"|[^,"()]+|\([^()]*\))+?,\s*"([A-Za-z_]+)"')
 
 
 def owners():

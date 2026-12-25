@@ -142,7 +142,10 @@ function rtOpenDetail(nodeId) {
 		(function (el) {
 			el.onclick = function (e) {
 				e.preventDefault();
-				window.location.href = el.getAttribute('data-href');
+				var href = el.getAttribute('data-href');
+				if (typeof href === 'string' && /^(?:byond:\/\/)?\?/i.test(href)) {
+					window.location.href = href;
+				}
 			};
 		})(links[i]);
 	}
