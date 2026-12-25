@@ -60,6 +60,50 @@ class GladiatorStatRecordTests(unittest.TestCase):
         self.assertLess(ledger.index('statlist = GLAD1.gladiator_stat_record()'),
                         ledger.index('GD.gladiator_stats += list(list(splitdata[2]'))
 
+    def test_ranged_and_wrestling_check_combat_handle_winner_outside_loop_and_guard_client(self):
+        ranged = body('/obj/structure/gladiator_control/ranged/check_combat')
+        loop_match = re.search(
+            r'^\t\tfor\(var/mob/living/human/GLAD in A\)\n(?:\t{3,}.*\n)+',
+            ranged[ranged.index('if (count == 1)'):],
+            re.M,
+        )
+        self.assertIsNotNone(loop_match)
+        loop_body = loop_match.group(0)
+        self.assertIn('\t\t\t\tWINNER = GLAD\n\t\t\t\tbreak\n', loop_body)
+        self.assertNotIn('if (!WINNER)', loop_body)
+        self.assertNotIn('GD.save_gladiators()', loop_body)
+        self.assertNotIn('WINNER.client.ckey', ranged.replace('WINNER.client ? WINNER.client.ckey : null', ''))
+
+        wrestling = body('/obj/structure/gladiator_control/wrestling/check_combat')
+        self.assertNotIn('WINNER.client.ckey', wrestling.replace('WINNER.client ? WINNER.client.ckey : null', ''))
+        self.assertIn('var/winner_ckey = WINNER.client ? WINNER.client.ckey : null', wrestling)
+
+    def test_team_match_increments_stats_once_by_name_outside_human_loop(self):
+        prepare = body('/obj/structure/gladiator_control/proc/prepare_combat')
+        team_branch = prepare[prepare.index('\t\telse\n'):]
+        team_branch = team_branch[:team_branch.index('\t\t\tvar/flist = "Team 1: "')]
+        self.assertIn('var/list/currlist = list()', team_branch)
+        self.assertIn('currlist += H.name', team_branch)
+        self.assertNotIn('G.gladiator_stats[i][2] == H', team_branch)
+        self.assertIn('\t\t\tfor(var/i = 1, i <= G.gladiator_stats.len, i++)\n'
+                      '\t\t\t\tif (G.gladiator_stats[i][2] in currlist)\n'
+                      '\t\t\t\t\tG.gladiator_stats[i][6]++', team_branch)
+
+    def test_saving_bed_guards_after_input_uses_loop_index_and_messages_before_qdel(self):
+        saving = body('/obj/structure/bed/saving/attack_hand')
+        input_idx = saving.index('WWinput(')
+        guard = 'if (!user || QDELETED(user) || !user.client)\n\t\treturn'
+        self.assertIn(guard, saving)
+        self.assertLess(input_idx, saving.index(guard))
+        self.assertNotIn('GD.gladiator_stats[1]', saving)
+        self.assertIn('GD.gladiator_stats[i][1] == user.client.ckey && GD.gladiator_stats[i][2] == user.name', saving)
+        self.assertIn('GD.gladiator_stats[i][3] = statlist', saving)
+        self.assertEqual(saving.count('to_chat(user, "Saved successfully.")\n'), 2)
+        self.assertEqual(saving.count('qdel(user)\n'), 2)
+        for match in re.finditer(r'to_chat\(user, "Saved successfully\."\)\n(\s*)qdel\(user\)', saving):
+            self.assertTrue(match.group(1).endswith('\t'))
+        self.assertEqual(len(re.findall(r'to_chat\(user, "Saved successfully\."\)\n\s*qdel\(user\)', saving)), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

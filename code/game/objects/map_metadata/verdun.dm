@@ -34,9 +34,8 @@
 
 /obj/map_metadata/verdun/New(var/turf/T)
 	..()
-	spawn(1)
-		faction2 = FRENCH
-	faction_distribution_coeffs = list(faction2 = 0.5, GERMAN = 0.6)
+	faction2 = FRENCH
+	faction_distribution_coeffs = list(FRENCH = 0.5, GERMAN = 0.6)
 	setup_autobalance(FALSE)
 	spawn(2)
 		if (faction2 == FRENCH)
@@ -70,10 +69,10 @@
 					new/area/caribbean/french/land/inside/objective(get_turf(A1))
 				else if (istype(A,/area/caribbean/british/land/inside))
 					new/area/caribbean/french/land/inside(get_turf(A1))
-				else if (istype(A,/area/caribbean/british/land/outside))
-					new/area/caribbean/french/land/outside(get_turf(A1))
 				else if (istype(A,/area/caribbean/british/land/outside/objective))
 					new/area/caribbean/french/land/outside/objective(get_turf(A1))
+				else if (istype(A,/area/caribbean/british/land/outside))
+					new/area/caribbean/french/land/outside(get_turf(A1))
 			british_toggled = FALSE
 			french_toggled = TRUE
 		else

@@ -71,5 +71,35 @@ class MapTraitsTest(unittest.TestCase):
         self.assertEqual(found, [])
 
 
+class MapMetadataBalanceAndObjectivesTest(unittest.TestCase):
+    def test_verdun_and_ypres_use_faction_constants_in_coeffs(self):
+        meta_dir = ROOT / 'code/game/objects/map_metadata'
+        verdun = (meta_dir / 'verdun.dm').read_text(encoding='utf-8')
+        ypres = (meta_dir / 'ypres.dm').read_text(encoding='utf-8')
+
+        for name, text in (('verdun.dm', verdun), ('ypres.dm', ypres)):
+            with self.subTest(file=name):
+                self.assertNotRegex(text, r'faction_distribution_coeffs\s*=\s*list\([^)]*\bfaction[12]\s*=')
+                self.assertNotRegex(text, r'\bspawn\s*\(\s*1\s*\)\s*\n\t\tfaction[12]\s*=')
+
+        self.assertIn('faction_distribution_coeffs = list(FRENCH = 0.5, GERMAN = 0.6)', verdun)
+        self.assertIn('faction1 = pick(BRITISH, FRENCH)', ypres)
+        self.assertIn('faction_distribution_coeffs = list(FRENCH = 0.5, GERMAN = 0.5)', ypres)
+        self.assertIn('faction_distribution_coeffs = list(BRITISH = 0.5, GERMAN = 0.5)', ypres)
+        self.assertLess(ypres.index('faction1 = pick(BRITISH, FRENCH)'),
+                        ypres.index('faction_distribution_coeffs = list(FRENCH = 0.5, GERMAN = 0.5)'))
+
+    def test_verdun_and_ypres_check_outside_objective_before_outside(self):
+        meta_dir = ROOT / 'code/game/objects/map_metadata'
+        for name in ('verdun.dm', 'ypres.dm'):
+            with self.subTest(file=name):
+                text = (meta_dir / name).read_text(encoding='utf-8')
+                objective = 'else if (istype(A,/area/caribbean/british/land/outside/objective))'
+                outside = 'else if (istype(A,/area/caribbean/british/land/outside))'
+                self.assertIn(objective, text)
+                self.assertIn(outside, text)
+                self.assertLess(text.index(objective), text.index(outside))
+
+
 if __name__ == '__main__':
     unittest.main()
