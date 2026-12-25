@@ -455,3 +455,17 @@ var/global/list/image/ghost_sightless_images = list() //this is a list of images
 	to_chat(src, "<span class='ghostalert'><a href=?src=\ref[src];reenter=1>(Click to re-enter)</a></span>")
 	if(sound)
 		SEND_SOUND(src, sound(sound))
+
+/mob/observer/ghost/persistence_runtime_var(key)
+	return key == "overlays" || key == "original_overlays" || key == "original_icon" || key == "ghost_image" || key == "icon" || ..()
+
+/mob/observer/ghost/after_load()
+	. = ..()
+	icon = initial(icon)
+	icon_state = initial(icon_state)
+	overlays.Cut()
+	original_icon = icon(icon, icon_state)
+	original_overlays = list()
+	if (ghost_image)
+		ghost_image.appearance = src
+		ghost_image.appearance_flags = RESET_ALPHA

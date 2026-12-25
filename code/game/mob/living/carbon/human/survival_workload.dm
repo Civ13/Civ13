@@ -34,3 +34,5 @@
 	if (max_water > 0 && max_water < full_water)
 		water = water * full_water / max_water
 		max_water = full_water
+	if (species && body_build)
+		regenerate_icons(FALSE)

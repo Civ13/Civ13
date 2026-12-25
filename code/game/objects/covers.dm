@@ -396,3 +396,14 @@
 		user.put_in_hands(new shank_type(user, I.material.name))
 		to_chat(user, "\The [I] turns into a shank.")
 		qdel(I)
+
+/obj/covers/persistence_runtime_var(key)
+	return key == "overlays" || key == "bullethole_overlays" || ..()
+
+/obj/covers/after_load()
+	..()
+	bullethole_overlays = list()
+	if (wall && islist(bullethole_count))
+		for (var/chnum in bullethole_count)
+			bullethole_overlays += image(icon = 'icons/turf/walls.dmi', icon_state = "bullethole[chnum]", layer = src.layer + 0.01)
+	update_icon()

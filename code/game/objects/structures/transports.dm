@@ -1302,3 +1302,19 @@
 /obj/structure/vehicle/persistence_runtime_var(key)
 	return key == "carriage_glide" || ..()
 
+/obj/structure/vehicle/motorcycle/persistence_runtime_var(key)
+	return key == "overlays" || key == "cover_overlay" || key == "cover_overlay_base" || key == "cover_overlay_c" || ..()
+
+/obj/structure/vehicle/motorcycle/after_load()
+	..()
+	cover_overlay_base = image(icon, "[icon_state]_frame2_mask")
+	cover_overlay = image(icon, "[icon_state]_overlay")
+	cover_overlay.layer = MOB_LAYER + 2.1
+	cover_overlay_c = image(icon, "[icon_state]_overlay_mask")
+	cover_overlay_c.layer = MOB_LAYER + 2.11
+	cover_overlay_c.color = customcolor
+	cover_overlay_base.color = customcolor
+	overlays.Cut()
+	overlays += cover_overlay_base
+	update_overlay()
+

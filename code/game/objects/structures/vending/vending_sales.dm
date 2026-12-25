@@ -808,6 +808,15 @@
 		update_icon()
 		invisibility = 0
 
+/obj/structure/vending/sales/market_stall/persistence_runtime_var(key)
+	return key == "overlays" || key == "overlay_primary" || key == "overlay_secondary" || ..()
+
+/obj/structure/vending/sales/market_stall/after_load()
+	..()
+	overlay_primary = image(icon = icon, icon_state = "[icon_state]_overlay_primary")
+	overlay_secondary = image(icon = icon, icon_state = "[icon_state]_overlay_secondary")
+	update_icon()
+
 /obj/structure/vending/sales/market_stall/update_icon()
 	overlays.Cut()
 	if (overlay_primary && overlay_secondary)
@@ -846,6 +855,15 @@
 		overlay_secondary.color = company_color(2)
 		update_icon()
 		invisibility = 0
+
+/obj/structure/vending/sales/vending/persistence_runtime_var(key)
+	return key == "overlays" || key == "overlay_primary" || key == "overlay_secondary" || ..()
+
+/obj/structure/vending/sales/vending/after_load()
+	..()
+	overlay_primary = image(icon = icon, icon_state = "[icon_state]_overlay_primary")
+	overlay_secondary = image(icon = icon, icon_state = "[icon_state]_overlay_secondary")
+	update_icon()
 
 /obj/structure/vending/sales/vending/update_icon()
 	overlays.Cut()

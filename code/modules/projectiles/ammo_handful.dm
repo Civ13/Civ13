@@ -264,6 +264,9 @@
 	..()
 	update_handful()
 
+/obj/item/ammo_handful/persistence_runtime_var(key)
+	return key == "overlays" || ..()
+
 /obj/item/ammo_handful/Destroy()
 	// A handful never deletes the rounds it was holding.
 	var/turf/T = get_turf(src)

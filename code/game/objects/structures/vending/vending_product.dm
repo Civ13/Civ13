@@ -47,12 +47,20 @@
 		product_image.color = NI.color
 		qdel(NI)
 
+/datum/data/vending_product/persistence_runtime_var(key)
+	return key == "product_image" || ..()
+
 /datum/data/vending_product/after_load()
 	. = ..()
-	if (!product_image && ispath(product_path, /atom))
-		var/atom/A = product_path
-		product_image = image(icon = initial(A.icon), icon_state = initial(A.icon_state))
-		product_image.color = display_color
+	if (!product_image)
+		if (islist(product_item) && product_item.len && istype(product_item[1], /atom))
+			var/atom/stocked = product_item[1]
+			product_image = image(icon = stocked.icon, icon_state = stocked.icon_state)
+			product_image.color = stocked.color
+		else if (ispath(product_path, /atom))
+			var/atom/A = product_path
+			product_image = image(icon = initial(A.icon), icon_state = initial(A.icon_state))
+			product_image.color = display_color
 
 /datum/data/vending_product/Destroy()
 	vending_machine = null

@@ -306,3 +306,10 @@
 			desc = "A single sheet of paper."
 		overlays += image('icons/obj/bureaucracy.dmi', "clip")
 		return
+
+/obj/item/weapon/paper_bundle/persistence_runtime_var(key)
+	return key == "underlays" || ..()
+
+/obj/item/weapon/paper_bundle/after_load()
+	..()
+	update_icon()

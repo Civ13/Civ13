@@ -749,6 +749,14 @@ var/list/not_resolved_in_attackby_objects = not_resolved_in_attackby_objects_tab
 /obj/item/weapon/reagent_containers/glass/barrel/on_reagent_change()
 	update_icon()
 
+/obj/item/weapon/reagent_containers/glass/barrel/persistence_runtime_var(key)
+	return key == "overlays" || ..()
+
+/obj/item/weapon/reagent_containers/glass/barrel/after_load()
+	..()
+	if (reagents)
+		update_icon()
+
 /obj/item/weapon/reagent_containers/glass/barrel/update_icon()
 	overlays.Cut()
 	if (!is_open_container())
