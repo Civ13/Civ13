@@ -316,7 +316,7 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 /// Notes where one raised piece hangs on the straight plane and returns TRUE when its carrier has moved since it was drawn.
 /datum/free_view/proc/straight_raised_moved(list/piece, list/seen)
 	var/image/I = piece[1]
-	if (!I || I.plane != TILT_PLANE)
+	if (!I || !I.loc || I.plane != TILT_PLANE)
 		return FALSE
 	var/list/at = free_view_place(I.loc)
 	seen[I] = at
@@ -411,6 +411,8 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 		if (solids[A])
 			for (var/list/piece as anything in solids[A][3])
 				straight_shift(piece[1], now[1] - was[1], now[2] - was[2], null, angles, each)
+				if (straight_raised_at)
+					straight_raised_at[piece[1]] = now
 	if (raised.len || solids.len)
 		straight_raised(angles, each)
 

@@ -233,10 +233,11 @@
 		var/datum/free_view/V = C.free_view
 		if (V && C.view_squash != 1 && (V.leaning_tiles.len || V.solids.len))
 			var/list/angles = V.leg_angles()
+			var/each = V.leg_each(angles)
 			V.swings_done()
-			V.leaning_look(angles, V.leg_each(angles))
+			V.leaning_look(angles, each)
 			if (V.solids.len)
-				V.solid_leaned(angles, V.leg_each(angles))
+				V.solid_leaned(angles, each)
 
 /// Puts the pieces of vehicles that lean more or less than they are drawn in their new places.
 /datum/free_view/proc/leaning_look(list/angles, each)
@@ -256,11 +257,13 @@
 /// Puts the solid pieces of a thing on a leaning deck in its place for the lean it has now.
 /datum/free_view/proc/solid_leaned(list/angles, each)
 	for (var/atom/A as anything in solids)
+		if (QDELETED(A))
+			continue
 		var/lean = tilt_lean(A)
 		for (var/list/piece in solids[A][3])
-			if (piece.len < 11 || piece[11] == lean)
+			if (piece.len < 12 || piece[11] == lean)
 				continue
-			piece[10] = tilt_place_turned(piece[10], lean - piece[11])
+			piece[10] = lean ? tilt_place_turned(piece[12], lean) : piece[12].Copy()
 			piece[2] = "[json_encode(piece[10])]"
 			piece[11] = lean
 			run_raised(piece, angles, each, list())

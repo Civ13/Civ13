@@ -718,6 +718,14 @@ var/tilt_runtime_error = FALSE
 	var/list/after_lean = lean_solid[10].Copy()
 	lean.solid_leaned(list(0), 0)
 	tilt_check(json_encode(lean_solid[10]) == json_encode(after_lean), "and stays put when the lean has not changed")
+	lean_crate.transform = null
+	lean.solid_leaned(list(0), 0)
+	tilt_check(lean_solid[11] == 0 && json_encode(lean_solid[10]) == json_encode(before_lean), "returning to upright restores the exact un-leaned solid place without drift")
+	var/image/null_loc_pic = new /image/free_view_picture(lean_crate.icon, null, lean_crate.icon_state)
+	null_loc_pic.plane = TILT_PLANE
+	var/list/null_loc_seen = list()
+	tilt_check(!lean.straight_raised_moved(list(null_loc_pic), null_loc_seen), "straight_raised_moved ignores a raised image whose carrier is null")
+	qdel(null_loc_pic)
 	qdel(lean_crate)
 	qdel(lean_wall)
 	qdel(lean_deck)

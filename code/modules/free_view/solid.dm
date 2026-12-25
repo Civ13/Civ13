@@ -410,10 +410,11 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	part += TILT_THINGS + rows * TILT_ROW_PARTS
 	I.layer = tilt_layer(A, storey, part)
 	up += ground_of(T)
+	var/list/base_place = place
 	var/lean = tilt_lean(A)
 	if (lean)
 		place = tilt_place_turned(place, lean)
-	return list(I, "[json_encode(place)]", up, tall, part, storey, istext(colour) ? colour : null, T, light, place, lean)
+	return list(I, "[json_encode(place)]", up, tall, part, storey, istext(colour) ? colour : null, T, light, place, lean, base_place)
 
 /// Returns whether the tile to one side of A has another of its shape on A's storey.
 /proc/tilt_joined(atom/A, way, kind)
