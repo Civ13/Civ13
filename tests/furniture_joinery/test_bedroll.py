@@ -304,7 +304,8 @@ class HammockContracts(unittest.TestCase):
         self.assertFalse(broad_guard(powered,NS(loc=[sawmill])))
         prepayment=production[production.index('else if (recipe.result_type == '+sawmill+')'):]
         prepayment=prepayment[:prepayment.index('\n\telse if (')]
-        self.assertIn("secondary_take(NR, 1, H)",prepayment)
+        self.assertIn('var/needed = 1 * quantity',prepayment)
+        self.assertIn('secondary_take(NR, needed, H)',prepayment)
         self.assertIn('qdelHandReturn(',prepayment)
         self.assertLess(production.index(prepayment),production.index('if (!do_after(user, buildtime, ship_craft = ship_craft) || !crafting_recipe_allowed(H, "[recipe.result_type]"))'))
         rows=(ROOT/'config/crafting/material_recipes_global.txt').read_text().splitlines()
