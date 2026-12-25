@@ -472,6 +472,140 @@ class CoordinatorMeshTests(unittest.TestCase):
         self.assertFalse(coordinator.verify_rm01_token('short', 'short'))
         self.assertFalse(coordinator.verify_rm01_token(None, IPC_TOKEN))
 
+    def test_bidirectional_channel_fences_do_not_collide(self):
+        self.coord.enroll('alpha', 'http://127.0.0.1:47201', TOKEN_A, mesh_peer_id='peer-alpha')
+        self.coord.enroll('beta', 'http://127.0.0.1:47202', TOKEN_B, mesh_peer_id='peer-beta')
+
+        def make_finalize(sender, recipient, epoch, seq):
+            return {
+                'group': 'g',
+                'sender': sender,
+                'recipient': recipient,
+                'step': 'FINALIZE',
+                'transfer_id': transfer_id('g', sender, recipient, epoch, seq),
+                'seq': seq,
+                'epoch': epoch,
+                'outcome': 'imported',
+            }
+
+        def handler(_header, payload):
+            decoded = json.loads(payload.decode('utf-8'))
+            if decoded['step'] == 'FINALIZE':
+                return {'ok': True, 'result': {'reply': _make_ack(decoded)}}
+            return {'ok': True, 'result': {}}
+
+        with mock_rm01_server(handler) as (port, _reqs), contextlib.redirect_stderr(io.StringIO()):
+            _write_ipc_state(self.ipc_dir, port)
+            # Forward alpha -> beta settles seq 1 and seq 2 on channel ('alpha', 'beta').
+            for seq in (1, 2):
+                env = make_finalize('alpha', 'beta', 1, seq)
+                res = self.coord.relay_envelope_via_mesh(env, transport='rm01')
+                self.assertTrue(res['ok'], res)
+                self.assertEqual(seq, res['settled_seq'])
+
+            # Reverse-direction transfer beta -> alpha seq 1 and its alpha -> beta ACK must not collide.
+            rev_escrow = _make_escrow_envelope(sender='beta', recipient='alpha', epoch=1, seq=1, items=('iron:1',))
+            self.assertTrue(self.coord.relay_envelope_via_mesh(rev_escrow, transport='rm01')['ok'])
+            rev_finalize = make_finalize('beta', 'alpha', 1, 1)
+            fin_res = self.coord.relay_envelope_via_mesh(rev_finalize, transport='rm01')
+            self.assertTrue(fin_res['ok'], fin_res)
+            self.assertEqual(1, fin_res['settled_seq'])
+            rev_ack = _make_ack(rev_finalize)
+            ack_res = self.coord.relay_envelope_via_mesh(rev_ack, transport='rm01')
+            self.assertTrue(ack_res['ok'], ack_res)
+            self.assertEqual(2, self.coord._channel_fences[('alpha', 'beta')]['settled_seq'])
+            self.assertEqual(1, self.coord._channel_fences[('beta', 'alpha')]['settled_seq'])
+
+    def test_local_recipient_delivers_ack_to_remote_tunnel_port_and_allows_seq_2(self):
+        store_a = RegionStore(str(self.root / 'alpha.sqlite'), 'alpha', 'g')
+        store_b = RegionStore(str(self.root / 'beta.sqlite'), 'beta', 'g')
+        for store, peer in ((store_a, 'beta'), (store_b, 'alpha')):
+            store.enroll(peer, OUT)
+            store.enroll(peer, IN)
+        store_a.reconcile_load('alpha-g0', [], 0)
+        store_b.reconcile_load('beta-g0', [], 0)
+        srv_a = agent.make_server(store_a, TOKEN_A, port=0)
+        srv_b = agent.make_server(store_b, TOKEN_B, port=0)
+        port_a = srv_a.server_address[1]
+        port_b = srv_b.server_address[1]
+        t_a = threading.Thread(target=srv_a.serve_forever, kwargs={'poll_interval': 0.01}, daemon=True)
+        t_b = threading.Thread(target=srv_b.serve_forever, kwargs={'poll_interval': 0.01}, daemon=True)
+        t_a.start()
+        t_b.start()
+        try:
+            # alpha is local (no mesh metadata); beta is remote via tunnel_port with unreachable direct URL.
+            self.coord.enroll('alpha', f'http://127.0.0.1:{port_a}', TOKEN_A)
+            self.coord.enroll('beta', 'http://127.0.0.1:1', TOKEN_B, tunnel_port=port_b)
+
+            for seq, owner in ((1, 'pilot1'), (2, 'pilot2')):
+                payload = json.dumps({'kind': 'character', 'owner': owner, 'from': 'beta'})
+                tid, _eff = store_b.begin_escrow('alpha', [payload], fast=True)
+                for _ in range(4):
+                    self.coord.relay_once()
+                row_a = store_a.db.execute('SELECT phase FROM active WHERE transfer_id = ?', (tid,)).fetchone()
+                self.assertEqual(('CommitReceived',), row_a, f'seq {seq} should reach alpha')
+                effect_id, payloads = store_a.begin_import(tid, fast=True)
+                self.assertEqual([payload], payloads)
+                store_a.report_save(f'alpha-g{seq}', [effect_id], seq)
+                for _ in range(3):
+                    self.coord.relay_once()
+                settled = store_b.db.execute('SELECT settled_seq FROM fence WHERE direction = ? AND peer = ?', (OUT, 'alpha')).fetchone()
+                self.assertEqual((seq,), settled)
+                self.assertEqual([], store_b.outbox())
+                self.assertEqual(seq, self.coord._channel_fences[('beta', 'alpha')]['last_seq'])
+                self.assertIn('ACK', self.coord._channel_fences[('beta', 'alpha')]['last_steps'])
+        finally:
+            srv_a.shutdown()
+            srv_a.server_close()
+            srv_b.shutdown()
+            srv_b.server_close()
+            t_a.join(timeout=2.0)
+            t_b.join(timeout=2.0)
+            store_a.close()
+            store_b.close()
+
+    def test_coordinator_relay_uses_enrolled_default_transport(self):
+        env_http = _make_escrow_envelope(seq=1, items=('clay:1',))
+        env_rm01 = _make_escrow_envelope(seq=2, items=('ore:1',))
+        store_b = RegionStore(str(self.root / 'beta-default.sqlite'), 'beta', 'g')
+        store_b.enroll('alpha', IN)
+        store_b.enroll('alpha', OUT)
+        store_b.reconcile_load('beta-g0', [], 0)
+        srv_b = agent.make_server(store_b, TOKEN_B, port=0)
+        tunnel_port = srv_b.server_address[1]
+        thread_b = threading.Thread(target=srv_b.serve_forever, kwargs={'poll_interval': 0.01}, daemon=True)
+        thread_b.start()
+        try:
+            with mock_rm01_server(lambda _h, p: {'ok': True, 'result': {'reply': _make_ack(json.loads(p))}}) as (mesh_port, reqs), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                _write_ipc_state(self.ipc_dir, mesh_port)
+                self.coord.enroll('alpha', 'http://127.0.0.1:47201', TOKEN_A)
+                self.coord.enroll(
+                    'beta',
+                    'http://127.0.0.1:1',
+                    TOKEN_B,
+                    tunnel_port=tunnel_port,
+                    mesh_peer_id='peer-beta',
+                    transport='http',
+                )
+                # Even with ipc.json active, enrolled transport='http' is honored when transport is omitted.
+                res_http = self.coord.relay_envelope_via_mesh(env_http)
+                self.assertTrue(res_http['ok'], res_http)
+                self.assertEqual('http', res_http['transport'])
+                self.assertEqual([], reqs)
+
+                # Enrolled transport='rm01' is honored when transport is omitted.
+                self.coord.configure_mesh('beta', tunnel_port=tunnel_port, mesh_peer_id='peer-beta', transport='rm01')
+                res_rm01 = self.coord.relay_envelope_via_mesh(env_rm01)
+                self.assertTrue(res_rm01['ok'], res_rm01)
+                self.assertEqual('rm01', res_rm01['transport'])
+                self.assertEqual(1, len(reqs))
+        finally:
+            srv_b.shutdown()
+            srv_b.server_close()
+            thread_b.join(timeout=2.0)
+            store_b.close()
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -5193,11 +5193,15 @@ def enrol(group, region_id):
     For a region added while the agents and coordinator kept running, before setup
     enrolled new regions itself. Safe while everything runs, and safe to repeat.
     """
-    if not any(r['id'] == region_id for r in group['regions']):
+    region = next((r for r in group['regions'] if r['id'] == region_id), None)
+    if region is None:
         raise Refused('no region %s in the group' % region_id)
     if not group['transfers']:
         raise Refused('this group has no transfers')
-    if not (region_dir(group, region_id) / 'config' / 'transfer-token.txt').exists():
+    token_path = transfer_token_path(group, region)
+    if not token_path.is_file():
+        if is_remote_region(group, region):
+            raise Refused('remote region %s has no transfer token at %s' % (region_id, token_path))
         raise Refused('region %s is not set up; run setup first' % region_id)
     return {'region': region_id, 'enrolled': enrol_region(group, region_id)}
 

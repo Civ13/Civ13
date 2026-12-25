@@ -71,11 +71,15 @@ def _check_path_text(raw, label: str) -> tuple[Path | None, str | None]:
     return path, None
 
 
+def _is_link(path: Path) -> bool:
+    return path.is_symlink() or (hasattr(os.path, 'isjunction') and os.path.isjunction(path))
+
+
 def _has_symlink_component(path: Path, stop_at: Path | None = None) -> bool:
     current = Path(os.path.abspath(path))
     stop = Path(os.path.abspath(stop_at)) if stop_at is not None else None
     while True:
-        if current.is_symlink():
+        if _is_link(current):
             return True
         if stop is not None and current == stop:
             return False
@@ -133,7 +137,7 @@ def resolve_scratch_dir(
     if err is not None or base is None:
         return _fallback_selection(err or 'invalid_ram_dir', min_free_bytes, fallback_dir)
 
-    if base.is_symlink() or _has_symlink_component(base):
+    if _is_link(base) or _has_symlink_component(base):
         return _fallback_selection('symlink_rejected', min_free_bytes, fallback_dir)
 
     root_path: Path | None = None
@@ -141,7 +145,7 @@ def resolve_scratch_dir(
         root_path, root_err = _check_path_text(allowed_root, 'allowed_root')
         if root_err is not None or root_path is None:
             return _fallback_selection('invalid_allowed_root', min_free_bytes, fallback_dir)
-        if root_path.is_symlink() or _has_symlink_component(root_path):
+        if _is_link(root_path) or _has_symlink_component(root_path):
             return _fallback_selection('allowed_root_symlink_rejected', min_free_bytes, fallback_dir)
         if not root_path.is_dir():
             return _fallback_selection('allowed_root_unavailable', min_free_bytes, fallback_dir)
@@ -162,7 +166,14 @@ def resolve_scratch_dir(
         resolved_base = base.resolve(strict=True)
     except OSError:
         return _fallback_selection('unavailable', min_free_bytes, fallback_dir)
-    if resolved_base != Path(os.path.abspath(base)):
+    if _is_link(base) or _has_symlink_component(base):
+        return _fallback_selection('symlink_rejected', min_free_bytes, fallback_dir)
+    if root_path is not None:
+        try:
+            resolved_base.relative_to(root_path.resolve(strict=True))
+        except (OSError, ValueError):
+            return _fallback_selection('outside_allowed_root', min_free_bytes, fallback_dir)
+    if os.name != 'nt' and resolved_base != Path(os.path.abspath(base)):
         return _fallback_selection('symlink_rejected', min_free_bytes, fallback_dir)
 
     if not os.access(resolved_base, os.W_OK | os.X_OK):
@@ -183,7 +194,7 @@ def resolve_scratch_dir(
     created = False
     if purpose is not None:
         target = resolved_base / purpose
-        if target.is_symlink():
+        if _is_link(target):
             return _fallback_selection('symlink_rejected', min_free_bytes, fallback_dir)
         if target.exists():
             if not target.is_dir():
@@ -201,7 +212,7 @@ def resolve_scratch_dir(
                 target.mkdir(mode=0o700, parents=False, exist_ok=True)
             except OSError:
                 return _fallback_selection('create_failed', min_free_bytes, fallback_dir)
-            if target.is_symlink():
+            if _is_link(target):
                 return _fallback_selection('symlink_rejected', min_free_bytes, fallback_dir)
             try:
                 resolved_target = target.resolve(strict=True)
