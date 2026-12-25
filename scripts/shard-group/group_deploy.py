@@ -69,12 +69,29 @@ def read_json(path):
     return data if isinstance(data, dict) else {}
 
 
+def _replace_file(source, target, attempts=20, delay=0.05):
+    for attempt in range(attempts):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+
+
 def write_json(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name('%s.%d.tmp' % (path.name, os.getpid()))
-    temporary.write_text(json.dumps(data, indent=1, sort_keys=True) + '\n', encoding='utf-8')
-    os.replace(temporary, path)
+    temporary = path.with_name('%s.%d.%s.tmp' % (path.name, os.getpid(), secrets.token_hex(4)))
+    try:
+        temporary.write_text(json.dumps(data, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+        _replace_file(temporary, path)
+    finally:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
 
 
 def pid_alive(pid):
@@ -156,7 +173,10 @@ class Deploy:
         if lock and pid_alive(lock.get('pid')):
             raise Refused('a deploy is already running (%s)' % str(lock.get('id', ''))[:16])
         if lock:
-            self.lock_file.unlink()  # its worker is gone
+            try:
+                self.lock_file.unlink()  # its worker is gone
+            except FileNotFoundError:
+                pass
         try:
             descriptor = os.open(str(self.lock_file), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
         except FileExistsError:
@@ -319,11 +339,19 @@ class Deploy:
                     continue
                 own = (data.get('regions') or {}).get(name) if isinstance(data.get('regions'), dict) else None
                 operation = own.get('operation') if isinstance(own, dict) else None
-                if isinstance(operation, dict) and operation.get('operation') == entry.get('operation') \
-                        and operation.get('phase') in ('done', 'failed'):
-                    entry['phase'] = operation['phase']
-                    if operation.get('error'):
-                        entry['error'] = str(operation['error'])[:300]
+                if isinstance(operation, dict) and operation.get('operation') == entry.get('operation'):
+                    if operation.get('phase') in ('done', 'failed', 'killed'):
+                        entry['phase'] = 'failed' if operation.get('phase') == 'killed' else operation['phase']
+                        if operation.get('error'):
+                            entry['error'] = str(operation['error'])[:300]
+                        elif operation.get('phase') == 'killed':
+                            entry['error'] = 'restart was killed'
+                    elif isinstance(own, dict) and own.get('busy') is False:
+                        entry['phase'] = 'failed'
+                        entry['error'] = str(operation.get('error') or 'restart worker stopped before finishing')[:300]
+                elif isinstance(own, dict) and own.get('busy') is False:
+                    entry['phase'] = 'failed'
+                    entry['error'] = 'restart operation was superseded before finishing'
             self.record(regions=regions)
             if not any(entry['phase'] == 'accepted' for entry in regions.values()):
                 break

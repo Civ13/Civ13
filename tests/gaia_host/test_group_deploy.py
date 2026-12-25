@@ -249,6 +249,25 @@ class DeployTests(unittest.TestCase):
         self.assertTrue(answer['ok'])
         self.assertFalse(answer['deploy']['running'])
 
+    def test_wait_for_regions_detects_killed_dead_and_superseded_operations(self):
+        def run(argv, timeout):
+            if argv[-1] == '--region=barracks':
+                return 0, json.dumps({'ok': True, 'regions': {'barracks': {'busy': False, 'operation': {'operation': 'op-1', 'phase': 'killed'}}}})
+            if argv[-1] == '--region=battle':
+                return 0, json.dumps({'ok': True, 'regions': {'battle': {'busy': False, 'operation': {'operation': 'op-2', 'phase': 'saving'}}}})
+            return 0, json.dumps({'ok': True, 'regions': {'other': {'busy': False, 'operation': {'operation': 'op-x', 'phase': 'done'}}}})
+        deploy = self.deploy(run)
+        regions = {'barracks': {'phase': 'accepted', 'operation': 'op-1'},
+                   'battle': {'phase': 'accepted', 'operation': 'op-2'},
+                   'other': {'phase': 'accepted', 'operation': 'op-3'}}
+        result = deploy.wait_for_regions(regions)
+        self.assertEqual('failed', result['barracks']['phase'])
+        self.assertIn('killed', result['barracks']['error'])
+        self.assertEqual('failed', result['battle']['phase'])
+        self.assertIn('stopped before finishing', result['battle']['error'])
+        self.assertEqual('failed', result['other']['phase'])
+        self.assertIn('superseded', result['other']['error'])
+
 
 if __name__ == '__main__':
     unittest.main()
