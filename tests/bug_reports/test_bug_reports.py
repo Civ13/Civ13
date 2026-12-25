@@ -136,14 +136,14 @@ class BugReportScreenshots(unittest.TestCase):
     def test_picture_is_taken_before_the_prompts_and_the_player_chooses(self):
         verb = body(read(QUEUE), '/client/verb/report_bug()', '/client/proc/bug_reports_panel()')
         self.assertLess(verb.index('shot.start(mob, src)'), verb.index('player_input('))
-        self.assertIn('"Attach picture", "No picture") == "Attach picture"', verb)
+        self.assertIn('list("Attach picture", "No picture")) == "Attach picture"', verb)
         self.assertLess(verb.index('picture = shot.result()'), verb.rindex('bug_reports.refusal(src)'))
         self.assertIn('bug_reports.add(src, title, what, steps, expected, picture)', verb)
 
     def test_admin_chooses_whether_the_public_issue_gets_it(self):
         queue = read(QUEUE)
         topic = body(queue, '/datum/bug_report_queue/Topic(', '/client/verb/report_bug()')
-        self.assertLess(topic.index('"Attach screenshot", "Leave it out") == "Attach screenshot"'), topic.index('approve(R, admin_ckey, R.title, note, attach)'))
+        self.assertLess(topic.index('list("Attach screenshot", "Leave it out")) == "Attach screenshot"'), topic.index('approve(R, admin_ckey, R.title, note, attach)'))
         approve = body(queue, '/datum/bug_report_queue/proc/approve(', '/datum/bug_report_queue/proc/post_issue(')
         self.assertIn('attach = FALSE', approve.split('\n', 1)[0])
         self.assertLess(approve.index('R.state = "filing"'), approve.index('upload_screenshot('))

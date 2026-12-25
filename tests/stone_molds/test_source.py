@@ -236,7 +236,7 @@ class StoneMoldTests(unittest.TestCase):
         # stale amounts, doubling the target and driving the source negative.
         body=adapter.extract(read(MOLDS),'/obj/item/weapon/clay/mold/attackby')
         pour=body.split('istype(I, /obj/item/stack/ore)',1)[0]
-        prompt=pour.index(') as num')
+        prompt=pour.index('player_input(user,')
         self.assertLess(pour.index('if (ML.pouring || pouring)'),pour.index('ML.pouring = TRUE'))
         self.assertLess(pour.index('ML.pouring = TRUE'),prompt)
         recheck=pour.index('if (!can_receive_pour(ML, user))',prompt)

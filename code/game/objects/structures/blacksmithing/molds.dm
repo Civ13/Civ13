@@ -80,7 +80,7 @@
 			var/amt_to_transfer = min(free_capacity(), ML.capacity)
 			pouring = TRUE
 			ML.pouring = TRUE
-			var/input = input(user, "Transfer", "How much of the [ML.current_material] do you want to transfer? Free capacity: [amt_to_transfer]", amt_to_transfer) as num
+			var/input = player_input(user, "How much of the [ML.current_material] do you want to transfer? Free capacity: [amt_to_transfer]", "Transfer", amt_to_transfer, "num", null, FALSE)
 			pouring = FALSE
 			ML.pouring = FALSE
 			if (!isnum(input) || input <= 0)

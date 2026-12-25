@@ -2799,9 +2799,8 @@ class PromptTests(unittest.TestCase):
     # calls (officer, mob), and prompts pinned byte-for-byte by their own contract tests
     # (tests/telephone_recipients, tests/stone_molds, tests/crafting_ui_contracts, paper).
     RAW_INPUT_ALLOWED = {
-        "code/_helpers/WWinput.dm": 11, "code/game/mob/mob.dm": 1, "code/game/objects/items/paper/paper.dm": 1,
-        "code/game/objects/structures/blacksmithing/molds.dm": 1, "code/modules/1713/officer.dm": 2,
-        "code/modules/1713/telephone.dm": 5, "code/modules/collectibles/stickers_admin.dm": 11,
+        "code/_helpers/WWinput.dm": 11, "code/game/objects/items/paper/paper.dm": 1,
+        "code/modules/collectibles/stickers_admin.dm": 11,
         "code/modules/gameplay_bridge/bridge.dm": 1, "code/modules/nomad_raids/nomad_admin.dm": 5,
     }
 

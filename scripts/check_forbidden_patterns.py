@@ -55,11 +55,21 @@ PATTERNS = {
                                r'|[=!]=\s*[A-Za-z_][\w.]*\s*\|(?!\|)'
                                r'|(?<!&)&\s*~?[A-Za-z_][\w.]*\s*\|(?!\|)'
                                r'|\.Find\([^()]*\)\s*[=!]=\s*TRUE\b')),
+    'raw_input_alert': ('Raw DM input()/alert() skips agent/Discord prompt routing; '
+                        'use player_input()/player_alert() (or WWalert() for one-button notices) '
+                        'outside the wrappers in code/_helpers/WWinput.dm and '
+                        'code/modules/agent_control/agent_prompts.dm',
+                        'dm', None),
     'merge_marker': ('Unresolved merge conflict marker', 'any',
                      re.compile(r'^(<<<<<<< |>>>>>>> )')),
 }
 WWINPUT_USE = re.compile(r'(=|==|!=|\bif\s*\(|\breturn\b|\bswitch\s*\(|\|\||&&|!)\s*WWinput\s*\(')
 WWINPUT_CALL = re.compile(r'WWinput\s*\(')
+RAW_INPUT_ALERT = re.compile(r'(?<![\w.])(?:input|alert)\s*\(')
+RAW_INPUT_ALERT_EXCLUDED = frozenset({
+    'code/_helpers/WWinput.dm',
+    'code/modules/agent_control/agent_prompts.dm',
+})
 
 
 def strip_comment(line):
@@ -153,9 +163,11 @@ def call_arguments(text, start):
     return count, False
 
 
-def wwinput_matches(text):
+def wwinput_matches(text, lines=None):
     """WWinput calls whose result is used although fewer than five arguments are given."""
-    lines = list(code_lines(text))
+    if 'WWinput' not in text:
+        return []
+    lines = list(lines if lines is not None else code_lines(text))
     hits = []
     for position, (number, line) in enumerate(lines):
         if not WWINPUT_USE.search(line):
@@ -260,6 +272,61 @@ def ambiguous_in_matches(text, lines=None):
             if is_ambiguous_in(line)]
 
 
+def raw_input_alert_matches(text, rel_path=None, lines=None):
+    """Raw DM input()/alert() calls outside prompt wrappers, comments, and string literals."""
+    if rel_path in RAW_INPUT_ALERT_EXCLUDED:
+        return []
+    if not RAW_INPUT_ALERT.search(text):
+        return []
+    if '{"' not in text:
+        return regex_matches(text, RAW_INPUT_ALERT, 'dm', lines)
+    hits = []
+    in_block = False
+    in_heredoc = False
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw
+        if in_block:
+            end = line.find('*/')
+            if end < 0:
+                continue
+            line = line[end + 2:]
+            in_block = False
+        if in_heredoc:
+            end = line.find('"}')
+            if end < 0:
+                continue
+            line = line[end + 2:]
+            in_heredoc = False
+        if '/*' not in line and '{"' not in line and not RAW_INPUT_ALERT.search(line):
+            continue
+        while True:
+            clean = strip_comment(line)
+            b_start = clean.find('/*')
+            h_start = clean.find('{"')
+            candidates = [pos for pos in (b_start, h_start) if pos >= 0]
+            if not candidates:
+                break
+            start = min(candidates)
+            if start == b_start:
+                end = line.find('*/', start + 2)
+                if end < 0:
+                    line = line[:start]
+                    in_block = True
+                    break
+                line = line[:start] + line[end + 2:]
+            else:
+                end = line.find('"}', start + 2)
+                if end < 0:
+                    line = line[:start]
+                    in_heredoc = True
+                    break
+                line = line[:start] + line[end + 2:]
+        cleaned = strip_comment(line)
+        if RAW_INPUT_ALERT.search(cleaned):
+            hits.append((number, cleaned.strip()))
+    return hits
+
+
 def regex_matches(text, regex, kind, lines=None):
     if kind == 'dm':
         source = lines if lines is not None else code_lines(text)
@@ -294,11 +361,13 @@ def scan(root=ROOT):
                 cache[path] = path.read_text(encoding='utf-8', errors='replace')
             text = cache[path]
             if name == 'wwinput_untyped_result':
-                found = wwinput_matches(text)
+                found = wwinput_matches(text, dm_lines.get(path))
             elif name == 'unpruned_global_list':
                 found = unpruned_matches(text, unpruned, dm_lines.get(path))
             elif name == 'ambiguous_in':
                 found = ambiguous_in_matches(text, dm_lines.get(path))
+            elif name == 'raw_input_alert':
+                found = raw_input_alert_matches(text, path.relative_to(root).as_posix(), dm_lines.get(path))
             else:
                 found = regex_matches(text, regex, 'dm' if path.suffix in ('.dm', '.dme') else 'any', dm_lines.get(path))
             if found:

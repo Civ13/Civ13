@@ -785,7 +785,7 @@ var/global/datum/practice_rooms/practice_rooms = new
 	var/mob/living/human/practice/H = usr
 	if (!istype(H) || !H.practice || H.practice.ending)
 		return
-	if (H.practice.step_id() != "exit" && alert(H, "Leave the practice room and return to the lobby?", "Practice Room", "Leave", "Stay") != "Leave")
+	if (H.practice.step_id() != "exit" && player_alert(H, "Leave the practice room and return to the lobby?", "Practice Room", list("Leave", "Stay")) != "Leave")
 		return
 	if (H.practice && !H.practice.ending)
 		H.practice.leave()

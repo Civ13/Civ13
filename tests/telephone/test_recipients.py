@@ -174,7 +174,9 @@ class Network:
             return code
         # Prompts and native icon formatting are inert output boundaries. Keep
         # literal text outside the generic adapter's operator substitutions.
-        body, inputs = re.subn(r'input\(([^\n]*)\) as num', r'read_number(\1)', body)
+        body, inputs = re.subn(r'player_input\(([^,\n]+,\s*"[^"]+")[^\n]*\)', r'read_number(\1)', body)
+        if not inputs:
+            body, inputs = re.subn(r'input\(([^\n]*)\) as num', r'read_number(\1)', body)
         self.assert_input_count(declaration, inputs)
         def literal(match):
             raw = match[0][1:-1].replace('\\icon', '')

@@ -101,7 +101,7 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 		return
 	var/cost = god_balance_num("avatar_cost", 300)
 	var/hours = god_balance_num("avatar_hours", 1)
-	if (alert(src, "Take up a body here for up to [hours] h? It costs [cost] from your reserve. If it is slain you pay [cost] again, take no avatar for [god_balance_num("avatar_slain_bar_hours", 24)] h, and its slayer carries your mark.", "Take an avatar", "Take it up", "Cancel") != "Take it up")
+	if (player_alert(src, "Take up a body here for up to [hours] h? It costs [cost] from your reserve. If it is slain you pay [cost] again, take no avatar for [god_balance_num("avatar_slain_bar_hours", 24)] h, and its slayer carries your mark.", "Take an avatar", list("Take it up", "Cancel")) != "Take it up")
 		return
 	if (!divine_allowed() || divine_claim_of(client) != god || get_turf(src) != T || divine_avatar_refusal(god, T))
 		return

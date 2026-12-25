@@ -94,7 +94,7 @@
 	if(!owner)
 		return
 	to_chat(owner, "<span class = 'notice' font size='10'><B>What happened...?</B></span>")
-	alert(owner, "You have taken massive brain damage! You will not be able to remember the events leading up to your injury.", "Brain Damaged")
+	WWalert(owner, "You have taken massive brain damage! You will not be able to remember the events leading up to your injury.", "Brain Damaged")
 
 /// Counts the defib timer down while the owner is dead or absent, and up while alive.
 /obj/item/organ/brain/proc/tick_defib_timer()

@@ -598,7 +598,7 @@
 	var/eye_name = null
 
 	var/ok = "[is_admin ? "Admin Observe" : "Observe"]"
-	eye_name = input("Please, select a player!", ok, null, null) as null|anything in creatures
+	eye_name = player_input(src, "Please, select a player!", ok, null, "anything", creatures, TRUE)
 
 	if (!eye_name)
 		return
