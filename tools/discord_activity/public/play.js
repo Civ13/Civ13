@@ -997,6 +997,7 @@ export function hear(frame) {
     if (overlay.get('unpull')?.picture === 'pull1') on.add('unpull');
     for (const button of $('acts').querySelectorAll('[data-press]')) if (LIT.has(button.dataset.press)) button.ariaPressed = on.has(button.dataset.press);
     loops = Array.isArray(news.loops) ? {} : news.loops ?? {};
+    if (playing) sounds.loops(soundScope, loops);
     for (const sound of news.sounds ?? []) sounds.play(soundScope, sound);
     if (news.lines) chat(...news.lines.map(clean));
     const open = new Set(news.open);
@@ -1042,6 +1043,7 @@ export const hearing = () => sounds.state; // for the tests
 export function connect(to) { link = to; }
 /** Starts playing the character on view. */
 export async function start() {
+  sounds.wake();
   $('log').replaceChildren();
   const answer = await link.post({ op: 'start' });
   if (answer.error) return answer.message;

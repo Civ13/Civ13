@@ -507,7 +507,7 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
   const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store') => {
     let bytes = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
     const headers = { 'Content-Type': type, 'Cache-Control': keep, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
-    if (bytes.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) { bytes = gzipSync(bytes, { level: 4 }); headers['Content-Encoding'] = 'gzip'; }
+    if (bytes.length > 1024 && !type.startsWith('audio/') && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) { bytes = gzipSync(bytes, { level: 4 }); headers['Content-Encoding'] = 'gzip'; }
     res.writeHead(status, { ...headers, 'Content-Length': bytes.length });
     res.end(bytes);
   };

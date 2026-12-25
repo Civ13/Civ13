@@ -503,6 +503,51 @@ test('multi-game sound route serves single_world game roots with matching conten
   }
 });
 
+test('Sounds wakes on mobile click/touchend/pointerup, resumes suspended play, and retries failed fetches', async () => {
+  const listeners = new Map();
+  let starts = 0, resumes = 0;
+  let fetchCalls = 0;
+  const fakeBuffer = { length: 16, numberOfChannels: 1 };
+  const fakeNode = () => ({ gain: { value: 1, setTargetAtTime() {} }, pan: { value: 0 }, buffer: null, playbackRate: { value: 1 }, loop: false, onended: null, connect() { return this; }, start() { starts++; }, stop() {} });
+  class FakeAudioContext {
+    constructor() { this.state = 'suspended'; this.currentTime = 0; this.sampleRate = 48000; this.destination = {}; }
+    resume() { resumes++; this.state = 'running'; return Promise.resolve(); }
+    suspend() { this.state = 'suspended'; return Promise.resolve(); }
+    createGain() { return fakeNode(); }
+    createDynamicsCompressor() { return fakeNode(); }
+    createStereoPanner() { return fakeNode(); }
+    createBuffer() { return fakeBuffer; }
+    createBufferSource() { return fakeNode(); }
+    decodeAudioData() { return Promise.resolve(fakeBuffer); }
+  }
+  const origWin = globalThis.window, origDoc = globalThis.document, origAdd = globalThis.addEventListener, origFetch = globalThis.fetch, origLS = globalThis.localStorage;
+  try {
+    globalThis.window = { AudioContext: FakeAudioContext };
+    globalThis.document = { hidden: false, addEventListener() {} };
+    globalThis.localStorage = { getItem: () => null, setItem() {} };
+    globalThis.addEventListener = (type, fn) => { listeners.set(type, fn); };
+    globalThis.fetch = () => {
+      fetchCalls++;
+      if (fetchCalls === 1) return Promise.resolve({ ok: false, arrayBuffer: async () => new ArrayBuffer(0) });
+      return Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    };
+    const { Sounds } = await import(`../../tools/discord_activity/public/sound.js?t=${Date.now()}`);
+    const s = new Sounds();
+    for (const evt of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) assert.ok(listeners.has(evt), `missing ${evt} wake listener`);
+    listeners.get('touchend')();
+    assert.equal(resumes, 1);
+    assert.equal(starts, 1); // 1-sample silent unlock buffer played once
+    await s.play('kepler/station', ['effects/test.ogg', 50, 0, 0, 0, 1]);
+    assert.equal(fetchCalls, 1);
+    assert.equal(starts, 1);
+    await s.play('kepler/station', ['effects/test.ogg', 50, 0, 0, 0, 1]);
+    assert.equal(fetchCalls, 2); // transient failure was evicted and retried
+    assert.equal(starts, 2);
+  } finally {
+    globalThis.window = origWin; globalThis.document = origDoc; globalThis.addEventListener = origAdd; globalThis.fetch = origFetch; globalThis.localStorage = origLS;
+  }
+});
+
 test('a typed command finds the one meant, and say and me speak as in the game', async () => {
   const { fitting, spoken } = await import('../../tools/discord_activity/public/commands.js');
   const tabs = { IC: { lay_down: 'Rest', restrain: 'Restrain Self', forest: 'Forest Lore', look_up: 'Look Up' }, Object: { arrest: 'Quick Rest' } };

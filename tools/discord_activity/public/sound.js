@@ -11,25 +11,26 @@ export function heard(volume, right, up, near) {
 }
 
 export class Sounds {
-  #context = null; #out = null; #files = new Map(); #bytes = 0; #playing = 0; #loops = new Map(); #volume;
+  #context = null; #out = null; #files = new Map(); #bytes = 0; #playing = 0; #loops = new Map(); #volume; #unlocked = false;
 
   constructor() {
     let kept = null;
     try { kept = localStorage.getItem(VOLUME); } catch { /* storage is off */ }
     this.#volume = kept === null ? 70 : Math.max(0, Math.min(100, Number(kept) || 0));
-    // A browser lets a page sound only after the player has touched it.
-    for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => this.#wake(), { capture: true });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.#context?.suspend(); else this.#wake(); });
+    // Mobile Chrome/Safari/WebViews require a trusted activation gesture (click/touchend/pointerup/keydown).
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, () => this.wake(), { capture: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.#context?.suspend(); else this.wake(); });
   }
 
   get volume() { return this.#volume; }
   set volume(percent) {
     this.#volume = percent;
     try { localStorage.setItem(VOLUME, percent); } catch { /* only for this visit then */ }
+    if (percent > 0) this.wake();
     if (this.#out) this.#out.gain.value = percent / 100;
   }
 
-  #wake() {
+  wake() {
     if (!this.#context) {
       const Context = window.AudioContext ?? window.webkitAudioContext;
       if (!Context) return;
@@ -39,6 +40,16 @@ export class Sounds {
       this.#out.connect(this.#context.createDynamicsCompressor()).connect(this.#context.destination); // a battle stays bearable
     }
     if (this.#context.state !== 'running') this.#context.resume().catch(() => {});
+    if (!this.#unlocked && this.#context.createBuffer) {
+      try {
+        const silent = this.#context.createBuffer(1, 1, this.#context.sampleRate || 22050);
+        const src = this.#context.createBufferSource();
+        src.buffer = silent;
+        src.connect(this.#context.destination);
+        src.start(0);
+        this.#unlocked = true;
+      } catch { /* retry on next gesture */ }
+    }
   }
 
   #ready() { return this.#context?.state === 'running' && this.#volume > 0; }
@@ -55,7 +66,10 @@ export class Sounds {
         this.#bytes += held.size;
         for (const [old, { size }] of this.#files) { if (this.#bytes <= KEPT_BYTES || old === url) break; this.#files.delete(old); this.#bytes -= size; }
         return buffer;
-      }).catch(() => null);
+      }).catch(() => {
+        if (this.#files.get(url) === held) this.#files.delete(url);
+        return null;
+      });
     }
     this.#files.set(url, held);
     return held.buffer;
@@ -63,7 +77,11 @@ export class Sounds {
 
   /** Plays one sound of a frame: [file, volume, right, up, near, pitch]. */
   async play(land, [file, volume, right, up, near, pitch]) {
-    if (!this.#ready() || this.#playing >= AT_ONCE) return;
+    if (this.#volume <= 0 || this.#playing >= AT_ONCE) return;
+    if (this.#context && this.#context.state === 'suspended') {
+      await this.#context.resume().catch(() => {});
+    }
+    if (!this.#ready()) return;
     const { gain, pan } = heard(volume, right, up, near), asked = performance.now();
     if (gain < 0.01) return;
     this.#playing++;
@@ -81,6 +99,7 @@ export class Sounds {
 
   /** Keeps what goes on and on as the last frame has it: {channel: [file, volume]}. */
   loops(land, wanted) {
+    if (this.#volume > 0 && this.#context?.state === 'suspended') this.#context.resume().catch(() => {});
     if (!this.#ready()) { if (this.#volume === 0) this.#end(() => true); return; }
     this.#end((channel, { file }) => wanted[channel]?.[0] !== file);
     for (const [channel, [file, volume]] of Object.entries(wanted)) {
