@@ -278,7 +278,12 @@ class KarmaAdmin(unittest.TestCase):
         # Adminhelps: admins get the badge, mods and mentors the plain line.
         ahelp = src('code', 'modules', 'admin', 'verbs', 'adminhelp.dm')
         self.assertIn('(R_ADMIN & X.holder.rights) ? karma_msg : msg', ahelp)
-        self.assertNotIn('karma_msg', ahelp.split('else if (R_MENTOR & X.holder.rights)')[1])
+        mentor_branches = ahelp.split('else if (R_MENTOR & X.holder.rights)')[1:]
+        self.assertTrue(mentor_branches)
+        for branch in mentor_branches:
+            body = branch.split('\n/', 1)[0]
+            self.assertIn('mentormsg', body)
+            self.assertNotIn('karma_msg', body)
 
 
 JS_STUB = '''
