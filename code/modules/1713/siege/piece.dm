@@ -182,8 +182,9 @@
 			if (MAT.amount >= 10)
 				visible_message("[M] starts repairing the [src]...")
 				if (do_after(M, 300, src))
+					if (QDELETED(src) || QDELETED(MAT) || MAT.loc != M || !MAT.use(10))
+						return
 					visible_message("[M] successfully repairs the [src].")
-					MAT.amount -= 10
 					broken = FALSE
 					return
 			else
@@ -282,8 +283,9 @@
 			visible_message("[M] starts repairing the [src]...")
 			if (!do_after(M, 300, src))
 				return
+			if (QDELETED(src) || QDELETED(MAT) || MAT.loc != M || !MAT.use(10))
+				return
 			visible_message("[M] successfully repairs the [src].")
-			MAT.amount -= 10
 			broken = FALSE
 			return
 		else
@@ -343,11 +345,60 @@
 	stop_using_cannon()
 	..()
 
+/// Returns TRUE when actor is close enough to operate this cannon (including behind a south-facing breech).
+/obj/structure/cannon/proc/in_operator_reach(mob/actor)
+	if (!actor)
+		return FALSE
+	if (locate(actor) in range(1, src))
+		return TRUE
+	if (dir == SOUTH)
+		var/turf/T = get_step(src, NORTH)
+		if (T && (locate(actor) in range(1, T)))
+			return TRUE
+	return FALSE
+
+/// Completes a queued autoloader cycle for actor using shells collected in loadable.
+/obj/structure/cannon/proc/finish_autoload(mob/actor, list/loadable)
+	if (QDELETED(src))
+		return FALSE
+	if (!loadable.len)
+		if (actor)
+			to_chat(actor, SPAN_WARNING("There are no shells to load."))
+		is_loading = FALSE
+		return FALSE
+	if (QDELETED(actor) || actor.lying || actor.stat || actor.restrained() || !actor.can_use_hands() || !anchored || !in_operator_reach(actor) || loaded.len >= max_loaded)
+		is_loading = FALSE
+		return FALSE
+	var/obj/item/cannon_ball/shell/tank/chosen = WWinput(actor, "Select a tank shell to load", "Load Tank Shell", loadable[1], WWinput_list_or_null(loadable))
+	if (QDELETED(src))
+		return FALSE
+	if (QDELETED(actor) || actor.lying || actor.stat || actor.restrained() || !actor.can_use_hands() || !anchored || !in_operator_reach(actor) || loaded.len >= max_loaded)
+		is_loading = FALSE
+		return FALSE
+	if (!istype(chosen) || QDELETED(chosen) || !(chosen in loadable))
+		is_loading = FALSE
+		return FALSE
+	var/obj/item/weapon/storage/internal/storage = chosen.loc
+	if (!istype(storage))
+		is_loading = FALSE
+		return FALSE
+	var/obj/structure/shellrack/autoloader/rack = storage.loc
+	if (QDELETED(rack) || !istype(rack) || rack.storage != storage || !(rack in range(1, src)))
+		is_loading = FALSE
+		return FALSE
+	if (!chosen.persistence_set_loc(src))
+		is_loading = FALSE
+		return FALSE
+	loaded += chosen
+	to_chat(actor, SPAN_NOTICE("The autoloader loads \the [src]."))
+	is_loading = FALSE
+	return TRUE
+
 /obj/structure/cannon/Topic(href, href_list, hsrc)
 
 	var/mob/user = usr
 
-	if (!user || user.lying)
+	if (!user || user.lying || user.stat || user.restrained())
 		return
 
 	user.face_atom(src)
@@ -359,16 +410,9 @@
 		to_chat(user, SPAN_WARNING("You have no idea how this thing works."))
 		return FALSE
 
-	if (!locate(user) in range(1,src))
-		if (dir != EAST && dir != WEST)
-			to_chat(user, SPAN_WARNING("Get behind \the [src] to use it."))
-			return FALSE
-		else
-			if (dir == SOUTH)
-				var/turf/T = get_step(src,NORTH)
-				if (!locate(user) in range(1,T))
-					to_chat(user, SPAN_WARNING("Get behind \the [src] to use it."))
-					return FALSE
+	if (!in_operator_reach(user))
+		to_chat(user, SPAN_WARNING("Get behind \the [src] to use it."))
+		return FALSE
 
 	if (!user.can_use_hands())
 		to_chat(user, SPAN_DANGER("You have no hands to use this with."))
@@ -437,25 +481,8 @@
 						return */
 
 					playsound(loc, 'sound/machines/autoloader.ogg', 100, TRUE)
-					var/obj/item/cannon_ball/shell/tank/chosen
-
 					to_chat(user, SPAN_NOTICE("The autoloader begins loading a shell."))
-					spawn (6 SECONDS)
-						if (!loadable.len)
-							to_chat(user, SPAN_WARNING("There are no shells to load."))
-							is_loading = FALSE
-							return
-						chosen = WWinput(usr, "Select a tank shell to load", "Load Tank Shell", loadable[1], WWinput_list_or_null(loadable))
-						if (!chosen || chosen == "")
-							is_loading = FALSE
-							return
-						if (!chosen.persistence_set_loc(src))
-							is_loading = FALSE
-							return FALSE
-						loaded += chosen
-						to_chat(user, SPAN_NOTICE("The autoloader loads \the [src]."))
-						is_loading = FALSE
-						return
+					addtimer(CALLBACK(src, PROC_REF(finish_autoload), user, loadable), 6 SECONDS)
 				else
 					to_chat(user, SPAN_WARNING("The autoloader is currently in use."))
 
@@ -463,18 +490,24 @@
 			var/obj/item/cannon_ball/M = loaded[1]
 			var/unloadtime = caliber/8
 			if (do_after(user, unloadtime, src, can_move = TRUE))
-				if (user && (locate(user) in range(1,src)))
-					if (!M.persistence_set_loc(get_turf(user))) return FALSE
-					loaded -= M
-					user.put_in_active_hand(M)
-					to_chat(user, SPAN_NOTICE("You unload \the [src]."))
-					if (istype(src, /obj/structure/cannon/modern/tank))
-						playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
+				if (QDELETED(src) || QDELETED(user) || user.lying || user.stat || user.restrained() || !in_operator_reach(user))
 					return
+				if (QDELETED(M) || !(M in loaded) || M.loc != src)
+					return
+				if (!M.persistence_set_loc(get_turf(user)))
+					return FALSE
+				loaded -= M
+				user.put_in_active_hand(M)
+				to_chat(user, SPAN_NOTICE("You unload \the [src]."))
+				if (istype(src, /obj/structure/cannon/modern/tank))
+					playsound(loc, 'sound/effects/lever.ogg',100, TRUE)
+				return
 
 	if (href_list["set_distance"])
-		distance = player_input(user, "Set Distance? (From [minrange] to [maxrange] meters)", null, null, "num", null, FALSE)
-		distance = clamp(distance, minrange, max_distance)
+		var/new_distance = player_input(user, "Set Distance? (From [minrange] to [maxrange] meters)", null, null, "num", null, FALSE)
+		if (QDELETED(src) || QDELETED(user) || user.lying || user.stat || user.restrained() || !user.can_use_hands() || !anchored || !in_operator_reach(user) || !isnum(new_distance))
+			return
+		distance = clamp(new_distance, minrange, max_distance)
 
 	if (href_list["distance_1minus"])
 		distance -= 1
@@ -491,11 +524,10 @@
 		distance = clamp(distance, minrange, max_distance)
 
 	if (href_list["set_azimuth"])
-		azimuth = player_input(user, "Want to set the Azimuth to what? (From [0] to [359] degrees - N = 0, E = 90, S = 180, W = 270)", null, null, "num", null, FALSE)
-		if(azimuth < 0)
-			azimuth += 360
-		if(azimuth >= 360)
-			azimuth -= 360
+		var/new_azimuth = player_input(user, "Want to set the Azimuth to what? (From [0] to [359] degrees - N = 0, E = 90, S = 180, W = 270)", null, null, "num", null, FALSE)
+		if (QDELETED(src) || QDELETED(user) || user.lying || user.stat || user.restrained() || !user.can_use_hands() || !anchored || !in_operator_reach(user) || !isnum(new_azimuth))
+			return
+		azimuth = ((new_azimuth % 360) + 360) % 360
 
 	if (href_list["azimuth_1minus"])
 		azimuth = azimuth - 1
