@@ -947,7 +947,7 @@ var/global/train_solo_move = FALSE
 		return
 	if (!istype(usr, /mob/living))
 		return
-	for (var/obj/AM in transporting)
+	for (var/obj/AM in transporting.Copy())
 		visible_message("[usr] unsecures \the [AM] from \the [src].")
 		AM.anchored = FALSE
 		transporting -= AM
