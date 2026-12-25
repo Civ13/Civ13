@@ -275,7 +275,7 @@
 	var/obj/item/weapon/cartography_map/M = sea_chart()
 	var/mob/living/human/H
 	for (var/mob/living/human/R in voyage_crew())
-		if (sea_route_by && R.client.ckey == sea_route_by && craft.helm_access(R) == CRAFT_HELM_FREE)
+		if (sea_route_by && R.client && R.client.ckey == sea_route_by && craft.helm_access(R) == CRAFT_HELM_FREE)
 			H = R
 			break
 	if (!M || !H)

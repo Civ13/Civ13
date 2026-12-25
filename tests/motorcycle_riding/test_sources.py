@@ -70,12 +70,28 @@ class RidingSources(unittest.TestCase):
         self.assertIn('/obj/structure/vehicle\n\tvar/tmp/datum/carriage_glide_lease/carriage_glide', self.t)
         self.assertIn('/obj/structure/vehicle/persistence_runtime_var(key)', self.t)
 
+    def test_motorcycle_small_and_prone_hit_messaging(self):
+        body = proc(self.t, '/obj/structure/vehicle/motorcycle/do_vehicle_check')
+        self.assertNotIn('L.mob_size < 30', body)
+        self.assertIn('if (L.stat == DEAD || L.lying || L.prone || L.mob_size <= MOB_SMALL)', body)
+        branch = body.split('if (L.stat != DEAD)\n', 1)[1].split('\n\t\t\tcontinue', 1)[0]
+        self.assertIn('var/how = L.vehicle_blow(axis.currentspeed, driver.dir, src)', branch)
+        self.assertIn('if (how == "over" || L.mob_size <= MOB_SMALL)', branch)
+        self.assertIn('runs over', branch)
+        self.assertIn('else if (how == "stagger")', branch)
+        self.assertIn('bumps into', branch)
+        self.assertIn('knocks \\the [L] over!', branch)
+
     def test_omission_controls(self):
-        for before, after in (('if (L == driver || (L in ontop))', 'if (FALSE)'),):
+        for before, after in (('if (L == driver || (L in ontop))', 'if (FALSE)'),
+                              ('L.mob_size <= MOB_SMALL', 'L.mob_size < 30')):
             mutated = self.t.replace(before, after)
             with self.assertRaises((AssertionError, ValueError)):
                 body = proc(mutated, '/obj/structure/vehicle/motorcycle/do_vehicle_check')
-                body.index('if (L == driver || (L in ontop))')
+                if before.startswith('if (L =='):
+                    body.index('if (L == driver || (L in ontop))')
+                else:
+                    body.index('L.mob_size <= MOB_SMALL')
         mutated = self.b.replace('\tM.settle_on_tile()\n', '')
         with self.assertRaises(ValueError):
             proc(mutated, '/obj/proc/buckle_mob').index('M.settle_on_tile()')

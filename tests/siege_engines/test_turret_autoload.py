@@ -70,5 +70,60 @@ class TurretAutoloadTest(unittest.TestCase):
         self.assertNotIn('var/is_loading =', cannon)
 
 
+class CannonPieceAndTripodSecurityTest(unittest.TestCase):
+    def setUp(self):
+        self.piece = (ROOT / CANNON).read_text(encoding='utf-8')
+        self.mg = (ROOT / 'code/modules/1713/weapons/guns/mg/stationary/mg.dm').read_text(encoding='utf-8')
+
+    def test_cannon_steel_repair_uses_validated_use(self):
+        self.assertNotIn('MAT.amount -= 10', self.piece)
+        self.assertEqual(self.piece.count('if (QDELETED(src) || QDELETED(MAT) || MAT.loc != M || !MAT.use(10))'), 2)
+
+    def test_cannon_topic_reach_stat_unload_autoload_and_inputs(self):
+        reach = entry(self.piece, '/obj/structure/cannon/proc/in_operator_reach(')
+        self.assertIn('if (locate(actor) in range(1, src))', reach)
+        self.assertIn('if (dir == SOUTH)', reach)
+        self.assertIn('if (T && (locate(actor) in range(1, T)))', reach)
+        self.assertNotIn('dir != EAST && dir != WEST', self.piece)
+
+        topic = entry(self.piece, '/obj/structure/cannon/Topic(')
+        self.assertIn('if (!user || user.lying || user.stat || user.restrained())', topic)
+        self.assertIn('if (!in_operator_reach(user))', topic)
+        self.assertIn('addtimer(CALLBACK(src, PROC_REF(finish_autoload), user, loadable), 6 SECONDS)', topic)
+        self.assertNotIn('spawn (6 SECONDS)', topic)
+        self.assertIn('if (QDELETED(M) || !(M in loaded) || M.loc != src)', topic)
+        self.assertIn('!isnum(new_distance)', topic)
+        self.assertIn('!isnum(new_azimuth)', topic)
+        self.assertIn('azimuth = ((new_azimuth % 360) + 360) % 360', topic)
+
+        finish = entry(self.piece, '/obj/structure/cannon/proc/finish_autoload(')
+        self.assertIn('loaded.len >= max_loaded', finish)
+        self.assertIn('if (!istype(chosen) || QDELETED(chosen) || !(chosen in loadable))', finish)
+        self.assertIn('rack.storage != storage || !(rack in range(1, src))', finish)
+        self.assertIn('if (!chosen.persistence_set_loc(src))\n\t\tis_loading = FALSE\n\t\treturn FALSE', finish)
+
+    def test_type92_tripod_and_hmg_guard_reentrancy_and_post_wait_state(self):
+        for type_path in (
+            '/obj/item/weapon/gun/projectile/automatic/stationary/type98\n',
+            '/obj/structure/type92tripod\n',
+            '/obj/item/weapon/type92tripod\n',
+        ):
+            block = entry(self.mg, type_path)
+            self.assertIn('\tvar/tmp/busy = FALSE', block)
+        attackby = entry(self.mg, '/obj/structure/type92tripod/attackby(')
+        self.assertIn('if (busy)', attackby)
+        self.assertIn('QDELETED(src) || QDELETED(H) || QDELETED(W) || !isturf(src.loc) || W.loc != H || !H.item_is_in_hands(W) || !H.Adjacent(src)', attackby)
+        attack_hand = entry(self.mg, '/obj/structure/type92tripod/attack_hand(')
+        self.assertIn('if (busy)', attack_hand)
+        self.assertIn('QDELETED(src) || QDELETED(H) || !isturf(src.loc) || !H.Adjacent(src) || (H.l_hand && H.r_hand)', attack_hand)
+        attack_self = entry(self.mg, '/obj/item/weapon/type92tripod/attack_self(')
+        self.assertIn('if (busy)', attack_self)
+        self.assertIn('QDELETED(src) || QDELETED(H) || src.loc != H || !H.item_is_in_hands(src)', attack_self)
+        self.assertEqual(attack_self.count('targetfloor = get_turf(get_step('), 2)
+        disassemble = entry(self.mg, '/obj/item/weapon/gun/projectile/automatic/stationary/type98/verb/disassemble(')
+        self.assertIn('if (busy)', disassemble)
+        self.assertIn('QDELETED(src) || QDELETED(user) || !isturf(src.loc) || !user.Adjacent(src) || loft_reach_refused(user, src) || (user.l_hand && user.r_hand)', disassemble)
+
+
 if __name__ == '__main__':
     unittest.main()

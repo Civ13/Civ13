@@ -73,5 +73,10 @@ class VoyageWaters(unittest.TestCase):
         self.assertIn("choice == press_order", menu)
 
 
+    def test_departure_guards_disconnected_crew_client(self):
+        depart = proc("sea_routes", "/obj/structure/hull_tiller/proc/sea_chart_depart")
+        self.assertIn("if (sea_route_by && R.client && R.client.ckey == sea_route_by", depart)
+
+
 if __name__ == "__main__":
     unittest.main()

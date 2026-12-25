@@ -180,10 +180,15 @@ class Sources(unittest.TestCase):
         # A motorcycle staggers people or knocks them over (modular_vehicles/vehicle_hits.dm).
         blow = (
             "\t\t// A body on the ground doesn't stop it, nor does one so small.\n"
-            '\t\tif (L.stat == DEAD || L.lying || L.prone || L.mob_size < 30)\n'
+            '\t\tif (L.stat == DEAD || L.lying || L.prone || L.mob_size <= MOB_SMALL)\n'
             '\t\t\tif (L.stat != DEAD)\n'
-            '\t\t\t\tL.vehicle_blow(axis.currentspeed, driver.dir, src)\n'
-            '\t\t\t\tvisible_message(SPAN_WARNING("\\The [src] runs over \\the [L]!"), SPAN_WARNING("You run over \\the [L]!"))\n'
+            '\t\t\t\tvar/how = L.vehicle_blow(axis.currentspeed, driver.dir, src)\n'
+            '\t\t\t\tif (how == "over" || L.mob_size <= MOB_SMALL)\n'
+            '\t\t\t\t\tvisible_message(SPAN_WARNING("\\The [src] runs over \\the [L]!"), SPAN_WARNING("You run over \\the [L]!"))\n'
+            '\t\t\t\telse if (how == "stagger")\n'
+            '\t\t\t\t\tvisible_message(SPAN_WARNING("\\The [src] bumps into \\the [L]!"), SPAN_WARNING("You bump into \\the [L]!"))\n'
+            '\t\t\t\telse\n'
+            '\t\t\t\t\tvisible_message(SPAN_DANGER("\\The [src] knocks \\the [L] over!"), SPAN_DANGER("You knock \\the [L] over!"))\n'
             '\t\t\tcontinue\n'
             '\t\tblocked = 1\n'
             '\t\tvar/how = L.vehicle_blow(axis.currentspeed, driver.dir, src)\n'
