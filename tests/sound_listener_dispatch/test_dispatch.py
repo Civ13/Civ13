@@ -208,5 +208,71 @@ class FixtureSoundOriginTest(unittest.TestCase):
                 self.assertNotIn("playsound(get_turf(src),", source)
 
 
+class SoundFalloffTests(unittest.TestCase):
+    OLD = 'S.volume -= min(0, (max(distance - 7, 0) * 1.5))'
+    NEW = 'S.volume = max(0, S.volume - max(distance - 7, 0) * 1.5)'
+
+    def setUp(self):
+        self.after = SOURCE.read_text(encoding='utf-8')
+        self.assertEqual(self.after.count(self.NEW), 1)
+        self.before = self.after.replace(self.NEW, self.OLD, 1)
+
+    def _run_local(self, source_text, distance, vol, is_void_pair=False):
+        played = []
+        listener = SimpleNamespace(client=True, ear_deaf=0, loc=SimpleNamespace(x=0, y=0, z=1), hallucination=0, druggy=0, drowsyness=0, confused=0, sleeping=0)
+        turf_source = SimpleNamespace(x=distance, y=0, z=1)
+        area_src = SimpleNamespace(is_void_area=is_void_pair, sound_env=0)
+        area_me = SimpleNamespace(is_void_area=False, sound_env=0)
+        env = {
+            'src': listener,
+            'played': played,
+            'discord_play_session': lambda mob: None,
+            'get_sfx': lambda s: s,
+            'sound': lambda s: SimpleNamespace(path=s, wait=False, channel=False, volume=0, environment=-1, frequency=0, x=0, y=0, z=0, falloff=0),
+            'get_rand_frequency': lambda: 123,
+            'isturf': lambda obj: obj is not None,
+            'get_turf': lambda obj: obj.loc if hasattr(obj, 'loc') else obj,
+            'get_dist': lambda a, b: distance,
+            'get_area': lambda obj: area_src if obj is turf_source else area_me,
+            'ceil': lambda v: int(-(-v // 1)),
+            'istype': lambda obj, t=None: False,
+            'FALLOFF_SOUNDS': 0.5,
+            'PSYCHOTIC': 25,
+            'DRUGGED': 23,
+            'DIZZY': 24,
+            'UNDERWATER': 22,
+            'TRUE': True,
+            'FALSE': False,
+        }
+        body = adapter.extract(source_text, '/mob/proc/playsound_local')
+        body = (body
+                .replace('client ? null : discord_play_session(src)', '(None if src.client else discord_play_session(src))')
+                .replace('(!client && !play) || ear_deaf > 0', '(not src.client and not play) or src.ear_deaf > 0')
+                .replace('(falloff ? falloff : FALLOFF_SOUNDS)', '(falloff if falloff else FALLOFF_SOUNDS)')
+                .replace('istype(src,/mob/living/)', 'istype(src, "/mob/living/")')
+                .replace('src << S', 'played.append(S)')
+                .replace('play.hear_file(S)', 'played.append(S)'))
+        fn = adapter.project(
+            '/mob/proc/playsound_local(turf_source, soundin, vol, vary, frequency, falloff, is_global)\n' + body + '\n',
+            '/mob/proc/playsound_local',
+            'turf_source, soundin, vol, vary, frequency, falloff, is_global',
+            env,
+        )
+        fn(turf_source, 'sound', vol, False, None, None, False)
+        return played
+
+    def test_distance_falloff_reduces_volume_and_clamps_to_zero(self):
+        self.assertEqual(self._run_local(self.after, 0, 50)[0].volume, 50)
+        self.assertEqual(self._run_local(self.after, 7, 50)[0].volume, 50)
+        self.assertEqual(self._run_local(self.after, 8, 50)[0].volume, 48.5)
+        self.assertEqual(self._run_local(self.after, 17, 50)[0].volume, 35)
+        self.assertEqual(self._run_local(self.after, 21, 50)[0].volume, 29)
+        self.assertEqual(self._run_local(self.after, 21, 20), [])
+
+    def test_old_min_zero_formula_never_attenuates(self):
+        self.assertEqual(self._run_local(self.before, 17, 50)[0].volume, 50)
+        self.assertEqual(self._run_local(self.before, 21, 20)[0].volume, 20)
+
+
 if __name__ == '__main__':
     unittest.main()

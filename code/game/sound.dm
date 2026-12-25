@@ -226,7 +226,7 @@ var/const/FALLOFF_SOUNDS = 0.5
 
 		// multiplicative falloff to add on top of natural audio falloff
 		// this is louder now, because it should be louder than war ambience - Kachnov
-		S.volume -= min(0, (max(distance - 7, 0) * 1.5))
+		S.volume = max(0, S.volume - max(distance - 7, 0) * 1.5)
 
 		// if you're in a different type of area (fake z levels) the sound will only be half as loud - Kachnov
 		if (S.volume > 0)

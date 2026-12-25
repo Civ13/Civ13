@@ -101,8 +101,9 @@
 	var/area/birth_area = null
 	if (map && map.ID == MAP_NOMADS_GAIA)
 		birth_area = get_area(new_loc)
-	spawn(5)
-		nomads_spawn(birth_area)
+	if (!persistence_restored)
+		spawn(5)
+			nomads_spawn(birth_area)
 /mob/living/human/Destroy()
 	close_faction_symbol_editor()
 	limb_rig_drop() // dancing.dm
