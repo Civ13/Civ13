@@ -78,6 +78,108 @@ class LegacyProgramAuthorityTests(unittest.TestCase):
                 self.assertLess(handler.index("program_actor_ready(user, session_generation)"),
                                 handler.index(after))
 
+    def test_cartrader_uses_catalog_lookup_and_scaled_money_value(self):
+        catalog = ADAPTER.extract(PROGRAMS, "/datum/program/cartrader/proc/car_prices")
+        entries = re.findall(r'"([^"]+ \((\d+)\))" = (\d+)', catalog)
+        self.assertEqual(len(entries), 8)
+        for label, listed, mapped in entries:
+            self.assertEqual(listed, mapped, label)
+        handler = ADAPTER.extract(PROGRAMS, "/datum/program/cartrader/program_action")
+        self.assertNotIn("splittext(", handler)
+        self.assertNotIn("D.amount-=", handler)
+        self.assertNotIn("D.amount*5", handler)
+        for guard in (
+            "var/list/catalog = car_prices()",
+            "if (!(selection in catalog))",
+            "var/c_cost = catalog[selection]",
+            "var/cost_value = c_cost * 4",
+            "QDELETED(D)",
+            "is_counterfeit_money(D)",
+            "D.value <= 0",
+            "D.amount * D.value < cost_value",
+            "!D.use(ceil(cost_value / D.value))",
+        ):
+            self.assertIn(guard, handler)
+
+    def test_carspawn_whitelists_faction_vehicle_and_spawns_key_at_origin(self):
+        handler = ADAPTER.extract(PROGRAMS, "/datum/program/carspawn/program_action")
+        buy = handler.split('if (href_list["vehiclegiver"])', 1)[1]
+        for guard in (
+            "allowed_choice = dutch_choice",
+            "allowed_choice = rus_choice",
+            "allowed_choice = british_choice",
+            "if (!(selection in allowed_choice))",
+            "if (parts.len < 2)",
+            "if (!isnum(cost) || cost <= 0)",
+        ):
+            self.assertIn(guard, buy)
+        self.assertLess(buy.index("if (!(selection in allowed_choice))"), buy.index("get_area_turfs("))
+        pool_else = buy.split("Your faction does not have any points pool", 1)[1].split("switch (selection)", 1)[0]
+        self.assertIn("\n\t\t\t\treturn", pool_else)
+        self.assertNotIn("/obj/item/weapon/key/dutch(src)", buy)
+        self.assertNotIn("/obj/item/weapon/key/russian(src)", buy)
+        self.assertNotIn("/obj/item/weapon/key/british(src)", buy)
+        for faction_key in ("dutch", "russian", "british"):
+            self.assertIn(f"new /obj/item/weapon/key/{faction_key}(origin.loc)", buy)
+
+    def test_elektra_validates_assignment_stock_and_type_before_charging(self):
+        handler = ADAPTER.extract(PROGRAMS, "/datum/program/elektra/program_action")
+        buy = handler.split('if (findtext(href_list["elektra"], "B-") == 1)', 1)[1].split(
+            'if (href_list["elektra"] == "2")', 1)[0]
+        for guard in (
+            "if (!map)",
+            'var/selectedprec = copytext(href_list["elektra"], 3)',
+            "var/list/assigned = map.assign_precursors[user.civilization]",
+            "!islist(assigned) || !(selectedprec in assigned)",
+            "var/list/chosenprec = map.precursor_stocks[selectedprec]",
+            "!islist(chosenprec) || chosenprec.len < 2 || !isnum(chosenprec[1]) || chosenprec[1] <= 0 || !isnum(chosenprec[2]) || chosenprec[2] <= 0",
+            "if (!forsale)",
+            "!is_counterfeit_money(mstack)",
+            "mstack.value > 0",
+            "mstack.value * mstack.amount >= cost",
+            "mstack.use(ceil(cost / mstack.value))",
+        ):
+            self.assertIn(guard, buy)
+        self.assertNotIn("mstack.amount -=", buy)
+        self.assertLess(buy.index("if (!forsale)"), buy.index("mstack.use(ceil(cost / mstack.value))"))
+
+    def test_junglebank_gates_access_and_revalidates_stock_sales(self):
+        handler = ADAPTER.extract(PROGRAMS, "/datum/program/junglebank/program_action")
+        self.assertLess(
+            handler.index('if (!map || (user.original_job_title != "Legitimate Business" && !(user.civilization in aotd_companies())))'),
+            handler.index('if (href_list["bank"])'),
+        )
+        buy = handler.split('if (findtext(href_list["bank"], "b") == 1)', 1)[1].split(
+            'if (findtext(href_list["bank"], "s") == 1)', 1)[0]
+        for guard in (
+            'var/tcode = copytext(href_list["bank"], 2)',
+            "!islist(order)",
+            "order.len < 7",
+            'order[5] != "bank"',
+            "order[6] != tcode",
+            "map.globalmarketplace[tcode][7] != 1",
+            "order[2] != null",
+            "!isnum(order[4]) || order[4] <= 0",
+        ):
+            self.assertIn(guard, buy)
+        sell = handler.split('if (findtext(href_list["bank"], "s") == 1)', 1)[1].split(
+            'switch(href_list["bank"])', 1)[0]
+        for guard in (
+            'var/tcode = copytext(href_list["bank"], 2)',
+            "!islist(order)",
+            "order.len < 7",
+            'order[5] != "bank"',
+            "order[6] != tcode",
+            "order[7] != 0",
+            "order[2] != user",
+            "!isnum(order[4]) || order[4] <= 0",
+        ):
+            self.assertLess(sell.index(guard), sell.index("WWinput("))
+        self.assertIn("if (!program_actor_ready(user, session_generation) || !map)", sell)
+        post = sell.split("if (!program_actor_ready(user, session_generation) || !map)", 1)[1]
+        self.assertLess(post.index("cost = map.globalmarketplace[tcode][4]"),
+                        post.index("map.marketplaceaccounts[user.name] += cost"))
+
 
 if __name__ == "__main__":
     unittest.main()

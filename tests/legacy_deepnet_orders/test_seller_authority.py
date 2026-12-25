@@ -39,6 +39,35 @@ class LegacyDeepnetSellerTests(unittest.TestCase):
         self.assertIn('list(u_account,ST,ST.amount,price*4,"deepnet"', DEEPNET)
         self.assertIn('list(u_account,M,1,price*4,"deepnet"', DEEPNET)
 
+    def test_buy_validates_deepnet_order_payment_and_removes_by_key(self):
+        buy = DEEPNET.split('if (findtext(href_list["deepnet"], "b") == 1)', 1)[1].split(
+            'if (findtext(href_list["deepnet"],"ch") == 1)', 1)[0]
+        for guard in (
+            "if (!map)",
+            'var/tcode = copytext(href_list["deepnet"], 2)',
+            "var/list/order = map.globalmarketplace[tcode]",
+            "!islist(order)",
+            "order.len < 7",
+            'order[5] != "deepnet"',
+            "order[6] != tcode",
+            "order[7] != 1",
+            "!isnum(order[4])",
+            "order[4] <= 0",
+            "var/obj/item/BO = order[2]",
+            "!istype(BO) || QDELETED(BO)",
+            "var/turf/site = get_turf(origin)",
+            "!is_counterfeit_money(mstack)",
+            "mstack.value > 0",
+            "mstack.value * mstack.amount >= cost",
+            "mstack.use(ceil(cost / mstack.value))",
+        ):
+            self.assertIn(guard, buy)
+        self.assertNotIn("mstack.amount -=", buy)
+        self.assertNotIn("map.globalmarketplace -= map.globalmarketplace[tcode]", buy)
+        self.assertLess(buy.index("order[7] = 0"), buy.index("map.globalmarketplace -= tcode"))
+        self.assertLess(buy.index("map.globalmarketplace -= tcode"), buy.index("BO.forceMove(site)"))
+        self.assertLess(buy.index("mstack.use(ceil(cost / mstack.value))"), buy.index("map.marketplaceaccounts[seller] += cost"))
+
 
 if __name__ == "__main__":
     unittest.main()
