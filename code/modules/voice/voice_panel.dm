@@ -62,7 +62,7 @@
 	html += "F5 Proximity talk &nbsp;|&nbsp; F6 Team radio &nbsp;|&nbsp; F4 Handheld/station radio"
 	html += "</div>"
 	html += "</body></html>"
-	owner << browse(jointext(html, ""), "window=voice_panel;size=400x360")
+	show_browse(owner, jointext(html, ""), "window=voice_panel;size=400x360")
 
 /datum/voice_panel/Topic(href, href_list)
 	if(!usr || usr.client != owner)
