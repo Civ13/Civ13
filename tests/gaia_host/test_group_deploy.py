@@ -269,5 +269,131 @@ class DeployTests(unittest.TestCase):
         self.assertIn('superseded', result['other']['error'])
 
 
+class MultiHostDeployTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        base = Path(self.folder.name)
+        self.source = base / 'src'
+        (self.source / '.git').mkdir(parents=True)
+        (self.source / 'scripts/shard-group').mkdir(parents=True)
+        (self.source / 'scripts/shard-group/shard_group.py').write_text('', encoding='utf-8')
+        self.root = base / 'tdm'
+        self.config = base / 'tdm.json'
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def write_config(self, host_id=None, regions=None):
+        data = {
+            'group': 'tdm',
+            'root': str(self.root),
+            'repository': str(self.source),
+            'hosts': {
+                'box1': {'primary': True, 'public_host': 'box1.example'},
+                'box2': {'public_host': 'box2.example'},
+            },
+            'regions': regions if regions is not None else [
+                {'id': 'gateway', 'kind': 'GATEWAY', 'port': 1714},
+                {'id': 'barracks', 'kind': 'BARRACKS', 'port': 1716},
+                {'id': 'battle', 'kind': 'BATTLE', 'port': 1715, 'host': 'box2'},
+            ],
+        }
+        if host_id is not None:
+            data['host_id'] = host_id
+        self.config.write_text(json.dumps(data), encoding='utf-8')
+
+    def deploy(self, machine, host_unit='civ13-tdm-host.service'):
+        clock = [1000.0]
+        return group_deploy.Deploy(self.config, host_unit=host_unit, run=machine, now=lambda: clock[0],
+                                   sleep=lambda seconds: clock.__setitem__(0, clock[0] + seconds),
+                                   python='/usr/bin/python3', euid=1000)
+
+    def run_worker(self, deploy, deploy_id='d1'):
+        group_deploy.write_json(deploy.status_file, {'id': deploy_id, 'phase': 'accepted'})
+        group_deploy.write_json(deploy.lock_file, {'id': deploy_id, 'pid': os.getpid()})
+        return deploy.work(deploy_id)
+
+    def test_single_host_omits_host_and_remote_hosts(self):
+        self.config.write_text(json.dumps({
+            'group': 'tdm', 'root': str(self.root), 'repository': str(self.source),
+            'regions': [{'id': 'barracks', 'kind': 'BARRACKS', 'port': 1716}],
+        }), encoding='utf-8')
+        from unittest import mock
+        deploy = self.deploy(FakeMachine())
+        with mock.patch.object(group_deploy.subprocess, 'Popen') as popen:
+            popen.return_value.pid = os.getpid()
+            answer = deploy.start()
+        self.assertNotIn('host', answer)
+        self.assertNotIn('remote_hosts', answer)
+        self.assertNotIn('host', deploy.status())
+        self.assertNotIn('remote_hosts', deploy.status())
+
+    def test_multi_host_deploys_only_local_regions_and_reports_remote_hosts(self):
+        from unittest import mock
+        self.write_config(host_id='box1')
+        machine = FakeMachine()
+        deploy = self.deploy(machine)
+        with mock.patch.object(group_deploy.subprocess, 'Popen') as popen:
+            popen.return_value.pid = os.getpid()
+            answer = deploy.start()
+        self.assertEqual(['barracks'], answer['regions'])
+        self.assertEqual('box1', answer['host'])
+        self.assertEqual({'box2': ['battle']}, answer['remote_hosts'])
+        self.assertEqual(0, deploy.work(answer['id']))
+        status = deploy.status()
+        self.assertEqual('done', status['phase'])
+        self.assertEqual('box1', status['host'])
+        self.assertEqual({'box2': ['battle']}, status['remote_hosts'])
+        self.assertEqual({'barracks'}, set(status['regions']))
+        flat = [' '.join(call) for call in machine.calls]
+        self.assertTrue(any('--region=barracks' in call for call in flat))
+        self.assertFalse(any('--region=battle' in call for call in flat))
+        self.assertFalse(any('--region=gateway' in call for call in flat))
+
+    def test_civ13_host_id_overrides_config_host_id(self):
+        from unittest import mock
+        self.write_config(host_id='box1')
+        machine = FakeMachine()
+        with mock.patch.dict(os.environ, {'CIV13_HOST_ID': 'box2'}):
+            deploy = self.deploy(machine)
+            self.assertEqual(0, self.run_worker(deploy))
+            status = deploy.status()
+        self.assertEqual('done', status['phase'])
+        self.assertEqual('box2', status['host'])
+        self.assertEqual({'box1': ['barracks']}, status['remote_hosts'])
+        self.assertEqual({'battle'}, set(status['regions']))
+        flat = [' '.join(call) for call in machine.calls]
+        self.assertTrue(any('--region=battle' in call for call in flat))
+        self.assertFalse(any('--region=barracks' in call for call in flat))
+
+    def test_remote_only_host_pulls_restarts_host_unit_and_finishes_done(self):
+        from unittest import mock
+        self.write_config(host_id='box1', regions=[
+            {'id': 'gateway', 'kind': 'GATEWAY', 'port': 1714},
+            {'id': 'barracks', 'kind': 'BARRACKS', 'port': 1716, 'host': 'box2'},
+            {'id': 'battle', 'kind': 'BATTLE', 'port': 1715, 'host': 'box2'},
+        ])
+        (self.source / '.gitmodules').write_text('[submodule "core"]\n', encoding='utf-8')
+        machine = FakeMachine()
+        deploy = self.deploy(machine)
+        with mock.patch.object(group_deploy.subprocess, 'Popen') as popen:
+            popen.return_value.pid = os.getpid()
+            answer = deploy.start()
+        self.assertEqual([], answer['regions'])
+        self.assertEqual({'box2': ['barracks', 'battle']}, answer['remote_hosts'])
+        self.assertEqual(0, deploy.work(answer['id']))
+        status = deploy.status()
+        self.assertEqual('done', status['phase'])
+        self.assertEqual({}, status['regions'])
+        self.assertTrue(status['host_restarted'])
+        self.assertEqual('box1', status['host'])
+        self.assertEqual({'box2': ['barracks', 'battle']}, status['remote_hosts'])
+        flat = [' '.join(call) for call in machine.calls]
+        self.assertTrue(any(' pull ' in call for call in flat))
+        self.assertTrue(any('submodule update' in call for call in flat))
+        self.assertIn('/usr/bin/sudo -n /usr/bin/systemctl restart civ13-tdm-host.service', flat)
+        self.assertFalse(any('--region=' in call for call in flat))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -46,6 +46,17 @@ DRIVE_PREFIX_RE = re.compile(r'^[A-Za-z]:')
 PROVENANCE_VALUES = ('measured', 'simulated', 'untested')
 HOST_LOCAL_MULTI_WRITER = ('shared-prefs', 'shared-accounts')
 STATE_FILE = '.replication-state.json'
+GROUP_TOKEN_FILES = (
+    'relay-token.txt',
+    'operator-token.txt',
+    'discordbot-token.txt',
+    'panel-token.txt',
+    'discordplay-token.txt',
+    'tdm-token.txt',
+    'event-token.txt',
+    'fortress-link-token.txt',
+)
+TOKEN_VALUE_RE = re.compile(r'[A-Za-z0-9_.-]{8,256}')
 
 
 def _normalize_scopes(scopes):
@@ -296,6 +307,8 @@ def apply_bundle(sg, group, bundle, scopes=None):
         raise Refused('replication bundle must be a JSON object')
     if bundle.get('schema') != 1:
         raise Refused('unsupported replication bundle schema')
+    if bundle.get('kind') not in (None, 'shared'):
+        raise Refused('bundle is not a shared replication bundle')
     if bundle.get('group') != group['group']:
         raise Refused('replication bundle belongs to another group')
     source_host = bundle.get('source_host')
@@ -430,7 +443,7 @@ def apply_bundle(sg, group, bundle, scopes=None):
             base.mkdir(parents=True, exist_ok=True)
             if scope == 'front_door' and rel == 'verified-access.json':
                 if va_write:
-                    _write_file_atomic(target, raw)
+                    _write_file_atomic(target, raw, mode=0o640)
                     written += 1
                 else:
                     unchanged += 1
@@ -438,7 +451,7 @@ def apply_bundle(sg, group, bundle, scopes=None):
             if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == expected_hash:
                 unchanged += 1
                 continue
-            _write_file_atomic(target, raw)
+            _write_file_atomic(target, raw, mode=0o640)
             written += 1
 
         for _scope, _rel, target in prepared_deleted:
@@ -526,6 +539,177 @@ def status(sg, group):
         'host': me,
         'scopes': scopes_info,
         'host_local_multi_writer': list(HOST_LOCAL_MULTI_WRITER),
+    }
+
+
+def _read_token_file(path, root, label):
+    path = Path(path)
+    if path.is_symlink():
+        raise Refused('refusing symlink token file: %s' % label)
+    _check_no_symlink_chain(path, root)
+    if not path.is_file():
+        raise Refused('token path is not a file: %s' % label)
+    if path.stat().st_size > 4096:
+        raise Refused('token file is too large: %s' % label)
+    try:
+        value = path.read_text(encoding='utf-8').strip()
+    except (OSError, UnicodeDecodeError):
+        raise Refused('could not read token file: %s' % label)
+    if not TOKEN_VALUE_RE.fullmatch(value):
+        raise Refused('invalid token value in %s' % label)
+    return value
+
+
+def export_tokens_bundle(sg, group):
+    """Export allowlisted group tokens (primary only) and local transfer tokens for multi-host sync."""
+    if not sg.is_multi_host(group):
+        raise Refused('token sync is only for multi-host groups')
+    me = sg.this_host(group)
+    if not me:
+        raise Refused('this host has no host_id configured')
+    root = Path(group['root'])
+    group_tokens = {}
+    if me == sg.primary_host(group):
+        for name in GROUP_TOKEN_FILES:
+            path = root / name
+            if path.is_symlink():
+                raise Refused('refusing symlink group token: %s' % name)
+            if path.exists():
+                group_tokens[name] = _read_token_file(path, root, name)
+    transfer_tokens = {}
+    for region in group.get('regions') or ():
+        if not isinstance(region, dict) or not isinstance(region.get('id'), str):
+            continue
+        if sg.is_remote_region(group, region, me):
+            continue
+        if sg.region_owner(group, region, me) != me:
+            continue
+        rid = region['id']
+        path = sg.region_dir(group, rid) / 'config' / 'transfer-token.txt'
+        if path.is_symlink():
+            raise Refused('refusing symlink transfer token for %s' % rid)
+        if path.exists():
+            transfer_tokens[rid] = _read_token_file(path, root, '%s/config/transfer-token.txt' % rid)
+    bundle = {
+        'schema': 1,
+        'kind': 'tokens',
+        'group': group['group'],
+        'source_host': me,
+        'created_at': int(time.time()),
+        'group_tokens': group_tokens,
+        'transfer_tokens': transfer_tokens,
+    }
+    wire = json.dumps(bundle, separators=(',', ':')).encode('utf-8')
+    if len(wire) > MAX_BUNDLE_BYTES:
+        raise Refused('token bundle exceeds %d byte budget' % MAX_BUNDLE_BYTES)
+    return bundle
+
+
+def apply_tokens_bundle(sg, group, bundle):
+    """Validate and apply a multi-host token bundle (0600 on POSIX), returning counts only."""
+    if not sg.is_multi_host(group):
+        raise Refused('token sync is only for multi-host groups')
+    me = sg.this_host(group)
+    if not me:
+        raise Refused('this host has no host_id configured')
+    if not isinstance(bundle, dict):
+        raise Refused('token bundle must be a JSON object')
+    if bundle.get('schema') != 1:
+        raise Refused('unsupported token bundle schema')
+    if bundle.get('kind') != 'tokens':
+        raise Refused('bundle is not a token sync bundle')
+    if bundle.get('group') != group['group']:
+        raise Refused('token bundle belongs to another group')
+    source_host = bundle.get('source_host')
+    if not isinstance(source_host, str) or not source_host:
+        raise Refused('token bundle is missing source_host')
+    if source_host == me:
+        raise Refused('host %s will not apply its own token bundle' % me)
+    hosts_map = group.get('hosts')
+    if isinstance(hosts_map, dict) and hosts_map and source_host not in hosts_map:
+        raise Refused('unknown source_host %s' % source_host)
+    group_tokens = bundle.get('group_tokens')
+    transfer_tokens = bundle.get('transfer_tokens')
+    if not isinstance(group_tokens, dict) or not isinstance(transfer_tokens, dict):
+        raise Refused('token bundle group_tokens and transfer_tokens must be objects')
+
+    root = Path(group['root'])
+    resolved_root = root.resolve()
+    primary = sg.primary_host(group)
+
+    prepared_group = []
+    if group_tokens:
+        if not primary or source_host != primary:
+            raise Refused('group tokens may only come from primary host %s, not %s' % (primary or '(unset)', source_host))
+    for name, value in sorted(group_tokens.items()):
+        if name not in GROUP_TOKEN_FILES:
+            raise Refused('disallowed group token file: %r' % (name,))
+        if not isinstance(value, str) or not TOKEN_VALUE_RE.fullmatch(value):
+            raise Refused('invalid token value for %s' % name)
+        target = root / name
+        if target.is_symlink():
+            raise Refused('refusing to overwrite symlink group token: %s' % name)
+        _check_no_symlink_chain(target, root)
+        if target.exists() and not target.is_file():
+            raise Refused('group token target is not a file: %s' % name)
+        try:
+            target.resolve().relative_to(resolved_root)
+        except ValueError:
+            raise Refused('group token path escapes group root: %s' % name)
+        prepared_group.append((name, target, (value + '\n').encode('utf-8')))
+
+    regions_by_id = {
+        r['id']: r for r in group.get('regions') or ()
+        if isinstance(r, dict) and isinstance(r.get('id'), str)
+    }
+    prepared_transfer = []
+    for rid, value in sorted(transfer_tokens.items()):
+        region = regions_by_id.get(rid)
+        if region is None:
+            raise Refused('unknown region %r in token bundle' % (rid,))
+        if not sg.is_remote_region(group, region, me):
+            raise Refused('refusing to overwrite local region %s transfer token from bundle' % rid)
+        owner = sg.region_owner(group, region, me)
+        if source_host != owner:
+            raise Refused('source_host %s is not owner %s for region %s' % (source_host, owner, rid))
+        if not isinstance(value, str) or not TOKEN_VALUE_RE.fullmatch(value):
+            raise Refused('invalid transfer token value for region %s' % rid)
+        target = sg.remote_transfer_token_path(group, rid)
+        if target.is_symlink() or target.parent.is_symlink():
+            raise Refused('refusing symlink path for remote transfer token: %s' % rid)
+        _check_no_symlink_chain(target, root)
+        if target.exists() and not target.is_file():
+            raise Refused('transfer token target is not a file: %s' % rid)
+        try:
+            target.resolve().relative_to(resolved_root)
+        except ValueError:
+            raise Refused('transfer token path escapes group root: %s' % rid)
+        prepared_transfer.append((rid, target, (value + '\n').encode('utf-8')))
+
+    group_written = 0
+    group_unchanged = 0
+    for _name, target, raw in prepared_group:
+        if target.is_file() and target.read_bytes() == raw:
+            group_unchanged += 1
+            continue
+        _write_file_atomic(target, raw, mode=0o600)
+        group_written += 1
+
+    transfer_written = 0
+    transfer_unchanged = 0
+    for _rid, target, raw in prepared_transfer:
+        if target.is_file() and target.read_bytes() == raw:
+            transfer_unchanged += 1
+            continue
+        _write_file_atomic(target, raw, mode=0o600)
+        transfer_written += 1
+
+    return {
+        'source_host': source_host,
+        'group_tokens_written': group_written,
+        'group_tokens_unchanged': group_unchanged,
+        'transfer_tokens_written': transfer_written,
+        'transfer_tokens_unchanged': transfer_unchanged,
     }
 
 

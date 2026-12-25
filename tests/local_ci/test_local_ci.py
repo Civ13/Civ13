@@ -328,5 +328,94 @@ class HelperTests(unittest.TestCase):
         self.assertIn("needs.local-attestation.outputs.skip_dreamchecker != 'true'", dream)
 
 
+class SuiteAttestationTests(unittest.TestCase):
+    def suite_receipt(self, *, status='passed', suite='server-management', suite_status='passed',
+                      os_name='windows', partial=None, head=HEAD, tree=TREE):
+        row = dict(id=suite, status=suite_status, os=os_name)
+        if partial:
+            row['partial'] = partial
+        return receipt(plan(), status=status, head=head, tree=tree,
+                       offline=dict(status='passed', suites=[row]))
+
+    def test_valid_passed_receipt_skips_matching_os_only(self):
+        statuses, comments = published(self.suite_receipt(os_name='windows'))
+        verdict = local_ci.suite_verdict(
+            suite='server-management', head=HEAD, tree=TREE, statuses=statuses,
+            get_comment=comments.get, attesters={VAL}, os_name='windows',
+        )
+        self.assertTrue(verdict['skip'])
+        self.assertTrue(verdict['skip_windows'])
+        self.assertFalse(verdict['skip_linux'])
+        miss = local_ci.suite_verdict(
+            suite='server-management', head=HEAD, tree=TREE, statuses=statuses,
+            get_comment=comments.get, attesters={VAL}, os_name='linux',
+        )
+        self.assertFalse(miss['skip'])
+
+    def test_rejects_hosted_required_skipped_partial_missing_and_untrusted(self):
+        cases = [
+            ('hosted_required', published(self.suite_receipt(status='hosted_required'))),
+            ('suite_skipped', published(self.suite_receipt(suite_status='skipped'))),
+            ('suite_partial', published(self.suite_receipt(partial='partial only'))),
+            ('missing_offline', published(receipt(plan()))),
+            ('untrusted_creator', published(self.suite_receipt(), creator=STRANGER)),
+            ('head_mismatch', published(self.suite_receipt(head=OTHER))),
+            ('tree_mismatch', published(self.suite_receipt(tree=OTHER))),
+        ]
+        for label, (statuses, comments) in cases:
+            with self.subTest(label=label):
+                verdict = local_ci.suite_verdict(
+                    suite='server-management', head=HEAD, tree=TREE, statuses=statuses,
+                    get_comment=comments.get, attesters={VAL},
+                )
+                self.assertFalse(verdict['skip'])
+                self.assertFalse(verdict['skip_linux'])
+                self.assertFalse(verdict['skip_windows'])
+
+    def test_verify_suite_cli_matrix_and_fail_open_fallback(self):
+        statuses, comments = published(self.suite_receipt(os_name='windows'))
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / 'out'
+            args = ['verify-suite', '--suite', 'server-management', '--head', HEAD,
+                    '--checkout', directory, '--attesters', str(ROOT / local_ci.ATTESTERS),
+                    '--output', str(out)]
+            with mock.patch.object(local_ci, 'git', return_value=TREE), \
+                    mock.patch.object(local_ci, 'api', side_effect=lambda _m, path, **_k: statuses if '/statuses' in path else comments[42]), \
+                    mock.patch.dict('os.environ', {'GITHUB_STEP_SUMMARY': '', 'GITHUB_TOKEN': 'tok'}):
+                self.assertEqual(local_ci.main(args), 0)
+            text = out.read_text(encoding='utf-8')
+            self.assertIn('skip_windows=true', text)
+            self.assertIn('skip_linux=false', text)
+            self.assertIn('skip_all=false', text)
+            self.assertIn('os_matrix=["ubuntu-latest"]', text)
+
+            err_out = Path(directory) / 'err_out'
+            err_args = ['verify-suite', '--suite', 'server-management', '--head', HEAD,
+                        '--checkout', directory, '--attesters', str(ROOT / local_ci.ATTESTERS),
+                        '--output', str(err_out)]
+            with mock.patch.object(local_ci, 'git', side_effect=RuntimeError('boom')), \
+                    mock.patch.dict('os.environ', {'GITHUB_STEP_SUMMARY': ''}):
+                self.assertEqual(local_ci.main(err_args), 0)
+            err_text = err_out.read_text(encoding='utf-8')
+            self.assertIn('skip=false', err_text)
+            self.assertIn('skip_all=false', err_text)
+            self.assertIn('os_matrix=["ubuntu-latest","windows-latest"]', err_text)
+
+    def test_four_workflows_use_base_trusted_verify_suite(self):
+        for wf_name, suite_id in (
+            ('server-management.yml', 'server-management'),
+            ('transfer-storage.yml', 'transfer-storage'),
+            ('mcp.yml', 'mcp'),
+            ('api-docs.yml', 'api-docs'),
+        ):
+            with self.subTest(workflow=wf_name):
+                content = (ROOT / '.github/workflows' / wf_name).read_text(encoding='utf-8')
+                self.assertIn('statuses: read', content)
+                self.assertNotIn('statuses: write', content)
+                self.assertIn('ref: ${{ github.event.pull_request.base.sha }}', content)
+                self.assertIn(f'trusted/scripts/local_ci.py verify-suite --suite {suite_id}', content)
+                self.assertIn('--attesters trusted/tools/ci/local_attesters.json', content)
+
+
 if __name__ == '__main__':
     unittest.main()
