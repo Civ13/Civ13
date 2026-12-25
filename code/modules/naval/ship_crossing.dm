@@ -986,6 +986,21 @@ var/global/list/sea_crossing_marked = list()
 // Her hold is hollowed out under her deck where the ground below takes it
 // (rock or deep water); where it does not, what the hold carried is stowed on
 // the deck above instead and only its floor is lost.
+/// Puts an item, structure or loft piece just built onto storey.
+/proc/sea_crossing_put_on_storey(atom/movable/last_made, storey)
+	if (istype(last_made, /obj/structure/loft))
+		var/obj/structure/loft/piece = last_made
+		piece.storey = storey
+		piece.hide_level = storey_hide_level(storey)
+		piece.invisibility = piece.hide_level
+		piece.loft_ghost_show()
+	else if (istype(last_made, /obj/structure))
+		var/obj/structure/S = last_made
+		S.storey_fitting_put(storey)
+	else if (istype(last_made, /obj/item))
+		var/obj/item/I = last_made
+		I.loft_item_put_up(storey)
+
 /// Rebuilds a ship from record R around pivot, returning its tiller or null on failure.
 /proc/sea_crossing_build(list/R, turf/pivot, voyage = null, skip_mobs = FALSE)
 	if (!sea_crossing_record_ok(R) || !istype(pivot))
@@ -1015,18 +1030,7 @@ var/global/list/sea_crossing_marked = list()
 		for (var/list/E in tile[3])
 			// The thing just built stood on a storey (storey_fittings.dm).
 			if (E[1] == "y")
-				if (istype(last_made, /obj/structure/loft))
-					var/obj/structure/loft/piece = last_made
-					piece.storey = E[2]
-					piece.hide_level = storey_hide_level(E[2])
-					piece.invisibility = piece.hide_level
-					piece.loft_ghost_show()
-				else if (istype(last_made, /obj/structure))
-					var/obj/structure/S = last_made
-					S.storey_fitting_put(E[2])
-				else if (istype(last_made, /obj/item))
-					var/obj/item/I = last_made
-					I.loft_item_put_up(E[2])
+				sea_crossing_put_on_storey(last_made, E[2])
 				continue
 			var/atom/movable/thing = sea_crossing_build_entry(E, T, skip_mobs, electrical = electrical, engines = engines)
 			last_made = thing
@@ -1041,10 +1045,16 @@ var/global/list/sea_crossing_marked = list()
 		var/in_hold = L && sea_crossing_hold_ground(L)
 		if (in_hold)
 			hollowed[L] = "[L.type]"
+		var/atom/movable/last_made = null
 		for (var/list/E in tile[3])
+			if (E[1] == "y")
+				sea_crossing_put_on_storey(last_made, E[2])
+				continue
 			if (!in_hold && (E[1] == "c" || E[1] == "l"))
+				last_made = null
 				continue
 			var/atom/movable/thing = sea_crossing_build_entry(E, in_hold ? L : T, skip_mobs, in_hold, electrical, engines)
+			last_made = thing
 			if (thing)
 				hold_made += thing
 	if (R["hold"] && !hollowed.len)
@@ -1061,10 +1071,16 @@ var/global/list/sea_crossing_marked = list()
 		var/room = U && !built_hull_upper_refusal(U)
 		if (!room)
 			stowed_upper = TRUE
+		var/atom/movable/last_made = null
 		for (var/list/E in tile[3])
+			if (E[1] == "y")
+				sea_crossing_put_on_storey(last_made, E[2])
+				continue
 			if (!room && (E[1] == "c" || E[1] == "f" || E[1] == "l"))
+				last_made = null
 				continue
 			var/atom/movable/thing = sea_crossing_build_entry(E, room ? U : T, skip_mobs, electrical = electrical, engines = engines)
+			last_made = thing
 			if (!thing)
 				continue
 			upper_made += thing
@@ -1074,6 +1090,7 @@ var/global/list/sea_crossing_marked = list()
 				if (!RF || RF.building_pair_id || !building_link(RF, thing))
 					upper_made -= thing
 					qdel(thing)
+					last_made = null
 				else if (istype(thing, /obj/covers/repairedfloor))
 					var/obj/covers/face = thing
 					face.building_take_upper_face(RF)
@@ -1092,10 +1109,16 @@ var/global/list/sea_crossing_marked = list()
 		var/room = A && RU && !RU.building_pair_id && !built_hull_upper_refusal(A)
 		if (!room)
 			stowed_top = TRUE
+		var/atom/movable/last_made = null
 		for (var/list/E in tile[3])
+			if (E[1] == "y")
+				sea_crossing_put_on_storey(last_made, E[2])
+				continue
 			if (!room && (E[1] == "c" || E[1] == "f" || E[1] == "l"))
+				last_made = null
 				continue
 			var/atom/movable/thing = sea_crossing_build_entry(E, room ? A : T, skip_mobs, electrical = electrical, engines = engines)
+			last_made = thing
 			if (!thing)
 				continue
 			upper_made += thing
@@ -1103,6 +1126,7 @@ var/global/list/sea_crossing_marked = list()
 				if (!building_link(RU, thing))
 					upper_made -= thing
 					qdel(thing)
+					last_made = null
 				else if (istype(thing, /obj/covers/repairedfloor))
 					var/obj/covers/face = thing
 					face.building_take_upper_face(RU)

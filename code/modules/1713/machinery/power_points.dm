@@ -87,7 +87,7 @@ var/global/list/power_point_dirty_turfs
 
 /// Returns TRUE when the power point is anchored on a cable carrying power.
 /obj/structure/power_point/proc/live_power()
-	return anchored && powersource && isturf(powersource.loc) && powersource.powerflow > 0
+	return anchored && powersource && isturf(powersource.loc) && powersource.conducts() && powersource.powerflow > 0
 
 /// Returns TRUE when the power point is secured and connected to the cable on its turf.
 /obj/structure/power_point/proc/in_service()

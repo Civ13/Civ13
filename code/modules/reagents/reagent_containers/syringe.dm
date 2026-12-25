@@ -460,9 +460,9 @@
 /obj/item/weapon/reagent_containers/syringe/speed/New()
 	..()
 	reagents.add_reagent("coffee", 20)
-	reagents.add_reagent("pervitin", 1)
+	reagents.add_reagent("methamphetamine", 1)
 	reagents.add_reagent("crack", 1)
-	reagents.add_reagent("dragonpowder", 5)
+	reagents.add_reagent("dragon_powder", 5)
 	reagents.add_reagent("methylphenidate", 5)
 	reagents.add_reagent("plentiful_stamina", 5)
 	mode = SYRINGE_INJECT

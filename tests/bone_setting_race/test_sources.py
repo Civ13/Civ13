@@ -33,6 +33,13 @@ class BoneSettingRace(unittest.TestCase):
         self.assertIn('var/tmp/bone_set_on_fracture', ORGAN)
         self.assertIn('key == "bone_set_on_fracture"', ORGAN)
 
+    def test_bone_repair_heals_instead_of_negative_wound(self):
+        self.assertNotIn('createwound(BRUISE, -25)', BONES)
+        for path in ('/datum/surgery_step/set_bone', '/datum/surgery_step/mend_skull'):
+            step = BONES.split(path, 1)[1].split('\n/datum/', 1)[0]
+            end = step[step.index('end_step('):step.index('fail_step(')]
+            self.assertIn('affected.heal_damage(25, 0)', end)
+
 
 if __name__ == '__main__':
     unittest.main()

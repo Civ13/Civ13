@@ -246,6 +246,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			if (!TT && (reverse || !driver || !ground_crossing_kind() || !ground_edge_destination(T, dir)))
 				moving = FALSE
 				stopmovementloop()
+				return FALSE
 			for (var/obj/item/weapon/grenade/G in storey_contents(TT, src))
 				if (G.active)
 					G.prime()
@@ -783,19 +784,19 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	else
 		if (!istype(src,/obj/structure/vehicleparts/axis/ship))
 			world.log << "ERROR BUILDING CORNER LIST!"
-		else
+		else if (loc)
 			if (!corners[1])
-				for(var/obj/effect/pseudovehicle/PVV in locate(loc.x-1,loc.y+1))
+				for(var/obj/effect/pseudovehicle/PVV in locate(loc.x-1,loc.y+1,loc.z)) // any storey: ship corner pseudovehicle marker uses invisibility 101
 					corners[1] = PVV
 			if (!corners[2])
-				for(var/obj/effect/pseudovehicle/PVV in locate(loc.x+3,loc.y+1))
-					corners[1] = PVV
+				for(var/obj/effect/pseudovehicle/PVV in locate(loc.x+3,loc.y+1,loc.z)) // any storey: ship corner pseudovehicle marker uses invisibility 101
+					corners[2] = PVV
 			if (!corners[3])
-				for(var/obj/effect/pseudovehicle/PVV in locate(loc.x+3,loc.y-3))
-					corners[1] = PVV
+				for(var/obj/effect/pseudovehicle/PVV in locate(loc.x+3,loc.y-3,loc.z)) // any storey: ship corner pseudovehicle marker uses invisibility 101
+					corners[3] = PVV
 			if (!corners[4])
-				for(var/obj/effect/pseudovehicle/PVV in locate(loc.x-1,loc.y-3))
-					corners[1] = PVV
+				for(var/obj/effect/pseudovehicle/PVV in locate(loc.x-1,loc.y-3,loc.z)) // any storey: ship corner pseudovehicle marker uses invisibility 101
+					corners[4] = PVV
 		return FALSE
 
 /// Turns the vehicle from olddir to newdir, left or right per tdir, optionally for user. Returns FALSE if it cannot turn.

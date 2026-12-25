@@ -563,6 +563,7 @@ var/global/grid_settle_tick = null
 		requester.grid_power_request_until = world.time + 50 // five seconds of retry grace
 	var/list/pending = list(src)
 	var/list/cables = list()
+	var/list/nonconducting = null
 	var/list/discovered = list()
 	discovered[src] = TRUE
 	var/list/engines = list()
@@ -613,6 +614,9 @@ var/global/grid_settle_tick = null
 			for (var/obj/consumer in CB.power_consumers)
 				consumer.powered = FALSE
 			CB.power_consumers.Cut()
+			if (!nonconducting)
+				nonconducting = list()
+			nonconducting[CB] = TRUE
 			continue
 		// A cut cable joins neither side, so it never merges their identities.
 		var/serial = CB.grid_serial || CB.grid_identity()
@@ -732,6 +736,9 @@ var/global/grid_settle_tick = null
 			record_grid_denial(requester, request)
 	var/list/denials = null
 	for (var/obj/structure/cable/CB in cables)
+		if (nonconducting && nonconducting[CB])
+			CB.grid_denials = null
+			continue
 		if (!CB.grid_denials)
 			continue
 		for (var/obj/consumer in CB.grid_denials.Copy())
@@ -747,6 +754,25 @@ var/global/grid_settle_tick = null
 		identity = grid_identity()
 	var/frequency = current == POWER_AC ? power_grid_frequency(identity, demand, capacity, inertia) : 0
 	for (var/obj/structure/cable/CB in cables)
+		if (nonconducting && nonconducting[CB])
+			CB.component_denials = null
+			CB.currentflow = 0
+			CB.powerflow = 0
+			CB.powered = FALSE
+			CB.component_id = 0
+			CB.component_size = 0
+			CB.rebuild_visits = cables.len
+			CB.rebuild_time = world.time
+			CB.rebuild_engines = null
+			CB.rebuild_idle_engines = null
+			CB.grid_current = 0
+			CB.grid_mixed_idle = 0
+			CB.grid_storage_idle = 0
+			CB.grid_rating = 0
+			CB.grid_inertia = 0
+			CB.grid_sag_since = 0
+			CB.grid_frequency = 0
+			continue
 		CB.component_denials = denials
 		CB.currentflow = demand
 		CB.powerflow = capacity

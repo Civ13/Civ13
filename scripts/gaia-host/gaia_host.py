@@ -221,6 +221,8 @@ def load_config(path):
     config.setdefault('save_timeout_seconds', 5400)
     config.setdefault('start_timeout_seconds', 120)
     config.setdefault('backups_kept', 3)
+    if type(config['backups_kept']) is not int or config['backups_kept'] < 0:
+        raise ValueError('config backups_kept must be a non-negative integer')
     config.setdefault('branch', 'master')
     config.setdefault('shutdown_warning_seconds', DEFAULT_SHUTDOWN_WARNING_SECONDS)
     check_shutdown_warning(config['shutdown_warning_seconds'])
@@ -953,6 +955,15 @@ def copy_save(saves, destination):
     return receipt
 
 
+def prune_backups(backups, keep):
+    """Keep the newest `keep` backup directories inside `backups`."""
+    if type(keep) is not int or keep < 0:
+        raise ValueError('backups_kept must be a non-negative integer')
+    kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
+    for old in (kept if keep == 0 else kept[:-keep]):
+        shutil.rmtree(old)
+
+
 # Value files the stream save helper hands between DM and the DLL. A world that dies mid-save
 # leaves them behind: older builds wrote them to the world's root folder (Gaia had 806 of them,
 # 53 MB, from November on 2026-12-15) and the reader writes <level>.stream.sav.valueN.sav next to
@@ -1427,7 +1438,7 @@ class Host:
         if skip_warning and action not in SKIP_WARNING_ACTIONS:
             raise Refused('only %s can skip the players\' countdown' % ', '.join(SKIP_WARNING_ACTIONS))
         self.state_dir.mkdir(parents=True, exist_ok=True)
-        if action in ('stop', 'restart', 'update') and self.frozen():
+        if action in ('stop', 'restart') and self.frozen():
             self.thaw('before ' + action)
         self.busy()  # releases a lock whose worker is gone
         operation = secrets.token_hex(16)
@@ -2238,9 +2249,7 @@ class Host:
         backups = self.state_dir / 'backups'
         prune_stream_leftovers(self.repo)
         copy_save(saves, backups / operation)
-        kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
-        for old in kept[:-self.config['backups_kept']]:
-            shutil.rmtree(old)
+        prune_backups(backups, self.config['backups_kept'])
         return generation, backups / operation
 
     def do_kill_unsaved(self, operation, close_seconds=120):
@@ -2519,7 +2528,10 @@ class Host:
         finally:
             # Each on its own: a file the launcher holds open must not keep the lock.
             remove_file(self.killed_file, quiet=True)
-            remove_file(self.lock, quiet=True)
+            try:
+                release_lock(self.lock, operation)
+            except OSError:
+                pass
 
     def do_start_current(self, operation):
         raise RuntimeError('starting an existing build requires a region host')
@@ -2627,9 +2639,7 @@ class Host:
         backups = self.state_dir / 'backups'
         prune_stream_leftovers(self.repo)
         copy_save(saves, backups / operation)
-        kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
-        for old in kept[:-self.config['backups_kept']]:
-            shutil.rmtree(old)
+        prune_backups(backups, self.config['backups_kept'])
         self.record(phase='stopped', generation=generation, backup=str(backups / operation))
 
     def finish_own_records(self, operation, before, session):
@@ -2663,9 +2673,7 @@ class Host:
         shutil.copytree(self.repo / 'map_saves', backups / operation)
         # copytree gives the copy the folder's own time, which the next line sorts by.
         os.utime(backups / operation)
-        kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
-        for old in kept[:-self.config['backups_kept']]:
-            shutil.rmtree(old)
+        prune_backups(backups, self.config['backups_kept'])
         return str(backups / operation)
 
     def finish_ps13_stop(self, operation, before):
@@ -2678,9 +2686,7 @@ class Host:
             raise RuntimeError('the world exited but its world save did not change')
         backups = self.state_dir / 'backups'
         copy_save(self.repo / PS13_SAVE, backups / operation)
-        kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
-        for old in kept[:-self.config['backups_kept']]:
-            shutil.rmtree(old)
+        prune_backups(backups, self.config['backups_kept'])
         self.record(phase='stopped', generation=generation, backup=str(backups / operation))
 
     def wait_for_exit(self, pid):
@@ -2740,7 +2746,7 @@ class Host:
             raise RuntimeError('the server started during the update; not compiling')
         self.record(phase='compiling')
         code, out = self.platform.run([self.config['compiler'], 'civ13.dme'], cwd=repo, timeout=1800)
-        if code != 0 or '0 errors' not in out:
+        if code != 0 or not re.search(r'(?<!\d)0 errors\b', out):
             raise RuntimeError('compile failed: ' + out.strip()[-300:])
         code, out = self.platform.run([git, 'rev-parse', 'HEAD'], cwd=repo, timeout=60)
         if code != 0:

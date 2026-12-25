@@ -1,6 +1,6 @@
 """Animals draw their movement as slides (simple_animal/smooth_draw.dm).
 
-Dream Seeker glides neither offset moves nor whole-tile steps (516.1693), so
+Dream Seeker glides neither offset moves nor whole-tile steps (516.1694), so
 watched animals hopped 8px per pulse at the tick rate and tile steps jumped a
 whole tile. This checks the hooks and emulates the drawn track of a pulsed walk.
 """

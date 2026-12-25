@@ -51,6 +51,14 @@ class HomeMfdSources(unittest.TestCase):
             self.assertGreater(uses, 1)
             self.assertEqual(uses, renderer.count('esc(%s)' % name) + renderer.count('esc(cap(%s))' % name))
 
+    def test_building_scan_guards_map_edges(self):
+        roofed = body(HOME, '/proc/ground_roofed(')
+        self.assertIn('if (!isturf(T))\n\t\treturn FALSE', roofed)
+        self.assertLess(roofed.index('if (!isturf(T))'), roofed.index('locate(/obj/roof) in T'))
+        building = body(HOME, '/proc/ground_building(')
+        self.assertIn('if (!isturf(next))\n\t\t\t\tcontinue', building)
+        self.assertLess(building.index('if (!isturf(next))'), building.index('var/roofed = ground_roofed(next)'))
+
 
 if __name__ == '__main__':
     unittest.main()

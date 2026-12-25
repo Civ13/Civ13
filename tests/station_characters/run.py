@@ -6,7 +6,7 @@ a badge, a headset, things in a satchel and wounds leaves on the station
 shuttle, is built from the record in a region of the main world and compared
 part by part, and comes back aboard the station with the same post and badge.
 
-    python3 tests/station_characters/run.py --byond-bin ~/byond-516.1693/byond/bin
+    python3 tests/station_characters/run.py --byond-bin ~/byond-516.1694/byond/bin
 
 The build and run steps are those of tests/sparse_baselines/run.py.
 """
@@ -36,7 +36,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--negative-control', choices=sorted(CONTROLS))
-    parser.add_argument('--expected-byond-version', default='516.1693')
+    parser.add_argument('--expected-byond-version', default='516.1694')
     args = parser.parse_args()
     byond = args.byond_bin.resolve()
     output = Path(tempfile.mkdtemp(prefix='civ13-station-characters-'))

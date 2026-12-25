@@ -614,9 +614,10 @@
 
 /mob/Topic(href, href_list)
 	if (href_list["mach_close"])
-		var/t1 = text("window=[href_list["mach_close"]]")
-		unset_using_object()
-		show_browse(src, null, t1)
+		if (usr == src)
+			var/t1 = text("window=[href_list["mach_close"]]")
+			unset_using_object()
+			show_browse(src, null, t1)
 
 	if (href_list["flavor_more"])
 		if (src in view(usr))
@@ -626,7 +627,8 @@
 				show_browse(usr, legacy_snapshot, "window=[window_name];size=500x200")
 				onclose(usr, window_name)
 	if (href_list["flavor_change"])
-		update_flavor_text()
+		if (usr == src)
+			update_flavor_text()
 //	..()
 	return
 

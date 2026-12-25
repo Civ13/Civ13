@@ -48,7 +48,7 @@
 			affected.perma_injury = 0
 			affected.damage = 0
 			affected.stage = FALSE
-			affected.createwound(BRUISE, -25)
+			affected.heal_damage(25, 0)
 			target.shock_stage *= 0.5
 		else
 			user.visible_message("<span class = 'notice'>[user] sets the bone in [target]'s [affected.name] <span class = 'red'>in the WRONG place with \the [tool].</span></span>", \
@@ -92,7 +92,7 @@
 		affected.perma_injury = 0
 		affected.damage = 0
 		affected.stage = FALSE
-		affected.createwound(BRUISE, -25)
+		affected.heal_damage(25, 0)
 
 	fail_step(mob/living/user, mob/living/human/target, target_zone, obj/item/tool)
 		var/obj/item/organ/external/affected = target.get_organ(target_zone)

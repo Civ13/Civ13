@@ -271,7 +271,7 @@ var/list/buried_receipt = list()
 	map.rock_caverns = FALSE
 	var/area/A = get_area(locate(75, 75, 1))
 	A.location = AREA_OUTSIDE
-	buried_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	buried_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 	var/list/plans = buried_plans()
 	buried_assert(plans.len == 6, "six plans")
 	for (var/id in plans)

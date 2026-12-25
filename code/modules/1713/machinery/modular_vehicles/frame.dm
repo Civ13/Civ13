@@ -163,64 +163,67 @@
 
 /obj/structure/vehicleparts/frame/CheckExit(atom/movable/O as mob|obj, target as turf, exit_direction = null)
 	var/chdir = isnull(exit_direction) ? get_dir(O.loc, target) : exit_direction
-	switch(chdir)
-		if (NORTH,NORTHEAST,NORTHWEST)
-			switch(dir)
-				if (NORTH)
-					if (w_front[1] == "" || w_front[7] == TRUE)
-						return TRUE
-				if (SOUTH)
-					if (w_back[1] == "" || w_back[7] == TRUE)
-						return TRUE
-				if (WEST)
-					if (w_right[1] == "" || w_right[7] == TRUE)
-						return TRUE
-				if (EAST)
-					if (w_left[1] == "" || w_left[7] == TRUE)
-						return TRUE
-		if (SOUTH,SOUTHEAST,SOUTHWEST)
-			switch(dir)
-				if (NORTH)
-					if (w_back[1] == "" || w_back[7] == TRUE)
-						return TRUE
-				if (SOUTH)
-					if (w_front[1] == "" || w_front[7] == TRUE)
-						return TRUE
-				if (WEST)
-					if (w_left[1] == "" || w_left[7] == TRUE)
-						return TRUE
-				if (EAST)
-					if (w_right[1] == "" || w_right[7] == TRUE)
-						return TRUE
-		if (WEST,NORTHWEST,SOUTHWEST)
-			switch(dir)
-				if (NORTH)
-					if (w_left[1] == "" || w_left[7] == TRUE)
-						return TRUE
-				if (SOUTH)
-					if (w_right[1] == "" || w_right[7] == TRUE)
-						return TRUE
-				if (WEST)
-					if (w_front[1] == "" || w_front[7] == TRUE)
-						return TRUE
-				if (EAST)
-					if (w_back[1] == "" || w_back[7] == TRUE)
-						return TRUE
-		if (EAST,NORTHEAST,SOUTHEAST)
-			switch(dir)
-				if (NORTH)
-					if (w_right[1] == "" || w_right[7] == TRUE)
-						return TRUE
-				if (SOUTH)
-					if (w_left[1] == "" || w_left[7] == TRUE)
-						return TRUE
-				if (WEST)
-					if (w_back[1] == "" || w_back[7] == TRUE)
-						return TRUE
-				if (EAST)
-					if (w_front[1] == "" || w_front[7] == TRUE)
-						return TRUE
-	return FALSE
+	if (!(chdir & (NORTH | SOUTH | EAST | WEST)))
+		return FALSE
+	if (dir != NORTH && dir != SOUTH && dir != EAST && dir != WEST)
+		return FALSE
+	if (chdir & NORTH)
+		switch(dir)
+			if (NORTH)
+				if (w_front[1] != "" && !w_front[7])
+					return FALSE
+			if (SOUTH)
+				if (w_back[1] != "" && !w_back[7])
+					return FALSE
+			if (WEST)
+				if (w_right[1] != "" && !w_right[7])
+					return FALSE
+			if (EAST)
+				if (w_left[1] != "" && !w_left[7])
+					return FALSE
+	if (chdir & SOUTH)
+		switch(dir)
+			if (NORTH)
+				if (w_back[1] != "" && !w_back[7])
+					return FALSE
+			if (SOUTH)
+				if (w_front[1] != "" && !w_front[7])
+					return FALSE
+			if (WEST)
+				if (w_left[1] != "" && !w_left[7])
+					return FALSE
+			if (EAST)
+				if (w_right[1] != "" && !w_right[7])
+					return FALSE
+	if (chdir & WEST)
+		switch(dir)
+			if (NORTH)
+				if (w_left[1] != "" && !w_left[7])
+					return FALSE
+			if (SOUTH)
+				if (w_right[1] != "" && !w_right[7])
+					return FALSE
+			if (WEST)
+				if (w_front[1] != "" && !w_front[7])
+					return FALSE
+			if (EAST)
+				if (w_back[1] != "" && !w_back[7])
+					return FALSE
+	if (chdir & EAST)
+		switch(dir)
+			if (NORTH)
+				if (w_right[1] != "" && !w_right[7])
+					return FALSE
+			if (SOUTH)
+				if (w_left[1] != "" && !w_left[7])
+					return FALSE
+			if (WEST)
+				if (w_back[1] != "" && !w_back[7])
+					return FALSE
+			if (EAST)
+				if (w_front[1] != "" && !w_front[7])
+					return FALSE
+	return TRUE
 
 /obj/structure/vehicleparts/frame/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
 	return mover ? entry_open(mover.dir) : FALSE

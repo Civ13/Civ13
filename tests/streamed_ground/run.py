@@ -1,6 +1,6 @@
 """Streamed ground on the full game source, headless.
 
-    python3 tests/streamed_ground/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir [--part untouched changed]
+    python3 tests/streamed_ground/run.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir [--part untouched changed]
 
 Compiles civ13.dme with tests/streamed_ground/open_country.dmm and probe.dm,
 runs its parts side by side and prints each report.txt. Exits non-zero unless every result.txt says PASS and

@@ -1290,7 +1290,7 @@ class ShardGroupTests(unittest.TestCase):
         group = self.write_group()
         shard_group.setup(group, self.machine)
         host = self.host(group, 'gaia')
-        died = 'DM compiler version 516.1693\nloading region.dme\nloading interface/skin.dmf'
+        died = 'DM compiler version 516.1694\nloading region.dme\nloading interface/skin.dmf'
         run = self.machine.run
         outputs = [died]
         def run_once_dead(argv, cwd=None, timeout=1800, low_priority=False):
@@ -5342,6 +5342,29 @@ class HandoverTests(unittest.TestCase):
         host.work('handover', host.request('handover')['operation'])
         self.assertIn(('the standby world did not boot', 1800), waits)
 
+    def test_wait_world_fails_fast_when_standby_exits(self):
+        group, host = self.staged()
+        host.platform.alive = lambda pid: False
+        host.platform.listening = lambda port: False
+        with self.assertRaisesRegex(RuntimeError, 'standby world exited before answering'):
+            host.wait_world(1999, 'f' * 32, lambda s: False, 300, 'boot failed', standby=True, standby_pid=99999)
+
+    def test_start_backup_ignores_prune_error_and_zero_keep(self):
+        group, host = self.staged()
+        saves = host.repo / 'map_saves'
+        backups = host.state_dir / 'backups'
+        backups.mkdir(parents=True, exist_ok=True)
+        (backups / 'old1').mkdir()
+        host.config['backups_kept'] = 0
+        with mock.patch.object(shard_group.gaia_host, 'copy_save'):
+            worker = host.start_backup(saves, backups, 'newop')
+            host.finish_backup(worker)
+        self.assertTrue((backups / 'old1').exists(), 'keep=0 never slices all backups via [:-0]')
+        host.config['backups_kept'] = 1
+        with mock.patch.object(shard_group.gaia_host, 'copy_save'),                 mock.patch.object(shard_group.shutil, 'rmtree', side_effect=PermissionError('locked')):
+            worker = host.start_backup(saves, backups, 'newop2')
+            host.finish_backup(worker)
+
     def test_a_failed_save_leaves_the_world_running_and_stops_the_standby(self):
         group, host = self.staged(save_error='World save failed; server remains running')
         host.work('handover', host.request('handover')['operation'])
@@ -7967,6 +7990,15 @@ class MultiHostTests(unittest.TestCase):
         self.assertNotIn('ocean', shard_group.enrol_region(group, 'mainland', enroll_http=fake_enroll))
         self.assertEqual([], calls)
 
+        # shard_group.enrol(group, 'ocean') checks the remote token path, not local region config/.
+        expected_remote.unlink()
+        with self.assertRaisesRegex(shard_group.Refused, r'remote region ocean has no transfer token'):
+            shard_group.enrol(group, 'ocean')
+        expected_remote.write_text(remote_tok, encoding='utf-8')
+        with mock.patch.object(shard_group, 'enrol_region', return_value=['mainland', 'coordinator']) as mocked_enrol:
+            self.assertEqual({'region': 'ocean', 'enrolled': ['mainland', 'coordinator']}, shard_group.enrol(group, 'ocean'))
+        mocked_enrol.assert_called_once_with(group, 'ocean')
+
     def test_local_and_remote_build_record_and_tunnel_probe(self):
         cfg = self.base / 'multi.json'
         group = shard_group.check_group(self.multi_group(
@@ -8250,6 +8282,10 @@ class MultiHostTests(unittest.TestCase):
         self.assertEqual(4, res['written'])
         self.assertEqual('alice = Host\n', (dst_root / 'front-door' / 'SQL' / 'admins.txt').read_text(encoding='utf-8'))
         self.assertFalse((dst_root / 'front-door' / 'SQL' / 'config.local.txt').exists())
+        if os.name != 'nt':
+            self.assertEqual(0o640, (dst_root / 'front-door' / 'SQL' / 'verified-access.json').stat().st_mode & 0o777)
+            self.assertEqual(0o640, (dst_root / 'front-door' / 'SQL' / 'admins.txt').stat().st_mode & 0o777)
+            self.assertEqual(0o640, (dst_root / 'shared-records' / 'notes.txt').stat().st_mode & 0o777)
 
         # Full-bundle revision downgrade refuses BEFORE writing records or admins.txt.
         va_v1 = json.dumps({'schema': 1, 'group': 'earth', 'revision': 1, 'approved': '\n', 'whitelist': '\n'}).encode('utf-8')
@@ -8326,6 +8362,8 @@ class MultiHostTests(unittest.TestCase):
         self.assertNotIn('note-v1', buf.getvalue())
         self.assertNotIn('WEBHOOK_KEY', buf.getvalue())
         self.assertEqual(4, json.loads(buf.getvalue().splitlines()[-1])['files'])
+        if os.name != 'nt':
+            self.assertEqual(0o600, bundle_path.stat().st_mode & 0o777)
 
         buf2 = io.StringIO()
         with redirect_stdout(buf2):
@@ -8479,6 +8517,146 @@ class MultiHostTests(unittest.TestCase):
         self.assertNotIn(1725, probed)
         plan = group_ports.build_plan(shard_group, group, 'set-port', {'ocean': {'port': [1725, 1790]}}, None, port_plat, None)
         self.assertTrue(any('remote host box2' in p for p in plan['problems']))
+
+    def test_tokens_export_and_apply_security(self):
+        import io
+        import shared_replication
+        from contextlib import redirect_stdout
+
+        box1_root = self.base / 'tok-box1'
+        box2_root = self.base / 'tok-box2'
+        box1_root.mkdir()
+        box2_root.mkdir()
+        hosts_map = {
+            'box1': {'primary': True, 'public_host': 'box1.example', 'doorman_port': 1800, 'roles': ['coordinator', 'relay']},
+            'box2': {'peer_id': 'peer-box2', 'public_host': 'box2.example', 'doorman_port': 1801},
+        }
+        regions = [
+            {'id': 'mainland', 'name': 'Mainland', 'kind': 'SURFACE', 'port': 1724, 'transfer_port': 1734,
+             'map': 'maps/nomads/nomads_earth_europe.dmm'},
+            {'id': 'ocean', 'name': 'Ocean', 'kind': 'SURFACE', 'port': 1725, 'host': 'box2',
+             'transfer_port': 1735, 'map': 'maps/nomads/nomads_earth_asia.dmm'},
+        ]
+        box1_cfg = self.base / 'tok-box1.json'
+        box2_cfg = self.base / 'tok-box2.json'
+        box1_raw = self.raw_group(root=str(box1_root), host_id='box1', hosts=hosts_map, regions=regions,
+                                  mainland='mainland', relay_port=1750)
+        box2_raw = self.raw_group(root=str(box2_root), host_id='box2', hosts=hosts_map, regions=regions,
+                                  mainland='mainland', relay_port=1750)
+        box1_cfg.write_text(json.dumps(box1_raw), encoding='utf-8')
+        box2_cfg.write_text(json.dumps(box2_raw), encoding='utf-8')
+        box1_group = shard_group.check_group(box1_raw, box1_cfg)
+        box2_group = shard_group.check_group(box2_raw, box2_cfg)
+
+        relay_secret = 'relay_secret_1234567890'
+        operator_secret = 'operator_secret_1234567890'
+        mainland_secret = 'mainland_transfer_1234567890'
+        ocean_secret = 'ocean_transfer_1234567890'
+        (box1_root / 'relay-token.txt').write_text(relay_secret + '\n', encoding='utf-8')
+        (box1_root / 'operator-token.txt').write_text(operator_secret + '\n', encoding='utf-8')
+        (box1_root / 'mainland' / 'config').mkdir(parents=True)
+        (box1_root / 'mainland' / 'config' / 'transfer-token.txt').write_text(mainland_secret + '\n', encoding='utf-8')
+        (box2_root / 'ocean' / 'config').mkdir(parents=True)
+        (box2_root / 'ocean' / 'config' / 'transfer-token.txt').write_text(ocean_secret + '\n', encoding='utf-8')
+
+        # Primary exports group tokens + local mainland transfer token via CLI (metadata only on stdout).
+        bundle1 = self.base / 'box1-tokens.json'
+        out1 = io.StringIO()
+        with redirect_stdout(out1):
+            rc1 = shard_group.main(['--config', str(box1_cfg), 'tokens-export', '--bundle', str(bundle1)])
+        self.assertEqual(0, rc1)
+        for secret in (relay_secret, operator_secret, mainland_secret):
+            self.assertNotIn(secret, out1.getvalue())
+        meta1 = json.loads(out1.getvalue().splitlines()[-1])
+        self.assertEqual(2, meta1['group_tokens'])
+        self.assertEqual(1, meta1['transfer_tokens'])
+        if os.name != 'nt':
+            self.assertEqual(0o600, bundle1.stat().st_mode & 0o777)
+
+        # Secondary applies primary's bundle -> writes root group tokens + remote-tokens/mainland-transfer-token.txt (0600).
+        out2 = io.StringIO()
+        with redirect_stdout(out2):
+            rc2 = shard_group.main(['--config', str(box2_cfg), 'tokens-apply', '--bundle', str(bundle1)])
+        self.assertEqual(0, rc2)
+        for secret in (relay_secret, operator_secret, mainland_secret):
+            self.assertNotIn(secret, out2.getvalue())
+        res2 = json.loads(out2.getvalue().splitlines()[-1])
+        self.assertEqual(2, res2['group_tokens_written'])
+        self.assertEqual(1, res2['transfer_tokens_written'])
+        self.assertEqual(relay_secret + '\n', (box2_root / 'relay-token.txt').read_text(encoding='utf-8'))
+        remote_mainland = box2_root / 'remote-tokens' / 'mainland-transfer-token.txt'
+        self.assertEqual(mainland_secret + '\n', remote_mainland.read_text(encoding='utf-8'))
+        if os.name != 'nt':
+            self.assertEqual(0o600, (box2_root / 'relay-token.txt').stat().st_mode & 0o777)
+            self.assertEqual(0o600, (box2_root / 'operator-token.txt').stat().st_mode & 0o777)
+            self.assertEqual(0o600, remote_mainland.stat().st_mode & 0o777)
+
+        # Re-applying reports unchanged.
+        res2_again = shared_replication.apply_tokens_bundle(shard_group, box2_group, shared_replication.read_bundle(bundle1))
+        self.assertEqual(0, res2_again['group_tokens_written'])
+        self.assertEqual(2, res2_again['group_tokens_unchanged'])
+        self.assertEqual(0, res2_again['transfer_tokens_written'])
+        self.assertEqual(1, res2_again['transfer_tokens_unchanged'])
+
+        # Secondary exports only its local ocean transfer token (even if stray relay-token.txt exists on box2).
+        b2 = shared_replication.export_tokens_bundle(shard_group, box2_group)
+        self.assertEqual({}, b2['group_tokens'])
+        self.assertEqual({'ocean': ocean_secret}, b2['transfer_tokens'])
+        res1 = shared_replication.apply_tokens_bundle(shard_group, box1_group, b2)
+        self.assertEqual(0, res1['group_tokens_written'])
+        self.assertEqual(1, res1['transfer_tokens_written'])
+        self.assertEqual(ocean_secret + '\n', (box1_root / 'remote-tokens' / 'ocean-transfer-token.txt').read_text(encoding='utf-8'))
+
+        # Negative controls: own bundle, non-primary group token, wrong owner, local overwrite,
+        # unknown token name, path traversal, bad token value, wrong kind, and --region refusal.
+        raw_b1 = shared_replication.read_bundle(bundle1)
+        for label, bad_target, bad_bundle in [
+            ('own_bundle', box1_group, raw_b1),
+            ('wrong_kind', box2_group, dict(raw_b1, kind='shared')),
+            ('non_primary_group', box1_group, dict(b2, group_tokens={'relay-token.txt': 'forged_token_12345'})),
+            ('wrong_owner_transfer', box1_group, dict(b2, transfer_tokens={'ocean': ocean_secret, 'mainland': 'forged_token_12345'})),
+            ('local_overwrite', box2_group, dict(raw_b1, transfer_tokens={'ocean': 'forged_token_12345'})),
+            ('unknown_group_token', box2_group, dict(raw_b1, group_tokens={'config.local.txt': 'forged_token_12345'})),
+            ('traversal_token', box2_group, dict(raw_b1, group_tokens={'../escape.txt': 'forged_token_12345'})),
+            ('bad_value', box2_group, dict(raw_b1, group_tokens={'relay-token.txt': 'bad value with spaces!'})),
+            ('trailing_newline', box2_group, dict(raw_b1, group_tokens={'relay-token.txt': 'valid_token_1234\n'})),
+            ('unknown_source_host', box2_group, {'schema': 1, 'kind': 'tokens', 'group': 'earth',
+                                                 'source_host': 'rogue', 'group_tokens': {}, 'transfer_tokens': {}}),
+        ]:
+            with self.subTest(bad=label):
+                with self.assertRaises(shard_group.Refused):
+                    shared_replication.apply_tokens_bundle(shard_group, bad_target, bad_bundle)
+
+        with self.assertRaises(shard_group.Refused):
+            shared_replication.apply_bundle(shard_group, box2_group, raw_b1)
+
+        # CLI refuses --region for tokens-export / tokens-apply.
+        for action in ('tokens-export', 'tokens-apply'):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = shard_group.main(['--config', str(box1_cfg), action, '--region', 'mainland', '--bundle', str(bundle1)])
+            self.assertNotEqual(0, rc)
+
+        # Symlink target refused before any writes occur.
+        sym_root = self.base / 'tok-sym'
+        sym_root.mkdir()
+        victim = self.base / 'victim.txt'
+        victim.write_text('keep\n', encoding='utf-8')
+        try:
+            (sym_root / 'relay-token.txt').symlink_to(victim)
+            has_symlink = True
+        except OSError:
+            has_symlink = False
+        if has_symlink:
+            sym_group = shard_group.check_group(
+                self.raw_group(root=str(sym_root), host_id='box2', hosts=hosts_map, regions=regions,
+                               mainland='mainland', relay_port=1750),
+                self.base / 'tok-sym.json',
+            )
+            with self.assertRaises(shard_group.Refused):
+                shared_replication.apply_tokens_bundle(shard_group, sym_group, raw_b1)
+            self.assertEqual('keep\n', victim.read_text(encoding='utf-8'))
+            self.assertFalse((sym_root / 'operator-token.txt').exists())
 
 
 class RemoteMeshMetricsTests(unittest.TestCase):
@@ -9271,6 +9449,100 @@ class RigmeshStorageReplicationTests(unittest.TestCase):
         self.assertEqual('rigmesh-storage', auto_rec['backend'])
         self.assertFalse(auto_rec['fallback'])
         self.assertEqual('simulated', auto_rec['provenance'])
+
+    def test_rm01_timeout_close_and_malformed_json_handling(self):
+        import shared_replication
+        import remote_mesh
+        import socket
+        import struct
+
+        src_root, _dst_root, src_group, _dst_group = self._multi_host_pair()
+        (src_root / 'shared-records').mkdir(parents=True)
+        (src_root / 'shared-records' / 'notes.txt').write_text('hello\n', encoding='utf-8')
+
+        # Active ipc.json so replicate_with_backend enters sync_via_rigmesh in auto mode.
+        self._write_ipc(12345)
+
+        # TimeoutError (OSError subclass): auto falls back for records, refuses savestream/builds, rigmesh refuses.
+        with mock.patch.object(remote_mesh, 'rm01_request', side_effect=TimeoutError('timed out')):
+            rec_to = shared_replication.replicate_with_backend(
+                'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir,
+            )
+            self.assertEqual('legacy-bundle', rec_to['backend'])
+            self.assertTrue(rec_to['fallback'])
+            for scope in ('savestream', 'builds'):
+                with self.subTest(timeout_scope=scope):
+                    with self.assertRaises(shard_group.Refused):
+                        shared_replication.replicate_with_backend(scope, backend='auto', state_dir=self.state_dir)
+            with self.assertRaises(shard_group.Refused):
+                shared_replication.replicate_with_backend(
+                    'records', shard_group, src_group, direction='plan', backend='rigmesh', state_dir=self.state_dir,
+                )
+
+        # Transient RuntimeError ('closed connection' and 'not found'): auto falls back for records, refuses savestream/builds.
+        for msg in ('mesh node closed connection before replying', 'mesh node ipc.json not found'):
+            with mock.patch.object(remote_mesh, 'rm01_request', side_effect=RuntimeError(msg)):
+                with self.subTest(transient=msg):
+                    rec_fb = shared_replication.replicate_with_backend(
+                        'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir,
+                    )
+                    self.assertEqual('legacy-bundle', rec_fb['backend'])
+                    self.assertTrue(rec_fb['fallback'])
+                    with self.assertRaises(shard_group.Refused):
+                        shared_replication.replicate_with_backend('savestream', backend='auto', state_dir=self.state_dir)
+                    with self.assertRaises(shard_group.Refused):
+                        shared_replication.replicate_with_backend(
+                            'records', shard_group, src_group, direction='plan', backend='rigmesh', state_dir=self.state_dir,
+                        )
+
+        # Tampered / protocol RuntimeError refuses even in auto mode for legacy scopes.
+        with mock.patch.object(remote_mesh, 'rm01_request', side_effect=RuntimeError('RM01 frame magic mismatch')):
+            with self.assertRaisesRegex(shard_group.Refused, 'RM01 frame magic mismatch'):
+                shared_replication.replicate_with_backend(
+                    'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir,
+                )
+
+        # Real loopback server sending malformed JSON header: sync_via_rigmesh raises Refused (not ValueError).
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(('127.0.0.1', 0))
+        srv.listen(4)
+        port = srv.getsockname()[1]
+        self._write_ipc(port)
+        bad_head = b'{not-valid-json'
+        bad_frame = remote_mesh.RM01_MAGIC + struct.pack('>II', len(bad_head), 0) + bad_head
+        stop = threading.Event()
+
+        def serve_bad():
+            srv.settimeout(0.2)
+            while not stop.is_set():
+                try:
+                    conn, _ = srv.accept()
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                with conn:
+                    try:
+                        prefix = remote_mesh._recv_exact(conn, 12)
+                        hlen, plen = struct.unpack('>II', prefix[4:12])
+                        remote_mesh._recv_exact(conn, hlen + plen)
+                        conn.sendall(bad_frame)
+                    except OSError:
+                        pass
+
+        th = threading.Thread(target=serve_bad, daemon=True)
+        th.start()
+        try:
+            with self.assertRaises(shard_group.Refused):
+                shared_replication.sync_via_rigmesh('records', direction='plan', state_dir=self.state_dir, timeout=2.0)
+            with self.assertRaises(shard_group.Refused):
+                shared_replication.replicate_with_backend(
+                    'records', shard_group, src_group, direction='plan', backend='auto', state_dir=self.state_dir, timeout=2.0,
+                )
+        finally:
+            stop.set()
+            srv.close()
+            th.join(timeout=2)
 
 
 def gaia_host_module():

@@ -207,6 +207,7 @@
 	attachment_slots = ATTACH_SCOPE
 	recoil = 25
 	accuracy = 3
+	var/tmp/busy = FALSE
 
 /obj/item/weapon/gun/projectile/automatic/stationary/type98/update_icon()
 	icon_state = "type92hmg[ammo_magazine ? round(ammo_magazine.stored_ammo.len, 5) : "_empty"]"
@@ -219,32 +220,47 @@
 	anchored = FALSE
 	not_disassemblable = TRUE
 	density = TRUE
+	var/tmp/busy = FALSE
 
 /obj/structure/type92tripod/attackby(var/obj/item/W as obj, var/mob/living/human/H as mob)
 	if (istype(W, /obj/item/weapon/type92hmg))
-		if (do_after(H, 20, H.loc) && src)
-			new /obj/item/weapon/gun/projectile/automatic/stationary/type98(src.loc)
-			qdel(src)
-			qdel(W)
-			visible_message("<span class='danger'>[H] starts assembling the Type 92 HMG.</span>", "<span class='danger'>You start assembling the Type 92 HMG.</span>")
+		if (busy)
+			to_chat(H, SPAN_WARNING("\The [src] is busy."))
 			return
+		busy = TRUE
+		visible_message("<span class='danger'>[H] starts assembling the Type 92 HMG.</span>", "<span class='danger'>You start assembling the Type 92 HMG.</span>")
+		if (!do_after(H, 20, H.loc) || QDELETED(src) || QDELETED(H) || QDELETED(W) || !isturf(src.loc) || W.loc != H || !H.item_is_in_hands(W) || !H.Adjacent(src))
+			if (!QDELETED(src))
+				busy = FALSE
+			return
+		busy = FALSE
+		new /obj/item/weapon/gun/projectile/automatic/stationary/type98(src.loc)
+		qdel(W)
+		qdel(src)
+		return
 	else
-		to_chat(usr, SPAN_WARNING("You can't put that on the tripod!"))
+		to_chat(H, SPAN_WARNING("You can't put that on the tripod!"))
 		return
 
 /obj/structure/type92tripod/attack_hand(var/mob/living/human/H as mob)
+	if (busy)
+		to_chat(H, SPAN_WARNING("\The [src] is busy."))
+		return
 	if (H.l_hand && H.r_hand)
 		to_chat(H, SPAN_WARNING("You need to have a hand free to do this."))
 		return
+	busy = TRUE
 	H.face_atom(src)
 	visible_message(SPAN_WARNING("[H] starts to retrieve the [src]."))
-	if (do_after(H, 20, H.loc) && src)
-		H.put_in_any_hand_if_possible(new /obj/item/weapon/type92tripod, prioritize_active_hand = TRUE)
-		qdel(src)
-		visible_message(SPAN_WARNING("[H] grabs the [src]."))
+	if (!do_after(H, 20, H.loc) || QDELETED(src) || QDELETED(H) || !isturf(src.loc) || !H.Adjacent(src) || (H.l_hand && H.r_hand))
+		if (!QDELETED(src))
+			busy = FALSE
 		return
-
-	visible_message(SPAN_WARNING("[usr] starts to disassemble the [src]."))
+	busy = FALSE
+	H.put_in_any_hand_if_possible(new /obj/item/weapon/type92tripod(src.loc), prioritize_active_hand = TRUE)
+	visible_message(SPAN_WARNING("[H] grabs the [src]."))
+	qdel(src)
+	return
 
 /obj/item/weapon/type92tripod
 	name = "Type 92 HMG tripod"
@@ -257,23 +273,36 @@
 	item_state = "tripod"
 	w_class = ITEM_SIZE_HUGE
 	slowdown = 0.3
+	var/tmp/busy = FALSE
 
 	attack_verb = list("attacked", "bashed", "battered", "bludgeoned", "whacked")
 
 /obj/item/weapon/type92tripod/attack_self(mob/user)
 	if (ishuman(user))
-		var/turf/targetfloor = get_turf(get_step(user, user.dir))
-		if (istype(targetfloor, /turf/wall) || istype(targetfloor, /turf/floor/beach/water/deep/saltwater))
-			to_chat(usr, SPAN_WARNING("You can't place this here!."))
+		if (busy)
+			to_chat(user, SPAN_WARNING("\The [src] is busy."))
 			return
-		else
-			var/mob/living/human/H = user
-			visible_message("<span class='danger'>[H] starts placing the Type 92 Tripod.</span>", "<span class='danger'>You start placing the Type 92 Tripod.</span>")
-			if (do_after(H, 20, H.loc) && src)
-				qdel(src)
-				new/obj/structure/type92tripod(get_step(H, H.dir), H)
-				visible_message("<span class='danger'>[user] finishes placing the Type 92 Tripod.</span>")
-				return
+		var/turf/targetfloor = get_turf(get_step(user, user.dir))
+		if (!targetfloor || istype(targetfloor, /turf/wall) || istype(targetfloor, /turf/floor/beach/water/deep/saltwater))
+			to_chat(user, SPAN_WARNING("You can't place this here!"))
+			return
+		var/mob/living/human/H = user
+		busy = TRUE
+		visible_message("<span class='danger'>[H] starts placing the Type 92 Tripod.</span>", "<span class='danger'>You start placing the Type 92 Tripod.</span>")
+		if (!do_after(H, 20, H.loc) || QDELETED(src) || QDELETED(H) || src.loc != H || !H.item_is_in_hands(src))
+			if (!QDELETED(src))
+				busy = FALSE
+			return
+		targetfloor = get_turf(get_step(H, H.dir))
+		if (!targetfloor || istype(targetfloor, /turf/wall) || istype(targetfloor, /turf/floor/beach/water/deep/saltwater))
+			busy = FALSE
+			to_chat(H, SPAN_WARNING("You can't place this here!"))
+			return
+		busy = FALSE
+		new /obj/structure/type92tripod(targetfloor, H)
+		visible_message("<span class='danger'>[H] finishes placing the Type 92 Tripod.</span>")
+		qdel(src)
+		return
 
 /obj/item/weapon/type92hmg
 	name = "Dismounted Type 92 HMG"
@@ -293,27 +322,36 @@
 	set category = null
 	set name = "Disassemble"
 	set src in range(1)
+	if (busy)
+		to_chat(usr, SPAN_WARNING("\The [src] is busy."))
+		return
 	if (loft_reach_refused(usr, src))
 		return
 	if (usr.l_hand && usr.r_hand)
 		to_chat(usr, SPAN_WARNING("You need to have a hand free to do this."))
 		return
-	usr.face_atom(src)
+	var/mob/user = usr
+	busy = TRUE
+	user.face_atom(src)
 
-	visible_message(SPAN_WARNING("[usr] starts to disassemble the [src]."))
-	if (do_after(usr, 40, get_turf(usr)))
-		if (src.ammo_magazine)
-			unload_ammo(usr)
-			new /obj/item/weapon/type92tripod(src.loc)
-			new /obj/item/weapon/type92hmg(src.loc)
-			qdel(src)
-			return
-		else
-			usr.put_in_any_hand_if_possible(new /obj/item/weapon/type92hmg, prioritize_active_hand = TRUE)
-			new /obj/item/weapon/type92tripod(src.loc)
-			qdel(src)
-			visible_message(SPAN_WARNING("[usr] disassembles the [src]."))
-			return
+	visible_message(SPAN_WARNING("[user] starts to disassemble the [src]."))
+	if (!do_after(user, 40, get_turf(user)) || QDELETED(src) || QDELETED(user) || !isturf(src.loc) || !user.Adjacent(src) || loft_reach_refused(user, src) || (user.l_hand && user.r_hand))
+		if (!QDELETED(src))
+			busy = FALSE
+		return
+	busy = FALSE
+	if (src.ammo_magazine)
+		unload_ammo(user)
+		new /obj/item/weapon/type92tripod(src.loc)
+		new /obj/item/weapon/type92hmg(src.loc)
+		qdel(src)
+		return
+	else
+		user.put_in_any_hand_if_possible(new /obj/item/weapon/type92hmg(src.loc), prioritize_active_hand = TRUE)
+		new /obj/item/weapon/type92tripod(src.loc)
+		visible_message(SPAN_WARNING("[user] disassembles the [src]."))
+		qdel(src)
+		return
 
 
 /obj/item/weapon/gun/projectile/automatic/stationary/breda30

@@ -722,6 +722,7 @@ Note that amputating the affected organ does in fact remove the infection from t
 	number_wounds = 0
 	brute_dam = 0
 	burn_dam = 0
+	blunt_dam = 0
 	status &= ~ORGAN_BLEEDING
 	var/clamped = FALSE
 

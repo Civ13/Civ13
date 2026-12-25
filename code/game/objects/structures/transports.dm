@@ -1022,10 +1022,15 @@
 		if (vehicle_ground_leaves(L, T))
 			continue
 		// A body on the ground doesn't stop it, nor does one so small.
-		if (L.stat == DEAD || L.lying || L.prone || L.mob_size < 30)
+		if (L.stat == DEAD || L.lying || L.prone || L.mob_size <= MOB_SMALL)
 			if (L.stat != DEAD)
-				L.vehicle_blow(axis.currentspeed, driver.dir, src)
-				visible_message(SPAN_WARNING("\The [src] runs over \the [L]!"), SPAN_WARNING("You run over \the [L]!"))
+				var/how = L.vehicle_blow(axis.currentspeed, driver.dir, src)
+				if (how == "over" || L.mob_size <= MOB_SMALL)
+					visible_message(SPAN_WARNING("\The [src] runs over \the [L]!"), SPAN_WARNING("You run over \the [L]!"))
+				else if (how == "stagger")
+					visible_message(SPAN_WARNING("\The [src] bumps into \the [L]!"), SPAN_WARNING("You bump into \the [L]!"))
+				else
+					visible_message(SPAN_DANGER("\The [src] knocks \the [L] over!"), SPAN_DANGER("You knock \the [L] over!"))
 			continue
 		blocked = 1
 		var/how = L.vehicle_blow(axis.currentspeed, driver.dir, src)

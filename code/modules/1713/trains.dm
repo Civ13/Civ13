@@ -524,7 +524,7 @@
 	if (connected && !train_solo_move)
 		connected.Move(oldloc, fdir)
 
-	for (var/obj/O in transporting)
+	for (var/obj/O in transporting.Copy())
 		if (get_dist(O, src) >= 2)
 			transporting -= O
 	for (var/obj/item/I in transporting)
@@ -947,7 +947,7 @@ var/global/train_solo_move = FALSE
 		return
 	if (!istype(usr, /mob/living))
 		return
-	for (var/obj/AM in transporting)
+	for (var/obj/AM in transporting.Copy())
 		visible_message("[usr] unsecures \the [AM] from \the [src].")
 		AM.anchored = FALSE
 		transporting -= AM

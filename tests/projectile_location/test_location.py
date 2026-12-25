@@ -289,7 +289,7 @@ ORIGINAL_COVER = r"""		if (ismob(firer) && (!firer.prone && !firer.lying))
 def cover_seam():
     text = PROJECTILE.read_text(encoding='utf-8')
     body = text.split('/obj/item/projectile/process()', 1)[1]
-    return 'if (ismob(firer) && (!firer.prone && !firer.lying))' + body.split('if (ismob(firer) && (!firer.prone && !firer.lying))', 1)[1].split('\n\t\thandleTurf(', 1)[0]
+    return 'if (ismob(firer) && (!firer.prone && !firer.lying))' + body.split('if (ismob(firer) && (!firer.prone && !firer.lying))', 1)[1].split('\n\t\tif (!handleTurf(', 1)[0]
 
 
 def project_cover(source):

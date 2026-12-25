@@ -358,7 +358,6 @@
 			for (var/datum/language/vietnamese/V in H.languages)
 				H.default_language = V
 				break
-				break
 		if (CHINESE)
 			for (var/datum/language/chinese/CH in H.languages)
 				H.default_language = CH

@@ -192,7 +192,7 @@ class RegionWakeTests(unittest.TestCase):
         stopped = ask.index('if (peer_closed(id))')
         refused = ask.index('"result" = "refused"', stopped)
         self.assertLess(stopped, refused)
-        self.assertLess(refused, ask.index('if (!peer_wakeable(id))'))
+        self.assertLess(refused, ask.index('if (!peer_is_local(id) || !peer_wakeable(id))'))
         self.assertLess(refused, ask.index('ask_doorman('))
         # A stopped land is wakeable only when the doorman says it may be started.
         self.assertIn('peer["state"] == "STOPPED" && peer["startable"]', proc(CORE, '/datum/region_directory/proc/peer_wakeable'))
@@ -278,7 +278,7 @@ class RegionWakeTests(unittest.TestCase):
         self.assertIn('if(!peer_wakeable(id))\n\t\t\trefresh_peer(id)', send)
         self.assertLess(send.index('refresh_peer(id)'), send.index('wake_peer(id, C.mob)'))
         body = proc(CORE, '/datum/region_directory/proc/refresh_peer')
-        self.assertLess(body.index('doorman_entry(peer)'), body.index('poll_peer(id)'))
+        self.assertLess(body.index('doorman_entry(peer, id)'), body.index('poll_peer(id)'))
         self.assertIn('record_sleeping(id, entry, world.time)\n\t\treturn FALSE', body)
 
     def test_an_unstaged_land_is_not_shown_as_unexplored(self):

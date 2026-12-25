@@ -63,8 +63,10 @@ hosted CI still runs it. A suite that needs the full tree is skipped in a sparse
 checkout. Run `git sparse-checkout disable` first, or pass `--allow-sparse` to
 `offline_ci.py`. When the diff touches CI-control paths, `--all` still runs
 every check but does not attest: the receipt status is `hosted_required`.
-Hosted CI keeps running these workflows either way; the offline run makes sure
-a PR is green before anyone reviews it.
+Hosted CI skips attested OS legs on `pull_request` for `server-management.yml`,
+`transfer-storage.yml`, `mcp.yml` and `api-docs.yml` via `local_ci.py verify-suite`
+(base-trusted and fail-open, running only the unattested OSes or falling back to
+all runners on any doubt); the other workflows still run hosted either way.
 
 ## Ready gate
 

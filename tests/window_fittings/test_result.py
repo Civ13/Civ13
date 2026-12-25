@@ -16,7 +16,7 @@ class NativeResult(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.work = Path(temporary.name)
         (self.work / 'result.txt').write_text('PASS')
-        self.receipt = {'checks': 28, 'error': None, 'byond_build': 1693}
+        self.receipt = {'checks': 28, 'error': None, 'byond_build': 1694}
         self.path = self.work / 'receipt.json'
         self.path.write_text(json.dumps(self.receipt))
 

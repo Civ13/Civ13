@@ -851,6 +851,19 @@
 							mainbody += "<b><i>(NEW)</i> <a href='?src=\ref[src];mail=[i]'>[monkeysoftmail_text_html(em.date)] ([monkeysoftmail_text_html(em.sender)]): [monkeysoftmail_text_html(em.subject)]</b></a><br>"
 	..()
 
+/// Returns the email at raw_code in cname's inbox, or null when missing or malformed.
+/datum/program/monkeysoftmail/proc/valid_email(cname, raw_code)
+	if (!map || !istext(cname) || !istext(raw_code) || !length(raw_code))
+		return null
+	var/list/email_list = map.emails[cname]
+	if (!islist(email_list))
+		return null
+	var/tcode = text2num(raw_code)
+	if (!isnum(tcode) || round(tcode) != tcode || tcode < 1 || tcode > email_list.len || "[tcode]" != raw_code)
+		return null
+	var/datum/email/chosen = email_list[tcode]
+	return istype(chosen) ? chosen : null
+
 /datum/program/monkeysoftmail/program_action(list/href_list, mob/living/human/user, session_generation)
 	mainbody = ""
 	var/mdomain = "monkeysoft.ug"
@@ -879,23 +892,28 @@
 		tmp_comp_vars["mail_snd"] = cname
 	mainbody = "<b>Logged in as <i>[monkeysoftmail_text_html(cname)]</i></b><br>"
 	if (href_list["mail"])
-		if (map && href_list["mail"]=="99999")
-			var/list/email_list = map.emails[cname]
-			if (islist(email_list) && email_list.len>=1)
-				for(var/i = email_list.len, i > 0, i--)
-					if (istype(email_list[i], /datum/email))
-						var/datum/email/em = email_list[i]
-						if (em.read)
-							mainbody += "<a href='?src=\ref[src];mail=c[i]'>[monkeysoftmail_text_html(em.date)] ([monkeysoftmail_text_html(em.sender)]): [monkeysoftmail_text_html(em.subject)]</a><br>"
-						else
-							mainbody += "<b><i>(NEW)</i> <a href='?src=\ref[src];mail=c[i]'>[monkeysoftmail_text_html(em.date)] ([monkeysoftmail_text_html(em.sender)]): [monkeysoftmail_text_html(em.subject)]</b></a><br>"
+		if (href_list["mail"]=="99999")
+			if (map)
+				var/list/email_list = map.emails[cname]
+				if (islist(email_list) && email_list.len>=1)
+					for(var/i = email_list.len, i > 0, i--)
+						if (istype(email_list[i], /datum/email))
+							var/datum/email/em = email_list[i]
+							if (em.read)
+								mainbody += "<a href='?src=\ref[src];mail=c[i]'>[monkeysoftmail_text_html(em.date)] ([monkeysoftmail_text_html(em.sender)]): [monkeysoftmail_text_html(em.subject)]</a><br>"
+							else
+								mainbody += "<b><i>(NEW)</i> <a href='?src=\ref[src];mail=c[i]'>[monkeysoftmail_text_html(em.date)] ([monkeysoftmail_text_html(em.sender)]): [monkeysoftmail_text_html(em.subject)]</b></a><br>"
 
 		else
-			var/tcode = text2num(replacetext(href_list["mail"],"c",""))
-			var/datum/email/chosen = map.emails[cname][tcode]
-			chosen.read = TRUE
-			mainbody += "---<br>From: <i>[monkeysoftmail_text_html(chosen.sender)]</i><br>To: <i>[monkeysoftmail_text_html(chosen.receiver)]</i><br><i>Received at [monkeysoftmail_text_html(chosen.date)]</i><br>---<br><b>[monkeysoftmail_text_html(chosen.subject)]</b><br>[monkeysoftmail_body_html(chosen.message)]<br>"
-			mainbody += "<a href='?src=\ref[src];replymail=[tcode]'>Reply</a><br>"
+			var/raw_code = findtext(href_list["mail"], "c") == 1 ? copytext(href_list["mail"], 2) : href_list["mail"]
+			var/datum/email/chosen = valid_email(cname, raw_code)
+			if (chosen)
+				var/tcode = text2num(raw_code)
+				chosen.read = TRUE
+				mainbody += "---<br>From: <i>[monkeysoftmail_text_html(chosen.sender)]</i><br>To: <i>[monkeysoftmail_text_html(chosen.receiver)]</i><br><i>Received at [monkeysoftmail_text_html(chosen.date)]</i><br>---<br><b>[monkeysoftmail_text_html(chosen.subject)]</b><br>[monkeysoftmail_body_html(chosen.message)]<br>"
+				mainbody += "<a href='?src=\ref[src];replymail=[tcode]'>Reply</a><br>"
+			else
+				mainbody += "<b>That message is no longer available.</b><br>"
 
 	if (href_list["sendmail"])
 		switch(href_list["sendmail"])
@@ -926,6 +944,8 @@
 		mainbody += "Message: <a href='?src=\ref[src];sendmail=4'>[monkeysoftmail_body_html(tmp_comp_vars["mail_msg"])]</a><br>"
 		mainbody += "<a href='?src=\ref[src];mail_send=1'>Send</a><br>"
 	if (href_list["mail_send"])
+		if (!map || !istext(tmp_comp_vars["mail_rec"]) || !length(tmp_comp_vars["mail_rec"]) || tmp_comp_vars["mail_rec"] == "Recipient")
+			return
 		var/datum/email/eml = new/datum/email
 		eml.subject = tmp_comp_vars["mail_subj"]
 		eml.sender = tmp_comp_vars["mail_snd"]
@@ -936,16 +956,18 @@
 		reset_tmp_vars()
 		WWalert(user,"Mail sent successfully!","E-mail Sent")
 	if (href_list["replymail"])
-		var/tcode = text2num(href_list["replymail"])
-		var/datum/email/chosen = map.emails[cname][tcode]
-		tmp_comp_vars["mail_subj"] = "RE:[chosen.subject]"
-		tmp_comp_vars["mail_snd"] = chosen.receiver
-		tmp_comp_vars["mail_rec"] = chosen.sender
-		tmp_comp_vars["mail_msg"] = "___________________\n[chosen.message]"
-		mainbody += "From: [monkeysoftmail_text_html(chosen.receiver)]<br>To: [monkeysoftmail_text_html(chosen.sender)]<br>"
-		mainbody += "Subject: RE:[monkeysoftmail_text_html(chosen.subject)]<br><br>"
-		mainbody += "Message: <a href='?src=\ref[src];sendmail=4'>[monkeysoftmail_body_html(tmp_comp_vars["mail_msg"])]</a><br>"
-		mainbody += "<a href='?src=\ref[src];mail_send=1'>Send</a><br>"
+		var/datum/email/chosen = valid_email(cname, href_list["replymail"])
+		if (chosen)
+			tmp_comp_vars["mail_subj"] = "RE:[chosen.subject]"
+			tmp_comp_vars["mail_snd"] = chosen.receiver
+			tmp_comp_vars["mail_rec"] = chosen.sender
+			tmp_comp_vars["mail_msg"] = "___________________\n[chosen.message]"
+			mainbody += "From: [monkeysoftmail_text_html(chosen.receiver)]<br>To: [monkeysoftmail_text_html(chosen.sender)]<br>"
+			mainbody += "Subject: RE:[monkeysoftmail_text_html(chosen.subject)]<br><br>"
+			mainbody += "Message: <a href='?src=\ref[src];sendmail=4'>[monkeysoftmail_body_html(tmp_comp_vars["mail_msg"])]</a><br>"
+			mainbody += "<a href='?src=\ref[src];mail_send=1'>Send</a><br>"
+		else
+			mainbody += "<b>That message is no longer available.</b><br>"
 
 	sleep(0.5)
 	do_html(user)
@@ -985,9 +1007,26 @@
 	mainbody = ""
 	var/u_account = deepnet_account(user)
 	if (href_list["deepnet"])
-		if (findtext(href_list["deepnet"],"b"))
-			var/tcode = replacetext(href_list["deepnet"],"b","")
-			var/cost = (map.globalmarketplace[tcode][4])
+		if (findtext(href_list["deepnet"], "b") == 1)
+			if (!map)
+				return
+			var/tcode = copytext(href_list["deepnet"], 2)
+			var/list/order = map.globalmarketplace[tcode]
+			if (!islist(order) || order.len < 7 || order[5] != "deepnet" || order[6] != tcode || order[7] != 1 || !isnum(order[4]) || order[4] <= 0)
+				mainbody += "<b>That listing is no longer available.</b>"
+				sleep(0.5)
+				do_html(user)
+				return
+			var/obj/item/BO = order[2]
+			if (!istype(BO) || QDELETED(BO))
+				mainbody += "<b>That listing is no longer available.</b>"
+				sleep(0.5)
+				do_html(user)
+				return
+			var/turf/site = get_turf(origin)
+			if (!site)
+				return
+			var/cost = order[4]
 			if (!istype(user.l_hand, /obj/item/stack/money) && !istype(user.r_hand, /obj/item/stack/money))
 				mainbody += "<b>You need to have money in one of your hands!</b>"
 				sleep(0.5)
@@ -999,18 +1038,13 @@
 					mstack = user.l_hand
 				else
 					mstack = user.r_hand
-				if (mstack.value*mstack.amount >= cost)
-					mstack.amount -= (cost/mstack.value)
-					if (mstack.amount<= 0)
-						qdel(mstack)
-					var/obj/BO = map.globalmarketplace[tcode][2]
-					if (BO)
-						BO.forceMove(get_turf(origin))
-					map.globalmarketplace[tcode][7] = 0
+				if (!is_counterfeit_money(mstack) && mstack.value > 0 && mstack.value * mstack.amount >= cost && mstack.use(ceil(cost / mstack.value)))
+					order[7] = 0
+					map.globalmarketplace -= tcode
+					BO.forceMove(site)
 					mainbody += "You fulfill the order."
-					var/seller = map.globalmarketplace[tcode][1]
+					var/seller = order[1]
 					map.marketplaceaccounts[seller] += cost
-					map.globalmarketplace -= map.globalmarketplace[tcode]
 					sleep(0.5)
 					do_html(user)
 					return
@@ -1162,8 +1196,21 @@
 	description = "The number 1 online car dealership."
 	compatible_os = list("unga OS 94","unga OS")
 
+/// Returns the catalog mapping Cartrader listing names to their dollar prices.
+/datum/program/cartrader/proc/car_prices()
+	return list(
+		"Yamasaki M125 motorcycle (160)" = 160,
+		"ASNO Piccolino (400)" = 400,
+		"ASNO Quattroporte (500)" = 500,
+		"Yamasaki Kazoku (600)" = 600,
+		"SMC Wyoming (700)" = 700,
+		"SMC Falcon (750)" = 750,
+		"Ubermacht Erstenklasse (800)" = 800,
+		"Yamasaki Shinobu 5000 (1200)" = 1200,
+	)
+
 /datum/program/cartrader/do_html(mob/living/human/user)
-	var/list/choice = list("Yamasaki M125 motorcycle (160)","ASNO Piccolino (400)","ASNO Quattroporte (500)","Yamasaki Kazoku (600)","SMC Wyoming (700)","SMC Falcon (750)","Ubermacht Erstenklasse (800)","Yamasaki Shinobu 5000 (1200)")
+	var/list/choice = car_prices()
 	mainmenu = "<h2>CARTRADER NETWORK</h2><br>"
 	if(mainbody == "---")
 		mainbody = ""
@@ -1173,13 +1220,19 @@
 
 /datum/program/cartrader/program_action(list/href_list, mob/living/human/user, session_generation)
 	if (href_list["carlist"])
-		var/list/choice = list("Yamasaki M125 motorcycle (160)","ASNO Piccolino (400)","ASNO Quattroporte (500)","Yamasaki Kazoku (600)","SMC Wyoming (700)","SMC Falcon (750)","Ubermacht Erstenklasse (800)","Yamasaki Shinobu 5000 (1200)")
+		var/list/choice = car_prices()
 		mainbody = ""
 		for (var/i in choice)
 			mainbody += "<a href='?src=\ref[src];cartrader=[i]'>[i]</a><br>"
 		sleep(0.5)
 		do_html(user)
 	if (href_list["cartrader"])
+		var/selection = href_list["cartrader"]
+		var/list/catalog = car_prices()
+		if (!(selection in catalog))
+			return
+		var/c_cost = catalog[selection]
+		var/cost_value = c_cost * 4
 		var/found = FALSE
 		for(var/turf/T in get_area_turfs(/area/caribbean/supply))
 			for (var/obj/structure/ST in storey_contents_at(T, 0))
@@ -1193,9 +1246,6 @@
 			sleep(0.5)
 			do_html(user)
 			return
-		var/c_cost = splittext(href_list["cartrader"],"(")[2]
-		c_cost = replacetext(c_cost,")","")
-		c_cost = text2num(c_cost)
 
 		var/obj/effects/premadevehicles/PV
 		var/chosencolor = WWinput(user,"Which color do you want?","Car Purchase","Black",list("Black","Red","Blue","Green","Yellow","Dark Grey","Light Grey","White"))
@@ -1244,9 +1294,7 @@
 				sleep(0.5)
 				do_html(user)
 				return
-			if (D && D.amount*5 >= c_cost)
-				D.amount-=c_cost/5
-			else
+			if (!D || QDELETED(D) || is_counterfeit_money(D) || D.value <= 0 || D.amount * D.value < cost_value || !D.use(ceil(cost_value / D.value)))
 				mainbody = "<h2>CARTRADER NETWORK</h2><br><font color='yellow'>Not enough money!</font><br><a href='?src=\ref[src];carlist=1'>Return to List</a><br>"
 				sleep(0.5)
 				do_html(user)
@@ -1754,9 +1802,26 @@
 /datum/program/nilestore/program_action(list/href_list, mob/living/human/user, session_generation)
 	mainbody = ""
 	if (href_list["nile"])
-		if (findtext(href_list["nile"],"b"))
-			var/tcode = replacetext(href_list["nile"],"b","")
-			var/cost = text2num(map.globalmarketplace[tcode][4])
+		if (findtext(href_list["nile"], "b") == 1)
+			if (!map)
+				return
+			var/tcode = copytext(href_list["nile"], 2)
+			var/list/order = map.globalmarketplace[tcode]
+			if (!islist(order) || order.len < 7 || order[5] != "nile" || order[6] != tcode || order[7] != 1 || !isnum(order[4]) || order[4] <= 0)
+				mainbody += "<b>That listing is no longer available.</b>"
+				sleep(0.5)
+				do_html(user)
+				return
+			var/obj/item/BO = order[2]
+			if (!istype(BO) || QDELETED(BO))
+				mainbody += "<b>That listing is no longer available.</b>"
+				sleep(0.5)
+				do_html(user)
+				return
+			var/turf/site = get_turf(origin)
+			if (!site)
+				return
+			var/cost = order[4]
 			if (!istype(user.l_hand, /obj/item/stack/money) && !istype(user.r_hand, /obj/item/stack/money))
 				mainbody += "<b>You need to have money in one of your hands!</b>"
 				sleep(0.5)
@@ -1768,18 +1833,13 @@
 					mstack = user.l_hand
 				else
 					mstack = user.r_hand
-				if (mstack.value*mstack.amount >= cost)
-					mstack.amount -= (cost/mstack.value)
-					if (mstack.amount<= 0)
-						qdel(mstack)
-					var/obj/BO = map.globalmarketplace[tcode][2]
-					if (BO)
-						BO.forceMove(get_turf(origin))
-					map.globalmarketplace[tcode][7] = 0
+				if (!is_counterfeit_money(mstack) && mstack.value > 0 && mstack.value * mstack.amount >= cost && mstack.use(ceil(cost / mstack.value)))
+					order[7] = 0
+					map.globalmarketplace -= tcode
+					BO.forceMove(site)
 					mainbody += "You fulfill the order."
-					var/seller = map.globalmarketplace[tcode][1]
+					var/seller = order[1]
 					map.marketplaceaccounts[seller] += cost
-					map.globalmarketplace -= map.globalmarketplace[tcode]
 					sleep(0.5)
 					do_html(user)
 					return
@@ -1943,43 +2003,58 @@
 
 /datum/program/elektra/program_action(list/href_list, mob/living/human/user, session_generation)
 	mainbody = ""
-	if (findtext(href_list["elektra"],"B"))
-		var/selectedprec = splittext(href_list["elektra"],"-")[2]
-		var/chosenprec = map.precursor_stocks[selectedprec]
+	if (findtext(href_list["elektra"], "B-") == 1)
+		if (!map)
+			return
+		var/selectedprec = copytext(href_list["elektra"], 3)
+		var/list/assigned = map.assign_precursors[user.civilization]
+		if (!islist(assigned) || !(selectedprec in assigned))
+			mainbody = "Authentication Error!"
+			sleep(0.5)
+			do_html(user)
+			return
+		var/list/chosenprec = map.precursor_stocks[selectedprec]
+		if (!islist(chosenprec) || chosenprec.len < 2 || !isnum(chosenprec[1]) || chosenprec[1] <= 0 || !isnum(chosenprec[2]) || chosenprec[2] <= 0)
+			mainbody = "<b>We are currently out of stock. Please visit soon!</b>"
+			sleep(0.5)
+			do_html(user)
+			return
 		var/forsale
+		switch(selectedprec)
+			if ("indigon crystals")
+				forsale = /obj/item/stack/precursor/blue
+			if ("crimsonite crystals")
+				forsale = /obj/item/stack/precursor/red
+			if ("verdine crystals")
+				forsale = /obj/item/stack/precursor/green
+			if ("galdonium crystals")
+				forsale = /obj/item/stack/precursor/yellow
+		if (!forsale)
+			mainbody = "Authentication Error!"
+			sleep(0.5)
+			do_html(user)
+			return
+		var/turf/site = get_turf(origin)
+		if (!site)
+			return
 		if (!istype(user.l_hand, /obj/item/stack/money) && !istype(user.r_hand, /obj/item/stack/money))
 			mainbody = "<b>You need to have money in one of your hands!</b>"
 			sleep(0.5)
 			do_html(user)
 			return
 		else
-			switch(selectedprec)
-				if ("indigon crystals")
-					forsale = /obj/item/stack/precursor/blue
-				if ("crimsonite crystals")
-					forsale = /obj/item/stack/precursor/red
-				if ("verdine crystals")
-					forsale = /obj/item/stack/precursor/green
-				if ("galdonium crystals")
-					forsale = /obj/item/stack/precursor/yellow
 			var/obj/item/stack/money/mstack = null
 			if (istype(user.l_hand, /obj/item/stack/money))
 				mstack = user.l_hand
 			else
 				mstack = user.r_hand
-			if (mstack.value*mstack.amount >= chosenprec[2])
-				mstack.amount -= (chosenprec[2]/mstack.value)
-				if (mstack.amount<= 0)
-					qdel(mstack)
-				if (!forsale)
-					mainbody = "Authentication Error!"
-					sleep(0.5)
-					do_html(user)
+			var/cost = chosenprec[2]
+			if (!is_counterfeit_money(mstack) && mstack.value > 0 && mstack.value * mstack.amount >= cost && mstack.use(ceil(cost / mstack.value)))
 				var/obj/item/stack/precursor/PR = new forsale(null)
 				if (PR)
-					PR.forceMove(get_turf(origin))
+					PR.forceMove(site)
 				mainbody = "You fulfill the order."
-				chosenprec[2] = min(360,round(chosenprec[2]*1.1))
+				chosenprec[2] = min(360, round(chosenprec[2] * 1.1))
 				chosenprec[1] -= 1
 				sleep(0.5)
 				do_html(user)
@@ -2027,16 +2102,19 @@
 
 /datum/program/junglebank/program_action(list/href_list, mob/living/human/user, session_generation)
 	mainbody = ""
+	if (!map || (user.original_job_title != "Legitimate Business" && !(user.civilization in aotd_companies())))
+		return
 	if (href_list["bank"])
-		if (findtext(href_list["bank"],"b"))
-			var/tcode = replacetext(href_list["bank"],"b","")
+		if (findtext(href_list["bank"], "b") == 1)
+			var/tcode = copytext(href_list["bank"], 2)
+			var/list/order = map.globalmarketplace[tcode]
 			// A lagged repeat click on the link must not buy the same stock again.
-			if (!map.globalmarketplace[tcode] || map.globalmarketplace[tcode][7] != 1 || map.globalmarketplace[tcode][2] != null)
+			if (!islist(order) || order.len < 7 || order[5] != "bank" || order[6] != tcode || map.globalmarketplace[tcode][7] != 1 || order[2] != null || !isnum(order[4]) || order[4] <= 0)
 				mainbody += "<b>That stock is no longer for sale.</b>"
 				sleep(0.5)
 				do_html(user)
 				return
-			var/cost = (map.globalmarketplace[tcode][4])
+			var/cost = order[4]
 			if (map.marketplaceaccounts[user.name])
 				if (map.marketplaceaccounts[user.name] < cost)
 					mainbody += "<b>You don't have enough money in your account!<br>You have [map.marketplaceaccounts[user.name]/4] dollars and need [cost/4] dollars.</b>"
@@ -2051,19 +2129,36 @@
 					sleep(0.5)
 					do_html(user)
 					return
-		if (findtext(href_list["bank"],"s"))
-			var/tcode = replacetext(href_list["bank"],"s","")
-			var/cost = (map.globalmarketplace[tcode][4])
-			var/choice1 = WWinput(user, "Are you sure you want to sell [map.globalmarketplace[tcode][1]] stocks for [map.globalmarketplace[tcode][4]/4] dollars?","Selling Stocks","No", list("Yes","No"))
+			else
+				mainbody += "<b>You don't have enough money in your account!<br>You have 0 dollars and need [cost/4] dollars.</b>"
+				sleep(0.5)
+				do_html(user)
+				return
+		if (findtext(href_list["bank"], "s") == 1)
+			var/tcode = copytext(href_list["bank"], 2)
+			var/list/order = map.globalmarketplace[tcode]
+			if (!islist(order) || order.len < 7 || order[5] != "bank" || order[6] != tcode || order[7] != 0 || order[2] != user || !isnum(order[4]) || order[4] <= 0)
+				mainbody += "<b>You do not own that stock.</b>"
+				sleep(0.5)
+				do_html(user)
+				return
+			var/cost = order[4]
+			var/choice1 = WWinput(user, "Are you sure you want to sell [order[1]] stocks for [cost/4] dollars?","Selling Stocks","No", list("Yes","No"))
 			// The prompt sleeps: only sell a stock this user still owns, so two
 			// answers cannot both pay out.
-			if (!program_actor_ready(user, session_generation))
+			if (!program_actor_ready(user, session_generation) || !map)
 				return
 			if (choice1 != "Yes" || !map.globalmarketplace[tcode] || map.globalmarketplace[tcode][7] != 0 || map.globalmarketplace[tcode][2] != user)
 				sleep(0.5)
 				do_html(user)
 				return
 			else
+				var/list/live_order = map.globalmarketplace[tcode]
+				if (!islist(live_order) || live_order.len < 7 || live_order[5] != "bank" || live_order[6] != tcode || !isnum(live_order[4]) || live_order[4] <= 0)
+					sleep(0.5)
+					do_html(user)
+					return
+				cost = map.globalmarketplace[tcode][4]
 				map.globalmarketplace[tcode][7] = 1
 				map.globalmarketplace[tcode][2] = null
 				mainbody += "You sell the [map.globalmarketplace[tcode][1]] stocks."
@@ -2208,6 +2303,25 @@
 		sleep(0.5)
 		do_html(user)
 	if (href_list["vehiclegiver"])
+		var/list/allowed_choice
+		switch (user.faction_text)
+			if (DUTCH)
+				allowed_choice = dutch_choice
+			if (RUSSIAN)
+				allowed_choice = rus_choice
+			if (BRITISH)
+				allowed_choice = british_choice
+			else
+				return
+		var/selection = href_list["vehiclegiver"]
+		if (!(selection in allowed_choice))
+			return
+		var/list/parts = splittext(selection, "(")
+		if (parts.len < 2)
+			return
+		var/cost = text2num(replacetext(parts[2], ")", ""))
+		if (!isnum(cost) || cost <= 0)
+			return
 		var/found = FALSE
 		switch (user.faction_text)
 			if (DUTCH)
@@ -2246,9 +2360,6 @@
 			sleep(0.5)
 			do_html(user)
 			return
-		var/cost = splittext(href_list["vehiclegiver"],"(")[2]
-		cost = replacetext(cost,")","")
-		cost = text2num(cost)
 
 		var/obj/effects/premadevehicles/PV
 		switch (user.faction_text)
@@ -2333,8 +2444,9 @@
 					return
 			else
 				to_chat(user, "<h1>Your faction does not have any points pool, report this to a developer! (Bierkraan#9876)</h1>")
+				return
 
-		switch (href_list["vehiclegiver"])
+		switch (selection)
 			if ("2A6 Leopard Tank (1000)")
 				PV = new /obj/effects/premadevehicles/tank/leopard2a6(locate(origin.x+3,origin.y-5,origin.z))
 			if ("CV90 IFV (800)")
@@ -2363,18 +2475,18 @@
 				PV = new /obj/effects/premadevehicles/tank/challenger2(locate(origin.x+3,origin.y-5,origin.z))
 
 		message_admins("[user.name] ([user.ckey]) ([user.faction_text]) bought a vehicle at ([origin.x],[origin.y],[origin.z])(<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[origin.x];Y=[origin.y];Z=[origin.z]'>JMP</a>)", user.ckey)
-		log_game("[user.name] ([user.ckey]) ([user.faction_text]) bought a [href_list["vehiclegiver"]] at ([origin.x],[origin.y],[origin.z])(<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[origin.x];Y=[origin.y];Z=[origin.z]'>JMP</a>)")
+		log_game("[user.name] ([user.ckey]) ([user.faction_text]) bought a [selection] at ([origin.x],[origin.y],[origin.z])(<A HREF='?_src_=holder;adminplayerobservecoodjump=1;X=[origin.x];Y=[origin.y];Z=[origin.z]'>JMP</a>)")
 		if (PV)
 			switch (user.faction_text)
 				if (DUTCH)
 					PV.doorcode = 5970
-					new /obj/item/weapon/key/dutch(src)
+					new /obj/item/weapon/key/dutch(origin.loc)
 				if (RUSSIAN)
 					PV.doorcode = 4975
-					new /obj/item/weapon/key/russian(src)
+					new /obj/item/weapon/key/russian(origin.loc)
 				if (BRITISH)
 					PV.doorcode = 1990
-					new /obj/item/weapon/key/british(src)
+					new /obj/item/weapon/key/british(origin.loc)
 
 /////TRACKING SYSTEM////////
 

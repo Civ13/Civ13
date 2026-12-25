@@ -645,12 +645,14 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
     LCheck(goodMove is { Allowed: true, FromHostId: "box1", ToHostId: "box2", OperatorApprovalRequired: true }
         && goodMove.Steps.Count == 6
         && goodMove.Steps[1].Contains("wait until") && goodMove.Steps[1].Contains("transfer-agent-stop") && goodMove.Steps[1].Contains("WAL")
-        && goodMove.Steps[2].Contains("shard_group setup") && goodMove.Steps[3].Contains("Copy")
-        && goodMove.Steps[3].Contains("-wal/-shm") && goodMove.Steps[4].Contains("enrol")
+        && goodMove.Steps[2].Contains("shard_group setup") && goodMove.Steps[2].Contains("transfer-agent-stop") && goodMove.Steps[2].Contains("setup token")
+        && goodMove.Steps[3].Contains("Copy") && goodMove.Steps[3].Contains("-wal/-shm")
+        && goodMove.Steps[4].Contains("transfer-agent-start") && goodMove.Steps[4].Contains("running")
+        && goodMove.Steps[4].IndexOf("transfer-agent-start", StringComparison.Ordinal) < goodMove.Steps[4].IndexOf("enrol", StringComparison.Ordinal)
         && goodMove.Warnings.Any(w => w.Contains("version and epoch"))
         && goodMove.Warnings.Any(w => w.Contains("shared-prefs"))
         && goodMove.Warnings.Any(w => w.Contains("tunnels")),
-        "move-plan happy path waits for stop/WAL, runs setup before copy, and emits advisory warnings");
+        "move-plan happy path stops/restarts target transfer agent around copy, waits for stop/WAL, and emits advisory warnings");
     var noTransferTopo = MeshConfig.ParseGroupJson("""
         {
           "group": "plain",
@@ -660,7 +662,7 @@ Console.WriteLine($"Mesh client tests passed ({assertions} assertions).");
         }
         """);
     var noXferMove = RegionMovePlanner.Build(noTransferTopo, "mainland", "box2");
-    LCheck(noXferMove.Allowed && noXferMove.Steps.All(s => !s.Contains("transfers.sqlite") && !s.Contains("enrol")),
+    LCheck(noXferMove.Allowed && noXferMove.Steps.All(s => !s.Contains("transfer-agent") && !s.Contains("transfers.sqlite") && !s.Contains("enrol")),
         "move-plan omits transfer steps when group has no transfers");
     LCheck(RegionMovePlanner.Build(moveTopo, "missing", "box2").Refusal!.Contains("unknown region"), "move-plan refuses unknown region");
     LCheck(RegionMovePlanner.Build(moveTopo, "mainland", "missing").Refusal!.Contains("unknown target host"), "move-plan refuses unknown host");

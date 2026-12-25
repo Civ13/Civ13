@@ -130,7 +130,7 @@
 // text reason. storeys_out and stairs_out get, for each tile, its storey and
 // the stairs taken to reach it (null for a plain step).
 /// Plans a click route across storeys. Returns the path of turfs, or text saying why none exists.
-/proc/storey_route_plan(mob/living/M, turf/start, start_storey, turf/goal, goal_storey, minx, maxx, miny, maxy, base, max_expansions, list/storeys_out, list/stairs_out)
+/proc/storey_route_plan(mob/living/M, turf/start, start_storey, turf/goal, goal_storey, minx, maxx, miny, maxy, base, max_expansions, list/storeys_out, list/stairs_out, avoid = null)
 	var/list/node_turf = list()
 	var/list/node_storey = list()
 	var/start_key = start_storey ? "[start.x],[start.y],[start_storey]" : start
@@ -196,7 +196,7 @@
 			var/turf/E = up ? S.top_turf() : get_turf(S)
 			var/es = up ? S.storey : S.from_storey
 			var/ekey = es ? "[E.x],[E.y],[es]" : E
-			if (closed[ekey])
+			if (closed[ekey] || (!es && avoid && (E == avoid || (islist(avoid) && (E in avoid)))))
 				continue
 			var/cost = g[key] + base * 3
 			if (!isnull(g[ekey]) && g[ekey] <= cost)
@@ -213,7 +213,7 @@
 		// Walking on this storey.
 		for (var/d in alldirs)
 			var/turf/N = get_step(T, d)
-			if (!N || N.x < minx || N.x > maxx || N.y < miny || N.y > maxy)
+			if (!N || (!s && avoid && (N == avoid || (islist(avoid) && (N in avoid)))) || N.x < minx || N.x > maxx || N.y < miny || N.y > maxy)
 				continue
 			var/nkey = s ? "[N.x],[N.y],[s]" : N
 			if (closed[nkey])

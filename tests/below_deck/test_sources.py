@@ -68,6 +68,7 @@ class BelowDeckSources(unittest.TestCase):
         self.assertIn('entries += list(list("y", fitting_storey))', CROSSING)
         self.assertIn('below.loft_item_put_up(-1)', CROSSING)
         self.assertIn('/proc/sea_crossing_below_deck_ok(path)', CROSSING)
+        self.assertEqual(CROSSING.count('sea_crossing_put_on_storey(last_made, E[2])'), 4)
 
 
 if __name__ == '__main__':

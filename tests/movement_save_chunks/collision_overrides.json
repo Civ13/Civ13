@@ -523,7 +523,7 @@
         {
           "owner": "",
           "declaration": "/obj/structure/vehicleparts/frame/CheckExit(atom/movable/O as mob|obj, target as turf, exit_direction = null)",
-          "sha256_body": "8a2a36450e2972953a656c99d7b8297a61b4bac8023f375fb309fb9442f10102"
+          "sha256_body": "2aed70169a7ff9de205963eb1328b53354e4c0f59050b6bb36cc6c4392e699f9"
         },
         {
           "owner": "",

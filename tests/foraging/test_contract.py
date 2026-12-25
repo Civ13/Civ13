@@ -74,5 +74,24 @@ class ForagingContract(unittest.TestCase):
     def test_source_included(self):
         self.assertIn('code\\modules\\ecology\\foraging.dm', (ROOT/'civ13.dme').read_text())
 
+    def test_search_take_revalidates_after_wait_without_consuming_find(self):
+        search = (ROOT / 'code/modules/ecology/foraging_search.dm').read_text(encoding='utf-8')
+        take = search.split('/obj/effect/forage_find/proc/take(mob/living/human/user)\n', 1)[1].split('\n/', 1)[0]
+        after = take.split('if (!do_after(user, SEARCH_PICK, T) || QDELETED(src) || loc != T || !search)\n\t\treturn FALSE\n', 1)[1]
+        guard = after.split('var/datum/forage_search/by = search', 1)[0]
+        for token in (
+            'QDELETED(user)',
+            '!user.foraging_connected()',
+            '!user.Adjacent(src)',
+            'user.incapacitated(INCAPACITATION_DEFAULT)',
+            '!map?.foraging_active()',
+            'category == FORAGE_RUBBISH ? !length(map.forage_rubbish(T)) : !foraging_site(T)',
+            '!foraging_persistence_ready(identity)',
+            'return FALSE',
+        ):
+            self.assertIn(token, guard)
+        self.assertNotIn('by.empty', guard)
+        self.assertNotIn('qdel(src)', guard)
+
 if __name__ == '__main__':
     unittest.main()

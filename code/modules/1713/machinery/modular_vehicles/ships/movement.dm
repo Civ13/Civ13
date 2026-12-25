@@ -48,11 +48,14 @@
 	if (istype(I, /obj/item/sail) && !sails)
 		to_chat(H, SPAN_NOTICE("You begin adding \the [I] to \the [src]."))
 		if (do_after(H,25,src))
+			if (QDELETED(src) || QDELETED(H) || QDELETED(I) || sails || !H.item_is_in_hands(I))
+				return
 			sails = I
 			H.drop_from_inventory(I)
 			I.forceMove(src)
 			to_chat(H, SPAN_NOTICE("You add \the [I] to \the [src]."))
 			update_icon()
+		return
 	if (is_tool(I, TOOL_HAMMER) && sails)
 		var/obj/item/sail/removed_sail = sails
 		playsound(loc, 'sound/items/Screwdriver.ogg', 75, TRUE)

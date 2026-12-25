@@ -255,15 +255,17 @@
 			flist = replacetext(flist,", .",".")
 			to_chat(world, "<font size=2 color='yellow'>Fighters: [flist]</font>")
 		else
+			var/list/currlist = list()
 			for(var/mob/living/human/H in A)
 				if (H.original_job_title == "Gladiator" && H.stat == CONSCIOUS)
+					currlist += H.name
 					if (team1.len < victory_min)
 						team1 += H
 					else
 						team2 += H
-				for(var/i = 1, i <= G.gladiator_stats.len, i++)
-					if (G.gladiator_stats[i][2] == H)
-						G.gladiator_stats[i][6]++
+			for(var/i = 1, i <= G.gladiator_stats.len, i++)
+				if (G.gladiator_stats[i][2] in currlist)
+					G.gladiator_stats[i][6]++
 			var/flist = "Team 1: "
 			for(var/i=1,i<=team1.len,i++)
 				flist += "[team1[i]], "
@@ -465,38 +467,40 @@
 		for(var/mob/living/human/GLAD in A)
 			if (GLAD.original_job_title == "Gladiator" && GLAD.stat == CONSCIOUS && !GLAD.surrendered)
 				WINNER = GLAD
-			if (!WINNER)
-				return
-			var/done = FALSE
+				break
+		if (!WINNER)
+			return
+		var/done = FALSE
+		var/winner_ckey = WINNER.client ? WINNER.client.ckey : null
+		if (winner_ckey)
 			for (var/i = 1, i <= GD.gladiator_stats.len, i++)
-				if (GD.gladiator_stats[i][1] == WINNER.client.ckey && GD.gladiator_stats[i][2] == WINNER.name && GD.gladiator_stats[i][4] == 0)
+				if (GD.gladiator_stats[i][1] == winner_ckey && GD.gladiator_stats[i][2] == WINNER.name && GD.gladiator_stats[i][4] == 0)
 					GD.gladiator_stats[i][5]++
 					done = TRUE
 					continue
 			if (!done && WINNER.client)
 				var/statlist = WINNER.gladiator_stat_record()
-				GD.gladiator_stats += list(list(WINNER.client.ckey,WINNER.name,statlist,0,1,1))
+				GD.gladiator_stats += list(list(winner_ckey,WINNER.name,statlist,0,1,1))
 
 			GD.save_gladiators()
-			combat_running = 0
-			to_chat(world, "<font size=3 color='yellow'>The [current_style] match in [arena] has ended! [WINNER] ([WINNER.client.ckey]) was victorious!</font>")
-			var/obj/map_metadata/gladiators/G = map
+		combat_running = 0
+		to_chat(world, "<font size=3 color='yellow'>The [current_style] match in [arena] has ended! [WINNER][winner_ckey ? " ([winner_ckey])" : ""] was victorious!</font>")
+		var/obj/map_metadata/gladiators/G = map
 
-			switch(arena)
-				if ("Arena I")
-					G.gracedown1 = TRUE
-				if ("Arena II")
-					G.gracedown2 = TRUE
-				if ("Arena III")
-					G.gracedown3 = TRUE
-				if ("Arena IV")
-					G.gracedown4 = TRUE
+		switch(arena)
+			if ("Arena I")
+				G.gracedown1 = TRUE
+			if ("Arena II")
+				G.gracedown2 = TRUE
+			if ("Arena III")
+				G.gracedown3 = TRUE
+			if ("Arena IV")
+				G.gracedown4 = TRUE
 
-			cooldown_timer = world.time+300
-			spawn(60)
-				for(var/obj/structure/functions/clean_arena1/CA1 in A)
-					CA1.clean_proc_nomob()
-			return
+		cooldown_timer = world.time+300
+		spawn(60)
+			for(var/obj/structure/functions/clean_arena1/CA1 in A)
+				CA1.clean_proc_nomob()
 		return
 
 /obj/structure/gladiator_control/wrestling
@@ -600,17 +604,19 @@
 			if (!WINNER)
 				return
 			var/done = FALSE
-			for (var/i = 1, i <= GD.gladiator_stats.len, i++)
-				if (GD.gladiator_stats[i][1] == WINNER.client.ckey && GD.gladiator_stats[i][2] == WINNER.name && GD.gladiator_stats[i][4] == 0)
-					GD.gladiator_stats[i][5]++
-					done = TRUE
-					continue
-			if (!done && WINNER.client)
-				var/statlist = WINNER.gladiator_stat_record()
-				GD.gladiator_stats += list(list(WINNER.client.ckey,WINNER.name,statlist,0,1,1))
+			var/winner_ckey = WINNER.client ? WINNER.client.ckey : null
+			if (winner_ckey)
+				for (var/i = 1, i <= GD.gladiator_stats.len, i++)
+					if (GD.gladiator_stats[i][1] == winner_ckey && GD.gladiator_stats[i][2] == WINNER.name && GD.gladiator_stats[i][4] == 0)
+						GD.gladiator_stats[i][5]++
+						done = TRUE
+						continue
+				if (!done && WINNER.client)
+					var/statlist = WINNER.gladiator_stat_record()
+					GD.gladiator_stats += list(list(winner_ckey,WINNER.name,statlist,0,1,1))
 
-			GD.save_gladiators()
-			to_chat(world, "<font size=3 color='yellow'>The [current_style] match in [arena] has ended! [WINNER] ([WINNER.client.ckey]) was victorious!</font>")
+				GD.save_gladiators()
+			to_chat(world, "<font size=3 color='yellow'>The [current_style] match in [arena] has ended! [WINNER][winner_ckey ? " ([winner_ckey])" : ""] was victorious!</font>")
 			var/obj/map_metadata/gladiators/G = map
 			switch(arena)
 				if ("Arena I")
@@ -727,6 +733,8 @@
 		to_chat(user, "You are too damaged to save your character. Get surgery first.")
 		return
 	var/choice = WWinput(user, "Do you want to save this character named [user.name]?", "Character Saving", "Yes", list("Yes","No"))
+	if (!user || QDELETED(user) || !user.client)
+		return
 	if (choice == "No")
 		return
 	else
@@ -737,20 +745,20 @@
 		if (!GD)
 			return
 		for (var/i = 1, i <= GD.gladiator_stats.len, i++)
-			if (user && user.client && GD.gladiator_stats[1][1] == user.client.ckey && GD.gladiator_stats[1][2] == user.name && !done)
+			if (user && user.client && GD.gladiator_stats[i][1] == user.client.ckey && GD.gladiator_stats[i][2] == user.name && !done)
 				var/statlist = user.gladiator_stat_record()
-				GD.gladiator_stats[1][3] = statlist
+				GD.gladiator_stats[i][3] = statlist
 				done = TRUE
 				GD.save_gladiators()
-				qdel(user)
 				to_chat(user, "Saved successfully.")
+				qdel(user)
 				return
-		if (done == FALSE && user.client)
+		if (done == FALSE && user && !QDELETED(user) && user.client)
 			var/statlist = user.gladiator_stat_record()
 			GD.gladiator_stats += list(list(user.client.ckey, user.name, statlist, 0,0,0))
 			GD.save_gladiators()
-			qdel(user)
 			to_chat(user, "Saved successfully.")
+			qdel(user)
 			return
 
 /////////////////////////////////////////////////////////////

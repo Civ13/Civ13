@@ -800,6 +800,124 @@ class DailyMaintenanceTests(unittest.TestCase):
         self.assertEqual((NEW, 1), (gate.built, gate.restarts))
         self.assertEqual((NEW, 1), (ocean.built, ocean.handovers))
 
+    def test_active_pin_handles_zero_now_and_minor_backward_clock_skew(self):
+        group = self.load()
+        pin_file = daily_maintenance.folder(group) / 'pin.json'
+        daily_maintenance.write_json(pin_file, {'revision': NEW, 'started': 0})
+        self.assertEqual(NEW, daily_maintenance.active_pin(group, now=0))
+        daily_maintenance.write_json(pin_file, {'revision': NEW, 'started': 1000})
+        self.assertEqual(NEW, daily_maintenance.active_pin(group, now=950))
+        self.assertIsNone(daily_maintenance.active_pin(group, now=1000 - daily_maintenance.PIN_CLOCK_SKEW_SECONDS - 1))
+
+    def test_warn_exits_early_when_all_regions_cancelled(self):
+        group = self.load(maintenance={'enabled': True, 'time': '03:00', 'warning_minutes': 30, 'late_minutes': 90})
+        gaia = FakeHost('gaia', clients=2)
+        gaia.cancel_countdown = True
+        start = self.clock.now
+        runner = daily_maintenance.Run(self.this([gaia]), group, platform=gaia.platform,
+                                       sleep=self.clock.sleep, clock=self.clock)
+        self.assertEqual({'gaia'}, runner.warn([({'id': 'gaia'}, gaia)]))
+        self.assertLess(self.clock.now - start, 60, 'countdown stopped right after every region cancelled')
+
+    def test_hand_over_recovers_from_none_state_dead_worker_and_superseded_op(self):
+        group = self.load()
+        dead = FakeHost('asia')
+        dead.request = lambda action: (setattr(dead, 'state', {'operation': 'op-dead', 'phase': 'saving'}) or {'accepted': True, 'operation': 'op-dead'})
+        dead.read_state = lambda: None
+        dead.busy = lambda: False
+        superseded = FakeHost('europe')
+        superseded.request = lambda action: (setattr(superseded, 'state', {'operation': 'op-other', 'phase': 'done'}) or {'accepted': True, 'operation': 'op-exp'})
+        superseded.busy = lambda: False
+        done_other = FakeHost('africa')
+        done_other.request = lambda action: (setattr(done_other, 'built', NEW) or setattr(done_other, 'state', {'operation': 'op-new', 'phase': 'done'}) or {'accepted': True, 'operation': 'op-old'})
+        done_other.busy = lambda: False
+        runner = daily_maintenance.Run(self.this([dead, superseded, done_other]), group, platform=dead.platform,
+                                       sleep=self.clock.sleep, clock=self.clock)
+        runner.hand_over([({'id': 'asia', 'kind': 'SURFACE'}, dead),
+                          ({'id': 'europe', 'kind': 'SURFACE'}, superseded),
+                          ({'id': 'africa', 'kind': 'SURFACE'}, done_other)], NEW)
+        self.assertIn('handover failed', runner.state['regions']['asia']['result'])
+        self.assertIn('handover failed', runner.state['regions']['europe']['result'])
+        self.assertEqual('handed over', runner.state['regions']['africa']['result'])
+        self.assertEqual({'total': 3, 'done': 1, 'active': 0, 'waiting': 0, 'failed': 2}, runner.state['progress'])
+
+    def test_hand_over_bounds_concurrent_handovers_and_backs_off_refusals(self):
+        group = self.load()
+        a, b = FakeHost('asia'), FakeHost('europe')
+        b.staged = NEW
+        active_when_b_requested = []
+        a_polls = [0]
+        def a_req(action):
+            a.state = {'operation': 'op-a', 'phase': 'saving'}
+            return {'accepted': True, 'operation': 'op-a'}
+        def a_read():
+            a_polls[0] += 1
+            if a_polls[0] >= 2:
+                a.built = NEW
+                a.state = {'operation': 'op-a', 'phase': 'done'}
+            return a.state
+        def a_busy():
+            return a.state.get('phase') == 'saving'
+        a.request, a.read_state, a.busy = a_req, a_read, a_busy
+        b_orig = b.request
+        def b_req(action):
+            active_when_b_requested.append(a.state.get('phase'))
+            return b_orig(action)
+        b.request = b_req
+        runner = daily_maintenance.Run(self.this([a, b]), group, platform=a.platform,
+                                       sleep=self.clock.sleep, clock=self.clock)
+        runner.hand_over([({'id': 'asia', 'kind': 'SURFACE'}, a),
+                          ({'id': 'europe', 'kind': 'SURFACE'}, b)], NEW)
+        self.assertEqual(['done'], active_when_b_requested)
+        self.assertEqual('handed over', runner.state['regions']['asia']['result'])
+        self.assertEqual('handed over', runner.state['regions']['europe']['result'])
+
+    def test_hand_over_detects_stalled_offline_install(self):
+        group = self.load()
+        asia = FakeHost('asia', up=False, asleep=True)
+        asia.busy = lambda: False
+        runner = daily_maintenance.Run(self.this([asia]), group, platform=asia.platform,
+                                       sleep=self.clock.sleep, clock=self.clock)
+        runner.hand_over([], NEW, installing={'asia': (asia, 'asleep')})
+        self.assertIn('offline install stopped', runner.state['regions']['asia']['result'])
+
+    def test_update_gateway_retries_after_older_stage_and_detects_dead_restart(self):
+        group = self.load()
+        gate = FakeHost('gateway', gateway=True)
+        calls = [0]
+        def stage(urgent=False):
+            calls[0] += 1
+            if calls[0] == 1:
+                raise shard_group.Refused('already being staged')
+            gate.staged = NEW
+            return {'accepted': True}
+        gate.request_stage = stage
+        gate.request = lambda action: (setattr(gate, 'state', {'operation': 'restart-dead', 'phase': 'saving'}) or {'accepted': True, 'operation': 'restart-dead'})
+        gate.busy = lambda: False
+        runner = daily_maintenance.Run(self.this([gate]), group, platform=gate.platform,
+                                       sleep=self.clock.sleep, clock=self.clock)
+        runner.update_gateway(({'id': 'gateway', 'kind': 'GATEWAY'}, gate), NEW)
+        self.assertEqual(2, calls[0])
+        self.assertIn('restart worker stopped', runner.state['regions']['gateway']['result'])
+
+    def test_run_lock_handles_stale_lock_removal_race(self):
+        group = self.load()
+        gaia = FakeHost('gaia')
+        folder = daily_maintenance.folder(group)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'run.json').write_text(json.dumps({'pid': 2 ** 22 + 999, 'started': 1}))
+        real_open = daily_maintenance.os.open
+        attempts = [0]
+        def racing_open(path, flags):
+            attempts[0] += 1
+            if attempts[0] == 2:
+                raise FileExistsError()
+            return real_open(path, flags)
+        with mock.patch.object(daily_maintenance.os, 'open', side_effect=racing_open),                 mock.patch.object(daily_maintenance.os, 'remove', side_effect=FileNotFoundError()):
+            with self.assertRaisesRegex(shard_group.Refused, 'already running'):
+                daily_maintenance.run(self.this([gaia]), group, platform=gaia.platform,
+                                      sleep=self.clock.sleep, clock=self.clock)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -151,7 +151,7 @@ def run_phase(output, head, reviewed, phase):
         row.update(command=argv, timeout_seconds=seconds, kill_after_seconds=KILL_AFTER,
                    controller_invocation_attempted=True)
         env = os.environ.copy()
-        env.update(BYOND_MAJOR='516', BYOND_MINOR='1693', BYOND_ARCHIVE_SOURCE='community-mirror',
+        env.update(BYOND_MAJOR='516', BYOND_MINOR='1694', BYOND_ARCHIVE_SOURCE='community-mirror',
                    LD_LIBRARY_PATH=str(ROOT/'BYOND/byond/bin') + ':' + env.get('LD_LIBRARY_PATH',''),
                    PYTHONDONTWRITEBYTECODE='1')
         with (output/('outer-'+phase+'.log')).open('xb') as log:

@@ -109,7 +109,8 @@ class SelectionTests(unittest.TestCase):
 
     def test_mcp_workflow_keeps_both_platforms_and_requires_selection(self):
         workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/mcp.yml').read_text()
-        self.assertIn('os: [ubuntu-latest, windows-latest]', workflow)
+        self.assertIn('os_matrix=["ubuntu-latest","windows-latest"]', workflow)
+        self.assertIn('os: ${{ fromJSON(needs.local-attestation.outputs.os_matrix) }}', workflow)
         self.assertIn("if: needs.changes.outputs.mcp == 'true'", workflow)
         self.assertIn('--mcp-only', workflow)
         self.assertIn('scripts/ci_checkout_refs.py', workflow)

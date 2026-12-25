@@ -65,7 +65,11 @@ offline suites CI will select. For a pinned file, either leave it untouched
 say so in the PR. Never loosen the test. `tests/movement_save_chunks/collision_overrides.json`
 hashes each CanPass/CheckExit body and parent_type line (not whole files), runs in
 the offline `movement_save_inventory` suite on every PR, and is refreshed with
-`collision_manifest.py --write` after auditing the changed declaration.
+`collision_manifest.py --write` after auditing the changed declaration. When
+`code/game/objects/items/stacks/stack.dm` or crafting menu lines change, keep
+`tests/human_subtile/crafting_ui_contracts.json` and the `Topic()` SHA-256 in
+`tests/held_crafting_menu/test_menu.py` in sync in the same commit after
+auditing the contract change.
 
 ## 3. Regenerate generated crafting files
 
@@ -79,9 +83,11 @@ can leave these stale, and CI fails on them:
 python3 scripts/agent_preflight.py generated --write
 ```
 
-The same command keeps the CI digest's trigger list
-(`.github/workflows/agent-ci-digest.yml`) equal to every workflow with a
-`pull_request` trigger, so run it when you add or rename a workflow.
+The same command keeps `code/modules/admin/callproc/proc_index.json` current
+(via `scripts/build_proc_index.py`) when procs are added, moved or renamed, and
+keeps the CI digest's trigger list (`.github/workflows/agent-ci-digest.yml`) equal
+to every workflow with a `pull_request` trigger, so run it when you change proc
+doc comments/signatures or add or rename a workflow.
 
 On a merge conflict in either file, never hand-merge JSON. Take either side,
 then rerun the command above on the merged tree and commit the result.
@@ -122,12 +128,38 @@ against the writing rules in docs/player-text-check.md, rewrite any that repeat
 themselves, end on a line written for effect or talk about the code, and write
 "Player text reread (N strings)" in the PR's Verification section.
 
+## 3c. DM bug-trap checklist
+
+When reviewing or writing DM gameplay code, check:
+
+- `Topic()`/`ui_act()` authorization, `stat`/`incapacitated()`/`restrained()`,
+  `within_reach()`, and post-`do_after`/`WWinput`/`player_input` revalidation.
+- Never mutate a list in-place inside `for (x in list)` (iterate `.Copy()`).
+- In `else if` chains, check shadowed `findtext()` substrings (for example,
+  `"imperial gold laurel crown"` before `"gold laurel crown"`, and `"fire lance"`
+  spear checks).
+- Secondary material checks must have an `else` refund and return, and scale
+  by `* quantity`.
+- Verify `locate(x, y, z)` passes `z`, `savefile.cd = ".."` happens after
+  reading entry fields, and `world.Error` kwargs stay guarded under
+  `#ifdef USE_CUSTOM_ERROR_HANDLER`.
+- Guard non-null `listener`/`target`/`firer`, and check `istext()` before
+  `findtext()` on mixed-type arrays (`slots[r][p]`).
+
 ## 4. Run the offline suites exactly as CI does
 
 ```bash
 python3 scripts/agent_preflight.py suites            # all suites, ~2 min
 python3 scripts/agent_preflight.py suites --affected # only what CI maps to your diff
 ```
+
+If `python3 scripts/agent_preflight.py all --write` hits a 600s timeout or a
+missing optional dependency such as `numpy` (`voyage_hulls`), run the steps
+individually instead: `DreamMaker -max_errors 0 civ13.dme`,
+`python3 scripts/agent_preflight.py compile`, focused tests for touched areas,
+`pins`, `generated --write`, `patterns`, `text`, bounded
+`python3 scripts/ci_baseline.py unit --suite <name> --output <file>`, and
+`python3 scripts/offline_ci.py run`.
 
 This calls `scripts/ci_baseline.py unit --suite <name>` for every registered
 suite and sets `LOS_EVENT_BASE`/`LOS_EVENT_HEAD`, so `los_context` passes
@@ -239,6 +271,16 @@ this policy does not add merge authority the user has not given.
 `scripts/ci_baseline.py` `SUITES` gains an entry in most PRs, so it conflicts
 often. Keep both sides' entries,
 in master's order with yours appended, then run `python3 scripts/agent_preflight.py suites --affected`.
+
+Watch two `tests/test_ci_baseline.py` traps when editing `SUITES`:
+
+- Never add `code/modules/reagents/Chemistry-Holder.dm` or
+  `code/game/objects/items/stacks/stack.dm` into any suite's `paths`; tests
+  assert both stay unmapped fallback inputs selecting `set(ci.SUITES)` (use
+  `shared_paths` if a suite reads them).
+- Never alter the exact `files` tuples on `fishing_grounds`, `medical_care`,
+  `agent_control` or `divine_approval` (or the exact `paths` tuple on
+  `fishing_grounds`).
 
 ## 7. Player wiki and Help
 

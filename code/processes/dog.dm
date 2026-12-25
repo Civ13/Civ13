@@ -19,6 +19,10 @@
 						SET_LAZY_ON(dog, walking_to, null)
 					dog.following = null
 				if (dog.stat == CONSCIOUS && dog.walking_to && !ecology_animal_frozen(dog))
+					if (QDELETED(dog.walking_to) || !isturf(dog.loc) || dog.z != dog.walking_to.z)
+						if (QDELETED(dog.walking_to))
+							SET_LAZY_ON(dog, walking_to, null)
+						continue
 					if (ismob(dog.walking_to))
 						var/mob/M = dog.walking_to
 						if (world.time - M.last_movement >= 10)
@@ -26,7 +30,7 @@
 					if (abs(dog.x - dog.walking_to.x) > 1 || abs(dog.y - dog.walking_to.y) > 1 || dog.walking_to != dog.following)
 						var/direction = get_dir(dog, dog.walking_to)
 						var/turf/target = get_step(dog.loc, direction)
-						if (target.density)
+						if (!target || target.density)
 							continue
 						step(dog, direction)
 			else

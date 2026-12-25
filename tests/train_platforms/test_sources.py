@@ -217,6 +217,10 @@ class TrainPlatformSourceTests(unittest.TestCase):
         self.assertIn('/obj/structure/trains/platform/derail()', crashes)
         self.assertIn('\twrecked = TRUE\n\tapply_layout()', crashes)
         self.assertIn('\tbroken_down = TRUE\n', crashes)
+        jolt = crashes[crashes.index('/obj/structure/trains/proc/crash_jolt('):crashes.index('/proc/train_crash_can_slide(')]
+        self.assertIn('for (var/obj/O in transporting.Copy())', jolt)
+        move = TRAINS[TRAINS.index('/obj/structure/trains/Move('):TRAINS.index('/proc/rail_routing_at(')]
+        self.assertIn('for (var/obj/O in transporting.Copy())', move)
 
     def test_brakes_hold_a_share_of_the_train(self):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8')

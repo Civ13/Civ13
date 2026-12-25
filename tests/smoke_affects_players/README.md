@@ -8,8 +8,8 @@ its storey.
 
 ```bash
 bash scripts/cloud_byond_setup.sh
-source /root/byond-516.1693/byond/bin/byondsetup
-python3 tests/smoke_affects_players/run.py --byond-bin /root/byond-516.1693/byond/bin
+source /root/byond-516.1694/byond/bin/byondsetup
+python3 tests/smoke_affects_players/run.py --byond-bin /root/byond-516.1694/byond/bin
 ```
 
 The runner compiles the committed sources (`git archive HEAD`), so commit first.

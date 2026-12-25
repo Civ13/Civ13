@@ -66,7 +66,7 @@ var/smoke_affects_players_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/smoke_affects_players_probe
-	smoke_affects_players_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	smoke_affects_players_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 
 	// Smoke screen: chokes a bare face, not a gas mask.
 	var/mob/living/human/smoke_affects_players_probe/bare = smoke_affects_players_probe_actor(5, 5)

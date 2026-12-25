@@ -111,7 +111,7 @@ def main():
         require(ready["port"] == PORT and ready["head"] == head, "Wrong ready world")
         guest = client.launch([binary / "dreamseeker.exe", f"byond://127.0.0.1:{PORT}"], stage, "client1")
         start = wait_for("guest-joined.json", 40)
-        print("::notice title=Guest handshake::The isolated Civ13 fixture admitted a loopback 516.1693 guest.", flush=True)
+        print("::notice title=Guest handshake::The isolated Civ13 fixture admitted a loopback 516.1694 guest.", flush=True)
         require(not (stage / "guest-moved.json").exists(), "Guest moved before keyboard input")
         send_right_to_client(guest.pid)
         end = wait_for("guest-moved.json", 10)

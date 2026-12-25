@@ -199,9 +199,6 @@ var/list/seed_list_jungle
 	#if CIV13_ROOT_TREE_PRESENTATION
 	root_tree_invalidate(src)
 	#endif
-	if (amount > 0)
-		var/obj/item/stack/material/wood/wooddrop = new /obj/item/stack/material/wood
-		wooddrop.amount = amount
 	for (var/obj/o in storey_contents(get_turf(src), src))
 		if (o.special_id == "seasons")
 			qdel(o)

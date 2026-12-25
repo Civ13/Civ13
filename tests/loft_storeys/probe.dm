@@ -80,7 +80,7 @@ var/loft_storeys_probe_hit_damage = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/loft_storeys_probe
-	loft_storeys_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	loft_storeys_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 
 	// Stairs at 10,10 climbing north; loft floor 8..12 x 11..13, a wall at 12,12.
 	var/obj/structure/loft_stairs/S = new(locate(10, 10, 1))

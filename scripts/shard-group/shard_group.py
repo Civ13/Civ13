@@ -112,7 +112,8 @@ GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freez
                  'translator-status', 'translator-start', 'translator-stop', 'transfer-agents-status', 'transfer-agent-start', 'transfer-agent-stop', 'transfer-agent-restart',
                  'discord-app-status', 'discord-app-start', 'discord-app-stop', 'maintenance', 'maintenance-status', 'match-mainland',
                  'migrate-storeys', 'drop-upper-levels', 'cut-retired-level', 'records', 'accounts', 'add-regions', 'add-station', 'add-outbreak', 'games', 'game-on', 'game-off', 'clear-travel-hold', 'diagnose', 'heal',
-                 'switch-game', 'build-record', 'shared-status', 'shared-export', 'shared-apply')
+                 'switch-game', 'build-record', 'shared-status', 'shared-export', 'shared-apply',
+                 'tokens-export', 'tokens-apply')
 # send-players landings (region_admin_send.dm): the nearest dry shore facing the source,
 # exact coordinates, or the destination's normal arrival point.
 SEND_LANDINGS = ('shore', 'coords', 'arrival')
@@ -3805,12 +3806,15 @@ class RegionHost(Host):
         # standby that never comes up is stopped here: left running, it holds
         # region.rsc and the next build fails on locked icons.
         boot_timeout = max(self.config['start_timeout_seconds'], self.config.get('load_timeout_seconds', 0))
+        self._standby_pid = standby_pid
         try:
             standby = self.wait_world(spare_port, token, lambda s: s.get('standby') == 'waiting',
                                      boot_timeout, 'the standby world did not boot', standby=True)
         except BaseException:
             self.stop_standby(spare_port, standby_pid)
             raise
+        finally:
+            self._standby_pid = None
         standby_session = standby.get('session', '')
         if not gaia_host.HEX32.match(standby_session or ''):
             self.stop_standby(spare_port, standby_pid)
@@ -3855,10 +3859,13 @@ class RegionHost(Host):
                             'the save did not finish in time; the world was left running')
             self.record(phase='backing up')
             saves = self.repo / 'map_saves'
-            for _ in range(30):
+            for _ in range(120):
                 if not any(p.name.endswith('.lk') for p in saves.iterdir()):
                     break
-                self.platform.sleep(2)
+                self.platform.sleep(0.5)
+            else:
+                if any(p.name.endswith('.lk') for p in saves.iterdir()):
+                    raise RuntimeError('the save still has BYOND lock files after waiting')
             generation = gaia_host.check_save(saves)
             # The old world saved with its own helper programs; the standby loads with the new ones.
             self.renew_natives(operation, revision, '*.exe')
@@ -3926,7 +3933,7 @@ class RegionHost(Host):
                     continue
                 self.stop_standby(spare_port, standby_pid)
                 raise RuntimeError('the old world kept port %d; %s' % (port, STANDBY_ENDED))
-            self.platform.sleep(2)
+            self.platform.sleep(0.25)
         # The region is offline from here until the standby opens its port, so keep trying for
         # a while. Each try uses the session the standby reports now: on 2026-11-08 every
         # standby_open after a live Gaia load was refused for a minute and the region stayed
@@ -3960,14 +3967,23 @@ class RegionHost(Host):
             if self.platform.now() > deadline:
                 self.stop_standby(spare_port, standby_pid)
                 raise RuntimeError('the new world did not open port %d; %s' % (port, STANDBY_ENDED))
-            self.platform.sleep(2)
+            self.platform.sleep(0.25)
         self.stop_if_killed(operation)  # a forced stop now must not leave running.json for the watchdog
         self.drop_old_natives()  # the new world is the region now, whatever a later step does
         self.mark_running()
         gaia_host.remove_file(self.freeze_file)
         gaia_host.remove_file(self.cold_file)
         self.clear_watchdog_holds()
-        (self.repo / 'config' / 'lifecycle-revision.txt').write_text(revision + '\n', encoding='utf-8')
+        rev_file = self.repo / 'config' / 'lifecycle-revision.txt'
+        rev_tmp = rev_file.with_name('%s.%d.tmp' % (rev_file.name, os.getpid()))
+        try:
+            rev_tmp.write_text(revision + '\n', encoding='utf-8')
+            gaia_host.replace_file(rev_tmp, rev_file)
+        finally:
+            try:
+                rev_tmp.unlink()
+            except OSError:
+                pass
         self.record_build(revision, spare)
         self.write_server_build(revision, self.repo / spare)
         self.write_player_changelog(revision)
@@ -4007,14 +4023,16 @@ class RegionHost(Host):
                 if untaken(status):
                     break  # send it again
 
-    def wait_world(self, port, token, done, timeout, what, standby=False):
+    def wait_world(self, port, token, done, timeout, what, standby=False, standby_pid=None):
         """Poll a world's lifecycle status until done(status) is true; its status.
 
-        A status error fails at once, as does a world whose port closed. A status that
-        does not answer (a busy load) only counts against the timeout."""
+        A status error fails at once, as does a world whose port closed or a standby process
+        that exited. A status that does not answer (a busy load) only counts against the timeout."""
         now = self.platform.now()
         deadline = now + timeout
         grace = now + 30 if standby else now  # a standby's port opens a moment after its process starts
+        alive = getattr(self.platform, 'alive', None)
+        pid = standby_pid if standby_pid is not None else (getattr(self, '_standby_pid', None) if standby else None)
         while True:
             status = None
             if self.platform.listening(port):
@@ -4022,6 +4040,8 @@ class RegionHost(Host):
                     status = self.platform.query(port, token)
                 except (OSError, RuntimeError, ValueError):
                     status = None
+            elif pid and callable(alive) and not alive(pid):
+                raise RuntimeError('%s: the standby world exited before answering' % what)
             elif self.platform.now() > grace:
                 raise RuntimeError('%s: the %s is not listening' % (what, 'standby world' if standby else 'world'))
             if status:
@@ -4031,7 +4051,7 @@ class RegionHost(Host):
                     return status
             if self.platform.now() > deadline:
                 raise RuntimeError(what)
-            self.platform.sleep(5)
+            self.platform.sleep(1)
 
     def kill(self, reason='forced stop', keep_running=False):
         """A forced stop during a handover also ends its standby, so the update cannot bring
@@ -4055,8 +4075,12 @@ class RegionHost(Host):
                 gaia_host.prune_stream_leftovers(self.repo)
                 gaia_host.copy_save(saves, backups / operation)
                 kept = sorted((p for p in backups.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
-                for old in kept[:-keep]:
-                    shutil.rmtree(old)
+                if keep > 0:
+                    for old in kept[:-keep]:
+                        try:
+                            shutil.rmtree(old)
+                        except OSError as prune_error:
+                            self.record(backup_warning='could not prune old backup %s: %s' % (old.name, str(prune_error)[:200]))
             except BaseException as error:  # reported by finish_backup
                 worker.error = error
         worker = threading.Thread(target=copy, name='handover-backup', daemon=True)
@@ -5193,11 +5217,15 @@ def enrol(group, region_id):
     For a region added while the agents and coordinator kept running, before setup
     enrolled new regions itself. Safe while everything runs, and safe to repeat.
     """
-    if not any(r['id'] == region_id for r in group['regions']):
+    region = next((r for r in group['regions'] if r['id'] == region_id), None)
+    if region is None:
         raise Refused('no region %s in the group' % region_id)
     if not group['transfers']:
         raise Refused('this group has no transfers')
-    if not (region_dir(group, region_id) / 'config' / 'transfer-token.txt').exists():
+    token_path = transfer_token_path(group, region)
+    if not token_path.is_file():
+        if is_remote_region(group, region):
+            raise Refused('remote region %s has no transfer token at %s' % (region_id, token_path))
         raise Refused('region %s is not set up; run setup first' % region_id)
     return {'region': region_id, 'enrolled': enrol_region(group, region_id)}
 
@@ -7759,7 +7787,7 @@ def supervise(group, start=detach):
             day = daily_maintenance.ensure(_THIS, group, start)
             if day:
                 started['maintenance'] = day
-        except (OSError, ValueError, KeyError) as error:
+        except (Refused, RuntimeError, OSError, ValueError, KeyError) as error:
             started['maintenance_error'] = str(error)[:300]
     # Fortress Mode: lend PS13 fortress slots to the lobby's queued fortresses (ps13_slots.py).
     if host_has_role(group, 'fortresses'):
@@ -8177,7 +8205,7 @@ def main(argv=None):
                         help='status, diagnose, check-update: aggregate read-only answers from remote hosts over rigmesh')
     parser.add_argument('--scope', choices=('all', 'records', 'front_door'), default='all',
                         help='shared-export, shared-apply: single-writer replication scope')
-    parser.add_argument('--bundle', help='shared-export, shared-apply: path to replication bundle JSON file')
+    parser.add_argument('--bundle', help='shared-export, shared-apply, tokens-export, tokens-apply: path to bundle JSON file')
     parser.add_argument('--worker', nargs=2, metavar=('ACTION', 'OPERATION'), help=argparse.SUPPRESS)
     parser.add_argument('--ports-worker', metavar='OPERATION', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -8192,7 +8220,8 @@ def main(argv=None):
         # These private publishers own the access snapshot, not the region ports; the games list and its
         # plans change nothing.
         reading = args.action in ('publish-verified-access', 'consume-verified-access', 'games', 'build-record',
-                                  'shared-status', 'shared-export', 'shared-apply') or (
+                                  'shared-status', 'shared-export', 'shared-apply',
+                                  'tokens-export', 'tokens-apply') or (
             args.action in ('game-on', 'game-off') and not args.apply)
         group = load_group(args.config, persist_ports=not reading)
     except (OSError, ValueError) as error:
@@ -8266,6 +8295,26 @@ def main(argv=None):
                 parser.error('shared-apply needs --bundle')
             bundle = shared_replication.read_bundle(args.bundle)
             result = shared_replication.apply_bundle(this, group, bundle, scopes=args.scope)
+        elif args.action == 'tokens-export':
+            if args.region:
+                raise Refused('tokens-export is group-wide; leave out --region')
+            if not args.bundle:
+                parser.error('tokens-export needs --bundle')
+            bundle = shared_replication.export_tokens_bundle(this, group)
+            shared_replication.write_bundle(args.bundle, bundle)
+            result = {
+                'source_host': bundle['source_host'],
+                'group_tokens': len(bundle['group_tokens']),
+                'transfer_tokens': len(bundle['transfer_tokens']),
+                'bundle': args.bundle,
+            }
+        elif args.action == 'tokens-apply':
+            if args.region:
+                raise Refused('tokens-apply is group-wide; leave out --region')
+            if not args.bundle:
+                parser.error('tokens-apply needs --bundle')
+            bundle = shared_replication.read_bundle(args.bundle)
+            result = shared_replication.apply_tokens_bundle(this, group, bundle)
         elif args.action == 'clear-travel-hold':
             if not args.region:
                 parser.error('clear-travel-hold needs --region')
