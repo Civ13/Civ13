@@ -697,16 +697,31 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
     return null;
   }
 
-  /** One of the game's sound files, as a land has it: /sound/<land>/<path under sound/>. */
+  const SOUND_TYPES = { '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+
+  /** One of a game's sound files: /sound/<game>/<land>/<path> or legacy /sound/<land>/<path>. */
   async function soundFile(url) {
     let name;
     try { name = decodeURIComponent(url); } catch { return null; }
-    const [, land, file] = /^\/sound\/([a-z0-9_-]{1,24})\/([^\\\0]{1,160}\.(?:ogg|mp3|wav))$/i.exec(name) ?? [];
-    if (!file) return null;
-    for (const root of [path.join(config.group_root, land), path.join(HERE, '..', '..')]) {
+    const three = /^\/sound\/([a-z0-9_-]{1,24})\/([a-z0-9_-]{1,24})\/([^\\\0]{1,160}\.(?:ogg|mp3|wav))$/i.exec(name);
+    const useThree = three && games.has(three[1]);
+    const two = useThree ? null : /^\/sound\/([a-z0-9_-]{1,24})\/([^\\\0]{1,160}\.(?:ogg|mp3|wav))$/i.exec(name);
+    const gameId = useThree ? three[1] : two ? defaultGameId : null;
+    const land = useThree ? three[2] : two ? two[1] : null;
+    const file = useThree ? three[3] : two ? two[2] : null;
+    if (!gameId || !land || !file) return null;
+    const gameEntry = games.get(gameId);
+    if (!gameEntry) return null;
+    const type = SOUND_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+    const roots = [
+      path.join(gameEntry.config.group_root, land),
+      ...(gameEntry.config.single_world ? [gameEntry.config.group_root] : []),
+      ...(gameId === defaultGameId ? [path.join(HERE, '..', '..')] : []),
+    ];
+    for (const root of roots) {
       try {
         const base = await realpath(path.join(root, 'sound')), at = await realpath(path.join(base, file));
-        if (at.startsWith(base + path.sep)) return await readFile(at);
+        if (at.startsWith(base + path.sep)) return { body: await readFile(at), type };
       } catch { /* not kept there */ }
     }
     return null;
@@ -864,7 +879,7 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
       return windowFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type) : send(req, res, 404, { error: 'not_found' }));
     }
     if (req.method === 'GET' && url.pathname.startsWith('/sound/')) {
-      return soundFile(url.pathname).then(file => file ? send(req, res, 200, file, 'audio/ogg', 'public, max-age=86400') : send(req, res, 404, { error: 'not_found' }));
+      return soundFile(url.pathname).then(file => file ? send(req, res, 200, file.body, file.type, 'public, max-age=86400') : send(req, res, 404, { error: 'not_found' }));
     }
     if (!url.pathname.startsWith('/api/')) return send(req, res, 404, { error: 'not_found' });
     api(req, res, url).catch(error => {

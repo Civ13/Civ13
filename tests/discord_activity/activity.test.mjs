@@ -462,6 +462,47 @@ test('a sound file is served only from the sound folder, and fades with distance
   assert.ok(heard(50, 5, 0, 0.5).pan > 0 && heard(50, -5, 0, 0.5).pan < 0);
 });
 
+test('multi-game sound route serves single_world game roots with matching content-type', async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const keplerRoot = await mkdtemp(path.join(tmpdir(), 'da-sound-'));
+  let multiApp;
+  try {
+    await mkdir(path.join(keplerRoot, 'sound', 'effects'), { recursive: true });
+    await writeFile(path.join(keplerRoot, 'sound', 'effects', 'ping.wav'), Buffer.from('RIFF'));
+    await writeFile(path.join(keplerRoot, 'sound', 'effects', 'note.mp3'), Buffer.from('ID3'));
+    multiApp = await createApp({
+      port: 0,
+      application_id: APP,
+      public_key: PUBLIC,
+      devtools: path.join(root, 'devtools'),
+      servers: [SERVER],
+      games: {
+        kepler: {
+          name: 'Kepler',
+          group_root: keplerRoot,
+          single_world: { id: 'station', port: 1925 },
+          slots: [],
+          planners: false,
+        },
+      },
+    });
+    await new Promise(resolve => multiApp.server.listen(0, '127.0.0.1', resolve));
+    const mbase = `http://127.0.0.1:${multiApp.server.address().port}`;
+    const wav = await fetch(`${mbase}/sound/kepler/station/effects/ping.wav`);
+    assert.equal(wav.status, 200);
+    assert.equal(wav.headers.get('content-type'), 'audio/wav');
+    const mp3 = await fetch(`${mbase}/sound/kepler/station/effects/note.mp3`);
+    assert.equal(mp3.status, 200);
+    assert.equal(mp3.headers.get('content-type'), 'audio/mpeg');
+    const bad = await fetch(`${mbase}/sound/kepler/station/..%2Fsecret.wav`);
+    assert.equal(bad.status, 404);
+  } finally {
+    if (multiApp) { multiApp.server.closeAllConnections(); await new Promise(resolve => multiApp.server.close(resolve)); }
+    await rm(keplerRoot, { recursive: true, force: true });
+  }
+});
+
 test('a typed command finds the one meant, and say and me speak as in the game', async () => {
   const { fitting, spoken } = await import('../../tools/discord_activity/public/commands.js');
   const tabs = { IC: { lay_down: 'Rest', restrain: 'Restrain Self', forest: 'Forest Lore', look_up: 'Look Up' }, Object: { arrest: 'Quick Rest' } };
