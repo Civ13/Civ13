@@ -53,7 +53,8 @@ side (absolute compiler and daemon paths, no PATH change, no install over OLD).
 ## 2. Re-pin the source (one PR; template #7711 + #7747)
 
 1. Download the official Windows installer, Windows ZIP and Linux ZIP over
-   HTTPS; record bytes and SHA-256 of each.
+   HTTPS; pause between consecutive `www.byond.com` requests to avoid HTTP 429
+   rate limits, and record bytes and SHA-256 of each.
 2. Check the community mirror (`https://byond-builds.dm-lang.org/<major>/NEW_byond_linux.zip`)
    serves the NEW Linux ZIP with the same bytes and SHA-256, with no redirect.
    CI and cloud sessions download from it (Val's standing rule, 2026-12-16):
@@ -68,6 +69,10 @@ side (absolute compiler and daemon paths, no PATH change, no install over OLD).
      text).
    - `tools/byond/d3dx-package.json` and fixture `toolchain-contract.json`
      files (hashes from the official Windows ZIP).
+   - Pin-check helper hashes if you change a referenced script or helper: keep
+     `REVIEWED_HELPER_SHA256` in `tests/world_save/test_selected_toolchains.py`
+     (for `current_runtime.py`) and `tests/reserved_lighting/` hashes
+     (`HELPER_HASHES` in `freeze.py` and runtime/fixture bindings) in sync.
    - Kestrel gate in `code/modules/kestrel/gaia_pilot.dm` (DLL name and
      build check) and the DLL list in `scripts/windows/host/make-gaia-overlay.bat`
      (keep the OLD DLL listed for rollback).
@@ -162,7 +167,9 @@ Known 516.1690 issues:
   `git grep -nE "^\s*continue\s+[A-Za-z_]+\s*(//.*)?$" -- '*.dm'`, then
   replace each with a flag and a plain `continue`, or a `break` when nothing
   follows the inner loop. Recheck this on the next build; drop the rule once
-  BYOND fixes it.
+  BYOND fixes it. Verified fixed on `516.1693` and `516.1694`: `continue
+  <label>` on labelled `for` and `while` loops compiled cleanly (`0 errors, 0
+  warnings`) on both builds.
 
 Open a fix PR for each new one and add it to this list.
 
@@ -175,8 +182,11 @@ Compile it with `DreamMaker -max_errors 0 tgstation.dme` and again with
 `-DCIBUILDING -DALL_MAPS`. The launcher copy in
 valzargaming/byond-server-manager carries its own `tools/byond/version.json`
 and launcher tests: update it in the same pass, copy Civ13's file byte for
-byte, and bump the launcher version there too. Its `BYOND pin` workflow fails
-when its pin differs from Civ13 master or changes without a version bump. byond-devtools' CI pins its
+byte, and bump the launcher version there too. Merge order: merge `civ13-core`
+and `Civ13/Civ13` BYOND pin upgrades before `valzargaming/byond-server-manager`,
+because its `byond-pin.yml` workflow (`check_pin.py --servers`) validates
+against `Civ13/Civ13:master` and also fails when the pin changes without a
+launcher version bump. byond-devtools' CI pins its
 own historical builds and does not need to move.
 
 ## Version literals
