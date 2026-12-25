@@ -223,11 +223,19 @@ struct GameState {
   int ready = 0;         // 1 once the game knows this player's Discord ID
   uint64_t me = 0;
   std::map<uint64_t, int> hear; // Discord ID -> 0-100
+  std::map<uint64_t, int> muffle; // Discord ID -> 0-100 occlusion muffle
+  std::map<uint64_t, int> radio_hear; // Discord ID -> 0-100 radio listeners
+  std::string mode;      // whisper | normal | shout
+  std::string radio_freq;
   bool speak = false;
   bool talk = false;
+  bool radio_talk = false;
   std::string team;
   bool team_talk = false;
   std::string token_url;
+  std::optional<bool> self_mute;
+  std::optional<bool> self_deaf;
+  std::optional<int> in_game_volume;
 };
 
 // The game's civ13_voice_state answer. Null for anything malformed or for a
@@ -265,6 +273,38 @@ inline std::optional<GameState> parse_state(std::string_view text) {
   }
   s.speak = json->int_at("speak") == 1;
   s.talk = s.speak && json->int_at("talk") == 1;
+  s.radio_talk = s.speak && json->int_at("radio_talk") == 1;
+  if (auto mode = json->string_at("mode")) {
+    if (*mode == "whisper" || *mode == "normal" || *mode == "shout") s.mode = *mode;
+  }
+  if (auto freq = json->string_at("radio_freq")) {
+    if (freq->size() <= 64) s.radio_freq = *freq;
+  }
+  if (const Json *muffle = json->get("muffle")) {
+    if (muffle->kind == Json::Kind::object) {
+      for (const auto &[who, amount] : muffle->fields) {
+        auto id_val = parse_id(who);
+        if (!id_val || amount.kind != Json::Kind::number) continue;
+        const double v = amount.number;
+        if (v > 0 && v <= 100) s.muffle[*id_val] = static_cast<int>(v);
+      }
+    }
+  }
+  if (const Json *radio_hear = json->get("radio_hear")) {
+    if (radio_hear->kind == Json::Kind::object) {
+      for (const auto &[who, volume] : radio_hear->fields) {
+        auto id_val = parse_id(who);
+        if (!id_val || volume.kind != Json::Kind::number) continue;
+        const double v = volume.number;
+        if (v > 0 && v <= 100) s.radio_hear[*id_val] = static_cast<int>(v);
+      }
+    }
+  }
+  if (auto sm = json->int_at("self_mute")) s.self_mute = (*sm != 0);
+  if (auto sd = json->int_at("self_deaf")) s.self_deaf = (*sd != 0);
+  if (auto vol = json->int_at("in_game_volume")) {
+    if (*vol >= 0 && *vol <= 200) s.in_game_volume = static_cast<int>(*vol);
+  }
   if (auto team = json->string_at("team")) {
     if (!team->empty() && team->size() <= 64) {
       s.team = *team;
@@ -340,6 +380,10 @@ struct Token {
   uint64_t user = 0;
   std::string access_token;
   int64_t expires_in = 0;
+  std::string transport = "discord"; // discord | rigmesh | hybrid
+  std::string rigmesh_url;
+  std::string rigmesh_token;
+  std::string rigmesh_user;
 };
 
 inline std::optional<Token> parse_token(std::string_view plaintext) {
@@ -347,22 +391,49 @@ inline std::optional<Token> parse_token(std::string_view plaintext) {
   if (!json || json->kind != Json::Kind::object || json->int_at("v") != 1)
     return std::nullopt;
   Token t;
+  if (auto transport = json->string_at("transport")) {
+    if (*transport == "discord" || *transport == "rigmesh" || *transport == "hybrid")
+      t.transport = *transport;
+    else
+      return std::nullopt;
+  }
+  if (auto url = json->string_at("rigmesh_url"); url && url->size() <= 256) t.rigmesh_url = *url;
+  if (auto rtok = json->string_at("rigmesh_token"); rtok && rtok->size() <= 256) t.rigmesh_token = *rtok;
+  if (auto ruser = json->string_at("rigmesh_user"); ruser && ruser->size() <= 64) t.rigmesh_user = *ruser;
+
+  auto server = json->string_at("server");
+  auto expires = json->int_at("expires_in");
+  if (!server || server->empty() || server->size() > 64 || !expires || *expires <= 0)
+    return std::nullopt;
+  t.server = *server;
+  t.expires_in = *expires;
+
+  const bool has_rigmesh = !t.rigmesh_url.empty() && t.rigmesh_token.size() >= 16 && !t.rigmesh_user.empty();
+  if (t.transport == "rigmesh") {
+    if (!has_rigmesh) return std::nullopt;
+    if (auto app = json->string_at("application_id")) {
+      if (auto app_id = parse_id(*app)) t.application = *app_id;
+    }
+    if (auto user = json->string_at("user_id")) {
+      if (auto user_id = parse_id(*user)) t.user = *user_id;
+    }
+    if (auto access = json->string_at("access_token"); access && access->size() <= 4096)
+      t.access_token = *access;
+    return t;
+  }
+
   auto app = json->string_at("application_id");
   auto user = json->string_at("user_id");
   auto access = json->string_at("access_token");
-  auto server = json->string_at("server");
-  auto expires = json->int_at("expires_in");
-  if (!app || !user || !access || !server || !expires) return std::nullopt;
+  if (!app || !user || !access) return std::nullopt;
   auto app_id = parse_id(*app);
   auto user_id = parse_id(*user);
-  if (!app_id || !user_id || access->empty() || access->size() > 4096 ||
-      server->empty() || server->size() > 64 || *expires <= 0)
+  if (!app_id || !user_id || access->empty() || access->size() > 4096)
     return std::nullopt;
+  if (t.transport == "hybrid" && !has_rigmesh) return std::nullopt;
   t.application = *app_id;
   t.user = *user_id;
   t.access_token = *access;
-  t.server = *server;
-  t.expires_in = *expires;
   return t;
 }
 

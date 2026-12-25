@@ -29,10 +29,14 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <winhttp.h>
+#include <audioclient.h>
+#include <mmdeviceapi.h>
+#include <objbase.h>
 
 #include "voice_sdk.hpp"
 
 #include "region_voice.hpp"
+#include "rigmesh_voice.hpp"
 #include "team_chat.hpp"
 #include "voice_controls.hpp"
 #include "win_crypto.hpp"
@@ -48,10 +52,12 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 #ifdef _MSC_VER
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "ole32.lib")
 #endif
 
 using namespace civ13::voice;
@@ -272,6 +278,270 @@ private:
   std::thread thread_;
 };
 
+// ---------------------------------------------------------------- WASAPI & Rigmesh transport
+// Lightweight shared-mode 48 kHz mono S16LE capture/render for Rigmesh voice.
+// Fails open (silent no-op) when no microphone or speakers are available.
+class WasapiAudio {
+public:
+  WasapiAudio() = default;
+  ~WasapiAudio() { stop(); }
+
+  bool start() {
+    if (started_) return true;
+    const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    com_init_ = SUCCEEDED(co);
+    IMMDeviceEnumerator *enumerator = nullptr;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                                __uuidof(IMMDeviceEnumerator), reinterpret_cast<void **>(&enumerator))) ||
+        !enumerator) {
+      return false;
+    }
+    WAVEFORMATEX fmt{};
+    fmt.wFormatTag = WAVE_FORMAT_PCM;
+    fmt.nChannels = 1;
+    fmt.nSamplesPerSec = rigmesh::kDefaultSampleRate;
+    fmt.wBitsPerSample = 16;
+    fmt.nBlockAlign = 2;
+    fmt.nAvgBytesPerSec = fmt.nSamplesPerSec * fmt.nBlockAlign;
+
+    IMMDevice *cap_dev = nullptr;
+    if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eCapture, eCommunications, &cap_dev)) && cap_dev) {
+      if (SUCCEEDED(cap_dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
+                                      reinterpret_cast<void **>(&cap_client_))) &&
+          cap_client_) {
+        const DWORD flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+        if (SUCCEEDED(cap_client_->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 1000000, 0, &fmt, nullptr)) &&
+            SUCCEEDED(cap_client_->GetService(__uuidof(IAudioCaptureClient),
+                                              reinterpret_cast<void **>(&capture_))) &&
+            SUCCEEDED(cap_client_->Start())) {
+          cap_ok_ = true;
+        }
+      }
+      cap_dev->Release();
+    }
+
+    IMMDevice *ren_dev = nullptr;
+    if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eCommunications, &ren_dev)) && ren_dev) {
+      if (SUCCEEDED(ren_dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
+                                      reinterpret_cast<void **>(&ren_client_))) &&
+          ren_client_) {
+        const DWORD flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+        if (SUCCEEDED(ren_client_->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 1000000, 0, &fmt, nullptr)) &&
+            SUCCEEDED(ren_client_->GetBufferSize(&ren_frames_)) &&
+            SUCCEEDED(ren_client_->GetService(__uuidof(IAudioRenderClient),
+                                              reinterpret_cast<void **>(&render_))) &&
+            SUCCEEDED(ren_client_->Start())) {
+          ren_ok_ = true;
+        }
+      }
+      ren_dev->Release();
+    }
+    enumerator->Release();
+    started_ = cap_ok_ || ren_ok_;
+    return started_;
+  }
+
+  void stop() {
+    if (cap_client_) {
+      if (cap_ok_) cap_client_->Stop();
+      if (capture_) { capture_->Release(); capture_ = nullptr; }
+      cap_client_->Release();
+      cap_client_ = nullptr;
+      cap_ok_ = false;
+    }
+    if (ren_client_) {
+      if (ren_ok_) ren_client_->Stop();
+      if (render_) { render_->Release(); render_ = nullptr; }
+      ren_client_->Release();
+      ren_client_ = nullptr;
+      ren_ok_ = false;
+    }
+    if (com_init_) { CoUninitialize(); com_init_ = false; }
+    started_ = false;
+  }
+
+  std::vector<int16_t> capture_samples() {
+    std::vector<int16_t> out;
+    if (!cap_ok_ || !capture_) return out;
+    UINT32 packet_len = 0;
+    while (SUCCEEDED(capture_->GetNextPacketSize(&packet_len)) && packet_len > 0) {
+      BYTE *data = nullptr;
+      UINT32 frames = 0;
+      DWORD flags = 0;
+      if (FAILED(capture_->GetBuffer(&data, &frames, &flags, nullptr, nullptr))) break;
+      const std::size_t old = out.size();
+      out.resize(old + frames);
+      if ((flags & AUDCLNT_BUFFERFLAGS_SILENT) || !data) {
+        std::fill(out.begin() + static_cast<std::ptrdiff_t>(old), out.end(), static_cast<int16_t>(0));
+      } else {
+        std::memcpy(out.data() + old, data, frames * sizeof(int16_t));
+      }
+      capture_->ReleaseBuffer(frames);
+      if (out.size() >= 4800) break;
+    }
+    return out;
+  }
+
+  void render_samples(const std::vector<int16_t> &samples) {
+    if (!ren_ok_ || !render_ || !ren_client_ || samples.empty()) return;
+    UINT32 padding = 0;
+    if (FAILED(ren_client_->GetCurrentPadding(&padding)) || padding >= ren_frames_) return;
+    const UINT32 avail = ren_frames_ - padding;
+    const UINT32 count = static_cast<UINT32>(std::min<std::size_t>(avail, samples.size()));
+    if (count == 0) return;
+    BYTE *data = nullptr;
+    if (SUCCEEDED(render_->GetBuffer(count, &data)) && data) {
+      std::memcpy(data, samples.data(), count * sizeof(int16_t));
+      render_->ReleaseBuffer(count, 0);
+    }
+  }
+
+private:
+  bool com_init_ = false;
+  bool started_ = false;
+  bool cap_ok_ = false;
+  bool ren_ok_ = false;
+  UINT32 ren_frames_ = 0;
+  IAudioClient *cap_client_ = nullptr;
+  IAudioCaptureClient *capture_ = nullptr;
+  IAudioClient *ren_client_ = nullptr;
+  IAudioRenderClient *render_ = nullptr;
+};
+
+class RigmeshTransport {
+public:
+  RigmeshTransport() = default;
+  ~RigmeshTransport() { disconnect(); }
+
+  bool connect(const std::string &url, const std::string &world, const std::string &user,
+               const std::string &token) {
+    disconnect();
+    const auto ep = rigmesh::parse_endpoint(url);
+    const auto hello = rigmesh::make_hello(world, user, "all", token);
+    if (!ep || !hello) return false;
+    addrinfo hints{};
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_protocol = IPPROTO_TCP;
+    addrinfo *found = nullptr;
+    if (getaddrinfo(ep->host.c_str(), std::to_string(ep->port).c_str(), &hints, &found) != 0 || !found)
+      return false;
+    SOCKET s = INVALID_SOCKET;
+    for (addrinfo *a = found; a; a = a->ai_next) {
+      s = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
+      if (s == INVALID_SOCKET) continue;
+      DWORD timeout = 3000;
+      setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char *>(&timeout), sizeof(timeout));
+      setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char *>(&timeout), sizeof(timeout));
+      if (::connect(s, a->ai_addr, static_cast<int>(a->ai_addrlen)) == 0) break;
+      closesocket(s);
+      s = INVALID_SOCKET;
+    }
+    freeaddrinfo(found);
+    if (s == INVALID_SOCKET) return false;
+    if (send(s, hello->data(), static_cast<int>(hello->size()), 0) != static_cast<int>(hello->size())) {
+      closesocket(s);
+      return false;
+    }
+    std::string reply;
+    char ch = 0;
+    while (reply.size() < 256) {
+      if (recv(s, &ch, 1, 0) != 1) break;
+      reply.push_back(ch);
+      if (ch == '\n') break;
+    }
+    if (reply.rfind("OK ", 0) != 0) {
+      closesocket(s);
+      return false;
+    }
+    stream_id_ = static_cast<uint32_t>(std::strtoul(reply.c_str() + 3, nullptr, 10));
+    u_long nonblock = 1;
+    ioctlsocket(s, FIONBIO, &nonblock);
+    sock_ = s;
+    seq_ = 0;
+    rx_.clear();
+    return true;
+  }
+
+  void disconnect() {
+    if (sock_ != INVALID_SOCKET) {
+      closesocket(sock_);
+      sock_ = INVALID_SOCKET;
+    }
+    rx_.clear();
+    stream_id_ = 0;
+  }
+
+  bool connected() const { return sock_ != INVALID_SOCKET; }
+
+  void send_pcm(char channel, const std::vector<int16_t> &samples, int64_t now_ms_val) {
+    if (sock_ == INVALID_SOCKET || samples.empty()) return;
+    std::size_t offset = 0;
+    while (offset < samples.size()) {
+      const std::size_t chunk = std::min<std::size_t>(rigmesh::kFrameSamples10ms, samples.size() - offset);
+      rigmesh::RmadHeader h;
+      h.codec = rigmesh::kCodecS16le;
+      h.channels = 1;
+      h.stream_id = stream_id_;
+      h.seq = ++seq_;
+      h.sample_rate = rigmesh::kDefaultSampleRate;
+      h.frame_count = static_cast<uint16_t>(chunk);
+      h.pts_us = static_cast<uint64_t>(now_ms_val) * 1000ULL;
+      const std::string_view payload(reinterpret_cast<const char *>(samples.data() + offset),
+                                     chunk * sizeof(int16_t));
+      auto rmad = rigmesh::encode_rmad(h, payload);
+      auto wire = rmad ? rigmesh::make_wire_frame(channel, *rmad) : std::nullopt;
+      if (wire) {
+        const int sent = send(sock_, wire->data(), static_cast<int>(wire->size()), 0);
+        if (sent == SOCKET_ERROR && WSAGetLastError() != WSAEWOULDBLOCK) {
+          disconnect();
+          return;
+        }
+      }
+      offset += chunk;
+    }
+  }
+
+  std::vector<int16_t> poll_receive(bool deafened, int volume_percent) {
+    std::vector<int16_t> played;
+    if (sock_ == INVALID_SOCKET) return played;
+    char buf[4096];
+    for (;;) {
+      const int got = recv(sock_, buf, static_cast<int>(sizeof(buf)), 0);
+      if (got > 0) {
+        rx_.append(buf, static_cast<std::size_t>(got));
+        if (rx_.size() > 262144) { disconnect(); return played; }
+      } else if (got == 0) {
+        disconnect();
+        return played;
+      } else {
+        const int err = WSAGetLastError();
+        if (err != WSAEWOULDBLOCK) disconnect();
+        break;
+      }
+    }
+    bool wire_err = false;
+    while (auto wf = rigmesh::take_wire_frame(rx_, wire_err)) {
+      if (deafened) continue;
+      auto decoded = rigmesh::decode_rmad(wf->rmad);
+      if (!decoded || decoded->first.codec != rigmesh::kCodecS16le || decoded->second.empty()) continue;
+      const std::size_t n = decoded->second.size() / sizeof(int16_t);
+      std::vector<int16_t> pcm(n);
+      std::memcpy(pcm.data(), decoded->second.data(), n * sizeof(int16_t));
+      rigmesh::scale_pcm_s16le(pcm, volume_percent);
+      played.insert(played.end(), pcm.begin(), pcm.end());
+    }
+    if (wire_err) disconnect();
+    return played;
+  }
+
+private:
+  SOCKET sock_ = INVALID_SOCKET;
+  uint32_t stream_id_ = 0;
+  uint32_t seq_ = 0;
+  std::string rx_;
+};
+
 // ---------------------------------------------------------------- Discord
 // Lines for the launcher (--chat 2 only; a no-op otherwise).
 using Emit = std::function<void(const std::string &)>;
@@ -479,40 +749,36 @@ int main(int argc, char **argv) {
   HANDLE watched = args->watch_pid ? OpenProcess(SYNCHRONIZE, FALSE, args->watch_pid) : nullptr;
 
   // The SDK runtime ships beside this app (discord_partner_sdk.dll); it is
-  // loaded at run time so the app builds without any vendor file.
+  // optional when Rigmesh transport carries voice audio directly.
   const sdk::Api *api = sdk::load();
-  if (!api) {
-    std::cerr << "Voice chat needs discord_partner_sdk.dll beside civ13-voice.exe.\n";
-    if (watched) CloseHandle(watched);
-    WSACleanup();
-    return static_cast<int>(Exit::sdk_missing);
-  }
   Voice voice;
-  voice.client = std::make_unique<sdk::Client>(*api);
   const bool controlled = args->chat >= controls::version;
   if (controlled) voice.emit = chat_out;
-  voice.client->AddLogCallback([](std::string message) { std::cerr << "[discord] " << message << "\n"; });
-  voice.client->SetStatusChangedCallback([&voice](int status, int error) {
-    voice.ready = status == Discord_Client_Status_Ready;
-    if (status == Discord_Client_Status_Ready) {
-      voice.connecting = false;
-      std::cout << "Voice connected.\n";
-      voice.emit(controls::state_event(controls::State::connected));
-      voice.settings.reapply(*voice.client);
-    } else if (status == Discord_Client_Status_Disconnected) {
-      voice.connecting = false;
-      voice.close_microphones();
-      voice.drop_calls();
-      voice.emit(controls::state_event(controls::State::disconnected));
-      if (error != Discord_Client_Error_None) {
-        const auto reason = voice.client->ErrorToString(error);
-        std::cout << "Voice disconnected: " << reason << "\n";
-        voice.emit(controls::error_event("discord", reason));
-      }
-    }
-  });
   bool token_wanted = true;
-  voice.client->SetTokenExpirationCallback([&token_wanted]() { token_wanted = true; });
+  if (api) {
+    voice.client = std::make_unique<sdk::Client>(*api);
+    voice.client->AddLogCallback([](std::string message) { std::cerr << "[discord] " << message << "\n"; });
+    voice.client->SetStatusChangedCallback([&voice](int status, int error) {
+      voice.ready = status == Discord_Client_Status_Ready;
+      if (status == Discord_Client_Status_Ready) {
+        voice.connecting = false;
+        std::cout << "Voice connected.\n";
+        voice.emit(controls::state_event(controls::State::connected));
+        voice.settings.reapply(*voice.client);
+      } else if (status == Discord_Client_Status_Disconnected) {
+        voice.connecting = false;
+        voice.close_microphones();
+        voice.drop_calls();
+        voice.emit(controls::state_event(controls::State::disconnected));
+        if (error != Discord_Client_Error_None) {
+          const auto reason = voice.client->ErrorToString(error);
+          std::cout << "Voice disconnected: " << reason << "\n";
+          voice.emit(controls::error_event("discord", reason));
+        }
+      }
+    });
+    voice.client->SetTokenExpirationCallback([&token_wanted]() { token_wanted = true; });
+  }
 
   // Team chat (--chat 1 or 2): lines of the team lobby to the launcher, and
   // its sends to that lobby. The Commands object outlives the detached reader.
@@ -522,22 +788,25 @@ int main(int argc, char **argv) {
     team_chat = std::make_unique<chat::Session>(
         chat_out,
         [&voice](uint64_t lobby, const std::string &text, chat::Session::Done done) {
-          voice.client->SendLobbyMessage(lobby, text, [done](bool ok) { done(ok); });
+          if (voice.client) voice.client->SendLobbyMessage(lobby, text, [done](bool ok) { done(ok); });
+          else done(false);
         },
         args->chat);
-    voice.client->SetMessageCreatedCallback([&voice, &team_chat](uint64_t id) {
-      if (!team_chat) return;
-      auto message = voice.client->GetMessage(id);
-      if (!message || !message->lobby) return;
-      chat::Line line;
-      line.sent_ms = message->sent_ms;
-      line.text = std::move(message->content);
-      line.own = message->author == voice.me;
-      auto origin = message->metadata.find("civ13_origin");
-      line.from_game = origin != message->metadata.end() && origin->second == "game";
-      line.name = std::move(message->name);
-      team_chat->message(message->lobby, line);
-    });
+    if (voice.client) {
+      voice.client->SetMessageCreatedCallback([&voice, &team_chat](uint64_t id) {
+        if (!team_chat || !voice.client) return;
+        auto message = voice.client->GetMessage(id);
+        if (!message || !message->lobby) return;
+        chat::Line line;
+        line.sent_ms = message->sent_ms;
+        line.text = std::move(message->content);
+        line.own = message->author == voice.me;
+        auto origin = message->metadata.find("civ13_origin");
+        line.from_game = origin != message->metadata.end() && origin->second == "game";
+        line.name = std::move(message->name);
+        team_chat->message(message->lobby, line);
+      });
+    }
     commands.start();
   }
   if (controlled) {
@@ -545,6 +814,9 @@ int main(int argc, char **argv) {
     voice.emit(voice.settings.event());
   }
 
+  WasapiAudio wasapi;
+  RigmeshTransport rigmesh_tx;
+  std::string active_transport = "none";
   GamePoller game(args->host, args->port, *poll);
   std::unique_ptr<TokenFetch> fetch;
   controls::TokenHealth token_health;
@@ -555,7 +827,7 @@ int main(int argc, char **argv) {
   int exit_code = static_cast<int>(Exit::closed);
 
   while (!quit_requested && !left) {
-    api->RunCallbacks();
+    if (api) api->RunCallbacks();
     const int64_t now = now_ms();
     if (watched && WaitForSingleObject(watched, 0) == WAIT_OBJECT_0) break; // the game closed
     auto [state, at] = game.latest();
@@ -584,11 +856,35 @@ int main(int argc, char **argv) {
         fetch_delay = 2000;
         // Tokens cannot be refreshed; ask for a fresh one halfway through.
         refresh_at = now + std::min<int64_t>(token->expires_in, 7 * 24 * 3600) * 500;
-        if (!signed_in || token->server != voice.server) {
-          signed_in = true;
-          voice.connect(*token);
-        } else {
-          voice.client->UpdateToken(token->access_token, [](bool, std::string) {});
+        const bool use_rigmesh = token->transport == "rigmesh" || token->transport == "hybrid";
+        const bool use_discord = (token->transport == "discord" || token->transport == "hybrid") && voice.client != nullptr;
+        if (token->transport == "discord" && !voice.client) {
+          std::cerr << "Voice chat needs discord_partner_sdk.dll beside civ13-voice.exe.\n";
+          exit_code = static_cast<int>(Exit::sdk_missing);
+          break;
+        }
+        if (use_rigmesh) {
+          wasapi.start();
+          if (rigmesh_tx.connect(token->rigmesh_url, token->server, token->rigmesh_user, token->rigmesh_token)) {
+            active_transport = use_discord ? "hybrid" : "rigmesh";
+            if (controlled) voice.emit(controls::transport_event(active_transport));
+            if (!use_discord) {
+              std::cout << "Voice connected (Rigmesh).\n";
+              voice.emit(controls::state_event(controls::State::connected));
+            }
+          }
+        }
+        if (use_discord) {
+          if (!use_rigmesh) {
+            active_transport = "discord";
+            if (controlled) voice.emit(controls::transport_event("discord"));
+          }
+          if (!signed_in || token->server != voice.server) {
+            signed_in = true;
+            voice.connect(*token);
+          } else {
+            voice.client->UpdateToken(token->access_token, [](bool, std::string) {});
+          }
         }
       } else {
         next_fetch = now + fetch_delay;
@@ -598,37 +894,60 @@ int main(int argc, char **argv) {
     if (now >= next_reconcile) {
       next_reconcile = now + 500;
       const std::string team = fresh_state(state, at, now) ? state->team : std::string{};
-      voice.reconcile(team);
+      if (voice.client) voice.reconcile(team);
       if (team_chat) team_chat->set_lobby(voice.team_lobby(), team);
     }
     if (team_chat)
       for (const auto &line : commands.take()) {
         if (auto command = controlled ? controls::parse_command(line) : std::nullopt) {
           if (command->kind == controls::Kind::retry) {
-            // Ask the voice service again now; the next failure is reported at once.
             token_health.retry();
             next_fetch = now;
             fetch_delay = 2000;
-          } else if (!voice.control(*command)) {
-            left = true;
+          } else if (voice.client) {
+            if (!voice.control(*command)) left = true;
+          } else {
+            if (command->kind == controls::Kind::leave) left = true;
+            else if (command->kind == controls::Kind::mute) { voice.settings.muted = (command->value != 0); voice.emit(voice.settings.event()); }
+            else if (command->kind == controls::Kind::deafen) { voice.settings.deafened = (command->value != 0); voice.emit(voice.settings.event()); }
+            else if (command->kind == controls::Kind::volume) { voice.settings.volume = command->value; voice.emit(voice.settings.event()); }
           }
         } else {
           team_chat->command(line, now);
         }
       }
-    voice.apply(state, at, now);
-    if (controlled) voice.check_speakers();
+    const bool is_fresh = fresh_state(state, at, now);
+    const bool eff_muted = voice.settings.muted || (is_fresh && state->self_mute.value_or(false));
+    const bool eff_deaf = voice.settings.deafened || (is_fresh && state->self_deaf.value_or(false));
+    const int eff_vol = (is_fresh && state->in_game_volume.has_value()) ? *state->in_game_volume : voice.settings.volume;
+    if (rigmesh_tx.connected()) {
+      const char ch = rigmesh::active_channel(is_fresh, eff_muted, eff_deaf,
+                                              is_fresh && state->speak,
+                                              is_fresh && state->talk,
+                                              is_fresh && state->radio_talk,
+                                              is_fresh && state->team_talk);
+      auto captured = wasapi.capture_samples();
+      if (ch != 0 && !captured.empty()) rigmesh_tx.send_pcm(ch, captured, now);
+      auto received = rigmesh_tx.poll_receive(eff_deaf, eff_vol);
+      if (!received.empty()) wasapi.render_samples(received);
+    }
+    if (voice.client) voice.apply(state, at, now);
+    if (controlled && voice.client) voice.check_speakers();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
 
-  voice.close_microphones();
-  for (auto it = voice.calls.begin(); it != voice.calls.end();) voice.end_call((it++)->first);
-  voice.client->Disconnect();
-  for (int i = 0; i < 30; ++i) {
-    api->RunCallbacks();
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  rigmesh_tx.disconnect();
+  wasapi.stop();
+  if (voice.client) {
+    voice.close_microphones();
+    for (auto it = voice.calls.begin(); it != voice.calls.end();) voice.end_call((it++)->first);
+    voice.client->Disconnect();
+    for (int i = 0; i < 30; ++i) {
+      api->RunCallbacks();
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    voice.drop_calls();
   }
-  voice.drop_calls();
   if (left) voice.emit(controls::state_event(controls::State::left));
   team_chat.reset();
   voice.client.reset();

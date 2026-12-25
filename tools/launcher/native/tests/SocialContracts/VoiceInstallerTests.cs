@@ -66,12 +66,18 @@ internal static class VoiceInstallerTests {
                 Zip(("civ13-voice.exe", "MZ"), ("discord_partner_sdk.dll", "dll"), ("run.bat", "x")),
                 Zip(("civ13-voice.exe", "MZ"), ("../discord_partner_sdk.dll", "dll")),
                 Zip(("voice/civ13-voice.exe", "MZ"), ("discord_partner_sdk.dll", "dll")),
-                Zip(("civ13-voice.exe", "MZ")),
+                Zip(("discord_partner_sdk.dll", "dll")),
                 Zip(("civ13-voice.exe", "MZ"), ("discord_partner_sdk.dll", "dll"), (VoiceInstaller.Stamp, "{\"schema\":1,\"tag\":\"launcher-v9.9.9\"}")),
                 Zip(("civ13-voice.exe", "MZ"), ("discord_partner_sdk.dll", "a"), ("DISCORD_PARTNER_SDK.dll", "b")) }) {
                 await Refused(() => VoiceInstaller.Install(dir, "2.17.0", new Transport(bad), new Record(Sha(bad))), "A zip with unexpected files was installed.");
                 Check(File.ReadAllText(exe) == "MZv1" && VoiceInstaller.InstalledTag(dir) == "launcher-v2.16.0", "A refused update damaged the install.");
             }
+
+            // A standalone Rigmesh voice zip (no Discord SDK DLL) is accepted.
+            var standalone = Zip(("civ13-voice.exe", "MZstandalone"), ("civ13-voice.json", "{\"schema\":1,\"team_chat\":2}"));
+            await VoiceInstaller.Install(dir, "2.17.0", new Transport(standalone), new Record(Sha(standalone)));
+            Check(File.ReadAllText(exe) == "MZstandalone" && !File.Exists(Path.Combine(voice, "discord_partner_sdk.dll")) && VoiceInstaller.InstalledTag(dir) == "launcher-v2.17.0",
+                "A standalone Rigmesh voice zip was not installed.");
 
             // The next launcher's release replaces it whole.
             var next = Zip(("civ13-voice.exe", "MZv2"), ("discord_partner_sdk.dll", "dll"));
