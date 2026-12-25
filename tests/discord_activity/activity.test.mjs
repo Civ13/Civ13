@@ -1022,6 +1022,74 @@ test('multi-game viewers, picture namespaces, Kepler tgui/public bundles, and sy
   }
 });
 
+test('single_world resolves icons and PNGs directly from group_root when no land subfolder exists', async () => {
+  const directRoot = await mkdtemp(path.join(os.tmpdir(), 'civ13-kepler-direct-'));
+  const directToken = 'c'.repeat(48);
+  const directTokenFile = path.join(directRoot, 'agent.txt');
+  const directSockets = new Set();
+  const directWorld = net.createServer(socket => {
+    directSockets.add(socket);
+    let kept = Buffer.alloc(0);
+    socket.on('error', () => {});
+    socket.on('data', data => {
+      kept = Buffer.concat([kept, data]);
+      while (kept.length >= 4 && kept.length >= 4 + kept.readUInt16BE(2)) {
+        const packet = kept.subarray(0, 4 + kept.readUInt16BE(2));
+        kept = kept.subarray(packet.length);
+        const payload = JSON.stringify({
+          region: [1, 1, 1, 1, 1], center: [1, 1], flat: 1, cells: [[1, 1, 0, 1]], name: 'Cmdr', reset: 1, playing: 1,
+          icons: [{ source: 'icons/k.dmi' }], appearances: [{ icon: 1, icon_state: '' }],
+          play: { open: [], pictures: { 'panel.png': ['icons/k.dmi', ''] }, pages: {} },
+        });
+        socket.write(reply({ ok: 1, result: { watch: 101, frame: 1, part: 1, parts: 1, text: payload } }));
+      }
+    });
+  });
+  let directApp;
+  try {
+    await new Promise(r => directWorld.listen(0, '127.0.0.1', r));
+    await mkdir(path.join(directRoot, 'icons'), { recursive: true });
+    await writeFile(path.join(directRoot, 'icons', 'k.dmi'), 'k');
+    await writeFile(directTokenFile, directToken + '\n');
+    directApp = await createApp({
+      port: 0,
+      application_id: APP,
+      public_key: PUBLIC,
+      devtools: path.join(root, 'devtools'),
+      servers: [SERVER],
+      games: {
+        'kepler-station': {
+          name: 'Kepler Station',
+          group_root: directRoot,
+          token_file: directTokenFile,
+          tgui_dir: 'tgui/public',
+          tgui_regex: '^(tgui(?:-common|-panel)?\\.bundle)\\.(js|css)$',
+          slots: [],
+          planners: false,
+          single_world: { id: 'station', port: directWorld.address().port },
+        },
+      },
+    }, { profileOrigin: `http://127.0.0.1:${profileServer.address().port}` });
+    await new Promise(r => directApp.server.listen(0, '127.0.0.1', r));
+    const dBase = `http://127.0.0.1:${directApp.server.address().port}`;
+    const watch = await (await fetch(`${dBase}/api/watch`, { method: 'POST', headers: signed(), body: JSON.stringify({ game: 'kepler-station' }) })).json();
+    const got = await (await fetch(`${dBase}/api/frame?view=${watch.view}&got=0`, { headers: signed() })).json();
+    assert.equal(got.land, 'station');
+    assert.equal(got.sprites.length, 1);
+    const pic = await fetch(`${dBase}/window/kepler-station/station/panel.png`);
+    assert.equal(pic.status, 200);
+    assert.equal(pic.headers.get('content-type'), 'image/png');
+    const png = Buffer.from(await pic.arrayBuffer());
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+  } finally {
+    directApp?.server.closeAllConnections();
+    directApp?.server.close();
+    directSockets.forEach(s => s.destroy());
+    directWorld.close();
+    await rm(directRoot, { recursive: true, force: true });
+  }
+});
+
 test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', async () => {
   const vm = await import('node:vm');
   const src = await readFile(new URL('../../tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');

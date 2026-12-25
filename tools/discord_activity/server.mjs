@@ -10,7 +10,7 @@
  * Standard library only, plus byond-devtools' icon reader and renderer.
  */
 import { createHash, createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto';
-import { readFile, readdir, realpath } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
@@ -373,9 +373,16 @@ class Viewer {
     }
   }
 
+  async #landRoot() {
+    const nested = path.join(this.gameConfig.group_root, this.land.id);
+    if (!this.gameConfig.single_world) return nested;
+    try { if ((await stat(nested)).isDirectory()) return nested; } catch { /* single checkout directly at group_root */ }
+    return this.gameConfig.group_root;
+  }
+
   async #answer(frame) {
     if (frame.reset) { this.icons = []; this.sent.clear(); }
-    const root = path.join(this.gameConfig.group_root, this.land.id), sprites = [];
+    const root = await this.#landRoot(), sprites = [];
     for (const row of frame.icons) this.icons.push(await this.app.files.load(root, row));
     for (const a of frame.appearances) {
       const icon = a?.icon && this.icons[a.icon - 1], key = `${a?.icon}\n${a?.icon_state}`;
