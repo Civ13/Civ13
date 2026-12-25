@@ -19,6 +19,20 @@ internal static class ServerDiscoveryTests {
             Func<DateTimeOffset>? clock = null) => ByondStatus.Query(candidate, _ => Task.FromResult(new[] { ip }),
                 (_, _, _, _) => Task.FromResult<ReadOnlyMemory<byte>>(ByondStatusTests.Packet(json)), clock ?? (() => now), expected: expected);
         var server = Parse("{\"players\":0,\"map_name\":\"Europe\",\"map_gamemode\":\"Nomads\",\"game_id\":\"round-27\",\"round_duration_in_ticks\":0}");
+        Require(ServerCatalog.Games.Count == 2 &&
+            ServerCatalog.Games.TryGetValue("civ13", out var civ13Game) &&
+            civ13Game == ServerCatalog.Civ13Game &&
+            civ13Game.DisplayName == "Civ13" &&
+            civ13Game.Backend == "civ13-byond" &&
+            civ13Game.PresenceSaltPrefix == "civ13-presence:" &&
+            civ13Game.PresenceTopicParam == "civ13_presence" &&
+            ServerCatalog.Games.TryGetValue("kepler-station", out var keplerGame) &&
+            keplerGame == ServerCatalog.KeplerStationGame &&
+            keplerGame.DisplayName == "Kepler Station" &&
+            keplerGame.Backend == "kepler-station-byond" &&
+            keplerGame.PresenceSaltPrefix == "kepler-station-presence:" &&
+            keplerGame.PresenceTopicParam == "kepler_station_presence",
+            "ServerCatalog.Games registry mismatch");
         foreach (var provider in new[] { "Civ13.com", "ValZarGaming" }) {
             var configured = ServerCatalog.Candidates(provider);
             Require(configured.Select(item => item.Port).SequenceEqual(new[] { 1714, 1715 }), "Known ports changed or a range was introduced");

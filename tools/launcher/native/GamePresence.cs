@@ -20,6 +20,7 @@ public static class GamePresence {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(3);
     public const int MaxBytes = 1024;
     private static readonly Regex KeyShape = new("^[A-Za-z0-9_-]{32,64}$", RegexOptions.CultureInvariant);
+    private static readonly Regex TopicParamShape = new("^[a-z][a-z0-9_]{0,39}$", RegexOptions.CultureInvariant);
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public sealed record Place(string Region, string Map);
@@ -36,14 +37,16 @@ public static class GamePresence {
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     // What the world matches an ask against: sha1 of a label and the key.
-    public static string PollId(string key) {
+    public static string PollId(string key, string saltPrefix = "civ13-presence:") {
         if (!ValidKey(key)) throw new IOException("Presence key is malformed.");
-        return Convert.ToHexString(SHA1.HashData(Encoding.ASCII.GetBytes("civ13-presence:" + key))).ToLowerInvariant();
+        if (string.IsNullOrEmpty(saltPrefix)) throw new IOException("Presence salt prefix is malformed.");
+        return Convert.ToHexString(SHA1.HashData(Encoding.ASCII.GetBytes(saltPrefix + key))).ToLowerInvariant();
     }
 
-    public static string Topic(string pollId) {
+    public static string Topic(string pollId, string topicParam = "civ13_presence") {
         if (pollId.Length != 40 || pollId.Any(c => !Uri.IsHexDigit(c) || char.IsUpper(c))) throw new IOException("Presence poll id is malformed.");
-        return "?civ13_presence=" + pollId;
+        if (!TopicParamShape.IsMatch(topicParam)) throw new IOException("Presence topic parameter is malformed.");
+        return "?" + topicParam + "=" + pollId;
     }
 
     // The world's answer: a Place when it knows where the player is, null when
@@ -93,9 +96,9 @@ public static class GamePresence {
     // Discord's two lines: what and where. The server comes from the join (the
     // host is the same for every region behind it); region and map from the
     // last answer, else the joined world's map as before.
-    public static (string Details, string State) Lines(GameServer joined, Place? place) {
-        if (place == null) return ("Playing Civ13", DiscordPresence.ServerLine(joined));
-        var details = "Playing Civ13 on " + joined.Host;
+    public static (string Details, string State) Lines(GameServer joined, Place? place, string gameName = "Civ13") {
+        if (place == null) return ("Playing " + gameName, DiscordPresence.ServerLine(joined));
+        var details = "Playing " + gameName + " on " + joined.Host;
         var region = place.Region;
         var map = place.Map;
         string state;

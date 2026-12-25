@@ -2,7 +2,23 @@ using System.Diagnostics;
 
 namespace Civ13.Launcher;
 
+public sealed record GameDescriptor(
+    string Id,
+    string DisplayName,
+    string PresenceSaltPrefix,
+    string PresenceTopicParam,
+    string Backend);
+
 public static class ServerCatalog {
+    public static readonly GameDescriptor Civ13Game = new(
+        "civ13", "Civ13", "civ13-presence:", "civ13_presence", "civ13-byond");
+    public static readonly GameDescriptor KeplerStationGame = new(
+        "kepler-station", "Kepler Station", "kepler-station-presence:", "kepler_station_presence", "kepler-station-byond");
+    public static readonly IReadOnlyDictionary<string, GameDescriptor> Games =
+        new Dictionary<string, GameDescriptor>(StringComparer.OrdinalIgnoreCase) {
+            [Civ13Game.Id] = Civ13Game,
+            [KeplerStationGame.Id] = KeplerStationGame
+        };
     public const string OfficialHost = "civ13.com";
     public const string OfficialMenuKey = "2";
     public const string ValZarGamingMenuKey = "3";

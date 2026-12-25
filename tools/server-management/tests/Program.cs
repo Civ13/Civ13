@@ -21,6 +21,12 @@ string Change(string key, JsonNode? value) {
     return node.ToJsonString();
 }
 Check(manifest.Binding.Kind == InstanceKind.Process && manifest.Desired == DesiredState.Stopped, "embedded example decodes");
+var keplerManifest = ManifestJson.ReadManifest(Change("backend", JsonValue.Create("kepler-station-byond")));
+Check(keplerManifest.Backend == "kepler-station-byond" && keplerManifest.Binding.Kind == InstanceKind.Process, "kepler-station-byond backend validates");
+(manifest with { Backend = "kepler-station-byond" }).Validate();
+Check(InstanceManifest.SupportedBackends.Contains("civ13-byond") && InstanceManifest.SupportedBackends.Contains("kepler-station-byond"), "supported backends include civ13 and kepler-station");
+foreach (var unknownBackend in new[] { "kepler-station", "KEPLER-STATION-BYOND", "byond" })
+    Reject(() => ManifestJson.ReadManifest(Change("backend", JsonValue.Create(unknownBackend))), "unknown backend rejected: " + unknownBackend);
 foreach (var pair in new (string, JsonNode?)[] {
     ("schema", JsonValue.Create("future")), ("instanceId", JsonValue.Create("zone-1")),
     ("instanceId", JsonValue.Create(Guid.Empty.ToString("D"))), ("hostId", JsonValue.Create("host/path")),

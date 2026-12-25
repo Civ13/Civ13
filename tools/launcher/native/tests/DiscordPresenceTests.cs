@@ -172,6 +172,14 @@ static class DiscordPresenceTests {
         Check(GamePresence.Lines(joined, gaia) == ("Playing Civ13 on " + joined.Host, "Region: Gaia - Map: Nomads Gaia"), "region and map line was " + GamePresence.Lines(joined, gaia));
         Check(GamePresence.Lines(joined, new("Gateway", "Gateway")).State == "Region: Gateway", "a map named like its region repeated");
         Check(GamePresence.Lines(joined, new("", "Hue")).State == "Map: Hue", "a server without regions lacked its map");
+        var kepler = ServerCatalog.KeplerStationGame;
+        var keplerPoll = GamePresence.PollId(key, kepler.PresenceSaltPrefix);
+        Check(keplerPoll.Length == 40 && keplerPoll != poll, "Kepler Station poll id did not differ from Civ13");
+        Check(GamePresence.Topic(keplerPoll, kepler.PresenceTopicParam) == "?" + kepler.PresenceTopicParam + "=" + keplerPoll, "Kepler Station presence topic changed");
+        Check(GamePresence.Lines(joined, null, kepler.DisplayName) == ("Playing Kepler Station", "Gateway on " + joined.Host), "Kepler Station idle line mismatch");
+        Check(GamePresence.Lines(joined, gaia, kepler.DisplayName) == ("Playing Kepler Station on " + joined.Host, "Region: Gaia - Map: Nomads Gaia"), "Kepler Station active line mismatch");
+        try { GamePresence.PollId(key, ""); Check(false, "accepted empty salt prefix"); } catch (IOException) { count++; }
+        try { GamePresence.Topic(keplerPoll, "bad&param=1"); Check(false, "accepted malformed topic parameter"); } catch (IOException) { count++; }
         Check(ByondStatus.ParseJson(Encoding.UTF8.GetBytes("{\"players\":1,\"launcher_presence\":1}"), joined.Target, now).Presence, "status flag was not read");
         Check(!ByondStatus.ParseJson(Encoding.UTF8.GetBytes("{\"players\":1}"), joined.Target, now).Presence, "a world without the flag would get a key");
         Check(ByondStatus.CacheJson(joined).Contains("launcher_presence"), "the cached status lost the flag");
