@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Civ13.ServerManagement.Manager;
 
@@ -430,6 +431,70 @@ var paths = new HostPaths("C:/g.json", "C:/store");
     Commands.Send(dir, new ManagerCommand(1, "ack", "mainland", "L2", null, StateFile.Read(dir)!.Escalations.First(e => e.Id == "L2").Since));
     await loop.Tick(default);
     Check(Heals() == ReconcileLoop.CapActions + 1, "after the window and an ack, fixes resume");
+}
+{   // HostRunner bounds post-kill pipe draining when a detached grandchild keeps stdout/stderr open
+    string? FindPython() {
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)) {
+            if (dir.Length == 0 || dir.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (var name in new[] { "python3", "python3.exe", "python.exe" }) {
+                var path = Path.Combine(dir, name);
+                if (Path.IsPathFullyQualified(path) && File.Exists(path)) return path;
+            }
+        }
+        return null;
+    }
+    var python = FindPython();
+    if (python == null) {
+        Console.WriteLine("SKIP: HostRunner pipe-drain regression test needs python3 on PATH.");
+    } else {
+        var dir = NewDir();
+        var scriptPath = Path.Combine(dir, "hold_pipes.py");
+        var pidPath = Path.Combine(dir, "grandchild.pid");
+        const int holdSeconds = 45;
+        File.WriteAllText(scriptPath, $$"""
+            import pathlib, subprocess, sys, time
+            pid_file = pathlib.Path(sys.argv[1])
+            grandchild = subprocess.Popen(
+                [sys.executable, "-I", "-B", "-c", "import time; time.sleep({{holdSeconds}})"],
+                stdin=subprocess.DEVNULL,
+                stdout=sys.stdout,
+                stderr=sys.stderr,
+                start_new_session=(sys.platform != "win32"),
+                creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0),
+            )
+            pid_file.write_text(str(grandchild.pid), encoding="utf-8")
+            sys.stdout.write('{"spawned":true}\n')
+            sys.stdout.flush()
+            time.sleep({{holdSeconds}})
+            """);
+        int? grandchildPid = null;
+        try {
+            var runner = new HostRunner(new Dictionary<string, string> { ["hold"] = scriptPath }, python);
+            var limit = TimeSpan.FromSeconds(2);
+            var sw = Stopwatch.StartNew();
+            var reply = await runner.Run("hold", [pidPath], limit, CancellationToken.None);
+            sw.Stop();
+            Check(File.Exists(pidPath), "pipe-drain grandchild pid written");
+            grandchildPid = int.Parse(File.ReadAllText(pidPath).Trim());
+            var grandchildAlive = false;
+            try {
+                using var g = Process.GetProcessById(grandchildPid.Value);
+                grandchildAlive = !g.HasExited;
+            } catch (ArgumentException) { }
+            Check(grandchildAlive, "pipe-drain grandchild stayed alive holding pipes open");
+            Check(reply.TimedOut && reply.Exit == -1 && reply.Json == null && reply.Stderr == "", "pipe-drain timed out reply");
+            Check(sw.Elapsed < TimeSpan.FromSeconds(25), "pipe-drain bounded below grandchild lifetime, elapsed " + sw.Elapsed);
+        } finally {
+            if (grandchildPid is { } pid) {
+                try {
+                    using var g = Process.GetProcessById(pid);
+                    if (!g.HasExited) { g.Kill(entireProcessTree: true); g.WaitForExit(5000); }
+                } catch (ArgumentException) { }
+                catch (InvalidOperationException) { }
+            }
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
 }
 Console.WriteLine($"Manager tests passed: {assertions} assertions");
 
