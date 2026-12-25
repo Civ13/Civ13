@@ -184,21 +184,28 @@ head's run cannot establish that a specific hosted regression executed.
 
 ### Skip hosted CI with a trusted local pass
 
-On a maintainer's machine (Val or taislin), `py -3 scripts/local_ci.py run --push`
-reruns selection, the offline baseline and the compile for the exact head,
-then posts a `local-ci/attested` status that lets hosted CI skip its heavy
-jobs. Agents cannot attest: their token is not on `tools/ci/local_attesters.json`.
+On a maintainer's machine (Val or taislin), `py -3 scripts/local_ci.py run --all --push`
+reruns selection, the offline baseline, the compile and the selected offline
+workflow suites for the exact head, writes `.ci/local/summary.md`, and posts a
+`local-ci/attested` status that lets hosted CI skip its heavy jobs in `test.yml`
+plus attested offline PR jobs across the other workflows (`local-attestation.yml`,
+`api-docs.yml`, `server-management.yml`, `mcp.yml`, `transfer-storage.yml`).
+Agents cannot attest: their token is not on `tools/ci/local_attesters.json`.
 Native/introduced suites and CI-control paths always run hosted. See
 `docs/local-ci-attestation.md`; the CI digest shows the skipped jobs as skipped.
 
-### Before marking a PR ready for review
+### Before marking a PR ready for review (or merging)
 
-Open PRs as drafts. Before `gh pr ready`, run every offline workflow suite the
-change selects on the exact head: a maintainer runs
+Open PRs as drafts. Before `gh pr ready` or merging, run every offline workflow
+suite the change selects on the exact head: a maintainer runs
 `py -3 scripts/local_ci.py run --all --push` (Linux: `python3 ...`); anyone else,
-agents included, runs `python3 scripts/offline_ci.py run` and reports the
-result in the PR. Then mark the PR ready. The `Ready gate` check warns (it does
-not fail) when no trusted `run --all` receipt covers the head.
+agents included, runs `py -3 scripts/offline_ci.py run` (Linux: `python3 ...`)
+and pastes `.ci/offline/summary.md` (containing the exact-head
+`<!-- offline-ci-report v1 -->` JSON block) into the PR description or a
+comment. Then mark the PR ready. The `Ready gate` check (`ready-gate.yml`)
+enforces `--require`: it passes with either a trusted `local-ci/attested`
+`run --all` receipt or an exact-head `<!-- offline-ci-report v1 -->` report in
+the PR body or comments, and fails when missing, stale or failed.
 
 ## 5. Known red jobs that are not your fault
 

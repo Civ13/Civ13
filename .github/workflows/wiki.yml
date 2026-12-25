@@ -26,13 +26,21 @@ on:
 
 permissions:
   contents: read
+  statuses: read
 
 concurrency:
   group: wiki-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: wiki
+      os: any
   build:
+    needs: local-attestation
+    if: github.event_name != 'pull_request' || needs.local-attestation.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -103,7 +111,8 @@ jobs:
 
   markdownlint:
     # Advisory: reports style problems in the job log without failing the PR.
-    if: github.event_name == 'pull_request'
+    needs: local-attestation
+    if: github.event_name == 'pull_request' && needs.local-attestation.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

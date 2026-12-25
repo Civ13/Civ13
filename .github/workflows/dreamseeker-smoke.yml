@@ -16,8 +16,16 @@ on:
       - .github/workflows/dreamseeker-smoke.yml
 permissions:
   contents: read
+  statuses: read
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: dreamseeker-smoke
+      os: windows
   offline-contracts:
+    needs: local-attestation
+    if: github.event_name != 'pull_request' || needs.local-attestation.outputs.skip != 'true'
     runs-on: windows-2022
     timeout-minutes: 5
     steps:

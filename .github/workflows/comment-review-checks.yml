@@ -1,11 +1,18 @@
 name: Comment review checks
 on:
   pull_request:
+    paths:
+      - 'tools/comment-review/**'
+      - '.github/workflows/comment-review*.yml'
   push:
     branches: [master]
+    paths:
+      - 'tools/comment-review/**'
+      - '.github/workflows/comment-review*.yml'
   workflow_dispatch:
 permissions:
   contents: read
+  statuses: read
 concurrency:
   group: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' && format('comment-review-checks-pr-{0}', github.event.pull_request.number) || format('comment-review-checks-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' }}
@@ -15,8 +22,8 @@ jobs:
     with:
       base: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
   contracts:
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || contains(fromJSON(needs.changes.outputs.new_tests), 'tools/comment-review')
+    needs: [changes, local-attestation]
+    if: (github.event_name != 'pull_request' || needs.local-attestation.outputs.skip != 'true') && (github.event_name == 'workflow_dispatch' || contains(fromJSON(needs.changes.outputs.new_tests), 'tools/comment-review'))
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -28,6 +35,8 @@ jobs:
           node-version: 24
       - run: node --test tools/comment-review/*.test.mjs
   workflows:
+    needs: local-attestation
+    if: github.event_name != 'pull_request' || needs.local-attestation.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,3 +46,8 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= .github/workflows/comment-review-checks.yml .github/workflows/comment-review-events.yml .github/workflows/comment-review-worker.yml .github/workflows/comment-review.yml
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: comment-review
+      os: any

@@ -9,8 +9,16 @@ on:
       - .github/workflows/social-companion.yml
 permissions:
   contents: read
+  statuses: read
 jobs:
+  local-attestation:
+    uses: ./.github/workflows/local-attestation.yml
+    with:
+      suite: social-companion
+      os: windows
   managed:
+    needs: local-attestation
+    if: needs.local-attestation.outputs.skip != 'true'
     runs-on: windows-latest
     timeout-minutes: 4
     env:
@@ -38,6 +46,8 @@ jobs:
           & $dotnet ./bin/Debug/net8.0/Civ13.Launcher.SocialContracts.dll
           exit $LASTEXITCODE
   contracts:
+    needs: local-attestation
+    if: needs.local-attestation.outputs.skip != 'true'
     runs-on: windows-latest
     timeout-minutes: 7
     steps:

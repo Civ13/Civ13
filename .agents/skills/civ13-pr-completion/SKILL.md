@@ -5,8 +5,11 @@ description: Finish a Civ13 PR task - task template and stopping rule, review-fi
 
 # Completing a Civ13 PR task
 
-Done means: the change is committed and pushed, local checks were run and
-reported, a dated PR comment is posted, and CI on the new head is checked.
+Done means: the change is committed and pushed, local checks (including
+`scripts/offline_ci.py run` with its `.ci/offline/summary.md`
+`<!-- offline-ci-report v1 -->` block, or a maintainer's
+`scripts/local_ci.py run --all --push`) were run and reported in the PR body or
+a dated comment, and CI (including `Ready gate`) on the new head is checked.
 Analysis alone is not done. If you found a valid issue in scope, fix it in
 this turn. Run `civ13-pr-preflight` before the first push; use
 `civ13-merge-and-changelog` for the `Changelog:` line and merging.
