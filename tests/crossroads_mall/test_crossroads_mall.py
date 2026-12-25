@@ -345,6 +345,21 @@ class CrossroadsMallTests(unittest.TestCase):
         # Pads store their table as text so standalone DMM readers never see a path value.
         self.assertIn('text2path(table)', metadata)
 
+    def test_random_ak_uses_spawn_choices(self):
+        random_text = RANDOM_SOURCE.read_text(encoding='utf-8')
+        self.assertNotIn('/obj/random/gun/random_ak/New()', random_text)
+        match = re.search(
+            r'^/obj/random/gun/random_ak/spawn_choices\(\)\n((?:\t.*\n)+)',
+            random_text,
+            re.M,
+        )
+        self.assertIsNotNone(match, 'random_ak must define spawn_choices()')
+        body_text = match.group(1)
+        self.assertNotIn('qdel(src)', body_text)
+        self.assertNotIn('new /obj/random/gun/', body_text)
+        self.assertIn('/obj/random/gun/ak47 = 50', body_text)
+        self.assertIn('/obj/random/gun/ak74 = 50', body_text)
+
 
 if __name__ == '__main__':
     unittest.main()

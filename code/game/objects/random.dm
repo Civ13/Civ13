@@ -69,9 +69,10 @@ Example for later use:
 /obj/random/gun/random_ak
 	name = "random ak"
 	icon_state = "ak_old"
-/obj/random/gun/random_ak/New()
-	pick(new /obj/random/gun/ak47(src),new /obj/random/gun/ak74(src))
-	qdel(src)
+/obj/random/gun/random_ak/spawn_choices()
+	return list(
+				/obj/random/gun/ak47 = 50,
+				/obj/random/gun/ak74 = 50)
 
 /obj/random/gun/ak47
 	name = "random ak47"
