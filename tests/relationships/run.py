@@ -33,7 +33,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--negative-control', choices=sorted(CONTROLS))
-    parser.add_argument('--expected-byond-version', default='516.1693')
+    parser.add_argument('--expected-byond-version', default='516.1694')
     args = parser.parse_args()
     # Resolve before any cwd change so a relative --byond-bin still works for
     # the daemon launched inside output.

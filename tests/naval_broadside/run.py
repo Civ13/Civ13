@@ -27,7 +27,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--negative-control', choices=['no-discharge'])
-    parser.add_argument('--expected-byond-version', default='516.1693')
+    parser.add_argument('--expected-byond-version', default='516.1694')
     parser.add_argument('--timeout', type=int, default=180)
     args = parser.parse_args()
     root = HERE.parents[1]

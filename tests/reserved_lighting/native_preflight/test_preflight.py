@@ -299,7 +299,7 @@ class AdmissionContracts(unittest.TestCase):
                          (pin['linux']['sha256'], pin['linux']['sha256']))
         self.assertEqual(template['archive_reference'], pin['linux']['url'])
         packet, _ = admitted()
-        for field, value in (('version', '516.1681'), ('version', '516.16930'),
+        for field, value in (('version', '516.1681'), ('version', '516.16940'),
                              ('archive_sha256', 'f' * 64)):
             mutated = copy.deepcopy(packet['toolchain'])
             mutated[field] = value

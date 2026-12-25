@@ -78,7 +78,7 @@ var/siege_tower_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/siege_tower_probe
-	siege_tower_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	siege_tower_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 
 	// A castle wall along x = 12 with a wall walk on storey 2 on top of it.
 	for (var/y = 8 to 14)

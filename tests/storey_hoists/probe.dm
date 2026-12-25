@@ -73,7 +73,7 @@ var/storey_hoists_probe_checks = 0
 	map = new /obj/map_metadata/storey_hoists_probe
 	building_collapse_running = TRUE
 	building_compiled_maxz = 1
-	storey_hoists_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	storey_hoists_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 
 	// A roofed block 10-13 x 10-12 with rooftops on storey 1.
 	for (var/x = 10 to 13)

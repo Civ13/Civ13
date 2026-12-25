@@ -121,7 +121,7 @@ var/event_regions_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/event_regions_probe
-	event_regions_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	event_regions_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 
 /proc/event_regions_probe_run()
 	// Someone else's character, a dead one, or one riding cannot be sent.

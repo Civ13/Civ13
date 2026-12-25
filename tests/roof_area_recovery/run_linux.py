@@ -21,8 +21,8 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 19327
 SOURCE_FILES = 32768  # tracked files in one repository; Civ13 held about 16,100 in December 2026
-# The two Linux programs of BYOND 516.1693, from the archive tools/byond/version.json pins.
-ENGINE_VERSION = '516.1693'
+# The two Linux programs of BYOND 516.1694, from the archive tools/byond/version.json pins.
+ENGINE_VERSION = '516.1694'
 ENGINE = {'DreamMaker': '7125ef2f68c51cfeeb12fda4247881d1cb0365728d09757b5545590876a85b38',
           'DreamDaemon': '1ca741a85f0334de2f24d9636f5013142e133c7e3ef2fd10cf03b69e9a68d97f'}
 NEGATIVES = ('missing-roof', 'wrong-base', 'missing-scalar', 'disabled-roof', 'unrelated-area',

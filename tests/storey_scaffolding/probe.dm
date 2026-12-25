@@ -71,7 +71,7 @@ var/storey_scaffolding_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/storey_scaffolding_probe
-	storey_scaffolding_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	storey_scaffolding_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 
 	var/turf/T = locate(5, 5, 1)
 	var/mob/living/human/storey_scaffolding_probe/ann = storey_scaffolding_probe_actor(5, 5, "Ann")

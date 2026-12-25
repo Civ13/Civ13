@@ -108,7 +108,7 @@ class LocalWslTests(unittest.TestCase):
                     self.assertTrue(any(row['name'] == 'fixture item' for row in catalog['recipes']))
                     (stage / 'civ13.dmb').write_bytes(b'fake compiler output')
                     (stage / 'civ13.rsc').write_bytes(b'fake resource output')
-                    return module.subprocess.CompletedProcess(command, 0, 'DM compiler version 516.1693\n- 0 errors, 0 warnings')
+                    return module.subprocess.CompletedProcess(command, 0, 'DM compiler version 516.1694\n- 0 errors, 0 warnings')
                 if command[0] == 'git':
                     return real_run(command, **kwargs)
                 raise AssertionError('Unexpected executable: ' + command[0])
@@ -209,7 +209,7 @@ class LocalWslTests(unittest.TestCase):
                 metadata.unlink()
             else:
                 metadata.write_text(value)
-            with self.subTest(value=value), self.assertRaisesRegex(RuntimeError, 'Run Build with BYOND 516.1693'):
+            with self.subTest(value=value), self.assertRaisesRegex(RuntimeError, 'Run Build with BYOND 516.1694'):
                 module.main()
             module.subprocess.Popen.assert_not_called()
             process.terminate.assert_not_called()

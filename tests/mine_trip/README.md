@@ -5,7 +5,7 @@ sends two miners down and brings them back up between two full worlds on this
 machine, the way the live region group does, without touching any server:
 
 ```
-python3 tests/mine_trip/native_mine.py --byond-bin ~/byond-516.1693/byond/bin \
+python3 tests/mine_trip/native_mine.py --byond-bin ~/byond-516.1694/byond/bin \
     --rust-g librust_g.so --output /fresh/dir
 ```
 

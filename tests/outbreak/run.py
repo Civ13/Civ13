@@ -1,6 +1,6 @@
 """The Outbreak mode on the full game source, headless.
 
-    python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir [--part county people]
+    python3 tests/outbreak/run.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir [--part county people]
 
 Compiles civ13.dme with maps/outbreak/outbreak.dmm and probe.dm and runs its
 parts side by side on the full-size county, one gigabyte and a half of memory

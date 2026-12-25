@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "status": "UNRESOLVED_SOURCE_RECIPE_ONLY",
-  "version": "516.1693",
+  "version": "516.1694",
   "platform": "linux/amd64",
-  "archive_reference": "https://www.byond.com/download/build/516/516.1693_byond_linux.zip",
-  "archive_sha256": "29923ebc88029666d30eda1f8b09eb1ee25b0734aa958b1c0a96c78444772cb9",
+  "archive_reference": "https://www.byond.com/download/build/516/516.1694_byond_linux.zip",
+  "archive_sha256": "e2bf06aaa040decfa74fa777611cda94557c5b357ecbe37fb90a00c1ff19bf67",
   "image": null,
   "image_id": null,
   "compiler": {

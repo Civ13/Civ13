@@ -62,7 +62,7 @@ var/storey_floor_finish_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/storey_floor_finish_probe
-	storey_floor_finish_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	storey_floor_finish_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 	var/carpet = /obj/covers/carpet/redcarpet
 	storey_floor_finish_probe_assert(storey_floor_finish_type(carpet) && !storey_floor_finish_type(/obj/covers/repairedfloor) && !storey_floor_finish_type(/obj/structure/bed), "finish_types")
 

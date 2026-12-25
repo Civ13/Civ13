@@ -64,7 +64,7 @@ var/storey_chutes_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/storey_chutes_probe
-	storey_chutes_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	storey_chutes_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 
 
 	// A three-storey spot at (5, 5): the ground, a loft and a storey over it.

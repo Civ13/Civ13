@@ -10,7 +10,7 @@ player keeps the football:
 
 ```bash
 bash scripts/cloud_byond_setup.sh   # once per container
-python3 tests/round_faults/native_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+python3 tests/round_faults/native_probe.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 ```
 
 `goal_probe.py` runs the same way on the football map: a goal counts once, the

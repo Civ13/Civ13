@@ -92,7 +92,7 @@ var/side_view_probe_checks = 0
 	map = new /obj/map_metadata/side_view_probe
 	if (!terrain_height_levels)
 		terrain_height_levels = terrain_height_level_table()
-	side_view_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	side_view_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 	side_view_probe_assert(terrain_height_at(locate(1, 5, 1)) == 6 && !terrain_height_at(locate(20, 5, 1)), "slope_loaded")
 
 	// A house of three storeys, x 17 to 21, y 16 to 19, with a window at its middle.

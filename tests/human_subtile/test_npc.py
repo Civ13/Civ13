@@ -101,7 +101,7 @@ class NpcContracts(unittest.TestCase):
         runner = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(runner)
         # Synthetic oracle controls only: no BYOND execution or native result.
-        row = dict(head=FIXTURE_HEAD, error=None, port=0, byond_version=516, byond_build=1693,
+        row = dict(head=FIXTURE_HEAD, error=None, port=0, byond_version=516, byond_build=1694,
                    npc_checks=49, npc_rows=[])
         for direction in (1, 2, 4, 8, 5, 9, 6, 10):
             dx = 1 if direction & 4 else -1 if direction & 8 else 0
