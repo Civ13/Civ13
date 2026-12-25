@@ -107,7 +107,9 @@ public sealed partial class PanelOperator {
         } catch (JsonException) {
             return (PanelResponse.Error(502, "The world's answer was not readable."), null);
         }
-        if (answer["request_id"]?.GetValue<string>() is { } echoed && echoed != requestId) return (PanelResponse.Error(502, "The world's answer was for another request."), null);
+        if (answer.TryGetPropertyValue("request_id", out var reqNode) && reqNode is not null
+                && (reqNode is not JsonValue reqVal || !reqVal.TryGetValue<string>(out var echoed) || echoed != requestId))
+            return (PanelResponse.Error(502, "The world's answer was for another request."), null);
         if (answer["ok"] is not JsonValue ok || !ok.TryGetValue<bool>(out var fine) || !fine) {
             var code = answer["error"] is JsonValue error && error.TryGetValue<string>(out var text) ? text : "failed";
             if (code is "unauthorized" or "locked_out") {
@@ -190,7 +192,7 @@ public sealed partial class PanelOperator {
         var id = PanelReceipts.IdOf(token);
         PendingChange change;
         lock (gate) {
-            if (receipts?.Find(id) is { } done) return done.Device == device.Name ? PanelResponse.Json(200, done.ToJson()) : PanelResponse.Error(403, "That confirmation belongs to another phone.");
+            if (receipts?.Find(id) is { } done) return done.DeviceId == device.Id ? PanelResponse.Json(200, done.ToJson()) : PanelResponse.Error(403, "That confirmation belongs to another phone.");
             if (!pending.TryGetValue(device.Id, out var mine) || mine.Token != token || now() >= mine.Expires)
                 return PanelResponse.Error(410, "That confirmation has expired. Ask again.");
             if (!Allow(writes, device.Id, WritesPerMinute)) return PanelResponse.Error(429, "Too many changes from this phone. Wait a minute.");
@@ -199,7 +201,7 @@ public sealed partial class PanelOperator {
         }
         if (Halted(change.Region.Id) is { } stopped) return PanelResponse.Error(409, stopped);
         var label = $"Set {change.Name} on {change.Label}";
-        var receipt = new PanelReceipt(id, device.Name, label, change.Region.Id, "running", "Sent.", now(), null);
+        var receipt = new PanelReceipt(id, device.Name, label, change.Region.Id, "running", "Sent.", now(), null, device.Id);
         receipts?.Save(receipt);
         PanelReceipt Finish(string result, string message) {
             var final = receipt with { Result = result, Message = message, Finished = now() };
@@ -243,7 +245,7 @@ public sealed partial class PanelOperator {
     };
 
     private static string Message(PanelResponse response) {
-        try { return JsonNode.Parse(response.Body)?["error"]?.GetValue<string>() ?? "it failed."; }
+        try { return JsonNode.Parse(response.Body)?["error"] is JsonValue err && err.TryGetValue<string>(out var text) ? text : "it failed."; }
         catch (JsonException) { return "it failed."; }
     }
 

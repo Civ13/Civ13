@@ -53,6 +53,12 @@ class LightingCornerPreparation(unittest.TestCase):
         self.assertIn('var/list/lighting_probe_shared_affecting = list()', generated)
         self.assertEqual(original, (ROOT / 'code/modules/lighting/lighting_source.dm').read_bytes())
 
+    def test_apply_lum_continues_past_inactive_northeast_corner(self):
+        source = (ROOT / 'code/modules/lighting/lighting_source.dm').read_text(encoding='utf-8')
+        body = source.split('/datum/light_source/proc/apply_lum()\n', 1)[1].split('\n///', 1)[0]
+        self.assertIn('if (northeast_corner && !northeast_corner.active)\n\t\t\t\tcontinue', body)
+        self.assertNotIn('END_FOR_DVIEW\n\t\t\t\treturn', body)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -77,6 +77,17 @@ class AnimalGaits(unittest.TestCase):
             body = draw[draw.index(f'/proc/{name}('):].split('\n/', 1)[0]
             self.assertLess(body.index('gait_moved('), body.index('npc_smooth_slide('))
 
+    def test_complex_animal_wander_and_dog_process_guards(self):
+        animal = (ROOT / 'code/modules/1713/complex_animal/__complex_animal.dm').read_text(encoding='utf-8')
+        wander = animal.split('var/list/possible_wander_locations = list()\n', 1)[1].split('possible_wander_locations += T', 1)[0]
+        self.assertIn('var/blocked = FALSE', wander)
+        self.assertIn('if (AM != src && AM.density)\n\t\t\t\t\t\t\t\tblocked = TRUE\n\t\t\t\t\t\t\t\tbreak', wander)
+        self.assertIn('if (blocked)\n\t\t\t\t\t\t\tcontinue', wander)
+        dog = (ROOT / 'code/processes/dog.dm').read_text(encoding='utf-8')
+        self.assertIn('if (QDELETED(dog.walking_to) || !isturf(dog.loc) || dog.z != dog.walking_to.z)', dog)
+        self.assertIn('if (QDELETED(dog.walking_to))\n\t\t\t\t\t\t\tSET_LAZY_ON(dog, walking_to, null)', dog)
+        self.assertIn('if (!target || target.density)\n\t\t\t\t\t\t\tcontinue', dog)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -154,11 +154,14 @@
 			return
 
 		var/obj/item/weapon/reagent_containers/container = tool
+		if (!istype(affected) || !container.reagents)
+			return
 
+		var/has_peridaxon = container.reagents.has_reagent("peridaxon")
 		var/trans = container.reagents.trans_to_mob(target, container.amount_per_transfer_from_this, CHEM_BLOOD) //technically it's contact, but the reagents are being applied to internal tissue
 		if (trans > 0)
 
-			if (container.reagents.has_reagent("peridaxon"))
+			if (has_peridaxon)
 				affected.status &= ~ORGAN_DEAD
 
 			user.visible_message("<span class = 'notice'>[user] applies [trans] units of the solution to affected tissue in [target]'s [affected.name]</span>", \
@@ -231,18 +234,27 @@
 
 /datum/surgery_step/sterilize/end_step(mob/living/user, mob/living/human/target, target_zone, obj/item/tool)
 	var/obj/item/organ/external/affected = target.get_organ(target_zone)
+	if (!istype(affected))
+		return
 
 	if (!istype(tool, /obj/item/weapon/reagent_containers))
 		return
 
 	var/obj/item/weapon/reagent_containers/container = tool
+	if (!container.reagents)
+		return
+	var/datum/reagent/ethanol/booze = locate() in container.reagents.reagent_list
+	if (!container.reagents.has_reagent("sterilizine") && !(istype(booze) && booze.strength < 40))
+		return
 
 	var/amount = container.amount_per_transfer_from_this
 	var/datum/reagents/temp = new(amount)
 	container.reagents.trans_to_holder(temp, amount)
 
 	var/trans = temp.trans_to_mob(target, temp.total_volume, CHEM_BLOOD) //technically it's contact, but the reagents are being applied to internal tissue
+	qdel(temp)
 	if (trans > 0)
+		affected.disinfect()
 		user.visible_message("<span class='notice'>[user] rubs [target]'s [affected.name] down with \the [tool]'s contents</span>.", \
 			"<span class='notice'>You rub [target]'s [affected.name] down with \the [tool]'s contents.</span>")
 

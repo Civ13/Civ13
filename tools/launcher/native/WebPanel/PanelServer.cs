@@ -35,6 +35,8 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
         IPanelBackend backend, Func<DateTimeOffset>? clock = null, TextWriter? log = null) {
     private sealed record Current(PanelSettings Settings, X509Certificate2 Certificate, byte[] AuthorityDer);
     private Current current = new(settings, certificate, authorityDer);
+    private readonly object certGate = new();
+    private readonly List<X509Certificate2> ownedCertificates = [];
 
     public PanelSettings Settings => Volatile.Read(ref current).Settings;
 
@@ -50,8 +52,12 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
                 if (reload() is not { Automatic: true } next) continue;
                 var was = Settings;
                 if (next.Addresses.SequenceEqual(was.Addresses)) continue;
-                if (next.Homes.Count == 0) { Update(next, Volatile.Read(ref current).Certificate, Volatile.Read(ref current).AuthorityDer); log?.WriteLine("Panel: no home network now; waiting for one."); continue; }
+                var live = Volatile.Read(ref current);
+                if (next.Homes.Count == 0) { Update(next, live.Certificate, live.AuthorityDer); log?.WriteLine("Panel: no home network now; waiting for one."); continue; }
                 var (fresh, der, made) = PanelCertificates.Ensure(stateDir, next.Addresses, now());
+                if (!ReferenceEquals(fresh, live.Certificate)) {
+                    lock (certGate) ownedCertificates.Add(fresh);
+                }
                 Update(next, fresh, der);
                 log?.WriteLine("Panel: now on " + string.Join(", ", next.Origins) + "." + (made ? " A new certificate was made: phones install the new one when they pair again." : ""));
             } catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException
@@ -62,8 +68,19 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
     }
 
     // New homes (and the certificate that covers them) for automatic settings.
-    public void Update(PanelSettings next, X509Certificate2 nextCertificate, byte[] nextAuthorityDer) =>
-        Volatile.Write(ref current, new Current(next with { Port = current.Settings.Port }, nextCertificate, nextAuthorityDer));
+    public void Update(PanelSettings next, X509Certificate2 nextCertificate, byte[] nextAuthorityDer) {
+        var existing = Volatile.Read(ref current);
+        Volatile.Write(ref current, new Current(next with { Port = existing.Settings.Port }, nextCertificate, nextAuthorityDer));
+    }
+
+    public void DisposeOwnedCertificates() {
+        List<X509Certificate2> toDispose;
+        lock (certGate) {
+            toDispose = [.. ownedCertificates];
+            ownedCertificates.Clear();
+        }
+        foreach (var cert in toDispose) cert.Dispose();
+    }
 
     public const string Cookie = "civ13_panel";
     public const int MaxHeaderBytes = 8192;
@@ -86,9 +103,9 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
         var bind = start.Automatic ? IPAddress.Any : start.Primary?.Bind ?? throw new InvalidOperationException("No home network address to listen on.");
         var secure = new TcpListener(bind, httpsPort ?? start.Port);
         var setup = new TcpListener(bind, setupPort ?? start.SetupPort);
-        secure.Start(32);
-        setup.Start(8);
         try {
+            secure.Start(32);
+            setup.Start(8);
             await Task.WhenAll(Accept(secure, true, cancel), Accept(setup, false, cancel));
         } finally {
             secure.Stop();
@@ -121,21 +138,17 @@ public sealed class PanelServer(PanelSettings settings, string stateDir, X509Cer
         budget.CancelAfter(ConnectionBudget);
         var peer = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
         try {
-            Stream stream = client.GetStream();
-            if (tls) {
-                var ssl = new SslStream(stream, false);
-                stream = ssl;
+            await using Stream stream = tls ? new SslStream(client.GetStream(), false) : client.GetStream();
+            if (stream is SslStream ssl) {
                 await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions {
                     ServerCertificate = Volatile.Read(ref current).Certificate, ClientCertificateRequired = false,
                     EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
                     AllowRenegotiation = false, ApplicationProtocols = [SslApplicationProtocol.Http11],
                 }, budget.Token);
             }
-            await using (stream) {
-                var request = await Read(stream, peer, budget.Token);
-                var response = request == null ? PanelResponse.Error(400, "Bad request.") : await Respond(request, tls);
-                await Write(stream, response, budget.Token);
-            }
+            var request = await Read(stream, peer, budget.Token);
+            var response = request == null ? PanelResponse.Error(400, "Bad request.") : await Respond(request, tls);
+            await Write(stream, response, budget.Token);
         } catch (Exception error) when (error is IOException or AuthenticationException or OperationCanceledException or SocketException or ObjectDisposedException) {
             // A dropped or slow connection only ends that connection.
         } catch (Exception error) {

@@ -251,6 +251,20 @@ class WaitGroupTests(unittest.TestCase):
         stopped = region('stopped', 'done')
         self.assertIn('must be awake', wait_group.failed(stopped, 'mainland-active'))
 
+    def test_apply_mainland_succeeds_even_if_followup_op_replaced_operation_id(self):
+        current = self.mainland_status(action='start', operation='start')
+        accepted = {'accepted': {'gaia': {'operation': 'manual'}}}
+        updated_other_op = self.mainland_status(action='start', operation='followup', phase='done', updated=True)
+        self.assertEqual(self.apply_mainland([current, accepted, updated_other_op]),
+                         (0, [('status', 'gaia'), ('handover', 'gaia'), ('status', 'gaia')]))
+
+    def test_apply_mainland_fails_on_silent_worker_death_and_tolerates_transient_status_error(self):
+        current = self.mainland_status(action='start', operation='start')
+        accepted = {'accepted': {'gaia': {'operation': 'manual'}}}
+        dead = self.mainland_status('handover', 'manual', phase='saving', busy=False, updated=False)
+        self.assertEqual(self.apply_mainland([current, accepted, ValueError('partial json'), dead]),
+                         (1, [('status', 'gaia'), ('handover', 'gaia'), ('status', 'gaia'), ('status', 'gaia')]))
+
 
 if __name__ == '__main__':
     unittest.main()

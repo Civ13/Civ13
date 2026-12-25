@@ -4,7 +4,7 @@ For every map in maps/liminal this builds a temporary copy of civ13.dme with the
 selected and round_probe.dm appended, compiles it, plays one round of each type in DreamDaemon
 from fresh evidence directories on 127.0.0.1 and checks result.json. No client and no live files.
 
-    python3 tests/liminal_mode/round_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir [--map NAME] [--round team|scattered]
+    python3 tests/liminal_mode/round_probe.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir [--map NAME] [--round team|scattered]
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor

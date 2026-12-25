@@ -6,7 +6,7 @@ pinned compiler, plays one round in DreamDaemon from a fresh evidence
 directory and checks result.json. No client and no live server files.
 Generated sources are removed afterwards.
 
-    python3 tests/hunger_games/native_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    python3 tests/hunger_games/native_probe.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 """
 import argparse
 import json

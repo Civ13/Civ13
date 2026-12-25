@@ -110,7 +110,7 @@ var/list/rock_save_receipt = list()
 	// Iron is gated on the era: the compiled era (0) has none, the saved one (3) has.
 	map.ordinal_age = 3
 	map.rock_caverns = FALSE
-	rock_save_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	rock_save_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 
 	// A chamber and a tunnel at storey -3, a gallery at -9, and one dug against the map's edge.
 	for (var/x in 10 to 14)

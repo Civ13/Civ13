@@ -1,6 +1,6 @@
 ---
 name: civ13-server-ops
-description: Rules for Civ13 server, bot, launcher and deployment work - authorization, the read-only preflight, starting and stopping through the launcher, and keeping the launcher in step with server-management features. Use before any live-server action, deployment, restart, or launcher change.
+description: Rules for Civ13 server, bot, launcher, deployment and opt-in Rigmesh integration work - authorization, the read-only preflight, starting and stopping through the launcher, keeping the launcher in step with server-management features, and loopback RM01/storage/sidecar/relay/ram_scratch boundaries. Use before any live-server action, deployment, restart, launcher change, or Rigmesh host integration change.
 ---
 
 # Server operations and the launcher
@@ -29,6 +29,81 @@ save/import or cleanup.
 - One busy region never blocks work on the others.
 - DreamDaemon always runs `-trusted`, never `-safe`.
 
+## Rigmesh integrations (opt-in)
+
+All Rigmesh integrations in `Civ13/Civ13` are opt-in and talk only to local
+loopback `127.0.0.1` RM01 IPC (`ipc.json` + `ipc-token`, schema
+`rigmesh.ipc.v1`; symlinks, non-loopback hosts, and malformed 64-hex tokens are
+rejected). Default state dir resolves from `CIV13_MESH_STATE_DIR`,
+`%LOCALAPPDATA%/Civ13/mesh`, or `~/.local/share/Civ13/mesh`.
+
+- **Observe-only metrics and status (`scripts/shard-group/remote_mesh.py`):**
+  - `invoke_shard_group()` allows `observe` scope only (`status`, `diagnose`,
+    `check-update` via `bsm.invoke`); mutating verbs (`heal`, `kill`, `unlock`,
+    `force-unlock`) are never dispatched remotely.
+    `aggregate_status()`, `aggregate_diagnose()`, and `aggregate_check_update()`
+    merge read-only remote host replies.
+  - `fetch_peer_metrics()` (op `bsm.metrics`) and `aggregate_host_metrics()`
+    return sanitized headroom fields (`schema`, `logical_cores`,
+    `free_memory_mb`, `total_memory_mb`, `free_disk_mb`, `os_env`,
+    `provenance`) and fail closed per host with `provenance: 'unknown'`.
+    Keep provenance honest: `measured` only when reported with numeric
+    measurements, otherwise `simulated`, `untested`, or `unknown`.
+- **Storage replication (`scripts/shard-group/shared_replication.py`):**
+  - `sync_via_rigmesh()` and `replicate_with_backend()` use the
+    `rigmesh-storage` backend over loopback `127.0.0.1` RM01 op
+    `bsm.storage.sync` (`backend='auto'|'rigmesh'|'legacy'`; directions `plan`,
+    `push`, `pull`, `commit`, `verify`) with chunked manifest summaries and
+    pre-flight symlink/path confinement (`validate_sync_paths()`).
+  - Scopes: `records` (`shared-records/`), `front_door`
+    (`front-door/SQL/{admins.txt,verified-access.json}` only;
+    `config.local.txt` stays excluded), `savestream` (`map_saves/`, mandatory
+    `save_complete.txt` gating), and `builds` (`builds/`, `.dmb`/`.rsc` only).
+  - Safe legacy fallback: `backend='auto'` falls back to legacy 16 MiB base64
+    bundles (`legacy-bundle`) for `records`/`front_door` only when loopback IPC
+    is unavailable, and fails closed (`Refused`) for `savestream`/`builds`.
+    `backend='rigmesh'` always fails closed if unavailable. `shared-prefs/` and
+    `shared-accounts/` remain host-local.
+- **Sidecar delegation (`--mesh-state`, off by default):**
+  - `scripts/local-voice/worker.py`: `--mesh-state <dir>` (with
+    `--mesh-timeout`, default and clamped to `<= 1.5`s via
+    `clamp_mesh_timeout()`) delegates via `mesh_tts_synthesize()` to loopback
+    RM01 op `audio.tts_synthesize` (`pcm_s16le`, `Kokoro`/`KittenTTS`,
+    8000-48000 Hz, `MAX_SAMPLES = 480_000`) with a `<= 1.5`s first-chunk
+    deadline, silent fallback to local model packs if mesh fails before audio
+    is sent (returning `False` instead of replaying if audio already started;
+    re-raising `OSError` if the browser disconnected), and zero speech logging.
+  - `tools/edge-translator/edge_translator.js`: `--mesh-state <dir>` (with
+    `--mesh-timeout-ms`, default `1500`, clamped to `<= 5000` via
+    `clampMeshTimeoutMs()`) delegates via `translateViaMesh()` /
+    `MeshFallbackBackend` to loopback RM01 op `ai.translate` (65536-byte reply
+    payload cap, `2000`-char translation cap), falls back silently to local
+    `EdgeBackend` on error or empty output, and logs zero chat text or mesh
+    error payloads.
+- **Cross-host transfer relay (`tools/transfer_storage/coordinator.py`):**
+  - Opt-in via `--region-mesh NAME=TUNNEL_PORT=PEER_ID[=TRANSPORT]`,
+    `--transport {http,rm01,auto}`, and `--mesh-state-dir <dir>` (API:
+    `configure_mesh()`, `relay_envelope_via_mesh()`, `relay_once(transport=...)`,
+    `verify_rm01_token()`).
+  - Supports loopback R6 HTTP tunnels (`http://127.0.0.1:<tunnel_port>`) and/or
+    loopback `127.0.0.1` RM01 IPC `op: "transfer.envelope"` (1 MiB envelope
+    cap, timeout default `5.0`s and clamped to `<= 15.0`s).
+  - Preserves coordinator no-custody semantics, strict `127.0.0.1` loopback,
+    confirmed-only emission (`confirmed`, `save_complete`, `effect_state` in
+    `('confirmed', 'journaled')`), replay-fence monotonicity, idempotent
+    retransmissions, and hold-state propagation.
+- **Opt-in `rigmesh-ram` scratch space (`tools/savestream/ram_scratch.py`):**
+  - Configured only via `--ram-dir <dir>` or `RIGMESH_RAM_DIR` (with
+    `--min-free-mb`, default `256` MiB; optional `--allowed-root`, `--purpose`,
+    `--create`, `--fallback-dir`, `--json`; API: `resolve_scratch_dir()`,
+    `scratch_directory()`). Rejects relative paths, `..` traversal, symlinks,
+    paths outside `--allowed-root`, unwritable dirs, or low free space, falling
+    back gracefully to the standard temp dir (`backend='tempdir'`).
+  - **Architecture limit:** `rigmesh-ram` accelerates 64-bit helpers and tooling
+    (`savestream_helper` / `savestream_helper.exe` indexes, OS page cache, and
+    build scratch RAM disks). It does **not** expand or bypass 32-bit
+    `dreamdaemon.exe`'s 4 GB virtual address limit.
+
 ## Keeping the launcher current
 
 The standalone launcher (`tools/launcher/`) must support every new
@@ -37,6 +112,18 @@ in the same or a follow-up PR, bump its version in both
 `tools/launcher/native/version.json` and `native/Civ13.Launcher.csproj`,
 and give the maintainer numbered release steps; the maintainer publishes
 releases. Launcher internals: [Launcher guide](../../../docs/agent-guides/launcher/README.md).
+
+Mirrored directories from `valzargaming/byond-server-manager`
+(`tools/launcher/`, `tools/server-management/`, and `tools/manager-log-tests/`)
+remain retained in `Civ13/Civ13` and are **not** safe to delete yet (see
+[byond-server-manager duplication audit](../../../docs/hosting/bsm-duplication-audit.md)):
+active GitHub Actions workflows
+(`.github/workflows/{server-management,social-companion,native-launcher,native-launcher-draft,native-launcher-release}.yml`),
+`tools/ci/offline_suites.json`, cross-project `.csproj` compiles,
+`tools/transfer_storage` and DM references to `TRANSFER-STORAGE-SQLITE.md`,
+Python tests, `scripts/ci_baseline.py`, and docs still reference them (with
+version drift: `1.9.4` in `Civ13/Civ13` vs `2.29.2` in `byond-server-manager`).
+Complete all six prerequisites in that audit before removing all three together.
 
 Upgrading BYOND on the hosts: `civ13-byond-upgrade`.
 

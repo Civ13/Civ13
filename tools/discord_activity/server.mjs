@@ -136,10 +136,10 @@ export class DiscordOAuth {
     return url.href.replace(/\+/g, '%20');
   }
 
-  async #json(url, options = {}) {
+  async #json(url, options = {}, maxChars = 65536) {
     const response = await this.fetch(url, { ...options, signal: AbortSignal.timeout(OAUTH_TIMEOUT_MS) });
     const text = await response.text();
-    if (text.length > 65536) throw new Error('Discord answer too large');
+    if (text.length > maxChars) throw new Error('Discord answer too large');
     let body = null;
     try { body = JSON.parse(text); } catch { /* not JSON */ }
     return { ok: response.ok, status: response.status, body };
@@ -162,7 +162,7 @@ export class DiscordOAuth {
 
   /** The IDs of the Discord servers the user is in, or null when Discord does not answer. */
   async guilds(accessToken) {
-    const answer = await this.#json(`${this.apiBase}/users/@me/guilds`, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', 'User-Agent': 'Civ13DiscordActivity (civ13, 1)' } });
+    const answer = await this.#json(`${this.apiBase}/users/@me/guilds`, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', 'User-Agent': 'Civ13DiscordActivity (civ13, 1)' } }, 1024 * 1024);
     return answer.ok && Array.isArray(answer.body) ? answer.body.map(row => row?.id).filter(isId) : null;
   }
 }

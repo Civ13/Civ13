@@ -532,8 +532,7 @@ Take a berry in your hand and use the smell verb. If it smell:<br>
 &nbsp; &nbsp; *<i>this will work not for all trees, but if it work gorillaman may try to pick also some bunches</i><br>
 </details>
 • leaves are material for crafting clothes from leaves, thatch roofing and can be used as fuel<br>
-&nbsp; &nbsp; *<i>to craft gold laurel crown you must to hold 1 gold in your other hand, <small>but gold laurel crown will still be craftable without gold due to the error in code</small></i><br>
-&nbsp; &nbsp; &nbsp; &nbsp; **<i><small>if you are holding gold in your other hand, when creating a gold laurel crown, gold will be used to craft</small></i><br>
+&nbsp; &nbsp; *<i>to craft a gold laurel crown from leaves, hold at least 1 gold in your other hand; the gold is used up</i><br>
 • leaves of all types can be attached to <b>Mk2 Brodie Helmet</b> (twice) or to <b>Mk2 Brodie Helmet with netting</b> (once) - all stack will be used for that <small>(maybe it's a bug and will be fixed in future)</small><br>
 *<i><small>due to the fact that it is a stackable material, the decay time counter is applied on each newly created stack, when merging/splitting the decay counters are not aligned to the average value</small></i><br>
 **<i><small>gorillaman able to craft leaf salad from 6 leaves, but if gorilla recipes are loaded</small></i>
@@ -547,8 +546,7 @@ Take a berry in your hand and use the smell verb. If it smell:<br>
 <td><b>Palm leaves</b> <small>(not a reagent container) - <i>stackable material</i> - <b>in wild only</b> - not cultivated</small><br>
 • 3 palm leaves are obtained by cutting down palms<br>
 • palm leaves are material for crafting clothes from palm leaves, palm leaf roofing and can be used as fuel<br>
-&nbsp; &nbsp; *<i>to craft leaf crown you must to hold 2 leather in your other hand, <small>but leaf crown will still be craftable without leather due to the error in code</small></i><br>
-&nbsp; &nbsp; &nbsp; &nbsp; **<i><small>if you are holding leather in your other hand, when creating a leaf crown, leather will be used to craft</small></i><br>
+&nbsp; &nbsp; *<i>to craft a leaf crown, hold at least 2 leather per crown in your other hand; the leather is used up</i><br>
 • leaves of all types can be attached to <b>Mk2 Brodie Helmet</b> (twice) or to <b>Mk2 Brodie Helmet with netting</b> (once) - all stack will be used for that <small>(maybe it's a bug and will be fixed in future)</small><br>
 *<i><small>due to the fact that it is a stackable material, the decay time counter is applied on each newly created stack, when merging/splitting the decay counters are not aligned to the average value</small></i><br>
 **<i><small>gorillaman able to craft leaf salad from 6 palm leaves, but if gorilla recipes are loaded</small></i>
@@ -562,8 +560,7 @@ Take a berry in your hand and use the smell verb. If it smell:<br>
 <td><b>Fern leaves</b> <small>(not a reagent container) - <i>stackable material</i> - <b>in wild only</b> - not cultivated</small><br>
 • 2 fern leaves are harvested by attacking with the intent to GRAB the jungle bushes (small vegetation) with any weapon except the knife <small>(empty hand attack is not included in the code, possibly a bug)</small>.  Bushes will not re-grow leaves <small>(maybe it's a bug and will be fixed in future)</small><br>
 • fern leaves are material for crafting clothes from fern leaves<br>
-&nbsp; &nbsp; *<i>to craft leaf crown you must to hold 2 leather in your other hand, <small>but leaf crown will still be craftable without leather due to the error in code</small></i><br>
-&nbsp; &nbsp; &nbsp; &nbsp; **<i><small>if you are holding leather in your other hand, when creating a leaf crown, leather will be used to craft</small></i><br>
+&nbsp; &nbsp; *<i>to craft a leaf crown, hold at least 2 leather per crown in your other hand; the leather is used up</i><br>
 • leaves of all types can be attached to <b>Mk2 Brodie Helmet</b> (twice) or to <b>Mk2 Brodie Helmet with netting</b> (once) - all stack will be used for that <small>(maybe it's a bug and will be fixed in future)</small><br>
 *<i><small>due to the fact that it is a stackable material, the decay time counter is applied on each newly created stack, when merging/splitting the decay counters are not aligned to the average value</small></i><br>
 **<i><small>gorillaman able to craft leaf salad from 6 fern leaves, but if gorilla recipes are loaded</small></i>

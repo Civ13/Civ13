@@ -130,5 +130,64 @@ class SailCooldownTests(unittest.TestCase):
         self.assertIn('retract', messages[-1])
 
 
+class ShipwheelInteractAndOrderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.wheels = SAIL.with_name('wheels.dm').read_text(encoding='utf-8')
+
+    def test_unanchored_interact_warns_caller_clears_user_and_returns(self):
+        body = self.wheels.split('/obj/structure/vehicleparts/shipwheel/interact(var/mob/m)\n', 1)[1].split('\n/obj/structure/vehicleparts/shipwheel/Topic(', 1)[0]
+        self.assertIn('if (!anchored)\n\t\tto_chat(m, ', body)
+        self.assertIn('SET_WEAK(user, null)\n\t\treturn', body)
+        self.assertLess(body.index('if (!anchored)'), body.index('do_html(user)'))
+
+    def test_wheel_order_returns_true_only_when_state_changes(self):
+        body = self.wheels.split('/obj/structure/vehicleparts/shipwheel/proc/wheel_order(mob/user, list/href_list)\n', 1)[1].split('\n/// Returns the ship', 1)[0]
+        body = body.replace('ship.currentspeed>', 'ship.currentspeed > ')
+        # Extract the four engine/reverse/speed branches and verify explicit returns.
+        rev = body.split('\tif (href_list["set_reversed"])\n', 1)[1].split('\n//engine stuff', 1)[0]
+        self.assertIn('if (!ship)\n\t\t\treturn FALSE', rev)
+        self.assertIn('to_chat(user, SPAN_WARNING("A ship under sail alone cannot go astern."))\n\t\t\treturn FALSE', rev)
+        self.assertIn('\n\t\treturn TRUE', rev)
+        eng = body.split('\tif (href_list["set_engine"])\n', 1)[1].split('\n\tif (href_list["increase_speed"])', 1)[0]
+        self.assertIn('if (!ship || !ship.engine)\n\t\t\treturn FALSE', eng)
+        self.assertIn('ship.engine.update_icon()\n\t\t\t\treturn TRUE', eng)
+        self.assertIn('return (ship?.engine && ship.engine.on != was_on)', eng)
+        inc = body.split('\tif (href_list["increase_speed"])\n', 1)[1].split('\n\tif (href_list["decrease_speed"])', 1)[0]
+        self.assertIn('if (!ship || !ship.engine)\n\t\t\treturn FALSE', inc)
+        self.assertIn('return (ship.currentspeed != prev_speed)', inc)
+        self.assertNotRegex(inc, r'(?m)^\s+return\s*$')
+        dec = body.split('\tif (href_list["decrease_speed"])\n', 1)[1].split('\n\n\treturn TRUE', 1)[0]
+        self.assertIn('if (!ship || !ship.engine)\n\t\t\treturn FALSE', dec)
+        self.assertIn('ship.engine.update_icon()\n\t\t\t\treturn TRUE\n\t\t\treturn FALSE', dec)
+        self.assertNotRegex(dec, r'(?m)^\s+return\s*$')
+
+    def test_turndir_has_no_unreachable_return(self):
+        turndir = self.wheels.split('/obj/structure/vehicleparts/shipwheel/proc/turndir(', 1)[1].split('\n/obj/structure/vehicleparts/shipwheel/attack_hand(', 1)[0]
+        self.assertTrue(turndir.rstrip().endswith('return ship.do_matrix(ship.dir,TURN_RIGHT(ship.dir), newdir, mob)'))
+        self.assertNotIn('\n\treturn TRUE', turndir)
+
+
+class SailAttachAndSiphonTests(unittest.TestCase):
+    def test_sail_attach_rechecks_after_do_after_and_returns(self):
+        source = SAIL.read_text(encoding='utf-8')
+        attackby = source.split('/obj/structure/vehicleparts/movement/sail/attackby(', 1)[1].split('\n/obj/structure/vehicleparts/movement/sail/ex_act(', 1)[0]
+        attach = attackby.split('if (istype(I, /obj/item/sail) && !sails)\n', 1)[1].split('\tif (is_tool(I, TOOL_HAMMER)', 1)[0]
+        guard = 'if (QDELETED(src) || QDELETED(H) || QDELETED(I) || sails || !H.item_is_in_hands(I))\n\t\t\t\treturn'
+        self.assertIn(guard, attach)
+        self.assertLess(attach.index('do_after(H,25,src)'), attach.index(guard))
+        self.assertLess(attach.index(guard), attach.index('sails = I'))
+        self.assertTrue(attach.rstrip().endswith('\t\treturn'))
+
+    def test_vehicle_siphon_guards_tank_vessel_reagents_and_mob(self):
+        source = (ROOT / 'code/modules/1713/machinery/modular_vehicles/vehicle_theft.dm').read_text(encoding='utf-8')
+        siphon = source.split('/proc/vehicle_siphon(', 1)[1].split('\n#undef SIPHON_TIME', 1)[0]
+        self.assertIn('while (!QDELETED(tank) && tank.reagents && !QDELETED(vessel) && vessel.reagents && ', siphon)
+        self.assertIn('!tank.reagents || QDELETED(vessel) || !vessel.reagents || QDELETED(H) || H.get_active_hand() != vessel', siphon)
+        post = 'if (QDELETED(vessel) || !vessel.reagents || QDELETED(H))\n\t\treturn TRUE'
+        self.assertIn(post, siphon)
+        self.assertLess(siphon.index(post), siphon.index('round(vessel.reagents.total_volume)'))
+
+
 if __name__ == '__main__':
     unittest.main()

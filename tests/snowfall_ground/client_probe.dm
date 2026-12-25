@@ -33,7 +33,7 @@ var/global/datum/snowfall_client_probe/snowfall_client_probe = new
 	return ..()
 
 /datum/snowfall_client_probe/New()
-	// Linux 516.1693 stops global_init at makeDatumRefLists before configuration
+	// Linux 516.1694 stops global_init at makeDatumRefLists before configuration
 	// loads; finish the same initialisers once before world/New needs them.
 	if(!all_species || !all_species.len)
 		makeDatumRefLists()

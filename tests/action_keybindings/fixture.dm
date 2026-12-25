@@ -133,7 +133,7 @@ var/datum/shard_group/shard_group
 	check(P.action_keybindings.len == 1 && !C.action_keybinding_editor_open, "discard key answer after losing the player")
 /world/New()
 	OpenPort("none")
-	check(port == 0 && byond_version == 516 && byond_build == 1693, "pin and closed port")
+	check(port == 0 && byond_version == 516 && byond_build == 1694, "pin and closed port")
 	var/datum/preferences/P = new
 	var/datum/keybinding_client/C = new
 	P.client = C

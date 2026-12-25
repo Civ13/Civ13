@@ -128,7 +128,7 @@ public sealed class MeshHostRunner(IHostRunner local, IMeshClient mesh, MeshRegi
             ["host"] = hostId,
             ["script"] = script,
             ["args"] = argArray,
-            ["timeout_ms"] = (int)Math.Clamp(limit.TotalMilliseconds, 1000, int.MaxValue),
+            ["timeout_ms"] = (int)Math.Clamp(limit.TotalMilliseconds, 1000, MeshActionPolicy.MaxInvokeTimeoutMs),
         };
         if (region != null) fields["region"] = region;
         if (confirmed) {

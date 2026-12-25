@@ -182,12 +182,14 @@ public static class RegionMovePlanner {
             hasTransfers
                 ? $"Save and stop {regionId} on {fromHost} (shard_group stop --region {regionId}), wait until shard_group status --region {regionId} reports stopped and not busy with a completed backup, then stop its transfer agent (shard_group transfer-agent-stop --region {regionId}) so transfers.sqlite checkpoints out of WAL mode."
                 : $"Save and stop {regionId} on {fromHost} (shard_group stop --region {regionId}) and wait until shard_group status --region {regionId} reports stopped and not busy with a completed backup.",
-            $"Update regions.{regionId}.host = \"{targetHostId}\" in the group config on all hosts, then create the target worktree on {targetHostId} at the same git revision (shard_group setup --region {regionId}).",
+            hasTransfers
+                ? $"Update regions.{regionId}.host = \"{targetHostId}\" in the group config on all hosts, create the target worktree on {targetHostId} at the same git revision (shard_group setup --region {regionId}), and stop the target transfer agent (shard_group transfer-agent-stop --region {regionId}) before copying data so the host service does not start it with the setup token."
+                : $"Update regions.{regionId}.host = \"{targetHostId}\" in the group config on all hosts, then create the target worktree on {targetHostId} at the same git revision (shard_group setup --region {regionId}).",
             hasTransfers
                 ? $"Copy {regionId} map saves, a consistent checkpointed copy of transfers.sqlite (including any -wal/-shm files), and the transfer token from {fromHost} into the new {targetHostId} region folder."
                 : $"Copy {regionId} map saves from {fromHost} into the new {targetHostId} region folder.",
             hasTransfers
-                ? $"Run Civ13.exe --mesh tunnels --sync on all hosts, then run shard_group enrol --region {regionId} and shard_group config-apply."
+                ? $"Run Civ13.exe --mesh tunnels --sync on all hosts, start the target transfer agent on {targetHostId} (shard_group transfer-agent-start --region {regionId}) and confirm it is running, then run shard_group enrol --region {regionId} and shard_group config-apply."
                 : $"Run Civ13.exe --mesh tunnels --sync on all hosts, then run shard_group config-apply.",
             $"Start {regionId} on {targetHostId} (shard_group start --region {regionId}).",
         };

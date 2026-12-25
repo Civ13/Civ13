@@ -21,6 +21,9 @@ import sys
 
 from PIL import Image, PngImagePlugin
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dmi_compare import same_dmi
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SIZE = 32
 
@@ -357,7 +360,7 @@ def main():
         data = dmi_bytes(states, dirs)
         path = os.path.join(ROOT, rel)
         if args.check:
-            if not os.path.exists(path) or open(path, 'rb').read() != data:
+            if not same_dmi(path, data):
                 stale.append(rel)
             continue
         os.makedirs(os.path.dirname(path), exist_ok=True)

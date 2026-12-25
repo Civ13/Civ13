@@ -62,6 +62,30 @@ class MagicAccess(unittest.TestCase):
         self.assertIn('return "No answer comes."', problem)
         self.assertNotIn('Discord', problem.split('magic_allowed()', 1)[1].split('\n', 2)[1])
 
+    def test_wand_bench_topic_calls_parent_and_checks_actor_state(self):
+        bench = (ROOT / 'code/modules/magic/magic_wands_parts.dm').read_text(encoding='utf-8')
+        topic = bench.split('\tTopic(href, href_list', 1)[1].split('\n\tproc/get_bench_wood_part()', 1)[0]
+        self.assertTrue(topic.startswith(')\n'))
+        self.assertIn('if (..())\n\t\t\treturn', topic)
+        entry = topic.split('if (href_list["eject_wood"])', 1)[0]
+        for guard in ('!user', 'user.lying', 'user.stat', 'user.incapacitated()', 'user.restrained()', '!within_reach(src, user)'):
+            self.assertIn(guard, entry)
+
+    def test_big_brenda_topic_checks_state_index_and_uses_partial_coin_stacks(self):
+        npc = (ROOT / 'code/modules/magic/magic_npcs_friendly.dm').read_text(encoding='utf-8')
+        topic = npc.split('/mob/living/simple_animal/wizard/big_brenda/Topic(', 1)[1].split('\n// ===', 1)[0]
+        cast = topic.index('var/mob/living/human/H = usr')
+        for guard in ('!ishuman(usr)', 'src.stat != CONSCIOUS'):
+            self.assertIn(guard, topic[:cast])
+        buy = topic.index('if (href_list["buy"])')
+        for guard in ('H.stat != CONSCIOUS', 'H.incapacitated()', 'H.restrained()', '!within_reach(src, H, 2)'):
+            self.assertIn(guard, topic[cast:buy])
+        self.assertIn('if (!isnum(item_id) || round(item_id) != item_id || item_id < 1 || item_id > shop_items.len)', topic[buy:])
+        partial = topic.split('if (stack_value <= to_deduct)', 1)[1].split('var/obj/item/new_item =', 1)[0]
+        self.assertIn('if (!S.use(remove_amount))', partial)
+        self.assertIn('else\n\t\t\t\t\tto_deduct -= remove_amount', partial)
+        self.assertIn('if (!QDELETED(S))\n\t\t\t\t\tS.update_icon()', partial)
+
 
 if __name__ == '__main__':
     unittest.main()

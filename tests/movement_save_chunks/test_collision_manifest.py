@@ -47,5 +47,86 @@ class CollisionManifestTests(unittest.TestCase):
                 collision_manifest.inventory(root)
 
 
+    def test_frame_check_exit_checks_every_crossed_diagonal_face(self):
+        import re
+        frame_src = (collision_manifest.ROOT / 'code/modules/1713/machinery/modular_vehicles/frame.dm').read_text(encoding='utf-8')
+        body = frame_src.split('/obj/structure/vehicleparts/frame/CheckExit(atom/movable/O as mob|obj, target as turf, exit_direction = null)\n', 1)[1].split('\n/obj/structure/vehicleparts/frame/CanPass(', 1)[0]
+        self.assertNotIn('switch(chdir)', body)
+        for flag in ('NORTH', 'SOUTH', 'WEST', 'EAST'):
+            self.assertIn(f'if (chdir & {flag})', body)
+        NORTH, SOUTH, EAST, WEST = 1, 2, 4, 8
+        NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST = NORTH | EAST, NORTH | WEST, SOUTH | EAST, SOUTH | WEST
+        lines = []
+        in_switch = False
+        first_case = False
+        for raw in body.splitlines():
+            stripped = raw.lstrip('\t')
+            tabs = len(raw) - len(stripped)
+            if not stripped:
+                continue
+            if stripped.startswith('var/chdir ='):
+                lines.append('    chdir = exit_direction')
+                continue
+            if stripped == 'switch(dir)':
+                in_switch = True
+                first_case = True
+                continue
+            if in_switch and tabs <= 1:
+                in_switch = False
+            if in_switch and tabs == 3 and stripped.startswith('if ('):
+                cond = stripped[4:-1]
+                kw = 'if' if first_case else 'elif'
+                first_case = False
+                lines.append('    ' * (tabs - 1) + f'{kw} src.dir == {cond}:')
+                continue
+            if in_switch and tabs > 3:
+                tabs -= 1
+            stmt = stripped
+            stmt = stmt.replace('FALSE', 'False').replace('TRUE', 'True')
+            stmt = re.sub(r'\b(dir|w_front|w_back|w_left|w_right)\b', r'src.\1', stmt)
+            stmt = stmt.replace('&&', ' and ').replace('!= ""', '!= ""')
+            stmt = re.sub(r'!(?!=)', 'not ', stmt)
+            if stmt.startswith('if '):
+                stmt += ':'
+            lines.append('    ' * tabs + stmt)
+        ns = {'NORTH': NORTH, 'SOUTH': SOUTH, 'EAST': EAST, 'WEST': WEST}
+        fn_src = 'def check_exit(src, exit_direction):\n' + '\n'.join(lines) + '\n'
+        exec(fn_src, ns)
+        check_exit = ns['check_exit']
+        from types import SimpleNamespace
+        closed = [None, 'wall', False, True, 0, 10, False, False, False]
+        opened = [None, 'wall', False, True, 0, 10, True, True, False]
+        empty = [None, '', False, False, 0, 0, False, False, False]
+        def face_wall(frame_dir, side):
+            mapping = {
+                NORTH: {NORTH: 'w_front', SOUTH: 'w_back', WEST: 'w_left', EAST: 'w_right'},
+                SOUTH: {NORTH: 'w_back', SOUTH: 'w_front', WEST: 'w_right', EAST: 'w_left'},
+                WEST: {NORTH: 'w_right', SOUTH: 'w_left', WEST: 'w_front', EAST: 'w_back'},
+                EAST: {NORTH: 'w_left', SOUTH: 'w_right', WEST: 'w_back', EAST: 'w_front'},
+            }
+            return mapping[frame_dir][side]
+        for frame_dir in (NORTH, SOUTH, EAST, WEST):
+            # Open frame allows all 8 directions, denies 0.
+            f = SimpleNamespace(dir=frame_dir, w_front=empty, w_back=empty, w_left=empty, w_right=empty)
+            self.assertFalse(check_exit(f, 0))
+            for chdir in (NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST):
+                self.assertTrue(check_exit(f, chdir))
+            # Closing a single cardinal face blocks that cardinal and both diagonals touching it.
+            for blocked_side in (NORTH, SOUTH, EAST, WEST):
+                walls = {'w_front': empty, 'w_back': empty, 'w_left': empty, 'w_right': empty}
+                walls[face_wall(frame_dir, blocked_side)] = closed
+                f = SimpleNamespace(dir=frame_dir, **walls)
+                for chdir in (NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST):
+                    self.assertEqual(check_exit(f, chdir), not bool(chdir & blocked_side), (frame_dir, blocked_side, chdir))
+                # Opening that wall restores passage.
+                walls[face_wall(frame_dir, blocked_side)] = opened
+                f = SimpleNamespace(dir=frame_dir, **walls)
+                for chdir in (NORTH, SOUTH, EAST, WEST, NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST):
+                    self.assertTrue(check_exit(f, chdir))
+        # Non-cardinal frame dir returns FALSE.
+        f = SimpleNamespace(dir=NORTHEAST, w_front=empty, w_back=empty, w_left=empty, w_right=empty)
+        self.assertFalse(check_exit(f, NORTH))
+
+
 if __name__ == '__main__':
     unittest.main()

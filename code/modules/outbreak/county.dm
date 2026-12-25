@@ -489,7 +489,7 @@
 		var/at = slot * COUNTY_SLOT + 2
 		if (at < (along ? road[1] : road[2]) + 8 || at + 8 > (along ? road[3] : road[4]))
 			continue
-		var/pile = ground_hash(seed, round(slot / 12), base, 95) % 100 < 9 && (slot % 12) in 4 to 7
+		var/pile = ground_hash(seed, round(slot / 12), base, 95) % 100 < 9 && ((slot % 12) in 4 to 7)
 		for (var/side in 0 to 1)
 			var/roll = ground_hash(seed, slot * 2 + side, base * 2 + along, 93) % 1000
 			if (roll >= (pile ? 900 : 55))

@@ -85,5 +85,11 @@ class KnownLanguagesContract(unittest.TestCase):
         self.assertIn('GLOB.nanomanager.ui_closed(src)', close)
         self.assertNotIn('unset_using_object', close)
 
+    def test_default_lang_topic_requires_self(self):
+        topic = LANGUAGE.split('/mob/living/Topic(href, href_list)', 1)[1].split('\n#undef', 1)[0]
+        branch = topic.split('if (href_list["default_lang"])', 1)[1].split('\n\telse', 1)[0]
+        guard = branch.index('if (usr != src)\n\t\t\treturn TRUE')
+        self.assertLess(guard, branch.index('set_default_language('))
+
 if __name__ == '__main__':
     unittest.main()

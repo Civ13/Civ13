@@ -83,9 +83,11 @@
 		do_html(user)
 		return
 
-	Topic(href, href_list, hsrc)
+	Topic(href, href_list)
+		if (..())
+			return
 		var/mob/user = usr
-		if (!user || user.lying)
+		if (!user || user.lying || user.stat || user.incapacitated() || user.restrained() || !within_reach(src, user))
 			return
 
 		if (href_list["eject_wood"])

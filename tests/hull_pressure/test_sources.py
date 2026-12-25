@@ -51,6 +51,8 @@ class PressureSource(unittest.TestCase):
         self.assertIn("!N || isnull(shell[N])", graph)
         self.assertIn("!shell[T] || wet[T]", graph)
         self.assertIn("bay_water[bay] >= cap * 0.98", graph)
+        self.assertIn("water >= cap * 0.98", graph)
+        self.assertIn("bay_water.len ? 1 : 0", graph)
         self.assertIn("if (walls[N])", graph)
         self.assertIn("if (!shell[N])", graph)
         self.assertIn("pressure_rooms[key] = keys", graph)
@@ -60,6 +62,10 @@ class PressureSource(unittest.TestCase):
                 "/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight/door_" + state + "()"))
         self.assertIn("hull_pressure_changed(T)", COMPARTMENTS)
         self.assertIn("L.pressure_mapped_at = -1\n\t\tL.pressure_scan()", PRESSURE)
+        sub_scan = proc(source("code/modules/naval/sub_storeys.dm"),
+                        "/datum/hull_ledger/proc/pressure_scan_storeys(list/main)")
+        self.assertIn("var/bay = split ? cell_bay[index[T]] : (bay_water.len ? 1 : 0)", sub_scan)
+        self.assertIn("wet[key] = cap <= 0 || (split ? (bay_water[bay] >= cap * 0.98) : (water >= cap * 0.98))", sub_scan)
 
     def test_ledger_vents_after_inflow_but_before_powered_pumping(self):
         step = proc(LEDGER, "/datum/hull_ledger/proc/step_ledger(seconds)")

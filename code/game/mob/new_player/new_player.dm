@@ -214,6 +214,8 @@ var/global/redirect_all_players = null
 
 
 /mob/new_player/Topic(href, href_list[])
+	if (usr != src)
+		return FALSE
 	if (lobby_join_active)
 		return FALSE
 	if (!client)	return FALSE

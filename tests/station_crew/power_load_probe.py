@@ -5,7 +5,7 @@ Hunger Games probe's runner: how many cables the server walks in ten seconds of
 the running round, which machines hold power, that a dead trunk is noticed, and
 that no deck shows a picture of the deck above.
 
-    python3 tests/station_crew/power_load_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    python3 tests/station_crew/power_load_probe.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 """
 import importlib.util
 from pathlib import Path

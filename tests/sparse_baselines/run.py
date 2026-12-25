@@ -10,7 +10,7 @@ worlds in fresh DreamDaemon processes, each in its own directory:
   an authored baseline over a fill: the shipped cells cost nothing, changed
       cells come back exactly, and a changed map wins on untouched cells.
 
-    python3 tests/sparse_baselines/run.py --byond-bin ~/byond-516.1693/byond/bin
+    python3 tests/sparse_baselines/run.py --byond-bin ~/byond-516.1694/byond/bin
 
 --against REF also builds the revision REF in a temporary copy, writes the four
 scenes with both builds and compares every save file byte for byte (the random
@@ -249,7 +249,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--negative-control', choices=sorted(CONTROLS))
-    parser.add_argument('--expected-byond-version', default='516.1693')
+    parser.add_argument('--expected-byond-version', default='516.1694')
     parser.add_argument('--against', metavar='REF')
     parser.add_argument('--write-old-saves', action='store_true')
     args = parser.parse_args()

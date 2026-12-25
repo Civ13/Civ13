@@ -534,19 +534,19 @@ var/tsfsr_forceEnabled = FALSE
 		to_chat(world, "<span class = 'notice'>The Greek faction [greek_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
 		message_admins("[key_name(src)] changed the Greek faction 'forceEnabled' setting to [greek_forceEnabled].", key_name(src))
 	else if (findtext(choice, "ARAB"))
-		arab_forceEnabled = arab_forceEnabled
+		arab_forceEnabled = !arab_forceEnabled
 		to_chat(world, "<span class = 'notice'>The Arabic faction [arab_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
 		message_admins("[key_name(src)] changed the Arabic faction 'forceEnabled' setting to [arab_forceEnabled].", key_name(src))
 	else if (findtext(choice, "GERMAN"))
-		german_forceEnabled = german_forceEnabled
+		german_forceEnabled = !german_forceEnabled
 		to_chat(world, "<span class = 'notice'>The German faction [german_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
 		message_admins("[key_name(src)] changed the German faction 'forceEnabled' setting to [german_forceEnabled].", key_name(src))
 	else if (findtext(choice, "AMERICAN"))
-		american_forceEnabled = american_forceEnabled
+		american_forceEnabled = !american_forceEnabled
 		to_chat(world, "<span class = 'notice'>The American faction [american_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
 		message_admins("[key_name(src)] changed the American faction 'forceEnabled' setting to [american_forceEnabled].", key_name(src))
 	else if (findtext(choice, "VIETNAMESE"))
-		vietnamese_forceEnabled = vietnamese_forceEnabled
+		vietnamese_forceEnabled = !vietnamese_forceEnabled
 		to_chat(world, "<span class = 'notice'>The Vietnamese faction [vietnamese_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
 		message_admins("[key_name(src)] changed the Vietnamese faction 'forceEnabled' setting to [vietnamese_forceEnabled].", key_name(src))
 	else if (findtext(choice, "CHINESE"))
@@ -563,12 +563,12 @@ var/tsfsr_forceEnabled = FALSE
 		message_admins("[key_name(src)] changed the Polish faction 'forceEnabled' setting to [polish_forceEnabled].", key_name(src))
 	else if (findtext(choice, "BLUEFACTION"))
 		bluefaction_forceEnabled = !bluefaction_forceEnabled
-		to_chat(world, "<span class = 'notice'>The Bluefaction faction [polish_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
-		message_admins("[key_name(src)] changed the Bluefaction faction 'forceEnabled' setting to [polish_forceEnabled].", key_name(src))
+		to_chat(world, "<span class = 'notice'>The Bluefaction faction [bluefaction_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
+		message_admins("[key_name(src)] changed the Bluefaction faction 'forceEnabled' setting to [bluefaction_forceEnabled].", key_name(src))
 	else if (findtext(choice, "REDFACTION"))
 		redfaction_forceEnabled = !redfaction_forceEnabled
-		to_chat(world, "<span class = 'notice'>The Redfaction faction [polish_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
-		message_admins("[key_name(src)] changed the Redfaction faction 'forceEnabled' setting to [polish_forceEnabled].", key_name(src))
+		to_chat(world, "<span class = 'notice'>The Redfaction faction [redfaction_forceEnabled ? "has been forcibly <b>enabled</b>" : "<b>is no longer forcibly enabled</b>"].</span>")
+		message_admins("[key_name(src)] changed the Redfaction faction 'forceEnabled' setting to [redfaction_forceEnabled].", key_name(src))
 
 /// Admin verb that toggles respawn delays and announces it to the world.
 /client/proc/toggle_respawn_delays()

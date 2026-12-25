@@ -466,7 +466,7 @@
 	msg += heteromorph_examine(user) // heteromorph.dm
 	msg += taboo_examine(user) // taboo_powers.dm
 	for (var/v in TRUE to embedded.len)
-		msg += "<a href='?src=\ref[user];remove_embedded=[v]'>Remove [embedded[v]]</a>"
+		msg += "<a href='?src=\ref[src];remove_embedded=[v]'>Remove [embedded[v]]</a>"
 
 	if (hair_can_tie_back() && (user == src || (!hair_has_work_cover() && hair_tied_back)))
 		msg += "<br><b>Hair:</b> [hair_tied_back ? "Tied back" : "Worn loose"]."
@@ -479,16 +479,26 @@
 	..()
 
 	if (href_list["remove_embedded"])
-		var/v = href_list["remove_embedded"]
-		var/user = hsrc
+		var/mob/living/user = usr
+		var/v = text2num(href_list["remove_embedded"])
+		if (!isnum(v) || round(v) != v || v < 1 || v > embedded.len)
+			return
 		var/obj/embedded_obj = embedded[v]
+		if (!istype(embedded_obj) || QDELETED(embedded_obj))
+			return
+		if (!istype(user) || QDELETED(user) || QDELETED(src) || user.incapacitated() || user.restrained() || !user.Adjacent(src))
+			return
 		visible_message("<span class = 'danger'>[user] starts to pull \the [embedded_obj] out of [src].</span>")
 		if (do_after(user, 15 * embedded_obj.w_class, src))
+			if (QDELETED(user) || QDELETED(src) || user.incapacitated() || user.restrained() || !user.Adjacent(src))
+				return
+			if (!(embedded_obj in embedded) || QDELETED(embedded_obj))
+				return
 			visible_message("<span class = 'danger'>[user] pulls \the [embedded_obj] out of [src]!</span>")
 			emote("painscream")
 			adjustBruteLoss(rand(10,15))
-		embedded -= embedded_obj
-		embedded_obj.loc = get_turf(src)
+			embedded -= embedded_obj
+			embedded_obj.forceMove(get_turf(src))
 
 	if (href_list["examine_item"])
 		var/mob/viewer = usr

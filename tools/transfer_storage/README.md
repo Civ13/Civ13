@@ -42,6 +42,15 @@ the destination footprint is still available before it records credit.
 outbox envelopes between agents (`relay_once`). It holds no custody, and for
 the pilot it only enrolls loopback agents.
 
+Opt-in cross-host relay (`relay_envelope_via_mesh`, or `relay_once(transport=...)`,
+`configure_mesh()`, `--region-mesh`, `--transport`, `--mesh-state-dir`) supports
+both R6 loopback HTTP tunnels (`127.0.0.1:<tunnel_port>`) and RM01 IPC
+`op: "transfer.envelope"` (framed via `scripts/shard-group/remote_mesh.py` using
+`ipc.json` + `ipc-token` on `127.0.0.1` only). It preserves coordinator
+no-custody semantics, `save_complete.txt` confirmed-only emission, replay-fence
+monotonicity, idempotent retransmissions, and hold-state propagation.
+
+
 ## DM bridge (off by default)
 
 `code/modules/persistence/transfer_bridge.dm` connects a world to its agent.

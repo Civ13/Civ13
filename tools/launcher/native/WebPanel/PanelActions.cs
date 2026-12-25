@@ -121,11 +121,15 @@ public static class PanelCatalog {
     }
 }
 
-public sealed record PanelReceipt(string Id, string Device, string Label, string Target, string Result, string Message, DateTimeOffset At, DateTimeOffset? Finished) {
-    public JsonObject ToJson() => new() {
-        ["id"] = Id, ["device"] = Device, ["label"] = Label, ["target"] = Target, ["result"] = Result, ["message"] = Message,
-        ["at"] = At.UtcDateTime.ToString("O"), ["finished"] = Finished?.UtcDateTime.ToString("O"),
-    };
+public sealed record PanelReceipt(string Id, string Device, string Label, string Target, string Result, string Message, DateTimeOffset At, DateTimeOffset? Finished, string? DeviceId = null) {
+    public JsonObject ToJson() {
+        var json = new JsonObject {
+            ["id"] = Id, ["device"] = Device, ["label"] = Label, ["target"] = Target, ["result"] = Result, ["message"] = Message,
+            ["at"] = At.UtcDateTime.ToString("O"), ["finished"] = Finished?.UtcDateTime.ToString("O"),
+        };
+        if (DeviceId != null) json["device_id"] = DeviceId;
+        return json;
+    }
 }
 
 // Receipts of phone actions, one file each in the panel's state folder. A receipt is written ("running") before the
@@ -178,10 +182,15 @@ public sealed class PanelReceipts(string stateDir) {
 
     private static PanelReceipt? Parse(string text) {
         if (JsonNode.Parse(text) is not JsonObject json) return null;
-        string S(string name) => json[name]?.GetValue<string>() ?? "";
-        return new PanelReceipt(S("id"), S("device"), S("label"), S("target"), S("result"), S("message"),
-            DateTimeOffset.Parse(S("at"), System.Globalization.CultureInfo.InvariantCulture),
-            json["finished"] is JsonValue finished ? DateTimeOffset.Parse(finished.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture) : null);
+        string S(string name) => json[name] is JsonValue value && value.TryGetValue<string>(out var parsed) ? parsed : "";
+        if (!DateTimeOffset.TryParse(S("at"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at))
+            return null;
+        DateTimeOffset? finished = null;
+        if (json["finished"] is JsonValue finVal && finVal.TryGetValue<string>(out var finText)
+                && DateTimeOffset.TryParse(finText, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var parsedFin))
+            finished = parsedFin;
+        var deviceId = json["device_id"] is JsonValue idVal && idVal.TryGetValue<string>(out var did) && did.Length > 0 ? did : null;
+        return new PanelReceipt(S("id"), S("device"), S("label"), S("target"), S("result"), S("message"), at, finished, deviceId);
     }
 }
 
@@ -248,7 +257,8 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
         var json = (JsonObject)snapshot.Json.DeepClone();
         var at = now();
         foreach (var region in json["regions"]!.AsArray().OfType<JsonObject>()) {
-            var card = snapshot.Cards.First(card => card.Id == region["id"]!.GetValue<string>());
+            if (region["id"] is not JsonValue idVal || !idVal.TryGetValue<string>(out var regionId)) continue;
+            var card = snapshot.Cards.First(card => card.Id == regionId);
             region["actions"] = new JsonArray([.. PanelCatalog.ForRegion(card, snapshot.Gateways.Contains(card.Id), at).Select(action => (JsonNode)action.ToJson())]);
         }
         json["extras"] = new JsonArray([.. Extras(snapshot).Select(extra => (JsonNode)extra)]);
@@ -314,7 +324,7 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
         var id = PanelReceipts.IdOf(token);
         lock (gate) {
             if (receipts.Find(id) is { } done) {
-                if (done.Device != device.Name) return PanelResponse.Error(403, "That confirmation belongs to another phone.");
+                if (done.DeviceId != device.Id) return PanelResponse.Error(403, "That confirmation belongs to another phone.");
                 return PanelResponse.Json(200, done.ToJson()); // a repeated tap never sends the action again
             }
             if (!pending.TryGetValue(device.Id, out var mine) || mine.Token != token || now() >= mine.Expires)
@@ -327,13 +337,18 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
                 return PanelResponse.Error(409, "Something sent from the phone is still running for it. Wait for it to finish.");
             pending.Remove(device.Id);
             foreach (var item in lanes) busy.Add(item);
-            var receipt = new PanelReceipt(id, device.Name, action.Label, action.Target, "running", "Sent.", now(), null);
-            receipts.Save(receipt); // reserved before anything is sent
-            log?.WriteLine($"Panel: {device.Name} asked for {action.Label} ({action.Target}).");
-            var task = Task.Run(() => Dispatch(action, receipt, lanes));
-            running.Add(task);
-            running.RemoveAll(item => item.IsCompleted);
-            return PanelResponse.Json(200, receipt.ToJson());
+            var receipt = new PanelReceipt(id, device.Name, action.Label, action.Target, "running", "Sent.", now(), null, device.Id);
+            try {
+                receipts.Save(receipt); // reserved before anything is sent
+                log?.WriteLine($"Panel: {device.Name} asked for {action.Label} ({action.Target}).");
+                var task = Task.Run(() => Dispatch(action, receipt, lanes));
+                running.Add(task);
+                running.RemoveAll(item => item.IsCompleted);
+                return PanelResponse.Json(200, receipt.ToJson());
+            } catch {
+                foreach (var item in lanes) busy.Remove(item);
+                throw;
+            }
         }
     }
 
@@ -342,15 +357,20 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
     private void Dispatch(PanelAction action, PanelReceipt receipt, string[] lanes) {
         string result, message;
         try {
-            (result, message) = Run(action, text => receipts.Save(receipt with { Message = text }));
-        } catch (Exception e) when (e is IOException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) {
-            (result, message) = ("failed", e.Message);
+            try {
+                (result, message) = Run(action, text => receipts.Save(receipt with { Message = text }));
+            } catch (Exception e) when (e is IOException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or FormatException) {
+                (result, message) = ("failed", e.Message);
+            } finally {
+                board.Invalidate();
+            }
+            receipts.Save(receipt with { Result = result, Message = message, Finished = now() });
+            log?.WriteLine($"Panel: {action.Label} ({action.Target}): {result}. {message}");
+        } catch (Exception e) {
+            log?.WriteLine($"Panel: {action.Label} ({action.Target}): receipt update failed: {e.Message}");
         } finally {
-            board.Invalidate();
+            lock (gate) foreach (var item in lanes) busy.Remove(item);
         }
-        receipts.Save(receipt with { Result = result, Message = message, Finished = now() });
-        log?.WriteLine($"Panel: {action.Label} ({action.Target}): {result}. {message}");
-        lock (gate) foreach (var item in lanes) busy.Remove(item);
     }
 
     private (string Result, string Message) Run(PanelAction action, Action<string> progress) {
@@ -417,7 +437,12 @@ public sealed class PanelBackend : IPanelBackend, IPanelOperator {
             foreach (var action in PanelCatalog.ForRegion(card, snapshot.Gateways.Contains(card.Id), at)) yield return action;
         foreach (var extra in Extras(snapshot))
             foreach (var node in extra["actions"]!.AsArray().OfType<JsonObject>())
-                yield return new PanelAction(node["id"]!.GetValue<string>(), node["label"]!.GetValue<string>(), node["target"]!.GetValue<string>(), null, node["caution"]!.GetValue<bool>());
+                if (node["id"] is JsonValue idVal && idVal.TryGetValue<string>(out var id)
+                        && node["label"] is JsonValue labelVal && labelVal.TryGetValue<string>(out var label)
+                        && node["target"] is JsonValue targetVal && targetVal.TryGetValue<string>(out var target)) {
+                    var caution = node["caution"] is JsonValue cautionVal && cautionVal.TryGetValue<bool>(out var c) && c;
+                    yield return new PanelAction(id, label, target, null, caution);
+                }
     }
 
     private static string NameOf(PanelSnapshot snapshot, string target) => target switch {

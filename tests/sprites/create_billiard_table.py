@@ -14,6 +14,7 @@ from PIL import Image
 
 from create_concert import dmi_bytes
 from create_solid_models import ROOT
+from dmi_compare import same_dmi
 
 SHEET = ROOT / "icons/obj/billiard_table.dmi"
 NORTH, SOUTH, EAST, WEST = 1, 2, 4, 8
@@ -68,7 +69,7 @@ def main():
     drawn = dmi_bytes(32, 32, [(f"billiard{sides}", 1, [tile(pictures, sides)]) for sides in range(16)])
     if not args.check:
         SHEET.write_bytes(drawn)
-    elif not SHEET.is_file() or SHEET.read_bytes() != drawn:
+    elif not same_dmi(SHEET, drawn):
         sys.exit(f"{SHEET.name} is out of date: run tests/sprites/create_billiard_table.py")
 
 

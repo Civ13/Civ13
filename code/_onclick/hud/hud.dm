@@ -267,7 +267,7 @@ var/datum/global_hud/global_hud = new()
 		var/obj/screen/plane_master/instance = new mytype()
 		plane_masters["[instance.plane]"] = instance
 		instance.backdrop(mymob)
-		if (mymob)
+		if (mymob && mymob.client)
 			mymob.client.screen |= instance
 	void_backdrop = new /obj/screen/void_backdrop()
 	if (mymob && mymob.client)

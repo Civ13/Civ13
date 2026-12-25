@@ -58,7 +58,13 @@ public static class MeshServeCommand {
             TimeSpan? pollWait = null) {
         var (once, explicitRoot, readOnly) = Parse(args);
         var root = explicitRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Civ13");
-        var host = LocalHosting.Load(root);
+        HostProfile? host;
+        try {
+            host = LocalHosting.Load(root);
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException) {
+            output.WriteLine("Mesh serve: could not read host.json: " + e.Message);
+            return 2;
+        }
         if (host?.Control is not { Group: not null } control) {
             output.WriteLine("Mesh serve: no host.json with control.group in " + root + ". Set up a region group first.");
             return 2;
@@ -86,11 +92,11 @@ public static class MeshServeCommand {
                 return 3;
             }
         } else {
-            if (MeshIpcInfo.Read(stateDir, out var problem) is not { } info) {
+            if (MeshIpcInfo.Read(stateDir, out var problem) is null) {
                 output.WriteLine("Mesh serve: " + (problem ?? "local rigmesh node is not running") + " (" + stateDir + ").");
                 return 3;
             }
-            client = MeshClient.For(info, wait + TimeSpan.FromSeconds(10));
+            client = new DynamicMeshClient(stateDir, wait + TimeSpan.FromSeconds(10));
         }
 
         var paths = ManagerPaths.From(control);

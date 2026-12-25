@@ -4510,6 +4510,19 @@ SUITES = {
                          'code/modules/multiz/storey_levels_retired.dm',
                          'code/modules/1713/machinery/modular_vehicles/vehicle_decks.dm',
                          'code/game/mob/living/carbon/human/limb_work.dm')},
+    # Semantic DMI comparison helper used by sprite --check scripts across Pillow versions.
+    'dmi_compare': {'files': ('tests/sprites/test_dmi_compare.py',), 'paths': (
+        'tests/sprites/dmi_compare.py', 'tests/sprites/test_dmi_compare.py',
+        'tests/sprites/create_armour_parts.py', 'tests/sprites/create_bee_gear.py',
+        'tests/sprites/create_billiard_table.py', 'tests/sprites/create_concert_solids.py',
+        'tests/sprites/create_life_ring.py', 'tests/sprites/create_martial_training.py',
+        'tests/sprites/create_postwar_home.py', 'tests/sprites/create_sea_surface.py',
+        'tests/sprites/create_splitting_wedge.py', 'tests/sprites/create_sun_tree_shadow.py',
+        'tests/sprites/create_training_gear.py')},
+    # Hardcoded hidden admin-escalation verbs (#10498, #10499) must not return under code/.
+    'admin_hidden_verbs': {'files': ('tests/admin_hidden_verbs/test_removed_verbs.py',),
+        'paths': ('tests/admin_hidden_verbs/', 'code/modules/admin/verbs/staffsay.dm'),
+        'shared_paths': ('code/modules/client/client_procs.dm',)},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

@@ -116,6 +116,28 @@ test('the OAuth client uses an S256 PKCE public-client exchange and asks Discord
   assert.equal(calls[2].options.headers.Authorization, 'Bearer abc');
 });
 
+test('the OAuth client accepts large guild lists while keeping the 64 KiB cap on user info', async () => {
+  const guilds = Array.from({ length: 200 }, (_, i) => ({
+    id: String(100000000000000000n + BigInt(i)),
+    name: `Guild ${i} `.padEnd(560, 'x'),
+  }));
+  const guildsJson = JSON.stringify(guilds);
+  assert.ok(guildsJson.length > 100000, `expected >100 KB payload, got ${guildsJson.length}`);
+  const largeUser = JSON.stringify({ id: ADA, pad: 'x'.repeat(70000) });
+  const oauth = new DiscordOAuth(APP, {
+    apiBase: 'https://discord.test/api/v10', authorizeBase: 'https://discord.test/oauth2/authorize',
+    fetch: async url => {
+      if (String(url).endsWith('/users/@me/guilds')) return new Response(guildsJson, { status: 200 });
+      if (String(url).endsWith('/users/@me')) return new Response(largeUser, { status: 200 });
+      return new Response('{}', { status: 404 });
+    },
+  });
+  const gotGuilds = await oauth.guilds('abc');
+  assert.equal(gotGuilds.length, 200);
+  assert.equal(gotGuilds[0], '100000000000000000');
+  await assert.rejects(() => oauth.user('abc'), /Discord answer too large/);
+});
+
 test('a browser signs in with Discord and then uses the page as that Discord user', async () => {
   const discord = pretendDiscord({ guilds: [] }), app = await makeApp({ everyone: true, public_url: 'https://discord-app.example', servers: [SERVER] }, discord);
   try {

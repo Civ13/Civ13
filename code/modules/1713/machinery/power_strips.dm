@@ -140,15 +140,18 @@
 		return ..()
 	switched_on = !switched_on
 	playsound(loc, 'sound/machines/click.ogg', 50, TRUE)
-	var/obj/structure/cable/C = feed?.powersource
+	var/obj/structure/cable/old_cable = feed?.powersource
 	if (switched_on)
 		find_feed()
 		serve_nearby()
 	else
 		release_all()
 	update_icon()
-	if (C && !QDELETED(C))
-		C.rebuild_supply()
+	if (old_cable && !QDELETED(old_cable))
+		old_cable.rebuild_supply()
+	var/obj/structure/cable/new_cable = feed?.powersource
+	if (new_cable && new_cable != old_cable && !QDELETED(new_cable))
+		new_cable.rebuild_supply()
 	to_chat(H, "You switch \the [src] [switched_on ? "on" : "off"].")
 
 /// Releases machines beside a newly secured strip from other points, so they plug into it.

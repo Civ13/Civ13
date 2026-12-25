@@ -433,6 +433,9 @@ internal sealed partial class LauncherWindow {
         layout.Controls.Add(new Label { Text = "Pairing token (single-use):", AutoSize = true });
         var tokenBox = new TextBox { Width = 420, UseSystemPasswordChar = true, AccessibleName = "Pairing token" };
         layout.Controls.Add(tokenBox);
+        layout.Controls.Add(new Label { Text = "Peer public key (base64 Ed25519):", AutoSize = true, Margin = new Padding(0, 6, 0, 0) });
+        var publicKeyBox = new TextBox { Width = 420, Font = new Font(FontFamily.GenericMonospace, 9f), AccessibleName = "Peer public key" };
+        layout.Controls.Add(publicKeyBox);
         layout.Controls.Add(new Label { Text = "Peer address (optional host:port):", AutoSize = true, Margin = new Padding(0, 6, 0, 0) });
         var addressBox = new TextBox { Width = 420, AccessibleName = "Peer address" };
         layout.Controls.Add(addressBox);
@@ -455,17 +458,20 @@ internal sealed partial class LauncherWindow {
         LauncherSkin.Apply(dialog);
         var accepted = dialog.ShowDialog(this) == DialogResult.OK;
         var token = tokenBox.Text.Trim();
+        var publicKey = publicKeyBox.Text.Trim();
         var address = string.IsNullOrWhiteSpace(addressBox.Text) ? null : addressBox.Text.Trim();
         tokenBox.Text = "";
+        publicKeyBox.Text = "";
         if (!accepted) return;
 
+        if (string.IsNullOrEmpty(publicKey)) { ShowMeshError("Enter the peer's base64 Ed25519 public key."); return; }
         var scopes = SelectedScopes(observe, lifecycle, controlScope);
         if (scopes.Count == 0) { ShowMeshError("Select at least one scope."); return; }
 
         meshBusy = true;
         UpdateMeshButtons();
         try {
-            var res = await control.PairAccept(token, address, scopes);
+            var res = await control.PairAccept(token, address, scopes, publicKey);
             if (!res.Ok) { ShowMeshError("Pair accept failed: " + (res.Error ?? "unknown error")); return; }
             Console.WriteLine("Mesh pairing accepted (scopes: " + string.Join(",", scopes) + ").");
         } catch (Exception e) when (e is IOException or TimeoutException or System.Net.Sockets.SocketException or InvalidDataException or ArgumentException) {

@@ -45,11 +45,12 @@ updates between rounds and its barracks when empty (battle_mapswap.py).
 import datetime
 import json
 import os
+import secrets
 import sys
 import time
 from pathlib import Path
 
-from gaia_host import Refused
+from gaia_host import Refused, replace_file
 
 FOLDER = '.maintenance'
 DEFAULT_TIME = '03:00'
@@ -59,10 +60,15 @@ MAX_WARNING_MINUTES = 60
 # A pin older than this is ignored: a run that died without removing it must not hold the
 # group on an old revision.
 PIN_SECONDS = 8 * 3600
+# Allow minor NTP backward steps mid-run without dropping the active pin.
+PIN_CLOCK_SKEW_SECONDS = 300
 STAGE_SECONDS = 4 * 3600  # every region compiles in turn, 2-4 minutes each
 STAGE_ATTEMPTS = 3  # a background stage that was already compiling an older commit is asked again
 HANDOVER_SECONDS = 4 * 3600
 POLL_SECONDS = 15
+ACTIVE_POLL_SECONDS = 3
+DEFAULT_MAX_CONCURRENT_HANDOVERS = 1
+MAX_CONCURRENT_HANDOVERS = 16
 # A scheduled run that finds the mainland busy at the maintenance time (an empty-world handover
 # or a save under way) waits this long for it to settle instead of giving up the whole day.
 MAINLAND_WAIT_SECONDS = 60 * 60
@@ -100,6 +106,10 @@ def check_settings(group):
         value = settings.setdefault(key, default)
         if type(value) is not int or not 0 <= value <= high:
             raise ValueError('maintenance %s must be a whole number from 0 to %d' % (key, high))
+    if 'max_concurrent_handovers' in settings:
+        conc = settings['max_concurrent_handovers']
+        if type(conc) is not int or not 1 <= conc <= MAX_CONCURRENT_HANDOVERS:
+            raise ValueError('maintenance max_concurrent_handovers must be a whole number from 1 to %d' % MAX_CONCURRENT_HANDOVERS)
     return settings
 
 
@@ -124,9 +134,40 @@ def read_json(path):
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + '.tmp')
-    temporary.write_text(json.dumps(value, indent=2, sort_keys=True) + '\n', encoding='utf-8')
-    os.replace(temporary, path)
+    temporary = path.with_name('%s.%d.%s.tmp' % (path.name, os.getpid(), secrets.token_hex(4)))
+    try:
+        temporary.write_text(json.dumps(value, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+        replace_file(temporary, path)
+    finally:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+
+
+def _host_busy(host):
+    busy = getattr(host, 'busy', None)
+    if callable(busy):
+        return bool(busy())
+    lock = getattr(host, 'lock', None)
+    return bool(lock is not None and lock.exists())
+
+
+def _progress(regions):
+    done = active = waiting = failed = 0
+    for entry in regions.values():
+        result = str((entry or {}).get('result', ''))
+        if result.startswith(('handed over, but', 'restarted, but', 'handover failed', 'not updated',
+                              'build failed', 'restart failed', 'called off', 'skipped:')):
+            failed += 1
+        elif result.startswith(('handed over', 'installed while ', 'already on the build',
+                                'restarted on the build', 'left stopped:')):
+            done += 1
+        elif result.startswith(('handing over', 'restarting', 'handover still running', 'restart still running')):
+            active += 1
+        elif result.startswith(('waiting', 'building', 'installing while ')):
+            waiting += 1
+    return {'total': len(regions), 'done': done, 'active': active, 'waiting': waiting, 'failed': failed}
 
 
 def active_pin_record(group, now=None):
@@ -136,7 +177,8 @@ def active_pin_record(group, now=None):
     started = pin.get('started')
     if type(revision) is not str or len(revision) != 40 or any(c not in '0123456789abcdef' for c in revision):
         return None
-    if type(started) not in (int, float) or not 0 <= (now or time.time()) - started <= PIN_SECONDS:
+    current = time.time() if now is None else now
+    if type(started) not in (int, float) or not -PIN_CLOCK_SKEW_SECONDS <= current - started <= PIN_SECONDS:
         return None
     return pin
 
@@ -302,6 +344,8 @@ class Run:
 
     def save(self, **values):
         self.state.update(values, updated=int(self.clock()))
+        if self.state.get('regions'):
+            self.state['progress'] = _progress(self.state['regions'])
         write_json(self.dir / 'state.json', self.state)
 
     def note(self, region_id, **values):
@@ -317,10 +361,20 @@ class Run:
             held = running(self.this, self.group, self.platform)
             if held is not None:
                 raise Refused('maintenance is already running (pid %d)' % held)
-            os.remove(lock)  # left by a run that died
-            descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            try:
+                os.remove(lock)  # left by a run that died
+            except FileNotFoundError:
+                pass
+            try:
+                descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                raise Refused('maintenance is already running')
+        boot = getattr(self.platform or self.this.Platform(), 'boot_time', lambda: None)()
+        lock_data = {'pid': os.getpid(), 'started': int(self.clock())}
+        if boot is not None:
+            lock_data['boot'] = boot
         with os.fdopen(descriptor, 'w') as handle:
-            handle.write(json.dumps({'pid': os.getpid(), 'started': int(self.clock())}))
+            handle.write(json.dumps(lock_data))
         started = int(self.clock())
         day = datetime.datetime.fromtimestamp(started).strftime('%Y-%m-%d')
         previous = read_json(self.dir / 'state.json')
@@ -815,6 +869,8 @@ class Run:
                 if status and status.get('shutdown_in') is None:
                     cancelled.add(region['id'])
                     self.note(region['id'], result='called off in game by an admin; left on its build today')
+            if len(cancelled) == len(warned):
+                break
         return cancelled
 
     def update_gateway(self, pair, revision):
@@ -826,24 +882,35 @@ class Run:
             self.note(name, result='already on the build')
             return
         self.save(phase='updating the gateway on its port')
-        if host.staged_revision() != revision:
+        stage_deadline = self.clock() + STAGE_SECONDS
+        for attempt in range(STAGE_ATTEMPTS):
+            if host.staged_revision() == revision:
+                break
+            retried_existing = False
             try:
                 host.request_stage(urgent=True)
             except Refused as refusal:
                 if 'already being staged' not in str(refusal):
                     self.note(name, result='not updated: %s' % str(refusal)[:300])
                     return
+                retried_existing = True
             self.note(name, result='building')
-            deadline = self.clock() + STAGE_SECONDS
             while host.stage_running():
-                if self.clock() > deadline:
+                if self.clock() > stage_deadline:
                     self.note(name, result='not updated: the build took too long')
                     return
                 self.sleep(POLL_SECONDS)
-            if host.staged_revision() != revision:
-                stage = host.read_json(host.stage_file) or {}
-                self.note(name, result='not updated: build failed: %s' % str(stage.get('error') or 'the build is not ready')[:300])
-                return
+            if host.staged_revision() == revision:
+                break
+            if retried_existing and attempt + 1 < STAGE_ATTEMPTS:
+                continue
+            stage = host.read_json(host.stage_file) or {}
+            self.note(name, result='not updated: build failed: %s' % str(stage.get('error') or 'the build is not ready')[:300])
+            return
+        if host.staged_revision() != revision:
+            stage = host.read_json(host.stage_file) or {}
+            self.note(name, result='not updated: build failed: %s' % str(stage.get('error') or 'the build is not ready')[:300])
+            return
         if name in self.warn([pair]):
             return  # an admin called the countdown off; warn noted it
         deadline = self.clock() + HANDOVER_SECONDS
@@ -858,15 +925,32 @@ class Run:
                     return
                 self.note(name, result='waiting: %s' % text[:200])
                 self.sleep(POLL_SECONDS)
+        requested_at = self.clock()
+        seen_restart = False
         self.note(name, result='restarting on its port')
         while True:
             state = host.read_state() or {}
-            if state.get('operation') == operation and state.get('phase') in ('done', 'failed', 'killed'):
-                break
+            if state.get('operation') == operation:
+                seen_restart = True
+                if state.get('phase') in ('done', 'failed', 'killed'):
+                    break
+                if not _host_busy(host):
+                    if host.built_revision() == revision:
+                        state = dict(state, phase='done')
+                        break
+                    self.note(name, result='restart failed: restart worker stopped before finishing')
+                    return
+            elif not _host_busy(host):
+                if host.built_revision() == revision:
+                    state = {'phase': 'done'}
+                    break
+                if seen_restart or self.clock() - requested_at >= POLL_SECONDS:
+                    self.note(name, result='restart failed: restart worker stopped before finishing')
+                    return
             if self.clock() > deadline:
                 self.note(name, result='restart still running at the end of maintenance')
                 return
-            self.sleep(POLL_SECONDS)
+            self.sleep(ACTIVE_POLL_SECONDS)
         if state.get('phase') != 'done':
             self.note(name, result='restart failed: %s' % str(state.get('error'))[:300])
         elif host.built_revision() == revision:
@@ -892,7 +976,13 @@ class Run:
         self.save(phase='handing over')
         pending = sorted(live, key=lambda pair: pair[0]['kind'] == 'OCEANIC')
         offline = list(offline_oceans)
+        configured_conc = (self.group.get('maintenance') or {}).get('max_concurrent_handovers', DEFAULT_MAX_CONCURRENT_HANDOVERS)
+        max_concurrent = max(1, configured_conc if type(configured_conc) is int else DEFAULT_MAX_CONCURRENT_HANDOVERS)
         operations = {}
+        requested_at = {}
+        seen_ops = set()
+        refusal_counts = {}
+        idle_offline_polls = {}
         installing_offline = dict(installing or {})
         pairs = {region['id']: (region, host) for region, host in live}
         retries, retry_at = {}, {}
@@ -912,6 +1002,8 @@ class Run:
                 offline.remove((region, host))
                 installing_offline.update(self.install_offline([(region, host)]))
             for region, host in list(pending):
+                if len(operations) >= max_concurrent:
+                    break
                 if region['kind'] == 'OCEANIC':
                     reason, final = self.ocean_waiting(host, revision)
                     if reason:
@@ -928,23 +1020,41 @@ class Run:
                         self.note(region['id'], result='not updated: %s' % text[:300])
                         continue
                     # Another action (a save, a sleep, an empty-region update) holds this region, or
-                    # the machine cannot hold a standby yet: the others go ahead, and it is asked
-                    # again on the next pass.
-                    self.note(region['id'], result='waiting: %s' % text[:200])
+                    # the machine cannot hold a standby yet: back off and let others proceed.
+                    name = region['id']
+                    refusal_counts[name] = refusal_counts.get(name, 0) + 1
+                    delay = min(HANDOVER_RETRY_SECONDS, POLL_SECONDS * (2 ** min(refusal_counts[name] - 1, 3)))
+                    pending.remove((region, host))
+                    retry_at[name] = self.clock() + delay
+                    self.note(name, result='waiting: %s' % text[:200])
                     continue
+                name = region['id']
                 pending.remove((region, host))
-                operations[region['id']] = (host, answer['operation'])
-                self.note(region['id'], result='handing over')
+                refusal_counts.pop(name, None)
+                operations[name] = (host, answer['operation'])
+                requested_at[name] = self.clock()
+                self.note(name, result='handing over')
             for name, (host, operation) in list(operations.items()):
-                state = host.read_state()
+                state = host.read_state() or {}
                 if state.get('operation') != operation:
+                    if host.built_revision() == revision:
+                        del operations[name]
+                        requested_at.pop(name, None)
+                        self.note(name, result='handed over')
+                    elif not _host_busy(host) and (operation in seen_ops or self.clock() - requested_at.get(name, 0) >= POLL_SECONDS):
+                        del operations[name]
+                        requested_at.pop(name, None)
+                        self.note(name, result='handover failed (the old world plays on): handover worker stopped or was superseded')
                     continue
+                seen_ops.add(operation)
                 if state.get('phase') == 'done':
                     del operations[name]
+                    requested_at.pop(name, None)
                     self.note(name, result='handed over' if host.built_revision() == revision
                               else 'handed over, but runs %s' % host.built_revision())
                 elif state.get('phase') in ('failed', 'killed'):
                     del operations[name]
+                    requested_at.pop(name, None)
                     if (state.get('phase') == 'failed' and state.get('retryable') and name in pairs
                             and retries.get(name, 0) < HANDOVER_RETRIES):
                         # The mainland was busy (a save, a load) when this handover checked it:
@@ -954,21 +1064,39 @@ class Run:
                         self.note(name, result='waiting: %s' % str(state.get('error'))[:200])
                         continue
                     self.note(name, result='handover failed (the old world plays on): %s' % str(state.get('error'))[:300])
+                elif not _host_busy(host):
+                    del operations[name]
+                    requested_at.pop(name, None)
+                    if host.built_revision() == revision:
+                        self.note(name, result='handed over')
+                    else:
+                        self.note(name, result='handover failed (the old world plays on): handover worker stopped before finishing')
             # Keep the maintenance pin until these newly admitted oceans have
             # taken the candidate build, not merely until the request is queued.
             for name, (host, prior_state) in list(installing_offline.items()):
                 if host.built_revision() == revision:
                     del installing_offline[name]
+                    idle_offline_polls.pop(name, None)
                     self.note(name, result='installed while %s' % prior_state)
                 elif not host.stage_running() and not host.install_marker.exists() and not host.lock.exists():
                     stage = host.read_json(host.stage_file) or {}
                     status = host.read_state() or {}
                     if stage.get('phase') == 'failed' or str(stage.get('install', '')).startswith('not installed'):
                         del installing_offline[name]
+                        idle_offline_polls.pop(name, None)
                         self.note(name, result='not updated: %s' % (stage.get('install') or stage.get('error') or 'stage failed'))
                     elif status.get('action') == 'update' and status.get('phase') in ('failed', 'killed'):
                         del installing_offline[name]
+                        idle_offline_polls.pop(name, None)
                         self.note(name, result='not updated: %s' % (status.get('error') or 'offline install failed'))
+                    else:
+                        idle_offline_polls[name] = idle_offline_polls.get(name, 0) + 1
+                        if idle_offline_polls[name] >= 2:
+                            del installing_offline[name]
+                            idle_offline_polls.pop(name, None)
+                            self.note(name, result='not updated: offline install stopped before installing the build')
+                else:
+                    idle_offline_polls.pop(name, None)
             if not (pending or offline or operations or installing_offline or retry_at):
                 break
             if self.clock() > deadline:
@@ -980,7 +1108,16 @@ class Run:
                 for name in installing_offline:
                     self.note(name, result='not updated: offline install did not finish during the update')
                 break
-            self.sleep(POLL_SECONDS)
+            if pending and len(operations) < max_concurrent:
+                # We hit an ocean waiting on a coastal land or all pending items are deferred.
+                step = POLL_SECONDS
+            elif operations:
+                step = ACTIVE_POLL_SECONDS
+            elif not (pending or offline or installing_offline) and retry_at:
+                step = min(POLL_SECONDS, max(1, min(retry_at.values()) - self.clock()))
+            else:
+                step = POLL_SECONDS
+            self.sleep(step)
 
 
 def run(this, group, scheduled=False, platform=None, sleep=time.sleep, clock=time.time, match_mainland=False):

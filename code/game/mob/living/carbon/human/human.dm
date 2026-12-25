@@ -101,8 +101,9 @@
 	var/area/birth_area = null
 	if (map && map.ID == MAP_NOMADS_GAIA)
 		birth_area = get_area(new_loc)
-	spawn(5)
-		nomads_spawn(birth_area)
+	if (!persistence_restored)
+		spawn(5)
+			nomads_spawn(birth_area)
 /mob/living/human/Destroy()
 	close_faction_symbol_editor()
 	limb_rig_drop() // dancing.dm
@@ -321,7 +322,7 @@
 	var/weapon_message = "Explosive Blast"
 
 	for (var/obj/item/organ/external/temp in organs)
-		switch(temp.name)
+		switch(temp.limb_name)
 			if ("head")
 				update |= temp.take_damage(b_loss * 0.2, f_loss * 0.2, used_weapon = weapon_message)
 			if ("chest")
@@ -338,9 +339,9 @@
 				update |= temp.take_damage(b_loss * 0.05, f_loss * 0.05, used_weapon = weapon_message)
 			if ("l_foot")
 				update |= temp.take_damage(b_loss * 0.05, f_loss * 0.05, used_weapon = weapon_message)
-			if ("r_arm")
+			if ("r_hand")
 				update |= temp.take_damage(b_loss * 0.05, f_loss * 0.05, used_weapon = weapon_message)
-			if ("l_arm")
+			if ("l_hand")
 				update |= temp.take_damage(b_loss * 0.05, f_loss * 0.05, used_weapon = weapon_message)
 	if (update)	UpdateDamageIcon()
 
@@ -431,25 +432,30 @@
 /mob/living/human/Topic(href, href_list)
 
 	if (href_list["refresh"])
-		if ((ismob(using_object))&&(in_range(src, usr)))
+		if (usr == src && (ismob(using_object)) && (in_range(src, usr)))
 			var/mob/M = using_object
 			M.show_inv(src)
 
 	if (href_list["mach_close"])
-		var/t1 = text("window=[]", href_list["mach_close"])
-		unset_using_object()
-		show_browse(src, null, t1)
+		if (usr == src)
+			var/t1 = text("window=[]", href_list["mach_close"])
+			unset_using_object()
+			show_browse(src, null, t1)
 
 	if (href_list["item"])
 		handle_strip(href_list["item"],usr)
 
 	if (href_list["lookitem"])
-		var/obj/item/I = locate(href_list["lookitem"])
-		examinate(I)
+		if (usr == src)
+			var/obj/item/I = locate(href_list["lookitem"])
+			if (istype(I, /obj/item) && ((I in view(src)) || (I in GetAllContents())))
+				examinate(I)
 
 	if (href_list["lookmob"])
-		var/mob/M = locate(href_list["lookmob"])
-		examinate(M)
+		if (usr == src)
+			var/mob/M = locate(href_list["lookmob"])
+			if (istype(M, /mob) && (M in view(src)))
+				examinate(M)
 
 	..()
 	return

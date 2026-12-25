@@ -31,6 +31,9 @@ def translate(source):
         'dog.following = null': 'dog["following"] = False',
         'if (dog.stat == CONSCIOUS && dog.walking_to && !ecology_animal_frozen(dog))':
             'if dog["conscious"] and dog["walking_to"] and not dog["frozen"]:',
+        'if (QDELETED(dog.walking_to) || !isturf(dog.loc) || dog.z != dog.walking_to.z)':
+            'if dog["target_deleted"] or not dog["on_turf"] or not dog["same_z"]:',
+        'if (QDELETED(dog.walking_to))': 'if dog["target_deleted"]:',
         'if (ismob(dog.walking_to))': 'if dog["target_is_mob"]:',
         'var/mob/M = dog.walking_to': 'M = dog',
         'if (world.time - M.last_movement >= 10)': 'if M["movement_age"] >= 10:',
@@ -48,6 +51,7 @@ def translate(source):
             'target = ctx.get_step(dog, ctx.get_dir(dog))',
         'var/turf/target = get_step(dog.loc, direction)': 'target = ctx.get_step(dog, direction)',
         'if (target.density)': 'if target["turf_dense"]:',
+        'if (!target || target.density)': 'if target is None or target["turf_dense"]:',
         'for (var/obj/S in target)': 'for S in target["objects"]:',
         'if (S.density)': 'if S:',
         # Deliberately wrong control: treat a dense object like a dense turf.
@@ -84,7 +88,8 @@ def dog(name='dog', **changes):
     result = dict(name=name, deleted=False, conscious=True, walking_to=True,
                   frozen=False, target_is_mob=True, movement_age=0, dx=2, dy=0,
                   following=True, following_target=True, follow_deleted=False,
-                  follow_on_map=True, turf_dense=False, objects=[], direction='EAST')
+                  follow_on_map=True, turf_dense=False, objects=[], direction='EAST',
+                  target_deleted=False, on_turf=True, same_z=True, step_exists=True)
     result.update(changes)
     return result
 
@@ -101,7 +106,7 @@ def trace_details(source, dogs):
 
         def get_step(self, dog, direction):
             self.checked.append((dog['name'], direction))
-            return dog
+            return dog if dog['step_exists'] else None
 
         def step(self, dog, direction):
             self.stepped.append((dog['name'], direction))
@@ -239,6 +244,19 @@ class DogProcessTests(unittest.TestCase):
     def test_unknown_source_fails_closed(self):
         with self.assertRaisesRegex(ValueError, 'Unsupported dog instruction'):
             translate(self.new.replace('PROCESS_LIST_CHECK', 'unexpected_operation()'))
+
+    def test_deleted_off_turf_wrong_z_and_null_step_guards(self):
+        deleted = dog('deleted_target', target_deleted=True, following_target=False)
+        off_turf = dog('off_turf', on_turf=False)
+        wrong_z = dog('wrong_z', same_z=False)
+        null_step = dog('null_step', step_exists=False)
+        result = trace_details(self.new, [deleted, off_turf, wrong_z, null_step])
+        self.assertFalse(deleted['walking_to'])
+        self.assertTrue(off_turf['walking_to'])
+        self.assertTrue(wrong_z['walking_to'])
+        self.assertTrue(null_step['walking_to'])
+        self.assertEqual(result.stepped, [])
+        self.assertEqual(result.checked, [('null_step', 'EAST')])
 
 
 class DogCeaseOrderTests(unittest.TestCase):

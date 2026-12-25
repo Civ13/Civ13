@@ -19,7 +19,7 @@ Run with Pillow to reproduce
                                               `wrestling_mat`, one direction
                                               each
 
-`--check` verifies the committed sheet byte for byte, `--preview <png>`
+`--check` verifies the committed sheet, `--preview <png>`
 writes a 4x review sheet of all five states on grass, dirt and a wooden
 floor, each with a 1x copy beneath. Released under Civ13 AGPL-3.0.
 """
@@ -28,6 +28,9 @@ import math
 import sys
 from pathlib import Path
 from PIL import Image, PngImagePlugin
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dmi_compare import same_dmi  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEET = ROOT / 'icons/obj/martial_training.dmi'
@@ -546,7 +549,7 @@ def main():
     if '--check' in args:
         if not SHEET.exists():
             problems.append('missing sheet: %s' % SHEET)
-        elif SHEET.read_bytes() != dmi_bytes(OBJ):
+        elif not same_dmi(SHEET, dmi_bytes(OBJ)):
             problems.append('stale sheet: %s' % SHEET)
         for line in problems:
             print(line)

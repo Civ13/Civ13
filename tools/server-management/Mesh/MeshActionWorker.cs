@@ -26,7 +26,7 @@ public sealed class MeshActionWorker(
 
     public async Task<MeshWorkOutcome> StepOnce(CancellationToken ct = default) {
         var next = await mesh.Request("bsm.next", new JsonObject {
-            ["wait_ms"] = (int)Math.Clamp(wait.TotalMilliseconds, 100, 60000),
+            ["timeout_ms"] = (int)Math.Clamp(wait.TotalMilliseconds, 100, 60000),
         }, ct: ct);
         if (!next.Ok) return new MeshWorkOutcome(MeshWorkKind.Error, Detail: next.Error ?? "bsm.next failed");
         if (next.Header["empty"] is JsonValue empty && empty.TryGetValue<bool>(out var isEmpty) && isEmpty)

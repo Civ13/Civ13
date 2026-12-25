@@ -5,7 +5,7 @@ Bombs and charges are casings that you pack with a filler from the [Guide to Che
 ## Packing a charge
 
 1. Craft an empty casing from the table below.
-2. Use a container holding a filler on the casing. It takes the strongest filler in the container that it accepts, up to its capacity. A casing holds one kind of filler.
+2. Use an open container holding a filler on the casing. It takes the strongest filler in the container that it accepts, up to its capacity. A casing holds one kind of filler.
 3. Add a wick with one length of rope, or fit a blasting cap or time fuse (see [Setting it off](#setting-it-off)).
 4. Light the wick with an open flame: a match, lighter, torch or cigarette.
 
@@ -56,7 +56,7 @@ A blast next to a packed charge sets that charge off too.
 ## Handling and storage
 
 - Nitroglycerin and cap compound go off when thrown. A container holding 5 or more units bursts where it lands, and so does a charge packed with them.
-- Pour water from a container onto a charge to soak it. It will not light for about five minutes.
+- Pour water from an open container onto a charge to soak it. It will not light for about five minutes.
 - Nitroglycerin bursts if it gets warmer than 30 °C. Corned powder flashes off above 120 °C.
 - A **powder magazine** (8 iron, Gunpowder) is a crate that keeps powder and charges safe from anything short of a direct blast.
 

@@ -103,9 +103,9 @@
 		shell[T] = (!above || top) && hull_pressure_shell(T, top)
 		walls[T] = hull_pressure_barrier(T)
 		if (depth_disabled && hull_depth_underwater(T))
-			var/bay = split ? cell_bay[i] : 1
+			var/bay = split ? cell_bay[i] : (bay_water.len ? 1 : 0)
 			var/cap = bay ? bay_capacity(bay) : 0
-			wet[T] = cap <= 0 || bay_water[bay] >= cap * 0.98
+			wet[T] = cap <= 0 || (split ? (bay_water[bay] >= cap * 0.98) : (water >= cap * 0.98))
 	for (var/turf/seed in on_deck)
 		if (visited[seed] || walls[seed])
 			continue

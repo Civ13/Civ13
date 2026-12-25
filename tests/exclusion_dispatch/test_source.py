@@ -1036,7 +1036,7 @@ class EventRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             normal = self.execute_runner(directory)
-            omitted = self.execute_runner(directory, 'target-omit', source_version='516.1693')
+            omitted = self.execute_runner(directory, 'target-omit', source_version='516.1694')
             pattern = r'^/atom/movable/(baseline|candidate)_runtime\(key\)\n(?:\t[^\n]*\n)+'
             normal_hooks = [m.group() for m in re.finditer(pattern, normal, re.M)]
             omitted_hooks = [m.group() for m in re.finditer(pattern, omitted, re.M)]
@@ -1051,7 +1051,7 @@ class EventRunnerTests(unittest.TestCase):
             self.assertEqual(normal_hooks[3], omitted_hooks[3])
             evolved_dir = directory / 'evolved'
             evolved_dir.mkdir()
-            evolved = self.execute_runner(evolved_dir, 'target-omit', source_version='516.1693', extra_movable=True)
+            evolved = self.execute_runner(evolved_dir, 'target-omit', source_version='516.1694', extra_movable=True)
             evolved_hooks = [m.group() for m in re.finditer(pattern, evolved, re.M)]
             self.assertEqual(len(evolved_hooks), 4)
             self.assertIn('key == "original_target"', evolved_hooks[0])

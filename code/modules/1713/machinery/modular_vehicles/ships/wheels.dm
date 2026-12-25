@@ -65,8 +65,9 @@
 		if (!within_reach(src, user))
 			SET_WEAK(user, null)
 	if (!anchored)
-		to_chat(user, "<span class = 'danger'>You need to fix it to the floor before using.</span>")
+		to_chat(m, "<span class = 'danger'>You need to fix it to the floor before using.</span>")
 		SET_WEAK(user, null)
+		return
 	if (user && user != m)
 		if (user.client)
 			return
@@ -159,10 +160,12 @@
 	if (href_list["plan_voyage"])
 		wheel_plan_voyage(user, href_list["plan_voyage"])
 	if (href_list["set_reversed"])
+		if (!ship)
+			return FALSE
 		// Only an engine backs her: a ship under sail alone cannot go astern.
 		if (!reversed && !ship.engine)
 			to_chat(user, SPAN_WARNING("A ship under sail alone cannot go astern."))
-			return
+			return FALSE
 		if (!reversed)
 			to_chat(user, "You reverse the [ship].")
 			spamtimer = world.time + 20
@@ -174,11 +177,11 @@
 			spamtimer = world.time + 20
 			reversed = FALSE
 			ship.reverse = FALSE
-		return
+		return TRUE
 //engine stuff
 	if (href_list["set_engine"])
 		if (!ship || !ship.engine)
-			return
+			return FALSE
 		else
 			if (ship.engine.on)
 				playsound(ship.engine.loc, ship.engine.ending_snd, 100, FALSE, 3)
@@ -187,25 +190,28 @@
 				ship.engine.currentspeed = 0
 				ship.engine.currentpower = 0
 				ship.engine.update_icon()
+				return TRUE
 			else
+				var/was_on = ship.engine.on
 				ship.engine.turn_on(user)
-
-		return
+				return (ship?.engine && ship.engine.on != was_on)
 
 	if (href_list["increase_speed"])
 		if (!ship || !ship.engine)
-			return
+			return FALSE
+		var/prev_speed = ship.currentspeed
 		if (ship.currentspeed < 0)
 			ship.currentspeed = 0
 		ship.currentspeed++
 		if (ship.currentspeed>ship.speeds)
 			ship.currentspeed = ship.speeds
+			return (ship.currentspeed != prev_speed)
 
 		else
 			var/spd = ship.get_speed()
 			ship.vehicle_m_delay = spd
 			if (spd <= 0)
-				return
+				return (ship.currentspeed != prev_speed)
 			var/ahead = "ahead"
 			if (reversed)
 				ahead = "astern"
@@ -216,22 +222,23 @@
 				ship.vehicle_m_delay = spd
 				ship.add_transporting()
 				ship.startmovementloop()
+				return TRUE
 			else if (ship.currentspeed == 2)
 				to_chat(user, "You change the speed to <b>half-speed [ahead]</b>.")
 				playsound(loc, 'sound/effects/lever.ogg',40, TRUE)
 				ship.vehicle_m_delay = spd
-				return
+				return TRUE
 			else if (ship.currentspeed == 3)
 				to_chat(user, "You change the speed to <b>full-speed [ahead]</b>.")
 				playsound(loc, 'sound/effects/lever.ogg',40, TRUE)
 				ship.vehicle_m_delay = spd
-				return
+				return TRUE
 			else
-				return
+				return (ship.currentspeed != prev_speed)
 
 	if (href_list["decrease_speed"])
 		if (!ship || !ship.engine)
-			return
+			return FALSE
 		if (ship && ship.engine && ship.currentspeed <= 0)
 			if (ship.engine.on)
 				to_chat(user, "You turn off the [ship.engine].")
@@ -239,8 +246,8 @@
 				ship.moving = FALSE
 				ship.currentspeed = 0
 				ship.engine.update_icon()
-				return
-			return
+				return TRUE
+			return FALSE
 		else
 			ship.currentspeed--
 			var/spd = ship.get_speed()
@@ -249,7 +256,7 @@
 				to_chat(user, "You stop the ship.")
 				for (var/obj/structure/vehicleparts/movement/W in ship.wheels)
 					W.update_icon()
-				return
+				return TRUE
 			else
 				var/ahead = "ahead"
 				if (reversed)
@@ -261,18 +268,19 @@
 					ship.vehicle_m_delay = spd
 					ship.add_transporting()
 					ship.startmovementloop()
+					return TRUE
 				else if (ship.currentspeed == 2)
 					to_chat(user, "You change the speed to <b>half-speed [ahead]</b>.")
 					playsound(loc, 'sound/effects/lever.ogg',40, TRUE)
 					ship.vehicle_m_delay = spd
-					return
+					return TRUE
 				else if (ship.currentspeed == 3)
 					to_chat(user, "You change the speed to <b>full-speed [ahead]</b>.")
 					playsound(loc, 'sound/effects/lever.ogg',40, TRUE)
 					ship.vehicle_m_delay = spd
-					return
+					return TRUE
 				else
-					return
+					return TRUE
 
 
 	return TRUE
@@ -329,7 +337,6 @@
 		return ship.do_matrix(ship.dir,TURN_LEFT(ship.dir), newdir, mob)
 	else
 		return ship.do_matrix(ship.dir,TURN_RIGHT(ship.dir), newdir, mob)
-	return TRUE
 
 /obj/structure/vehicleparts/shipwheel/attack_hand(var/mob/attacker)
 	if (!anchored || !ship)

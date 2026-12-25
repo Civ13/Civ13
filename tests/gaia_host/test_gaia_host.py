@@ -732,6 +732,78 @@ class GaiaHostTests(unittest.TestCase):
         self.accept('stop')
         self.assertEqual(self.machine.suspended, 0)
 
+    def test_update_does_not_thaw_frozen_server(self):
+        self.running()
+        self.host.freeze()
+        with self.assertRaisesRegex(gaia_host.Refused, 'stop the server before updating'):
+            self.host.request('update')
+        self.assertEqual(self.machine.suspended, 1)
+        self.assertIsNotNone(self.host.frozen())
+
+    def test_worker_finally_keeps_another_operations_lock(self):
+        self.host.state_dir.mkdir(parents=True, exist_ok=True)
+        other_op = 'f' * 32
+        self.host.write_json(self.host.state_file, {'action': 'start', 'operation': 'e' * 32, 'phase': 'accepted'})
+        gaia_host.write_lock(self.host.lock, other_op, self.host.state_dir, self.host.current_boot())
+        # Even if a worker runs with matching state and exits through finally, a replaced lock stays.
+        self.host.write_json(self.host.state_file, {'action': 'start', 'operation': 'a' * 32, 'phase': 'accepted'})
+        real_do_start = self.host.do_start
+        def hijack(op):
+            gaia_host.remove_file(self.host.lock, quiet=True)
+            gaia_host.write_lock(self.host.lock, other_op, self.host.state_dir, self.host.current_boot())
+            raise RuntimeError('simulated failure')
+        self.host.do_start = hijack
+        try:
+            self.host.work('start', 'a' * 32)
+        finally:
+            self.host.do_start = real_do_start
+        self.assertTrue(self.host.lock.exists())
+        self.assertEqual(gaia_host.lock_token(self.host.lock.read_text()), other_op)
+
+    def test_update_rejects_nonzero_error_counts_ending_in_zero(self):
+        real_run = self.machine.run
+        for bad_out in ('civ13.dmb - 10 errors, 0 warnings', 'civ13.dmb - 20 errors, 1 warning'):
+            with self.subTest(bad_out=bad_out):
+                self.machine.run = lambda argv, cwd=None, timeout=1800, low_priority=False, out=bad_out: (
+                    (0, out) if argv[-1] == 'civ13.dme' else real_run(argv, cwd, timeout, low_priority)
+                )
+                with self.assertRaisesRegex(RuntimeError, 'compile failed'):
+                    self.host.do_update('0' * 32)
+        self.machine.run = lambda argv, cwd=None, timeout=1800, low_priority=False: (
+            (0, 'civ13.dmb - 0 errors, 0 warnings') if argv[-1] == 'civ13.dme' else real_run(argv, cwd, timeout, low_priority)
+        )
+        self.host.do_update('0' * 32)
+        self.assertEqual(self.host.read_state()['phase'], 'compiled')
+
+    def test_backups_kept_validation_and_pruning(self):
+        path = self.root / 'gaia-host-cfg.json'
+        base = dict(self.config)
+        base.pop('_path')
+        for bad in (True, False, -1, '2', 1.5):
+            with self.subTest(bad=bad):
+                bad_cfg = dict(base, backups_kept=bad)
+                path.write_text(json.dumps(bad_cfg), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'backups_kept'):
+                    gaia_host.load_config(path)
+        for good in (0, 1, 3):
+            good_cfg = dict(base, backups_kept=good)
+            path.write_text(json.dumps(good_cfg), encoding='utf-8')
+            self.assertEqual(gaia_host.load_config(path)['backups_kept'], good)
+        backups = self.root / 'backups'
+        backups.mkdir()
+        for idx in range(3):
+            d = backups / ('b%d' % idx)
+            d.mkdir()
+            os.utime(d, (1000 + idx, 1000 + idx))
+        gaia_host.prune_backups(backups, 2)
+        self.assertEqual(sorted(p.name for p in backups.iterdir()), ['b1', 'b2'])
+        gaia_host.prune_backups(backups, 0)
+        self.assertEqual(list(backups.iterdir()), [])
+        with self.assertRaisesRegex(ValueError, 'backups_kept'):
+            gaia_host.prune_backups(backups, -1)
+        with self.assertRaisesRegex(ValueError, 'backups_kept'):
+            gaia_host.prune_backups(backups, False)
+
     def test_watch_freezes_after_idle_minutes_and_wakes_on_a_player(self):
         self.running()
         idle, wait = self.host.watch_step(None)

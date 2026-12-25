@@ -68,7 +68,7 @@ class DataPreparation(unittest.TestCase):
         self.assertEqual(pin['entries'][M.D3DX]['bytes'], 2001304)
         self.assertEqual(pin['entries'][M.COMPILER]['bytes'], 2109336)
         self.assertEqual(pin['byond_evidence']['artifact'], 13170505270)
-        self.assertEqual(pin['byond']['files']['dreamseeker.exe']['sha256'], 'fdcc4baa1b392730406bad5a89fe538b2239fdb616bf84ea68bdd3f3852993cd')
+        self.assertEqual(pin['byond']['files']['dreamseeker.exe']['sha256'], '3d320c66f7677b5bf09b36b3af8e975b3a647ca319103e48768ce101b0b998bb')
         self.assertFalse(any('D3DX' in name for name in pin['byond']['files']))
 
     def test_selective_extraction_excludes_targets_x64_and_unneeded_compiler(self):

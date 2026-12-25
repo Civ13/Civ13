@@ -30,9 +30,11 @@
 
 /obj/map_metadata/ypres/New()
 	..()
-	spawn(1)
-		faction1 = pick(BRITISH,FRENCH)
-	faction_distribution_coeffs = list(faction1 = 0.5, GERMAN = 0.5)
+	faction1 = pick(BRITISH, FRENCH)
+	if (faction1 == FRENCH)
+		faction_distribution_coeffs = list(FRENCH = 0.5, GERMAN = 0.5)
+	else
+		faction_distribution_coeffs = list(BRITISH = 0.5, GERMAN = 0.5)
 	setup_autobalance(FALSE)
 	spawn(2)
 		if (faction1 == FRENCH)
@@ -66,10 +68,10 @@
 					new/area/caribbean/french/land/inside/objective(get_turf(A1))
 				else if (istype(A,/area/caribbean/british/land/inside))
 					new/area/caribbean/french/land/inside(get_turf(A1))
-				else if (istype(A,/area/caribbean/british/land/outside))
-					new/area/caribbean/french/land/outside(get_turf(A1))
 				else if (istype(A,/area/caribbean/british/land/outside/objective))
 					new/area/caribbean/french/land/outside/objective(get_turf(A1))
+				else if (istype(A,/area/caribbean/british/land/outside))
+					new/area/caribbean/french/land/outside(get_turf(A1))
 			british_toggled = FALSE
 			french_toggled = TRUE
 		else

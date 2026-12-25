@@ -444,7 +444,7 @@ var/global/list/faction_symbol_shapes = list("star", "sun", "moon", "cross", "bi
 	return open_tgui(user, ui_key, "faction_symbol.tmpl", name, 620, 760, data, ui, force_open)
 
 /datum/nano_module/faction_symbol_editor/Topic(href, href_list)
-	if (!can_edit())
+	if (usr != owner || !can_edit())
 		return
 
 	if (href_list["set_tool"])

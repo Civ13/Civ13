@@ -123,11 +123,13 @@
 		to_chat(H, SPAN_WARNING("The tank of \the [F.axis] is dry."))
 		return TRUE
 	H.visible_message(SPAN_NOTICE("[H] runs a tube from the tank of \the [F.axis] into \the [vessel]."), SPAN_NOTICE("You suck on a length of tube until the fuel runs into \the [vessel]."))
-	while (tank.reagents.total_volume >= 0.5 && vessel.reagents.total_volume < vessel.reagents.maximum_volume)
-		if (!do_after(H, SIPHON_TIME * (1 - 0.05 * H.outbreak_level("mechanics")), F) || QDELETED(tank) || QDELETED(vessel) || H.get_active_hand() != vessel)
+	while (!QDELETED(tank) && tank.reagents && !QDELETED(vessel) && vessel.reagents && tank.reagents.total_volume >= 0.5 && vessel.reagents.total_volume < vessel.reagents.maximum_volume)
+		if (!do_after(H, SIPHON_TIME * (1 - 0.05 * H.outbreak_level("mechanics")), F) || QDELETED(tank) || !tank.reagents || QDELETED(vessel) || !vessel.reagents || QDELETED(H) || H.get_active_hand() != vessel)
 			break
 		tank.reagents.trans_to_obj(vessel, SIPHON_LITRES)
 		H.outbreak_practise("mechanics", 1)
+	if (QDELETED(vessel) || !vessel.reagents || QDELETED(H))
+		return TRUE
 	to_chat(H, SPAN_NOTICE("\The [vessel] holds [round(vessel.reagents.total_volume)] litres now."))
 	return TRUE
 

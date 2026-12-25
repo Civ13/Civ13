@@ -75,9 +75,12 @@ public sealed class PanelBoard(HostProfile host, PanelRunners runners, Func<Date
         lock (gate) {
             if (last != null && now() - lastAt < StatusEvery) return last;
             reading ??= Task.Run(() => {
-                var snapshot = Build();
-                lock (gate) { last = snapshot; lastAt = now(); reading = null; }
-                return snapshot;
+                try {
+                    var snapshot = Build();
+                    lock (gate) { last = snapshot; lastAt = now(); return snapshot; }
+                } finally {
+                    lock (gate) reading = null;
+                }
             });
             task = reading;
         }

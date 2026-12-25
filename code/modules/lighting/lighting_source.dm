@@ -291,8 +291,7 @@
 
 			var/datum/lighting_corner/northeast_corner = T.corner_ne
 			if (northeast_corner && !northeast_corner.active)
-				END_FOR_DVIEW
-				return
+				continue
 
 			T.affecting_lights += src
 			affecting_turfs += T

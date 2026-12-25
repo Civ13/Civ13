@@ -159,6 +159,11 @@ class LobbyJoinSource(unittest.TestCase):
         self.assertIn('result = pick_option(src, message, title, rows, default_value)', body)
         self.assertIn('else\n\t\tresult = WWinput(', body)
 
+    def test_topic_requires_owning_usr(self):
+        source = (ROOT / "code/game/mob/new_player/new_player.dm").read_text()
+        topic = procedure(source, "/mob/new_player/Topic(")
+        self.assertLess(topic.index("if (usr != src)\n\t\treturn FALSE"), topic.index("if (lobby_join_active)"))
+
 
 if __name__ == "__main__":
     unittest.main()

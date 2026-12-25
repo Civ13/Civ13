@@ -29,6 +29,8 @@
 	var/obj/item/weapon/fishing/line // holder
 	var/turf/water
 	var/datum/fishing_ground/ground // holder
+	/// TRUE when hooking this fish debited one from ground.stock.
+	var/took_ground = FALSE
 	/// The fish, until it is landed or lost.
 	var/obj/item/fish = null // owned
 	/// How strong it is, 1 for an ordinary one.
@@ -48,17 +50,19 @@
 
 /// Hooks a fish for H. Returns the fight, or null when there was no fish after all.
 /proc/fish_play(mob/living/human/H, turf/water, datum/fishing_ground/G, kind, baited)
-	var/obj/item/fish = fish_land_one(H, water, G, kind, baited, FALSE, fish_shoal_at(water))
+	var/list/debit = list()
+	var/obj/item/fish = fish_land_one(H, water, G, kind, baited, FALSE, fish_shoal_at(water), debit)
 	if (!fish)
 		to_chat(H, "Whatever was there got away.")
 		return null
-	return new /datum/fish_fight(H, water, G, fish)
+	return new /datum/fish_fight(H, water, G, fish, !!debit["took_ground"])
 
-/datum/fish_fight/New(mob/living/human/H, turf/T, datum/fishing_ground/G, obj/item/caught)
+/datum/fish_fight/New(mob/living/human/H, turf/T, datum/fishing_ground/G, obj/item/caught, debited_ground = FALSE)
 	fisher = H
 	line = H.get_active_hand()
 	water = T
 	ground = G
+	took_ground = !!debited_ground
 	fish = caught
 	fish.loc = null
 	strength = fish.w_class >= ITEM_SIZE_LARGE ? 1.5 : 1
@@ -142,7 +146,7 @@
 /datum/fish_fight/proc/lose(words)
 	if (fisher)
 		to_chat(fisher, SPAN_WARNING(words))
-	if (ground)
+	if (ground && took_ground)
 		ground.stock = min(ground.capacity, ground.stock + 1)
 	qdel(src)
 

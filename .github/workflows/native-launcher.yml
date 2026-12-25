@@ -5,7 +5,10 @@ on:
     paths:
       - tools/launcher/native/**
       - tools/server-management/Core/**
+      - tools/server-management/Manager/**
+      - tools/server-management/Mesh/**
       - tools/byond/version.json
+      - tools/php/version.json
       - .github/workflows/native-launcher.yml
       - .github/workflows/native-launcher-release.yml
   workflow_dispatch:

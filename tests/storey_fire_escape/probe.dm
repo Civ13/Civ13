@@ -74,7 +74,7 @@ var/storey_fire_escape_probe_checks = 0
 	if (!terrain_height_levels)
 		terrain_height_levels = terrain_height_level_table()
 	building_collapse_running = TRUE
-	storey_fire_escape_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	storey_fire_escape_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 
 	// The east wall of a house runs up x = 10; its roof is west of it, and one roofed tile outside.
 	for (var/y = 6 to 14)

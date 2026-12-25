@@ -109,8 +109,17 @@ def apply_mainland(config, region, timeout, skip_warning=False):
     last = None
     refused = None
     previous_action = None
+    status_errors = 0
     while time.monotonic() < deadline:
-        entry = run_shard(config, 'status', region)['regions'][region]
+        try:
+            entry = run_shard(config, 'status', region)['regions'][region]
+            status_errors = 0
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            status_errors += 1
+            if status_errors >= 3:
+                return 1, 'status unavailable: %s' % error
+            time.sleep(min(2, max(0, deadline - time.monotonic())))
+            continue
         stage = entry.get('stage') or {}
         world = entry.get('world') or {}
         operation = entry.get('operation') or {}
@@ -119,15 +128,17 @@ def apply_mainland(config, region, timeout, skip_warning=False):
             target = stage.get('revision')
             if not target or stage.get('phase') not in ('ready', 'current'):
                 return 1, 'no completed staged build to apply'
+        if (not entry.get('busy') and entry.get('state') == 'awake' and not world.get('busy')
+                and world.get('ready') and world.get('revision') == target):
+            return 0, 'running the staged build'
         if stage.get('revision') != target:
             return 1, 'the staged mainland build changed; run the update again'
         if requested and active != requested:
             return 1, 'the requested handover was superseded; check the mainland status'
         if requested and operation.get('phase') in ('failed', 'killed'):
             return 1, operation.get('error') or 'the requested handover failed'
-        if (not entry.get('busy') and entry.get('state') == 'awake' and not world.get('busy')
-                and world.get('ready') and world.get('revision') == target):
-            return 0, 'running the staged build'
+        if requested and active == requested and not entry.get('busy') and operation.get('phase') not in ('done', 'failed', 'killed'):
+            return 1, operation.get('error') or 'the requested handover worker stopped before finishing'
         if refused and action == 'auto-handover' and active != previous_action:
             # The automatic job can finish deferring before the next status poll.
             competing_auto = active
@@ -168,7 +179,7 @@ def apply_mainland(config, region, timeout, skip_warning=False):
         if phase != last:
             print('%s: %s' % (region, phase), flush=True)
             last = phase
-        time.sleep(min(5, max(0, deadline - time.monotonic())))
+        time.sleep(min(2, max(0, deadline - time.monotonic())))
     return 2, 'timed out waiting for the staged mainland build to come online'
 
 
@@ -260,7 +271,7 @@ def main(argv=None):
         if time.monotonic() > deadline:
             print('Timed out waiting for %s.' % args.until, flush=True)
             return 2
-        time.sleep(15)
+        time.sleep(5 if args.until in ('handed-over', 'mainland-active') else 15)
 
 
 if __name__ == '__main__':

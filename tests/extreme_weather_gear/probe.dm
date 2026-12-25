@@ -53,7 +53,7 @@ var/extreme_weather_gear_probe_checks = 0
 	GLOB.name_set_event = new
 	movementMachine = new
 	map = new /obj/map_metadata/extreme_weather_gear_probe
-	extreme_weather_gear_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	extreme_weather_gear_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 	var/mob/living/human/extreme_weather_gear_probe/H = new(locate(10, 10, 1))
 	H.stat = CONSCIOUS
 	H.cold_wetness = 0

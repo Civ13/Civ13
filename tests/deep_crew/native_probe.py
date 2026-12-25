@@ -6,7 +6,7 @@ compiler, runs it once in DreamDaemon from a fresh evidence directory and
 checks result.json. No client, no live server files, no ports opened to
 anything but the local daemon. Generated sources are removed afterwards.
 
-    python3 tests/deep_crew/native_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    python3 tests/deep_crew/native_probe.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
     (add --rival to boot maps/EFT/deep_crew_rival.dmm, the two-crew round)
 """
 import argparse
