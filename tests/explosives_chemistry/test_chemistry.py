@@ -217,6 +217,24 @@ class ChargesAreSeen(unittest.TestCase):
         self.assertIn('item_state = "blasting_cap_filled"\n\t\tupdate_held_icon()', proc(CHARGES, '/obj/item/weapon/blasting_cap/attackby(obj/item/W, mob/user)'))
         self.assertIn('item_state = "blasting_cap_filled"', proc(CHARGES, '/obj/item/weapon/blasting_cap/after_load()'))
 
+    def test_closed_containers_and_post_yield_revalidation(self):
+        for header, consumed in (
+            ('/obj/item/weapon/grenade/charge/attackby(obj/item/W, mob/user)', 'fill_from(W, user)'),
+            ('/obj/item/weapon/c4_wrapper/attackby(obj/item/W, mob/user)', 'remove_reagent("plastic_explosive"'),
+            ('/obj/item/weapon/blasting_cap/attackby(obj/item/W, mob/user)', 'remove_reagent("fulminate"'),
+        ):
+            body = proc(CHARGES, header)
+            guard = body.index('if (!W.is_open_container())')
+            self.assertLess(guard, body.index(consumed), header)
+        fuse = proc(CHARGES, '/obj/item/weapon/grenade/charge/attack_self(mob/user)')
+        wait = fuse.index('WWinput(')
+        for check in ('QDELETED(src)', '!time_fused', '!filler_id', 'filler_units <= 0'):
+            self.assertIn(check, fuse[wait:])
+        plant = proc(CHARGES, '/obj/item/weapon/grenade/charge/afterattack(atom/target, mob/user, proximity)')
+        after = plant.index('do_after(')
+        for check in ('QDELETED(src)', 'QDELETED(target)', 'src.loc != user'):
+            self.assertIn(check, plant[after:])
+
 
 if __name__ == '__main__':
     unittest.main()

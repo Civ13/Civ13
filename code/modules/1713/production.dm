@@ -974,7 +974,9 @@
 		if (this_process != current_process_id || !isturf(loc) || !storage || storage.loc != src || storage.master_item != src)
 			return
 		if (storage.contents.len>0)
-			for (I in storage.contents)
+			for (I in storage.contents.Copy())
+				if (QDELETED(I) || I.loc != storage)
+					continue
 				if (I.dried_type)
 					if (!drying_input_is_safe(I))
 						continue
@@ -1011,8 +1013,16 @@
 						var/obj/item/I_s = slots[pos[1]][pos[2]]
 						is_rotated = !!findtext(I_s.name, "_ROTATED_")
 						sizeHV = split_size(I_s.dry_size, is_rotated)
+						// Free the input slot in internal storage before inserting the product.
+						if (!storage.remove_from_storage(I, get_turf(src)))
+							qdel(P)
+							continue
 						if (!put_in_place(P, pos, sizeHV, is_rotated))
 							// Keep the input and its progress when the product cannot be hung.
+							if (!storage.handle_item_insertion(I, TRUE) || I.loc != storage)
+								clean_by(pos[1], pos[2])
+								I.clear_dehydrator_marker()
+								update_icon()
 							qdel(P)
 							continue
 						if (!P.dried_type)
@@ -1031,7 +1041,7 @@
 	var/obj/item/S
 	if (slots[row][pos] == null)
 		return FALSE //no items here
-	if (findtext(slots[row][pos],"busy")) //drying object is in another slot
+	if (istext(slots[row][pos]) && findtext(slots[row][pos], "busy")) //drying object is in another slot
 		real_row = text2num(copytext(slots[row][pos],5,6))
 		real_pos = text2num(copytext(slots[row][pos],6,7))
 	else
@@ -1053,7 +1063,7 @@
 			if (shoot_y==4 || shoot_y==5 || shoot_y==10 || shoot_y==11 || shoot_y==16 || shoot_y==17 || shoot_y==22 || shoot_y==23 || shoot_y==28 || shoot_y==29)
 				return ..(P, def_zone) //hit to dehydrator horizontal frame
 			//shoot throw slots, checking
-			S = take_product_by_x_y(shoot_x, shoot_y)
+			S = take_product_by_x_y(shoot_x, shoot_y, get_turf(src))
 			if (S)
 				S.visible_message("<span class = 'warning'>\The [S.name] gets pierced!</span>")
 				P.do_bullet_act(S, def_zone) //bullet hit to product
@@ -1076,7 +1086,7 @@
 	for (var/R=1, R<5, R++)
 		for (var/P=1, P<4, P++)
 			if (slots[R][P]<>null)
-				if (!findtext(slots[R][P],"busy"))
+				if (!(istext(slots[R][P]) && findtext(slots[R][P], "busy")))
 					var/obj/item/dropped_item = slots[R][P]
 					storage.remove_from_storage(dropped_item)
 					dropped_item.dehydrator_save_storey = storey_fitting
@@ -1197,7 +1207,7 @@
 	for (var/R=1, R<5, R++)
 		for (var/P=1, P<4, P++)
 			if (slots[R][P]<>null)
-				if (!findtext(slots[R][P],"busy"))
+				if (!(istext(slots[R][P]) && findtext(slots[R][P], "busy")))
 					remove_from_dehydrator(R, P, src.loc)
 	qdel(storage)
 	storage = null

@@ -446,7 +446,11 @@
 		// There are two newlines here, because handling desc sucks
 		e.desc = "  Caught by process: [name]\n\n" + e.desc
 		if (thrower)
+#ifdef USE_CUSTOM_ERROR_HANDLER
 			world.Error(e, e_src = thrower)
+#else
+			world.Error(e)
+#endif
 		else
 			world.Error(e)
 		return

@@ -84,6 +84,19 @@ class DryingSpoilageTests(unittest.TestCase):
         self.assertIsNotNone(conversion_tick(replace(legacy, limit=0))[1])
         self.assertIsNone(conversion_tick(replace(legacy, limit=0, rotten=True))[1])
 
+    def test_dehydrator_slot_release_and_busy_guards(self):
+        worker = RACK.split('/proc/dry_process(', 1)[1].split('\n/obj/', 1)[0]
+        removed = worker.index('storage.remove_from_storage(I, get_turf(src))')
+        inserted = worker.index('put_in_place(P, pos, sizeHV, is_rotated)')
+        self.assertLess(removed, inserted)
+        self.assertIn('storage.handle_item_insertion(I, TRUE)', worker[inserted:])
+        for header in ('/proc/take_product_by_x_y(', '/proc/clean_drop_slots()', '/obj/structure/dehydrator/Destroy()'):
+            body = RACK.split(header, 1)[1].split('\n/obj/', 1)[0]
+            self.assertIn('istext(', body, header)
+            self.assertIn('findtext(', body, header)
+        shot = RACK.split('/obj/structure/dehydrator/bullet_act(', 1)[1].split('\n/obj/', 1)[0]
+        self.assertIn('take_product_by_x_y(shoot_x, shoot_y, get_turf(src))', shot)
+
 
 if __name__ == '__main__':
     unittest.main()

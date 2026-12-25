@@ -210,7 +210,7 @@
 	if (!explosive_use_allowed(user, src))
 		return
 	var/seconds = WWinput(user, "Set the time fuse in seconds.", "Time fuse", 30, "num")
-	if (!isnum(seconds) || user.get_active_hand() != src || active)
+	if (QDELETED(src) || !isnum(seconds) || !user || user.get_active_hand() != src || active || !time_fused || !filler_id || filler_units <= 0)
 		return
 	det_time = Clamp(round(seconds), 5, 300) * 10
 	to_chat(user, SPAN_DANGER("You set the time fuse for [det_time/10] seconds."))
@@ -221,6 +221,9 @@
 	if (active)
 		return TRUE
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
+		if (!W.is_open_container())
+			to_chat(user, SPAN_WARNING("\The [W] is closed."))
+			return TRUE
 		if (W.reagents.has_reagent("water") && !strongest_filler(W.reagents, 0, takes_fire))
 			W.reagents.remove_reagent("water", min(5, W.reagents.get_reagent_amount("water")))
 			damp_until = world.time + CHARGE_DAMP_TIME
@@ -323,7 +326,10 @@
 	if (!here)
 		return TRUE
 	to_chat(user, SPAN_NOTICE("You set \the [src] against \the [target]..."))
-	if (!do_after(user, 30, target) || !in_range(user, target))
+	if (!do_after(user, 30, target) || QDELETED(src) || QDELETED(target) || !user || anchored || src.loc != user || !in_range(user, target))
+		return TRUE
+	here = get_turf(user)
+	if (!here)
 		return TRUE
 	user.drop_from_inventory(src)
 	forceMove(here)
@@ -510,6 +516,9 @@
 
 /obj/item/weapon/c4_wrapper/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
+		if (!W.is_open_container())
+			to_chat(user, SPAN_WARNING("\The [W] is closed."))
+			return TRUE
 		if (!explosive_use_allowed(user, src))
 			return TRUE
 		if (!W.reagents.has_reagent("plastic_explosive", C4_FILL_UNITS))
@@ -554,6 +563,9 @@
 
 /obj/item/weapon/blasting_cap/attackby(obj/item/W, mob/user)
 	if (!filled && istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
+		if (!W.is_open_container())
+			to_chat(user, SPAN_WARNING("\The [W] is closed."))
+			return TRUE
 		if (!W.reagents.has_reagent("fulminate", BLASTING_CAP_UNITS))
 			to_chat(user, SPAN_WARNING("You need [BLASTING_CAP_UNITS] units of cap compound."))
 			return TRUE

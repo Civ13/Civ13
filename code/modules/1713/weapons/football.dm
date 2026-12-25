@@ -435,7 +435,7 @@ function startTeam(uniform_type) {
 	if (user.ckey in pending)
 		var/list/T = pending[user.ckey]
 		dat += "<h2>Team Creator</h2>"
-		dat += "<p>Creating team: <b>[T["name"]]</b></p>"
+		dat += "<p>Creating team: <b>[html_encode(T["name"])]</b></p>"
 		dat += "<p>Select which uniform this kit will be:</p>"
 		if (!T["main_uniform"])
 			dat += "<button class='btn' onclick='submitAction(\"main\")' style='display:block;width:100%;margin:4px 0;'>Main Uniform</button>"
@@ -482,7 +482,9 @@ function startTeam(uniform_type) {
 		var/name = href_list["name"]
 		if (!name || name == "")
 			return
-		name = copytext(name, 1, 21)
+		name = sanitizeSafe(name, 21, encode = FALSE)
+		if (!name)
+			return
 		var/uniform_type = href_list["uniform_type"]
 		var/list/T = list()
 		T["name"] = name
@@ -498,16 +500,8 @@ function startTeam(uniform_type) {
 				T[key]["shirt_sides_color"] = CU.shirt_sides_color
 				T[key]["shirt_vstripes_color"] = CU.shirt_vstripes_color
 				T[key]["shirt_hstripes_color"] = CU.shirt_hstripes_color
-			if (T["goalkeeper_uniform"] && T["secondary_uniform"] && T["main_uniform"])
-				var/obj/map_metadata/football/FM = map
-				FM.teams += list("[T["name"]]" = T)
-				var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Success!</h2><p>You successfully added the team <b>[T["name"]]</b>! It is now selectable.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=close_success'\">OK</button></body></html>"}
-				show_browse(mob, dat2, "window=team_creator;size=400x200")
-				FM.save_teams()
-				pending -= pending[mob.ckey]
-			else
-				var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Kit Submitted</h2><p>You can now continue editing this team by submitting the remaining kits.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=continue_edit'\">OK</button></body></html>"}
-				show_browse(mob, dat2, "window=team_creator;size=400x200")
+			var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Kit Submitted</h2><p>You can now continue editing this team by submitting the remaining kits.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=continue_edit'\">OK</button></body></html>"}
+			show_browse(mob, dat2, "window=team_creator;size=400x200")
 		else
 			show_browse(mob, null, "window=team_creator")
 			show_team_ui(mob, CU)
@@ -547,10 +541,10 @@ function startTeam(uniform_type) {
 		if (T["goalkeeper_uniform"] && T["secondary_uniform"] && T["main_uniform"])
 			var/obj/map_metadata/football/FM = map
 			FM.teams += list("[T["name"]]" = T)
-			var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Success!</h2><p>You successfully added the team <b>[T["name"]]</b>! It is now selectable.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=close_success'\">OK</button></body></html>"}
+			var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Success!</h2><p>You successfully added the team <b>[html_encode(T["name"])]</b>! It is now selectable.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=close_success'\">OK</button></body></html>"}
 			show_browse(mob, dat2, "window=team_creator;size=400x200")
 			FM.save_teams()
-			pending -= pending[mob.ckey]
+			pending -= mob.ckey
 			return
 		else
 			var/dat2 = {"<html><head>[common_browser_style]</head><body><h2>Kit Submitted</h2><p>You can now continue editing this team by submitting the remaining kits.</p><button class='btn' onclick=\"window.location='byond://?src=\ref[src];action=continue_edit'\">OK</button></body></html>"}
