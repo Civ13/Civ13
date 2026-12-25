@@ -145,15 +145,16 @@ internal sealed partial class LauncherWindow {
         if (launcherUpdateButton != null) launcherUpdateButton.Enabled = false;
         launcherUpdate?.Set(Tone.Busy, Glyph.Arc, "Installing", $"Downloading and verifying launcher {launcherLatest}...");
         try {
-            var owner = Updater.Lock(root);
-            if (await Program.CheckLauncherUpdate(transport, version, root)) {
+            bool ready;
+            using (Updater.Lock(root)) {
+                ready = await Program.CheckLauncherUpdate(transport, version, root);
+            }
+            if (ready) {
                 // The update helper waits for this process to exit; never block it with a dialog.
                 SetStatus("Launcher update downloaded. Restarting...");
-                owner.Dispose();
                 Close();
                 return;
             }
-            owner.Dispose();
             launcherUpdate?.Set(Tone.Bad, Glyph.Alert, "Not installed", "The update was not installed; the launcher log says why.");
         } catch (IOException e) {
             launcherUpdate?.Set(Tone.Bad, Glyph.Alert, "Not installed", e.Message);

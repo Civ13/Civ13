@@ -403,10 +403,11 @@ static class LocalMeshTests {
             "unsuitable downloaded PHP reported cleanly");
 
         // ---- MeshCommand (--mesh CLI) ----
+        var cliPubKey = Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray());
         Require(MeshCommand.Parse(["--mesh", "status", "--root", launcher]) is { Action: "status", Root: var mr } && mr == launcher, "mesh status parse");
         Require(MeshCommand.Parse(["--mesh", "pair-begin"]).Scopes.SequenceEqual([MeshScopes.Observe]), "pair-begin defaults to least-privilege observe");
         Require(MeshCommand.Parse(["--mesh", "pair-begin", "--scopes", "observe,control", "--ttl", "120"]) is { Scopes: ["observe", "control"], TtlSeconds: 120 }, "pair-begin scopes and ttl");
-        Require(MeshCommand.Parse(["--mesh", "pair-accept", "tok-1", "--address", "10.0.0.2:7777", "--scopes", "observe"]) is { Target: "tok-1", Address: "10.0.0.2:7777" }, "pair-accept parse");
+        Require(MeshCommand.Parse(["--mesh", "pair-accept", "tok-1", "--address", "10.0.0.2:7777", "--scopes", "observe", "--public-key", cliPubKey]) is { Target: "tok-1", Address: "10.0.0.2:7777", PublicKeyB64: var pk } && pk == cliPubKey, "pair-accept parse");
         Require(MeshCommand.Parse(["--mesh", "revoke", "peer-box2"]).Target == "peer-box2", "revoke parse");
         Require(MeshCommand.Parse(["--mesh", "estop", "--reason", "test"]).Reason == "test", "estop parse");
         Require(MeshCommand.Parse(["--mesh", "tunnels", "--sync"]).Sync, "tunnels --sync parse");
@@ -416,6 +417,10 @@ static class LocalMeshTests {
             new[] { "--mesh" },
             new[] { "--mesh", "bogus" },
             new[] { "--mesh", "pair-accept" },
+            new[] { "--mesh", "pair-accept", "tok-1" },
+            new[] { "--mesh", "pair-accept", "tok-1", "--public-key", "not-base64!" },
+            new[] { "--mesh", "pair-accept", "tok-1", "--public-key", Convert.ToBase64String([1, 2, 3]) },
+            new[] { "--mesh", "status", "--public-key", cliPubKey },
             new[] { "--mesh", "revoke", "../bad" },
             new[] { "--mesh", "pair-begin", "--scopes", "admin" },
             new[] { "--mesh", "status", "--sync" },
@@ -527,8 +532,9 @@ static class LocalMeshTests {
                 var op = req.Header["op"]!.GetValue<string>();
                 lock (cliOps) cliOps.Add(op);
                 if (op == "bsm.pair.accept") {
-                    if (req.Header["token"]?.GetValue<string>() != cliToken || req.Header["pairing_token"]?.GetValue<string>() != "tok-xyz")
-                        throw new Exception("bsm.pair.accept did not preserve distinct IPC token and pairing_token");
+                    if (req.Header["token"]?.GetValue<string>() != cliToken || req.Header["pairing_token"]?.GetValue<string>() != "tok-xyz"
+                            || req.Header["public_key_b64"]?.GetValue<string>() != cliPubKey)
+                        throw new Exception("bsm.pair.accept did not preserve IPC token, pairing_token, and public_key_b64");
                 }
                 JsonObject reply = op switch {
                     "bsm.hello" => new JsonObject { ["ok"] = true, ["version"] = "0.1.0" },
@@ -548,7 +554,7 @@ static class LocalMeshTests {
             (new[] { "--mesh", "status", "--root", launcher }, "Mesh node running."),
             (new[] { "--mesh", "peers", "--root", launcher }, "peer-box2 (connected)"),
             (new[] { "--mesh", "pair-begin", "--root", launcher }, "tok-xyz"),
-            (new[] { "--mesh", "pair-accept", "tok-xyz", "--address", "10.0.0.2:7777", "--root", launcher }, "Pairing accepted"),
+            (new[] { "--mesh", "pair-accept", "tok-xyz", "--address", "10.0.0.2:7777", "--public-key", cliPubKey, "--root", launcher }, "Pairing accepted"),
             (new[] { "--mesh", "revoke", "peer-box2", "--root", launcher }, "Revoked peer peer-box2"),
             (new[] { "--mesh", "estop", "--reason", "drill", "--root", launcher }, "emergency stop activated"),
             (new[] { "--mesh", "tunnels", "--sync", "--root", launcher }, "Synced 3 tunnel(s)."),
@@ -561,6 +567,15 @@ static class LocalMeshTests {
         cliListener.Stop();
         Require(cliOps.SequenceEqual(["bsm.hello", "bsm.peers", "bsm.pair.begin", "bsm.pair.accept", "bsm.revoke", "bsm.estop", "bsm.tunnels"]),
             "mesh CLI sent all ops over loopback: " + string.Join(",", cliOps));
+
+        // MeshServeCommand returns exit 2 on malformed host.json instead of throwing.
+        var badHostDir = Path.Combine(dir, "bad-host-json");
+        Directory.CreateDirectory(badHostDir);
+        File.WriteAllText(Path.Combine(badHostDir, LocalHosting.FileName), "{not valid json");
+        using (var output = new StringWriter()) {
+            var badHostCode = await MeshServeCommand.Run(["--mesh-serve", "--once", "--root", badHostDir], output, CancellationToken.None);
+            Require(badHostCode == 2 && output.ToString().Contains("could not read host.json"), "mesh-serve exits 2 on malformed host.json: " + output);
+        }
 
         // Mesh tab helpers: PlanTunnels, FormatPeers, FormatPlacementPreview, ControlClient.
         var singleControl = new HostControl(php, Path.Combine(repo, "scripts", "gaia-host", "gaia_host.py"), serverConfig,

@@ -11,10 +11,11 @@ public sealed class PanelHost : IDisposable {
     private readonly string root;
     private readonly HostProfile host;
     private readonly TextWriter? log;
-    private CancellationTokenSource? stop;
-    private Task? running;
-    private PanelServer? server;
-    private PanelSettings? settings;
+    private volatile CancellationTokenSource? stop;
+    private volatile Task? running;
+    private volatile PanelServer? server;
+    private volatile PanelSettings? settings;
+    private volatile string? problem;
 
     private readonly ViewRender.ViewRenderer renderer;
 
@@ -31,7 +32,7 @@ public sealed class PanelHost : IDisposable {
     public string StateDir => PanelSettings.StateDir(root);
     public bool Running => running is { IsCompleted: false };
     // Why the panel is not running, in plain words; null while it runs.
-    public string? Problem { get; private set; }
+    public string? Problem { get => problem; private set => problem = value; }
 
     // On unless web-panel.json turns it off (a broken file counts as on, so Start reports what is wrong with it).
     public static bool Configured(string root) {
@@ -42,28 +43,38 @@ public sealed class PanelHost : IDisposable {
     // Starts the panel; returns false with Problem set when it cannot.
     public bool Start() {
         if (Running) return true;
+        System.Security.Cryptography.X509Certificates.X509Certificate2? certificate = null;
+        CancellationTokenSource? startedStop = null;
+        PanelServer? made = null;
+        var handedOff = false;
         try {
-            settings = PanelSettings.Load(root);
-            if (settings == null) { Problem = $"Off: {PanelSettings.FileName} turns it off."; return false; }
+            var loaded = PanelSettings.Load(root);
+            settings = loaded;
+            if (loaded == null) { Problem = $"Off: {PanelSettings.FileName} turns it off."; return false; }
             if (host.Control == null) { Problem = "Off: host.json has no server control."; return false; }
-            if (settings.Homes.Count == 0) {
+            if (loaded.Homes.Count == 0) {
                 Problem = "Not started: this PC is not on a home network now (no Wi-Fi or Ethernet adapter with a private address and a router).";
                 return false;
             }
-            var (certificate, authority, _) = PanelCertificates.Ensure(StateDir, settings.Addresses, DateTimeOffset.UtcNow);
+            (certificate, var authority, _) = PanelCertificates.Ensure(StateDir, loaded.Addresses, DateTimeOffset.UtcNow);
             var backend = new PanelBackend(host, StateDir, log: log, draw: renderer.Render);
-            var made = new PanelServer(settings, StateDir, certificate, authority, backend, log: log);
-            stop = new CancellationTokenSource();
-            var token = stop.Token;
+            made = new PanelServer(loaded, StateDir, certificate, authority, backend, log: log);
+            startedStop = new CancellationTokenSource();
+            var token = startedStop.Token;
             // Run binds both ports before its first await, so a port already in use fails here, not later.
-            running = made.Run(token);
-            if (running.IsFaulted) running.GetAwaiter().GetResult();
+            var task = made.Run(token);
+            if (task.IsFaulted) task.GetAwaiter().GetResult();
+            var certToDispose = certificate;
+            var serverToDispose = made;
             server = made;
-            _ = made.Follow(() => PanelSettings.Load(root), token);
-            running = running.ContinueWith(task => {
-                certificate.Dispose();
-                if (task.IsFaulted) Problem = "Stopped: " + task.Exception!.GetBaseException().Message;
+            stop = startedStop;
+            running = task.ContinueWith(done => {
+                serverToDispose.DisposeOwnedCertificates();
+                certToDispose.Dispose();
+                if (done.IsFaulted) Problem = "Stopped: " + done.Exception!.GetBaseException().Message;
             }, TaskScheduler.Default);
+            handedOff = true;
+            _ = made.Follow(() => PanelSettings.Load(root), token);
             Problem = null;
             return true;
         } catch (SocketException e) when (e.SocketErrorCode == SocketError.AddressAlreadyInUse) {
@@ -73,14 +84,22 @@ public sealed class PanelHost : IDisposable {
         } catch (Exception e) when (e is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException
                 or System.Security.Cryptography.CryptographicException or SocketException) {
             Problem = "Not started: " + e.Message;
+        } finally {
+            if (!handedOff) {
+                made?.DisposeOwnedCertificates();
+                startedStop?.Dispose();
+                certificate?.Dispose();
+            }
         }
         return false;
     }
 
     public void Stop() {
-        stop?.Cancel();
-        try { running?.Wait(TimeSpan.FromSeconds(5)); } catch (AggregateException) { }
-        stop?.Dispose();
+        var currentStop = stop;
+        var currentRun = running;
+        currentStop?.Cancel();
+        try { currentRun?.Wait(TimeSpan.FromSeconds(5)); } catch (AggregateException) { }
+        currentStop?.Dispose();
         stop = null;
         running = null;
         server = null;

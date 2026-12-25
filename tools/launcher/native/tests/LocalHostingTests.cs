@@ -303,6 +303,8 @@ static class LocalHostingTests {
         Require(roster.Ok && roster.Players.Count == 1 && roster.Players[0] is { Ckey: "ann", Name: "Ann Smith", Playing: true, Aboard: "Gnome 2", At: "5,6,1", Held: true }
             && roster.Destinations.Count == 1 && roster.Destinations[0].Id == "gaia" && roster.Recent.SequenceEqual(["host sent ann"]), "roster parse");
         Require(!RegionPlayers.ParseRoster(1, "{\"ok\": false, \"refused\": \"gaia is asleep\"}").Ok, "roster refusal");
+        var badCoords = RegionPlayers.ParseRoster(0, "{\"ok\": true, \"players\": [{\"ckey\": \"ann\", \"at\": [1.5, 2, 3]}, {\"ckey\": \"bob\", \"at\": [9999999999999, 2, 3]}]}");
+        Require(badCoords.Ok && badCoords.Players is [{ Ckey: "ann", At: null }, { Ckey: "bob", At: null }], "non-Int32 player coordinates handled without throwing");
         var dry = RegionPlayers.ParseSend(0, "{\"ok\": true, \"send\": \"dry_run\", \"rows\": [{\"ckey\": \"ann\", \"name\": \"Ann\", \"ok\": 1, \"warnings\": [\"they leave the horse behind\"]}, " +
             "{\"ckey\": \"bob\", \"name\": \"Bob\", \"ok\": 0, \"reason\": \"They are dead.\"}]}");
         Require(dry.Ok && dry.Ready == 1 && !dry.Started && RegionPlayers.Describe(dry).Contains("Refused: bob (Bob): They are dead.") && RegionPlayers.Describe(dry).Contains("Nothing has moved yet"), "dry run parse");
