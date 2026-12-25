@@ -524,7 +524,7 @@ var/global/list/human_tile_slides_pending = null
 	var/turf/from = AM.loc
 	var/old_movement = AM.animate_movement
 	. = step(AM, direction)
-	if (!isobj(AM) || QDELETED(AM) || AM.loc == from || !isturf(from) || !isturf(AM.loc) || AM.z != from.z || AM.step_x || AM.step_y)
+	if (!isobj(AM) || QDELETED(AM) || AM.loc == from || !isturf(from) || !isturf(AM.loc) || AM.z != from.z)
 		return
 	if (istype(by))
 		by.human_tile_drag_slide(AM, from, HUMAN_TILE_PUSH_SLIDE)
@@ -806,14 +806,19 @@ var/global/list/human_tile_slides_pending = null
 	update_directional_cover()
 	return TRUE
 
-/// Like human_subtile_ll(), but on a deck carried at an offset (a ship or hull under way) the offsets are measured from her tile grid, not the world's: a step there ends where her planks line up, so walking fore or aft covers a whole plank whichever way she carries them.
+/// Like human_subtile_ll(), but on a deck carried at an offset (a ship or hull under way) both the tile and the offsets are measured from her grid, not the world's: a step there ends where her planks line up, so walking fore or aft covers a whole plank whichever way she carries them, and corners and crates stay on the tiles she sees.
 /mob/living/human/proc/human_subtile_deck_ll()
 	var/list/ll = human_subtile_ll()
 	var/list/place = vehicle_offset_deck_place(src)
 	var/datum/vehicle_offset/O = place ? place[1] : null
 	if (O && (O.ox || O.oy))
-		ll[3] = ((ll[3] - O.ox) % 32 + 32) % 32
-		ll[4] = ((ll[4] - O.oy) % 32 + 32) % 32
+		var/px = ll[1] * 32 + ll[3] - O.ox
+		var/py = ll[2] * 32 + ll[4] - O.oy
+		// round() with one argument is floor.
+		ll[1] = round(px / 32)
+		ll[2] = round(py / 32)
+		ll[3] = px - ll[1] * 32
+		ll[4] = py - ll[2] * 32
 	return ll
 
 // The body's position as BYOND's own lower-left filing: list(tile x, tile y,
@@ -1313,7 +1318,7 @@ var/global/list/human_tile_slides_pending = null
 		. += list(list(0, (direction & NORTH) ? 2 : -2))
 		return .
 	var/vertical = direction & (NORTH | SOUTH)
-	var/list/ll = human_subtile_ll()
+	var/list/ll = human_subtile_deck_ll()
 	var/offset = vertical ? ll[3] : ll[4]
 	if (!offset || !isturf(loc))
 		return .

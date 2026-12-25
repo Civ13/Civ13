@@ -171,15 +171,10 @@
 	update_icon()
 	H.visible_message(SPAN_NOTICE("[H] starts working the handle of \the [src]."), SPAN_NOTICE("You start pumping out the bilge of the [L.craft.name]."))
 	while (TRUE)
-		var/off_x = H.x - x
-		var/off_y = H.y - y
-		var/began = world.time
-		// A shanty aboard keeps the stroke (crew_life.dm).
-		if (!do_after(H, max(1, round(BILGE_LEVER_TIME * sea_shanty_factor(H))), src))
-			// A step of the hull carries pump and hand together and breaks
-			// the wait: that stroke starts again. Anything else stops them.
-			if (!QDELETED(src) && !QDELETED(L) && !QDELETED(H) && L.under_way() && world.time > began && H.x - x == off_x && H.y - y == off_y && !bilge_refusal(H, L))
-				continue
+		// A shanty aboard keeps the stroke (crew_life.dm). On a moving deck
+		// the hull carries pump and hand together; step or slip away and the
+		// stroke breaks off.
+		if (!sea_wait_aboard(H, max(1, round(BILGE_LEVER_TIME * sea_shanty_factor(H))), null, src))
 			break
 		if (QDELETED(src) || bilge_refusal(H, L))
 			break

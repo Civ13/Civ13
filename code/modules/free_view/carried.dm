@@ -72,7 +72,6 @@
 			first = first || S
 	if (!first)
 		return
-	straight_hold()
 	var/turf/at = goes[first]
 	var/dx = at.x - first.x
 	var/dy = at.y - first.y
@@ -123,6 +122,18 @@
 			if (tile_light(piece[8]) != piece[9]) // which also has that light watched (look_light())
 				carried_light[piece[8]] = TRUE
 	reader.carried(goes)
+	// A straight plane carries each picture by its own matrix; put what hung on
+	// the deck where it has arrived, then let straight_step() shift what still hangs on it.
+	if (straight)
+		var/list/angles = leg_angles()
+		var/each = leg_each(angles)
+		for (var/turf/D as anything in pieces)
+			for (var/list/piece as anything in pieces[D][2])
+				run_raised(piece, angles, each, list())
+				var/image/I = piece[1]
+				var/atom/movable/A = ismovable(I.loc) ? I.loc : null
+				if (A && straight_since)
+					straight_since -= A
 
 /// Moves what is known of buildings on the tiles in goes along with them.
 /datum/side_view/proc/carried(list/goes)
@@ -220,10 +231,12 @@
 /proc/free_view_leaned()
 	for (var/client/C in clients)
 		var/datum/free_view/V = C.free_view
-		if (V && C.view_squash != 1 && V.leaning_tiles.len)
+		if (V && C.view_squash != 1 && (V.leaning_tiles.len || V.solids.len))
 			var/list/angles = V.leg_angles()
 			V.swings_done()
 			V.leaning_look(angles, V.leg_each(angles))
+			if (V.solids.len)
+				V.solid_leaned(angles, V.leg_each(angles))
 
 /// Puts the pieces of vehicles that lean more or less than they are drawn in their new places.
 /datum/free_view/proc/leaning_look(list/angles, each)
@@ -236,8 +249,18 @@
 		var/lean = tilt_lean(A)
 		if (lean == leaning_tiles[T] || swing_tiles[T])
 			continue
-		if (lean)
-			straight_hold()
 		leaning_tiles[T] = lean
 		for (var/list/piece in had[2])
+			run_raised(piece, angles, each, list())
+
+/// Puts the solid pieces of a thing on a leaning deck in its place for the lean it has now.
+/datum/free_view/proc/solid_leaned(list/angles, each)
+	for (var/atom/A as anything in solids)
+		var/lean = tilt_lean(A)
+		for (var/list/piece in solids[A][3])
+			if (piece.len < 11 || piece[11] == lean)
+				continue
+			piece[10] = tilt_place_turned(piece[10], lean - piece[11])
+			piece[2] = "[json_encode(piece[10])]"
+			piece[11] = lean
 			run_raised(piece, angles, each, list())

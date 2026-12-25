@@ -42,6 +42,7 @@ var/tilt_runtime_error = FALSE
 // Stands in for a player's client, as far as a picture of one thing asks it.
 /datum/tilt_probe_owner
 	var/view_squash = TILT_SQUASH
+	var/film_camera = null
 	var/hud_edit_mode = FALSE
 	var/view = "15x15"
 	var/atom/eye = null
@@ -664,6 +665,55 @@ var/tilt_runtime_error = FALSE
 	flat_plane.owner = null
 	qdel(flat_plane)
 	qdel(thing)
+
+	// ---- Leaning on a course and carrying the deck keep the plane straight ----
+	var/turf/lane_a = locate(12, 24, 1)
+	var/turf/lane_b = locate(12, 25, 1)
+	var/obj/covers/repairedfloor/ship/lean_deck = new(lane_a)
+	lean_deck.afloat = TRUE
+	var/obj/covers/brick_wall/lean_wall = new(lane_a)
+	var/datum/free_view/lean = new(null)
+	lean.owner = viewer
+	lean.reader = new /datum/side_view(null, null)
+	lean.centre = lane_a
+	lean.quarter = 0
+	viewer.eye = lane_a
+	lean.straight = TRUE
+	lean.straight_eye = lean.straight_middle()
+	lean.straight_x = lean.straight_eye[1]
+	lean.straight_y = lean.straight_eye[2]
+	lean.straight_angles = null
+	lean.scanned[lane_a] = 1000
+	lean.scanned[lane_b] = 1000
+	var/list/lean_piece = lean.raised_piece(lean_wall, null, "#ffffff", "front", 0, TILT_STOREY, TILT_FACE, 0)
+	lean_piece[1].loc = lean_deck
+	lean.raised[lane_a] = list("kept", list(lean_piece))
+	lean.leaning_tiles[lane_a] = 0
+	lean_deck.transform = matrix().Turn(12)
+	var/list/lean_angles = list(0)
+	lean.leaning_look(lean_angles, 0)
+	tilt_check(lean.straight_fits() && lean.straight_until == 0, "leaning on a course leaves the plane straight and sharp")
+	tilt_check(lean_piece[1].transform && lean_piece[1].alpha == 255, "a cabin wall is drawn again where the lean put it")
+	lean.centre = lane_b
+	lean_deck.loc = lane_b
+	lean_wall.loc = lane_b
+	lean.carried(list(lane_a), list(lane_b))
+	tilt_check(lean.straight_fits() && lean.straight_until == 0 && lean.raised[lane_b] && !lean.raised[lane_a], "carrying her cabin a tile keeps the plane straight too")
+	var/obj/structure/closet/crate/lean_crate = new(lane_b)
+	var/list/lean_solid = lean.solid_piece(lean_crate, lean_crate.icon, lean_crate.icon_state, null, lean.flat_place(0, 0), 0, 32, 0, 0, 0, FALSE)
+	lean.solids[lean_crate] = list("key", list(), list(lean_solid))
+	lean_crate.transform = matrix().Turn(12)
+	var/list/before_lean = lean_solid[10].Copy()
+	lean.solid_leaned(list(0), 0)
+	tilt_check(lean_solid[11] == tilt_lean(lean_crate) && json_encode(lean_solid[10]) != json_encode(before_lean) && lean.straight_fits(), "a solid piece on her leaning deck turns with it on the straight plane")
+	var/list/after_lean = lean_solid[10].Copy()
+	lean.solid_leaned(list(0), 0)
+	tilt_check(json_encode(lean_solid[10]) == json_encode(after_lean), "and stays put when the lean has not changed")
+	qdel(lean_crate)
+	qdel(lean_wall)
+	qdel(lean_deck)
+	lean.owner = null
+	qdel(lean)
 
 	// ---- What is cut away: a house of two rooms, x 10 to 18, y 10 to 16, with a wall between at x 14 ----
 	for (var/x = 10 to 18)

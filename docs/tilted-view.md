@@ -27,7 +27,9 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 - `TILT_PLANE` itself is only moved, never turned or squashed (`straight.dm`), so a picture on it is resampled once and its
   pixels stay sharp at every bearing. Code still makes a picture's matrix as if the plane turned (the inverse of P, above), and
   hands it to `run_shown()` or `run_upright()`, which put it on the straight plane. A picture that is given its matrix any other
-  way ends up in the wrong place. While a vehicle with cabins turns or leans, the plane turns with the ground as before
+  way ends up in the wrong place. Leaning on a course and a deck carrying what stands on it keep the plane straight: the
+  pieces are put in their new places through `run_shown()`, so sails and cabins stay sharp while she sails. Only while a
+  vehicle comes about by a quarter turn (`swings`, `swing_tiles`) does the plane turn with the ground as before
   (`straight_hold()`).
 - The client swings a turning matrix round, but moves a picture in a straight line. So the ground is turned in short straight
   steps while the plane is straight (`free_view_between()`); otherwise things would slip over it. Each step costs the client
