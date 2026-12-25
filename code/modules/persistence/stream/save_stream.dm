@@ -118,6 +118,10 @@ var/global/persistence_scratch_sweep_pending
 			return S
 		catch(var/exception/error)
 			world.log << "Scratch savefile [path] could not be opened ([error]); trying another name."
+			// On BYOND 516.1694 a failed new(path) leaks its LockEntry keyed
+			// on the freed FILE*, so retrying immediately in the same tick
+			// reuses that FILE* against the old locked .lk file.
+			sleep(2)
 	// Every private name was refused: the shared cache beats a failed load.
 	world.log << "Scratch savefiles: [PERSISTENCE_SCRATCH_OPEN_ATTEMPTS] private names refused; using the BYOND cache."
 	return new /savefile

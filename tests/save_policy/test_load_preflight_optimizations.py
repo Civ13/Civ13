@@ -121,6 +121,12 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
         self.assertLess(after_catch.index('fdel(file_name)'), after_catch.index('if(read_error) throw read_error'))
         self.assertLess(after_catch.index('if(active_copy) fdel(active_copy)'), after_catch.index('if(read_error) throw read_error'))
 
+    def test_new_scratch_savefile_sleeps_on_open_failure(self):
+        body = proc_body(SAVE_STREAM, '/proc/new_scratch_savefile()')
+        catch_part = body.split('catch(var/exception/error)', 1)[1].split('return new /savefile', 1)[0]
+        self.assertIn('sleep(2)', catch_part)
+
+
 
 
 if __name__ == '__main__':
