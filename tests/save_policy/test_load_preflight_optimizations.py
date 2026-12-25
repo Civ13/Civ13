@@ -100,6 +100,18 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
         self.assertIn('text2file("ok", probe_path)', root)
         self.assertIn('fdel(probe_path)', root)
 
+    def test_decode_value_file_retries_sharing_locks_and_cleans_up(self):
+        body = proc_body(SAVE_STREAM, '/datum/save_stream/proc/decode_value_file(file_name)')
+        self.assertEqual(body.count('for(var/attempt = 1, attempt <= 10, attempt++)'), 2)
+        self.assertIn('key = md5(file(file_name))', body)
+        self.assertIn('value_file = new(file_name)', body)
+        self.assertIn('sleep(1)', body)
+        catch_part = body.split('catch(var/exception/read_error)', 1)[1]
+        self.assertIn('del(value_file)', catch_part)
+        self.assertIn('fdel(file_name)', catch_part)
+        self.assertIn('throw read_error', catch_part)
+
+
 
 if __name__ == '__main__':
     unittest.main()

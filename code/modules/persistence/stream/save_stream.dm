@@ -732,19 +732,43 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 /datum/save_stream/var/list/decoded_values
 
 /datum/save_stream/proc/decode_value_file(file_name)
-	var/key = md5(file(file_name))
+	var/key
+	for(var/attempt = 1, attempt <= 10, attempt++)
+		try
+			key = md5(file(file_name))
+		catch
+			key = null
+		if(key) break
+		if(attempt < 10) sleep(1)
 	if(key && decoded_values)
 		var/list/known = decoded_values[key]
 		if(known)
 			fdel(file_name)
 			return known[1]
-	var/savefile/value_file = new(file_name)
+	var/savefile/value_file
+	var/last_open_error
+	for(var/attempt = 1, attempt <= 10, attempt++)
+		try
+			value_file = new(file_name)
+			if(value_file) break
+		catch(var/exception/open_error)
+			last_open_error = open_error
+		if(attempt < 10) sleep(1)
+	if(!value_file)
+		fdel(file_name)
+		if(last_open_error) throw last_open_error
+		throw EXCEPTION("Could not open stream value file [file_name]; another process may hold it")
 	var/value
-	var/list/rebuilt = decode_inline_appearance(value_file.ExportText("v"))
-	if(rebuilt)
-		value = rebuilt[1]
-	else
-		value_file["v"] >> value
+	try
+		var/list/rebuilt = decode_inline_appearance(value_file.ExportText("v"))
+		if(rebuilt)
+			value = rebuilt[1]
+		else
+			value_file["v"] >> value
+	catch(var/exception/read_error)
+		del(value_file)
+		fdel(file_name)
+		throw read_error
 	del(value_file)
 	fdel(file_name)
 	if(key && !isnull(value) && !istype(value, /datum))
