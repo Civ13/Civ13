@@ -7,7 +7,7 @@ checks result.json: the map's mode objects, the shift starting, crew
 joining through their jobs, a traitor picked, and the shuttle ending the round. No client, no live server files, no ports opened to
 anything but the local daemon. Generated sources are removed afterwards.
 
-    python3 tests/station_crew/native_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    python3 tests/station_crew/native_probe.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 """
 import argparse
 import json

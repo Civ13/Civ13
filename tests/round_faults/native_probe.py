@@ -5,7 +5,7 @@ through the Hunger Games probe's runner: how long closing a zone holds the
 server, that a gun' first rounds are cartridges, that a character without a
 player can be equipped, and that a walking NPC keeps the football.
 
-    python3 tests/round_faults/native_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    python3 tests/round_faults/native_probe.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 """
 import importlib.util
 from pathlib import Path

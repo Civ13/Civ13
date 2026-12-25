@@ -57,7 +57,7 @@ var/airship_storey_probe_checks = 0
 	GLOB.nanomanager = new /datum/nanomanager
 	movementMachine = new
 	map = new /obj/map_metadata/airship_storey_probe
-	airship_storey_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	airship_storey_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 	for (var/x = 1 to world.maxx)
 		for (var/y = 1 to world.maxy)
 			new /turf/sky/building(locate(x, y, 2))

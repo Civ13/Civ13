@@ -6,7 +6,7 @@ compiler, runs it once in DreamDaemon from a fresh evidence directory (with
 config/ and maps/zones/variations/ copied in) and checks result.json. No
 client, no live server files. Generated sources are removed afterwards.
 
-    python3 tests/map_variations/native_probe.py --byond-bin ~/byond-516.1693/byond/bin \\
+    python3 tests/map_variations/native_probe.py --byond-bin ~/byond-516.1694/byond/bin \\
         --map maps/1943/smallingrad.dmm --output /fresh/dir
 """
 import argparse

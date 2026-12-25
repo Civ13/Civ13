@@ -1,4 +1,4 @@
-"""Stage exact committed sources; optionally run target-516.1693 closed, bounded Linux CI probes.
+"""Stage exact committed sources; optionally run target-516.1694 closed, bounded Linux CI probes.
 
 --prepare-only never resolves or launches a BYOND executable. Windows native
 execution needs the separately reviewed owned-Job envelope, not this CI runner.
@@ -158,7 +158,7 @@ def validate_compile(log, artifact):
         raise RuntimeError('Compiler output bound or diagnostic')
     lines = log.splitlines()
     banners = [line for line in lines if re.search(r'DM compiler version', line, re.I)]
-    if banners != ['DM compiler version 516.1693']:
+    if banners != ['DM compiler version 516.1694']:
         raise RuntimeError('Exactly one pinned compiler banner required')
     results = [line for line in lines if re.search(r'\berrors?\b|\bwarnings?\b', line, re.I)]
     summary = (re.escape(artifact) + r' - 0 errors, 0 warnings'
@@ -248,7 +248,7 @@ def run_process(command, cwd, name, deadline, *, preexec_fn=None, monitor=None, 
 
 
 def validate_receipt(row, suite, control, head):
-    if type(row) is not dict or (row.get('byond_version'), row.get('byond_build')) != (516, 1693):
+    if type(row) is not dict or (row.get('byond_version'), row.get('byond_build')) != (516, 1694):
         raise ValueError('Wrong engine/receipt')
     if suite == 'primitive':
         # Reuse the independent physical-displacement oracle, not return truthiness.

@@ -65,7 +65,7 @@ var/storey_subsidence_probe_checks = 0
 	movementMachine = new
 	map = new /obj/map_metadata/storey_subsidence_probe
 	map.rock_caverns = FALSE
-	storey_subsidence_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	storey_subsidence_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 	var/turf/centre = locate(17, 17, 1)
 	storey_subsidence_probe_assert(storey_subsidence_probe_seed(centre, TRUE), "a_seed_with_a_soft_top_bed")
 	var/top = ROCK_STOREY_TOP

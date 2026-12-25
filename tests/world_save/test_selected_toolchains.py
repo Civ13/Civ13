@@ -78,13 +78,13 @@ REVIEWED_LIGHTING_CENSUS = (
     "                    continue\n"
     "                for row in path.read_text().splitlines()[1:]:")
 # Verbatim reviewed #3105 helper; no other branch Git objects are needed in CI.
-REVIEWED_HELPER_SHA256 = '6beb68bab01a86aa462856f6052e06f06086b750286511a72eddcdf5dca1e0ee'
+REVIEWED_HELPER_SHA256 = '624667c35fad5b3116ae10d9c044eeb0735243f858abd53b7da2b9c4fdaa18b3'
 STEPS = ('Offline lighting recovery regression',
          'Verify protected sleep transfers and bounded save compatibility',
          'Offline world-save round-trip regression')
 DRIVERS = ('run-durable-world.py', 'run-sleep-transfer.py', 'run-cross-level.py',
            'inspect-partial-save.py', 'run-dimension-bootstrap.py', 'run-reader-contract.py')
-IDENTITY = dict(version='516.1693', platform='linux', archive=dict(sha256='a'*64, bytes=4887281),
+IDENTITY = dict(version='516.1694', platform='linux', archive=dict(sha256='a'*64, bytes=4887281),
                 members={name: dict(sha256='b'*64, bytes=10) for name in
                          ('DreamMaker', 'DreamDaemon', 'libbyond.so', 'libext.so')})
 
@@ -249,7 +249,7 @@ class SelectedToolchains(unittest.TestCase):
                 self.assertNotEqual(altered, workflow)
                 with self.assertRaises(AssertionError):
                     WORKFLOW_CONTRACT.assert_workflow_contract(altered)
-        for old, new in (('  BYOND_MINOR: "1693"', '  BYOND_MINOR: "1681"'),
+        for old, new in (('  BYOND_MINOR: "1694"', '  BYOND_MINOR: "1681"'),
                          ('      build_prefix: true', '      build_prefix: false'),
                          ('      lint_workflows: true', '      lint_workflows: false'),
                          ("needs.changes.result != 'success' || needs.changes.outputs.skip_duplicate != 'true'", "needs.changes.outputs.skip_duplicate != 'true'"),
@@ -382,7 +382,7 @@ class SelectedToolchains(unittest.TestCase):
             CURRENT.select('inert', 'inert.zip')
         wrong = deepcopy(IDENTITY); wrong['version'] = '516.1681'
         with patch.object(CURRENT.sys, 'platform', 'linux'), patch.object(CURRENT, 'load', side_effect=[
-                NS(verify_linux=Mock(return_value=wrong)), CONTRACT]), self.assertRaisesRegex(ValueError, 'exactly 516.1693'):
+                NS(verify_linux=Mock(return_value=wrong)), CONTRACT]), self.assertRaisesRegex(ValueError, 'exactly 516.1694'):
             CURRENT.select('inert', 'inert.zip')
         rejected = {'run-durable-world.py': (['--roof-areas'], ['--zone-topology'], ['--persistence-year'], ['--prepare-only']),
                     'run-cross-level.py': (['--compile-only'], ['--run-native', '--case', 'pins'],
@@ -400,9 +400,9 @@ class SelectedToolchains(unittest.TestCase):
 
     def test_current_compiler_and_identity_drift_remain_fail_closed(self):
         runtime = self.runtime()
-        good = 'DM compiler version 516.1693\nprobe.dmb - 0 errors, 0 warnings\n'
+        good = 'DM compiler version 516.1694\nprobe.dmb - 0 errors, 0 warnings\n'
         runtime.validate_compile(0, good, 'probe.dmb')
-        for log in (good.replace('1693', '1681'), good.replace('1693', '16930'), good+good,
+        for log in (good.replace('1694', '1681'), good.replace('1694', '16940'), good+good,
                     good.replace('probe.dmb', 'wrong.dmb'), good+'warning: extra', good+'runtime error:'):
             with self.subTest(log=log), self.assertRaises(RuntimeError): runtime.validate_compile(0, log, 'probe.dmb')
         with tempfile.TemporaryDirectory() as directory:
@@ -453,9 +453,9 @@ class SelectedToolchains(unittest.TestCase):
         module = load(HERE/'run-dimension-bootstrap.py')
         source = (HERE/'dimension_bootstrap_probe.dm').read_text()
         projected, receipt = module.current_probe(source)
-        self.assertEqual(projected, source.replace('world.byond_build == 1681', 'world.byond_build == 1693', 1))
+        self.assertEqual(projected, source.replace('world.byond_build == 1681', 'world.byond_build == 1694', 1))
         self.assertEqual(receipt['original_sha256'], hashlib.sha256(source.encode()).hexdigest())
-        for bad in (source+'\n', source.replace('1681', '1693'), source+source):
+        for bad in (source+'\n', source.replace('1681', '1694'), source+source):
             with self.assertRaisesRegex(RuntimeError, 'hash or runtime assertion'): module.current_probe(bad)
 
     def test_cross_and_sleep_selected_cases_preserve_exact_results_and_verify_each_child(self):
@@ -470,7 +470,7 @@ class SelectedToolchains(unittest.TestCase):
                     cwd = Path(kwargs['cwd']); compiler = Path(command[0]).name in ('dm.exe', 'DreamMaker')
                     label = 'compile' if compiler else 'daemon:'+cwd.name
                     self.assertEqual(runtime.checks[-1], label); launched.append(label)
-                    if compiler: kwargs['stdout'].write('DM compiler version 516.1693\nprobe.dmb - 0 errors, 0 warnings\n')
+                    if compiler: kwargs['stdout'].write('DM compiler version 516.1694\nprobe.dmb - 0 errors, 0 warnings\n')
                     else:
                         receipt = json.loads((output/'receipt.json').read_text()); result = receipt['expected_results'].get(cwd.name, 'PASS')
                         if isinstance(result, dict): result = result['pattern'].replace('[1-9][0-9]*', '1')
@@ -493,7 +493,7 @@ class SelectedToolchains(unittest.TestCase):
                 cwd = Path(kwargs['cwd']); writer = cwd.name.startswith('write'); compiler = Path(command[0]).name in ('dm.exe', 'DreamMaker')
                 label = 'compile' if compiler else cwd.name
                 self.assertEqual(runtime.checks[-1], label); launched.append(label)
-                if compiler: kwargs['stdout'].write('DM compiler version 516.1693\ndimension_bootstrap.dmb - 0 errors, 0 warnings\n')
+                if compiler: kwargs['stdout'].write('DM compiler version 516.1694\ndimension_bootstrap.dmb - 0 errors, 0 warnings\n')
                 else:
                     allocated = cwd.name in ('positive', 'custody-positive', 'allocation-failure', 'exact-post') or bool(control)
                     count = int(cwd.name[-1]) if writer else 3 if allocated else 2
@@ -501,7 +501,7 @@ class SelectedToolchains(unittest.TestCase):
                     (cwd/'runtime.log').write_text('clean')
                     (cwd/'result.txt').write_text('FAIL: rejected save allocated levels' if control and not writer else 'PASS')
                     (cwd/'receipt.json').write_text(json.dumps(dict(checks=4 if writer else 20, maxz=count,
-                        allocations=0 if writer else int(allocated), byond_version=516, byond_build=1681 if wrong_build else 1693)))
+                        allocations=0 if writer else int(allocated), byond_version=516, byond_build=1681 if wrong_build else 1694)))
                 return NS(pid=123, wait=lambda timeout: None, poll=lambda: 0)
             args = ['dimension', '--byond-bin', str(binary), '--byond-archive', 'inert.zip']
             if control: args += ['--negative-control', control]
@@ -534,7 +534,7 @@ class SelectedToolchains(unittest.TestCase):
                         self.assertEqual(kwargs['timeout'], 180)
                         dme = ROOT/command[-1]
                         for suffix in ('.dmb', '.rsc'): dme.with_suffix(suffix).write_bytes(b'inert')
-                        return NS(returncode=0, stdout='DM compiler version 516.1693\n'+dme.with_suffix('.dmb').name+' - 0 errors, 0 warnings\n', stderr='')
+                        return NS(returncode=0, stdout='DM compiler version 516.1694\n'+dme.with_suffix('.dmb').name+' - 0 errors, 0 warnings\n', stderr='')
                     self.assertEqual(runtime.checks[-1], 'daemon:write' if '--dimension-bootstrap' in args else 'daemon')
                     raise ReachedDaemon()
                 def collector(*unused):
@@ -550,7 +550,7 @@ class SelectedToolchains(unittest.TestCase):
         module = load(HERE/'run-reader-contract.py'); runtime = self.runtime(); launched = []
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); binary = self.tools(root); output = root/'packet'; output.mkdir()
-            version = '516.1693' if current else '516.1681'
+            version = '516.1694' if current else '516.1681'
             def compile(command, **kwargs):
                 self.assertEqual(kwargs['timeout'], 60)
                 if current: self.assertEqual(runtime.checks, ['compile'])
@@ -596,7 +596,7 @@ class SelectedToolchains(unittest.TestCase):
                 self.assertEqual(kwargs['timeout'], 60)
                 self.assertIs(kwargs['preexec_fn'], module.limits)
                 self.assertEqual(kwargs['stdin'], subprocess.DEVNULL)
-                kwargs['stdout'].write(b'DM compiler version 516.1693\nwriter.dmb - 0 errors, 0 warnings\n')
+                kwargs['stdout'].write(b'DM compiler version 516.1694\nwriter.dmb - 0 errors, 0 warnings\n')
                 (stage/'writer.dmb').write_bytes(b'inert')
                 return NS(returncode=0)
             with patch.object(module, 'CURRENT_RUNTIME', runtime), patch.object(subprocess, 'run', side_effect=run):

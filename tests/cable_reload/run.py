@@ -54,7 +54,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', required=True, type=Path)
     parser.add_argument('--negative-control', choices=sorted(CONTROLS))
-    parser.add_argument('--expected-byond-version', default='516.1693')
+    parser.add_argument('--expected-byond-version', default='516.1694')
     parser.add_argument('--stream', action='store_true',
                         help='save levels in the stream format (builds tools/savestream; needs gcc-multilib on Linux)')
     args = parser.parse_args()

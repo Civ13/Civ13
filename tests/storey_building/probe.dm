@@ -74,7 +74,7 @@ var/storey_building_probe_checks = 0
 	if (!terrain_height_levels)
 		terrain_height_levels = terrain_height_level_table()
 	building_collapse_running = TRUE
-	storey_building_probe_assert(world.byond_version == 516 && world.byond_build == 1693, "pinned_native_engine")
+	storey_building_probe_assert(world.byond_version == 516 && world.byond_build == 1694, "pinned_native_engine")
 	storey_building_probe_assert(storey_built_piece_type(/obj/structure/loft/wall/built/stone) && !storey_built_piece_type(/obj/structure/loft/wall), "built_pieces_known")
 
 	// A house: roofed, a stone pillar inside, stairs up to the loft.

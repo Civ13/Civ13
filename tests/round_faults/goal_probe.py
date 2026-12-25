@@ -4,7 +4,7 @@ Runs tests/round_faults/goal_probe.dm on maps/special/football.dmm through the
 Hunger Games probe's runner: a kicked ball counts once, lies in the net where
 nobody can take it, and is back on its spot three seconds later.
 
-    python3 tests/round_faults/goal_probe.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    python3 tests/round_faults/goal_probe.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 """
 import importlib.util
 from pathlib import Path

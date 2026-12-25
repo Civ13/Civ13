@@ -2,7 +2,7 @@
 
 Native probe for [streamed ground](../../docs/streamed-ground.md) on the full game source.
 
-    python3 tests/streamed_ground/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    python3 tests/streamed_ground/run.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 
 This compiles the game with `open_country.dmm` and `probe.dm` and runs these parts side by side on a 2048 x 2048 map:
 
