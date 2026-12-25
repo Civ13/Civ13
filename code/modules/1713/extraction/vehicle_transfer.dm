@@ -50,12 +50,14 @@
 	// belongs to the tiles: only the parts the codec given here takes are the vehicle.
 	var/datum/extraction_vehicle_codec/in_place
 	var/include_wiring = FALSE
+	// Packed as deck cargo on a crossing ship: stopped, unmanned, and allows heavy/ship/glider/turrets/crates.
+	var/deck_cargo = FALSE
 	// Occupants of a stopped ground vehicle held for a region crossing.
 	var/tmp/list/ground_crew
 	// Transient snapshot of an aircraft held in place for region travel.
 	var/tmp/list/flight_crew
 	persistence_runtime_var(key)
-		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "structures", "structure_record", "turrets", "turret_seats", "turret_record", "fitted", "fitted_record", "ignore_ground", "in_place", "include_wiring", "ground_crew", "flight_crew")) return TRUE
+		if (key in list("axis", "origin", "parts", "locations", "tiles", "consumed", "last_error", "cargo", "cargo_record", "with_cargo", "cargo_roster", "structures", "structure_record", "turrets", "turret_seats", "turret_record", "fitted", "fitted_record", "ignore_ground", "in_place", "include_wiring", "deck_cargo", "ground_crew", "flight_crew")) return TRUE
 		return ..()
 	proc/clear_cargo_snapshot()
 		cargo_record = null
@@ -123,18 +125,17 @@
 		var/big = air || ship
 		var/reach = extraction_vehicle_reach(A)
 		if (!extraction_vehicle_axis_path(A.type)) return fail("only cars, trucks, buses, rovers, tanks, aircraft and frame ships can be carried, not this [A.vehicle_type]: it cannot cross yet")
-		// Tanks and armoured cars travel only by crossing a border, never into storage.
-		if (istype(A, /obj/structure/vehicleparts/axis/heavy) && !ground_crew && !in_place) return fail("tanks and armoured vehicles cannot be stored")
-		// Frame ships cross the sea; a boathouse keeps them (boathouse.dm).
-		if (ship && !ground_crew) return fail("ships cannot be stored here; use a boathouse")
+		// Tanks and armoured cars travel only by crossing a border or as ship deck cargo, never into storage.
+		if (istype(A, /obj/structure/vehicleparts/axis/heavy) && !ground_crew && !in_place && !deck_cargo) return fail("tanks and armoured vehicles cannot be stored")
+		// Frame ships cross the sea or ride as ship deck cargo; a boathouse keeps them (boathouse.dm).
+		if (ship && !ground_crew && !deck_cargo) return fail("ships cannot be stored here; use a boathouse")
 		if (istype(A, /obj/structure/vehicleparts/axis/ship/submarine))
 			var/obj/structure/vehicleparts/axis/ship/submarine/sub = A
 			if (sub.submerged) return fail("surface first")
 			if (sub.floodlights) return fail("put her floodlights out first")
 		if (A.transforming_vehicle) return fail("the vehicle is being rebuilt")
-		// A glider flies without an engine: aircraft may have none.
 		// A glider flies and a sailing ship sails without an engine.
-		if (!A.engine && !(air && flight_crew) && !ship) return fail("the vehicle has no engine")
+		if (!A.engine && !(air && (flight_crew || deck_cargo)) && !ship) return fail("the vehicle has no engine")
 		if (!A.components.len) return fail("the vehicle has no frame")
 		if (A.components.len > (big ? 96 : (in_place ? 36 : 16))) return fail("the vehicle has too many parts ([A.components.len], at most [big ? 96 : 16])")
 		if (flight_crew)
@@ -175,7 +176,7 @@
 				// Loose items anywhere on the footprint ride as cargo, boot table or not.
 				if (!allowed(O) && with_cargo && istype(O, /obj/item))
 					// What the boot cargo cannot hold still crosses as a whole travel record.
-					if ((ground_crew || flight_crew) && !extraction_vehicle_cargo_carries(O, cargo_members))
+					if ((ground_crew || flight_crew || deck_cargo) && !extraction_vehicle_cargo_carries(O, cargo_members))
 						if (structures.len >= EXTRACTION_VEHICLE_FITTINGS) return fail("too many racks, crates and fittings aboard; take \the [O] off first")
 						structures += O
 					else
@@ -183,7 +184,7 @@
 				if (istype(O, /obj/structure/turret))
 					var/obj/structure/turret/U = O
 					// A crossing takes a turret whole: its guns, their loads and its seats.
-					if (!with_cargo || !(ground_crew || flight_crew)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
+					if (!with_cargo || !(ground_crew || flight_crew || deck_cargo)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
 					if (!extraction_turret_on(U, A)) return fail("\the [O] is not fitted to this vehicle")
 					if (turrets.len >= EXTRACTION_VEHICLE_TURRETS) return fail("at most [EXTRACTION_VEHICLE_TURRETS] turrets can travel aboard")
 					turrets += U
@@ -194,13 +195,13 @@
 					turret_seats += O
 				else if (extraction_vehicle_fitting_path(O.type) && !(include_wiring && vehicle_crossing_wire_kind(O.type)))
 					// Shell racks, radios and lamps ride whole, with what they hold.
-					if (!with_cargo || !(ground_crew || flight_crew)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
+					if (!with_cargo || !(ground_crew || flight_crew || deck_cargo)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
 					if (structures.len >= EXTRACTION_VEHICLE_FITTINGS) return fail("too many racks, crates and fittings aboard; take \the [O] off first")
 					structures += O
 				if (istype(O, /obj/structure/closet))
 					var/obj/structure/closet/box = O
 					// A crossing takes standing crates and closets whole, shut, with what they hold.
-					if (!with_cargo || !(ground_crew || flight_crew) || box.wall_mounted) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
+					if (!with_cargo || !(ground_crew || flight_crew || deck_cargo) || box.wall_mounted) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
 					if (box.opened) return fail("close \the [O] first")
 					var/closets = 0
 					for (var/obj/structure/closet/aboard in structures) closets++

@@ -29,10 +29,11 @@
 /// Verifies the source network without changing objects or measuring power.
 /datum/extraction_vehicle_codec/proc/pack_wiring(obj/structure/vehicleparts/axis/A)
 	var/list/edges = list()
-	for (var/connection in A.engine.connections)
-		var/obj/structure/cable/C = connection
-		if (!istype(C) || !index[C] || !wire_crossing_cable_path(C.type) || !(A.engine in C.connections))
-			return "The engine has an external or unsupported power connection."
+	if (A.engine)
+		for (var/connection in A.engine.connections)
+			var/obj/structure/cable/C = connection
+			if (!istype(C) || !index[C] || !wire_crossing_cable_path(C.type) || !(A.engine in C.connections))
+				return "The engine has an external or unsupported power connection."
 	for (var/obj/structure/cable/C in objects)
 		for (var/connection in C.connections)
 			if (!index[connection])
@@ -66,7 +67,8 @@
 	var/list/deck = list()
 	for (var/i in components)
 		var/list/F = nodes[i]
-		if (ispath(text2path(F["type"]), /obj/structure/vehicleparts/frame/car))
+		var/frame_path = text2path(F["type"])
+		if (extraction_vehicle_frame_path(frame_path) || extraction_vehicle_hull_path(frame_path))
 			deck["[F["dx"]],[F["dy"]]"] = TRUE
 	var/count = 0
 	for (var/list/N in nodes)

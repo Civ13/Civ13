@@ -456,6 +456,16 @@
 	// Her row in the record of the faction she was built for (faction_vehicles.dm).
 	if (tiller.faction_ship_id)
 		record["faction_ship"] = tiller.faction_ship_id
+	if (istext(C.colours) && length(C.colours))
+		record["colours"] = copytext(C.colours, 1, 100)
+	if (C.piracy > 0)
+		record["piracy"] = clamp(round(C.piracy), 0, 1000)
+	if (C.magnetic_wipe > 0)
+		record["magnetic_wipe"] = round(clamp(C.magnetic_wipe, 0, 100), 0.01)
+	if (C.running_dark)
+		record["running_dark"] = 1
+	if (isnum(tiller.health) && tiller.health > 0)
+		record["tiller_health"] = clamp(round(tiller.health), 1, 1000000)
 	var/obj/item/weapon/cartography_map/chart = tiller.sea_chart()
 	if (chart)
 		var/list/chart_record = list("name" = chart.name, "routes" = chart.sea_routes)
@@ -588,7 +598,8 @@
 			entries += list(list("o", "[M.type]", M.dir))
 			continue
 		if (sea_crossing_rail_ok(M.type))
-			entries += list(list("r", "[M.type]", M.dir))
+			var/obj/structure/railing/built/R = M
+			entries += list(isnum(R.health) ? list("r", "[M.type]", M.dir, clamp(round(R.health), 1, 1000000)) : list("r", "[M.type]", M.dir))
 			continue
 		if (sea_crossing_armour_ok(M.type))
 			entries += list(list("a", "[M.type]"))
@@ -620,7 +631,7 @@
 				blocking |= K
 			S["items"] = S["items"] + held.len
 			// Optional fifth field: lock, code, weld, name and wear (older records have four).
-			var/list/kstate = list("name" = K.name, "locked" = K.locked ? 1 : 0, "custom_code" = isnum(K.custom_code) ? K.custom_code : 0, "welded" = K.welded ? 1 : 0, "health" = K.health)
+			var/list/kstate = list("name" = K.name, "locked" = K.locked ? 1 : 0, "custom_code" = isnum(K.custom_code) ? K.custom_code : 0, "welded" = K.welded ? 1 : 0, "opened" = K.opened ? 1 : 0, "health" = K.health)
 			// A chest built below deck as furniture stays below (storey_fittings.dm).
 			if (K.storey_fitting)
 				kstate["storey"] = K.storey_fitting
@@ -727,6 +738,16 @@ var/global/list/sea_crossing_marked = list()
 		return "her tiller is not one that can travel"
 	if (!isnull(R["faction_ship"]) && (!istext(R["faction_ship"]) || length(R["faction_ship"]) > 64))
 		return "her faction's ship record is not readable"
+	if (!isnull(R["colours"]) && (!istext(R["colours"]) || length(R["colours"]) > 100))
+		return "her colours are not readable"
+	if (!isnull(R["piracy"]) && (!isnum(R["piracy"]) || isnan(R["piracy"]) || R["piracy"] != round(R["piracy"]) || R["piracy"] < 0 || R["piracy"] > 1000))
+		return "her piracy record is not readable"
+	if (!isnull(R["magnetic_wipe"]) && (!isnum(R["magnetic_wipe"]) || isnan(R["magnetic_wipe"]) || R["magnetic_wipe"] < 0 || R["magnetic_wipe"] > 100))
+		return "her magnetic wipe record is not readable"
+	if (!isnull(R["running_dark"]) && !(R["running_dark"] in list(0, 1)))
+		return "her running lights state is not readable"
+	if (!isnull(R["tiller_health"]) && (!isnum(R["tiller_health"]) || isnan(R["tiller_health"]) || R["tiller_health"] < 1 || R["tiller_health"] > 1000000))
+		return "her tiller damage is not readable"
 	var/list/from = R["from"]
 	if (!islist(from) || from.len != 3)
 		return "her place on the map is not readable"
@@ -808,7 +829,7 @@ var/global/list/sea_crossing_marked = list()
 // compartment water map, keyed by a one-based index in the wire deck order.
 /// Returns TRUE when the saved water ledger is valid for a hull of tile_count tiles.
 /proc/sea_crossing_ledger_ok(list/ledger, tile_count)
-	if (!islist(ledger) || ledger.len > 16)
+	if (!islist(ledger) || ledger.len > 24)
 		return FALSE
 	var/capacity = hull_bilge_capacity(tile_count)
 	for (var/key in ledger)
@@ -822,6 +843,15 @@ var/global/list/sea_crossing_marked = list()
 			for (var/room in rooms)
 				var/share = rooms[room]
 				if (!istext(room) || length(room) > 16 || !isnum(share) || isnan(share) || share < 0 || share > 1)
+					return FALSE
+			continue
+		if (key == "pressure_air")
+			var/list/air = ledger[key]
+			if (!islist(air) || air.len > tile_count * 64)
+				return FALSE
+			for (var/room in air)
+				var/amount = air[room]
+				if (!istext(room) || length(room) > 16 || !isnum(amount) || isnan(amount) || isinf(amount) || amount < 0 || amount > 1000000)
 					return FALSE
 			continue
 		if (key != "bays")
@@ -938,7 +968,9 @@ var/global/list/sea_crossing_marked = list()
 			if (E.len != 3 || !sea_crossing_bench_ok(text2path(E[2])) || !(E[3] in alldirs + list(0)))
 				return FALSE
 		if ("r")
-			if (E.len != 3 || !sea_crossing_rail_ok(text2path(E[2])) || !(E[3] in cardinal))
+			if ((E.len != 3 && E.len != 4) || !sea_crossing_rail_ok(text2path(E[2])) || !(E[3] in cardinal))
+				return FALSE
+			if (E.len == 4 && (!isnum(E[4]) || isnan(E[4]) || E[4] < 1 || E[4] > 1000000))
 				return FALSE
 		if ("a")
 			if (E.len != 2 || !sea_crossing_armour_ok(text2path(E[2])))
@@ -1135,6 +1167,15 @@ var/global/list/sea_crossing_marked = list()
 	// Her vehicles are parked again once her deck is down.
 	made += sea_crossing_build_vehicles(R, pivot)
 	sea_crossing_couple_tanks(R, made + hold_made + upper_made, pivot, engines)
+	// Re-dock any personal submersible sitting in an empty bay cradle on its tile.
+	for (var/obj/structure/submersible/S in made + hold_made + upper_made)
+		if (QDELETED(S) || S.docked || !isturf(S.loc))
+			continue
+		for (var/obj/structure/hull_sub_bay/bay in S.loc) // any storey: match storey below
+			if (!QDELETED(bay) && storey_of(bay) == storey_of(S) && !submersible_in_bay(bay))
+				SET_LAZY_ON(S, docked, bay)
+				S.update_icon()
+				break
 	// Each ladder finds its other end; one with none (its hold could not be
 	// hollowed or its upper deck built here) is taken down.
 	for (var/obj/structure/multiz/ladder/LD in made + hold_made + upper_made)
@@ -1149,6 +1190,8 @@ var/global/list/sea_crossing_marked = list()
 	if (!sea_crossing_helm_ok(helm))
 		helm = /obj/structure/hull_tiller
 	var/obj/structure/hull_tiller/tiller = new helm(pivot)
+	if (isnum(R["tiller_health"]) && isnum(initial(tiller.health)))
+		tiller.health = min(initial(tiller.health), R["tiller_health"])
 	var/list/ledger = R["ledger"]
 	// After a turn, a fresh survey can discover the same tiles in a different
 	// order. Bay keys refer to the source ship's order, not survey order.
@@ -1185,6 +1228,14 @@ var/global/list/sea_crossing_marked = list()
 		sea_crossing_tillers |= tiller
 	if (length(R["papers"]))
 		tiller.craft.register = craft_register_restore(R["papers"])
+	if (istext(R["colours"]))
+		tiller.craft.colours = copytext(R["colours"], 1, 100)
+	if (isnum(R["piracy"]))
+		tiller.craft.piracy = clamp(round(R["piracy"]), 0, 1000)
+	if (isnum(R["magnetic_wipe"]))
+		tiller.craft.magnetic_wipe = clamp(R["magnetic_wipe"], 0, 100)
+	if (R["running_dark"])
+		tiller.craft.set_dark(TRUE)
 	tiller.craft.fit_drives()
 	voyage_plan_restore(tiller.craft, null, R["plan"])
 	// She arrives as she left: wet, worn and foul, or dry, tight and clean.
@@ -1260,6 +1311,8 @@ var/global/list/sea_crossing_marked = list()
 		if ("r")
 			var/obj/structure/railing/R = new path(T)
 			R.set_dir(E[3])
+			if (E.len >= 4 && isnum(R.maxhealth))
+				R.health = min(R.maxhealth, E[4])
 			return R
 		if ("a")
 			return new path(T)
@@ -1283,6 +1336,8 @@ var/global/list/sea_crossing_marked = list()
 				K.welded = kstate["welded"] ? TRUE : FALSE
 				if (isnum(kstate["health"]) && kstate["health"] > 0)
 					K.health = min(kstate["health"], initial(K.health))
+				if (!isnull(kstate["opened"]))
+					K.opened = kstate["opened"] ? TRUE : FALSE
 				if (isnum(kstate["storey"]) && kstate["storey"] && abs(kstate["storey"]) <= 3)
 					K.storey_fitting_put(kstate["storey"])
 				K.update_icon()

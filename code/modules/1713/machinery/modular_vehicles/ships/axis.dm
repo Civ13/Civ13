@@ -141,6 +141,11 @@
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
+			if (istype(T, /turf/floor/beach/water/deep/saltwater/breakers))
+				if (!reverse && ship_edge_sail_on(FR, dir))
+					moving = FALSE
+					stopmovementloop()
+					return FALSE
 			for (var/obj/item/mine/at/MAT in storey_contents(T, src))
 				if (MAT.anchored)
 					MAT.trigger(FR)
@@ -153,6 +158,11 @@
 				moving = FALSE
 				stopmovementloop()
 				return FALSE
+			if (istype(TT, /turf/floor/beach/water/deep/saltwater/breakers))
+				if (!reverse && ship_edge_sail_on(FR, dir))
+					moving = FALSE
+					stopmovementloop()
+					return FALSE
 			for(var/mob/living/L in TT) // any storey: vehicle_ground_leaves() checks the storey
 				if (L.loc == TT && sea_wildlife_in_water(L, TT))
 					continue

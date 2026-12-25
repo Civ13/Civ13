@@ -25651,7 +25651,7 @@
 ":sea_crossing_tile_fault_text": ["deck, list/why, list/from", "Returns the words for a tile that failed the check on the named deck of a ship whose tiller stands at from."],
 ":sea_crossing_tiles_ok": ["list/tiles, list/counts, floored = TRUE, list/why = null", "Validates the tile entries of a ship record and returns counts, or null when invalid."],
 ":sea_crossing_upper_offsets": ["list/R", "Returns the upper deck tile offsets from a ship record R."],
-":sea_crossing_vehicle_decode": ["list/record, turf/T", "Decodes a saved vehicle record at turf T and returns it, or null."],
+":sea_crossing_vehicle_decode": ["list/record, turf/T, list/built_out = null", "Decodes a saved vehicle record at turf T and returns it, or null."],
 ":sea_crossing_vehicle_entry": ["obj/structure/vehicleparts/axis/A, turf/pivot", "Returns the saved entry for vehicle A, or a text saying why it cannot cross."],
 ":sea_crossing_vehicles_ok": ["list/R", "Returns TRUE when the vehicle entries in R are valid."],
 ":sea_crossing_water": ["turf/T", "Returns TRUE when turf T is free deep water a ship can arrive on."],

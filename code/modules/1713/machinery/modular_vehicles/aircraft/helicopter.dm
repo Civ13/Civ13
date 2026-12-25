@@ -465,6 +465,33 @@ var/global/list/aircraft_huey_layout = aircraft_huey_layout_table()
 	build_huey(get_turf(src))
 	qdel(src)
 
+/obj/structure/vehicleparts/axis/aircraft/helicopter/air_crossing_resume(gear, mob/living/human/pilot)
+	if (engine)
+		engine.on = TRUE
+		engine.update_icon()
+		if (istype(engine, /obj/structure/engine/internal))
+			var/obj/structure/engine/internal/E = engine
+			E.start_running()
+		sync_wing_engines()
+	if (istype(pilot) && wheel && wheel.drivingchair && !QDELETED(pilot))
+		pilot.forceMove(get_turf(wheel.drivingchair))
+		wheel.drivingchair.buckle_mob(pilot)
+	add_transporting(FALSE)
+	rotor_rpm = HELICOPTER_ROTOR_FLIGHT
+	collective = 0
+	last_altitude = altitude
+	stall_seconds = 0
+	edge_blocked = FALSE
+	lastmovementloop = 0
+	if (gear > 0)
+		currentspeed = gear
+		vehicle_m_delay = get_speed()
+		moving = TRUE
+		startmovementloop()
+	else
+		currentspeed = 0
+		moving = FALSE
+
 #undef HELICOPTER_ROTOR_OFFSET
 #undef HELICOPTER_AUTOROTATION_SINK
 #undef HELICOPTER_AUTOROTATION_DROP

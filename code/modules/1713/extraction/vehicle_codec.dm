@@ -154,7 +154,7 @@
 			var/obj/structure/vehicleparts/axis/aircraft/folded = A
 			if (folded.wing_fold_refusal()) return fail("Spread the wings first")
 		var/obj/item/vehicleparts/wheel/modular/held_wheel
-		var/crossing = T && (T.ground_crew || T.flight_crew)
+		var/crossing = T && (T.ground_crew || T.flight_crew || T.deck_cargo)
 		if (T)
 			if (!crossing || T.axis != A) return fail("Invalid vehicle crossing capture")
 			if (A.wheel && A.wheel.loc == A.driver)
@@ -320,7 +320,7 @@
 			if ("mwheel", "wheels") return ispath(path, /obj/structure/vehicleparts/movement)
 			if ("fueltank") return ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank)
 			if ("powersource") return wire_crossing_cable_path(path)
-			if ("wiring_frame") return ispath(path, /obj/structure/vehicleparts/frame/car)
+			if ("wiring_frame") return extraction_vehicle_frame_path(path) || extraction_vehicle_hull_path(path)
 			if ("connected", "control") return extraction_vehicle_frame_path(path) || extraction_vehicle_hull_path(path)
 			if ("components") return extraction_vehicle_frame_path(path) || extraction_vehicle_hull_path(path) || path == /obj/effect/pseudovehicle
 		return FALSE

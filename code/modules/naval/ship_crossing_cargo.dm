@@ -35,6 +35,11 @@
 		var/mob/living/sat = O.buckled_mob
 		if (sat && !(ishuman(sat) && sat.stat != DEAD))
 			return "[sat.name] is strapped into [O.name]"
+		if (istype(O, /obj/structure/submersible))
+			var/obj/structure/submersible/S = O
+			var/list/inside = S.crew()
+			if (inside.len)
+				return "[inside[1].name] must get out of \the [S.name] first"
 		// A cart or boat goes empty. Living crew riding it get off as she leaves.
 		if (istype(O, /obj/structure/vehicle))
 			var/obj/structure/vehicle/V = O
@@ -87,10 +92,15 @@
 
 // A canoe works her outboard from her own tank, never through the engine's.
 /obj/structure/vehicle/raft/dugout/outrigger/crossing_rebuilt()
+	if ((!engine || engine.loc != src) && (locate(/obj/structure/engine/internal) in src))
+		engine = locate(/obj/structure/engine/internal) in src
+	if ((!fueltank || fueltank.loc != src) && (locate(/obj/item/weapon/reagent_containers/glass/barrel/fueltank) in src))
+		fueltank = locate(/obj/item/weapon/reagent_containers/glass/barrel/fueltank) in src
 	motor_on = FALSE
 	if (engine && engine.loc == src)
 		engine.on = FALSE
 		SET_LAZY_ON(engine, fueltank, null)
+		engine.update_icon()
 	update_icon()
 
 // ---------------------------------------------------------------- engines
@@ -331,14 +341,16 @@
 		return "stop \the [A.name], switch its engine off and get out of it"
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
-	var/list/record = codec.encode(A, null, FALSE)
 	var/datum/extraction_vehicle_transfer/transfer = new
 	transfer.ignore_ground = TRUE
-	var/held = record && transfer.capture(A, TRUE)
-	var/list/claimed = held ? vehicle_storage_objects(transfer.parts) : list()
-	if (!held)
+	transfer.deck_cargo = TRUE
+	transfer.include_wiring = !A.keyed_vehicle_id
+	var/held = transfer.capture(A, TRUE, TRUE)
+	var/list/record = held ? codec.encode(A, transfer, FALSE) : null
+	if (!held || !record)
 		var/why = codec.last_error || transfer.last_error
-		return "\the [A.name] cannot be carried[why ? " ([why])" : ""]. Only a car or light plane that fits a garage, with nothing loose on it but what is in its boot, can cross"
+		return "\the [A.name] cannot be carried[why ? " ([why])" : ""]."
+	var/list/claimed = vehicle_storage_objects(transfer.parts)
 	return list("entry" = list(at.x - pivot.x, at.y - pivot.y, record), "claimed" = claimed)
 
 // TRUE when record R's vehicles are well formed.
@@ -358,7 +370,7 @@
 	for (var/list/E in V)
 		if (!islist(E) || E.len != 3 || !isnum(E[1]) || !isnum(E[2]) || abs(E[1]) > reach || abs(E[2]) > reach || E[1] != round(E[1]) || E[2] != round(E[2]))
 			return FALSE
-		if (!codec.validate(E[3]))
+		if (!codec.validate(E[3], include_wiring = TRUE))
 			return FALSE
 	return TRUE
 
@@ -370,34 +382,31 @@
 	. = list()
 	for (var/list/E in R["vehicles"])
 		var/turf/at = locate(pivot.x + E[1], pivot.y + E[2], pivot.z)
-		var/obj/structure/vehicleparts/axis/A = sea_crossing_vehicle_decode(E[3], at)
+		var/list/built = list()
+		var/obj/structure/vehicleparts/axis/A = sea_crossing_vehicle_decode(E[3], at, built)
 		if (!A)
 			log_game("Sea crossing: a vehicle of the [R["name"]] could not be parked on her deck at [pivot.x],[pivot.y],[pivot.z].")
 			continue
-		var/datum/extraction_vehicle_transfer/transfer = new
-		transfer.ignore_ground = TRUE
 		. += A
-		if (transfer.capture(A, TRUE))
-			. |= vehicle_storage_objects(transfer.parts)
+		. |= built
 
 // Decodes one vehicle record with its axis at T, saved like any vehicle. The axis, or null.
 /// Decodes a saved vehicle record at turf T and returns it, or null.
-/proc/sea_crossing_vehicle_decode(list/record, turf/T)
+/proc/sea_crossing_vehicle_decode(list/record, turf/T, list/built_out = null)
 	if (!T)
 		return null
 	var/datum/extraction_vehicle_codec/codec = new
 	codec.ignore_ground = TRUE
-	var/obj/structure/vehicleparts/axis/A = codec.decode(record, T)
+	var/obj/structure/vehicleparts/axis/A = codec.decode(record, T, include_wiring = TRUE)
 	if (!istype(A))
 		if (A)
 			qdel(A)
 		return null
-	var/datum/extraction_vehicle_transfer/transfer = new
-	transfer.ignore_ground = TRUE
-	if (transfer.capture(A, TRUE))
-		for (var/obj/O in vehicle_storage_objects(transfer.parts))
-			O.should_save = initial(O.should_save)
+	for (var/obj/O in vehicle_storage_objects(codec.built))
+		O.should_save = initial(O.should_save)
 	A.should_save = initial(A.should_save)
+	if (islist(built_out))
+		built_out |= codec.built
 	return A
 
 // A record's vehicles put down near T when no ship can be built: each at the
@@ -426,6 +435,8 @@
 			seen[A] = TRUE
 			var/datum/extraction_vehicle_transfer/transfer = new
 			transfer.ignore_ground = TRUE
+			transfer.deck_cargo = TRUE
+			transfer.include_wiring = TRUE
 			if (!transfer.capture(A, TRUE))
 				continue
 			for (var/obj/item/I in transfer.cargo)

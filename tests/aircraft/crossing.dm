@@ -298,3 +298,27 @@
 	shard_group.peers -= list("northamerica", "europe", "southamerica")
 	shard_group.region = old_region
 	shard_group.enabled = old_enabled
+
+	// ---- Helicopter crossing resume preserves hover and forward flight ----
+	var/obj/structure/vehicleparts/axis/aircraft/helicopter/HC = build_huey(locate(10, 10, 2))
+	var/mob/living/human/hc_pilot = aircraft_bailout_human(locate(10, 10, 2))
+	if (HC && istype(HC.engine, /obj/structure/engine/internal))
+		var/obj/structure/engine/internal/HCE = HC.engine
+		HCE.fueltank.reagents.add_reagent(HCE.fuels[1], 50, safety = TRUE)
+		HC.set_flight_state(AIRCRAFT_CRUISE)
+		HC.rotor_rpm = 0
+		HC.collective = 2
+		HC.air_crossing_resume(0, hc_pilot)
+		aircraft_check(HC.rotor_rpm == HELICOPTER_ROTOR_FLIGHT && HC.collective == 0 && !HC.moving && HC.currentspeed == 0, "helicopter air_crossing_resume(0) holds hover with full rotor rpm")
+		HC.rotor_rpm = 0
+		HC.air_crossing_resume(2, hc_pilot)
+		aircraft_check(HC.rotor_rpm == HELICOPTER_ROTOR_FLIGHT && HC.moving && HC.currentspeed == 2, "helicopter air_crossing_resume(2) resumes forward flight with full rotor rpm")
+		HC.moving = FALSE
+		HC.stopmovementloop()
+	if (hc_pilot)
+		qdel(hc_pilot)
+	if (HC)
+		for (var/atom/movable/part in HC.components.Copy())
+			if (part != HC)
+				qdel(part)
+		qdel(HC)
