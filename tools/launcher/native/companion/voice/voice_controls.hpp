@@ -105,6 +105,10 @@ inline const char *state_word(State s) {
 }
 inline std::string state_event(State s) { return prefix() + "voice " + state_word(s); }
 
+inline std::string transport_event(std::string_view mode) {
+  return prefix() + "transport " + std::string(mode);
+}
+
 inline std::string settings_event(bool muted, bool deafened, int volume) {
   return prefix() + "settings " + (muted ? "1" : "0") + " " + (deafened ? "1" : "0") + " " + std::to_string(volume);
 }

@@ -17,7 +17,8 @@ public static class VoiceInstaller {
     public const string Asset = "civ13-voice.zip";
     public const string Stamp = "civ13-voice-installed.json";
     private const long MaxFile = 64L << 20, MaxTotal = 160L << 20;
-    // Everything a civ13-voice.zip may contain; the first two are required.
+    // Everything a civ13-voice.zip may contain; civ13-voice.exe is required.
+    // discord_partner_sdk.dll is optional (standalone Rigmesh voice needs no SDK).
     internal static readonly string[] Files = [VoiceChat.Executable, "discord_partner_sdk.dll", "License-Notices.txt", VoiceChat.Manifest];
 
     public static string Url(string version) => $"https://github.com/{CompanionInstaller.Repository}/releases/download/{CompanionInstaller.Tag(version)}/{Asset}";
@@ -95,7 +96,7 @@ public static class VoiceInstaller {
                 }
             }
         }
-        if (!seen.Contains(Files[0]) || !seen.Contains(Files[1]))
+        if (!seen.Contains(Files[0]))
             throw new InvalidDataException("The voice download is incomplete.");
     }
 

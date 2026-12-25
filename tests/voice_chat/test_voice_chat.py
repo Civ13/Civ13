@@ -21,6 +21,7 @@ class VoiceChatSourceTests(unittest.TestCase):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8').splitlines()
         self.assertIn('#include "core\\core\\modules\\discord\\discord_voice.dm"', dme)
         self.assertIn('#include "code\\modules\\voice\\voice_chat.dm"', dme)
+        self.assertIn('#include "code\\modules\\voice\\voice_panel.dm"', dme)
         hooks = (ROOT / 'code/datums/core_hooks_civ13.dm').read_text(encoding='utf-8')
         self.assertIn('discord_voice_type = /datum/discord_voice/civ13', hooks)
 
@@ -79,6 +80,38 @@ class VoiceChatSourceTests(unittest.TestCase):
 
     def test_guests_are_left_out(self):
         self.assertIn('!is_guest_account(C.ckey)', self.core)
+
+    def test_radio_occlusion_speak_modes_and_matrix_contracts(self):
+        panel = (ROOT / 'code/modules/voice/voice_panel.dm').read_text(encoding='utf-8')
+        self.assertIn('/client/verb/voice_radio_down()', self.source)
+        self.assertIn('hold_action("voice_radio", TRUE)', self.source)
+        self.assertIn('/client/verb/voice_radio_up()', self.source)
+        self.assertIn('hold_action("voice_radio", FALSE)', self.source)
+        self.assertIn('/client/verb/voice_speak_range()', self.source)
+        self.assertIn('if(action == "radio_talk")', self.source)
+        self.assertIn('VOICE_WHISPER_RANGE 3', self.source)
+        self.assertIn('VOICE_NORMAL_RANGE 10', self.source)
+        self.assertIn('VOICE_SHOUT_RANGE 18', self.source)
+        self.assertIn('VOICE_OCCLUDED_RANGE 3', self.source)
+        self.assertIn('VOICE_WALL_MUFFLE 65', self.source)
+        self.assertIn('audible_detailed(mob/listener)', self.source)
+        self.assertIn('radio_audible(mob/listener)', self.source)
+        self.assertIn('radio_band_blocked(origin, dest)', self.source)
+        self.assertIn('radio_jammed(origin)', self.source)
+        self.assertIn('voice_matrix()', self.source)
+        self.assertIn('payload["matrix"] = matrix', self.source)
+        self.assertIn('"muffle" = cached["muffle"]', self.source)
+        self.assertIn('"radio_hear" = cached["radio_hear"]', self.source)
+        self.assertIn('answer["radio_talk"]', self.source)
+        self.assertIn('answer["self_mute"]', self.source)
+        self.assertIn('answer["self_deaf"]', self.source)
+        self.assertIn('answer["in_game_volume"]', self.source)
+        self.assertIn('if(!usr || usr.client != owner)', panel)
+        self.assertIn('window=voice_panel;size=400x360', panel)
+        self.assertIn('/client/verb/voice_panel()', panel)
+        for line in panel.splitlines():
+            if 'log_' in line or 'world.log' in line or 'message_admins' in line:
+                self.fail('voice panel must not log: ' + line.strip())
 
 
 if __name__ == '__main__':

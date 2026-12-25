@@ -35,7 +35,7 @@
 // (for example prone on K) is kept instead of failing validation and resetting.
 /// Returns the actions that yield to other key handling instead of consuming the key.
 /proc/action_keybinding_yielding()
-	return list("storage", "storage_back", "storage_belt", "storage_clothing", "resist", "craft", "sprint", "crouch", "view_left", "view_right", "view_square")
+	return list("storage", "storage_back", "storage_belt", "storage_clothing", "resist", "craft", "sprint", "crouch", "view_left", "view_right", "view_square", "voice_radio")
 
 // Held actions: one key per mode, with a press macro and a matching KEY+UP
 // release macro (skin IDs held_<action>_1 and held_<action>_1_up). They use
@@ -46,6 +46,7 @@
 	var/static/list/catalog
 	if(!catalog)
 		catalog = list(
+			"voice_radio" = list("Voice: handheld/station radio (hold)", "voice-radio", list("F4"), list("F4")),
 			"voice_talk" = list("Voice: talk to players in sight (hold)", "voice-talk", list("F5"), list("F5")),
 			"voice_team" = list("Voice: team radio (hold)", "voice-team", list("F6"), list("F6")),
 			"view_left" = list("Turn the view left (hold)", "view-left", list("F7"), list("F7")),

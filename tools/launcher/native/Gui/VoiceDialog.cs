@@ -39,7 +39,7 @@ internal sealed class VoiceDialog : Form {
         buttons.Controls.AddRange([retry, leave]);
         layout.Controls.AddRange([status, switches, level, talkingLabel, talking, problem, buttons, hint]);
         Controls.Add(layout);
-        hint.Text = "Hold F5 to talk to players in sight and F6 for team radio (OOC > Keybindings). Leave voice closes voice chat for this game only; the game keeps running.";
+        hint.Text = "Hold F4 for radio, F5 to talk to players in sight, and F6 for team radio (OOC > Keybindings). Leave voice closes voice chat for this game only; the game keeps running.";
         mute.CheckedChanged += (_, _) => { if (!updating) voice.SetMuted(mute.Checked); };
         deafen.CheckedChanged += (_, _) => { if (!updating) voice.SetDeafened(deafen.Checked); };
         volume.ValueChanged += (_, _) => { if (!updating) voice.SetVolume((int)volume.Value); };
@@ -55,11 +55,15 @@ internal sealed class VoiceDialog : Form {
     }
 
     // The status line for a state.
-    internal static string StatusText(VoiceState state, bool busy) => busy ? "Reinstalling the voice app..." : state switch {
+    internal static string StatusText(VoiceState state, bool busy, string transport = "") => busy ? "Reinstalling the voice app..." : state switch {
         VoiceState.Starting or VoiceState.Waiting => "Voice: waiting for the game and Civ13's voice service.",
-        VoiceState.Connecting => "Voice: connecting to Discord.",
-        VoiceState.Connected => "Voice: connected to region voice and your team radio.",
-        VoiceState.Disconnected => "Voice: disconnected from Discord. It reconnects when it can.",
+        VoiceState.Connecting => transport == "rigmesh" ? "Voice: connecting to Rigmesh private voice." : "Voice: connecting to Discord.",
+        VoiceState.Connected => transport switch {
+            "rigmesh" => "Voice: connected (Rigmesh Private, server-enforced proximity & radio).",
+            "hybrid" => "Voice: connected (Rigmesh Private audio + Discord team chat).",
+            _ => "Voice: connected to region voice and your team radio.",
+        },
+        VoiceState.Disconnected => "Voice: disconnected. It reconnects when it can.",
         VoiceState.Left => "You left voice chat. The game keeps running.",
         _ => "Voice chat is not running.",
     };
@@ -70,7 +74,7 @@ internal sealed class VoiceDialog : Form {
         if (IsDisposed) return;
         updating = true;
         try {
-            status.Text = StatusText(voice.State, voice.Busy);
+            status.Text = StatusText(voice.State, voice.Busy, voice.Transport);
             var controls = voice.Controls;
             mute.Checked = voice.Muted;
             deafen.Checked = voice.Deafened;

@@ -206,6 +206,26 @@ rollout:
 Phase 4 remains open until transport-side isolation and safe revocation are
 observed on the authorized test environment. Phase 5 remains separate.
 
+#### Rigmesh private proximity & radio router (2026-12-25)
+
+To deliver server-authoritative proximity/radio confidentiality, occlusion
+muffling, and Discord-free operation alongside mandatory DiscordPHP
+(`Civilizationbot`) control/identity, a five-PR Rigmesh-backed stack was
+implemented:
+
+| Track | Repository | PR / commit | Evidence boundary |
+| --- | --- | --- | --- |
+| 1. DSP & voice router | `Valgorithms/rigmesh-audio` | [#2](https://github.com/Valgorithms/rigmesh-audio/pull/2) (`5dce42f72ad4f03a8f329250bc96c7a5b66640d0`) | `ProximityVoiceRouter` (45s world-silence lease, stale-`gen` replay rejection, zero-grace revocation, strict mix-minus, `BiquadFilter` low-pass occlusion, `BrickwallLimiter`, `RMAD` v1), ReactPHP TCP server; PHPUnit 25/25 (2244 assertions) incl. adversarial receiver isolation & loopback TCP; 4/4 CI passed |
+| 2. Mesh node IPC | `Valgorithms/rigmesh` | [#45](https://github.com/Valgorithms/rigmesh/pull/45) (`f5a611621967391515da5666ac232b61a004b9d6`) | Submodule bump, `voice_router_{roster,grant,revoke,status}` IPC ops, opt-in `--voice-listen`; PHPUnit 11/11; 2/2 CI passed |
+| 3. Bot bridge & lease | `Valgorithms/Civilizationbot` | [#207](https://github.com/Valgorithms/Civilizationbot/pull/207) (`eb1c4429e0c731716192ec5cd2cc0ce95e55840d`, superseded [#129](https://github.com/Valgorithms/Civilizationbot/pull/129)) | `RigmeshVoiceBridge`, 45s lease, stale-`gen` rejection, zero-grace revoke, `matrix` forwarding, optional Rigmesh fields in sealed `/voice/token`; `voice-lobbies.php` (81 checks), `team-chat.php` (33 checks), PHPUnit `tests/Mesh` (22 tests, 232 assertions, 1 skipped); CI matrix passed |
+| 4. Dual-transport client & launcher | `valzargaming/byond-server-manager` | [#63](https://github.com/valzargaming/byond-server-manager/pull/63) (`b4498a6c227bd50c7abf25fa252f5c522ed308fe`, launcher `2.34.0`) | `civ13-voice.exe` Win32 WASAPI 48 kHz mono S16LE + `RMAD` v1 TCP client with optional Discord Social SDK fallback, extended `GameState`/`Token`/`VoiceControl` contracts, standalone & hybrid `Build-Voice.ps1`; 6/6 CI passed |
+| 5. In-game radio, occlusion & UI | `Civ13/Civ13` | this PR (launcher `1.10.0`) | Speak modes (Whisper 3 / Normal 10 / Shout 18), short-range wall occlusion (`<=3` tiles, `muffle=65`), handheld/station radio PTT (`F4`, `radio_band_blocked` + `radio_jammed`), pairwise `voice_matrix` in roster POST, `Voice Chat Controls` OOC panel, mirrored launcher `1.10.0` |
+
+Offline unit tests, loopback TCP isolation checks, native builds, and CI do
+not substitute for live real-hardware microphone/speaker capture or a
+connected two-player round; those remain unverified until exercised on
+player PCs.
+
 ### 5. Release eligibility and acceptance
 
 Resolve SDK use/distribution and repository-license compatibility, package

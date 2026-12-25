@@ -33,6 +33,7 @@ public sealed record VoiceStateEvent(VoiceState State) : VoiceEvent;
 public sealed record VoiceSettingsEvent(bool Muted, bool Deafened, int Volume) : VoiceEvent;
 public sealed record VoiceSpeakingEvent(int Id, bool Team, bool On, string Name) : VoiceEvent;
 public sealed record VoiceErrorEvent(string Code, string Text) : VoiceEvent;
+public sealed record VoiceTransportEvent(string Mode) : VoiceEvent;
 
 public static class VoiceWire {
     public const int Version = 2;
@@ -84,6 +85,8 @@ public static class VoiceWire {
                 var name = Text(parts[4], TeamChatWire.MaxName);
                 if (string.IsNullOrWhiteSpace(name)) return null;
                 return new VoiceSpeakingEvent(id, parts[2] == "t", parts[3] == "1", name);
+            case "transport" when parts.Length == 2:
+                return parts[1] is "discord" or "rigmesh" or "hybrid" ? new VoiceTransportEvent(parts[1]) : null;
             case "error" when parts.Length == 3:
                 if (!ErrorCodes.Contains(parts[1])) return null;
                 var text = Text(parts[2], 200);
@@ -140,6 +143,7 @@ public sealed class VoiceRun : IDisposable {
     // The voice app answered with a version 2 hello: it takes the controls.
     public bool Controls { get; private set; }
     public VoiceState State { get; private set; } = VoiceState.Starting;
+    public string Transport { get; private set; } = "";
     public bool Muted { get; private set; }
     public bool Deafened { get; private set; }
     public int Volume { get; private set; } = 100;
@@ -238,6 +242,9 @@ public sealed class VoiceRun : IDisposable {
             case VoiceErrorEvent error:
                 Problem = VoiceWire.Problem(error);
                 break;
+            case VoiceTransportEvent transport:
+                Transport = transport.Mode;
+                break;
         }
     }
 
@@ -286,6 +293,7 @@ public sealed class VoiceSession : IDisposable {
     public bool Visible => gameRunning() && (Problem != null || Run is { Controls: true, Ended: false } || Run?.State == VoiceState.Left);
     public bool Controls => Run is { Controls: true, Ended: false };
     public VoiceState State => Run?.State ?? VoiceState.Stopped;
+    public string Transport => Run?.Transport ?? "";
     public VoiceProblem? Problem => reinstalling ? null : Run?.Problem ?? StartProblem;
     public IReadOnlyList<VoiceSpeaker> Speaking => Run?.Speaking ?? [];
     public bool Busy => reinstalling;

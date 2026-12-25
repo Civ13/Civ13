@@ -3057,6 +3057,7 @@
 #include "code\modules\surgery\surgery.dm"
 #include "code\modules\surgery\~defines.dm"
 #include "code\modules\voice\voice_chat.dm"
+#include "code\modules\voice\voice_panel.dm"
 #include "code\modules\player_activity\player_activity.dm"
 #include "code\modules\webhooks\webhooks.dm"
 #include "code\modules\webhooks\game_ready.dm"

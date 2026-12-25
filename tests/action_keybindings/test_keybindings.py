@@ -131,7 +131,8 @@ class Keybindings(unittest.TestCase):
     def test_held_keys_have_paired_press_and_release_slots(self):
         source = read(SOURCE)
         held = held_catalog(source)
-        self.assertEqual(set(held), {'voice_talk', 'voice_team', 'view_left', 'view_right', 'view_square'})
+        self.assertEqual(set(held), {'voice_radio', 'voice_talk', 'voice_team', 'view_left', 'view_right', 'view_square'})
+        self.assertEqual(held['voice_radio'][1:], ('voice-radio', ['F4'], ['F4']))
         self.assertEqual(held['voice_talk'][1:], ('voice-talk', ['F5'], ['F5']))
         self.assertEqual(held['voice_team'][1:], ('voice-team', ['F6'], ['F6']))
         self.assertEqual([held[a][3] for a in ('view_left', 'view_right', 'view_square')], [['F7'], ['F8'], ['F9']])
@@ -200,7 +201,7 @@ class Keybindings(unittest.TestCase):
         entries = catalog(source) | held_catalog(source)
         body = source.split('/proc/action_keybinding_yielding()')[1].split('/proc/')[0]
         yielding = strings(body)
-        self.assertEqual(yielding, ['storage', 'storage_back', 'storage_belt', 'storage_clothing', 'resist', 'craft', 'sprint', 'crouch', 'view_left', 'view_right', 'view_square'])
+        self.assertEqual(yielding, ['storage', 'storage_back', 'storage_belt', 'storage_clothing', 'resist', 'craft', 'sprint', 'crouch', 'view_left', 'view_right', 'view_square', 'voice_radio'])
         for action in yielding:
             self.assertIn(action, entries)
         self.assertEqual(entries['storage_belt'][1], 'open-belt-storage')

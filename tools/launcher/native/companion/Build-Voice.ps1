@@ -43,7 +43,7 @@ $commands = @(
     '@echo off',
     "call `"$dev`" -no_logo -arch=x64 -host_arch=x64 >nul",
     'if errorlevel 1 exit /b 1',
-    "cl $flags /I`"$root/voice`" /Fo:`"$out/`" /Fe:`"$out/civ13-voice.exe`" `"$root/voice/voice_client.cpp`" `"$root/voice/voice_sdk_loader.cpp`" ws2_32.lib winhttp.lib bcrypt.lib",
+    "cl $flags /I`"$root/voice`" /Fo:`"$out/`" /Fe:`"$out/civ13-voice.exe`" `"$root/voice/voice_client.cpp`" `"$root/voice/voice_sdk_loader.cpp`" ws2_32.lib winhttp.lib bcrypt.lib ole32.lib",
     'if errorlevel 1 exit /b 1',
     'exit /b 0'
 )
@@ -58,10 +58,12 @@ Remove-Item -Path (Join-Path $out '*.obj'), $batch -ErrorAction SilentlyContinue
 # Tells the launcher this voice app takes --chat 1 (team chat, protocol 1).
 Set-Content -LiteralPath (Join-Path $out 'civ13-voice.json') -Value '{"schema":1,"team_chat":2}' -Encoding ascii -NoNewline
 Write-Output "Built $(Join-Path $out 'civ13-voice.exe')"
-if (!$dll) { Write-Output 'No SDK runtime given: compiled only, not packed.'; exit 0 }
-Copy-Item -LiteralPath $dll -Destination $out -Force
-if (Test-Path -LiteralPath $notices) { Copy-Item -LiteralPath $notices -Destination $out -Force }
+if ($dll) {
+    Copy-Item -LiteralPath $dll -Destination $out -Force
+    if (Test-Path -LiteralPath $notices) { Copy-Item -LiteralPath $notices -Destination $out -Force }
+}
 $zip = Join-Path $root 'build/civ13-voice.zip'
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
 Compress-Archive -Path (Join-Path $out '*') -DestinationPath $zip
-Write-Output "Packed $zip; the launcher installs it into a folder named voice beside Civ13.exe"
+$mode = if ($dll) { 'hybrid (Rigmesh + Discord Social SDK)' } else { 'standalone (Rigmesh WASAPI, no Discord SDK)' }
+Write-Output "Packed $zip [$mode]; the launcher installs it into a folder named voice beside Civ13.exe"

@@ -33,6 +33,10 @@ internal static class VoiceControlTests {
         Check(VoiceWire.Parse("C13V 2 speaking 4 t 0 " + B64("Hans")) is VoiceSpeakingEvent { Id: 4, Team: true, On: false, Name: "Hans" }, "team radio speaker stopped");
         Check((VoiceWire.Parse("C13V 2 speaking 1 r 1 " + B64("a\nb")) as VoiceSpeakingEvent)?.Name == "a b", "names lose control characters");
         Check(VoiceWire.Parse("C13V 2 error token_unreachable " + B64("no answer")) is VoiceErrorEvent { Code: "token_unreachable", Text: "no answer" }, "error line");
+        Check(VoiceWire.Parse("C13V 2 transport rigmesh") is VoiceTransportEvent { Mode: "rigmesh" }, "transport rigmesh");
+        Check(VoiceWire.Parse("C13V 2 transport hybrid") is VoiceTransportEvent { Mode: "hybrid" }, "transport hybrid");
+        Check(VoiceWire.Parse("C13V 2 transport discord") is VoiceTransportEvent { Mode: "discord" }, "transport discord");
+        Check(VoiceWire.Parse("C13V 2 transport invalid") == null, "unknown transport rejected");
         foreach (var bad in new[] {
             "Voice connected.", "C13V 1 voice connected", "C13V 2 voice", "C13V 2 voice dancing", "C13V 2 settings 2 0 100", "C13V 2 settings 1 0 201",
             "C13V 2 settings 1 0 -1", "C13V 2 settings 1 0", "C13V 2 speaking x r 1 " + B64("A"), "C13V 2 speaking 1 q 1 " + B64("A"),
