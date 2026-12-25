@@ -1266,6 +1266,63 @@ test('game-page.js ignores is-visible=false/0 for TGUI 5 windows while honoring 
   assert.deepEqual(JSON.parse(JSON.stringify(legacyCase.sent)), [{ op: 'close' }]);
 });
 
+test('zoom.js handles pinch-to-zoom, two-finger pan, snapping, Ctrl+wheel, and mobile viewport markup', async () => {
+  const { DEFAULT_VIEW, formatZoom, pinchMetrics, pinchView, settleView, wheelView } = await import('../../tools/discord_activity/public/zoom.js');
+  const bounds = { centerX: 200, centerY: 200, stageW: 400, stageH: 400, canvasW: 400, canvasH: 400 };
+
+  // Pinch zoom 2x around off-center focal point (300, 150) keeps focal point fixed
+  const startPinch = pinchMetrics({ x: 250, y: 150 }, { x: 350, y: 150 });
+  const zoomInPinch = pinchMetrics({ x: 200, y: 150 }, { x: 400, y: 150 });
+  const zoomed = pinchView(DEFAULT_VIEW, startPinch, zoomInPinch, bounds);
+  assert.equal(zoomed.scale, 2);
+  // Focal point offset from center is (100, -50); at 2x without clamp tx=-100, ty=50 (within maxX=200, maxY=200)
+  assert.equal(zoomed.tx, -100);
+  assert.equal(zoomed.ty, 50);
+
+  // Scale clamps to [1, 4] and pan clamps to canvas edges
+  const hugePinch = pinchMetrics({ x: -1000, y: 150 }, { x: 1600, y: 150 });
+  const clamped = pinchView(DEFAULT_VIEW, startPinch, hugePinch, bounds);
+  assert.equal(clamped.scale, 4);
+  assert.ok(clamped.tx >= -600 && clamped.tx <= 600);
+  assert.ok(clamped.ty >= -600 && clamped.ty <= 600);
+
+  // Two-finger pan moves tx/ty 1:1 within bounds and clamps at edges
+  const panStart = { scale: 2, tx: 0, ty: 0 };
+  const panP1 = pinchMetrics({ x: 150, y: 200 }, { x: 250, y: 200 });
+  const panP2 = pinchMetrics({ x: 210, y: 160 }, { x: 310, y: 160 });
+  const panned = pinchView(panStart, panP1, panP2, bounds);
+  assert.equal(panned.scale, 2);
+  assert.equal(panned.tx, 60);
+  assert.equal(panned.ty, -40);
+  const overPanned = pinchView(panStart, panP1, pinchMetrics({ x: 1150, y: 200 }, { x: 1250, y: 200 }), bounds);
+  assert.equal(overPanned.tx, 200);
+
+  // settleView snaps < 1.03 back to default and keeps >= 1.03
+  assert.deepEqual(settleView({ scale: 1.02, tx: 5, ty: -3 }, bounds), { scale: 1, tx: 0, ty: 0 });
+  assert.deepEqual(settleView({ scale: 1.03, tx: 4, ty: -2 }, bounds), { scale: 1.03, tx: 4, ty: -2 });
+
+  // wheelView zooms in on negative deltaY without snapping back on small steps
+  const smallIn = wheelView(DEFAULT_VIEW, { clientX: 200, clientY: 200, deltaY: -5 }, bounds);
+  assert.ok(smallIn.scale > 1 && smallIn.scale < 1.03);
+  const zoomOutSnap = wheelView({ scale: 1.05, tx: 10, ty: 10 }, { clientX: 200, clientY: 200, deltaY: 20 }, bounds);
+  assert.deepEqual(zoomOutSnap, { scale: 1, tx: 0, ty: 0 });
+
+  // formatZoom
+  assert.equal(formatZoom(1), '1x');
+  assert.equal(formatZoom(2), '2.0x');
+  assert.equal(formatZoom(2.5), '2.5x');
+
+  // Markup keeps viewport zoomable and includes reset pill + crisp pixelated canvas
+  const html = await readFile(new URL('../../tools/discord_activity/public/index.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../../tools/discord_activity/public/style.css', import.meta.url), 'utf8');
+  const metaMatch = html.match(/<meta\s+name="viewport"\s+content="([^"]+)"/i);
+  assert.ok(metaMatch);
+  assert.doesNotMatch(metaMatch[1], /user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0+)?(?:\D|$)/i);
+  assert.match(html, /id="view-zoom"/);
+  assert.match(css, /#stage\s*\{[^}]*overflow:\s*hidden/);
+  assert.match(css, /canvas\s*\{[^}]*image-rendering:\s*pixelated/);
+});
+
 test('window bundles allow CORS for sandboxed iframes and Scene restarts loop:1 animations on re-entry', async () => {
   const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');

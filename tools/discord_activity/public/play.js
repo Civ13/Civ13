@@ -7,6 +7,7 @@ import { ACTIONS, ALSO, consumeModifiers, covering, createModifierState, cycleMo
 import { createFrameDialogHost } from './dialog-bridge.js';
 import { createDrawerState, filterMenuGroups, formatStatusSnapshot, handleMenuNavKey, hoverLabelForHit, openTileInspector, recordRecentCommand, selectDrawerTab, shouldShowMenuFilter, toggleDrawer } from './inspector.js';
 import { Sounds } from './sound.js';
+import { clampView, DEFAULT_VIEW, formatZoom, pinchMetrics, pinchView, settleView, wheelView } from './zoom.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const precise = matchMedia('(pointer: fine)'); // a mouse, not a finger
@@ -197,8 +198,88 @@ function hinted(name) {
   return action ? (key ? `${action.does} (${shown(key)})` : action.does) : name;
 }
 
+let viewZoom = { ...DEFAULT_VIEW };
+const touches = new Map();
+let pinch = null, pinched = false;
+function stageBounds() {
+  const stage = $('stage');
+  const stageBox = stage.getBoundingClientRect();
+  return {
+    centerX: stageBox.left + stageBox.width / 2,
+    centerY: stageBox.top + stageBox.height / 2,
+    stageW: stageBox.width,
+    stageH: stageBox.height,
+    canvasW: canvas.offsetWidth || canvas.clientWidth,
+    canvasH: canvas.offsetHeight || canvas.clientHeight,
+  };
+}
+function applyZoom(next) {
+  viewZoom = next;
+  const pill = $('view-zoom');
+  if (viewZoom.scale <= 1) {
+    canvas.style.transform = '';
+    if (pill) pill.hidden = true;
+    return;
+  }
+  canvas.style.transform = `translate(${viewZoom.tx.toFixed(1)}px, ${viewZoom.ty.toFixed(1)}px) scale(${viewZoom.scale.toFixed(4)})`;
+  if (pill) {
+    pill.textContent = formatZoom(viewZoom.scale);
+    pill.hidden = false;
+  }
+}
+function resetZoom() {
+  touches.clear();
+  pinch = null;
+  pinched = false;
+  applyZoom({ ...DEFAULT_VIEW });
+}
+function endTouch(event) {
+  if (event.pointerType !== 'touch') return false;
+  touches.delete(event.pointerId);
+  if (touches.size < 2) {
+    pinch = null;
+    if (pinched) applyZoom(settleView(viewZoom, stageBounds()));
+    const wasPinched = pinched;
+    if (touches.size === 0) pinched = false;
+    return wasPinched;
+  }
+  return pinched;
+}
+if ($('view-zoom')) {
+  $('view-zoom').onclick = () => {
+    applyZoom({ ...DEFAULT_VIEW });
+    canvas.focus({ preventScroll: true });
+  };
+}
+if (typeof ResizeObserver === 'function' && $('stage')) {
+  new ResizeObserver(() => {
+    if (viewZoom.scale > 1) applyZoom(clampView(viewZoom, stageBounds()));
+  }).observe($('stage'));
+}
+canvas.addEventListener('touchstart', event => {
+  if (event.touches.length >= 2) event.preventDefault();
+}, { passive: false });
+canvas.addEventListener('wheel', event => {
+  if (!event.ctrlKey) return;
+  event.preventDefault();
+  applyZoom(wheelView(viewZoom, event, stageBounds()));
+}, { passive: false });
+
 let down = null, holding = 0;
 canvas.onpointerdown = event => {
+  if (event.pointerType === 'touch') {
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    canvas.setPointerCapture(event.pointerId);
+    if (touches.size >= 2) {
+      clearTimeout(holding);
+      down = null;
+      pinched = true;
+      const [p1, p2] = [...touches.values()];
+      pinch = { startState: { ...viewZoom }, startPinch: pinchMetrics(p1, p2) };
+      return;
+    }
+    if (pinched) return;
+  }
   if (!playing || event.button > 1) return;
   closeMenu();
   canvas.focus({ preventScroll: true });
@@ -209,6 +290,15 @@ canvas.onpointerdown = event => {
   if (event.pointerType !== 'mouse') holding = setTimeout(() => { const from = down; down = null; if (from) openMenu(from); }, HOLD_MS);
 };
 canvas.onpointermove = event => {
+  if (event.pointerType === 'touch' && touches.has(event.pointerId)) {
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && touches.size >= 2) {
+      const [p1, p2] = [...touches.values()];
+      applyZoom(pinchView(pinch.startState, pinch.startPinch, pinchMetrics(p1, p2), stageBounds()));
+      return;
+    }
+    if (pinched) return;
+  }
   if (down && Math.hypot(event.clientX - down.at[0], event.clientY - down.at[1]) > SLOP) clearTimeout(holding);
   if (event.pointerType === 'mouse' && playing) {
     const { hit } = aim(event);
@@ -216,11 +306,12 @@ canvas.onpointermove = event => {
   }
 };
 canvas.onpointerleave = () => setHover('');
-canvas.onpointercancel = () => { clearTimeout(holding); down = null; };
+canvas.onpointercancel = event => { clearTimeout(holding); down = null; endTouch(event); };
 canvas.onpointerup = event => {
   clearTimeout(holding);
   const from = down;
   down = null;
+  if (endTouch(event)) return;
   if (!from || event.pointerId !== from.id) return;
   const to = aim(event);
   if (event.button === 1) {
@@ -1027,6 +1118,7 @@ export function quiet() {
   renderStatusPanel();
   renderTilePanel();
   renderVerbsPanel();
+  resetZoom();
   loops = {};
   sounds.quiet();
   held.clear();

@@ -28,12 +28,13 @@ label { display: flex; align-items: center; gap: 8px; white-space: nowrap; color
 select { color: #e9dfc8; background: #30271e; border: 1px solid #66513b; padding: 0 8px; }
 
 main { flex: 1; min-height: 0; display: flex; }
-#stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+#stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; overflow: hidden; }
 #stage > * { grid-area: 1 / 1; }
-canvas { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); background: #000; outline: none; }
+canvas { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); background: #000; outline: none; touch-action: none; transform-origin: center center; image-rendering: pixelated; }
 canvas.stale { opacity: .35; }
 .playing canvas { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 #hover-bar { place-self: end start; z-index: 2; max-width: calc(100cqw - 16px); margin: 8px; padding: 3px 8px; font-size: 13px; color: #e9dfc8; background: #171310dd; border: 1px solid #66513b; border-radius: 4px; pointer-events: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-zoom { place-self: start end; z-index: 2; min-height: 36px; margin: 6px; padding: 0 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
 #side { display: none; }
 .playing #side { display: flex; flex-direction: column; flex: 0 0 clamp(300px, calc(100vw - 100vh), 460px); min-width: 0; min-height: 0; border-left: 1px solid #3b3025; }
 #inspector { flex: none; display: flex; flex-direction: column; border-bottom: 1px solid #3b3025; background: #1d1813; }
@@ -129,6 +130,7 @@ body:not(.playing) #loud { display: none; }
   #acts #more { order: 99; }
   #acts [data-press="combat stance"] { grid-column: span 2; }
   .playing #open-top { display: block; place-self: start; z-index: 2; width: 44px; min-height: 44px; margin: 6px; padding: 0; font-size: 20px; }
+  #view-zoom { min-width: 44px; min-height: 44px; }
   .playing.top-open:not(.planning) header { top: calc(var(--edge) + 56px); left: 6px; right: auto; bottom: auto; }
 }
 @media (max-aspect-ratio: 1/1) {
