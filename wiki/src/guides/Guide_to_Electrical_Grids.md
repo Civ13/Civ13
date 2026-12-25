@@ -98,7 +98,7 @@ Switches sit in a cable run like a fuse box and never trip. While a switch is of
 | Time switch | Electricity | 4 brass | On during the times of day set on its dial: Alt-click to pick them. As built it is on in the evening and at night |
 | Daylight switch | Consumer Electronics | 3 copper | On from dusk until morning, for street lamps and yard lights |
 
-Switching a time or daylight switch by hand holds it until the next change of the time of day. To work all the lights in one room without wiring, use a light switch instead (see [Light switches](Guide_to_Lighting.md#light-switches)).
+Switching a time or daylight switch by hand holds it until the next change of the time of day. With no times set on its dial, a time switch stays as last switched. To work all the lights in one room without wiring, use a light switch instead (see [Light switches](Guide_to_Lighting.md#light-switches)).
 
 ## Power strips
 

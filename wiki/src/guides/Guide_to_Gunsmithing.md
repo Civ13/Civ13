@@ -56,7 +56,7 @@ Once your people know **Gunpowder**, hold iron in your hand, open the crafting m
 | Huochai shouqiang | 10 | End of WW1 |
 | Bajozutsu | 10 | End of WW1 |
 
-The rested arquebus aims better but slows you down. Musketoons are lighter and less accurate. The four matchlock pistols fit a belt or holster and fire with one hand.
+A **fire lance** also needs a spear in your other hand. The spear is used up and sets the lance's melee and throwing damage. The rested arquebus aims better but slows you down. Musketoons are lighter and less accurate. The four matchlock pistols fit a belt or holster and fire with one hand.
 
 On persistent worlds such as Gaia these guns stay available after the listed age. They load loose powder and a ball, or a musket cartridge. See [Matchlocks, arquebuses and handcannons](Guide_to_Weapons.md#matchlocks-arquebuses-and-handcannons--late-medieval-).
 
