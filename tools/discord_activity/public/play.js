@@ -228,16 +228,18 @@ async function openCommands() {
   const answer = await link.post({ op: 'commands' });
   if (answer.error) return tell(answer.message);
   if ($('choose').open || !playing) return;
+  const items = Array.isArray(answer.items) ? answer.items : [];
   const find = el('input', { type: 'search', placeholder: 'Find a command', ariaLabel: 'Find a command' }), list = el('div', { className: 'fill' });
-  const show = rows => list.replaceChildren(choices(rows.map(({ id, name }) => ({ text: name, pick() { $('choose').close(); ran(id); send({ do: 'verb', verb: id, own: 1 }); } }))));
-  const groups = topics(answer.tabs), all = groups.flatMap(([, rows]) => rows), last = used().map(id => all.find(row => row.id === id)).filter(Boolean);
+  const dispatch = ({ id, itemId }) => send(itemId ? { do: 'verb', verb: id, id: itemId } : { do: 'verb', verb: id, own: 1 });
+  const show = rows => list.replaceChildren(choices(rows.map(({ id, name, itemId }) => ({ text: name, pick() { $('choose').close(); if (!itemId) ran(id); dispatch({ id, itemId }); } }))));
+  const groups = topics(answer.tabs, items), all = groups.flatMap(([, rows]) => rows), last = used().map(id => all.find(row => !row.itemId && row.id === id)).filter(Boolean);
   if (last.length) groups.unshift(['Used last', last]);
   let at = 0;
   const row = tabs(groups.map(([name]) => name), 0, i => { at = i; find.value = ''; show(groups[i][1]); });
   find.oninput = () => {
     const want = find.value.trim();
     row.classList.toggle('off', want !== '');
-    show(want ? fitting(answer.tabs, want) : groups[at][1]);
+    show(want ? fitting(answer.tabs, want, items) : groups[at][1]);
   };
   show(groups[0][1]);
   openSheet('Commands', find, row, list);
@@ -334,22 +336,23 @@ $('talk').onsubmit = async event => {
 
 // Commands by name: what fits what was typed stands above the line.
 const WAYS = { say: ['Words', 'What your character says'], emote: ['Like: waves', 'What others see your character do'], command: ['Like: Rest', 'A command'] };
-let known = null, fits = [], chosen = -1; // the character's commands, those that fit, and the one Enter runs
+let known = null, knownItems = [], fits = [], chosen = -1; // the character's commands, those that fit, and the one Enter runs
 /** Asks which commands the character has now. */
 async function learn() {
   const answer = await link.post({ op: 'commands' });
   if (answer.error) return tell(answer.message);
   known = answer.tabs;
+  knownItems = Array.isArray(answer.items) ? answer.items : [];
   suggest();
 }
-function run({ id }) {
-  send({ do: 'verb', verb: id, own: 1 });
+function run({ id, itemId }) {
+  send(itemId ? { do: 'verb', verb: id, id: itemId } : { do: 'verb', verb: id, own: 1 });
   said();
   if (!precise.matches) $('words').blur(); // the list and the keyboard cover a phone
 }
 function suggest() {
   const typed = $('words').value, on = $('how').value === 'command' && document.activeElement === $('words') && !spoken(typed);
-  fits = known && $('how').value === 'command' ? fitting(known, typed) : [];
+  fits = known && $('how').value === 'command' ? fitting(known, typed, knownItems) : [];
   chosen = typed.trim() && fits.length ? 0 : -1;
   $('fits').replaceChildren(...fits.map((fit, i) => el('button', { type: 'button', id: `fit${i}`, role: 'option', tabIndex: -1, className: 'item', onclick: () => run(fit) }, el('span', { textContent: fit.name }), el('small', { textContent: fit.tab }))));
   $('fits').hidden = !on || !fits.length;
@@ -545,6 +548,7 @@ export function quiet() {
   playing = false;
   line = [];
   known = null;
+  knownItems = [];
   loops = {};
   sounds.quiet();
   held.clear();

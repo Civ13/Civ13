@@ -61,3 +61,34 @@
 			if (X.is_preference_enabled(/datum/client_preference/holder/play_adminhelp_ping))
 				X << 'sound/effects/adminhelp.ogg'
 			to_chat(X, CHAT_TYPED(CHAT_ADMIN, mentormsg))
+
+/// Relays an adminhelp sent by a clientless Discord play session to logs, Discord, tickets and online staff.
+/proc/discord_adminhelp_send(mob/M, speaker_ckey, speaker_label, msg)
+	if (!M || !istext(msg) || !length(msg))
+		return FALSE
+	msg = sanitize(msg)
+	if (!msg)
+		return FALSE
+	to_chat(M, "<span class = 'notice'>PM to-<b>Admins </b>: [msg]</span>")
+	if (config.discordurl)
+		to_chat(M, "<i>If no admins are online, please ping @Admin <a href = '[config.discordurl]'>in the discord</a>.</i>")
+	log_admin("HELP: [speaker_label]: [msg]")
+	discord_ahelp_log(speaker_label, msg, FALSE)
+	if (istext(speaker_ckey) && length(speaker_ckey))
+		discord_tickets().note(speaker_ckey, speaker_label, "ahelp", speaker_label, msg, FALSE, TRUE)
+	var/staff_msg = "<span class = 'notice'><b><font color=red>Request for Help: </span>[get_options_bar(M, 2, TRUE, TRUE)]:</b> [msg]</span>"
+	var/mentormsg = "<span class = 'notice'><b><font color=red>Request for Help:</b> [staff_msg]</span>"
+	var/karma_msg = staff_msg
+	var/karma_ckey = karma_mob_ckey(M)
+	if (karma_ckey)
+		karma_msg = replacetext(staff_msg, ":</b>", "[karma_staff_badge(karma_ckey)]:</b>")
+	for (var/client/X in admins)
+		if ((R_ADMIN|R_MOD) & X.holder.rights)
+			if (X.is_preference_enabled(/datum/client_preference/holder/play_adminhelp_ping))
+				X << 'sound/effects/adminhelp.ogg'
+			to_chat(X, CHAT_TYPED(CHAT_ADMIN, (R_ADMIN & X.holder.rights) ? karma_msg : staff_msg))
+		else if (R_MENTOR & X.holder.rights)
+			if (X.is_preference_enabled(/datum/client_preference/holder/play_adminhelp_ping))
+				X << 'sound/effects/adminhelp.ogg'
+			to_chat(X, CHAT_TYPED(CHAT_ADMIN, mentormsg))
+	return TRUE

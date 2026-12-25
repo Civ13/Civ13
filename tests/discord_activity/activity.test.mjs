@@ -431,6 +431,22 @@ test('commands are sorted by what they are for, and none is lost', async () => {
   const { topics } = await import('../../tools/discord_activity/public/commands.js');
   const sorted = topics({ IC: { whisper: 'Whisper', pray: 'Pray', brand_new: 'Brand New' }, Rocketry: { launch: 'Launch' } });
   assert.deepEqual(sorted.map(([topic, rows]) => [topic, rows.map(row => row.name)]), [['Talk and people', ['Pray', 'Whisper']], ['Other', ['Brand New']], ['Rocketry', ['Launch']]]);
+  const withItems = topics({ Session: { discord_who: 'Who', discord_ooc: 'OOC' } }, [{ id: 42, item: 'Rifle', verb: 'unload', name: 'Unload', label: 'Rifle: Unload' }]);
+  assert.deepEqual(withItems, [
+    ['Session', [{ id: 'discord_ooc', name: 'OOC' }, { id: 'discord_who', name: 'Who' }]],
+    ['Carried', [{ id: 'unload', name: 'Rifle: Unload', itemId: 42 }]],
+  ]);
+});
+
+test('playRequest forwards verb onto target id and fitting searches carried items', async () => {
+  const { fitting } = await import('../../tools/discord_activity/public/commands.js');
+  assert.deepEqual(playRequest({ op: 'input', inputs: [{ do: 'verb', verb: 'give', id: 5, onto: 9 }] }), {
+    op: 'input', inputs: [{ do: 'verb', verb: 'give', id: 5, onto: 9 }],
+  });
+  const items = [{ id: 17, item: 'Satchel', verb: 'name_storage', name: 'Name', label: 'Satchel: Name' }];
+  assert.deepEqual(fitting({ IC: { lay_down: 'Rest' } }, 'satchel', items), [
+    { id: 'name_storage', name: 'Satchel: Name', tab: 'Satchel', itemId: 17 },
+  ]);
 });
 
 test('a sound file is served only from the sound folder, and fades with distance', async () => {

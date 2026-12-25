@@ -168,6 +168,51 @@ class DiscordWatchSource(unittest.TestCase):
             if file.name not in ("agent_discord_plan.dm", "draught_kinds.dm"):
                 self.assertNotIn("design_any_age", file.read_text(encoding="utf-8", errors="replace"), file)
 
+    def test_own_and_carried_commands_and_session_group(self):
+        own = PLAY.split("/datum/agent_character/discord/proc/own_commands()", 1)[1].split("\n/", 1)[0]
+        for key, label in (
+            ("discord_who", "Who"),
+            ("discord_ooc", "OOC"),
+            ("discord_looc", "LOOC"),
+            ("discord_help", "Help"),
+            ("discord_adminhelp", "Adminhelp"),
+        ):
+            self.assertIn(f'"{key}" = "{label}"', own)
+        carried = PLAY.split("/datum/agent_character/discord/proc/carried_commands(", 1)[1].split("\n/", 1)[0]
+        for check in ("get_active_hand()", "get_inactive_hand()", "get_equipped_items()", "W.menu_id(I)", "verbs_of(I)"):
+            self.assertIn(check, carried)
+        self.assertIn('"items" = play.carried_commands(W)', PLAY)
+        self.assertIn("show_browse(body, html", PLAY)
+        self.assertNotIn(".rights", PLAY)
+        self.assertNotIn("<< browse(", PLAY)
+        adminhelp = (ROOT / "code/modules/admin/verbs/adminhelp.dm").read_text(encoding="utf-8")
+        self.assertIn("/proc/discord_adminhelp_send(", adminhelp)
+
+    def test_parameterized_verbs_are_supported_and_removed_from_asking(self):
+        asking = re.search(r'var/static/asking = "([^"]*)"', PLAY).group(1).split()
+        for verb in (
+            "give",
+            "add_memory",
+            "forage_for",
+            "set_default_language",
+            "howl_verb",
+            "mob_sleep",
+            "mob_wakeup",
+            "spot_enemy",
+            "teach_recipe_group",
+        ):
+            self.assertNotIn(verb, asking, verb)
+            self.assertIn(f'if ("{verb}")', PLAY, verb)
+        menu = PLAY.split("/datum/agent_character/discord/proc/menu(", 1)[1].split("\n/", 1)[0]
+        for verb in ("give", "teach_recipe_group", "spot_enemy"):
+            self.assertIn(f'commands["{verb}"]', menu)
+        choose = PLAY.split("/datum/agent_character/discord/proc/choose_verb(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('row["onto"]', choose)
+        self.assertIn("still_playing()", choose)
+        foraging = (ROOT / "code/modules/ecology/foraging.dm").read_text(encoding="utf-8")
+        self.assertIn("return window_viewer(src)", foraging.split("/proc/foraging_connected()", 1)[1].split("\n/", 1)[0])
+        self.assertIn("if (!window_viewer(src))", foraging.split("/proc/foraging_show_panel()", 1)[1].split("\n/", 1)[0])
+
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_web_service(self):
         run = subprocess.run(["node", "--test", "tests/discord_activity/activity.test.mjs", "tests/discord_activity/browser_login.test.mjs"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)

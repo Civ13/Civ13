@@ -83,7 +83,7 @@ var/global/list/valid_coordinates = list()
 	set desc = "Announce to everyone in your squad."
 	if (stat != DEAD)
 		var/messaget = "Squad Leader Message"
-		var/message = input("Global message to send:", "IC Announcement", null, null)
+		var/message = player_input(src, "Global message to send:", "IC Announcement", null, "text", null, TRUE)
 		if (message)
 			message = sanitize(message, 500, extra = FALSE)
 			message = replacetext(message, "\n", "<br>") // required since we're putting it in a <p> tag
@@ -103,7 +103,7 @@ var/global/list/valid_coordinates = list()
 	set desc = "Announce to everyone in your faction."
 	if (stat != DEAD)
 		var/messaget = "Announcement"
-		var/message = input("Global message to send:", "IC Announcement", null, null)
+		var/message = player_input(src, "Global message to send:", "IC Announcement", null, "text", null, TRUE)
 		if (message && message != "")
 			message = sanitize(message, 500, extra = FALSE)
 			message = replacetext(message, "\n", "<br>") // required since we're putting it in a <p> tag

@@ -402,7 +402,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 			var/attach = FALSE
 			if (bug_report_screenshot_exists(R.screenshot))
 				// The issue is public: the admin decides whether the picture goes on it.
-				attach = alert(usr, "Put the reporter's screenshot on the GitHub issue? The issue is public.", "Bug report #[R.id]", "Attach screenshot", "Leave it out") == "Attach screenshot"
+				attach = player_alert(usr, "Put the reporter's screenshot on the GitHub issue? The issue is public.", "Bug report #[R.id]", list("Attach screenshot", "Leave it out")) == "Attach screenshot"
 			// The prompts wait; check again that it is still ours to approve.
 			if (!check_rights(R_ADMIN, TRUE, usr) || reports["[R.id]"] != R || R.state == "filing")
 				return
@@ -447,7 +447,7 @@ var/global/datum/bug_report_queue/bug_reports = new
 		to_chat(src, "<span class='warning'>Please describe what happened.</span>")
 		return
 	var/icon/picture = null
-	if (alert(src, "Attach the picture of your screen from when you opened this report? Admins see it first; if they file the bug on GitHub it can be shown there publicly.", "Report bug: [title]", "Attach picture", "No picture") == "Attach picture")
+	if (player_alert(src, "Attach the picture of your screen from when you opened this report? Admins see it first; if they file the bug on GitHub it can be shown there publicly.", "Report bug: [title]", list("Attach picture", "No picture")) == "Attach picture")
 		picture = shot.result()
 	why = bug_reports.refusal(src) // the prompts wait
 	if (why)

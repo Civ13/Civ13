@@ -341,7 +341,7 @@
 	if (!map || !map.foraging_active())
 		to_chat(src, SPAN_WARNING("Foraging is not available on this map."))
 		return FALSE
-	if (!client)
+	if (!window_viewer(src))
 		return FALSE
 	show_browse(src, foraging_panel_html(loc), "window=foraging;size=380x360")
 	return TRUE
@@ -396,7 +396,7 @@
 // Seams for the native probe; production keeps the real client and do_after.
 /// Returns TRUE when this human has a connected client.
 /mob/living/human/proc/foraging_connected()
-	return client != null
+	return window_viewer(src)
 
 /// Waits delay while the human keeps still, returning whether the search was not interrupted.
 /mob/living/human/proc/foraging_wait(delay, turf/T)

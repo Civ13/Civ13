@@ -591,7 +591,7 @@
 	. = list()
 	var/mob/living/human/H = body
 	// The player's own commands that ask for a target or words come from the menu and the chat box.
-	var/static/asking = " DisableClick DisableDblClick teach_recipe_group spot_enemy nudge_object aim_floor_key forage_for button_pressed_F11 say_verb howl_verb me_verb interact examinate add_memory set_default_language pulled pointed give mob_sleep mob_wakeup "
+	var/static/asking = " DisableClick DisableDblClick nudge_object aim_floor_key button_pressed_F11 say_verb me_verb interact examinate pulled pointed "
 	if (!agent_verb_reach(H, A))
 		return
 	var/carried = A == H || !isturf(A) && !isturf(A.loc) // in their hands, on them or in a bag of theirs
@@ -636,8 +636,15 @@
 				commands["pulled"] = "Pull"
 			if (isobj(A) && isturf(A.loc) && A.Adjacent(H) && nudge_allowed(A))
 				commands["nudge_object"] = "Nudge Object"
+			if (ishuman(A) && A != H && A.Adjacent(H))
+				if (H.get_active_hand() || H.get_inactive_hand())
+					commands["give"] = "Give"
+				if (recipe_book_actor_valid(H) && length(H.known_recipe_nodes))
+					commands["teach_recipe_group"] = "Teach recipe group"
 		else
 			commands["pointed"] = "Point To"
+		if (A != H && length(spot_scopes(H)))
+			commands["spot_enemy"] = "Spot Enemy"
 		commands += verbs_of(A)
 		var/list/out = list("id" = isturf(A) ? 0 : W.menu_id(A), "x" = A.x, "y" = A.y, "name" = A == H ? "[A.name] (you)" : "[A.name]", "commands" = commands)
 		if (A == at)
@@ -646,7 +653,7 @@
 			out["me"] = 1
 		. += list(out)
 
-/// Returns the character's own commands by the game's tab names.
+/// Returns the character's own commands by the game's tab names, plus allowlisted session commands.
 /datum/agent_character/discord/proc/own_commands()
 	. = list()
 	var/list/mine = verbs_of(body)
@@ -658,6 +665,262 @@
 		var/tab = P.category || "Commands"
 		LAZYINITLIST(.[tab])
 		.[tab][id] = P.name
+	.["Session"] = list(
+		"discord_who" = "Who",
+		"discord_ooc" = "OOC",
+		"discord_looc" = "LOOC",
+		"discord_help" = "Help",
+		"discord_adminhelp" = "Adminhelp",
+	)
+
+/// Returns commands offered by items the character holds or wears, each carrying its watch menu_id.
+/datum/agent_character/discord/proc/carried_commands(datum/agent_discord_watch/W)
+	. = list()
+	var/mob/living/human/H = body
+	if (!W || !ishuman(H))
+		return
+	var/list/seen = list()
+	var/list/items = list()
+	for (var/obj/item/I in list(H.get_active_hand(), H.get_inactive_hand()) | H.get_equipped_items())
+		if (QDELETED(I) || seen[I])
+			continue
+		seen[I] = TRUE
+		items += I
+	for (var/obj/item/I in items)
+		var/list/offered = verbs_of(I)
+		if (!offered.len)
+			continue
+		var/item_id = W.menu_id(I)
+		for (var/vid in offered)
+			. += list(list("id" = item_id, "item" = "[I.name]", "verb" = vid, "name" = offered[vid], "label" = "[I.name]: [offered[vid]]"))
+			if (length(.) >= DISCORD_PLAY_MENU * 2)
+				return
+
+/// Shows the connected players list without dereferencing usr.client.
+/datum/agent_character/discord/proc/discord_session_who()
+	var/list/names = list()
+	for (var/client/C in clients)
+		names += "<b>[C.key]</b>"
+	var/msg = "<b>Current Players:</b>\n"
+	for (var/entry in sortList(names))
+		msg += "[entry]\n"
+	msg += "<b>Total Players: [length(names)]</b>"
+	to_chat(body, msg)
+
+/// Returns the account key and display name used for OOC, LOOC and adminhelp messages.
+/datum/agent_character/discord/proc/session_speaker()
+	var/speaker_ckey = owner_key_account(owner)
+	var/display = discord_linked_ckey(discord) || body.real_name || "Discord player"
+	return list("ckey" = speaker_ckey, "name" = display)
+
+/// Sends an out-of-character message from a Discord play session.
+/datum/agent_character/discord/proc/discord_session_ooc()
+	var/mob/living/human/H = body
+	if (say_disabled)
+		to_chat(H, SPAN_WARNING("Speech is currently admindisabled."))
+		return
+	if (!config.ooc_allowed)
+		to_chat(H, SPAN_DANGER("OOC is globally muted."))
+		return
+	if (!config.dooc_allowed && H.stat == DEAD)
+		to_chat(H, SPAN_DANGER("OOC for dead mobs has been turned off."))
+		return
+	var/list/speaker = session_speaker()
+	if (quickBan_find_ban(speaker["ckey"], device, null, "OOC"))
+		to_chat(H, SPAN_DANGER("You're banned from OOC."))
+		return
+	var/msg = player_input(H, "What do you want to say in OOC?", "OOC", null, "text", null, TRUE)
+	if (!still_playing() || QDELETED(H) || !istext(msg))
+		return
+	msg = sanitize(trim(copytext_char(msg, 1, 513)))
+	if (!length(msg) || world.time < next_speech)
+		return
+	if (findtext(msg, "byond://"))
+		to_chat(H, "<b>Advertising other servers is not allowed.</b>")
+		return
+	next_speech = world.time + 5
+	agent_ooc_say(speaker["name"], speaker["ckey"], msg)
+
+/// Sends a local out-of-character message to nearby viewers and admins from a Discord play session.
+/datum/agent_character/discord/proc/discord_session_looc()
+	var/mob/living/human/H = body
+	if (say_disabled)
+		to_chat(H, SPAN_DANGER("Speech is currently admindisabled."))
+		return
+	if (!config.looc_allowed)
+		to_chat(H, SPAN_DANGER("LOOC is globally muted."))
+		return
+	if (!config.dooc_allowed && H.stat == DEAD)
+		to_chat(H, SPAN_DANGER("OOC for dead mobs has been turned off."))
+		return
+	var/list/speaker = session_speaker()
+	if (quickBan_find_ban(speaker["ckey"], device, null, "OOC"))
+		to_chat(H, SPAN_DANGER("You're banned from OOC."))
+		return
+	var/msg = player_input(H, "What do you want to say in Local OOC?", "LOOC", null, "text", null, TRUE)
+	if (!still_playing() || QDELETED(H) || !istext(msg))
+		return
+	msg = sanitize(trim(copytext_char(msg, 1, 513)))
+	if (!length(msg) || world.time < next_speech)
+		return
+	if (findtext(msg, "byond://"))
+		to_chat(H, "<b>Advertising other servers is not allowed.</b>")
+		return
+	next_speech = world.time + 5
+	var/display_name = H.stat != DEAD ? H.name : speaker["name"]
+	log_ooc("(LOCAL) [H.name]/[speaker["name"]] : [msg]")
+	var/turf/T = get_turf(H.get_looc_source())
+	var/list/sent_clients = list()
+	var/list/sent_mobs = list()
+	var/translate_sender = null
+	if (ishuman(H) && H.stat != DEAD)
+		translate_sender = H.chat_translate_ic_sender(display_name)
+	else if (H.stat == DEAD)
+		translate_sender = chat_translate_ooc_sender(display_name)
+	if (T)
+		for (var/mob/M in hear(7, T))
+			if (M.client && M.is_preference_enabled(/datum/client_preference/show_looc) && !sent_clients[M.client])
+				sent_clients[M.client] = TRUE
+				var/admin_stuff = (M.client in admins) ? "/([speaker["name"]])([admin_jump_link(H, M.client.holder)])" : ""
+				to_chat(M.client, "<span class='ooc'><span class='looc'>" + create_text_tag("looc", "LOOC:", M.client) + " <EM>[display_name][admin_stuff]:</EM> [chat_translate_mark(msg, TRUE, translate_sender, TRUE)]</span></span>")
+				M.show_chat_overlay(H, "[speaker["name"]] (LOOC): [msg]", "#A8D8FF")
+			else if (discord_play_session(M) && !sent_mobs[M])
+				sent_mobs[M] = TRUE
+				to_chat(M, "<span class='ooc'><span class='looc'><b>LOOC:</b> <EM>[display_name]:</EM> [msg]</span></span>")
+	if (!sent_mobs[H])
+		to_chat(H, "<span class='ooc'><span class='looc'><b>LOOC:</b> <EM>[display_name]:</EM> [msg]</span></span>")
+	for (var/client/adm in admins)
+		if (!sent_clients[adm])
+			var/admin_stuff = "/([speaker["name"]])([admin_jump_link(H, adm.holder)])"
+			to_chat(adm, "<span class='ooc'><span class='looc'>" + create_text_tag("looc", "LOOC:", adm) + " <span class='prefix'>(R)</span><EM>[display_name][admin_stuff]:</EM> [chat_translate_mark(msg, TRUE, translate_sender, TRUE)]</span></span>")
+			if (adm.mob)
+				adm.mob.show_chat_overlay(H, "[speaker["name"]] (LOOC): [msg]", "#A8D8FF")
+
+/// Opens a quick help window for Discord players using show_browse().
+/datum/agent_character/discord/proc/discord_session_help()
+	var/wiki = config.wikiurl ? "<p>Guides and recipes: [html_encode(config.wikiurl)]</p>" : ""
+	var/html = "<!DOCTYPE html><html><head><title>Help</title></head><body><h3>Controls</h3><ul><li>Move with WASD, arrow keys or the touch pad.</li><li>Right-click or press and hold a tile or person to see its actions.</li><li>Press Tab or choose Commands to see character, item and session commands.</li><li>Press ? to list keyboard shortcuts.</li><li>Use Say or Emote in the chat bar to speak or act, and OOC, LOOC or Adminhelp under Session commands.</li></ul>[wiki]</body></html>"
+	show_browse(body, html, "window=help;size=420x320")
+
+/// Sends an adminhelp message from a Discord play session through the adminhelp helper.
+/datum/agent_character/discord/proc/discord_session_adminhelp()
+	var/mob/living/human/H = body
+	if (say_disabled)
+		to_chat(H, "<span class = 'red'>Speech is currently admin-disabled.</span>")
+		return
+	var/msg = player_input(H, "What do you need help with? Leave empty to cancel.", "Adminhelp", null, "text", null, TRUE)
+	if (!still_playing() || QDELETED(H) || !istext(msg))
+		return
+	msg = trim(copytext_char(msg, 1, 513))
+	if (!length(msg) || world.time < next_speech)
+		return
+	next_speech = world.time + 5
+	var/list/speaker = session_speaker()
+	discord_adminhelp_send(H, speaker["ckey"], speaker["name"], msg)
+
+/// Offers the character's held item to a nearby living mob, working for both game and Discord recipients.
+/datum/agent_character/discord/proc/discord_give(mob/living/target)
+	var/mob/living/human/H = body
+	if (H.incapacitated() || !istype(target) || target == H || target.incapacitated() || !window_viewer(target))
+		return
+	if (!H.Adjacent(target))
+		to_chat(H, SPAN_WARNING("You need to stay next to \the [target] to give an item."))
+		return
+	var/obj/item/I = H.get_active_hand() || H.get_inactive_hand()
+	if (!I)
+		to_chat(H, SPAN_WARNING("You don't have anything in your hands to give to \the [target]."))
+		return
+	H.face_atom(target)
+	H.limb_hold("give", I, 150)
+	var/client/receiver_client = target.client
+	var/datum/agent_character/discord/receiver_play = discord_play_session(target)
+	var/answer = player_alert(target, "[H] wants to give you \a [I]. Will you accept it?", "Give", list("Yes", "No"))
+	if (!QDELETED(H))
+		H.limb_release("give")
+	if (QDELETED(H) || QDELETED(target) || QDELETED(I) || !still_playing() || target.client != receiver_client || discord_play_session(target) != receiver_play)
+		return
+	if (answer == "No")
+		target.visible_message(SPAN_NOTICE("\The [H] tried to hand \the [I] to \the [target], but \the [target] didn't want it."))
+		return
+	if (answer != "Yes")
+		return
+	H.give_held_item(I, target)
+
+/// Puts a Discord-played character to sleep on an ordinary bed without requiring a game client.
+/datum/agent_character/discord/proc/discord_sleep()
+	var/mob/living/human/H = body
+	if (persistence_sleep_transfer_blocked())
+		to_chat(H, SPAN_RED("Wait for the world save or load to finish before sleeping."))
+		return
+	if (map && map.ID == MAP_VOYAGE)
+		to_chat(H, SPAN_WARNING("You cannot sleep on this map."))
+		return
+	var/discomfort = H.outbreak_sleep_problem() || H.bed_sleep_discomfort()
+	if (discomfort)
+		to_chat(H, SPAN_RED(discomfort))
+		return
+	if (H.sleeping)
+		to_chat(H, SPAN_RED("You are already sleeping."))
+		return
+	if (H.inducedSSD)
+		H.inducedSSD = FALSE
+		H.clear_rested_learning_sleep()
+		H.grant_common_knowledge()
+	var/turf/sleep_turf = get_turf(H)
+	var/found = FALSE
+	for (var/obj/structure/bed/B in storey_contents(sleep_turf, H))
+		if (B && same_storey(B, H))
+			found = TRUE
+	if (!found)
+		to_chat(H, SPAN_RED("You need to be over a bed."))
+		return
+	if (persistence_bed_return_enabled())
+		to_chat(H, SPAN_WARNING("Assigning a saved bed requires playing in the game client."))
+		return
+	var/sleep_delay = H.survivor ? 10 SECONDS : 2 MINUTES
+	var/sleep_delay_text = H.survivor ? "ten seconds" : "two minutes"
+	var/sleep_message = H.survivor ? "Lie down to sleep? You wake up when you are rested, after about five minutes, or when something disturbs you. Shut the door first." : "Are you sure you want to sleep for a while? This takes two minutes. Your body stays here and can be harmed, but you get hungry much more slowly."
+	if (player_alert(H, sleep_message, "Sleep", list("Yes", "No")) != "Yes")
+		return
+	if (!still_playing() || QDELETED(H) || held_still() || get_turf(H) != sleep_turf)
+		return
+	to_chat(H, SPAN_NOTICE("You will start sleeping in [sleep_delay_text]."))
+	if (!do_after(H, sleep_delay, H, FALSE, incapacitation_flags = (INCAPACITATION_DEFAULT & ~INCAPACITATION_DISABLED) | INCAPACITATION_DISABLED_NO_REST))
+		to_chat(H, SPAN_NOTICE("You stop trying to sleep"))
+		return
+	if (!still_playing() || QDELETED(H) || H.sleeping)
+		return
+	found = FALSE
+	for (var/obj/structure/bed/B in storey_contents(get_turf(H), H))
+		if (B && same_storey(B, H))
+			found = TRUE
+	if (!found)
+		to_chat(H, SPAN_RED("You need to be over a bed."))
+		return
+	if (!H.enter_bed_sleep())
+		to_chat(H, SPAN_RED("You could not fall asleep. Wait for any world save or load to finish, then try again."))
+
+/// Prompts for a nearby or visible target matching type_filter when a targeted verb is launched without one.
+/datum/agent_character/discord/proc/prompt_target(title, message, list/candidates)
+	var/mob/living/human/H = body
+	if (!length(candidates))
+		to_chat(H, SPAN_WARNING("No valid target is nearby."))
+		return null
+	var/list/by_label = list()
+	var/list/labels = list()
+	for (var/atom/candidate in candidates)
+		var/label = "[candidate.name]"
+		if (by_label[label])
+			var/n = 2
+			while (by_label["[label] ([n])"])
+				n++
+			label = "[label] ([n])"
+		by_label[label] = candidate
+		labels += label
+	var/picked = player_input(H, message, title, null, "anything", labels, TRUE)
+	if (!still_playing() || QDELETED(H) || held_still() || !picked)
+		return null
+	return by_label[picked]
 
 /// Runs a command the player chose from a menu.
 /datum/agent_character/discord/proc/choose_verb(datum/agent_discord_watch/W, list/row)
@@ -675,6 +938,101 @@
 			return A.Adjacent(H) && ismovable(A) ? H.pulled(A) : null
 		if ("nudge_object")
 			return isobj(A) && A.Adjacent(H) ? H.nudge_object(A) : null
+		if ("discord_who")
+			return discord_session_who()
+		if ("discord_ooc")
+			return discord_session_ooc()
+		if ("discord_looc")
+			return discord_session_looc()
+		if ("discord_help")
+			return discord_session_help()
+		if ("discord_adminhelp")
+			return discord_session_adminhelp()
+		if ("forage_for")
+			var/list/focus_labels = foraging_labels()
+			var/list/by_label = list()
+			var/list/labels = list()
+			for (var/focus in foraging_focuses())
+				var/label = focus_labels[focus] || focus
+				by_label[label] = focus
+				labels += label
+			var/picked = player_input(H, "What do you want to forage for?", "Forage For", null, "anything", labels, TRUE)
+			if (!still_playing() || QDELETED(H) || held_still() || !picked || !by_label[picked])
+				return
+			return H.forage_for(by_label[picked])
+		if ("add_memory")
+			var/msg = player_input(H, "Write a note to remember:", "Add Note", null, "message", null, TRUE)
+			if (!still_playing() || QDELETED(H) || !istext(msg) || !length(trim(msg)))
+				return
+			return H.add_memory(msg)
+		if ("set_default_language")
+			if (!length(H.languages))
+				to_chat(H, SPAN_NOTICE("You do not know a language."))
+				return
+			var/list/by_name = list()
+			var/list/names = list()
+			for (var/datum/language/L in H.languages)
+				by_name[L.name] = L
+				names += L.name
+			var/picked = player_input(H, "Choose your default language:", "Set Default Language", H.default_language?.name, "anything", names, TRUE)
+			if (!still_playing() || QDELETED(H) || !picked || !by_name[picked])
+				return
+			return H.set_default_language(by_name[picked])
+		if ("howl_verb")
+			if (!H.wolfman)
+				to_chat(H, SPAN_WARNING("You can't howl."))
+				return
+			var/msg = player_input(H, "What do you howl?", "Howl", null, "text", null, TRUE)
+			if (!still_playing() || QDELETED(H) || !istext(msg) || !length(trim(msg)))
+				return
+			return H.howl_verb(msg)
+		if ("mob_sleep")
+			return discord_sleep()
+		if ("mob_wakeup")
+			if (!H.sleeping && !H.inducedSSD)
+				to_chat(H, SPAN_RED("You are already awake."))
+				return
+			if (!H.inducedSSD)
+				to_chat(H, SPAN_RED("You aren't asleep that deeply, just wait."))
+				return
+			if (persistence_sleep_transfer_blocked())
+				to_chat(H, SPAN_RED("Wait for the world save or load to finish before waking up."))
+				return
+			if (player_alert(H, "Are you sure you want to wake up? This will take 30 seconds.", "Wake Up", list("Yes", "No")) != "Yes")
+				return
+			if (!still_playing() || QDELETED(H) || !H.inducedSSD)
+				return
+			return wake()
+		if ("give")
+			var/atom/onto = row["onto"] ? target(W, row["onto"], null, null) : (A != H ? A : null)
+			if (!onto)
+				var/list/near_mobs = list()
+				for (var/mob/living/L in view(1, H) - H)
+					if (H.Adjacent(L) && window_viewer(L))
+						near_mobs += L
+				onto = prompt_target("Give", "Who do you want to offer your held item to?", near_mobs)
+			return istype(onto, /mob/living) ? discord_give(onto) : null
+		if ("teach_recipe_group")
+			var/atom/onto = row["onto"] ? target(W, row["onto"], null, null) : (A != H ? A : null)
+			if (!onto)
+				var/list/near_humans = list()
+				for (var/mob/living/human/S in oview(1, H))
+					if (H.Adjacent(S) && recipe_book_actor_valid(S))
+						near_humans += S
+				onto = prompt_target("Teach recipe group", "Who do you want to teach?", near_humans)
+			if (ishuman(onto) && onto != H && H.Adjacent(onto))
+				return H.teach_recipe_group(onto)
+			return
+		if ("spot_enemy")
+			var/atom/onto = row["onto"] ? target(W, row["onto"], null, null) : (A != H ? A : null)
+			if (!onto)
+				var/list/visible_mobs = list()
+				for (var/mob/living/L in oview(world.view, H))
+					visible_mobs += L
+				onto = prompt_target("Spot Enemy", "Which enemy do you want to spot?", visible_mobs)
+			if (onto && (get_turf(onto) in view(world.view, H)))
+				return H.spot_enemy(onto)
+			return
 	var/list/offered = verbs_of(A)
 	if (!offered[id])
 		return
@@ -816,7 +1174,7 @@
 		if ("menu")
 			return list("things" = play.menu(W, req))
 		if ("commands")
-			return list("tabs" = play.own_commands())
+			return list("tabs" = play.own_commands(), "items" = play.carried_commands(W))
 	agent_fail("invalid_args", "op must be start, stop, join, setup, input, menu, commands or verify")
 
 #undef DISCORD_PLAY_GONE

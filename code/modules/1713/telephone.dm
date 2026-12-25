@@ -69,9 +69,9 @@
 		return
 	if (istype(src, /obj/item/weapon/telephone/public))
 		return
-	var/yn = input(usr, "Name this telephone?") in list("Yes", "No")
+	var/yn = player_input(usr, "Name this telephone?", "Name Telephone", null, "anything", list("Yes", "No"), FALSE)
 	if (yn == "Yes")
-		var/_name = input(usr, "What name?") as text
+		var/_name = player_input(usr, "What name?", "Name Telephone", null, "text", null, FALSE)
 		name = sanitize(_name, 20)
 	return
 
@@ -171,7 +171,7 @@ var/list/global/phone_numbers = list()
 
 /obj/item/weapon/telephone/attack_self(var/mob/user as mob)
 	if (!connected && !ringing)
-		var/input = input(user, "Choose the number to call: (4 digits, no decimals)") as num
+		var/input = player_input(user, "Choose the number to call: (4 digits, no decimals)", "Telephone", null, "num", null, FALSE)
 		if (!input)
 			return
 		var/tgtnum = 0
@@ -281,7 +281,7 @@ var/list/global/phone_numbers = list()
 		else if (choice1 == "Call Number")
 			..()
 		else if (choice1 == "Add Contact")
-			var/input1 = input(user, "Choose the number to add: (4 digits, no decimals)") as num
+			var/input1 = player_input(user, "Choose the number to add: (4 digits, no decimals)", "Add Contact", null, "num", null, FALSE)
 			if (!input1)
 				return
 			if (input1 == phonenumber)
@@ -291,7 +291,7 @@ var/list/global/phone_numbers = list()
 			addnum = sanitize_integer(input1, min=1000, max=9999, default=0) //0 as a first digit doesnt really work
 			if (addnum == 0)
 				return
-			var/input2 = input(user, "Choose the name to assign to this number: (up to 15 characters)") as text
+			var/input2 = player_input(user, "Choose the name to assign to this number: (up to 15 characters)", "Add Contact", null, "text", null, FALSE)
 			if (!input2 || input2 == "")
 				return
 			input2 = sanitize(input2, 15)

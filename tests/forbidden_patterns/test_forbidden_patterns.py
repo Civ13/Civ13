@@ -124,6 +124,26 @@ class MatcherTests(unittest.TestCase):
         found = self.module.regex_matches(text, self.module.PATTERNS['merge_marker'][2], 'any')
         self.assertEqual([number for number, _ in found], [1, 3])
 
+    def test_raw_input_alert_skips_wrappers_comments_strings_and_heredocs(self):
+        text = ('/proc/a()\n'
+                '\tvar/x = input(usr, "Name?") as text\n'
+                '\tvar/y = alert(usr, "Sure?", "Title", "Yes", "No")\n'
+                '\tvar/z = player_input(usr, "Ok?", "T", null, "text")\n'
+                '\tvar/w = player_alert(usr, "Ok?", "T", list("Yes", "No"))\n'
+                '\tvar/u = WWinput(usr, "Ok?", "T", "Yes", list("Yes", "No"))\n'
+                '\tWWalert(usr, "Notice", "T")\n'
+                '\tfoo.input("x")\n'
+                '\t// input(usr, "comment")\n'
+                '\tvar/s = "alert(1)"\n'
+                '\tvar/dat = {"<script>\n'
+                '\talert("js");\n'
+                '\t</script>"}\n'
+                '\tvar/after = input(usr, "After?") as text\n')
+        found = self.module.raw_input_alert_matches(text, 'code/game/example.dm')
+        self.assertEqual([number for number, _ in found], [2, 3, 14])
+        self.assertEqual(self.module.raw_input_alert_matches(text, 'code/_helpers/WWinput.dm'), [])
+        self.assertEqual(self.module.raw_input_alert_matches(text, 'code/modules/agent_control/agent_prompts.dm'), [])
+
 
 class RatchetTests(unittest.TestCase):
     def setUp(self):
