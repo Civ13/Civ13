@@ -15,7 +15,7 @@ SPEC.loader.exec_module(base)
 shard_group, REVISION = base.shard_group, base.REVISION
 host_games, Refused = shard_group.host_games, shard_group.Refused
 
-SERVERS = [game for game in host_games.GAMES if game != 'hotel']
+SERVERS = list(host_games.GAMES)
 
 
 class HostGamesTests(unittest.TestCase):
@@ -35,7 +35,8 @@ class HostGamesTests(unittest.TestCase):
             answer = run(argv, cwd, timeout, low_priority)
             if argv[1:3] == ['worktree', 'add']:
                 for name, text in (('cfg/config.txt', 'SERVERNAME Pocket Stronghold 13\n'), ('config/config.txt', 'ALLOWED_GAMEMODES ALL\n'),
-                                   ('maps/EFT/deep_crew.dmm', '"a" = (/turf,/area)\n')):
+                                   ('maps/EFT/deep_crew.dmm', '"a" = (/turf,/area)\n'),
+                                   ('maps/special/hotel_delphine.dmm', '"a" = (/turf,/area)\n')):
                     (Path(argv[4]) / name).parent.mkdir(parents=True, exist_ok=True)
                     (Path(argv[4]) / name).write_text(text)
             return answer
@@ -139,19 +140,27 @@ class HostGamesTests(unittest.TestCase):
                     self.assertEqual(1, len(re.findall('^## %s$' % heading, text, re.M)))
 
     def test_a_plan_changes_nothing(self):
-        self.live()
+        (self.base / 'page.json').write_text(json.dumps({'everyone': False}))
+        self.live(discord_activity={'config': str(self.base / 'page.json')})
         before, files = self.path.read_bytes(), sorted(p.name for p in self.base.iterdir())
         for game in SERVERS:
             with self.subTest(game=game):
                 answer = self.on(game, apply=False)
                 self.assertEqual((False, False, []), (answer['accepted'], answer['plan']['already'], answer['plan']['problems']))
-                self.assertEqual(['Start', 'Restart'], [step.split()[0] for step in answer['plan']['steps'][-2:]])
-                self.assertIn('router', ' '.join(answer['plan']['warnings']))
+                if game == 'hotel':
+                    self.assertEqual(['Start', 'Restart'], [step.split()[0] for step in answer['plan']['steps'][-3:-1]])
+                    self.assertIn('Discord page', answer['plan']['steps'][-1])
+                    self.assertNotIn('router', ' '.join(answer['plan']['warnings']))
+                    self.assertIn('no moderation', ' '.join(answer['plan']['warnings']))
+                else:
+                    self.assertEqual(['Start', 'Restart'], [step.split()[0] for step in answer['plan']['steps'][-2:]])
+                    self.assertIn('router', ' '.join(answer['plan']['warnings']))
         self.assertEqual((before, files), (self.path.read_bytes(), sorted(p.name for p in self.base.iterdir())))
         self.assertFalse(self.machine.detached or self.cloned)
 
     def test_each_server_goes_on_and_off_and_comes_back_as_it_was(self):
-        self.live()
+        (self.base / 'page.json').write_text(json.dumps({'everyone': False}))
+        self.live(discord_activity={'config': str(self.base / 'page.json')})
         for game in SERVERS:
             with self.subTest(game=game):
                 answer = self.on(game)
@@ -161,7 +170,8 @@ class HostGamesTests(unittest.TestCase):
                 self.assertEqual((True, 'starting'), (self.games()[game]['enabled'], self.games()[game]['state']))
                 other = self.finish(game, up=True)
                 self.restart_host_service()
-                self.assertEqual((True, 'running', 0), tuple(self.games()[game][key] for key in ('enabled', 'state', 'players')))
+                with mock.patch.object(shard_group, 'recorded_pid', return_value=77):
+                    self.assertEqual((True, 'running', 0), tuple(self.games()[game][key] for key in ('enabled', 'state', 'players')))
                 self.assertTrue(self.on(game)['plan']['already'])
                 written = (self.base / (game + '.json')).read_text()
 
@@ -179,7 +189,7 @@ class HostGamesTests(unittest.TestCase):
                 self.finish(game, up=True)
         hosts, _supervisors, watches = shard_group.gaia_host.group_hosts([str(self.path)])
         self.assertFalse(watches[0].left_out, 'they all run beside one main world')
-        self.assertEqual(2 + 1 + 1 + 1 + 2 + 1 + 3, len(hosts))
+        self.assertEqual(2 + 1 + 1 + 1 + 1 + 2 + 1 + 3, len(hosts))
 
     def test_the_group_files_of_the_new_servers(self):
         self.live(rust_g='/srv/rust_g.so', overlay=str(self.base / 'overlay'))
@@ -368,59 +378,90 @@ class HostGamesTests(unittest.TestCase):
         self.live(discord_activity={'config': str(self.base / 'page.json')})
         shard_group.setup(self.group_now(), self.machine)
 
-    def test_the_hotel_opens_in_the_tutorial_and_closes(self):
+    def test_the_hotel_runs_as_its_own_server_and_leaves_tutorial_alone(self):
         self.page(everyone=False)
-        self.assertEqual((False, 'off'), (self.games()['hotel']['enabled'], self.games()['hotel']['state']))
+        source = self.base / 'repo' / shard_group.DISCORD_APP_SOURCE
+        source.mkdir(parents=True, exist_ok=True)
+        (source / 'server.mjs').write_text('// stub\n')
+        started, killed, alive = [], [], set()
+
+        def start(argv, cwd, log):
+            pid = 800 + len(started)
+            started.append(argv)
+            alive.add(pid)
+            return pid
+
+        def kill(pid, expect=None):
+            killed.append(pid)
+            alive.discard(pid)
+
+        self.assertEqual((False, 'not_set_up'), (self.games()['hotel']['enabled'], self.games()['hotel']['state']))
         plan = self.on('hotel', apply=False)['plan']
         self.assertEqual([], plan['problems'])
-        self.assertIn('Practice Rooms', plan['steps'][0])
         self.assertIn('no moderation', plan['warnings'][0])
-        agents = lambda: (self.base / 'regions' / 'tutorial' / shard_group.AGENT_CONTROL).read_text()
-        answer = self.on('hotel')
-        self.assertEqual({'done': ['tutorial'], 'refused': {}}, answer['config_apply'])
-        self.assertEqual('tutorial', self.raw()['discord_activity']['hotel'])
-        self.assertIn('discord_play,hotel', agents())
-        entry = self.games()['hotel']
-        self.assertEqual((True, 'stopped'), (entry['enabled'], entry['state']))
-        self.assertIn('not running', entry['problem'])
-        self.machine.up.add(1723)
-        with mock.patch.object(shard_group, 'recorded_pid', return_value=77):
-            self.assertEqual('running', self.games()['hotel']['state'])
-        self.assertTrue(self.on('hotel')['plan']['already'])
-        self.assertIn('Guests are sent out', self.off('hotel', apply=False)['plan']['steps'][0])
-        self.off('hotel')
-        self.assertNotIn('hotel', self.raw()['discord_activity'])
-        self.assertNotIn('hotel', agents())
+        self.assertNotIn('router', ' '.join(plan['warnings']))
 
-    def test_a_hotel_switch_that_was_cut_short_is_tried_again(self):
+        answer = self.on('hotel')
+        self.assertEqual((True, True, ['hotel']), (answer['accepted'], answer['restart_host'], list(answer['starting'])))
+        hotel_raw = self.raw('hotel.json')
+        self.assertEqual(False, hotel_raw['persistent'])
+        self.assertEqual(True, hotel_raw['discord_play_agent'])
+        self.assertEqual([{'id': 'hotel', 'name': 'Hotel Delphine', 'kind': 'HOTEL', 'port': 2021,
+                           'map': 'maps/special/hotel_delphine.dmm', 'overlay': (self.base / 'overlay' / 'hotel').as_posix(),
+                           'public': False, 'standby_port': 2031}], hotel_raw['regions'])
+        self.assertNotIn('hotel', self.raw()['discord_activity'])
+
+        tutorial_agents = (self.base / 'regions' / 'tutorial' / shard_group.AGENT_CONTROL).read_text()
+        self.assertNotIn('hotel', tutorial_agents)
+        hotel_agents = (self.base / 'hotel' / 'hotel' / shard_group.AGENT_CONTROL).read_text()
+        self.assertRegex(hotel_agents, r'(?m)^agent discordplay \S+ hotel$')
+
+        other = self.finish('hotel', up=True)
+        self.restart_host_service()
+        with mock.patch.object(shard_group, 'recorded_pid', side_effect=lambda p: 800 if 800 in alive else None):
+            entry = self.games()['hotel']
+            self.assertEqual((True, 'running'), (entry['enabled'], entry['state']))
+            self.assertIn('Discord page is not running yet', entry['problem'])
+            self.assertTrue(shard_group.ensure_discord_app(self.group_now(), start, kill=kill))
+            self.assertEqual(['--hotel', 'hotel', '--hotel-root', other['root']], started[-1][-4:])
+            self.assertIsNone(self.games()['hotel']['problem'])
+
+        off_plan = self.off('hotel', apply=False)['plan']
+        self.assertIn('Guests are sent out at once', off_plan['steps'][0])
+        self.off('hotel')
+        self.finish('hotel', up=False)
+        with mock.patch.object(shard_group, 'recorded_pid', side_effect=lambda p: 800 if 800 in alive else None):
+            self.assertTrue(shard_group.ensure_discord_app(self.group_now(), start, kill=kill))
+        self.assertEqual([800], killed)
+        self.assertNotIn('--hotel', started[-1])
+        self.assertNotIn('hotel', (self.base / 'regions' / 'tutorial' / shard_group.AGENT_CONTROL).read_text())
+
+    def test_legacy_discord_activity_hotel_key_is_ignored(self):
         self.page(everyone=False)
-        broken = lambda: mock.patch.object(shard_group, 'write_region_settings', side_effect=RuntimeError('checkout failed'))
-        with broken():
-            self.assertEqual({'tutorial': 'checkout failed'}, self.on('hotel')['config_apply']['refused'])
-        self.machine.up.add(1723)
-        entry = self.games()['hotel']
-        self.assertEqual((True, 'stopped'), (entry['enabled'], entry['state']))
-        self.assertIn('Switch it on again', entry['problem'])
-        self.assertEqual(['tutorial'], self.on('hotel')['config_apply']['done'])
-        self.assertTrue(self.on('hotel')['plan']['already'])
-        with broken():
-            self.off('hotel')
-        entry = self.games()['hotel']
-        self.assertEqual((False, 'running'), (entry['enabled'], entry['state']))
-        self.assertIn('Switch it off again', entry['problem'])
-        self.assertEqual(['tutorial'], self.off('hotel')['config_apply']['done'])
-        self.assertTrue(self.off('hotel')['plan']['already'])
+        raw = self.raw()
+        raw['discord_activity']['hotel'] = 'tutorial'
+        self.path.write_text(json.dumps(raw))
+        group = self.group_now()
+        self.assertIsNone(shard_group.hotel_target(group))
+        tutorial_dir = shard_group.region_dir(group, 'tutorial')
+        shard_group.write_operator_agent(group, tutorial_dir)
+        self.assertNotIn('hotel', (tutorial_dir / shard_group.AGENT_CONTROL).read_text())
+        source = self.base / 'repo' / shard_group.DISCORD_APP_SOURCE
+        source.mkdir(parents=True, exist_ok=True)
+        (source / 'server.mjs').write_text('// stub\n')
+        started = []
+        self.assertTrue(shard_group.ensure_discord_app(group, lambda argv, cwd, log: started.append(argv) or 901))
+        self.assertNotIn('--hotel', started[-1])
 
     def test_the_hotel_stays_shut_without_a_page_or_with_one_open_to_everyone(self):
         self.live()
         self.assertEqual('not_set_up', self.games()['hotel']['state'])
         problems = self.on('hotel', apply=False)['plan']['problems']
         self.assertIn('has not set up', problems[0])
-        self.assertIn('tutorial region', problems[1])
         self.page(everyone=True)
         with self.assertRaisesRegex(Refused, 'open to everyone'):
             self.on('hotel')
-        self.assertNotIn('hotel', self.raw()['discord_activity'])
+        self.assertFalse((self.base / 'hotel.json').exists())
 
     def test_the_command_line(self):
         self.live()

@@ -5,15 +5,24 @@ lobby and one furnished room. It is off until a host sets it up.
 
 ## Open it on a host
 
-Put `"hotel": "<region id>"` in the group file's `discord_activity` and run `config-apply` for that region. That gives
-the page's token the scope `hotel` there and starts the page again, which then has the hotel at `/hotel/` and a link to
-it. The world opens the hotel at the first request, without a map or a restart. A region that is always up and never
-saves, such as the tutorial, suits it: the hotel needs nothing of that world, and guests are sent out when it restarts.
+Hotel Delphine runs as its own standalone server (`hotel.json`, kind `HOTEL`, like Deep Crew or Outbreak), leaving the
+tutorial region for practice rooms. It stays off the BYOND hub and saves nothing.
 
-- The group file must not turn `discord_play_agent` off, as the page then has no token.
+Switch it on from the launcher's Games tab or run:
+
+```
+python scripts/shard-group/shard_group.py --config earth.json game-on --game hotel --apply
+```
+
+That sets up `hotel.json` (on port 2021 unless taken), gives the page's token only the `hotel` scope in that world,
+adds it to `also_serve` and starts it. Once the host service is running with it, it starts the Discord page again with
+`--hotel hotel --hotel-root <hotel root>`, adding the hotel at `/hotel/` and a link to it. The world opens the hotel at
+the first request. To close it, run `game-off --game hotel --apply`.
+
+- A legacy `"hotel"` key under `discord_activity` is ignored so existing group files still load; it never grants the
+  `hotel` scope to a tutorial or Persistence region.
 - A page stopped by hand stays stopped: `discord-app-status` tells, `discord-app-start` starts it.
-- To move or close the hotel, change the key and run `config-apply` for the region it was in as well, which takes the
-  scope away there.
+- By hand against a standalone folder, start the page service with `--hotel <region id> --hotel-root <group root>`.
 
 Only let in people you know, as chat has no moderation yet: `servers` and `players` in the page's private config say
 who that is, for the game and the hotel alike, and `everyone` must stay off. After a change there run `discord-app-stop`

@@ -193,7 +193,7 @@ GENERATED = ('config/shard_region.json', 'config/lifecycle-token.txt', 'config/l
 # large for a world save: it writes its own records as it goes, so its group is not "persistent",
 # and the host asks it to finish them before it ends it (gaia_host.finish_own_records).
 KINDS = ('SURFACE', 'OCEANIC', 'UNDERGROUND', 'RAILYARD', 'RAID', 'ORBIT', 'OTHER', 'BARRACKS', 'BATTLE', 'EVENT', 'TUTORIAL',
-         'EXPEDITION', 'GATEWAY', 'STATION', 'OUTBREAK', 'ROUNDS')
+         'EXPEDITION', 'GATEWAY', 'STATION', 'OUTBREAK', 'ROUNDS', 'HOTEL')
 # Pocket Stronghold 13 (Valgorithms/Pocket-Stronghold-13) runs as its own game: a group with
 # "game": "ps13". PS13_LOBBY is its always-up setup world (the group's mainland, and its
 # version authority); each PS13_FORT holds one party's fortress, generated from the site
@@ -229,16 +229,17 @@ def game_profile(group):
 
 
 # Kinds whose world never saves: an ordinary round with SKIP_PERSISTENCE_SAVING (region_mode_config).
-UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS', 'PS13_LOBBY', 'PS13_ROUND')
+UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND')
 # Kinds that stay up for players even while the lands are down (Val, 2026-11-21: the
 # tutorial stays current and available): never asleep, back at once after a crash, and
 # updated by a plain restart on their own port while empty, never a standby handover. An
 # Outbreak world cannot load beside itself either: two of them would write the same records.
-ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'OUTBREAK', 'ROUNDS', 'PS13_LOBBY', 'PS13_ROUND')
+ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND')
 # One world alone in a group that does not save: Outbreak (which writes its own records), a server
-# that plays one map round after round (ROUNDS, such as Deep Crew), and Pocket Stronghold's rounds.
-# It is its group's mainland, and still restarts onto an update by itself while it is empty.
-LONE_KINDS = ('OUTBREAK', 'ROUNDS', 'PS13_ROUND')
+# that plays one map round after round (ROUNDS, such as Deep Crew), Hotel Delphine (HOTEL), and
+# Pocket Stronghold's rounds. It is its group's mainland, and still restarts onto an update by
+# itself while it is empty.
+LONE_KINDS = ('OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_ROUND')
 GATEWAY_MAP = 'maps/special/gateway.dmm'
 # Val (2026-12-06): the gateway has features of its own now, so it takes updates like the
 # tutorial: the host service builds each update beside it and restarts it in place on its own
@@ -501,6 +502,9 @@ BESIDE = {
                  'more': ({'id': 'fort1', 'name': 'Fortress 1', 'kind': 'PS13_FORT'}, {'id': 'fort2', 'name': 'Fortress 2', 'kind': 'PS13_FORT'}),
                  # Its lobby is updated by hand; an empty fortress then follows it.
                  'extra': {'maintenance': {'enabled': False}}},
+    'hotel': {'kind': 'HOTEL', 'name': 'Hotel Delphine', 'map': 'maps/special/hotel_delphine.dmm', 'port': 2021,
+              'save_minutes': None, 'hub_name': 'Civilization 13 - Hotel Delphine', 'noun': 'Hotel Delphine',
+              'public': False, 'extra': {'discord_play_agent': True}},
 }
 # What such a server takes over from the main group's file: this machine's tools and address, and
 # how its worlds are updated and backed up. Never its regions, bot, helpers or relay.
@@ -954,8 +958,10 @@ def check_group(group, path):
         raise ValueError('persistent must be true or false')
     alone = next((r['kind'] for r in regions if r['kind'] in LONE_KINDS), None)
     if alone and (len(regions) > 1 or group['persistent']):
-        raise ValueError('an %s region runs alone in a group with "persistent": false: %s'
-                         % (alone, 'its world writes its own records' if alone == 'OUTBREAK' else 'its rounds are not saved'))
+        why = ('its world writes its own records' if alone == 'OUTBREAK'
+               else 'nothing in the hotel is saved' if alone == 'HOTEL'
+               else 'its rounds are not saved')
+        raise ValueError('an %s region runs alone in a group with "persistent": false: %s' % (alone, why))
     authority = group.get('compile_source_region')
     if authority is not None:
         expected = mainland if group['persistent'] else barracks[0]['id'] if barracks else None
@@ -1032,9 +1038,9 @@ def check_group(group, path):
             raise ValueError('discord_activity needs a config path')
         if type(settings.setdefault('node', 'node')) is not str or not settings['node']:
             raise ValueError('discord_activity node must be a non-empty string')
-        if settings.get('hotel') is not None and (settings['hotel'] not in ids or len(settings['hotel']) > 24):
-            raise ValueError('discord_activity hotel must be a region of this group with an id of at most 24 characters')  # as server.mjs takes
-    group.setdefault('discord_play_agent', settings is not None)
+        # Legacy discord_activity.hotel keys are ignored so existing group files keep loading;
+        # Hotel Delphine now runs as its own HOTEL group (hotel.json).
+    group.setdefault('discord_play_agent', settings is not None or any(r['kind'] == 'HOTEL' for r in regions))
     if type(group['discord_play_agent']) is not bool:
         raise ValueError('discord_play_agent must be true or false')
     group.setdefault('public', False)
@@ -4937,7 +4943,7 @@ def region_mode_config(group, region, path):
     """Set a region's round mode after its overlays: a tutorial or gateway region never
     saves, even in a persistent group, nor does a server of rounds, and an Outbreak world writes
     its own records instead of a world save; the others follow the group."""
-    if region['kind'] in ('TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS'):
+    if region['kind'] in ('TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS', 'HOTEL'):
         tutorial_config(path)
     elif group['persistent']:
         persistent_config(path, saving=not region.get('reset_minutes'))
@@ -5409,11 +5415,11 @@ def write_operator_agent(group, path):
     own token (root/panel-token.txt), PANEL_SCOPES and Admin rights, for the
     launcher's operator page; the launcher limits verbs further and names the
     phone in each request's actor field. The play-in-Discord page (group key
-    discord_play_agent, on only with discord_activity): its own token (root/discordplay-token.txt)
-    and only the discord_watch, discord_plan and discord_play scopes, and hotel in the region
-    discord_activity names for Hotel Delphine. The world re-reads the file when it changes, so
-    no restart is needed. Other agent lines (from an overlay or the host) are
-    kept. Returns True when it wrote."""
+    discord_play_agent, on by default with discord_activity or a HOTEL group): its own
+    token (root/discordplay-token.txt) with discord_watch, discord_plan and discord_play
+    scopes on normal regions, and only the hotel scope on a HOTEL region. The world
+    re-reads the file when it changes, so no restart is needed. Other agent lines (from
+    an overlay or the host) are kept. Returns True when it wrote."""
     managed = {}
     if group.get('operator_agent', True):
         managed[OPERATOR_AGENT] = 'agent %s %s * Host' % (OPERATOR_AGENT, group_token(group, 'operator-token.txt'))
@@ -5422,9 +5428,10 @@ def write_operator_agent(group, path):
     if group.get('panel_agent', True):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     if group.get('discord_play_agent', False):
-        hotel = (group.get('discord_activity') or {}).get('hotel')
-        managed[DISCORD_PLAY_AGENT] = 'agent %s %s discord_watch,discord_plan,discord_play%s' % (
-            DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'), ',hotel' if hotel and Path(path) == region_dir(group, hotel) else '')
+        region = next((r for r in group['regions'] if Path(path) == region_dir(group, r['id'])), None)
+        scopes = 'hotel' if region and region['kind'] == 'HOTEL' else 'discord_watch,discord_plan,discord_play'
+        managed[DISCORD_PLAY_AGENT] = 'agent %s %s %s' % (
+            DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'), scopes)
     target = Path(path) / AGENT_CONTROL
     old = target.read_text(encoding='utf-8-sig') if target.exists() else ''
     lines = [line for line in old.splitlines() if line.split()[:1] != ['agent'] or line.split()[1:2] not in ([OPERATOR_AGENT], [DISCORD_AGENT], [PANEL_AGENT], [DISCORD_PLAY_AGENT])]
@@ -5624,8 +5631,9 @@ def plan_beside(group, beside, path, port, platform):
     region = regions[0]
     region.update(  # Its own host settings (config/config.local.txt), which the launcher edits.
                   overlay=(root.parent / 'overlay' / beside).as_posix(),
-                  # On the BYOND hub when the main world is.
-                  public=region_config(group, next(r for r in group['regions'] if r['id'] == front_region(group)))['public'])
+                  # On the BYOND hub when the main world is, unless the game keeps itself off the hub.
+                  public=(spec['public'] if 'public' in spec
+                          else region_config(group, next(r for r in group['regions'] if r['id'] == front_region(group)))['public']))
     for each in regions:
         # Named, so the main group's own default standby ports keep off it (resolve_standby_ports).
         each['standby_port'] = next(p for p in range(each['port'] + STANDBY_PORT_OFFSET, 65536) if free(p))
@@ -5734,11 +5742,12 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
     if not listed:
         steps.append('Add it to %s, so the host service runs both. The main world keeps running.' % group['_path'])
     plan['steps'] = steps
-    if len(server['regions']) == 1 or server.get('relay_port'):
-        warnings.append('Players join it on port %d: forward that port on the router too.' % (server.get('relay_port') or region['port']))
-    else:
-        warnings.append('Players join it on port %d and are sent on to its other worlds: forward ports %s on the router too.'
-                        % (region['port'], ', '.join(str(r['port']) for r in server['regions'])))
+    if spec.get('public', True):
+        if len(server['regions']) == 1 or server.get('relay_port'):
+            warnings.append('Players join it on port %d: forward that port on the router too.' % (server.get('relay_port') or region['port']))
+        else:
+            warnings.append('Players join it on port %d and are sent on to its other worlds: forward ports %s on the router too.'
+                            % (region['port'], ', '.join(str(r['port']) for r in server['regions'])))
     if region['kind'] == 'OUTBREAK':
         warnings.append('It needs about 2.5 GB of memory while it runs, and two to five minutes to start.')
     if not apply:
@@ -7318,10 +7327,20 @@ def discord_app_dir(group):
     return Path(group['root']) / 'discord-app'
 
 
+def hotel_target(group):
+    """(region id, group root) for the running Hotel Delphine world, or None when it is absent or off."""
+    other = group if any(r['kind'] == 'HOTEL' for r in group['regions']) else beside_group(group, 'hotel')
+    if not other or dormant(other):
+        return None
+    region = next((r for r in other['regions'] if r['kind'] == 'HOTEL'), None)
+    return (region['id'], other['root']) if region else None
+
+
 def discord_app_version(group):
-    """A digest of the service's files and the hotel's region, so a change of them starts it again."""
+    """A digest of the service's files and the hotel target, so a change of them starts it again."""
     source = Path(group['repository']) / DISCORD_APP_SOURCE
-    digest = hashlib.sha256((group['discord_activity'].get('hotel') or '').encode('utf-8'))
+    target = hotel_target(group)
+    digest = hashlib.sha256(('%s\0%s' % target if target else '').encode('utf-8'))
     for path in sorted(p for p in source.rglob('*') if p.is_file()):
         digest.update(path.relative_to(source).as_posix().encode('utf-8') + b'\0' + path.read_bytes() + b'\0')
     return digest.hexdigest()
@@ -7345,7 +7364,8 @@ def ensure_discord_app(group, start=detach, kill=None):
         if refused:
             raise OSError('the older service was not ended: %s' % refused)
     folder.mkdir(parents=True, exist_ok=True)
-    hotel = ['--hotel', settings['hotel']] if settings.get('hotel') else []
+    target = hotel_target(group)
+    hotel = ['--hotel', target[0], '--hotel-root', target[1]] if target else []
     pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config'], *hotel], folder, folder / 'service.log')
     pid_file.write_text('%d\n' % pid, encoding='utf-8')
     noted.write_text(version + '\n', encoding='utf-8')

@@ -129,7 +129,7 @@ function checkGameEntry(id, entry) {
 
 /** Checks a config object and fills its defaults. */
 export function checkConfig(raw) {
-  const c = { port: 47302, everyone: false, servers: [], players: [], hotel: null, public_url: null, ...raw };
+  const c = { port: 47302, everyone: false, servers: [], players: [], hotel: null, hotel_root: null, public_url: null, ...raw };
   if (!Number.isInteger(c.port) || c.port < 0 || c.port > 65535) throw new Error('port must be a port number');
   if (!isId(c.application_id)) throw new Error('application_id must be the Discord application ID');
   if (!/^[0-9a-f]{64}$/i.test(c.public_key ?? '')) throw new Error("public_key must be the application's public key (64 hex characters)");
@@ -150,6 +150,7 @@ export function checkConfig(raw) {
   if (typeof c.everyone !== 'boolean') throw new Error('everyone must be true or false');
   for (const key of ['servers', 'players']) if (!Array.isArray(c[key]) || !c[key].every(isId)) throw new Error(`${key} must be a list of Discord IDs`);
   if (c.hotel !== null && !(typeof c.hotel === 'string' && GAME_ID.test(c.hotel))) throw new Error('hotel must be the id of the land the hotel is in');
+  if (c.hotel_root !== null && (typeof c.hotel_root !== 'string' || !c.hotel_root)) throw new Error('hotel_root must be a folder');
   if (c.public_url !== null) {
     if (typeof c.public_url !== 'string') throw new Error('public_url must be an http(s) address');
     let url;
@@ -502,7 +503,9 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
       .replace('<!-- hotel -->', config.hotel ? '<a href="hotel/">Hotel</a>' : '')
       .replace('<!-- signin -->', signInHtml(at === '/hotel/' ? '/hotel/' : '/')));
   }
-  const hotel = config.hotel && new Hotel(app.game, app.files, config.hotel, path.join(config.group_root, config.hotel));
+  const hotelRoot = config.hotel_root ?? config.group_root;
+  const hotelGame = config.hotel ? (game ?? (hotelRoot === config.group_root ? app.game : new Game(hotelRoot))) : null;
+  const hotel = config.hotel && new Hotel(hotelGame, app.files, config.hotel, path.join(hotelRoot, config.hotel));
 
   const send = (req, res, status, body, type = 'application/json; charset=utf-8', keep = 'no-store', extraHeaders = null) => {
     let bytes = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
@@ -892,7 +895,7 @@ export async function createApp(raw, { game, profileOrigin = PROFILE_ORIGIN, dis
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const given = name => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null;
-  if (!given('--config')) { console.error('Usage: node server.mjs --config <file> [--hotel <land id>]'); process.exit(2); }
-  const { server, config } = await createApp({ ...JSON.parse((await readFile(given('--config'), 'utf8')).replace(/^\ufeff/, '')), ...given('--hotel') && { hotel: given('--hotel') } });
+  if (!given('--config')) { console.error('Usage: node server.mjs --config <file> [--hotel <land id>] [--hotel-root <folder>]'); process.exit(2); }
+  const { server, config } = await createApp({ ...JSON.parse((await readFile(given('--config'), 'utf8')).replace(/^\ufeff/, '')), ...given('--hotel') && { hotel: given('--hotel') }, ...given('--hotel-root') && { hotel_root: given('--hotel-root') } });
   server.listen(config.port, '127.0.0.1', () => console.log(`Civ13 in Discord: listening on 127.0.0.1:${server.address().port}`));
 }

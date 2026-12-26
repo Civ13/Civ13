@@ -829,12 +829,11 @@ A view card shows the 15x15 tiles around a character
 [agent_discord_watch.dm](../code/modules/agent_control/agent_discord_watch.dm),
 [agent_discord_play.dm](../code/modules/agent_control/agent_discord_play.dm),
 [agent_discord_plan.dm](../code/modules/agent_control/agent_discord_plan.dm)).
-Each has a scope of its own, so that page's token can do nothing else. With the
-group key `discord_play_agent` set to true (the default only with `discord_activity`),
-`scripts/shard-group/shard_group.py` writes
-`agent discordplay <token> discord_watch,discord_plan,discord_play`
-into every region (with `hotel` added in the region that
-`discord_activity.hotel` names), with the token in `<root>/discordplay-token.txt`.
+Each has a scope of its own, so that page's token can do nothing else. With the group key `discord_play_agent` set to true (the default with
+`discord_activity` or in a `HOTEL` group), `scripts/shard-group/shard_group.py`
+writes `agent discordplay <token> discord_watch,discord_plan,discord_play` into
+normal regions, and `agent discordplay <token> hotel` into the standalone
+Hotel Delphine (`HOTEL`) world only, with the token in `<root>/discordplay-token.txt`.
 
 - `discord_watch` takes `discord`, `slot` and `ckey` like `discord_view`, with
   the same rule about who may see whom, checked again on every frame. Without
