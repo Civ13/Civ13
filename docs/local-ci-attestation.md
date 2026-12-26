@@ -91,9 +91,10 @@ unattested OS leg(s). Push runs to `master` are never skipped.
 
 ## Ready gate
 
-`.github/workflows/ready-gate.yml` runs `scripts/local_ci.py ready --pr <n> --require`
-from the base branch when a non-draft PR is opened, updated, edited or marked
-ready for review. It passes when EITHER:
+`.github/workflows/ready-gate.yml` runs `scripts/local_ci.py ready --pr <n>`
+from the base branch (advisory warning mode, without `--require`) when a
+non-draft PR is opened, updated, edited or marked ready for review. It reports
+coverage when EITHER:
 
 1. A trusted receipt comment (same attesters and checks as `local-attestation`)
    from a `run --all` covers the exact head and tree with passing offline suites
@@ -105,10 +106,12 @@ ready for review. It passes when EITHER:
    `kind: "local-ci"`, `baseline` must be `passed`, `compile` `passed` or
    `skipped`, and `offline.status` `passed`).
 
-With `--require`, missing, stale (wrong head/tree) or failed reports fail the
-`Ready gate` check with the exact commands needed to regenerate them. Drafts
-are not checked, and drafts still run hosted CI: `ready_for_review` stays
-outside `test.yml` on purpose.
+When a report is missing, stale (wrong head/tree), or failed, `Ready gate`
+emits a `::warning::` annotation and step summary with the exact commands to
+regenerate it instead of turning CI red (hosted CI still gates the PR).
+`--require` remains available for opt-in strict CLI checks. Drafts are not
+checked, and drafts still run hosted CI: `ready_for_review` stays outside
+`test.yml` on purpose.
 
 ## What the hosted gate checks
 
