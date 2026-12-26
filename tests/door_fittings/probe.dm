@@ -61,8 +61,13 @@ var/door_fittings_runtime = null
 	sleep(10)
 	return D
 
+/var/door_fittings_swing_seen = FALSE
+
 /proc/door_fittings_open(obj/structure/simple_door/D)
 	D.Open()
+	if (!door_fittings_swing_seen)
+		door_fittings_swing_seen = TRUE
+		door_fittings_assert(D.isSwitchingStates && D.icon_state == "[D.basic_icon]open", "opening_ends_on_the_open_picture")
 	sleep(12)
 
 /proc/door_fittings_hands(mob/living/human/H, obj/item/active, obj/item/other)
@@ -140,10 +145,61 @@ var/door_fittings_runtime = null
 	sleep(30)
 	door_fittings_assert(!D.state && D.density, "late_arrival_close_retries")
 
+	// A closing door keeps people out; harm intent or a sprint throws it back open.
+	D.door_closer = null
+	door_fittings_open(D)
+	west.Move(D.loc)
+	door_fittings_assert(west.loc == D.loc, "open_door_lets_people_in")
+	west.forceMove(locate(4, 5, 1))
+	D.Close()
+	west.Move(D.loc)
+	door_fittings_assert(west.x == 4 && D.door_swinging_shut(), "closing_door_stops_a_walker")
+	var/obj/item/weapon/hammer/loose = new(locate(4, 5, 1))
+	door_fittings_assert(D.CanPass(loose, loose.loc), "closing_door_lets_things_past")
+	west.a_intent = I_DISARM
+	west.Move(D.loc)
+	door_fittings_assert(west.x == 4 && D.door_swinging_shut(), "only_harm_flings")
+	west.a_intent = I_HARM
+	west.Move(D.loc)
+	door_fittings_assert(west.x == 4 && D.state && !D.isSwitchingStates && D.icon_state == "[D.basic_icon]open", "harm_flings_it_open")
+	west.Move(D.loc)
+	door_fittings_assert(west.loc == D.loc, "and_walks_through")
+	west.forceMove(locate(4, 5, 1))
+	sleep(12)
+	door_fittings_assert(D.state && !D.density, "the_stopped_swing_never_finishes")
+	west.a_intent = I_HELP
+	west.m_intent = "run"
+	west.sprinting = TRUE
+	D.Close()
+	west.Move(D.loc)
+	door_fittings_assert(D.state && !D.isSwitchingStates && west.sprinting, "sprint_flings_it_open")
+	west.sprinting = FALSE
+	// Flung open and shut again at once: only the new swing counts.
+	D.Close()
+	sleep(6)
+	D.door_fling_open()
+	D.Close()
+	sleep(6)
+	door_fittings_assert(D.door_swinging_shut() && !D.density, "a_new_swing_takes_its_own_time")
+	sleep(6)
+	door_fittings_assert(!D.state && D.density, "and_shuts")
+	west.a_intent = I_HARM
+	door_fittings_open(D)
+	D.brig_held = TRUE
+	D.Close()
+	west.Move(D.loc)
+	door_fittings_assert(west.x == 4 && D.door_swinging_shut(), "a_timed_cell_door_keeps_going")
+	sleep(12)
+	D.brig_held = FALSE
+	west.a_intent = I_HELP
+	D.door_closer = "spring"
+
 	// Manually closing still works; it must not eat either hold-open item.
 	door_fittings_open(D)
 	D.SwitchState() // a headless mob cannot pass the hand verb's client gate
 	door_fittings_assert(D.isSwitchingStates && D.state, "manual_close_animating")
+	// The swing is often shorter than the wait, so the picture under it is already the one it ends on.
+	door_fittings_assert(D.icon_state == D.basic_icon, "closing_ends_on_the_shut_picture")
 	var/closing_token = D.close_token
 	var/obj/item/door_wedge/moving_wedge = new
 	door_fittings_hands(west, moving_wedge, null)

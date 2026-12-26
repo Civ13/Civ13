@@ -275,6 +275,9 @@ var/global/list/civil_defence_filters
 	if (inner in cardinal)
 		dir = inner
 
+/obj/structure/simple_door/key_door/anyone/blast_door/door_looks_shut()
+	return density // it is drawn open until it has moved
+
 // The art has no swing frames: show the door as it stands until it has moved.
 /obj/structure/simple_door/key_door/anyone/blast_door/Open()
 	. = ..()

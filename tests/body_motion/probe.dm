@@ -578,7 +578,57 @@ var/body_motion_probe_checks = 0
 	V.lying = TRUE
 	body_motion_probe_assert(!V.creature_depth_between(22.5, 0, "probe"), "lying_keeps_the_quarter")
 	V.lying = FALSE
+	// Buckled sitter without a dance_rig still renders via between-quarter view/still.
 	qdel(first)
+	var/obj/structure/bed/chair/wood/probe_chair = new(locate(7, 5, 1))
+	V.buckled = probe_chair
+	seen_as = V.creature_depth_between(22.5, 0, "probe")
+	body_motion_probe_assert(seen_as && length(V.limb_stills), "seated_idle_is_seen_at_an_angle")
+	// Bed-lying mob passes the between-quarter gate (flat orientation handled in free_view).
+	var/obj/structure/bed/wood/probe_bed = new(locate(7, 5, 1))
+	V.buckled = probe_bed
+	V.lying = TRUE
+	seen_as = V.creature_depth_between(22.5, 0, "probe")
+	body_motion_probe_assert(seen_as && length(V.limb_stills), "bed_lying_is_seen_at_an_angle")
+	V.lying = FALSE
+	V.buckled = null
+	qdel(probe_bed)
+	qdel(probe_chair)
+	// Who dances in a group routine is drawn on their own tile in a turned view: their place in the group would not turn with the floor.
+	var/could = V.limbs_can_direct()
+	var/obj/effect/dance_rig/group_rig = V.limbs()
+	group_rig.crew = new /datum/dance_crew
+	group_rig.mode = LIMBS_DANCE
+	body_motion_probe_assert(could && !V.limbs_can_direct(), "group_dancer_is_not_drawn_directly")
+	group_rig.leave_group()
+	body_motion_probe_assert(V.limbs_can_direct(), "and_is_again_after_leaving_the_group")
+	qdel(group_rig)
+	// tune-bearing rig stays direct_vis eligible with insert_before anchor on music pieces.
+	var/obj/item/shamisen/era/guitar/electric/probe_guitar = new(V)
+	V.put_in_hands(probe_guitar)
+	first = V.limbs()
+	first.cut_up = TRUE
+	first.to_direct(TRUE)
+	V.limb_music = "strings"
+	V.limb_music_from = probe_guitar
+	first.mode = LIMBS_MUSIC
+	first.facing = NORTH
+	first.place_music()
+	var/obj/effect/limb_piece/tune_p = first.pieces["tune"]
+	body_motion_probe_assert(first.direct_vis && tune_p && tune_p.alpha == 255 && tune_p.insert_before == "FIRST", "guitar_north_direct_vis_behind_body")
+	first.facing = EAST
+	first.place_music()
+	body_motion_probe_assert(first.direct_vis && tune_p.insert_before == "r_upper", "guitar_east_direct_vis_before_r_upper")
+	first.facing = WEST
+	first.place_music()
+	body_motion_probe_assert(first.direct_vis && tune_p.insert_before == "l_upper", "guitar_west_direct_vis_before_l_upper")
+	first.facing = SOUTH
+	first.place_music()
+	body_motion_probe_assert(first.direct_vis && (tune_p.insert_before in list("r_upper", "l_upper", "r_fore", "l_fore")), "guitar_south_direct_vis_before_arms")
+	V.limb_music = null
+	V.limb_music_from = null
+	qdel(first)
+	qdel(probe_guitar)
 	qdel(V)
 
 /world/New()

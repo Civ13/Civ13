@@ -144,7 +144,7 @@
 			if (W.connected == F)
 				W.condition = max(1, W.condition - rand(0, gear))
 	// At a crawl a crowd stops it.
-	if (gear == 1 && !QDELETED(L) && L.stat != DEAD && L.loc == get_step(get_step(F, ram_dir()), ram_dir()) && prob(50))
+	if (gear == 1 && !QDELETED(L) && L.stat != DEAD && L.loc == get_step(F, ram_dir()) && prob(50))
 		currentspeed = 0
 		moving = FALSE
 		if (driver)

@@ -1,6 +1,6 @@
 // What moves the arms in everyday play: emotes, using what is in the hand,
 // touching things, putting clothes on, throwing, eating, talking, standing about
-// (the movements: limb_everyday.dm, limb_fight.dm; the engine: limb_acts.dm).
+// (the movements: core/core/modules/limbs/limb_moves*.dm; the engine: limb_acts.dm).
 //
 // A held thing says how it is used with use_act, and a thing that stands about how
 // it is touched with touch_act (furniture, with the side it is used from:
@@ -8,12 +8,12 @@
 // types below moves its user right with nothing added here.
 
 /obj
-	/// The movement a person makes when they touch this with an empty hand, or null for none (limb_everyday.dm).
+	/// The movement a person makes when they touch this with an empty hand, or null for none (core: limb_moves_everyday.dm).
 	var/touch_act = "reach"
 
 /obj/item
 	touch_act = null
-	/// The movement a person makes when they use this in their hand, or null for none (limb_everyday.dm).
+	/// The movement a person makes when they use this in their hand, or null for none (core: limb_moves_everyday.dm).
 	var/use_act = null
 	/// How long the end of that movement is kept up, in tenths of a second. 0 for a single movement.
 	var/use_hold = 0

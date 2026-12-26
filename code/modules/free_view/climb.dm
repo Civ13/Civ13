@@ -10,6 +10,7 @@
 #define CLIMB_TREADS 6 // steps on one tile
 #define CLIMB_LOW 12 // pixels that stairs rise which lead to no floor
 #define CLIMB_LADDER_OVER 5 // pixels a ladder stands over the floor it leads to
+#define CLIMB_TRIM 2 // pixels of its trim that lie on top of a raised floor's front edge
 #define CLIMB_RUN 8 // tiles one flight is followed for
 // Places in a climb's record.
 #define CLIMB_KIND 1
@@ -19,6 +20,8 @@
 #define CLIMB_LAST 5 // TRUE for the top tile of its flight
 
 /obj/covers/var/deck_height = 0 // Pixels its top stands over the ground on a tilted screen, for stages and other raised floors.
+/obj/covers/var/deck_top = null // The state of its boards alone, for a raised floor whose own picture shows its front, too. That front faces south.
+/obj/covers/var/deck_front = 0 // The highest row of the front in that picture: a line of trim, with what hangs from it below.
 
 /datum/free_view
 	var/list/climbs = list() // turf = the stairs, ramp or raised floor on it
@@ -180,12 +183,21 @@ var/global/list/tilt_climb_cache = null // lazy: picture and rows = that part of
 	var/low = climb[CLIMB_FROM]
 	var/high = climb[CLIMB_TO]
 	if (kind == CLIMB_FLOOR)
-		var/list/top = lying_picture(A)
-		var/image/look = top[1]
-		. += list(solid_piece(A, look.icon, "", null, free_view_screen_offset(0, 0, quarter) + list(1, 0, 0, 1), lift + high, 0, storey, -1, 0, TRUE))
-		var/plain = side_view_colour(A)
+		var/obj/covers/D = A
+		var/boards = D.deck_top || A.icon_state
+		. += list(solid_piece(A, turned_ground_cut(A.icon, boards, A.dir), "", null, flat_place(0, 0), lift + high, 0, storey, -1, 0, TRUE))
+		var/plain = side_view_colour(A, boards)
 		for (var/side in cardinal)
-			if ((seen & side) && !climb_joined(A, climb, side))
+			if (climb_joined(A, climb, side))
+				continue
+			var/front = side == SOUTH ? D.deck_front : 0
+			if (front) // the trim goes over the edge, so that it shows from behind as well
+				. += list(solid_piece(A, tilt_climb_art(A.icon, A.icon_state, front, front, SOUTH), "", null, flat_place(0, CLIMB_TRIM / 2 - 16, 1, CLIMB_TRIM / 32), lift + high, 0, storey, -0.9))
+			if (!(seen & side))
+				continue
+			if (front)
+				. += list(solid_piece(A, tilt_climb_art(A.icon, A.icon_state, front - high + 1, front, SOUTH), "", null, upright_place(0, -16, 1, 0), lift, high, storey, 0.09))
+			else
 				. += list(solid_white(A, plain, side, lift, high, storey, side & (EAST | WEST) ? 0.45 : 0.3))
 		return
 	var/way = climb[CLIMB_WAY]
@@ -249,6 +261,7 @@ var/global/list/tilt_climb_cache = null // lazy: picture and rows = that part of
 #undef CLIMB_TREADS
 #undef CLIMB_LOW
 #undef CLIMB_LADDER_OVER
+#undef CLIMB_TRIM
 #undef CLIMB_RUN
 #undef CLIMB_KIND
 #undef CLIMB_FROM

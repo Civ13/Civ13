@@ -75,6 +75,7 @@ class VoiceChatSourceTests(unittest.TestCase):
 
     def test_roster_posts_only_over_https_or_loopback(self):
         self.assertIn('roster_url = discord_link().endpoint_for(address, "voice_roster")', self.core)
+        self.assertIn('return configure(webhook_enabled() ? config.webhook_address : null, config?.webhook_key, config?.voice_token_url)', self.source)
         self.assertIn('return discord_bot_post(roster_url, body)', self.source)
         self.assertNotIn('webhook_send(', self.source)
 

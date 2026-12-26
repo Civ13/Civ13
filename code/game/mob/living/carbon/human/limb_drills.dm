@@ -1,6 +1,6 @@
 // Exercise, the forms of the martial schools, and serving a gun: timed work with
 // movements of its own (limb_work.dm). Written as acts are, for the right hand,
-// side on and from the front (limb_acts.dm). The code that waits names the kind
+// side on and from the front (core: limb_moves.dm). The code that waits names the kind
 // with limb_work_as().
 
 /// Returns TRUE for work done lying along the ground, which can only be seen side on.
@@ -66,7 +66,7 @@
 		. = list()
 		for (var/name in limb_form_acts(school))
 			var/left = dd_hassuffix(name, " left")
-			var/list/moves = limb_fight_moves(left ? copytext(name, 1, -5) : name) || limb_gun_moves(name)
+			var/list/moves = limb_fight_moves(left ? copytext(name, 1, -5) : name) || limb_shoot_moves(name)
 			. += left ? limb_left_moves(moves) : moves
 			. += list(list(2, "ease", guard, guard_f), list(3, "line", guard, guard_f))
 		return

@@ -161,6 +161,7 @@ var/global/list/tilt_wall_cuts = null // lazy: state and rows = that part of the
 	return I
 
 var/global/list/tilt_wall_overlays = null // lazy: "state first-last" = shared mutable_appearance for tilt_wall_cover()
+var/global/list/tilt_wall_direct_overlays = null // lazy: "state first-last" = shared BLEND_DEFAULT mutable_appearance inheriting parent I.color
 
 /// Returns the cached material overlay for a raised face from up to up + tall, or flat when tall is 0.
 /proc/tilt_wall_overlay(state, up, tall)
@@ -188,6 +189,32 @@ var/global/list/tilt_wall_overlays = null // lazy: "state first-last" = shared m
 		tilt_wall_overlays[key] = M
 	return M
 
+/// Returns a cached single-pass BLEND_DEFAULT wall material overlay that inherits the parent image's uniform tint color directly (no tilt_face, no BLEND_MULTIPLY).
+/proc/tilt_wall_direct_overlay(state, up, tall)
+	var/first = 1
+	var/last = 32
+	if (tall)
+		first = clamp(round(up) % WALL_PICTURE + 1, 1, WALL_PICTURE)
+		last = clamp(first + round(tall) - 1, first, WALL_PICTURE)
+	LAZYINITLIST(tilt_wall_direct_overlays)
+	var/key = "[state][first]-[last]"
+	var/mutable_appearance/M = tilt_wall_direct_overlays[key]
+	if (!M)
+		M = new
+		M.icon = tilt_wall_cut(state, first, last)
+		M.appearance_flags = 0
+		M.blend_mode = BLEND_DEFAULT
+		M.plane = FLOAT_PLANE
+		M.layer = FLOAT_LAYER
+		var/rows = last - first + 1
+		if (rows != 32)
+			var/matrix/fit = matrix()
+			fit.Scale(1, 32 / rows)
+			fit.Translate(0, 16 - rows / 2)
+			M.transform = fit
+		tilt_wall_direct_overlays[key] = M
+	return M
+
 /// Lays a material on a raised face from up to up + tall, or on something flat when tall is 0.
 /proc/tilt_wall_cover(image/I, state, up, tall)
 	tilt_cover(I, tilt_wall_overlay(state, up, tall))
@@ -198,6 +225,10 @@ var/global/list/tilt_wall_overlays = null // lazy: "state first-last" = shared m
 
 /image/free_view_picture
 	var/faced = FALSE // whether its face is the first of its overlays
+	var/list/tex_info = null // list(texture_state, wall_up, tall) for textured walls/roofs that toggle 1-pass uniform <-> 2-pass gradient
+	var/list/floor_info = null // list(floor_icon, paint_colour) for lit upper floors that toggle 1-pass uniform <-> 2-pass gradient
+	var/tilt_key = null // cached "[side],[up],[tall]" or solid place key for draw_raised_fast()
+	var/plain_pos = FALSE // TRUE when pixel_x/y/w/z and icon_dx/dy are all zero
 
 /// Lays M, which is multiplied with it, on the face of raised piece I.
 /proc/tilt_cover(image/free_view_picture/I, mutable_appearance/M)
@@ -235,16 +266,83 @@ var/global/list/tilt_wall_overlays = null // lazy: "state first-last" = shared m
 	var/mutable_appearance/M = I.overlays[1]
 	return M.color
 
-/// Returns a flat "#rrggbb" string when 20-float shade matrix colour is uniform across all corners, or null when it has a gradient.
+/// Returns a flat "#rrggbb" midpoint string when 20-float shade matrix colour is uniform (within ~3/255 across corners, <=1.5/255 max midpoint error), or null when it has a visible gradient.
 /proc/tilt_uniform_rgb(list/colour)
 	if (!islist(colour) || colour.len < 19)
 		return null
-	if (abs(colour[1]) >= 0.004 || abs(colour[2]) >= 0.004 || abs(colour[3]) >= 0.004 || abs(colour[5]) >= 0.004 || abs(colour[6]) >= 0.004 || abs(colour[7]) >= 0.004 || abs(colour[9]) >= 0.004 || abs(colour[10]) >= 0.004 || abs(colour[11]) >= 0.004)
+	if (abs(colour[1]) >= 0.012 || abs(colour[2]) >= 0.012 || abs(colour[3]) >= 0.012 || abs(colour[5]) >= 0.012 || abs(colour[6]) >= 0.012 || abs(colour[7]) >= 0.012 || abs(colour[9]) >= 0.012 || abs(colour[10]) >= 0.012 || abs(colour[11]) >= 0.012)
 		return null
-	return rgb(round(clamp(colour[17], 0, 1) * 255), round(clamp(colour[18], 0, 1) * 255), round(clamp(colour[19], 0, 1) * 255))
+	var/r = colour[17] + 0.5 * colour[1] + 0.5 * colour[5] + 0.25 * colour[9]
+	var/g = colour[18] + 0.5 * colour[2] + 0.5 * colour[6] + 0.25 * colour[10]
+	var/b = colour[19] + 0.5 * colour[3] + 0.5 * colour[7] + 0.25 * colour[11]
+	return rgb(round(clamp(r, 0, 1) * 255), round(clamp(g, 0, 1) * 255), round(clamp(b, 0, 1) * 255))
 
 /// Gives the face of piece I a colour.
 /proc/tilt_shade(image/free_view_picture/I, colour)
+	if (istype(I) && I.floor_info)
+		var/flat_f = istext(colour) ? colour : tilt_uniform_rgb(colour)
+		if (flat_f)
+			var/lit_f = tilt_lit(I.floor_info[2], flat_f)
+			if (I.faced)
+				I.faced = FALSE
+				I.overlays = null
+				I.icon = I.floor_info[1]
+				I.icon_state = ""
+			if (I.color != lit_f)
+				I.color = lit_f
+			return
+		if (!I.faced)
+			I.faced = TRUE
+			I.icon = null
+			I.icon_state = ""
+			I.color = null
+			var/mutable_appearance/FM = new
+			FM.icon = I.floor_info[1]
+			FM.color = I.floor_info[2]
+			FM.appearance_flags = RESET_COLOR
+			FM.blend_mode = BLEND_MULTIPLY
+			FM.plane = FLOAT_PLANE
+			FM.layer = FLOAT_LAYER
+			I.overlays = list(tilt_face(colour), FM)
+		else
+			I.overlays = list(tilt_face(colour)) + tilt_laid(I)
+		return
+	if (istype(I) && I.tex_info)
+		var/flat_t = istext(colour) ? colour : tilt_uniform_rgb(colour)
+		var/is_roof = !I.tex_info[3]
+		if (flat_t)
+			if (is_roof)
+				if (I.faced)
+					I.faced = FALSE
+					I.overlays = null
+					I.icon = tilt_wall_cut(I.tex_info[1], 1, 32)
+					I.icon_state = ""
+				if (I.color != flat_t)
+					I.color = flat_t
+				return
+			if (I.faced)
+				var/list/ov = list(tilt_wall_direct_overlay(I.tex_info[1], I.tex_info[2], I.tex_info[3]))
+				if (I.overlays.len >= 3)
+					ov += I.overlays[3]
+				I.faced = FALSE
+				I.icon = null
+				I.icon_state = ""
+				I.overlays = ov
+			if (I.color != flat_t)
+				I.color = flat_t
+			return
+		if (!I.faced)
+			var/list/ov = list(tilt_face(colour), tilt_wall_overlay(I.tex_info[1], I.tex_info[2], I.tex_info[3]))
+			if (!is_roof && I.overlays.len >= 2)
+				ov += I.overlays[2]
+			I.faced = TRUE
+			I.icon = null
+			I.icon_state = ""
+			I.color = null
+			I.overlays = ov
+		else
+			I.overlays = list(tilt_face(colour)) + tilt_laid(I)
+		return
 	if (istype(I) && I.faced)
 		I.overlays = list(tilt_face(colour)) + tilt_laid(I)
 	else if (istext(colour))

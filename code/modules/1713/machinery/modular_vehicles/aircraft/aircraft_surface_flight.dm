@@ -171,6 +171,7 @@
 		sea_dived_draw(M)
 		return
 	M.plane = ROOF_PLANE
+	free_view_plane_used(ROOF_PLANE)
 
 /// Marks M as aboard carrier A (an aircraft, airship or pedal airship) in the sky.
 /proc/aloft_mark(atom/movable/M, A)

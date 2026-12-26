@@ -35,118 +35,11 @@
 	var/tmp/obj/item/limb_stance_item = null
 	var/tmp/limb_stance_until = 0
 
-/// Icon, state, facing and kind = list(degrees clockwise from straight up that a held picture points, side its edge is on).
-var/global/list/limb_axis_cache = null
-
 /// Returns "gun" or "haft" for a thing with a barrel or a head across its handle, or null for one that points where its far end is.
 /proc/limb_held_kind(obj/item/I)
 	if (istype(I, /obj/item/weapon/gun))
 		return istype(I, /obj/item/weapon/gun/projectile/bow) ? null : "gun"
 	return is_tool(I, TOOL_HATCHET) || findtext("[I?.type]", "axe") || istype(I, /obj/item/weapon/material/halberd) ? "haft" : null
-
-// The farthest pixel tells the way a sword or a spear points, but the muzzle of a
-// pistol lies level with the hand while the barrel slants, and the far corner of an
-// axe is its edge. So a barrel is the line through the muzzle that meets most of the
-// picture, and a handle such a line near the hand.
-/// Returns list(the way a held picture points in degrees clockwise from straight up, the side of that its edge is on: 1 clockwise, -1 the other, 0 for neither).
-/proc/limb_held_axis(image/I, facing, list/hold, kind)
-	if (!I || !I.icon)
-		return list(0, 0)
-	var/key = "\ref[I.icon]-[I.icon_state]-[facing]-[hold[1]]-[hold[2]]-[kind]"
-	LAZYINITLIST(limb_axis_cache)
-	if (!limb_axis_cache[key])
-		var/icon/held = icon(I.icon, I.icon_state, facing, 1)
-		var/ahead = facing == EAST ? 1 : (facing == WEST ? -1 : 0)
-		var/best = 0
-		var/axis = 0
-		/// "x,y" = list(x, y) from the hold.
-		var/list/spots = list()
-		var/list/muzzle = null
-		for (var/px = 1 to 32)
-			for (var/py = 1 to 32)
-				if (!held.GetPixel(px, py))
-					continue
-				var/dx = px - 16.5 + I.pixel_x - hold[1]
-				var/dy = py - 16.5 + I.pixel_y - hold[2]
-				spots["[px],[py]"] = list(dx, dy)
-				var/far = sqrt(dx * dx + dy * dy)
-				// The muzzle is ahead of the hand and the stock behind it; a blade is above the hand and its pommel below.
-				if (kind == "gun" ? dx * ahead < 0 : dy < 0)
-					far *= 0.6
-				if (far > best)
-					best = far
-					muzzle = list(dx, dy)
-					axis = dx || dy ? 90 - limb_atan(dx, dy) : 0
-		var/off = 0
-		if (kind)
-			var/list/found = limb_long_line(spots, axis, best, kind == "gun" ? muzzle : null)
-			axis = found[1]
-			off = found[2]
-		var/across = 0
-		var/many = 0
-		for (var/k in spots)
-			var/list/at = spots[k]
-			if (at[1] * sin(axis) + at[2] * cos(axis) > best * 0.4)
-				across += at[1] * cos(axis) - at[2] * sin(axis) - off
-				many++
-		var/edge = many ? across / many : 0
-		limb_axis_cache[key] = list(axis, kind == "gun" || abs(edge) < 0.5 ? 0 : (edge > 0 ? 1 : -1))
-	return limb_axis_cache[key]
-
-/// Returns list(way, pixels beside the hold) of the line within some degrees of axis that meets most of a picture: back from the muzzle, or out along a handle when there is none.
-/proc/limb_long_line(list/spots, axis, length, list/muzzle)
-	var/widest = muzzle ? 60 : 45
-	var/beside = muzzle ? 1 : 2
-	/// Each line tried, a list(way, pixels beside), and how much of the picture it meets.
-	var/list/lines = list()
-	var/list/scores = list()
-	var/most = 0
-	for (var/way = axis - widest to axis + widest step 5)
-		var/x = sin(way)
-		var/y = cos(way)
-		for (var/off = -beside to beside)
-			var/list/met = list()
-			for (var/k in spots)
-				var/list/at = spots[k]
-				var/along = at[1] * x + at[2] * y
-				var/across = at[1] * y - at[2] * x - off
-				if (muzzle)
-					along = muzzle[1] * x + muzzle[2] * y - along
-					across -= muzzle[1] * y - muzzle[2] * x
-				if (abs(across) <= 0.6 && (muzzle ? along > -0.5 && along < length : along > 0 && along <= length * 0.7))
-					met["[round(along, 1)]"] = TRUE
-			// A line through the muzzle or the hand is likelier than one beside it.
-			var/score = met.len - abs(off) * 0.25
-			lines += list(list(way, off))
-			scores += score
-			most = max(most, score)
-	var/way_sum = 0
-	var/off_sum = 0
-	var/many = 0
-	var/least = 1000
-	var/last = -1000
-	for (var/i = 1 to lines.len)
-		var/list/line = lines[i]
-		if (scores[i] >= most - (muzzle ? 0.5 : 0))
-			way_sum += line[1]
-			off_sum += line[2]
-			many++
-		if (scores[i] >= most - 1.5)
-			least = min(least, line[1])
-			last = max(last, line[1])
-	// Long guns are mostly drawn level; a thick one meets lines of many slopes equally.
-	if (muzzle && length >= 10)
-		for (var/level in list(90, -90, 270))
-			if (level >= least - 2.5 && level <= last + 2.5)
-				return list(level, 0)
-	return many ? list(way_sum / many, off_sum / many) : list(axis, 0)
-
-/// Returns the angle of x, y in degrees counterclockwise from the right.
-/proc/limb_atan(x, y)
-	if (!x && !y)
-		return 0
-	var/a = arccos(x / sqrt(x * x + y * y))
-	return y >= 0 ? a : -a
 
 // In-hand pictures are cut away where a standing body hides them: most of a sword
 // seen from behind, the middle of a rifle in the far hand. A thing on the move
@@ -354,64 +247,10 @@ var/global/list/limb_axis_cache = null
 	if (!stance || limb_stance == stance)
 		limb_stance = null
 
-// Acts are written once: for the right hand, facing east for side on and south for
-// the front. Turning to face west mirrors the lean and the head, and the left hand
-// swaps the arms. A move is list(time, easing, pose side on, pose from the front,
-// pose from behind when that differs).
-/// Act, facing and hand = its moves, worked out once each.
-var/global/list/limb_act_cache = null
-
-/// Returns the moves of a named act for a facing, or null when there is no such act.
-/proc/limb_act_moves(act, way, left)
-	var/key = "[act]-[way]-[!!left]"
-	LAZYINITLIST(limb_act_cache)
-	if (isnull(limb_act_cache[key]))
-		var/list/written = limb_fight_moves(act) || limb_gun_moves(act) || limb_gesture_moves(act) || limb_handling_moves(act) || limb_furniture_moves(act) || limb_drill_moves(act) || limb_struck_moves(act)
-		var/list/moves = list()
-		for (var/list/move in written)
-			moves += list(list(move[1], move[2], limb_faced(move[3], move[4], move.len > 4 ? move[5] : null, way, left)))
-		limb_act_cache[key] = moves
-	var/list/found = limb_act_cache[key]
-	return found.len ? found : null
-
-/// Turns the bent legs of a pose seen from the front or back so that the knees point at the viewer, not out to the sides: a short thigh with the shin upright under it.
-/proc/limb_knees_ahead(list/P)
-	for (var/s in list("r", "l"))
-		var/thigh = P["[s]_leg"]
-		var/shin = thigh + P["[s]_knee"]
-		if (thigh < 4 || P["[s]_knee"] > -18 || P["[s]_lift"])
-			continue
-		P["[s]_lift"] = round(5 * (1 - cos(thigh)) + 6 * (1 - cos(shin)) + thigh * 0.05, 0.5)
-		P["[s]_leg"] = 10
-		P["[s]_knee"] = -10
-
-/// Returns whichever pose suits a facing, for the hand that acts.
-/proc/limb_faced(list/side, list/front, list/behind, way, left)
-	var/list/P
-	if (way & (EAST | WEST))
-		P = side.Copy()
-		if (way == WEST)
-			P["lean"] = -P["lean"]
-			P["head"] = -P["head"]
-			P["spin"] = -P["spin"]
-		return left ? limb_pose_other_hand(P) : P
-	P = way == NORTH && behind ? behind : front
-	P = P.Copy()
-	limb_knees_ahead(P)
-	if (way == NORTH)
-		// Seen from behind, left and right of the screen change places; limbs are told by side, leans by the screen.
-		for (var/k in list("lean", "head", "hip"))
-			P[k] = -P[k]
-	return left ? limb_pose_mirrored(P) : P
-
-/// Returns a pose with the thing in the right hand pointed at an angle, and that in the left at another.
-/proc/limb_point(list/P, angle, other_angle)
-	P["r_aim"] = 1
-	P["r_angle"] = angle
-	if (!isnull(other_angle))
-		P["l_aim"] = 1
-		P["l_angle"] = other_angle
-	return P
+// The acts any game's people make are the core's (core/core/modules/limbs/limb_moves*.dm,
+// which also say how a movement is written). These are Civ13's own.
+/datum/core_hooks/civ13/limb_act_moves(act)
+	return limb_drill_moves(act) || limb_struck_moves(act)
 
 /// Plays a named act with the active hand, or the hand asked for. hold is the grip on held things. Returns TRUE when it plays.
 /mob/living/human/proc/limb_act(act, left = hand, hold = 1)

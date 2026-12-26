@@ -432,6 +432,8 @@ To point something out, hold **Shift** and **middle-click** it, or right-click i
 
 Clicking a closed door with an empty hand depends on your **intent**: help opens it (or rattles the handle if it is locked), disarm and grab knock, and harm kicks it. Clicking an open door closes it.
 
+A door that is swinging shut stops anyone who walks into it. Sprint into it, or walk into it on harm intent, and you fling it back open. Blast doors, hatches, airlock doors and a cell door on a timer can't be flung.
+
 On the persistent worlds a **faction door** is an iron door with a warded lock. Whoever builds it gets its two keys, keyed on the side they stood, and hands them out as they like. Anyone holding a key opens it, and from the inside its thumb-turn opens it without one. Like any lock it can be picked, forced or swapped for another lock. In battle rounds a faction door opens only for members of its faction instead. Outsiders can smash it, breach it with a shotgun, or pick its lock with a **lockpick** (this needs the same dexterity as any other lock, and a failed attempt can break the pick). A picked faction door opens once, and as soon as it closes it is locked to outsiders again.
 
 ### Notices and pop-ups

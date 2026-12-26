@@ -33,10 +33,10 @@
 				G.open = FALSE
 				cooldown = world.time + 3 SECONDS
 				playsound(G.loc, 'sound/effects/rollermove.ogg', 100)
+				G.icon_state = "blast"
 				flick("blastclosing",G)
 				spawn(10)
 					playsound(G.loc, 'sound/effects/lever.ogg', 100)
-					G.icon_state = "blast"
 					G.density = TRUE
 					G.opacity = TRUE
 					los_invalidate(G, TRUE)
@@ -48,10 +48,10 @@
 				G.open = TRUE
 				cooldown = world.time + 3 SECONDS
 				playsound(G.loc, 'sound/effects/lever.ogg', 100)
+				G.icon_state = "blastopen"
 				flick("blastopening",G)
 				spawn(10)
 					playsound(G.loc, 'sound/effects/rollermove.ogg', 100)
-					G.icon_state = "blastopen"
 					G.density = FALSE
 					G.opacity = FALSE
 					los_invalidate(G, TRUE)
@@ -70,10 +70,10 @@
 									"You hear something closing.")
 				G.open = FALSE
 				cooldown = world.time + 6 SECONDS
+				G.icon_state = "garage_closed"
 				flick("garage_closing",G)
 				playsound(G.loc, 'sound/effects/garage.ogg', 100)
 				spawn(13)
-					G.icon_state = "garage_closed"
 					G.density = TRUE
 					G.opacity = TRUE
 					los_invalidate(G, TRUE)
@@ -84,10 +84,10 @@
 									"You hear something opening.")
 				G.open = TRUE
 				cooldown = world.time + 6 SECONDS
+				G.icon_state = "garage_open"
 				flick("garage_opening",G)
 				playsound(G.loc, 'sound/effects/garage.ogg', 100)
 				spawn(13)
-					G.icon_state = "garage_open"
 					G.density = FALSE
 					G.opacity = FALSE
 					los_invalidate(G, TRUE)
@@ -140,9 +140,9 @@
 				G.open = FALSE
 				cooldown = world.time + 6 SECONDS
 				playsound(G.loc, 'sound/effects/castle_gate.ogg', 100)
+				G.icon_state = "s_gate0"
 				flick("s_gate_closing",G)
 				spawn(30)
-					G.icon_state = "s_gate0"
 					G.density = TRUE
 			else
 				user.visible_message("<span class='warning'>[user] opens the gates!</span>",
@@ -151,9 +151,9 @@
 				G.open = TRUE
 				cooldown = world.time + 6 SECONDS
 				playsound(G.loc, 'sound/effects/castle_gate.ogg', 100)
+				G.icon_state = "s_gate1"
 				flick("s_gate_opening",G)
 				spawn(30)
-					G.icon_state = "s_gate1"
 					G.density = FALSE
 
 /obj/structure/gate
@@ -402,9 +402,9 @@
 				cooldown = world.time + 6 SECONDS
 				if (G.name == "Whiterun gate")
 					playsound(loc, 'sound/effects/castle_gate.ogg', 100)
+					G.icon_state = "whiterun2"
 					flick("whiterun2_closing",G)
-					spawn(30)
-						G.icon_state = "whiterun2"
+					spawn(9) // as long as the swing
 						G.density = TRUE
 			else
 				user.visible_message("<span class='warning'>[user] opens the gates!</span>",
@@ -414,9 +414,9 @@
 				cooldown = world.time + 6 SECONDS
 				if (G.name == "Whiterun gate")
 					playsound(loc, 'sound/effects/castle_gate.ogg', 100)
+					G.icon_state = "whiterun2_open"
 					flick("whiterun2_opening",G)
-					spawn(30)
-						G.icon_state = "whiterun2_open"
+					spawn(9) // as long as the swing
 						G.density = FALSE
 
 		for (var/obj/structure/gate/whiterun/l/G in range(distance,src.loc))
@@ -428,9 +428,9 @@
 				cooldown = world.time + 6 SECONDS
 				if (G.name == "Whiterun gate")
 					playsound(loc, 'sound/effects/castle_gate.ogg', 100)
+					G.icon_state = "whiterun1"
 					flick("whiterun1_closing",G)
-					spawn(30)
-						G.icon_state = "whiterun1"
+					spawn(9) // as long as the swing
 						G.density = TRUE
 			else
 				user.visible_message("<span class='warning'>[user] opens the gates!</span>",
@@ -440,9 +440,9 @@
 				cooldown = world.time + 6 SECONDS
 				if (G.name == "Whiterun gate")
 					playsound(loc, 'sound/effects/castle_gate.ogg', 100)
+					G.icon_state = "whiterun1_open"
 					flick("whiterun1_opening",G)
-					spawn(30)
-						G.icon_state = "whiterun1_open"
+					spawn(9) // as long as the swing
 						G.density = FALSE
 
 /////////////////////////////////////////////////////////////////////////////////
@@ -586,9 +586,9 @@
 	if (open)
 		visible_message("The elevator door closes.")
 		open = FALSE
+		icon_state = "elevator_door"
 		flick("elevator_doorclosing",src)
 		spawn(6)
-			icon_state = "elevator_door"
 			density = TRUE
 			opacity = TRUE
 			los_invalidate(src, TRUE)
@@ -596,9 +596,9 @@
 	else
 		visible_message("The elevator door opens.")
 		open = TRUE
+		icon_state = "elevator_dooropen"
 		flick("elevator_dooropening",src)
 		spawn(6)
-			icon_state = "elevator_dooropen"
 			density = FALSE
 			opacity = FALSE
 			los_invalidate(src, TRUE)

@@ -137,7 +137,9 @@
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/draw_pose()
 	var/flat = pose != WALKER_STANDING
 	density = !flat
-	layer = flat ? MOB_LAYER - 0.1 : MOB_LAYER
+	// Near enough to the layer of who stands that turned and tilted views go on drawing it as a creature
+	// (visibility/creature_depth.dm). Further down it would lie in the ground until their next look.
+	creature_depth_set_layer(flat ? MOB_LAYER - 0.02 : MOB_LAYER)
 	transform = flat ? turn(matrix(), 90) : null
 
 /// Sets its pose. A knock over ends by itself after time.

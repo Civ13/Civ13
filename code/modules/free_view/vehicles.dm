@@ -24,8 +24,9 @@
 
 /// Returns TRUE when A is in a vehicle under a roof this player sees: a flat picture of it, which the roof covers, will do.
 /datum/free_view/proc/under_vehicle_roof(atom/movable/A)
-	var/over = roofed[get_turf(A)]
-	return over && creature_depth_true_layer(A) < over
+	var/turf/T = get_turf(A)
+	var/over = roofed[T]
+	return over && creature_depth_true_layer(A) < over && !stands_in_car(A, T)
 
 /// Returns a copy of R, a picture lying on a vehicle, turned as the vehicle lies in the world.
 /datum/free_view/proc/lying_top(image/R)

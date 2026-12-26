@@ -92,6 +92,7 @@
 	if (open && door_hold)
 		door_hold.release(TRUE)
 	update_icon()
+	axis?.tilt_show()
 
 // A matching key: an open door shuts and locks, a shut unlocked door locks,
 // and a locked door unlocks and swings open.

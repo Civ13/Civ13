@@ -2000,6 +2000,9 @@ open or unlocked. The same tool takes the fitting off again.
 
 - A door never closes on someone standing in the doorway. It waits until the
   doorway is clear.
+- While a door swings shut it stops anyone walking into it. Someone who sprints
+  into it, or walks into it on harm intent, flings it back open, and its closer
+  tries again.
 - To hold a sprung door open, use grab intent on the open door. It stays open
   while you keep that hand on it and stay next to it. Drop the hold or walk
   away and it shuts.

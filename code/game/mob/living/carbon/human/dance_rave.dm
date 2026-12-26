@@ -93,7 +93,7 @@
 				P["x"] = -P["x"]
 				P["y"] = -P["y"]
 			if (cup)
-				dance_keep_cup(P, cup, R.home & (EAST | WEST))
+				limb_keep_level(P, cup, R.home & (EAST | WEST))
 			else if (!part && (way & (EAST | WEST)))
 				dance_face_clear(P, way == EAST ? "r" : "l")
 			if (dance == "glow stick sway")

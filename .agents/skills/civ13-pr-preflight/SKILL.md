@@ -153,6 +153,10 @@ python3 scripts/agent_preflight.py suites            # all suites, ~2 min
 python3 scripts/agent_preflight.py suites --affected # only what CI maps to your diff
 ```
 
+On a fork checkout where `origin/master` lags behind `upstream/master`, pass
+`--base upstream/master` (or fast-forward `origin/master` first) so `pins`,
+`text` and `suites --affected` inspect only your branch's diff.
+
 If `python3 scripts/agent_preflight.py all --write` hits a 600s timeout or a
 missing optional dependency such as `numpy` (`voyage_hulls`), run the steps
 individually instead: `DreamMaker -max_errors 0 civ13.dme`,
@@ -216,9 +220,10 @@ agents included, runs `py -3 scripts/offline_ci.py run` (Linux: `python3 ...`)
 and pastes `.ci/offline/summary.md` (containing the exact-head
 `<!-- offline-ci-report v1 -->` JSON block) into the PR description or a
 comment. Then mark the PR ready. The `Ready gate` check (`ready-gate.yml`)
-enforces `--require`: it passes with either a trusted `local-ci/attested`
-`run --all` receipt or an exact-head `<!-- offline-ci-report v1 -->` report in
-the PR body or comments, and fails when missing, stale or failed.
+checks for a trusted `local-ci/attested` `run --all` receipt or an exact-head
+`<!-- offline-ci-report v1 -->` report in the PR body or comments; it currently
+runs without `--require` and emits a warning rather than failing CI red when
+missing.
 
 ## 5. Known red jobs that are not your fault
 
@@ -238,6 +243,10 @@ appears about 10 minutes after CI finishes, read CI directly as before. See
   not change gameplay code for it.
 - CodeRabbit skips PRs over 100 files and rate-limits to about one review an
   hour. Split broad mechanical sweeps so review is possible; do not wait on it.
+- `Native runner sweep / sweep` (`.github/workflows/native-runner-sweep.yml`)
+  triggers on `core` submodule moves, runs for roughly 80 minutes, and passes
+  `--warn-only` on `pull_request` so it does not block merges once required
+  checks pass.
 - For verified infrastructure failures (checkout or fetch timeout, cancelled
   runner, a missing selection artifact caused by that failure, or BYOND setup
   prevented by runner infrastructure), retain the failed logs and use an

@@ -212,6 +212,13 @@
 /datum/agent_character/disconnect/away/route_move(turf/T)
 	var/turf/from = get_turf(body)
 	var/obj/structure/simple_door/D = T ? storey_locate(/obj/structure/simple_door, T, body) : null
+	if (D && D.door_swinging_shut())
+		// Someone is shutting it: let it finish.
+		var/shut_by = world.time + AWAY_DOOR_WAIT
+		while (!QDELETED(D) && D.door_swinging_shut() && world.time < shut_by)
+			sleep(2)
+		if (QDELETED(D) || !route_can_move())
+			return FALSE
 	if (D && D.density)
 		// Walking into it opens it, as for a player. Off the ground a door is opened by hand.
 		if (storey_of(body))

@@ -66,6 +66,15 @@
 	var/turf/ahead = get_step(L, heading)
 	return vehicle_hit_room(ahead) && L.forceMove(ahead)
 
+/// Moves bodies lying on the tile that frame FR comes onto out of this vehicle's way, those it has just killed among them.
+/obj/structure/vehicleparts/axis/proc/clear_bodies(obj/structure/vehicleparts/frame/FR)
+	var/turf/T = get_step(FR, ram_dir())
+	if (!T || (locate(/obj/structure/vehicleparts/frame) in T)) // any storey: vehicles stand on the ground
+		return
+	for (var/obj/structure/outbreak_body/B in T) // any storey: vehicle_ground_leaves() checks the storey
+		if (!vehicle_ground_leaves(B, T, src) && !clear_way(B))
+			clear_body(B)
+
 /// Returns whether this vehicle comes over T if it goes straight on.
 /obj/structure/vehicleparts/axis/proc/in_way(turf/T)
 	var/back = turn(ram_dir(), 180)
@@ -133,11 +142,11 @@
 	if (client)
 		shake_camera(src, 4, 2)
 
-/// Moves a body out from under a vehicle that turned over it, to the nearest open ground.
-/obj/structure/vehicleparts/axis/proc/clear_body(mob/living/L)
-	for (var/far in 1 to 5)
+/// Moves a body out from under a vehicle that turned over it, to the nearest open ground the turn doesn't touch.
+/obj/structure/vehicleparts/axis/proc/clear_body(atom/movable/L)
+	for (var/far in 1 to 8)
 		for (var/turf/T in orange(far, L.loc))
-			if (get_dist(T, L) == far && vehicle_hit_room(T))
+			if (get_dist(T, L) == far && T.vehicle_transforming != src && vehicle_hit_room(T))
 				L.forceMove(T)
 				return TRUE
 	return FALSE

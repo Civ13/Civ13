@@ -385,11 +385,24 @@
 			. += list(list(0.4, "in", 0, dance_pose(ra = 120, la = 120, rl = 90, rk = -120, ll = 90, lk = -120, spin = 200, x = 14), "dust"))
 			. += list(list(0.4, "line", 0, dance_pose(ra = 40, la = 40, rl = 96, rk = -120, ll = 96, lk = -120, spin = 360, x = 18)), list(1, "ease", SOUTH, dance_pose(ra = 142, la = 142, rl = 10, ll = 10, x = 6)))
 		if ("seat bop", "saddle bop")
-			var/list/A = dance_pose(ra = 34, re = 40, la = 34, le = 40, nod = 2, lean = 3, head = -4)
-			var/list/B = dance_pose(ra = 26, re = 60, la = 26, le = 60, lean = -1, head = 2, hop = dance == "saddle bop" ? 1.5 : 0)
+			var/side = R.home & (EAST | WEST)
+			var/list/A = dance_pose(ra = 34, re = 40, la = 34, le = 40, rl = side ? 74 : 10, rk = side ? -72 : 0, ll = side ? 74 : 10, lk = side ? -72 : 0, nod = 2, lean = 3, head = -4)
+			var/list/B = dance_pose(ra = 26, re = 60, la = 26, le = 60, rl = side ? 74 : 10, rk = side ? -72 : 0, ll = side ? 74 : 10, lk = side ? -72 : 0, lean = -1, head = 2, hop = dance == "saddle bop" ? 1.5 : 0)
+			if (!side)
+				A["r_short"] = 4
+				A["l_short"] = 4
+				B["r_short"] = 4
+				B["l_short"] = 4
+			A["steady"] = 2
+			B["steady"] = 2
 			. += dance_again(dance_sides(list(list(0.4, "in", 0, A), list(0.6, "out", 0, B))), 2)
 		if ("seat wave")
-			var/list/A = dance_pose(ra = 152, re = 12, la = 152, le = 12, lean = 6, head = 4)
+			var/side = R.home & (EAST | WEST)
+			var/list/A = dance_pose(ra = 152, re = 12, la = 152, le = 12, rl = side ? 74 : 10, rk = side ? -72 : 0, ll = side ? 74 : 10, lk = side ? -72 : 0, lean = 6, head = 4)
+			if (!side)
+				A["r_short"] = 4
+				A["l_short"] = 4
+			A["steady"] = 2
 			. += dance_again(list(list(1, "ease", 0, A), list(1, "ease", 0, limb_pose_mirrored(A))), 2)
 		if ("row")
 			var/side = R.home & (EAST | WEST)

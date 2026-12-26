@@ -10,6 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 HUMAN = 'code/game/mob/living/carbon/human/'
+MOVES = 'core/core/modules/limbs/limb_moves_'
 TABLE = 'code/game/objects/furniture_use.dm'
 
 
@@ -22,10 +23,11 @@ USED_AT = re.findall(r'^USED_AT\((/[\w/]+), (\w+), "([^"]+)"\)$', SOURCE, re.M)
 SET = re.findall(r'^(/obj/[\w/]+)/(touch_act|put_act|work_act) = (null|"[^"]+")$', SOURCE, re.M)
 
 
-def cases(path):
-    """The names each switch case of a file of movements answers to."""
+def cases(path, start=''):
+    """The names each switch case of a file of movements answers to, from the line start on."""
     found = []
-    for names in re.findall(r'^\t+if \(((?:"[^"]+"(?:, )?)+)\)', read(path), re.M):
+    source = read(path)
+    for names in re.findall(r'^\t+if \(((?:"[^"]+"(?:, )?)+)\)', source[source.index(start):], re.M):
         found += re.findall(r'"([^"]+)"', names)
     return found
 
@@ -58,7 +60,7 @@ class FurnitureUseSources(unittest.TestCase):
 
     def test_the_movements_exist(self):
         names = set()
-        for path in (ROOT / HUMAN).glob('limb_*.dm'):
+        for path in [*(ROOT / HUMAN).glob('limb_*.dm'), *ROOT.glob(MOVES + '*.dm')]:
             names.update(cases(str(path.relative_to(ROOT))))
         asked = {act for *_, act in USED_AT} | {act.strip('"') for *_, act in SET if act != 'null'}
         unknown = sorted(act for act in asked if act.removeprefix('work ') not in names)
@@ -66,10 +68,18 @@ class FurnitureUseSources(unittest.TestCase):
 
     def test_furniture_movements_have_names_of_their_own(self):
         # limb_act_moves() asks the files in turn: a name used twice plays the other movement.
-        own = set(cases(HUMAN + 'limb_furniture.dm'))
+        own = set(cases(MOVES + 'furniture.dm'))
         self.assertGreater(len(own), 30)
-        for name in ('fight', 'everyday', 'gestures', 'drills', 'work'):
-            self.assertEqual(sorted(own & set(cases(HUMAN + f'limb_{name}.dm'))), [], name)
+        for path in (MOVES + 'fight.dm', MOVES + 'shoot.dm', MOVES + 'everyday.dm', MOVES + 'work.dm',
+                     HUMAN + 'limb_gestures.dm', HUMAN + 'limb_drills.dm'):
+            self.assertEqual(sorted(own & set(cases(path))), [], path)
+
+    def test_civ13s_own_movements_hide_none_of_the_core(self):
+        # The core asks Civ13 first (core_hooks().limb_act_moves()).
+        own = set(cases(HUMAN + 'limb_gestures.dm')) | set(cases(HUMAN + 'limb_drills.dm', '/proc/limb_drill_moves('))
+        self.assertGreater(len(own), 14)
+        for name in ('fight', 'shoot', 'everyday', 'furniture'):
+            self.assertEqual(sorted(own & set(cases(MOVES + f'{name}.dm'))), [], name)
 
     def test_clicks_turn_people_to_the_front(self):
         click = read('code/_onclick/click.dm')
@@ -82,7 +92,7 @@ class FurnitureUseSources(unittest.TestCase):
     def test_included(self):
         dme = read('civ13.dme')
         for name in ('code\\__defines\\furniture_use.dm', 'code\\game\\objects\\furniture_use.dm',
-                     'code\\game\\mob\\living\\carbon\\human\\limb_furniture.dm'):
+                     'core\\core\\modules\\limbs\\limb_moves_furniture.dm'):
             self.assertIn(f'#include "{name}"', dme)
 
 

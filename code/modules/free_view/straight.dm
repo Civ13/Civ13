@@ -363,10 +363,14 @@
 		grounds = list(grounds[1], grounds[1])
 		var/nearer = order_slide_rows(A, depth_sin, depth_cos) * TILT_ROW
 		if (nearer)
-			each = list(each, world.tick_lag)
-			matrices += matrices[1]
-			grounds += grounds[1]
+			var/left = order_slide_left(A)
+			each = left + world.tick_lag < each ? list(left, world.tick_lag, each - left - world.tick_lag) : list(each, world.tick_lag)
 			layers = list(I.layer + nearer, I.layer + nearer, I.layer)
+			while (matrices.len <= length(each))
+				matrices += matrices[1]
+				grounds += grounds[1]
+			if (matrices.len > layers.len)
+				layers += I.layer
 	free_view_run(I, straight_matrices(I, matrices, grounds, each, slide), each, alphas, states, layers)
 	if (fade)
 		fade_run(I)
@@ -396,8 +400,10 @@
 			up += hung[2]
 		x += M.pixel_x
 		y += M.pixel_y
-		right += M.pixel_w
-		up += M.pixel_z
+		var/mob/living/walker = isliving(M) ? M : null
+		if (!walker?.step_slide_pending()) // else these are where its slide starts, which slide has already
+			right += M.pixel_w
+			up += M.pixel_z
 	if (I.icon && I.icon != 'icons/effects/tilt_ground.dmi' && I.icon != 'icons/effects/effects.dmi')
 		var/list/size = free_view_icon_size(I.icon)
 		right += (size[1] - 32) / 2
@@ -584,7 +590,9 @@ var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writ
 			if (creatures[A])
 				lifts[A] = lift_of(A)
 				I.layer = tilt_layer(A, civ_storey_fast(A), TILT_CREATURES)
-			run_upright(I, angles, each, creatures[A] ? 0 : shown[A][FREE_PIC_RISE], creatures[A] ? stood_person(A) : stood(A), list(), lift_of(A))
+				run_creature(A, I, angles, each, list())
+			else
+				run_upright(I, angles, each, shown[A][FREE_PIC_RISE], stood(A), list(), lift_of(A))
 			continue
 		var/mob/living/L = isliving(A) ? A : null
 		slide = L && (L.straight_slide || L.storey_climb) ? straight_slide_of(L) : null
@@ -626,7 +634,7 @@ var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writ
 		layer = tilt_layer(M, civ_storey_fast(M), TILT_CREATURES)
 		I.layer = layer
 	if (walks && angles.len > 1)
-		run_upright(I, angles, each, 0, stood_person(M), list(), lift_of(M))
+		run_creature(M, I, angles, each, list())
 		return
 	var/list/grounds = straight_grounds(angles)
 	var/matrix/G = grounds[grounds.len]
@@ -648,8 +656,22 @@ var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writ
 	if (nearer)
 		nearer = layer + nearer * TILT_ROW
 		I.layer = nearer
-		animate(I, transform = end, layer = nearer, time = slide[3] + slide[4] - world.time)
-		animate(layer = layer, time = world.tick_lag)
+		var/all = slide[3] + slide[4] - world.time
+		var/left = order_slide_left(M)
+		if (left + world.tick_lag < all)
+			// Over the sill of a car, which is drawn over them from there on, or no longer is.
+			var/list/there = list()
+			for (var/later in list(left, left + world.tick_lag))
+				var/list/off = straight_slide_off(slide, later)
+				var/matrix/at = matrix(end)
+				at.Translate((G.a - 1) * off[1] + G.b * off[2], G.d * off[1] + (G.e - 1) * off[2] - up * (1 - later / all))
+				there += at
+			animate(I, transform = there[1], layer = nearer, time = left)
+			animate(transform = there[2], layer = layer, time = world.tick_lag)
+			animate(transform = end, layer = layer, time = all - left - world.tick_lag)
+		else
+			animate(I, transform = end, layer = nearer, time = all)
+			animate(layer = layer, time = world.tick_lag)
 	else
 		animate(I, transform = end, time = slide ? slide[3] + slide[4] - world.time : world.tick_lag)
 	if (fades[I])

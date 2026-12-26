@@ -16,6 +16,9 @@ class Actor:
     def __init__(self, intent):
         self.a_intent = intent
 
+    def holds_back_weapon(self, _target, _weapon):
+        return self.a_intent == 'help'
+
 
 class Weapon:
     force_multiplier = 1.2
@@ -33,9 +36,9 @@ class Weapon:
         body = adapter.extract(SOURCE.read_text(encoding='utf-8'), DECL)
         switch = ('switch (user.a_intent) // harm intent lets us murder people, others not so much - Kachnov\n'
                   '\t\tif (I_HARM)\n\t\t\tforce *= force_multiplier\n'
-                  '\t\tif (I_HELP, I_GRAB, I_DISARM)\n\t\t\tforce /= force_divisor')
+                  '\t\tif (I_HELP, I_GRAB)\n\t\t\tforce /= force_divisor')
         replacement = ('if (user.a_intent == I_HARM)\n\t\tforce *= force_multiplier\n'
-                       '\telse if (user.a_intent in (I_HELP, I_GRAB, I_DISARM))\n\t\tforce /= force_divisor')
+                       '\telse if (user.a_intent in (I_HELP, I_GRAB))\n\t\tforce /= force_divisor')
         if switch not in body:
             raise AssertionError('Unexpected melee intent dispatch')
         body = body.replace(switch, replacement)
@@ -58,7 +61,7 @@ class Weapon:
 class MeleeForceTests(unittest.TestCase):
     def test_variable_baton_force_survives_consecutive_attacks(self):
         for force in (3, 15):
-            for intent, expected in (('harm', force * 1.2), ('help', force / 3)):
+            for intent, expected in (('harm', force * 1.2), ('grab', force / 3), ('disarm', force)):
                 with self.subTest(force=force, intent=intent):
                     baton = Weapon(force, initial_force=0)
                     baton.attack(intent)
@@ -70,10 +73,15 @@ class MeleeForceTests(unittest.TestCase):
     def test_fixed_force_weapon_keeps_its_force(self):
         weapon = Weapon(9, initial_force=9)
         weapon.attack('harm')
-        weapon.attack('help')
+        weapon.attack('grab')
         self.assertAlmostEqual(weapon.contacts[0], 10.8)
         self.assertEqual(weapon.contacts[1], 3)
         self.assertEqual(weapon.force, 9)
+
+    def test_help_intent_never_swings(self):
+        weapon = Weapon(9, initial_force=9)
+        weapon.attack('help')
+        self.assertEqual(weapon.contacts, [])
 
 
 if __name__ == '__main__':

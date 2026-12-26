@@ -7479,6 +7479,86 @@ class StationBesideTests(unittest.TestCase):
         self.assertIn('bot link', warnings[0])
         self.assertNotIn('secret', json.dumps([station, warnings]))
 
+    def test_non_front_door_and_beside_worlds_receive_non_broadcast_bot_query_link(self):
+        self.live()
+        front = self.base / 'regions' / 'front-door'
+        front.mkdir(parents=True, exist_ok=True)
+        (front / 'config.local.txt').write_text(
+            'WEBHOOK_CAN_FIRE\nWEBHOOK_ADDRESS http://127.0.0.1:55555/webhook/nomads\nWEBHOOK_KEY secret\n',
+            encoding='utf-8',
+        )
+        self.add(apply=True)
+        main = shard_group.load_group(self.path)
+        station = shard_group.load_group(self.base / 'station.json')
+        base_cfg = '#WEBHOOK_CAN_FIRE\n#WEBHOOK_ADDRESS\n#WEBHOOK_KEY\n#DISCORD_BOT_ADDRESS\n#DISCORD_BOT_KEY\n'
+        # Non-front-door region behind the front door receives DISCORD_BOT_* only.
+        other = main['regions'][1]
+        other_path = self.base / 'regions' / other['id']
+        (other_path / 'config').mkdir(parents=True, exist_ok=True)
+        (other_path / 'config' / 'config.txt').write_text(base_cfg, encoding='utf-8')
+        shard_group.apply_overlays(main, other, other_path)
+        other_lines = (other_path / 'config' / 'config.txt').read_text(encoding='utf-8').splitlines()
+        self.assertIn('#WEBHOOK_KEY', other_lines)
+        self.assertIn('DISCORD_BOT_ADDRESS http://127.0.0.1:55555/webhook/nomads', other_lines)
+        self.assertIn('DISCORD_BOT_KEY secret', other_lines)
+        # Beside server served by the main group inherits DISCORD_BOT_* without broadcast webhooks.
+        station_region = station['regions'][0]
+        station_path = Path(station['root']) / station_region['id']
+        (station_path / 'config').mkdir(parents=True, exist_ok=True)
+        (station_path / 'config' / 'config.txt').write_text(base_cfg, encoding='utf-8')
+        shard_group.apply_overlays(station, station_region, station_path)
+        station_lines = (station_path / 'config' / 'config.txt').read_text(encoding='utf-8').splitlines()
+        self.assertIn('#WEBHOOK_KEY', station_lines)
+        self.assertIn('DISCORD_BOT_ADDRESS http://127.0.0.1:55555/webhook/nomads', station_lines)
+        self.assertIn('DISCORD_BOT_KEY secret', station_lines)
+        # Explicit opt-out in a region overlay suppresses both inherited DISCORD_BOT_* lines.
+        (Path(station_region['overlay']) / 'config' / 'config.local.txt').write_text(
+            'SERVER_NAME Civilization 13 - Extended Station\n#DISCORD_BOT_ADDRESS\n',
+            encoding='utf-8',
+        )
+        (station_path / 'config' / 'config.txt').write_text(base_cfg, encoding='utf-8')
+        shard_group.apply_overlays(station, station_region, station_path)
+        opted_out = (station_path / 'config' / 'config.txt').read_text(encoding='utf-8').splitlines()
+        self.assertFalse(any(shard_group.config_key(line) in ('DISCORD_BOT_ADDRESS', 'DISCORD_BOT_KEY') for line in opted_out))
+        self.assertFalse(any('secret' in line for line in opted_out))
+        # Address-only override in a region overlay must never inherit the front-door key.
+        (Path(station_region['overlay']) / 'config' / 'config.local.txt').write_text(
+            'DISCORD_BOT_ADDRESS http://127.0.0.1:59999/webhook/custom\n',
+            encoding='utf-8',
+        )
+        (station_path / 'config' / 'config.txt').write_text(base_cfg, encoding='utf-8')
+        shard_group.apply_overlays(station, station_region, station_path)
+        addr_only = (station_path / 'config' / 'config.txt').read_text(encoding='utf-8').splitlines()
+        self.assertIn('DISCORD_BOT_ADDRESS http://127.0.0.1:59999/webhook/custom', addr_only)
+        self.assertFalse(any(shard_group.config_key(line) == 'DISCORD_BOT_KEY' for line in addr_only))
+        self.assertFalse(any('secret' in line for line in addr_only))
+        # Receiving world #WEBHOOK_CAN_FIRE opt-out suppresses inherited bot queries even when re-applied over prior config.
+        (Path(station_region['overlay']) / 'config' / 'config.local.txt').write_text(
+            'SERVER_NAME Civilization 13 - Extended Station\n#WEBHOOK_CAN_FIRE\n',
+            encoding='utf-8',
+        )
+        shard_group.apply_overlays(station, station_region, station_path)
+        disabled_here = (station_path / 'config' / 'config.txt').read_text(encoding='utf-8').splitlines()
+        self.assertFalse(any(shard_group.config_key(line) in ('DISCORD_BOT_ADDRESS', 'DISCORD_BOT_KEY') for line in disabled_here))
+        # Bare WEBHOOK_KEY (no value) in front-door/config.local.txt clears an earlier overlay's key.
+        shared_overlay = self.base / 'shared-overlay'
+        (shared_overlay / 'config').mkdir(parents=True, exist_ok=True)
+        (shared_overlay / 'config' / 'config.local.txt').write_text(
+            'WEBHOOK_ADDRESS http://127.0.0.1:55555/webhook/nomads\nWEBHOOK_KEY oldsecret\n',
+            encoding='utf-8',
+        )
+        main['overlay'] = str(shared_overlay)
+        (front / 'config.local.txt').write_text('WEBHOOK_CAN_FIRE\nWEBHOOK_KEY\n', encoding='utf-8')
+        self.assertIsNone(shard_group.bot_query_config_lines(main, other))
+        main.pop('overlay', None)
+        # Disabling webhooks at the front door disables derived bot queries too.
+        (front / 'config.local.txt').write_text(
+            '#WEBHOOK_CAN_FIRE\nWEBHOOK_ADDRESS http://127.0.0.1:55555/webhook/nomads\nWEBHOOK_KEY secret\n',
+            encoding='utf-8',
+        )
+        self.assertIsNone(shard_group.bot_query_config_lines(main, other))
+        self.assertIsNone(shard_group.bot_query_config_lines(station, station_region))
+
     def test_the_command_line(self):
         self.live()
         out = io.StringIO()

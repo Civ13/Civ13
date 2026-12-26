@@ -1103,11 +1103,8 @@ SUITES = {
                          'code/game/objects/items/weapons/material/twohanded.dm')},
     # How people use furniture: fronts, facing, movements and seats, as one table of types.
     'furniture_use': {'files': ('tests/furniture_use/test_sources.py',),
-        'paths': ('tests/furniture_use/', 'code/game/objects/furniture_use.dm', 'code/__defines/furniture_use.dm',
-                  'code/game/mob/living/carbon/human/limb_furniture.dm'),
+        'paths': ('tests/furniture_use/', 'code/game/objects/furniture_use.dm', 'code/__defines/furniture_use.dm'),
         'shared_paths': ('code/_onclick/click.dm',
-                         'code/game/mob/living/carbon/human/limb_everyday.dm',
-                         'code/game/mob/living/carbon/human/limb_fight.dm',
                          'code/game/mob/living/carbon/human/limb_gestures.dm',
                          'code/game/mob/living/carbon/human/limb_drills.dm',
                          'code/game/mob/living/carbon/human/limb_work.dm',

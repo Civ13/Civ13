@@ -18,6 +18,7 @@
 #define SOLID_REC_LOOK 1
 #define SOLID_REC_KEY 2
 #define SOLID_REC_PIECES 3
+#define SOLID_REC_DENSE 4
 
 /obj/structure/var/tilt_shape = null // Its shape on a tilted screen (TILT_SHAPE_...), over what tilt_solid_types() says; 0 for none.
 
@@ -150,15 +151,67 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 	if (!ismob(A))
 		return 0
 	var/mob/M = A
-	if (!M.buckled)
+	if (!M.buckled || tilt_car_over(M.buckled.loc)) // a car's seat is as low as its roof asks for
 		return 0
+	if (istype(M.buckled, /obj/item/weapon/barstool))
+		return 11
+	if (istype(M.buckled, /obj/structure/bed/chair/office))
+		return 6
 	if (tilt_model(M.buckled))
-		return round(TILT_SEAT_UP / 2)
+		return 6
+	if (is_stool(M.buckled))
+		return 5
 	switch (tilt_solid(M.buckled))
 		if (TILT_SHAPE_SOFA, TILT_SHAPE_CHAIR, TILT_SHAPE_STOOL)
-			return round(TILT_SEAT_UP / 2)
+			return 6
 		if (TILT_SHAPE_TABLE)
 			return SOLID_TABLE_UP
+
+/// Returns the world-pixel horizontal offset list(x, y) placing a buckled sitter forward onto the cushion (and inboard away from a sofa end armrest), or null.
+/proc/tilt_seat_offset(atom/A)
+	if (!ismob(A))
+		return null
+	var/mob/M = A
+	var/atom/seat = M.buckled
+	if (!seat)
+		return null
+	var/way = seat.dir & (seat.dir - 1) ? seat.dir & (NORTH | SOUTH) : seat.dir
+	var/fx = way == EAST ? 1 : way == WEST ? -1 : 0
+	var/fy = way == NORTH ? 1 : way == SOUTH ? -1 : 0
+	var/ahead = 0
+	var/inboard = 0
+	var/shape = tilt_solid(seat)
+	if (shape == TILT_SHAPE_SOFA)
+		ahead = 4
+		var/list/art = tilt_sofa_art(seat)
+		if (art && art["arm"])
+			inboard = -art["arm"] * 3
+	else if (shape == TILT_SHAPE_CHAIR || (istype(seat, /obj/structure/bed/chair) && tilt_model(seat)))
+		ahead = 2
+	if (!ahead && !inboard)
+		return null
+	// Along the sofa's picture (seen from front): (-fy, fx) points right (+1 end); -arm moves away from the arm.
+	return list(fx * ahead - fy * inboard, fy * ahead + fx * inboard)
+
+/// Returns the world pixel_y added by a bar stool or roller bed buckle so free_view cancels it before rotating with the camera.
+/proc/tilt_seat_pixel_y(atom/A)
+	if (!ismob(A))
+		return 0
+	var/mob/M = A
+	if (!M.buckled)
+		return 0
+	if (istype(M.buckled, /obj/item/weapon/barstool) || istype(M.buckled, /obj/structure/bed/roller))
+		return M.pixel_y
+	return 0
+
+/// Returns TRUE when A is a mob lying buckled on a bed or medical bed (not a floor or sofa).
+/proc/tilt_bed_lying(atom/A)
+	if (!ismob(A))
+		return FALSE
+	var/mob/M = A
+	if (!M.lying || !M.buckled)
+		return FALSE
+	return (istype(M.buckled, /obj/structure/bed) || istype(M.buckled, /obj/structure/medicalbed)) && M.buckled.buckle_lying
 
 // ---- What a picture is made of ----
 
@@ -447,6 +500,11 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		key = "[place[1]],[place[2]],[place[3]],[place[4]],[place[5]],[place[6]],[up],[tall]"
 	else
 		key = "[place[1]],[place[2]],[place[3]],[place[4]],[place[5]],[place[6]],[place[7]],[up],[tall]"
+	if (istype(I, /image/free_view_picture))
+		var/image/free_view_picture/FPI = I
+		FPI.tilt_key = key
+		if (!FPI.pixel_x && !FPI.pixel_y && !FPI.pixel_w && !FPI.pixel_z && FPI.icon_dx == 0 && FPI.icon_dy == 0)
+			FPI.plain_pos = TRUE
 	return list(I, key, up, tall, part, storey, istext(colour) ? colour : null, T, light, place, lean, base_place)
 
 /// Returns whether the tile to one side of A has another of its shape on A's storey.
@@ -587,7 +645,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 /datum/free_view/proc/door_in_wall(atom/A)
 	var/turf/T = get_turf(A)
 	var/s = max(0, civ_storey_fast(A))
-	if (!A.density || !reader || tilt_cut(T) <= s)
+	var/obj/structure/simple_door/D = A
+	if (!(istype(D) ? D.door_looks_shut() : A.density) || !reader || tilt_cut(T) <= s)
 		return FALSE
 	for (var/way in cardinal)
 		var/list/parts = site_parts(get_step(T, way))
@@ -679,7 +738,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/my = ay * art[5]
 	var/wide = art[6] / 32
 	var/top = art[7]
-	var/before = seen & way ? 0 : 0.3 // rows nearer than the sitter
+	var/before = seen & way ? 0 : 0.06 // rows nearer than the sitter
 	// Flat pieces: their picture runs along the seat, and up the picture is toward its back.
 	var/list/along = free_view_screen_offset(ax * wide, ay * wide, quarter)
 	var/list/seat_far = free_view_screen_offset(-fx * (fore - back) / 32, -fy * (fore - back) / 32, quarter)
@@ -747,7 +806,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		seen_key = (ew & (NORTH | SOUTH)) ? (seen & (NORTH | SOUTH)) : (seen & (EAST | WEST))
 	else if (shape == TILT_SHAPE_DOOR)
 		seen_key = door_way(A) == SOUTH ? !!(seen & SOUTH) : !!(seen & EAST)
-	var/key = "[seen_key],[quarter],[A.dir],[A.x],[A.y],[ground_of(A)]"
+	var/key = "[seen_key],[quarter],[A.dir],[A.x],[A.y],[A.z],[ground_of(A)]"
 	if (shape == TILT_SHAPE_CLIMB)
 		climbs[A.loc] = A
 		var/list/cached_climb = solid_adj[A]
@@ -766,7 +825,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	if (shape == TILT_SHAPE_CAR)
 		key += car_key(A)
 	if (shape == TILT_SHAPE_DOOR)
-		key += ",[door_in_wall(A)],[door_way(A)],[reader ? civ_storey_fast(A) > round(tilt_cut(get_turf(A))) : 0]"
+		key += ",[A.density],[door_in_wall(A)],[door_way(A)],[reader ? civ_storey_fast(A) > round(tilt_cut(get_turf(A))) : 0]"
 	if (istype(A, /obj/structure/closet/crate/dumbwaiter))
 		key += shaft_key(A)
 	if (shape == TILT_SHAPE_LIFT)
@@ -798,14 +857,18 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/list/pieces = solid_pieces(A, shape, seen)
 	var/list/reused = null
 	if (had)
-		if (had[SOLID_REC_LOOK] == A.appearance)
+		// The blank of a door that is drawn with its wall stays through a new look: a newer one would hide the top of that wall, which takes the door's place too.
+		if (had[SOLID_REC_LOOK] == A.appearance || (shape == TILT_SHAPE_DOOR && !pieces[1][8]))
 			reused = solid_keep(had[SOLID_REC_PIECES], pieces)
 		for (var/list/piece as anything in had[SOLID_REC_PIECES])
 			if (!reused?[piece[1]])
 				gone += piece[1]
-		if (shape == TILT_SHAPE_DOOR && had[SOLID_REC_LOOK] != A.appearance)
+		// Its picture changes as the swing starts, and it opens or shuts as the swing ends.
+		if (shape == TILT_SHAPE_DOOR && (had[SOLID_REC_LOOK] != A.appearance || had[SOLID_REC_DENSE] != A.density))
 			door_moved(A.loc)
-	kept[A] = list(A.appearance, key, pieces)
+	else if (shape == TILT_SHAPE_DOOR && !pieces[1][8])
+		door_wall_anew(A, gone) // out of sight until now, so its blank is newer than that wall
+	kept[A] = list(A.appearance, key, pieces, A.density)
 	var/comes = !had && moves_with_storey(A, A.loc, 1)
 	for (var/list/piece as anything in pieces)
 		if (comes && piece[8] && !reused?[piece[1]])
@@ -832,6 +895,9 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 				was.color = I.color
 			if (abs(was.layer - I.layer) > TILT_PART / 10)
 				was.layer = I.layer
+			if (istype(was, /image/free_view_picture))
+				var/image/free_view_picture/FW = was
+				FW.tilt_key = piece[2]
 			piece[1] = was
 			.[was] = TRUE
 			break
@@ -843,3 +909,4 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 #undef SOLID_REC_LOOK
 #undef SOLID_REC_KEY
 #undef SOLID_REC_PIECES
+#undef SOLID_REC_DENSE

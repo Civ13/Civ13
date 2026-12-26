@@ -60,6 +60,7 @@
 
 /obj/effect/concert_beam/New(loc, state, list/lens)
 	..(null)
+	free_view_plane_used(CONCERT_LIGHT_PLANE)
 	glow = new(null)
 	glow.icon_state = state
 	vis_contents += glow
@@ -120,7 +121,6 @@
 	name = "stage monitor"
 	desc = "A wedge-shaped speaker that lets the people on stage hear themselves."
 	icon_state = "wedge"
-	density = FALSE
 	tilt_state = "wedge"
 
 /obj/structure/concert/tower
@@ -311,6 +311,8 @@
 	name = "stage edge"
 	desc = "The front of the stage, with a black cloth down to the floor."
 	icon_state = "stage_lip"
+	deck_top = "stage_deck"
+	deck_front = 23
 
 /obj/covers/dance_floor
 	name = "dance floor"
@@ -804,6 +806,10 @@
 	tilt_shape = TILT_SHAPE_OWN
 	plane = CONCERT_LIGHT_PLANE
 	lit_range = 0
+
+/obj/structure/concert/light/panel/strip/New()
+	..()
+	free_view_plane_used(CONCERT_LIGHT_PLANE)
 
 /obj/structure/concert/light/panel/strip/tilt_faces()
 	var/static/list/faces = null

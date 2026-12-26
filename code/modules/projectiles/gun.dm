@@ -191,10 +191,13 @@
 		if (!proj.has_next_projectile())
 			fire = FALSE
 
-	if (user.a_intent != I_HELP && !bayonet && fire) // point blank shooting
+	if (user.holds_back_weapon(A, src))
+		return FALSE
+
+	if (user.a_intent != I_HELP && user.a_intent != I_DISARM && !bayonet && fire) // point blank shooting
 		Fire(A, user, pointblank=1)
 	else
-		if (bayonet && isliving(A) && !istype(bayonet, /obj/item/weapon/attachment/bayonet/flag))
+		if (bayonet && user.a_intent != I_DISARM && isliving(A) && !istype(bayonet, /obj/item/weapon/attachment/bayonet/flag))
 			var/mob/living/L = A
 
 			var/obj/item/weapon/attachment/bayonet/a = bayonet
@@ -263,7 +266,7 @@
 					playsound(get_turf(src), a.attack_sound, rand(90,100))
 					L.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
 		else
-			..() //Pistolwhipping - now help intent only (or when the gun is empty)
+			..() //Pistolwhipping - disarm intent, or when the gun is empty
 
 // Only hard masks turn a mounted bayonet aimed at the mouth; others take the normal roll.
 /// Returns the mask H wears that blocks a bayonet from the mouth, or null.
@@ -363,6 +366,7 @@
 			tgt = user.targeted_organ
 			if (user.targeted_organ == "random")
 				tgt = pick("l_foot","r_foot","l_leg","r_leg","chest","groin","l_arm","r_arm","l_hand","r_hand","eyes","mouth","head")
+			tgt = user.takedown_zone(target, tgt) // disarm intent shoots to stop, not to kill
 			if (!process_projectile(projectile, user, target, tgt, clickparams))
 				handle_post_fire(user, target, pointblank, reflex)
 				update_icon()

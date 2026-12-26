@@ -269,6 +269,9 @@
 // The closer's spawn() timer does not survive a reload; re-arm it for a door saved open.
 /obj/structure/simple_door/after_load()
 	..()
+	// Saved half way through a swing, it comes back as it stood before, but with the picture it was moving to.
+	if (icon_state == basic_icon || icon_state == "[basic_icon]open")
+		update_icon()
 	if (state && door_closer)
 		door_schedule_close()
 

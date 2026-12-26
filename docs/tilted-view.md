@@ -20,6 +20,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   its light on a face of its own (`tilt_cover()`) and is drawn as one picture while it fades (`tilt_gather()`).
 - A door that is open, or in a wall that is cut away for the player, stands by itself in the middle of its wall
   (`door_pieces()`). Over an open one the wall goes on.
+  A door that swings shut is drawn shut from the start (`door_looks_shut()`), and one that opens is drawn open in the tick that
+  one can pass it (`door_show()`), not with the view's next look.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
   roofs blend the light of their tile's corners (`piece_shade()`), so it runs on from tile to tile without a step. Furniture takes
   the mean light of its tile. What lies on a raised piece resets its colour, but BYOND still hands it the opacity row of the
@@ -84,7 +86,9 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 - From an upper storey the middle of the screen shows ground farther back: `TILT_STOREY` pixels a storey (`tilt_behind()`).
   `tiles_round()` goes that much farther back, or lights there would still be drawn flat, over every floor.
 - Stairs, ramps and ladders climb the way their `dir` points (`climb.dm`). Stairs that lead to no floor are drawn as low steps.
-  A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
+  A floor with `deck_height` set, such as a stage, stands that many pixels up. If its picture
+  shows its front, too, `deck_top` names the state of its boards alone and `deck_front` the front's highest row: that part hangs
+  down the south side, and its line of trim runs along the edge at every angle. Who and what is on any of these is lifted with it
   (`on_climb()`).
 - Somebody who goes from one storey to another is on the other one at once on the server. What players see is a `/datum/storey_climb`
   (`multiz/storey_climbing.dm`; by hand, `multiz/hand_climbs.dm`): where along the way the body is at each moment. The tilted view
@@ -119,11 +123,20 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   for clicks, drags and the name label.
 - Cars and trucks stand up (`vehicles_raised.dm`): a frame's lid is lifted to the height of the hood or the roof, and its outer
   walls are faces from `icons/effects/tilt_cars.dmi`, which `tests/sprites/create_car_sides.py` draws and the car's paint
-  colours. A side without a wall is a gap. Whoever sits in one sees it without roof and glass. A car that isn't a vehicle yet
-  (`outbreak/cars.dm`) answers `tilt_car_look()` with the same list. Car wrecks are pictures from every side (`models.dm`) made
+  colours. A side without a wall is a gap, and an open door leaves its sill and posts and hangs out at its front edge
+  (`car_door()`). Whoever sits in one sees it without roof and glass. A car that isn't a vehicle yet
+  (`outbreak/cars.dm`) answers `tilt_car_look()` with the same list.
+- Under a standing car's roof (`tilt_car_over()`) people stand on `TILT_PLANE` like everywhere else, and the roof and the near
+  side go over them by `CAR_PART_ROOF` and `CAR_PART_SIDE`. While one can see in (`tilt_seen_into()`) there are a floor and the
+  insides of the far sides too, and the seats are models (`car_seat`, `driver_seat`). All of a car's roof has one colour
+  (`tilt_roof()`).
+  Whoever gets in or out goes by the tile that their feet are over (`order_sill()`), so they change places with the car's side
+  at the sill. A door that opens or shuts draws its car anew at once (`tilt_show()`), and not with the view's next look.
+- On one tile the creature nearer to the viewer is on top (`order_inside()`, in the flat view `creature_depth_inside()`).
+- Car wrecks are pictures from every side (`models.dm`) made
   from their own by `tests/sprites/create_car_wrecks.py`.
 - Any other vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
-  crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
+  crew under such a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
   middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. The walls, upper decks
   and roofs of a ship's cabins hang on her deck and not on the tile, are kept with her from tile to tile, and turn and lean the
@@ -136,6 +149,11 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   each player's picture of a person at the one the shared core puts together for that bearing (`limb_between.dm`). Until those
   pictures are made, two or three seconds after such clothes are first seen at that angle, and for animals, people lying down and clothes
   that can't be cut into limbs, the nearest quarter shows. A crowd changes over in several ticks.
+- The client leaves out a hidden thing together with its images, but still draws what hangs in the `vis_contents` of such an image. Limbs
+  can hang there, so a player's picture of somebody on a storey or behind a wall they don't see is empty (`person_out()`) and is filled
+  again when that person comes into sight (`person_back()`).
+- The places of a group routine (`dance_crews.dm`) are offsets across the screen in each dancer's pose. They show in the flat view only: in a
+  turned or tilted view everybody in the group dances on their own tile, so `limbs_can_direct()` says no to them.
 
 ## What is cut away
 
@@ -147,6 +165,9 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   whole front opens in one line and shows what is under them; `read_hall()` finds the floor there. The galleries themselves, and everything
   else that hides none of the open floor, show whole, with who and what is on them (`hall_look()`). Somebody under a walkway across the hall is still in it (`hall_tile()`); a room under a
   gallery is a room of its own.
+- `hall_hide()` hides what is upstairs but not shown with empty override images. The client forgets those of things it has not been
+  sent yet, and shows such a thing when it comes. So they are sent again when the galleries come into sight
+  (`loft_under_sight_resend_soon()`).
 - A storey that is cut away, or comes back, fades in half a second with its people, lamps and furniture (`fade.dm`). What fades
   out stays in the list it was in until it is gone, and turns with the rest. A fade runs beside the picture's own movement, so a
   picture that is moved anew gets the rest of its fade again: always move one through `run_shown()`.

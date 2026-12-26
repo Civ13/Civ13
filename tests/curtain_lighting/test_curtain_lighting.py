@@ -20,6 +20,7 @@ def toggle_transition():
         source_adapter.FIELDS += ('opacity',)
         return source_adapter.project(fixture, '/curtain/transition', 'src', {
             'los_invalidate': lambda *args: None,
+            'free_views_door_moved': lambda *args: None,
             'isturf': lambda value: isinstance(value, Turf),
         }, method=True)
     finally:
@@ -223,6 +224,7 @@ class CurtainLightingTests(unittest.TestCase):
             'get_turf': lambda turf: turf,
             'typed_iter': lambda items, kind: items,
             'los_invalidate': lambda *args: None,
+            'free_views_door_moved': lambda *args: None,
             'isturf': lambda value: isinstance(value, Turf),
             'playsound': lambda *args: None,
             'parent': lambda: None,
@@ -274,7 +276,7 @@ class DoorRoofLightingTests(unittest.TestCase):
                 door = SimpleNamespace(
                     kind='/obj/structure/simple_door', state=True, density=False,
                     opacity=False, override_opacity=False, judas_open=judas_open,
-                    isSwitchingStates=False, close_token=0, storey_fitting=0,
+                    isSwitchingStates=False, close_token=0, swing_token=0, storey_fitting=0,
                 )
                 door.loc = Turf(door)
                 window_turf = SimpleNamespace(has_opaque_atom=not clear_window, recalc_atom_opacity=lambda: None)
@@ -289,6 +291,7 @@ class DoorRoofLightingTests(unittest.TestCase):
                     'view': lambda *args: [],
                     'get_turf': lambda atom: atom.loc,
                     'los_invalidate': lambda *args: None,
+                    'free_views_door_moved': lambda *args: None,
                     'flick': lambda *args: None,
                     'door_close_sound': lambda: None,
                     'refresh_door_lighting': lambda old_opacity: door.loc.recalc_atom_opacity(),
@@ -300,7 +303,7 @@ class DoorRoofLightingTests(unittest.TestCase):
                 try:
                     source_adapter.FIELDS += (
                         'state', 'density', 'opacity', 'override_opacity', 'judas_open',
-                        'isSwitchingStates', 'close_token', 'storey_fitting',
+                        'isSwitchingStates', 'close_token', 'swing_token', 'storey_fitting',
                     )
                     close_door = source_adapter.project(
                         source, '/obj/structure/simple_door/proc/Close',

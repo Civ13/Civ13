@@ -378,7 +378,7 @@
 			// 25% push and 35% disarm between equals; strength drives the push,
 			// dexterity the disarm (physical_contest.dm).
 			var/push_chance = physical_contest_chance(25, physical_contest_ratio(M, src, 0.7, 0.3))
-			var/disarm_chance = physical_contest_chance(35, physical_contest_ratio(M, src, 0.3, 0.7))
+			var/disarm_chance = physical_contest_chance(35, physical_contest_ratio(M, src, 0.3, 0.7)) * firm_hold_share()
 			var/randn = rand(1, 100)
 			if (!(species.flags & NO_SLIP) && randn <= push_chance)
 				var/armor_check = run_armor_check(affecting, HIT_BLUNT)

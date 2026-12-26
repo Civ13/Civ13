@@ -243,6 +243,11 @@
 	var/list/alphas = rock_storey_dark_alphas(half_x, half_y, lights)
 	if (!rock_dark_images)
 		rock_dark_images = list()
+		var/obj/screen/plane_master/SD = hud_used ? hud_used.plane_masters["[STOREY_DARK_PLANE]"] : null
+		if (SD && SD.invisibility)
+			SD.invisibility = 0
+		if (client.free_view)
+			client.free_view.sync_plane_masters()
 	for (var/turf/T in rock_dark_images)
 		if (isnull(alphas[T]))
 			client.images -= rock_dark_images[T]
@@ -334,6 +339,11 @@
 			for (var/turf/T in rock_dark_images)
 				held_by.images -= rock_dark_images[T]
 		rock_dark_images = null
+		var/obj/screen/plane_master/SD = hud_used ? hud_used.plane_masters["[STOREY_DARK_PLANE]"] : null
+		if (SD && SD.invisibility != 101)
+			SD.invisibility = 101
+		if (held_by && held_by.free_view)
+			held_by.free_view.sync_plane_masters()
 	rock_weather_show()
 	if (rock_roofs_lifted)
 		var/list/lifted = rock_roofs_lifted

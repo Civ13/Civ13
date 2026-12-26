@@ -64,6 +64,94 @@
 	invisibility = 0
 	#endif
 
+/obj/screen/plane_master/lighting/backdrop(mob/mymob)
+	if(mymob && mymob.client)
+		mymob.client.sync_weather_planes()
+
+/// Returns TRUE when the weather plane (LIGHTING_PLANE) and its roof mask (*weather_roof) are actively needed for C.
+/proc/weather_plane_needed(client/C = null)
+	#if !LIGHTING_COMPOSITION_V2
+	return TRUE
+	#endif
+	if(weather_anywhere() || weather_zones_wet() || weather_chunk_images.len || weather_chunks_fading || global_radiation >= 300)
+		return TRUE
+	if(C)
+		if(C.root_tree_presenter && !C.root_tree_presenter.retired && C.root_tree_presenter.scene_active)
+			return TRUE
+		var/area/A = get_area(C.eye || C.mob)
+		if(A && A.plane == LIGHTING_PLANE && A.icon_state)
+			return TRUE
+	return FALSE
+
+/// Gates LIGHTING_PLANE (weather) and WEATHER_ROOF_PLANE (*weather_roof) off when no weather is active, reattaching immediately whenever weather or root tree presentation needs them.
+/client/proc/sync_weather_planes(force_active = FALSE)
+	#if !LIGHTING_COMPOSITION_V2
+	return
+	#endif
+	if(!mob || !mob.hud_used)
+		return
+	var/obj/screen/plane_master/lighting/LPM = mob.hud_used.plane_masters["[LIGHTING_PLANE]"]
+	var/obj/screen/plane_master/weather_roof_mask/WPM = mob.hud_used.plane_masters["[WEATHER_ROOF_PLANE]"]
+	if(!LPM || !WPM || LPM.render_target)
+		return
+	var/want = force_active || weather_plane_needed(src)
+	if(want)
+		if(WPM.invisibility != 0 || WPM.render_target != "*weather_roof" || WPM.alpha != 255)
+			WPM.invisibility = 0
+			WPM.render_target = "*weather_roof"
+			WPM.alpha = 255
+		if(LPM.invisibility != 0)
+			LPM.invisibility = 0
+		if(!length(LPM.filters))
+			LPM.filters = list(filter(type = "alpha", render_source = "*weather_roof", flags = MASK_INVERSE))
+	else
+		if(length(LPM.filters))
+			LPM.filters = list()
+		if(LPM.invisibility != 101)
+			LPM.invisibility = 101
+		// Keep WPM.invisibility = 0 so BYOND still masters WEATHER_ROOF_PLANE at alpha 0 (invisibility = 101 un-masters the plane and leaks white los_presenter roof-mask quads onto the screen).
+		if(WPM.invisibility != 0 || WPM.render_target || WPM.alpha)
+			WPM.invisibility = 0
+			WPM.render_target = null
+			WPM.alpha = 0
+
+/// Updates weather plane gating for every connected client and syncs active free_view turned planes.
+/proc/sync_all_weather_planes(force_active = FALSE)
+	for(var/client/C in clients)
+		C.sync_weather_planes(force_active)
+		if(C.free_view)
+			C.free_view.sync_plane_masters()
+
+// Plain integer counters (zero global-init proc cost) tracking whether any atom has ever entered gated optional world planes this round.
+var/global/free_view_underfloor_count = 0
+var/global/free_view_roof_plane_count = 0
+var/global/free_view_concert_light_count = 0
+
+/// Marks an optional world plane as active this round and attaches its master on any active free_view immediately.
+/proc/free_view_plane_used(plane_num)
+	var/woke = FALSE
+	switch(plane_num)
+		if(UNDERFLOOR_PLANE)
+			if(!free_view_underfloor_count)
+				woke = TRUE
+			free_view_underfloor_count++
+		if(ROOF_PLANE)
+			if(!free_view_roof_plane_count)
+				woke = TRUE
+			free_view_roof_plane_count++
+		if(CONCERT_LIGHT_PLANE)
+			if(!free_view_concert_light_count)
+				woke = TRUE
+			free_view_concert_light_count++
+	if(woke)
+		for(var/client/C in clients)
+			if(C.free_view)
+				C.free_view.sync_plane_masters()
+
+/obj/screen/plane_master/storey_dark/backdrop(mob/mymob)
+	var/mob/living/human/H = ishuman(mymob) ? mymob : null
+	invisibility = (H && H.rock_dark_images) ? 0 : 101
+
 /obj/screen/plane_master/light_mask
 	name = "experimental light-only plane master"
 	plane = LIGHTING_MASK_PLANE

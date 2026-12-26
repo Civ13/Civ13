@@ -8,16 +8,20 @@
 	var/weaken_chance = 40
 
 /obj/item/weapon/melee/attack(mob/M as mob, mob/living/user as mob, var/target_zone)
+	// Asked here, since the blow below always lands as harm.
+	if (user.holds_back_weapon(M, src))
+		return FALSE
 
 	var/original_force = force
 	switch (user.a_intent) // harm intent lets us murder people, others not so much - Kachnov
 		if (I_HARM)
 			force *= force_multiplier
-		if (I_HELP, I_GRAB, I_DISARM)
+		if (I_HELP, I_GRAB)
 			force /= force_divisor
 
 	var/user_last_intent = user.a_intent
-	user.a_intent = I_HARM // so we actually hit people right
+	if (user.a_intent != I_DISARM) // a takedown stays one (intent_body.dm)
+		user.a_intent = I_HARM // so we actually hit people right
 
 	..(M, user, target_zone)
 	user.a_intent = user_last_intent

@@ -505,6 +505,19 @@ def armchair():
     return s.box(3, 12, 8, 17, 17, 26, cloth(170)).box(3, 12, 26, 17, 17, 27, cloth(204)).box(3, 11, 22, 17, 12, 27, cloth(196))
 
 
+def car_seat(wheel=False):
+    """A car's seat, low enough for its roof. Grey, as its picture is: the game gives it the colour of its leather."""
+    hide = lambda x, y, z: (184 if x in (6, 13) or z == 13 else 204,) * 3
+    s = Solid(20, 24, 24, 6, 1).box(3, 9, 0, 17, 21, 2, (30, 30, 33)).box(1, 7, 2, 19, 20, 6, hide).box(1, 7, 6, 19, 18, 7, (216,) * 3)
+    s.box(2, 18, 5, 18, 22, 17, hide).box(2, 18, 17, 18, 22, 18, (216,) * 3).box(6, 19, 18, 14, 22, 22, hide)
+    if wheel:
+        for step in range(24):
+            turn = step * math.pi / 12
+            s.set(10 + 4.5 * math.cos(turn), 2 + 1.2 * math.sin(turn), 11 + 3.5 * math.sin(turn), INK)
+        s.line((10, 0, 8), (10, 2, 11), INK)
+    return s
+
+
 def throne():
     gold, deep_gold, red = (232, 158, 24), (150, 78, 10), (176, 18, 44)
 
@@ -589,6 +602,8 @@ THINGS = {
     "slot_machine": (slot_machine, "/obj/structure/props/slot_machine", "slotmachine0"),
     "grand_piano": (grand_piano, "/obj/structure/piano", "piano"),
     "street_light": (street_light, "/obj/structure/lamp/streetlight", "streetlight"),
+    "car_seat": (car_seat, "/obj/structure/bed/chair/carseat", "carseat_middle"),
+    "driver_seat": (partial(car_seat, True), "/obj/structure/bed/chair/drivers/car", "carseat_driver_left"),
     **{name: (builder, "/obj/structure/bed/chair", name) for name, builder in SEATS.items()},
 }
 ON_ITS_WALL = {"light_tube"}

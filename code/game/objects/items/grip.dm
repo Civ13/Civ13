@@ -92,7 +92,7 @@
 	for (var/obj/item/I in list(l_hand, r_hand))
 		if (!I.jostle_drop_chance || I.grip_tightened || !I.can_be_knocked_from_hand(src))
 			continue
-		if (!prob(knocked_down ? I.jostle_drop_chance : I.jostle_drop_chance / 2))
+		if (!prob((knocked_down ? I.jostle_drop_chance : I.jostle_drop_chance / 2) * firm_hold_share()))
 			continue
 		visible_message(SPAN_WARNING("[src] loses hold of \the [I]!"), SPAN_WARNING("You lose hold of \the [I]!"))
 		I.knocked_from_hand(src)
@@ -108,7 +108,7 @@
 		I = r_hand
 	if (!I || force <= 0 || !I.can_be_knocked_from_hand(src))
 		return FALSE
-	if (!prob(hand_strike_drop_chance(force)))
+	if (!prob(hand_strike_drop_chance(force) * firm_hold_share()))
 		return FALSE
 	if (I.grip_tightened)
 		I.set_grip(src, FALSE, silent = TRUE)

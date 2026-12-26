@@ -217,7 +217,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 	var/fy = way == NORTH ? 1 : way == SOUTH ? -1 : 0
 	var/list/turned = list(-fy, fx, fx, fy) // and the way its picture runs, seen from the front, before it
 	var/top = art["top"]
-	var/before = seen & way ? 0 : 0.3 // rows nearer than the sitter
+	var/before = seen & way ? 0 : 0.06 // rows nearer than the sitter
 	. += list(solid_piece(A, art["seat"], "", null, sofa_flat(turned, art["seat_from"], art["seat_to"], 0, SOFA_FRONT), lift + TILT_SEAT_UP, 0, storey, 0, 0, TRUE))
 	var/arm = art["arm"]
 	var/slope = art["slope"]
@@ -246,7 +246,7 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 				. += list(solid_piece(A, art["back_end"], "", null, sofa_side(turned, end < 0 ? from : to_end, SOFA_REAR, 0, end), lift, top, storey, 0.02, before))
 			continue
 		var/up = art["arm_up"]
-		var/near = seen & side ? 0.3 : 0 // an arm on the viewer's side is before the sitter too
+		var/near = seen & side ? ((seen & way) ? 0 : 0.06) : 0 // an arm on the viewer's side is before the sitter only from behind/side, not clipping front-diagonal sitters
 		var/outer = end < 0 ? art["arm_from"] : art["arm_to"]
 		var/edge = end < 0 ? from : to_end
 		if (seen & way)

@@ -100,11 +100,10 @@
 				continue
 			key = A.appearance
 			var/mob/living/human/walker = ishuman(A) ? A : null
-			// The page glides a walk between the tiles it is sent. The body's Dream Seeker
+			// The page glides people and animals between the tiles it is sent. The body's Dream Seeker
 			// step slide (pixel_w/pixel_z) would move it a second time, a tile ahead first.
-			var/step_slide = FALSE
-			if (walker && !walker.client && walker.human_tile_slide_pending_time > 0)
-				step_slide = TRUE
+			var/mob/living/stepper = isliving(A) ? A : null
+			var/step_slide = stepper && stepper.step_slide_pending()
 			var/app = step_slide ? dump.app_index(A, key, TRUE) : (apps[key] || dump.app_index(A, key))
 			var/id = numbers[A] || register_thing(A)
 			next[A] = id

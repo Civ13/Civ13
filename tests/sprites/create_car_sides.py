@@ -24,6 +24,7 @@ TYRE, TREAD, HUB = (24, 24, 26), (38, 38, 41), (150, 152, 156)
 UNDER = (14, 14, 16)
 GLASS, SHINE = (52, 66, 78), (92, 112, 126)
 PILLAR = 150
+LINING, ARMREST = (44, 44, 48), (60, 60, 65)
 
 
 def grey(v):
@@ -72,6 +73,31 @@ class Side:
             self.box(x, BODY, x, top - 1, (0, 0, 0, 0)).box(x, BODY, x, top - 1, grey(PILLAR), False)
         return self
 
+    def doorway(self, top=TOP):
+        """What is left round an open door: the sill, a post at each end and the edge of the roof. The rest is a hole."""
+        self.box(0, 0, 31, SILL - 1, UNDER).box(0, SILL, 31, SILL + 1, grey(150), False)
+        if top > SILL + 2:
+            for x in (0, 1, 30, 31):
+                self.box(x, SILL, x, top - 1, grey(PILLAR), False)
+            self.box(0, top - 2, 31, top - 1, grey(214), False)
+        return self
+
+    def leaf(self, inner=False):
+        """A door by itself, its hinges at the left."""
+        self.box(0, SILL + 1, 31, BODY - 1, LINING if inner else grey(196), inner).box(0, BODY, 31, TOP - 2, GLASS)
+        if inner:
+            self.box(4, SILL + 4, 27, SILL + 5, ARMREST)
+        else:
+            self.box(0, BODY - 2, 31, BODY - 1, grey(232), False).box(0, SILL + 4, 31, SILL + 4, grey(168), False)
+            self.box(24, BODY - 4, 28, BODY - 4, (208, 210, 214)).box(24, BODY - 5, 28, BODY - 5, (0, 0, 0, 90))
+        for x1, y1, x2, y2 in ((0, BODY, 1, TOP - 2), (30, BODY, 31, TOP - 2), (0, TOP - 3, 31, TOP - 2)):
+            self.box(x1, y1, x2, y2, (0, 0, 0, 0)).box(x1, y1, x2, y2, grey(PILLAR), False)
+        return self
+
+    def inner(self):
+        """The inside of a side: its lining, and the glass over it."""
+        return self.box(0, 0, 31, BODY - 1, LINING).box(0, BODY - 2, 31, BODY - 1, ARMREST).box(0, BODY, 31, TOP - 1, GLASS)
+
     def solid(self):
         return self.box(0, BODY, 31, TOP - 1, grey(186), False).box(0, TOP - 2, 31, TOP - 1, grey(222), False)
 
@@ -110,6 +136,11 @@ def sides():
         "windshield": Side().glass(pillars=()),
         "solid": Side().solid(),
         "roof": Side().roof(),
+        "doorway": Side().doorway(),
+        "sill": Side().doorway(SILL + 2),
+        "leaf": Side().leaf(),
+        "leaf_in": Side().leaf(True),
+        "inner": Side().inner(),
     }
     return out
 

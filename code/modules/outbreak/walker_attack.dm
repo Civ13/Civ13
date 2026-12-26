@@ -283,6 +283,7 @@
 	if (storey_of(src))
 		storey_put_new(B, storey_of(src))
 	B.take_from(src)
+	free_views_show(B)
 	qdel(src)
 
 #undef MAUL_MEMORY

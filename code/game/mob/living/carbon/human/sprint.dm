@@ -151,7 +151,7 @@
 	sprint_collision_cost()
 	// Weight and drive knock a body down; balance keeps it up.
 	var/ratio = physical_contest_ratio(src, target, 2, 1)
-	var/knocked = prob(physical_contest_chance(SPRINT_KNOCKDOWN_CHANCE, ratio))
+	var/knocked = prob(physical_contest_chance(SPRINT_KNOCKDOWN_CHANCE * target.sprint_knockdown_share(), ratio))
 	// The sprinter keeps their own feet with dexterity, and against someone lighter.
 	var/self_fall = prob(physical_contest_chance(SPRINT_SELF_FALL_CHANCE, physical_contest_ratio(target, src, 1, 2)))
 	playsound(get_turf(target), "swing_hit", 50, TRUE)
@@ -213,17 +213,23 @@
 			return FALSE
 	return !isnull(health)
 
+/// Throws a closing door back open when this person runs into it at a sprint, or walks into it on harm intent. Returns TRUE when it did.
+/mob/living/human/proc/fling_closing_door(obj/structure/simple_door/D)
+	if (!istype(D) || prone || lying || (!is_sprinting() && a_intent != I_HARM))
+		return FALSE
+	if (!D.door_fling_open())
+		return FALSE
+	if (!is_sprinting())
+		limb_act("kick")
+	visible_message(SPAN_WARNING("[src] flings \the [D] back open!"), SPAN_WARNING("You fling \the [D] back open!"))
+	return TRUE
+
 /// Rams door D while sprinting. Returns TRUE when the door held and the collision was handled.
 /mob/living/human/proc/sprint_ram_door(obj/structure/simple_door/D)
 	if (!D.sprint_door_holds(src))
 		return FALSE
 	sprint_collision_cost()
-	if (istype(D.material, /material/wood))
-		playsound(get_turf(D), 'sound/effects/wooddoorhit.ogg', 100)
-	else if (istype(D.material, /material/paper))
-		playsound(get_turf(D), 'sound/effects/cardboardpunch.ogg', 100)
-	else
-		playsound(get_turf(D), 'sound/effects/grillehit.ogg', 100)
+	D.door_hit_sound()
 	visible_message(SPAN_DANGER("[src] rams \the [D] with their shoulder!"), SPAN_DANGER("You ram \the [D] with your shoulder!"))
 	apply_damage(rand(1, 3), BRUTE, pick("l_arm", "r_arm"))
 	if (D.sprint_ram_damages())

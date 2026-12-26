@@ -75,8 +75,10 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertIn("discord_entry_refusal(", access)
         self.assertIn("discord_play_begin(", start)
         opened = LOBBY.split("/proc/discord_lobby_open(", 1)[1].split("\n/", 1)[0]
-        for check in ("agent_player_links_current()", "discord_character_settled(owner)", "discord_entry(id, W.device)", "discord_new_land(owner)", "discord_new_refusal(id, owner, W.device)"):
+        for check in ("agent_player_links_current()", "discord_character_settled(owner)", "discord_can_start_here()", "discord_entry(id, W.device)", "discord_new_land(owner)", "discord_new_refusal(id, owner, W.device)"):
             self.assertLess(opened.index(check), opened.index("L = new"), check)
+        self.assertLess(opened.index("discord_can_start_here()"), opened.index("discord_entry(id, W.device)"), "gateways and non-start lands fail locally before calling the bot")
+        self.assertLess(opened.index("discord_entry(id, W.device)"), opened.index("discord_new_land(owner)"), "world-directory placement only runs after Discord eligibility passes")
         self.assertIn("agent_control.discord_new_refusal(discord, owner, device)", LOBBY.split("/proc/join_refusal()", 1)[1].split("\n/", 1)[0])
         self.assertIn("recheck_entry()", PLAY.split("/proc/watch_page()", 1)[1].split("\n/", 1)[0])
         # The slot must still be theirs when the character is made, and a ban ends a view that is open.
@@ -84,6 +86,8 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertIn("world.time >= W.next_bans", WATCH)
         # An answer that never came, or makes no sense, is never a yes.
         asked = ENTRY.split("/datum/agent_control/proc/discord_entry(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('discord_bot_endpoint("discord_entry")', asked)
+        self.assertIn('game_log("AGENT", "discord_entry unavailable', asked)
         self.assertIn('return list("no", ', asked)
 
     def test_a_character_made_in_discord_takes_a_slot_or_waits_for_a_choice(self):
@@ -167,7 +171,12 @@ class DiscordWatchSource(unittest.TestCase):
         # The page moves a body between its tiles; the server's pixel_w/pixel_z step
         # slide (made for Dream Seeker spectators) would shift it a tile ahead too.
         view = (AGENT / "agent_view.dm").read_text(encoding="utf-8")
-        self.assertIn("human_tile_slide_pending_time > 0", WATCH)
+        self.assertIn("stepper.step_slide_pending()", WATCH)
+        # People and animals both queue that slide until the end of the tick.
+        humans = (ROOT / "code/game/mob/living/carbon/human/subtile_movement.dm").read_text(encoding="utf-8")
+        animals = (ROOT / "code/game/mob/living/simple_animal/smooth_draw.dm").read_text(encoding="utf-8")
+        self.assertIn("/mob/living/human/step_slide_pending()\n\treturn !client && human_tile_slide_pending_time > 0", humans)
+        self.assertIn("/mob/living/simple_animal/step_slide_pending()\n\treturn !client && npc_smooth_pending_time > 0", animals)
         self.assertIn("dump.app_index(A, key, TRUE)", WATCH)
         self.assertIn("slide_free_apps", view)
         self.assertIn('"pixel_w" = no_step_slide ? 0 : M.pixel_w', view)

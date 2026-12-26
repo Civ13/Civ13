@@ -223,7 +223,10 @@ class GroupPortsTests(unittest.TestCase):
         self.assertEqual(['WEBHOOK_CAN_FIRE', 'WEBHOOK_ADDRESS http://127.0.0.1:55555/webhook/nomads', 'WEBHOOK_KEY secret'],
                          (front / 'config.local.txt').read_text().splitlines()[1:])
         self.assertIn('WEBHOOK_KEY secret', (self.base / 'regions' / 'gaia' / 'config' / 'config.txt').read_text())
-        self.assertIn('#WEBHOOK_KEY', (self.base / 'regions' / 'north' / 'config' / 'config.txt').read_text())
+        north_cfg = (self.base / 'regions' / 'north' / 'config' / 'config.txt').read_text()
+        self.assertIn('#WEBHOOK_KEY', north_cfg)
+        self.assertIn('DISCORD_BOT_ADDRESS http://127.0.0.1:55555/webhook/nomads', north_cfg)
+        self.assertIn('DISCORD_BOT_KEY secret', north_cfg)
         self.assertEqual('val;Host;65535|||\n', (front / 'SQL' / 'admins.txt').read_text())
         self.assertFalse((front / 'SQL' / 'magic_whitelist.txt').exists())
         self.assertEqual(front / 'SQL' / 'admins.txt', shard_group.shared_file(self.load(), 'admins.txt'))
@@ -256,7 +259,10 @@ class GroupPortsTests(unittest.TestCase):
         self.assertEqual('done', self.run_plan(back)['phase'])
         # Only the generated configs changed hands: the bot link is north's again, the files stayed put.
         self.assertIn('WEBHOOK_KEY secret', (self.base / 'regions' / 'north' / 'config' / 'config.txt').read_text())
-        self.assertIn('#WEBHOOK_KEY', (self.base / 'regions' / 'gaia' / 'config' / 'config.txt').read_text())
+        gaia_cfg = (self.base / 'regions' / 'gaia' / 'config' / 'config.txt').read_text()
+        self.assertIn('#WEBHOOK_KEY', gaia_cfg)
+        self.assertIn('DISCORD_BOT_ADDRESS http://127.0.0.1:55555/webhook/nomads', gaia_cfg)
+        self.assertIn('DISCORD_BOT_KEY secret', gaia_cfg)
         self.assertIn('ada;Admin', (front / 'SQL' / 'admins.txt').read_text())
         self.assertEqual('# north\nDAYNIGHT_CLIENT_TINT\n', (self.overlays / 'north' / 'config' / 'config.local.txt').read_text())
         # A bot that works its paths out from the group file has no path keys: nothing to rewrite.

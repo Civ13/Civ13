@@ -10,9 +10,10 @@
 #define PERSON_QUICK 2
 #define PERSON_BUSY 70 // how full a tick, in percent, may be before the rest of a crowd waits for the next
 #define PERSON_LEAST 8 // and how many of it each tick takes all the same
+#define PERSON_OUT "out" // in person_sources: this player doesn't see them now, and the picture is empty
 
 /datum/free_view
-	var/list/person_sources = list() // creature = the hidden picture (render_target text) or direct view atom this player's picture of it shows
+	var/list/person_sources = list() // creature = the hidden picture (render_target text) or direct view atom this player's picture of it shows, or PERSON_OUT
 	var/person_way = null // the bearing people were last shown from
 	var/person_turning = FALSE // whether the view was actively turning at that update
 	var/person_run = 0 // which going over them is the last,
@@ -29,7 +30,7 @@
 /datum/free_view/proc/aim_people()
 	set waitfor = FALSE
 	var/turning = (turn_time > 0 && world.time < turn_start + turn_time) || !!leg_timer || abs(orbit_map_turn_fold(goal - bearing_now())) > 0.5
-	var/way = "[person_bearing()] [quarter]"
+	var/way = "[person_bearing()] [quarter] [owner.mob?.see_invisible]" // the last says which storeys they see
 	if (way == person_way && (person_busy || looks % 3))
 		return // now and then all the same: a view that is not asked for is given up
 	person_way = way
@@ -51,11 +52,44 @@
 		if (creatures[L])
 			aim_person(L, creatures[L])
 			if (is_diag && L.limb_rig)
-				L.limb_rig.sync_viewed_rigs()
+				var/ps = person_sources[L]
+				if (istype(ps, /obj/effect/limb_between) || (istext(ps) && findtext(ps, "*limb-between-") == 1))
+					L.limb_rig.sync_viewed_rigs()
 	person_busy = FALSE
+
+/// Returns whether creature L is kept out of this player's sight: on a storey they don't see, or behind a wall.
+/datum/free_view/proc/person_hidden(mob/living/L)
+	var/mob/M = owner.mob
+	if (!M || L == M)
+		return FALSE
+	if (L.invisibility > M.see_invisible || owner.los_presenter?.images?[L])
+		return TRUE
+	if (!ishuman(M))
+		return FALSE
+	var/mob/living/human/H = M
+	return !!H.loft_under_blanks?[L]
+
+/// Empties the picture of creature L, which is out of this player's sight now. The client leaves out a hidden thing with its images, but not what hangs in the vis_contents of those, as limbs do that are drawn directly. One that fades has no such limbs.
+/datum/free_view/proc/person_out(mob/living/L)
+	var/image/I = creatures?[L]
+	if (!I || fades[I] || person_sources[L] == PERSON_OUT)
+		return
+	person_sources[L] = PERSON_OUT
+	I.overlays = null
+	I.vis_contents = null
+	if (owner)
+		L.limbs_left_between(owner.ckey)
+
+/// Shows creature L again if its picture was emptied: it has just come into sight.
+/datum/free_view/proc/person_back(mob/living/L)
+	if (creatures?[L] && person_sources[L] == PERSON_OUT)
+		aim_person(L, creatures[L])
 
 /// Points picture I of creature L at how L looks from here. The picture is in the middle of a movement while the view turns, and the client takes up what it draws then only with its next one, but what lies on it at once.
 /datum/free_view/proc/aim_person(mob/living/L, image/I)
+	if (!fades[I] && person_hidden(L))
+		person_out(L)
+		return
 	var/bearing = person_bearing()
 	var/want_direct = !fades[I] && L.limbs_can_direct()
 	if (want_direct && clients.len > 1)
@@ -71,6 +105,7 @@
 			else if (C.creature_depth_shown && C.creature_depth_shown[L])
 				want_direct = FALSE
 				break
+	var/was_bed_between = owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)
 	var/atom/movable/view = null
 	if (bearing %% 90)
 		view = L.creature_depth_between_view(bearing, quarter, owner.ckey, want_direct)
@@ -100,6 +135,9 @@
 					var/image/CI = C.free_view.creatures[L]
 					if (CI && istext(C.free_view.person_sources[L]))
 						C.free_view.aim_person(L, CI)
+		if ((owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)) != was_bed_between)
+			var/list/angles = leg_angles()
+			run_creature(L, I, angles, leg_each(angles), list())
 		return
 	var/source = view ? view.render_target : null
 	if (!source)
@@ -115,6 +153,9 @@
 	seen.layer = FLOAT_LAYER
 	seen.appearance_flags = PIXEL_SCALE
 	I.overlays = list(seen, creature_depth_after())
+	if ((owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)) != was_bed_between)
+		var/list/angles = leg_angles()
+		run_creature(L, I, angles, leg_each(angles), list())
 
 /// Returns TRUE when this mob's limb view can render directly via I.vis_contents (no render_target FBO).
 /mob/living/proc/limbs_can_direct()
@@ -133,12 +174,12 @@
 	return null
 
 /mob/living/human/creature_depth_between(bearing, quarter, who)
-	if (lying || (!dance_rig && buckled) || !icon)
+	if ((lying && !tilt_bed_lying(src)) || !icon)
 		return null
 	return limbs_seen_between(bearing, quarter, who)
 
 /mob/living/human/creature_depth_between_view(bearing, quarter, who, direct = FALSE)
-	if (lying || (!dance_rig && buckled) || !icon)
+	if ((lying && !tilt_bed_lying(src)) || !icon)
 		return null
 	return limbs_between_view(bearing, quarter, who, direct)
 
@@ -167,3 +208,4 @@
 #undef PERSON_QUICK
 #undef PERSON_BUSY
 #undef PERSON_LEAST
+#undef PERSON_OUT

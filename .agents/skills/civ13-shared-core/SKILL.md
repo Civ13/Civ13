@@ -12,11 +12,15 @@ and `addtimer()`. Below it, `civ13.dme` adds single core modules as their Civ13
 counterparts retire: `world_topic.dm` (routes `/world/Topic` requests to their
 handlers), `host_countdown.dm` (planned restarts), `chat_translate.dm`, `mfd.dm`
 (vehicle display windows), `limbs/` (people as moving pieces: walking, work,
-blows, dances; `/obj/effect/dance_rig` is Civ13's subtype), `discord/` (the line to the bot, account links,
+blows, furniture; `/obj/effect/dance_rig` is Civ13's subtype and
+`/datum/core_hooks/civ13/limb_act_moves()` adds Civ13's own movements), `discord/` (the line to the bot, account links,
 admin help tickets, voice), `help/player_help.dm` (Ask for Help's queue and
 answers) and `regions/region_directory.dm` (the other worlds of a region group;
 `/datum/shard_group` is Civ13's subtype), `vehicles/turn_swing.dm` (a vehicle's
-turn shown as one swing; Civ13's part is `code/modules/craft/turn_swing.dm`). The rest of `core/core.dme` is not part
+turn shown as one swing; Civ13's part is `code/modules/craft/turn_swing.dm`).
+Shared Discord Activity proxy and web client files live in
+`core/tools/discord_activity/` (wrapped by `tools/discord_activity/server.mjs`
+and hashed into `discord_app_version()` in `scripts/shard-group/shard_group.py`). The rest of `core/core.dme` is not part
 of Civ13 yet. Each one's Civ13 subtype is chosen in `civ13_core_hooks_choose()`
 (`code/datums/core_hooks_civ13.dm`).
 Civ13's own `/datum/controller/process` list still runs beside the scheduler.
@@ -37,7 +41,9 @@ Civ13's own `/datum/controller/process` list still runs beside the scheduler.
    `code/datums/core_hooks_civ13.dm`.
 2. Change and merge it in civ13-core first, by that repository's `AGENTS.md`
    (its compile and smoke test). Never edit `core/` in place: a commit only you
-   have breaks every other checkout and every server.
+   have breaks every other checkout and every server. Always merge `civ13-core`
+   PRs with a merge commit (`--merge`), never squash, so a game PR pinning a
+   commit from that PR keeps the SHA reachable on `main`.
 3. Move the pin here to a commit on civ13-core's `main`:
 
    ```sh

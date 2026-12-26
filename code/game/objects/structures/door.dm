@@ -17,6 +17,7 @@
 	var/material/material
 	var/state = FALSE //closed, TRUE == open
 	var/isSwitchingStates = FALSE
+	var/tmp/swing_token = 0 // counts closing swings, so one that was stopped does not finish
 	var/hardness = TRUE
 	var/basic_icon = "metal"
 
@@ -201,19 +202,65 @@
 		var/mob/living/human/H = user
 		H.limb_act("kick")
 	user.visible_message(SPAN_DANGER("[user] kicks the door!"), SPAN_DANGER("You kick the door!"))
+	door_hit_sound()
+	return TRUE
+
+/// Plays the sound of a body or boot hitting the door, by its material.
+/obj/structure/simple_door/proc/door_hit_sound()
 	if (istype(material, /material/wood))
 		playsound(src, 'sound/effects/wooddoorhit.ogg', 100)
 	else if (istype(material, /material/paper))
 		playsound(src, 'sound/effects/cardboardpunch.ogg', 100)
 	else
 		playsound(src, 'sound/effects/grillehit.ogg', 100)
-	return TRUE
 
 /obj/structure/simple_door/CanPass(atom/movable/mover, turf/target, height=0, air_group=0)
 	if (air_group) return FALSE
 	if (density && pet_door_admits(mover))
 		return TRUE
+	if (door_swinging_shut() && isliving(mover) && !mover.pulledby)
+		return FALSE // someone dragged through goes with whoever drags them
 	return !density
+
+/// Whether the door is on its way shut, which keeps people out of the doorway. A trapdoor is a floor, so it never does.
+/obj/structure/simple_door/proc/door_swinging_shut()
+	return state && isSwitchingStates && !is_trapdoor()
+
+/// Whether the door fills the opening in its wall in the views that show height: it is shut, or on its way shut and drawn so already.
+/obj/structure/simple_door/proc/door_looks_shut()
+	return density || door_swinging_shut()
+
+/// Whether a person's weight can throw the door back open as it shuts. Machinery and guards that shut a door keep it going.
+/obj/structure/simple_door/proc/door_can_be_flung()
+	return door_swinging_shut() && !density && !brig_held && !escape_dock && !airlock_id
+
+/obj/structure/simple_door/blast/door_can_be_flung()
+	return FALSE
+
+/obj/structure/simple_door/habitat_hatch/door_can_be_flung()
+	return FALSE
+
+/obj/structure/simple_door/key_door/anyone/blast/door_can_be_flung()
+	return FALSE
+
+/obj/structure/simple_door/key_door/anyone/blast_door/door_can_be_flung()
+	return FALSE
+
+/obj/structure/simple_door/key_door/faction_door/barracks/door_can_be_flung()
+	return FALSE
+
+/// Throws a closing door back open. Its closer, if it has one, tries again later.
+/obj/structure/simple_door/proc/door_fling_open()
+	if (!door_can_be_flung())
+		return FALSE
+	swing_token++ // the swing it was in is over
+	isSwitchingStates = FALSE
+	update_icon()
+	flick("[basic_icon]opening", src)
+	free_views_door_moved(src)
+	door_hit_sound()
+	door_schedule_close()
+	return TRUE
 
 /// Opens or closes the door for user if they may (canOpen, not handcuffed, not just bumped). Returns FALSE when refused.
 /obj/structure/simple_door/proc/TryToSwitchState(atom/user)
@@ -289,6 +336,7 @@
 		playsound(loc, 'sound/machines/shoji_door_open.ogg', 100, TRUE)
 	else
 		playsound(loc, 'sound/machines/door_open.ogg', 100, TRUE)
+	update_icon() // the still under the swing, so a swing shorter than the wait ends on the right picture
 	flick("[basic_icon]opening",src)
 	spawn (10)
 		los_invalidate(src, TRUE)
@@ -297,12 +345,13 @@
 		opacity = FALSE
 		refresh_door_lighting(old_opacity)
 		state = TRUE
-		update_icon()
 		isSwitchingStates = FALSE
+		update_icon()
 		for (var/atom/movable/lighting_overlay/L in view(7*3, src))
 			L.update_overlay()
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(1)
+		free_views_door_moved(src)
 		door_opened()
 		power_point_barrier_changed(get_turf(src), storey_fitting)
 
@@ -319,12 +368,20 @@
 	close_token++
 	if (!automatic_closer)
 		door_close_sound()
+	update_icon() // the still under the swing, as in Open()
 	flick("[basic_icon]closing",src)
+	free_views_door_moved(src)
+	swing_token++
+	var/swing = swing_token
 	spawn (10)
+		if (swing != swing_token) // someone threw it back open
+			return
 		if (automatic_closer && door_doorway_blocked())
 			// The open door was still passable during the closing animation.
 			isSwitchingStates = FALSE
 			update_icon()
+			flick("[basic_icon]opening", src) // it swings back open
+			free_views_door_moved(src)
 			door_retry_close()
 			return
 		los_invalidate(src, TRUE)
@@ -336,12 +393,13 @@
 			opacity = TRUE
 		refresh_door_lighting(old_opacity)
 		state = FALSE
-		update_icon()
 		isSwitchingStates = FALSE
+		update_icon()
 		for (var/atom/movable/lighting_overlay/L in view(7*3, src))
 			L.update_overlay()
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(TRUE, recheck_openings = TRUE)
+		free_views_door_moved(src)
 		door_closed()
 		power_point_barrier_changed(get_turf(src), storey_fitting)
 		if (automatic_closer)
@@ -376,8 +434,9 @@
 				R.update_transparency(0)
 	..()
 
+// A door in its swing already shows the still it will come to rest on.
 /obj/structure/simple_door/update_icon()
-	if (state)
+	if (!state != !isSwitchingStates)
 		icon_state = "[basic_icon]open"
 	else
 		icon_state = basic_icon

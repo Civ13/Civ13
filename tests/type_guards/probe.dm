@@ -323,6 +323,13 @@ var/type_guard_runtime_error = FALSE
 			break
 		sleep(1)
 	type_guard_check(islist(asked[2]) && !asked[2]["ok"], "and for the code that links a BYOND account")
+	config.webhook_address = null
+	config.webhook_key = null
+	config.discord_bot_address = "http://127.0.0.1:1/webhook"
+	config.discord_bot_key = "probe"
+	type_guard_check(!webhook_enabled() && discord_bot_endpoint("discord_entry") == "http://127.0.0.1:1/webhook/discord_entry" && discord_link().enabled(), "non-front-door regions reach bot queries without broadcast webhooks")
+	config.discord_bot_address = null
+	config.discord_bot_key = null
 	config.webhook_can_fire = FALSE
 
 /proc/type_guard_frame_registry()

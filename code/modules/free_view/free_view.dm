@@ -141,6 +141,10 @@
 				M.limbs_left_between(owner.ckey)
 		person_sources.Cut()
 	creatures = null
+	frustum_tile_in = null
+	frustum_culled = null
+	frustum_vecs = null
+	frustum_key = null
 	var/client/C = owner
 	owner = null
 	centre = null
@@ -315,7 +319,7 @@
 		if (pic[FREE_PIC_STANDS])
 			run_picture(A, pic, angles, each, sets)
 	for (var/mob/M in creatures)
-		run_upright(creatures[M], angles, each, 0, stood_person(M), sets, lift_of(M))
+		run_creature(M, creatures[M], angles, each, sets)
 	for (var/image/I in texts)
 		run_text(I, angles, each)
 	draw_raised(angles, each)
@@ -543,6 +547,8 @@
 	clear_raised(crossing)
 	fades_clear(kept)
 	settled = list()
+	if (frustum_culled)
+		frustum_culled.Cut()
 	beams_update()
 	vehicles_clear()
 	roofs_update(list())
@@ -631,6 +637,7 @@
 		T.update() // a scope or another window size changes what must be covered
 		if (!owner) // it asks the client for its size, and they may leave before they answer
 			return
+	owner.sync_weather_planes()
 	var/turning = turn_time > 0 && world.time < turn_start + turn_time
 	var/off = off_quarter(bearing_now())
 	var/tilted = owner.view_squash != 1
@@ -646,6 +653,8 @@
 	var/each = leg_each(angles)
 	var/bearing = quarter + off
 	look_bearing = bearing
+	var/back = tilted ? tilt_behind() : 0
+	frustum_prepare(angles, back, size, T)
 	aim_people()
 	// While a tilted view turns, the order is part of the movement (order.dm).
 	var/reorder = turning && tilted ? FALSE : depth_update(bearing)
@@ -654,7 +663,6 @@
 			creature_picture(M)
 	if (!looks++)
 		process_faction_hud(owner.mob) // the badges shown so far are not turned (passing.dm)
-	var/back = tilted ? tilt_behind() : 0
 	var/list/tiles = tiles_round(reach, back, list(bearing) | (quarter + angles[1]) | (quarter + angles[angles.len]))
 	if (back)
 		reach = max(sent_map())
@@ -696,6 +704,8 @@
 	var/seen_changed = seen != settled_seen
 	if (!quick)
 		settled = list()
+		if (frustum_culled)
+			frustum_culled.Cut()
 	settled_for = settling
 	settled_seen = seen
 	var/row_mod = turning ? 9 : 6
@@ -710,23 +720,45 @@
 				tiles_cached_areas = areas
 	var/mob/living/human/view_human = ishuman(owner.mob) ? owner.mob : null
 	var/list/loft_blanked = view_human ? view_human.loft_under_blanks : null
+	var/has_fades_lo = fades.len > 0
 	for (var/turf/at as anything in tiles)
-		var/list/same = quick && (at.y + looks) % row_mod ? settled[at] : null
+		var/at_in_frustum = TRUE
+		if (frustum_active && !swing_tiles[at] && !leaning_tiles[at])
+			var/cached_in = frustum_tile_in[at]
+			if (isnull(cached_in))
+				cached_in = frustum_in(at.x, at.y, 0)
+				frustum_tile_in[at] = cached_in
+			at_in_frustum = cached_in
+		var/list/here = at.contents
+		if (!at_in_frustum)
+			settled -= at
+			if (quick && !has_fades_lo && (at.y + looks) % row_mod && frustum_culled[at] == here.len + 1)
+				continue
+		var/list/same = at_in_frustum && quick && (at.y + looks) % row_mod ? settled[at] : null
 		var/list/note = null
-		if (!same)
+		if (at_in_frustum && !same)
 			note = list()
 			settled[at] = note
+		var/culled_clean = !at_in_frustum
 		var/floor_covered = FALSE
-		var/check_turf = quarter || (tilted && istype(at, /turf/floor/trench))
-		var/list/here = at.contents
+		var/check_turf = at_in_frustum && (quarter || (tilted && istype(at, /turf/floor/trench)))
 		for (var/atom/A as anything in here)
 			if ((quarter || tilted) && isobj(A) && istype(A, /obj/roof))
 				var/obj/roof/R = A
 				if (R.roof_overlay)
 					roofs_near += R.roof_overlay
+					culled_clean = FALSE
 			// What is out of sight or never drawn is most of what is here: passed over before the closer look.
 			if (hidden[A] || never[A.type] || kept[A] || solid[A] || (shown_mobs && shown_mobs[A]))
 				continue
+			if (!at_in_frustum)
+				var/atom/movable/FAM = ismovable(A) ? A : null
+				if (!A.view_beam() && !(FAM && (FAM.bound_width > 32 || FAM.bound_height > 32)) && (!A.opacity || !root_tree_family(A)))
+					var/a_st = tilted ? civ_storey_fast(A) : 0
+					if (a_st <= 0 || !frustum_in(at.x, at.y, (a_st + 1) * TILT_STOREY / (32 * owner.view_squash)))
+						if (!has_fades_lo || (!shown[A] && !solids[A]))
+							continue
+				culled_clean = FALSE
 			if (others[A])
 				if (tilted)
 					let_leave(A, at, kept, solid) // what goes with its storey is blanked by hall_hide()
@@ -810,6 +842,11 @@
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
+		if (!at_in_frustum)
+			if (culled_clean)
+				frustum_culled[at] = here.len + 1
+			else
+				frustum_culled -= at
 		if (check_turf && !(floor_covered && istype(at, /turf/floor) && !(tilted && istype(at, /turf/floor/trench))) && !hidden[at] && !never[at.type] && !kept[at] && !solid[at])
 			if (others[at])
 				if (tilted)
@@ -916,6 +953,69 @@
 	images_seen = owner.images.len
 	floors_up.Cut()
 	swings_done()
+
+/// Prepares the rotated-viewport frustum union for the current leg (safe margin; disabled when view is not grown, scoped/panned, or on hill maps).
+/datum/free_view/proc/frustum_prepare(list/angles, back, list/size, datum/orbit_map_turn/free/T)
+	if (!T || !T.grown_view || !isnull(ground_base) || !centre || abs(owner.pixel_x) > 32 || abs(owner.pixel_y) > 32)
+		frustum_active = FALSE
+		frustum_key = null
+		frustum_vecs = null
+		frustum_tile_in = null
+		frustum_culled = null
+		return
+	var/sq = owner.view_squash
+	var/n = angles.len
+	// Use constant leg endpoints (turn_from/turn_to) while turning so frustum_tile_in and frustum_culled stay cached across the whole leg with zero mid-leg shrinking.
+	var/leg_turn = !swing && turn_time > 0 && world.time < turn_start + turn_time
+	var/b1 = leg_turn ? turn_from : quarter + angles[1]
+	var/b2 = leg_turn ? turn_to : quarter + angles[n]
+	var/fkey = "[centre.x],[centre.y],[size[1]],[size[2]],[sq],[back],[b1],[b2],[held]"
+	if (frustum_active && frustum_key == fkey)
+		return
+	frustum_key = fkey
+	frustum_hw = size[1] * 0.5 + 2.0
+	frustum_ht_top = size[2] * 0.5 / sq + 2.0
+	frustum_ht_bot = size[2] * 0.5 / sq + 2.5
+	frustum_cx = centre.x
+	frustum_cy = centre.y
+	var/min_r = min(frustum_hw, frustum_ht_top, frustum_ht_bot) - back
+	frustum_inner_r2 = min_r > 0 ? min_r * min_r : -1
+	var/list/bs = list(b1)
+	if (b1 != b2)
+		bs |= (b1 + b2) * 0.5
+		bs |= b2
+	if (held)
+		bs |= b2 + held * rate * FREE_VIEW_LOOK
+	var/list/vecs = list()
+	for (var/b in bs)
+		var/sb = sin(b)
+		var/cb = cos(b)
+		vecs += list(list(sb, cb, centre.x + sb * back, centre.y + cb * back))
+	frustum_vecs = vecs
+	frustum_tile_in = list()
+	frustum_culled = list()
+	frustum_active = TRUE
+
+/// Returns TRUE when tile (tx, ty) lies within the swept rotated viewport frustum (extra_bot adds bottom overhang tiles for elevated storeys).
+/datum/free_view/proc/frustum_in(tx, ty, extra_bot = 0)
+	if (frustum_inner_r2 > 0)
+		var/cdx = tx - frustum_cx
+		var/cdy = ty - frustum_cy
+		if (cdx * cdx + cdy * cdy <= frustum_inner_r2)
+			return TRUE
+	var/hw = frustum_hw
+	var/ht_top = frustum_ht_top
+	var/ht_bot = frustum_ht_bot + extra_bot
+	for (var/list/v as anything in frustum_vecs)
+		var/dx = tx - v[3]
+		var/dy = ty - v[4]
+		var/rx = dx * v[2] - dy * v[1]
+		if (rx > hw || rx < -hw)
+			continue
+		var/ry = dx * v[1] + dy * v[2]
+		if (ry <= ht_top && ry >= -ht_bot)
+			return TRUE
+	return FALSE
 
 /// Returns a text for all that decides how the things around the player are drawn, besides the things themselves. With a vehicle's roof in sight no two are alike: it can roll over things that stay as they are.
 /datum/free_view/proc/settled_key(leaning)
@@ -1108,6 +1208,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /// Takes the picture of A off the player: their sight no longer reaches it, or another picture of it is shown.
 /datum/free_view/proc/hide_thing(atom/A)
+	if (ismob(A))
+		person_out(A)
 	var/list/note = settled[A.loc]
 	if (note)
 		note -= A
@@ -1129,6 +1231,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 /datum/free_view/proc/show_thing(atom/A)
 	if (!owner || !owner.mob || QDELETED(A) || shown[A])
 		return
+	if (ismob(A))
+		person_back(A)
 	var/list/angles = leg_angles()
 	var/off = off_quarter(bearing_now())
 	var/way = way_drawn(A, off || angles.len > 1 || owner.view_squash != 1)
@@ -1147,6 +1251,14 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	shown[A] = pic
 	beams_update()
 	take_tree(A)
+
+/// Draws A, which has just been made on the map, at once in every turned or tilted view near it: until their next look it would lie flat on the ground.
+/proc/free_views_show(atom/A)
+	var/turf/T = get_turf(A)
+	for (var/client/C in clients)
+		var/turf/centre = C.free_view ? C.creature_depth_centre() : null
+		if (T && centre && centre.z == T.z && get_dist(centre, T) <= C.creature_depth_radius())
+			C.free_view.show_thing(A)
 
 /// Stands another system's picture I of A up in place of this view's own.
 /datum/free_view/proc/stand_for(atom/A, image/I)
@@ -1361,6 +1473,57 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		. = list(I.Width(), I.Height())
 		free_view_icon_sizes[from] = .
 
+/// Returns the flat screen-quarter placement laying a buckled bed-sleeper along bed.dir with the head at the far end.
+/datum/free_view/proc/bed_lying_place(atom/bed)
+	var/way = bed.dir & (bed.dir - 1) ? bed.dir & (NORTH | SOUTH) : bed.dir
+	var/a = 1
+	var/b = 0
+	var/d = 0
+	var/e = 1
+	switch (way)
+		if (NORTH)
+			a = -1
+			b = 0
+			d = 0
+			e = -1
+		if (EAST)
+			a = 0
+			b = -1
+			d = 1
+			e = 0
+		if (WEST)
+			a = 0
+			b = 1
+			d = -1
+			e = 0
+	switch (quarter)
+		if (90)
+			return list(0, 0, -d, -e, a, b)
+		if (180)
+			return list(0, 0, -a, -b, -d, -e)
+		if (270)
+			return list(0, 0, d, e, -a, -b)
+	return list(0, 0, a, b, d, e)
+
+/// Returns TRUE when creature M currently renders through a between-quarter limb atom (which drops posture_transform()'s lying turn).
+/datum/free_view/proc/creature_is_between_limb(mob/M)
+	var/ps = person_sources[M]
+	if (istype(ps, /obj/effect/limb_still) || istype(ps, /obj/effect/limb_between))
+		return TRUE
+	return istext(ps) && (findtext(ps, "*limb-still-") == 1 || findtext(ps, "*limb-between-") == 1)
+
+/// Orients creature image I upright, or flat along the mattress when a between-quarter limb view lies buckled on a bed.
+/datum/free_view/proc/run_creature(mob/M, image/I, list/angles, each, list/sets)
+	if (owner.view_squash != 1 && tilt_bed_lying(M) && creature_is_between_limb(M))
+		var/list/place = bed_lying_place(M.buckled)
+		var/up = lift_of(M) - TILT_FOOT + 1
+		var/list/mats = list()
+		for (var/k = 1 to angles.len)
+			mats += tilt_face_matrix(place, angles[k], owner.view_squash, up, 0)
+		run_shown(I, mats, angles, each)
+		return
+	run_upright(I, angles, each, 0, stood_person(M), sets, lift_of(M))
+
 /// Returns this player's own live picture of creature L, upright and in depth order on their turned screen.
 /datum/free_view/proc/creature_picture(mob/living/L)
 	var/image/I = creatures[L]
@@ -1375,22 +1538,37 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		person_sources -= L
 	else if (owner.view_squash != 1 && lifts[L] != lift_of(L))
 		run = TRUE // gone up or down a storey
+	var/was_between_bed = owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)
 	if (!person_busy || !person_sources[L])
 		aim_person(L, I) // else its turn comes (aim_people())
+	var/now_between_bed = owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)
+	if (now_between_bed != was_between_bed)
+		run = TRUE
+	var/list/soff = owner.view_squash == 1 ? null : tilt_seat_offset(L)
+	var/want_px = soff ? soff[1] : 0
+	var/want_py = soff ? soff[2] : 0
+	if (owner.view_squash != 1)
+		want_py -= tilt_seat_pixel_y(L)
+	if (I.pixel_x != want_px || I.pixel_y != want_py)
+		I.pixel_x = want_px
+		I.pixel_y = want_py
+		run = TRUE
 	lifts[L] = lift_of(L)
-	straight_at[L] = free_view_place(L)
+	if (!straight_at[L])
+		straight_at[L] = free_view_place(L) // else a step it has not been moved for yet stays noted for straight_step()
 	var/raised = owner.view_squash != 1 && !under_vehicle_roof(L)
 	var/on = raised ? TILT_PLANE : L.plane
 	if (I.plane != on)
 		I.plane = on
-	var/want = raised ? tilt_layer(L, civ_storey_fast(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
+		run = TRUE // under a vehicle's roof it lay flat, and no step moved it
+	var/want = raised ? tilt_layer(L, civ_storey_fast(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1)) + order_inside(L, sin(depth_bearing), cos(depth_bearing))
 	if (raised ? abs(I.layer - want) > TILT_PART / 10 && !climb_ends?[I] : I.layer != want)
 		I.layer = want
 		if (raised && order_leg && world.time < turn_start + turn_time)
 			run = TRUE // its layers for the rest of the turn are others now
 	if (run)
 		var/list/angles = leg_angles()
-		run_upright(I, angles, leg_each(angles), 0, stood_person(L), list(), lift_of(L))
+		run_creature(L, I, angles, leg_each(angles), list())
 	return I
 
 // ---- The map turn that carries it ----

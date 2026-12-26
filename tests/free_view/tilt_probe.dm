@@ -26,6 +26,24 @@ var/tilt_runtime_error = FALSE
 /mob/living/human/tilt_probe/New()
 	return
 
+/obj/effect/dance_rig/tilt_probe/New()
+	return
+
+/obj/effect/dance_rig/tilt_probe/Destroy(force = FALSE)
+	return QDEL_HINT_QUEUE
+
+/obj/effect/limb_between/tilt_probe/New()
+	return
+
+/obj/effect/limb_between/tilt_probe/Destroy(force = FALSE)
+	return QDEL_HINT_QUEUE
+
+/obj/effect/limb_rig/tilt_probe/New()
+	return
+
+/obj/effect/limb_rig/tilt_probe/Destroy(force = FALSE)
+	return QDEL_HINT_QUEUE
+
 /// Returns where matrix M takes the point (x, y).
 /proc/tilt_point(matrix/M, x, y)
 	return list(M.a * x + M.b * y + M.c, M.d * x + M.e * y + M.f)
@@ -52,9 +70,20 @@ var/tilt_runtime_error = FALSE
 	var/datum/los_presenter/los_presenter = null
 	var/list/creature_depth_shown = null
 	var/list/item_pile_images = null
+	var/ckey = "probe"
 
 /datum/tilt_probe_owner/proc/is_preference_enabled(preference)
 	return preference == /datum/client_preference/turned_view_hard && hard
+
+/datum/tilt_probe_owner/proc/creature_depth_top()
+	return NORTH
+
+// Counts how often it is to be told again what is hidden upstairs.
+/mob/living/human/tilt_probe/guest
+	var/told_again = 0
+
+/mob/living/human/tilt_probe/guest/loft_under_sight_resend_soon()
+	told_again++
 
 /proc/tilt_checks()
 	// ---- Joined to the ground ----
@@ -115,6 +144,8 @@ var/tilt_runtime_error = FALSE
 	var/obj/structure/toilet/seen_round = new(here)
 	tilt_check(tilt_model(seen_round) && !tilt_solid(seen_round), "a toilet is drawn from every side")
 	qdel(seen_round)
+	for (var/car_seat in list("car_seat", "driver_seat")) // where a car stands over them (tests/outbreak)
+		tilt_check("[car_seat]-0" in named, "a [car_seat] has pictures")
 	// Chairs name theirs by how they look now.
 	var/list/chairs = list(
 		/obj/structure/bed/chair = "chair",
@@ -312,6 +343,23 @@ var/tilt_runtime_error = FALSE
 	var/deck_part = S.climb_pieces(deck, tilt_climb(deck), SOUTH, 0, 0)[1][5]
 	tilt_check(from_front[1][5] > deck_part && from_rear[1][5] > deck_part && from_front[1][5] < TILT_THINGS, "it is drawn over the raised floor it stands on and behind what stands before it ([from_front[1][5]], [from_rear[1][5]], floor [deck_part])")
 	qdel(deck)
+	// A stage's edge is drawn from the front: its cloth hangs down that side and only its trim lies on the deck, turned as the map is.
+	var/obj/covers/stage_deck/lip/lip = new(here)
+	var/icon/deck_boards = icon(lip.icon, "stage_deck")
+	var/lip_ok = 0
+	for (var/quarter in list(0, 90, 180, 270))
+		S.quarter = quarter
+		var/list/lip_front = S.climb_pieces(lip, tilt_climb(lip), SOUTH, 0, 0)
+		var/list/lip_rear = S.climb_pieces(lip, tilt_climb(lip), NORTH, 0, 0)
+		var/image/lip_top = lip_front[1][1]
+		var/icon/lip_drawn = icon(lip_top.icon, lip_top.icon_state)
+		if (lip_front.len == 3 && lip_rear.len == 3 && lip_drawn.GetPixel(5, 10) == deck_boards.GetPixel(5, 10) && lip_drawn.GetPixel(5, 23) == deck_boards.GetPixel(5, 23) && lip_front[1][3] == 14 && lip_front[2][3] == 14 && lip_front[3][3] == 0 && lip_front[3][4] == 14 \
+			&& json_encode(lip_front[1][10]) == json_encode(S.flat_place(0, 0)) && json_encode(lip_front[2][10]) == json_encode(S.flat_place(0, -15, 1, 1 / 16)) \
+			&& json_encode(lip_rear[3][10]) == json_encode(lip_front[2][10]) && json_encode(lip_front[3][10]) == json_encode(S.upright_place(0, -16, 1, 0)))
+			lip_ok++
+	S.quarter = 0
+	tilt_check(lip_ok == 4, "a stage's edge has plain boards, its trim along the front edge and its cloth down that side, whichever way the view is turned ([lip_ok] of 4)")
+	qdel(lip)
 	qdel(video)
 	qdel(S)
 	qdel(sofa)
@@ -386,6 +434,15 @@ var/tilt_runtime_error = FALSE
 		qdel(E)
 	var/image/dulled = glowing.standing_picture(puff)[FREE_PIC_IMAGE]
 	tilt_check(dulled.color == "#202020", "and gunsmoke there is as dark as the floor")
+	// ---- One of the dead has just fallen ----
+	var/obj/structure/outbreak_body/fallen = new(here)
+	glowing.owner.mob = new /mob/living/human/tilt_probe(here)
+	glowing.show_thing(fallen)
+	var/list/fallen_pic = glowing.shown[fallen]
+	tilt_check(fallen_pic && (fallen_pic[FREE_PIC_IMAGE] in glowing.owner.images) && fallen_pic[FREE_PIC_IMAGE].plane == TILT_PLANE, "a new body is drawn over the ground at once, not at the next look")
+	qdel(fallen)
+	qdel(glowing.owner.mob)
+	glowing.owner.mob = null
 	glowing.owner = null
 	qdel(glowing)
 	qdel(flash)
@@ -661,6 +718,72 @@ var/tilt_runtime_error = FALSE
 	free_view_moved[thing] = list(1, 1)
 	free_view_straight_gone(flat_plane)
 	tilt_check(!free_view_straights && !free_view_moved, "with the last such view gone, nothing that moved is kept for later")
+	// Somebody who takes a step, looked at before the picture has been moved for it.
+	flat_plane.quarter = 0
+	flat_plane.depth_bearing = 0
+	flat_plane.straight_angles = null
+	var/mob/living/human/tilt_probe/goer = new(locate(15, 13, 1))
+	var/image/going = flat_plane.creature_picture(goer)
+	var/was_at = json_encode(flat_plane.straight_at[goer])
+	goer.loc = locate(15, 14, 1)
+	goer.pixel_z = -32
+	goer.human_tile_slide_pending_time = 3
+	goer.straight_slide = list(0, -32, world.time, 3)
+	flat_plane.creature_picture(goer)
+	tilt_check(json_encode(flat_plane.straight_at[goer]) == was_at, "a step the picture has not been moved for stays to be made ([was_at], [json_encode(flat_plane.straight_at[goer])])")
+	var/list/now_grounds = flat_plane.straight_grounds(list(0))
+	var/list/sliding = flat_plane.straight_matrices(going, list(matrix()), now_grounds, 0, goer.straight_slide)
+	goer.pixel_z = 0
+	var/list/alone = flat_plane.straight_matrices(going, list(matrix()), now_grounds, 0, goer.straight_slide)
+	tilt_check(json_encode(tilt_point(sliding[1], 0, 0)) == json_encode(tilt_point(alone[1], 0, 0)), "and the start of its slide counts once ([json_encode(tilt_point(sliding[1], 0, 0))], [json_encode(tilt_point(alone[1], 0, 0))])")
+	goer.human_tile_slide_pending_time = 0
+	goer.straight_slide = null
+	going.plane = goer.plane
+	going.transform = matrix()
+	flat_plane.creature_picture(goer)
+	var/matrix/up_again = going.transform
+	tilt_check(going.plane == TILT_PLANE && (up_again.c || up_again.f), "who comes out from under a vehicle's roof is drawn in place at once ([up_again.c], [up_again.f])")
+	// Somebody this player doesn't see has an empty picture: the client would still draw limbs that hang in it.
+	var/datum/tilt_probe_owner/seer = flat_plane.owner
+	var/was_seer = seer.mob
+	var/mob/living/human/tilt_probe/onlooker = new(locate(15, 12, 1))
+	seer.mob = onlooker
+	flat_plane.creature_picture(goer)
+	tilt_check(going.overlays.len + going.vis_contents.len, "somebody in sight has a picture")
+	goer.invisibility = onlooker.see_invisible + 1
+	flat_plane.creature_picture(goer)
+	tilt_check(!going.overlays.len && !going.vis_contents.len, "on a storey that is cut away it is empty")
+	goer.invisibility = 0
+	flat_plane.creature_picture(goer)
+	tilt_check(going.overlays.len + going.vis_contents.len, "and back when the storey is")
+	flat_plane.hide_thing(goer)
+	tilt_check(!going.overlays.len && !going.vis_contents.len, "behind a wall it is emptied at once")
+	flat_plane.show_thing(goer)
+	tilt_check(going.overlays.len + going.vis_contents.len, "and back as soon as they come out")
+	onlooker.loft_under_blanks = list()
+	onlooker.loft_under_blanks[goer] = image(null, goer)
+	flat_plane.creature_picture(goer)
+	tilt_check(!going.overlays.len && !going.vis_contents.len, "with a storey this player has hidden too")
+	onlooker.loft_under_blanks = null
+	flat_plane.fade_creatures(null)
+	tilt_check(going.overlays.len + going.vis_contents.len, "and back with that storey")
+	seer.mob = was_seer
+	qdel(onlooker)
+	// Two on one tile, seen from all four sides: the nearer one is on top.
+	var/mob/living/human/tilt_probe/other = new(goer.loc)
+	for (var/top in list(0, 90, 180, 270))
+		flat_plane.depth_bearing = top
+		var/list/away = list(sin(top), cos(top))
+		goer.step_x = 14 * away[1]
+		goer.step_y = 14 * away[2]
+		var/far_one = flat_plane.tilt_layer(goer, 0, TILT_CREATURES)
+		var/near_one = flat_plane.tilt_layer(other, 0, TILT_CREATURES)
+		tilt_check(far_one < near_one && near_one - far_one < TILT_PART / 2, "with [top] at the top, the nearer of two on one tile is on top ([near_one - far_one])")
+		var/d = angle2dir(top)
+		tilt_check(creature_depth_layer(goer, d) < creature_depth_layer(other, d), "in the flat view too ([creature_depth_layer(goer, d)], [creature_depth_layer(other, d)])")
+	flat_plane.depth_bearing = 0
+	qdel(goer)
+	qdel(other)
 	flat_plane.straight = FALSE
 	flat_plane.owner = null
 	qdel(flat_plane)
@@ -1103,6 +1226,19 @@ var/tilt_runtime_error = FALSE
 	new_pieces = V.raised_pieces(locate(24, 24, 1), 0)
 	kept_pieces = V.raised_keep(had_pieces, new_pieces)
 	tilt_check(kept_pieces.len < new_pieces.len, "and those of a wall that is cut away now are not")
+	// The galleries come into sight: what is hidden up there is told to the client again once it has them.
+	var/mob/viewer_mob = viewer.mob
+	var/mob/living/human/tilt_probe/guest/guest = new(locate(24, 18, 1))
+	var/top_before = V.hall_top
+	viewer.mob = guest
+	V.hall_top = 0
+	V.hall_look(2)
+	tilt_check(guest.told_again == 1 && guest.see_invisible >= storey_hide_level(2), "what is hidden on the galleries' storeys is told again after they come into sight")
+	V.hall_look(2)
+	tilt_check(guest.told_again == 1, "but not while they stay in sight")
+	V.hall_top = top_before
+	viewer.mob = viewer_mob
+	qdel(guest)
 	V.owner = null
 	V.view_storey = 0
 	V.in_hall = FALSE
@@ -1166,7 +1302,41 @@ var/tilt_runtime_error = FALSE
 	for (var/turf/T in block(locate(2, 27, 1), locate(6, 27, 1)))
 		D.cuts[T] = 99
 	tilt_check(D.door_way(door) == SOUTH, "a door faces across its wall ([dir2text(D.door_way(door))])")
+	// A swing: the picture changes as it starts, and the way opens as it ends.
+	var/list/door_kept = list()
+	D.owner = new /datum/tilt_probe_owner
+	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
+	D.solids = door_kept
+	var/list/door_then = door_kept[door]
+	var/image/door_blank = door_then[3][1][1]
+	D.read_site(doorway)
+	door.icon_state = "[door.basic_icon]open"
+	var/image/swinging = tilt_opening_overlay(door, TILT_STOREY, "#ffffff")
+	var/image/swung = swinging.overlays[1]
+	tilt_check(swung.icon_state == door.basic_icon, "a door that starts to open is drawn shut in its wall ([swung.icon_state])")
+	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
+	var/swing_mark = D.marks[doorway]
+	var/list/door_now = door_kept[door]
+	tilt_check(door_now[3][1][1] == door_blank, "and leaves the top of that wall over it")
 	door.density = FALSE
+	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
+	var/list/door_site = D.sites[doorway]
+	var/list/door_ajar = door_site[7] // TILT_AJAR
+	tilt_check(door_ajar["0"] == door && D.marks[doorway] != swing_mark, "and its wall is drawn anew once it has opened ([swing_mark], [D.marks[doorway]])")
+	// One that comes into sight shut, in a wall drawn before it.
+	door.density = TRUE
+	D.read_site(doorway)
+	var/list/wall_then = D.raised_pieces(doorway, 99)
+	D.raised[doorway] = list("", wall_then, null, 0, 99, 0, 0)
+	D.raised_from = D.centre
+	var/list/wall_gone = list()
+	D.solids = list()
+	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, list(), list(0), 0, list(), list(), wall_gone, FALSE)
+	tilt_check(!D.raised[doorway] && isnull(D.raised_from) && length(wall_gone) == wall_then.len, "a shut door that comes into sight has its wall drawn after its blank ([length(wall_gone)] of [wall_then.len])")
+	door.density = FALSE
+	D.read_site(doorway)
+	D.solids = door_kept
+	D.owner = null
 	var/list/open = D.door_pieces(door, SOUTH, 0, 0)
 	tilt_check(open.len == 1 && open[1][4] == TILT_DOOR && open[1][8], "an open one stands in its doorway")
 	tilt_check(D.walled(doorway, 0) && !D.room(doorway), "which is still a part of its wall")
@@ -1176,6 +1346,34 @@ var/tilt_runtime_error = FALSE
 		if (piece[2] == "front" && piece[3] == TILT_DOOR && piece[4] == TILT_STOREY - TILT_DOOR)
 			lintel++
 	tilt_check(lintel == 1, "and the wall goes on over it ([lintel])")
+	// Swinging shut it is drawn shut already, though one can't yet count on it.
+	door.state = TRUE
+	door.isSwitchingStates = TRUE
+	door.update_icon()
+	D.read_site(doorway)
+	var/list/shutting = D.door_pieces(door, SOUTH, 0, 0)
+	var/list/shutting_in = D.sites[doorway]
+	tilt_check(!door.density && !shutting[1][8] && shutting_in[2]["0"] == door && !length(shutting_in[7]), "a door that swings shut is drawn shut in its wall")
+	door.isSwitchingStates = FALSE
+	door.update_icon()
+	D.read_site(doorway)
+	shutting_in = D.sites[doorway]
+	tilt_check(!shutting_in[2]["0"] && shutting_in[7]["0"] == door && D.door_pieces(door, SOUTH, 0, 0)[1][8], "and open again when it is thrown back")
+	var/obj/structure/simple_door/key_door/anyone/blast_door/heavy = new(locate(4, 24, 1))
+	heavy.density = FALSE
+	heavy.state = TRUE
+	heavy.isSwitchingStates = TRUE
+	tilt_check(!heavy.door_looks_shut(), "a blast door is drawn open until it has moved")
+	qdel(heavy)
+	// A wall without a roof of its own, round a room that has one.
+	tilt_check(D.roof_piece(doorway), "in a wall that is roofed, so is the tile of an open door")
+	for (var/turf/T in list(locate(3, 27, 1), window_at))
+		for (var/obj/roof/R in T)
+			qdel(R)
+	new /obj/covers/brick_wall(window_at)
+	D.sites = list()
+	D.read_site(doorway)
+	tilt_check(!D.roof_piece(doorway), "in one that has no roof the wall's top goes on over the open door")
 
 	// ---- Backs to the wall ----
 	// What is drawn from the front only stands with its back to its wall, here the one from 2,27 to 6,27, and shows a plain back from behind.
@@ -1235,6 +1433,95 @@ var/tilt_runtime_error = FALSE
 	tilt_check(adj_with && adj_without && adj_with != adj_without && D.solid_adj[tbl_a]?[4] == 7, "table adjacency cache expires on non-multiple-of-3 looks ([adj_with] -> [adj_without])")
 	qdel(tbl_a)
 	qdel(D)
+
+	// ---- Fix 1, 2, 3 regressions: seat lift/offset/layering, seated dance legs, diagonal sitting & bed-lying, watched views ----
+	var/mob/living/human/tilt_probe/seat_mob = new(locate(4, 29, 1))
+	var/obj/item/weapon/barstool/bs = new(locate(4, 29, 1))
+	seat_mob.buckled = bs
+	seat_mob.pixel_y = 5
+	tilt_check(tilt_on_seat(seat_mob) == 11, "barstool lifts sitter 11 px ([tilt_on_seat(seat_mob)])")
+	tilt_check(!tilt_seat_offset(seat_mob), "barstool has no horizontal offset")
+	tilt_check(tilt_seat_pixel_y(seat_mob) == 5, "barstool pixel_y is cancelled on rotated views ([tilt_seat_pixel_y(seat_mob)])")
+	qdel(bs)
+	var/obj/structure/bed/chair/office/off_c = new(locate(4, 29, 1))
+	seat_mob.buckled = off_c
+	seat_mob.pixel_y = 0
+	tilt_check(tilt_on_seat(seat_mob) == 6, "office chair lifts sitter 6 px ([tilt_on_seat(seat_mob)])")
+	off_c.dir = SOUTH
+	var/list/chair_off = tilt_seat_offset(seat_mob)
+	tilt_check(chair_off && chair_off[1] == 0 && chair_off[2] == -2, "south chair shifts sitter 2 px forward")
+	qdel(off_c)
+	var/obj/structure/bed/chair/comfy/fancy_sofa/l/sl = new(locate(4, 29, 1))
+	sl.dir = SOUTH
+	seat_mob.buckled = sl
+	tilt_check(tilt_on_seat(seat_mob) == 6, "fancy sofa lifts sitter 6 px ([tilt_on_seat(seat_mob)])")
+	var/list/sl_off = tilt_seat_offset(seat_mob)
+	tilt_check(sl_off && sl_off[1] == -3 && sl_off[2] == -4, "south fancy_sofa/l shifts forward 4 and inboard -3")
+	var/datum/free_view/SFV = new(null)
+	SFV.quarter = 0
+	var/list/diag_sofa = SFV.sofa_pieces(sl, SOUTH | EAST, 0, 0)
+	var/diag_covers = 0
+	for (var/list/piece in diag_sofa)
+		if (piece[5] >= TILT_CREATURES)
+			diag_covers++
+	tilt_check(!diag_covers, "front-diagonal sofa armrest does not clip sitter ([diag_covers])")
+	var/list/side_sofa = SFV.sofa_pieces(sl, EAST, 0, 0)
+	var/side_covers = 0
+	for (var/list/piece in side_sofa)
+		if (piece[5] >= TILT_CREATURES)
+			side_covers++
+	tilt_check(side_covers > 0, "pure side sofa view keeps arm/back in front of sitter ([side_covers])")
+	qdel(sl)
+	var/obj/structure/bed/chair/comfy/diner_booth/db = new(locate(4, 29, 1))
+	db.dir = EAST
+	seat_mob.buckled = db
+	var/list/db_off = tilt_seat_offset(seat_mob)
+	tilt_check(tilt_on_seat(seat_mob) == 6 && db_off && db_off[1] == 4 && db_off[2] == 0, "east diner booth lifts 6 and shifts +4 east")
+	qdel(db)
+	var/obj/structure/bed/sofa/bs_sofa = new(locate(4, 29, 1))
+	seat_mob.buckled = bs_sofa
+	seat_mob.lying = TRUE
+	tilt_check(!tilt_bed_lying(seat_mob), "sofa with buckle_lying=FALSE is not bed-lying")
+	qdel(bs_sofa)
+	var/obj/structure/bed/wood/real_bed = new(locate(4, 29, 1))
+	real_bed.dir = SOUTH
+	seat_mob.buckled = real_bed
+	tilt_check(tilt_bed_lying(seat_mob) && tilt_on_seat(seat_mob) == 9, "bed sleeper uses tilt_bed_lying at SOLID_TABLE_UP")
+	var/list/bp_s = SFV.bed_lying_place(real_bed)
+	tilt_check(bp_s[3] == 1 && bp_s[4] == 0 && bp_s[5] == 0 && bp_s[6] == 1, "south bed lays head north")
+	real_bed.dir = EAST
+	var/list/bp_e = SFV.bed_lying_place(real_bed)
+	tilt_check(bp_e[4] == -1 && bp_e[5] == 1, "east bed lays head west")
+	seat_mob.buckled = null
+	tilt_check(!tilt_bed_lying(seat_mob) && !seat_mob.creature_depth_between(22.5, 0, "probe"), "floor lying still keeps the quarter")
+	// Seated dances bend legs with steady = 2.
+	var/obj/effect/dance_rig/tilt_probe/fake_rig = new
+	fake_rig.home = EAST
+	for (var/dn in list("seat bop", "seat wave", "seat sway"))
+		var/list/dsteps = dance_steps(dn, fake_rig)
+		var/list/dp = dsteps[1][4]
+		tilt_check(dp["r_leg"] == 74 && dp["r_knee"] == -72 && dp["steady"] == 2, "[dn] facing east bends legs with steady=2")
+	fake_rig.home = SOUTH
+	for (var/dn in list("seat bop", "seat wave", "seat sway"))
+		var/list/dsteps = dance_steps(dn, fake_rig)
+		var/list/dp = dsteps[1][4]
+		tilt_check(dp["r_leg"] == 10 && dp["r_short"] == 4 && dp["steady"] == 2, "[dn] facing south shortens legs with steady=2")
+	qdel(fake_rig)
+	// limb_view_watched checks owner's render_target in client person_sources.
+	var/obj/effect/limb_between/tilt_probe/watch_b = new
+	var/obj/effect/limb_rig/tilt_probe/watch_r = new
+	watch_r.owner = seat_mob
+	watch_r.render_target = "*limb-rig-probe"
+	watch_b.main = watch_r
+	watch_b.render_target = "*limb-between-probe"
+	tilt_check(!core_hooks().limb_view_watched(watch_b), "unwatched limb_between returns FALSE")
+	watch_b.main = null
+	qdel(watch_b)
+	watch_r.owner = null
+	qdel(watch_r)
+	qdel(real_bed)
+	qdel(seat_mob)
+	qdel(SFV)
 
 	// ---- A lamp that goes out ----
 	var/obj/structure/concert/light/mover/lamp = new(locate(3, 28, 1))

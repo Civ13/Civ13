@@ -1,5 +1,5 @@
 // How people use furniture: which side its front is on, and what they do with
-// their hands there. The movements are in limb_everyday.dm and limb_furniture.dm.
+// their hands there. The movements are the core's (core/core/modules/limbs/limb_moves_*.dm).
 //
 // Something with a front turns its user to face it, and its own movement plays
 // only for somebody who stands at the front. From the side or from behind they

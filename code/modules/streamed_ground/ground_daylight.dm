@@ -101,7 +101,16 @@
 		var/datum/lighting_corner/C = T.get_corner(i) || neighbour_corner(T, i) || new /datum/lighting_corner(T, LIGHTING_CORNER_DIAGONAL[i], TRUE)
 		C.active = TRUE
 		T.set_corner(i, C)
-	O.update_overlay()
+	// It starts as its area draws it and waits its turn with the tiles round it: a lamp reaches a tile's
+	// corners one after the other, and drawn half way each tile would show them differently from its neighbours.
+	var/image/day = daylit[T.loc]
+	if (day)
+		O.color = day.color
+		O.luminosity = initial(T.luminosity)
+		O.last_luminosity = O.luminosity
+		O.queue_update()
+	else
+		O.update_overlay()
 	O.lighting_overlay_register()
 
 /// Takes the overlay and corners off T again once no lamp reaches it.
