@@ -23570,7 +23570,7 @@
 ":limb_gait_pose": ["which, angle, facing", "Returns the pose of a gait at an angle of its round. The right leg is forward at 90 and lifted at 0."],
 ":limb_gait_size": ["gait", "Returns a gait's sizes, or null for a gait there is none of. A game adds its own with core_hooks().limb_gaits()."],
 ":limb_gesture_moves": ["act", "Returns the moves of a gesture."],
-":limb_goes_straight": ["matrix/first, list/stages, joint, kind, from_idx = 1, to_idx = 0", "Returns TRUE when a piece's path across stages[from_idx..to_idx] is so nearly straight, or its turn so small, that one eased movement shows it."],
+":limb_goes_straight": ["matrix/first, list/stages, joint, kind, from_idx = 1, to_idx = 0", "Returns TRUE when a piece's path across `stages` from `from_idx` to `to_idx` is so nearly straight, or its turn so small, that one eased movement shows it."],
 ":limb_gun_hold": ["obj/item/I, hands_full", "Returns the name of the way a gun is held to fire: \"level\" long guns, \"pistol\", \"two pistols\", \"low\" for heavy ones, \"bow\"."],
 ":limb_gun_moves": ["act", "Returns the moves of holding, firing or working a gun."],
 ":limb_handling_moves": ["act", "Returns the moves of handling something."],
