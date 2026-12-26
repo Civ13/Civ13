@@ -1761,6 +1761,19 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(lying.len >= 2, "its turn kills who stands there ([lying.len])")
 	bodies_beside(A, lying, lying.len, A.x, "killed by its turn")
 
+	// Backing into somebody.
+	for (var/obj/B in lying)
+		qdel(B)
+	A.reverse = TRUE
+	A.currentspeed = 1
+	var/list/rear = A.ram_leading_frames()
+	steady(H, get_step(rear[1], A.ram_dir()))
+	hurt = H.getBruteLoss()
+	A.do_vehicle_check()
+	check(H.getBruteLoss() > hurt && !(locate(/obj/structure/vehicleparts/frame) in H.loc), "a car that backs into somebody hits them too (hurt [H.getBruteLoss() - hurt])")
+	A.reverse = FALSE
+	A.currentspeed = 0
+
 	// A motorcycle.
 	var/mob/living/simple_animal/cow = new /mob/living/simple_animal/cattle/cow(locate(open.x + 20, open.y + 3, 1))
 	var/was = cow.health
