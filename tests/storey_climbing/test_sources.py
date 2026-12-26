@@ -45,7 +45,7 @@ class StoreyClimbingSources(unittest.TestCase):
         poses = read('code/game/mob/living/carbon/human/limb_climbs.dm')
         self.assertIn('P["x"] = 0', poses)
         self.assertIn('P["y"] = 0', poses)
-        work = read('code/game/mob/living/carbon/human/limb_work.dm')
+        work = read('core/core/modules/limbs/limb_moves_work.dm')
         climb = work.split('\t\tif ("climb")\n', 1)[1].split('\n\t\tif (', 1)[0]
         self.assertIn('A["x"] = 0', climb)
         self.assertIn('A["y"] = 0', climb)

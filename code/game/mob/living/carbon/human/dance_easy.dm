@@ -48,21 +48,13 @@
 			return s
 	return null
 
-/// Bends the arm with a drink so the drink is held up in front of the chest, and returns the pose.
-/proc/dance_keep_cup(list/P, cup, side)
-	if (cup)
-		P["[cup]_arm"] = side ? 34 : 30
-		P["[cup]_elbow"] = side ? 62 : -112
-		P["[cup]_ashort"] = 0
-	return P
-
 /// Returns one round of one of the dances in this file.
 /proc/dance_easy_steps(dance, obj/effect/dance_rig/R)
 	. = list()
 	var/side = R.home & (EAST | WEST)
 	var/f = R.home == WEST ? -1 : 1
 	var/cup = R.cup_side()
-	var/list/still = dance_keep_cup(dance_pose(ra = 4, la = 4), cup, side)
+	var/list/still = limb_keep_level(dance_pose(ra = 4, la = 4), cup, side)
 	switch (dance)
 		if ("stretch")
 			// Arms up and wide, up on the toes, a yawn behind the hand, and a shake of the shoulders.
@@ -71,11 +63,11 @@
 			var/list/yawn = side ? dance_pose(ra = 56, re = 100, la = 6, lean = f * -4, head = f * -12) : dance_pose(ra = 34, re = -156, la = 8, head = -7, nod = -0.5)
 			. += list(list(1.5, "ease", 0, reach), list(1, "line", 0, reach), list(1, "ease", 0, wide), list(0.5, "line", 0, wide))
 			// A drink stays out of the yawn's way: it's the other hand that covers the mouth.
-			yawn = dance_keep_cup((cup == "r" ? limb_pose_other_hand(yawn) : yawn), cup, side)
+			yawn = limb_keep_level((cup == "r" ? limb_pose_other_hand(yawn) : yawn), cup, side)
 			. += list(list(1, "ease", 0, yawn), list(1.5, "line", 0, yawn), list(1.5, "ease", 0, still))
 		if ("sip")
 			var/hand = cup || "r"
-			var/list/ready = dance_keep_cup(dance_pose(ra = 4, la = 4), hand, side)
+			var/list/ready = limb_keep_level(dance_pose(ra = 4, la = 4), hand, side)
 			var/list/up = side ? dance_pose(ra = 54, re = 88, la = 6, lean = f * -4, head = f * -10) : dance_pose(ra = 38, re = -148, la = 6, nod = -0.5)
 			if (hand == "l")
 				up = limb_pose_other_hand(up)
@@ -84,10 +76,10 @@
 		if ("stroll")
 			// Two steps a bar of two beats: the same picture as the walk, on the spot.
 			for (var/i = 1 to 16)
-				. += list(list(0.25, "line", 0, human_gait_pose("stroll", i * 45, R.home, cup)))
+				. += list(list(0.25, "line", 0, limb_way_pose("stroll", i * 45, R.home, cup)))
 		if ("panic run")
 			for (var/i = 1 to 8)
-				. += list(list(0.25, "line", 0, human_gait_pose("panic run", i * 90, R.home, null)))
+				. += list(list(0.25, "line", 0, limb_way_pose("panic run", i * 90, R.home, null)))
 		if ("lean back")
 			// Bends back from the knees, lets it pass over, and comes up again.
 			var/list/under = side ? dance_pose(ra = 40, re = 26, la = -38, le = -8, rl = 46, rk = -98, ll = 34, lk = -88, lean = f * -50, head = f * 10) : dance_pose(ra = 74, re = 10, la = 74, le = 10, rl = 44, rk = -86, ll = 44, lk = -86, nod = 2, squash = 0.2)
