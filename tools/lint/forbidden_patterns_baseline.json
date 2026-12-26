@@ -394,10 +394,9 @@
     },
     "in_world": {
       "code/game/core.dm": 2,
-      "code/game/jobs/job_controller.dm": 4,
+      "code/game/jobs/job_controller.dm": 1,
       "code/game/mob/groups/faction_rename.dm": 3,
       "code/game/mob/living/simple_animal/simple_animal.dm": 1,
-      "code/game/mob/mob.dm": 1,
       "code/game/objects/map_metadata/_map_metadata.dm": 3,
       "code/game/objects/map_metadata/bank_robbery.dm": 5,
       "code/game/objects/map_metadata/colonia.dm": 10,

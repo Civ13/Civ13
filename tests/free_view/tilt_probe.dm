@@ -26,6 +26,24 @@ var/tilt_runtime_error = FALSE
 /mob/living/human/tilt_probe/New()
 	return
 
+/obj/effect/dance_rig/tilt_probe/New()
+	return
+
+/obj/effect/dance_rig/tilt_probe/Destroy(force = FALSE)
+	return QDEL_HINT_QUEUE
+
+/obj/effect/limb_between/tilt_probe/New()
+	return
+
+/obj/effect/limb_between/tilt_probe/Destroy(force = FALSE)
+	return QDEL_HINT_QUEUE
+
+/obj/effect/limb_rig/tilt_probe/New()
+	return
+
+/obj/effect/limb_rig/tilt_probe/Destroy(force = FALSE)
+	return QDEL_HINT_QUEUE
+
 /// Returns where matrix M takes the point (x, y).
 /proc/tilt_point(matrix/M, x, y)
 	return list(M.a * x + M.b * y + M.c, M.d * x + M.e * y + M.f)
@@ -1315,6 +1333,95 @@ var/tilt_runtime_error = FALSE
 	tilt_check(adj_with && adj_without && adj_with != adj_without && D.solid_adj[tbl_a]?[4] == 7, "table adjacency cache expires on non-multiple-of-3 looks ([adj_with] -> [adj_without])")
 	qdel(tbl_a)
 	qdel(D)
+
+	// ---- Fix 1, 2, 3 regressions: seat lift/offset/layering, seated dance legs, diagonal sitting & bed-lying, watched views ----
+	var/mob/living/human/tilt_probe/seat_mob = new(locate(4, 29, 1))
+	var/obj/item/weapon/barstool/bs = new(locate(4, 29, 1))
+	seat_mob.buckled = bs
+	seat_mob.pixel_y = 5
+	tilt_check(tilt_on_seat(seat_mob) == 11, "barstool lifts sitter 11 px ([tilt_on_seat(seat_mob)])")
+	tilt_check(!tilt_seat_offset(seat_mob), "barstool has no horizontal offset")
+	tilt_check(tilt_seat_pixel_y(seat_mob) == 5, "barstool pixel_y is cancelled on rotated views ([tilt_seat_pixel_y(seat_mob)])")
+	qdel(bs)
+	var/obj/structure/bed/chair/office/off_c = new(locate(4, 29, 1))
+	seat_mob.buckled = off_c
+	seat_mob.pixel_y = 0
+	tilt_check(tilt_on_seat(seat_mob) == 6, "office chair lifts sitter 6 px ([tilt_on_seat(seat_mob)])")
+	off_c.dir = SOUTH
+	var/list/chair_off = tilt_seat_offset(seat_mob)
+	tilt_check(chair_off && chair_off[1] == 0 && chair_off[2] == -2, "south chair shifts sitter 2 px forward")
+	qdel(off_c)
+	var/obj/structure/bed/chair/comfy/fancy_sofa/l/sl = new(locate(4, 29, 1))
+	sl.dir = SOUTH
+	seat_mob.buckled = sl
+	tilt_check(tilt_on_seat(seat_mob) == 6, "fancy sofa lifts sitter 6 px ([tilt_on_seat(seat_mob)])")
+	var/list/sl_off = tilt_seat_offset(seat_mob)
+	tilt_check(sl_off && sl_off[1] == -3 && sl_off[2] == -4, "south fancy_sofa/l shifts forward 4 and inboard -3")
+	var/datum/free_view/SFV = new(null)
+	SFV.quarter = 0
+	var/list/diag_sofa = SFV.sofa_pieces(sl, SOUTH | EAST, 0, 0)
+	var/diag_covers = 0
+	for (var/list/piece in diag_sofa)
+		if (piece[5] >= TILT_CREATURES)
+			diag_covers++
+	tilt_check(!diag_covers, "front-diagonal sofa armrest does not clip sitter ([diag_covers])")
+	var/list/side_sofa = SFV.sofa_pieces(sl, EAST, 0, 0)
+	var/side_covers = 0
+	for (var/list/piece in side_sofa)
+		if (piece[5] >= TILT_CREATURES)
+			side_covers++
+	tilt_check(side_covers > 0, "pure side sofa view keeps arm/back in front of sitter ([side_covers])")
+	qdel(sl)
+	var/obj/structure/bed/chair/comfy/diner_booth/db = new(locate(4, 29, 1))
+	db.dir = EAST
+	seat_mob.buckled = db
+	var/list/db_off = tilt_seat_offset(seat_mob)
+	tilt_check(tilt_on_seat(seat_mob) == 6 && db_off && db_off[1] == 4 && db_off[2] == 0, "east diner booth lifts 6 and shifts +4 east")
+	qdel(db)
+	var/obj/structure/bed/sofa/bs_sofa = new(locate(4, 29, 1))
+	seat_mob.buckled = bs_sofa
+	seat_mob.lying = TRUE
+	tilt_check(!tilt_bed_lying(seat_mob), "sofa with buckle_lying=FALSE is not bed-lying")
+	qdel(bs_sofa)
+	var/obj/structure/bed/wood/real_bed = new(locate(4, 29, 1))
+	real_bed.dir = SOUTH
+	seat_mob.buckled = real_bed
+	tilt_check(tilt_bed_lying(seat_mob) && tilt_on_seat(seat_mob) == 9, "bed sleeper uses tilt_bed_lying at SOLID_TABLE_UP")
+	var/list/bp_s = SFV.bed_lying_place(real_bed)
+	tilt_check(bp_s[3] == 1 && bp_s[4] == 0 && bp_s[5] == 0 && bp_s[6] == 1, "south bed lays head north")
+	real_bed.dir = EAST
+	var/list/bp_e = SFV.bed_lying_place(real_bed)
+	tilt_check(bp_e[4] == -1 && bp_e[5] == 1, "east bed lays head west")
+	seat_mob.buckled = null
+	tilt_check(!tilt_bed_lying(seat_mob) && !seat_mob.creature_depth_between(22.5, 0, "probe"), "floor lying still keeps the quarter")
+	// Seated dances bend legs with steady = 2.
+	var/obj/effect/dance_rig/tilt_probe/fake_rig = new
+	fake_rig.home = EAST
+	for (var/dn in list("seat bop", "seat wave", "seat sway"))
+		var/list/dsteps = dance_steps(dn, fake_rig)
+		var/list/dp = dsteps[1][4]
+		tilt_check(dp["r_leg"] == 74 && dp["r_knee"] == -72 && dp["steady"] == 2, "[dn] facing east bends legs with steady=2")
+	fake_rig.home = SOUTH
+	for (var/dn in list("seat bop", "seat wave", "seat sway"))
+		var/list/dsteps = dance_steps(dn, fake_rig)
+		var/list/dp = dsteps[1][4]
+		tilt_check(dp["r_leg"] == 10 && dp["r_short"] == 4 && dp["steady"] == 2, "[dn] facing south shortens legs with steady=2")
+	qdel(fake_rig)
+	// limb_view_watched checks owner's render_target in client person_sources.
+	var/obj/effect/limb_between/tilt_probe/watch_b = new
+	var/obj/effect/limb_rig/tilt_probe/watch_r = new
+	watch_r.owner = seat_mob
+	watch_r.render_target = "*limb-rig-probe"
+	watch_b.main = watch_r
+	watch_b.render_target = "*limb-between-probe"
+	tilt_check(!core_hooks().limb_view_watched(watch_b), "unwatched limb_between returns FALSE")
+	watch_b.main = null
+	qdel(watch_b)
+	watch_r.owner = null
+	qdel(watch_r)
+	qdel(real_bed)
+	qdel(seat_mob)
+	qdel(SFV)
 
 	// ---- A lamp that goes out ----
 	var/obj/structure/concert/light/mover/lamp = new(locate(3, 28, 1))

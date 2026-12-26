@@ -139,7 +139,7 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 	if (istype(A, /obj/structure/bed/chair) && tilt_model(A))
 		var/turned = orbit_heading_normal(depth_bearing + tilt_model_turned(A))
 		if (turned > 101 && turned < 259)
-			. += TILT_ROW * 0.3
+			. += TILT_ROW * 0.06
 
 /// Returns how many degrees A is turned anticlockwise from facing south, with the course of the vehicle it stands on.
 /proc/tilt_model_turned(atom/A)
