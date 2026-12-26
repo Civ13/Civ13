@@ -99,6 +99,18 @@
 	start_placing(A, user)
 	return TRUE
 
+/// A tile beside user that the walls between keep out of reach, as the corner of a room is from inside, says so.
+/obj/item/stack/printed/afterattack(atom/target, mob/user, proximity_flag, params)
+	if (proximity_flag || !isturf(target) || !corner_refusal(target, user))
+		return ..()
+	to_chat(user, SPAN_WARNING(corner_refusal(target, user)))
+
+/// Returns why user cannot reach turf T, which is only a corner away, or null when nothing is in between.
+/obj/item/stack/printed/proc/corner_refusal(turf/T, mob/user)
+	if (get_dist(user, T) != 1 || user.Adjacent(T))
+		return null
+	return "You can't reach that past the walls. Try from the other side."
+
 // What stands on a tile is clicked instead of the tile: a roof goes over it, a pane into a broken window.
 /obj/item/stack/printed/resolve_attackby(atom/A, mob/user, icon_x, icon_y)
 	if (isobj(A) && !isitem(A) && isturf(A.loc) && user.Adjacent(A) && (printed_side_at(A.loc) || istype(A, /obj/structure/life_support/air_unit)))

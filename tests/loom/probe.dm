@@ -242,6 +242,12 @@ var/loom_runtimes = 0
 	inside.loc = middle
 	var/mob/living/human/loom_probe/outside = new(locate(20, 11, 1))
 	outside.loc = locate(20, 11, 1)
+	var/turf/nook = locate(12, 13, 1)
+	inside.loc = locate(13, 12, 1)
+	outside.loc = locate(12, 14, 1)
+	loom_check(findtext(early.corner_refusal(nook, inside), "past the walls") && !early.corner_refusal(nook, outside) && !early.corner_refusal(side, inside) && !early.corner_refusal(middle, outside), "a corner is out of reach from inside and says so; from outside it isn't")
+	inside.loc = middle
+	outside.loc = locate(20, 11, 1)
 	loom_check(inside.outside_exposure_step(middle), "nobody breathes in it yet")
 
 	// Filling.
