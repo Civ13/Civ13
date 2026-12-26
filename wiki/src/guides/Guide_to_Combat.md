@@ -114,7 +114,7 @@ Your HUD has two movement buttons: one for your stance and one for your speed.
 
 When you take a defensive position, go prone. When you need to cross open ground quickly, run, and stop running before your stamina runs out. Save sprinting for short dashes.
 
-**Sprinting into things.** Sprint into someone standing and you may knock them over, but you can go down too, or bounce off if they hold their ground. A stronger sprinter hits harder, and a nimble one keeps their feet more often. Sprint into a locked door, a closed gate or a barricade and you ram it with your shoulder, damaging it a little each time; a door you can open just opens. Sprint into a loose crate or locker and you shove it along. Sprint straight into a wall or tree and you stop hard and may fall. Any collision ends your sprint and costs some stamina.
+**Sprinting into things.** Sprint into someone standing and you may knock them over, but you can go down too, or bounce off if they hold their ground. A stronger sprinter hits harder, and a nimble one keeps their feet more often. Sprint into a locked door, a closed gate or a barricade and you ram it with your shoulder, damaging it a little each time; a door you can open just opens, and one that is swinging shut flies back open without slowing you. Sprint into a loose crate or locker and you shove it along. Sprint straight into a wall or tree and you stop hard and may fall. Any collision ends your sprint and costs some stamina.
 
 ### Choosing your effort
 
