@@ -693,7 +693,9 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 /// Brings solid thing A's pieces up to date and marks it kept. seen: the sides that face the viewer (sides_seen()).
 /datum/free_view/proc/solid_look(atom/A, shape, seen, list/kept, list/angles, each, list/sets, list/fresh, list/gone, reorder)
 	var/list/had = solids[A]
-	var/key = "[seen],[quarter],[A.dir],[A.x],[A.y],[ground_of(A)]"
+	// While a car's turn is drawn she goes on over the tile lines and may get another look. Her pieces hang on her and go along: made anew they came round a little after the rest of her.
+	var/swung = shape == TILT_SHAPE_CAR && swings[A]
+	var/key = "[seen],[quarter],[A.dir],[swung ? "swings" : "[A.x],[A.y],[ground_of(A)]"]"
 	if (shape == TILT_SHAPE_CLIMB)
 		climbs[A.loc] = A
 		key += climb_key(A)
@@ -720,9 +722,9 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		key += ",[tilt_sofa_beside(A, turn(A.dir, 90))][tilt_sofa_beside(A, turn(A.dir, -90))]"
 	else if (shape == TILT_SHAPE_BOX)
 		key += ",[stand_way(A)]"
-	if (had && had[SOLID_REC_LOOK] == A.appearance && had[SOLID_REC_KEY] == key)
+	if (had && (swung || had[SOLID_REC_LOOK] == A.appearance) && had[SOLID_REC_KEY] == key)
 		kept[A] = had
-		if (reorder && shape != TILT_SHAPE_PIT)
+		if (reorder && shape != TILT_SHAPE_PIT && !swung)
 			for (var/list/piece in had[SOLID_REC_PIECES])
 				var/image/I = piece[1]
 				I.layer = tilt_layer(A, piece[6], piece[5])

@@ -52,8 +52,18 @@
 	if (!owner || owner.view_squash == 1)
 		return
 	for (var/atom/movable/A as anything in things)
-		if (!QDELETED(A))
-			row_look(A)
+		if (QDELETED(A))
+			continue
+		row_look(A)
+		if (world.time < turn_start + turn_time) // the order is part of the movement then (order.dm)
+			continue
+		for (var/list/piece in solids[A]?[3])
+			if (piece.len < 12) // one that only hides the thing (blank_piece())
+				continue
+			var/image/I = piece[1]
+			var/layer = tilt_layer(A, piece[6], TILT_THINGS + car_side_part(A, piece[10], piece[5] - TILT_THINGS))
+			if (abs(I.layer - layer) > TILT_PART / 10)
+				I.layer = layer
 	riders_look(things)
 
 /// Returns a copy of R, a picture lying on a vehicle, turned as the vehicle lies in the world.

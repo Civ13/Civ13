@@ -764,6 +764,44 @@ var/tilt_runtime_error = FALSE
 	lean.depth_bearing = bearing_was
 	lean.depth_zero = zero_was
 	qdel(kettle_leg)
+	// While a car's turn is drawn, what is on it goes by where it is drawn in the order, and a side by the way it faces then.
+	lean_crate.loc = lane_b
+	var/crate_layer = lean.tilt_layer(lean_crate, 0, TILT_THINGS)
+	var/obj/structure/vehicleparts/frame/swung_frame = new(lane_b)
+	lean.swung_at = world.time
+	lean.swung_rows = list()
+	lean.swung_rows[lean_crate] = list(world.time, 10, 3, 90, 2, 0)
+	lean.swung_rows[swung_frame] = list(world.time, 10, 2, 180, 0, 0)
+	var/crate_nearer = (lean.tilt_layer(lean_crate, 0, TILT_THINGS) - crate_layer) / TILT_ROW
+	var/list/south_side = list(0, -16, 1, 0)
+	var/side_first = lean.car_side_part(swung_frame, south_side, 1.5)
+	lean.swung_at = world.time + 10
+	tilt_check(abs(crate_nearer - 2) < 0.01 && abs(lean.tilt_layer(lean_crate, 0, TILT_THINGS) - crate_layer) < 0.0001, "two rows nearer at the start of the turn, and in its own row at the end ([crate_nearer])")
+	tilt_check(side_first < 0 && lean.car_side_part(swung_frame, south_side, 1.5) == 1.5, "a side that comes round to the viewer starts behind who sits there")
+	lean.swung_rows = null
+	// Its pieces are kept till then, whatever tile and look it gets meanwhile.
+	lean.swings[swung_frame] = list(world.time, 10, 2, 180)
+	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), list(), FALSE)
+	var/list/swung_record = lean.solids[swung_frame]
+	swung_frame.loc = get_step(lane_b, NORTH)
+	swung_frame.color = "#ff0000"
+	var/list/swung_gone = list()
+	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), swung_gone, FALSE)
+	tilt_check(!swung_gone.len && lean.solids[swung_frame] == swung_record, "a car's pieces are not made anew in the middle of its turn")
+	lean.swings -= swung_frame
+	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), swung_gone, FALSE)
+	tilt_check(swung_gone.len && lean.solids[swung_frame] != swung_record, "and are once it is over")
+	// A frame drawn by nothing but a piece that hides it has none to put in the order.
+	lean.solids[swung_frame] = list(null, null, list(lean.blank_piece(swung_frame)))
+	var/rows_gone_over = FALSE
+	try
+		lean.rows_look(list(swung_frame))
+		rows_gone_over = lean.owner.view_squash != 1
+	catch (var/exception/rows_failed)
+		world.log << "[rows_failed]"
+	tilt_check(rows_gone_over, "a frame that is only hidden is passed over when the rows are laid anew")
+	lean.solids -= swung_frame
+	qdel(swung_frame)
 	qdel(lean_crate)
 	qdel(lean_wall)
 	qdel(lean_deck)

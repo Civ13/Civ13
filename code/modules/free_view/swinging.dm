@@ -2,7 +2,11 @@
 // Their faces are laid out along the map (solid.dm) and pay no heed to the thing's own transform, which would tip them over.
 // So for as long as the turn is drawn, such a face is turned about its tile's middle here, and only its foot: up stays up.
 
+#define SWING_ROWS_EVERY (2 * world.tick_lag)
+
 /datum/free_view
+	var/list/swung_rows = null // lazy: thing on a car whose turn is being drawn = as in swings, and the tiles east and north of the pivot it now stands
+	var/swung_at = 0 // when they were last put in the order: one that is put there between times goes by that too, or it would be out of step with the rest
 	var/list/swings = list() // thing = list(when the turn began, how long it is drawn, its steps, degrees clockwise it is still turned back at the start)
 
 /// Notes that those of things which stand up in pieces and turned with a vehicle are drawn coming round by angle over time, and makes their pieces anew. dirs: thing = the way it faced before, null for what is drawn from the side (turn_swing_was_dir()).
@@ -35,6 +39,46 @@
 		var/list/turned = swings[A]
 		if (world.time >= turned[1] + turned[2])
 			swings -= A
+
+/// Notes what a car's turn carries round, which goes by where it is drawn in the order until that is over: by where it stands, the dash went over the driver's head and the seats over the load as she came round.
+/datum/free_view/proc/swing_rows(list/was_at, angle, time, steps, px, py)
+	if (!owner || owner.view_squash == 1)
+		return
+	var/car = FALSE
+	for (var/obj/structure/vehicleparts/frame/F in was_at)
+		car = !QDELETED(F) && tilt_car_part(F)
+		break
+	if (!car)
+		return
+	for (var/atom/movable/A as anything in was_at)
+		if (!QDELETED(A) && isturf(A.loc))
+			LAZYSET(swung_rows, A, list(world.time, time, steps, angle, A.x - px, A.y - py))
+	swung_at = world.time
+	addtimer(CALLBACK(src, PROC_REF(swing_rows_look)), SWING_ROWS_EVERY, TIMER_UNIQUE)
+
+/// Puts those things in the order as they are drawn now, and again a little later until their turn has been drawn.
+/datum/free_view/proc/swing_rows_look()
+	if (!owner || !swung_rows)
+		return
+	swung_at = world.time
+	var/list/things = swung_rows.Copy()
+	for (var/atom/A as anything in things)
+		if (QDELETED(A) || !swung_back(A))
+			LAZYREMOVE(swung_rows, A)
+	rows_look(things)
+	if (swung_rows)
+		addtimer(CALLBACK(src, PROC_REF(swing_rows_look)), SWING_ROWS_EVERY, TIMER_UNIQUE)
+
+/// Returns how many degrees clockwise A is still drawn turned back in a car's turn, or 0.
+/datum/free_view/proc/swung_back(atom/A)
+	var/list/turned = swung_rows?[A]
+	return turned ? turned[4] * (1 - turn_swing_done(swung_at - turned[1], turned[2], turned[3]) / turned[3]) : 0
+
+/// Returns how many rows nearer than its tile such a thing is drawn.
+/datum/free_view/proc/swung_nearer(atom/A)
+	var/list/turned = swung_rows[A]
+	var/list/from = turn_swing_offset(turned[5], turned[6], -swung_back(A))
+	return -(from[1] * sin(depth_bearing) + from[2] * cos(depth_bearing))
 
 /// Returns a face's place (tilt_face_matrix()) turned clockwise by so many degrees about the middle of its tile.
 /proc/tilt_place_turned(list/place, degrees)
@@ -122,3 +166,5 @@
 			animate(transform = M, time = at - before)
 		before = at
 	return TRUE
+
+#undef SWING_ROWS_EVERY

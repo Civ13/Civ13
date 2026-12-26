@@ -596,6 +596,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 		steer_drawn_axes -= src
 	// Cameras aboard turn with the body, also when it turns standing (naval/sea_view.dm).
 	if (tilt != was_tilt)
+		free_view_leaned() // free_view/carried.dm: a car's sides lean with her deck, not at the next look
 		camera_align_carried(offset_mover)
 
 /// Drops the free heading: square on its facing again and drawn square.

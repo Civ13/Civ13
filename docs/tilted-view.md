@@ -131,6 +131,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. The walls, upper decks
   and roofs of a ship's cabins hang on her deck and not on the tile, are kept with her from tile to tile, and turn and lean the
   same way (`carried.dm`).
+- What a car's turn carries round goes by where it is drawn in the order, not by its tile, and her pieces are not made anew until it is
+  over (`swing_rows()`). The client starts a new picture's `animate()` when it comes, so one made in mid-turn runs behind the rest.
 - People whose limbs move (walking, dancing, work, blows) are drawn from a rig for each quarter some player near has turned to
   (`limb_views.dm` in the [shared core](../core/docs/limbs.md); Civ13's part is `code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
   for ten seconds goes. When the whole body is pushed, kicked back or leans a way on the map (`body_motion.dm`), `lean_views()` makes each

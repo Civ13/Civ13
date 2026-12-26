@@ -92,6 +92,8 @@
 	. = view_depth_layer(A, depth_bearing, storey, part, depth_zero)
 	if (part >= TILT_THINGS)
 		. += order_wide_rows(A, sin(depth_bearing), cos(depth_bearing)) * TILT_ROW
+	if (swung_rows?[A])
+		. += swung_nearer(A) * TILT_ROW
 
 /// Takes the raised pieces off the player. With crossing, what the tiles were found to have on them is kept: it is the same from every side.
 /datum/free_view/proc/clear_raised(crossing = FALSE)

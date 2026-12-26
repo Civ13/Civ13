@@ -18,6 +18,7 @@
 #define CAR_EDGE 15.5 // from a tile's middle to a car's side
 #define CAR_SIDE_SHADE "#b4b4b4"
 #define CAR_NEAR 1.5 // the order of a side toward the viewer: before whoever stands or sits behind it
+#define CAR_FAR -0.5 // and of one away from them
 // Places in what tilt_car_look() returns.
 #define CAR_LOOK_SIDES 1
 #define CAR_LOOK_LID 2
@@ -236,9 +237,16 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 			pictures = findtext(pictures[1], "windshield") ? list("dash") : pictures.Copy(1, 2) // no glass before the faces of who sits there
 		var/x = way == EAST ? 1 : way == WEST ? -1 : 0
 		var/y = way == NORTH ? 1 : way == SOUTH ? -1 : 0
-		. += list(solid_piece(A, tilt_car_side(pictures, look[CAR_LOOK_PAINT]), "", x ? CAR_SIDE_SHADE : "#ffffff", upright_place(x * CAR_EDGE, y * CAR_EDGE, -y * wide, x * wide), lift, 32, storey, seen & way ? CAR_NEAR : -0.5))
+		var/list/place = upright_place(x * CAR_EDGE, y * CAR_EDGE, -y * wide, x * wide)
+		var/part = car_side_part(A, lean ? tilt_place_turned(place, lean) : place, seen & way ? CAR_NEAR : CAR_FAR)
+		. += list(solid_piece(A, tilt_car_side(pictures, look[CAR_LOOK_PAINT]), "", x ? CAR_SIDE_SHADE : "#ffffff", place, lift, 32, storey, part))
 	if (!length(.))
 		. += list(solid_piece(A, 'icons/effects/tilt_cars.dmi', "none", null, flat_place(0, 0), lift, 0, storey, 0))
+
+/// Returns the part of its tile's order that the piece of A at place goes by: rest, but for a side while the car is drawn turning the one for the way it is drawn facing now.
+/datum/free_view/proc/car_side_part(atom/A, list/place, rest)
+	var/back = place.len == 4 && istype(A, /obj/structure/vehicleparts/frame) ? swung_back(A) : 0
+	return !back ? rest : tilt_faces_viewer(tilt_place_turned(place, back), depth_bearing - quarter) ? CAR_NEAR : CAR_FAR
 
 /// Returns the pieces drawn on A that lie on the ground with it. On a tilted screen a car's wheels stand in its sides, so they are left off its floor.
 /datum/free_view/proc/lying_pieces(atom/A)
@@ -264,6 +272,7 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 #undef CAR_EDGE
 #undef CAR_SIDE_SHADE
 #undef CAR_NEAR
+#undef CAR_FAR
 #undef CAR_LOOK_SIDES
 #undef CAR_LOOK_LID
 #undef CAR_LOOK_COVERED
