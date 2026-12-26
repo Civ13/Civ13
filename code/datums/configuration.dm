@@ -179,7 +179,7 @@
 	var/webhook_address = null
 	var/voice_token_url = null // public CivilizationBot /voice/token URL launchers fetch voice tokens from
 	var/webhook_key = null
-	var/discord_bot_address = null // non-broadcast bot query endpoint (discord_entry, discord_link, discord_verify, voice_roster)
+	var/discord_bot_address = null // non-broadcast bot query endpoint (discord_entry, discord_link, discord_verify)
 	var/discord_bot_key = null
 	/// Startup observation is separately opt-in and uses the existing bridge.
 	var/webhook_game_ready = FALSE

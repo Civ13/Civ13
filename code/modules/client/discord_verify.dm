@@ -14,8 +14,8 @@
 /datum/discord_link/civ13
 
 // Config is read on every call, so a reloaded or withdrawn address holds at once.
-/// Bot webhook base address for authenticated bot queries (entry, link, verify, voice), or null.
-/// Uses WEBHOOK_ADDRESS when webhooks are enabled, else DISCORD_BOT_ADDRESS when paired with DISCORD_BOT_KEY.
+/// Bot webhook base address for authenticated bot queries (entry, link, verify), or null.
+/// Returns null when WEBHOOK_CAN_FIRE is disabled. Uses WEBHOOK_ADDRESS when webhooks are enabled, else DISCORD_BOT_ADDRESS when paired with DISCORD_BOT_KEY.
 /proc/discord_bot_address()
 	if (!config || !config.webhook_can_fire)
 		return null

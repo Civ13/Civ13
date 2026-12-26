@@ -319,7 +319,7 @@ BUG_REPORT_GITHUB_LABELS bug
 #WEBHOOK_ADDRESS http://127.0.0.1:55555/webhook/nomads
 #WEBHOOK_KEY
 # Non-front-door regions and companion servers use these for direct bot queries
-# (Discord play entry, account linking, voice rosters) without broadcasting chat/save webhooks.
+# (Discord play entry, account linking, in-game verification) without broadcasting chat/save webhooks.
 #DISCORD_BOT_ADDRESS http://127.0.0.1:55555/webhook/nomads
 #DISCORD_BOT_KEY
 ## Launcher voice chat: the bot's public /voice/token address, given to voice

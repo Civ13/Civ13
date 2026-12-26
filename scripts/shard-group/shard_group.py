@@ -4650,9 +4650,36 @@ def _extract_bot_query_lines(text):
             parts = line.split(None, 1)
             if len(parts) == 2 and parts[1].strip():
                 values[key] = parts[1].strip()
+            else:
+                values.pop(key, None)
     if not can_fire or not values.get('WEBHOOK_ADDRESS') or not values.get('WEBHOOK_KEY'):
         return None
     return 'DISCORD_BOT_ADDRESS %s\nDISCORD_BOT_KEY %s\n' % (values['WEBHOOK_ADDRESS'], values['WEBHOOK_KEY'])
+
+
+def _local_blocks_bot_query(local_texts):
+    """Return True when the receiving world's config.local.txt overlays opt out of webhooks
+    (#WEBHOOK_CAN_FIRE) or directly configure/disable DISCORD_BOT_ADDRESS or DISCORD_BOT_KEY,
+    so the derived front-door address and key are treated as a single atomic grant."""
+    webhooks_disabled = False
+    for text in local_texts:
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            if line.startswith('#'):
+                off = commented_key(line)
+                if off == 'WEBHOOK_CAN_FIRE' and ' ' not in line:
+                    webhooks_disabled = True
+                elif off in ('DISCORD_BOT_ADDRESS', 'DISCORD_BOT_KEY') and ' ' not in line:
+                    return True
+                continue
+            key = config_key(line)
+            if key == 'WEBHOOK_CAN_FIRE':
+                webhooks_disabled = False
+            elif key in ('DISCORD_BOT_ADDRESS', 'DISCORD_BOT_KEY'):
+                return True
+    return webhooks_disabled
 
 
 def _bot_query_lines_for_group(group):
@@ -4677,8 +4704,8 @@ def _bot_query_lines_for_group(group):
 def bot_query_config_lines(group, region):
     """Non-broadcast DISCORD_BOT_ADDRESS / DISCORD_BOT_KEY lines for Civ13 worlds that do not
     receive the front door's broadcast webhooks (non-front-door regions behind a gateway, and
-    beside servers served by a main group), so Discord play entry, account linking and voice
-    rosters still reach the bot without duplicating chat or save webhooks."""
+    beside servers served by a main group), so Discord play entry, account linking and in-game
+    verification still reach the bot without duplicating chat or save webhooks."""
     if group.get('game', 'civ13') != 'civ13':
         return None
     if not group.get('served_by') and region['id'] == front_region(group):
@@ -4743,7 +4770,10 @@ def apply_overlays(group, region, path):
     # The chat translator is Civ13's; PS13 has no such setting.
     translator = translator_config_line(group) if group.get('game', 'civ13') == 'civ13' else None
     bot_query = bot_query_config_lines(group, region)
-    if local or translator or bot_query:
+    local_texts = [(item, item.read_text(encoding='utf-8-sig')) for item in local]
+    if bot_query and _local_blocks_bot_query([body for _, body in local_texts]):
+        bot_query = '#DISCORD_BOT_ADDRESS\n#DISCORD_BOT_KEY\n'
+    if local_texts or translator or bot_query:
         config = path / game_profile(group)['config_dir'] / 'config.txt'
         text = config.read_text(encoding='utf-8') if config.exists() else ''
         # The group's translator and derived bot query link first, so a host's own config.local.txt line wins.
@@ -4751,9 +4781,9 @@ def apply_overlays(group, region, path):
             text = merge_config(text, translator)
         if bot_query:
             text = merge_config(text, bot_query)
-        for item in local:
+        for item, body in local_texts:
             try:
-                text = merge_config(text, item.read_text(encoding='utf-8-sig'))
+                text = merge_config(text, body)
             except ValueError as error:
                 raise RuntimeError('%s: %s' % (item, error))
         config.parent.mkdir(parents=True, exist_ok=True)
