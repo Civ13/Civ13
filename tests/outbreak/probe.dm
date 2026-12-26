@@ -1709,6 +1709,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/list/fronts = A.ram_leading_frames()
 	for (var/obj/structure/vehicleparts/frame/one in fronts)
 		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(one.x + 5, one.y, 1), WEST)
+		Z.maxHealth = 1
 		Z.health = 1
 		standing += Z
 		lying += new /obj/structure/outbreak_body(locate(one.x + 8, one.y, 1))
@@ -1744,6 +1745,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/turf/T in block(A.x - 5, A.y - 5, 1, A.x + 5, A.y + 5, 1))
 		if (!(locate(/obj/structure/vehicleparts/frame) in T) && !T.density)
 			turned = walker(T)
+			turned.maxHealth = 1
 			turned.health = 1
 	check(A.do_matrix(A.dir, turn(A.dir, -90), "right"), "and back")
 	for (var/turf/T in block(A.x - 14, A.y - 14, 1, A.x + 14, A.y + 14, 1))
