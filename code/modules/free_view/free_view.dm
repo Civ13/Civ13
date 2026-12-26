@@ -1208,6 +1208,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /// Takes the picture of A off the player: their sight no longer reaches it, or another picture of it is shown.
 /datum/free_view/proc/hide_thing(atom/A)
+	if (ismob(A))
+		person_out(A)
 	var/list/note = settled[A.loc]
 	if (note)
 		note -= A
@@ -1229,6 +1231,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 /datum/free_view/proc/show_thing(atom/A)
 	if (!owner || !owner.mob || QDELETED(A) || shown[A])
 		return
+	if (ismob(A))
+		person_back(A)
 	var/list/angles = leg_angles()
 	var/off = off_quarter(bearing_now())
 	var/way = way_drawn(A, off || angles.len > 1 || owner.view_squash != 1)

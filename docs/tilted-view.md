@@ -147,6 +147,9 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   each player's picture of a person at the one the shared core puts together for that bearing (`limb_between.dm`). Until those
   pictures are made, two or three seconds after such clothes are first seen at that angle, and for animals, people lying down and clothes
   that can't be cut into limbs, the nearest quarter shows. A crowd changes over in several ticks.
+- The client leaves out a hidden thing together with its images, but still draws what hangs in the `vis_contents` of such an image. Limbs
+  can hang there, so a player's picture of somebody on a storey or behind a wall they don't see is empty (`person_out()`) and is filled
+  again when that person comes into sight (`person_back()`).
 
 ## What is cut away
 

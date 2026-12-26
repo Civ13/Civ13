@@ -743,6 +743,32 @@ var/tilt_runtime_error = FALSE
 	flat_plane.creature_picture(goer)
 	var/matrix/up_again = going.transform
 	tilt_check(going.plane == TILT_PLANE && (up_again.c || up_again.f), "who comes out from under a vehicle's roof is drawn in place at once ([up_again.c], [up_again.f])")
+	// Somebody this player doesn't see has an empty picture: the client would still draw limbs that hang in it.
+	var/datum/tilt_probe_owner/seer = flat_plane.owner
+	var/was_seer = seer.mob
+	var/mob/living/human/tilt_probe/onlooker = new(locate(15, 12, 1))
+	seer.mob = onlooker
+	flat_plane.creature_picture(goer)
+	tilt_check(going.overlays.len + going.vis_contents.len, "somebody in sight has a picture")
+	goer.invisibility = onlooker.see_invisible + 1
+	flat_plane.creature_picture(goer)
+	tilt_check(!going.overlays.len && !going.vis_contents.len, "on a storey that is cut away it is empty")
+	goer.invisibility = 0
+	flat_plane.creature_picture(goer)
+	tilt_check(going.overlays.len + going.vis_contents.len, "and back when the storey is")
+	flat_plane.hide_thing(goer)
+	tilt_check(!going.overlays.len && !going.vis_contents.len, "behind a wall it is emptied at once")
+	flat_plane.show_thing(goer)
+	tilt_check(going.overlays.len + going.vis_contents.len, "and back as soon as they come out")
+	onlooker.loft_under_blanks = list()
+	onlooker.loft_under_blanks[goer] = image(null, goer)
+	flat_plane.creature_picture(goer)
+	tilt_check(!going.overlays.len && !going.vis_contents.len, "with a storey this player has hidden too")
+	onlooker.loft_under_blanks = null
+	flat_plane.fade_creatures(null)
+	tilt_check(going.overlays.len + going.vis_contents.len, "and back with that storey")
+	seer.mob = was_seer
+	qdel(onlooker)
 	// Two on one tile, seen from all four sides: the nearer one is on top.
 	var/mob/living/human/tilt_probe/other = new(goer.loc)
 	for (var/top in list(0, 90, 180, 270))
