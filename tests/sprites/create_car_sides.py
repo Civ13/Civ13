@@ -257,7 +257,7 @@ def dmi_bytes(pictures):
 
 def same(path, data):
     old, new = Image.open(path), Image.open(io.BytesIO(data))
-    return old.text.get("Description") == new.text.get("Description") and old.convert("RGBA").tobytes() == new.convert("RGBA").tobytes()
+    return old.size == new.size and old.text.get("Description") == new.text.get("Description") and old.convert("RGBA").tobytes() == new.convert("RGBA").tobytes()
 
 
 if __name__ == "__main__":

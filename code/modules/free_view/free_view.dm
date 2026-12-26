@@ -1330,8 +1330,9 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	var/core = rides ? free_view_core(A) : null
 	var/list/hung = wide_corner(A)
 	var/list/looks = null
+	var/wheels_off = lying_wheels_off(A)
 	if (shares)
-		var/key = "[quarter],[facing],[rides],[hung[1]],[hung[2]],[owner && owner.view_squash != 1]"
+		var/key = "[quarter],[facing],[rides],[hung[1]],[hung[2]],[owner && owner.view_squash != 1],[wheels_off]"
 		LAZYINITLIST(free_view_lying)
 		looks = free_view_lying[key]
 		if (!looks)
@@ -1344,9 +1345,11 @@ var/global/free_view_lying_count = 0 // looks kept in it
 			same.override = TRUE
 			same.loc = A
 			same.core = core
+			same.wheels_off = wheels_off
 			return list(same, look, facing, FALSE, 0, null)
 	var/image/free_view_picture/I = picture_of(A)
 	I.core = core
+	I.wheels_off = wheels_off
 	I.vis_contents.Cut() // the client draws them on A itself, turned as the map is
 	I.icon = turned_ground_cut(A.icon, A.icon_state, A.dir)
 	I.icon_state = ""

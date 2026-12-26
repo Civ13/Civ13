@@ -46,6 +46,13 @@
 			if (istype(S, /obj/structure/window/printed) || istype(S, /obj/structure/window_frame/printed))
 				S.update_icon()
 
+/// Has the printed roofs that what stood on turf T may have held looked at in a moment.
+/proc/printed_support_lost(turf/T)
+	if (!T)
+		return
+	for (var/obj/roof/printed/R in range(PRINTED_ROOF_REACH, T))
+		R.collapse_check()
+
 /// Returns the state suffix for a window on turf T: "h" in a wall that runs east and west, "v" in one that runs north and south.
 /proc/printed_wall_run(turf/T)
 	if (printed_side_at(get_step(T, EAST)) || printed_side_at(get_step(T, WEST)))
@@ -239,6 +246,10 @@
 /turf/wall/printed/tilt_texture()
 	return "printed"
 
+/turf/wall/printed/Del()
+	printed_support_lost(src)
+	return ..()
+
 /// Takes the wall up. Returns the piece it became.
 /turf/wall/printed/proc/lift_piece()
 	return new /obj/item/stack/printed/wall(printed_turf_clear(src), 1)
@@ -272,6 +283,7 @@
 	var/turf/T = get_turf(src)
 	. = ..()
 	printed_join_around(T)
+	printed_support_lost(T)
 
 /obj/structure/window/printed/after_load()
 	..()
@@ -342,6 +354,7 @@
 	var/turf/T = get_turf(src)
 	. = ..()
 	printed_join_around(T)
+	printed_support_lost(T)
 
 /obj/structure/window_frame/printed/after_load()
 	..()
@@ -385,6 +398,7 @@
 	var/turf/T = get_turf(src)
 	. = ..()
 	printed_join_around(T)
+	printed_support_lost(T)
 
 /// Takes the hatch up, with the sill it brought. Returns the piece it became.
 /obj/structure/simple_door/habitat_hatch/printed/proc/lift_piece()

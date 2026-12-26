@@ -139,6 +139,7 @@ var/landing_runtimes = 0
 	var/list/colours = list()
 	var/list/count = list(0, 0, 0, 0)
 	var/list/mixed = list()
+	var/list/wanted = list("teal", "amber", "red") // level, sloping, steep or rocky
 	for (var/x = 4, x < world.maxx - 3, x += 3)
 		for (var/y = 4, y < world.maxy - 3, y += 3)
 			var/kind = descent_ground(locate(x, y, 1))
@@ -152,9 +153,9 @@ var/landing_runtimes = 0
 	for (var/hue in colours)
 		var/list/of = colours[hue]
 		var/most = max(of[1], of[2], of[3])
-		if (most < of[1] + of[2] + of[3])
+		if (most < of[1] + of[2] + of[3] || of[wanted.Find(hue)] != most)
 			mixed += "[hue]: [json_encode(of)]"
-	landing_check(length(colours) == 3 && !length(mixed), "each colour of the chart is one kind of ground ([json_encode(colours)])")
+	landing_check(length(colours) == 3 && !length(mixed), "on the chart level ground is teal, slopes are amber, and steep ground and rocks are red ([json_encode(colours)])")
 	landing_check(count[1] > count[2] + count[3] + count[4], "most of the map is level enough to land on ([json_encode(count)])")
 
 /// Returns "teal", "amber" or "red" for a colour of the chart, whatever its shade.
@@ -192,6 +193,7 @@ var/landing_runtimes = 0
 	landing_check(C.press(pilot, "slower") && C.sink_step == step + 1 && !C.press(helper, "slower"), "only the pilot sets the sink rate")
 	C.corner_key(pilot, SOUTHWEST)
 	landing_check(C.sink_step == step, "the corner keys do the same")
+	landing_check(!C.corner_key(pilot, NORTHEAST) && !C.corner_key(pilot, SOUTHEAST) && C.sink_step == step, "the other two are left to do what they always do")
 	for (var/i in 1 to 20)
 		C.press(pilot, "slower")
 	landing_check(C.sink_rates()[C.sink_step] == 0, "it ends at hover")
@@ -270,6 +272,17 @@ var/landing_runtimes = 0
 		alive += H.stat != DEAD
 		hurt += H.getBruteLoss() > 0
 	landing_check(alive == 3 && hurt == 3, "it hurts the crew and kills nobody ([alive] alive, [hurt] hurt)")
+	// Somebody who was badly hurt before a crash.
+	var/mob/living/human/frail = people[1]
+	var/obj/item/organ/brain/B = frail.internal_organs_by_name["brain"]
+	B?.damage = 59
+	var/obj/item/organ/external/arm = frail.organs_by_name["l_arm"]
+	arm.brute_dam = arm.max_damage - 1
+	var/head = frail.organs_by_name["head"]:brute_dam
+	var/chest = frail.organs_by_name["chest"]:brute_dam
+	for (var/i in 1 to 30)
+		descent_shake(frail, DESCENT_WRECK)
+	landing_check(B && frail.stat != DEAD && B.damage == 59 && arm.brute_dam == arm.max_damage - 1 && !arm.is_stump() && frail.organs_by_name["head"]:brute_dam == head && frail.organs_by_name["chest"]:brute_dam == chest, "not even someone badly hurt already, and it leaves the head, the chest and a ruined arm alone ([B?.damage], [arm.brute_dam])")
 	var/kits = 0
 	var/near = 0
 	var/loom = 0
@@ -307,7 +320,19 @@ var/landing_runtimes = 0
 		H.lander_outfit()
 		people += H
 		H.forceMove(M.join_spot(H))
+	landing_check(findtext(M.late_spawn_refusal(null, "Lander crew"), "full"), "six on their way aboard have their seats kept")
+	// One who slipped in all the same waits for the landing.
+	var/mob/living/human/extra = landing_person("Extra")
+	extra.forceMove(M.join_spot(extra))
 	sleep(5)
+	landing_check(!length(M.boarding) && isturf(extra.loc), "a seventh who got in finds no room")
+	var/obj/structure/landed_lander/kettle/K = new(locate(200, 200, 1))
+	SET_WEAK_ON(M, lander, K)
+	sleep(15)
+	landing_check(extra.loc == K.loc, "and is brought to the lander once it is down")
+	SET_WEAK_ON(M, lander, null)
+	qdel(extra)
+	qdel(K)
 	landing_check(length(C.crew()) == 6, "six join and start aboard ([length(C.crew())])")
 	var/dressed = 0
 	for (var/mob/living/human/H in people)

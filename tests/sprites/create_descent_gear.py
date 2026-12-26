@@ -12,7 +12,7 @@ The colours are the Kettle lander's (create_lander_gear.py). Drawn by this file 
 
     python3 tests/sprites/create_descent_gear.py                     write the sheets
     python3 tests/sprites/create_descent_gear.py --check             exit 1 if one is stale
-    python3 tests/sprites/create_descent_gear.py --preview out.png   every picture, twice as large
+    python3 tests/sprites/create_descent_gear.py --preview out.png   every picture but the plain white ones, twice as large
 """
 import math
 import sys
@@ -188,15 +188,16 @@ def sheets():
 
 
 def preview(path):
-    sheet = Image.new("RGBA", (700, 420), (150, 100, 72, 255))
-    for at, (name, size, states) in enumerate(sheets()):
-        x = 0
-        for state, (image,) in states if at < 3 else ():
-            if state != "haze":
-                shown = image.resize((size[0], round(size[1] * SQUASH))) if state in ("shadow", "mark") else image
-                sheet.alpha_composite(shown, (x, (0, 135, 335)[at]))
-                x += size[0] + 4
-    sheet.resize((1400, 840), Image.NEAREST).save(path)
+    rows = [(size, [(state, image) for state, (image,) in states if state != "haze"]) for name, size, states in sheets() if name != "descent_window.dmi"]  # not the two plain white ones
+    wide, high = max((size[0] + 4) * len(row) for size, row in rows), sum(size[1] + 6 for size, row in rows)
+    sheet = Image.new("RGBA", (wide, high), (150, 100, 72, 255))
+    y = 0
+    for size, row in rows:
+        for at, (state, image) in enumerate(row):
+            shown = image.resize((size[0], round(size[1] * SQUASH))) if state in ("shadow", "mark") else image
+            sheet.alpha_composite(shown, (at * (size[0] + 4), y))
+        y += size[1] + 6
+    sheet.resize((wide * 2, high * 2), Image.NEAREST).save(path)
 
 
 def main():

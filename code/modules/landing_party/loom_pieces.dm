@@ -250,6 +250,7 @@
 			return "\The [A] is in the way."
 
 /obj/item/stack/printed/air_unit/make_on(turf/T, mob/user)
+	compartment_at(T)?.air() // the time so far ran without it
 	var/obj/structure/life_support/air_unit/U = new(T)
 	if (!isnull(bottle))
 		U.bottle = bottle

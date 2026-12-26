@@ -28,6 +28,8 @@
 	var/tmp/obj/structure/descent_craft/descent = null
 	/// The landed Kettle.
 	var/tmp/obj/structure/landed_lander/kettle/lander = null
+	/// People who have joined and are about to be put aboard: each has a seat kept.
+	var/tmp/list/boarding = list()
 
 /obj/map_metadata/nomads/barren/landing_party/room_compartments()
 	return TRUE
@@ -55,23 +57,31 @@
 	var/obj/structure/descent_craft/C = craft()
 	if (C && C.phase == DESCENT_DOWN)
 		return "The lander is setting down. Try again in a moment."
-	if (C && !C.has_room())
+	if (C && !C.has_room(length(boarding)))
 		return "The lander is full. You can join once it is down."
 
 /// The crew start aboard. Whoever comes after the landing starts at the lander.
 /obj/map_metadata/nomads/barren/landing_party/join_spot(mob/living/human/H)
 	if (lander)
 		return get_turf(lander)
+	boarding |= H
 	addtimer(CALLBACK(src, PROC_REF(take_aboard), H), 1)
 	return get_turf(craft())
 
-/// Puts H aboard the lander once they are dressed.
-/obj/map_metadata/nomads/barren/landing_party/proc/take_aboard(mob/living/human/H)
-	if (QDELETED(H))
+/// Puts H aboard the lander once they are dressed. Someone it has no room for any more is brought to it once it is down.
+/obj/map_metadata/nomads/barren/landing_party/proc/take_aboard(mob/living/human/H, waited = FALSE)
+	boarding -= H
+	if (QDELETED(H) || H.stat == DEAD)
 		return
 	var/obj/structure/descent_craft/C = craft()
-	if (!C?.board(H) && lander)
+	if (C?.board(H))
+		return
+	if (lander)
 		H.forceMove(get_turf(lander))
+		return
+	if (!waited)
+		to_chat(H, SPAN_NOTICE("The lander has no room for you on its way down. You will be brought to it when it lands."))
+	addtimer(CALLBACK(src, PROC_REF(take_aboard), H, TRUE), 10)
 
 // ---------------------------------------------------------------- the role
 

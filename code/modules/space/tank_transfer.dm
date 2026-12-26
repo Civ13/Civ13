@@ -488,6 +488,14 @@
 	mouse_opacity = 0
 	should_save = FALSE
 
+// What it lies on may drive off with it. The far end moves in the same step, so the line is drawn anew once that is done.
+/obj/item/transfer_hose/forceMove(atom/destination, special_event, list/throw_hop_token = null)
+	. = ..()
+	if (. && line && isturf(loc))
+		line.glide_size = glide_size
+		line.forceMove(loc)
+		addtimer(CALLBACK(src, PROC_REF(draw_line)), 1, TIMER_UNIQUE)
+
 /obj/item/transfer_hose/Destroy()
 	QDEL_NULL(line)
 	SET_WEAK(source, null)
@@ -597,6 +605,7 @@
 	if (target.hose_room(kind) <= 0.01)
 		stop("The pump shuts off: \the [target] is full.")
 		return
+	draw_line()
 	addtimer(CALLBACK(src, PROC_REF(pump)), 10)
 
 /// Stops the pump and frees the hose, with a line for those nearby when told is set.
@@ -610,17 +619,27 @@
 	if (told)
 		visible_message(SPAN_NOTICE(told))
 
-/// Draws the hose along the ground to its source.
+/// Draws the hose along the floor it lies on to its source, while it runs.
 /obj/item/transfer_hose/proc/draw_line()
-	QDEL_NULL(line)
 	var/turf/A = get_turf(src)
 	var/turf/B = get_turf(source)
+	if (!running || !isturf(loc) || !B)
+		QDEL_NULL(line)
+		return
 	var/dx = (B.x - A.x) * 32
 	var/dy = (B.y - A.y) * 32
 	var/length = sqrt(dx * dx + dy * dy)
 	if (length < 1)
+		QDEL_NULL(line)
 		return
-	line = new(A)
+	if (QDELETED(line))
+		line = new(A)
+	else if (line.loc != A)
+		line.forceMove(A)
+	var/storey = storey_of(src)
+	line.storey_fitting = storey
+	line.invisibility = invisibility
+	line.layer = storey ? layer - 0.05 : initial(line.layer) // over that storey's floor, under what lies on it
 	var/matrix/M = matrix()
 	M.Scale(length / HOSE_LINE_LENGTH, 1)
 	M.Turn(-arctan(dx, dy))

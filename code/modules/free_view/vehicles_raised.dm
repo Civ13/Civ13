@@ -382,10 +382,14 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 	var/back = place.len == 4 && abs(rest) < 2 && istype(A, /obj/structure/vehicleparts/frame) ? swung_back(A) : 0
 	return !back ? rest : tilt_faces_viewer(tilt_place_turned(place, back), depth_bearing - quarter) ? CAR_PART_SIDE : CAR_PART_FAR
 
+/// Returns TRUE when A is a part of a car that stands on a tilted screen, whose wheels are left off its floor.
+/datum/free_view/proc/lying_wheels_off(atom/A)
+	var/obj/structure/vehicleparts/frame/F = A
+	return owner && owner.view_squash != 1 && istype(F) && F.mwheel && F.axis?.tilt_stands() ? TRUE : FALSE
+
 /// Returns the pieces drawn on A that lie on the ground with it. On a tilted screen a car's wheels stand in its sides, so they are left off its floor.
 /datum/free_view/proc/lying_pieces(atom/A)
-	var/obj/structure/vehicleparts/frame/F = A
-	if (!owner || owner.view_squash == 1 || !istype(F) || !F.mwheel || !F.axis?.tilt_stands())
+	if (!lying_wheels_off(A))
 		return A.overlays
 	. = list()
 	for (var/image/piece as anything in A.overlays)

@@ -147,8 +147,8 @@
 	agent_human_input()
 	if (istype(mob?.loc, /obj/structure/descent_craft)) // landing_party/descent_stations.dm
 		var/obj/structure/descent_craft/lander = mob.loc
-		lander.corner_key(mob, direction)
-		return
+		if (lander.corner_key(mob, direction))
+			return
 	switch(client_dir(direction, TRUE))
 		if (NORTHEAST)
 			swap_hand()

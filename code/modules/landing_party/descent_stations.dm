@@ -155,10 +155,10 @@
 
 /// Someone aboard pressed one of the four corner keys (mob_movement.dm). The pilot sets the sink rate with two of them.
 /obj/structure/descent_craft/proc/corner_key(mob/living/human/H, direction)
-	if (direction == NORTHWEST)
-		press(H, "slower")
-	else if (direction == SOUTHWEST)
-		press(H, "faster")
+	if (direction != NORTHWEST && direction != SOUTHWEST)
+		return FALSE
+	press(H, direction == NORTHWEST ? "slower" : "faster")
+	return TRUE
 
 /// Returns the compass point a drift of (dx, dy) goes to.
 /proc/descent_heading(dx, dy)

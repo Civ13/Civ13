@@ -399,7 +399,8 @@ class Car:
         glassy = turn(self.up) if hasattr(self, 'up') else np.zeros_like(h)
         # what stands across the bed from the viewer: its rim there and the inside of that wall (create_special_bodies.py)
         hole = mat == HOLE
-        beyond = (turn(self.role) == 'd') & ~hole & (np.cumsum(hole[::-1], axis=0)[::-1] > 0)
+        bed = turn(self.role) == 'd'                        # not the holes of an opened cabin
+        beyond = bed & ~hole & (np.cumsum((hole & bed)[::-1], axis=0)[::-1] > 0)
         self.beyond = np.zeros((H, Wd), bool)
 
         def put(y, x, m, shade, face, a, bb, far=False):

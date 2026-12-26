@@ -43,12 +43,17 @@ var/loom_runtimes = 0
 /mob/living/human/loom_probe/pressure_suit_sealed()
 	return FALSE
 
+/// Lays one layer by hand, in place of the one its timer would lay.
+/proc/loom_layer(obj/structure/print_loom/L)
+	L.stop_steps()
+	L.next_layer()
+
 /// Lays layers by hand until the batch in hand is done.
 /proc/loom_run(obj/structure/print_loom/L)
 	for (var/i in 1 to 40)
 		if (!L.printing)
 			return
-		L.next_layer()
+		loom_layer(L)
 
 /// Lets seconds pass for the room at T, one at a time, with the breaches flushed first. Returns the room.
 /proc/loom_pass(turf/T, seconds)
@@ -122,7 +127,7 @@ var/loom_runtimes = 0
 		while (L.printing && steps < 40)
 			if (!(L.rising?.icon_state in drawn))
 				missing++
-			L.next_layer()
+			loom_layer(L)
 			steps++
 		var/obj/item/stack/printed/P = locate(piece[2]) in locate(4, 3, 1)
 		loom_check(steps == 16 && !missing && !L.rising, "[id]: rises in sixteen drawn layers ([steps], [missing] without a picture)")
@@ -145,7 +150,7 @@ var/loom_runtimes = 0
 	loom_check(L.printing == "wall" && !L.waits_for, "fed, it goes on")
 	time_of_day = "Night"
 	L.charge = 0
-	L.next_layer()
+	loom_layer(L)
 	loom_check(L.waits_for == "power" && L.printing == "wall", "with a flat battery it stops with the piece in hand")
 	time_of_day = "Midday"
 	L.charged_at -= 100
@@ -169,12 +174,29 @@ var/loom_runtimes = 0
 	L.grit = 60
 	L.metal = 30
 	loom_check(L.order_room() && L.queue.len == length(loom_room_batches()) - 1 && !L.order_room(), "a whole room goes in the queue once")
-	loom_check(L.cancel(1) && !L.cancel(99) && L.queue.len == length(loom_room_batches()) - 2, "a batch can be taken out")
+	var/list/line = L.queue.Copy()
+	L.queue.Cut(1, 2)
+	loom_check(!L.cancel(1, "no such piece") && L.cancel(line.len, line[line.len]) && L.queue.len == line.len - 2 && L.queue[1] == line[2], "a batch is found again after the queue has moved up")
+	L.queue = line.Copy()
+	loom_check(!L.cancel(1, line[1] == "hatch" ? "window" : "hatch") && L.queue.len == line.len, "and another is never taken in its place")
+	loom_check(L.cancel(1, line[1]) && !L.cancel(0, line[1]) && L.queue.len == length(loom_room_batches()) - 2, "a batch can be taken out")
 	L.queue.Cut()
 	loom_run(L)
 	for (var/obj/item/stack/printed/P in locate(4, 3, 1))
 		qdel(P)
-	loom_check(L.order("window") && loom_wait_turf(locate(4, 3, 1), /obj/item/stack/printed/window, 14), "on its own timers a window is done in about eight seconds")
+	L.stop_steps()
+	var/began = world.time
+	loom_check(L.order("window") && loom_wait_turf(locate(4, 3, 1), /obj/item/stack/printed/window, 14) && world.time - began >= 60, "on its own timers a window is done in about eight seconds ([(world.time - began) / 10])")
+	// The light changes while nobody looks.
+	time_of_day = "Midday"
+	L.charge = 100
+	L.settle_charge()
+	loom_check(!!L.charge_timer, "a battery that isn't full is looked at now and then")
+	L.charged_at -= 100
+	L.charge_look()
+	time_of_day = "Night"
+	L.settle_charge()
+	loom_check(L.charge > 104 && L.charge < 106 && L.charge_timer, "what the sun gave before nightfall stays ([L.charge])")
 	qdel(locate(/obj/item/stack/printed/window) in locate(4, 3, 1))
 	loom_check(length(L.sections()) == 3 && ("print" in L.ui_actions("main")), "its window has its three parts")
 	return L
@@ -377,6 +399,41 @@ var/loom_runtimes = 0
 	loom_check(istype(packed) && packed.bottle == 123, "a unit taken up keeps what is in its bottle")
 	var/obj/structure/life_support/air_unit/U2 = packed.place_on(middle)
 	loom_check(istype(U2) && U2.bottle == 123, "and has it when it stands again")
+	// The time a room was without a unit is not made up for by the next one.
+	loom_put(/obj/item/stack/printed/floor, 13, 10)
+	loom_put(/obj/item/stack/printed/roof, 13, 10)
+	loom_put(/obj/item/stack/printed/hatch, 14, 9)
+	compartment_flush()
+	R = compartment_at(middle)
+	U2.bottle = 0
+	qdel(packed)
+	packed = U2.lift_piece()
+	compartment_flush()
+	R = compartment_at(middle)
+	R.air()
+	R.air.oxygen = 0
+	R.air.inert = 0
+	R.settled_at -= 600
+	U2 = packed.place_on(middle)
+	loom_check(R && !R.breaches && istype(U2) && !U2.bottle && R.air().oxygen < 1 && R.air().inert < 1, "a dry unit set up after a minute's gap brings no air of its own ([R?.air().oxygen], [R?.air().inert])")
+	// Roofs fall when the last thing within three tiles that holds them goes.
+	for (var/kind in list(/obj/item/stack/printed/window, /obj/item/stack/printed/hatch, /obj/item/stack/printed/wall))
+		loom_put(/obj/item/stack/printed/floor, 25, 5)
+		var/atom/post = loom_put(kind, 22, 5)
+		var/obj/roof/printed/P = loom_put(/obj/item/stack/printed/roof, 25, 5)
+		var/stood = P && P.is_supported()
+		var/turf/wall/printed/PW = post
+		var/obj/structure/window/printed/PG = post
+		var/obj/structure/simple_door/habitat_hatch/printed/PH = post
+		qdel(istype(PW) ? PW.lift_piece() : (istype(PG) ? PG.lift_piece() : PH.lift_piece()))
+		loom_check(stood && building_collapse_pending(), "[kind]: once it is gone the roof three tiles off is looked at")
+		for (var/i in 1 to 120)
+			if (QDELETED(P))
+				break
+			sleep(2)
+		loom_check(QDELETED(P), "and falls")
+		for (var/obj/item/I in locate(25, 5, 1))
+			qdel(I)
 	// A wall over a floor gives the floor back.
 	loom_put(/obj/item/stack/printed/floor, 20, 5)
 	loom_put(/obj/item/stack/printed/wall, 20, 5)
@@ -442,8 +499,8 @@ var/loom_runtimes = 0
 	L.charge = 99
 	L.order("hatch")
 	L.order("floor")
-	L.next_layer()
-	L.next_layer()
+	loom_layer(L)
+	loom_layer(L)
 	L.stop_steps()
 	var/obj/structure/print_loom/L2 = loom_reload(L, locate(7, 18, 1))
 	loom_check(istype(L2) && L2.unfolded && L2.anchored && L2.grit == 31 && L2.metal == 3 && L2.printing == "hatch" && L2.layers == 2 && L2.queue.len == 1 && L2.queue[1] == "floor", "a Loom reloads with its feed, its queue and the piece in hand ([L2?.grit], [L2?.printing], [L2?.layers])")

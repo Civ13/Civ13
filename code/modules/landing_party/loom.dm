@@ -31,6 +31,7 @@
 #define LOOM_LANDER_KEEP 1800 // seconds of power it leaves the lander's cabin
 #define LOOM_LAYERS 16 // steps a piece rises in; the icon has as many
 #define LOOM_WAIT 30 // between looks for feed or power while it waits
+#define LOOM_CHARGE_LOOK 600 // between looks at what charges it, so that a change of the light counts from about when it came
 #define LOOM_FOLD_TIME 30
 #define LOOM_QUEUE_MAX 24
 #define LOOM_SHOVEL_TIME 20
@@ -113,11 +114,15 @@
 	var/tmp/waits_for = null
 	var/tmp/charged_at = null
 	var/tmp/step_timer = null
+	var/tmp/charge_timer = null
 	/// The piece that rises under the arch.
 	var/tmp/obj/effect/effect/loom_print/rising = null // owned
 
 /obj/structure/print_loom/Destroy()
 	stop_steps()
+	if (charge_timer)
+		deltimer(charge_timer)
+		charge_timer = null
 	if (rising)
 		qdel(rising)
 		rising = null
@@ -127,6 +132,7 @@
 	..()
 	update_icon()
 	if (unfolded)
+		settle_charge()
 		show_rising()
 		wake()
 
@@ -170,6 +176,7 @@
 	anchored = TRUE
 	set_dir((front in cardinal) ? front : SOUTH)
 	charged_at = world.time
+	keep_charging()
 	update_icon()
 	playsound(loc, 'sound/items/Ratchet.ogg', 50, TRUE)
 	wake()
@@ -234,6 +241,7 @@
 /obj/structure/print_loom/proc/settle_charge()
 	var/seconds = isnull(charged_at) ? 0 : (world.time - charged_at) / 10
 	charged_at = world.time
+	keep_charging()
 	if (!unfolded || seconds <= 0 || charge >= LOOM_BATTERY)
 		return
 	charge = min(LOOM_BATTERY, charge + seconds * LOOM_SUN_GAIN * sun_share_at(src))
@@ -244,6 +252,16 @@
 		if (given > 0)
 			L.power_seconds -= given
 			charge += given
+
+/// Has it look again in a while at what charges it, unless its battery is full.
+/obj/structure/print_loom/proc/keep_charging()
+	if (unfolded && charge < LOOM_BATTERY && !charge_timer && !gcDestroyed)
+		charge_timer = addtimer(CALLBACK(src, PROC_REF(charge_look)), LOOM_CHARGE_LOOK, TIMER_STOPPABLE)
+
+/// Takes in what the light and a lander gave it since the last look.
+/obj/structure/print_loom/proc/charge_look()
+	charge_timer = null
+	settle_charge()
 
 /// Returns what charges it now, for its window.
 /obj/structure/print_loom/proc/charging_from()
@@ -371,9 +389,14 @@
 	wake()
 	return TRUE
 
-/// Takes batch number n out of the queue. Returns FALSE when there is none.
-/obj/structure/print_loom/proc/cancel(n)
-	if (!isnum(n) || n < 1 || n > queue.len || n != round(n))
+/// Takes a batch of piece id out of the queue: number n, or the nearest one before it when the queue has moved up since. Returns FALSE when there is none.
+/obj/structure/print_loom/proc/cancel(n, id)
+	if (!isnum(n) || n < 1 || n != round(n))
+		return FALSE
+	n = min(n, queue.len)
+	while (n && queue[n] != id)
+		n--
+	if (!n)
 		return FALSE
 	queue.Cut(n, n + 1)
 	wake()
@@ -454,6 +477,7 @@
 		return
 	wait_for(null)
 	charge -= used
+	keep_charging()
 	layers++
 	if (layers >= LOOM_LAYERS)
 		finish()
@@ -538,7 +562,7 @@
 	for (var/n in 1 to queue.len)
 		var/list/piece = pieces[queue[n]]
 		if (piece)
-			rows += list(panel_row(piece[LOOM_NAME], n == 1 && waits_for && !printing ? "Waiting for [waits_for]" : "In line", n == 1 && waits_for && !printing ? "warn" : "muted", list(panel_button("Cancel", "cancel", n))))
+			rows += list(panel_row(piece[LOOM_NAME], n == 1 && waits_for && !printing ? "Waiting for [waits_for]" : "In line", n == 1 && waits_for && !printing ? "warn" : "muted", list(panel_button("Cancel", "cancel", "[n] [queue[n]]"))))
 	. += list(panel_section("Queue", rows = rows, empty = "Nothing to print.", buttons = list(panel_button("Clear the queue", "clear", disabled = !queue.len), panel_button("Fold up", "fold", disabled = printing || queue.len))))
 
 /obj/structure/print_loom/ui_actions(ui_key)
@@ -554,7 +578,9 @@
 		if ("room")
 			order_room()
 		if ("cancel")
-			cancel(isnum(value) ? value : text2num("[value]"))
+			var/list/which = splittext("[value]", " ")
+			if (which.len == 2)
+				cancel(text2num(which[1]), which[2])
 		if ("clear")
 			queue.Cut()
 			wake()
@@ -566,6 +592,7 @@
 		GLOB.nanomanager.update_uis(src)
 	return TRUE
 
+#undef LOOM_CHARGE_LOOK
 #undef LOOM_NAME
 #undef LOOM_PATH
 #undef LOOM_COUNT

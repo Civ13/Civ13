@@ -922,6 +922,26 @@ var/tilt_runtime_error = FALSE
 	lean.swings -= swung_frame
 	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), swung_gone, FALSE)
 	tilt_check(swung_gone.len && lean.solids[swung_frame] != swung_record, "and are once it is over")
+	// The wheels under a car's floor are left off while it stands and are there when it lies on its side, though it looks the same but for how it leans.
+	var/obj/structure/vehicleparts/frame/floor_frame = new(lane_b)
+	var/obj/structure/vehicleparts/axis/car/floor_axis = new(lane_b)
+	var/obj/structure/vehicleparts/movement/floor_wheel = new(lane_b)
+	SET_LAZY_ON(floor_frame, axis, floor_axis)
+	SET_LAZY_ON(floor_frame, mwheel, floor_wheel)
+	floor_frame.overlays.Cut()
+	floor_frame.overlays += image(icon = 'icons/effects/effects.dmi', icon_state = "white", layer = VEHICLE_WHEEL_LAYER)
+	var/image/free_view_picture/standing_floor = lean.lying_picture(floor_frame, TRUE)[FREE_PIC_IMAGE]
+	var/standing_same = lean.lying_same(floor_frame, standing_floor)
+	floor_axis.tipped = TRUE
+	var/tipped_same = lean.lying_same(floor_frame, standing_floor)
+	var/image/free_view_picture/tipped_floor = lean.lying_picture(floor_frame, TRUE)[FREE_PIC_IMAGE]
+	tilt_check(standing_same && !standing_floor.overlays.len && !tipped_same && tipped_floor.overlays.len == 1, "a car that tips over shows its wheels ([standing_floor.overlays.len], [tipped_floor.overlays.len])")
+	floor_axis.tipped = FALSE
+	var/image/free_view_picture/righted_floor = lean.lying_picture(floor_frame, TRUE)[FREE_PIC_IMAGE]
+	tilt_check(!righted_floor.overlays.len && !lean.lying_same(floor_frame, tipped_floor), "and hides them again on its wheels")
+	qdel(floor_wheel)
+	qdel(floor_frame)
+	qdel(floor_axis)
 	// A frame drawn by nothing but a piece that hides it has none to put in the order.
 	lean.solids[swung_frame] = list(null, null, list(lean.blank_piece(swung_frame)))
 	var/rows_gone_over = FALSE

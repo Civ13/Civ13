@@ -115,9 +115,9 @@
 		if (H.client && H.stat == CONSCIOUS)
 			. += H
 
-/// Returns whether it has room for one more.
-/obj/structure/descent_craft/proc/has_room()
-	return phase != DESCENT_DOWN && length(crew()) < DESCENT_SEATS
+/// Returns whether it has room for one more, with held seats kept for people on their way.
+/obj/structure/descent_craft/proc/has_room(held = 0)
+	return phase != DESCENT_DOWN && length(crew()) + held < DESCENT_SEATS
 
 /obj/structure/descent_craft/sealed_cabin()
 	if (!cabin_air)
@@ -379,12 +379,19 @@
 		if (open.len)
 			A.forceMove(pick(open))
 
-/// Shakes and hurts H as a landing of this grade does. It never kills.
+/// Shakes and hurts H as a landing of this grade does. It never kills: it only bruises arms and legs, none of them badly hurt already.
 /proc/descent_shake(mob/living/human/H, grade)
 	if (grade < DESCENT_HARD || H.stat == DEAD)
 		return
 	shake_camera(H, grade == DESCENT_WRECK ? 8 : 4, 1)
-	H.take_overall_damage(grade == DESCENT_WRECK ? rand(18, 30) : rand(4, 9), 0)
+	if (!(H.status_flags & GODMODE))
+		var/share = (grade == DESCENT_WRECK ? rand(18, 30) : rand(4, 9)) / 4
+		for (var/part in list("l_arm", "r_arm", "l_leg", "r_leg"))
+			var/obj/item/organ/external/limb = H.organs_by_name[part]
+			if (limb && !limb.is_stump() && limb.brute_dam + limb.burn_dam + share < limb.max_damage / 2)
+				limb.take_damage(share, 0)
+		H.updatehealth()
+		H.UpdateDamageIcon()
 	H.Weaken(grade == DESCENT_WRECK ? 4 : 1)
 	to_chat(H, SPAN_DANGER(grade == DESCENT_WRECK ? "You are thrown against your straps as the hull tears." : "The straps cut into you as the legs give way."))
 
