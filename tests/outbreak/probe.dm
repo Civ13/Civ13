@@ -1193,6 +1193,15 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(outbreak_truce(H, other), "unless the host says otherwise")
 	O.settings.set_to("fighting", "yes")
 	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(T.x + 3, T.y, T.z))
+	// Knocked down while a turned view draws it.
+	check(creature_depth_fits(Z), "a turned view draws one that stands")
+	Z.creature_depth_hide()
+	for (var/pose in list(1, 0))
+		Z.set_pose(pose)
+		check(Z.layer == FLOAT_LAYER && creature_depth_fits(Z), "and goes on drawing it when it [pose ? "falls" : "stands up"] (layer [Z.layer], kept [Z.creature_depth_layer_kept])")
+		check(pose ? creature_depth_true_layer(Z) < MOB_LAYER : creature_depth_true_layer(Z) == MOB_LAYER, "at the right height ([creature_depth_true_layer(Z)])")
+	Z.creature_depth_show()
+	check(Z.layer == MOB_LAYER, "and it has its own layer back afterwards ([Z.layer])")
 	Z.lastattacker = H
 	var/kills = H.survivor.kills
 	Z.death()
