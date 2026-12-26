@@ -1504,6 +1504,32 @@ var/global/list/loft_treads = null
 
 // The core's storey_of() (core/datums/places.dm) asks this through core_hooks(), about whatever
 // stands on the tile: a held or stored thing is on its holder's storey.
+/// Fast direct storey lookup for atoms on a turf (or held/contained), bypassing core_hooks() dispatch in hot rendering loops.
+/proc/civ_storey_fast(atom/A)
+	if (!A || isturf(A))
+		return 0
+	if (ismovable(A))
+		var/atom/movable/AM = A
+		if (isturf(AM.loc))
+			if (AM.aloft_in && aloft_aboard(AM))
+				return aloft_carrier_storey(AM.aloft_in)
+			if (ismob(AM))
+				var/mob/M = AM
+				return M.loft_floor ? M.loft_floor.storey : 0
+			if (isobj(AM))
+				var/obj/F = AM
+				if (istype(F, /obj/structure/loft))
+					var/obj/structure/loft/P = F
+					return P.storey
+				if (F.storey_fitting && (istype(F, /obj/structure) || istype(F, /obj/machinery) || istype(F, /obj/effect/hull_gun_water) || istype(F, /obj/effect/flooding) || istype(F, /obj/effect/fire) || istype(F, /obj/effect/decal/cleanable)))
+					return F.storey_fitting
+				if (isitem(F))
+					var/obj/item/I = F
+					if (I.loft_item)
+						return storey_from_hide_level(I.invisibility) || 1
+			return 0
+	return storey_of(A)
+
 /// Returns the storey A, which stands on a tile, is on.
 /proc/civ_storey_of(atom/A)
 	// Aboard an aircraft in the sky (aircraft_surface_flight.dm).

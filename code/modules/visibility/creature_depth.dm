@@ -249,7 +249,7 @@
 	creature_depth_shown = null
 
 /// Gives this client the depth image of every hidden creature around its eye, for its turn, and drops the rest.
-/client/proc/creature_depth_refresh()
+/client/proc/creature_depth_refresh(list/near_mobs = null)
 	var/turf/centre = creature_depth_centre()
 	if (!mob || !centre)
 		creature_depth_clear()
@@ -261,16 +261,27 @@
 		var/mob/living/human/H = mob
 		blanked = H.loft_under_blanks
 	var/list/want = list()
-	for (var/mob/living/L in range(creature_depth_radius(), centre))
+	var/list/candidates = near_mobs
+	if (!candidates)
+		candidates = list()
+		for (var/mob/living/L in range(creature_depth_radius(), centre))
+			candidates += L
+	for (var/mob/living/L as anything in candidates)
 		if (L.creature_depth_hidden && (!(blanked && blanked[L]) || free_view?.creature_leaves(L)))
 			want[L] = free_view ? free_view.creature_picture(L) : L.creature_depth_image(d)
+	var/list/gone = null
 	if (creature_depth_shown)
 		for (var/mob/M in creature_depth_shown)
 			if (want[M] != creature_depth_shown[M])
-				images -= creature_depth_shown[M]
+				LAZYADD(gone, creature_depth_shown[M])
+	var/list/fresh = null
 	for (var/mob/M in want)
 		if (!creature_depth_shown || creature_depth_shown[M] != want[M])
-			images += want[M]
+			LAZYADD(fresh, want[M])
+	if (gone)
+		images -= gone
+	if (fresh)
+		images += fresh
 	if (free_view)
 		for (var/mob/M in free_view.creatures)
 			if (!want[M])
@@ -288,15 +299,19 @@ var/global/list/creature_depth_hidden_list = null // lazy: mob = TRUE for every 
 /proc/creature_depth_update(list/hidden = creature_depth_hidden_mobs())
 	// Creatures near a turned player.
 	var/list/near = list()
+	var/list/by_client = list()
 	for (var/client/C in clients)
 		if (!C.view_turned() || !C.mob)
 			continue
 		var/turf/centre = C.creature_depth_centre()
 		if (!centre)
 			continue
+		var/list/seen = list()
 		for (var/mob/living/L in range(C.creature_depth_radius(), centre))
 			if (creature_depth_fits(L))
 				near[L] = TRUE
+				seen += L
+		by_client[C] = seen
 	// The ones that no longer qualify draw themselves again; their images go in the same tick.
 	for (var/mob/M in hidden)
 		if (!near[M] || QDELETED(M))
@@ -310,6 +325,8 @@ var/global/list/creature_depth_hidden_list = null // lazy: mob = TRUE for every 
 	for (var/client/C in clients)
 		if (!hidden.len)
 			C.creature_depth_clear()
+		else if (by_client[C])
+			C.creature_depth_refresh(by_client[C])
 		else if (C.view_turned() || C.creature_depth_shown || C.creature_depth_sees_any(hidden))
 			C.creature_depth_refresh()
 

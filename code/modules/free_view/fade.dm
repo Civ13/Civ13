@@ -35,7 +35,7 @@
 /datum/free_view/proc/moves_with_storey(atom/A, turf/T, way)
 	if (!reader || !isturf(T))
 		return FALSE
-	var/s = max(0, storey_of(A))
+	var/s = max(0, civ_storey_fast(A))
 	if (storey_moved(T, s, way))
 		return s || tilt_wall_light(A) || tilt_hang(A) || walled(T, 0)
 	return tilt_wall_light(A) && storey_moved(get_step(T, A.dir), s, way)

@@ -12,8 +12,9 @@
 #define PERSON_LEAST 8 // and how many of it each tick takes all the same
 
 /datum/free_view
-	var/list/person_sources = list() // creature = the hidden picture this player's picture of it shows
+	var/list/person_sources = list() // creature = the hidden picture (render_target text) or direct view atom this player's picture of it shows
 	var/person_way = null // the bearing people were last shown from
+	var/person_turning = FALSE // whether the view was actively turning at that update
 	var/person_run = 0 // which going over them is the last,
 	var/person_busy = FALSE // and whether it is still under way
 
@@ -27,16 +28,21 @@
 /// Shows everybody from where the view has turned to, a crowd over several ticks. Called at every look.
 /datum/free_view/proc/aim_people()
 	set waitfor = FALSE
+	var/turning = (turn_time > 0 && world.time < turn_start + turn_time) || !!leg_timer || abs(orbit_map_turn_fold(goal - bearing_now())) > 0.5
 	var/way = "[person_bearing()] [quarter]"
 	if (way == person_way && (person_busy || looks % 3))
 		return // now and then all the same: a view that is not asked for is given up
 	person_way = way
+	person_turning = turning
 	person_busy = TRUE
 	var/run = ++person_run
 	for (var/mob/M in person_sources)
 		if (!creatures[M])
 			person_sources -= M
+			if (owner)
+				M.limbs_left_between(owner.ckey)
 	var/done = 0
+	var/is_diag = !!(person_bearing() %% 90)
 	for (var/mob/living/L in creatures)
 		if (!(++done % PERSON_LEAST) && world.tick_usage > PERSON_BUSY)
 			sleep(world.tick_lag)
@@ -44,23 +50,64 @@
 				return
 		if (creatures[L])
 			aim_person(L, creatures[L])
+			if (is_diag && L.limb_rig)
+				L.limb_rig.sync_viewed_rigs()
 	person_busy = FALSE
 
 /// Points picture I of creature L at how L looks from here. The picture is in the middle of a movement while the view turns, and the client takes up what it draws then only with its next one, but what lies on it at once.
 /datum/free_view/proc/aim_person(mob/living/L, image/I)
 	var/bearing = person_bearing()
-	var/source = bearing %% 90 ? L.creature_depth_between(bearing, quarter, owner.ckey) : null
+	var/want_direct = !fades[I] && L.limbs_can_direct()
+	var/atom/movable/view = null
+	if (bearing %% 90)
+		view = L.creature_depth_between_view(bearing, quarter, owner.ckey, want_direct)
+	else
+		L.limbs_left_between(owner.ckey)
+	if (!view)
+		view = L.creature_depth_view(owner.creature_depth_top(), want_direct)
+	var/is_direct = FALSE
+	if (istype(view, /obj/effect/limb_rig))
+		var/obj/effect/limb_rig/R = view
+		is_direct = R.direct_vis
+	else if (istype(view, /obj/effect/limb_between))
+		var/obj/effect/limb_between/B = view
+		is_direct = B.direct_vis
+	else if (istype(view, /obj/effect/limb_still))
+		var/obj/effect/limb_still/S = view
+		is_direct = S.direct_vis
+	if (is_direct)
+		if (person_sources[L] == view)
+			return
+		person_sources[L] = view
+		I.overlays = null
+		I.vis_contents = list(view)
+		return
+	var/source = view ? view.render_target : null
 	if (!source)
 		source = L.creature_depth_source(owner.creature_depth_top())
 	if (person_sources[L] == source)
 		return
 	person_sources[L] = source
+	if (I.vis_contents.len)
+		I.vis_contents = null
 	var/mutable_appearance/seen = new
 	seen.render_source = source
 	seen.plane = FLOAT_PLANE
 	seen.layer = FLOAT_LAYER
 	seen.appearance_flags = PIXEL_SCALE
 	I.overlays = list(seen, creature_depth_after())
+
+/// Returns TRUE when this mob's limb view can render directly via I.vis_contents (no render_target FBO).
+/mob/living/proc/limbs_can_direct()
+	return FALSE
+
+/// Returns the active limb view atom for quarter direction d, or null.
+/mob/living/proc/creature_depth_view(d, direct = FALSE)
+	return null
+
+/// Returns the between-quarter view atom for bearing, or null.
+/mob/living/proc/creature_depth_between_view(bearing, quarter, who, direct = FALSE)
+	return null
 
 /// Returns the hidden picture of this mob for a screen turned to bearing, whose map is turned to quarter, for player who, or null when it only has those for the quarters.
 /mob/living/proc/creature_depth_between(bearing, quarter, who)
@@ -70,6 +117,11 @@
 	if (lying || (!dance_rig && buckled) || !icon)
 		return null
 	return limbs_seen_between(bearing, quarter, who)
+
+/mob/living/human/creature_depth_between_view(bearing, quarter, who, direct = FALSE)
+	if (lying || (!dance_rig && buckled) || !icon)
+		return null
+	return limbs_between_view(bearing, quarter, who, direct)
 
 /mob/living/human/limbs_view_changed()
 	creature_depth_retarget()

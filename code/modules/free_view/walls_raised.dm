@@ -160,26 +160,37 @@ var/global/list/tilt_wall_cuts = null // lazy: state and rows = that part of the
 	tilt_wall_cuts[key] = I
 	return I
 
-/// Lays a material on a raised face from up to up + tall, or on something flat when tall is 0.
-/proc/tilt_wall_cover(image/I, state, up, tall)
+var/global/list/tilt_wall_overlays = null // lazy: "state first-last" = shared mutable_appearance for tilt_wall_cover()
+
+/// Returns the cached material overlay for a raised face from up to up + tall, or flat when tall is 0.
+/proc/tilt_wall_overlay(state, up, tall)
 	var/first = 1
 	var/last = 32
 	if (tall)
 		first = clamp(round(up) % WALL_PICTURE + 1, 1, WALL_PICTURE)
 		last = clamp(first + round(tall) - 1, first, WALL_PICTURE)
-	var/mutable_appearance/M = new
-	M.icon = tilt_wall_cut(state, first, last)
-	M.appearance_flags = RESET_COLOR
-	M.blend_mode = BLEND_MULTIPLY // on the light, which is the piece itself
-	M.plane = FLOAT_PLANE
-	M.layer = FLOAT_LAYER
-	var/rows = last - first + 1
-	if (rows != 32)
-		var/matrix/fit = matrix()
-		fit.Scale(1, 32 / rows)
-		fit.Translate(0, 16 - rows / 2)
-		M.transform = fit
-	tilt_cover(I, M)
+	LAZYINITLIST(tilt_wall_overlays)
+	var/key = "[state][first]-[last]"
+	var/mutable_appearance/M = tilt_wall_overlays[key]
+	if (!M)
+		M = new
+		M.icon = tilt_wall_cut(state, first, last)
+		M.appearance_flags = RESET_COLOR
+		M.blend_mode = BLEND_MULTIPLY // on the light, which is the piece itself
+		M.plane = FLOAT_PLANE
+		M.layer = FLOAT_LAYER
+		var/rows = last - first + 1
+		if (rows != 32)
+			var/matrix/fit = matrix()
+			fit.Scale(1, 32 / rows)
+			fit.Translate(0, 16 - rows / 2)
+			M.transform = fit
+		tilt_wall_overlays[key] = M
+	return M
+
+/// Lays a material on a raised face from up to up + tall, or on something flat when tall is 0.
+/proc/tilt_wall_cover(image/I, state, up, tall)
+	tilt_cover(I, tilt_wall_overlay(state, up, tall))
 
 // The face of a covered piece is the first of its overlays, and the piece itself has neither picture nor colour. So the light on
 // it is not part of every step that the piece moves in (run_shown()), and is no part of what the client does to it while it moves:
@@ -224,12 +235,35 @@ var/global/list/tilt_wall_cuts = null // lazy: state and rows = that part of the
 	var/mutable_appearance/M = I.overlays[1]
 	return M.color
 
+/// Returns a flat "#rrggbb" string when 20-float shade matrix colour is uniform across all corners, or null when it has a gradient.
+/proc/tilt_uniform_rgb(list/colour)
+	if (!islist(colour) || colour.len < 19)
+		return null
+	if (abs(colour[1]) >= 0.004 || abs(colour[2]) >= 0.004 || abs(colour[3]) >= 0.004 || abs(colour[5]) >= 0.004 || abs(colour[6]) >= 0.004 || abs(colour[7]) >= 0.004 || abs(colour[9]) >= 0.004 || abs(colour[10]) >= 0.004 || abs(colour[11]) >= 0.004)
+		return null
+	return rgb(round(clamp(colour[17], 0, 1) * 255), round(clamp(colour[18], 0, 1) * 255), round(clamp(colour[19], 0, 1) * 255))
+
 /// Gives the face of piece I a colour.
 /proc/tilt_shade(image/free_view_picture/I, colour)
 	if (istype(I) && I.faced)
 		I.overlays = list(tilt_face(colour)) + tilt_laid(I)
-	else
+	else if (istext(colour))
+		if (I.icon != 'icons/effects/effects.dmi' || I.icon_state != "white")
+			I.icon = 'icons/effects/effects.dmi'
+			I.icon_state = "white"
 		I.color = colour
+	else
+		var/flat = tilt_uniform_rgb(colour)
+		if (flat)
+			if (I.icon != 'icons/effects/effects.dmi' || I.icon_state != "white")
+				I.icon = 'icons/effects/effects.dmi'
+				I.icon_state = "white"
+			I.color = flat
+		else
+			if (I.icon != 'icons/effects/tilt_ground.dmi' || I.icon_state != "light")
+				I.icon = 'icons/effects/tilt_ground.dmi'
+				I.icon_state = "light"
+			I.color = colour
 
 /// Returns the wall that windows in a row on storey s are in, for one between two others.
 /datum/free_view/proc/wall_along(turf/T, s)

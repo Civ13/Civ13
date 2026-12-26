@@ -71,6 +71,8 @@ var/global/list/deck_swings = null // lazy: the swings being drawn, as /datum/de
 	parts[A] = A.loc
 	// Put down square on its tile: square on the deck, which may stand off her tiles.
 	if (!A.step_x && !A.step_y)
+		if (free_view_straights)
+			free_view_raised_dirty = TRUE
 		A.step_x = floor.step_x
 		A.step_y = floor.step_y
 	var/obj/structure/vehicleparts/frame/F = floor

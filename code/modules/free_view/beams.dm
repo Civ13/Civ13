@@ -85,7 +85,7 @@
 		I.color = A.color
 		return
 	I.plane = TILT_PLANE
-	I.layer = tilt_layer(A, storey_of(A), TILT_THINGS)
+	I.layer = tilt_layer(A, civ_storey_fast(A), TILT_THINGS)
 	I.color = tilt_lit(A.color, tile_light(get_turf(A)))
 
 /// Turns the pictures of thrown light through angles, each lasting each.

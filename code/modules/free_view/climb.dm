@@ -91,8 +91,9 @@
 /proc/tilt_flight_part(turf/T, obj/A)
 	if (!T)
 		return FALSE
+	var/a_storey = civ_storey_fast(A)
 	for (var/obj/O in T) // any storey
-		if (O.type == A.type && O.dir == A.dir && storey_of(O) == storey_of(A))
+		if (O.type == A.type && O.dir == A.dir && civ_storey_fast(O) == a_storey)
 			return TRUE
 	return FALSE
 
@@ -100,8 +101,9 @@
 /proc/tilt_leads_up(obj/A, turf/beyond)
 	if (!beyond)
 		return FALSE
+	var/want_s = civ_storey_fast(A) + 1
 	for (var/obj/structure/loft/L in beyond) // any storey
-		if (L.storey == storey_of(A) + 1)
+		if (L.storey == want_s)
 			return TRUE
 	return !!multiz_level_above(A.z)
 
@@ -111,7 +113,7 @@
 		return 0
 	var/atom/movable/M = A
 	var/obj/S = climbs[M.loc]
-	if (!S || S == M || S.loc != M.loc || storey_of(S) != storey_of(M))
+	if (!S || S == M || S.loc != M.loc || civ_storey_fast(S) != civ_storey_fast(M))
 		return 0
 	var/list/climb = tilt_climb(S)
 	if (!climb || climb[CLIMB_KIND] == CLIMB_LADDER)
@@ -134,8 +136,9 @@
 /datum/free_view/proc/climb_joined(atom/A, list/climb, way)
 	if (!climb)
 		return FALSE
+	var/a_storey = civ_storey_fast(A)
 	for (var/obj/O in get_step(A, way)) // any storey
-		if (O == A || (!istype(O, /obj/covers) && O.type != A.type) || storey_of(O) != storey_of(A))
+		if (O == A || (!istype(O, /obj/covers) && O.type != A.type) || civ_storey_fast(O) != a_storey)
 			continue
 		var/list/other = tilt_climb(O)
 		if (other && other[CLIMB_KIND] == climb[CLIMB_KIND] && other[CLIMB_WAY] == climb[CLIMB_WAY] && (other[CLIMB_FROM] == climb[CLIMB_FROM] || way == climb[CLIMB_WAY] || way == turn(climb[CLIMB_WAY], 180)))
@@ -237,7 +240,7 @@ var/global/list/tilt_climb_cache = null // lazy: picture and rows = that part of
 /datum/free_view/proc/solid_white(atom/A, colour, side, up, tall, storey, dark, rows = 0)
 	var/x = side == EAST ? 1 : side == WEST ? -1 : 0
 	var/y = side == NORTH ? 1 : side == SOUTH ? -1 : 0
-	return solid_piece(A, 'icons/effects/effects.dmi', "white", side_view_blend(colour, "#000000", dark), upright_place(x * 16, y * 16, -y, x), up, tall, storey, 0.09, rows)
+	return solid_piece(A, 'icons/effects/effects.dmi', "white", tilt_darken(colour, dark), upright_place(x * 16, y * 16, -y, x), up, tall, storey, 0.09, rows)
 
 #undef CLIMB_STEPS
 #undef CLIMB_SLOPE

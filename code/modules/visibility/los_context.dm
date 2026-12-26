@@ -749,8 +749,9 @@ var/global/list/los_active_contexts
 	if (!S || !S.presentation || retired || !owner || !body)
 		return FALSE
 	var/list/appearances = list()
+	var/see_inv = body.see_invisible
 	for (var/atom/A in range(audit_scene_radius(S), body))
-		if (audit_scene_member(A))
+		if (A.invisibility <= see_inv && !istype(A, /atom/movable/lighting_overlay) && !istype(A, /atom/movable/lighting_fullbright))
 			appearances[A] = A.appearance
 			if (root_tree_family(A))
 				audit_trees = TRUE
@@ -771,12 +772,13 @@ var/global/list/los_active_contexts
 		return FALSE
 	var/count = 0
 	var/list/changed = list()
+	var/see_inv = body.see_invisible
 	for (var/atom/A in range(audit_scene_radius(S), body))
 		// One that looks the same is a member still. That is nearly all of them, so it is asked first.
 		if (audit_appearances[A] == A.appearance)
 			count++
 			continue
-		if (!audit_scene_member(A))
+		if (A.invisibility > see_inv || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
 			continue
 		count++
 		if (!audit_appearances[A] || !audit_look_only(A))

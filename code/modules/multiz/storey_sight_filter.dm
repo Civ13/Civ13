@@ -78,7 +78,7 @@
 		if (!view_storey || !isturf(A.loc))
 			continue
 		// Someone just gone up or down, not yet drawn at their storey's level.
-		if (ismob(A) && storey_of(A) == view_storey)
+		if (ismob(A) && civ_storey_fast(A) == view_storey)
 			continue
 		var/turf/T = A.loc
 		if (earth_bound)
@@ -110,16 +110,22 @@
 	for (var/obj/light in lights)
 		hidden[light] = TRUE
 	// Things, and the tiles under a dived submarine (naval/hull_sea_storeys.dm).
+	var/list/gone = null
+	var/list/fresh = null
 	for (var/atom/A in blanks)
 		if (QDELETED(A) || !hidden[A])
-			C.images -= blanks[A]
+			LAZYADD(gone, blanks[A])
 			blanks -= A
 	for (var/atom/A in hidden)
 		if (blanks[A])
 			continue
 		var/image/blank = loft_sight_blank(A)
 		blanks[A] = blank
-		C.images += blank
+		LAZYADD(fresh, blank)
+	if (gone)
+		C.images -= gone
+	if (fresh)
+		C.images += fresh
 	return blanks.len ? blanks : null
 
 /// Shows A, which has just come to another storey, to everyone who watches that storey and had it hidden from them. They look for such things themselves only now and then, and it would walk about unseen until then.

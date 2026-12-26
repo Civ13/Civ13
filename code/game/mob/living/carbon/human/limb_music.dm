@@ -339,6 +339,8 @@
 		P.alpha = 0
 	if (!kind)
 		return
+	if (direct_vis)
+		to_direct(FALSE)
 	var/list/hands = kind == "keys" ? list() : list("r_held", "l_held")
 	for (var/part in hands)
 		var/obj/effect/limb_piece/P = pieces[part]

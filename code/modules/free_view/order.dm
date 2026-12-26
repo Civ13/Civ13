@@ -18,8 +18,12 @@
 	var/order_x = 0 // the tile the order is counted from in the leg in hand
 	var/order_y = 0
 	var/list/order_leg = null // the angles that leg was laid out in, or null
+	var/depth_sin = 0 // sin(depth_bearing) and cos(depth_bearing), cached for order_bring/order_layers/tilt_layer
+	var/depth_cos = 1
+	var/depth_trig_for = null // depth_bearing that depth_sin/depth_cos were computed for
 	var/list/order_angles = null // the angles order_steps is for
 	var/list/order_steps = null // for each of them list(sine, cosine) of its bearing less those of depth_bearing, or null when they are all the same
+	var/list/order_steps_row = null // the same pre-multiplied by TILT_ROW
 	var/list/order_shift = null // while draw() goes over the pictures: what to take from their layers, in rows, as list(for each tile east, for each tile north, for all)
 
 /// Returns the rest of leg_nodes, from now on. What is made in the middle of a leg goes through the same steps as the rest: other ones would put it a little beside that, and a floor over what stands on it.
@@ -75,6 +79,8 @@
 /// Puts the order at the end of the leg in hand, before everything on TILT_PLANE is run through angles.
 /datum/free_view/proc/order_begin(list/angles)
 	order_angles = null
+	order_steps = null
+	order_steps_row = null
 	order_leg = null
 	order_shift = null
 	if (owner.view_squash == 1 || !centre)
@@ -83,13 +89,16 @@
 	var/was_zero = depth_zero
 	var/ordered = raised_for == order_key()
 	depth_bearing = orbit_heading_normal(quarter + angles[angles.len])
+	depth_trig_for = depth_bearing
+	depth_sin = sin(depth_bearing)
+	depth_cos = cos(depth_bearing)
 	depth_zero = view_depth_key(centre, depth_bearing)
 	order_x = centre.x
 	order_y = centre.y
 	if (angles.len > 1 && !swing)
 		order_leg = angles
 	if (was != depth_bearing || was_zero != depth_zero)
-		order_shift = list(sin(depth_bearing) - sin(was), cos(depth_bearing) - cos(was), depth_zero - was_zero)
+		order_shift = list(depth_sin - sin(was), depth_cos - cos(was), depth_zero - was_zero)
 	if (ordered)
 		raised_for = order_key()
 
@@ -103,20 +112,33 @@
 		return order_steps
 	order_angles = angles
 	order_steps = null
-	var/s = sin(depth_bearing)
-	var/c = cos(depth_bearing)
+	order_steps_row = null
+	var/s = depth_sin
+	var/c = depth_cos
 	var/list/steps = list()
+	var/list/steps_row = list()
 	var/turns = FALSE
 	for (var/off in angles)
 		var/list/at = order_direction(off)
-		if (abs(at[1] - s) > 0.0001 || abs(at[2] - c) > 0.0001)
+		var/ds = at[1] - s
+		var/dc = at[2] - c
+		if (abs(ds) > 0.0001 || abs(dc) > 0.0001)
 			turns = TRUE
-			steps += list(list(at[1] - s, at[2] - c))
+			steps += list(list(ds, dc))
+			steps_row += list(list(ds * TILT_ROW, dc * TILT_ROW))
 		else
 			steps += list(list(0, 0))
+			steps_row += list(list(0, 0))
 	if (turns)
 		order_steps = steps
+		order_steps_row = steps_row
 	return order_steps
+
+/// Returns order_steps_row for angles (sine and cosine deltas pre-multiplied by TILT_ROW), or null when layers stay constant.
+/datum/free_view/proc/order_through_row(list/angles)
+	if (order_angles != angles)
+		order_through(angles)
+	return order_steps_row
 
 /// Returns the sine and cosine that the order goes by when the view is off degrees off the quarter. Pictures go straight from one step of their leg to the next, and one made in the middle of it has to agree with them.
 /datum/free_view/proc/order_direction(off)
@@ -139,9 +161,7 @@
 	var/atom/A = I.loc
 	I.layer -= (A.x * order_shift[1] + A.y * order_shift[2] + order_shift[3]) * TILT_ROW
 	if (order_is_wide(A))
-		var/s = sin(depth_bearing)
-		var/c = cos(depth_bearing)
-		I.layer += (order_wide_rows(A, s, c) - order_wide_rows(A, s - order_shift[1], c - order_shift[2])) * TILT_ROW
+		I.layer += (order_wide_rows(A, depth_sin, depth_cos) - order_wide_rows(A, depth_sin - order_shift[1], depth_cos - order_shift[2])) * TILT_ROW
 
 /// Returns whether A covers more than the tile it is on.
 /proc/order_is_wide(atom/A)
@@ -175,14 +195,14 @@
 	var/list/steps = order_through(angles)
 	if (!steps)
 		return null
-	var/list/slide = straight_slide_of(A)
+	var/list/slide = isliving(A) ? straight_slide_of(A) : null
 	var/wide = order_is_wide(A)
 	. = list()
 	for (var/k = 1 to steps.len)
 		var/list/step = steps[k]
 		var/layer = I.layer - ((A.x - order_x) * step[1] + (A.y - order_y) * step[2]) * TILT_ROW
 		if (wide)
-			layer += (order_wide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) - order_wide_rows(A, sin(depth_bearing), cos(depth_bearing))) * TILT_ROW
+			layer += (order_wide_rows(A, depth_sin + step[1], depth_cos + step[2]) - order_wide_rows(A, depth_sin, depth_cos)) * TILT_ROW
 		if (slide && free_view_step_at(each, k - 2) < slide[3] + slide[4] - world.time) // up to the first step after it has arrived
-			layer += order_slide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) * TILT_ROW
+			layer += order_slide_rows(A, depth_sin + step[1], depth_cos + step[2]) * TILT_ROW
 		. += layer

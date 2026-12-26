@@ -66,8 +66,11 @@
 	var/manner = null
 	/// Tiles the dance has walked away from where it began.
 	var/strut_out = 0
+	/// Cached dance_seated / dance_lounging flags for dance, refreshed in dance_on().
+	var/tmp/dance_is_seated = FALSE
+	var/tmp/dance_is_lounging = FALSE
 
-/obj/effect/dance_rig/New(loc, mob/living/human/H, datum/limb_state/state = null, turned = 0)
+/obj/effect/dance_rig/New(loc, mob/living/human/H, datum/limb_state/state = null, turned = 0, hang_now = TRUE)
 	dancer = H
 	..()
 
@@ -84,12 +87,16 @@
 	dancer.creature_depth_hid()
 
 /obj/effect/dance_rig/give_back()
+	var/mob/living/human/H = dancer
 	..()
-	dancer.dance_rig = null
-	if (dancer.limbs_grouped)
-		dancer.limbs_grouped = FALSE
-		dancer.creature_depth_keep_together(TRUE)
-	dancer.creature_depth_retarget()
+	H.dance_rig = null
+	if (H.creature_depth_hidden && !H.render_target)
+		H.render_target = "*creature-\ref[H]"
+		H.appearance_flags |= KEEP_TOGETHER
+	if (H.limbs_grouped)
+		H.limbs_grouped = FALSE
+		H.creature_depth_keep_together(TRUE)
+	H.creature_depth_retarget()
 
 // ---- What a person looks like (the core's hooks) ----
 
@@ -168,6 +175,8 @@ var/global/list/limb_water_masks = null
 	return !crew && (dance in dance_free_hands())
 
 /obj/effect/dance_rig/level_hand()
+	if (!dancer || (!dancer.r_hand && !dancer.l_hand))
+		return null
 	switch (mode)
 		if (LIMBS_DANCE, LIMBS_ONCE, LIMBS_SEAT)
 			return cup_side()
@@ -200,15 +209,16 @@ var/global/list/limb_water_masks = null
 
 /obj/effect/dance_rig/pose_holder_key(list/P, list/other)
 	. = ..()
-	if (!.)
+	if (!. || (!holds.len && !dancer.lying && !pieces["tune"]))
 		return
-	for (var/s in list("r", "l"))
-		if (holds[s] && (P?["[s]_aim"] || other?["[s]_aim"]))
-			var/obj/item/thing = s == "r" ? dancer.r_hand : dancer.l_hand
-			var/image/I = held_images[s]
-			if (!thing || !istype(I) || !isfile(I.icon))
-				return null
-			. += "[thing.type] [I.icon] [I.icon_state] [I.pixel_x],[I.pixel_y] "
+	if (holds.len)
+		for (var/s in list("r", "l"))
+			if (holds[s] && (P?["[s]_aim"] || other?["[s]_aim"]))
+				var/obj/item/thing = s == "r" ? dancer.r_hand : dancer.l_hand
+				var/image/I = held_images[s]
+				if (!thing || !istype(I) || !isfile(I.icon))
+					return null
+				. += "[thing.type] [I.icon] [I.icon_state] [I.pixel_x],[I.pixel_y] "
 	if (dancer.lying)
 		. += "lying "
 	// The instrument's piece stays on the rig once it has been played.
@@ -240,13 +250,32 @@ var/global/list/limb_water_masks = null
 		appearance_flags &= ~KEEP_TOGETHER
 		limbs_grouped = TRUE
 	dance_rig.to_picture(creature_depth_hidden)
+	if (creature_depth_hidden)
+		dance_rig.release_mob_target()
+	else if (!dance_rig.hung)
+		dance_rig.hang(TRUE)
+		dance_rig.catch_up()
 	creature_depth_retarget()
 
+/mob/living/human/limbs_can_direct()
+	if (lying || prone || buckled || color || (limb_rig ? limb_rig.kept_alpha : alpha) != 255 || world.time < body_motion_until)
+		return FALSE
+	var/matrix/T = transform
+	if (T && (T.a != 1 || T.b != 0 || T.c != 0 || T.d != 0 || T.e != 1 || T.f != 0))
+		return FALSE
+	return TRUE
+
+/mob/living/human/creature_depth_view(d, direct = FALSE)
+	if (!dance_rig || !dance_rig.is_picture)
+		return null
+	var/want_direct = direct && limbs_can_direct()
+	return dance_rig.seen_from(dir2angle(d), TRUE, want_direct)
+
 /mob/living/human/creature_depth_source(d)
-	if (!dance_rig || !dance_rig.render_target)
+	if (!dance_rig || !dance_rig.is_picture)
 		return ..()
-	var/obj/effect/dance_rig/seen = dance_rig.seen_from(dir2angle(d))
-	return seen.render_target
+	var/obj/effect/dance_rig/seen = dance_rig.seen_from(dir2angle(d), TRUE, FALSE)
+	return seen ? seen.render_target : ..()
 
 /// Lets go of the rig and the controls when this person is deleted.
 /mob/living/human/proc/limb_rig_drop()
@@ -279,7 +308,7 @@ var/global/list/limb_water_masks = null
 
 /// Returns TRUE while the dancer can go on.
 /obj/effect/dance_rig/proc/can_go_on()
-	if (QDELETED(src) || !dancer || !dancer.dance_can(dance in dance_seated(), dance in dance_lounging()))
+	if (QDELETED(src) || !dancer || !dancer.dance_can(dance_is_seated, dance_is_lounging))
 		return FALSE
 	// Their own steps end a dance; those the dance takes do not, nor the way of whatever carries them.
 	// Walking off has started a gait by now (limb_moved), so a dancer found elsewhere on a craft was carried.
@@ -340,9 +369,15 @@ var/global/list/limb_water_masks = null
 	manner = null
 	strut_out = 0
 	home_dir = 0
+	dance_is_seated = (dance in dance_seated())
+	dance_is_lounging = (dance in dance_lounging())
 	mark_spot()
 	dancer.human_tile_slide_claim() // before the first step of a dance that walks, which would jump otherwise
 	perform(dance_routine(), beat, start_at || (!crew && !partner ? join_clock() : 0))
+
+/mob/living/human/limbs_revealed()
+	limbs_seen_checked = -100
+	return ..()
 
 /// Returns TRUE when this person can dance here and now, sitting down when seated is set, or lying in a hammock when lounging is.
 /mob/living/human/proc/dance_can(seated = FALSE, lounging = FALSE)

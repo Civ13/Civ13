@@ -163,11 +163,13 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 
 /// Returns the record of a picture of A from every side.
 /datum/free_view/proc/model_picture(atom/A, list/model)
-	var/image/I = new /image/free_view_picture(model[1], A, "[model[2]]-0")
+	var/image/free_view_picture/I = new(model[1], A, "[model[2]]-0")
 	I.override = TRUE
-	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER | PIXEL_SCALE
+	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | PIXEL_SCALE
 	I.alpha = A.alpha
 	var/list/size = free_view_icon_size(model[1])
+	I.icon_dx = (size[1] - 32) * 0.5
+	I.icon_dy = (size[2] - 32) * 0.5
 	var/list/hung = wide_corner(A)
 	I.pixel_w = 16 - size[1] / 2 - hung[1]
 	I.pixel_z = 16 - model[4] - hung[2]
@@ -186,13 +188,13 @@ var/global/list/tilt_side_counts = null // lazy: "\ref[icon]" = list(name = how 
 			I.color = A.color
 	else
 		I.color = tilt_lit(tilt_colour(A), tile_light(get_turf(A)))
-	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? tilt_model_turned(A) : tilt_one_front(A) ? 180 - dir2angle(stand_way(A)) - tilt_lean(A) : 0))
+	return list(I, A.appearance, A.dir, TRUE, size[2] / 2 - model[4], list(model[2], model[5] ? tilt_model_turned(A) : tilt_one_front(A) ? 180 - dir2angle(stand_way(A)) - tilt_lean(A) : 0, tilt_model_sides(model[1], model[2])))
 
 /// Turns the picture in record pic of A, which has one for every side, through angles, each lasting each.
 /datum/free_view/proc/run_model(atom/A, list/pic, list/angles, each, list/sets)
 	var/list/model = pic[FREE_PIC_MODEL]
 	var/image/I = pic[FREE_PIC_IMAGE]
-	var/sides = tilt_model_sides(I.icon, model[1])
+	var/sides = model.len >= 3 ? model[3] : tilt_model_sides(I.icon, model[1])
 	// A step of a turn can be wider than the angle between two pictures. Then it is cut in parts, so that none is skipped.
 	var/parts = 1
 	if (straight)

@@ -15,7 +15,7 @@
 
 #define FREE_VIEW_RATE 6 // degrees a decisecond while a turn key is held
 #define FREE_VIEW_PIECE 22.5 // most degrees in one straight tween: the corners of a turn cut inside its arc
-#define FREE_VIEW_STRAIGHT_PIECE 15 // the same while standing pictures are drawn straight onto the screen (straight.dm), where the ground cuts inside it too
+#define FREE_VIEW_STRAIGHT_PIECE 22.5 // the same while standing pictures are drawn straight onto the screen (straight.dm), where free_view_between() keeps the ground in lockstep with them
 #define FREE_VIEW_FILM_PIECE 5 // the same for a film camera, whose server may take its time
 #define FREE_VIEW_LOOK 3 // deciseconds between looks over the things around a turned view
 #define FREE_VIEW_COAST 4 // degrees a turn runs on once its key is let go
@@ -99,6 +99,11 @@
 	var/images_seen = 0 // how many pictures the player had after the last one
 	var/list/settled = list() // tile = list(thing on it = its look when it was last gone over); until the tile's turn comes again only what looks different is
 	var/settled_for = null // what those looks were taken for (settled_key()), or null to go over everything next time
+	var/settled_seen = 0 // sides_seen() when settled was last updated
+	var/list/tiles_cached = null // cached tiles_round() when back == 0
+	var/list/tiles_cached_areas = null // cached area set for tiles_cached
+	var/turf/tiles_cached_centre = null
+	var/tiles_cached_reach = 0
 	var/waiting = 0 // looks left for the wider view the turned corners need
 	var/held = 0 // The way a held key turns the view: 1 clockwise, -1 anticlockwise.
 	var/held_until = 0
@@ -130,6 +135,11 @@
 	texts = null
 	straight_end()
 	planes = null
+	if (owner && person_sources.len)
+		for (var/mob/M in person_sources)
+			if (!QDELETED(M))
+				M.limbs_left_between(owner.ckey)
+		person_sources.Cut()
 	creatures = null
 	var/client/C = owner
 	owner = null
@@ -245,6 +255,8 @@
 	if (!turn_time)
 		if (!off && !quarter && owner.view_squash == 1 && !follow)
 			qdel(src)
+		else if (person_turning)
+			aim_people()
 		return
 	leg_timer = addtimer(CALLBACK(src, PROC_REF(next_leg)), turn_time, TIMER_STOPPABLE)
 
@@ -277,7 +289,11 @@
 		cover_walls()
 	person_busy = FALSE // everybody at once, or the client would turn their old pictures
 	person_way = null
+	dance_viewed_at = -1
 	owner.creature_depth_refresh()
+	for (var/mob/living/human/H in creatures)
+		if (H.dance_rig)
+			H.dance_rig.sync_viewed_rigs()
 
 /// Draws the leg in hand on the planes and on everything that stands.
 /datum/free_view/proc/draw()
@@ -293,7 +309,7 @@
 		leg_nodes_at = world.time
 		leg_nodes_each = each
 	run_planes(angles, each)
-	var/list/sets = list()
+	var/list/sets = upright_sets_for(angles)
 	for (var/atom/A in shown)
 		var/list/pic = shown[A]
 		if (pic[FREE_PIC_STANDS])
@@ -355,7 +371,7 @@
 			M += free_view_upright(angles[k], rise, plain ? null : own, squash_at(k), lift * tip_of(k))
 		if (plain)
 			sets[key] = M
-	run_shown(I, M, angles, each, alphas || (tips && I.loc && storey_of(I.loc) > view_storey ? tip_fade() : null), states)
+	run_shown(I, M, angles, each, alphas || (tips && I.loc && civ_storey_fast(I.loc) > view_storey ? tip_fade() : null), states)
 
 /// Keeps text I over something upright through angles, each lasting each, beside whatever else moves or fades it.
 /datum/free_view/proc/run_text(image/I, list/angles, each)
@@ -376,7 +392,67 @@
 
 /// Puts a screen object or picture at the first matrix and runs it through the rest, each lasting each. alphas: how opaque it is at each of them. states: its icon_state at the first, then the same number for each step.
 /proc/free_view_run(thing, list/matrices, each, list/alphas = null, list/states = null, list/layers = null)
-	var/first = free_view_step_time(each, 1)
+	var/const_each = isnum(each)
+	var/first = const_each ? each : free_view_step_time(each, 1)
+	if (istype(thing, /image))
+		var/image/I = thing
+		I.transform = matrices[1]
+		if (states)
+			I.icon_state = states[1]
+			if (alphas)
+				I.alpha = alphas[1]
+			var/clear = I.alpha
+			var/layer = I.layer
+			if (layers)
+				I.layer = layers[1]
+				layer = layers[1]
+			var/parts = matrices.len > 1 ? (states.len - 1) / (matrices.len - 1) : 0
+			var/n = 1
+			for (var/k = 2 to matrices.len)
+				var/matrix/begin = matrices[k - 1]
+				var/matrix/end = matrices[k]
+				var/clear_from = clear
+				var/layer_from = layer
+				var/time = (const_each ? each : free_view_step_time(each, k - 1)) / parts
+				for (var/part = 1 to parts)
+					var/done = part / parts
+					if (alphas)
+						clear = clear_from + (alphas[k] - clear_from) * done
+					if (layers)
+						layer = layer_from + (layers[k] - layer_from) * done
+					var/matrix/M = end
+					if (part < parts)
+						M = matrix(begin.a + (end.a - begin.a) * done, begin.b + (end.b - begin.b) * done, begin.c + (end.c - begin.c) * done, begin.d + (end.d - begin.d) * done, begin.e + (end.e - begin.e) * done, begin.f + (end.f - begin.f) * done)
+					n++
+					if (n == 2)
+						animate(I, transform = M, icon_state = states[n], alpha = clear, layer = layer, time = time)
+					else
+						animate(transform = M, icon_state = states[n], alpha = clear, layer = layer, time = time)
+			return
+		if (alphas)
+			I.alpha = alphas[1]
+		if (matrices.len < 2)
+			return
+		if (layers)
+			I.layer = layers[1]
+			if (alphas)
+				animate(I, transform = matrices[2], alpha = alphas[2], layer = layers[2], time = first)
+				for (var/k = 3 to matrices.len)
+					animate(transform = matrices[k], alpha = alphas[k], layer = layers[k], time = const_each ? each : free_view_step_time(each, k - 1))
+				return
+			animate(I, transform = matrices[2], layer = layers[2], time = first)
+			for (var/k = 3 to matrices.len)
+				animate(transform = matrices[k], layer = layers[k], time = const_each ? each : free_view_step_time(each, k - 1))
+			return
+		if (alphas)
+			animate(I, transform = matrices[2], alpha = alphas[2], time = first)
+			for (var/k = 3 to matrices.len)
+				animate(transform = matrices[k], alpha = alphas[k], time = const_each ? each : free_view_step_time(each, k - 1))
+			return
+		animate(I, transform = matrices[2], time = first)
+		for (var/k = 3 to matrices.len)
+			animate(transform = matrices[k], time = const_each ? each : free_view_step_time(each, k - 1))
+		return
 	thing:transform = matrices[1]
 	if (states)
 		// A picture for every side (models.dm). There can be several to a step, which is cut in as many parts.
@@ -395,7 +471,7 @@
 			var/matrix/end = matrices[k]
 			var/clear_from = clear
 			var/layer_from = layer
-			var/time = free_view_step_time(each, k - 1) / parts
+			var/time = (const_each ? each : free_view_step_time(each, k - 1)) / parts
 			for (var/part = 1 to parts)
 				var/done = part / parts
 				if (alphas)
@@ -420,25 +496,27 @@
 		if (alphas)
 			animate(thing, transform = matrices[2], alpha = alphas[2], layer = layers[2], time = first)
 			for (var/k = 3 to matrices.len)
-				animate(transform = matrices[k], alpha = alphas[k], layer = layers[k], time = free_view_step_time(each, k - 1))
+				animate(transform = matrices[k], alpha = alphas[k], layer = layers[k], time = const_each ? each : free_view_step_time(each, k - 1))
 			return
 		animate(thing, transform = matrices[2], layer = layers[2], time = first)
 		for (var/k = 3 to matrices.len)
-			animate(transform = matrices[k], layer = layers[k], time = free_view_step_time(each, k - 1))
+			animate(transform = matrices[k], layer = layers[k], time = const_each ? each : free_view_step_time(each, k - 1))
 		return
 	if (alphas)
 		animate(thing, transform = matrices[2], alpha = alphas[2], time = first)
 		for (var/k = 3 to matrices.len)
-			animate(transform = matrices[k], alpha = alphas[k], time = free_view_step_time(each, k - 1))
+			animate(transform = matrices[k], alpha = alphas[k], time = const_each ? each : free_view_step_time(each, k - 1))
 		return
 	animate(thing, transform = matrices[2], time = first)
 	for (var/k = 3 to matrices.len)
-		animate(transform = matrices[k], time = free_view_step_time(each, k - 1))
+		animate(transform = matrices[k], time = const_each ? each : free_view_step_time(each, k - 1))
 
 // ---- The pictures ----
 /// A picture of a thing sent to one player by their turned view.
 /image/free_view_picture
 	var/turns = FALSE // TRUE for one made for the quarter the map had then
+	var/icon_dx = null // half of (icon width - 32), lazily cached to avoid free_view_icon_size() on every draw()
+	var/icon_dy = null
 
 /// Takes every picture off the player, or with crossing only those made for the quarter the map leaves: most of what stands looks the same from all four.
 /datum/free_view/proc/clear_pictures(crossing = FALSE)
@@ -450,7 +528,7 @@
 		repaint = list()
 		for (var/atom/A as anything in shown)
 			var/list/pic = shown[A]
-			if (crossing && pic[FREE_PIC_STANDS] && !pic[FREE_PIC_MODEL])
+			if (crossing && pic[FREE_PIC_STANDS] && (!pic[FREE_PIC_MODEL] || !order_is_wide(A)))
 				var/image/free_view_picture/I = pic[FREE_PIC_IMAGE]
 				if (!I.turns)
 					kept[A] = pic
@@ -461,12 +539,13 @@
 			gone += pic[FREE_PIC_IMAGE]
 		owner.images -= gone
 	shown = kept
+	upright_sets_angles = null
+	clear_raised(crossing)
 	fades_clear(kept)
 	settled = list()
 	beams_update()
 	vehicles_clear()
 	roofs_update(list())
-	clear_raised(crossing)
 	clear_ground()
 
 /// Returns a copy of roof picture R cut to its one direction, which can be turned.
@@ -559,7 +638,7 @@
 		if (!crossing && !leg_timer)
 			clear_pictures()
 		return
-	var/leaning = off || turning || crossing || tilted
+	var/leaning = !!(off || turning || crossing || tilted)
 	// The player sees a rectangle of their own view's size, turned: a circle round its corners.
 	var/list/size = getviewsize(owner.shown_view())
 	reach = round(sqrt(size[1] * size[1] + size[2] * size[2] / owner.view_squash ** 2) / 2) + 2
@@ -579,25 +658,29 @@
 	var/list/tiles = tiles_round(reach, back, list(bearing) | (quarter + angles[1]) | (quarter + angles[angles.len]))
 	if (back)
 		reach = max(sent_map())
-	// Walls and roofs change little: they are gone over again when the player moves or turns, and otherwise every third look.
-	var/raising = tilted && (crossing || reorder || turning || centre != raised_from || !(looks % 3) || own_storey() != view_storey)
-	if (raising)
+	// Walls and roofs change little: they are gone over again when the player moves or crosses, when cuts shift while turning, and otherwise periodically.
+	var/raising = tilted && (crossing || reorder || centre != raised_from || !(looks % (turning ? 12 : 6)) || own_storey() != view_storey)
+	if (raising || (tilted && turning))
 		if (centre != raised_from)
 			settled_for = null // other walls are cut away now, and what hangs on them with those
 		raised_from = centre
 		if (look_cut(tiles, bearing))
 			angles = leg_angles()
 			each = leg_each(angles)
-	// Another system's new pictures change how many there are; the rest wait for every third look, though not the one that goes over walls and roofs.
-	if (crossing || looks % 3 == 1 || owner.images.len != images_seen)
+		if (cuts_moved)
+			raising = TRUE
+	// Another system's new pictures change how many there are; the rest wait for periodic rescan, though not the one that goes over walls and roofs.
+	if (crossing || looks % 6 == 1 || owner.images.len != images_seen)
 		others = other_pictures()
-	var/list/sets = list()
+	var/list/sets = upright_sets_for(angles)
+	var/list/rsets = tilted ? raised_sets_for(angles) : sets
 	var/list/kept = list()
 	var/list/fresh = list()
 	var/list/ways = list() // looks to send ahead of a vehicle's next turn
 	var/list/gone = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : list()
 	var/list/never = free_view_never(tilted)
+	var/list/shown_mobs = owner.creature_depth_shown
 	if (tilted)
 		look_light()
 		vehicle_roofs_note()
@@ -606,59 +689,76 @@
 	var/list/solid = list()
 	var/seen = tilted ? sides_seen() : 0
 	looked_sides = tilted ? leg_sides() : null
-	// Most of a scene is the same as a moment ago: every look goes over a third of the rows, and elsewhere over what looks different.
-	var/settling = settled_key(leaning, seen)
-	var/quick = !crossing && !reorder && !turning && settling == settled_for
+	// Most of a scene is the same as a moment ago: every look checks every atom's appearance against settled, and audits rows in rotation.
+	// While turning within one leg, cuts_moved already clears settled_for when visibility changes, so unchanged tiles can still reuse settled.
+	var/settling = settled_key(leaning)
+	var/quick = !crossing && !reorder && settling == settled_for && (!turning || !back)
+	var/seen_changed = seen != settled_seen
 	if (!quick)
 		settled = list()
 	settled_for = settling
-	var/list/piled = owner.item_pile_images || list()
+	settled_seen = seen
+	var/row_mod = turning ? 9 : 6
+	var/list/piled = owner.item_pile_images
 	if (leaning)
-		for (var/turf/T2 as anything in tiles)
-			areas[T2.loc] = TRUE // for the rain and snow they draw
-	for (var/turf/at as anything in tiles + list(null))
-		var/list/here = !at ? areas : quarter || (tilted && istype(at, /turf/floor/trench)) ? at.contents + at : at.contents
-		var/list/same = quick && at && (at.y + looks) % 3 ? settled[at] : null
+		if (!back && tiles == tiles_cached && tiles_cached_areas)
+			areas = tiles_cached_areas
+		else
+			for (var/turf/T2 as anything in tiles)
+				areas[T2.loc] = TRUE // for the rain and snow they draw
+			if (!back && tiles == tiles_cached)
+				tiles_cached_areas = areas
+	var/mob/living/human/view_human = ishuman(owner.mob) ? owner.mob : null
+	var/list/loft_blanked = view_human ? view_human.loft_under_blanks : null
+	for (var/turf/at as anything in tiles)
+		var/list/same = quick && (at.y + looks) % row_mod ? settled[at] : null
 		var/list/note = null
-		if (at && !same)
+		if (!same)
 			note = list()
 			settled[at] = note
-		if (at && (quarter || tilted))
-			for (var/obj/roof/R in at)
+		var/floor_covered = FALSE
+		var/check_turf = quarter || (tilted && istype(at, /turf/floor/trench))
+		var/list/here = at.contents
+		for (var/atom/A as anything in here)
+			if ((quarter || tilted) && isobj(A) && istype(A, /obj/roof))
+				var/obj/roof/R = A
 				if (R.roof_overlay)
 					roofs_near += R.roof_overlay
-		for (var/atom/A as anything in here)
 			// What is out of sight or never drawn is most of what is here: passed over before the closer look.
-			if (hidden[A] || never[A.type] || kept[A] || solid[A])
+			if (hidden[A] || never[A.type] || kept[A] || solid[A] || (shown_mobs && shown_mobs[A]))
 				continue
 			if (others[A])
-				if (tilted && at)
+				if (tilted)
 					let_leave(A, at, kept, solid) // what goes with its storey is blanked by hall_hide()
 				continue
-			if (same && same[A] == A.appearance && !piled[A])
-				if (solids[A])
-					solid[A] = solids[A]
-				if (shown[A])
-					kept[A] = shown[A]
-					if (tilted && kept[A][FREE_PIC_STANDS])
-						relight(A, kept[A], at)
+			if (!floor_covered && quarter && istype(A, /obj/covers) && A.alpha == 255 && !A.invisibility && !A.density && !(loft_blanked && loft_blanked[A]) && A.view_covers_floor())
+				floor_covered = TRUE
+			if (same && (!seen_changed || !solids[A]) && same[A] == A.appearance && (!piled || !piled[A]))
+				var/list/srec = solids[A]
+				if (srec)
+					solid[A] = srec
+				var/list/shrec = shown[A]
+				if (shrec)
+					kept[A] = shrec
+					if (tilted && shrec[FREE_PIC_STANDS] && !lights[at])
+						relight(A, shrec, at)
 				continue
 			if (note && !ismob(A)) // whether people are drawn here goes by their depth images
 				note[A] = A.appearance
 			var/way = way_drawn(A, leaning)
 			if (!way)
-				if (tilted && at)
+				if (tilted)
 					let_leave(A, at, kept, solid)
 				continue
 			if (fades.len)
 				let_stay(A)
 			var/shape = tilted ? tilt_solid(A) : 0
 			if (shape && (shape == TILT_SHAPE_CAR || !under_vehicle_roof(A)))
-				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
-				if (!quarter || (!isturf(A) && (shape != TILT_SHAPE_CAR || !car_opened(A)))) // a trench's floor is turned as other floors are, and that of a car somebody sees into
+				solid_look(A, shape, seen, solid, angles, each, rsets, fresh, gone, reorder)
+				if (!quarter || (shape != TILT_SHAPE_CAR || !car_opened(A))) // a car somebody sees into also turns its floor
 					continue
 			var/list/had = shown[A]
-			if (tilted && at)
+			if (tilted)
 				if (floor_up(A))
 					continue // with the walls and upper floors
 				if (left_out(A, at))
@@ -679,7 +779,7 @@
 				had[FREE_PIC_LOOK] = A.appearance
 			if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
 				kept[A] = had
-				if (at && stands && (reorder || tilted))
+				if (stands && (reorder || tilted))
 					var/image/I = had[FREE_PIC_IMAGE]
 					if (reorder)
 						I.layer = tilted ? standing_layer(A) : depth_layer(A)
@@ -698,7 +798,7 @@
 				if (!stands && ismovable(A))
 					ways += turns_ahead(A) // a sail set since the first turn looks another way than the one sent then
 				if (stands)
-					if (tilted && at && (!had || had[FREE_PIC_LOOK] == FREE_PIC_NONE) && moves_with_storey(A, at, 1))
+					if (tilted && (!had || had[FREE_PIC_LOOK] == FREE_PIC_NONE) && moves_with_storey(A, at, 1))
 						fade_in(pic[FREE_PIC_IMAGE])
 					raise_picture(A, pic, angles, each, sets)
 				else if (repaint[A])
@@ -710,6 +810,75 @@
 			fresh += pic[FREE_PIC_IMAGE]
 			kept[A] = pic
 			take_tree(A)
+		if (check_turf && !(floor_covered && istype(at, /turf/floor) && !(tilted && istype(at, /turf/floor/trench))) && !hidden[at] && !never[at.type] && !kept[at] && !solid[at])
+			if (others[at])
+				if (tilted)
+					let_leave(at, at, kept, solid)
+			else if (same && (!seen_changed || !solids[at]) && same[at] == at.appearance && (!piled || !piled[at]))
+				var/list/tsrec = solids[at]
+				if (tsrec)
+					solid[at] = tsrec
+				var/list/tshrec = shown[at]
+				if (tshrec)
+					kept[at] = tshrec
+					if (tilted && tshrec[FREE_PIC_STANDS])
+						relight(at, tshrec, at)
+			else
+				if (note)
+					note[at] = at.appearance
+				var/way = way_drawn(at, leaning)
+				if (!way)
+					if (tilted)
+						let_leave(at, at, kept, solid)
+				else
+					if (fades.len)
+						let_stay(at)
+					var/shape = tilted ? tilt_solid(at) : 0
+					var/skip_turf = FALSE
+					if (shape && (shape == TILT_SHAPE_CAR || !under_vehicle_roof(at)))
+						solid_look(at, shape, seen, solid, angles, each, rsets, fresh, gone, reorder)
+						if (!quarter)
+							skip_turf = TRUE
+					if (!skip_turf)
+						var/list/had = shown[at]
+						if (had && had[FREE_PIC_LOOK] == at.appearance && had[FREE_PIC_DIR] == at.dir)
+							kept[at] = had
+						else
+							if (had)
+								gone += had[FREE_PIC_IMAGE]
+							var/list/pic = lying_picture(at, TRUE)
+							if (repaint[at])
+								free_view_repaint(repaint[at], pic)
+								repaint -= at
+								kept[at] = pic
+							else
+								fresh += pic[FREE_PIC_IMAGE]
+								kept[at] = pic
+	if (areas.len)
+		for (var/atom/A as anything in areas)
+			if (hidden[A] || never[A.type] || kept[A] || solid[A] || others[A])
+				continue
+			var/way = way_drawn(A, leaning)
+			if (!way)
+				continue
+			if (fades.len)
+				let_stay(A)
+			var/list/had = shown[A]
+			if (had && had[FREE_PIC_LOOK] == A.appearance && had[FREE_PIC_DIR] == A.dir)
+				kept[A] = had
+				continue
+			if (had)
+				gone += had[FREE_PIC_IMAGE]
+			var/list/pic = way == FREE_VIEW_STANDS ? standing_picture(A) : lying_picture(A, TRUE)
+			if (way == FREE_VIEW_STANDS)
+				raise_picture(A, pic, angles, each, sets)
+			else if (repaint[A])
+				free_view_repaint(repaint[A], pic)
+				repaint -= A
+				kept[A] = pic
+				continue
+			fresh += pic[FREE_PIC_IMAGE]
+			kept[A] = pic
 	for (var/atom/A as anything in shown)
 		if (!kept[A])
 			gone += shown[A][FREE_PIC_IMAGE]
@@ -749,11 +918,11 @@
 	swings_done()
 
 /// Returns a text for all that decides how the things around the player are drawn, besides the things themselves. With a vehicle's roof in sight no two are alike: it can roll over things that stay as they are.
-/datum/free_view/proc/settled_key(leaning, seen)
+/datum/free_view/proc/settled_key(leaning)
 	if (roofed.len)
 		return "[looks]"
 	var/mob/M = owner.mob
-	return "[centre.x],[centre.y],[centre.z] [quarter] [leaning] [owner.view_squash] [seen] [storey_of(M)] [M.see_invisible] \ref[M]"
+	return "[centre.x],[centre.y],[centre.z] [quarter] [leaning] [owner.view_squash] [civ_storey_fast(M)] [M.see_invisible] \ref[M]"
 
 /// Gives the standing picture in record pic of A, on tile at, the light of now.
 /datum/free_view/proc/relight(atom/A, list/pic, turf/at)
@@ -771,6 +940,8 @@
 
 /// Returns the tiles within reach tiles of the middle of the view: a circle, row by row, which is quicker to go through than range(). With back, the same circle that many tiles farther from the viewer and all between too, at each of bearings, as far as the client is sent the map.
 /datum/free_view/proc/tiles_round(reach, back = 0, list/bearings = null)
+	if (!back && tiles_cached && tiles_cached_centre == centre && tiles_cached_reach == reach)
+		return tiles_cached
 	. = list()
 	var/list/middles = list(list(0, 0)) // of each circle, from the player's tile
 	var/far_x = reach
@@ -798,6 +969,11 @@
 		first = max(-round(-first), -far_x)
 		last = min(round(last), far_x)
 		. += block(locate(max(1, centre.x + first), y, centre.z), locate(min(world.maxx, centre.x + last), y, centre.z))
+	if (!back)
+		tiles_cached = .
+		tiles_cached_areas = null
+		tiles_cached_centre = centre
+		tiles_cached_reach = reach
 
 var/global/list/free_view_never_drawn = null // lazy: kinds of thing a turned view has no picture of its own for
 var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which raises upper floors and roofs itself
@@ -836,16 +1012,22 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 /// Returns thing = TRUE for everything another system draws its own picture in place of for this player, or hides from them.
 /datum/free_view/proc/other_pictures()
 	. = list()
-	var/list/trees = owner.los_presenter ? owner.los_presenter.tree_images : null
+	var/datum/los_presenter/P = owner.los_presenter
+	var/list/trees = P ? P.tree_images : null
 	var/list/said = texts
 	texts = list()
-	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : null
-	// Most of a player's pictures hide what is out of sight, thousands of them: those go first, by one lookup.
+	var/list/hidden = P ? P.images : null
+	var/list/los_owned = P ? P.owned_images : null
+	// Most of a player's pictures are this view's own or hide what is out of sight, thousands of them: skip those first.
 	for (var/image/I as anything in owner.images)
+		if (istype(I, /image/free_view_picture))
+			continue
+		if (los_owned && los_owned[I])
+			continue
 		if (I.override)
 			var/atom/at = I.loc
 			// The sight code's copy of a seen tree is taken over (take_tree()).
-			if (!at || (hidden && hidden[at]) || istype(I, /image/free_view_picture) || (trees && trees[at]))
+			if (!at || (hidden && hidden[at]) || (trees && trees[at]))
 				continue
 			.[at] = TRUE
 		else if (I.plane == CHAT_PLANE)
@@ -888,30 +1070,39 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 
 /// Returns how A must be drawn on this turned screen: FREE_VIEW_LIES, FREE_VIEW_STANDS, or 0 when its own picture will do or it is not to be seen. leaning is whether the map is drawn off its quarter, or about to be.
 /datum/free_view/proc/way_drawn(atom/A, leaning)
-	if (!A.icon || A.invisibility > owner.mob.see_invisible || !A.alpha || A.plane >= CHAT_PLANE)
+	var/mob/M = owner.mob
+	if (!A.icon || A.invisibility > M.see_invisible || !A.alpha || A.plane >= CHAT_PLANE)
 		return 0
 	// What this player's sight does not reach stays hidden: a picture would show it again.
-	if (others[A] || (owner.los_presenter && owner.los_presenter.images[A]))
+	var/list/los_images = owner.los_presenter ? owner.los_presenter.images : null
+	if (others[A] || (los_images && los_images[A]))
 		return 0
 	if (isarea(A))
 		return leaning && is_wet_weather_icon(A.icon_state) ? FREE_VIEW_STANDS : 0
+	var/tilted = owner.view_squash != 1
 	if (isturf(A))
+		// A raised wall on a tilted screen already overrides the wall turf itself.
+		if (tilted && istype(A, /turf/wall) && view_storey >= 0 && sites[A] && sites[A][1]["0"] == A && tilt_cut(A) >= 0)
+			return 0
 		// Joined floors are sent turned by turned_ground_update() (naval/sea_view.dm); of the rest, only laid ones show which way they lie.
-		return (quarter && free_view_turf_shows(A)) || (owner.view_squash != 1 && istype(A, /turf/floor/trench)) ? FREE_VIEW_LIES : 0
+		return (quarter && free_view_turf_shows(A)) || (tilted && istype(A, /turf/floor/trench)) ? FREE_VIEW_LIES : 0
 	if (!ismovable(A) || (owner.creature_depth_shown && owner.creature_depth_shown[A]) || free_view_drawn_elsewhere(A))
 		return 0
 	if (owner.item_pile_images && owner.item_pile_images[A])
 		return 0
 	// Nor what the storey filter hides from them.
-	if (ishuman(owner.mob))
-		var/mob/living/human/H = owner.mob
+	if (ishuman(M))
+		var/mob/living/human/H = M
 		if ((H.loft_under_blanks && H.loft_under_blanks[A]) || (H.loft_wall_blanks && H.loft_wall_blanks[A]))
 			return 0
-	if (owner.view_squash == 1 && A.view_turns_itself())
+	if (!tilted && A.view_turns_itself())
 		return 0
-	if (!A.view_stands() && !(owner.view_squash != 1 && tilt_model(A)))
-		return quarter || (owner.view_squash != 1 && (tilt_solid(A) || A.view_flies())) ? FREE_VIEW_LIES : 0
-	if (owner.view_squash != 1 && under_vehicle_roof(A))
+	if (!A.view_stands() && !(tilted && tilt_model(A)))
+		var/solid_or_flies = tilted && (tilt_solid(A) || A.view_flies())
+		if (!solid_or_flies && A.view_same_every_way() && !A.overlays.len)
+			return 0
+		return quarter || solid_or_flies ? FREE_VIEW_LIES : 0
+	if (tilted && under_vehicle_roof(A))
 		return 0
 	return leaning || (quarter && !isitem(A)) ? FREE_VIEW_STANDS : 0
 
@@ -981,6 +1172,8 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		return TRUE
 	if (!istype(T, /turf/floor) || T.overlays.len)
 		return FALSE
+	if (istype(T, /turf/floor/plating/concrete) && (T.icon_state == "concrete6" || T.icon_state == "concrete7"))
+		return FALSE
 	return !(istype(T, /turf/floor/grass) || istype(T, /turf/floor/dirt) || istype(T, /turf/floor/beach) || istype(T, /turf/floor/winter))
 
 /// Returns a picture that stands in for A on this player's screen, placed so its corner anchor does not matter: list(image, how far right, how far up its middle is from its tile's).
@@ -1044,6 +1237,10 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	I.icon_state = ""
 	I.dir = SOUTH
 	var/list/corner = lying_corner(A.icon, A.pixel_w, A.pixel_z)
+	if (I.icon)
+		var/list/lsize = free_view_icon_size(I.icon)
+		I.icon_dx = (lsize[1] - 32) * 0.5
+		I.icon_dy = (lsize[2] - 32) * 0.5
 	I.pixel_w = corner[1] - A.pixel_w - hung[1]
 	I.pixel_z = corner[2] - A.pixel_z - hung[2]
 	if (A.overlays.len)
@@ -1106,6 +1303,8 @@ var/global/free_view_lying_count = 0 // looks kept in it
 			return model_picture(A, model)
 	var/image/free_view_picture/I = picture_of(A)
 	var/list/size = free_view_icon_size(A.icon)
+	I.icon_dx = (size[1] - 32) * 0.5
+	I.icon_dy = (size[2] - 32) * 0.5
 	if (A.view_keeps_picture())
 		I.turns = TRUE
 		I.dir = turn(A.dir, -quarter)
@@ -1126,7 +1325,9 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	else
 		I.layer = tilt_layer(A, free_view_storey(A), TILT_THINGS)
 		I.plane = TILT_PLANE
-		I.appearance_flags |= KEEP_TOGETHER | PIXEL_SCALE
+		I.appearance_flags |= PIXEL_SCALE
+		if (I.overlays.len || (I.vis_contents.len && !A.view_beam()))
+			I.appearance_flags |= KEEP_TOGETHER
 		I.color = tilt_own_light(A) ? A.color : tilt_lit(A.color, tile_light(get_turf(A)))
 	return list(I, A.appearance, A.dir, TRUE, (size[2] - 32) / 2, null)
 
@@ -1154,12 +1355,11 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 /// Returns the size of icon file from in pixels, as list(wide, high).
 /proc/free_view_icon_size(from)
 	LAZYINITLIST(free_view_icon_sizes)
-	var/key = "\ref[from]"
-	. = free_view_icon_sizes[key]
+	. = free_view_icon_sizes[from]
 	if (!.)
 		var/icon/I = icon(from)
 		. = list(I.Width(), I.Height())
-		free_view_icon_sizes[key] = .
+		free_view_icon_sizes[from] = .
 
 /// Returns this player's own live picture of creature L, upright and in depth order on their turned screen.
 /datum/free_view/proc/creature_picture(mob/living/L)
@@ -1170,7 +1370,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		I.render_source = null
 		if (!L.storey_climb_now() && moves_with_storey(L, L.loc, 1))
 			fade_in(I)
-		I.appearance_flags |= PIXEL_SCALE
+		I.appearance_flags = (I.appearance_flags | PIXEL_SCALE) & ~KEEP_TOGETHER
 		creatures[L] = I
 		person_sources -= L
 	else if (owner.view_squash != 1 && lifts[L] != lift_of(L))
@@ -1183,7 +1383,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 	var/on = raised ? TILT_PLANE : L.plane
 	if (I.plane != on)
 		I.plane = on
-	var/want = raised ? tilt_layer(L, storey_of(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
+	var/want = raised ? tilt_layer(L, civ_storey_fast(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
 	if (raised ? abs(I.layer - want) > TILT_PART / 10 && !climb_ends?[I] : I.layer != want)
 		I.layer = want
 		if (raised && order_leg && world.time < turn_start + turn_time)
