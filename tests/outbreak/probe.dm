@@ -1722,7 +1722,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	halt(A)
 	check(A.x >= from + 12, "it drives on over them ([A.x - from] tiles)")
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z in standing)
-		check(QDELETED(Z), "it kills who stood in its way")
+		check(QDELETED(Z), "it kills who stood in its way ([Z.x - from],[Z.y - open.y], health [Z.health], state [Z.stat], hit at [Z.vehicle_hit_at] of [world.time])")
 	bodies_beside(A, lying, 6, from, "driven into")
 
 	// Turning over them.
