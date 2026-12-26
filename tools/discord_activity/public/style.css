@@ -28,16 +28,17 @@ label { display: flex; align-items: center; gap: 8px; white-space: nowrap; color
 select { color: #e9dfc8; background: #30271e; border: 1px solid #66513b; padding: 0 8px; }
 
 main { flex: 1; min-height: 0; display: flex; }
-#stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+#stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; overflow: hidden; }
 #stage > * { grid-area: 1 / 1; }
-canvas { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); background: #000; outline: none; }
+canvas { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); background: #000; outline: none; touch-action: none; transform-origin: center center; image-rendering: pixelated; }
 canvas.stale { opacity: .35; }
 .playing canvas { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 #hover-bar { place-self: end start; z-index: 2; max-width: calc(100cqw - 16px); margin: 8px; padding: 3px 8px; font-size: 13px; color: #e9dfc8; background: #171310dd; border: 1px solid #66513b; border-radius: 4px; pointer-events: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-zoom { place-self: start end; z-index: 2; min-height: 36px; margin: 6px; padding: 0 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
 #side { display: none; }
 .playing #side { display: flex; flex-direction: column; flex: 0 0 clamp(300px, calc(100vw - 100vh), 460px); min-width: 0; min-height: 0; border-left: 1px solid #3b3025; }
 #inspector { flex: none; display: flex; flex-direction: column; border-bottom: 1px solid #3b3025; background: #1d1813; }
-#inspector-bar { display: flex; align-items: center; gap: 4px; padding: 4px 6px; }
+#inspector-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; }
 #inspector-bar button { min-height: 30px; padding: 0 8px; font-size: 13px; }
 #inspector-tabs { flex: 1; min-width: 0; display: flex; gap: 3px; }
 #inspector-tabs button { flex: 1; min-width: 0; color: #e9dfc8; background: #30271e; border-color: #66513b; padding: 0 6px; }
@@ -75,7 +76,30 @@ canvas.stale { opacity: .35; }
 #inspector-verbs .tabs button { min-height: 26px; padding: 0 7px; font-size: 12px; }
 #inspector-verbs .choices { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 #inspector-verbs .item { min-height: 28px; font-size: 12px; padding: 0 6px; }
-#log { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; overflow-wrap: anywhere; font-size: 14px; }
+#chat-wrap { position: relative; isolation: isolate; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#chat-wrap.has-touch-overlay, #chat-wrap:has(> #touch-overlay:not([hidden])) { min-height: 160px; }
+#log { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; overflow-wrap: anywhere; font-size: 14px; touch-action: pan-y; }
+#touch-overlay { position: absolute; inset: 0; z-index: 3; display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; padding: 8px 10px; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#touch-mods { display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+#touch-mods .mod-btn { pointer-events: auto; touch-action: manipulation; flex: 0 0 auto; min-width: 46px; min-height: 28px; padding: 0 8px; font-size: 12px; border-radius: 6px; background: rgba(23, 19, 16, 0.45); color: #e9dfc8; border: 1px solid rgba(255, 255, 255, 0.42); }
+#touch-mods .mod-btn:hover { background: rgba(48, 39, 30, 0.65); border-color: rgba(255, 217, 133, 0.85); }
+#touch-mods .mod-btn[data-state="once"] { color: #211c16; background: rgba(217, 180, 91, 0.78); border-color: #ffd985; font-weight: 600; }
+#touch-mods .mod-btn[data-state="lock"] { color: #211c16; background: rgba(255, 217, 133, 0.94); border-color: #fff0c2; font-weight: 700; box-shadow: inset 0 0 0 1px #211c16; }
+#touch-dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); pointer-events: none; }
+#touch-dpad .dpad-center { pointer-events: none; background: rgba(23, 19, 16, 0.36); }
+#touch-dpad [data-dir] { pointer-events: auto; touch-action: none; min-width: 0; min-height: 0; width: 46px; height: 46px; padding: 0; border-radius: 0; display: grid; place-items: center; color: rgba(255, 255, 255, 0.86); }
+#touch-dpad [data-dir] svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#touch-dpad .dpad-cardinal { background: rgba(23, 19, 16, 0.36); border: 1px solid rgba(255, 255, 255, 0.55); }
+#touch-dpad .dpad-cardinal:hover { background: rgba(48, 39, 30, 0.55); border-color: rgba(255, 217, 133, 0.85); color: #ffd985; }
+#touch-dpad .dpad-cardinal:active { background: rgba(217, 180, 91, 0.32); color: #ffd985; }
+#touch-dpad .dpad-n { border-bottom: 0; border-radius: 8px 8px 0 0; }
+#touch-dpad .dpad-e { border-left: 0; border-radius: 0 8px 8px 0; }
+#touch-dpad .dpad-s { border-top: 0; border-radius: 0 0 8px 8px; }
+#touch-dpad .dpad-w { border-right: 0; border-radius: 8px 0 0 8px; }
+#touch-dpad .dpad-diag { background: transparent; border: 0; border-radius: 6px; color: rgba(255, 255, 255, 0.78); }
+#touch-dpad .dpad-diag:hover { background: rgba(23, 19, 16, 0.24); color: #ffd985; }
+#touch-dpad .dpad-diag:active { background: rgba(217, 180, 91, 0.28); color: #ffd985; }
+#touch-toggle[aria-pressed="true"] { color: #211c16; background: #d9b45b; border-color: #d9b45b; font-weight: 600; }
 #log > div { margin-bottom: 3px; }
 #log h1, #log h2, #log h3 { font-size: 15px; }
 #talk { position: relative; display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid #3b3025; }
@@ -129,12 +153,16 @@ body:not(.playing) #loud { display: none; }
   #acts #more { order: 99; }
   #acts [data-press="combat stance"] { grid-column: span 2; }
   .playing #open-top { display: block; place-self: start; z-index: 2; width: 44px; min-height: 44px; margin: 6px; padding: 0; font-size: 20px; }
+  #view-zoom { min-width: 44px; min-height: 44px; }
   .playing.top-open:not(.planning) header { top: calc(var(--edge) + 56px); left: 6px; right: auto; bottom: auto; }
 }
 @media (max-aspect-ratio: 1/1) {
   main { flex-direction: column; }
   .playing #stage { flex: none; height: min(100vw, 60vh); }
   .playing #side { flex: 1; border-left: 0; min-width: 0; }
+}
+@media (max-aspect-ratio: 1/1) and (pointer: coarse), (max-width: 900px) and (max-aspect-ratio: 1/1) {
+  #hands > #pad, #hands > #mods { display: none; }
 }
 /* A phone on its side: walking on the left, everything else on the right. */
 @media (pointer: coarse) and (min-aspect-ratio: 1/1) and (max-height: 560px) {
@@ -143,7 +171,8 @@ body:not(.playing) #loud { display: none; }
   #mods { grid-area: mods; margin: 0 8px; }
   #inspector { grid-area: inspector; max-height: 45vh; }
   #stage { grid-area: view; }
-  #log { grid-area: log; font-size: 13px; }
+  #chat-wrap { grid-area: log; min-height: 0; }
+  #log { font-size: 13px; }
   #talk { grid-area: talk; flex-wrap: wrap; border-top: 0; }
   #words { flex: 1 0 100%; order: -1; }
   #how { flex: 1; }
@@ -217,7 +246,7 @@ dialog.wide { width: min(860px, calc(100vw - 16px)); }
 #ask-body .row, #frame-dialog-form .row { flex-wrap: wrap; margin-top: 12px; }
 #frame-dialog-text { white-space: pre-line; overflow-wrap: anywhere; }
 
-.window { position: fixed; display: flex; flex-direction: column; background: #211c16; border: 1px solid #806040; border-radius: 5px; overflow: hidden; box-shadow: 0 6px 24px #000a; resize: both; }
+.window { position: fixed; z-index: 400; display: flex; flex-direction: column; background: #211c16; border: 1px solid #806040; border-radius: 5px; overflow: hidden; box-shadow: 0 6px 24px #000a; resize: both; }
 .window .bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 40px; padding: 0 4px 0 12px; background: #30271e; cursor: move; touch-action: none; user-select: none; }
 .window .bar b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .window .bar button { min-height: 32px; }

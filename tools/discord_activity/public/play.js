@@ -7,6 +7,7 @@ import { ACTIONS, ALSO, consumeModifiers, covering, createModifierState, cycleMo
 import { createFrameDialogHost } from './dialog-bridge.js';
 import { createDrawerState, filterMenuGroups, formatStatusSnapshot, handleMenuNavKey, hoverLabelForHit, openTileInspector, recordRecentCommand, selectDrawerTab, shouldShowMenuFilter, toggleDrawer } from './inspector.js';
 import { Sounds } from './sound.js';
+import { clampView, DEFAULT_VIEW, formatZoom, pinchMetrics, pinchView, settleView, wheelView } from './zoom.js';
 
 const $ = id => document.getElementById(id), canvas = $('view');
 const precise = matchMedia('(pointer: fine)'); // a mouse, not a finger
@@ -37,23 +38,87 @@ const frameDialogs = $('frame-dialog') ? createFrameDialogHost({
   cancel: $('frame-dialog-cancel'),
 }) : null;
 
+const TOUCH_OVERLAY_KEY = 'civ13-touch-overlay';
+
+function onActivate(target, fn) {
+  if (!target) return;
+  let activePtr = null;
+  let ignoreNextClickUntil = 0;
+  target.addEventListener('pointerdown', event => {
+    if (event.button > 0) return;
+    activePtr = event.pointerId;
+  });
+  target.addEventListener('pointerup', event => {
+    if (event.pointerId !== activePtr) return;
+    activePtr = null;
+    const rect = target.getBoundingClientRect();
+    const unlaid = rect.width === 0 && rect.height === 0;
+    const inside = unlaid || (event.clientX === 0 && event.clientY === 0)
+      || (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom);
+    if (!inside) return;
+    ignoreNextClickUntil = performance.now() + 400;
+    fn(event);
+  });
+  target.addEventListener('pointercancel', event => {
+    if (event.pointerId === activePtr) activePtr = null;
+  });
+  target.addEventListener('click', event => {
+    if (event.detail > 0 && performance.now() < ignoreNextClickUntil) return;
+    fn(event);
+  });
+}
+
+function loadTouchOverlayPref() {
+  try {
+    const saved = localStorage.getItem(TOUCH_OVERLAY_KEY);
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+  } catch { /* storage disabled */ }
+  return matchMedia('(pointer: coarse)').matches || matchMedia('(max-width: 900px)').matches;
+}
+let touchOverlayVisible = loadTouchOverlayPref();
+let releaseTouchDpadCapture = null;
+function renderTouchOverlay() {
+  const overlayEl = $('touch-overlay'), toggle = $('touch-toggle'), wrap = $('chat-wrap');
+  if (overlayEl) overlayEl.hidden = !touchOverlayVisible;
+  if (wrap) wrap.classList.toggle('has-touch-overlay', touchOverlayVisible);
+  if (toggle) {
+    toggle.setAttribute('aria-pressed', String(touchOverlayVisible));
+    toggle.title = touchOverlayVisible ? 'Hide touch controls' : 'Show touch controls';
+  }
+  if (!touchOverlayVisible) {
+    releaseTouchDpadCapture?.();
+    let released = false;
+    for (const key of [...held.keys()]) {
+      if (key.startsWith('dpad:')) {
+        held.delete(key);
+        released = true;
+      }
+    }
+    if (released) walk();
+  }
+}
+onActivate($('touch-toggle'), () => {
+  touchOverlayVisible = !touchOverlayVisible;
+  try { localStorage.setItem(TOUCH_OVERLAY_KEY, touchOverlayVisible ? '1' : '0'); } catch { /* storage disabled */ }
+  renderTouchOverlay();
+});
+
 function renderModifiers() {
-  if (!$('mods')) return;
-  for (const btn of $('mods').querySelectorAll('[data-mod]')) {
+  for (const btn of document.querySelectorAll('#mods [data-mod], #touch-mods [data-mod]')) {
     const state = modState[btn.dataset.mod] ?? 'off';
     btn.dataset.state = state;
     btn.setAttribute('aria-pressed', String(state !== 'off'));
   }
 }
-if ($('mods')) {
-  for (const btn of $('mods').querySelectorAll('[data-mod]')) {
-    btn.onclick = () => {
-      modState = cycleModifier(modState, btn.dataset.mod);
-      renderModifiers();
-      if (precise.matches) canvas.focus({ preventScroll: true });
-    };
-  }
+for (const btn of document.querySelectorAll('#mods [data-mod], #touch-mods [data-mod]')) {
+  onActivate(btn, () => {
+    modState = cycleModifier(modState, btn.dataset.mod);
+    renderModifiers();
+    if (precise.matches) canvas.focus({ preventScroll: true });
+  });
 }
+renderModifiers();
 function applyKeybindings(overrides) {
   const normalized = overrides && typeof overrides === 'object' && !Array.isArray(overrides) ? overrides : {};
   const json = JSON.stringify(normalized);
@@ -93,8 +158,11 @@ async function flush() {
 }
 function send(...inputs) {
   if (!playing) return;
-  // Only the last of several steps in one go matters.
-  if (inputs[0].do === 'walk') line = line.filter(i => i.do !== 'walk');
+  // Keep queued movement starts ahead of stop (dir: 0) so quick taps don't drop a step while a flush is in flight.
+  if (inputs[0].do === 'walk') {
+    if (inputs[0].dir !== 0) line = line.filter(i => i.do !== 'walk');
+    else line = line.filter(i => !(i.do === 'walk' && i.dir === 0));
+  }
   line.push(...inputs);
   flush();
 }
@@ -158,23 +226,46 @@ addEventListener('keyup', event => { if (held.delete(event.code)) walk(); });
 addEventListener('blur', stand);
 document.addEventListener('visibilitychange', stand);
 
-$('pad').querySelector('[data-press]').onclick = () => send({ do: 'press', key: 'use' });
-for (const pad of $('pad').children) {
-  const d = Number(pad.dataset.dir);
-  if (!d) continue;
-  const let_go = event => { if (held.delete(`pad${event.pointerId}`)) walk(); };
-  pad.onpointerdown = event => { event.preventDefault(); $('pad').setPointerCapture(event.pointerId); held.set(`pad${event.pointerId}`, d); walk(); };
-  $('pad').addEventListener('pointerup', let_go);
-  $('pad').addEventListener('pointercancel', let_go);
+function bindDpad(container) {
+  if (!container) return () => {};
+  const activePtrs = new Set();
+  const let_go = event => {
+    activePtrs.delete(event.pointerId);
+    if (held.delete(`dpad:${event.pointerId}`)) walk();
+  };
+  container.addEventListener('pointerdown', event => {
+    const btn = event.target.closest('[data-dir]');
+    const d = Number(btn?.dataset.dir);
+    if (!d) return;
+    event.preventDefault();
+    activePtrs.add(event.pointerId);
+    try { container.setPointerCapture?.(event.pointerId); } catch { /* synthetic events without active pointer */ }
+    held.set(`dpad:${event.pointerId}`, d);
+    walk();
+  });
+  // A thumb may slide from one arrow or diagonal target to the next.
+  container.addEventListener('pointermove', event => {
+    const key = `dpad:${event.pointerId}`;
+    if (!held.has(key)) return;
+    const d = Number(document.elementFromPoint(event.clientX, event.clientY)?.closest('#touch-dpad [data-dir], #pad [data-dir]')?.dataset.dir);
+    if (d && d !== held.get(key)) { held.set(key, d); walk(); }
+  });
+  container.addEventListener('pointerup', let_go);
+  container.addEventListener('pointercancel', let_go);
+  container.addEventListener('contextmenu', event => event.preventDefault());
+  return () => {
+    for (const pid of activePtrs) {
+      try { if (container.hasPointerCapture?.(pid)) container.releasePointerCapture(pid); } catch { /* ignore */ }
+    }
+    activePtrs.clear();
+  };
 }
-// A thumb may slide from one arrow to the next.
-$('pad').onpointermove = event => {
-  const key = `pad${event.pointerId}`;
-  if (!held.has(key)) return;
-  const d = Number(document.elementFromPoint(event.clientX, event.clientY)?.closest('#pad button')?.dataset.dir);
-  if (d && d !== held.get(key)) { held.set(key, d); walk(); }
-};
-$('pad').oncontextmenu = event => event.preventDefault();
+if ($('pad')?.querySelector('[data-press]')) {
+  $('pad').querySelector('[data-press]').onclick = () => send({ do: 'press', key: 'use' });
+}
+bindDpad($('pad'));
+releaseTouchDpadCapture = bindDpad($('touch-dpad'));
+renderTouchOverlay();
 
 // --- Pointing ------------------------------------------------------------------------
 
@@ -197,8 +288,88 @@ function hinted(name) {
   return action ? (key ? `${action.does} (${shown(key)})` : action.does) : name;
 }
 
+let viewZoom = { ...DEFAULT_VIEW };
+const touches = new Map();
+let pinch = null, pinched = false;
+function stageBounds() {
+  const stage = $('stage');
+  const stageBox = stage.getBoundingClientRect();
+  return {
+    centerX: stageBox.left + stageBox.width / 2,
+    centerY: stageBox.top + stageBox.height / 2,
+    stageW: stageBox.width,
+    stageH: stageBox.height,
+    canvasW: canvas.offsetWidth || canvas.clientWidth,
+    canvasH: canvas.offsetHeight || canvas.clientHeight,
+  };
+}
+function applyZoom(next) {
+  viewZoom = next;
+  const pill = $('view-zoom');
+  if (viewZoom.scale <= 1) {
+    canvas.style.transform = '';
+    if (pill) pill.hidden = true;
+    return;
+  }
+  canvas.style.transform = `translate(${viewZoom.tx.toFixed(1)}px, ${viewZoom.ty.toFixed(1)}px) scale(${viewZoom.scale.toFixed(4)})`;
+  if (pill) {
+    pill.textContent = formatZoom(viewZoom.scale);
+    pill.hidden = false;
+  }
+}
+function resetZoom() {
+  touches.clear();
+  pinch = null;
+  pinched = false;
+  applyZoom({ ...DEFAULT_VIEW });
+}
+function endTouch(event) {
+  if (event.pointerType !== 'touch') return false;
+  touches.delete(event.pointerId);
+  if (touches.size < 2) {
+    pinch = null;
+    if (pinched) applyZoom(settleView(viewZoom, stageBounds()));
+    const wasPinched = pinched;
+    if (touches.size === 0) pinched = false;
+    return wasPinched;
+  }
+  return pinched;
+}
+if ($('view-zoom')) {
+  $('view-zoom').onclick = () => {
+    applyZoom({ ...DEFAULT_VIEW });
+    canvas.focus({ preventScroll: true });
+  };
+}
+if (typeof ResizeObserver === 'function' && $('stage')) {
+  new ResizeObserver(() => {
+    if (viewZoom.scale > 1) applyZoom(clampView(viewZoom, stageBounds()));
+  }).observe($('stage'));
+}
+canvas.addEventListener('touchstart', event => {
+  if (event.touches.length >= 2) event.preventDefault();
+}, { passive: false });
+canvas.addEventListener('wheel', event => {
+  if (!event.ctrlKey) return;
+  event.preventDefault();
+  applyZoom(wheelView(viewZoom, event, stageBounds()));
+}, { passive: false });
+
 let down = null, holding = 0;
 canvas.onpointerdown = event => {
+  if (event.pointerType === 'touch') {
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    canvas.setPointerCapture(event.pointerId);
+    if (touches.size >= 2) {
+      clearTimeout(holding);
+      down = null;
+      pinched = true;
+      const [p1, p2] = [...touches.values()];
+      pinch = { startState: { ...viewZoom }, startPinch: pinchMetrics(p1, p2) };
+      return;
+    }
+    if (pinched) return;
+  }
   if (!playing || event.button > 1) return;
   closeMenu();
   canvas.focus({ preventScroll: true });
@@ -209,6 +380,15 @@ canvas.onpointerdown = event => {
   if (event.pointerType !== 'mouse') holding = setTimeout(() => { const from = down; down = null; if (from) openMenu(from); }, HOLD_MS);
 };
 canvas.onpointermove = event => {
+  if (event.pointerType === 'touch' && touches.has(event.pointerId)) {
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && touches.size >= 2) {
+      const [p1, p2] = [...touches.values()];
+      applyZoom(pinchView(pinch.startState, pinch.startPinch, pinchMetrics(p1, p2), stageBounds()));
+      return;
+    }
+    if (pinched) return;
+  }
   if (down && Math.hypot(event.clientX - down.at[0], event.clientY - down.at[1]) > SLOP) clearTimeout(holding);
   if (event.pointerType === 'mouse' && playing) {
     const { hit } = aim(event);
@@ -216,11 +396,12 @@ canvas.onpointermove = event => {
   }
 };
 canvas.onpointerleave = () => setHover('');
-canvas.onpointercancel = () => { clearTimeout(holding); down = null; };
+canvas.onpointercancel = event => { clearTimeout(holding); down = null; endTouch(event); };
 canvas.onpointerup = event => {
   clearTimeout(holding);
   const from = down;
   down = null;
+  if (endTouch(event)) return;
   if (!from || event.pointerId !== from.id) return;
   const to = aim(event);
   if (event.button === 1) {
@@ -244,7 +425,7 @@ canvas.onpointerup = event => {
     const mods = consumeModifiers(modState, event);
     modState = mods.next;
     renderModifiers();
-    click('click', from, mods, 'left');
+    click('click', from, mods, mods.rightClick ? 'right' : 'left');
   }
 };
 canvas.ondblclick = event => {
@@ -252,7 +433,7 @@ canvas.ondblclick = event => {
   const mods = consumeModifiers(modState, event);
   modState = mods.next;
   renderModifiers();
-  click('double', aim(event), mods, 'left');
+  click('double', aim(event), mods, mods.rightClick ? 'right' : 'left');
 };
 canvas.oncontextmenu = event => { event.preventDefault(); if (playing && down === null && event.pointerType !== 'touch') openMenu(aim(event)); };
 
@@ -879,7 +1060,7 @@ function question(asks) {
 
 const panels = new Map(); // window -> {box, frame, scroll}
 const places = new Map(); // window -> where the player put it
-let top = 1;
+let top = 400;
 /** Before a window goes: a key held down in it can no longer tell that it was let go. */
 function leave(panel) { if (panel?.frame && document.activeElement === panel.frame) stand(); }
 function shut(name) {
@@ -1027,6 +1208,7 @@ export function quiet() {
   renderStatusPanel();
   renderTilePanel();
   renderVerbsPanel();
+  resetZoom();
   loops = {};
   sounds.quiet();
   held.clear();

@@ -914,17 +914,34 @@ test('keys.js supports Space sights, saved action_keybindings overrides, and mob
   assert.equal(meaning({ key: 't', code: 'KeyT' }, custom.map)?.page, 'say');
   assert.equal(custom.keysByAction.get('aim'), 'j');
 
-  // Modifier toggles: off -> once -> lock -> off
+  // Modifier toggles: off -> once -> lock -> off (including right-click pill)
   let mods = createModifierState();
+  assert.equal(mods.right, 'off');
+  assert.equal(cycleModifier(mods, 'bogus'), mods);
   mods = cycleModifier(mods, 'shift');
   assert.equal(mods.shift, 'once');
   const first = consumeModifiers(mods, { ctrlKey: true });
-  assert.deepEqual([first.shiftKey, first.ctrlKey, first.altKey, first.next.shift], [true, true, false, 'off']);
+  assert.deepEqual([first.shiftKey, first.ctrlKey, first.altKey, first.rightClick, first.next.shift], [true, true, false, false, 'off']);
   mods = cycleModifier(cycleModifier(first.next, 'alt'), 'alt');
   assert.equal(mods.alt, 'lock');
   const locked = consumeModifiers(mods, {});
-  assert.deepEqual([locked.altKey, locked.next.alt], [true, 'lock']);
+  assert.deepEqual([locked.altKey, locked.rightClick, locked.next.alt], [true, false, 'lock']);
   assert.equal(cycleModifier(locked.next, 'alt').alt, 'off');
+
+  let rightMods = cycleModifier(createModifierState(), 'right');
+  assert.equal(rightMods.right, 'once');
+  const rightOnce = consumeModifiers(rightMods, {});
+  assert.deepEqual([rightOnce.rightClick, rightOnce.next.right], [true, 'off']);
+  rightMods = cycleModifier(cycleModifier(rightOnce.next, 'right'), 'right');
+  assert.equal(rightMods.right, 'lock');
+  const rightLocked = consumeModifiers(rightMods, {});
+  assert.deepEqual([rightLocked.rightClick, rightLocked.next.right], [true, 'lock']);
+  assert.equal(consumeModifiers(createModifierState(), { button: 2 }).rightClick, true);
+  assert.equal(cycleModifier(rightLocked.next, 'right').right, 'off');
+  assert.deepEqual(
+    playRequest({ op: 'input', inputs: [{ do: 'click', id: 5, button: 'right', shift: 1, ctrl: 1, alt: 1, ix: 16, iy: 16, sx: 240, sy: 240 }] }),
+    { op: 'input', inputs: [{ do: 'click', id: 5, button: 'right', shift: 1, ctrl: 1, alt: 1, ix: 16, iy: 16, sx: 240, sy: 240 }] },
+  );
 });
 
 test('legacy single-game config synthesizes civ13 and serves /api/games', async () => {
@@ -1217,6 +1234,110 @@ test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', asy
   for (const fn of listeners.message) fn({ source: parent, data: { op: 'tgui', type: 'state', payload: { hp: 100 } } });
   assert.deepEqual(got, [['state', { hp: 100 }]]);
   assert.deepEqual(gotTyped, [{ hp: 100 }]);
+});
+
+test('game-page.js ignores is-visible=false/0 for TGUI 5 windows while honoring windowclose and legacy close', async () => {
+  const vm = await import('node:vm');
+  const src = await readFile(new URL('../../tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
+  const makeSandbox = (getElementById, initialByond) => {
+    const sent = [];
+    const sandbox = {
+      URLSearchParams,
+      navigator: { userAgent: 'Chrome/123' },
+      civ13: { tell: msg => sent.push(msg), follow() {} },
+      parent: { postMessage: () => {} },
+      document: { getElementById },
+      scrollY: 0,
+      scrollTo: () => {},
+      setTimeout,
+      clearTimeout,
+      addEventListener: () => {},
+    };
+    if (initialByond) sandbox.Byond = initialByond;
+    sandbox.window = sandbox;
+    vm.runInNewContext(src, sandbox);
+    return { sandbox, sent };
+  };
+
+  // Case 1: TGUI 5 meta tag present
+  const metaCase = makeSandbox(id => (id === 'tgui:windowId' ? {} : null));
+  metaCase.sandbox.window.cef_to_byond('byond://winset?tgui-window-1.is-visible=false');
+  metaCase.sandbox.Byond.winset('tgui-window-1', 'is-visible', false);
+  metaCase.sandbox.Byond.winset('tgui-window-1', 'is-visible', 0);
+  assert.deepEqual(metaCase.sent, []);
+  metaCase.sandbox.window.cef_to_byond('byond://winset?command=windowclose');
+  assert.deepEqual(JSON.parse(JSON.stringify(metaCase.sent)), [{ op: 'close' }]);
+
+  // Case 2: No meta tag, window.Byond.windowId set (simulating TGUI's own window.Byond replacement)
+  const idCase = makeSandbox(() => null);
+  idCase.sandbox.window.Byond = { windowId: 'tgui-window-2' };
+  idCase.sandbox.window.cef_to_byond('byond://winset?tgui-window-2.is-visible=false');
+  idCase.sandbox.window.cef_to_byond('byond://winset?tgui-window-2.is-visible=0');
+  assert.deepEqual(idCase.sent, []);
+  idCase.sandbox.window.cef_to_byond('byond://winset?command=windowclose');
+  assert.deepEqual(JSON.parse(JSON.stringify(idCase.sent)), [{ op: 'close' }]);
+
+  // Case 3: Legacy non-TGUI page
+  const legacyCase = makeSandbox(() => null);
+  legacyCase.sandbox.window.cef_to_byond('byond://winset?win.is-visible=0');
+  assert.deepEqual(JSON.parse(JSON.stringify(legacyCase.sent)), [{ op: 'close' }]);
+});
+
+test('zoom.js handles pinch-to-zoom, two-finger pan, snapping, Ctrl+wheel, and mobile viewport markup', async () => {
+  const { DEFAULT_VIEW, formatZoom, pinchMetrics, pinchView, settleView, wheelView } = await import('../../tools/discord_activity/public/zoom.js');
+  const bounds = { centerX: 200, centerY: 200, stageW: 400, stageH: 400, canvasW: 400, canvasH: 400 };
+
+  // Pinch zoom 2x around off-center focal point (300, 150) keeps focal point fixed
+  const startPinch = pinchMetrics({ x: 250, y: 150 }, { x: 350, y: 150 });
+  const zoomInPinch = pinchMetrics({ x: 200, y: 150 }, { x: 400, y: 150 });
+  const zoomed = pinchView(DEFAULT_VIEW, startPinch, zoomInPinch, bounds);
+  assert.equal(zoomed.scale, 2);
+  // Focal point offset from center is (100, -50); at 2x without clamp tx=-100, ty=50 (within maxX=200, maxY=200)
+  assert.equal(zoomed.tx, -100);
+  assert.equal(zoomed.ty, 50);
+
+  // Scale clamps to [1, 4] and pan clamps to canvas edges
+  const hugePinch = pinchMetrics({ x: -1000, y: 150 }, { x: 1600, y: 150 });
+  const clamped = pinchView(DEFAULT_VIEW, startPinch, hugePinch, bounds);
+  assert.equal(clamped.scale, 4);
+  assert.ok(clamped.tx >= -600 && clamped.tx <= 600);
+  assert.ok(clamped.ty >= -600 && clamped.ty <= 600);
+
+  // Two-finger pan moves tx/ty 1:1 within bounds and clamps at edges
+  const panStart = { scale: 2, tx: 0, ty: 0 };
+  const panP1 = pinchMetrics({ x: 150, y: 200 }, { x: 250, y: 200 });
+  const panP2 = pinchMetrics({ x: 210, y: 160 }, { x: 310, y: 160 });
+  const panned = pinchView(panStart, panP1, panP2, bounds);
+  assert.equal(panned.scale, 2);
+  assert.equal(panned.tx, 60);
+  assert.equal(panned.ty, -40);
+  const overPanned = pinchView(panStart, panP1, pinchMetrics({ x: 1150, y: 200 }, { x: 1250, y: 200 }), bounds);
+  assert.equal(overPanned.tx, 200);
+
+  // settleView snaps < 1.03 back to default and keeps >= 1.03
+  assert.deepEqual(settleView({ scale: 1.02, tx: 5, ty: -3 }, bounds), { scale: 1, tx: 0, ty: 0 });
+  assert.deepEqual(settleView({ scale: 1.03, tx: 4, ty: -2 }, bounds), { scale: 1.03, tx: 4, ty: -2 });
+
+  // wheelView zooms in on negative deltaY without snapping back on small steps
+  const smallIn = wheelView(DEFAULT_VIEW, { clientX: 200, clientY: 200, deltaY: -5 }, bounds);
+  assert.ok(smallIn.scale > 1 && smallIn.scale < 1.03);
+  const zoomOutSnap = wheelView({ scale: 1.05, tx: 10, ty: 10 }, { clientX: 200, clientY: 200, deltaY: 20 }, bounds);
+  assert.deepEqual(zoomOutSnap, { scale: 1, tx: 0, ty: 0 });
+
+  // formatZoom
+  assert.equal(formatZoom(1), '1x');
+  assert.equal(formatZoom(2), '2.0x');
+  assert.equal(formatZoom(2.5), '2.5x');
+
+  // Markup keeps viewport zoomable and includes reset pill + crisp pixelated canvas
+  const html = await readFile(new URL('../../tools/discord_activity/public/index.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../../tools/discord_activity/public/style.css', import.meta.url), 'utf8');
+  const metaMatch = html.match(/<meta\s+name="viewport"\s+content="([^"]+)"/i);
+  assert.ok(metaMatch);
+  assert.doesNotMatch(metaMatch[1], /user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0+)?(?:\D|$)/i);
+  assert.match(html, /id="view-zoom"/);
+  assert.match(css, /#stage\s*\{[^}]*overflow:\s*hidden/);
+  assert.match(css, /canvas\s*\{[^}]*image-rendering:\s*pixelated/);
 });
 
 test('window bundles allow CORS for sandboxed iframes and Scene restarts loop:1 animations on re-entry', async () => {
