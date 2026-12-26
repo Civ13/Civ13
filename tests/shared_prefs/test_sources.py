@@ -39,8 +39,14 @@ class SharedPrefsSourceTests(unittest.TestCase):
         self.assertIn('"last_ip", "muted"', source)
         self.assertIn('if ((isnum(vars[varname]) || istext(vars[varname])) && !forbidden_pref_save_varnames.Find(varname))', source)
 
-    def test_gateway_never_writes(self):
-        self.assertIn('shard_group.kind != "GATEWAY"', read(SAVING))
+    def test_gateway_writes_choices_but_not_fresh_preferences(self):
+        self.assertNotIn('shard_group.kind != "GATEWAY"', read(SAVING))
+        self.assertIn('if (!shared_prefs_gateway())\n\t\t\t\tsave_preferences(charprefs)', read('code/modules/client/preferencesSQLite/preferences.dm'))
+
+    def test_toggles_off_by_default_are_saved_when_on(self):
+        save = read(SAVING)[read(SAVING).index('/datum/preferences/proc/save_preferences('):]
+        self.assertLess(save.index('toggles_on = toggles_turned_on()'), save.index('var/list/vars_to_save'))
+        self.assertIn('"preferences_disabled", "toggles_on"', save)
 
     def test_fixture_counts_its_checks(self):
         probe = read('tests/shared_prefs/probe.dm')

@@ -1,5 +1,6 @@
-// Maps that are meant to be seen in the Tilted View (tilt.dm). Everybody there starts in it, and whoever turns it off keeps looking
-// straight down for the rest of the round, also after leaving and coming back.
+// Who starts in the Tilted View (tilt.dm). On maps meant to be seen in it everybody does, and whoever turns it off there keeps
+// looking straight down for the rest of the round, also after leaving and coming back. Elsewhere it is a setting, saved with the
+// player's others, so it goes with them from region to region.
 
 /obj/map_metadata/var/tilted_view = FALSE // Whether players see this map in the Tilted View until they turn it off.
 
@@ -7,27 +8,51 @@
 
 var/global/list/tilt_declined = null // lazy: the ckeys of those who turned it off on such a map
 
+/datum/client_preference/tilted_view
+	description = "Tilted view of the world"
+	key = "TILTED_VIEW"
+	enabled_by_default = FALSE
+
+/datum/client_preference/tilted_view/toggled(mob/preference_mob, enabled)
+	var/client/C = preference_mob?.client
+	if (!C || C.tilt_on() == !!enabled)
+		return
+	C.tilt_tip(enabled ? 1 : 0)
+	C.tilt_chosen(enabled)
+
+/// Whether this client's view is tilted, or on its way there.
+/client/proc/tilt_on()
+	return view_squash != 1 && !(free_view && !free_view.tip_to)
+
+/// Whether this player's view should be tilted when they arrive.
+/client/proc/tilt_wanted()
+	if (map?.tilted_view)
+		return !(ckey in tilt_declined)
+	return is_preference_enabled(/datum/client_preference/tilted_view)
+
 /mob/living/human/Login()
 	. = ..()
-	if (map?.tilted_view && client && !client.tilt_given)
+	if (client && !client.tilt_given && client.tilt_wanted())
 		addtimer(CALLBACK(client, TYPE_PROC_REF(/client, tilt_first)), 1 SECOND)
 
-/// Gives this player the Tilted View when the map wants it and they haven't turned it off. Tries again while the view can't be turned.
+/// Gives this player the Tilted View when they arrive, if tilt_wanted(). Tries again while the view can't be turned.
 /client/proc/tilt_first(tries = 20)
-	if (tilt_given || !map?.tilted_view || (ckey in tilt_declined) || !ishuman(mob))
+	if (tilt_given || !tilt_wanted() || !ishuman(mob))
 		return
 	tilt_view(TRUE)
 	if (view_squash != 1)
 		tilt_given = TRUE
-		to_chat(src, SPAN_NOTICE("To look straight down instead, use <b>OOC > Tilted View</b>."))
+		if (map?.tilted_view)
+			to_chat(src, SPAN_NOTICE("To look straight down instead, use <b>OOC > Tilted View</b>."))
 	else if (tries > 1)
 		addtimer(CALLBACK(src, PROC_REF(tilt_first), tries - 1), 3 SECONDS)
 
-/// Remembers whether this player wants the Tilted View on a map that gives it to everybody.
+/// Remembers whether this player wants the Tilted View: for the round on a map that gives it to everybody, else as their setting.
 /client/proc/tilt_chosen(on)
-	if (!map?.tilted_view)
-		return
 	tilt_given = TRUE
+	if (!map?.tilted_view)
+		set_preference(/datum/client_preference/tilted_view, on)
+		return
 	if (on)
 		LAZYREMOVE(tilt_declined, ckey)
 	else

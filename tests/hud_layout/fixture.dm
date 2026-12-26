@@ -67,8 +67,16 @@ var/datum/shard_group/shard_group
 	var/list/traits = list()
 	var/list/preferences_disabled = list()
 	var/list/preferences_enabled = list()
+	var/list/toggles_on = list()
+	var/cursor
 	var/gender
 	var/species
+/datum/preferences/proc/arrange_toggles()
+	return
+/datum/preferences/proc/toggles_turned_on()
+	return list()
+/datum/preferences/proc/restore_picture_settings()
+	return
 /datum/preferences/proc/update_setup()
 	return
 /datum/preferences/proc/sanitize_action_keybindings()

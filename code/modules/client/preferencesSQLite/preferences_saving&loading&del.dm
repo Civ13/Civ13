@@ -13,11 +13,16 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 		return null
 	return "../shared-prefs/[copytext(account, 1, 2)]/[account].txt"
 
-// The gateway only passes players on; its fresh, unseen preferences never
-// replace what the player chose in their lands.
+// The gateway writes too: players open Settings and character setup there.
+// Only the fresh preferences it makes for an account it finds nothing of are
+// not written on their own (preferences/New()).
 /// Returns TRUE when this server may write shared preferences.
 /proc/shared_prefs_writable()
-	return shard_group && shard_group.enabled && shard_group.kind != "GATEWAY"
+	return shard_group && shard_group.enabled
+
+/// Returns TRUE when this server only passes players on to their lands.
+/proc/shared_prefs_gateway()
+	return shard_group && shard_group.enabled && shard_group.kind == "GATEWAY"
 
 // The rows of one account's file in the shape the loaders walk: the row, then
 // an empty end (they stop one short of the last entry, as for charprefs.txt).
@@ -123,6 +128,12 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 			else
 				key_val_pairs[key] = val
 
+	// A cached datum still holds what this world last knew. The loop below only
+	// puts numbers and text back to their defaults, so clear the rest here.
+	preferences_enabled = list()
+	preferences_disabled = list()
+	toggles_on = list()
+	cursor = null
 
 	for (var/varname in vars)
 		if (key_val_pairs.Find(varname))
@@ -134,8 +145,9 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 			if ((isnum(vars[varname]) || istext(vars[varname])) && !forbidden_pref_save_varnames.Find(varname))
 				vars[varname] = initial(vars[varname])
 
-	for(var/prf in preferences_disabled)
-		preferences_enabled -= prf
+	preferences_enabled = toggles_on - preferences_disabled
+	arrange_toggles()
+	restore_picture_settings()
 	client_fps = sanitize_client_fps(client_fps)
 	if (client && client.prefs == src)
 		client.apply_client_fps_preference()
@@ -164,7 +176,8 @@ var/list/forbidden_pref_save_varnames = list("client_ckey", "last_id", "last_ip"
 	if (client && real_name == capitalize(client.key))
 		real_name = random_name(gender,species)
 
-	var/list/vars_to_save = list("preferences_disabled", "UI_style", "UI_file", "UI_useborder", "UI_style_color", "UI_style_alpha", "hud_scale", "hud_layout", "hover_text_scale", "hover_text_enabled", "hover_text_bottom", "context_display_login", "tap_step", "tap_step_told", "craft_makeable_only", "craft_pinned", "first_choices_done", "tutorial_state", "tutorial_done", "survival_hints_seen", "lobby_music_volume", "chat_translate_mode", "chat_translate_lang", "chat_translate_scope", "client_fps", "cursor", "real_name", "be_random_name", "be_random_body", "gender", "age", "b_type", "h_style", "hair_color", "facial_color", "eye_color", "r_hair", "g_hair", "b_hair", "f_style", "r_facial", "g_facial", "b_facial", "s_tone", "r_skin", "g_skin", "b_skin", "r_eyes", "g_eyes", "b_eyes", "traits", "crew_posts", "birth_chart", "martial_school")
+	toggles_on = toggles_turned_on()
+	var/list/vars_to_save = list("preferences_disabled", "toggles_on", "map_icon_size", "map_zoom_mode", "UI_style", "UI_file", "UI_useborder", "UI_style_color", "UI_style_alpha", "hud_scale", "hud_layout", "hover_text_scale", "hover_text_enabled", "hover_text_bottom", "context_display_login", "tap_step", "tap_step_told", "craft_makeable_only", "craft_pinned", "first_choices_done", "tutorial_state", "tutorial_done", "survival_hints_seen", "lobby_music_volume", "chat_translate_mode", "chat_translate_lang", "chat_translate_scope", "client_fps", "cursor", "real_name", "be_random_name", "be_random_body", "gender", "age", "b_type", "h_style", "hair_color", "facial_color", "eye_color", "r_hair", "g_hair", "b_hair", "f_style", "r_facial", "g_facial", "b_facial", "s_tone", "r_skin", "g_skin", "b_skin", "r_eyes", "g_eyes", "b_eyes", "traits", "crew_posts", "birth_chart", "martial_school")
 
 	vars_to_save += "action_keybindings"
 	// Preserve legacy choices, including invalid entries, until explicitly edited.
