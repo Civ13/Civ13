@@ -40,6 +40,21 @@
 	for (var/list/wall in opening_walls())
 		if (findtext(wall[1], "door"))
 			return TRUE
+	return has_painted_door()
+
+// A one-piece car body has its doors in the picture of the whole car, so the
+// side that opens is named "none". A frame that lifts its roof is a bonnet or
+// boot corner, and what opens there is the lid.
+/// Returns TRUE when a side of this car frame is a door drawn as part of the car's own picture.
+/obj/structure/vehicleparts/frame/proc/has_painted_door()
+	return FALSE
+
+/obj/structure/vehicleparts/frame/car/has_painted_door()
+	if (removesroof)
+		return FALSE
+	for (var/list/wall in list(w_left, w_right))
+		if (wall.len >= 7 && wall[1] == "none" && wall[6])
+			return TRUE
 	return FALSE
 
 /// Returns TRUE when any of the frame's doors is open.

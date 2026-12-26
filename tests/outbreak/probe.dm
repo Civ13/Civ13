@@ -1721,6 +1721,9 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				D = D || (locate(/obj/structure/bed/chair/drivers) in F.loc)
 			var/what = "[A.name] facing [dir2text(way)]"
 			check(A.dir == way && A.wheels.len == 4 && A.engine?.fueltank && D?.wheel?.control?.axis == A, "[what] is a whole car ([A.wheels.len] wheels, engine [!!A.engine], tank [!!A.engine?.fueltank], wheel [!!D?.wheel])")
+			// Somebody at the wheel gets out with an empty hand.
+			var/obj/structure/vehicleparts/frame/cab = D && (locate(/obj/structure/vehicleparts/frame) in D.loc)
+			check(cab?.has_hand_door(), "[what] has a door by the wheel that a hand opens")
 			streamed_ground.note_car(A)
 			check(length(streamed_ground.cars[A]), "[what] can be written down")
 			streamed_ground.take_car(A)

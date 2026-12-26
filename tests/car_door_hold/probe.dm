@@ -195,6 +195,40 @@ var/car_door_hold_runtime = null
 	for (var/turf/T in range(3, tank_b))
 		T.density = FALSE
 
+	// A one-piece car's doors are part of its picture, and work by hand all the same.
+	var/obj/structure/vehicleparts/frame/car/kazoku/lc/K = new(locate(8, 5, 1))
+	K.dir = NORTH
+	K.doorcode = 4321
+	var/mob/living/human/walker = car_door_hold_actor(7, 5, "Walker")
+	var/mob/living/human/rider = car_door_hold_actor(8, 5, "Rider")
+	K.attack_hand(walker)
+	car_door_hold_assert(K.has_hand_door() && !car_door_hold_door(K) && K.doors_locked(), "painted_door_locked_resists")
+	K.door_unlocked = TRUE
+	walker.setClickCooldown(0)
+	K.attack_hand(walker)
+	car_door_hold_assert(car_door_hold_door(K), "painted_door_opens_from_outside")
+	K.attack_hand(walker)
+	car_door_hold_assert(!car_door_hold_door(K) && !K.doors_locked(), "painted_door_shuts_from_outside")
+	K.attack_hand(rider)
+	car_door_hold_assert(car_door_hold_door(K), "painted_door_opens_from_inside")
+	qdel(walker)
+	qdel(rider)
+	qdel(K)
+	// Every ready-made car frame: a side that opens is a door, unless the frame is a bonnet or boot corner.
+	var/painted = 0
+	for (var/path in typesof(/obj/structure/vehicleparts/frame/car))
+		var/obj/structure/vehicleparts/frame/car/C = new path(locate(8, 5, 1))
+		var/side = (C.w_left[1] == "none" && C.w_left[6]) || (C.w_right[1] == "none" && C.w_right[6])
+		if (side && !C.removesroof)
+			painted++
+			car_door_hold_assert(C.has_hand_door(), "painted_door_[path]")
+		qdel(C)
+	car_door_hold_assert(painted >= 20, "painted_doors_found_[painted]")
+	for (var/path in list(/obj/structure/vehicleparts/frame/car/wyoming/lf, /obj/structure/vehicleparts/frame/car/wyoming/rf, /obj/structure/vehicleparts/frame/car/toyota/lf, /obj/structure/vehicleparts/frame/car/toyota/rf, /obj/structure/vehicleparts/frame/m41/lf))
+		var/obj/structure/vehicleparts/frame/C = new path(locate(8, 5, 1))
+		car_door_hold_assert(C.opening_walls().len && !C.has_hand_door(), "lid_is_no_door_[path]")
+		qdel(C)
+
 	// Ships keep their own hatches.
 	var/obj/structure/vehicleparts/frame/ship/S = new(locate(10, 10, 1))
 	S.w_left = list("c_door", TRUE, TRUE, 20, 45, TRUE, FALSE)
