@@ -152,10 +152,19 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   `https://discord-app.valzargaming.com/profile/valzargaming` without opening ports 80 or 443 on the host.
   They are public GET/HEAD pages and do not use Discord's signature; the Activity's cookies are not sent upstream.
 
-- Hotel Delphine ([docs/hotel.md](../../docs/hotel.md)) is a page of its own at `/hotel/`, with a link on the game's
-  page. It is a prototype and off by default. On a host, `game-on --game hotel --apply` runs it as its own standalone
-  `HOTEL` server (`hotel.json`) and starts the page service with `--hotel <region id> --hotel-root <group root>`; by
-  hand, pass `--hotel <land id>` (and `--hotel-root <folder>` if it lives in another group root).
+- **All modes**: the page opens on the **All modes** hub when your character is not
+  already awake in a world, or when `?view=hub` is in the address. `GET /api/modes`
+  lists every live browser mode, page mode (such as Hotel Delphine at `/hotel/`), and
+  external BYOND mode with its live status and player count. Pass `--modes-file <file>`
+  (or `modes` in the config) to add companion servers; `shard_group.py` writes
+  `<group root>/discord-app/modes.json` automatically for active companion games.
+- **Hotel Delphine** ([docs/hotel.md](../../docs/hotel.md)) is a page of its own at
+  `/hotel/`, linked from the **All modes** hub rather than pinned at the top of the
+  Persistence view. It is a prototype and off by default. On a host,
+  `game-on --game hotel --apply` runs it as its own standalone `HOTEL` server
+  (`hotel.json`) and starts the page service with
+  `--hotel <region id> --hotel-root <group root>`; by hand, pass `--hotel <land id>`
+  (and `--hotel-root <folder>` if it lives in another group root).
 
 ## Browser sign-in
 

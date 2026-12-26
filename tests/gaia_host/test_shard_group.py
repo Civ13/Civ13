@@ -6248,6 +6248,82 @@ class DiscordAppTests(unittest.TestCase):
         self.assertIn('is missing', shard_group.supervise(group, self.start)['discord_app_error'])
         self.assertEqual({901}, self.alive & {901})
 
+    def test_companion_modes_file_and_play_agent_defaults(self):
+        main_path = self.base / 'group.json'
+        def write_companion(name, gid, kind, port, extra_regions=(), keep_down=False, game=None):
+            path = self.base / f'{name}.json'
+            root = self.base / f'{name}-root'
+            region = {'id': gid, 'name': name.title(), 'kind': kind, 'port': port}
+            if not game:
+                region['map'] = 'maps/b.dmm'
+            if keep_down:
+                region['keep_down'] = True
+            regions = [region]
+            for more in extra_regions:
+                regions.append(more)
+            raw = {'group': name, 'repository': self.group['repository'], 'root': str(root),
+                   'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
+                   'persistent': False, 'served_by': str(main_path), 'regions': regions}
+            if game:
+                raw['game'] = game
+            path.write_text(json.dumps(raw))
+            return path, root, raw
+
+        tdm_path, tdm_root, tdm_raw = write_companion(
+            'tdm', 'barracks', 'BARRACKS', 1961,
+            extra_regions=[{'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'port': 1962, 'map': 'maps/b.dmm'}],
+        )
+        outbreak_path, _, _ = write_companion('outbreak', 'outbreak', 'OUTBREAK', 1921)
+        station_path, _, _ = write_companion('station', 'station', 'STATION', 1901)
+        deep_path, _, _ = write_companion('deep-crew', 'deep', 'ROUNDS', 1941, keep_down=True)
+        ps13_path, _, _ = write_companion('ps13', 'stronghold', 'PS13_ROUND', 1981, game='ps13')
+        hotel_path, _, _ = write_companion('hotel', 'hotel', 'HOTEL', 2021)
+
+        main_path.write_text(json.dumps(self.group))
+        self.assertTrue(shard_group.load_group(tdm_path)['discord_play_agent'])
+        self.assertTrue(shard_group.load_group(station_path)['discord_play_agent'])
+        self.assertFalse(shard_group.load_group(ps13_path)['discord_play_agent'])
+
+        tdm_explicit_off = dict(tdm_raw, discord_play_agent=False)
+        tdm_path.write_text(json.dumps(tdm_explicit_off))
+        self.assertFalse(shard_group.load_group(tdm_path)['discord_play_agent'])
+        tdm_path.write_text(json.dumps(tdm_raw))
+
+        self.group['also_serve'] = [str(p) for p in (tdm_path, outbreak_path, station_path, deep_path, ps13_path, hotel_path)]
+        group = self.load()
+        modes = shard_group.discord_app_modes(group)
+        self.assertEqual(sorted(modes), ['outbreak', 'pocket-stronghold', 'station', 'tdm'])
+        self.assertEqual(modes['tdm']['kind'], 'live')
+        self.assertEqual(modes['tdm']['slots'], [])
+        self.assertFalse(modes['tdm']['planners'])
+        self.assertEqual(modes['tdm']['join_url'], 'byond://203.0.113.5:1961')
+        self.assertEqual(modes['tdm']['group_root'], str(tdm_root))
+        self.assertEqual(modes['pocket-stronghold']['kind'], 'external')
+        self.assertEqual(modes['pocket-stronghold']['join_url'], 'byond://203.0.113.5:1981')
+        self.assertNotIn('deep-crew', modes)
+        self.assertNotIn('hotel', modes)
+
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+        modes_file = self.base / 'regions' / 'discord-app' / 'modes.json'
+        self.assertTrue(modes_file.is_file())
+        self.assertIn('--modes-file', self.started[-1][0])
+        self.assertEqual(str(modes_file), self.started[-1][0][self.started[-1][0].index('--modes-file') + 1])
+        self.assertEqual(sorted(json.loads(modes_file.read_text())['modes']), ['outbreak', 'pocket-stronghold', 'station', 'tdm'])
+
+        core_pub = Path(self.group['repository']) / 'core' / 'tools' / 'discord_activity' / 'public'
+        core_pub.mkdir(parents=True, exist_ok=True)
+        (core_pub / 'style.css').write_text('/* v1 */\n')
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+
+        (core_pub / 'style.css').write_text('/* v2 */\n')
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+
+        self.group['also_serve'] = []
+        group_empty = self.load()
+        self.assertTrue(shard_group.ensure_discord_app(group_empty, self.start, kill=self.kill))
+        self.assertFalse(modes_file.exists())
+        self.assertNotIn('--modes-file', self.started[-1][0])
+
 
 class ChatTranslatorTests(unittest.TestCase):
     """The host service keeps the Edge chat translator (tools/edge-translator) running and

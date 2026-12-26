@@ -73,31 +73,50 @@ test('new clothes are waited for, asked for once, and come with what is in the h
 });
 
 test('the hotel has its own address beside the game, with a way there and back, only where it is set up', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'civ13-hotel-')), raw = { port: 0, application_id: '1111111111111111111', public_key: 'a'.repeat(64), group_root: root, devtools: root };
+  const keys = generateKeyPairSync('ed25519');
+  const pubHex = keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex');
+  const root = await mkdtemp(path.join(os.tmpdir(), 'civ13-hotel-')), raw = { port: 0, application_id: '1111111111111111111', public_key: pubHex, group_root: root, devtools: root, everyone: true };
   await mkdir(path.join(root, 'src'));
   await writeFile(path.join(root, 'package.json'), '{"type":"module"}');
   await writeFile(path.join(root, 'src', 'dmi.js'), 'export const decodeDmi = () => null;');
   await writeFile(path.join(root, 'src', 'ingame-render.js'), 'export {};');
+  const auth = () => {
+    const now = Math.floor(Date.now() / 1000);
+    const who = Buffer.from(JSON.stringify({ application_id: '1111111111111111111', user_id: '222222222222222222', guild_id: null, created_at: now, expires_at: now + 3600 }));
+    return { 'X-Signature-Ed25519': sign(null, who, keys.privateKey).toString('base64'), 'X-Signature-Timestamp': String(now), 'X-Discord-Proxy-Payload': who.toString('base64') };
+  };
   const look = async (more, use) => {
     const { server } = await createApp({ ...raw, ...more });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
-    try { await use(async at => { const r = await fetch(`http://127.0.0.1:${server.address().port}${at}`); return { status: r.status, text: await r.text() }; }); }
+    try { await use(async (at, headers = {}) => { const r = await fetch(`http://127.0.0.1:${server.address().port}${at}`, { headers }); return { status: r.status, text: await r.text() }; }); }
     finally { server.closeAllConnections(); server.close(); }
   };
   try {
     await look({ hotel: 'delphine' }, async get => {
       const game = await get('/'), hotel = await get('/hotel/');
-      assert.match(game.text, /<a href="hotel\/">Hotel<\/a>/);
+      assert.doesNotMatch(game.text, /<a href="hotel\/">Hotel<\/a>/);
+      assert.match(game.text, /id="tab-hub"/);
       assert.match(game.text, /id="tab-live"/);
+      assert.match(hotel.text, /id="top-modes"/);
       assert.match(hotel.text, /<a href="\.\.\/">Back to Civ13<\/a>/);
       assert.match(hotel.text, /data-application="1111111111111111111"/);
       for (const [, name] of hotel.text.matchAll(/(?:src|href)="([\w.]+\.(?:js|css))"/g)) assert.equal((await get(`/hotel/${name}`)).status, 200);
       assert.notEqual((await get('/app.js')).text, (await get('/hotel/app.js')).text);
       assert.equal((await get('/api/hotel/start')).status, 401);
+      const modesRes = await get('/api/modes', auth());
+      assert.equal(modesRes.status, 200);
+      const hotelMode = JSON.parse(modesRes.text).modes.find(m => m.id === 'hotel');
+      assert.deepEqual(
+        { id: hotelMode?.id, name: hotelMode?.name, kind: hotelMode?.kind, href: hotelMode?.href, category: hotelMode?.category },
+        { id: 'hotel', name: 'Hotel Delphine', kind: 'page', href: '/hotel/', category: 'Social' },
+      );
     });
     await look({}, async get => {
-      assert.doesNotMatch((await get('/')).text, /hotel/i);
+      assert.doesNotMatch((await get('/')).text, /<a href="hotel\/">Hotel<\/a>/);
       assert.equal((await get('/hotel/')).status, 404);
+      const modesRes = await get('/api/modes', auth());
+      assert.equal(modesRes.status, 200);
+      assert.equal(JSON.parse(modesRes.text).modes.find(m => m.id === 'hotel'), undefined);
     });
   } finally { await rm(root, { recursive: true, force: true }); }
 });

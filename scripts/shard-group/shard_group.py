@@ -1040,7 +1040,7 @@ def check_group(group, path):
             raise ValueError('discord_activity node must be a non-empty string')
         # Legacy discord_activity.hotel keys are ignored so existing group files keep loading;
         # Hotel Delphine now runs as its own HOTEL group (hotel.json).
-    group.setdefault('discord_play_agent', settings is not None or any(r['kind'] == 'HOTEL' for r in regions))
+    group.setdefault('discord_play_agent', _discord_play_agent_default(group, regions))
     if type(group['discord_play_agent']) is not bool:
         raise ValueError('discord_play_agent must be true or false')
     group.setdefault('public', False)
@@ -7323,6 +7323,75 @@ def stop_node_service(pid_file, kill=None):
 # the chat translator. It runs from the group repository, reads every file at its start and is
 # started again when an update changes them. Its own config is private and stays with the host.
 
+DISCORD_MODE_META = {
+    'station': {
+        'name': 'Extended Station',
+        'description': 'Persistent station crew shifts with shared rooms and cargo.',
+        'category': 'Station',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+    },
+    'outbreak': {
+        'name': 'Outbreak',
+        'description': 'Survive, scavenge, and hold out through an infected county.',
+        'category': 'Survival',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+    },
+    'deep-crew': {
+        'name': 'Deep Crew',
+        'description': 'Round-based expedition dives with salvage and hazards.',
+        'category': 'Rounds',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+    },
+    'tdm': {
+        'name': 'TDM Barracks',
+        'description': 'Team deathmatch staging barracks and rotating battle maps.',
+        'category': 'Matches',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+    },
+    'pocket-stronghold': {
+        'name': 'Pocket Stronghold 13',
+        'description': 'Round-based fortress siege game. Join via BYOND.',
+        'category': 'Stronghold',
+        'kind': 'external',
+    },
+    'fortress': {
+        'name': 'Fortress Mode',
+        'description': 'Persistent player-built fortresses. Join via BYOND.',
+        'category': 'Stronghold',
+        'kind': 'external',
+    },
+}
+
+
+def _discord_play_agent_default(group, regions):
+    """True when this group runs discord_activity, runs HOTEL, or is a Civ13 companion served by a group with discord_activity."""
+    if group.get('discord_activity') is not None or any(r['kind'] == 'HOTEL' for r in regions):
+        return True
+    served_by = group.get('served_by')
+    if type(served_by) is not str:
+        return False
+    ps13_kinds = set()
+    for spec in BESIDE.values():
+        if spec.get('game') == 'ps13':
+            ps13_kinds.add(spec['kind'])
+            ps13_kinds.update(more['kind'] for more in spec.get('more', ()))
+    if any(r['kind'] in ps13_kinds for r in regions):
+        return False
+    try:
+        parent = json.loads(Path(served_by).read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError):
+        return False
+    return isinstance(parent, dict) and isinstance(parent.get('discord_activity'), dict)
+
+
 def discord_app_dir(group):
     return Path(group['root']) / 'discord-app'
 
@@ -7336,13 +7405,49 @@ def hotel_target(group):
     return (region['id'], other['root']) if region else None
 
 
+def discord_app_modes(group):
+    """Mode metadata map for active non-Hotel companion groups, ready for modes.json."""
+    modes = {}
+    for beside, meta in DISCORD_MODE_META.items():
+        if beside == 'hotel' or beside not in BESIDE:
+            continue
+        other = beside_group(group, beside)
+        if not other or dormant(other):
+            continue
+        spec = BESIDE[beside]
+        front = next((r for r in other['regions'] if r['kind'] == spec['kind']), other['regions'][0] if other.get('regions') else None)
+        entry = {
+            'name': meta['name'],
+            'description': meta['description'],
+            'category': meta['category'],
+            'kind': meta['kind'],
+            'group_root': other['root'],
+        }
+        pub_host = other.get('public_host') or group.get('public_host')
+        if pub_host and front and type(front.get('port')) is int:
+            entry['join_url'] = 'byond://%s:%d' % (pub_host, front['port'])
+        if meta['kind'] == 'live':
+            entry['slots'] = list(meta.get('slots', ()))
+            entry['planners'] = bool(meta.get('planners', False))
+            if other.get('repository'):
+                entry['repo_root'] = other['repository']
+        modes[beside] = entry
+    return modes
+
+
 def discord_app_version(group):
-    """A digest of the service's files and the hotel target, so a change of them starts it again."""
-    source = Path(group['repository']) / DISCORD_APP_SOURCE
+    """A digest of the service's files, core files, hotel target, and companion modes, so a change starts it again."""
+    repo = Path(group['repository'])
+    source = repo / DISCORD_APP_SOURCE
+    core_source = repo / 'core' / DISCORD_APP_SOURCE
     target = hotel_target(group)
-    digest = hashlib.sha256(('%s\0%s' % target if target else '').encode('utf-8'))
-    for path in sorted(p for p in source.rglob('*') if p.is_file()):
-        digest.update(path.relative_to(source).as_posix().encode('utf-8') + b'\0' + path.read_bytes() + b'\0')
+    modes_json = json.dumps(discord_app_modes(group), sort_keys=True)
+    digest = hashlib.sha256(('%s\0%s\0%s' % (target[0] if target else '', target[1] if target else '', modes_json)).encode('utf-8'))
+    for label, root in (('wrapper', source), ('core', core_source)):
+        if not root.is_dir():
+            continue
+        for path in sorted(p for p in root.rglob('*') if p.is_file()):
+            digest.update(label.encode('utf-8') + b'\0' + path.relative_to(root).as_posix().encode('utf-8') + b'\0' + path.read_bytes() + b'\0')
     return digest.hexdigest()
 
 
@@ -7366,7 +7471,15 @@ def ensure_discord_app(group, start=detach, kill=None):
     folder.mkdir(parents=True, exist_ok=True)
     target = hotel_target(group)
     hotel = ['--hotel', target[0], '--hotel-root', target[1]] if target else []
-    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config'], *hotel], folder, folder / 'service.log')
+    modes = discord_app_modes(group)
+    modes_file = folder / 'modes.json'
+    if modes:
+        modes_file.write_text(json.dumps({'modes': modes}, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+        modes_args = ['--modes-file', str(modes_file)]
+    else:
+        modes_file.unlink(missing_ok=True)
+        modes_args = []
+    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config'], *hotel, *modes_args], folder, folder / 'service.log')
     pid_file.write_text('%d\n' % pid, encoding='utf-8')
     noted.write_text(version + '\n', encoding='utf-8')
     return True
