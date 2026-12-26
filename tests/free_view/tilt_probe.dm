@@ -319,6 +319,23 @@ var/tilt_runtime_error = FALSE
 	var/deck_part = S.climb_pieces(deck, tilt_climb(deck), SOUTH, 0, 0)[1][5]
 	tilt_check(from_front[1][5] > deck_part && from_rear[1][5] > deck_part && from_front[1][5] < TILT_THINGS, "it is drawn over the raised floor it stands on and behind what stands before it ([from_front[1][5]], [from_rear[1][5]], floor [deck_part])")
 	qdel(deck)
+	// A stage's edge is drawn from the front: its cloth hangs down that side and only its trim lies on the deck, turned as the map is.
+	var/obj/covers/stage_deck/lip/lip = new(here)
+	var/icon/deck_boards = icon(lip.icon, "stage_deck")
+	var/lip_ok = 0
+	for (var/quarter in list(0, 90, 180, 270))
+		S.quarter = quarter
+		var/list/lip_front = S.climb_pieces(lip, tilt_climb(lip), SOUTH, 0, 0)
+		var/list/lip_rear = S.climb_pieces(lip, tilt_climb(lip), NORTH, 0, 0)
+		var/image/lip_top = lip_front[1][1]
+		var/icon/lip_drawn = icon(lip_top.icon, lip_top.icon_state)
+		if (lip_front.len == 3 && lip_rear.len == 3 && lip_drawn.GetPixel(5, 10) == deck_boards.GetPixel(5, 10) && lip_drawn.GetPixel(5, 23) == deck_boards.GetPixel(5, 23) && lip_front[1][3] == 14 && lip_front[2][3] == 14 && lip_front[3][3] == 0 && lip_front[3][4] == 14 \
+			&& json_encode(lip_front[1][10]) == json_encode(S.flat_place(0, 0)) && json_encode(lip_front[2][10]) == json_encode(S.flat_place(0, -15, 1, 1 / 16)) \
+			&& json_encode(lip_rear[3][10]) == json_encode(lip_front[2][10]) && json_encode(lip_front[3][10]) == json_encode(S.upright_place(0, -16, 1, 0)))
+			lip_ok++
+	S.quarter = 0
+	tilt_check(lip_ok == 4, "a stage's edge has plain boards, its trim along the front edge and its cloth down that side, whichever way the view is turned ([lip_ok] of 4)")
+	qdel(lip)
 	qdel(video)
 	qdel(S)
 	qdel(sofa)
