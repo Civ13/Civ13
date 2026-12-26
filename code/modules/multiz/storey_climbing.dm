@@ -388,6 +388,7 @@
 		loft_ground_look()
 	else
 		invisibility = initial(invisibility)
+	storey_sight_arrived(src) // until now it was drawn as one on the storey it left
 
 /mob/living/simple_animal/storey_climb_settle()
 	if (!storey_climb_due)
@@ -397,6 +398,7 @@
 		npc_loft_hide()
 	else
 		npc_loft_ground_look()
+	storey_sight_arrived(src)
 
 /// Ends the climb this body is drawn in: it is moved some other way now.
 /mob/living/proc/storey_climb_end()

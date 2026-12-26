@@ -85,6 +85,14 @@ var/tilt_runtime_error = FALSE
 /mob/living/human/tilt_probe/guest/loft_under_sight_resend_soon()
 	told_again++
 
+// Notes which half of its fade it is asked for.
+/datum/storey_climb/tilt_probe
+	var/asked = null
+
+/datum/storey_climb/tilt_probe/fade_keys(out = TRUE, in_ = TRUE)
+	asked = "[!!out] [!!in_]"
+	return ..()
+
 /proc/tilt_checks()
 	// ---- Joined to the ground ----
 	for (var/off in list(-40, 0, 25, 45))
@@ -1236,6 +1244,52 @@ var/tilt_runtime_error = FALSE
 	tilt_check(guest.told_again == 1 && guest.see_invisible >= storey_hide_level(2), "what is hidden on the galleries' storeys is told again after they come into sight")
 	V.hall_look(2)
 	tilt_check(guest.told_again == 1, "but not while they stay in sight")
+	// Somebody on stairs through the floor of a gallery that is cut away, seen from the floor of the hall.
+	V.view_storey = 0
+	V.cut_update(200, round_hall)
+	var/turf/near_stairs = locate(28, 18, 1)
+	var/turf/far_stairs = locate(21, 18, 1)
+	for (var/turf/T in list(near_stairs, far_stairs))
+		V.sites[T] = V.tilt_site(T)
+		V.scanned[T] = world.time + 1000
+	var/mob/living/human/tilt_probe/taker = new(near_stairs)
+	taker.invisibility = storey_hide_level(1)
+	V.hall_passed(taker)
+	var/image/taker_blank = guest.loft_under_blanks?[taker]
+	tilt_check(taker_blank && (taker_blank in viewer.images), "somebody who comes to a cut away gallery is hidden at once")
+	V.hall_passed(taker)
+	tilt_check(guest.loft_under_blanks?[taker] == taker_blank, "once")
+	taker.invisibility = 0
+	V.hall_passed(taker)
+	tilt_check(!guest.loft_under_blanks?[taker] && !(taker_blank in viewer.images), "and shown at once when they are on the ground")
+	var/datum/storey_climb/tilt_probe/stairs_down = new
+	stairs_down.start = near_stairs
+	stairs_down.from_storey = 1
+	stairs_down.through = TRUE
+	stairs_down.rungs = TRUE
+	stairs_down.rise = TILT_STOREY
+	stairs_down.time = 12
+	stairs_down.begin(0, 0)
+	V.climb_fade(image(null, taker), stairs_down)
+	tilt_check(stairs_down.asked == "0 1", "on the way down they only come into sight ([stairs_down.asked])")
+	stairs_down.from_storey = 0
+	stairs_down.to_storey = 1
+	V.climb_fade(image(null, taker), stairs_down)
+	tilt_check(stairs_down.asked == "1 0", "and on the way up only leave it ([stairs_down.asked])")
+	taker.loc = far_stairs
+	stairs_down.start = far_stairs
+	V.climb_fade(image(null, taker), stairs_down)
+	tilt_check(stairs_down.asked == "1 1", "through the floor of a gallery that shows, they do both ([stairs_down.asked])")
+	stairs_down.asked = null
+	stairs_down.through = FALSE
+	V.climb_fade(image(null, taker), stairs_down)
+	tilt_check(isnull(stairs_down.asked), "and with no floor between, neither")
+	taker.invisibility = storey_hide_level(1)
+	V.hall_passed(taker)
+	tilt_check(!guest.loft_under_blanks?[taker], "whoever comes to a gallery that shows is not hidden")
+	V.lights[far_stairs] = "#203040"
+	tilt_check(V.creature_light(taker) == "#203040", "they are drawn in the light of their tile")
+	qdel(taker)
 	V.hall_top = top_before
 	viewer.mob = viewer_mob
 	qdel(guest)
