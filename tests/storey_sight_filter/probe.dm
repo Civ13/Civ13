@@ -219,6 +219,7 @@ var/storey_sight_filter_probe_checks = 0
 
 	storey_sight_filter_probe_camera()
 	storey_sight_filter_probe_line_of_sight()
+	storey_sight_filter_probe_doorway()
 	storey_sight_filter_probe_remote()
 	storey_sight_filter_probe_other_eyes()
 
@@ -381,6 +382,34 @@ var/storey_sight_filter_probe_checks = 0
 	S = C.capture(TRUE)
 	storey_sight_filter_probe_assert(C.decision_snapshot(cal, S, "visual") == LOS_DENY, "a curtain that no floor covers no longer hides what is behind it")
 	qdel(partition)
+
+// An open door in a wall that is seen from the side stays in sight, as it was while shut.
+/proc/storey_sight_filter_probe_doorway()
+	var/list/made = list()
+	for (var/tx = 4 to 16)
+		if (tx == 7)
+			continue
+		var/obj/structure/curtain/wall = new(locate(tx, 6, 1))
+		wall.set_opacity(TRUE)
+		made += wall
+	var/turf/way = locate(7, 6, 1)
+	var/obj/structure/simple_door/key_door/anyone/wood/door = new(way)
+	var/mob/living/human/storey_sight_filter_probe/eve = storey_sight_filter_probe_actor(10, 3, "Eve")
+	var/mob/living/human/storey_sight_filter_probe/fay = storey_sight_filter_probe_actor(7, 6, "Fay")
+	var/datum/los_context/storey_sight_filter_probe/C = new(eve)
+	var/datum/los_snapshot/S = C.capture(TRUE)
+	storey_sight_filter_probe_assert(C.decision_snapshot(door, S, "visual") != LOS_DENY, "a shut door is not seen along its wall")
+	storey_sight_filter_probe_assert(C.decision_snapshot(way, S, "visual") == LOS_DENY, "the ground under a shut door is seen")
+	door.density = FALSE
+	door.set_opacity(FALSE)
+	S = C.capture(TRUE)
+	storey_sight_filter_probe_assert(C.decision_snapshot(fay, S, "visual") == LOS_DENY, "someone in a doorway is seen along its wall")
+	storey_sight_filter_probe_assert(C.decision_snapshot(way, S, "visual") != LOS_DENY, "an open doorway is black along its wall")
+	storey_sight_filter_probe_assert(C.decision_snapshot(door, S, "visual") != LOS_DENY, "an open door is not seen along its wall")
+	storey_sight_filter_probe_assert(C.decision_snapshot(fay, S, "visual") == LOS_DENY, "an open door in sight shows who stands in it")
+	storey_sight_filter_probe_assert(C.decision_snapshot(locate(7, 7, 1), S, "visual") == LOS_DENY, "the room behind an open door is seen along its wall")
+	for (var/atom/movable/A in made + list(door, eve, fay))
+		qdel(A)
 
 // How far storeys are hidden, what a login forgets, and steps up on a loft (sweep of 2026-12-21).
 /proc/storey_sight_filter_probe_camera()

@@ -1090,6 +1090,7 @@ class BlockingTreeSurface(unittest.TestCase):
         env['los_under_own_floor']=lambda M,T:False
         env['los_up_tree']=lambda M:getattr(M,'up_tree',False)
         env['los_dancing']=lambda M:getattr(M,'dancing',False)
+        env['los_open_doorway']=lambda A:getattr(A,'doorway',False)
         env['los_on_vehicle_deck']=lambda M:getattr(M,'on_deck',False)
         snapshot.blocks_target=lambda tx,ty,tile_x,tile_y,opaque:any(env['los_target_blocked'](tx,ty,b.cell_x,b.cell_y,tile_x,tile_y,b.tile_x,b.tile_y,opaque) for b in snapshot.blockers)
         own_turf=Atom(type='/turf/floor',x=10,y=10,z=1,contents=[])
@@ -1565,7 +1566,8 @@ def model(source=None):
         los_weather_cut=lambda:None,los_eye_x=lambda m:0,los_eye_y=lambda m:0,
         alldirs=[(x,y) for x in (-1,0,1) for y in (-1,0,1) if x or y],
         get_step=lambda a,way:grid.get((a.x+way[0],a.y+way[1],a.z)),
-        los_turf_blocks_sight=lambda t:t.opacity or any(a.opacity for a in t.contents))
+        los_turf_blocks_sight=lambda t:t.opacity or any(a.opacity for a in t.contents),
+        los_open_doorway=lambda A:getattr(A,'doorway',False))
     fields=list(vars(presenter))+['owns_atom','hidden_image','native_tree_image','withdraw_tree_image','clear_images','invalidate','still_seen_past']
     def project(name,args):
         declaration='/datum/los_presenter/proc/'+name

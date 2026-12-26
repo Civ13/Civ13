@@ -110,9 +110,9 @@
 		half_size = 0
 	if(!los_footprint_hits_cell(0, 0, tx - ex, ty - ey, half_size, cx, cy))
 		return TRUE
-	if(!A.opacity || root_tree_family(A))
+	if((!A.opacity && !los_open_doorway(A)) || root_tree_family(A))
 		return FALSE
-	// A wall is seen from the open ground beside it (opaque_borders_visible()).
+	// A wall, or a doorway in it, is seen from the open ground beside it (opaque_borders_visible()).
 	for(var/way in alldirs)
 		var/turf/N = get_step(A, way)
 		if(!N || N == cell || !visible_targets[N] || images[N] || los_turf_blocks_sight(N))
