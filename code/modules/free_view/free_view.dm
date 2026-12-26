@@ -364,6 +364,45 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 		return L.step_slide_pending()
 	return FALSE
 
+/datum/free_view/civ13/fv_swing_rows(list/was_at, angle, time, steps, px, py)
+	swing_rows(was_at, angle, time, steps, px, py)
+
+/datum/free_view/civ13/fv_swung_nearer(atom/A)
+	return swung_rows && swung_rows[A] ? swung_nearer(A) : 0
+
+/datum/free_view/civ13/fv_rows_look(list/things)
+	rows_look(things)
+
+/datum/free_view/civ13/fv_row_look(atom/A)
+	row_look(A)
+
+/datum/free_view/civ13/fv_riders_look()
+	riders_look()
+
+/datum/free_view/civ13/fv_lowered_look(tilted)
+	lowered_look(tilted)
+
+/datum/free_view/civ13/fv_model_for(atom/A, list/model)
+	return model_for(A, model)
+
+/datum/free_view/civ13/fv_lying_wheels_off(atom/A)
+	return lying_wheels_off(A)
+
+/datum/free_view/civ13/fv_lying_pieces(atom/A)
+	return lying_pieces(A)
+
+/datum/free_view/civ13/fv_order_turns_in_tile(atom/A)
+	return order_turns_in_tile(A)
+
+/datum/free_view/civ13/fv_order_in_tile(atom/A, bearing)
+	return order_in_tile(A, bearing)
+
+/datum/free_view/civ13/fv_straight_loads(list/seen, list/angles, each)
+	straight_loads(seen, angles, each)
+
+/datum/free_view/civ13/fv_tilt_car_covers(atom/A)
+	return tilt_car_covers(A)
+
 // ---------------------------------------------------------------------------
 // Keybinding verbs (pinned by tests/action_keybindings/test_keybindings.py)
 

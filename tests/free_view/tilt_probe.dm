@@ -88,6 +88,14 @@ var/tilt_runtime_error = FALSE
 /mob/living/human/tilt_probe/guest/loft_under_sight_resend_soon()
 	told_again++
 
+// Notes which half of its fade it is asked for.
+/datum/storey_climb/tilt_probe
+	var/asked = null
+
+/datum/storey_climb/tilt_probe/fade_keys(out = TRUE, in_ = TRUE)
+	asked = "[!!out] [!!in_]"
+	return ..()
+
 /proc/tilt_checks()
 	// ---- Joined to the ground ----
 	for (var/off in list(-40, 0, 25, 45))
@@ -852,6 +860,110 @@ var/tilt_runtime_error = FALSE
 	var/list/null_loc_seen = list()
 	tilt_check(!lean.straight_raised_moved(list(null_loc_pic), null_loc_seen), "straight_raised_moved ignores a raised image whose carrier is null")
 	qdel(null_loc_pic)
+	// A load on a vehicle stands in a picture of its own, which goes along with it and takes its new place in the order.
+	var/list/load_pic = lean.standing_picture(lean_crate)
+	var/image/load_image = load_pic[FREE_PIC_IMAGE]
+	lean.solids -= lean_crate
+	lean.shown[lean_crate] = load_pic
+	vehicle_offset_riders[lean_crate] = lean
+	lean.straight_raised(list(0), 0)
+	var/list/load_at = list(load_image.transform.c, load_image.transform.f)
+	lean_crate.step_y = 16
+	lean.straight_raised(list(0), 0)
+	var/list/load_by = list(load_image.transform.c - load_at[1], load_image.transform.f - load_at[2])
+	tilt_check(abs(load_by[1]) < 0.01 && abs(load_by[2] - 16 * (viewer.view_squash - 1)) < 0.01, "a load rolls up the screen with its bed ([json_encode(load_by)])")
+	var/load_layer = load_image.layer
+	lean_crate.step_y = 0
+	lean_crate.loc = get_step(lane_b, NORTH)
+	lean.rows_look(list(lean_crate))
+	tilt_check(abs(load_layer - load_image.layer - TILT_ROW) < 0.0001, "and a tile on it is a row farther back")
+	vehicle_offset_riders -= lean_crate
+	lean.shown -= lean_crate
+	tilt_check(lean.sides_seen() == SOUTH && lean.sides_seen(-12) == (SOUTH | WEST) && lean.sides_seen(12) == (SOUTH | EAST), "what leans on its course shows one of its long sides as well")
+	// What it does before or behind the middle of its tile goes round with the view.
+	var/obj/structure/lander_leg/kettle_leg = new(lane_b)
+	var/leg_near = lean.order_in_tile(kettle_leg, 0)
+	tilt_check(abs(leg_near) > 0.2 && abs(leg_near + lean.order_in_tile(kettle_leg, 180)) < 0.001, "a lander's leg on the near side comes before its tank, and on the far side goes behind")
+	var/image/leg_image = new /image/free_view_picture(kettle_leg.icon, kettle_leg, kettle_leg.icon_state)
+	leg_image.plane = TILT_PLANE
+	leg_image.layer = lean.standing_layer(kettle_leg)
+	var/leg_layer = leg_image.layer
+	var/bearing_was = lean.depth_bearing
+	var/zero_was = lean.depth_zero
+	lean.depth_bearing = 180
+	lean.depth_zero = view_depth_key(lean.centre, 180)
+	lean.order_shift = list(sin(180) - sin(bearing_was), cos(180) - cos(bearing_was), lean.depth_zero - zero_was, bearing_was)
+	lean.order_bring(leg_image)
+	lean.order_shift = null
+	tilt_check(abs(leg_image.layer - lean.standing_layer(kettle_leg)) < 0.0001, "also when the view turns after it was drawn ([leg_image.layer], [lean.standing_layer(kettle_leg)])")
+	leg_image.layer = leg_layer
+	lean.order_shift = list(sin(180) - sin(bearing_was), cos(180) - cos(bearing_was), lean.depth_zero - zero_was, bearing_was)
+	lean.run_shown(leg_image, list(matrix()), list(0), 0, null, list(leg_image.icon_state))
+	lean.order_shift = null
+	tilt_check(abs(leg_image.layer - lean.standing_layer(kettle_leg)) < 0.0001, "and on the straight plane, where a picture from every side is run on its own ([leg_image.layer], [lean.standing_layer(kettle_leg)])")
+	lean.depth_bearing = bearing_was
+	lean.depth_zero = zero_was
+	qdel(kettle_leg)
+	// While a car's turn is drawn, what is on it goes by where it is drawn in the order, and a side by the way it faces then.
+	lean_crate.loc = lane_b
+	var/crate_layer = lean.tilt_layer(lean_crate, 0, TILT_THINGS)
+	var/obj/structure/vehicleparts/frame/swung_frame = new(lane_b)
+	lean.swung_at = world.time
+	lean.swung_rows = list()
+	lean.swung_rows[lean_crate] = list(world.time, 10, 3, 90, 2, 0)
+	lean.swung_rows[swung_frame] = list(world.time, 10, 2, 180, 0, 0)
+	var/crate_nearer = (lean.tilt_layer(lean_crate, 0, TILT_THINGS) - crate_layer) / TILT_ROW
+	var/list/south_side = list(0, -16, 1, 0)
+	var/side_first = lean.car_side_part(swung_frame, south_side, 1.5)
+	lean.swung_at = world.time + 10
+	tilt_check(abs(crate_nearer - 2) < 0.01 && abs(lean.tilt_layer(lean_crate, 0, TILT_THINGS) - crate_layer) < 0.0001, "two rows nearer at the start of the turn, and in its own row at the end ([crate_nearer])")
+	tilt_check(side_first < 0 && lean.car_side_part(swung_frame, south_side, 1.5) == 1.5, "a side that comes round to the viewer starts behind who sits there")
+	lean.swung_at = world.time
+	tilt_check(lean.car_side_part(swung_frame, south_side, 0.45 * TILT_ROW_PARTS) == 0.45 * TILT_ROW_PARTS, "and an open door goes on by where it hangs")
+	lean.swung_rows = null
+	// Its pieces are kept till then, whatever tile and look it gets meanwhile.
+	lean.swings[swung_frame] = list(world.time, 10, 2, 180)
+	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), list(), FALSE)
+	var/list/swung_record = lean.solids[swung_frame]
+	swung_frame.loc = get_step(lane_b, NORTH)
+	swung_frame.color = "#ff0000"
+	var/list/swung_gone = list()
+	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), swung_gone, FALSE)
+	tilt_check(!swung_gone.len && lean.solids[swung_frame] == swung_record, "a car's pieces are not made anew in the middle of its turn")
+	lean.swings -= swung_frame
+	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), swung_gone, FALSE)
+	tilt_check(swung_gone.len && lean.solids[swung_frame] != swung_record, "and are once it is over")
+	// The wheels under a car's floor are left off while it stands and are there when it lies on its side, though it looks the same but for how it leans.
+	var/obj/structure/vehicleparts/frame/floor_frame = new(lane_b)
+	var/obj/structure/vehicleparts/axis/car/floor_axis = new(lane_b)
+	var/obj/structure/vehicleparts/movement/floor_wheel = new(lane_b)
+	SET_LAZY_ON(floor_frame, axis, floor_axis)
+	SET_LAZY_ON(floor_frame, mwheel, floor_wheel)
+	floor_frame.overlays.Cut()
+	floor_frame.overlays += image(icon = 'icons/effects/effects.dmi', icon_state = "white", layer = VEHICLE_WHEEL_LAYER)
+	var/image/free_view_picture/standing_floor = lean.lying_picture(floor_frame, TRUE)[FREE_PIC_IMAGE]
+	var/standing_same = lean.lying_same(floor_frame, standing_floor)
+	floor_axis.tipped = TRUE
+	var/tipped_same = lean.lying_same(floor_frame, standing_floor)
+	var/image/free_view_picture/tipped_floor = lean.lying_picture(floor_frame, TRUE)[FREE_PIC_IMAGE]
+	tilt_check(standing_same && !standing_floor.overlays.len && !tipped_same && tipped_floor.overlays.len == 1, "a car that tips over shows its wheels ([standing_floor.overlays.len], [tipped_floor.overlays.len])")
+	floor_axis.tipped = FALSE
+	var/image/free_view_picture/righted_floor = lean.lying_picture(floor_frame, TRUE)[FREE_PIC_IMAGE]
+	tilt_check(!righted_floor.overlays.len && !lean.lying_same(floor_frame, tipped_floor), "and hides them again on its wheels")
+	qdel(floor_wheel)
+	qdel(floor_frame)
+	qdel(floor_axis)
+	// A frame drawn by nothing but a piece that hides it has none to put in the order.
+	lean.solids[swung_frame] = list(null, null, list(lean.blank_piece(swung_frame)))
+	var/rows_gone_over = FALSE
+	try
+		lean.rows_look(list(swung_frame))
+		rows_gone_over = lean.owner.view_squash != 1
+	catch (var/exception/rows_failed)
+		world.log << "[rows_failed]"
+	tilt_check(rows_gone_over, "a frame that is only hidden is passed over when the rows are laid anew")
+	lean.solids -= swung_frame
+	qdel(swung_frame)
 	qdel(lean_crate)
 	qdel(lean_wall)
 	qdel(lean_deck)
@@ -1239,6 +1351,52 @@ var/tilt_runtime_error = FALSE
 	tilt_check(guest.told_again == 1 && guest.see_invisible >= storey_hide_level(2), "what is hidden on the galleries' storeys is told again after they come into sight")
 	V.hall_look(2)
 	tilt_check(guest.told_again == 1, "but not while they stay in sight")
+	// Somebody on stairs through the floor of a gallery that is cut away, seen from the floor of the hall.
+	V.view_storey = 0
+	V.cut_update(200, round_hall)
+	var/turf/near_stairs = locate(28, 18, 1)
+	var/turf/far_stairs = locate(21, 18, 1)
+	for (var/turf/T in list(near_stairs, far_stairs))
+		V.sites[T] = V.tilt_site(T)
+		V.scanned[T] = world.time + 1000
+	var/mob/living/human/tilt_probe/taker = new(near_stairs)
+	taker.invisibility = storey_hide_level(1)
+	V.hall_passed(taker)
+	var/image/taker_blank = guest.loft_under_blanks?[taker]
+	tilt_check(taker_blank && (taker_blank in viewer.images), "somebody who comes to a cut away gallery is hidden at once")
+	V.hall_passed(taker)
+	tilt_check(guest.loft_under_blanks?[taker] == taker_blank, "once")
+	taker.invisibility = 0
+	V.hall_passed(taker)
+	tilt_check(!guest.loft_under_blanks?[taker] && !(taker_blank in viewer.images), "and shown at once when they are on the ground")
+	var/datum/storey_climb/tilt_probe/stairs_down = new
+	stairs_down.start = near_stairs
+	stairs_down.from_storey = 1
+	stairs_down.through = TRUE
+	stairs_down.rungs = TRUE
+	stairs_down.rise = TILT_STOREY
+	stairs_down.time = 12
+	stairs_down.begin(0, 0)
+	V.climb_fade(image(null, taker), stairs_down)
+	tilt_check(stairs_down.asked == "0 1", "on the way down they only come into sight ([stairs_down.asked])")
+	stairs_down.from_storey = 0
+	stairs_down.to_storey = 1
+	V.climb_fade(image(null, taker), stairs_down)
+	tilt_check(stairs_down.asked == "1 0", "and on the way up only leave it ([stairs_down.asked])")
+	taker.loc = far_stairs
+	stairs_down.start = far_stairs
+	V.climb_fade(image(null, taker), stairs_down)
+	tilt_check(stairs_down.asked == "1 1", "through the floor of a gallery that shows, they do both ([stairs_down.asked])")
+	stairs_down.asked = null
+	stairs_down.through = FALSE
+	V.climb_fade(image(null, taker), stairs_down)
+	tilt_check(isnull(stairs_down.asked), "and with no floor between, neither")
+	taker.invisibility = storey_hide_level(1)
+	V.hall_passed(taker)
+	tilt_check(!guest.loft_under_blanks?[taker], "whoever comes to a gallery that shows is not hidden")
+	V.lights[far_stairs] = "#203040"
+	tilt_check(V.creature_light(taker) == "#203040", "they are drawn in the light of their tile")
+	qdel(taker)
 	V.hall_top = top_before
 	viewer.mob = viewer_mob
 	qdel(guest)

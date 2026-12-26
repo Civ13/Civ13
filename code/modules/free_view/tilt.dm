@@ -93,8 +93,7 @@
 	for (var/turf/T as anything in tiles)
 		if (!site_parts(T))
 			continue
-		var/cut = tilt_cut(T)
-		var/shown_to = cut == 99 || cut <= view_storey ? 0 : cut
+		var/shown_to = hall_shown_to(T)
 		for (var/atom/movable/A in T) // any storey
 			if (A.invisibility > see_inv || los_hidden?[A])
 				continue
@@ -106,6 +105,33 @@
 	if (cuts_changed || length(H.loft_under_blanks) != old_n)
 		hall_hide_rev++
 	fade_creatures(H.loft_under_blanks)
+
+/// Returns the highest storey of T whose people and things are shown to somebody on the floor of the hall.
+/datum/free_view/proc/hall_shown_to(turf/T)
+	var/cut = tilt_cut(T)
+	return cut == 99 || cut <= view_storey ? 0 : cut
+
+/// Hides A, which has just passed to another storey, or shows it, as hall_hide() would: that goes over them all only now and then.
+/datum/free_view/proc/hall_passed(atom/movable/A)
+	var/mob/living/human/H = owner?.mob
+	var/turf/T = A.loc
+	if (!istype(H) || A == H || !istype(T) || !scanned[T])
+		return
+	var/level = A.invisibility ? storey_from_hide_level(A.invisibility) : 0
+	var/out = site_parts(T) && A.invisibility <= H.see_invisible && !owner.los_presenter?.images?[A] && (level > hall_shown_to(T) || level < 0)
+	var/image/blank = H.loft_under_blanks?[A]
+	if (!out == !blank)
+		return
+	if (out)
+		blank = loft_sight_blank(A)
+		LAZYSET(H.loft_under_blanks, A, blank)
+		owner.images += blank
+	else
+		owner.images -= blank
+		LAZYREMOVE(H.loft_under_blanks, A)
+	var/mob/M = A
+	if (istype(M) && M.creature_depth_hidden)
+		owner.creature_depth_refresh() // it is drawn by a picture of it, which goes and comes with that
 
 // ---------------------------------------------------------------------------
 // /datum/free_view/civ13 tilted hooks & hot-path overrides

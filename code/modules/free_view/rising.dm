@@ -49,17 +49,21 @@
 	var/to_ = C.fades_in
 	if (!from && !to_)
 		return
-	if (from && to_ && owner.view_squash != 1 && !C.through)
+	if (from && to_ && owner.view_squash != 1)
 		var/theirs = I.loc == owner.mob || C.leader == "\ref[owner.mob]"
 		from = theirs || climb_sees(C.start, C.from_storey)
 		to_ = theirs || climb_sees(get_turf(I.loc), C.to_storey)
-		if (from == to_)
+		if (from == to_ && !(from && C.through))
 			return
 	storey_climb_fade_run(I, C, from, to_)
 
 /// Compatibility alias for riding.dm.
 /datum/free_view/proc/climb_along(atom/movable/A, list/angles, each)
 	fv_climb_along(A, angles, each)
+
+/// Compatibility alias for tilt_probe.dm.
+/datum/free_view/proc/climb_fade(image/I, datum/storey_climb/C)
+	fv_climb_fade(I, C)
 
 /// Returns whether the player sees who is on storey s of T.
 /datum/free_view/proc/climb_sees(turf/T, s)

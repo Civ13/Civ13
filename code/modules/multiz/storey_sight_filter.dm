@@ -131,6 +131,9 @@
 /// Shows A, which has just come to another storey, to everyone who watches that storey and had it hidden from them. They look for such things themselves only now and then, and it would walk about unseen until then.
 /proc/storey_sight_arrived(atom/movable/A)
 	for (var/client/C in clients)
+		if (C.free_view?.hall_top) // from the floor of a hall a tilted view shows some storeys and hides others
+			C.free_view.hall_passed(A)
+			continue
 		var/mob/living/human/H = C.mob
 		if (!istype(H) || !H.loft_under_blanks || !H.loft_under_blanks[A])
 			continue

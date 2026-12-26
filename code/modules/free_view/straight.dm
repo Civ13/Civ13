@@ -16,3 +16,12 @@
 	if (ride)
 		ride.stepped()
 	return ..()
+
+/// Does that for the seats and loads of vehicles, which stand here in pictures of their own. A vehicle rolls by pixels between her tile steps: without this her load ran ahead of her bed, by a third of a tile for each one she went up the screen.
+/datum/free_view/proc/straight_loads(list/seen, list/angles, each)
+	for (var/atom/movable/A as anything in vehicle_offset_riders)
+		var/list/pic = shown[A]
+		if (pic && pic[FREE_PIC_STANDS] && !straight_at[A] && straight_raised_moved(pic, seen))
+			run_picture(A, pic, angles, each, list())
+		if (beams[A] && straight_raised_moved(beams[A], seen))
+			beam_run(A, beams[A][1], angles, each)

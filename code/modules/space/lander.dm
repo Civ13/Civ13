@@ -793,6 +793,10 @@ var/global/list/landed_landers = list()
 			return L
 	return null
 
+/turf/floor/lander_deck/tilt_walls()
+	var/obj/structure/landed_lander/L = lander()
+	return L ? L.hull_panels() : null
+
 /turf/floor/lander_deck/outside_air_breathable()
 	var/obj/structure/landed_lander/L = lander()
 	return L ? L.cabin().breathable() : FALSE
@@ -911,6 +915,10 @@ var/global/list/landed_landers = list()
 /// Returns the outside temperature around the lander.
 /obj/structure/landed_lander/proc/ambient_c()
 	return barren_ambient_c()
+
+/// Returns the hull panels standing round its deck, each facing out.
+/obj/structure/landed_lander/proc/hull_panels()
+	return list()
 
 /// Returns how many holes let the cabin's air out.
 /obj/structure/landed_lander/proc/hull_breaches()

@@ -58,8 +58,28 @@ var/body_runtime_error = FALSE
 	// The hose.
 	var/obj/item/transfer_hose/H = new(locate(5, 3, 1))
 	SET_WEAK_ON(H, source, A)
-	body_check(!H.refusal(A, B) && H.start(B) && H.running && H.anchored && H.overlays.len == 1, "the hose runs between two tanks in reach")
+	body_check(!H.refusal(A, B) && H.start(B) && H.running && H.anchored && H.line, "the hose runs between two tanks in reach")
+	// Everything rides off together: the line goes with the hose, and turns when they do.
+	var/obj/line = H.line
+	var/slant = line.pixel_x
 	H.pump()
+	H.forceMove(locate(5, 4, 1))
+	body_check(H.line == line && line.loc == H.loc, "the line moves with its hose")
+	H.forceMove(locate(3, 3, 1))
+	sleep(3)
+	body_check(H.line == line && line.loc == H.loc && line.pixel_x != slant, "and is drawn anew to where its source is ([slant], [line.pixel_x])")
+	H.forceMove(locate(5, 3, 1))
+	sleep(3)
+	new /obj/structure/loft(H.loc)
+	H.loft_item_put_up(1)
+	H.draw_line()
+	body_check(storey_of(H) == 1 && storey_of(line) == 1 && line.layer > 9 && line.layer < H.layer && line.invisibility == H.invisibility, "up on a storey it lies on that floor ([line.layer], [line.invisibility])")
+	qdel(locate(/obj/structure/loft) in H.loc)
+	H.loft_item = FALSE
+	H.layer = initial(H.layer)
+	H.invisibility = 0
+	H.draw_line()
+	body_check(!storey_of(line) && line.layer < 3, "and on the ground again")
 	H.pump()
 	body_check(body_near(A.level(), 580) && body_near(B.level(), 20) && B.holds == "water", "it moves ten units a second and loses none ([A.level()], [B.level()])")
 	B.draw(1000)
@@ -78,7 +98,7 @@ var/body_runtime_error = FALSE
 	H.start(near)
 	near.loc = locate(14, 5, 1)
 	H.pump()
-	body_check(!H.running && !near.level(), "the hose pulls loose when what it fills moves off")
+	body_check(!H.running && !H.line && !near.level(), "the hose pulls loose when what it fills moves off")
 
 	// Damage and patches.
 	O.take_hit(60)
@@ -359,6 +379,7 @@ var/body_runtime_error = FALSE
 		map = new /obj/map_metadata/lander_kettle_probe
 		initialize_chemical_reagents()
 		initialize_chemical_reactions()
+		start_timers()
 	catch(var/exception/e)
 		body_check(FALSE, "exception [e] [e.file]:[e.line]")
 	spawn(0)

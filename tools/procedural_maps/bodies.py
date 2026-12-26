@@ -73,6 +73,9 @@ BODIES = {
         craters=[(85, 105, 1), (40, 58, 4), (17, 28, 10), (8, 13, 24), (4, 6, 45)],
         rim_pct=42, dark_pct=16, plain=17),
 }
+# The ground a landing party comes down on (docs/landing-party.md): Mars, with map settings of its own.
+BODIES["landing"] = dict(BODIES["mars"], source="code/modules/landing_party/party_map.dm",
+                         metadata="/obj/map_metadata/nomads/barren/landing_party")
 
 
 def body_config(body, seed, width=320, height=320, starts=6):
@@ -512,7 +515,8 @@ def generate(config):
 def verify_types(body, catalog_root=None):
     """Every type a map of this body places is declared in the source."""
     spec = BODIES[body]
-    wanted = [(t, spec["source"]) for t in list(spec["turfs"].values()) + [spec["area"], spec["metadata"]]]
+    ground = BODIES["mars"]["source"] if body == "landing" else spec["source"]
+    wanted = [(t, ground) for t in list(spec["turfs"].values()) + [spec["area"]]] + [(spec["metadata"], spec["source"])]
     wanted += [(ICE_TURF, "code/game/turfs/floor_types.dm"), (ROCK, "code/game/objects/structures/rocks.dm"),
                ("/obj/structure/wild/rock/basalt", "code/game/objects/structures/rocks.dm"),
                ("/turf/floor/dirt/underground", "code/game/turfs/flooring/flooring_premade.dm")]

@@ -523,7 +523,7 @@ var/global/list/car_workshop_prototypes = list()
 		qdel(A)
 		return null
 	A.check_corners()
-	A.loc = A.corners[2]
+	A.loc = get_turf(A.corners[2]) // on the ground as a map's car has it: inside the frame it would not steer freely
 	SET_LAZY_ON(D, axis, A)
 	SET_LAZY_ON(A, wheel, D.wheel)
 	SET_LAZY_ON(A.wheel, control, locate(/obj/structure/vehicleparts/frame) in D.loc)
