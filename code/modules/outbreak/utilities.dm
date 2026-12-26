@@ -68,7 +68,7 @@
 			if (!SQ.ready)
 				continue
 			for (var/turf/T as anything in block(SQ.left(), SQ.bottom(), streamed_ground.z, SQ.left() + GROUND_SQUARE - 1, SQ.bottom() + GROUND_SQUARE - 1, streamed_ground.z))
-				for (var/obj/structure/sink/S in T)
+				for (var/obj/structure/sink/S in T) // any storey
 					S.outbreak_tap()
 	water_was = water
 	work_generators()
@@ -81,7 +81,7 @@
 		if (!SQ.ready)
 			continue
 		for (var/turf/T as anything in block(SQ.left(), SQ.bottom(), streamed_ground.z, SQ.left() + GROUND_SQUARE - 1, SQ.bottom() + GROUND_SQUARE - 1, streamed_ground.z))
-			for (var/obj/structure/light_fixture/electric/L in T)
+			for (var/obj/structure/light_fixture/electric/L in T) // any storey
 				if (L.switched_on)
 					L.burn_tick()
 	for (var/mob/living/human/H as anything in dead.people)

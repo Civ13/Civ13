@@ -8,22 +8,6 @@ var/global/outbreak_shim_checked = FALSE
 var/global/outbreak_shim_ok = FALSE
 var/global/outbreak_shim_has_batch = FALSE
 var/global/outbreak_shim_has_bridge = FALSE
-var/global/list/outbreak_shim_fns = null
-
-/// Returns a cached load_ext() handle for byond:<export_name>, or null when unavailable.
-/proc/outbreak_shim_fn(export_name)
-	if (!outbreak_shim_ok)
-		return null
-	if (!outbreak_shim_fns)
-		outbreak_shim_fns = list()
-	var/fn = outbreak_shim_fns[export_name]
-	if (!fn)
-		var/dll = outbreak_shim_dll()
-		if (!dll)
-			return null
-		fn = load_ext(dll, "byond:[export_name]")
-		outbreak_shim_fns[export_name] = fn
-	return fn
 
 /// Returns the path to the 32-bit outbreak_shim native library if present on disk, or null.
 /proc/outbreak_shim_dll()
@@ -111,11 +95,11 @@ var/global/list/outbreak_shim_fns = null
 /proc/outbreak_shim_hash_value(val)
 	if (!outbreak_shim_has_bridge)
 		return null
-	var/fn = outbreak_shim_fn("hash_value")
-	if (!fn)
+	var/dll = outbreak_shim_dll()
+	if (!dll)
 		return null
 	try
-		return call_ext(fn)(val)
+		return call_ext(dll, "byond:hash_value")(val)
 	catch
 		return null
 
@@ -123,11 +107,11 @@ var/global/list/outbreak_shim_fns = null
 /proc/outbreak_shim_values_equal(a, b)
 	if (!outbreak_shim_has_bridge)
 		return null
-	var/fn = outbreak_shim_fn("values_equal")
-	if (!fn)
+	var/dll = outbreak_shim_dll()
+	if (!dll)
 		return null
 	try
-		return call_ext(fn)(a, b) ? TRUE : FALSE
+		return call_ext(dll, "byond:values_equal")(a, b) ? TRUE : FALSE
 	catch
 		return null
 
@@ -135,11 +119,11 @@ var/global/list/outbreak_shim_fns = null
 /proc/outbreak_shim_register_turf_schema(schema_id, list/defaults)
 	if (!outbreak_shim_has_bridge)
 		return FALSE
-	var/fn = outbreak_shim_fn("register_turf_schema")
-	if (!fn)
+	var/dll = outbreak_shim_dll()
+	if (!dll)
 		return FALSE
 	try
-		return call_ext(fn)(schema_id, defaults) ? TRUE : FALSE
+		return call_ext(dll, "byond:register_turf_schema")(schema_id, defaults) ? TRUE : FALSE
 	catch
 		return FALSE
 
@@ -147,11 +131,11 @@ var/global/list/outbreak_shim_fns = null
 /proc/outbreak_shim_turf_dirty(turf/T, schema_id)
 	if (!outbreak_shim_has_bridge || !schema_id)
 		return null
-	var/fn = outbreak_shim_fn("turf_dirty")
-	if (!fn)
+	var/dll = outbreak_shim_dll()
+	if (!dll)
 		return null
 	try
-		return call_ext(fn)(T, schema_id) ? TRUE : FALSE
+		return call_ext(dll, "byond:turf_dirty")(T, schema_id) ? TRUE : FALSE
 	catch
 		return null
 
@@ -307,12 +291,12 @@ var/global/list/outbreak_shim_fns = null
 		return sidecar_write_square(cx, cy, json_encode(record))
 	if (!sidecar_open && (!sidecar_was_open || !reopen_sidecar()))
 		return FALSE
-	var/fn = outbreak_shim_fn("put_square_list")
-	if (!fn)
+	var/dll = outbreak_shim_dll()
+	if (!dll)
 		return sidecar_write_square(cx, cy, json_encode(record))
 	var/res = null
 	try
-		res = call_ext(fn)(cx, cy, record)
+		res = call_ext(dll, "byond:put_square_list")(cx, cy, record)
 	catch
 		res = "ERR:rpc"
 	if (res == "OK")
@@ -320,7 +304,7 @@ var/global/list/outbreak_shim_fns = null
 		return TRUE
 	if ((res == "ERR:rpc" || res == "ERR:not open") && reopen_sidecar())
 		try
-			res = call_ext(fn)(cx, cy, record)
+			res = call_ext(dll, "byond:put_square_list")(cx, cy, record)
 		catch
 			res = "ERR:rpc"
 		if (res == "OK")
@@ -336,8 +320,7 @@ var/global/list/outbreak_shim_fns = null
 	if (!sidecar_open && (!sidecar_was_open || !reopen_sidecar()))
 		return null
 	try
-		var/fn = outbreak_shim_fn("get_square")
-		var/raw = fn ? call_ext(fn)(cx, cy) : call_ext(outbreak_shim_dll(), "byond:get_square")(cx, cy)
+		var/raw = call_ext(outbreak_shim_dll(), "byond:get_square")(cx, cy)
 		return istext(raw) && length(raw) ? raw : null
 	catch
 		return null
@@ -483,7 +466,7 @@ var/global/list/outbreak_shim_fns = null
 	catch
 		return 0
 
-/// Sums virtual dead counts across rectangle [x0..x1] x [y0..y1] in the 64-bit grid.
+/// Sums virtual dead counts across rectangle x0..x1 by y0..y1 in the 64-bit grid.
 /datum/streamed_ground/proc/sidecar_dead_sum_rect(x0, y0, x1, y1)
 	if (!sidecar_open)
 		return 0
@@ -497,8 +480,7 @@ var/global/list/outbreak_shim_fns = null
 	if (!sidecar_open)
 		return 0
 	try
-		var/fn = outbreak_shim_fn("sim_horde_pull")
-		return fn ? call_ext(fn)(cx, cy, rings, share_milli) : call_ext(outbreak_shim_dll(), "byond:sim_horde_pull")(cx, cy, rings, share_milli)
+		return call_ext(outbreak_shim_dll(), "byond:sim_horde_pull")(cx, cy, rings, share_milli)
 	catch
 		return 0
 
@@ -507,8 +489,7 @@ var/global/list/outbreak_shim_fns = null
 	if (!sidecar_open || !outbreak_shim_has_batch || !length(triples))
 		return 0
 	try
-		var/fn = outbreak_shim_fn("sim_horde_pull_deltas")
-		return fn ? call_ext(fn)(cx, cy, rings, share_milli, seed_v, triples) : 0
+		return call_ext(outbreak_shim_dll(), "byond:sim_horde_pull_deltas")(cx, cy, rings, share_milli, seed_v, triples)
 	catch
 		return 0
 
@@ -517,8 +498,7 @@ var/global/list/outbreak_shim_fns = null
 	if (!sidecar_open)
 		return 0
 	try
-		var/fn = outbreak_shim_fn("sim_warm")
-		return fn ? call_ext(fn)(cx, cy, round(amount * 1000), world.time, GROUND_HEAT_HALF) : call_ext(outbreak_shim_dll(), "byond:sim_warm")(cx, cy, round(amount * 1000), world.time, GROUND_HEAT_HALF)
+		return call_ext(outbreak_shim_dll(), "byond:sim_warm")(cx, cy, round(amount * 1000), world.time, GROUND_HEAT_HALF)
 	catch
 		return 0
 
@@ -527,8 +507,7 @@ var/global/list/outbreak_shim_fns = null
 	if (!sidecar_open || !outbreak_shim_has_batch || !length(triples))
 		return FALSE
 	try
-		var/fn = outbreak_shim_fn("sim_warm_batch")
-		return (fn && call_ext(fn)(triples, world.time, GROUND_HEAT_HALF)) ? TRUE : FALSE
+		return call_ext(outbreak_shim_dll(), "byond:sim_warm_batch")(triples, world.time, GROUND_HEAT_HALF) ? TRUE : FALSE
 	catch
 		return FALSE
 
@@ -537,8 +516,7 @@ var/global/list/outbreak_shim_fns = null
 	if (!sidecar_open)
 		return 0
 	try
-		var/fn = outbreak_shim_fn("sim_heat_get")
-		return fn ? call_ext(fn)(cx, cy, world.time, GROUND_HEAT_HALF) : call_ext(outbreak_shim_dll(), "byond:sim_heat_get")(cx, cy, world.time, GROUND_HEAT_HALF)
+		return call_ext(outbreak_shim_dll(), "byond:sim_heat_get")(cx, cy, world.time, GROUND_HEAT_HALF)
 	catch
 		return 0
 
@@ -547,8 +525,7 @@ var/global/list/outbreak_shim_fns = null
 	if (!sidecar_open || !outbreak_shim_has_batch || !length(coords))
 		return null
 	try
-		var/fn = outbreak_shim_fn("sim_heat_batch")
-		return fn ? call_ext(fn)(coords, world.time, GROUND_HEAT_HALF) : null
+		return call_ext(outbreak_shim_dll(), "byond:sim_heat_batch")(coords, world.time, GROUND_HEAT_HALF)
 	catch
 		return null
 

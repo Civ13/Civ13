@@ -18,7 +18,7 @@
 
 /// Fields of a turf that its place, its light or the running world work out again.
 var/global/list/ground_turf_skip = null
-/// Turf type -> field -> default value, split by floored vs unfloored (avoids "[T.type]+" string churn).
+/// Turf type -> field -> default value, split by floored vs unfloored (avoids per-turf string key churn).
 var/global/list/ground_turf_defaults_floor = null
 var/global/list/ground_turf_defaults_plain = null
 /// Turf type -> integer schema id registered in outbreak_shim for C-speed turf_dirty() checks.
@@ -506,7 +506,7 @@ var/global/list/ground_index_keys_cache = null
 	var/list/prints = S.prints
 	var/list/saved = S.saved
 	var/has_saved = saved.len
-	var/fn_turf_dirty = outbreak_shim_has_bridge ? outbreak_shim_fn("turf_dirty") : null
+	var/shim_dll = outbreak_shim_has_bridge ? outbreak_shim_dll() : null
 	var/index = 0
 	for (var/turf/T as anything in square_turfs)
 		if (T.x == x0)
@@ -523,9 +523,9 @@ var/global/list/ground_index_keys_cache = null
 			if ((!has_saved || !saved[key]) && !prints[key] && T.type == source.turf_path(T.x, T.y))
 				var/has_floor = ground_turf_has_flooring(T)
 				if (has_floor && isnull(ground_turf_laid(T)))
-					if (fn_turf_dirty)
+					if (shim_dll)
 						var/sid = ground_turf_schema_id(T, TRUE)
-						if (sid && !call_ext(fn_turf_dirty)(T, sid))
+						if (sid && !call_ext(shim_dll, "byond:turf_dirty")(T, sid))
 							continue
 					var/list/changes = ground_turf_changes(T, TRUE)
 					if (!changes || ground_turf_fresh(changes, T))
