@@ -160,6 +160,7 @@ REVIEWED = {
     'cab_poked_at': 'declared var/tmp on locomotives (train_cab_hud.dm), so never saved',
     'dives_at': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
     'next_ram': 'declared var/tmp on the rogue whale (sea_events.dm); sea mammals are never saved',
+    'charged_at': 'declared var/tmp on the Loom (landing_party/loom.dm), so never saved; a reloaded Loom counts its charging from then on',
 }
 
 # An optional [key] catches stamps kept in a keyed list, such as next_emote["normal"].
