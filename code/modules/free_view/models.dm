@@ -35,9 +35,11 @@
 /proc/tilt_models()
 	return list(
 		/obj/structure/bed/chair = list("*", null),
-		/obj/structure/bed/chair/carseat = null,
+		/obj/structure/bed/chair/carseat = list("*", null),
 		/obj/structure/bed/chair/commander = null,
-		/obj/structure/bed/chair/drivers = null,
+		/obj/structure/bed/chair/drivers = list("*", null),
+		/obj/structure/bed/chair/drivers/aircraft = null,
+		/obj/structure/bed/chair/drivers/tank = null,
 		/obj/structure/bed/chair/gunner = null,
 		/obj/structure/bed/chair/loader = null,
 		/obj/structure/bed/chair/mgunner = null,
@@ -119,6 +121,13 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 	if (!tilt_chair_looks[.])
 		return null
 
+// A car's seats stand up with the car (vehicles_raised.dm). Under any other roof, and out in the open, their flat pictures do.
+/obj/structure/bed/chair/carseat/tilt_look()
+	return tilt_car_over(loc) ? "car_seat" : null
+
+/obj/structure/bed/chair/drivers/tilt_look()
+	return tilt_car_over(loc) ? "driver_seat" : null
+
 /// Returns whether cloth or leather covers the whole of its frame.
 /obj/structure/bed/chair/proc/tilt_padded()
 	return padding_material && !icon_state && base_icon == "chair"
@@ -127,6 +136,8 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 /proc/tilt_colour(atom/A)
 	. = A.color
 	var/obj/structure/bed/chair/C = A
+	if (istype(C, /obj/structure/bed/chair/carseat) || istype(C, /obj/structure/bed/chair/drivers))
+		return . || (findtext(C.icon_state, "type9") ? "#a8564a" : "#6a6a6e") // the 2D pictures of these have their own
 	if (!istype(C) || C.icon_state) // with an icon_state of its own it isn't put together from coloured overlays
 		return
 	var/own = C.tilt_padded() ? C.padding_shade() : C.applies_material_colour && C.material ? C.material.icon_colour : null
@@ -138,7 +149,11 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 	. = tilt_layer(A, free_view_storey(A), TILT_THINGS)
 	if (istype(A, /obj/structure/bed/chair) && tilt_model(A))
 		var/turned = orbit_heading_normal(depth_bearing + tilt_model_turned(A))
-		if (turned > 101 && turned < 259)
+		var/behind = turned > 101 && turned < 259
+		if (tilt_car_over(A.loc))
+			// Between whoever sits in it and the car's side and roof (vehicles_raised.dm), also where its own layer is over people's, as that of a seat facing north is.
+			. += TILT_PART * ((behind ? 1.35 : 0.15) - clamp(A.layer - TURF_LAYER, 0, 5) * 0.15)
+		else if (behind)
 			. += TILT_ROW * 0.06
 
 /// Returns how many degrees A is turned anticlockwise from facing south, with the course of the vehicle it stands on.

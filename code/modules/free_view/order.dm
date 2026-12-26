@@ -162,6 +162,14 @@
 	I.layer -= (A.x * order_shift[1] + A.y * order_shift[2] + order_shift[3]) * TILT_ROW
 	if (order_is_wide(A))
 		I.layer += (order_wide_rows(A, depth_sin, depth_cos) - order_wide_rows(A, depth_sin - order_shift[1], depth_cos - order_shift[2])) * TILT_ROW
+	I.layer += order_inside(A, order_shift[1], order_shift[2])
+
+/// Returns how much A's picture is over that of somebody in the middle of the same tile, in layers, for standing nearer to the viewer inside it. s and c are the sine and cosine of the bearing.
+/proc/order_inside(atom/A, s, c)
+	if (!isliving(A) || !isturf(A.loc))
+		return 0
+	var/mob/living/M = A
+	return -clamp((M.step_x * s + M.step_y * c) / 32, -1, 1) * TILT_PART * 0.1
 
 /// Returns whether A covers more than the tile it is on.
 /proc/order_is_wide(atom/A)
@@ -177,7 +185,7 @@
 	var/atom/movable/AM = A
 	return max(0, (1 - AM.bound_width / 32) * s) + max(0, (1 - AM.bound_height / 32) * c)
 
-/// Returns how many rows nearer than its own tile the tile is that A has just left, while it is drawn on its way from there (straight_slide), where s and c are the sine and cosine of the bearing; 0 when it comes nearer or stands. Until it arrives it goes by that tile, or the floor of it would be drawn over its legs.
+/// Returns how many rows nearer than its own tile the tile is that A has just left, while it is drawn on its way from there (straight_slide), where s and c are the sine and cosine of the bearing; 0 when it comes nearer or stands. Until it arrives it goes by that tile, or the floor of it would be drawn over its legs. Under a car's roof it goes by the car all the time, both getting in and getting out, where it is less than 0.
 /proc/order_slide_rows(atom/A, s, c)
 	if (!isliving(A))
 		return 0
@@ -185,7 +193,16 @@
 	var/list/S = M.straight_slide
 	if (!S || world.time >= S[3] + S[4])
 		return 0
-	return max(0, -(S[1] * s + S[2] * c) / 32)
+	. = -(S[1] * s + S[2] * c) / 32
+	if (. > 0)
+		return tilt_car_over(M.loc) ? 0 : .
+	// Where its step began, which may be on its own tile.
+	var/turf/T = M.loc
+	var/from_x = round((M.step_x + S[1]) / 32, 1)
+	var/from_y = round((M.step_y + S[2]) / 32, 1)
+	if (!. || !isturf(T) || !(from_x || from_y) || tilt_car_over(T) || !tilt_car_over(locate(T.x + from_x, T.y + from_y, T.z)))
+		return 0
+	return -(from_x * s + from_y * c)
 
 /// Returns picture I's layer at each of angles, or null when it stays the same. each: the time between two.
 /datum/free_view/proc/order_layers(image/I, list/angles, each = 0)
@@ -205,4 +222,5 @@
 			layer += (order_wide_rows(A, depth_sin + step[1], depth_cos + step[2]) - order_wide_rows(A, depth_sin, depth_cos)) * TILT_ROW
 		if (slide && free_view_step_at(each, k - 2) < slide[3] + slide[4] - world.time) // up to the first step after it has arrived
 			layer += order_slide_rows(A, depth_sin + step[1], depth_cos + step[2]) * TILT_ROW
+		layer += order_inside(A, step[1], step[2])
 		. += layer
