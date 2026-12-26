@@ -709,7 +709,11 @@
 /// Notes that a barrier changed on turf T so the rooms there are found again.
 /// storey, when given, is the only storey it changed on, and it was no floor (a door, a window, a wall on the ground).
 /proc/compartment_barrier_changed(turf/T, storey = null)
-	if (!istype(T) || !compartments_enabled())
+	if (!istype(T))
+		return
+	if (core_hooks().env_sim_enabled(T.z))
+		env_atmos_barrier_changed(T, storey)
+	if (!compartments_enabled())
 		return
 	// No room found yet anywhere: they are all found fresh when first asked.
 	if (!length(compartment_rooms()))
