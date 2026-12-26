@@ -1756,6 +1756,23 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(lying.len >= 2, "its turn kills who stands there ([lying.len])")
 	bodies_beside(A, lying, lying.len, A.x, "killed by its turn")
 
+	// It hits people when it comes onto their tile, not before, forwards and backwards.
+	for (var/obj/B in lying)
+		qdel(B)
+	for (var/back in 0 to 1)
+		A.reverse = back
+		A.currentspeed = 1
+		var/obj/structure/vehicleparts/frame/lead = A.ram_leading_frames()[1]
+		var/turf/next = get_step(lead, A.ram_dir())
+		steady(H, get_step(next, A.ram_dir()))
+		var/went = A.do_vehicle_check()
+		check(went && H.vehicle_hit_at < 0, "[back ? "backing" : "driving"], it leaves who stands two tiles off alone (went [went], hit at [H.vehicle_hit_at])")
+		steady(H, next)
+		went = A.do_vehicle_check()
+		check(went && H.vehicle_hit_at > 0 && !(locate(/obj/structure/vehicleparts/frame) in H.loc) && H.loc != next, "[back ? "backing" : "driving"], it hits who stands before it and clears its way (went [went], hit at [H.vehicle_hit_at], [H.x - next.x],[H.y - next.y] off)")
+	A.reverse = FALSE
+	A.currentspeed = 0
+
 	// A motorcycle.
 	var/mob/living/simple_animal/cow = new /mob/living/simple_animal/cattle/cow(locate(open.x + 20, open.y + 3, 1))
 	var/was = cow.health
