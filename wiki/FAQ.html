@@ -1,0 +1,651 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Frequently Asked Questions - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/FAQ.html">
+<meta name="description" content="Short answers to the questions players ask most often in OOC and adminhelp, each with a link to the guide that explains it in full. If your question is not here, open Ask for help in the Help! tab, or ask in OOC.">
+<meta property="og:title" content="Frequently Asked Questions - Civilization 13 Wiki">
+<meta property="og:description" content="Short answers to the questions players ask most often in OOC and adminhelp, each with a link to the guide that explains it in full. If your question is not here, open Ask for help in the Help! tab, or ask in OOC.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/FAQ.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Frequently Asked Questions - Civilization 13 Wiki">
+<meta name="twitter:description" content="Short answers to the questions players ask most often in OOC and adminhelp, each with a link to the guide that explains it in full. If your question is not here, open Ask for help in the Help! tab, or ask in OOC.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Frequently Asked Questions - Civilization 13 Wiki"},{"type":10,"content":"Short answers to the questions players ask most often in OOC and adminhelp, each with a link to the guide that explains it in full. If your question is not here, open Ask for help in the Help! tab, or ask in OOC."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/FAQ.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="favicon.svg">
+        <link rel="shortcut icon" href="favicon.png">
+        <link rel="stylesheet" href="css/variables.css">
+        <link rel="stylesheet" href="css/general.css">
+        <link rel="stylesheet" href="css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="theme/compiled/admonish.css">
+        <link rel="stylesheet" href="theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/FAQ.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="frequently-asked-questions"><a class="header" href="#frequently-asked-questions">Frequently Asked Questions</a></h1>
+<p>Short answers to the questions players ask most often in OOC and adminhelp, each with a link to the guide that explains it in full. If your question is not here, open <strong>Ask for help</strong> in the <strong>Help!</strong> tab, or ask in OOC.</p>
+<h2 id="contents"><a class="header" href="#contents">Contents</a></h2>
+<ul>
+<li><a href="#settings-and-controls">Settings and controls</a></li>
+<li><a href="#help-and-bug-reports">Help and bug reports</a></li>
+<li><a href="#your-first-tools">Your first tools</a></li>
+<li><a href="#research-and-scholarship">Research and scholarship</a></li>
+<li><a href="#staying-alive">Staying alive</a></li>
+<li><a href="#getting-around">Getting around</a></li>
+<li><a href="#factions-people-and-languages">Factions, people and languages</a></li>
+<li><a href="#travel-between-lands">Travel between lands</a></li>
+<li><a href="#restarts-saves-and-lost-characters">Restarts, saves and lost characters</a></li>
+</ul>
+<h2 id="settings-and-controls"><a class="header" href="#settings-and-controls">Settings and controls</a></h2>
+<h3 id="how-do-i-turn-off-character-animations"><a class="header" href="#how-do-i-turn-off-character-animations">How do I turn off character animations?</a></h3>
+<p>Walking, running and sprinting are smooth, with no hop on each step. The motions that remain, such as the tilt when you are hit or fall, the heave when you haul something heavy and the crouch when you sneak, are set by the server for everyone. There is no personal setting for this yet. Movement itself can be changed: see the next question.</p>
+<h3 id="how-do-i-switch-to-tile-by-tile-movement"><a class="header" href="#how-do-i-switch-to-tile-by-tile-movement">How do I switch to tile-by-tile movement?</a></h3>
+<p>Holding a movement key always slides you smoothly. <strong>Tap To Step</strong> decides what a quick tap does: when it is on (the default), a tap moves you exactly one tile and you always finish the tile you were stepping onto. When it is off, you stop exactly where you let go of the key. Click the footprint button on your HUD, or open <strong>Settings &gt; Controls and HUD</strong> (also in the Game Menu on <strong>Esc</strong>). See <a href="Hotkeys.html">Hotkeys</a>.</p>
+<h3 id="how-do-i-hide-or-move-the-big-name-that-follows-my-mouse"><a class="header" href="#how-do-i-hide-or-move-the-big-name-that-follows-my-mouse">How do I hide or move the big name that follows my mouse?</a></h3>
+<p>Use <strong>Toggle Hover Text</strong> in the <strong>OOC</strong> tab to hide it, <strong>Hover Text Position</strong> to show it in a line at the bottom of the screen instead, and <strong>Hover Text Size</strong> to shrink it. The same choices are in <strong>Settings &gt; Controls and HUD</strong>. See <a href="guides/Guide_to_HUD.html#hover-names">Hover names</a>.</p>
+<h3 id="the-hud-is-too-big-how-do-i-make-it-smaller"><a class="header" href="#the-hud-is-too-big-how-do-i-make-it-smaller">The HUD is too big. How do I make it smaller?</a></h3>
+<p>Use <strong>HUD Scale</strong> to make the whole HUD bigger or smaller. It is separate from the hover text size. See <a href="guides/Guide_to_HUD.html#hud-scale">HUD Scale</a>.</p>
+<h3 id="how-do-i-change-a-key-binding"><a class="header" href="#how-do-i-change-a-key-binding">How do I change a key binding?</a></h3>
+<p>Open <strong>Settings &gt; Controls and HUD</strong> and choose the key bindings. The default keys are listed in <a href="Hotkeys.html">Hotkeys</a>.</p>
+<h3 id="how-do-i-get-out-of-the-practice-room"><a class="header" href="#how-do-i-get-out-of-the-practice-room">How do I get out of the practice room?</a></h3>
+<p>Press <strong>Esc</strong> and choose <strong>Leave practice room</strong>, or use <strong>Leave Practice Room</strong> in the Practice group at the top of the IC tab. See <a href="New_Player_Guide.html">How to Play</a>.</p>
+<h2 id="help-and-bug-reports"><a class="header" href="#help-and-bug-reports">Help and bug reports</a></h2>
+<h3 id="where-do-i-see-the-answers-from-ask-for-help"><a class="header" href="#where-do-i-see-the-answers-from-ask-for-help">Where do I see the answers from Ask for help?</a></h3>
+<p><strong>Ask for help</strong> (in the <strong>Help!</strong> tab, or in the Game Menu on <strong>Esc</strong>) opens its own window. Your question, the answer and any follow-up questions all stay in that window. Nothing is answered in chat, so keep the window open until the answer arrives.</p>
+<h3 id="can-i-ask-for-help-from-discord"><a class="header" href="#can-i-ask-for-help-from-discord">Can I ask for help from Discord?</a></h3>
+<p>Yes. In the <a href="https://civ13.com/discord">Civ13 Discord</a>, type <code>/civ ask</code> and your question. The same Ask for help answers, privately to you. Use <strong>Ask a follow-up</strong> under the answer to keep asking about the same thing, or <strong>Share in this channel</strong> to post the answer for everyone. Answers from Discord can’t see your character, so describe your situation in the question.</p>
+<h3 id="how-do-i-get-help-from-a-person"><a class="header" href="#how-do-i-get-help-from-a-person">How do I get help from a person?</a></h3>
+<p>Use mentorhelp for gameplay questions, and adminhelp (<strong>F1</strong>) for rule concerns or problems such as being stuck or losing your character. See <a href="New_Player_Guide.html">How to Play</a> and <a href="rules/Rules.html">Rules</a>.</p>
+<h3 id="how-do-i-report-a-bug"><a class="header" href="#how-do-i-report-a-bug">How do I report a bug?</a></h3>
+<p>Use <strong>Help &gt; Report bug</strong> in the menu bar, the <strong>Report Bug</strong> verb in the <strong>Help!</strong> tab, or the Game Menu on <strong>Esc</strong>. Give a one-line summary, then describe what happened and how to make it happen again. Reporting it in OOC alone is easy to miss.</p>
+<h2 id="your-first-tools"><a class="header" href="#your-first-tools">Your first tools</a></h2>
+<h3 id="how-do-i-make-my-first-axe"><a class="header" href="#how-do-i-make-my-first-axe">How do I make my first axe?</a></h3>
+<ol>
+<li>Click a large rock with an empty hand on <strong>Grab intent</strong> to gather flint.</li>
+<li>Knap it: hold a stone or a second flint, use it on the flint and choose <strong>Sharp flake</strong>.</li>
+<li>Click a tree with an empty hand on <strong>Harm intent</strong> to pull off a branch.</li>
+<li>Click the branch with an empty hand on <strong>Grab intent</strong> to clear the leaves, then on <strong>Harm intent</strong> to pull out the twigs, and sharpen the stick with the flint.</li>
+<li>Get a binding (see the next question), then use the sharpened flint on the sharpened stick.</li>
+</ol>
+<p>See the <a href="Starter_Guide.html">Starter Guide</a> and <a href="guides/Guide_to_Flint.html">Flint</a>.</p>
+<h3 id="how-do-i-get-twine-or-a-binding"><a class="header" href="#how-do-i-get-twine-or-a-binding">How do I get twine or a binding?</a></h3>
+<p>Use the sharpened flint on grass or tall grass for <strong>grass cuttings</strong>, then hold two and use them together to twist <strong>crude twine</strong>. Butchering an animal gives <strong>sinew</strong>, which lasts longer than twine. See the <a href="Starter_Guide.html">Starter Guide</a>.</p>
+<h3 id="how-do-i-make-a-torch"><a class="header" href="#how-do-i-make-a-torch">How do I make a torch?</a></h3>
+<p>Craft a <strong>handle</strong> from wood, then click it with a piece of animal fat, or with a container holding at least 5 units of olive oil, fat oil, corn oil or petroleum. Click the torch in hand to light it. One piece of fat burns for about 10 minutes. See <a href="Starter_Guide.html">Lighting</a>.</p>
+<h3 id="where-do-i-get-a-manual-such-as-the-basic-toolmaking-manual-why-cant-i-craft-a-roof-or-a-bed"><a class="header" href="#where-do-i-get-a-manual-such-as-the-basic-toolmaking-manual-why-cant-i-craft-a-roof-or-a-bed">Where do I get a manual, such as the Basic Toolmaking manual? Why can’t I craft a roof or a bed?</a></h3>
+<p>Crafting checks what <strong>you</strong> know, so most recipes need you to learn their subject first, such as <strong>Basic Toolmaking</strong>.</p>
+<ul>
+<li><strong>Where research is written into books:</strong> the founder of a faction receives a <strong>blank book</strong> and a <strong>writing slate</strong>. Put the book on a research bench, research a chapter such as <strong>Basic Toolmaking</strong>, then use <strong>Study</strong> on the finished chapter. Pencils, paper and blank books need no knowledge. See <a href="guides/Guide_to_Books_and_Scholars.html#getting-started">Books and Scholars</a>.</li>
+<li><strong>Where research gives recipe manuals:</strong> when your faction finishes researching a subject, a manual for it, such as the <strong>Basic Toolmaking manual</strong>, appears at your faction’s research bench. Use it in hand to study its recipes; it can be used again by others. Someone who knows the recipes can copy a manual with <strong>Write recipe manual</strong> in the IC tab, holding a pen and a blank sheet of paper or parchment for two minutes.</li>
+</ul>
+<h2 id="research-and-scholarship"><a class="header" href="#research-and-scholarship">Research and scholarship</a></h2>
+<h3 id="how-do-i-start-research"><a class="header" href="#how-do-i-start-research">How do I start research?</a></h3>
+<p>Build a <strong>research bench</strong> (8 soft wood), put a book on it, click a subject and press <strong>Research this here</strong>. Stay within three tiles of the bench with a pencil, pen or writing slate while it works. A finished chapter is written into the book and still has to be studied by whoever wants it. See <a href="guides/Guide_to_Books_and_Scholars.html#research-benches">Research benches</a>.</p>
+<h3 id="how-do-i-raise-my-engineering-agriculture-or-other-scholarship"><a class="header" href="#how-do-i-raise-my-engineering-agriculture-or-other-scholarship">How do I raise my Engineering, Agriculture or other scholarship?</a></h3>
+<p>You gain scholarship by working at a research bench, studying chapters, writing them, and by hands-on work that goes into a book. Mastering a body skill also teaches its discipline: crafting teaches Engineering, farming and hunting teach Agriculture, medical teaches Medicine, philosophy teaches Basic Mathematics, and weapon skills teach Military Science. The <strong>Scholarship</strong> tab shows your levels. See <a href="guides/Guide_to_Books_and_Scholars.html#scholarship">Scholarship</a> and <a href="guides/Guide_to_Books_and_Scholars.html#learning-by-doing">Learning by doing</a>.</p>
+<h3 id="my-book-is-at-30-how-do-i-make-a-prototype"><a class="header" href="#my-book-is-at-30-how-do-i-make-a-prototype">My book is at 30%. How do I make a prototype?</a></h3>
+<p>For ordinary prototypes, learn the subject’s prerequisites and put at least <strong>34%</strong> of the research into the book. Take it off the bench and hold it while you use the normal recipe. If the recipe still refuses, check the message for the exact missing research points or prerequisites. The first five successful builds for that subject in that book add progress. Experimental machines for capstone demonstrations use a <a href="guides/Guide_to_Books_and_Scholars.html#demonstrations">separate 50% threshold</a>.</p>
+<h3 id="why-is-my-research-so-slow"><a class="header" href="#why-is-my-research-so-slow">Why is my research so slow?</a></h3>
+<p>Work beside the bench runs at full pace; two or three tiles away it runs at three quarters. Skill above the chapter’s requirement makes research up to twice as fast. Using <strong>samples</strong> of what the subject unlocks on the bench speeds it up, and a field of study speeds up its own discipline. See <a href="guides/Guide_to_Books_and_Scholars.html#research-benches">Research benches</a> and <a href="guides/Guide_to_Books_and_Scholars.html#fields-of-study">Fields of study</a>.</p>
+<h2 id="staying-alive"><a class="header" href="#staying-alive">Staying alive</a></h2>
+<h3 id="is-the-water-safe-to-drink"><a class="header" href="#is-the-water-safe-to-drink">Is the water safe to drink?</a></h3>
+<p>Raw water from puddles, rivers and lakes should be boiled first. Wells have disease-free fresh water, unless there is excrement within four tiles of the well. Never drink or boil saltwater. See <a href="Starter_Guide.html#thirst">Thirst</a>.</p>
+<h3 id="i-cant-drink-or-eat-what-am-i-doing-wrong"><a class="header" href="#i-cant-drink-or-eat-what-am-i-doing-wrong">I can’t drink or eat. What am I doing wrong?</a></h3>
+<ul>
+<li><strong>Drinking:</strong> hold the cup, mug, bottle or bucket with its lid off, switch to <strong>Help intent</strong>, aim at your <strong>mouth</strong> and click yourself. See <a href="Starter_Guide.html#thirst">Thirst</a>.</li>
+<li><strong>Eating:</strong> hold the food and click yourself. A mask or helmet over your mouth gets in the way, and the message names it. You also cannot eat when you are already full, and a vegan or carnivore character refuses the wrong kind of food. See <a href="guides/Guide_to_Cooking.html">Cooking</a>.</li>
+</ul>
+<h3 id="how-do-i-dry-off"><a class="header" href="#how-do-i-dry-off">How do I dry off?</a></h3>
+<p>Get out of the rain and stand within two tiles of a lit fire, which dries you about three times faster. The <strong>Wring Out Clothes</strong> verb in the IC tab leaves soaked clothes only damp, but not while you are still standing in water. See <a href="guides/Guide_to_Survival.html#rain-and-wet-clothes">Rain and wet clothes</a>.</p>
+<h3 id="how-do-i-wash-myself"><a class="header" href="#how-do-i-wash-myself">How do I wash myself?</a></h3>
+<p>Undress, stand in fresh water and use <strong>Bathe</strong> in the IC tab. Running river water gets you properly clean, and soap makes it a full wash. A bucket of clean water works too, but only part of the way. See <a href="guides/Guide_to_Hygiene.html">Hygiene</a>.</p>
+<h3 id="im-sick-what-do-i-do"><a class="header" href="#im-sick-what-do-i-do">I’m sick. What do I do?</a></h3>
+<p>Rest in a bed to recover faster and keep away from people who are coughing. See <a href="guides/Guide_to_Medical.html">Medical</a> for each illness and its treatment.</p>
+<h2 id="getting-around"><a class="header" href="#getting-around">Getting around</a></h2>
+<h3 id="how-do-i-climb-up-climb-down-or-get-out-of-a-hole"><a class="header" href="#how-do-i-climb-up-climb-down-or-get-out-of-a-hole">How do I climb up, climb down or get out of a hole?</a></h3>
+<ul>
+<li><strong>Up:</strong> face a wall with a free hand and use <strong>IC &gt; Climb Up</strong>, or click the wall with grab intent.</li>
+<li><strong>Down:</strong> stand at the edge of an upper floor with a free hand and click the open air beside you with grab intent, or use <strong>IC &gt; Climb Down</strong>. <strong>IC &gt; Jump Down</strong> drops you at once and lands better than a plain fall.</li>
+<li><strong>Stepping off an edge:</strong> if you walk or get shoved off an upper floor with a hand free, you try to catch the edge and hang from it. With both hands full you just fall. While hanging, move toward the edge (or use <strong>Climb Up</strong>) to pull yourself up, or move away (or use <strong>IC &gt; Let Go</strong>) to drop down with control. Your grip gives out after a while, faster when you’re tired, and you let go if you’re stunned or fill both hands.</li>
+<li><strong>Across a gap:</strong> face open air from an upper floor or a loft and use <strong>IC &gt; Jump Across</strong> to leap to the same floor on the other side. A standing jump clears one open tile and a running jump two. Each jump costs stamina, and you can’t jump on a broken leg. If you come up one tile short, a free hand may catch the far edge. Miss it and you fall. A railing on your side blocks the jump.</li>
+<li><strong>Ladder:</strong> craft a wooden ladder (4 wood) and use it on the open air next to an upper floor, or on the ground under open space. Click either end to climb.</li>
+</ul>
+<p>See <a href="guides/Guide_to_Construction.html#getting-between-storeys">Getting between storeys</a>.</p>
+<h3 id="i-cant-move-at-all-am-i-stuck"><a class="header" href="#i-cant-move-at-all-am-i-stuck">I can’t move at all. Am I stuck?</a></h3>
+<p>Most often the world is saving. While your level is being saved you are held still for a moment, but you can still look around and chat, and hunger, thirst and bleeding pause too. A message tells you when your level is saved. If you still cannot move after that, try reconnecting, then adminhelp. See <a href="Starter_Guide.html#when-the-world-saves">When the world saves</a>.</p>
+<h3 id="how-do-i-stop-pulling-something-or-get-off-a-horse"><a class="header" href="#how-do-i-stop-pulling-something-or-get-off-a-horse">How do I stop pulling something, or get off a horse?</a></h3>
+<p>Press <strong>Delete</strong> to stop pulling. To dismount, click the horse with an empty hand. See <a href="Hotkeys.html">Hotkeys</a> and <a href="guides/Guide_to_Animals.html">Animals</a>.</p>
+<h3 id="how-do-i-find-other-players"><a class="header" href="#how-do-i-find-other-players">How do I find other players?</a></h3>
+<p>Hold leather or cloth and click a lit campfire under the open sky to send a <strong>smoke signal</strong>. Everyone outdoors a long way off is told which way to walk to reach you. See <a href="guides/Guide_to_Survival.html#smoke-signals">Smoke signals</a>.</p>
+<h2 id="factions-people-and-languages"><a class="header" href="#factions-people-and-languages">Factions, people and languages</a></h2>
+<h3 id="how-do-i-invite-someone-to-my-faction"><a class="header" href="#how-do-i-invite-someone-to-my-faction">How do I invite someone to my faction?</a></h3>
+<p>Get close to them, right-click them and choose <strong>Recruit</strong>. The leader and members with the <strong>Recruitment</strong> permission can recruit. A faction can also build a <strong>recruitment station</strong> from 10 planks and take members through it. See <a href="guides/Guide_to_Factions.html#recruitment-stations">Recruitment stations</a>. For everything else about running a faction, see <a href="guides/Guide_to_Factions.html">Factions, Provinces &amp; Nations</a>.</p>
+<h3 id="how-do-i-claim-a-province-for-my-faction"><a class="header" href="#how-do-i-claim-a-province-for-my-faction">How do I claim a province for my faction?</a></h3>
+<p>There is no claim button: your faction claims a province by living there. Build and fasten a <strong>faction hall</strong> in the province, get at least 4 members to become residents (each with their own bed within 40 tiles of the hall for 3 days, and enough play time on the land), and lead the province on stake for 72 hours. <strong>Province Holdings</strong> on the <strong>Faction tab</strong> shows your stake and why anyone does not count yet. See <a href="guides/Guide_to_Factions.html#provinces-holding-land-on-a-continent">Factions, Provinces &amp; Nations</a>.</p>
+<h3 id="can-my-faction-have-an-island-of-its-own"><a class="header" href="#can-my-faction-have-an-island-of-its-own">Can my faction have an island of its own?</a></h3>
+<p>Yes, one. Your leader sails to a land across the sea and plants a <strong>colony charter</strong> there, then <strong>Faction Island</strong> on the <strong>Faction tab</strong> sets who may land. See <a href="guides/Guide_to_Factions.html#faction-islands">Faction islands</a>.</p>
+<h3 id="how-do-i-change-which-language-i-speak-or-learn-a-new-one"><a class="header" href="#how-do-i-change-which-language-i-speak-or-learn-a-new-one">How do I change which language I speak, or learn a new one?</a></h3>
+<p>Use <strong>Set Default Language</strong> in the IC tab to choose which language you speak, and <strong>Check Known Languages</strong> to see what you know. You learn a language by listening to it, from lessons (a fluent speaker uses <strong>Teach Language</strong> next to you), and from language books. See <a href="guides/Guide_to_Peoples_and_Languages.html#learning-a-language">Peoples and Languages</a>.</p>
+<h2 id="travel-between-lands"><a class="header" href="#travel-between-lands">Travel between lands</a></h2>
+<h3 id="how-do-i-travel-to-another-land"><a class="header" href="#how-do-i-travel-to-another-land">How do I travel to another land?</a></h3>
+<p>Walk across a border where the land carries on, or sail or fly off the edge of the map. Your character lives in one land at a time, and travelling moves your home with you. See <a href="guides/Guide_to_Travel.html">Travel Between Lands</a> and <a href="guides/Guide_to_Boats.html">Boats</a>.</p>
+<h3 id="why-did-my-new-character-start-in-a-different-land-from-the-one-i-joined"><a class="header" href="#why-did-my-new-character-start-in-a-different-land-from-the-one-i-joined">Why did my new character start in a different land from the one I joined?</a></h3>
+<p>New characters start on the mainland, <a href="maps/Gaia.html">Gaia</a>. If you join a land that is not your character’s home, the game tells you which land your character belongs to and links you to it. See <a href="guides/Guide_to_Travel.html#your-home-land">Your home land</a>.</p>
+<h2 id="restarts-saves-and-lost-characters"><a class="header" href="#restarts-saves-and-lost-characters">Restarts, saves and lost characters</a></h2>
+<h3 id="i-died-or-lost-my-character-traits-or-languages-during-a-restart-what-now"><a class="header" href="#i-died-or-lost-my-character-traits-or-languages-during-a-restart-what-now">I died or lost my character, traits or languages during a restart. What now?</a></h3>
+<p>Adminhelp (<strong>F1</strong>) and say what happened and when. Staff can look into it. If your character died normally, see <a href="guides/Guide_to_Your_First_Day.html#if-you-die">If you die</a> for what a new character can take back.</p>
+<h3 id="how-do-i-check-my-traits"><a class="header" href="#how-do-i-check-my-traits">How do I check my traits?</a></h3>
+<p>Your traits are listed under <strong>Your traits</strong> in character setup. See <a href="guides/Guide_to_Character.html">Character &amp; Skills</a>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="New_Player_Guide.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="rules/Rules.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="New_Player_Guide.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="rules/Rules.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr.min.js"></script>
+        <script src="mark.min.js"></script>
+        <script src="searcher.js"></script>
+
+        <script src="clipboard.min.js"></script>
+        <script src="highlight.js"></script>
+        <script src="book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

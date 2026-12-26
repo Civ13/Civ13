@@ -1,0 +1,1463 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Trains - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Trains.html">
+<meta name="description" content="Rails and steam trains move people, fuel and cargo along a fixed track. The parts are made from the crafting menu’s trains section, mostly from iron, once your faction has the research. Track itself is laid by hand, one tile at a time.">
+<meta property="og:title" content="Trains - Civilization 13 Wiki">
+<meta property="og:description" content="Rails and steam trains move people, fuel and cargo along a fixed track. The parts are made from the crafting menu’s trains section, mostly from iron, once your faction has the research. Track itself is laid by hand, one tile at a time.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Trains.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Trains - Civilization 13 Wiki">
+<meta name="twitter:description" content="Rails and steam trains move people, fuel and cargo along a fixed track. The parts are made from the crafting menu’s trains section, mostly from iron, once your faction has the research. Track itself is laid by hand, one tile at a time.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Trains - Civilization 13 Wiki"},{"type":10,"content":"Rails and steam trains move people, fuel and cargo along a fixed track. The parts are made from the crafting menu’s trains section, mostly from iron, once your faction has the research. Track itself is laid by hand, one tile at a time."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Trains.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Trains.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="trains"><a class="header" href="#trains">Trains</a></h1>
+<p>Rails and steam trains move people, fuel and cargo along a fixed track. The parts are made from the crafting menu’s <strong>trains</strong> section, mostly from iron, once your faction has the research. Track itself is laid by hand, one tile at a time.</p>
+<h2 id="research"><a class="header" href="#research">Research</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Mode</th><th>Rails, rail switchers, rotator platform, lever</th><th>Steam locomotive, tender, cabin, flatbed and transport wagons</th></tr></thead><tbody>
+<tr><td><a href="Guide_to_Research.html">Tech tree</a></td><td><strong>Rail &amp; Steam</strong> node (Vehicles line)</td><td>Industrial research <strong>101</strong></td></tr>
+<tr><td><a href="../gamemodes/Civilizations_and_Nomads.html#research">Legacy research</a></td><td>Industrial research <strong>93</strong></td><td>Industrial research <strong>101</strong></td></tr>
+</tbody></table>
+</div>
+<p>The wooden mining cart needs Industrial research <strong>93</strong> in either mode.</p>
+<p>A wooden wagonway comes earlier (see <a href="#early-rails">Early rails</a>): railway sleepers, wooden rails and the chaldron wagon need the <strong>Wagons &amp; Ships</strong> node, or Industrial research <strong>22</strong>.</p>
+<p>Overhead line masts, the electric locomotive and the tram (see <a href="#electric-railways">Electric railways</a>) need the <strong>Electricity</strong> node, or Industrial research <strong>105</strong>.</p>
+<p>Platform car kits (see <a href="#platform-cars">Platform cars</a>):</p>
+<div class="table-wrapper"><table><thead><tr><th>Mode</th><th>Platform car, passenger coach</th><th>Sleeper, dining and storage cars</th></tr></thead><tbody>
+<tr><td><a href="Guide_to_Research.html">Tech tree</a></td><td><strong>Rail &amp; Steam</strong> node</td><td><strong>Assembly Line</strong> node</td></tr>
+<tr><td><a href="../gamemodes/Civilizations_and_Nomads.html#research">Legacy research</a></td><td>Industrial research <strong>101</strong></td><td>Industrial research <strong>140</strong></td></tr>
+</tbody></table>
+</div>
+<p>Wartime cars (see <a href="#wartime-cars">Wartime cars</a>):</p>
+<div class="table-wrapper"><table><thead><tr><th>Mode</th><th>Railway gun car, armored locomotive</th><th>Armored wagon</th><th>Flak car</th></tr></thead><tbody>
+<tr><td><a href="Guide_to_Research.html">Tech tree</a></td><td><strong>Field Artillery</strong> node</td><td><strong>Cartridge Firearms</strong> node</td><td><strong>Self-Loading Firearms</strong> node</td></tr>
+<tr><td><a href="../gamemodes/Civilizations_and_Nomads.html#research">Legacy research</a></td><td>Industrial <strong>101</strong> and military <strong>109</strong></td><td>Industrial <strong>101</strong> and military <strong>125</strong></td><td>Industrial <strong>101</strong> and military <strong>125</strong></td></tr>
+</tbody></table>
+</div>
+<h2 id="what-you-can-build"><a class="header" href="#what-you-can-build">What you can build</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Piece</th><th>Cost</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Railway sleepers</td><td>1 wood</td><td>The wooden ties for one tile of track.</td></tr>
+<tr><td>Rails</td><td>1 iron</td><td>A pair of rails for one tile of track. A <a href="Guide_to_Metallurgy.html#rolling-mill">rolling mill</a> makes two pairs from one iron, or three from one steel.</td></tr>
+<tr><td>Wooden rails</td><td>2 wood</td><td>A pair of timber rails for one tile of wagonway. No good under an engine (see <a href="#early-rails">Early rails</a>).</td></tr>
+<tr><td>Rail switcher (to left or right)</td><td>2 iron</td><td>A junction that a lever can switch between going straight and turning off.</td></tr>
+<tr><td>Rail rotator platform</td><td>3 iron</td><td>Turns whatever wagon is standing on it.</td></tr>
+<tr><td>Turntable</td><td>20 iron</td><td>Turns a whole engine or car on a bridge over a pit (see <a href="#turntables">Turntables</a>).</td></tr>
+<tr><td>Large turntable</td><td>40 iron</td><td>A turntable long enough for a main-line engine with its tender.</td></tr>
+<tr><td>Train lever</td><td>1 iron</td><td>Flips every switcher within two tiles.</td></tr>
+<tr><td>Mining cart</td><td>10 soft wood</td><td>Small storage cart (7 slots).</td></tr>
+<tr><td>Steam locomotive</td><td>18 iron</td><td>The engine. Burns coal or wood.</td></tr>
+<tr><td>Coal tender</td><td>6 iron</td><td>Small fuel wagon (15 slots) for coal, wood planks and branches, with a little water. A fireman shovels from it.</td></tr>
+<tr><td>Tender kit</td><td>24 iron</td><td>Builds a full-size tender with far more coal and water (see <a href="#tenders-and-water-stops">Tenders and water stops</a>).</td></tr>
+<tr><td>Water tower</td><td>30 wood</td><td>Holds water beside the track and fills engines and tenders.</td></tr>
+<tr><td>Water crane</td><td>8 iron</td><td>A standpipe that fills engines and tenders from a water tower nearby.</td></tr>
+<tr><td>Fusible plug</td><td>1 lead</td><td>Spare safety plug for a steam locomotive’s boiler.</td></tr>
+<tr><td>Train coupling</td><td>4 iron</td><td>Spare coupling for a car end.</td></tr>
+<tr><td>Brake wheel</td><td>6 iron</td><td>A handbrake you can work while the train is moving. Bolt it to the deck of a platform car (see <a href="#brakes">Brakes</a>).</td></tr>
+<tr><td>Cabin wagon</td><td>4 iron</td><td>A covered seat for the driver or passengers.</td></tr>
+<tr><td>Flatbed wagon</td><td>4 iron</td><td>Carries people, crates and structures.</td></tr>
+<tr><td>Transport wagon</td><td>5 iron</td><td>A covered storage wagon (8 slots).</td></tr>
+<tr><td>Rail warehouse office</td><td>15 iron</td><td>Stores cars and whole trains (see <a href="#rail-warehouse">Rail warehouse</a>).</td></tr>
+</tbody></table>
+</div>
+<p>Switchers, rotators, levers and wagons are placed facing the way <strong>you</strong> face, so stand looking along the line before you build them. Plain track shapes itself (see below).</p>
+<h2 id="laying-track"><a class="header" href="#laying-track">Laying track</a></h2>
+<p>Each tile of track is built in three steps:</p>
+<ol>
+<li><strong>Sleepers.</strong> Use the railway sleepers on the tile next to you, or use them in your hand to lay them on the tile in front of you. The ground must be firm, dry and clear.</li>
+<li><strong>Rails.</strong> Use the rails on the sleepers.</li>
+<li><strong>Spikes.</strong> Hit the rails with a <strong>hammer</strong> to spike them down. Only now is the tile track that trains can run on.</li>
+</ol>
+<p>You never choose which way a tile points. It lines up with the track around it:</p>
+<ul>
+<li>A line carries on straight. Keep laying tiles ahead of the last one.</li>
+<li>For a corner, lay the line one tile past where it should turn, then lay the next tile to the side. The end of the line bends into a curve to meet it, even if it was already spiked.</li>
+<li>A tile on its own runs the way you face while laying it.</li>
+<li><strong>Leave room between bends.</strong> Railway cars are long and take a corner one section at a time, so two corners close together would fold a car in half. The hammer won’t spike down a corner fewer than <strong>four tiles</strong> from the next corner along the line. Under <strong>eight tiles</strong> you’re warned: four-tile cars and engines manage it, but long bogie cars and main-line engines need eight. One-tile wagons and mine carts take any corner.</li>
+<li>Tiles in the middle of a line never change, so a new line can run right alongside an old one. Build the main line first, then sidings and branches beside it.</li>
+</ul>
+<p>Use switchers for branches and a lever within two tiles of each switcher you want to control. A switcher set to split moves a wagon sideways onto the track beside it, so lay that track first; with nothing there the wagon carries straight on. Put a <strong>rotator platform</strong> at the end of a line or in a yard to turn wagons around. Click it to rotate it a quarter turn, or right-click it for <strong>Rotate Left</strong> and <strong>Rotate Right</strong>.</p>
+<p>Keep the track clear. A moving train stops when it hits anything solid, and it smashes what it hits.</p>
+<h3 id="wide-curves"><a class="header" href="#wide-curves">Wide curves</a></h3>
+<p>A sharp corner is slow: trains take it at no more than about 110 km/h. Easing it into a <strong>wide curve</strong> lets them keep up speed, and long cars sweep round it smoothly.</p>
+<ol>
+<li>Lay the corner as usual, with plain straight track running on from it on both sides: <strong>four tiles</strong> each side for a gentle curve, <strong>eight</strong> for a wide one. Leave the ground inside the corner clear.</li>
+<li>Hold a <strong>hammer</strong>, right-click the corner and choose <strong>Ease the Curve</strong>, then pick the size.</li>
+<li>The corner and the straights beside it are lifted and relaid as one curve. It uses the same number of tiles, so you gain and lose no rail.</li>
+</ol>
+<div class="table-wrapper"><table><thead><tr><th>Curve</th><th>Straight track needed each side</th><th>Fastest safe speed</th></tr></thead><tbody>
+<tr><td>Sharp corner</td><td>none</td><td>about 110 km/h</td></tr>
+<tr><td>Gentle (4)</td><td>4 tiles</td><td>about 145 km/h</td></tr>
+<tr><td>Wide (8)</td><td>8 tiles</td><td>about 220 km/h</td></tr>
+</tbody></table>
+</div>
+<p>Corners eased into curves don’t count as corners for the spacing rule. A <strong>crowbar</strong> on a curve relays it as the sharp corner and its straights again. Pry those again to take them apart. Nothing is relaid while a wagon stands on it.</p>
+<h3 id="planning-a-line"><a class="header" href="#planning-a-line">Planning a line</a></h3>
+<p>A <a href="Guide_to_Boats.html#design-sheets">design sheet</a> (1 wood, Papermaking) can hold a <strong>rail plan</strong>. Drawing one costs nothing and lays nothing: it shows you where the hammer will refuse to spike track before you spend any rails.</p>
+<ul>
+<li>Hold a blank design sheet with a pen, pencil or pigment in your other hand. Use the sheet and choose <strong>Draw a railway on the sheet</strong>. The window shows a 40 by 40 tile sheet, north to the top.</li>
+<li>With <strong>Track</strong>, click or drag to draw the line tile by tile. Where it turns a right angle it makes a sharp corner. <strong>Erase</strong>, or a right-click with any tool, lifts track.</li>
+<li>With <strong>Ease curve</strong>, click a corner to mark it as a gentle (4) or wide (8) curve. The curve is drawn where it will lie.</li>
+<li>The <strong>Checks</strong> panel lists what is wrong:
+<ul>
+<li>corners fewer than four tiles apart (an error), or fewer than eight (a warning);</li>
+<li>curves without their straight track or without room to lie;</li>
+<li>places where lines meet. There you lay a switch by hand.
+Click a finding to ring its tiles. The figures count the tiles, sleepers and rails you’ll need.</li>
+</ul>
+</li>
+<li><strong>Save to the sheet</strong> keeps the plan. <strong>Export code</strong> and <strong>Import code</strong> share it as a design code. See <a href="Guide_to_Boats.html#sharing-plans-as-design-codes">Sharing plans as design codes</a>.</li>
+<li><strong>Pegging it out:</strong> stand where the south-west corner of the drawing should go. Use the rail plan and choose <strong>Peg it out on the ground</strong>. Every tile of the line gets a builder’s peg, and a peg comes up by itself once finished track lies on its tile. A corner to be eased carries a note saying how wide a curve to make. Pull that peg yourself once the curve is in. <strong>Pull up the pegs and forget the site</strong> takes every peg up.</li>
+</ul>
+<h3 id="taking-track-apart"><a class="header" href="#taking-track-apart">Taking track apart</a></h3>
+<p>A <strong>crowbar</strong> takes track apart one step at a time, giving the parts back: first it pulls the spikes (the rails sit loose on their sleepers again), then it lifts the rails off, then it pries up the sleepers. Switchers and rotators come apart in one go and return their iron. Nothing comes apart while a wagon stands on the tile. If a tile turned the wrong way, pry it up and lay it again.</p>
+<h3 id="track-wear-and-platelaying"><a class="header" href="#track-wear-and-platelaying">Track wear and platelaying</a></h3>
+<p><img src="../images/civ13-train-trackwear.png" alt="Three stretches of track: in good order, worn with weeds between the rails, and in a bad way with split sleepers" /></p>
+<p>Trains wear the track they run on. Heavy trains wear it faster, fast trains faster still, and curves and switches wear twice as fast as straight track. A line nobody uses stays as it is.</p>
+<div class="table-wrapper"><table><thead><tr><th>Track</th><th>How you tell</th><th>What it means</th></tr></thead><tbody>
+<tr><td>Good order</td><td>Nothing to see.</td><td>Any speed the rest of the line allows.</td></tr>
+<tr><td>Getting rough</td><td>The cab is told the engine rides rough.</td><td>A warning only. Pack it soon.</td></tr>
+<tr><td>Worn</td><td>Weeds and sunk patches between the rails; the cab is warned.</td><td>Keep under about 180 km/h on the cab’s speed readout, or the train <a href="#leaving-the-rails">leaves the rails</a>.</td></tr>
+<tr><td>In a bad way</td><td>Split sleepers as well; the cab is warned.</td><td>Keep under about 70 km/h, a crawl.</td></tr>
+</tbody></table>
+</div>
+<p>Examine any piece of track to see how it stands.</p>
+<p><strong>Keeping it up.</strong> This is the platelayer’s job, and on a long line it is work for a gang.</p>
+<ul>
+<li>Use a <strong>hammer</strong> on rough or worn track to pack the sleepers and drive the spikes home. It takes a few seconds a tile. One round puts rough track right; worn track may want two.</li>
+<li>Track in a bad way won’t hold packing. Use a set of <strong>railway sleepers</strong> on it to put new ones in: that tile is then as good as new. Sleepers work on worn track too.</li>
+<li>Neither can be done while a train stands on the tile.</li>
+</ul>
+<h2 id="bridges-over-water"><a class="header" href="#bridges-over-water">Bridges over water</a></h2>
+<p>Track needs firm ground, so to cross a river, lake or the open sea you first build a bridge and then lay the track on it the same way as on land.</p>
+<div class="table-wrapper"><table><thead><tr><th>Span</th><th>Cost</th><th>Tech tree</th><th>Legacy research</th></tr></thead><tbody>
+<tr><td>Timber pier span</td><td>8 wood</td><td><strong>Imperial Architecture</strong> node</td><td>Industrial research <strong>70</strong></td></tr>
+<tr><td>Steel bridge span</td><td>4 steel</td><td><strong>Reinforced Concrete</strong> node</td><td>Industrial research <strong>96</strong></td></tr>
+<tr><td>Concrete bridge span</td><td>6 concrete blocks</td><td><strong>Reinforced Concrete</strong> node</td><td>Industrial research <strong>103</strong></td></tr>
+</tbody></table>
+</div>
+<p>Each span covers one tile of water. Steel and concrete spans cross the deep sea too; a timber pier span only stands in shallow water:</p>
+<ol>
+<li>Stand on the shore, in the shallows or at the end of the bridge built so far, facing the water. You can’t build while swimming or from a boat.</li>
+<li>Use the span in your hand to build on the tile in front of you, or use it on the water tile next to you.</li>
+<li>Keep going tile by tile. You can walk, drive and craft on the deck. Steel and concrete decks don’t sink or burn; a timber deck doesn’t sink either, but it is much weaker.</li>
+</ol>
+<h4 id="military-bridges"><a class="header" href="#military-bridges">Military bridges</a></h4>
+<p><strong>Mechanized Warfare</strong> research brings bridges an army can throw across a river under fire. Vehicles and track use them like any other deck.</p>
+<div class="table-wrapper"><table><thead><tr><th>Bridge</th><th>Cost</th><th>How it goes down</th></tr></thead><tbody>
+<tr><td><strong>Pontoon section</strong></td><td>8 steel</td><td>Floats one tile of pontoon bridge onto any water in 3 seconds, like a span.</td></tr>
+<tr><td><strong>Bailey bridge set</strong></td><td>36 steel</td><td>Pushes a whole bridge out from the bank across up to <strong>6 tiles</strong> of water in 15 seconds.</td></tr>
+<tr><td><strong>Bailey bridge section</strong></td><td>6 steel</td><td>Lays one tile of Bailey bridge, like a span.</td></tr>
+</tbody></table>
+</div>
+<p>To launch a Bailey bridge set, stand on the bank facing the water and use the set on the water in front of you. The far bank must be in reach, at most six tiles of water away, and the water in between must be clear of other decks, boats and anything else in the way. Stay where you are until the bridge lands.</p>
+<p>A hammer takes a military bridge up one tile at a time: a pontoon tile gives back a pontoon section and a Bailey tile gives back a Bailey bridge section.</p>
+<h4 id="timber-piers-and-the-pile-driver"><a class="header" href="#timber-piers-and-the-pile-driver">Timber piers and the pile driver</a></h4>
+<p>A timber pier span needs its log piles driven into the bed, so it only goes down on <strong>shallow water</strong> within <strong>two tiles of a pile driver</strong>. Deep water takes a steel or concrete span.</p>
+<div class="table-wrapper"><table><thead><tr><th></th><th>Station</th><th>Cost</th><th>Tech tree</th></tr></thead><tbody>
+<tr><td><img src="../images/Pile_driver.png"></td><td><strong>Pile driver</strong></td><td>14 wood</td><td><strong>Imperial Architecture</strong> node</td></tr>
+</tbody></table>
+</div>
+<ol>
+<li>Build the pile driver at the water’s edge and make sure it is fastened (use a wrench).</li>
+<li>Lay timber pier spans on shallow water within two tiles of it, the same way as any other span.</li>
+<li>To go further out, unfasten the driver with a wrench, pull it onto the new deck and fasten it again.</li>
+</ol>
+<p>The pile driver can stand on the shore, in the shallows or on a deck. Hit it with a hammer on <strong>Harm intent</strong> to take it apart.</p>
+<p>Lay sleepers, rails and spikes on the deck as usual. Track on a bridge joins the rest of the line, so a bridge can carry a line to a station or to the edge of the map. You can also build a road on the deck for cars.</p>
+<p>Ships can’t pass a bridge. To take a span down again, clear the track, road, vehicles and people off it and hit it with a <strong>hammer</strong>. You get the span back. If a bridge is destroyed by an explosion, any track on that tile falls into the water.</p>
+<h2 id="early-rails"><a class="header" href="#early-rails">Early rails</a></h2>
+<p>You don’t need steam to use a railway. A wagon on rails rolls so easily that one horse can draw a whole string of them, and a small car can be pumped along by hand.</p>
+<p><img src="../images/civ13-train-early-rails.png" alt="A hand car on iron track, seen from the side and from the end, and a string of three chaldron wagons on a wooden wagonway" /></p>
+<h3 id="wooden-wagonway"><a class="header" href="#wooden-wagonway">Wooden wagonway</a></h3>
+<p><strong>Wooden rails</strong> (2 wood) are laid exactly like iron ones: sleepers first, wooden rails on top, then spike them down with a hammer (see <a href="#laying-track">Laying track</a>). The finished track is brown and is called a wagonway. A crowbar takes it up again and gives the timber back.</p>
+<ul>
+<li>Hand cars and wagons drawn by animals <strong>do a wagonway no harm</strong>, however often they run.</li>
+<li><strong>An engine ruins it.</strong> A locomotive wears wooden rails eight times as fast as iron, so a wagonway is rough after a few trains and soon not safe at any speed (see <a href="#track-wear-and-platelaying">Track wear and platelaying</a>). Relay the line in iron before you put steam on it.</li>
+<li>Wooden and iron track join end to end, so a line can be relaid in iron a tile at a time.</li>
+</ul>
+<p>The <strong>chaldron wagon</strong> (12 wood) is the wagon for it: a light wooden wagon with ten spaces for cargo. Couple a string of them like any other wagons.</p>
+<h3 id="drawing-a-train-with-a-horse-or-an-ox"><a class="header" href="#drawing-a-train-with-a-horse-or-an-ox">Drawing a train with a horse or an ox</a></h3>
+<p>A horse or an ox can draw any train that has no engine on it.</p>
+<ol>
+<li>Bring the animal next to the wagon at <strong>one end</strong> of the train.</li>
+<li><strong>Drag the wagon onto the animal</strong>, or right-click the wagon and choose <strong>Harness Animal</strong>. It takes a few seconds.</li>
+<li><strong>Lead or ride the animal along the track.</strong> Each time it gets ahead, the train rolls one tile after it. The train stops when the animal stops.</li>
+<li>To go back the other way, take the animal out of the traces (<strong>Harness Animal</strong> again), walk it round to the other end and harness it there.</li>
+</ol>
+<ul>
+<li>A <strong>horse</strong> draws a train of up to <strong>8</strong> in weight, an <strong>ox</strong> up to <strong>4</strong>. An empty one-tile wagon weighs 1 and a chaldron wagon a little over half that; cargo and riders add to it. A starving animal draws half as much.</li>
+<li>The heavier the train, the slower a ridden animal goes.</li>
+<li><strong>Let every handbrake off first.</strong> The animal comes out of the traces if a brake is on, if it walks more than two tiles away or off the line, or if the train has become too heavy.</li>
+<li>An animal can’t pull a cart and a train at once, and harnesses don’t last through a server restart: harness it again afterwards.</li>
+</ul>
+<h3 id="hand-car"><a class="header" href="#hand-car">Hand car</a></h3>
+<p>A <strong>hand car</strong> (6 iron, <strong>Rail &amp; Steam</strong> node or Industrial research <strong>101</strong>) is a small one-tile car with a pump beam, for inspecting the line or getting a couple of people down it without raising steam.</p>
+<ol>
+<li>Put it on the track and <strong>climb on</strong>: drag yourself onto it.</li>
+<li><strong>Face the way you want to go</strong> and click the car to pump. Each click is one stroke.</li>
+<li><strong>Keep pumping.</strong> The car rolls on by itself between strokes but slows down, so it needs a stroke every second or two to keep its speed.</li>
+<li><strong>To slow down, face the other way and pump.</strong> A few strokes stop it. To leave it standing, right-click it and pin down its <strong>Handbrake</strong>.</li>
+</ol>
+<ul>
+<li><strong>Two riders pumping go half as fast again</strong> as one.</li>
+<li>It can tow a light wagon, but not much: more than 4 in weight, riders included, and it won’t move.</li>
+<li>It is a rail vehicle like any other. It hits what is in its way, and a train will hit it, so keep off a line that engines are using or agree it with the <a href="#signals-and-single-lines">signalman</a>.</li>
+</ul>
+<h2 id="fuel"><a class="header" href="#fuel">Fuel</a></h2>
+<p>Click the locomotive with fuel to load its combustion chamber, which holds 100 units. The big steam engines are fired from the firebox door in the cab (see <a href="#cab-crew">Cab crew</a>).</p>
+<div class="table-wrapper"><table><thead><tr><th>Fuel</th><th>Units per piece</th></tr></thead><tbody>
+<tr><td>Coal</td><td>15</td></tr>
+<tr><td>Wood planks</td><td>3</td></tr>
+<tr><td>Branch</td><td>3</td></tr>
+</tbody></table>
+</div>
+<p>If a stack would overfill the chamber, it is refused, so split it into a smaller stack. Examine the locomotive to see how full it is (“full”, “sufficiently fueled”, “stable”, “emptying”, “almost empty”). When the fuel runs out, the engine stalls and the train rolls on until it slows to a stop.</p>
+<p>How much fuel a tile takes depends on the throttle and the load. Idling along costs a quarter of a unit, and full throttle with a fully loaded train costs one unit. An overloaded train costs more. That is about a hundred tiles of hard running per full chamber.</p>
+<p>For long routes couple a <strong>tender</strong> next to the engine and shovel from it as you go (see <a href="#tenders-and-water-stops">Tenders and water stops</a>).</p>
+<h2 id="steam-water-and-the-boiler"><a class="header" href="#steam-water-and-the-boiler">Steam, water and the boiler</a></h2>
+<p>A steam locomotive runs on <strong>steam pressure</strong>, made by boiling water over the fire. Click the engine to see its gauges: the fire, the <strong>pressure</strong>, the <strong>water in the glass</strong> (the boiler itself) and the <strong>tank</strong>. Diesel engines have none of this.</p>
+<ul>
+<li><strong>Raising steam.</strong> A new engine comes filled and in steam. One that has stood with its fire out goes cold in about twenty minutes. Light the fire and wait: from cold it takes about two minutes to reach full pressure, four on a heavy locomotive. A firebox less than half full makes steam more slowly.</li>
+<li><strong>Pressure is power.</strong> From 60% up the engine gives everything it has. Below that it gets slower, and under 15% the throttle won’t open at all.</li>
+<li><strong>Don’t wind the engine.</strong> A train at the engine’s rated load holds its pressure at full throttle. A heavier train uses steam faster than the fire makes it, so the pressure sinks and the train slows. Ease the throttle down a notch and let it recover.</li>
+<li><strong>Keep the fire up.</strong> With the firebox under half full the pressure falls as you run. A lit fire also burns a little fuel while the engine stands, so drop the fire if you park it for long.</li>
+<li><strong>Water.</strong> Working boils the water away. The <strong>injector</strong>, one of the engine’s controls, feeds the boiler from the tank as you go and is on to start with. It costs a little steam, so a fireman can turn it off on a hard pull and back on when the driver eases off. Fill the tank by clicking the engine with a bucket or any open vessel of water. A tank lasts about 240 tiles of hard running, a heavy locomotive’s about 600.</li>
+<li><strong>Never let the boiler run dry.</strong> Everyone nearby is warned when the water is low in the glass. If it runs out with the fire lit, the <strong>fusible plug</strong> melts: steam puts the fire out and the engine is dead where it stands. Nothing explodes. Make a new <strong>fusible plug</strong> (1 lead; <strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong>), click the engine with it, then pour in water before you light the fire again. With the engine cold, water goes into the boiler first and then the tank.</li>
+</ul>
+<h2 id="tenders-and-water-stops"><a class="header" href="#tenders-and-water-stops">Tenders and water stops</a></h2>
+<p>A tender carries the coal and water an engine can’t. It must be coupled <strong>directly to the engine</strong>, in front of it or behind it.</p>
+<p><img src="../images/civ13-train-water-stop.png" alt="A steam locomotive and its tender standing under a water tower, with an open wagon behind and a water crane further along the line" /></p>
+<ul>
+<li><strong>Coal tender</strong>: the small one-tile wagon. Its fuel is whatever coal and wood is in its storage, and it carries a little water.</li>
+<li><strong>Tender</strong>: built from a <strong>tender kit</strong> on four tiles of straight track, like a platform car. It has a plate at the front to stand on, a coal bunker and a water tank, and holds as much as fifteen fireboxes of fuel and ten engine tanks of water. Click any part of it with coal, wood or a bucket of water to load it. Examine it to see how full it is.</li>
+</ul>
+<p><strong>Nothing feeds the fire for you.</strong> Click the engine with a <strong>shovel</strong> in your hand, standing at the firebox door on the big engines, to throw a load of fuel from the tender into the firebox. Each stroke is about two pieces of coal and you can shovel about once a second, on a moving train too. That is the fireman’s job. You can still put fuel in by hand.</p>
+<p>The tender’s <strong>water</strong> runs to the engine by itself.</p>
+<p>To fill up at the trackside:</p>
+<ol>
+<li>Build a <strong>water tower</strong> next to the line, close enough that the track is within three tiles of it.</li>
+<li>Fill the tower. Pour buckets of water into it, or build it within two tiles of fresh water and click it with an empty hand to work its pump. It holds a great deal.</li>
+<li>Stop the engine or tender beside the tower and click the tower with an empty hand. Everything within reach is filled.</li>
+<li>A <strong>water crane</strong> does the same anywhere within twelve tiles of a tower. Stand it within two tiles of the track. A wrench turns it.</li>
+</ol>
+<h2 id="building-a-train"><a class="header" href="#building-a-train">Building a train</a></h2>
+<ol>
+<li>Place the locomotive on the rail, facing the way you want to go.</li>
+<li>Place each wagon on the rail behind it. Wagons, cars and engines can face either way along the track: a car coupled in back to front keeps facing the way it does and simply runs tail first.</li>
+<li>Right-click a wagon and choose <strong>Hitch</strong> to couple it to the wagon in front of it, or to the wagon behind it if there is nothing in front. Use <strong>Hitch</strong> again to uncouple it. Hitched wagons follow the one ahead.</li>
+</ol>
+<p>The locomotive doesn’t have to be at the front. Hitched in behind wagons it <strong>pushes</strong> them, and in the middle of a train it drives the wagons on both sides of it.</p>
+<h3 id="building-a-whole-train-at-a-rail-works"><a class="header" href="#building-a-whole-train-at-a-rail-works">Building a whole train at a rail works</a></h3>
+<p>Instead of assembling every car from its own kit, you can draw the whole train on paper and have a <strong>rail works</strong> build it in one go, coupled and furnished.</p>
+<p><img src="../images/civ13-train-designer.png" alt="The train designer: the train as a strip of cars at the top, stock cars to add on the left, the plan of a drawn car in the middle, and the part description and checks on the right" /></p>
+<ol>
+<li><strong>Draw the train.</strong> Hold a blank <strong>design sheet</strong> and a pen or pencil, use the sheet and choose <strong>Draw a train on the sheet</strong>. Add cars from the front: any locomotive, tender or car that has a kit, or a <strong>drawn car</strong> of your own. A drawn car is three tiles wide and four or eight long: pick its floor and roof, put a wall, window, door, railing or other side along each outer edge, close its ends, and stand a fitting on any tile (seats, berths, booths, tables, a stove, sink or fridge, cabinets, crates, a brake wheel, an ice bunker and cold lockers). Cars are drawn as they are inside, with their seats, beds and other fittings; <strong>Show the roofs</strong> puts the roofs on. Click any part to read what it is, what it is for and how it is made. The <strong>Figures</strong> panel shows how many seats and beds the train has, its empty weight against what its engines pull, its top speed, and how many tiles a full firebox or fuel tank and a steam engine’s water take it at full throttle, with and without a tender; a train heavier than its pull runs slower. Point at a row for more. The checks list what would stop the train being built or make it run badly, and <strong>Save to the sheet</strong> keeps it. <strong>Cab display</strong> saves it too and opens the train list a driver reads in the cab, made from your drawing. A train can have up to 16 cars and 120 tiles.</li>
+<li><strong>Build the rail works</strong> (30 iron; <strong>Rail &amp; Steam</strong>) facing the track, with <strong>one tile between it and the rails</strong>, like a rail warehouse office.</li>
+<li><strong>Stock it</strong> with iron, steel, wood, glass and cloth. Each stock car costs what its kit costs; a drawn car costs its frame (12 iron, or 22 for an eight-tile car) plus every floor, roof, side and fitting drawn on it.</li>
+<li><strong>Use the train sheet on the works</strong> and choose which way along the track the train should head. Its front car is built on the rail tile in front of the works and the rest of the train behind it, so you need that much <strong>straight track</strong> with a <strong>clear tile either side</strong> all along it. The works also needs the research for every car on the sheet.</li>
+</ol>
+<p>The train comes out coupled up, with its engines cold and empty: fuel and water them before driving. A drawn car behaves like any other car: it can be taken apart into a kit, stored in a rail warehouse and put back together.</p>
+<p>To copy a train, stand it on the track in front of the works, hold a blank sheet of paper and use the works: <strong>Draw the train on the track</strong> draws it onto the sheet. Train sheets export and import as design codes like every other plan, from the sheet menu or with <strong>Export code</strong> and <strong>Import code</strong> in the window (see <a href="Guide_to_Boats.html#sharing-plans-as-design-codes">Sharing plans as design codes</a>).</p>
+<h2 id="couplings"><a class="header" href="#couplings">Couplings</a></h2>
+<p>Every wagon, car and engine has a <strong>coupling</strong> at each end. You can see it on the end of the car: a hook with its link hanging free, or a brass screw drawn tight between two hitched cars.</p>
+<p><img src="../images/civ13-train-couplings.png" alt="A train with made couplings between its cars, a broken coupling on the last car, and a car standing apart with one coupling taken off and a spare on the ground" /></p>
+<div class="table-wrapper"><table><thead><tr><th>You want to</th><th>Do this, standing next to the coupling</th></tr></thead><tbody>
+<tr><td>Couple two cars</td><td>Click the coupling with an empty hand. The cars must stand end to end.</td></tr>
+<tr><td>Uncouple</td><td>Click it with an empty hand and wait a moment. It won’t come undone while an engine is pulling: shut the throttle first.</td></tr>
+<tr><td>Check it</td><td>Shift-click it.</td></tr>
+<tr><td>Break it</td><td>Hit it with a weapon on harm intent. Each blow wears it down.</td></tr>
+<tr><td>Mend it</td><td>Use a welding tool on it.</td></tr>
+<tr><td>Take it off</td><td>Uncouple it, then use a wrench on it. You get the coupling as an item.</td></tr>
+<tr><td>Fit one</td><td>Click the empty end with a <strong>train coupling</strong> in your hand. Spares cost 4 iron (<strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong>).</td></tr>
+</tbody></table>
+</div>
+<p>Right-click, <strong>Hitch</strong> still works too.</p>
+<ul>
+<li>A <strong>broken coupling parts the train</strong>. The engine runs on with whatever is still hitched to it, and the rest is left standing on the line.</li>
+<li>Two cars couple only if <strong>both</strong> couplings that meet are whole. A car with a broken or missing coupling can still be hitched by its other end.</li>
+<li>Explosions damage the couplings of the cars they catch.</li>
+</ul>
+<h3 id="shunting"><a class="header" href="#shunting">Shunting</a></h3>
+<p>Making up a train is called shunting, and a yard does it all day.</p>
+<ul>
+<li><strong>Come up slowly and you buffer up.</strong> A train that creeps up to standing cars at a crawl stops against them, and nothing is damaged. Open the throttle one notch, then close it and let the train roll the last few tiles. Faster than a crawl it is a bump, and faster still the cars are knocked rolling (see <a href="#runaway-cars">Runaway cars</a>).</li>
+<li><strong>Then couple by hand</strong>, or let automatic couplers do it.</li>
+</ul>
+<h4 id="automatic-couplers"><a class="header" href="#automatic-couplers">Automatic couplers</a></h4>
+<p>An <strong>automatic coupler</strong> is a steel knuckle that takes the place of the hook and screw link. It costs 6 steel (<strong>Assembly Line</strong> node, or industrial research <strong>140</strong>).</p>
+<p><img src="../images/civ13-train-automatic-couplers.png" alt="A train joined by automatic couplers, a broken one on the last car, a car standing apart with its couplers open, and a spare on the ground" /></p>
+<ul>
+<li><strong>Fitting one</strong>: click the free end of a car with the coupler in your hand. It changes places with the coupling that was there, which drops at your feet. It wears, breaks, mends and comes off like any coupling.</li>
+<li><strong>They lock by themselves.</strong> Push two automatic couplers together slowly and they couple, and the train stops there. Nobody has to stand between the cars. Too fast and they do not catch: the cars are knocked away instead.</li>
+<li><strong>Rolling cars couple too.</strong> A car let go down a siding locks onto the cars it rolls up against.</li>
+<li><strong>The lever lets go at once.</strong> Click a locked automatic coupler and the cars part straight away, with no wait. It still won’t let go while an engine is pulling. On a coasting train the cars you let go roll on by themselves, which is how a shunter sends cars into a siding without stopping.</li>
+<li>Both ends that meet must be automatic. An automatic coupler and a hook and screw link still couple, but only by hand.</li>
+</ul>
+<h2 id="driving"><a class="header" href="#driving">Driving</a></h2>
+<p><strong>Click the locomotive</strong> to open its controls. On the big steam engines the controls are shared between three places in the cab (see <a href="#cab-crew">Cab crew</a>).</p>
+<ul>
+<li><strong>Start the engine</strong> or <strong>Stop the engine</strong>. On a steam locomotive these are <strong>Light the fire</strong> and <strong>Drop the fire</strong>. It needs fuel to start, and a steam locomotive needs water in its boiler.</li>
+<li><strong>Injector on</strong> or <strong>Injector off</strong>, on steam locomotives. See <a href="#steam-water-and-the-boiler">Steam, water and the boiler</a>.</li>
+<li><strong>Throttle up</strong> and <strong>Throttle down</strong> move between notches 0 and 3. Each notch is a third of the engine’s top speed. A train creeps away and gathers speed gradually: a light steam train takes about ten seconds to reach full speed, and a train at its engine’s full load about twice as long.</li>
+<li><strong>Brake</strong> closes the throttle and puts the engine’s own brake on. It holds the engine only, so a long train also needs its handbrakes (see <a href="#brakes">Brakes</a>). Closing the throttle without braking lets the train coast.</li>
+<li><strong>Sand the rails</strong> drops sand under the wheels for the next few tiles so they grip (see <a href="#wheel-slip-and-sand">Wheel slip and sand</a>).</li>
+<li><strong>Reverser</strong> sets forward or backward, and only works while the train is standing. Forward is always the way <strong>that engine</strong> faces, wherever it is in the train. Backing up moves the train with the far end leading. Set the levers for the way that end of the train will go.</li>
+</ul>
+<p>Examine the locomotive to see its notch, reverser, speed, a steam locomotive’s pressure and water, and whether the train is too heavy for it.</p>
+<p>A moving train slides smoothly along the line with everyone and everything aboard. Round bends and through switches each car follows its own rail, so the whole train bends with the track. On straight track you can walk up and down a car while it moves and stay with it.</p>
+<h3 id="the-instrument-panel"><a class="header" href="#the-instrument-panel">The instrument panel</a></h3>
+<p>While you stand at a locomotive’s controls, an instrument panel shows in the top right corner of your screen. On the big engines it appears as soon as you step into the cab. On a small one-tile locomotive it appears when you first click the engine, and stays for as long as you are next to it. It goes away when you walk off.</p>
+<p><img src="../images/civ13-train-cab-instruments.png" alt="Three instrument panels: a steam engine running under a clear signal, a steam engine low on water with a signal at danger, and a diesel coming up to a border" /></p>
+<p><strong>The gauges</strong> are along the top:</p>
+<ul>
+<li><strong>Steam engines</strong> have a boiler pressure gauge, a speedometer and three gauge glasses marked <strong>B</strong>, <strong>T</strong> and <strong>F</strong>: water in the boiler, water in the tank, and how full the firebox is. The pressure gauge is red where the engine has too little steam to move and green where it gives full power. The boiler glass has a red mark a quarter of the way up: below it the water is dangerously low. The small green lamp is lit while the injector is on.</li>
+<li><strong>Diesel and small motor engines</strong> have a fuel gauge and a speedometer.</li>
+<li><strong>Electric engines</strong> have a line voltmeter and a speedometer. The needle drops to zero when the wire gives no power.</li>
+</ul>
+<p><strong>The buttons</strong> under the gauges are the driver’s controls, so you can drive without opening the menu:</p>
+<div class="table-wrapper"><table><thead><tr><th>Row</th><th>Buttons</th></tr></thead><tbody>
+<tr><td>Regulator</td><td><strong>-</strong> closes the throttle a notch, <strong>+</strong> opens it a notch. The handle between them shows the notch you are on.</td></tr>
+<tr><td>Brake and direction</td><td>The engine <strong>brake</strong> (it shows red while it is on), the <strong>reverser</strong> (a green arrow up for forward, an amber arrow down for backward) and the <strong>whistle</strong> or horn.</td></tr>
+<tr><td>Extras</td><td><strong>Sand</strong> the rails, the <strong>headlamp</strong> and the <strong>bell</strong>.</td></tr>
+</tbody></table>
+</div>
+<p>On the big steam engines only the person at the driver’s stand gets the buttons. Everyone else in the cab sees the gauges, and the fireman can click the gauge glasses to turn the injector on or off. Lighting and dropping the fire are still done from the engine’s menu.</p>
+<p><strong>The lines of text</strong> under the panel tell you what needs attention and what is coming up the way the reverser is set:</p>
+<ul>
+<li><strong>Warnings</strong>, the most serious first, such as LOW WATER, FIRE OUT, RAISING STEAM, INJECTOR OFF, NO LINE POWER, WHEEL SLIP, HANDBRAKES ON, RUNNING BLIND and HEAVY TRAIN.</li>
+<li><strong>SIGNAL CLEAR</strong> or <strong>SIGNAL DANGER</strong> for the next signal within ten tiles, with how far off it is.</li>
+<li>The name of the next <strong>station</strong> and how far off it is.</li>
+<li><strong>SWITCH</strong> for the next switch you will run into within thirty tiles, with how far off it is and whether it is set STRAIGHT, LEFT or RIGHT.</li>
+<li><strong>TRACK ENDS</strong> with the tiles left when the rails stop ahead.</li>
+<li>Where the line runs on over a border into another land, the name of that land, the tiles left, and <strong>READY</strong>, <strong>WAKE</strong> with the seconds left, or <strong>CLOSED</strong>.</li>
+</ul>
+<h3 id="cab-displays"><a class="header" href="#cab-displays">Cab displays</a></h3>
+<p>The panel has a small <strong>display</strong> button to the left of its gauges. Click it to open a cab display window, and click it again to open a second one. Each is a window of its own, so you can drag it beside the game or onto another monitor, and show a different page in each. Pick a page with the keys along the bottom of the window or the number keys <strong>1</strong> to <strong>4</strong>.</p>
+<p><img src="../images/civ13-train-cab-display-drive.png" alt="The DRIVE page of a cab display: speed dial, regulator, boiler gauges, train figures, warnings and the driver’s controls" /></p>
+<ul>
+<li><strong>DRIVE</strong> shows the panel’s gauges large: speed, the regulator notch, reverser and brake, the gauges for your kind of engine, sand left, handbrakes on, the train’s weight against what its engines pull, and how far the train would run if you braked now. It lists every warning, not just the first three, and has a button for each control you can reach where you stand.</li>
+<li><strong>LINE</strong> maps the track ahead the way the reverser is set, 20, 40 or 80 tiles out: the bends, every switch and which way it is set, signals and whether they are at danger, station boards, another train standing on the line, the end of the track and a border into another land. A mark along the line shows where you would stop if you braked now. It turns red when that is past a signal at danger, a standing train or the end of the track.</li>
+<li><strong>STOP</strong> helps with the last few tiles, up to standing cars, a station board or the end of the line. Pick what you are stopping at from the list. It shows the tiles left, how fast you are closing, the time to go and where your brake would stop you, with <strong>BRAKE NOW</strong> when it is time. The lamps light when the stop is right: <strong>SLOW</strong> and <strong>HOLDS</strong> for cars and the end of the track, or <strong>HOLDS</strong>, <strong>AT BOARD</strong> and <strong>STOPPED</strong> for a station. When a lamp is dark, the reason for the first one is written underneath. For standing cars, slow enough means under 1 tile a second to buffer up gently, or under 1.5 tiles a second when automatic couplers meet and lock. It also says whether the couplers will lock or need doing by hand, and how many handbrakes hold the cars you are coming up to.</li>
+<li><strong>TRAIN</strong> is the guard’s journal as a page: a picture of the train and a row for every vehicle, with problems such as a hot axle box or a handbrake left on while you drive listed at the top. Nothing can be worked from it.</li>
+</ul>
+<p><img src="../images/civ13-train-cab-display-line.png" alt="The LINE page: the track ahead with a switch set left, a clear signal, a station board, a signal at danger and the braking mark" /></p>
+<p>The buttons on DRIVE and STOP are the same controls as the engine’s menu, so they only work at a station that has them. Everyone else in the cab can watch the pages. While a display window has the focus, these keys work too:</p>
+<div class="table-wrapper"><table><thead><tr><th>Key</th><th>Control</th></tr></thead><tbody>
+<tr><td>W or up arrow, S or down arrow</td><td>Open or close the throttle a notch</td></tr>
+<tr><td>Space</td><td>Brake</td></tr>
+<tr><td>R</td><td>Reverser</td></tr>
+<tr><td>H</td><td>Whistle or horn</td></tr>
+<tr><td>L</td><td>Headlamp</td></tr>
+<tr><td>B</td><td>Bell</td></tr>
+<tr><td>X</td><td>Sand the rails</td></tr>
+</tbody></table>
+</div>
+<p>A display closes by itself when you leave the cab.</p>
+<p><strong>Sending word down the line.</strong> Before you set out, the driver in the cab can right-click the engine and choose <strong>Send Word Down the Line</strong>. If the line runs on over a border the way the train is set to run, that land is woken while you prepare, and you are told whether it is ready or how long it needs. Only players who have verified their Discord account can send word, once every two minutes.</p>
+<h3 id="speed-load-and-stopping"><a class="header" href="#speed-load-and-stopping">Speed, load and stopping</a></h3>
+<ul>
+<li>A steam locomotive at full throttle is faster than a carriage or any tank, about as fast as a running person. The armored locomotive is a little slower.</li>
+<li>Every wagon and car adds weight, and so does what it carries: people, cargo, stored items and furniture. A locomotive pulls its own rated load at full speed. Over that, the train is slower, and a train far too heavy for its engine won’t start at all: the wheels just spin.</li>
+<li><strong>Two engines</strong> make a heavier train fast again. Hitch a second running locomotive anywhere in the train, at the front, in the middle or pushing at the back. It adds its pull and burns its own fuel. The engine whose throttle was opened first drives the train; the other’s controls take over once it has stopped.</li>
+<li><strong>What leads the train sets its top speed.</strong> A locomotive running forward at the head gets full speed. A locomotive running backward gets three quarters. Wagons pushed ahead of the engine, forward or backing up, get half, unless a running locomotive is at their head.</li>
+<li><strong>An engine at each end</strong>, each facing out, lets a train run at full speed both ways without turning anything round. Drive from the engine that faces the way you want to go.</li>
+<li><strong>Trains don’t stop on the spot.</strong> A train loses speed gradually: an engine on its own brakes to a stand in a few tiles, a long, heavy train needs many more, and a coasting train rolls a long way. Start braking well before a station or a junction.</li>
+</ul>
+<h3 id="wheel-slip-and-sand"><a class="header" href="#wheel-slip-and-sand">Wheel slip and sand</a></h3>
+<p>An engine can only pull as hard as its wheels grip the rails. Open the throttle too far on a heavy train that is standing or crawling and the wheels spin: you are told they are slipping, the train gains no speed, and the engine burns fuel for nothing.</p>
+<ul>
+<li><strong>Start a heavy train gently.</strong> A train near its engine’s full load starts on notch 2 and takes notch 3 once it is rolling. A train much too heavy for its engine has to start on notch 1. A light engine or a short train never slips.</li>
+<li><strong>Rain and snow make the rails slippery.</strong> In wet weather use a notch lower than you would in the dry.</li>
+<li><strong>Sand the rails</strong> when you need the grip: the wheels hold for the next eight tiles, which is enough to get a heavy train moving. Once the train is rolling at a fair speed it no longer slips.</li>
+<li><strong>The sandbox holds 20 uses.</strong> The engine’s controls show how many are left. Use <strong>sand</strong> on the locomotive to fill it up again.</li>
+</ul>
+<h3 id="snow-on-the-line"><a class="header" href="#snow-on-the-line">Snow on the line</a></h3>
+<p>Snow that falls and settles on the track slows a train. The car at the front pushes into it, and the train keeps to <strong>three quarters</strong> of its speed in light snow and <strong>half</strong> in deep snow until it is back on clear track.</p>
+<p><img src="../images/civ13-train-snowplough.png" alt="A snowplough on the front of a steam engine heading east and one heading north, and a snowplough standing on the ground" /></p>
+<p>A <strong>snowplough</strong> (10 iron, on the <strong>Rail &amp; Steam</strong> node or industrial research <strong>101</strong>) clears the snow off each tile as the train passes, so the train keeps its speed and the line behind it is open for the next one.</p>
+<ul>
+<li><strong>To fit it</strong>, stop the train and click the <strong>coupling</strong> at a free end of an engine or car with the snowplough.</li>
+<li><strong>It only works at the end that leads the train.</strong> Fit it to the front of the engine for running forward. A train that backs up a long way wants one on its last car as well.</li>
+<li><strong>To take it off</strong>, click that coupling with a <strong>wrench</strong>.</li>
+</ul>
+<h3 id="runaway-cars"><a class="header" href="#runaway-cars">Runaway cars</a></h3>
+<p>Cars keep rolling. Nothing stops a wagon just because it is no longer coupled to an engine.</p>
+<ul>
+<li><strong>A train that parts on the move leaves cars rolling.</strong> If a coupling breaks while the train is running, or someone uncouples a car while the train coasts, the part without the engine rolls on by itself the way it was going. It slows down over many tiles, sooner if it is light.</li>
+<li><strong>Hit standing cars and they roll away.</strong> Run into cars at more than a crawl and they are knocked rolling down the line, unless a handbrake holds them. To couple up, pin down a handbrake on the cars first, or come up to them very slowly.</li>
+<li><strong>A runaway hits whatever is in its way</strong> like any other train, and at speed that is a crash.</li>
+<li><strong>Stopping one takes a brake wheel.</strong> A handbrake cannot be pinned down from the ground on a moving car. Someone riding a runaway can wind a brake wheel on, which is one more reason to keep a brake van on the back of the train.</li>
+</ul>
+<h3 id="brakes"><a class="header" href="#brakes">Brakes</a></h3>
+<p>A train stops by how much of its weight is braked. The driver’s <strong>Brake</strong> grips the engine and nothing else. That stops a lone engine quickly, but with a dozen cars pushing from behind, the engine’s brake is a small part of the train and the stop is long. The rest of the braking is on the cars.</p>
+<ul>
+<li><strong>Every wagon and car has a handbrake.</strong> Right-click the car and choose <strong>Handbrake</strong> to pin it down or let it off. It takes a couple of seconds, you must be next to the car, and it only works while the train is <strong>standing</strong>. Examining a car tells you when its handbrake is on.</li>
+<li><strong>A brake wheel works on the move.</strong> Click a brake wheel to wind the brake of the car it stands on hard on, and click again to wind it off. Its tell-tale shows red when the brake is on and green when it is off.</li>
+<li><strong>The more weight is braked, the shorter the stop.</strong> With every car braked, a train stops about as fast as an engine on its own.</li>
+<li><strong>Braking always beats speeding up.</strong> Even with only the engine’s brake on, a train loses speed at least twice as fast as it can gather it, so it stops in well under the time it took to get up to speed.</li>
+<li><strong>Let the brakes off before you leave.</strong> A handbrake left on drags like several extra cars: the train is slow, and with enough of them on it won’t start at all. The engine’s controls list how many handbrakes are on in the train.</li>
+<li><strong>Park with a handbrake on.</strong> A train with any handbrake on cannot be pushed along the line by hand.</li>
+</ul>
+<h4 id="brake-van"><a class="header" href="#brake-van">Brake van</a></h4>
+<p>The <strong>brake van</strong> is the guard’s car. It has an open veranda at the front and a cabin behind it with a <strong>brake wheel</strong> and a seat. It is built heavy, about twice the weight of an ordinary car, so its brake holds twice as much. Couple one at the back of a train and put a guard in it: when the driver brakes, the guard winds the wheel on, and winds it off again before the train starts.</p>
+<p><img src="../images/civ13-brake-van.png" alt="A goods train seen from above with a red-roofed brake van at the back, the van with its roof off showing the brake wheel in the cabin, and close views of the wheel wound off with a green tell-tale and wound on with a red one" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Piece</th><th>Cost</th><th>What you get</th></tr></thead><tbody>
+<tr><td>Brake van kit</td><td>24 iron</td><td>A four-tile guard’s van with a veranda, a cabin, a brake wheel and a seat. Built like any other car kit (see <a href="#putting-a-car-together">Putting a car together</a>).</td></tr>
+<tr><td>Brake wheel</td><td>6 iron</td><td>A brake wheel on its own. Build it on the deck of any platform car to give that car a brake a rider can work on the move. A <strong>wrench</strong> unbolts it, once its brake is off, so it can be dragged away.</td></tr>
+</tbody></table>
+</div>
+<p>A long train can carry more than one: a van at the back, and a brake wheel on a car or two further up for extra hands.</p>
+<h3 id="the-conductor"><a class="header" href="#the-conductor">The conductor</a></h3>
+<p>A long train needs somebody in charge behind the engine. The conductor, or guard, rides at the back and works with four tools, all from the <strong>Rail &amp; Steam</strong> node.</p>
+<p><img src="../images/civ13-train-conductor.png" alt="The conductor’s things: a black guard’s journal with a pencil, a steel carriage key, a red ticket book, a ticket, a punched ticket, a ticket punch and a pair of red and green signal flags" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Item</th><th>Cost</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Guard’s journal</td><td>1 leather</td><td>Use it in your hand aboard or beside a train. It opens the train’s <strong>TRAIN</strong> page (see <a href="#cab-displays">Cab displays</a>), which lists the whole train from the front: how many vehicles, how long, its weight against what its engines can pull at full speed, the tail lamp, and for each vehicle whether its engine is running, its handbrake is on, an axle box is dry, hot or seized, it is wrecked, it has locked doors, its load and its destination card. The page stays open while you are aboard or beside the train.</td></tr>
+<tr><td>Carriage key</td><td>1 iron</td><td>Use it on a closed car door to lock or unlock it. One key fits every car.</td></tr>
+<tr><td>Ticket book</td><td>1 leather</td><td>Use it in your hand to write out a ticket: where to, and the fare you were paid. A book holds 40 tickets.</td></tr>
+<tr><td>Ticket punch</td><td>1 iron</td><td>Use it on a ticket to punch it, so it can’t be used twice. Examine a ticket to see where it is to, the fare, who wrote it and who punched it.</td></tr>
+<tr><td>Pair of signal flags</td><td>2 cloth</td><td>Use them in your hand and pick a signal. Everyone who can see you sees it, and so does everyone in a cab of the train you are on or beside, however long the train is.</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>Before leaving</strong>, walk the train with the journal. A handbrake left on, a hot axle box or a train too heavy for its engines all show up in the list.</li>
+<li><strong>Locked doors</strong> keep people out of a mail van, a boxcar or a coach they have no ticket for. A locked door still opens by hand from its own tile inside the car, so nobody can be shut in, and that unlocks it. A <strong>crowbar</strong> forces a locked door from outside, slowly and noisily.</li>
+<li><strong>Tickets</strong> are between players. Agree a fare, take it by hand, write the ticket and punch it on board.</li>
+<li><strong>Flag signals:</strong> green held high is <em>right away</em>, red waved is <em>stop</em>, green waved slowly from side to side is <em>set back</em>, green held steady is <em>come on slowly</em>, and red waved hard above the head is <em>danger, stop at once</em>.</li>
+</ul>
+<h3 id="signals-and-single-lines"><a class="header" href="#signals-and-single-lines">Signals and single lines</a></h3>
+<p>Signals keep trains apart. They need people off the train: a signalman at the post or in a signal box, and somebody at each end of a single line. Everything here is from the <strong>Rail &amp; Steam</strong> node.</p>
+<p><img src="../images/civ13-train-signals.png" alt="A semaphore signal at danger and at clear, a lever frame, a token instrument, a brass token, a section board and a coil of signal wire" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Item</th><th>Cost</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Semaphore signal</td><td>4 iron</td><td>A post beside the track with a red arm. Arm level is <em>danger</em>: stop. Arm lowered is <em>clear</em>. Click it with an empty hand to move the arm.</td></tr>
+<tr><td>Lever frame</td><td>10 iron</td><td>Works up to 8 signals and switch levers from one place, up to 40 tiles away.</td></tr>
+<tr><td>Coil of signal wire</td><td>2 iron</td><td>Joins signals and switch levers to a lever frame, and pairs token instruments. It is not used up.</td></tr>
+<tr><td>Token instrument</td><td>8 iron</td><td>One at each end of a single line. The pair gives out one token between them.</td></tr>
+<tr><td>Section board</td><td>3 wood</td><td>A board beside the track where a single line begins.</td></tr>
+</tbody></table>
+</div>
+<p><strong>Placing signals.</strong> Stand a signal or a board beside the track, on the first tile that a passing train’s side leaves clear. Any further out and trains don’t read it. Each speaks to trains running one way only: examine it to see which, and use a <strong>wrench</strong> on it to turn it.</p>
+<p><strong>Reading them.</strong> Everyone in a cab is told what a signal shows when the train comes within ten tiles of it. Nothing stops the train for you: the driver has to brake. A train that runs past a signal at danger is seen to do it by everyone nearby, the signal keeps count, and examining it shows how often.</p>
+<p><strong>The signal box.</strong> Use the signal wire on a lever frame, then on each signal and switch lever it is to work. Using the wire on one again takes it off. Click the frame with an empty hand and pick a lever to pull it; examine the frame to see how every lever stands.</p>
+<ul>
+<li>A signal or switch that is wired to a frame no longer moves by hand.</li>
+<li>Two signals that face each other along the same line can’t both be clear, so the frame can’t send two trains at each other.</li>
+<li>A switch can’t be moved while a signal within ten tiles of it is clear. Put the signal back to danger first.</li>
+<li>If a train passes one of its signals at danger, a bell rings at the frame.</li>
+</ul>
+<p><strong>Single lines.</strong> Where trains run both ways on one track, work it by token.</p>
+<ol>
+<li>Build a token instrument at each end. Use the signal wire on one and then on the other to pair them; they can be up to 150 tiles apart.</li>
+<li>Build a section board at each end, facing trains about to enter the single line. Use the wire on an instrument and then on the board to mark it.</li>
+<li>Click an instrument with an empty hand to draw the token and give it to the engine crew. While it is out, neither instrument gives another.</li>
+<li>At the far end, use the token on the instrument there to put it back. The line is then free for the next train, in either direction.</li>
+</ol>
+<p>A cab coming up to a section board is told whether the token is on the engine: in a crew member’s pocket or hand, or lying on the engine’s floor. A train that passes the board without it is seen to, and the board keeps count.</p>
+<h3 id="stations-whistle-and-lamps"><a class="header" href="#stations-whistle-and-lamps">Stations, whistle and lamps</a></h3>
+<p><img src="../images/civ13-train-stations.png" alt="A white station name board on two posts, and a hand lamp shown out, white, red and green" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Item</th><th>Cost</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Station name board</td><td>4 wood</td><td>Stand it beside the track at a station, on the first tile a passing train’s side leaves clear, and use a <strong>pen</strong> on it to write the station’s name. Everybody aboard a train that comes within ten tiles of it, from either direction, is told where the train is coming into.</td></tr>
+<tr><td>Hand lamp</td><td>2 iron</td><td>Use it in your hand to turn the shade: white, red, green, then out. It lights the ground around you in that colour.</td></tr>
+</tbody></table>
+</div>
+<p><strong>Planning a journey.</strong> Use a named station board with an empty hand to pick another named station the track reaches. Stations on this line are listed, and so are stations in other lands where the line runs on over a border and meets track on the far side. If an engine is stopped within three tiles of the board, it is set for that station. The driver is told which border to drive out over in each land, and again after each crossing. The journey ends when the train comes up to that station’s board. Nothing moves by itself: you still drive every tile. Use the board again to clear the journey.</p>
+<p>Both are from the <strong>Rail &amp; Steam</strong> node. A platform needs nothing special: car decks are level with the ground, so lay any floor you like beside the track.</p>
+<p><strong>At the driver’s stand</strong> there are three more controls:</p>
+<ul>
+<li><strong>Sound the whistle</strong> (a horn on diesels). The engine has to be running, and a steam engine needs steam. A steam whistle also vents a short, visible puff of steam where it was blown, and can be sounded again after one second. A diesel horn makes no steam. Players up to forty tiles away who can’t see the engine are told which way the sound came from. Whistle before a crossing, before you start and when you come into a station.</li>
+<li><strong>Ring the bell.</strong> A short-range warning for a yard or a station.</li>
+<li><strong>Light the headlamp</strong> and <strong>Put out the headlamp.</strong> The headlamp throws a much wider light ahead of the engine while it moves.</li>
+</ul>
+<p><strong>Running at night.</strong> In the dark a train needs a light at its leading end, or it runs blind at half speed and the cab is told why.</p>
+<ul>
+<li>When an engine leads, light its headlamp.</li>
+<li>When cars are pushed ahead of the engine, have somebody stand on the leading car with a hand lamp showing <strong>white</strong>, or set the lamp down there.</li>
+<li>Hang a <strong>red</strong> hand lamp on the last car as a tail lamp: set it down on the deck or have the guard hold it. The guard’s journal says whether the tail lamp is showing. A train that passes with no tail lamp may have left part of itself behind.</li>
+<li>Flags can’t be seen in the dark, so the guard signals with the lamp: green held steady is <em>right away</em>, white swung across the body is <em>stop</em>, red is <em>danger</em>.</li>
+</ul>
+<h3 id="buffer-stops-and-level-crossings"><a class="header" href="#buffer-stops-and-level-crossings">Buffer stops and level crossings</a></h3>
+<p>Both are from the <strong>Rail &amp; Steam</strong> node.</p>
+<p><img src="../images/civ13-train-trackworks.png" alt="A line ending at a red buffer stop, and a level crossing with boards between the rails and a white gate on the road two tiles out at each side, open to the road and then shut across it" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Item</th><th>Cost</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Buffer stop</td><td>4 iron</td><td>Ends a line. Build it on the last tile of rails; use a <strong>wrench</strong> to turn it.</td></tr>
+<tr><td>Crossing boards</td><td>2 wood</td><td>Boards between the rails where a road crosses. Build them on the rail tile; a wrench turns them.</td></tr>
+<tr><td>Crossing gate</td><td>4 wood</td><td>A gate across the road at a crossing. Build it two tiles from the rails.</td></tr>
+</tbody></table>
+</div>
+<p><strong>Buffer stops.</strong> A train brought up to a buffer stop slowly comes to rest against it, and nothing is hurt. It also holds a train that runs into it fairly hard, and examining the stop shows how many hard blows it has taken. A train that hits it at speed smashes it to scrap and is wrecked as in any <a href="#crashes">crash</a>; the rails stay, so build a new stop. Without a stop, a train that runs off the end of the rails at any speed above a crawl <a href="#leaving-the-rails">leaves them</a>.</p>
+<p><strong>Level crossings.</strong> Where a road crosses the line, lay crossing boards on the rail tile and build a gate on the road at each side, two tiles from the rails: leave one clear tile between the gate and the rails, because wide cars and big engines overhang the track by a tile each side and would hit a shut gate any nearer. Use a wrench on a gate until it faces the rails (examine it to check).</p>
+<ul>
+<li>Click a gate with an empty hand to swing the gates. All the gates within four tiles of each other move together.</li>
+<li><strong>Shut across the road</strong>, a gate is solid: nobody walks or drives through it. <strong>Open to the road</strong>, it is out of the way. The gates don’t stop trains either way.</li>
+<li>The gates won’t shut while someone or something solid is standing in one of them.</li>
+<li>Everyone in a cab is told how the gates stand when the train comes within ten tiles of the crossing. A train that runs over a crossing with its gates open to the road is seen to do it, and the gate keeps count.</li>
+</ul>
+<p><strong>From the signal box.</strong> Use the <a href="#signals-and-single-lines">signal wire</a> on a lever frame and then on one gate: the whole crossing is then worked by one lever, and no longer by hand. The frame locks it with its signals. A signal that stands up to 20 tiles before the crossing can’t be put to clear while the gates are open to the road, and the gates can’t be opened to the road while that signal is clear.</p>
+<h3 id="turntables"><a class="header" href="#turntables">Turntables</a></h3>
+<p><img src="../images/civ13-train-turntable.png" alt="A small turntable: a bridge of rails across a round brick pit with a line leading up to it, then turned a quarter away from that line" /></p>
+<p>A turntable turns an engine to face the other way, or onto a line that leaves at a right angle. It is a pivot with a bridge of rails across a pit, pushed round by hand.</p>
+<div class="table-wrapper"><table><thead><tr><th>Item</th><th>Cost</th><th>What it takes</th></tr></thead><tbody>
+<tr><td>Turntable</td><td>20 iron</td><td>Five tiles of bridge in a pit five tiles square: a heavy locomotive, a short car or a small engine with a wagon.</td></tr>
+<tr><td>Large turntable</td><td>40 iron</td><td>Eleven tiles of bridge in a pit eleven tiles square: a main-line engine with its tender, or a long car.</td></tr>
+</tbody></table>
+</div>
+<p>Both are from the <strong>Rail &amp; Steam</strong> node.</p>
+<p><strong>Building one.</strong></p>
+<ol>
+<li>Pick open, firm, dry ground with nothing solid and no track inside the square, and build the turntable on the middle tile.</li>
+<li>Use a <strong>wrench</strong> on it to choose whether the bridge will lie north and south or east and west (examine it to check).</li>
+<li>Click it with an empty hand to lay the bridge.</li>
+<li>Lay your lines up to the edge of the pit, in line with the pivot. A line can come in on any of the four sides. Don’t lay track inside the pit.</li>
+</ol>
+<p><strong>Turning.</strong></p>
+<ol>
+<li>Run the engine onto the bridge and stop. Everything coupled together has to be on the bridge, so uncouple what won’t fit.</li>
+<li>Click the pivot or any part of the bridge with an empty hand, from on the bridge or beside it, and choose a quarter turn to the left, a quarter turn to the right, or right round.</li>
+<li>Wait while you push. A heavy engine takes longer than an empty bridge, and a second person standing at an end of the bridge halves the time.</li>
+</ol>
+<ul>
+<li>The crew can stay in the cab: people and cargo on the engine or on the bridge go round with it.</li>
+<li>It won’t turn while the train is moving or off the rails, while anyone is standing in the pit off the bridge, or while something solid is in the pit.</li>
+<li>A line only joins the table while the bridge is lined up with it. Drive at a pit with the bridge turned away and the train <a href="#leaving-the-rails">runs off the end of the rails</a>.</li>
+<li>The bridge can’t be prised up or bent like ordinary track. To move a turntable, clear it and use a <strong>crowbar</strong> on the pivot to take the bridge up.</li>
+</ul>
+<h3 id="hitting-things"><a class="header" href="#hitting-things">Hitting things</a></h3>
+<ul>
+<li>The faster and heavier the train, the harder it hits. A train creeping along shoves a person off the rails with a bruise and stops in front of crates and furniture without breaking them.</li>
+<li>At speed it throws people clear of the track, badly hurt or worse, and keeps going. It smashes anything solid in its way and stops there. A wall, pillar, door or barricade on the line takes the blow like a ram: a fast train breaks through a weak wall and keeps going, while a strong one stops it. A broken wall can bring down the roof it held.</li>
+<li>Set the levers before you leave. A switcher set to split sends the train onto the side track. With no track laid beside it, a split switcher lets the train carry straight on. Look before you start, and warn people near the line.</li>
+</ul>
+<h3 id="crashes"><a class="header" href="#crashes">Crashes</a></h3>
+<p>A train that is stopped dead at speed is wrecked. It happens when a running train hits another train, a strong wall or anything else it cannot push through. A light train crashes from a little over half its top speed, and a long, heavy one from much less. Slower than that it only bumps and stops.</p>
+<ul>
+<li><strong>The front of the train takes the worst of it.</strong> The car that hits takes the full blow, the one behind it half, the third a third, and so on down the train.</li>
+<li><strong>Cars come off the rails.</strong> A hard crash derails the leading car, a harder one the first two or three. The train that was hit can lose a car the same way. A derailed car or engine stops its whole train until it is welded: one pass with a <strong>welding tool</strong> on each wrecked section of a car, or one on a heavy locomotive, puts it back. A small one-tile locomotive stays on the rails but its fire goes out.</li>
+<li><strong>Couplings break.</strong> The couplings between the leading cars are strained and can snap, which parts the train there. Mend or replace them as usual (see <a href="#couplings">Couplings</a>).</li>
+<li><strong>Riders are thrown.</strong> Everyone aboard is hurt, knocked off their feet and thrown towards the front of the train, hardest in the leading cars. Walls, doors and furniture stop them. Someone buckled into a seat is hurt half as much and stays put, so the back of the train, sitting down, is the safest place to be.</li>
+<li><strong>Cargo shifts.</strong> Loose crates and other cargo slide forward and can go over the end of an open car. In a hard crash, cargo secured to a transport wagon breaks loose as well.</li>
+<li><strong>The train stops.</strong> Every engine is left standing with its throttle shut.</li>
+</ul>
+<p>Watch the line ahead, keep your speed down where you cannot see far, and start braking early: a heavy train needs a long way to stop.</p>
+<h3 id="leaving-the-rails"><a class="header" href="#leaving-the-rails">Leaving the rails</a></h3>
+<p>Speed puts a train on the ground without hitting anything.</p>
+<p><img src="../images/civ13-train-derailed.png" alt="A boxcar off the rails with sprung deck boards, the same car back on the track, and a red rerailing jack" /></p>
+<ul>
+<li><strong>Curves and switches.</strong> A train that takes a sharp corner, or the branch of a switch, at more than about 110 km/h on the cab’s speed readout leaves the rails. A gentle curve holds it to about 145 km/h and a wide one to about 220 km/h. See <a href="#wide-curves">Wide curves</a>. The first throttle notch of every engine is slow enough for any curve; small one-tile locomotives never get that fast. Shut off and brake well before the curve, because a heavy train takes a long way to slow down.</li>
+<li><strong>Worn track.</strong> Worn track taken at more than about 180 km/h, or track in a bad way at more than about 70 km/h, spreads under the train and puts its leading car off. See <a href="#track-wear-and-platelaying">Track wear and platelaying</a>.</li>
+<li><strong>Bends too close together.</strong> A train won’t run onto corners that are closer together than its longest car is long: it stops short and the cab is told. Driven at them faster than a crawl (about 35 km/h), its leading cars leave the rails instead. Relay the line with longer straights between the corners.</li>
+<li><strong>The end of the track.</strong> Running off the end of the rails at more than about 70 km/h derails the leading car. So does a rail somebody has lifted out of the line. Creep up to the end of a siding, or build a buffer stop there.</li>
+<li><strong>What comes off.</strong> The leading car or engine, two of them at one and a half times the limit, three at twice. Riders are thrown about as in a mild crash. Nothing is smashed, but the train can’t move until every derailed car is back on the rails. Examine a car to see whether it is off.</li>
+<li><strong>Rerailing a car.</strong> Make a <strong>rerailing jack</strong> (6 iron, <strong>Rail &amp; Steam</strong>) and use it on each derailed section of the car in turn. If the rail under a section is gone, lay the track again first.</li>
+<li><strong>Rerailing a heavy locomotive.</strong> It is far too heavy for a jack alone. Bring a <a href="#crane-car">crane car</a> to within five tiles, lower its outriggers and fuel its crane, then use the jack on the engine. The lift uses one haul of the crane’s fuel and puts the whole engine back at once.</li>
+</ul>
+<h2 id="servicing"><a class="header" href="#servicing">Servicing</a></h2>
+<p>A train wears as it runs. None of it is urgent on a short trip, but a train that is never looked after gets slower and at last stops.</p>
+<p><strong>Inspect train</strong> on any car lists what every car needs and can set your character to do each job below. See <a href="Guide_to_Vehicle_Maintenance.html#trains">Vehicle Maintenance</a>.</p>
+<p><img src="../images/civ13-train-servicing.png" alt="Three ash pits between the rails, one empty, one with ash and one full, a fire rake on the ground and a steam engine standing over a pit" /></p>
+<h3 id="oiling"><a class="header" href="#oiling">Oiling</a></h3>
+<p>Every wagon, car and engine runs on the oil in its <strong>axle boxes</strong>. One oiling lasts about <strong>600 tiles</strong>.</p>
+<ul>
+<li><strong>To oil a car</strong>, stand next to it while the train is standing and click it with an open vessel holding at least 5 units of <strong>fat oil, olive oil, corn oil, lard or petroleum</strong>. One go oils the whole car, however long it is.</li>
+<li><strong>Examine a car</strong> to check it. It says so when its axle boxes are running dry, which is the time to oil it.</li>
+<li><strong>A hot box.</strong> A car that runs out of oil runs hot. Smoke curls from the axle box every so often, and the car drags like two. Anyone riding at the back of the train should watch for the smoke. Stop and oil it.</li>
+<li><strong>A seized axle.</strong> Keep running a hot box for about 150 tiles and the axle seizes. The car is then held as if its handbrake were on, and oil alone won’t free it. Use a <strong>wrench</strong> on the car to change the bearing, which takes a while, then oil it.</li>
+</ul>
+<h3 id="cleaning-the-fire"><a class="header" href="#cleaning-the-fire">Cleaning the fire</a></h3>
+<p>A steam engine’s fire slowly fills with <strong>clinker</strong>. After a few fireboxes of fuel the engine’s controls say the fire is <strong>dirty</strong>, and it makes steam more slowly. Left alone it ends up <strong>choked</strong>, making half the steam it should.</p>
+<ol>
+<li>Build an <strong>ash pit</strong> on a track tile (6 iron) and make a <strong>fire rake</strong> (2 iron). Both are on the <strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong>.</li>
+<li>Stop the engine over the ash pit.</li>
+<li>Stand at the firebox door and click the engine with the fire rake.</li>
+</ol>
+<p>The clinker drops into the pit and a little of the fire goes with it, so put some fuel on afterwards. An ash pit holds ten cleanings. When it is full, move the engine off it and dig it out with a <strong>shovel</strong>.</p>
+<h3 id="brake-shoes"><a class="header" href="#brake-shoes">Brake shoes</a></h3>
+<p>A brake wears its <strong>shoes</strong> whenever the train moves with it on: a handbrake left pinned down, a brake van’s brake wound on down a hill, or the driver’s brake on the engine. A set lasts about <strong>300 tiles</strong> of braking.</p>
+<ul>
+<li><strong>Examine a car or engine</strong> to check. It says when the shoes are worn thin.</li>
+<li><strong>Worn out</strong>, the brake grinds metal on metal and holds less than a third of what it should, so the train takes much longer to stop.</li>
+<li><strong>To change them</strong>, make a <strong>set of brake shoes</strong> (3 iron), let the handbrake off, and click the standing car with the set.</li>
+</ul>
+<h3 id="washing-out-the-boiler"><a class="header" href="#washing-out-the-boiler">Washing out the boiler</a></h3>
+<p>The water a steam engine boils leaves <strong>scale</strong> in its boiler. After about a dozen tanks of water the controls say the boiler is <strong>scaling up</strong>, and the fire makes less steam than it should. Left alone the boiler ends up <strong>thick with scale</strong>.</p>
+<ol>
+<li>Stop the engine beside a <strong>water crane</strong> or <strong>water tower</strong> that holds at least 300 units of water.</li>
+<li>Drop the fire and let the boiler cool until the pressure is 25% or lower. From full pressure that takes about a quarter of an hour.</li>
+<li>On the fireman’s side of the cab, choose <strong>Wash out the boiler</strong>. It takes about half a minute.</li>
+</ol>
+<p>The scale is hosed out and the boiler is left clean and full of cold water, ready for the fire to be lit.</p>
+<h3 id="overhaul"><a class="header" href="#overhaul">Overhaul</a></h3>
+<p>An engine that has worked about <strong>5,000 tiles</strong> starts to knock and blow, and pulls a little less with every trip after that, down to seven tenths of its strength. Examining it says when it is due for an overhaul.</p>
+<ol>
+<li>Stand the engine in the bay of a <a href="#rail-warehouse">rail warehouse</a>, the stretch of track beside the office post, and stop it.</li>
+<li>Hold a <strong>wrench</strong>, with <strong>10 iron or steel</strong> in your other hand for the new parts.</li>
+<li>Click the engine with the wrench. The work takes about a minute.</li>
+</ol>
+<p>An engine can be overhauled early, from half that distance on.</p>
+<p>Overhauled with <strong>5 Inconel</strong> instead of iron or steel (see <a href="Guide_to_Metallurgy.html#alloy-steels">Metallurgy</a>), the new parts stand the heat and the engine wears half as fast until its next overhaul.</p>
+<h3 id="coaling-stage-and-sand-bin"><a class="header" href="#coaling-stage-and-sand-bin">Coaling stage and sand bin</a></h3>
+<p>Two structures beside the track save carrying fuel and sand to every engine by hand. Both serve whatever stands within two tiles of them. Like the brake shoes, they are on the <strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong>.</p>
+<p><img src="../images/civ13-train-depot.png" alt="A coaling stage empty, part filled and piled high, a sand bin empty and full, a set of brake shoes, and a steam engine standing beside a stage and a bin" /></p>
+<ul>
+<li><strong>Coaling stage</strong> (20 wood): click it with <strong>coal or wood</strong> to tip the fuel onto its heap. Stop a steam engine or a walk-on tender beside it and click the stage with an empty hand to fill the tender’s bunker and the engine’s firebox.</li>
+<li><strong>Sand bin</strong> (8 wood): click it with <strong>sand</strong> to fill it. Stop an engine beside it and click the bin with an empty hand to fill the engine’s sandbox.</li>
+</ul>
+<h2 id="carrying-passengers-and-cargo"><a class="header" href="#carrying-passengers-and-cargo">Carrying passengers and cargo</a></h2>
+<ul>
+<li><strong>Storage wagons</strong> (mining cart, tender, transport wagon): click to open their storage, or drag items onto them.</li>
+<li><strong>Flatbed and cabin wagons:</strong> drag a person onto the wagon to bring them aboard, or drag yourself to climb in. Standing on the wagon with someone, you can buckle them in. Drag a loose crate or structure onto a flatbed to secure it for the ride, and right-click the wagon and choose <strong>Unsecure</strong> to release it at the other end.</li>
+</ul>
+<h2 id="platform-cars"><a class="header" href="#platform-cars">Platform cars</a></h2>
+<p>Platform cars are full-size railway carriages: <strong>three tiles wide and four tiles long</strong>, with the track down the middle. You can walk around inside them while the train is moving, and everything on the deck rides along with the car: people, furniture, crates and anything you set down. A car bends round curves, and its furniture turns with it.</p>
+<p><img src="../images/civ13-platform-cars-curve.png" alt="Five platform cars pulled round a curve: storage car, dining car, sleeper car and passenger coach behind a steam locomotive, with an open platform car still on the straight" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Kit</th><th>Cost</th><th>What you get</th></tr></thead><tbody>
+<tr><td>Platform car kit</td><td>12 iron</td><td>An open plank deck with railings at each end, for cargo, crates and machines.</td></tr>
+<tr><td>Passenger coach kit</td><td>16 iron</td><td>Six seats either side of a carpeted aisle, windows, side doors and end doors.</td></tr>
+<tr><td>Sleeper car kit</td><td>20 steel</td><td>Three private compartments a side, each with a bed and a sliding door.</td></tr>
+<tr><td>Dining car kit</td><td>20 steel</td><td>A galley with a stove, sink, fridge and counter, and two booths.</td></tr>
+<tr><td>Storage car kit</td><td>18 steel</td><td>Cabinets and large crates, each behind its own compartment door.</td></tr>
+</tbody></table>
+</div>
+<h3 id="long-cars"><a class="header" href="#long-cars">Long cars</a></h3>
+<p>Long cars are <strong>eight tiles long</strong>, twice the length of the others, and weigh twice as much. They are built, coupled and ridden the same way.</p>
+<p><img src="../images/civ13-long-cars.png" alt="Two trains of long cars: a steam locomotive with a boxcar, an open wagon and a bogie flatcar, and a diesel locomotive with two bogie coaches and a boxcar with its roof off" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Kit</th><th>Cost</th><th>What you get</th></tr></thead><tbody>
+<tr><td>Bogie flatcar kit</td><td>22 iron</td><td>A long open plank deck with railings at each end, for machines, vehicles and long loads.</td></tr>
+<tr><td>Open wagon kit</td><td>26 iron</td><td>Plank sides all round to keep loose cargo aboard. The drop doors in the middle of each side open for loading. Carries ore, coal or sand in bulk (see <a href="#bulk-freight">Bulk freight</a>).</td></tr>
+<tr><td>Boxcar kit</td><td>30 iron</td><td>A roofed goods van with closed ends. The sliding doors in the middle of each side open for loading.</td></tr>
+<tr><td>Bogie coach kit</td><td>26 steel</td><td>Twelve seats either side of a carpeted aisle, with a vestibule and doors at each end.</td></tr>
+<tr><td>Stock car kit</td><td>30 iron</td><td>A livestock van with slatted sides for air and straw on the floor (see <a href="#stock-car-ice-car-and-mail-van">Stock car, ice car and mail van</a>).</td></tr>
+<tr><td>Ice car kit</td><td>34 iron</td><td>An insulated white van with an ice bunker and eleven cold lockers for food.</td></tr>
+<tr><td>Baggage and mail van kit</td><td>30 iron</td><td>Sorting tables and cabinets at the front, side doors in the middle and a baggage room of crates and cabinets behind.</td></tr>
+<tr><td>Bogie sleeper car kit</td><td>30 steel</td><td>Twelve private compartments, each with a bed and a sliding door, and a vestibule at each end.</td></tr>
+<tr><td>Bogie dining car kit</td><td>30 steel</td><td>A galley with a stove, sink, fridge and counter, then four tables and six booths.</td></tr>
+</tbody></table>
+</div>
+<p><img src="../images/civ13-train-long-sleeper-dining.png" alt="A long sleeper car and a long dining car, each shown with its roof off and on" /></p>
+<h3 id="stock-car-ice-car-and-mail-van"><a class="header" href="#stock-car-ice-car-and-mail-van">Stock car, ice car and mail van</a></h3>
+<p><img src="../images/civ13-train-special-stock.png" alt="A stock car, an ice car and a baggage and mail van, each with its roof off and on, and the ice car’s bunker and cold locker shut and open" /></p>
+<p><strong>Stock car.</strong> Open a sliding door in the middle of either side, lead your animals in and shut the door behind them. The slatted sides keep them aboard while the train runs.</p>
+<p><strong>Ice car.</strong> The ice car carries food a long way without it spoiling.</p>
+<ol>
+<li>Find the <strong>ice bunker</strong>, the grey chest at the front left corner of the car.</li>
+<li>Pack it with <strong>snow piles</strong> or <strong>blocks of ice</strong>, the same as an <a href="Guide_to_Cooking.html#food-storage">ice house</a>. Each snow pile is good for an hour of cold and each block for three, up to twenty hours.</li>
+<li>Put the food in the white <strong>cold lockers</strong> down both sides of the car.</li>
+</ol>
+<p>While the bunker has ice in it, food in the lockers keeps as long as it would in a cold ice house. The car’s insulated body makes the ice last four times as long as it would in the open, the same as an ice house underground. If you click a locker with snow or ice, it goes into the bunker for you. Examine a locker to see whether the bunker is still cold, and examine the bunker to see how long its ice will last. When the ice has all melted, the lockers keep food no better than a crate.</p>
+<p><strong>Baggage and mail van.</strong> A van for a passenger train. It comes fitted, and you can rearrange it like any other car.</p>
+<h3 id="bulk-freight"><a class="header" href="#bulk-freight">Bulk freight</a></h3>
+<p>Ore, coal and sand don’t have to ride as loose piles. An <strong>open wagon</strong> or a <strong>hopper wagon</strong> takes them in bulk: the load becomes one heap in the car, shown from above, and a full wagon carries far more than you could stack on a deck.</p>
+<p><img src="../images/civ13-train-bulk-freight.png" alt="An open wagon full of coal, a hopper wagon empty, part loaded with sand and full of ore, and a drop pit empty and holding coal, ore and sand" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Car</th><th>Holds</th><th>How it unloads</th></tr></thead><tbody>
+<tr><td>Open wagon</td><td>600</td><td>Dug out with a shovel.</td></tr>
+<tr><td>Hopper wagon (kit: 28 iron, six tiles long)</td><td>800</td><td>Drops its whole load through the floor, or is dug out with a shovel.</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>To load</strong>, click the car with a stack of ore, coal, charcoal, sand or another mined mineral. The whole stack is tipped in.</li>
+<li><strong>One kind at a time.</strong> A car loaded with coal takes only coal until it is empty.</li>
+<li><strong>To dig a load out</strong>, click the car with a <strong>shovel</strong>. Each go puts up to 50 on the ground beside you.</li>
+<li><strong>A loaded car is heavy.</strong> A full open wagon weighs nearly twice what it does empty, so count it when you plan the train.</li>
+<li><strong>Examine the car</strong> to see what it carries and how much.</li>
+</ul>
+<p><strong>Dropping a hopper’s load.</strong> A hopper is built with a <strong>door lever</strong> at its front left corner. Stop the train and pull the lever: the load rumbles out through the floor and lies on the track under the wagon.</p>
+<p>To catch it, build a <strong>drop pit</strong> (8 iron) on a track tile and stop the hopper over it. The load then falls into the pit, which holds <strong>3,000</strong> of one kind. Dig the pit out with a shovel from beside the track. If the pit is full or holds something else, the lever tells you and the load stays in the wagon.</p>
+<p>The hopper wagon kit, a spare door lever (4 iron) and the drop pit are on the <strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong>.</p>
+<h3 id="tank-car"><a class="header" href="#tank-car">Tank car</a></h3>
+<p>A <strong>tank car</strong> (kit: 30 iron, six tiles long) carries liquid by the trainload: water for a dry water stop, oil, fuel, milk or drink. Its tank holds <strong>3,600</strong> units, as much as a dozen or more barrels.</p>
+<p><img src="../images/civ13-train-tank-car.png" alt="A tank car heading east and one heading north, each with a black riveted tank between two running boards and a red valve wheel on its front platform, and the valve on its own" /></p>
+<p>The tank stands down the middle of the car. You can’t walk through it, but a running board with a handrail runs along each side, and both ends are open platforms.</p>
+<ul>
+<li><strong>To fill it</strong>, click the tank with an open vessel such as a bucket or barrel. Everything in the vessel is poured in.</li>
+<li><strong>One plain liquid at a time.</strong> A tank holding water takes only water until it is empty, and it won’t take a mixture.</li>
+<li><strong>To draw off by hand</strong>, click the tank with an empty open vessel. It comes away full.</li>
+<li><strong>A full tank is heavy.</strong> A full tank car weighs three times what it does empty.</li>
+<li><strong>Examine the car</strong> to see what it holds and how much. A car with liquid in it can’t be packed back into a kit: drain it first.</li>
+</ul>
+<p><strong>The valve.</strong> A tank car is built with a <strong>valve</strong> and hose at the front left corner of its end platform. Stop the train and use the valve with an empty hand to run the tank out:</p>
+<ul>
+<li><strong>Water</strong> runs into a <a href="#tenders-and-water-stops">water tower</a> within three tiles, so a tank car can supply a tower that has no water of its own.</li>
+<li><strong>Diesel or biodiesel</strong> runs into a <a href="#heavy-locomotives">heavy diesel locomotive</a> standing within three tiles, until its fuel tank is full.</li>
+</ul>
+<p>You can also hold a vessel to the valve to fill or empty the tank the same way as at the tank itself.</p>
+<p><strong>Filling from a tower.</strong> A water tower or water crane fills a tank car standing beside it, as it fills a tender, as long as the tank is empty or already holds water.</p>
+<p>The tank car kit and a spare valve (4 iron) are on the <strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong>.</p>
+<h3 id="crane-car"><a class="header" href="#crane-car">Crane car</a></h3>
+<p>A <strong>crane car</strong> (kit: 40 iron, four tiles long) carries a steam <strong>rail crane</strong>, so you can take a hoist anywhere the track goes. It is ballasted and weighs twice as much as an ordinary car of its length.</p>
+<p><img src="../images/civ13-train-crane-car.png" alt="A crane car heading east at rest, the same car hauling with its lever thrown, and a crane car heading north" /></p>
+<ol>
+<li><strong>Stop the train</strong> and wait a moment for it to settle.</li>
+<li><strong>Pull the outrigger lever</strong> at the front left corner of the car. The crane won’t lift until the outriggers are down, and while they are down the whole train stays where it is.</li>
+<li><strong>Stoke the crane.</strong> Use coal, charcoal or wood on it, the same as a <a href="Guide_to_Construction.html#hoisting-heavy-loads">steam crane</a>. Each haul burns one haul of fuel and it holds 40.</li>
+<li><strong>Stand next to the crane and drag the load onto it.</strong> The load must be unfastened and within <strong>five tiles</strong> of the crane. It doesn’t have to be beside it.</li>
+<li><strong>Choose where it goes:</strong>
+<ul>
+<li><strong>Swing it onto</strong> another car: the load lands on the nearest clear deck tile of a car beside the crane car.</li>
+<li><strong>Set it down beside the track:</strong> the load lands on the nearest clear ground off the rails.</li>
+<li><strong>Raise</strong> or <strong>lower</strong> it one level through open air, as any crane does.</li>
+</ul>
+</li>
+<li><strong>Pull the lever again</strong> to raise the outriggers before you set off.</li>
+</ol>
+<p>Click the crane with an empty hand to haul up something lying on the level below. Examine it to see how much fuel it has and whether it is ready to lift.</p>
+<p>The crane car kit and a spare rail crane are on the <strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong>.</p>
+<h3 id="goods-yard"><a class="header" href="#goods-yard">Goods yard</a></h3>
+<p>A goods yard is what a yard crew builds beside the track so that loading a train is quick work. All of it is on the <strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong>.</p>
+<p><img src="../images/civ13-train-goods-yard.png" alt="Loading stages empty and heaped with coal, ore and sand, a goods crane at rest and hauling, a loading stage beside a hopper wagon, and a livestock ramp at the door of a stock car" /></p>
+<p><strong>Loading stage</strong> (24 wood). A raised stage with a chute, built beside the track like a <a href="#coaling-stage-and-sand-bin">coaling stage</a>. It holds up to <strong>3,000</strong> of one kind of ore, coal or sand.</p>
+<ul>
+<li><strong>Heap it up between trains.</strong> Click the stage with a stack to tip it on. It takes one kind at a time.</li>
+<li><strong>Load the train.</strong> Stop <a href="#bulk-freight">open wagons or hoppers</a> within two tiles of the stage and click it with an empty hand. After a few seconds the heap runs down the chute into them. A wagon that already holds something else takes nothing, and a full wagon takes only what it has room for; the rest stays on the stage.</li>
+<li><strong>Take it back off</strong> with a shovel, up to 50 a go.</li>
+</ul>
+<p>At the other end of the trip, a hopper drops its load into a <a href="#bulk-freight">drop pit</a>.</p>
+<p><strong>Goods crane</strong> (12 iron). A hand crane on an iron post for crates, barrels and machines. Stand it beside the track, then stand next to it and drag an unfastened load within <strong>three tiles</strong> onto it. Choose:</p>
+<ul>
+<li><strong>Swing it onto</strong> a car: the load lands on the nearest clear deck tile of a car within reach.</li>
+<li><strong>Set it down beside the track:</strong> the load comes off a car onto the nearest clear ground.</li>
+<li><strong>Raise</strong> or <strong>lower</strong> it one level, as <a href="Guide_to_Construction.html#hoisting-heavy-loads">any hoist</a> does.</li>
+</ul>
+<p><strong>Livestock ramp</strong> (6 wood). A cleated ramp for getting animals on and off a train without leading them one by one.</p>
+<ol>
+<li>Build the ramp <strong>two tiles from the rails</strong>, where the door of a <a href="#stock-car-ice-car-and-mail-van">stock car</a> will stop. Turn it with a wrench until its head faces the track. Examine it to see which way it faces.</li>
+<li>Pen your animals within <strong>three tiles</strong> behind the ramp.</li>
+<li>Stop the car with its door at the head of the ramp, and <strong>open the door</strong>.</li>
+<li>Click the ramp with an empty hand and choose <strong>Drive the animals aboard</strong>. They go up into the car, as many as it has room for. Shut the door behind them.</li>
+<li>At the far end, stop at another ramp, open the door and choose <strong>Drive the animals off the car</strong>. They come down into the pen behind it.</li>
+</ol>
+<p>The ramp moves farm and wild animals. It leaves people, animals that are out for blood, and any mount with a rider on it.</p>
+<p><strong>Destination cards.</strong> Every car and engine has a card holder. Click a car with a <strong>pen</strong> and write where it is bound or what it carries, in one short line. Examine the car to read its card, and the <a href="#the-conductor">guard’s journal</a> lists each car’s card beside it, so a yard crew can see at a glance which cars come off where. Write a blank card to take the old one out.</p>
+<h3 id="putting-a-car-together"><a class="header" href="#putting-a-car-together">Putting a car together</a></h3>
+<ol>
+<li>Carry or drag the kit onto the track. A car needs <strong>four tiles of straight track</strong>, and a long car <strong>eight</strong>: the tile under the kit and the rest behind it. Examine a kit to see how long its car is.</li>
+<li>Leave a <strong>clear tile on both sides</strong> of those tiles for the deck.</li>
+<li>Stand facing the way the car should point and hit the kit with a <strong>hammer</strong>. A car can face either way in a train.</li>
+</ol>
+<p>To couple the car, right-click its front end and choose <strong>Hitch</strong> to join the car ahead, or its rear end to join the car behind. The middle of a car can’t be unhitched.</p>
+<h3 id="riding-and-doors"><a class="header" href="#riding-and-doors">Riding and doors</a></h3>
+<ul>
+<li>Click a door to open or close it. Side doors are at the front end of each enclosed car, and end doors let you walk from one car to the next.</li>
+<li>A door can be locked with a <a href="#the-conductor">carriage key</a>.</li>
+<li>Walls and windows keep you from walking through them, but they don’t stop bullets. Armor plate on wartime cars does.</li>
+<li>Track for platform cars needs a clear tile on each side all the way along, including on curves. If a car’s deck would hit a wall, a tree or another train, the whole train grinds to a halt before it moves. People standing beside the track aren’t hurt. The deck slides under them and they end up on board.</li>
+</ul>
+<h3 id="wartime-cars"><a class="header" href="#wartime-cars">Wartime cars</a></h3>
+<p><img src="../images/civ13-wartime-train.png" alt="An armored train standing still: armored locomotive, armored wagon, railway gun car, flak car, a second armored wagon and an open platform car" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Kit</th><th>Cost</th><th>What you get</th></tr></thead><tbody>
+<tr><td>Railway gun car kit</td><td>60 steel</td><td>A long-range gun on a turntable, an outrigger lever and a shell rack.</td></tr>
+<tr><td>Armored wagon kit</td><td>40 steel</td><td>Armor plate with firing doors. Bring your own machine guns.</td></tr>
+<tr><td>Flak car kit</td><td>45 steel</td><td>A low armored wall and ammunition crates. Bring your own autocannons.</td></tr>
+<tr><td>Armored locomotive</td><td>30 steel</td><td>A steam locomotive cased in steel plate.</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>Bracing the railway gun.</strong> The gun only fires while its car is braced. Stop the train, wait a moment for it to settle, then pull the <strong>outrigger lever</strong> on the car. While the outriggers are down the whole train stays where it is; pull the lever again to raise them before you set off.</li>
+<li><strong>Guns.</strong> The kits come unarmed. Forge <a href="Guide_to_Weapons.html#emplaced-machine-guns">emplaced machine guns</a> and 30mm autocannons at an anvil and push them aboard. A <strong>wrench</strong> unbolts a gun nobody is manning so it can be moved, and bolts it down again. Autocannons come off the anvil bolted down.</li>
+<li><strong>Armor.</strong> Armor plate stops bullets coming from outside the car, but the crew inside can shoot out through it. Open an armor door to get on or off.</li>
+<li><strong>Explosions.</strong> Shells and bombs damage platform cars; armored cars take much less. A car blown off the rails stops its whole train. Weld it with a <strong>welding tool</strong> until it is back on the rails.</li>
+<li><strong>Armored locomotive.</strong> Bullets do nothing to it. Heavy explosions wear its plating down, and once its boiler is holed the engine dies and won’t start again until it has been welded.</li>
+</ul>
+<h3 id="taking-a-car-apart"><a class="header" href="#taking-a-car-apart">Taking a car apart</a></h3>
+<p>Stop the train, uncouple the car from the cars on both sides and clear everything off its deck, furniture included. Then use a <strong>crowbar</strong> on the car to pack it back into a kit. A kit that was taken apart comes back without furniture, so keep the furniture you removed and put it back aboard. A full-size tender packs into its kit the same way, but any coal and water still in it are lost.</p>
+<p>The small one-tile wagons and engines, such as the mining cart, coal tender and hand car, don’t have kits. A <strong>crowbar</strong> takes one apart and gives back half of what it cost. It must be stopped, uncoupled and empty, with nobody on it or buckled to it and no animal in harness. Shut an engine down first; its fuel and water are lost.</p>
+<h2 id="heavy-locomotives"><a class="header" href="#heavy-locomotives">Heavy locomotives</a></h2>
+<p>Heavy locomotives are full-size engines, three tiles wide and four long. They are driven with the same controls as the small locomotive and are no faster, but each pulls about twice the train, carries more fuel and survives explosions.</p>
+<p><img src="../images/civ13-heavy-locomotives.png" alt="The three heavy locomotives seen from above, each shown with its cab open and with its cab roof on: green steam locomotive, blue diesel locomotive and camouflaged armored locomotive" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Kit</th><th>Cost</th><th>Research</th><th>Fuel</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Heavy steam locomotive kit</td><td>45 steel</td><td><strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong></td><td>Coal, wood planks, branches (holds 250)</td><td>Boiler in front, cab third, coal bunker at the back.</td></tr>
+<tr><td>Heavy diesel locomotive kit</td><td>50 steel</td><td><strong>Combustion Engine</strong> node, or industrial research <strong>115</strong></td><td>Diesel or biodiesel (holds 300 units)</td><td>The fastest engine. Cab at the front, with a walkway down each side of the hood.</td></tr>
+<tr><td>Heavy armored locomotive kit</td><td>80 steel</td><td><strong>Field Artillery</strong> node, or industrial <strong>101</strong> and military <strong>109</strong></td><td>Coal, wood planks, branches (holds 300)</td><td>The strongest puller and the slowest. Bullets do nothing to it, and its cab doors stop bullets from outside.</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>Assemble</strong> the kit like a platform car: put it on straight track with three more straight tiles behind it and a clear tile either side, face the way the engine should point and hit it with a <strong>hammer</strong>.</li>
+<li><strong>Drive from the cab.</strong> The rest of the body is solid, apart from the diesel’s walkways. Step into the diesel’s cab, or stand beside it, and click the locomotive to open the controls. The steam engines have a <a href="#cab-crew">cab crew</a>.</li>
+<li><strong>Fuel.</strong> Click the diesel with a container of diesel from anywhere beside it. The steam engines are fired from the firebox door in the cab. Water goes into a steam engine from anywhere beside it.</li>
+<li><strong>Couple</strong> wagons and cars to it with <strong>Hitch</strong>, as with any locomotive. It can pull from the front, push from the back or help another engine.</li>
+<li><strong>Keep clear of the line.</strong> A heavy locomotive is as wide as a platform car, and it hits anyone standing beside the rails as well as on them.</li>
+<li><strong>Damage.</strong> Explosions wear the engine and its body down. A wrecked engine dies and a wrecked body section stops the train until it is welded. A <strong>welding tool</strong> repairs both.</li>
+</ul>
+<p>A <strong>crowbar</strong> packs a stopped, shut-down, uncoupled and empty engine back into its kit.</p>
+<h3 id="cab-crew"><a class="header" href="#cab-crew">Cab crew</a></h3>
+<p>The cab of a heavy steam, heavy armored or main-line locomotive is three tiles wide, and each tile is a place of work. Click the locomotive from the tile you stand on to work what is there.</p>
+<div class="table-wrapper"><table><thead><tr><th>Where you stand</th><th>Looking forward</th><th>What you work</th></tr></thead><tbody>
+<tr><td><strong>Driver’s stand</strong></td><td>Right side of the cab</td><td>Throttle, brake and reverser.</td></tr>
+<tr><td><strong>Firebox door</strong></td><td>Middle of the cab</td><td><strong>Light the fire</strong> and <strong>Drop the fire</strong>. Coal and wood go in here by hand, the shovel fires from the tender here, and a new fusible plug is fitted here.</td></tr>
+<tr><td><strong>Fireman’s side</strong></td><td>Left side of the cab</td><td>The injector.</td></tr>
+</tbody></table>
+</div>
+<p>A driver and a fireman run the engine properly: one keeps a hand on the regulator and the brake while the other feeds the fire and watches the water. One person can do it all, but has to step away from the brake to shovel. The small steam locomotive and the diesel are still worked from one place.</p>
+<h3 id="main-line-steam-locomotive"><a class="header" href="#main-line-steam-locomotive">Main-line steam locomotive</a></h3>
+<p>The main-line steam locomotive is the big express engine: six tiles long, faster than any other steam engine and able to pull twice the train of the heavy steam locomotive.</p>
+<p><img src="../images/civ13-mainline-locomotive.png" alt="A green main-line steam locomotive with its tender and a coach seen from above, the engine shown from both ends, and a close view of its cab with the fireman’s injector wheels on the left, the firebox door in the middle and the driver’s regulator on the right" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Kit</th><th>Cost</th><th>Research</th><th>Fuel</th></tr></thead><tbody>
+<tr><td>Main-line steam locomotive kit</td><td>90 steel</td><td><strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong></td><td>Coal, wood planks, branches (firebox holds 400)</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>Assemble</strong> it like the heavy locomotives, on <strong>six</strong> tiles of straight track. The cab is the last section.</li>
+<li><strong>It needs a tender.</strong> It has no coal bunker and almost no water of its own. Build a <a href="#tenders-and-water-stops">tender</a> behind it and couple the two, so the tender’s plate meets the back of the cab. The tender’s water runs to the engine, and the fireman at the firebox door shovels from the tender.</li>
+<li><strong>Raising steam</strong> from cold takes about six minutes on a good fire, so keep the fire in between runs.</li>
+<li>It has the same <a href="#cab-crew">cab crew</a> as the heavy steam engines, takes damage and is repaired the same way, and a crowbar packs it back into its kit like them.</li>
+</ul>
+<h3 id="main-line-diesel-locomotive"><a class="header" href="#main-line-diesel-locomotive">Main-line diesel locomotive</a></h3>
+<p>The main-line diesel is the big engine of the diesel age: six tiles long with a <strong>cab at each end</strong>, twice the pull of the heavy diesel and twice the fuel. It needs no fire, no water and no fireman, so one driver can run a long train.</p>
+<p><img src="../images/civ13-train-mainline-diesel.png" alt="Two maroon main-line diesel locomotives coupled together ahead of a coach, seen from above, then one locomotive facing north and south with its cab roofs off and on, and a close view of a cab with its desk, two seats and brake handle" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Kit</th><th>Cost</th><th>Research</th><th>Fuel</th></tr></thead><tbody>
+<tr><td>Main-line diesel locomotive kit</td><td>100 steel</td><td><strong>Combustion Engine</strong> node, or industrial research <strong>115</strong></td><td>Diesel or biodiesel (holds 600 units)</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>Assemble</strong> it like the heavy locomotives, on <strong>six</strong> tiles of straight track. Fuel it from a container or from a <a href="#tank-car">tank car</a>.</li>
+<li><strong>Two cabs.</strong> Click the locomotive from either cab to drive it. A walkway down each side of the hood joins them. Drive from the cab that leads: with nobody in the leading cab the train keeps to three quarters of its speed, so walk to the other end before you run back.</li>
+<li>It takes damage and is repaired like the heavy locomotives, and a crowbar packs it back into its kit like them.</li>
+</ul>
+<h3 id="diesels-in-multiple"><a class="header" href="#diesels-in-multiple">Diesels in multiple</a></h3>
+<p>Heavy and main-line diesel locomotives that are <strong>coupled next to each other</strong> work as one. Their controls join with the couplings, so nothing else has to be connected. A wagon or car between two diesels breaks the link.</p>
+<ul>
+<li><strong>Start the engine</strong> or <strong>Stop the engine</strong> in any of their cabs and every linked unit starts or stops with it. A unit with an empty tank or a wrecked engine stays off, and you are told which.</li>
+<li><strong>Drive from any cab.</strong> The throttle, brake and reverser in every linked cab work the same train, and the brake holds all the linked units instead of one.</li>
+<li>Each unit burns its own fuel, so fill them all.</li>
+<li>Examine a diesel to see how many units are linked.</li>
+</ul>
+<h3 id="dead-mans-handle"><a class="header" href="#dead-mans-handle">Dead-man’s handle</a></h3>
+<p>Every heavy and main-line diesel has a dead-man’s handle. While the train moves, somebody awake and able has to stand in a cab of the working units. If the cabs stay empty, or the driver is knocked out, the power shuts off and the brakes go on within about a dozen tiles. The engine’s brake alone stops a long train slowly, so a guard at a <a href="#brake-van">brake van</a> still matters.</p>
+<h2 id="electric-railways"><a class="header" href="#electric-railways">Electric railways</a></h2>
+<p>An electric engine carries no fuel and needs no fire or water. It takes its power from a wire hung over the track, and the wire takes it from the same grid that runs your machines (see <a href="Guide_to_Power.html">Power</a>). The masts, the electric locomotive and the tram are on the <strong>Electricity</strong> node, or industrial research <strong>105</strong>.</p>
+<p><img src="../images/civ13-train-electric.png" alt="A cream-roofed tram and a green electric locomotive on a track under an overhead wire carried by two masts, then the locomotive and the tram seen from above with their roofs off and on, and a mast with its arm over a second track" /></p>
+<div class="table-wrapper"><table><thead><tr><th>Craft</th><th>Cost</th><th>What it is</th></tr></thead><tbody>
+<tr><td>Overhead line mast</td><td>4 steel</td><td>A steel mast with an arm that hangs the wire over the track.</td></tr>
+<tr><td>Electric locomotive kit</td><td>55 steel</td><td>Four tiles long with a cab at each end. Pulls more than a heavy diesel and is as fast.</td></tr>
+<tr><td>Tram kit</td><td>30 steel</td><td>Four tiles long. A driving platform at each end, four seats between, and a roof over all of it.</td></tr>
+</tbody></table>
+</div>
+<h3 id="putting-up-the-line"><a class="header" href="#putting-up-the-line">Putting up the line</a></h3>
+<ol>
+<li>Stand an <strong>overhead line mast</strong> two tiles from the rails, square to the track, and use a <strong>wrench</strong> on it. It turns its arm to the track and hangs its wire over the rails for four tiles either way.</li>
+<li>Put up another mast every <strong>nine tiles</strong> along the line. Wires that meet join into one line. A wider gap is a stretch with no power.</li>
+<li>Feed the line. Stand a <strong>distribution transformer</strong>, a <strong>wall outlet</strong> or a <strong>utility pole</strong> on a powered cable within its reach of any one mast (see <a href="Guide_to_Power.html#transformers-outlets-poles-and-power-meters">Transformers, outlets, poles and power meters</a>). One fed mast makes the whole line live.</li>
+<li>Click or examine a mast to read the line: how many masts it has, how many are fed, how much the trains are drawing and whether the wire is live.</li>
+</ol>
+<p>A wrench takes a mast down again. The masts stand clear of the cars, so a train passes them freely.</p>
+<h3 id="driving-under-the-wire"><a class="header" href="#driving-under-the-wire">Driving under the wire</a></h3>
+<p>Build the kit on straight track like any <a href="#heavy-locomotives">heavy locomotive</a>, under the wire. The controls are the same as a diesel’s, with one difference:</p>
+<ul>
+<li><strong>Raise the pantograph</strong> (the bow collector on a tram) where a diesel has Start the engine. It refuses where there is no wire overhead or the line is dead.</li>
+<li>The engine draws from the grid <strong>by its throttle</strong>: about 5 kW standing with the pantograph up and up to <strong>155 kW</strong> at full throttle for the locomotive, about 2 kW and up to <strong>42 kW</strong> for the tram. Size your generators for every train that will run at once.</li>
+<li>If the grid can’t carry one more engine, that engine gets no power and the trains already running keep theirs. Ease the throttle down a notch and it may take.</li>
+<li><strong>Off the end of the wire, or under a dead one, the train coasts.</strong> You can still brake. It picks the power up again by itself under the next live wire, so a short gap costs only a little speed.</li>
+<li><strong>Lower the pantograph</strong> when you leave the engine, so it stops drawing.</li>
+</ul>
+<p>The electric locomotive is driven from the cab that leads, works <a href="#diesels-in-multiple">in multiple</a> with other units coupled next to it and has a <a href="#dead-mans-handle">dead-man’s handle</a>, like the main-line diesel. It is damaged and repaired like the heavy locomotives.</p>
+<h3 id="the-tram"><a class="header" href="#the-tram">The tram</a></h3>
+<p>The tram is a small train in one piece, made for a town line. Passengers step on at the open sides of either driving platform and walk through to the seats. It is about as fast as a steam locomotive and has the pull for itself and one trailer car. Drive it from the platform that leads, and change ends to go back.</p>
+<h3 id="the-live-wire"><a class="header" href="#the-live-wire">The live wire</a></h3>
+<p>Don’t ride on a car roof under a live wire. When the car moves you touch the wire: you are burned, knocked down and thrown off.</p>
+<h2 id="rail-warehouse"><a class="header" href="#rail-warehouse">Rail warehouse</a></h2>
+<p>A rail warehouse stores cars and locomotives off the line, together with everything on board, so a yard doesn’t need long sidings. Trains drive straight through it: unload cars from the back of a train, or couple stored cars back on to make up a new one.</p>
+<p><img src="../images/civ13-rail-warehouse.png" alt="A train standing in a rail warehouse: a locomotive pulling a storage car, a passenger coach and a loaded platform car, with the office post in the wall beside the track" /></p>
+<ol>
+<li><strong>Build the office</strong> (15 iron; <strong>Rail &amp; Steam</strong> node, or industrial research <strong>101</strong>) facing the track, with <strong>one tile between the office and the rails</strong>. The track running past it, <strong>six tiles each way</strong>, is the warehouse bay (13 tiles, room for three platform cars and a locomotive, or one long car and one platform car). Use a wrench on an empty office to turn it. The bay track must be plain straight track, with no switchers, curves or rotators in it. Build walls and a roof around the bay if you like, but leave the track open at both ends and keep a clear tile either side of the rails.</li>
+<li><strong>Drive the train in</strong> and stop it with the cars you want to put away inside the bay. Get everyone off them.</li>
+<li><strong>Use the office.</strong> Choose a car to put away, or <strong>Put away the whole train</strong>. Cars always come off the <strong>back</strong> of the train: whatever is standing on a car goes with it, crates and their contents included.</li>
+<li><strong>Couple a car back on</strong> from the same menu. It rolls onto the track behind the train in the bay, facing the way the train heads, and is hitched to it. If either of the two drawbars that meet has no coupling, or a broken one, the car rolls out but stays unhitched. If the bay is empty, it rolls to the far end.</li>
+</ol>
+<p>The office holds 8 cars or locomotives. It won’t take a moving train, a car that sticks out of the bay, a car with people aboard, a derailed car, or a railway gun car or crane car with its outriggers down.</p>
+<p>A <strong>heavy locomotive</strong> goes away whole: the engine and the sections behind it count as one of the 8, and all of it has to stand inside the bay with the engine shut down. A main-line engine is six tiles long, so it fits with room for its four-tile tender behind it. It comes out as it went in, with its fuel, water, sand and wear, and with whatever was standing in its cab.</p>
+<h2 id="through-station-and-service-loop"><a class="header" href="#through-station-and-service-loop">Through station and service loop</a></h2>
+<p>This example separates an eastbound main line, a passenger platform track and a cargo/service loop. It uses straight track, four corners, two left switchers, two right switchers and a rotator, plus four levers.</p>
+<p>The platform and cargo stopping positions allow <strong>eight vehicles including the locomotive and tender</strong>. Extend the straight stopping tracks for a longer train.</p>
+<h3 id="layout-views"><a class="header" href="#layout-views">Layout views</a></h3>
+<p><img src="../images/civ13-station-game-sprites.png" alt="The station layout, showing the passenger platform north of the main line and service loop south of it" /></p>
+<p>The main line continues beyond both station ends. <a href="../images/civ13-station-game-sprites.png">Open the full-size sprite render</a>.</p>
+<p><img src="../images/civ13-station-plan.png" alt="Coordinate schematic showing the four switchers, four corners, rotator, levers and mandatory forward guard rails" /></p>
+<p>Construction schematic; use the coordinates below when placing track. The arrows indicate a continuing main line, not buffer stops: keep whole-train staging space to the west and exit rail through at least <code>x=44</code> to the east. <a href="../images/civ13-station-plan.png">Open the full-size schematic</a>. Sprite assets come from the <a href="https://github.com/Civ13/Civ13/tree/ec86e58fa67fdd7baea265d8716a64ae6f9a2d99">Civ13 game source</a>, under its <a href="https://github.com/Civ13/Civ13/blob/ec86e58fa67fdd7baea265d8716a64ae6f9a2d99/LICENSE">game-source license</a>.</p>
+<h3 id="coordinates-and-track-plan"><a class="header" href="#coordinates-and-track-plan">Coordinates and track plan</a></h3>
+<p>Choose a clear area and treat any convenient tile as <code>(0,0)</code>. Increasing <code>x</code> is east; increasing <code>y</code> is north. All ranges below include both endpoints. Lay the main line first, then the passenger track and the depot loop. Facing means the direction to face when building a switcher or the rotator; plain track shapes itself. Use one piece per listed tile; switches and the rotator replace the straight track at their coordinates.</p>
+<div class="table-wrapper"><table><thead><tr><th>Section</th><th>Tiles and pieces</th></tr></thead><tbody>
+<tr><td>Main line</td><td>Horizontal rail along <code>y=0</code>, except the two entrance switchers below. The drawn <code>x=0..40</code> segment is part of a continuing eastbound route, not two buffer stops. Continue west far enough to stage the whole train before the first entrance, and east through <strong>at least <code>x=44</code></strong> for this eight-vehicle layout. Longer trains need longer clear approach and exit tracks.</td></tr>
+<tr><td>Passenger entrance</td><td><strong>Left switcher, facing east</strong>, at <code>(4,0)</code>. Its split route shifts to <code>(4,1)</code>. Lever at <code>(4,2)</code>.</td></tr>
+<tr><td>Passenger track</td><td>Horizontal rail from <code>(4,1)</code> to <code>(17,1)</code>, except the exit switcher.</td></tr>
+<tr><td>Passenger platform</td><td>Build alongside the track from <code>(6,2)</code> to <code>(13,2)</code>; stop the eight-vehicle train beside it on <code>x=6..13, y=1</code>. Keep both approaches clear.</td></tr>
+<tr><td>Passenger exit</td><td><strong>Right switcher, facing east</strong>, at <code>(16,1)</code>. Its split route shifts to <code>(16,0)</code>. Lever at <code>(16,3)</code>. <strong>Keep horizontal rail at <code>(17,1)</code>.</strong></td></tr>
+<tr><td>Depot entrance</td><td><strong>Right switcher, facing east</strong>, at <code>(22,0)</code>. Its split route shifts to <code>(22,-1)</code>. Lever at <code>(22,-2)</code>.</td></tr>
+<tr><td>Depot approach</td><td>Horizontal rail at <code>(22,-1)</code> and <code>(23,-1)</code>, leading to the first turn at <code>(24,-1)</code>.</td></tr>
+<tr><td>West leg</td><td>Vertical rail at <code>x=24, y=-2..-7</code>, except the rotator at <code>(24,-4)</code>.</td></tr>
+<tr><td>Cargo straight</td><td>Horizontal rail from <code>(25,-8)</code> to <code>(33,-8)</code>. An eight-vehicle stopping position is <code>x=25..32</code>; leave <code>x=33</code> clear. Put the cargo apron alongside at <code>y=-9</code>.</td></tr>
+<tr><td>East leg</td><td>Vertical rail at <code>x=34, y=-7..-2</code>.</td></tr>
+<tr><td>Depot exit approach</td><td>Horizontal rail from <code>(35,-1)</code> to <code>(37,-1)</code>, except the exit switcher.</td></tr>
+<tr><td>Depot exit</td><td><strong>Left switcher, facing east</strong>, at <code>(36,-1)</code>. Its split route shifts to <code>(36,0)</code>. Lever at <code>(36,-3)</code>. <strong>Keep horizontal rail at <code>(37,-1)</code>.</strong></td></tr>
+<tr><td>Rotator</td><td>Replace the west-leg rail at <code>(24,-4)</code> with a <strong>rotator facing south</strong> for through traffic.</td></tr>
+<tr><td>Optional service spur</td><td>A separate horizontal track from <code>(25,-4)</code> to <code>(28,-4)</code>, beside the rotator. Use it only for an unhitched vehicle.</td></tr>
+</tbody></table>
+</div>
+<p>The four depot corners form by themselves: lay each leg one tile past the corner, then lay the next tile of the following leg, and the corner tile bends to meet it.</p>
+<div class="table-wrapper"><table><thead><tr><th>Corner</th><th>Incoming travel</th><th>Outgoing travel</th></tr></thead><tbody>
+<tr><td><code>(24,-1)</code></td><td>East</td><td>South</td></tr>
+<tr><td><code>(24,-8)</code></td><td>South</td><td>East</td></tr>
+<tr><td><code>(34,-8)</code></td><td>East</td><td>North</td></tr>
+<tr><td><code>(34,-1)</code></td><td>North</td><td>East</td></tr>
+</tbody></table>
+</div>
+<h3 id="switches-and-guard-rails"><a class="header" href="#switches-and-guard-rails">Switches and guard rails</a></h3>
+<p>A split switcher moves the vehicle <strong>one tile sideways without changing its heading</strong>. The passenger route enters and leaves its parallel track while continuing to face east; the depot uses actual turns for its loop.</p>
+<p><strong>Keep the forward guard rails at <code>(17,1)</code> and <code>(37,-1)</code>, even though normal exit traffic leaves sideways.</strong> A switcher needs rail straight ahead before it will take its split route.</p>
+<p>A lever changes <strong>every switcher within two tiles</strong>, rather than linking to one selected switch. The four lever positions above keep the intended controls apart. If you move a lever or add another nearby switcher, check which switches it reaches and inspect their settings before admitting a train.</p>
+<h3 id="operating-the-routes"><a class="header" href="#operating-the-routes">Operating the routes</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Route</th><th>Passenger entrance at <code>(4,0)</code></th><th>Passenger exit at <code>(16,1)</code></th><th>Depot entrance at <code>(22,0)</code></th><th>Depot exit at <code>(36,-1)</code></th></tr></thead><tbody>
+<tr><td>Express bypass</td><td>Forward</td><td>Not used</td><td>Forward</td><td>Not used</td></tr>
+<tr><td>Passenger stop</td><td>Split</td><td>Split</td><td>Forward</td><td>Not used</td></tr>
+<tr><td>Cargo/service loop</td><td>Forward</td><td>Not used</td><td>Split</td><td>Split</td></tr>
+</tbody></table>
+</div>
+<ol>
+<li>Keep people, cargo and other trains off the intended route. Confirm the main line and the exit merge are clear.</li>
+<li>Set the required switches <strong>before</strong> the train enters. Leave the settings alone until the <strong>whole train</strong>, including the last wagon, has cleared the switches.</li>
+<li>For a passenger stop, use the north platform track and stop the locomotive manually with the train beside the platform.</li>
+<li>For cargo, follow the depot loop in this order: east into the approach, south down the west leg, east along the cargo straight, north up the east leg, then east to the main-line exit. Stop manually alongside the cargo apron.</li>
+<li>Before rejoining the main line, wait for a clear merge and have an operator keep other traffic out. For this eight-vehicle train leaving the depot at <code>(36,0)</code>, continue until the locomotive reaches at least <code>(44,0)</code> and the last wagon has cleared the exit switch. Keep that exit track clear; the drawing ends before the required clearance does. Restore entrance switches to forward after the whole train is clear if through traffic is next.</li>
+</ol>
+<p>There is <strong>no automatic station stop, signalling or route reservation</strong> in this plan. A bypass track does not protect a train entering at the exit merge. Use manual dispatch, allow stopping distance and run only traffic the operators can keep separated.</p>
+<h3 id="using-the-rotator"><a class="header" href="#using-the-rotator">Using the rotator</a></h3>
+<p>The rotator changes the heading of vehicles <strong>on its own tile</strong>. It does not turn an entire coupled train or reverse a whole consist.</p>
+<p>Stop and unhitch the individual vehicle before turning it toward the optional east-facing spur. Clear the surrounding tracks, rotate the vehicle into the required direction and use the short spur only for detached-vehicle handling. Restore the rotator to <strong>south</strong> before another train uses the west leg. Do not rotate it beneath a moving or coupled train.</p>
+<h2 id="driving-into-a-neighbouring-land"><a class="header" href="#driving-into-a-neighbouring-land">Driving into a neighbouring land</a></h2>
+<p>Where one land carries on into the next (see <a href="Guide_to_Travel.html#walking-to-a-neighbouring-land">Walking to a neighbouring land</a>), a railway can carry on too, and a whole train can drive across with everyone and everything aboard.</p>
+<ol>
+<li>Lay <strong>straight</strong> track right up to the edge of the map, on the stretch of edge that leads into the other land.</li>
+<li>Someone in the other land lays track up to its own edge, close to where a walker from your side would come out (within about two dozen tiles). The rail at the edge must point straight inland, and from there the line needs at least one connected rail tile for each section of your train. It can bend, follow a wide curve or run through a switch (the way the switch is set), as long as nothing stands on the track or the tiles beside it.</li>
+<li>Drive the train <strong>forward</strong>, front car first, to the end of your line with the throttle open. There is no prompt: if the player who opened the throttle is still awake and aboard, the train carries on over the edge by itself. Otherwise it stays at the edge.</li>
+<li>Everyone aboard is held still while the train leaves, and it comes out on the other land’s line: its last car just inside the edge, each car following the track and standing still, with each rider back where they stood and seated riders back in their seats. An engine that was running is running again if it can start where it stands (fuel, boiler water, or a live overhead wire for an electric engine), and it keeps its set route.</li>
+</ol>
+<p>Hand cars, chaldron wagons and the light armored locomotive can cross as well as ordinary engines and cars.</p>
+<p>If no line meets yours on the far side, or it is too short, the driver is told before anything leaves. Everyone aboard goes, or nobody does: a train that cannot leave stays where it stood, with everyone still on it.</p>
+<p>A train cannot drive on while:</p>
+<ul>
+<li>it is still moving, or it is backing up with its rear car first</li>
+<li>its front car is coupled back to front, any car is off the rails, or any car stands on a curve or switch (the whole train must be on straight track)</li>
+<li>an animal, a body or something the train cannot carry over is aboard (crates, closets and lockers with what is in them, loose items, what is in a storage wagon, benches, tables, booths, brake wheels, hopper levers and tank valves can go)</li>
+<li>someone aboard is logged out, playing as a guest, unconscious, restrained or riding a mount</li>
+</ul>
+<p>Riders take what they wear and carry, as with any other trip (see <a href="Guide_to_Travel.html#what-you-can-take">What you can take</a>).</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Ship_Damage_Control.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Tanks.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Ship_Damage_Control.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Tanks.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

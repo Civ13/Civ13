@@ -1,0 +1,716 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Making Guns - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Gunsmithing.html">
+<meta name="description" content="How to make your own firearms, from the first hand cannons to factory-built assault rifles: which research you need, where each gun is made, what it costs and how the parts go together. For how to load, fire and fit attachments to a gun once you have it, see the Guide to Weapons.">
+<meta property="og:title" content="Making Guns - Civilization 13 Wiki">
+<meta property="og:description" content="How to make your own firearms, from the first hand cannons to factory-built assault rifles: which research you need, where each gun is made, what it costs and how the parts go together. For how to load, fire and fit attachments to a gun once you have it, see the Guide to Weapons.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Gunsmithing.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Making Guns - Civilization 13 Wiki">
+<meta name="twitter:description" content="How to make your own firearms, from the first hand cannons to factory-built assault rifles: which research you need, where each gun is made, what it costs and how the parts go together. For how to load, fire and fit attachments to a gun once you have it, see the Guide to Weapons.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Making Guns - Civilization 13 Wiki"},{"type":10,"content":"How to make your own firearms, from the first hand cannons to factory-built assault rifles: which research you need, where each gun is made, what it costs and how the parts go together. For how to load, fire and fit attachments to a gun once you have it, see the Guide to Weapons."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Gunsmithing.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Gunsmithing.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-gunsmithing"><a class="header" href="#guide-to-gunsmithing">Guide to Gunsmithing</a></h1>
+<p>How to make your own firearms, from the first hand cannons to factory-built assault rifles: which research you need, where each gun is made, what it costs and how the parts go together. For how to load, fire and fit attachments to a gun once you have it, see the <a href="Guide_to_Weapons.html">Guide to Weapons</a>.</p>
+<div id="admonition-info" class="admonition admonish-info">
+<div class="admonition-title">
+<p>Info</p>
+<p><a class="admonition-anchor-link" href="#admonition-info"></a></p>
+</div>
+<div>
+<p>This guide follows <a href="../gamemodes/Civilizations_and_Nomads.html">Civilizations &amp; Nomads</a>, where your faction’s <a href="Guide_to_Research.html">research</a> decides what you can make. On other maps the current era decides instead, and some maps only let blacksmith jobs use an anvil.</p>
+</div>
+</div>
+<h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Era</th><th>What you can make</th><th>Where</th><th>Research</th></tr></thead><tbody>
+<tr><td>Medieval to Industrial</td><td>Fire lance, hand cannon, arquebus</td><td>Iron in hand, <strong>Firearms</strong> menu</td><td>Gunpowder</td></tr>
+<tr><td>Medieval to WW1</td><td>Matchlock muskets, calivers, arquebuses, musketoons and matchlock pistols</td><td>Iron in hand, <strong>Firearms</strong> menu</td><td>Gunsmithing</td></tr>
+<tr><td>Imperial (1713)</td><td>Flintlock muskets, musketoons, blunderbusses and pistols</td><td>Iron on an anvil, or assembled from parts</td><td>Gunsmithing</td></tr>
+<tr><td>Industrial (1873)</td><td>Revolvers, lever-action repeaters, single-shot rifles, coach gun, Gewehr 71</td><td>Steel on a steel-faced or steel anvil</td><td>Rifling</td></tr>
+<tr><td>WW1 (1903) onward</td><td>Custom guns of your own design</td><td>Gunsmithing bench</td><td>Cartridge Firearms</td></tr>
+<tr><td>WW1 onward</td><td>Bolt-action, single-shot, pistol and revolver parts and receivers</td><td>Fabricator, assembled at a firearm maintenance bench</td><td>Cartridge Firearms</td></tr>
+<tr><td>WW1 onward</td><td>Emplaced machine guns</td><td>Steel on an anvil</td><td>Cartridge Firearms and later</td></tr>
+<tr><td>WW2 (1943) onward</td><td>Self-loading rifles, submachine guns and machine guns, as custom designs or factory parts</td><td>Gunsmithing bench or fabricator</td><td>Self-Loading Firearms</td></tr>
+<tr><td>Cold War (1969) onward</td><td>Assault rifles (AK and AR families), modern pistols, shotguns and machine guns</td><td>Gunsmithing bench or fabricator</td><td>Automatic Weapons</td></tr>
+</tbody></table>
+</div>
+<p>All of these are on the <strong>Military</strong> line of the research tree. Gunsmithing and Rifling both follow Gunpowder (Rifling also needs Steelmaking), and Cartridge Firearms, Self-Loading Firearms and Automatic Weapons follow Rifling in that order.</p>
+<h2 id="your-workshop"><a class="header" href="#your-workshop">Your workshop</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Station</th><th>How to make it</th><th>Used for</th></tr></thead><tbody>
+<tr><td><strong>Anvil</strong></td><td>See <a href="Guide_to_Metallurgy.html#anvils">Anvils</a>. Needs a Crafting skill of <strong>1.20x</strong> to use.</td><td>Forging whole guns and flintlock parts</td></tr>
+<tr><td><strong>Steel-faced anvil</strong></td><td>Use <strong>5 steel</strong> on an iron anvil once you know Steelmaking or Tatara Smelting</td><td>Working steel before the Industrial Age</td></tr>
+<tr><td><strong>Gunsmithing bench</strong></td><td><strong>13 softwood</strong>, in the economy &amp; production menu, after <strong>Gunsmithing</strong></td><td>Designing and building custom guns, rechambering</td></tr>
+<tr><td><strong>Firearm maintenance bench</strong></td><td><strong>18 iron</strong>, in the production menu, after <strong>Gunsmithing</strong></td><td>Fitting barrels and bolts, salvaging parts, repairs</td></tr>
+<tr><td><strong>Fabricator</strong></td><td>See <a href="Guide_to_Factory_Automation.html#fabricators">Fabricators</a></td><td>Mass-producing gun parts and bare receivers</td></tr>
+</tbody></table>
+</div>
+<p>A gun is no use without ammunition. Gunpowder, musket balls, paper cartridges and metal cartridges are covered under <a href="Guide_to_Crafting.html#projectiles-and-gunpowder">Projectiles and Gunpowder</a> and <a href="Guide_to_Crafting.html#iron-projectiles">Iron projectiles</a>.</p>
+<h2 id="early-gunpowder-weapons"><a class="header" href="#early-gunpowder-weapons">Early gunpowder weapons</a></h2>
+<p>Once your people know <strong>Gunpowder</strong>, hold iron in your hand, open the crafting menu and look under <strong>Firearms</strong>. Gunpowder unlocks the fire lance, hand cannon and arquebus. The matchlock musket, tanegashima and the other matchlock patterns below fire much faster than the arquebus and also need <strong>Gunsmithing</strong>.</p>
+<div class="table-wrapper"><table><thead><tr><th>Gun</th><th>Iron</th><th>Available until</th></tr></thead><tbody>
+<tr><td>Fire lance</td><td>6</td><td>End of the Industrial Age</td></tr>
+<tr><td>Hand cannon</td><td>14</td><td>End of the Industrial Age</td></tr>
+<tr><td>Arquebus</td><td>15</td><td>End of the Industrial Age</td></tr>
+<tr><td>Matchlock musket</td><td>18</td><td>End of WW1</td></tr>
+<tr><td>Matchlock tanegashima</td><td>18</td><td>End of WW1</td></tr>
+<tr><td>Matchlock arquebus</td><td>16</td><td>End of WW1</td></tr>
+<tr><td>Rested matchlock arquebus</td><td>18</td><td>End of WW1</td></tr>
+<tr><td>Caliver</td><td>18</td><td>End of WW1</td></tr>
+<tr><td>Istinggar</td><td>18</td><td>End of WW1</td></tr>
+<tr><td>Hinawaju</td><td>18</td><td>End of WW1</td></tr>
+<tr><td>Matchlock musketoon</td><td>14</td><td>End of WW1</td></tr>
+<tr><td>Matchlock pistol</td><td>10</td><td>End of WW1</td></tr>
+<tr><td>Matchlock handgonne</td><td>10</td><td>End of WW1</td></tr>
+<tr><td>Huochai shouqiang</td><td>10</td><td>End of WW1</td></tr>
+<tr><td>Bajozutsu</td><td>10</td><td>End of WW1</td></tr>
+</tbody></table>
+</div>
+<p>A <strong>fire lance</strong> also needs a spear in your other hand. The spear is used up and sets the lance’s melee and throwing damage. The rested arquebus aims better but slows you down. Musketoons are lighter and less accurate. The four matchlock pistols fit a belt or holster and fire with one hand.</p>
+<p>On persistent worlds such as Gaia these guns stay available after the listed age. They load loose powder and a ball, or a musket cartridge. See <a href="Guide_to_Weapons.html#matchlocks-arquebuses-and-handcannons--late-medieval-">Matchlocks, arquebuses and handcannons</a>.</p>
+<h2 id="flintlocks"><a class="header" href="#flintlocks">Flintlocks</a></h2>
+<p>Flintlocks need <strong>Gunsmithing</strong>. There are two ways to make one.</p>
+<p><strong>Forged whole.</strong> In the Imperial and Industrial Ages (and later on persistent worlds such as Gaia), use iron on an anvil and choose <strong>guns</strong>:</p>
+<div class="table-wrapper"><table><thead><tr><th>Gun</th><th>Iron</th></tr></thead><tbody>
+<tr><td>Crude musket</td><td>15</td></tr>
+<tr><td>Flintlock pistol</td><td>20</td></tr>
+<tr><td>Flintlock musketoon</td><td>25</td></tr>
+<tr><td>Flintlock blunderbuss</td><td>25</td></tr>
+<tr><td>Flintlock musket</td><td>30</td></tr>
+</tbody></table>
+</div>
+<p><strong>Assembled from parts.</strong> In the Imperial and Industrial Ages (and later on persistent worlds such as Gaia), a smith can forge the barrel and lock while a woodworker makes the stock:</p>
+<ol>
+<li>Make a <strong>pistol butt</strong> (1 softwood) or <strong>musket stock</strong> (3 softwood) from the softwood <strong>Tools</strong> menu.</li>
+<li>On an anvil, choose <strong>flintlock parts</strong> and forge a <strong>pistol barrel</strong> (20 iron) or <strong>musket barrel</strong> (30 iron), and a <strong>flintlock mechanism</strong> (2 steel, on a steel-faced or steel anvil, plus a metal spring held, worn or at your feet for its mainspring).</li>
+<li>Use sharpened flint on the mechanism, the barrel on the stock, then the mechanism on the barreled stock.</li>
+<li>Pick the pattern of gun as you fit the mechanism. A musket stock makes a flintlock musket, flintlock arquebus, rested flintlock arquebus, miquelet musket, miquelet musketoon or dragoon musketoon. A pistol butt makes a flintlock pistol, Harpers Ferry pistol or double-barrel pistol, which holds two shots.</li>
+</ol>
+<p>The full rules are in <a href="Guide_to_Weapons.html#flintlock-parts-assembly">Flintlock parts assembly</a>. A flintlock’s flint wears out after a few dozen shots; see <a href="Guide_to_Flint.html#gunflint-in-flintlocks">Gunflint in flintlocks</a>.</p>
+<h2 id="industrial-age-guns"><a class="header" href="#industrial-age-guns">Industrial Age guns</a></h2>
+<p>With <strong>Rifling</strong>, use steel on a steel-faced or steel anvil in the Industrial Age and choose <strong>guns</strong>:</p>
+<div class="table-wrapper"><table><thead><tr><th>Gun</th><th>Steel</th></tr></thead><tbody>
+<tr><td>Derringer M95 pistol</td><td>15</td></tr>
+<tr><td>Coach gun</td><td>22</td></tr>
+<tr><td>Colt Peacemaker revolver</td><td>25</td></tr>
+<tr><td>Sharps rifle</td><td>30</td></tr>
+<tr><td>Gewehr 71</td><td>30</td></tr>
+<tr><td>Martini-Henry rifle</td><td>35</td></tr>
+<tr><td>Winchester repeater</td><td>50</td></tr>
+<tr><td>Henry repeater</td><td>55</td></tr>
+<tr><td>Evans repeater</td><td>60</td></tr>
+</tbody></table>
+</div>
+<p>Solid steel anvils can be cast from the Industrial Age; until then, weld a steel face onto an iron anvil.</p>
+<h2 id="the-gunsmithing-bench"><a class="header" href="#the-gunsmithing-bench">The gunsmithing bench</a></h2>
+<p>From WW1 on, the gunsmithing bench lets you design your own gun from a stock, a receiver, a feeding system and a barrel, and then build copies of it.</p>
+<p><strong>Stocking the bench.</strong> Click the bench with wood and steel sheets to load them, and with metal springs (see <a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a>); the bench shows how much of each it holds. Wooden or bone springs are refused. Every part is paid for out of that stock.</p>
+<p><strong>Springs.</strong> A gun’s action takes its springs from the bench when you finish it or build it from a blueprint:</p>
+<div class="table-wrapper"><table><thead><tr><th>Receiver</th><th>Springs</th></tr></thead><tbody>
+<tr><td>Bolt-action, pump-action, revolver</td><td>1</td></tr>
+<tr><td>Semi-auto (small or large), open-bolt (small or large)</td><td>2</td></tr>
+<tr><td>Dual or triple selective fire</td><td>3</td></tr>
+</tbody></table>
+</div>
+<p>An internal magazine, a removable internal magazine or a tubular magazine adds one more spring for its follower. If the bench is short of springs when you press <strong>Finish</strong>, the design waits on the bench: lay more springs on it and finish again.</p>
+<p><strong>Designing a gun.</strong> You need a Crafting skill of <strong>2.5x</strong>. Click the bench with an empty hand, press <strong>Start New Gun</strong>, then:</p>
+<ol>
+<li>Choose a <strong>stock</strong>.</li>
+<li>Choose a <strong>receiver</strong>.</li>
+<li>Choose a <strong>feeding system</strong>.</li>
+<li>Choose a <strong>barrel</strong>.</li>
+<li>Choose a <strong>caliber</strong>.</li>
+<li>Keep the default look or pick another one. Revolvers can look like LeMats or period Colts, pump-actions like lever-action Winchesters, Marlins or the Spencer, and bolt-actions like Berdan or Krnka rifles.</li>
+<li>Name the gun (up to 15 characters) and press <strong>Finish</strong>.</li>
+</ol>
+<p>You get the gun and a <strong>blueprint</strong> of it. If the bench runs short of materials at any step, the design is cancelled.</p>
+<p><strong>Building from a blueprint.</strong> Anyone with a Crafting skill of <strong>1.5x</strong> can click a stocked bench with a blueprint to build another copy of that gun. It takes the same wood, steel and springs.</p>
+<p><strong>Blueprint design codes.</strong> Use a gun blueprint in your hand to see its design code (it starts with <code>C13GUN</code>). You can copy it and keep it outside the game or give it to someone else. To turn a code back into a gun, open a gunsmithing bench and choose <strong>Import a design code</strong> next to <strong>Start New Gun</strong>. The bench works through the code step by step as if you had picked each part yourself, so it asks for everything designing by hand does: the designing skill, parts and a look your people can already make, a caliber the receiver takes, and the steel and wood on the bench. If any part can’t be made here, the bench says which one and cancels. If it all works, you get the gun and its blueprint.</p>
+<p>What the bench offers depends on your research:</p>
+<div class="table-wrapper"><table><thead><tr><th>Research</th><th>Stocks</th><th>Receivers</th><th>Feeding systems</th><th>Barrels</th></tr></thead><tbody>
+<tr><td><strong>Cartridge Firearms</strong></td><td>Rifle wooden stock (7 wood), carbine wooden stock (5 wood), pistol grip (3 steel)</td><td>Bolt-action (5 steel), revolver (4), small semi-auto (6), pump-action (5)</td><td>Internal magazine (4 steel), tubular (5)</td><td>Pistol (4 steel), rifle (3), long rifle (8)</td></tr>
+<tr><td><strong>Self-Loading Firearms</strong> adds</td><td>Steel stock (5 steel)</td><td>Large semi-auto (8 steel), small open-bolt (8), large open-bolt (11)</td><td>External magazine (8 steel), large external magazine (10), open belt-fed (6)</td><td>Carbine (5 steel), air-cooled (10)</td></tr>
+<tr><td><strong>Automatic Weapons</strong> adds</td><td>Folding stock (7 steel)</td><td>Dual selective fire (13 steel), triple selective fire (14)</td><td></td><td></td></tr>
+</tbody></table>
+</div>
+<p>Some receivers fix the rest of the design:</p>
+<ul>
+<li>A <strong>revolver</strong> always has a revolving cylinder (3 steel).</li>
+<li>A <strong>pump-action</strong> always has a tubular magazine and fires 12 gauge.</li>
+<li>A <strong>small semi-auto</strong> takes a removable magazine (6 steel) and a pistol barrel.</li>
+<li>A <strong>belt-fed</strong> gun needs an air-cooled barrel.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Receiver</th><th>Calibers</th></tr></thead><tbody>
+<tr><td>Pump-action</td><td>12 gauge</td></tr>
+<tr><td>Bolt-action, large semi-auto</td><td>7.92x57mm Mauser, 6.5x50mm, 7.62x39mm, 5.56x45mm</td></tr>
+<tr><td>Revolver, small semi-auto, small open-bolt</td><td>9x19 Parabellum, 9x18 Makarov, .45 Colt</td></tr>
+<tr><td>Large open-bolt, dual and triple selective fire</td><td>7.62x39mm, 5.56x45mm</td></tr>
+</tbody></table>
+</div>
+<p><strong>Rechambering.</strong> Click the bench with most cartridge guns to convert them to another caliber the bench knows. It takes a short while and costs nothing, but permanently makes the gun about 10% less accurate. Matchlocks, flintlocks, cap-and-ball guns and bows cannot be rechambered.</p>
+<h2 id="factory-made-guns"><a class="header" href="#factory-made-guns">Factory-made guns</a></h2>
+<p>Real gun families, from the Mauser to the AK and AR, are built from parts. A fabricator makes every part and a bare <strong>receiver</strong> for each family. Then:</p>
+<ol>
+<li>Take the receiver to a <strong>firearm maintenance bench</strong>.</li>
+<li>Fit the <strong>bolt</strong> (or bolt carrier, lever or breechblock) and the <strong>barrel</strong> while standing next to the bench.</li>
+<li>Fit the <strong>magazine</strong> or magazine well and the <strong>stock</strong>; these go on by hand.</li>
+</ol>
+<p>The finished gun is named after its family and caliber. A barrel and magazine of the same cartridge decide what the gun fires, so the same receiver can become, for example, a 7.62x39mm or a 5.45x39mm AK.</p>
+<div class="table-wrapper"><table><thead><tr><th>Research</th><th>Families</th><th>Fabricator</th></tr></thead><tbody>
+<tr><td><strong>Cartridge Firearms</strong></td><td>Mauser, Mosin, Arisaka, Lee-Enfield, Springfield, Lebel, Berthier, Carcano, Murata, Berdan, Sharps, Rolling-block, Martini-Henry, lever-action, pre-war pistols and revolvers, pump-action shotgun, coach gun, Remington 11</td><td>Assembly (tier 1)</td></tr>
+<tr><td><strong>Self-Loading Firearms</strong></td><td>SKS, Gewehr 41/43, SVT, M1 Garand, M1 Carbine and the other self-loaders, anti-tank rifles, wartime submachine guns, StG-44, FG42, wartime machine guns</td><td>Assembly (tier 1)</td></tr>
+<tr><td><strong>Automatic Weapons</strong></td><td>Post-war pistols, shotguns and submachine guns</td><td>Assembly (tier 1)</td></tr>
+<tr><td><strong>Automatic Weapons</strong></td><td>AK and AR rifles, M24, SVD, VSS, Barretts, BAMR, post-war automatic rifles and machine guns</td><td>Automated (tier 2)</td></tr>
+</tbody></table>
+</div>
+<p>A typical bolt-action rifle costs 10 steel and 3 wood in parts: a 4-steel receiver, a 2-steel bolt, a 3-steel barrel, a 1-steel magazine and a 3-wood stock. An AK costs 6 steel for the receiver, 3 for the bolt carrier, 3 for the barrel, 2 for the magazine well and 2 wood or steel for the stock. Every recipe is listed under <a href="Guide_to_Weapons.html#modular-gun-parts">Modular gun parts</a>.</p>
+<h2 id="emplaced-machine-guns"><a class="header" href="#emplaced-machine-guns">Emplaced machine guns</a></h2>
+<p>Heavy machine guns on their own tripods or wheels are forged whole: use steel on an anvil and choose <strong>machine guns</strong>. The Maxim, MG 08 and Vickers need <strong>Cartridge Firearms</strong> and 50 steel; later guns, up to the 30mm autocannon, need <strong>Self-Loading Firearms</strong> or <strong>Automatic Weapons</strong>. See <a href="Guide_to_Weapons.html#emplaced-machine-guns">Emplaced machine guns</a> for the full list and their ammunition.</p>
+<p>From the Cold War on, the same anvil menu also forges a makeshift <strong>RPG-7</strong> from 40 steel once you know <strong>Missiles</strong>.</p>
+<h2 id="working-on-your-guns"><a class="header" href="#working-on-your-guns">Working on your guns</a></h2>
+<ul>
+<li><strong>Swapping parts.</strong> Hold a modular gun, right-click it and choose <strong>Inspect Weapon</strong> to see its parts, their condition and what any part you carry would change. Unload the gun first. Stocks and magazines come off by hand; barrels and bolts need a firearm maintenance bench next to you. See <a href="Guide_to_Weapons.html#modular-gun-parts">Modular gun parts</a>.</li>
+<li><strong>Salvage.</strong> A spare part used on a firearm maintenance bench is scrapped for about half its materials, less if it is worn.</li>
+<li><strong>Wear.</strong> Every shot wears the barrel, and more slowly the action (about 4,000 shots) and the feed (about 2,500). A worn-out barrel stops the gun firing until you replace it. A badly worn action sometimes fails to cycle and a badly worn feed sometimes fails to feed, without losing the round: work the action and fire again. A worn-out action or feed cannot be used to build or assemble a gun. Parts made and fitted by a skilled hand last up to half again as long. See <a href="Guide_to_Repairs_and_Wear.html#guns">Repairs &amp; Wear</a>.</li>
+<li><strong>Repairs.</strong> A firearm cleaning kit (5 iron) restores lightly damaged guns, and the firearm maintenance bench repairs worse damage. See <a href="Guide_to_Weapons.html#cleaning-and-repairs">Cleaning and repairs</a>.</li>
+<li><strong>Attachments.</strong> Rails, bipods, lights and slings are covered in <a href="Guide_to_Weapons.html#firearm-maintenance-and-configuration">Firearm maintenance and configuration</a>.</li>
+</ul>
+<h2 id="tips"><a class="header" href="#tips">Tips</a></h2>
+<ul>
+<li>Plan your research. Each firearms step opens a new workshop, so a faction that stops at Rifling is still forging revolvers at the anvil while its neighbours build bolt-action rifles.</li>
+<li>One skilled gunsmith can design a gun and hand the blueprint to less skilled crafters, who can then build it as often as the bench has materials.</li>
+<li>Factory parts from one family fit every gun of that family, so a stock of spare barrels keeps a whole armoury firing.</li>
+<li>Make the ammunition before the guns. A gun nobody can load is just a heavy club.</li>
+</ul>
+<h2 id="see-also"><a class="header" href="#see-also">See also</a></h2>
+<ul>
+<li><a href="Guide_to_Weapons.html">Guide to Weapons</a></li>
+<li><a href="Guide_to_Crafting.html">Guide to Crafting</a></li>
+<li><a href="Guide_to_Metallurgy.html">Guide to Metallurgy</a></li>
+<li><a href="Guide_to_Factory_Automation.html">Factory Automation</a></li>
+<li><a href="Guide_to_Research.html">Research Tree</a></li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Armor.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Explosives.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Armor.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Explosives.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

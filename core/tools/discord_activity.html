@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/tools/discord_activity/README.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Discord Activity Proxy &amp;amp; Web Client <aside>core/tools/discord_activity/README.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/tools/discord_activity/README.md"><img src="git.png" width="16" height="16" title="core/tools/discord_activity/README.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>A game-neutral <a href="https://docs.discord.com/developers/activities/overview">Discord Activity</a>
+proxy and browser/WebGL2 client for BYOND games using <code>core/modules/discord/discord_activity.dm</code>.
+<strong>My character</strong> shows a player the 15x15 tiles around their character, live, and <strong>Play</strong>
+lets them play it from Discord or a normal browser. Beside the chat line they pick Say, Emote
+or Command (<code>commands.js</code>). Optional game plugins (such as <code>planners</code> or <code>hotel</code>) can be
+wired by a consuming game repository without modifying <code>core</code>.</p>
+<pre><code>Discord client -&gt; Discord's proxy -&gt; HTTPS tunnel -&gt; server.mjs (127.0.0.1) -&gt; each world's world/Topic
+</code></pre>
+<ul>
+<li><strong>Who is asking</strong> comes from Discord. Inside Discord, with proxy authentication on, its
+proxy signs every request with the application's key. Opened in a browser, the page asks
+the visitor to sign in with Discord using OAuth2 with PKCE (no client secret) and keeps a
+signed session cookie; the Discord access token is used once to identify them and is not
+stored. A request with neither gets only the page, or a JSON <code>signed_out</code> refusal.</li>
+<li><strong>Who may see what</strong> is decided by the game on every frame: a player sees the characters
+of the BYOND keys verified to their Discord account, nobody else's.</li>
+<li><strong>Someone without a BYOND key</strong> can make one character when the game allows it, once
+the bot vouches for their Discord account. The page keeps a random device ID in a cookie,
+which bans follow.</li>
+<li><strong>Its token</strong> (<code>&lt;group root&gt;/discordplay-token.txt</code>, or <code>token_file</code> per game) can only
+watch, play, and run optional planner actions for the player who asks. It stays on the host
+and is never sent to the page or logged. A world that refuses it is left alone for ten
+minutes, because five refusals lock the host's other tools out too.</li>
+<li><strong>Discord's page rules</strong> (Content-Security-Policy) run script files and code made while
+running, but no inline scripts. <code>page-shim.js</code> runs game-window scripts as files and wires
+up <code>on...</code> attributes, and <code>dialog-bridge.js</code> routes <code>alert</code>/<code>confirm</code>/<code>prompt</code> to modal
+<code>&lt;dialog&gt;</code> elements.</li>
+<li><strong>The view</strong> is drawn with WebGL 2 (<code>scene.js</code> works out what lies where, <code>paint.js</code>
+draws it), as smoothly as the device can: walks slide between the game's updates. A
+device without WebGL 2 uses <code>byond-devtools</code>' renderer in a worker (<code>draw.js</code>). Each
+picture is sent once, and whole icon files are never sent.</li>
+<li><strong>Frames</strong>: the page keeps four requests open, each answered with one frame, so frames keep
+coming however long an answer travels. The service asks a world 20 times a second for each
+viewer; more viewers share what the world says it can take (<code>rate</code>).</li>
+<li><strong>Playing</strong> works for a player's own saved characters while nobody plays them in the game.
+<code>play.js</code> sends clicks, steps, hotkeys, the right-click menu (press and hold on a phone),
+chat and answers, and shows chat, inspector panels, questions and windows. <code>keys.js</code> lists
+the keys and buttons and <code>choices.js</code> lays menus out in columns with number keys. Windows
+are the game's own pages in a sandboxed frame (<code>game-page.js</code>).</li>
+<li><strong>Moving limbs</strong> (<code>limbs.js</code>) and <strong>Tilted view</strong> (<code>tilt.js</code>) render animated limbs and
+angled walls/objects when the world supplies <code>limbs</code>/<code>walls</code> frame metadata.</li>
+<li><strong>Sound</strong> (<code>sound.js</code>) fetches audio files from <code>/sound/</code> and plays them by distance and
+panning.</li>
+</ul>
+<h2 id="run-it">Run it</h2>
+<p>Needs Node 22 or newer and a checkout of <code>byond-devtools</code> on the machine that hosts the
+worlds.</p>
+<pre><code>node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
+</code></pre>
+<pre><code class="language-json">{
+  &quot;port&quot;: 47302,
+  &quot;application_id&quot;: &quot;&lt;Discord application ID&gt;&quot;,
+  &quot;public_key&quot;: &quot;&lt;its public key, from General Information&gt;&quot;,
+  &quot;public_url&quot;: &quot;https://discord-app.example.com&quot;,
+  &quot;group_root&quot;: &quot;D:/Worlds/group&quot;,
+  &quot;devtools&quot;: &quot;D:/GitHub/byond-devtools&quot;,
+  &quot;servers&quot;: [&quot;&lt;Discord server ID&gt;&quot;]
+}
+</code></pre>
+<ul>
+<li><code>servers</code> lists the Discord servers whose members may use it. <code>players</code> (user IDs) lets
+single people in anywhere, and <code>&quot;everyone&quot;: true</code> lets in anyone who can open it. With none
+of them it answers nobody.</li>
+<li><code>public_url</code> is the address browsers use to reach it. Discord sign-in returns to
+<code>&lt;public_url&gt;/auth/callback</code>. If omitted, the service derives it from forwarded host/proto
+headers.</li>
+<li>When <code>games</code> is omitted, <code>group_root</code> is served as the single default game (<code>default_game_id</code>,
+default <code>civ13</code>). To host one or more custom games, pass a <code>games</code> map:</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;port&quot;: 47302,
+  &quot;application_id&quot;: &quot;&lt;Discord application ID&gt;&quot;,
+  &quot;public_key&quot;: &quot;&lt;its public key, from General Information&gt;&quot;,
+  &quot;devtools&quot;: &quot;D:/GitHub/byond-devtools&quot;,
+  &quot;servers&quot;: [&quot;&lt;Discord server ID&gt;&quot;],
+  &quot;profile_origin&quot;: null,
+  &quot;games&quot;: {
+    &quot;kepler-station&quot;: {
+      &quot;name&quot;: &quot;Kepler Station&quot;,
+      &quot;group_root&quot;: &quot;D:/KeplerStation&quot;,
+      &quot;token_file&quot;: &quot;D:/KeplerStation/discordplay-token.txt&quot;,
+      &quot;tgui_dir&quot;: &quot;tgui/public&quot;,
+      &quot;tgui_regex&quot;: &quot;^(tgui(?:-common|-panel)?\\.bundle)\\.(js|css)$&quot;,
+      &quot;slots&quot;: [],
+      &quot;planners&quot;: false,
+      &quot;single_world&quot;: { &quot;id&quot;: &quot;station&quot;, &quot;port&quot;: 2506 }
+    }
+  }
+}
+</code></pre>
+<p><code>single_world</code> is used only when <code>launcher-host-status.json</code> is absent. Window assets are
+served from <code>/window/&lt;game&gt;/&lt;land&gt;/&lt;name&gt;</code> (and <code>/window/&lt;land&gt;/&lt;name&gt;</code> for the first
+configured game) and restricted to <code>tgui_dir</code> and <code>tgui_regex</code> with symlink-escape checks.</p>
+<h2 id="parameterization-optional-plugins">Parameterization &amp; Optional Plugins</h2>
+<p>Game-specific defaults can be overridden via config keys, CLI flags, <code>createApp(config, options)</code>,
+or environment variables:</p>
+<table><thead><tr><th style="text-align: left">Setting</th><th style="text-align: left">Config key</th><th style="text-align: left">CLI flag</th><th style="text-align: left">Env var</th><th style="text-align: left">Default</th></tr></thead><tbody>
+<tr><td style="text-align: left">Default game ID</td><td style="text-align: left"><code>default_game_id</code></td><td style="text-align: left"><code>--game-id</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_GAME_ID</code></td><td style="text-align: left"><code>civ13</code></td></tr>
+<tr><td style="text-align: left">Default game name</td><td style="text-align: left"><code>default_game_name</code></td><td style="text-align: left"><code>--game-name</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_GAME_NAME</code></td><td style="text-align: left"><code>Civ13</code></td></tr>
+<tr><td style="text-align: left">Page title</td><td style="text-align: left"><code>app_name</code></td><td style="text-align: left"><code>--app-name</code></td><td style="text-align: left">-</td><td style="text-align: left">First game name</td></tr>
+<tr><td style="text-align: left">Default TGUI dir</td><td style="text-align: left"><code>default_tgui_dir</code></td><td style="text-align: left"><code>--tgui-dir</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_TGUI_DIR</code></td><td style="text-align: left"><code>UI/tgui</code></td></tr>
+<tr><td style="text-align: left">Default TGUI regex</td><td style="text-align: left"><code>default_tgui_regex</code></td><td style="text-align: left"><code>--tgui-regex</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_TGUI_REGEX</code></td><td style="text-align: left"><code>civ13-tgui</code> / <code>civ13-tgui-bootstrap</code> JS/CSS with optional hex hash</td></tr>
+<tr><td style="text-align: left">Profile proxy origin</td><td style="text-align: left"><code>profile_origin</code></td><td style="text-align: left"><code>--profile-origin</code> / <code>--no-profile</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_PROFILE_ORIGIN</code></td><td style="text-align: left"><code>https://civ13.com</code></td></tr>
+<tr><td style="text-align: left">Session cookie</td><td style="text-align: left"><code>session_cookie</code></td><td style="text-align: left"><code>--session-cookie</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_SESSION_COOKIE</code></td><td style="text-align: left"><code>civ13_session</code></td></tr>
+<tr><td style="text-align: left">OAuth state cookie</td><td style="text-align: left"><code>state_cookie</code></td><td style="text-align: left"><code>--state-cookie</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_STATE_COOKIE</code></td><td style="text-align: left"><code>civ13_oauth_state</code></td></tr>
+<tr><td style="text-align: left">Device cookie</td><td style="text-align: left"><code>device_cookie</code></td><td style="text-align: left"><code>--device-cookie</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_DEVICE_COOKIE</code></td><td style="text-align: left"><code>civ13_device</code></td></tr>
+<tr><td style="text-align: left">Plugin base dir</td><td style="text-align: left"><code>plugin_dir</code></td><td style="text-align: left"><code>--plugin-dir</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_PLUGIN_DIR</code></td><td style="text-align: left">Module dir</td></tr>
+<tr><td style="text-align: left">Planners module</td><td style="text-align: left"><code>planners_module</code></td><td style="text-align: left"><code>--planners-module</code> / <code>--no-planners</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_PLANNERS_MODULE</code></td><td style="text-align: left"><code>&lt;plugin_dir&gt;/planners.mjs</code></td></tr>
+<tr><td style="text-align: left">Hotel module</td><td style="text-align: left"><code>hotel_module</code></td><td style="text-align: left"><code>--hotel-module</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_HOTEL_MODULE</code></td><td style="text-align: left"><code>&lt;plugin_dir&gt;/hotel.mjs</code></td></tr>
+<tr><td style="text-align: left">Hotel static dir</td><td style="text-align: left"><code>hotel_dir</code></td><td style="text-align: left"><code>--hotel-dir</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_HOTEL_DIR</code></td><td style="text-align: left"><code>&lt;plugin_dir&gt;/hotel</code></td></tr>
+<tr><td style="text-align: left">Extra static dirs</td><td style="text-align: left"><code>public_dirs</code></td><td style="text-align: left"><code>--public-dir</code></td><td style="text-align: left"><code>DISCORD_ACTIVITY_PUBLIC_DIRS</code></td><td style="text-align: left"><code>[]</code></td></tr>
+<tr><td style="text-align: left">Fallback repo root</td><td style="text-align: left"><code>repo_root</code></td><td style="text-align: left"><code>--repo-root</code></td><td style="text-align: left">-</td><td style="text-align: left"><code>../..</code></td></tr>
+</tbody></table>
+<p><code>planners</code> and <code>hotel</code> are loaded dynamically at startup when configured; if the plugin modules
+or static folders are absent on disk, startup continues cleanly with those features disabled.
+<code>public/app.js</code> also loads <code>./planners.js</code> dynamically on demand and hides the Planners tab
+when the plugin is absent or disabled for the active game.</p>
+<h2 id="browser-sign-in">Browser sign-in</h2>
+<p>Outside Discord the page shows a <strong>Sign in with Discord</strong> prompt linking to <code>/auth/login</code>.
+That sends the browser to Discord's OAuth2 authorization page and returns to <code>/auth/callback</code>,
+where the one-time code is exchanged with S256 PKCE and no client secret.</p>
+<p><code>GET /api/auth/me</code> reports whether the visitor is signed in. <code>POST /api/auth/logout</code> and
+<code>GET /auth/logout</code> clear the browser session.</p>
+<h2 id="tests">Tests</h2>
+<p>Run the standalone server, topic, sprite, and plugin tests (mocking <code>decodeDmi</code>, Topic TCP,
+and optional plugins with zero external checkouts or npm installs):</p>
+<pre><code>node --test tools/discord_activity/test_server.mjs
+</code></pre></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/limbs.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Moving limbs <aside>core/docs/limbs.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/limbs.md"><img src="git.png" width="16" height="16" title="core/docs/limbs.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p><code>core/modules/limbs</code> lets a mob's arms, legs, trunk and head move apart from each other, in whatever it wears. It needs no new character frames. Civ13 uses it for walking, work, vehicles, music, fights and dances.</p>
+<h2 id="how-it-draws">How it draws</h2>
+<p>The game says what somebody looks like. The core draws that once onto a hidden picture (a render target) and shows it through masks as separate pieces. Only the pieces' transforms are animated, on the players' own machines. Hats and hair are drawn with the head, held things with the hand.</p>
+<p>The pieces hang on the mob in <code>vis_contents</code>, so its steps, slides and other animations carry them along. While they are there, the mob's own <code>alpha</code> is 0. The rig puts it back when it goes.</p>
+<h3 id="pieces-cut-once">Pieces cut once</h3>
+<p>Cutting along the masks is work for the players' machines in every frame. So once an outfit has been worn on moving limbs for 2 seconds, the server draws it into one icon and cuts that along the same masks (<code>limb_cuts.dm</code>). Everybody who looks the same shares the result. The rigs change over about 1.5 seconds after it is made, when the players have had time to fetch it, and look the same as before, but for one thing: side on, a pack or a cloak stays on the back when the near arm leaves its place, where the masks leave a gap one pixel wide.</p>
+<ul>
+<li><code>rig.cut_up</code> tells whether a rig shows such pieces. Change what somebody looks like only through <code>limbs_dress()</code>; do not draw on the pieces. The pieces are new objects after the change, so look one up in <code>rig.pieces</code> each time instead of keeping it.</li>
+<li>Something stays on the masks when it can't be one still icon: a body given as an appearance instead of an icon, or a picture with frames, filters, a turn, a colour matrix or a plane of its own.</li>
+<li>One outfit takes the server about 50 ms, spread over several ticks, and about 5 kB that are not freed before the world ends. After 5000 outfits no more are cut.</li>
+</ul>
+<h2 id="what-the-game-supplies">What the game supplies</h2>
+<p>Subtype <code>/datum/core_hooks</code>:</p>
+<table><thead><tr><th>Hook</th><th>The game returns</th></tr></thead><tbody>
+<tr><td><code>limb_mask_icon(M)</code></td><td>The mask icon for M, or null when M has no limbs. The default is null, so nothing runs until a game overrides it</td></tr>
+<tr><td><code>limb_state(M)</code></td><td>A new <code>/datum/limb_state</code> with the body, the clothes, what goes with the head and what each hand holds, and in <code>hanging</code> what hangs at one spot of the clothes, such as a lantern on the belt; null when the limbs can't be drawn now</td></tr>
+<tr><td><code>limb_joints(M)</code></td><td>Where the joints are. The default suits a 32 by 32 SS13 human</td></tr>
+<tr><td><code>limb_rig_type(M)</code></td><td>The kind of rig M gets. Return a subtype of <code>/obj/effect/limb_rig</code> to change how it behaves (below)</td></tr>
+<tr><td><code>limb_gaits()</code></td><td>The ways of moving, by name. Copy the default and add to it</td></tr>
+<tr><td><code>limb_active_quarters()</code></td><td>Bitmask of cardinal directions (<code>NORTH</code>, <code>SOUTH</code>, <code>EAST</code>, <code>WEST</code>) currently viewed directly by any player on a turned map, <code>LIMB_QUARTERS_NONE</code> when tracked but all viewers are on diagonal angles, or <code>0</code> to keep all viewed quarters active</td></tr>
+<tr><td><code>limb_tracks_watched()</code></td><td><code>TRUE</code> while an external viewer (such as a browser page) records piece animations through <code>on_track_played()</code>, <code>on_piece_placed()</code> and <code>on_piece_looped()</code></td></tr>
+</tbody></table>
+<p>The mask icon has one four-way state per piece, white where the piece shows: <code>torso</code>, <code>lower</code>, <code>lower_wide</code>, <code>head</code>, <code>r_upper</code>, <code>r_fore</code>, <code>l_upper</code>, <code>l_fore</code>, <code>r_thigh</code>, <code>r_shin</code>, <code>l_thigh</code>, <code>l_shin</code> and <code>fill</code> (the trunk behind the near arm, side on). It also has a full tile, <code>solid</code>, and a dark oval, <code>shadow</code>. The art stays with the game. Civ13 builds its masks from its own limb icons with <code>tests/sprites/create_dance_masks.py</code>.</p>
+<p>The masks should overlap a little at each joint, or a bent arm shows a gap.</p>
+<h2 id="using-it">Using it</h2>
+<pre><code class="language-dm">// A step was drawn: 32 pixels north over 4 tenths of a second.
+H.limbs_moved(&quot;walk&quot;, 0, 32, 4)
+
+// One movement: list(time, easing, pose).
+var/obj/effect/limb_rig/R = H.limbs()
+if (R)
+	R.once(list(list(3, &quot;out&quot;, limb_pose(ra = 150, re = 10)), list(6, &quot;ease&quot;, limb_pose(ra = 150, re = -30))))
+
+// Something that goes on until it is stopped.
+/datum/limb_routine/chop/round_for(obj/effect/limb_rig/R)
+	return list(list(3, &quot;ease&quot;, 0, limb_pose(ra = 150, la = 140)), list(1, &quot;in&quot;, 0, limb_pose(ra = 40, la = 40), &quot;hit&quot;))
+
+R.perform(new /datum/limb_routine/chop, 2) // a beat is 2 tenths of a second
+R.rest()
+</code></pre>
+<ul>
+<li><code>limbs()</code> returns null for a mob without limbs, so always check it.</li>
+<li>List an arm with a shield on it in the state's <code>strapped</code>. Give a dance <code>wrist = 0.3</code> so that a raised blade stays off the face.</li>
+<li>Call <code>limbs_dress()</code> whenever clothes or held things change.</li>
+<li>The gaits are <code>walk</code>, <code>jog</code>, <code>sprint</code>, <code>sneak</code>, <code>crawl</code> and <code>scramble</code>. The pace of the legs follows the speed of the move.</li>
+<li>Give several people the same routine datum, beat and <code>start_at</code> and they move together.</li>
+<li>Easing is <code>in</code> (speeds up), <code>out</code> (slows down), <code>line</code> (even) or <code>ease</code>.</li>
+<li>While <code>watched()</code> is FALSE a routine keeps its time and sends nothing. Call <code>limbs_revealed()</code> when your game shows a mob it had hidden from a player, or its limbs stay put until the next step.</li>
+<li>The numbers of a pose are listed at the top of <code>limb_poses.dm</code>.</li>
+<li>A game's own rig modes start at 10. Call <code>start(mode)</code> first; it ends whatever went on before and returns the run number to compare with <code>run</code> after each sleep.</li>
+</ul>
+<h2 id="a-games-own-rig">A game's own rig</h2>
+<p><code>limb_rig_type(M)</code> can name a subtype of <code>/obj/effect/limb_rig</code>. These procs are there to be overridden:</p>
+<table><thead><tr><th>Proc</th><th>What it decides</th></tr></thead><tbody>
+<tr><td><code>take_over()</code>, <code>give_back()</code></td><td>What else happens as the pieces replace the mob's own picture, and as it comes back</td></tr>
+<tr><td><code>can_show()</code>, <code>watched()</code></td><td>Whether the mob can be drawn with limbs now, and whether anyone can see it, asked at each step of a routine</td></tr>
+<tr><td><code>arms_busy()</code>, <code>gait_over()</code>, <code>turned_away()</code></td><td>Whether something else moves the arms while the legs walk, and what follows a gait or a turn</td></tr>
+<tr><td><code>gait_pose(which, angle)</code></td><td>The pose of a step, for example with one hand kept still around a cup</td></tr>
+<tr><td><code>hides_held()</code>, <code>level_hand()</code></td><td>Whether held things are put away, and which hand keeps its thing upright</td></tr>
+<tr><td><code>held_look(s)</code>, <code>held_over(s)</code>, <code>held_turn(...)</code>, <code>held_pointed(...)</code></td><td>How a held thing is drawn, turned over, turned in the hand and pointed</td></tr>
+<tr><td><code>more_joints(...)</code>, <code>place_more()</code></td><td>Pieces of the game's own that move with the hands</td></tr>
+<tr><td><code>pose_depth(P)</code>, <code>body_layer()</code></td><td>How high it is drawn among other things</td></tr>
+<tr><td><code>pose_holder_key(...)</code></td><td>What else a pose's transforms depend on. Transforms are worked out once for each key, so name everything the overrides above look at. Null keeps nothing</td></tr>
+<tr><td><code>on_cut_state_changed(is_cut)</code></td><td>Called after switching between cut-up pieces (<code>TRUE</code>) and masked render-source pieces (<code>FALSE</code>)</td></tr>
+<tr><td><code>on_track_played(...)</code>, <code>on_piece_placed(...)</code>, <code>on_piece_looped(...)</code></td><td>Called on the main rig when <code>limb_tracks_watched()</code> is <code>TRUE</code></td></tr>
+</tbody></table>
+<p>Use <code>strike(pose, time, easing, only)</code> with <code>only</code> set to <code>&quot;upper&quot;</code> or <code>&quot;lower&quot;</code> to move only the arms and trunk or only the legs.</p>
+<h2 id="people-at-work-in-fights-and-by-day">People at work, in fights and by day</h2>
+<p><code>/obj/effect/limb_rig/person</code> is a rig that does what people do. Return it, or your own subtype, from <code>limb_rig_type(M)</code>.</p>
+<table><thead><tr><th>Call</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>act(name, left)</code></td><td>One movement from start to end: a blow, a wave, a hand on a lever. Walking, the legs go on and only the trunk and arms do it</td></tr>
+<tr><td><code>take_stance(name, left, time)</code>, <code>drop_stance(name)</code></td><td>A pose kept up for a time, or for as long as <code>stance_ok()</code> says</td></tr>
+<tr><td><code>work(kind, target, left)</code>, <code>work_ended(number)</code></td><td>Work in rounds, around a timed action. Give the number <code>work()</code> returned back to <code>work_ended()</code></td></tr>
+<tr><td><code>sit(pose_for)</code></td><td>Sitting, in the pose a proc gives for each facing</td></tr>
+<tr><td><code>ready()</code></td><td>Whether the limbs are free for any of these</td></tr>
+</tbody></table>
+<p>The movements are lists of poses, shared by every game and named in these files:</p>
+<table><thead><tr><th>File</th><th>Movements</th></tr></thead><tbody>
+<tr><td><code>limb_moves_fight.dm</code></td><td><code>slash</code>, <code>chop</code>, <code>thrust</code>, <code>stab</code>, <code>jab</code>, <code>kick</code>, <code>shove</code>, <code>shield bash</code>, <code>shield up</code>, <code>parry</code>, <code>hit front</code>, <code>hit back</code> and more. A name with <code> both</code> uses both hands</td></tr>
+<tr><td><code>limb_moves_shoot.dm</code></td><td><code>level</code>, <code>pistol</code>, <code>bow drawn</code>, <code>sling</code>, each with a <code> shot</code>, and <code>bolt</code>, <code>cock</code>, <code>magazine</code>, <code>round</code></td></tr>
+<tr><td><code>limb_moves_everyday.dm</code></td><td>Gestures, and handling things: <code>throw</code>, <code>pick up</code>, <code>eat</code>, <code>open door</code>, <code>pull lever</code></td></tr>
+<tr><td><code>limb_moves_furniture.dm</code></td><td>Drawers, shelves, ovens, <code>weave</code>, <code>spin thread</code>, <code>pump handle</code></td></tr>
+<tr><td><code>limb_instruments.dm</code></td><td>An instrument drawn where it is played instead of in one hand: <code>perform(new /datum/limb_routine/tune(&quot;strings&quot;, instrument, lie), 2.5)</code></td></tr>
+<tr><td><code>limb_moves_music.dm</code></td><td>Where an instrument is held and what its strokes are (<code>limb_music_place()</code>, <code>limb_music_poses()</code>); <code>play strings</code>, <code>play fiddle</code>, <code>play pipe</code>, <code>play drum</code> and the like; the dances of <code>limb_dance_names()</code> for <code>perform(new /datum/limb_routine/dance(&quot;jig&quot;), beat)</code>; <code>limb_sit_pose</code> for <code>sit()</code></td></tr>
+<tr><td><code>limb_moves_work.dm</code></td><td>Work: <code>chop</code>, <code>mine</code>, <code>dig</code>, <code>hammer</code>, <code>chisel</code>, <code>saw</code>, <code>till</code>, <code>reap</code>, <code>gather</code>, <code>grind</code>, <code>stir</code>, <code>sew</code>, <code>treat</code>, <code>haul</code>, <code>push</code> and more. Any act above can be work too</td></tr>
+<tr><td><code>limb_ways.dm</code></td><td>More gaits: <code>haul</code>, <code>tow</code>, <code>limp</code>, <code>wade</code>, <code>swim</code>, <code>stroll</code>, <code>panic run</code>. Return <code>limb_way_sizes()</code> from <code>limb_gaits()</code> to have them</td></tr>
+</tbody></table>
+<p>A game adds movements of its own through the <code>limb_act_moves(act)</code> hook, which is asked first. Say what is in a hand with <code>held_shape(s)</code>, so that a sword points where it strikes and a pick swings by its handle.</p>
+<h2 id="turned-views">Turned views</h2>
+<p>A player whose map is turned sees another side of everybody. <code>rig.seen_from(degrees, hang_now, direct)</code> returns the rig for that side, made when it is first asked for. Loop over <code>rigs()</code> and give each rig the pose for its own <code>facing</code>; <code>strike_all()</code> does this for a pose that is the same from every side. <code>to_picture(hidden)</code> draws the pieces to a render target, for a game that shows its mobs through one. When <code>limb_active_quarters()</code> returns the viewed cardinal bitmask, unviewed quarter rigs pause and unhang automatically, and <code>rig.sync_viewed_rigs()</code> pauses them immediately on a quarter change.</p>
+<p>A cut-up rig, between-quarter view or still without filters can also render directly inside a player's depth image <code>vis_contents</code> via <code>can_direct()</code> / <code>to_direct(TRUE)</code> (clearing <code>render_target</code> and <code>KEEP_TOGETHER</code>, setting <code>VIS_INHERIT_LAYER</code>, and keeping <code>body.vis_contents</code> sorted in <code>limb_order()</code> order), falling back automatically to <code>render_target</code> mode and calling <code>limbs_view_changed()</code> if filters or masks reappear.</p>
+<p>A view turned by anything else, say 30 degrees, is put together from the two quarters beside it. <code>M.limbs_seen_between(degrees, top, who)</code> returns the render target to show, <code>M.limbs_between_view(degrees, top, who, direct)</code> returns the <code>/obj/effect/limb_between</code> or <code>/obj/effect/limb_still</code> atom itself, and <code>M.limbs_left_between(who)</code> releases <code>who</code> immediately when returning to a cardinal quarter so views pause and retarget in-place across turns instead of being deleted and recreated. Keep asking at least every two seconds while looking; a view nobody asks for pauses and eventually goes. <code>top</code> is the way the player's <code>client.dir</code> turns pictures, in degrees, and <code>who</code> a text for the player, such as their ckey.</p>
+<ul>
+<li>The pictures come from the four ways the outfit has, so no clothes need new sprites: each row of a piece is taken for an ellipse and turned (<code>limb_between_cuts.dm</code>).</li>
+<li>A mob with a rig is drawn as pieces (<code>/obj/effect/limb_between</code>). It listens to the rigs of the two quarters (<code>tell()</code>), so whatever moves the limbs need not know of it.</li>
+<li>A mob without one is drawn as one picture and what it holds (<code>/obj/effect/limb_still</code>). Call <code>limbs_turned()</code> when it turns on the spot.</li>
+<li>A game's own pieces and held things show as from the side, moved to where the hand is.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>Everything on the rig is <code>tmp</code>. A save made in the middle of a movement must store the mob's real <code>alpha</code>, which is <code>limb_rig.kept_alpha</code>.</li>
+<li>Each moving person costs the players about 16 more pictures, with filters until their outfit is cut. With 40 people dancing, Dream Seeker 516.1693 on software drawing showed 3 frames a second through the masks and 25, the world's own rate, with cut pieces; 80 people came to about 15. A game should still move only people somebody can see.</li>
+<li>One angle of one outfit takes the server 50 to 70 ms, spread over ticks. Two quarter rigs are kept for each angle, which no player is sent.</li>
+<li>The smoke test has no client. Walking, jogging, sprinting, a routine, a movement and two kinds of skirt were also watched in Dream Seeker 516.1693 in a small test world with Civ13's icons.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

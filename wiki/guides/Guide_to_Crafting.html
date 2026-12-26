@@ -1,0 +1,1966 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Crafting - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Crafting.html">
+<meta name="description" content="“Engineering is the art of directing the great sources of power in nature for the use and convenience of man.” Thomas Tredgold">
+<meta property="og:title" content="Crafting - Civilization 13 Wiki">
+<meta property="og:description" content="“Engineering is the art of directing the great sources of power in nature for the use and convenience of man.” Thomas Tredgold">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Crafting.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Crafting - Civilization 13 Wiki">
+<meta name="twitter:description" content="“Engineering is the art of directing the great sources of power in nature for the use and convenience of man.” Thomas Tredgold">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Crafting - Civilization 13 Wiki"},{"type":10,"content":"“Engineering is the art of directing the great sources of power in nature for the use and convenience of man.” Thomas Tredgold"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Crafting.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Crafting.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-crafting"><a class="header" href="#guide-to-crafting">Guide to Crafting</a></h1>
+<p><b><em>“Engineering is the art of directing the great sources of power in nature for the use and convenience of man.”</em></b><br>
+<i>Thomas Tredgold</i></p>
+<p>Have you ever thought of dedicating your life to something meaningful?
+Well, you have found the guide to it! Once you familiarize yourself
+with these notes on crafting, you will have learned enough to become a
+true artisan, a person who is instrumental in lifting your Civilization
+from the primitive ways of loincloths, caves and wooden clubs to the
+dizzying complexities of electrified cities, wireless communications and
+automatic firearms.</p>
+<hr>
+<p>Here you will find the basics of how crafting works, along with the
+information on resource acquirement, tools, various workbenches,
+machinery and vehicles.</p>
+<p><strong>Be sure to consult the following pages:</strong></p>
+<ul>
+<li>
+<p><strong><a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a></strong> - search recipes, ingredients and connected crafting stages. The atlas lists alternative catalogs and research or mode conditions; those alternatives are not all available together. Map, era, faction, tools, fuel, power and custom rules still determine what you can make. A catalog entry does not prove a complete acquisition route on every map. Sprite previews use actual compiled DMI defaults; abstract or dynamic entries show a labeled source symbol, and runtime colors or overlays may differ.</p>
+</li>
+<li>
+<p><strong>In-game Crafting Atlas</strong> - the <strong>Crafting Atlas</strong> verb in the IC tab opens the same catalog inside the game, and crafting menus link to it. Examining almost any item, structure, animal or patch of ground adds a <strong>View in Crafting Atlas</strong> link to the description, which opens that thing’s page. A recipe made from a material you hold has a <strong>Craft this</strong> button: with that material in your hands or beside you, it opens the Crafting window on that recipe.</p>
+<ul>
+<li>Type any words into <strong>Search</strong>, such as <code>fur coat</code> or <code>iron sword</code>. Recipes with those words in their name come first, then recipes that use them as ingredients.</li>
+<li>Click a recipe to see <strong>You need</strong> and <strong>You get</strong>, plus its requirements. <strong>Made at</strong> on the recipe opens the workstation it is made on.</li>
+<li>Click any item to open its page: what kind of thing it is, its description, and basics such as size, where it is worn, armor, damage or nutrition. Below that is how to obtain it and its recipe, with every recipe that makes it and uses it listed on the left.</li>
+<li>Raw materials say where they come from. Copper, for example, lists smelting copper ore in a kiln and casting it into ingots, a pelt names the animal to skin, and juices and oils name the fruit to press into a container. A liquid that nothing makes lists the items it is <strong>Found in</strong>.</li>
+<li>Tools and weapons made from a material list their melee and thrown damage for each material, such as bronze, iron and steel. Well-made pieces hit harder, up to double.</li>
+<li>Chemistry recipes say where they react. Most react on their own when the reagents are mixed in one open container. <strong>Also at: laboratory reaction bench</strong> means the bench can run it on demand, and <strong>Made at: laboratory reaction bench</strong> means it only reacts there. Any catalyst is listed and is not used up.</li>
+<li>Things that no recipe makes or uses have pages too, marked <strong>Reference</strong>: clothing and armor, firearms and ammunition, furniture, animals and terrain. Search for them by name. An animal’s page lists its health, attack, temper and diet. A reference page describes the thing itself and does not mean it is on your current map.</li>
+<li><strong>Habitat</strong> says where wild animals and herbs turn up: which lands (such as temperate, taiga, tundra or jungle) and on what ground.</li>
+<li><strong>Hazard</strong> warns about things that can hurt you in ways the numbers do not show, such as lava, deep water, holes, barbed wire, lit fires, set traps, venomous snakes and mosquitoes.</li>
+<li>A workstation’s page, such as the anvil or the laboratory reaction bench, also lists everything made there.</li>
+<li><strong>Unlock era</strong> and <strong>Made at</strong> narrow the list to an age or to one workstation.</li>
+<li>The list shows the recipes for the map you are on. Tick <strong>Include other maps</strong> to see the versions used elsewhere.</li>
+<li><strong>Needs research</strong> marks a recipe your faction or character has not unlocked yet, and names the research. <strong>Retired this era</strong> marks a recipe that is no longer made in the current age. On persistent worlds such as Gaia nothing retires: a new age never takes away a recipe you could already make.</li>
+<li>A recipe that needs a level of skill says so with your own level beside it, for example <strong>Skill: Crafting 170</strong> and <strong>Yours is 112</strong>.</li>
+<li>The atlas is a reference: skills, tools and your faction still decide what you can craft.</li>
+</ul>
+</li>
+<li>
+<p><strong><a href="../Full_Crafting_List.html">Full Crafting List</a></strong> - contains
+the list of materials and detailed crafting recipes for most of the
+craftable items, save for those that require specific machinery or a
+workbench, such as anvil, bakelizer, gunsmithing bench etc.</p>
+</li>
+<li>
+<p><strong><a href="Guide_to_Farming.html">Guide to Farming</a></strong> - includes the
+list of the agricultural produce, of which
+<strong><a href="../Full_Crafting_List.html#cloth">cotton</a></strong>,
+<strong><a href="../Full_Crafting_List.html#wood">trees</a></strong>, and
+<strong><a href="../Full_Crafting_List.html#rope">hemp</a></strong> are of particular
+importance for crafting.</p>
+</li>
+<li>
+<p><strong><a href="Guide_to_Ranching.html">Guide to Ranching</a></strong> - includes the
+list of animals, many of which provide various materials for
+crafting.</p>
+</li>
+<li>
+<p><strong><a href="Guide_to_Construction.html">Guide to Construction</a></strong> - details on constructing walls, floors, doors etc.</p>
+</li>
+<li>
+<p><strong><a href="Guide_to_Metallurgy.html">Guide to Metallurgy</a></strong> - smelting raw metal ores, blacksmithing and metalworking.</p>
+</li>
+<li>
+<p><strong><a href="../Miscellaneous_Crafting.html">Miscellaneous Crafting</a></strong> - details on crafting some more or less minor things with a specific manufacturing process.</p>
+</li>
+</ul>
+<p><strong>Quick links:</strong></p>
+<ul>
+<li><strong><a href="../Miscellaneous_Crafting.html#leather-tanning">Leather tanning</a></strong></li>
+<li><strong><a href="#mining">Mining</a></strong></li>
+<li><strong>Making swords and pre-1903 firearms</strong> - <strong><a href="Guide_to_Metallurgy.html#anvils">Anvils</a></strong></li>
+<li><strong>Making armor</strong> - <strong><a href="Guide_to_Metallurgy.html#anvils">Anvils</a></strong></li>
+<li><strong>Making guns in every era</strong> - <strong><a href="Guide_to_Gunsmithing.html">Guide to Gunsmithing</a></strong></li>
+</ul>
+<h2 id="basics"><a class="header" href="#basics">Basics</a></h2>
+<ul>
+<li>Have some material in your active hand</li>
+<li>Click the material, or press Ctrl-Z or simply Z, if you have toggled
+the hotkeys mode on.</li>
+<li>Or leave the material in your other hand or on the ground beside you
+and press Shift-C (Ctrl-Shift-C in typing mode).</li>
+</ul>
+<p>This will bring up the <strong>Crafting</strong> window for a given material. Its
+recipes are sorted into <strong>Ready</strong>, <strong>Missing something</strong> and <strong>Not
+learned yet</strong>. Click a recipe to see what it needs, then press <strong>Craft</strong>;
+nothing is spent before that. Double-click a ready recipe to make one
+straight away. <strong>Many recipes require a certain research level, otherwise they
+will not be ready!</strong> Check the <strong><a href="../Full_Crafting_List.html">Full Crafting List</a></strong> for an item’s research requirements. If you belong to a faction, you can see the current
+research levels on the Character tab. If you are not a part of a
+faction, checking the current epoch on the Status tab will give you a
+general idea about the available recipes.</p>
+<p>A recipe under <strong>Not learned yet</strong> says which technology it needs. Select
+it and press <strong>View in tech tree</strong>: the tech tree opens on that
+technology, with the ones you still have to learn first outlined in
+orange. Press <strong>Details</strong> to see its groundwork and what it unlocks.</p>
+<p>Below the recipes, <strong>Use a tool or station on it</strong> lists the other ways
+to turn the material into something else, such as scraping a raw hide
+with a knife or sawing logs. Click one to see what it makes, which tool or
+station it needs, whether you have one in your hands, on you or next to
+you, and the steps. These are done in the world, not from the window:
+hold the tool and use it on the material. <strong>Open in Atlas</strong> shows the
+full page.</p>
+<p>Some recipes also become obsolete over time and, consequently, are
+removed from the list in the later epochs.</p>
+<p>While most items are made with just one material, some recipes require
+having a second material or a specific item in your non-active hand (for
+example, crafting an iron hoe needs iron and a wooden handle). In
+this case you will get a message if you are missing the required
+component.</p>
+<h3 id="crafting-from-storage"><a class="header" href="#crafting-from-storage">Crafting from storage</a></h3>
+<p>Crafting also reaches into the containers around you. Second materials,
+tools, wood handles and bindings count when they are in a bag you carry or
+wear, or in a basket, chest, rack, open crate or <a href="#parts-cabinet">parts cabinet</a>
+next to you. Locked containers don’t count. In a container someone else
+filled, only the things you have already seen inside count, so search it
+first. The <strong>Crafting</strong> window (Shift-C) also lists stacks kept in those
+containers. When you make something from one, the stack is taken out
+into a free hand first.</p>
+<p>Standing on a vehicle, you also reach every crate, locker and cargo hold
+aboard it, shut or open, unless a lock keeps it shut against you. Fetching
+from one that isn’t next to you adds the walk there and back to the time
+the craft takes.</p>
+<h3 id="skill"><a class="header" href="#skill">Skill</a></h3>
+<p>Crafting anything increases your crafting skill which is displayed on
+the Character tab. Some recipes and workbenches require a certain level
+of the crafting skill, the former to craft an item and the latter to use
+them. For example, building a well or a wall requires the skill at the
+1.1 mark, while using an anvil requires 1.2.</p>
+<p>See this <strong><a href="../Crafting_Skill_Level_Requirements.html">table</a></strong> for more info on skill requirements.</p>
+<h3 id="crafting-differences-between-gamemodes"><a class="header" href="#crafting-differences-between-gamemodes">Crafting differences between gamemodes</a></h3>
+<p>Different gamemodes may limit crafting options in some ways. For
+instance, in the Tribes mode, the research level for each race is
+locked, and the list of available recipes does not change, thus only
+Humans and Orcs can make and use the anvil.</p>
+<p>Certain crafting options may also be restricted to certain professions.
+For example, in the RP maps like <strong><a href="../maps/Colony.html">Colony</a></strong> and
+Pioneers, only the Blacksmith can use the anvil.</p>
+<h2 id="tools"><a class="header" href="#tools">Tools</a></h2>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/leaved_stick.png"> <img src="../images/sharpened_stick.png"></td>
+<td><b>Stick</b></td>
+<td>The humble beginnings of a future industrial superpower... First, harvest a branch by clicking a tree on Harm intent. Next, click the branch on Grab intent to remove the leaves, then click it again on Harm intent to clear the twigs. Voila! The first leap on the path of Progress has been made! Now the stick could be sharpened with a sharpened flint or a knife - click the stick with it. A sharpened stick could be used to catch fish (click fish tiles) or ants (click anthills); it could also be used to make a flint axe (see below.)</td>
+</tr>
+<tr>
+<td><img src="../images/flint.png"> <img src="../images/sharpened_flint.png"></td>
+<td><b>Flint</b></td>
+<td>Could be found among rock piles on the ground - click rocks with an empty hand on Grab intent to look for flint. Next, click rocks with flint to sharpen it. Flint also turns up when mining underground rock, and can be knapped into arrowheads, knives and spearheads; see <b><a href="Guide_to_Flint.html">Flint</a></b>.</td>
+</tr>
+<tr>
+<td><img src="../images/flint_axe.png"></td>
+<td><b>Flint hatchet</b></td>
+<td>Made by attaching a sharpened flint to a sharpened stick. A forefather of more advanced hatchets.</td>
+</tr>
+<tr>
+<td><img src="../images/e.png"> <img src="../images/bronze_knife.png"> <img src="../images/steel_knife.png"></td>
+<td><b>Knife</b></td>
+<td>Made with either 4 bone pieces or 1 unit of manifold materials: stone, copper, bronze, iron, steel, tin, even gold, silver and diamonds. Metal knives are made via casting in the <b><a href="Guide_to_Metallurgy.html#molds">knife mold</a></b>. Used to cut trees, skin animals and stab enemies in a desperate situation. Used to cut wires and cut down curtains as well. The bone knife (the top one) is also a surgical tool in the earliest epochs, but for that refer to <b><a href="Guide_to_Medical.html#surgery">Surgery</a></b>. And check the <b><a href="Guide_to_Cooking.html#kitchen-implements">Guide to Cooking</a></b> for more culinary uses of the knife.</td>
+</tr>
+<tr>
+<td><img src="../images/bone_hatchet.png"> <img src="../images/hatchet.png"></td>
+<td><b>Hatchet</b></td>
+<td>Made by fitting a hatchet head to a wooden handle: a bone or stone hatchet head (2 bones or 2 stone, lashed on with sinew, rope or crude twine) or a <b><a href="Guide_to_Metallurgy.html#molds">cast axehead</a></b> (copper, bronze, iron or steel). Mainly used to cut down trees for wood or to remove bushes and even rocks on the ground, but sometimes applied against hostile wildlife or malevolent people. Can be used to break fences or walls as well.</td>
+</tr>
+<tr>
+<td><img src="../images/hammer.png"> <img src="../images/clawhammer.png"></td>
+<td><b>Hammer</b></td>
+<td>Made with 5 wood logs. Used to deconstruct floors, fences, beds, chairs, tables, braziers, wooden roof supports and many other things - click something with a hammer to see whether it could be deconstructed. Also used to fix and unfix custom signs, paintings and mirrors in place. A clawhammer (the bottom one) is made with 3 iron ingots and a wood handle and functions as a modern and quicker variant of the hammer. Also, do not be surprised if you see your local <b><a href="Guide_to_Cooking.html#kitchen-implements">chef</a></b> brandishing one.</td>
+</tr>
+<tr>
+<td><img src="../images/bone_shovel.png"> <img src="../images/shovel.png"></td>
+<td><b>Shovel</b></td>
+<td>Made by fitting a shovel head to a wooden handle: a bone shovel head (2 bones, lashed on with sinew, rope or crude twine) or a <b><a href="Guide_to_Metallurgy.html#molds">cast shovel head</a></b>. Used to dig up dirt, sand and snow, as well as for digging underground entrances (tunnels), irrigation channels, pit latrines and graves. For the last four, hold a shovel in the active hand and click it, or press Ctrl-Z or Z in the hotkeys mode, then choose a respective option. An underground entrance (more like exit, in this case) could also be dug upwards if done underground, unless there is some kind of obstacle on the surface, e.g. a floor cover.</td>
+</tr>
+<tr>
+<td><img src="../images/chisel.png"> <img src="../images/modern_chisel.png"></td>
+<td><b>Chisel</b></td>
+<td>Made with either 8 stones or 8 iron ingots. Needs a hammer in the non-active hand to use. Used to give a certain design to a stone wall or an underground rock wall (take notice, that you could still mine through the latter despite it looking like a stone wall). To use, click a stone wall with a chisel.</td>
+</tr>
+<tr>
+<td><img src="../images/wrench.png"></td>
+<td><b>Wrench</b></td>
+<td>Made with 5 iron ingots. Used to secure and unsecure movable objects, such as tables, glazed windows, braziers, ovens, furnaces, pianos, catapults and others.</td>
+</tr>
+<tr>
+<td><img src="../images/bone_pickaxe.png"> <img src="../images/pickaxe.png"></td>
+<td><b>Pickaxe</b></td>
+<td>Made by fitting a pickaxe head to a wooden handle: a bone or stone pickaxe head (2 bones or 2 stone, lashed on with sinew, rope or crude twine) or a <b><a href="Guide_to_Metallurgy.html#molds">cast pickaxe head</a></b>. Used to mine underground rock walls. The iron pickaxe works quicker.</td>
+</tr>
+<tr>
+<td><img src="../images/jackhammer.png"></td>
+<td><b>Jackhammer</b></td>
+<td>Made with 12 steel sheets once Power Tools is researched, plus metal <a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a>: a gear set, a shaft, 2 bushings and 2 springs, held or at your feet, with a wrench to hand. Wooden, bone, leather or cloth parts will not do. Used for the same purpose as pickaxes. The fastest mining tool. Needs both hands.</td>
+</tr>
+<tr>
+<td><img src="../images/chainsaw.png"></td>
+<td><b>Chainsaw</b></td>
+<td>Made with 12 steel sheets once Power Tools is researched, plus metal <a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a>: a gear set, a shaft, 2 bushings, a spring and a drive chain, held or at your feet, with a wrench to hand. Wooden, bone, leather or cloth parts will not do. Works like a hatchet, but fells trees far faster than any axe. Too bulky for a bag; carry it on your back.</td>
+</tr>
+<tr>
+<td><img src="../images/ore_collector.png"></td>
+<td><b>Ore collector</b></td>
+<td>Made with 2 leather sheets. Used to pick up ore from the ground in a more efficient manner. Have the ore collector in your active hand, stand over the ore on the ground, then click the collector, or press Ctrl-Z or Z in the hotkeys mode. The ore will be put in the collector whose ingenious design allows to exceed the normal stacking limit (50 units per one stack) for its contents.</td>
+</tr>
+<tr>
+<td><img src="../images/engine_maker.png"></td>
+<td><b>Engine maker</b></td>
+<td>Made with 5 iron ingots. Used to construct engines, except for the steam engine. Have the engine maker in your active hand and a stack of steel sheets in the other hand, then click the engine maker, or press Ctrl-Z or Z in the hotkeys mode. Choose the engine to construct. Every engine also needs metal <a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a> held, worn or at your feet; see <a href="#construction">Construction</a>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="more-tools-and-everyday-items"><a class="header" href="#more-tools-and-everyday-items">More tools and everyday items</a></h3>
+<ul>
+<li><strong>Saw:</strong> 3 iron, in the tools category, once your civilization has reached the Bronze Age. Woodworking and hide work accept it like a hatchet.</li>
+<li><strong>Leather gloves:</strong> 1 leather, in the gloves category, in every age.</li>
+<li><strong>Found items you can now make:</strong> screwdriver, lockpick, legcuffs, tin whistle, police tape, bag valve mask, empty pill pack (fill it by hand with up to 6 pills of one kind), stethoscope, glass jar, small telescope, shamisen, pencil, fancy pen, comb, black and purple lipstick, video camera and bar stools in eight colours, each behind its matching research. Mixing 20 corn oil with 2 lye makes a bar of soap, and 20 olive oil with 2 lye makes deluxe soap (see <a href="Guide_to_Hygiene.html#soap">Hygiene</a>).</li>
+<li><strong>Megaphone:</strong> 3 steel, in the tools category, after Electricity. Hold it in either hand and your speech carries 14 tiles instead of 7.</li>
+<li><strong>Glowsticks:</strong> 1 plastic each, in green, blue, red or yellow, after Synthetics. Use one in hand to bend it and it glows for about half an hour. It cannot be switched off, gives off no heat and cannot set anything alight.</li>
+<li><strong>Tripwire alarm:</strong> 2 tin, in the tools category, after Basic Tools. Use it in hand to stretch it across the tile you stand on. Tin cans rattle loudly when someone who doesn’t know it is there walks through. You and anyone who saw you set it or looked it over know it is there, and you can show others by pointing at it. In team rounds your whole team walks through quietly. Click it to take it down again.</li>
+<li><strong>Display case:</strong> 6 glass, after Glassworking. Click it with an item to put the item on show, and click it with an empty hand to take the item back. Use a key on it to lock it, as with a crate. Smashing the glass breaks the lock.</li>
+<li><strong>Lockbox:</strong> 4 iron, after Pottery &amp; Cookware. It holds four small items. The first key you use on it becomes its key; use that key, or a keychain holding it, to lock and unlock it. A locked lockbox cannot be opened or filled, but four heavy blows on harm intent beat the lock off for good.</li>
+<li><strong>Motion detector:</strong> 3 electronics, in the tools category, after Digital Computing. Switch it on and hold it. Anything within seven tiles that has just moved shows to you as a blip, even through walls, while anything keeping still stays hidden.</li>
+<li><strong>Labels:</strong> with a pen in your hand, right-click a crate, closet, barrel or bag and choose <strong>Write Label</strong> to add up to 24 letters to its name. Leave the label empty to remove it.</li>
+<li><strong>Crafted flint axes</strong> go straight into your empty active hand when possible.</li>
+<li><strong>Wood handles:</strong> hafted tools use up one wood handle held in your hands or worn: hatchets, pickaxes, shovels, spears (not the wood spear), the battle axe, the stone rammer and stone-headed club, metal hammers and the clawhammer, metal hoes, the pitchfork and the fire hook. The Crafting window lists the handle with a tick once you have one, and keeps the recipe out of <strong>Ready</strong> until then. The handle’s wood carries into the tool: see <a href="#component-work-tools">Component work tools</a> below.</li>
+<li><strong>Stone and bone tools</strong> are not crafted in one step. Craft the head from the stone or bones (bone pickaxe, shovel or hatchet head; stone or sandstone pickaxe or hatchet head; stone hoe blade, hammer head or adze blade), then hold a wood handle and use it on the head, or fit them at a tool assembly workbench. A stone or bone head must be lashed on: carry 1 sinew, rope or crude twine (or stand on it), and it is used up. Crude twine holds loosely, so the tool lasts only half as long. Metal heads need no binding.</li>
+</ul>
+<h2 id="resources"><a class="header" href="#resources">Resources</a></h2>
+<p>As you look upon the sunny fields, bordered by a lush green forest, or
+upon the scorched desert dunes and steep snow-capped mountains, a warm
+feeling comes over you - you cannot help but wonder at the abundance of
+so many resources ripe for the taking, processing and exploiting. Ah,
+sweet industry!</p>
+<p>If there are any recipes associated with a given material, the material
+name has a link - click it to see the recipes list in the <strong><a href="../Full_Crafting_List.html">Full Crafting List</a></strong>. If there is no such
+link, it means the material does not have a crafting menu of its own,
+but it is still used as a component in some other area of crafting.</p>
+<h3 id="wood"><a class="header" href="#wood">Wood</a></h3>
+<p>Cutting logs into planks also supplies bark for <a href="../Miscellaneous_Crafting.html#leather-tanning">leather tanning</a>.</p>
+<p>There are two main ways to obtain
+<strong><a href="../Full_Crafting_List.html#wood">Wood</a></strong> for crafting:</p>
+<ul>
+<li>
+<p><strong>Cut down trees in the wilderness</strong> - preferably, a hatchet should
+be used, but a knife works too, although it will take around 15-20
+hits to fell a tree. Depending on the tree, the yield is 3-7 wood
+logs. However, avoid using knives to cut down palms - it will take
+much more effort to cut the trunk of these desert-hardened trees.
+Trees will grow back slowly.</p>
+</li>
+<li>
+<p><strong><a href="Guide_to_Farming.html">Cultivate trees on farms</a></strong></p>
+</li>
+</ul>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/sheet_wood.png"></td>
+<td><b>Wood log</b></td>
+<td>A visual representation of a wood log placed herein to avoid any ambiguities. This is a guide, after all.<br>
+Wood is also used to produce <b>lye</b>. Put a stack of wood on the ground (make sure there is no grass on it, or it will start a fire). Click the wood with a lit torch or a flashlight on Harm intent. Scoop the ash (1 ash per 1 wood) with a vessel like a barrel, a bucket, or a cooking pot. Put the ash into a cooking pot and cook it on an oven or a campfire (like boiling water). Every 5u of ash will produce 1u of lye.</td>
+</tr>
+<tr>
+<td width="5%"><img src="../images/plank.png"></td>
+<td><b>Wood Plank</b></td>
+<td>A visual representation of a wooden plank.<br>
+Planks are used for the majority of more complex wooden items and can be made from a primitive sawmill or made in bulk from more advanced sawmills.</td>
+</tr>
+<tr>
+<td><img src="../images/leaves.png"></td>
+<td><b>Leaves</b></td>
+<td>This is what you get when removing leaves from a branch. Used to make thatch roofing - click the leaves in your active hand, or press Ctrl-Z, or Z in the hotkeys mode. Can be used as fuel for campfires, ovens etc. Edible if you happen to be a gorilla.</td>
+</tr>
+<tr>
+<td><img src="../images/leaves_palm.png"></td>
+<td><b>Palm leaves</b></td>
+<td>Obtained by felling palms. Used to make palm leaves roof. Edible for gorillas as well.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="animals"><a class="header" href="#animals">Animals</a></h3>
+<p>Almost every living being out there could contribute to the cause of
+Progress. Let’s examine this more closely, leaving all the edible bits
+to the <strong><a href="Guide_to_Cooking.html">Guide to Cooking</a></strong>.</p>
+<p>See <a href="Guide_to_Ranching.html#harvesting-dead-animals">Harvesting dead animals</a> for timed butchering, species products and yields, and <a href="Guide_to_Ranching.html#sinew-and-primitive-tools">Sinew and primitive tools</a> for rope binding and flint-axe assembly.</p>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/black_bear_pelt.png"> <img src="../images/monkey_pelt.png"> <img src="../images/wolf_pelt.png"></td>
+<td><b>Furs and Pelts</b></td>
+<td>Obtained by skinning animal carcasses with a held sharp tool on Grab intent; the species determines the pelt. Keep pelts for their existing coats, gloves, footwear and headgear. To make leather instead, scrape one pelt piece, then wash, dry and tan it as described in <b><a href="../Miscellaneous_Crafting.html#leather-tanning">Leather tanning</a></b>. Each piece yields one leather sheet.</td>
+</tr>
+<tr>
+<td><img src="../images/wool_pile.png"> <img src="../images/wool_roll.png"></td>
+<td><b>Wool and Woolcloth</b></td>
+<td>Obtained by shearing sheep with shears (made from either bronze or iron). Used for many varieties of clothing, mainly as a cloth substitute for the biomes that lack cotton. Use the <b><a href="Guide_to_Crafting.html#loom">loom</a></b> to turn wool piles into <b><a href="../Full_Crafting_List.html#woolcloth">Woolcloth</a></b>.</td>
+</tr>
+<tr>
+<td><img src="../images/leather.png"></td>
+<td><b><a href="../Full_Crafting_List.html#leather">Leather</a></b></td>
+<td>Used for clothing, military equipment and bags. Finished leather is made from raw hides or pelts through <b><a href="../Miscellaneous_Crafting.html#leather-tanning">scraping, washing, rack drying and bark tanning</a></b>; animals do not drop ready-tanned leather. Existing finished leather remains usable in its usual recipes.</td>
+</tr>
+<tr>
+<td><img src="../images/bone.png"></td>
+<td><b><a href="../Full_Crafting_List.html#bone">Bone</a></b></td>
+<td>Supported mammals give bone through either harvesting intent, with yield based on size. A material for primitive tools and weapons.</td>
+</tr>
+<tr>
+<td><img src="../images/animal_fat.png"></td>
+<td><b>Animal fat</b></td>
+<td>How much fat an animal gives depends on the animal, through either intent: a wolf or fox gives 1 piece, a sheep, goat or deer 2, a cow, pig or elk 3, a bison, camel or bear 4, a polar bear 5 and a mammoth 8. Young animals give little or none, and a skilled hunter cuts more. Animal fat is used to produce <b>lard</b>, which, in turn, is used to produce <b>fat oil</b>.<br>
+To make <b>lard</b>, take animal fat and click any vessel like barrels, buckets or cooking pots with it. 1 animal fat = 10u of lard.<br>
+To make <b>fat oil</b>, put lard into a cooking pot (a copper one, for instance) and cook it on a campfire or an oven (like boiling water). Every 2u of lard will produce 1u of fat oil.<br>
+To render fat in bulk, build a <b>rendering kettle</b> from 10 iron or 10 copper (after the pottery and storage research). It holds 500u: click it with raw animal fat or pour lard into it, feed logs into its firebox, then light it by hand or with a flame. It renders lard into fat oil at the same 2:1 rate, and one log renders a full kettle, which fills a wood barrel with fat oil. Click it with an empty open vessel to draw the oil off; fat oil keeps in barrels and large barrels without spoiling.<br>
+Fat oil and lard are used in <b><a href="Guide_to_Cooking.html">cooking</a></b> and <b><a href="../Miscellaneous_Crafting.html">manufacturing</a></b>. Animal fat, lard and fat oil all burn in <b><a href="../Starter_Guide.html#night-time">torches and lamps</a></b>; 1u of fat oil gives as much light as 2u of lard. Fat oil is also fuel for the hot bulb engine. Raw fat spoils quickly, lard and fat oil keep.
+</td>
+</tr>
+</tbody>
+</table>
+<h3 id="soil"><a class="header" href="#soil">Soil</a></h3>
+<p>This group includes the kinds of soil that could be used as materials.
+First, you need a shovel - click the ground with it to dig. You may need
+to remove the grass with a plough first or shovel the snow away (on
+permafrost tiles the dirt could never be exposed). Farming fields could
+also be dug. There is a limit to how many times you could dig a single
+tile.</p>
+<p>When you have piles of dirt or snow, you can use them right away to
+build barricades and walls. Refer to the
+<strong><a href="Guide_to_Construction.html">Construction</a></strong> section for more details.</p>
+<table>
+<tbody>
+<tr>
+<td><img src="../images/dirt_pile.png"></td>
+<td><b>Dirt</b></td>
+  <td>Used to produce <b><a href="../Full_Crafting_List.html#clay">Clay</a></b> and to construct dirt walls and barricades. To produce clay, pour water from a container onto a dirt pile, 10 units of water per pile.</td>
+</tr>
+<tr>
+<td><img src="../images/sand_pile.png"></td>
+<td><b>Sand</b></td>
+  <td>Used to produce <b><a href="../Full_Crafting_List.html#glass">Glass</a></b> sheets via firing in the campfire and ovens.</td>
+</tr>
+<tr>
+<td><img src="../images/snow_pile.png"></td>
+<td><b>Snow</b></td>
+<td>Not exactly a type of soil, but could be used to construct walls and barricades, similarly to dirt.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ores"><a class="header" href="#ores">Ores</a></h3>
+<p>The riches that have been accumulating for eons, concealed by mass of
+rock. Time to hollow out the earth and put them to good use!</p>
+<h4 id="smelting"><a class="header" href="#smelting">Smelting</a></h4>
+<p>Metal ores must be processed before crafting, and smelting
+them is covered in the <strong><a href="Guide_to_Metallurgy.html">Guide to Metallurgy</a></strong>. See that section for the detailed description of smelting and available alloys. Smelting
+ores produces ingots, which are a material that could be used for
+crafting.</p>
+<p><b>Obsidian</b> is turned into usable material sheets by cutting it with
+hammer and chisel - click a stack of obsidian rocks with a chisel while
+holding a hammer in the other hand.</p>
+<p><strong>Diamonds</strong> are simply… cooked until ready in the <strong><a href="#campfire-and-ovens">campfire and ovens</a></strong> (for now).</p>
+<table>
+<tbody>
+<tr>
+<td><b>Metals</b></td>
+</tr><tr align="center">
+<td><img src="../images/ore_copper.png"><img src="../images/sheet_copper.png"></td>
+<td><img src="../images/ore_tin.png"><img src="../images/sheet_tin.png"></td>
+<td><img src="../images/ore_zinc.png"><img src="../images/sheet_zinc.png"></td>
+<td><img src="../images/ore_iron.png"><img src="../images/sheet_iron.png"></td>
+<td><img src="../images/ore_lead.png"><img src="../images/sheet_lead.png"></td>
+<td><img src="../images/ore_gold.png"><img src="../images/sheet_gold.png"></td>
+<td><img src="../images/ore_silver.png"><img src="../images/sheet_silver.png"></td>
+<td><img src="../images/ore_mercury.png"></td>
+<td><img src="../images/ore_platinum.png"></td>
+<td><img src="../images/ore_uranium.png"></td>
+</tr>
+<tr align="center">
+<td><b><a href="../Full_Crafting_List.html#copper">Copper</a></b></td>
+<td><b><a href="../Full_Crafting_List.html#tin">Tin</a></b></td>
+<td><b><a href="../Full_Crafting_List.html#zinc">Calamine (zinc)</a></b></td>
+<td><b><a href="../Full_Crafting_List.html#iron">Iron</a></b></td>
+<td><b><a href="../Full_Crafting_List.html#lead">Lead</a></b></td>
+<td><b><a href="../Full_Crafting_List.html#gold">Gold</a></b></td>
+<td><b><a href="../Full_Crafting_List.html#silver">Silver</a></b></td>
+<td><b>Mercury</b></td>
+<td><b>Platinum</b></td>
+<td><b>Uranium</b></td>
+</tr>
+</tbody>
+</table>
+<table>
+<tbody>
+<tr>
+<td><b>Others</b></td>
+</tr><tr align="center">
+<td><img src="../images/sheet_stone.png"></td>
+<td><img src="../images/ore_sandstone.png"></td>
+<td><img src="../images/sheet_marble.png"></td>
+<td><img src="../images/ore_coal.png"></td>
+<td><img src="../images/ore_saltpeter.png"></td>
+<td><img src="../images/ore_sulphur.png"></td>
+<td><img src="../images/ore_diamond.png"><img src="../images/sheet_diamond.png"></td>
+<td><img src="../images/ore_obsidian.png"><img src="../images/sheet_obsidian.png"></td>
+</tr>
+<tr align="center">
+<td><b><a href="../Full_Crafting_List.html#stone">Stone</a></b></td>
+<td><b><a href="../Full_Crafting_List.html#sandstone">Sandstone*</a></b></td>
+<td><b><a href="../Full_Crafting_List.html#marble">Marble</a></b></td>
+<td><b>Mineral coal</b></td>
+<td><b>Saltpeter</b></td>
+<td><b>Sulphur</b></td>
+<td><b>Diamonds</b></td>
+<td><b><a href="../Full_Crafting_List.html#obsidian">Obsidian*</a></b></td>
+</tr>
+</tbody>
+</table>
+<p><b>Additional information</b></p>
+<ul>
+<li>
+<p><strong>Uranium is radioactive!</strong> It will slowly irradiate everything in the vicinity if left out in the open.</p>
+</li>
+<li>
+<p>The ore yielded from excavation is random, but there is a different chance for each ore depending on the epoch and biome. Some ores are noticeably rarer than others. Among the rarest ores are diamonds, coal, saltpeter, sulfur and uranium. Lead, mercury and platinum are also somewhat uncommon.</p>
+</li>
+<li>
+<p><strong>Marble</strong> can be turned into <strong>Stone</strong>: 2 marble &gt; 1 stone (use “reclaim stone” in the marble crafting menu).</p>
+</li>
+<li>
+<p>Ores marked with (*) could be found only in the undergrounds of certain biomes:</p>
+<ul>
+<li>
+<p><strong>Sandstone</strong> - Desert.</p>
+</li>
+<li>
+<p><strong>Obsidian</strong> - Jungle (obsidian is also available from 313 BC to 1713).</p>
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="component-work-tools"><a class="header" href="#component-work-tools">Component work tools</a></h3>
+<p>For making guns in every era, see the <a href="Guide_to_Gunsmithing.html">Guide to Gunsmithing</a>. For Gunsmithing-era firearm parts, see <a href="Guide_to_Weapons.html#flintlock-parts-assembly">Flintlock parts assembly</a>.</p>
+<p>For optic rails, attachment tools and repair limits, see <a href="Guide_to_Weapons.html#firearm-maintenance-and-configuration">Firearm maintenance and configuration</a>.</p>
+<p>Combine a pickaxe, shovel or hatchet head with a handle using the head-on-handle interaction. The ordinary wood handle costs <strong>1 plank</strong>; the <strong>plank handle</strong> costs <strong>2 planks</strong>, the <strong>reinforced handle</strong> costs <strong>2 iron ingots</strong> with the wrench’s research threshold, and the <strong>plastic handle</strong> costs <strong>2 plastic sheets</strong> from a <a href="#bakelizer">bakelizer</a>. Head recipes and their own requirements still apply.</p>
+<p>The handle you use shapes the finished tool, whether you fit a head by hand or craft the tool from a recipe:</p>
+<div class="table-wrapper"><table><thead><tr><th>Handle</th><th>Cost</th><th>Tools built on it</th></tr></thead><tbody>
+<tr><td>Wood handle</td><td>1 plank</td><td>The usual durability and speed</td></tr>
+<tr><td>Plank handle</td><td>2 planks</td><td>Last 35% longer and work 35% faster</td></tr>
+<tr><td>Reinforced handle</td><td>2 iron ingots</td><td>Last 50% longer at the usual speed</td></tr>
+<tr><td>Plastic handle</td><td>2 plastic sheets</td><td>Last 40% longer and work 40% faster</td></tr>
+</tbody></table>
+</div>
+<p>Speed counts for pickaxes, shovels and hoes. Examine a handle to see what it gives.</p>
+<p>The assembled tool retains both component materials and qualities. Its quality is the lower input quality, bounded from 0.5 to 2, and its condition starts at the worse input condition. A better handle cannot erase damage or upgrade a crude head’s quality. Head hardness also affects pickaxe speed. These tradeoffs change work duration and durability, not mineral yield. Hatchet tree-chopping delays keep their existing behavior.</p>
+<p>Examine an assembled tool to see its components. Existing tools keep their stats. This assembly does not add repair or disassembly; spear and combat-axe assembly remain separate.</p>
+<h4 id="tool-assembly-workbench"><a class="header" href="#tool-assembly-workbench">Tool assembly workbench</a></h4>
+<p>The tool assembly workbench is a staged alternative to hand assembly. Craft a <strong>tool assembly workbench from 10 soft wood</strong> through the ordinary global material catalog; construction takes <strong>100 ticks</strong>. Maps using replacement catalogs keep their own availability, and the bench does not unlock restricted heads or handles.</p>
+<p>Click the bench with an empty hand and choose <strong>Select recipe</strong>, then pick one of ten tools: <strong>Pickaxe</strong>, <strong>Shovel</strong>, <strong>Hatchet</strong>, <strong>Hoe</strong>, <strong>Sickle</strong>, <strong>Scythe</strong>, <strong>Mattock</strong>, <strong>Pitchfork</strong>, <strong>Hammer</strong> or <strong>Adze</strong>. Hold a usable matching head and click the bench to insert it, then insert a usable handle. <strong>Status</strong> shows missing parts. Choose <strong>Assemble</strong> and remain adjacent for the ordinary <strong>100-tick (10-second)</strong> action. Moving away, incapacitation, ingredient removal or cancellation prevents completion.</p>
+<p>Choose <strong>Retrieve / cancel</strong> to return stored inputs or the finished tool to the bench’s tile. Cancellation preserves ingredients; the bench remains busy until the active action returns. It holds two ingredients or one finished tool. Choosing <strong>Select recipe</strong> while it holds items returns them to the bench’s tile and switches recipe in one step; this works the same on every dedicated bench below and on the armor assembly workbench. Destruction releases its contents. Assembly preserves the same component materials, quality and condition as hand assembly; existing hand recipes and the gunsmithing bench remain available.</p>
+<p>Native saves retain staged parts and finished tools. An active assembly loads as idle, and saved assembly time produces no offline work.</p>
+<p><strong>Tool heads.</strong> Every bench tool has its own head. Forge them at the anvil under <strong>tool heads</strong>:</p>
+<div class="table-wrapper"><table><thead><tr><th>Head</th><th>Steel</th><th>Iron</th><th>Bronze</th></tr></thead><tbody>
+<tr><td>Hoe blade</td><td>2</td><td>2</td><td>2</td></tr>
+<tr><td>Sickle blade</td><td>2</td><td>2</td><td>2</td></tr>
+<tr><td>Scythe blade</td><td>3</td><td>3</td><td>-</td></tr>
+<tr><td>Mattock head</td><td>3</td><td>3</td><td>3</td></tr>
+<tr><td>Pitchfork head</td><td>3</td><td>3</td><td>-</td></tr>
+<tr><td>Hammer head</td><td>2</td><td>2</td><td>2</td></tr>
+</tbody></table>
+</div>
+<p>A filled axe mold on the anvil can also make the heads that have a bronze cost: choose <strong>tool heads</strong> when it asks. The hoe, hammer and pitchfork need a metal hard enough for the job, so the anvil does not offer them in soft metals such as gold, lead or tin. In the Stone Age you can knap a <strong>stone hatchet head</strong>, <strong>stone pickaxe head</strong>, <strong>stone hoe blade</strong> or <strong>stone hammer head</strong> from 2 stone (or a <strong>stone adze blade</strong> from 3), or carve a <strong>bone pickaxe head</strong>, <strong>bone shovel head</strong> or <strong>bone hatchet head</strong> from 2 bones, then fit a handle by hand or at the bench while carrying sinew, rope or crude twine to lash it on. A stone or bone head makes the stone or bone tool you know, such as the stone pickaxe or bone shovel. Each head can also be fitted to a handle by hand, like a pickaxe head.</p>
+<p><strong>Rehafting.</strong> A pickaxe, shovel, hatchet, sickle, scythe or mattock with a worn handle can get a new one. Select that tool’s recipe, put the tool on the empty bench and choose <strong>Take apart to rehaft</strong>. The head comes off with its metal, quality and wear, and the old handle is discarded. Insert a new handle and <strong>Assemble</strong>. Stone and bone pickaxes, shovels and hatchets can be rehafted too. Hoes, hammers, pitchforks and special variants such as the jackhammer can’t be taken apart.</p>
+<h4 id="dedicated-crafting-stations"><a class="header" href="#dedicated-crafting-stations">Dedicated crafting stations</a></h4>
+<p>Each of these stations is set to one recipe at a time. Click it with an empty hand to see <strong>Status</strong>, <strong>Select recipe</strong> or <strong>Retrieve / cancel</strong>, and to start work. While a container is next to you or the bench, every bench, including the tool and armor assembly workbenches, also offers <strong>Load from storage</strong>. It takes the heads, handles, stock and parts the bench takes for the selected recipe out of those containers and loads them, as if you had held each one out. You need a free hand, and anything the bench refuses goes back where it was. Changing the recipe returns whatever is loaded. Finished items from the fletcher’s bench, toolsmith’s bench and casting foundry are left on the station’s tile, so you can reload and work again without retrieving.</p>
+<div class="table-wrapper"><table><thead><tr><th>Station</th><th>Built from</th><th>What it makes</th><th>Inputs per item</th></tr></thead><tbody>
+<tr><td>Weapon assembly workbench</td><td>10 soft wood</td><td>Spear, battle axe or throwing axe</td><td>Matching anvil or mold head and a handle</td></tr>
+<tr><td>Fletcher’s bench</td><td>10 soft wood (arrow-shaft research)</td><td>Arrows or crossbow bolts</td><td>One bare shaft and one arrowhead or sharpened flint</td></tr>
+<tr><td>Bowyer’s bench</td><td>10 soft wood (archery research)</td><td>Primitive bow, shortbow, longbow or composite bow</td><td>A wood stave, a bowstring, and bone and sinew for a composite bow</td></tr>
+<tr><td>Armourer’s bench</td><td>10 soft wood (Mail &amp; Plate research)</td><td>Fits armor to a wearer or rebuilds worn armor</td><td>2 leather to fit; the piece’s own metal, leather or cloth to rebuild</td></tr>
+<tr><td>Joiner’s bench</td><td>10 soft wood (Basic Furniture research)</td><td>Hewn table or bed, pegged stool, chair from a stool, wooden document drawers or parts cabinet</td><td>Logs (planks for the drawers and the cabinet), wooden dowel sets, and a chisel and hammer or mallet</td></tr>
+<tr><td>Toolsmith’s bench</td><td>10 iron (iron-anvil research)</td><td>Hatchet, pickaxe, shovel, spear, throwing axe or battle axe</td><td>Smelted metal (2 for a shovel, 8 for a battle axe, 3 otherwise) and 1 soft wood</td></tr>
+<tr><td>Casting foundry</td><td>20 steel (steel-anvil research)</td><td>Hatchet, pickaxe, shovel, spear or throwing axe</td><td>The same metal, as molten metal from a blacksmith pot or jug, and 1 soft wood</td></tr>
+</tbody></table>
+</div>
+<p><strong>Weapon assembly workbench.</strong> Works like the tool assembly workbench, but for weapon heads from the anvil or a mold. Insert one matching head and one handle, then <strong>Assemble</strong> (10 seconds). The weapon keeps the head’s material, quality and condition.</p>
+<p><strong>Fletcher’s bench.</strong> Pick <strong>Arrows</strong> or <strong>Crossbow bolts</strong>. Load up to 20 bare shafts by hand, or use <strong>Load shafts from floor</strong> to gather them from your tile and the bench’s tile. Then load one stack of arrowheads (stone, copper, iron, bronze, steel or vial) or several pieces of sharpened flint. Only one kind of head fits at a time. <strong>Fletch</strong> fits every shaft that has a head in one action, half a second per shaft.</p>
+<p><strong>Bowyer’s bench.</strong> Pick a bow, then load one stack of stave wood (logs, hardwood logs, planks or bamboo) and one bowstring (sinew, catgut, or flax or hemp yarn). A primitive bow or shortbow takes 6 stave, a longbow 10, and a composite bow 4 stave plus 2 bone and 2 sinew for its backing. Every bow also takes one string. <strong>Make bow</strong> takes about 10 seconds plus a moment per stave unit, and the bow is left beside the bench.</p>
+<p>What the bow is made of sets its <strong>draw</strong>. Hardwood pulls hardest, then bamboo, then plain logs, and planks are weakest because they are sawn across the grain. Sinew and catgut strings pull harder than flax, and hemp is weakest. A bone-and-sinew backing adds a lot more. A heavier draw adds arrow damage but takes longer to draw, and a light draw is quicker but hits softer. Examine a bench-made bow to see its stave, string and draw. Bows made by hand work as before.</p>
+<p><strong>Armourer’s bench.</strong> Fits a piece of armor to one character, who is then slowed less by it, or rebuilds worn armor to full condition. See <a href="Guide_to_Armor.html#the-armourers-bench">the armor guide</a>.</p>
+<p><strong>Joiner’s bench.</strong> The furniture maker’s bench for pegged furniture. Pick a piece, then load one stack of logs, one stack of planks and one stack of wooden dowel sets; the bench holds all three at once. Keep a chisel and a hammer or mallet in your hands, on your belt or at your feet. A hewn table or bed takes 4 logs, a pegged stool 2 logs, the document drawers 6 planks and a parts cabinet 8 planks, with one dowel set each (two for the bed and the cabinet). <strong>Make furniture</strong> takes about 6 seconds plus a second per log or plank, quicker than joining it by hand, and the piece is built on the tile where you stand. Unlike the other stations, changing the recipe keeps the wood and dowels loaded, because every piece uses the same stock. You can still join the same furniture by hand.</p>
+<p><strong>Joints wear.</strong> Pegged beds, chairs and tables work their joints loose with use. A worn-out chair built on a stool loses its back and leaves the stool, a table sheds its top and leaves its frame, and a bed will not take a sleeper until it is re-pegged with a dowel set. See <a href="Guide_to_Repairs_and_Wear.html#pegged-furniture">Repairs &amp; Wear</a>.</p>
+<p><strong>Upgrading a stool into a chair.</strong> A pegged wooden stool can be built up into a wooden chair with 2 more logs and one wooden dowel set, using the same chisel and hammer or mallet. By hand, hold the logs and the dowels and leave the stool on the ground at your feet. At the joiner’s bench, pick <strong>Wooden chair from a stool</strong> and load the stool along with the logs and dowels. The stool must be plain wood with no padding, and it becomes part of the chair. This is the only way to make a wooden chair: build the stool first, then upgrade it.</p>
+<p><strong>Toolsmith’s bench.</strong> A shortcut past the separate head and handle steps. Ore is not accepted, so smelt it first. Place the bench next to an anchored anvil: the anvil decides which metals you can work, so a stone anvil can’t take iron and steel needs a steel-faced or steel anvil. You need the same Crafting skill (1.20x) and, on faction maps, the same blacksmith job as the anvil. Load one stack of copper, bronze, iron or steel and one stack of soft wood, then <strong>Make tools</strong>. Each tool takes 10 seconds plus 1.5 seconds per metal sheet, and one action makes up to five. Cancelling keeps the tools already made and the unused stock. Battle axes follow the anvil head’s era limit.</p>
+<p><strong>Casting foundry.</strong> Available from the 1873 era with Machined Tools. Melt copper, bronze, iron or steel in a fired blacksmith pot or jug in a kiln as usual, set the vessel in the foundry and load soft wood. <strong>Make tools</strong> pours and casts up to ten tools per action, 3 seconds plus 1.5 seconds per unit of metal each. No anvil or smithing skill is needed. Pouring empties the vessel as it goes, and <strong>Retrieve / cancel</strong> gives back the vessel with what is left in it.</p>
+<h4 id="mining"><a class="header" href="#mining">Mining</a></h4>
+<p>For terrain-preserving gathering, powered sifters, river concentration and petroleum production, see <a href="Guide_to_Resource_Extraction.html">Resource Extraction</a>.</p>
+<table>
+<tbody>
+<tr>
+<td></td><td><img src="../images/mining.png">
+<br>
+<b>Safety first!</b></td>
+<td>Mining is pretty straightforward, save for one nuance:
+<ul>
+<li>Dig an underground entrance (a tunnel) - have a shovel in the active hand and click it, or press Ctrl-Z or Z in the hotkeys mode, then choose the respective option. A tunnel could be removed by filling it with dirt piles.</li>
+<li>Click the entrance to go down.</li>
+<li><b>Build a mining support!</b> It could be either a wooden mining support or a stone pillar, both work the same.</li>
+<li>Proceed to hack away at the rock.</li>
+</ul></td>
+</tr>
+</tbody>
+</table>
+<p>Now about that nuance, which has to do with how supports work. <strong>Stay within two tiles of a nearest mining support to avoid a cave-in!</strong> Look
+at the picture - the lantern on the ground marks the maximum safe
+distance at which you can stand and mine everything in your reach. Even
+though supports technically hold 3 tiles of the ceiling, if you stand on
+a tile and there are 2 tiles between you and the closest support, a
+cave-in is likely to happen. Back to the picture - <strong>if you so much as stood on the rightmost tile, where there is no support, it could result in a cave-in</strong> (it is not guaranteed to happen, but the probability is high.)</p>
+<p>There are two kinds of cave-ins, a minor and a major one, and there is
+an element of chance as to which cave-in befalls a careless miner. A
+minor cave-in is more likely to happen at first - a few rocks would fall
+and leave you with a couple of bruises or a bleeding at worst. But the
+more you stay at or try to enter the dangerous spot, the higher the risk
+of a major cave-in, which will literally bury you under the piles of
+rock, trapping you and possibly breaking some bones. And you better have
+either wood or stone at hand to make a support, otherwise you are stuck
+for good. You could scream, of course - someone just might hear you…</p>
+<p>Finally, you do not always have to go underground to mine. The rock
+tiles suitable for mining could also be found on the surface, sometimes
+covering a large area (they are still named ‘underground rock’, though.)
+Be mindful, that, if you start mining and the ground under the excavated
+rock walls appears darkened compared to the outside, it means the darker
+area is considered a cave and you need to place supports there to
+prevent cave-ins, just like underground.</p>
+<p>And do not forget the ore collector!</p>
+<h3 id="petroleum"><a class="header" href="#petroleum">Petroleum</a></h3>
+<p>There is nothing like burning some dead, millions of years old
+microorganisms for your own comfort or processing them for shiny
+plastics, so let’s start drilling!</p>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/oil_spring.png"></td>
+<td><b>Oil spring</b></td>
+<td>A spot where an oil deposit reaches the surface of the earth, allowing the collection of crude oil with any containers that could hold liquids: buckets, barrels etc. Click the oil spring with a container, and you will fill it with 10 units of oil. The spring refills in a minute while the oil field under it lasts; on the continents a field can be pumped dry (see <a href="Guide_to_Resource_Extraction.html#petroleum-wells">Petroleum wells</a>). Before the advent of engines and machines, crude oil is mostly used as fuel for lamps and lanterns, or as a handy tool by scheming poisoners in royal courts. Yes, drinking oil is bad for health. Very bad.</td>
+</tr>
+<tr>
+<td><img src="../images/oil_well.png"></td>
+<td><b>Oil well</b></td>
+<td>Now we are talking! With this wonderful contraption, the scope of the oil industry could become truly fascinating. Made with 40 wood logs, the oil well will automatically fill any container you put inside it (click the oil well with the container in hand to put it in, click the oil well to remove it.) Needs to be built over an oil spring or a drilled wellhead.</td>
+</tr>
+</tbody>
+</table>
+<p><b>Additional information</b></p>
+<ul>
+<li>
+<p>Crude oil could be distilled and processed into a number of
+petroleum products. See the <strong><a href="#machinery">Machinery</a></strong>
+section for more information on the respective equipment. However,
+crude oil could be used directly to fuel one of the more primitive
+engines - the hot bulb engine.</p>
+</li>
+<li>
+<p>Petroleum as fuel for lamps, lanterns and the hot bulb engine could
+be substituted with <strong><a href="Guide_to_Farming.html">olive oil</a></strong>.</p>
+</li>
+</ul>
+<h2 id="campfire-and-ovens"><a class="header" href="#campfire-and-ovens">Campfire and Ovens</a></h2>
+<p>The means to harness fire.</p>
+<h3 id="fuel"><a class="header" href="#fuel">Fuel</a></h3>
+<p>To keep the flames burning, you need fuel, and for that you can use
+either wood, tree branches, mineral coal or charcoal.</p>
+<table>
+<tbody>
+<tr>
+<td><img src="../images/ore_charcoal.png"></td>
+<td><b>Charcoal</b></td>
+<td>A byproduct of burning, it will appear at your campfires and ovens once in a while and could be used as fuel.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Pay attention when adding fuel to your fires, so as not to accidentally feed it a whole stack of 50 pieces of coal (unless that is your intent, of course)! Fuel cannot be retrieved!</strong> Shift-Click the stack to examine the quantity, then separate the stack by holding it in the non-active hand, pressing Alt and clicking it with the active empty hand.</p>
+<p>Here is how long 1 unit of different fuel will last (minutes):</p>
+<ul>
+<li>Wood - 1</li>
+<li>Branches - 1</li>
+<li>Coal - 3</li>
+<li>Charcoal - 0.5</li>
+</ul>
+<h3 id="operating-manual"><a class="header" href="#operating-manual">Operating manual</a></h3>
+<ul>
+<li>
+<p>Take something that you intend to put in the campfire, oven etc.
+(food item, ore, fuel.)</p>
+</li>
+<li>
+<p>Click the campfire, oven etc. with it. Fuel is spent irretrievably,
+while everything else is put ‘inside’ or ‘in the fire’ and could be
+ejected by right-clicking a campfire or an oven and choosing ‘Empty’
+command. The number of items that could fit inside is termed
+‘capacity’ (see more in the next subsection.) One stack is
+considered a single item. Pots do not go inside, they are
+‘physically’ put onto the campfire or the oven itself.</p>
+</li>
+<li>
+<p>Click the campfire, oven etc. again to light the fire. You can also
+add more items to be cooked while there is fire.</p>
+</li>
+<li>
+<p>After a while a product will be ready - cooked food, metal ingots,
+glass sheets etc. Unless, of course, it was something unsuitable, in
+which case it will turn into burned mess which you can only throw
+away.</p>
+</li>
+<li>
+<p>Click the campfire, oven etc. to put out the fire, or leave it
+burning for light.</p>
+</li>
+</ul>
+<h3 id="campfire-iron-oven-and-wood-stove"><a class="header" href="#campfire-iron-oven-and-wood-stove">Campfire, iron oven and wood stove</a></h3>
+<p>Essentially, these three have the same functions - to fire <strong><a href="../Full_Crafting_List.html#clay">Clay</a></strong> items and to
+<strong><a href="Guide_to_Cooking.html">cook</a></strong> (with an added bonus of keeping you warm in winter chill when you are within 1 tile of them). There are two main differences
+between a campfire, an oven and a stove. The first one is their
+capacity, i.e. the number of objects they can hold and process
+simultaneously. You can think about it as a number of ‘production
+slots’. The second one is the time it takes to cook something in the
+fire - advanced ovens and stoves are much faster at it than the
+campfire.</p>
+<table>
+<tbody>
+<tr>
+<td><img src="../images/campfire.png"></td>
+<td><b>Campfire</b></td>
+<td><b>Capacity</b>: 2<br />
+<b>Cooking time</b>: 30 seconds<br />
+Made with 4 wood logs. The first sparkle of Civilization, the harbinger of metals and pottery, the omen of a fine cuisine, and so on, and so on.</td>
+</tr>
+<tr>
+<td><img src="../images/iron_oven.png"></td>
+<td><b>Iron oven</b></td>
+<td><b>Capacity</b>: 3<br />
+<b>Cooking time</b>: 5 seconds<br />
+Made with 8 iron ingots. A potbelly-like containment for fire.</td>
+</tr>
+<tr>
+<td><img src="../images/wood_stove.png"></td>
+<td><b>Wood stove</b></td>
+<td><b>Capacity</b>: 4<br />
+<b>Cooking time</b>: 5 seconds<br />
+Made with 8 steel sheets. A pinnacle of the fireplace technology (so far...)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="workbenches-and-racks"><a class="header" href="#workbenches-and-racks">Workbenches and Racks</a></h2>
+<p>The appliances used for manufacturing. Some of them require a certain
+level of the crafting skill before you are able to use them.</p>
+<h3 id="fixing-furniture-to-a-wall"><a class="header" href="#fixing-furniture-to-a-wall">Fixing furniture to a wall</a></h3>
+<p>Workbenches take up a whole tile, which can block a narrow workshop. The
+assembly workbenches and dedicated crafting stations (including the joiner’s
+bench), bookcases, filing cabinets and chests of drawers, repair benches,
+research benches, writing desks and the parts cabinet can be fixed flat
+against a wall beside them. Hold a hammer, right-click the piece and choose
+<strong>Fix to Wall</strong>. It goes against the wall behind it as you face it, or the
+nearest wall if there is none there. Once fixed, people can walk through its
+tile, and you can still use it from that tile or any tile next to it. Each wall
+side of a tile takes one piece. A wrench cannot unfasten a fixed piece: choose
+<strong>Fix to Wall</strong> again with a hammer to take it down, and it stands on the floor
+as before.</p>
+<p>A fixed piece sits back against the wall but never over it: a full-width desk
+or bench stays where it is and only stops blocking the tile.</p>
+<p>Sinks, kitchen sinks, toilets, urinals and showers go on the wall by
+themselves. Build one beside a wall, facing that wall, and it turns its back to
+the wall and sits flush against it. A urinal cannot go on a wall to its south.
+<strong>Fix to Wall</strong> with a hammer takes one down or puts it back. Wells, puddles,
+latrines, outhouses and baths stand free.</p>
+<h3 id="parts-cabinet"><a class="header" href="#parts-cabinet">Parts cabinet</a></h3>
+<p>A wooden cabinet of small labelled drawers for crafting parts: gear sets,
+shafts, bushings, springs, drive belts and chains, wheels, tool and weapon
+heads, wood handles, wooden dowel sets, arrowheads, and sinew, rope or
+twine. It holds 24 things and takes nothing else. Make one by joinery
+(Basic Furniture research) from 8 planks and 2 wooden dowel sets, with a
+chisel and a hammer or mallet, by hand or at the <a href="#dedicated-crafting-stations">joiner’s bench</a>.</p>
+<p>Put a part in by clicking the cabinet with it. Click it with an empty hand
+to pick one part from a list of its drawers, or choose <strong>Open the drawers</strong>
+to open its storage. A stack, such as dowel sets, comes out whole. The
+drawers are labelled, so everyone knows what it holds without searching
+it, and examining it reads the labels. Hand crafting and benches next to it
+use its parts like any other <a href="#crafting-from-storage">storage</a>. Fit a lock
+to keep it to yourself.</p>
+<h3 id="loom"><a class="header" href="#loom">Loom</a></h3>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/loom.png"></td>
+<td width="10%"><b>Loom</b></td>
+<td>Made with 8 wood logs. Used to weave <b><a href="Guide_to_Farming.html">cotton</a></b> and retted flax or hemp into <b><a href="../Full_Crafting_List.html#cloth">Cloth</a></b> and to turn shorn wool into <b><a href="../Full_Crafting_List.html#woolcloth">Woolcloth</a></b>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tanning-rack"><a class="header" href="#tanning-rack">Tanning rack</a></h3>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/drying_rack.png"></td>
+<td width="10%"><b>Tanning rack</b></td>
+<td>Made with 8 wood logs, with Basic Toolmaking required where research applies. Put a held stack of washed wet hides on the rack and allow 300 ticks, normally 30 seconds, to dry. Remove the contents with an empty hand; removing wet hides cancels drying without consuming them. A restored wet batch starts a fresh full drying interval after a server restart. The rack produces dry hides, which need bark tannin to become leather. See the full <b><a href="../Miscellaneous_Crafting.html#leather-tanning">Leather tanning</a></b> process.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="retting-trough"><a class="header" href="#retting-trough">Retting trough</a></h3>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/retting_trough.png"></td>
+<td width="10%"><b>Retting trough</b></td>
+<td>Made with 8 wood logs. Used to soak fibrous plants into retted fabric. Two units of hemp or two units of flax produce one bundle of retted fabric, which can be woven into <b><a href="../Full_Crafting_List.html#cloth">Cloth</a></b> at the <b><a href="Guide_to_Crafting.html#loom">loom</a></b>. Each batch soaks in 30 units of water; the trough holds 90. Pour water in with a bucket, pipe it in, or build the trough beside running water (a river with a current, an aqueduct channel, a fountain, a tap or a sink).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="acidic-bath"><a class="header" href="#acidic-bath">Acidic bath</a></h3>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/acidic_bath.png"></td>
+<td width="10%"><b>Acidic bath</b></td>
+<td>Made with 12 steel sheets. Used to soak <b>raw kevlar</b> into <b>prepared kevlar</b>, which is further formed into <b>kevlar sheets</b> at the <b><a href="#loom">loom</a></b>. <b>Raw kevlar</b> recipe requires mixing sulphuric acid (sulphur, hydrogen, oxygen) and any form of refined fuel (not ground-oil petroleum). Standard Kevlar vests are assembled at an <b>armor assembly workbench</b> (10 soft wood, Weaving research): sew a carrier from 4 cloth and 2 leather, prepare panels from 14 Kevlar sheets, then fit both into the vest (Modern Armor research, Cold War and Modern eras).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="gunsmithing-bench"><a class="header" href="#gunsmithing-bench">Gunsmithing bench</a></h3>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/gunbench.png"></td>
+<td width="10%"><b>Gunsmithing bench</b></td>
+<td>Made with 13 softwood after <b>Gunsmithing</b>. From WW1 on, design your own gun from a stock, receiver, feeding system and barrel, paid for with wood, steel and metal springs loaded onto the bench. Designing needs a Crafting skill of 2.5x and gives you a <b>blueprint</b>; anyone with 1.5x can then build copies from the blueprint. Click the bench with a gun to rechamber it to another caliber. The parts on offer grow with Cartridge Firearms, Self-Loading Firearms and Automatic Weapons research; see <a href="Guide_to_Gunsmithing.html#the-gunsmithing-bench">the gunsmithing bench</a> for every part and its cost.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="projectiles-and-gunpowder"><a class="header" href="#projectiles-and-gunpowder">Projectiles and Gunpowder</a></h2>
+<p>These serve to truly extend one’s reach.</p>
+<h3 id="arrows"><a class="header" href="#arrows">Arrows</a></h3>
+<p>An arrow shaft is made with 1 wood log. Could be launched from a bow, but it is very weak on its own. Make arrowheads via casting in the <strong><a href="Guide_to_Metallurgy.html#molds">arrowhead mold</a></strong> and attach them to arrow shafts by clicking. You can set arrows on fire by clicking a lit brazier with them. A vial arrowhead (made out of glass) could be filled with a chemical reagent that will be spilled upon hitting a target.</p>
+<table>
+<tbody>
+<tr>
+<td><img src="../images/arrow_shaft.png">
+<b>Arrow shaft</b>&emsp;<img src="../images/arrow_fire.png">
+<b>Fire arrow</b></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<table>
+<tbody>
+<tr>
+<td><img src="../images/arrow_stone.png"></td>
+<td><img src="../images/arrow_sandstone.png"></td>
+<td><img src="../images/arrow_copper.png"></td>
+<td><img src="../images/arrow_bronze.png"></td>
+<td><img src="../images/arrow_iron.png"></td>
+<td><img src="../images/arrow_steel.png"></td>
+<td><img src="../images/arrow_vial.png"></td>
+</tr>
+<tr>
+<td><img src="../images/arrowhead_stone.png">
+<b>Stone</b></td>
+<td><img src="../images/arrowhead_sandstone.png">
+<b>Sandstone</b></td>
+<td><img src="../images/arrowhead_copper.png">
+<b>Copper</b></td>
+<td><img src="../images/arrowhead_bronze.png">
+<b>Bronze</b></td>
+<td><img src="../images/arrowhead_iron.png">
+<b>Iron</b></td>
+<td><img src="../images/arrowhead_steel.png">
+<b>Steel</b></td>
+<td><img src="../images/arrowhead_vial.png">
+<b>Vial</b></td>
+</tr>
+</tbody>
+</table>
+<h3 id="gunpowder"><a class="header" href="#gunpowder">Gunpowder</a></h3>
+<p>Gunpowder is produced by mixing mineral coal (carbon, actually), sulphur
+and saltpeter, 1 unit of each, in a barrel. This produces 9 units of
+gunpowder. There are alternative ways to acquire ingredients, but for
+that see the <strong><a href="Guide_to_Chemistry.html">Guide to Chemistry</a></strong>.</p>
+<h3 id="iron-projectiles"><a class="header" href="#iron-projectiles">Iron projectiles</a></h3>
+<p><b>Musket ball</b>
+<img src="../images/musketball.png"></p>
+<p><b>Blunderbuss ball</b>
+<img src="../images/blunderbuss.png"></p>
+<p><b>Small musket ball</b>
+<img src="../images/musketball_pistol.png"></p>
+<ul>
+<li>Make a required type of musket balls with iron ingots. Stand in one place to make them in a single stack.</li>
+<li>Take the stack of projectiles in your active hand, then take a gunpowder container in the non-active hand.</li>
+<li>Click the projectiles to produce a cartridge, 1 unit of gunpowder per 1 cartridge.</li>
+</ul>
+<p><b>Musket cartridge</b>
+<img src="../images/projectile_musketball.png"></p>
+<p><b>Blunderbuss cartridge</b>
+<img src="../images/projectile_blunderbuss.png"></p>
+<p><b>Pistol cartridge</b>
+<img src="../images/projectile_musketball_pistol.png"></p>
+<hr>
+<table>
+<tbody>
+<tr>
+<td><img src="../images/casing_pistol.png">
+<b>Pistol casing</b></td>
+<td><img src="../images/casing_rifle.png">
+<b>Rifle casing</b></td>
+<td><img src="../images/casing_shell.png">
+<b>Shell casing</b></td>
+<td><img src="../images/casing_shell_tank.png">
+<b>Field cannon casing</b></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Make a required type of casings with copper ingots, or recover fired brass (see below).</li>
+<li>Fill the casings with gunpowder by clicking them with a gunpowder container, 1 unit for pistol casings, 1.5 for rifle and 5 for shell and cannon. Pistol and rifle casings take only what they still need, so a small container can fill them in several pours.</li>
+</ul>
+<table>
+<tbody>
+<tr>
+<td><img src="../images/iron_bullet.png">
+<b>Iron bullet</b></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Make iron bullets with iron ingots. Attach the bullets to the casings by clicking them with the bullets. Each bullet needs a casing that already holds its powder.</li>
+<li>Use the casings in hand and choose the cartridge. Every casing with powder and a bullet becomes a round; the rest stay in the stack. Rifle and pistol rounds can be normal, hollow point or armor-piercing, while shotgun shells have one load.</li>
+<li>Which cartridges you can load depends on your firearms research: Rifling teaches the early revolver, rifle and shotgun rounds, Cartridge Firearms the WW1 rifle and pistol rounds and the machine-gun loads, Self-Loading Firearms the WW2 rounds and Automatic Weapons the modern ones. Belt and strip machine guns take only their machine-gun load. Heavy machine-gun rounds cannot be loaded by hand; they come from a fabricator in <a href="Guide_to_Weapons.html#emplaced-machine-guns">ammo cans</a>.</li>
+<li>Splitting or combining a stack of filled casings keeps the powder and bullets with the casings.</li>
+</ul>
+<p><strong>Smokeless powder:</strong> once you know Cartridge Firearms, you can fill pistol and rifle casings with smokeless powder instead of gunpowder. Each unit counts as two units of gunpowder, so a rifle casing needs 0.75 and a pistol casing 0.5. If the container also holds gunpowder, the smokeless powder is poured first and gunpowder tops up the rest. Smokeless powder needs no sulfur once you have a flask of sulphuric acid:</p>
+<ol>
+<li>Put at least 5 units of sulphuric acid in a beaker <strong>first</strong>. Without the acid, cotton and saltpeter flash and explode.</li>
+<li>Add cotton and saltpeter (2 cotton to 1 saltpeter) to make guncotton. The acid is not used up, so the same beaker can make batch after batch. A laboratory with nitric acid can use 2 cotton and 1 nitric acid instead.</li>
+<li>Pour the guncotton into another container and add ethanol (2 guncotton to 1 ethanol) to make 3 units of smokeless powder.</li>
+</ol>
+<p>Muskets, cannons and musket-ball cartridges still need ordinary gunpowder.</p>
+<p><strong>Recovering brass:</strong> fired pistol and rifle cartridges, and spent shotgun shells, can be loaded again. Use a spent casing in hand to turn it into an empty casing, or click spent casings (or the tile they lie on) with a stack of empty casings of the same size to gather them all. Shotgun shells count as rifle casings. Live rounds and casings still in a box, magazine or gun are left alone. Semi-automatic and automatic guns, machine guns included, throw each spent casing onto the tile you fire from, where casings of the same cartridge gather into one heap of up to 30. Picking up a heap takes one casing, and a stack of empty casings gathers the whole heap at once. Bolt, lever and pump guns drop theirs when you work the action, and revolvers keep theirs until you unload them. A tank gun leaves an empty cannon casing of the shell’s calibre after each shot, and a field gun leaves an empty artillery casing. Both can be filled again.</p>
+<h2 id="machinery"><a class="header" href="#machinery">Machinery</a></h2>
+<p>The steel embodiment of Progress. For belts, arms, fabricators and pipe networks, see <a href="Guide_to_Factory_Automation.html">Factory Automation</a>.</p>
+<h3 id="engines"><a class="header" href="#engines">Engines</a></h3>
+<p>The mechanisms that extract and convert the energy contained in various
+fuels.</p>
+<p>Engines could be used dually - as a vehicle engine or as an electric
+generator. Every type of engine has several key parameters that remain
+constant, but, for practical purposes, only one key parameter could be
+taken into account:</p>
+<ul>
+<li><strong>Power per 1 litre (1000 cm<sup>3</sup>)</strong> - the power produced by
+a given type of engine per every 1000 cc of its size. This is the
+meaning behind the number in an engine’s description in the list below. <strong>For the game mechanic purposes, the value of the engine power is doubled when an engine is installed on a modular vehicle.</strong></li>
+</ul>
+<p>The power affects how many pieces of machinery could be powered by an
+engine if used as a generator, or, if used as a vehicle engine, the
+maximum weight it could carry.</p>
+<p><b>Engine as a generator</b></p>
+<p>To supply various devices with electricity, the engine has to be connected to them with wires (cables). See the <strong><a href="#wiring">Wiring</a></strong> section for more details.</p>
+<p>As a rule of thumb, an engine the size of 1000 cc should be adequate for an average settlement.</p>
+<h4 id="construction"><a class="header" href="#construction">Construction</a></h4>
+<p>To construct any engine, save for the steam engine (which also does not
+need a fuel tank), you will need the engine maker (made with 5 iron
+ingots).</p>
+<ul>
+<li>
+<p>Have the engine maker in your active hand and a stack of steel
+sheets in the other hand.</p>
+</li>
+<li>
+<p>Click the engine maker, or press Ctrl-Z or Z in the hotkeys mode.</p>
+</li>
+<li>
+<p>Choose the engine type. Note that different engines need various
+amounts of steel per 1000 cc. Later designs wait for their era:
+turbine and Hesselman engines from 1943, and the high efficiency
+4-stroke gasoline engine from 2013. Vehicle and airship design
+sheets flag an engine your era cannot build yet.</p>
+</li>
+<li>
+<p>Enter the size of the engine to build.</p>
+</li>
+<li>
+<p>Keep metal <a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a>
+held, worn or at your feet: a shaft and a gear set for every engine,
+plus 2 bushings for each started 10,000 cc. Four-stroke gasoline,
+ethanol-gasoline, diesel, biodiesel and Hesselman engines also need
+2 valve springs for each started 10,000 cc; two-stroke, hot bulb and
+turbine engines need none. The engine list shows the parts. Wooden,
+bone and printed parts do not count. An engine built from a design
+sheet, at a workshop, hangar, airship yard, slipway or submarine
+pen, takes the same parts from the person who builds or fits it.</p>
+</li>
+<li>
+<p>Build a fuel tank with steel sheets, take it in hand and connect it
+to the engine by clicking. To remove a fuel tank, right-click the
+engine and choose the “Remove fuel tank” command.</p>
+</li>
+<li>
+<p><strong>Fuel use.</strong> A vehicle burns fuel by the distance it drives, at
+real-world economy: a tile is a metre and a unit of fuel a litre.
+A plain gasoline engine burns about 4 units every 100 km for each
+1000 cc, so a 2000 cc car burns about 8 and a 6500 cc truck about
+26. Diesels and efficient engines burn less. Tracks burn four times
+what wheels do, and a hull in the water about seven times. An
+idling engine only sips. A generator burns more the more power it
+gives. A driver or pilot can right-click their seat and choose
+<strong>Check Fuel</strong> to read the fuel left, what the engine burns and how
+far the fuel takes them; motorcycles and motor boats have the same
+Check Fuel on the vehicle.</p>
+</li>
+</ul>
+<table>
+<tbody>
+<tr>
+<td><img src="../images/engine_iron_furnace.png"> <img src="../images/engine_steam.png"></td>
+<td><b>Iron furnace/Steam engine</b></td>
+<td><b>Power:</b> 45</td>
+<td><b>Fuel (iron furnace):</b> wood, branches, coal, charcoal, flammable cloth and wooden items</td>
+<td>Available at 95 Industrial research. Made with 15 steel sheets (engine), plus 15 iron ingots (furnace). This engine requires an external combustion source, and that is the function of the iron furnace.
+<p>Build both the furnace and the engine, and place them next to each other, in neighbouring tiles. Add fuel to the furnace and click the furnace to light the fire. Now click the steam engine to start it. As long as the furnace has fire burning and remains next to the engine, the engine will keep working.</td></p>
+</tr>
+<tr>
+<td width="5%"><img src="../images/engine_hotbulb.png"></td>
+<td><b>Hot bulb engine</b></td>
+<td><b>Power:</b> 66</td>
+<td><b>Fuel:</b> oil, gasoline, diesel, biodiesel, ethanol, olive oil, fat oil</td>
+<td></td>
+</tr>
+<tr>
+<td><img src="../images/engine_diesel.png"></td>
+<td><b>Diesel engine</b></td>
+<td><b>Power:</b> 80</td>
+<td><b>Fuel:</b> diesel</td>
+<td></td>
+</tr>
+<tr>
+<td><img src="../images/engine_gasoline.png"></td>
+<td><b>Gasoline 4-stroke engine</b></td>
+<td><b>Power:</b> 100</td>
+<td><b>Fuel:</b> gasoline</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="refinery"><a class="header" href="#refinery">Refinery</a></h3>
+<p>There are two kinds of refinery - petroleum and biofuel.</p>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/refinery.png"></td>
+<td><b>Petroleum refinery</b></td>
+<td><b>Production rate:</b> every 10 units of raw petroleum => 8 units of gasoline or 7 units of diesel per 1 minute</td>
+<td>Made with 22 steel sheets. Used to distill crude oil into gasoline and diesel.</td>
+</tr><tr>
+<td><img src="../images/refinery.png"></td>
+<td><b>Biofuel refinery</b></td>
+<td><b>Production rate:</b> every 10 units of olive oil => 7 units of biodiesel; or every 10 units of ethanol => 10 units of refined ethanol</td>
+<td>Made with 18 steel sheets. Used to produce ethanol from alcoholic beverages (the stronger, the more efficient) and biofuel from olive oil.</td>
+</tr>
+</tbody>
+</table>
+<p><b>Operation</b></p>
+<ul>
+<li>Construct and <strong><a href="#wiring">wire</a></strong> the refinery.</li>
+<li>Place an empty barrel inside the refinery.</li>
+<li>Fill the refinery with the respective raw substance (maximum volume
+is 300 units).</li>
+<li>Right-click the refinery and choose the product via the “Set output”
+command.</li>
+<li>Click the refinery to start it.</li>
+<li>Wait till the product is ready. Click the refinery again to shut it
+down.</li>
+<li>If the barrel fills up, the refinery stops making product and keeps
+the unused raw substance until you swap in an empty barrel.</li>
+<li>Right-click the refinery and remove the barrel with the product with
+the “Remove barrel” command.</li>
+</ul>
+<h3 id="bakelizer"><a class="header" href="#bakelizer">Bakelizer</a></h3>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/bakelizer.png"></td><td>
+<b>Bakelizer</b></td>
+<td><b>Production rate:</b> every 5 units of raw petroleum => 1 plastic sheet per 1 minute</td><td>
+Made with 18 steel sheets. Used to produce <b><a href="../Full_Crafting_List.html#plastic">Plastic</a></b> from raw petroleum. On the tech tree it unlocks with <b>Combustion Engine</b> on the Main tree, alongside the refineries, so factionless players can build it too.</td>
+</tr>
+</tbody>
+</table>
+<p><b>Operation</b></p>
+<ul>
+<li>Construct and <strong><a href="#wiring">wire</a></strong> the bakelizer.</li>
+<li>Fill the bakelizer with raw petroleum.</li>
+<li>Click the bakelizer to start it.</li>
+<li>Wait till the product is ready. You can examine the bakelizer to
+check the current amounts of petroleum and plastics.</li>
+<li>Right-click the bakelizer and remove the produced plastics with the
+“Remove plastic” command.</li>
+<li>Click the bakelizer again to shut it down.</li>
+</ul>
+<h3 id="wiring"><a class="header" href="#wiring">Wiring</a></h3>
+<p>The wonderful world of wires!</p>
+<p>Once you have a roaring power generator, it is time for electricity to
+spring forth and animate the silent apparatus, to spread across the
+world and become its galvanic soul. Here is the process of laying
+electrical cables.</p>
+<div class="table-wrapper"><table><thead><tr><th></th><th></th><th></th><th></th></tr></thead><tbody>
+<tr><td><img src="../images/wiring1.png"></td><td><img src="../images/wiring2.png"></td><td><img src="../images/wiring3.png"></td><td><img src="../images/wiring4.png"></td></tr>
+<tr><td><strong>1</strong></td><td><strong>2</strong></td><td><strong>3</strong></td><td><strong>4</strong></td></tr>
+</tbody></table>
+</div>
+<ol>
+<li>
+<p>Make some cables with copper, 1 ingot per every 10 meters of
+cable (1 m - 1 tile). Stand in one place to make the cable in a
+single coil, which could be up to 50 m in length.</p>
+<p>In tech-tree mode, colored cable recipes require <strong>Electricity</strong>. The active map catalog, era and character skills also apply. For commissioning, output limits and save behavior of cable batteries, see <a href="Guide_to_Power.html">Power &amp; Batteries</a>.</p>
+</li>
+<li>
+<p>Lay the cable on the ground by clicking it in your active hand,
+pressing Ctrl-Z or Z in the hotkeys mode.</p>
+<ul>
+<li>
+<p><strong>The cable is placed horizontally when you are facing West or
+East, and vertically, if facing North or South. Laid on a corner
+tile while facing the new direction, with the run coming in from the
+side, a piece bends into a corner and joins both ways.</strong></p>
+</li>
+<li>
+<p>If you are placing cables over some kind of floor, the cables
+are automatically placed under the floor tiles and concealed from
+view. You can make them visible by right-clicking the floor tile and
+selecting the “Under/over covers” command for the cable.</p>
+</li>
+<li>
+<p>You can cut and remove cables with the knife.</p>
+</li>
+<li>
+<p>Cables that cross, branch into a T or have different colours do
+not join on their own. Craft a <strong>cable connector</strong> (1 copper,
+<strong>electrical</strong> section; Electricity research on the tech tree), stand
+on the tile where the cables meet and use it in hand, or drop it there
+and fasten it with a wrench. A secured connector joins every cable on
+its tile, including crossings and different colours. Only one
+connector fits on a tile; unwrench it to take it back.</p>
+</li>
+</ul>
+</li>
+<li>
+<p>Connect the machinery (you may need to secure it with the wrench
+first, in which case there will be a message). <strong>Stand close to it
+and click it with the cable - you will see a message. Do not place
+cables under the machinery beforehand, it will remain unconnected.</strong>
+Remember to place another wire at the tile you are standing on.</p>
+</li>
+<li>
+<p>Fire up the generator! Should a new piece of machinery be
+connected to the existing network, the generator must be restarted
+to power the new element.</p>
+</li>
+</ol>
+<h3 id="aluminium"><a class="header" href="#aluminium">Aluminium</a></h3>
+<p>Aluminium is a light metal for vehicle hulls, aircraft and cable. Its ore, <strong>bauxite</strong>, comes from mined rock from the Industrial age (twice as often under jungle or savanna; see <a href="Guide_to_Resource_Extraction.html#each-continents-ores">Resource Extraction</a>) and from stone crushers. Both machines below unlock with <strong>Aluminium Refining</strong> research (needs Electricity and Alloys), are built from steel, and run on <a href="#wiring">cable power</a>. Factory arms can load them.</p>
+<div class="table-wrapper"><table><thead><tr><th>Machine</th><th style="text-align: right">Steel</th><th style="text-align: right">Power</th><th>In</th><th>Out</th></tr></thead><tbody>
+<tr><td>Alumina digester</td><td style="text-align: right">15</td><td style="text-align: right">10</td><td>2 bauxite and 1 unit of sodium hydroxide or lye</td><td>1 alumina</td></tr>
+<tr><td>Reduction pot</td><td style="text-align: right">20</td><td style="text-align: right">40</td><td>1 alumina, and 1 coal or charcoal for every 2 ingots</td><td>1 aluminium ingot</td></tr>
+</tbody></table>
+</div>
+<p>Use bauxite or alumina and coal or charcoal on the machine to load it, and pour the caustic into the digester. Each batch takes about 10 seconds. A machine without power waits, and one that runs out of an input stops. The digester leaves a puddle of red mud every 10 batches. The reduction pot draws about everything a steam engine gives, so plan a real power plant. Alumina fired in a kiln makes ceramic tiles for <a href="#composite-armour">composite armour</a>.</p>
+<h2 id="electronic-circuits"><a class="header" href="#electronic-circuits">Electronic circuits</a></h2>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/electronics.png"></td>
+<td width="10%"><b><a href="../Full_Crafting_List.html#electronics">Electronic circuits</a></b></td>
+<td>Electronic circuits (or electronics) are made from copper and iron (requires 2.2 of the crafting skill). Hold copper ingots in the active hand and iron ingots in the off-hand. Click copper ingots and choose "electronic circuits". Electronics are used to assemble various devices, such as <b><a href="Guide_to_Communications.html">phones and radios</a></b>, cameras, the <b><a href="Guide_to_Radiation.html">Geiger counter</a></b>, and the TV set.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="vehicles"><a class="header" href="#vehicles">Vehicles</a></h2>
+<h3 id="automobile-workshop"><a class="header" href="#automobile-workshop">Automobile workshop</a></h3>
+<p>Research <strong>Automobiles</strong> and <strong>Electricity</strong>, then craft an automobile workshop from <strong>30 steel</strong> in the production category. Stand where the workshop should go: the <strong>4x4</strong> square to your northeast must be dry, open floor with no walls or fixed structures, and a laid power cable must be on or next to your tile. Small cars (ASNO Piccolino, ASNO Quattroporte and Yamasaki Kazoku) use only the inner <strong>3x3</strong> of that bay. If anything is missing, the workshop is not built and you are told what to fix. Loose items in the bay do not stop the build, but must be moved before assembly.</p>
+<div class="table-wrapper"><table><thead><tr><th>Input</th><th style="text-align: right">Small cars</th><th style="text-align: right">Large cars</th></tr></thead><tbody>
+<tr><td>Steel</td><td style="text-align: right">40</td><td style="text-align: right">60</td></tr>
+<tr><td>Glass</td><td style="text-align: right">6</td><td style="text-align: right">8</td></tr>
+<tr><td>Cloth</td><td style="text-align: right">4</td><td style="text-align: right">6</td></tr>
+<tr><td>Cable</td><td style="text-align: right">10</td><td style="text-align: right">10</td></tr>
+<tr><td>Unattached wheels</td><td style="text-align: right">4</td><td style="text-align: right">4</td></tr>
+</tbody></table>
+</div>
+<p>Feed the material stacks into the workshop. Drag four unused, unbroken, unattached wheels onto it, and give it a network with <strong>20 available power</strong>: it connects by itself to a laid cable on or next to its tile, or to a transformer or outlet in reach. Click the workshop, choose a model and stay adjacent during assembly. Clear loose objects and occupants from the bay. Interrupted work, a blocked bay or lost power leaves assembly inputs unspent; <strong>Unload inputs</strong> returns unused stock.</p>
+<p><img src="../images/civ13-workshop-cars.png" alt="Piccolino, Quattroporte, Erstenklasse, Falcon and Wyoming seen from the front and the side" /></p>
+<p>The workshop offers all nine layouts: Piccolino, Quattroporte, Erstenklasse, Falcon, Falcon Unmarked, Wyoming, Shinobu, Police Shinobu and Kazoku. Finished cars have <strong>empty fuel tanks</strong> and need fuel accepted by their engine; manufacturing does not supply loose map accessories. Stock survives saves, but reconnect cable power after loading.</p>
+<h4 id="building-a-car-piece-by-piece"><a class="header" href="#building-a-car-piece-by-piece">Building a car piece by piece</a></h4>
+<p>Instead of feeding everything in at once, a car can be built a piece at a time, by as many people as want to help. Click the workshop and choose <strong>Start a MODEL piece by piece</strong> with the 4x4 bay clear. An assembly jig appears in the bay, and the car grows on it from the back to the front as pieces are fitted.</p>
+<div class="table-wrapper"><table><thead><tr><th>Stage</th><th style="text-align: right">Pieces</th><th>Each piece needs (small / large car)</th></tr></thead><tbody>
+<tr><td>Chassis</td><td style="text-align: right">2</td><td>8 / 12 steel</td></tr>
+<tr><td>Wheels</td><td style="text-align: right">4</td><td>one unattached wheel</td></tr>
+<tr><td>Engine</td><td style="text-align: right">1</td><td>8 / 12 steel and 10 cable</td></tr>
+<tr><td>Bodywork</td><td style="text-align: right">2</td><td>8 / 12 steel</td></tr>
+<tr><td>Windows</td><td style="text-align: right">1</td><td>6 / 8 glass</td></tr>
+<tr><td>Seats</td><td style="text-align: right">1</td><td>4 / 6 cloth</td></tr>
+</tbody></table>
+</div>
+<p>Hit the workshop or any part of the car in the bay with the stack the next piece needs, and drag wheels onto either. A short stack is set aside towards the piece, and a long one keeps what it does not use. Examine the workshop or the car to see what the next piece needs. Fitting pieces needs no power. When the last piece is on, clear the bay of people and loose items, then choose <strong>Roll out</strong>. This draws <strong>20 power</strong> like an ordinary assembly, and the car comes out with its key and an empty tank. A car built this way costs the same as one built in one go. A half-built car survives saves. <strong>Abandon</strong> clears the jig and stacks every material fitted so far, along with anything paid towards the next piece, by the workshop.</p>
+<h4 id="trucks-carriers-and-tanks"><a class="header" href="#trucks-carriers-and-tanks">Trucks, carriers and tanks</a></h4>
+<p>The workshop also builds fourteen heavier or military vehicles. They are only built <strong>piece by piece</strong>, the same way as a car: choose <strong>Start a MODEL piece by piece</strong> and bring each piece in turn. The scout car, field car, cargo truck, both double-decker buses and the traction engine need only the workshop’s own research. The main battle tank needs <strong>Modern Armor</strong>, and the rest need <strong>Mechanized Warfare</strong>, before the project can start.</p>
+<div class="table-wrapper"><table><thead><tr><th>Model</th><th>Size</th><th style="text-align: right">Chassis and bodywork (4 pieces, each)</th><th>Running gear</th><th>Engine</th><th style="text-align: right">Windows</th><th style="text-align: right">Seats</th><th style="text-align: right">Turret and gun</th><th style="text-align: right">Total steel</th></tr></thead><tbody>
+<tr><td>Scout car</td><td>2x3</td><td style="text-align: right">10 steel</td><td>4 wheels</td><td>10 steel, 10 cable</td><td style="text-align: right">4 glass</td><td style="text-align: right">4 cloth</td><td style="text-align: right">-</td><td style="text-align: right">50</td></tr>
+<tr><td>Field car</td><td>2x3</td><td style="text-align: right">14 steel</td><td>4 wheels</td><td>14 steel, 10 cable</td><td style="text-align: right">6 glass</td><td style="text-align: right">4 cloth</td><td style="text-align: right">-</td><td style="text-align: right">70</td></tr>
+<tr><td>Cargo truck</td><td>2x4</td><td style="text-align: right">22 steel</td><td>4 wheels</td><td>22 steel, 10 cable</td><td style="text-align: right">8 glass</td><td style="text-align: right">6 cloth</td><td style="text-align: right">-</td><td style="text-align: right">110</td></tr>
+<tr><td>Double-decker bus</td><td>2x5</td><td style="text-align: right">22 steel</td><td>4 wheels</td><td>22 steel, 12 cable</td><td style="text-align: right">14 glass</td><td style="text-align: right">10 cloth</td><td style="text-align: right">-</td><td style="text-align: right">110</td></tr>
+<tr><td>Covered double-decker bus</td><td>2x5</td><td style="text-align: right">26 steel</td><td>4 wheels</td><td>26 steel, 12 cable</td><td style="text-align: right">22 glass</td><td style="text-align: right">10 cloth</td><td style="text-align: right">-</td><td style="text-align: right">130</td></tr>
+<tr><td>Traction engine</td><td>2x3</td><td style="text-align: right">18 steel</td><td>4 wheels</td><td>18 steel, 4 cable</td><td style="text-align: right">-</td><td style="text-align: right">2 cloth</td><td style="text-align: right">-</td><td style="text-align: right">90</td></tr>
+<tr><td>Armoured car</td><td>2x3</td><td style="text-align: right">24 steel</td><td>4 wheels</td><td>24 steel, 10 cable</td><td style="text-align: right">-</td><td style="text-align: right">4 cloth</td><td style="text-align: right">-</td><td style="text-align: right">120</td></tr>
+<tr><td>Half-track</td><td>2x4</td><td style="text-align: right">26 steel</td><td>2 wheels and 2 tank tracks</td><td>26 steel, 10 cable</td><td style="text-align: right">-</td><td style="text-align: right">6 cloth</td><td style="text-align: right">-</td><td style="text-align: right">130</td></tr>
+<tr><td>Tankette</td><td>2x3</td><td style="text-align: right">28 steel</td><td>4 tank tracks</td><td>28 steel, 10 cable</td><td style="text-align: right">-</td><td style="text-align: right">4 cloth</td><td style="text-align: right">-</td><td style="text-align: right">140</td></tr>
+<tr><td>Tracked carrier</td><td>3x4</td><td style="text-align: right">28 aluminium</td><td>4 tank tracks</td><td>40 steel, 12 cable</td><td style="text-align: right">-</td><td style="text-align: right">6 cloth</td><td style="text-align: right">-</td><td style="text-align: right">40 (and 112 aluminium)</td></tr>
+<tr><td>Light tank</td><td>2x4</td><td style="text-align: right">30 steel</td><td>4 tank tracks</td><td>30 steel, 12 cable</td><td style="text-align: right">-</td><td style="text-align: right">4 cloth</td><td style="text-align: right">40 steel</td><td style="text-align: right">190</td></tr>
+<tr><td>Medium tank</td><td>3x4</td><td style="text-align: right">46 steel</td><td>4 tank tracks</td><td>46 steel, 14 cable</td><td style="text-align: right">-</td><td style="text-align: right">6 cloth</td><td style="text-align: right">70 steel</td><td style="text-align: right">300</td></tr>
+<tr><td>Heavy tank</td><td>3x4</td><td style="text-align: right">62 steel</td><td>4 tank tracks</td><td>62 steel, 14 cable</td><td style="text-align: right">-</td><td style="text-align: right">6 cloth</td><td style="text-align: right">100 steel</td><td style="text-align: right">410</td></tr>
+<tr><td>Main battle tank</td><td>3x4</td><td style="text-align: right">78 steel</td><td>4 tank tracks</td><td>78 steel, 16 cable</td><td style="text-align: right">-</td><td style="text-align: right">6 cloth</td><td style="text-align: right">130 steel</td><td style="text-align: right">520</td></tr>
+</tbody></table>
+</div>
+<p><img src="../images/civ13-workshop-trucks.png" alt="Seen from above with their fronts towards you: a scout car, field car, cargo truck, open-top double-decker bus, covered double-decker bus and traction engine" /></p>
+<p>The scout car, field car, cargo truck, both double-decker buses and the <a href="Guide_to_Tanks.html#steam-traction-engine">traction engine</a>, from left to right.</p>
+<p><img src="../images/civ13-workshop-armour.png" alt="Seen from above with their fronts towards you: an armoured car, half-track, tankette and tracked carrier, and below them a light tank, medium tank, heavy tank and main battle tank" /></p>
+<p>The armoured car, <a href="Guide_to_Tanks.html#half-tracks-and-soft-ground">half-track</a>, tankette and tracked carrier, and below them the light, medium, heavy and main battle tanks.</p>
+<p>Both double-decker buses are longer than the usual bay: their projects need a clear <strong>5x5</strong> square to the workshop’s northeast. Stairs inside lead up to the <strong>upper deck</strong>: stand on them and click them to go up, and click them again from above to come back down. The open-top bus’s upper deck is its roof. The <strong>covered</strong> bus has sides and a roof over its upper deck: the stairs are the only way up or down, nobody can climb on from outside or jump off, and a crash, a hard turn or a low roof does not throw its passengers off. See <a href="Guide_to_Combat.html#cover">Combat</a> for riding on top of vehicles.</p>
+<p>Tracked models take <strong>tank tracks</strong> in place of wheels: craft them from steel in the vehicle parts category and drag each one onto the workshop or the vehicle. A rubber wheel will not do for a track. The turret and gun are the last piece of a tank.</p>
+<p>Like cars, they roll out with a key and an <strong>empty fuel tank</strong>. The traction engine has no fuel tank: it runs on the fire in its furnace. Shell racks come empty and no machine guns, ammunition or supplies are included, so bring your own shells and fuel before you take a tank out.</p>
+<p>A tank’s turret is the same <strong>tank turret</strong> players craft, already fitted with a tank cannon and a gunner’s and a loader’s seat. Every vehicle in this table counts as hand-built, so its owners can click the axis to pick a <strong>Turret style</strong>, <strong>Fit new parts</strong> such as a commander’s seat stood on the turret’s tile, or <strong>Take it apart</strong> and rebuild it, as described under <a href="#modular-tanks">Modular tanks</a>.</p>
+<h4 id="aluminium-hulls"><a class="header" href="#aluminium-hulls">Aluminium hulls</a></h4>
+<p>Once you know <strong>Aluminium Refining</strong>, starting any of these projects asks whether to build the hull in <strong>steel</strong> or <strong>aluminium</strong>. An aluminium hull pays four fifths of the chassis and bodywork steel in <a href="#aluminium">aluminium</a> ingots; the engine and the turret and gun stay steel. It weighs about half as much as steel, so the vehicle drives faster, but its walls stop fewer shots (about 0.6 of the armour) and break a little sooner. The tracked carrier is always aluminium.</p>
+<p>What a vehicle carries also sets its pace. A vehicle with a normal load drives at its usual speed. Heavy cargo or extra people standing on the deck slow it down, and a light hull speeds it up; a very light vehicle gets one extra top gear. Someone sitting in a seat counts half as much as someone standing. Examine a vehicle’s frame to see how its load affects it.</p>
+<h4 id="composite-armour"><a class="header" href="#composite-armour">Composite armour</a></h4>
+<p>With <strong>Composite Armour</strong> research (Military, needs Modern Armor and Mechanized Warfare) you can plate any armoured vehicle wall:</p>
+<ol>
+<li>Put <strong>alumina</strong> in a lit kiln. Each firing turns every measure of alumina in it into one <strong>ceramic armour tile</strong>, up to 40 at a time.</li>
+<li>Use a stack of tiles on <strong>prepared Kevlar</strong>: two tiles and one sheet bond into a <strong>composite armour panel</strong>.</li>
+<li>Use a panel on a frame of a tank, armoured car, carrier or other vehicle with armoured walls, choose the wall, and wait a few seconds.</li>
+</ol>
+<p>Each wall takes one panel. It adds half the wall’s armour again (at least 20) and some health, and weighs half what that much extra steel would, so a plated tank is much tougher but a little slower. Examining the frame shows which walls are covered.</p>
+<h4 id="breaking-a-vehicle-down-for-parts"><a class="header" href="#breaking-a-vehicle-down-for-parts">Breaking a vehicle down for parts</a></h4>
+<p>A press can take back what it builds. This works at the automobile workshop, the aircraft hangar and the other vehicle presses.</p>
+<ol>
+<li>Park the vehicle wholly in the square northeast of the press. Stop it, turn the engine off and get everyone out.</li>
+<li>Use the press and choose <strong>Break down the (its name) for parts</strong>. A keyed vehicle needs its key in your hand. A vehicle with no key can only be broken down by a player with a verified Discord account.</li>
+<li>A window says what goes back and how long it takes. Nothing starts until you choose <strong>Yes</strong>. Stay by the press while it works.</li>
+</ol>
+<p>Everything it cost to build goes back into the press’s stock, less for damaged parts. Use <strong>Unload inputs</strong> to take the materials out. Anything in its boot or hold and anything else loose aboard is set down by the press. A vehicle the press cannot draw on a sheet is refused, so take that one apart by hand.</p>
+<h3 id="vehicle-garage"><a class="header" href="#vehicle-garage">Vehicle garage</a></h3>
+<p>Once you have <strong>Automobiles</strong>, you can craft a vehicle garage from <strong>20 steel</strong> in the production category. It is a control post with a <strong>4x4</strong> parking bay to its northeast, and it holds up to <strong>3 cars</strong>. Storing a car takes it off the map until you take it out again.</p>
+<ol>
+<li>Drive the car into the bay so the whole car is on the 4x4 square. Then stop, switch the engine off and get everyone out. Roads under the bay are fine, but take loose items off the car, and leave items in the boot where they are.</li>
+<li>Click the post and choose <strong>Put away the parked vehicle</strong>. Stay next to the post for a few seconds while the car rolls in.</li>
+<li>To take the car out, clear the bay and choose <strong>Take a vehicle out</strong>. The car comes back where it was parked, with the same fuel, damage, number plate and boot cargo.</li>
+</ol>
+<p>You need to hold the car’s key to put it away and to take it out. Examine the post to see what it holds. Stored cars survive saves, so a car in a garage is safe from thieves and weather until you come back for it. The garage takes cars only. Planes go in the <a href="Guide_to_Aircraft.html#hangaring-a-plane">aircraft hangar</a>.</p>
+<h3 id="safe-house-depot"><a class="header" href="#safe-house-depot">Safe house depot</a></h3>
+<p>Safe house depots can only be built in the <strong>extraction</strong> game mode. There, once you have <strong>Carts</strong>, you can craft one from <strong>20 soft wood</strong> in the logistics category. It ships goods off to your <strong>safe house</strong>: your faction’s, or your own if you have no faction. Shipped goods leave the map until you recall them, so they cannot rot, burn or be stolen, and they survive saves.</p>
+<ol>
+<li>Hold an item, or push a <strong>closed crate</strong> next to the depot.</li>
+<li>Click the depot and choose <strong>Ship what you hold</strong> or <strong>Ship a crate next to the depot</strong>. Stay beside it for a few seconds.</li>
+<li>To get goods back, choose <strong>Recall a shipment</strong>. It appears at your feet, inside the same kind of crate if it went in one.</li>
+</ol>
+<p>Every depot in a land opens onto the same safe house, so you can ship at one and recall at another. A party keeps up to <strong>20 shipments</strong> (more with a stash, below), and nobody outside your party can see or take them. Depots cannot be taken apart, burned or blown up. Examine a depot to see what your safe house holds. What can be shipped is the same as for <a href="Guide_to_Travel.html#train-freight">train freight</a>.</p>
+<p>In the wider world, <strong>Forward a shipment to another land</strong> sends one stored shipment to your safe house in another land. A player on their own can send it to any land. A faction can send it to its home land and to any land where it has a colony, and colony members can send it home. It arrives within seconds and is kept under your party (the colony’s name in a colony land), even if that safe house is already full. If that land has no depot yet, the goods are set down at its arrival point instead.</p>
+<h4 id="safe-house-rooms"><a class="header" href="#safe-house-rooms">Safe house rooms</a></h4>
+<p>Your safe house has five rooms, and you can build each one up to <strong>level 3</strong>. Click a depot and choose <strong>Safe house rooms and work</strong>. The supplies come from what you hold and from <strong>closed crates</strong> pushed next to the depot. They are taken as soon as you pick an upgrade or a job.</p>
+<div class="table-wrapper"><table><thead><tr><th>Room</th><th>Level 1</th><th>Level 2</th><th>Level 3</th><th>What it does</th></tr></thead><tbody>
+<tr><td><strong>Stash</strong></td><td>30 wood</td><td>30 wood, 20 iron</td><td>10 iron, 20 steel</td><td>keeps 10 more shipments per level (up to 50)</td></tr>
+<tr><td><strong>Workshop</strong></td><td>20 wood, 20 stone</td><td>20 iron, a hammer</td><td>20 steel, a wrench</td><td>smelts iron; makes steel; casts bullets and draws rifle casings</td></tr>
+<tr><td><strong>Infirmary</strong></td><td>20 wood, 10 cloth</td><td>20 cloth, 10 glass</td><td>10 steel, 20 glass</td><td>rolls bandages or gauze; carves splints; packs trauma kits</td></tr>
+<tr><td><strong>Kitchen</strong></td><td>20 wood, 20 stone</td><td>10 iron, 20 stone</td><td>10 steel, 10 glass</td><td>dries meat; bakes hardtack; cures hams</td></tr>
+<tr><td><strong>Still</strong></td><td>20 wood, 10 copper</td><td>20 copper, 10 glass</td><td>10 steel, 20 glass</td><td>brews beer; distils vodka; distils whiskey</td></tr>
+</tbody></table>
+</div>
+<p>Each level of the workshop, infirmary, kitchen and still unlocks one more kind of work:</p>
+<div class="table-wrapper"><table><thead><tr><th>Work</th><th>Room level</th><th>Takes</th><th>Makes</th><th>Time</th></tr></thead><tbody>
+<tr><td>Smelt iron</td><td>Workshop 1</td><td>10 iron ore, 5 coal</td><td>8 iron</td><td>20 min</td></tr>
+<tr><td>Make steel</td><td>Workshop 2</td><td>5 iron, 5 coal</td><td>5 steel</td><td>40 min</td></tr>
+<tr><td>Cast bullets</td><td>Workshop 3</td><td>5 lead</td><td>30 bullets</td><td>30 min</td></tr>
+<tr><td>Draw rifle casings</td><td>Workshop 3</td><td>5 copper</td><td>30 rifle casings</td><td>30 min</td></tr>
+<tr><td>Roll bandages (gauze from the WW1 era on)</td><td>Infirmary 1</td><td>4 cloth</td><td>10 bandages or gauze</td><td>20 min</td></tr>
+<tr><td>Carve splints</td><td>Infirmary 2</td><td>5 wood, 2 cloth</td><td>4 splints</td><td>20 min</td></tr>
+<tr><td>Pack trauma kits</td><td>Infirmary 3</td><td>10 gauze, 5 cloth</td><td>2 trauma kits</td><td>60 min</td></tr>
+<tr><td>Dry meat</td><td>Kitchen 1</td><td>3 meat</td><td>3 dried meat</td><td>30 min</td></tr>
+<tr><td>Bake hardtack</td><td>Kitchen 2</td><td>4 wheat</td><td>4 hardtack</td><td>30 min</td></tr>
+<tr><td>Cure a ham</td><td>Kitchen 3</td><td>5 meat</td><td>1 cured ham</td><td>120 min</td></tr>
+<tr><td>Brew beer</td><td>Still 1</td><td>4 wheat</td><td>2 bottles of beer</td><td>60 min</td></tr>
+<tr><td>Distil vodka</td><td>Still 2</td><td>6 potatoes</td><td>1 bottle of vodka</td><td>90 min</td></tr>
+<tr><td>Distil whiskey</td><td>Still 3</td><td>6 wheat</td><td>1 bottle of whiskey</td><td>120 min</td></tr>
+</tbody></table>
+</div>
+<p>Work runs in real time, so it carries on while you are offline. Each room does one job at a time. When work is done, choose <strong>Collect finished work</strong> at any depot in the land, and the goods appear at your feet. Some work only shows up in the right age or once your people have the matching research.</p>
+<h3 id="pedal-bicycles"><a class="header" href="#pedal-bicycles">Pedal bicycles</a></h3>
+<hr>
+<p>A <strong>pedal bicycle</strong> is a one-person vehicle that runs on your own legs: no engine, no fuel. Build it from <strong>8 steel</strong>, two <strong>wheels</strong> and a <strong>drive belt or chain</strong>, with a wrench to hand, in the “vehicle parts” category. The wheels and the belt are <a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a> and can be in your other hand or at your feet. Built from 8 aluminium instead, the bicycle is about 15% quicker. A wooden <strong>running bike</strong> (6 wood and two wheels, Carts research) has no pedals: you ride it the same way, more slowly. It needs the <strong>Factories</strong> node of the <a href="Guide_to_Research.html">tech tree</a> (<a href="../gamemodes/Civilizations_and_Nomads.html#research">legacy research</a>: Industrial 95).</p>
+<p><img src="../images/civ13-pedal-bicycle-sprites.png" alt="The pedal bicycle on a road, parked and ridden, facing each direction" /></p>
+<p>The bicycle parked (top) and ridden (bottom).</p>
+<ol>
+<li>With one hand free, click-drag your character onto the bicycle. You take the <strong>handlebars</strong> in that hand.</li>
+<li><strong>Press Z</strong> (use the handlebars) or <strong>W</strong> to start pedaling, and <strong>S</strong> to brake. <strong>A</strong> and <strong>D</strong> (or the left and right arrow keys) turn the bicycle left and right while you hold them, and it keeps rolling the way it points, so it rides at any angle and carves a curve when you turn at speed. It glides smoothly rather than jumping from tile to tile, and you can line it up anywhere. <strong>Ctrl and a direction key</strong> swings it round to face straight that way, square with the tiles; stopped, it also settles back onto the middle of its tile. Riding at an angle into a wall, it slides along the wall and on round its end instead of stopping.</li>
+<li><strong>Press C</strong>, or Z again, to brake. Click the bicycle to get off.</li>
+</ol>
+<p>What makes it fast or slow:</p>
+<div class="table-wrapper"><table><thead><tr><th>Condition</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Roads, built floors, tamped earth</td><td>Full pace: a little quicker than running, for half the stamina. A car or a large motorcycle is faster still</td></tr>
+<tr><td>Grass, dirt, sand and other natural ground</td><td>A quarter slower and a quarter more tiring</td></tr>
+<tr><td>Lying snow</td><td>Slower still</td></tr>
+<tr><td>Carried weight</td><td>The more you wear and carry, bags included, the slower you go and the more stamina each tile costs. At your full carrying capacity the bicycle takes twice as long per tile, and it bottoms out at four times</td></tr>
+<tr><td>Uphill</td><td>Slower, more so the steeper it is, and more stamina for each level climbed</td></tr>
+<tr><td>Downhill</td><td>Quicker, and coasting costs no stamina</td></tr>
+</tbody></table>
+</div>
+<p>Pedaling stops when you run out of stamina, let go of the handlebars, or meet something in the way. Bumping into things does not hurt you or the bicycle. It cannot cross water without a bridge; a <a href="#pedal-airships">pedal airship</a> can. You need both legs and feet, and you cannot pedal while cuffed.</p>
+<h3 id="pedal-airships"><a class="header" href="#pedal-airships">Pedal airships</a></h3>
+<hr>
+<p>A <strong>pedal airship</strong> is a one-person gas bag over a basket, with a propeller you turn with your own legs. Build it from <strong>30 cloth</strong> in the “vehicle parts” category. It needs the <strong>Factories</strong> node of the <a href="Guide_to_Research.html">tech tree</a> (<a href="../gamemodes/Civilizations_and_Nomads.html#research">legacy research</a>: Industrial 95). It flies high over the land like the <a href="Guide_to_Aircraft.html">aircraft</a>: people and trees pass under it, and nobody on the ground can reach you.</p>
+<p><img src="../images/civ13-pedal-airship-sprites.png" alt="The pedal airship on grass, landed and ridden, facing each direction" /></p>
+<p>The airship landed (top) and ridden (bottom).</p>
+<ol>
+<li>With one hand free, click-drag your character onto the airship. You take the <strong>tiller</strong> in that hand.</li>
+<li><strong>Press C</strong> to rise. It takes a few seconds and a little stamina, and needs open sky straight above: no roof, upper storey or ladder.</li>
+<li><strong>Press Z</strong> (use the tiller) to start pedaling, and steer with the direction keys. The propeller does nothing on the ground.</li>
+<li><strong>Press C</strong>, or Z again, to stop. The airship hangs where it is. Aloft it glides smoothly as you pedal, and it settles squarely over a tile when it rises or sinks.</li>
+<li>Stopped in the air, <strong>press C</strong> to sink. You need dry, clear ground straight below: not water, a trench, a wall or another person.</li>
+<li>Back on the ground, click the airship to get off. You cannot get off in the air.</li>
+</ol>
+<div class="table-wrapper"><table><thead><tr><th>Condition</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Pace</td><td>About half the bicycle’s best pace, and the same over water, walls, forest and hills</td></tr>
+<tr><td>Carried weight</td><td>The more you wear and carry, bags included, the slower it flies and the more stamina each tile costs. At your full carrying capacity it takes twice as long per tile</td></tr>
+<tr><td>Too much weight</td><td>It cannot lift more than you could carry on foot. Drop something and try again</td></tr>
+<tr><td>Roofs, upper storeys, ladders, cliffs and rock walls, other airships and planes, and the map edge</td><td>It stops in front of them, unharmed</td></tr>
+<tr><td>Out of stamina</td><td>You stop pedaling and hover until you have rested</td></tr>
+</tbody></table>
+</div>
+<p>If you are pulled from the seat or killed in the air, or the airship is destroyed, it drifts down to the nearest clear ground and nobody is hurt by the landing. Over a forest with no clear ground near, it snags in the tree below instead: the gas bag tears on the branches, the rider is thrown down beside the trunk and hurt, and the airship hangs there until the tree is cut down. Things you drop from it do fall. You need both legs and feet, and you cannot pedal while cuffed.</p>
+<h4 id="fighting-from-the-basket"><a class="header" href="#fighting-from-the-basket">Fighting from the basket</a></h4>
+<p>In the air you see the ground below. Click a spot or a person on it with a gun or bow to shoot down at them, or throw things at them in throw mode. The shot or throw sets off from right under the basket, so hills do not get in its way, and your own shots never hit your airship. Anything you drop over the side falls on whoever is below, and a dropped glass bottle bursts where it lands. A lit firebomb sets the ground alight.</p>
+<h4 id="shooting-airships-down"><a class="header" href="#shooting-airships-down">Shooting airships down</a></h4>
+<p>From the ground you see an airship’s shadow. Bullets and arrows fired across the tile under it, including lobbed arrows, have about an even chance of striking it. About one hit in four comes up through the basket and wounds the rider. The rest hole the gas bag.</p>
+<div class="table-wrapper"><table><thead><tr><th>Gas bag</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Each hole</td><td>It lifts a fifth less. If you carry more than the holed bag can lift, it sinks to the ground</td></tr>
+<tr><td>Four holes</td><td>It cannot stay up and sinks to the nearest clear ground. Nobody is hurt</td></tr>
+<tr><td>Fire arrows, fire bolts and incendiary slugs</td><td>The gas catches fire and the airship falls. The rider is bruised, burnt and set alight</td></tr>
+</tbody></table>
+</div>
+<p>On the ground, use <strong>cloth</strong> on the airship to stitch a patch over one hole at a time. A burnt gas bag needs six patches. Examine the airship to see how badly it is holed.</p>
+<h3 id="motorcycles"><a class="header" href="#motorcycles">Motorcycles</a></h3>
+<hr>
+<p>It is 1903, eh? You got gas, a refinery, even gas pumps, but no vehicles?
+Well, you are in luck, now you will learn you all the inner workings
+of creating your very own motorcycle! Just set aside a bunch of steel and follow the steps below.</p>
+<div class="table-wrapper"><table><thead><tr><th></th><th></th><th></th><th></th><th></th></tr></thead><tbody>
+<tr><td><img src="../images/motorcycle1.png"></td><td><img src="../images/motorcycle2.png"></td><td><img src="../images/motorcycle3.png"></td><td><img src="../images/motorcycle4.png"></td><td><img src="../images/motorcycle5.png"></td></tr>
+<tr><td><strong>1</strong></td><td><strong>2</strong></td><td><strong>3</strong></td><td><strong>4</strong></td><td><strong>5</strong></td></tr>
+</tbody></table>
+</div>
+<ol>
+<li>Build a <strong>motorcycle frame</strong> with 12 steel sheets (“vehicle parts” category). Choose name and colour for the bike (you may like #5C573D - “#” is
+not required).</li>
+<li>Next, you need to build an <strong><a href="#engines">engine</a></strong>. Make an engine that is 125 cc <strong>at most</strong>. Only 125 cc or lower can be put into a bike, otherwise
+it will not fit. Choose from 2- and 4-stroke engines, all others are too large.</li>
+<li>Now you need to slap whatever engine you made into that sweet sweet
+frame of the bike. Simply click the engine icon and drag it onto the bike.</li>
+<li>All that is left then to add is a <strong>fuel tank</strong>. You can build one with
+steel sheets (“fuel tanks” category). You have 3 choices. 75 u bike
+tank is the biggest. Build bike tanks, fuel tanks will not fit.
+Then take the bike tank and click on the bike to install that
+baby.</li>
+<li>Now you have successfully made a motorcycle. What you named it? No one
+cares. Who you made it for? No one cares, they will likely steal it
+anyway. However, you are the man with the fuel (hopefully)! Hop on and ride!</li>
+</ol>
+<h4 id="motorcycle-operation"><a class="header" href="#motorcycle-operation">Motorcycle operation</a></h4>
+<p>Bikes have 4 speeds. Stopped (neutral), 1st
+gear (moving slowly), 2nd gear (moving faster than the 1st), and 3rd
+gear (fastest - you crash on this speed, you are sure to break something).</p>
+<p>Mount your bike by click-dragging your icon onto the bike. You can get off by clicking on the bike with the
+handle bars in hand (this also shuts off the bike. Two clicks - shut off
+the bike, then another on to get off).You <strong>turn on/increase speed of the
+bike by pressing Z</strong> or <strong>W</strong>. You can <strong>stop/decrease speed by pressing C</strong> or <strong>S</strong>.
+The bike glides smoothly instead of jumping tile by tile. <strong>A</strong> and <strong>D</strong> (or the left and right arrow keys) turn it left and right while you hold them, and it drives the way it points, so it goes at any angle and carves a curve when you turn at speed. <strong>Ctrl and a direction key</strong> swings it straight again, square with the tiles; stopped, it also settles back onto the middle of its tile. At an angle into a wall, it slides along it and on round its end instead of stopping. Taken out of gear, it rolls on for about half a tile before it stops. A forklift steers the same way, turning a little more slowly.
+Drive safe out there!</p>
+<h3 id="modular-ships"><a class="header" href="#modular-ships">Modular ships</a></h3>
+<hr>
+<p>Ships are built tile by tile from ship frames, walls, masts or an engine, a wheel and a rudder axis. Rafts, outriggers and motorboats are simpler. See <strong><a href="Guide_to_Boats.html">Boats &amp; Ships</a></strong> for every boat, the parts each one needs, the helm controls and how the wind affects sailing.</p>
+<h3 id="aircraft-hangar"><a class="header" href="#aircraft-hangar">Aircraft hangar</a></h3>
+<p>Research <strong>Powered Flight</strong>, then craft an aircraft hangar from <strong>40 steel</strong> in the production category. It works like the automobile workshop, with a <strong>4x4</strong> bay to its northeast and 20 power from a cable, and is refused the same way when the bay or cable is missing, and builds a light plane (50 steel, 6 glass, 4 cloth, 8 cable and 4 wheels), a cabin plane, a small trainer, a cargo plane or a twin-engine plane (in a 5x5 square). It can also store up to <strong>2 planes</strong> off the map. Runway is laid from <strong>1 stone</strong> per tile in the roads category. Planes can also be built by hand from <strong>airframe sections</strong>, <strong>airframe controls</strong> and a <strong>pilot’s seat</strong> (vehicle parts, Powered Flight), and towed on the ground behind a truck. See <strong><a href="Guide_to_Aircraft.html">Aircraft</a></strong> for building, flying and landing.</p>
+<h3 id="modular-tanks"><a class="header" href="#modular-tanks">Modular tanks</a></h3>
+<hr>
+<p>Indispensable political instruments in later ages, perfectly suited for
+settling disputes and establishing accord on all fronts.</p>
+<p>Tank driving is covered in the <strong><a href="Guide_to_Tanks.html">Guide to Tanks</a></strong>.</p>
+<p><b>Limitations</b></p>
+<ul>
+<li>
+<p>A tank is at least 2x2 and at most 5x5 tiles, with 25 frames at most.</p>
+</li>
+<li>
+<p>A tank has to be a rectangle with a frame on every tile. Loose frames that touch count as one vehicle, so build two vehicles a tile apart.</p>
+</li>
+<li>
+<p>You choose which way the tank faces when you assemble it.</p>
+</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th></th><th></th><th></th><th></th></tr></thead><tbody>
+<tr><td><img src="../images/tank1.png"></td><td><img src="../images/tank2_l.png"></td><td><img src="../images/tank3.png"></td><td><img src="../images/tank4.png"></td></tr>
+<tr><td><strong>1</strong></td><td><strong>2</strong></td><td><strong>3</strong></td><td><strong>4</strong></td></tr>
+<tr><td><img src="../images/tank5_l.png"></td><td><img src="../images/tank6_l.png"></td><td><img src="../images/tank7.png"></td><td><img src="../images/tank8.png"></td></tr>
+<tr><td><strong>5</strong></td><td><strong>6</strong></td><td><strong>7</strong></td><td><strong>8</strong></td></tr>
+</tbody></table>
+</div>
+<p><b>Everything inside the tank, except for the tank tracks and the vehicle
+axis, could be placed anywhere.</b></p>
+<p><b>You can fix the walls and frames and the tank cannon in place with the
+wrench to avoid pushing them on accident, but it is not necessary.</b></p>
+<ol>
+<li>
+<p>Build a steel vehicle frame with steel sheets. The frame on the
+picture is 3x4 tiles.</p>
+</li>
+<li>
+<p>Click vehicle frame tiles with steel sheets to place walls and
+doors. Enter the desired armour thickness in millimeters.</p>
+<ul>
+<li><strong>Armoured Front (AF)</strong> - stronger than the regular wall.</li>
+<li><strong>Wall (W)</strong> - a steel impassable wall.</li>
+<li><strong>Door (D)</strong> - used to enter or exit the vehicle. Could be
+locked with a key.</li>
+</ul>
+</li>
+<li>
+<p>Place a tank track (or a wheel) on each of the <strong>four corner
+frames</strong>. Tracks on other frames are left out.</p>
+</li>
+<li>
+<p>Construct an <strong><a href="#engines">engine</a></strong> with a fuel tank.</p>
+<ul>
+<li>
+<p>It is important to make an engine of an appropriate size that
+produces enough power to carry a tank and its load. A weak
+engine will not be able to move the weight of a tank. You can
+check engine’s maximum power by examining the engine. A bigger
+engine also weighs more (10 for every 1000 cc), and fuel adds
+weight to the tank it fills, as do the cannon, cargo and crew.
+You can check the current weight by
+examining the steel frame inside the tank (“floor”) once its
+construction has been finished.</p>
+</li>
+<li>
+<p>As a rule of thumb, an engine of 8000-10000 cc should be more
+than enough for a medium-sized tank.</p>
+</li>
+</ul>
+</li>
+<li>
+<p>Place the tank cannon (enter the desired caliber) and the seats: D -
+driver, C - commander, L - loader, G - gunner.</p>
+<ul>
+<li>For a turret that turns on its own, build a <strong>tank turret</strong> (30
+steel, weapons category, Mechanized War) on one of the frames, and
+put the tank cannon and the gunner’s, loader’s and commander’s
+seats on <strong>the same tile</strong>. They are fitted into the turret when
+you assemble the tank. An <a href="Guide_to_Weapons.html#emplaced-machine-guns">emplaced machine
+gun</a> stood on that tile
+is fitted too, as the turret’s second gun. Examine the turret to
+see what it holds and what it still needs: it cannot fire without
+a cannon or a machine gun, and a gunner’s seat. After assembly, click the axis and choose <strong>Turret
+style</strong> to pick how the turret looks.</li>
+</ul>
+</li>
+<li>
+<p><strong>Build a vehicle axis on any frame of the tank</strong> and click it. It
+shows a build sheet: the size of the frame, the parts it found, and
+what the tank still needs before it will drive (an engine, a fuel
+tank, a driver’s seat, a wheel or track on each corner). It warns
+when the engine is too weak for the weight and would stall, when the
+fuel tank is empty or holds a fuel the engine cannot burn, and notes
+when there is no vehicle lamp for night driving. If the
+frames cannot be a vehicle, it says why. Choose <strong>Assemble it</strong>, then
+pick which way the front points, a name and a colour. The light axis
+carries 800 weight and the heavy axis 2500.</p>
+<ul>
+<li>Parts you add later: stand them on the tank’s frames, click the
+axis and choose <strong>Fit new parts</strong>.</li>
+<li>An emplaced machine gun pushed onto any frame rides along with
+the tank and is manned from behind, as on the ground.</li>
+<li>To change the tank, stop it, switch the engine off, click the axis
+and choose <strong>Take it apart</strong>. Frames and parts stay where they
+stand, loose, and can be assembled again. A tank registered in its
+<a href="Guide_to_Tanks.html#vehicle-papers">vehicle papers</a> can only be
+taken apart by its owners.</li>
+</ul>
+</li>
+<li>
+<p>Admire the interior of the death machine you have created (place a shell rack, the one beside the fuel tank, to keep things organized)…</p>
+</li>
+<li>
+<p>… and the exterior.</p>
+</li>
+</ol>
+<p><b>Repairs</b></p>
+<ul>
+<li>Broken tank tracks could be repaired with the welding tool (made with steel.)</li>
+</ul>
+<h4 id="drawing-a-vehicle-sheet"><a class="header" href="#drawing-a-vehicle-sheet">Drawing a vehicle sheet</a></h4>
+<p>Hold a blank <strong>design sheet</strong> (1 soft wood, paper &amp; printing) and a pen or pencil, use the sheet and choose <strong>Draw a vehicle on the sheet</strong>, <strong>Draw a tank on the sheet</strong> or <strong>Draw a plane on the sheet</strong>. All three open the same designer, starting from a field car, a light tank or a light plane. A window shows the vehicle from above, front to the top and its left on the left.</p>
+<ul>
+<li>Above the plan, pick the <strong>axis</strong> (light axis, heavy axis or airframe controls), the size (2 to 5 tiles each way; a plane is 3 wide and 3 to 6 long, a twin 5 wide and 4 to 6 long, or a <a href="Guide_to_Aircraft.html#large-planes">large plane</a> up to 9 by 9), and the <strong>engine</strong>: its kind and its size in cc, as the engine maker makes it.</li>
+<li>Pick a frame, a wheel or track, or a part from the palette and click tiles to draw it. Each tile holds one frame, a wheel or track under it, and one part: the engine, a fuel tank, a driver’s (or pilot’s), gunner’s, loader’s or commander’s seat, a turret with a tank cannon and gunner’s seat, or a cargo hold. Right-click takes a part off.</li>
+<li>Selecting or pointing at anything shows what it is, what it is for and how to make it.</li>
+<li>The figures show its weight with full fuel tanks, with and without every seat filled, how much it can move, and what it costs. Below them, for a full tank and a seated crew: how much the <strong>fuel tank</strong> holds, how much fuel must be in it for the engine to <strong>start</strong>, what the engine <strong>burns</strong> every 100 km and what it sips idling, how long a <strong>full tank lasts</strong> in top gear, its <strong>top speed</strong> and the <strong>range</strong> that gives, and how many items its cargo holds take. A plane lists its burn and <strong>flight time</strong> in low flight and at cruise, its <strong>takeoff roll</strong> on a runway and on open ground, its flying speeds and its range at cruise. Point at a row to see what it counts. An engine draws from one tank, so with several tanks the figures are for the smallest. The <strong>Checks</strong> list says what would stop it being assembled or moving (a gap in the frames, a bare corner, no engine, tank or seat, too much weight) as <strong>Fix</strong>, what will be left out or stall with a full crew as <strong>Warning</strong> (also a big engine that needs more than half its tank just to start), and advice as <strong>Note</strong>. One <strong>Note</strong> marks its <strong>centre of mass</strong>, counting the frames, parts, engine, full tanks and a seated crew. A <strong>Warning</strong> says when that weight sits well off to one side, mostly over the front or rear wheels, or, on a plane, out toward one wing or well ahead of or behind the wings. Point at a finding to light its tiles.</li>
+<li><strong>Save to the sheet</strong> keeps it. <strong>Hull display</strong> saves it too and shows a car, truck or tank as its driver’s HULL display will. Ready-made sheets (a field car, a cargo truck, a light tank, a light plane, a twin transport, a medium bomber and a troop transport) are offered under <strong>Start from</strong>. A vehicle sheet can be exported and imported as a design code (C13CAR/…) from the sheet menu or with <strong>Export code</strong> and <strong>Import code</strong> in the window; see <a href="Guide_to_Boats.html#sharing-plans-as-design-codes">Sharing plans as design codes</a>.</li>
+</ul>
+<p>To build from it, lay the frames and parts by hand, set the axis down on one of the frames and <strong>use the sheet on the axis</strong> to clip it on. Clicking the axis then compares what is laid out with the sheet tile by tile and lists what is still missing or different. <strong>Assemble it</strong> offers the facing that matches the sheet first. <strong>Unclip the sheet</strong> takes it off again.</p>
+<p>To have a press build it instead, <strong>use the sheet on an automobile workshop</strong> (cars, trucks and tanks drawn on a light or heavy axis) or on an <strong>aircraft hangar</strong> (planes). The press reads the sheet’s checks and will not build a design that has any <strong>Fix</strong> left. It tells you the cost: the steel and wood of every part on the sheet, the corner wheels taken from the wheels dragged onto the press, and 10 cable for the wiring. You must also have each engine’s metal <a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a> held, worn or at your feet, the same as for the <a href="#construction">engine maker</a>; they are used up when the vehicle is built. Wheels or tracks drawn off the corners are left out and cost nothing. A tank’s turret or tracks need <strong>Mechanized Warfare</strong>, and a twin-engine plane needs <strong>Aviation &amp; Rocketry</strong>. Clear the square northeast of the press as wide as the sheet’s longest side (3x3 for a 2 by 3 car, 5x5 for a 5 long vehicle, 6x6 for a 6 long plane), connect 20 power and confirm <strong>Build it</strong>. The vehicle is built facing north with empty tanks and a key, and its builders can take it apart like any hand-built vehicle. A workshop holds up to 1000 steel for big designs.</p>
+<p>When you use the sheet on the press, it asks whether to build <strong>Now, from the stock</strong> (as above) or <strong>Piece by piece</strong>, the way a slipway builds a ship. Piece by piece needs only the clear square to start. A jig marks every tile of the vehicle, and anyone can then hit the press or the jig with the stack the next piece needs, or drag a wheel onto either. Each piece is made and set in its place as soon as it is paid: the frames from the back row to the front, then the axis with the sheet clipped to it, the corner wheels or tracks, the engine and its 10 cable of wiring (whoever fits the engine also needs its metal <a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a> at hand), the seats, tanks and other parts, and a plane’s stores last. It costs the same as building it in one go. Examine the press to see what the next piece needs. When the last piece is in, choose <strong>Roll out</strong>: it draws <strong>20 power</strong> and assembles what stands in the bay, with a key. If a piece has gone missing from the bay, it says what is wrong, and you can fit it by hand and try again. <strong>Abandon</strong> gives back only what was paid towards the next piece; the pieces already built stay in the bay, where they can still be assembled by hand.</p>
+<p>To copy a vehicle you already have, hold a blank sheet of paper, click its axis and choose <strong>Draw its lines</strong>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../topics/Crafting_and_Materials.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../Full_Crafting_List.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../topics/Crafting_and_Materials.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../Full_Crafting_List.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

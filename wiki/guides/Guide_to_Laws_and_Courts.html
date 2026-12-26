@@ -1,0 +1,662 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Laws and Courts - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Laws_and_Courts.html">
+<meta name="description" content="Factions write laws, hold trials and carry out their rulings. A court’s rulings bind only on its own land: the provinces its faction holds, its registered plots, the area around its hall and its claimed island. Everywhere else the court only keeps records. Nations keep their own law books too, and t">
+<meta property="og:title" content="Laws and Courts - Civilization 13 Wiki">
+<meta property="og:description" content="Factions write laws, hold trials and carry out their rulings. A court’s rulings bind only on its own land: the provinces its faction holds, its registered plots, the area around its hall and its claimed island. Everywhere else the court only keeps records. Nations keep their own law books too, and t">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Laws_and_Courts.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Laws and Courts - Civilization 13 Wiki">
+<meta name="twitter:description" content="Factions write laws, hold trials and carry out their rulings. A court’s rulings bind only on its own land: the provinces its faction holds, its registered plots, the area around its hall and its claimed island. Everywhere else the court only keeps records. Nations keep their own law books too, and t">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Laws and Courts - Civilization 13 Wiki"},{"type":10,"content":"Factions write laws, hold trials and carry out their rulings. A court’s rulings bind only on its own land: the provinces its faction holds, its registered plots, the area around its hall and its claimed island. Everywhere else the court only keeps records. Nations keep their own law books too, and t"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Laws_and_Courts.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Laws_and_Courts.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="laws-and-courts"><a class="header" href="#laws-and-courts">Laws and Courts</a></h1>
+<p>Factions write laws, hold trials and carry out their rulings. A court’s rulings bind only on its own land: the provinces its faction holds, its registered plots, the area around its hall and its claimed island. Everywhere else the court only keeps records. Nations keep their own law books too, and those bind on every member faction’s land.</p>
+<p>Everything here is under <strong>Faction Justice</strong> on the <strong>Faction tab</strong>. If you are accused, sued or owed something, use <strong>Court Summons</strong> on the <strong>IC tab</strong>.</p>
+<h2 id="who-does-what"><a class="header" href="#who-does-what">Who does what</a></h2>
+<ul>
+<li>The <strong>leader</strong> writes and repeals laws and sets the court’s rules.</li>
+<li>A <strong>judge</strong> is anyone with the “hold court” power: the leader, a member appointed to an office with that power (see <a href="../gamemodes/Civilizations_and_Nomads.html#offices-and-elections">Offices and elections</a>), or whoever carries that office’s seal. Judges open cases, sign warrants, hear cases and pardon.</li>
+<li>The leader can also create optional court offices by giving an office one of these powers:
+<ul>
+<li><strong>Bailiff or marshal</strong>: serves the court’s death warrants, which only judges and bailiffs can do, and takes people into custody.</li>
+<li><strong>Clerk</strong>: enters evidence and the court’s witness records on cases, and reads cases. A clerk can’t write plain notes, sign warrants or hear cases.</li>
+<li><strong>Public advocate</strong>: speaks for an accused who has no advocate, and can send a written defence for them if they haven’t sent one.</li>
+</ul>
+</li>
+<li>Every member can read the laws, the warrants, outlaws and fines, and the court record.</li>
+</ul>
+<h2 id="laws"><a class="header" href="#laws">Laws</a></h2>
+<p>Each law goes in one of two books:</p>
+<div class="table-wrapper"><table><thead><tr><th>Book</th><th>Classes</th><th>Remedies, lightest to heaviest</th></tr></thead><tbody>
+<tr><td>Criminal</td><td>violence, theft, trespass, damage, contraband, public order</td><td>warning, fine, confiscation, custody, pillory, exile, outlawry, brand, death</td></tr>
+<tr><td>Civil</td><td>debt, property damage, broken agreement, land and boundary, injury</td><td>damages, return of goods, keep-off order, distraint</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li>Each law names its class and the heaviest remedy a ruling under it can give. Death is only for violence laws.</li>
+<li>A new law takes effect 12 real hours after it is written. Every member online hears about each change.</li>
+<li>A court starts with room for 20 laws in each book. The leader can ask staff for more with <strong>Ask staff for more laws</strong>.</li>
+<li><strong>Read the laws</strong> also tells you which courts’ laws bind where you are standing.</li>
+</ul>
+<h3 id="crime-signals"><a class="header" href="#crime-signals">Crime signals</a></h3>
+<p>The leader can make a criminal law <strong>mechanical</strong> under <strong>Crime signals</strong>. The game then watches for one act where the court rules:</p>
+<ul>
+<li>harming a person (violence laws)</li>
+<li>picking a lock (theft or trespass laws)</li>
+<li>carrying banned goods, or regulated goods without a licence (contraband laws)</li>
+<li>standing on a plot you are under a keep-off order for (trespass or public order laws)</li>
+</ul>
+<p>When it happens, the offender and everyone who can see them get a signal naming the law. Nobody out of sight is told. A signal is an alert, not a verdict. The court’s own officers don’t trigger signals, and neither does fighting back against the court’s outlaw on its land.</p>
+<h2 id="cases"><a class="header" href="#cases">Cases</a></h2>
+<ol>
+<li><strong>Open a case</strong>: a judge summons someone they can see, or someone already in the court’s books, under a law in force. A judge who knows papermaking writes a summons to post. Without it, the summons is cried aloud. The accused is told if they are playing in this land.</li>
+<li>The accused uses <strong>Court Summons</strong> from anywhere to read the case and every entry on it, send a written defence and name an advocate.</li>
+<li><strong>Enter on a case</strong>: judges add notes and evidence to the case. Entries can’t be changed afterwards. Evidence papers count as evidence, such as fingerprint register searches, microscope or DNA reports (see <a href="Guide_to_Criminal_Investigation.html">Criminal Investigation</a>) and blood or stomach test reports that name a poison (see <a href="Guide_to_Poisons.html">Poisons</a>), and so do the court’s witness records of the accused. A plain note is marked “no evidence presented”.</li>
+<li><strong>Sign a warrant</strong>: prints a wanted poster. A warrant with no evidence behind it is still valid, but it is marked that way, and the judge at the hearing can review or quash it.</li>
+<li><strong>Hear a case</strong>: stand beside a <strong>gavel block</strong> (1 wood, paper &amp; printing). The hearing can be held 30 minutes after the summons, or straight away if the accused is there and agrees. The accused pleads if present. The judge gives a verdict and a sentence, then gets a written judgment to seal.</li>
+</ol>
+<ul>
+<li>A case can be heard without the accused. Confiscation, custody, the pillory and a brand still need them there in person.</li>
+<li>A judge can’t hear a case they opened, signed the warrant for, complained in or are accused in. Nor can the case’s special master or public advocate.</li>
+<li>Each court can hear one case against the same person per real hour, and can charge them at most 1000 silver in fines and costs a day.</li>
+<li>The judge can add court costs of up to 50 silver. Courts can charge fees and costs, but never taxes.</li>
+</ul>
+<h3 id="special-masters"><a class="header" href="#special-masters">Special masters</a></h3>
+<p>For a complicated case, such as a company dispute or a pile of forensic reports, a judge can <strong>Appoint a special master</strong>: a member of the faction they can see. The master reads the case and uses <strong>File a master’s finding</strong> once to recommend a verdict, give reasons and attach any evidence in their hands. At the hearing the judge accepts or rejects the finding on the record. If it is accepted, the verdict follows it.</p>
+<h3 id="juries"><a class="header" href="#juries">Juries</a></h3>
+<p>The leader of a court whose faction holds a Town or City can turn on <strong>Jury trials</strong> for criminal cases. Then:</p>
+<ul>
+<li>A judge must <strong>Call a jury</strong> before the hearing. Members playing at the time have 10 real minutes to <strong>Sit on a jury</strong>, read the case and vote guilty or not guilty.</li>
+<li>Each player gets one vote however many characters they have. The accused, the complainant, whoever opened the case, the special master and the judge who called the jury can’t sit.</li>
+<li>With 3 or more votes, the majority decides the verdict and a tie acquits. With fewer, the judge decides alone and the record says so.</li>
+<li>The jury’s verdict stands over a special master’s finding.</li>
+</ul>
+<h3 id="witnesses-and-testimony"><a class="header" href="#witnesses-and-testimony">Witnesses and testimony</a></h3>
+<ul>
+<li>Every crime signal is kept as a witness record: who did it (by name only if their face was seen), the law, the place, the time and who saw it.</li>
+<li><strong>Write Testimony</strong> (IC tab): a witness holding a blank page can testify once about something they saw, within 3 days. The game writes the facts and the witness adds their own account. The page is court evidence, and the court keeps a copy even if the page is lost.</li>
+<li>A judge can <strong>Find testimony false</strong>. Two findings against the same witness in 30 days bar them from testifying to that court.</li>
+</ul>
+<h3 id="judicial-immunity"><a class="header" href="#judicial-immunity">Judicial immunity</a></h3>
+<p>Judges and court officers can’t be charged over rulings, warrants or findings they made in office. To charge someone who holds court office, whoever opens the case must declare it is about something else, and that goes on the record. Immunity doesn’t cover acts outside the office, or corruption proven on appeal or by staff.</p>
+<h2 id="sentences"><a class="header" href="#sentences">Sentences</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Sentence</th><th>What happens</th></tr></thead><tbody>
+<tr><td>Warning</td><td>Goes on the record.</td></tr>
+<tr><td>Fine</td><td>Up to 500 silver, paid at the faction’s <a href="Guide_to_Money.html#faction-treasury">strongbox</a> with <strong>Pay a fine from my hand</strong>. Anyone can pay it. The judge must know bronze working. A fine unpaid after 3 days becomes a warrant.</td></tr>
+<tr><td>Confiscation</td><td>Up to 5 items or 200 silver of goods the convict carries. Banned goods are destroyed and the rest go to the strongbox.</td></tr>
+<tr><td>Custody</td><td>Up to 30 minutes of the prisoner’s own play time.</td></tr>
+<tr><td>Pillory</td><td>Custody served at a pillory.</td></tr>
+<tr><td>Exile</td><td>1 to 7 days. On the court’s land the exile can’t claim a bed, build or trade, and the faction’s doors refuse them. An exile who enters is told to leave, and after a minute counts as an outlaw there.</td></tr>
+<tr><td>Outlawry</td><td>The outlaw can’t sue before that court and can be taken into custody on its land. Judges can post a bounty on them.</td></tr>
+<tr><td>Brand</td><td>A burned mark that stays on the body, and the court’s mark on the player for 14 days, which the court’s members and citizens see.</td></tr>
+<tr><td>Death</td><td>A mark for death. See below.</td></tr>
+</tbody></table>
+</div>
+<h3 id="custody"><a class="header" href="#custody">Custody</a></h3>
+<p>There are no cell timers. Factions build and guard their own jails with doors, locks and restraints. The court decides how long holding someone is lawful.</p>
+<ul>
+<li><strong>Take into custody</strong>: restrain someone the court has a warrant for, or its outlaw on its land, stand beside them and take them into holding for up to 30 minutes of their play time to await a hearing.</li>
+<li>A player can be held for at most 60 minutes of their play a real day, across every court. Only time they are playing counts.</li>
+<li>Examining a prisoner shows how long they can lawfully be held. Anyone still restrained 10 minutes of play after their term can use <strong>Demand Release</strong> (IC tab), and staff are told.</li>
+</ul>
+<h3 id="bounties"><a class="header" href="#bounties">Bounties</a></h3>
+<p>A judge can <strong>Post a bounty</strong> on an outlaw from coins in hand. Whoever brings the outlaw alive and restrained to the court’s gavel block claims it with <strong>Court Summons &gt; Claim a bounty</strong>, and the outlaw is taken into holding.</p>
+<h3 id="brands"><a class="header" href="#brands">Brands</a></h3>
+<p>The convict must be there, and the judge must know iron smithing and hold a hot <strong>branding iron</strong> (2 iron, tools). Heat it with a lit torch, a flame or a lit open oven. It stays hot for 3 minutes.</p>
+<h3 id="death-sentences"><a class="header" href="#death-sentences">Death sentences</a></h3>
+<p>A court kills no one. A death sentence marks the character for death.</p>
+<ul>
+<li>The leader must turn death sentences on. Only a court whose faction holds a Town or City can pass one, only under a violence law that allows it, and only on a case with evidence entered. Each court can pass at most 2 a day, and a player can be under only one at a time.</li>
+<li>The judge gets a <strong>death warrant</strong>. The mark starts only when a judge or bailiff of that court serves the warrant on the character in person (attack them with it) inside the court’s land. An unserved warrant lapses after 14 days.</li>
+<li>The mark lasts 7 real days unless staff change it. If the marked character dies inside that court’s land during that time, the character is gone for good: nothing it knew carries over and it can’t be revived. A death anywhere else is an ordinary death and the mark stays.</li>
+<li>The player carries on with a new character. Warrants, fines and marks on the player still follow them.</li>
+<li>The mark goes with the character when they travel to another region.</li>
+</ul>
+<h2 id="civil-suits"><a class="header" href="#civil-suits">Civil suits</a></h2>
+<ul>
+<li><strong>Bring a Suit</strong> (IC tab): stand beside a court’s gavel block and sue someone you can see, or someone in the court’s books, under one of its civil laws. You can sue over a crime whatever the criminal verdict.</li>
+<li>The leader can <strong>Set court fees</strong>: a filing fee of up to 50 silver for each suit, paid to the treasury.</li>
+<li>A suit is heard like a case. Remedies are damages (up to 500 silver), return of goods (up to 5 items or 200 silver, defendant present), a keep-off order for one of the court’s plots (up to 14 days) and distraint.</li>
+<li>Damages are paid at the court’s strongbox. The court holds the money and the creditor collects it there.</li>
+<li><strong>Distraint</strong>: the creditor (<strong>Court Summons &gt; Judgments owed to me</strong>) takes goods from chests or closets on plots registered to the debtor where the court rules, up to the debt. Coins and anything the debtor carries are never taken. A judge can also garnish up to 49% of one company the debtor holds shares in. The shares are offered on the stock market. The creditor gets the price up to what is still owed and the debtor keeps the rest. After 7 days, enough unsold shares to cover the debt pass to the creditor.</li>
+<li>When a debtor dies, their unpaid judgments open to distraint.</li>
+</ul>
+<h2 id="appeals"><a class="header" href="#appeals">Appeals</a></h2>
+<ul>
+<li>Either side of a guilty or liable ruling can appeal once, within 24 real hours, from anywhere: <strong>Court Summons &gt; Appeal a ruling</strong>.</li>
+<li>If the court’s faction is in a nation, the nation’s judges hear the appeal with <strong>Hear appeals</strong>. Otherwise staff do. An appeal nobody decides within 3 days stands as upheld.</li>
+<li>While an appeal waits, the ruling’s exile, outlawry, bounty, mark, keep-off order, distraint and death warrant are on hold. Fines and damages are still owed.</li>
+<li>Overturning a ruling undoes it, except a brand, which stays on the body. Paid fines are returned through the strongbox. A ruling can also be reduced.</li>
+<li>Staff can also void or reduce any ruling, freeze a court and lift a judge’s immunity for corruption.</li>
+</ul>
+<h2 id="other-lands"><a class="header" href="#other-lands">Other lands</a></h2>
+<ul>
+<li>Judges in other lands can see, by examining someone, whether they are wanted, outlawed, exiled or owe a judgment elsewhere. Nothing else carries over.</li>
+<li>A <a href="Guide_to_Factions.html#treaties-and-diplomacy">treaty</a> can include <strong>extradition</strong>. The factions that sign it honour each other’s warrants, exiles and civil judgments on their own land.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Communications.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Criminal_Investigation.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Communications.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Criminal_Investigation.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

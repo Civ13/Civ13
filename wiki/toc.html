@@ -1,0 +1,321 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy" dir="ltr">
+    <head>
+        <!-- sidebar iframe generated using mdBook
+
+        This is a frame, and not included directly in the page, to control the total size of the
+        book. The TOC contains an entry for each page, so if each page includes a copy of the TOC,
+        the total size of the page becomes O(n**2).
+
+        The frame is only used as a fallback when JS is turned off. When it's on, the sidebar is
+        instead added to the main page by `toc.js` instead. The JavaScript mode is better
+        because, when running in a `file:///` URL, the iframed page would not be Same-Origin as
+        the rest of the page, so the sidebar and the main page theme would fall out of sync.
+        -->
+        <meta charset="UTF-8">
+        <meta name="robots" content="noindex">
+        <!-- Custom HTML head -->
+        <!-- chapter-preview -->
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+        <link rel="stylesheet" href="css/variables.css">
+        <link rel="stylesheet" href="css/general.css">
+        <link rel="stylesheet" href="css/chrome.css">
+        <!-- Fonts -->
+        <link rel="stylesheet" href="FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="fonts/fonts.css">
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="theme/compiled/admonish.css">
+        <link rel="stylesheet" href="theme/civ13.css">
+    </head>
+    <body class="sidebar-iframe-inner">
+        <ol class="chapter"><li class="chapter-item "><a href="index.html" target="_parent">Main Page</a></li><li class="chapter-item "><a href="guides_overview.html" target="_parent">Find a Guide</a></li><li class="chapter-item affix "><li class="part-title">Guides</li><li class="chapter-item "><a href="topics/Start_Here.html" target="_parent">Start Here</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="New_Player_Guide.html" target="_parent">How to Play</a></li><li class="chapter-item "><a href="FAQ.html" target="_parent">Frequently Asked Questions</a></li><li class="chapter-item "><a href="rules/Rules.html" target="_parent">Rules</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="rules/Persistent_Worlds.html" target="_parent">Persistent World Rules</a></li></ol></li><li class="chapter-item "><a href="Starter_Guide.html" target="_parent">Starter Guide</a></li><li class="chapter-item "><a href="guides/Guide_to_Your_First_Day.html" target="_parent">Your First Day</a></li><li class="chapter-item "><a href="Hotkeys.html" target="_parent">Hotkeys</a></li><li class="chapter-item "><a href="guides/Guide_to_HUD.html" target="_parent">Customizing Your HUD</a></li><li class="chapter-item "><a href="guides/Guide_to_Chat.html" target="_parent">Chat Window &amp; Tabs</a></li><li class="chapter-item "><a href="guides/Guide_to_Character.html" target="_parent">Character &amp; Skills</a></li><li class="chapter-item "><a href="guides/Guide_to_Accolades_and_Characters.html" target="_parent">Accolades &amp; Characters</a></li><li class="chapter-item "><a href="guides/Guide_to_Slang.html" target="_parent">Slang</a></li></ol></li><li class="chapter-item "><a href="topics/Health_and_Survival.html" target="_parent">Health &amp; Survival</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Medical.html" target="_parent">Medical</a></li><li class="chapter-item "><a href="guides/Guide_to_Treatments.html" target="_parent">Treatments by Ailment</a></li><li class="chapter-item "><a href="guides/Guide_to_Hygiene.html" target="_parent">Hygiene</a></li><li class="chapter-item "><a href="guides/Guide_to_Survival.html" target="_parent">Winter &amp; Long Rounds</a></li><li class="chapter-item "><a href="guides/Guide_to_Weather.html" target="_parent">Weather &amp; Climate</a></li><li class="chapter-item "><a href="guides/Guide_to_Floods.html" target="_parent">Rivers &amp; Floods</a></li><li class="chapter-item "><a href="guides/Guide_to_Exercise.html" target="_parent">Exercise &amp; Training</a></li><li class="chapter-item "><a href="guides/Guide_to_Drugs.html" target="_parent">Drugs and Stimulants</a></li><li class="chapter-item "><a href="guides/Guide_to_Poisons.html" target="_parent">Poisons</a></li><li class="chapter-item "><a href="guides/Guide_to_Radiation.html" target="_parent">Radiation</a></li><li class="chapter-item "><a href="guides/Guide_to_Pollution.html" target="_parent">Pollution</a></li><li class="chapter-item "><a href="guides/Guide_to_Needs_and_Focus.html" target="_parent">Needs &amp; Focus</a></li></ol></li><li class="chapter-item "><a href="topics/Food_and_Farming.html" target="_parent">Food &amp; Farming</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Cooking.html" target="_parent">Cooking</a></li><li class="chapter-item "><a href="Food_Decay_Times.html" target="_parent">Food Decay Times</a></li><li class="chapter-item "><a href="guides/Guide_to_Farming.html" target="_parent">Farming</a></li><li class="chapter-item "><a href="guides/Guide_to_Breeding_and_Genetics.html" target="_parent">Breeding &amp; Genetics</a></li><li class="chapter-item "><a href="guides/Guide_to_Fishing.html" target="_parent">Fishing</a></li><li class="chapter-item "><a href="guides/Guide_to_Trapping.html" target="_parent">Trapping</a></li><li class="chapter-item "><a href="guides/Guide_to_Ranching.html" target="_parent">Ranching</a></li><li class="chapter-item "><a href="guides/Guide_to_Animals.html" target="_parent">Animals, Dogs &amp; Mounts</a></li><li class="chapter-item "><a href="guides/Guide_to_Beekeeping.html" target="_parent">Beekeeping</a></li><li class="chapter-item "><a href="guides/Guide_to_Mice.html" target="_parent">Mice &amp; Pests</a></li><li class="chapter-item "><a href="guides/Guide_to_Wild_Animals.html" target="_parent">Wild Animals</a></li><li class="chapter-item "><a href="guides/Guide_to_Hunting.html" target="_parent">Hunting</a></li></ol></li><li class="chapter-item "><a href="topics/Crafting_and_Materials.html" target="_parent">Crafting &amp; Materials</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Crafting.html" target="_parent">Crafting</a></li><li class="chapter-item "><a href="Full_Crafting_List.html" target="_parent">Full Crafting List</a></li><li class="chapter-item "><a href="Crafting_Skill_Level_Requirements.html" target="_parent">Crafting Skill Requirements</a></li><li class="chapter-item "><a href="Miscellaneous_Crafting.html" target="_parent">Miscellaneous Crafting</a></li><li class="chapter-item "><a href="guides/Guide_to_Tool_Materials.html" target="_parent">Tool Materials</a></li><li class="chapter-item "><a href="guides/Guide_to_Repairs_and_Wear.html" target="_parent">Repairs &amp; Wear</a></li><li class="chapter-item "><a href="guides/Guide_to_Pottery_and_Lime.html" target="_parent">Pottery, Bricks &amp; Lime</a></li><li class="chapter-item "><a href="guides/Guide_to_Resins_and_Fabrics.html" target="_parent">Resins, Silk &amp; Fabrics</a></li><li class="chapter-item "><a href="guides/Guide_to_Pouches_and_Gemstones.html" target="_parent">Pouches, Belts &amp; Gemstones</a></li><li class="chapter-item "><a href="guides/Guide_to_Painting.html" target="_parent">Painting</a></li></ol></li><li class="chapter-item "><a href="topics/Mining_and_Metalwork.html" target="_parent">Mining &amp; Metalwork</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Resource_Extraction.html" target="_parent">Resource Extraction</a></li><li class="chapter-item "><a href="guides/Guide_to_Mines.html" target="_parent">Mines</a></li><li class="chapter-item "><a href="guides/Guide_to_Flint.html" target="_parent">Flint</a></li><li class="chapter-item "><a href="guides/Guide_to_Obsidian.html" target="_parent">Obsidian</a></li><li class="chapter-item "><a href="guides/Guide_to_Metallurgy.html" target="_parent">Metallurgy</a></li><li class="chapter-item "><a href="guides/Guide_to_Placer_Mining.html" target="_parent">Placer Mining</a></li><li class="chapter-item "><a href="guides/Guide_to_Ore_Dressing.html" target="_parent">Ore Dressing</a></li><li class="chapter-item "><a href="guides/Guide_to_Mercury.html" target="_parent">Mercury</a></li><li class="chapter-item "><a href="guides/Guide_to_Amalgamation.html" target="_parent">Amalgamation</a></li><li class="chapter-item "><a href="guides/Guide_to_Industrial_Milling.html" target="_parent">Industrial Milling</a></li><li class="chapter-item "><a href="guides/Guide_to_Quicksilver_Crafts.html" target="_parent">Quicksilver Crafts</a></li><li class="chapter-item "><a href="guides/Guide_to_Electroplating.html" target="_parent">Electroplating</a></li></ol></li><li class="chapter-item "><a href="topics/Building_and_Homes.html" target="_parent">Building &amp; Homes</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Construction.html" target="_parent">Construction</a></li><li class="chapter-item "><a href="guides/Guide_to_Homes.html" target="_parent">Making a Home</a></li><li class="chapter-item "><a href="guides/Guide_to_Lighting.html" target="_parent">Lighting</a></li><li class="chapter-item "><a href="guides/Guide_to_Room_Descriptions.html" target="_parent">Describing Rooms</a></li><li class="chapter-item "><a href="guides/Guide_to_Decorative_Crafts.html" target="_parent">Decorative Crafts</a></li><li class="chapter-item "><a href="guides/Guide_to_Levers_and_Mechanisms.html" target="_parent">Levers &amp; Mechanisms</a></li><li class="chapter-item "><a href="guides/Guide_to_Trenches.html" target="_parent">Trenches &amp; Fortifications</a></li><li class="chapter-item "><a href="guides/Guide_to_Castles.html" target="_parent">Defending a Castle</a></li></ol></li><li class="chapter-item "><a href="topics/Research_and_Technology.html" target="_parent">Research &amp; Technology</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Epochs.html" target="_parent">Epochs</a></li><li class="chapter-item "><a href="guides/Guide_to_Research.html" target="_parent">Research</a></li><li class="chapter-item "><a href="guides/Guide_to_Books_and_Scholars.html" target="_parent">Books and Scholars</a></li><li class="chapter-item "><a href="guides/Guide_to_Chemistry.html" target="_parent">Chemistry</a></li><li class="chapter-item "><a href="guides/Guide_to_Power.html" target="_parent">Power &amp; Batteries</a></li><li class="chapter-item "><a href="guides/Guide_to_Electrical_Grids.html" target="_parent">Electrical Grids</a></li><li class="chapter-item "><a href="guides/Guide_to_Factory_Automation.html" target="_parent">Factory Automation</a></li><li class="chapter-item "><a href="guides/Guide_to_Mechanical_Power.html" target="_parent">Mechanical Power</a></li><li class="chapter-item "><a href="guides/Guide_to_Steam_and_Nuclear_Power.html" target="_parent">Steam &amp; Nuclear Power</a></li><li class="chapter-item "><a href="guides/Guide_to_Thorium_Reactors.html" target="_parent">Thorium Reactors</a></li><li class="chapter-item "><a href="guides/Guide_to_Computers.html" target="_parent">Computers</a></li><li class="chapter-item "><a href="guides/Guide_to_Integrated_Circuits.html" target="_parent">Integrated Circuits</a></li><li class="chapter-item "><a href="guides/Guide_to_Smart_Homes.html" target="_parent">Smart Homes</a></li></ol></li><li class="chapter-item "><a href="topics/Travel_and_Regions.html" target="_parent">Travel &amp; Regions</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Travel.html" target="_parent">Travel Between Lands</a></li><li class="chapter-item "><a href="guides/Guide_to_Map_Making.html" target="_parent">Map Making</a></li><li class="chapter-item "><a href="regions/Regions.html" target="_parent">Regions Overview</a></li><li class="chapter-item "><a href="maps/Gaia.html" target="_parent">Gaia</a></li><li class="chapter-item "><a href="maps/The_Americas.html" target="_parent">North and South America</a></li><li class="chapter-item "><a href="regions/Europe.html" target="_parent">Europe</a></li><li class="chapter-item "><a href="regions/Africa.html" target="_parent">Africa</a></li><li class="chapter-item "><a href="regions/Asia.html" target="_parent">Asia</a></li><li class="chapter-item "><a href="regions/Oceania.html" target="_parent">Oceania</a></li><li class="chapter-item "><a href="regions/Greenland.html" target="_parent">Greenland</a></li><li class="chapter-item "><a href="regions/Antarctica.html" target="_parent">Antarctica</a></li><li class="chapter-item "><a href="guides/Guide_to_the_Moon.html" target="_parent">The Moon &amp; Mars</a></li></ol></li><li class="chapter-item "><a href="topics/Vehicles.html" target="_parent">Vehicles</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Boats.html" target="_parent">Boats &amp; Ships</a></li><li class="chapter-item "><a href="guides/Guide_to_Ship_Damage_Control.html" target="_parent">Ship Damage Control</a></li><li class="chapter-item "><a href="guides/Guide_to_Trains.html" target="_parent">Trains</a></li><li class="chapter-item "><a href="guides/Guide_to_Tanks.html" target="_parent">Tanks</a></li><li class="chapter-item "><a href="guides/Guide_to_Aircraft.html" target="_parent">Aircraft</a></li><li class="chapter-item "><a href="guides/Guide_to_Aircraft_Carriers.html" target="_parent">Aircraft Carriers</a></li><li class="chapter-item "><a href="guides/Guide_to_Space_Stations.html" target="_parent">Space Stations</a></li><li class="chapter-item "><a href="guides/Guide_to_Space_Traffic.html" target="_parent">Space Traffic</a></li><li class="chapter-item "><a href="guides/Guide_to_Underwater_Bases.html" target="_parent">Underwater Bases</a></li><li class="chapter-item "><a href="guides/Guide_to_Rockets.html" target="_parent">Rockets</a></li><li class="chapter-item "><a href="guides/Guide_to_Vehicle_Maintenance.html" target="_parent">Vehicle Maintenance</a></li></ol></li><li class="chapter-item "><a href="topics/Combat.html" target="_parent">Combat</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Combat.html" target="_parent">Combat Basics</a></li><li class="chapter-item "><a href="guides/Guide_to_Weapons.html" target="_parent">Weapons</a></li><li class="chapter-item "><a href="guides/Guide_to_Armor.html" target="_parent">Armor</a></li><li class="chapter-item "><a href="guides/Guide_to_Gunsmithing.html" target="_parent">Making Guns</a></li><li class="chapter-item "><a href="guides/Guide_to_Explosives.html" target="_parent">Explosives</a></li><li class="chapter-item "><a href="guides/Guide_to_Leadership.html" target="_parent">Leading a Squad</a></li><li class="chapter-item "><a href="guides/Guide_to_Nomad_Visitors.html" target="_parent">Nomad Raiders &amp; Caravans</a></li><li class="chapter-item "><a href="entities.html" target="_parent">Entity Lists</a></li></ol></li><li class="chapter-item "><a href="topics/Society_and_Trade.html" target="_parent">Society &amp; Trade</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="guides/Guide_to_Factions.html" target="_parent">Factions, Provinces &amp; Nations</a></li><li class="chapter-item "><a href="guides/Guide_to_Communications.html" target="_parent">Communications</a></li><li class="chapter-item "><a href="guides/Guide_to_Laws_and_Courts.html" target="_parent">Laws and Courts</a></li><li class="chapter-item "><a href="guides/Guide_to_Criminal_Investigation.html" target="_parent">Criminal Investigation</a></li><li class="chapter-item "><a href="guides/Guide_to_Peoples_and_Languages.html" target="_parent">Peoples and Languages</a></li><li class="chapter-item "><a href="guides/Guide_to_Races.html" target="_parent">Races</a></li><li class="chapter-item "><a href="guides/Guide_to_Tribal_Life.html" target="_parent">Tribal Life</a></li><li class="chapter-item "><a href="guides/Guide_to_Religion.html" target="_parent">Religion</a></li><li class="chapter-item "><a href="Music.html" target="_parent">Music</a></li><li class="chapter-item "><a href="guides/Guide_to_Money.html" target="_parent">Money &amp; Coins</a></li><li class="chapter-item "><a href="guides/Guide_to_Companies.html" target="_parent">Companies &amp; Stock Market</a></li><li class="chapter-item "><a href="guides/Guide_to_Paperwork.html" target="_parent">Paperwork</a></li><li class="chapter-item "><a href="Paper_Templates.html" target="_parent">Paper Templates</a></li><li class="chapter-item "><a href="role_guides.html" target="_parent">Role Guides</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="Governor.html" target="_parent">Governor</a></li><li class="chapter-item "><a href="Merchant.html" target="_parent">Merchant</a></li><li class="chapter-item "><a href="Colony_Medic.html" target="_parent">Colony Medic</a></li><li class="chapter-item "><a href="Blacksmith.html" target="_parent">Blacksmith</a></li></ol></li><li class="chapter-item "><a href="guides/Guide_to_the_Discord_Bot.html" target="_parent">the Discord Bot</a></li><li class="chapter-item "><a href="guides/Guide_to_Knowing_People.html" target="_parent">Knowing People</a></li><li class="chapter-item "><a href="guides/Guide_to_Friends_and_Grudges.html" target="_parent">Friends and Grudges</a></li></ol></li><li class="chapter-item "><li class="part-title">Game Modes &amp; Maps</li><li class="chapter-item "><a href="gamemodes/Game_Modes.html" target="_parent">Game Modes</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="gamemodes/Team_Combat.html" target="_parent">Team Combat</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="gamemodes/TDM_Barracks.html" target="_parent">TDM Barracks</a></li></ol></li><li class="chapter-item "><a href="gamemodes/Battle_Royale.html" target="_parent">Battle Royale &amp; Hunger Games</a></li><li class="chapter-item "><a href="gamemodes/Gladiators.html" target="_parent">Gladiators</a></li><li class="chapter-item "><a href="gamemodes/Prison_Roleplay.html" target="_parent">Prison Roleplay</a></li><li class="chapter-item "><a href="gamemodes/Colony_Building.html" target="_parent">Colony Building</a></li><li class="chapter-item "><a href="gamemodes/Survival_Scenarios.html" target="_parent">Survival Scenarios</a></li><li class="chapter-item "><a href="gamemodes/Events.html" target="_parent">Events</a></li><li class="chapter-item "><a href="gamemodes/Civilizations_and_Nomads.html" target="_parent">Civilizations &amp; Nomads</a></li><li class="chapter-item "><a href="gamemodes/The_Art_of_the_Deal.html" target="_parent">Art of the Deal</a></li><li class="chapter-item "><a href="gamemodes/Football.html" target="_parent">Football</a></li><li class="chapter-item "><a href="gamemodes/Voyage.html" target="_parent">Voyage</a></li><li class="chapter-item "><a href="gamemodes/wizard_boy.html" target="_parent">Wizard Boy</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="gamemodes/wizard_boy_quickstart.html" target="_parent">Wizard Boy Quickstart Guide</a></li></ol></li><li class="chapter-item "><a href="gamemodes/Deep_Crew.html" target="_parent">Deep Crew</a></li><li class="chapter-item "><a href="gamemodes/Station_Crew.html" target="_parent">Station Crew</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="gamemodes/Station_Crew_Threats.html" target="_parent">Threats to the Station</a></li></ol></li><li class="chapter-item "><a href="gamemodes/Outbreak.html" target="_parent">Outbreak</a></li><li class="chapter-item "><a href="gamemodes/Pocket_Stronghold.html" target="_parent">Pocket Stronghold</a></li></ol></li><li class="chapter-item "><a href="maps_overview.html" target="_parent">Maps &amp; Scenarios</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><div>Nomads &amp; Persistent Worlds</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Nomads_Maps.html" target="_parent">Nomads Maps</a></li><li class="chapter-item "><a href="maps/Wasteland.html" target="_parent">Wasteland</a></li></ol></li><li class="chapter-item "><div>Colony &amp; Pioneers</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Colony.html" target="_parent">Colony</a></li><li class="chapter-item "><a href="maps/Jungle_Colony.html" target="_parent">Jungle Colony</a></li><li class="chapter-item "><a href="maps/Pioneers.html" target="_parent">Pioneers</a></li><li class="chapter-item "><a href="maps/Bohemia.html" target="_parent">Bohemia</a></li><li class="chapter-item "><a href="maps/Four_Colonies.html" target="_parent">Four Colonies</a></li></ol></li><li class="chapter-item "><div>Roleplay Scenarios</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Tribes.html" target="_parent">Tribes</a></li><li class="chapter-item "><a href="maps/Hunt.html" target="_parent">Hunt</a></li><li class="chapter-item "><a href="maps/Little_Creek_RP.html" target="_parent">Little Creek RP</a></li><li class="chapter-item "><a href="maps/Gulag_13.html" target="_parent">Gulag 13</a></li></ol></li><li class="chapter-item "><div>Pre-Firearms (3000 BC to 1650)</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Karak.html" target="_parent">Karak</a></li><li class="chapter-item "><a href="maps/Camp.html" target="_parent">Camp</a></li><li class="chapter-item "><a href="maps/Oasis.html" target="_parent">Trouble at the Oasis</a></li><li class="chapter-item "><a href="maps/Heraclea.html" target="_parent">Heraclea</a></li><li class="chapter-item "><a href="maps/Ides_of_March.html" target="_parent">The Ides of March</a></li><li class="chapter-item "><a href="maps/Siege.html" target="_parent">Siege</a></li><li class="chapter-item "><a href="maps/Gladiators.html" target="_parent">Gladiators (arena map)</a></li><li class="chapter-item "><a href="maps/Teutoburg.html" target="_parent">Teutoburg</a></li><li class="chapter-item "><a href="maps/Sammirhayeed.html" target="_parent">Sammir Hayeed</a></li><li class="chapter-item "><a href="maps/Two_Tribes.html" target="_parent">Two Tribes</a></li></ol></li><li class="chapter-item "><div>Early Firearms (1650 to 1930)</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Hill_203.html" target="_parent">Hill 203</a></li><li class="chapter-item "><a href="maps/Ypres.html" target="_parent">Ypres</a></li><li class="chapter-item "><a href="maps/Tsaritsyn.html" target="_parent">Tsaritsyn</a></li><li class="chapter-item "><a href="maps/Port_Arthur.html" target="_parent">Port Arthur</a></li><li class="chapter-item "><a href="maps/Santo_Tomas.html" target="_parent">Santo Tomas</a></li><li class="chapter-item "><a href="maps/Coloocan.html" target="_parent">Coloocan</a></li><li class="chapter-item "><a href="maps/Little_Creek_TDM.html" target="_parent">Little Creek TDM</a></li><li class="chapter-item "><a href="maps/Missionary_Ridge.html" target="_parent">Missionary Ridge</a></li><li class="chapter-item "><a href="maps/Naval.html" target="_parent">Naval</a></li><li class="chapter-item "><a href="maps/Broadside.html" target="_parent">Broadside</a></li><li class="chapter-item "><a href="maps/Supply_Raid.html" target="_parent">Supply Raid</a></li><li class="chapter-item "><a href="maps/Bridge.html" target="_parent">Bridge</a></li><li class="chapter-item "><a href="maps/Recife.html" target="_parent">Recife</a></li><li class="chapter-item "><a href="maps/Fields.html" target="_parent">Fields</a></li><li class="chapter-item "><a href="maps/Isla_Robusta.html" target="_parent">Isla Robusta</a></li><li class="chapter-item "><a href="maps/Sekigahara.html" target="_parent">Sekigahara</a></li></ol></li><li class="chapter-item "><div>World War II (1931 to 1948)</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Reichstag.html" target="_parent">Reichstag</a></li><li class="chapter-item "><a href="maps/Stalingrad.html" target="_parent">Stalingrad</a></li><li class="chapter-item "><a href="maps/Khalkyn_Gol.html" target="_parent">Khalkyn Gol</a></li><li class="chapter-item "><a href="maps/Kursk.html" target="_parent">Kursk</a></li><li class="chapter-item "><a href="maps/Intramuros.html" target="_parent">Intramuros</a></li><li class="chapter-item "><a href="maps/Rizal_Stadium.html" target="_parent">Rizal Stadium</a></li><li class="chapter-item "><a href="maps/Wake_Island.html" target="_parent">Wake Island</a></li><li class="chapter-item "><a href="maps/Nanjing.html" target="_parent">Nanjing</a></li><li class="chapter-item "><a href="maps/Omaha.html" target="_parent">Omaha</a></li></ol></li><li class="chapter-item "><div>Modern Firearms (1949 to 2021)</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Retreat.html" target="_parent">Retreat</a></li><li class="chapter-item "><a href="maps/Road_to_Dak_To.html" target="_parent">Road to Dak To</a></li><li class="chapter-item "><a href="maps/Compound.html" target="_parent">Compound</a></li><li class="chapter-item "><a href="maps/Alleyway.html" target="_parent">Alleyway</a></li><li class="chapter-item "><a href="maps/Arab_Town.html" target="_parent">Arab Town</a></li><li class="chapter-item "><a href="maps/Hostages.html" target="_parent">Hostages</a></li></ol></li><li class="chapter-item "><div>PvE</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Antarctica.html" target="_parent">Antarctica (PvE scenario)</a></li><li class="chapter-item "><a href="maps/Lights_Out.html" target="_parent">Lights Out</a></li><li class="chapter-item "><a href="maps/Cursed_Island.html" target="_parent">Cursed Island</a></li><li class="chapter-item "><a href="maps/Backrooms.html" target="_parent">Backrooms</a></li></ol></li><li class="chapter-item "><div>Battle Royale</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Battleroyale.html" target="_parent">Battleroyale</a></li></ol></li><li class="chapter-item "><div>Not in Rotation</div><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="maps/Frozen_Wasteland.html" target="_parent">Frozen Wasteland</a></li><li class="chapter-item "><a href="maps/Island.html" target="_parent">Island</a></li><li class="chapter-item "><a href="maps/Iwo_Jima.html" target="_parent">Iwo Jima</a></li><li class="chapter-item "><a href="maps/Mountain.html" target="_parent">Mountain</a></li><li class="chapter-item "><a href="maps/Persistence_Beta.html" target="_parent">Nations RP (Persistence Beta)</a></li><li class="chapter-item "><a href="maps/Oceania.html" target="_parent">Oceania (old map)</a></li><li class="chapter-item "><a href="maps/Oil_Rush.html" target="_parent">Oil Rush (Extended)</a></li><li class="chapter-item "><a href="maps/Pepelsibirsk.html" target="_parent">Pepelsibirsk</a></li><li class="chapter-item "><a href="maps/Stranded.html" target="_parent">Stranded</a></li><li class="chapter-item "><a href="maps/UK.html" target="_parent">UK</a></li></ol></li></ol></li><li class="chapter-item "><li class="part-title">About</li><li class="chapter-item "><a href="topics/About.html" target="_parent">About the Wiki</a><a class="toggle"><div>❱</div></a></li><li><ol class="section"><li class="chapter-item "><a href="Mission_and_Community_Standards.html" target="_parent">Mission and Community Standards</a></li><li class="chapter-item "><a href="Contributing_to_the_Wiki.html" target="_parent">Contributing to the Wiki</a></li><li class="chapter-item "><a href="Games.html" target="_parent">Games &amp; Inspirations</a></li><li class="chapter-item "><a href="developers/Mapping.html" target="_parent">Civ13 Mapping Guide</a></li><li class="chapter-item "><a href="developers/Storeys_Conversion.html" target="_parent">Converting Z-Level Maps to Storeys</a></li><li class="chapter-item "><a href="developers/Civ13_MCP.html" target="_parent">Civ13 MCP for Developers</a></li></ol></li></ol>
+    </body>
+</html>

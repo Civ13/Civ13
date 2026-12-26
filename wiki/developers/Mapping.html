@@ -1,0 +1,773 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Civ13 Mapping Guide - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/developers/Mapping.html">
+<meta name="description" content="This guide is for map contributors. Start with an authored Civ13 map that already supports your intended game mode, then change one system at a time. A map’s terrain, metadata, areas, landmarks and saved-world behavior must agree before it is ready for players.">
+<meta property="og:title" content="Civ13 Mapping Guide - Civilization 13 Wiki">
+<meta property="og:description" content="This guide is for map contributors. Start with an authored Civ13 map that already supports your intended game mode, then change one system at a time. A map’s terrain, metadata, areas, landmarks and saved-world behavior must agree before it is ready for players.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/developers/Mapping.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Civ13 Mapping Guide - Civilization 13 Wiki">
+<meta name="twitter:description" content="This guide is for map contributors. Start with an authored Civ13 map that already supports your intended game mode, then change one system at a time. A map’s terrain, metadata, areas, landmarks and saved-world behavior must agree before it is ready for players.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Civ13 Mapping Guide - Civilization 13 Wiki"},{"type":10,"content":"This guide is for map contributors. Start with an authored Civ13 map that already supports your intended game mode, then change one system at a time. A map’s terrain, metadata, areas, landmarks and saved-world behavior must agree before it is ready for players."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/developers/Mapping.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/developers/Mapping.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="designing-maps-for-civ13"><a class="header" href="#designing-maps-for-civ13">Designing maps for Civ13</a></h1>
+<p>This guide is for map contributors. Start with an authored Civ13 map that already
+supports your intended game mode, then change one system at a time. A map’s terrain,
+metadata, areas, landmarks and saved-world behavior must agree before it is ready
+for players.</p>
+<p>For editor controls and DM syntax, use the official <a href="https://www.byond.com/docs/guide/">BYOND Guide</a>
+and <a href="https://www.byond.com/docs/ref/">DM Reference</a>. The instructions below concern
+Civ13’s mapping contracts. The source links identify a reviewable implementation;
+they do not certify a server deployment or a successful playtest.</p>
+<h2 id="1-choose-a-donor-map-and-define-the-change"><a class="header" href="#1-choose-a-donor-map-and-define-the-change">1. Choose a donor map and define the change</a></h2>
+<p>Choose by <strong>gameplay rules</strong>, not appearance. For example, Europe is a Nomads map:
+its metadata inherits Nomads behavior and enables research. Mountain has a different
+season implementation and uses indoor cave areas. Copying a familiar landscape
+while changing its map ID can change jobs, farming, equipment and other map-specific
+branches elsewhere in the code.</p>
+<p>Write down the donor, game revision, intended mode/factions, research and age rules,
+fresh-world or saved-world target, grid dimensions and required travel routes. Keep
+the original available in Git. Work in an isolated checkout rather than an operator’s
+running server directory.</p>
+<p>Follow <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/maps/README.txt">the map-directory conventions</a>:
+lowercase filenames with underscores, WIP maps in the WIP folder, and additional
+authored z-levels the same size as the main level. Use spare space on an existing
+level when it meets the design; another level adds a full grid.</p>
+<h2 id="2-register-the-map-not-just-the-filename"><a class="header" href="#2-register-the-map-not-just-the-filename">2. Register the map, not just the filename</a></h2>
+<p>For an existing map, inspect these together before changing them:</p>
+<div class="table-wrapper"><table><thead><tr><th>Part</th><th>Europe example</th><th>What it controls</th></tr></thead><tbody>
+<tr><td>Authored grid</td><td><code>maps/nomads/nomads_europe.dmm</code></td><td>Placed turfs, areas, objects and landmarks</td></tr>
+<tr><td>Metadata subtype</td><td><code>/obj/map_metadata/nomads/europe</code></td><td>Inherited mode rules and map overrides</td></tr>
+<tr><td>ID constant</td><td><code>MAP_NOMADS_EUROPE</code> in <code>code/__defines/maps.dm</code></td><td>Identity used by map-specific code</td></tr>
+<tr><td>DM include</td><td>Metadata file included by <code>civ13.dme</code></td><td>Makes the subtype part of the compiled project</td></tr>
+<tr><td>DMM include</td><td>Selected map include in <code>civ13.dme</code></td><td>Chooses the authored grid for that build</td></tr>
+<tr><td>Rotation entry</td><td><code>code/processes/mapswap.dm</code></td><td>Operator map-selection policy, separately maintained</td></tr>
+</tbody></table>
+</div>
+<p>The metadata object’s <code>New()</code> assigns the global <code>map</code>. Preserve the intended
+metadata placement when editing a donor; a stray second metadata object can replace
+that global and run another initializer. A new ID also needs a search for existing
+ID-specific branches. Adding a <code>.dmm</code> alone does not add a mode or enroll a map in
+rotation. Review selection-policy changes separately with the maintainer.</p>
+<p><a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/objects/map_metadata/nomads/nomads_europe.dm">Europe metadata</a>,
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/objects/map_metadata/_map_metadata.dm#L283-L290">metadata initialization</a>,
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/__defines/maps.dm">ID definitions</a>,
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/civ13.dme">project includes</a>
+and <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/processes/mapswap.dm#L320-L335">rotation source</a>
+are the starting points.</p>
+<p>When editing DMM text, keep tile-key lengths and row widths consistent and check for
+undefined keys and overlapping coordinate blocks. Use numeric literals such as
+<code>locked = 1</code> in authored object overrides rather than assuming DM macros are valid
+there. Prefer the editor for substantial layout changes and review the resulting
+diff for accidental area or object replacements.</p>
+<h2 id="3-give-every-turf-the-right-area-and-climate"><a class="header" href="#3-give-every-turf-the-right-area-and-climate">3. Give every turf the right area and climate</a></h2>
+<p>A turf belongs to <strong>one native <code>/area</code></strong>. Country, biome and room are not three
+independent area layers. Choose an existing area subtype whose inherited fields
+match the intended behavior; a display name alone does not establish that behavior.</p>
+<p>For example, <code>/area/caribbean/forest</code> has temperate climate and a grass base turf,
+and inherits outdoor location. <code>/area/caribbean/roofed</code> is indoors, with climate
+variants. <code>/area/caribbean/void/caves/level1</code> and the other cave levels are indoors.
+Mountain’s authored cave levels and its Wet/Dry calendar do <strong>not</strong> implement
+altitude. Naming an area “mountain” or painting white turf does not supply an
+elevation model.</p>
+<p>Trace both the type’s own assignments and its parents in
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/area/areas.dm">area defaults</a>
+and <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/area/caribbean.dm">Civ13 area types</a>.
+Then inspect the donor’s metadata: area <code>climate</code>, map season/calendar, weather
+policy and research age are different inputs. See
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/objects/map_metadata/nomads/nomads_mountain.dm">Mountain metadata</a>
+and the contributor notes on <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/docs/season-flow.md">seasons</a>
+and <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/docs/weather-policy.md">weather policy</a>.</p>
+<p>Check gameplay consumers of those fields. Outdoor crop behavior has an explicit
+map-ID gate for Continental, Pangea, New World, Mediterranean, Europe, Gaia and both Americas maps;
+matching the grass sprite on another map does not grant the same farming rules.
+Use the <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/docs/outdoor-crop-bootstrap.md">outdoor crop bootstrap trace</a>
+when designing that resource chain.</p>
+<h2 id="4-design-z-level-connections-explicitly"><a class="header" href="#4-design-z-level-connections-explicitly">4. Design z-level connections explicitly</a></h2>
+<p>Numbered z-levels can represent different places. Do not assume <code>z + 1</code> is the sky
+above a room or that two nearby levels are traversable.</p>
+<p>Identify each map’s playable ground surface explicitly from its authored metadata
+and layout. A default surface may be on a native z-level greater than <code>1</code>: the
+authored outdoor playfield in <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/maps/nomads/nomads_gaia.dmm">Gaia</a>
+is on z-level <code>2</code>, while <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/maps/nomads/nomads_europe.dmm">Europe</a>
+uses <code>1</code>. Do not globally renumber maps to fit a convention or infer the surface
+from <code>z = 1</code>, <code>world.maxz</code> or a controller object’s z-level.</p>
+<p>For a variable-height map, one default plane may not describe every region. Record
+an explicit region/coordinate-to-surface mapping where needed. This is a conceptual
+authoring standard; a general variable-surface API and automatic enforcement are
+not implemented. Native surface z identifies a grid plane, separately from physical
+elevation in metres and from the connections that permit travel between levels.</p>
+<p>The generic <code>GetAbove</code>/<code>GetBelow</code> helpers use an adjacent-level bitmask. The
+<code>map_data.New()</code> code that would fill it from <code>height</code> is commented out in
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/modules/multiz/helpers.dm">the helper implementation</a>.
+Placing <code>map_data</code> with a height therefore does not establish those connections.</p>
+<p>Ladder subtypes have different target rules. Generic ladders use the vertical
+helpers; the <code>ww2</code> family assigns matching IDs using <code>area_id</code> and enumeration order
+at round start. Copying one end or reusing a default <code>area_id</code> across unrelated
+routes is insufficient evidence of a correct pairing. Trace the exact donor
+subtype in <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/modules/multiz/structures.dm">multiz structures</a>
+and record both endpoints, direction and expected return route. Keep destinations
+clear and inspect special movement restrictions before calling a connection ready.</p>
+<p>Upper floors of buildings are storeys of the surface, not extra z-levels. Draw
+them on z-levels above the surface if that is easier, then fold them into storeys
+with the converter: see <a href="Storeys_Conversion.html">Converting z-level maps to storeys</a>.</p>
+<p>The depth of the sea is worked out from how far a tile lies from land. To set a
+trench, a ridge or a cave under the rock yourself, place a sea depth marker
+(<code>/obj/effect/sea_depth_marker</code>) on the surface z-level. It covers <code>width</code> tiles
+east and <code>height</code> tiles north from its own tile and sets, for each: <code>seabed</code> (the
+storey of the bottom, negative; <code>0</code> keeps the worked-out one), <code>ceiling</code> (the
+lowest storey of rock overhead; storeys from -1 down to it stay rock, so the
+water starts under it; <code>0</code> leaves the water open to the surface) and <code>salt</code>
+(<code>FALSE</code> for fresh water, read only with a <code>seabed</code>). A box with a <code>seabed</code> also
+works under land, which makes a flooded cave reached from the open water beside
+it. Where boxes overlap, the marker loaded last wins. Submarines cannot dive or
+run where their highest deck would not clear the rock.</p>
+<p>Older maps’ building roof floors use a separate coordinate/pair-ID contract in
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/objects/building_levels.dm">building levels</a>.
+Runtime level growth also passes a world-grid budget. A small roof does not mean a
+small new level: allocation covers a full plane. With an unmeasured production
+profile, new grid growth is refused; shelter can still exist without a newly
+allocated upper floor. Follow the <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/docs/new-z-budget.md">z-budget contract</a>,
+and distinguish an authored extra plane from runtime roof allocation.</p>
+<h2 id="5-treat-roofing-as-behavior"><a class="header" href="#5-treat-roofing-as-behavior">5. Treat roofing as behavior</a></h2>
+<p>An indoor area, a floor, a roof object and a walkable upper floor are separate
+things. In the ordinary <code>switch_area</code> roof path, construction records the former
+area type and switches the turf to a supported climate-specific roofed area;
+removal restores the recorded type. A decorative roof image cannot substitute for
+that lifecycle. Inspect <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/objects/roof_stuff.dm#L174-L254">roof construction and removal</a>
+before placing custom roof variants or altering indoor boundaries.</p>
+<p>For an authored building, check the intended area, climate, entrances, roof objects
+and any upper-floor transfer together. Later visual acceptance must cover the
+interior, exterior and roof removal: correct area fields alone do not prove correct
+lighting, overlays or movement.</p>
+<h2 id="6-trace-every-arrival-route"><a class="header" href="#6-trace-every-arrival-route">6. Trace every arrival route</a></h2>
+<p>Landmark names are case-sensitive lookup keys. The
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/objects/effects/landmarks/normal.dm#L13-L41">landmark initializer</a>
+treats <code>start</code>, <code>JoinLate</code>, <code>Paradrop</code> and ordinary named landmarks differently;
+many landmarks populate runtime lists and then delete themselves.</p>
+<p>For a Nomads civilian route, follow <code>spawn_location = "JoinLateCiv"</code> in the
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/modules/1713/jobs/nomads.dm#L1170-L1195">job definition</a>,
+check map/job overrides, and then inspect
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/game/jobs/job_controller.dm#L207-L310">job relocation</a>.
+Faction variants use other keys; copying only the civilian marker does not cover
+every job.</p>
+<p>This illustrates the DMM structure using existing types; it is one tile definition,
+not a complete or playtested map:</p>
+<pre><code class="language-text">"aa" = (/obj/effect/landmark{name = "JoinLateCiv"},/turf/floor/grass,/area/caribbean/forest)
+</code></pre>
+<p>Provide enough clear arrival tiles. Relocation rejects candidates containing mobs
+or structures, and a missing key can send a job through a hardcoded fallback rather
+than the intended settlement. Check the lobby, each playable faction/job, relevant
+latejoin/paradrop or squad routes, and supplies separately. An area named “Supply
+Arrival” does not create a supply landmark or delivery system; trace the applicable
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/modules/1713/supplysystem.dm">supply code</a>.</p>
+<h3 id="initial-arrivals-on-persistence-maps"><a class="header" href="#initial-arrivals-on-persistence-maps">Initial arrivals on persistence maps</a></h3>
+<p>Author initial persistence arrival markers on safe, walkable ground at the playable
+map boundary whenever possible. If the boundary is water or blocked, choose the
+nearest suitable ground fallback. Identify the playable ground surface from the
+authored layout; neither <code>z = 1</code> nor the maximum z-level establishes the surface.</p>
+<p>Resolve the intended surface at each arrival candidate and check actual supporting
+ground, the correct area, clearance and safe access. A matching z number alone does
+not make an arrival safe.</p>
+<p>This is an authoring rule; automatic enforcement is not implemented. Changes to
+default arrivals must not relocate existing saved characters or overwrite durable
+custom arrivals. Future configurable default routes are planned to use immigration
+as their lore framing, rather than moving characters who already inhabit the world.</p>
+<h2 id="7-plan-saved-world-compatibility-before-changing-layout"><a class="header" href="#7-plan-saved-world-compatibility-before-changing-layout">7. Plan saved-world compatibility before changing layout</a></h2>
+<p>An authored <code>.dmm</code> is the starting layout; a persistent save is runtime state.
+Loading a generation restores saved turf types over the grid. A DMM edit therefore
+does not automatically update an already saved settlement. Preflight checks map
+identity, generation and dimensions; changing the ID or grid can invalidate an
+existing generation. See <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/code/modules/persistence/loading.dm#L367-L500">save validation and restoration</a>.</p>
+<p>Native area references use an anchor and type. Supported saved roof-area topology
+has a specific reconstruction path; this is not a general facility for inventing
+new area identities during load. Arbitrary area subdivision, changed anchors and
+new cross-level references need their own migration review. The
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/docs/zone-persistence-audit.md">zone persistence audit</a>
+records the supported cases and remaining limits.</p>
+<p>For a persistence-targeted change, retain the original save generation and source
+revision. Specify whether the proposal starts a fresh world or requires a migration;
+test any migration only on an authorized disposable copy. Verify restored players,
+fresh joins after restore, spawn registries, roof areas and travel routes separately.
+A fresh-start landmark check does not establish their durability. Never delete a
+save or change a live configuration to make a mapping test pass. Operator procedures
+belong in the <a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/docs/world-save-restart.md">save/restart documentation</a>.</p>
+<h2 id="8-check-the-gameplay-chain-not-just-resource-counts"><a class="header" href="#8-check-the-gameplay-chain-not-just-resource-counts">8. Check the gameplay chain, not just resource counts</a></h2>
+<p>Sketch a route from each intended starting position to water, food, shelter and the
+tools needed for progression. For an outdoor farming scenario, that includes usable
+water, accessible wood/stone, tool acquisition, the required workbench/research,
+ploughable soil and compatible crops. Check both faction access and the intended
+era. An item behind an impassable boundary or a recipe locked behind unavailable
+research cannot bootstrap the settlement.</p>
+<p>Use <a href="../guides/Guide_to_Crafting.html">Crafting</a>, <a href="../guides/Guide_to_Research.html">Research</a> and
+<a href="../guides/Guide_to_Farming.html">Farming</a> for player-facing context, then verify the donor’s
+actual source gates. Avoid balancing from a count of unused DMM tile definitions:
+count placed tiles and review routes. The existing
+<a href="https://github.com/Civ13/Civ13/blob/fa363b8a01ed7d936c10a6303ce1be4c26d82ab0/scripts/check-outdoor-bootstrap.py">read-only outdoor inventory</a>
+checks six named outdoor maps and supported DMM formatting. Its static counts do
+not prove accessibility, tool/research progression, season suitability or save/load
+behavior. Keep protected resource and spawn coordinates out of public reports.</p>
+<h2 id="9-submit-evidence-in-stages"><a class="header" href="#9-submit-evidence-in-stages">9. Submit evidence in stages</a></h2>
+<p>For documentation or layout review, start offline: inspect the diff, verify type
+paths and inheritance, registration, placed landmark keys, grid shape and resource
+dependencies. Run the existing documentation/link checks for documentation changes.
+The code repository has a <a href="https://github.com/Civ13/Civ13/blob/master/docs/mapping.md">short contributor checklist</a>.</p>
+<p>Native compilation and gameplay testing require their own authorized, isolated
+environment. <code>launch_map</code> and <code>select_map</code> scripts edit the project selection,
+compile and launch; they are not read-only validators. Production map-swap helpers
+also perform operational work. Do not run them as an offline check.</p>
+<p>When native testing is authorized, record the exact source/map revision and mode,
+then cover fresh joins, each travel direction, roof construction/removal, weather
+and lighting, progression, and persistence restore where applicable. Include visual
+evidence and failure cases. Until then, label the result <strong>source reviewed / native
+behavior unverified</strong> in the PR; do not report a map as gameplay-ready.</p>
+<h2 id="troubleshooting"><a class="header" href="#troubleshooting">Troubleshooting</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Symptom</th><th>First checks</th></tr></thead><tbody>
+<tr><td>Wrong mode, age or research</td><td>Metadata subtype/placement, inherited defaults, ID-specific overrides and selected DMM include</td></tr>
+<tr><td>Spawn outside the intended settlement</td><td>Exact job/override key, placed landmark, blocked candidates and fresh versus restored startup</td></tr>
+<tr><td>A supply area does nothing</td><td>The delivery route’s expected landmark/treasury key and mode setup</td></tr>
+<tr><td>Ladder has no destination or reaches the wrong place</td><td>Exact subtype, helper connections or pairing IDs/order, both endpoints and movement restrictions</td></tr>
+<tr><td>A roof shelters but has no usable upper floor</td><td>Roof’s area lifecycle, pair contract, existing-plane eligibility and grid-budget refusal</td></tr>
+<tr><td>Crops differ from the donor</td><td>Native area climate, map-ID gate, water/soil, research, season and indoor/outdoor status</td></tr>
+<tr><td>Edited terrain disappears after restart</td><td>Saved generation restores its terrain; a source edit is not a migration</td></tr>
+<tr><td>A save refuses to load</td><td>Preserve it; review map ID, dimensions, generation completeness and supported area references</td></tr>
+</tbody></table>
+</div>
+<h2 id="design-work-outside-the-current-workflow"><a class="header" href="#design-work-outside-the-current-workflow">Design work outside the current workflow</a></h2>
+<p>These are contributor design boundaries, not instructions for enabled map features:</p>
+<div class="table-wrapper"><table><thead><tr><th>Proposal</th><th>Prerequisite before adding authoring instructions</th></tr></thead><tbody>
+<tr><td>Optional elevation (planned default <code>0</code>)</td><td>Merged field/API and verified consumers; no current altitude setting is prescribed here</td></tr>
+<tr><td>Separate logical geography and durable zone/spawn registry</td><td>Published, reviewed implementation and migration contract; native <code>/area</code> remains one membership per turf</td></tr>
+<tr><td>Configurable default arrival routes</td><td>Reviewed routing and migration contract preserving saved character locations and durable custom arrivals; immigration is the planned lore framing, not an existing automatic relocation feature</td></tr>
+<tr><td>Generated seasonal ground snow</td><td>Snow proposal <a href="https://github.com/Civ13/Civ13/pull/3300">#3300</a> accepted and available; its proposed dirt/grass accumulation and shovel restoration are distinct from authored snow</td></tr>
+<tr><td>Saved-world-to-map export</td><td>Implemented and reviewed exporter; planned defaults exclude player/runtime/private state and preserve original saves. No automatic save-to-compiled-map workflow is available here</td></tr>
+<tr><td>Sharded travel</td><td>A supported server travel protocol; it is not established by adjacent z-levels or an area name</td></tr>
+</tbody></table>
+</div>
+<p>Keep proposal examples out of a playable map’s required dependencies until their
+version and availability prerequisites have been established.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../Games.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../developers/Storeys_Conversion.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../Games.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../developers/Storeys_Conversion.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

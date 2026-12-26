@@ -1,0 +1,1936 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Weapons - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Weapons.html">
+<meta name="description" content="To make your own guns, from hand cannons to assault rifles, see the Guide to Gunsmithing.">
+<meta property="og:title" content="Weapons - Civilization 13 Wiki">
+<meta property="og:description" content="To make your own guns, from hand cannons to assault rifles, see the Guide to Gunsmithing.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Weapons.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Weapons - Civilization 13 Wiki">
+<meta name="twitter:description" content="To make your own guns, from hand cannons to assault rifles, see the Guide to Gunsmithing.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Weapons - Civilization 13 Wiki"},{"type":10,"content":"To make your own guns, from hand cannons to assault rifles, see the Guide to Gunsmithing."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Weapons.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Weapons.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-weapons"><a class="header" href="#guide-to-weapons">Guide to Weapons</a></h1>
+<p>To make your own guns, from hand cannons to assault rifles, see the <a href="Guide_to_Gunsmithing.html">Guide to Gunsmithing</a>.</p>
+<h2 id="5000-bc-weapons"><a class="header" href="#5000-bc-weapons">5000 B.C. Weapons</a></h2>
+<table>
+<tr>
+<th>Weapon</th>
+<th>Image</th>
+<th>Description</th>
+<th>Available</th>
+<th>Craftable?</th>
+<th>Ammo type</th>
+</tr>
+<tr>
+<td>Club</td>
+<td>
+<img src="../images/Club.png">
+</td>
+<td>A club used by cavemen during the stone age, reports say that during the Dunga wars, cavemen could be heard saying "UNGA BUNGA!" while waving their clubs around.</td>
+<td>5000 B.C.- 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Quarterstaff</td>
+<td>
+<img src="../images/Quarterstaff.png">
+</td>
+<td>A long stick to thwack thou enemies..</td>
+<td>5000 B.C.- 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Wood buckler</td>
+<td>
+<img src="../images/Wood_buckler.png"> <img src="../images/Woodb.png"> <img src="../images/Woodc.png">
+</td>
+<td>A small shield made out of wood.</td>
+<td>5000 B.C.- 1600 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Battleaxe</td>
+<td>
+<img src="../images/Bone_battleaxe.png">
+</td>
+<td>A battleaxe with a head the size of an infant, perfect to cut people in half because of inertia only. It can be made from multiple materials.</td>
+<td>5000 B.C. - 1850 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Tomahawk</td>
+<td>
+<img src="../images/Tomahawk.png">
+</td>
+<td>Light and cheap, perfect for any indian wishing to end a soldier's life. Or a nomad to end a city's... It can be made from multiple materials.</td>
+<td>5000 B.C. - 1850 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Spear</td>
+<td>
+<img src="../images/Spear.png">
+</td>
+<td>A pointy stick used by many societies and civilizations; It can be made with a variety of different materials.</td>
+<td>5000 B.C. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Sling</td>
+<td>
+<img src="../images/Sling.png">
+</td>
+<td>A piece of leather which you can fling stones at the head of your foes with.</td>
+<td>5000 B.C. - 2020 A.D.</td>
+<td>Yes</td>
+<td>Rocks</td>
+</tr>
+<tr>
+<td>Whip</td>
+<td>
+<img src="../images/Whip.png">
+</td>
+<td>A string of leather made to remind your slaves when NOT to stop farming your plantations.</td>
+<td>5000 B.C. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Primitive bow</td>
+<td>
+<img src="../images/Primitive_bow1.png"> <img src="../images/Primitive_bow2.png">
+</td>
+<td>A bow used by hunters to hunt gazelles and mammoths</td>
+<td>5000 B.C.- 1013 A.D.</td>
+<td>Yes</td>
+<td>Arrows</td>
+</tr>
+<tr>
+<td>Stone-headed club</td>
+<td>
+<img src="../images/Stone_headed_club.png">
+</td>
+<td>A wooden handle with a heavy stone lashed to the end. Made from <b>3 stone and a wood handle</b>. It hits harder than a wood club and sometimes knocks people down, but it swings slowly.</td>
+<td>5000 B.C. - 313 B.C.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Javelin</td>
+<td>
+<img src="../images/Javelin.png">
+</td>
+<td>A light wooden throwing spear with a fire-hardened point, made from <b>2 wood</b>. Throw it, or jab with it up close. It is weaker than a pilum.</td>
+<td>5000 B.C. - 313 B.C.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Bone harpoon</td>
+<td>
+<img src="../images/Bone_harpoon.png">
+</td>
+<td>A barbed bone point on a shaft, made from <b>4 bone</b>. Throw it, or use it on shallow water to <a href="Guide_to_Fishing.html#equipment">spear fish</a>.</td>
+<td>5000 B.C. - 313 B.C.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Chitin harpoon</td>
+<td>
+<img src="../images/Chitin_harpoon.png">
+</td>
+<td>A barbed point cut from crab shell on a shaft, made from <b>3 chitin</b>. Throw it, or use it on shallow water to <a href="Guide_to_Fishing.html#equipment">spear fish</a>.</td>
+<td>5000 B.C. - 313 B.C.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Bola</td>
+<td>
+<img src="../images/Bola.png">
+</td>
+<td>Three stones on cords, made from <b>1 leather</b> or <b>2 rope</b>. Throw it at someone and it tangles their legs: they cannot run until they <b>Resist</b> free (about 6 seconds), and they may trip. Animals hit by it stumble and fall for a moment. You can pick the bola up again afterwards.</td>
+<td>5000 B.C. - 313 B.C.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Atlatl</td>
+<td>
+<img src="../images/Atlatl.png">
+</td>
+<td>A grooved wooden spear-thrower, made from <b>2 wood</b>. It needs only one hand. Lay an atlatl dart in it and fire. A dart hits harder than a flint arrow, but the atlatl reloads more slowly and reaches less far than a bow.</td>
+<td>5000 B.C. - 313 B.C.</td>
+<td>Yes</td>
+<td>Atlatl darts</td>
+</tr>
+<tr>
+<td>Slingstaff</td>
+<td>
+<img src="../images/Slingstaff.png">
+</td>
+<td>A sling lashed to a staff, made from <b>1 leather</b>. It needs both hands and fires more slowly than a hand sling, but its stones hit noticeably harder.</td>
+<td>5000 B.C. - 313 B.C.</td>
+<td>Yes</td>
+<td>Rocks</td>
+</tr>
+</table>
+<h3 id="atlatl-darts"><a class="header" href="#atlatl-darts">Atlatl darts</a></h3>
+<img src="../images/Atlatl_dart.png">
+<p>Craft an <strong>atlatl dart shaft</strong> from <strong>1 wood</strong> in the <strong>Weapons</strong> menu. Then use a <strong>sharpened flint</strong>, a <strong>flint arrowhead</strong> or a <strong>stone arrowhead</strong> on the shaft to make a flint or stone atlatl dart. Darts fit in a quiver. Use a dart on an atlatl to load it.</p>
+<h2 id="313-bc-weapons"><a class="header" href="#313-bc-weapons">313 B.C. Weapons</a></h2>
+<table>
+<tr>
+<th>Weapon</th>
+<th>Image</th>
+<th>Description</th>
+<th>Available</th>
+<th>Craftable?</th>
+<th>Ammo type</th>
+</tr>
+<tr>
+<td>Xiphos</td>
+<td>
+<img src="../images/xiphos.png">
+</td>
+<td>An ancient sword used by those in the Greek armies during the Greco-Persian wars, often times they were secondary weapons after the javelin or dory.</td>
+<td>313 B.C. - 313 B.C.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Dory</td>
+<td>
+<img src="../images/Dory.png">
+</td>
+<td>The dory is a spear that was the main spear of hoplites (heavy infantry) in Ancient times.</td>
+<td>313 B.C. - 1013 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Sarissa</td>
+<td>
+<img src="../images/Sarissa.png">
+</td>
+<td>The sarissa was a spear used in Ancient times by multiple greek states in phalanx formations, its length is around 4 to 6 metres.</td>
+<td>313 B.C. - 1013 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Greek Shield</td>
+<td>
+<img src="../images/Athenian_shield.png"> <img src="../images/pegasus_shield.png"> <img src="../images/Owl_shield.png"> <img src="../images/Spartan_shield.png">
+</td>
+<td>An ancient shield used by those in the Greek armies, each shield represents a Greek city-state.</td>
+<td>313 B.C. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Pilum</td>
+<td>
+<img src="../images/Pilum.png">
+</td>
+<td>A javelin commonly used by the Roman army in ancient times. It's head was an iron shank.</td>
+<td>313 B.C. - 1013 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Gladius</td>
+<td>
+<img src="../images/Gladius.png">
+</td>
+<td>An ancient sword used by those in the Roman army, it was the primary weapon used by foot soldiers.</td>
+<td>313 B.C. - 313 B.C.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Roman buckler</td>
+<td>
+<img src="../images/Roman_buckler.png">
+</td>
+<td>A small shield used by the Roman Army not to protect the body, but to stop parry blows.</td>
+<td>313 B.C. - 313 B.C.</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td>Roman shield</td>
+<td>
+<img src="../images/Roman_shield.png">
+</td>
+<td>The standard Roman shield also referred to as the "Scutum", used by the Roman Army. This shield is known for being used to perform the [Testudo Formation](https://en.wikipedia.org/wiki/Testudo_formation)</td>
+<td>313 B.C. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Roman standard</td>
+<td>
+<img src="../images/Roman_standard.png">
+</td>
+<td>A Roman weapon for close-range fighting.</td>
+<td>313 B.C. - 313 B.C.</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td>Bronze shield</td>
+<td>
+<img src="../images/Bronze_shield.png">
+</td>
+<td>A shield made from bronze.</td>
+<td>313 B.C. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Iron shield</td>
+<td>
+<img src="../images/Ironshield.png">
+</td>
+<td>A shield made from iron.</td>
+<td>313 B.C. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Small sword</td>
+<td>
+<img src="../images/Small_sword.png">
+</td>
+<td>A small sword that can be made from various materials, such as; copper, iron and steel. Made for combat that's quick and close.</td>
+<td>450 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Arming sword</td>
+<td>
+<img src="../images/Arming_sword.png">
+</td>
+<td>A longer version of the short sword, can be made from bronze, iron or steel.</td>
+<td>700 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Chakram</td>
+<td></td>
+<td>A sharpened iron ring made for throwing. Craft it from <b>3 iron</b> in the Weapons menu; where research applies, it requires Iron Smithing. It has a shorter reach than an iron throwing knife and can be picked up after a throw.</td>
+<td>Iron crafting; Iron Smithing on research worlds</td>
+<td>Yes</td>
+<td></td>
+</tr>
+</table>
+<h2 id="1013-ad-weapons"><a class="header" href="#1013-ad-weapons">1013 A.D. Weapons</a></h2>
+<table>
+<tr>
+<th>Weapon</th>
+<th>Image</th>
+<th>Description</th>
+<th>Available</th>
+<th>Craftable?</th>
+<th>Ammo type</th>
+</tr>
+<tr>
+<td>Garrote</td>
+<td>
+<img src="../images/Garrote.png"> <img src="../images/Garrote2.png">
+</td>
+<td>Just like a necklace of pearls it is made to suit a neck, just not a lady's, and not for much time.</td>
+<td>650 B.C. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Throwing knife</td>
+<td>
+<img src="../images/Throwing_knife.png">
+</td>
+<td>A light knife made from iron, suited for throwing at dummies and unexpecting rivals.</td>
+<td>900 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Shuriken</td>
+<td>
+<img src="../images/Shuriken.png">
+</td>
+<td>A shuriken is a Japanese concealed weapon that is commonly used by the samurai and police as a hidden dagger or quick dagger to throw.</td>
+<td>1013 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Kunai</td>
+<td>
+<img src="../images/Kunai.png">
+</td>
+<td>A weapon to stab with and throw, but also a tool to spy... yoooOOOOOoo.</td>
+<td>1013 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Naginata</td>
+<td>
+<img src="../images/Naginata.png">
+</td>
+<td>A pole weapon used by the samurai class and the infantry of feudal Japan.</td>
+<td>1013 A.D. - 1650 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Katana</td>
+<td>
+<img src="../images/Katana.png">
+</td>
+<td>A sword used by the samurai class in feudal Japan.</td>
+<td>1013 A.D.- 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Wakazashi</td>
+<td>
+<img src="../images/wakazashi.png">
+</td>
+<td>The wakizashi is one of the traditionally made Japanese swords worn by the samurai in feudal Japan.</td>
+<td>1013 A.D.- 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Tanto</td>
+<td>
+<img src="../images/tanto.png">
+</td>
+<td>A short japanese knife.</td>
+<td>1013 A.D.- 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Halberd</td>
+<td>
+<img src="../images/Halberd.png">
+</td>
+<td>The halberd consists of an axe blade topped with a spike mounted on a long shaft and a hook or thorn on the back side of the axe blade for grappling mounted combatants.</td>
+<td>1013 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Pike</td>
+<td>
+<img src="../images/Pike.png">
+</td>
+<td>A pike is a pole weapon, a very long thrusting spear used extensively by infantry.</td>
+<td>1013 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Steel shield</td>
+<td>
+<img src="../images/Steel_shield.png"> <img src="../images/Steel_Shield2.png"> <img src="../images/Steel_Shield3.png"> <img src="../images/Steel_Shield_4.png">
+</td>
+<td>A shield made from hard steel, the most durable and resilient of its kind.</td>
+<td>700 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Steel shield</td>
+<td>
+<img src="../images/Arab_Shield.png">
+</td>
+<td>A shield used by saracens.</td>
+<td>700 A.D. - 2020 A.D.</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td>Templar Shield</td>
+<td>
+<img src="../images/Templar_Shield.png"> <img src="../images/Templar_Shield2.png">
+</td>
+<td>A shield made from the best iron to fight for the Holy Throne. Deus lo vult!.</td>
+<td>1100 A.D. - 1300 A.D.</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td>Maul</td>
+<td>
+<img src="../images/Maul.png">
+</td>
+<td>A weapon made only for giants and mad men, this can reduce anyone to a meatsteak.</td>
+<td>650 B.C. - 2020 A.D.</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td>A large two-handed sword</td>
+<td>
+<img src="../images/Clang.png">
+</td>
+<td>"But for now... I'll fight with my sword for him! (voices sing)" *Clang!*</td>
+<td>650 B.C. - 2020 A.D.</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td>Cannon</td>
+<td>
+<img src="../images/Cannon.png"> <img src="../images/CannonW.png"> <img src="../images/CannonN.png"> <img src="../images/CannonE.png">
+</td>
+<td>A cannon capable of taking down castle walls by firing cannonballs.</td>
+<td>1500 A.D. - 1850 A.D.</td>
+<td>Yes</td>
+<td>Stoneballs</td>
+</tr>
+<tr>
+<td>Short bow</td>
+<td>
+<img src="../images/Short_bow1.png"> <img src="../images/Short_bow2.png">
+</td>
+<td>A standard bow.</td>
+<td>1013 A.D. - 1958 A.D.</td>
+<td>Yes</td>
+<td>Arrows</td>
+</tr>
+<tr>
+<td>Long bow</td>
+<td>
+<img src="../images/Long_bow1.png"> <img src="../images/Long_bow2.png">
+</td>
+<td>A bow capable of shooting further than a standard bow thanks to its longer string and bigger frame.</td>
+<td>1013 A.D. - 1958 A.D.</td>
+<td>Yes</td>
+<td>Arrows</td>
+</tr>
+<tr>
+<td>Composite bow</td>
+<td>
+<img src="../images/Composite_bow1.png"> <img src="../images/Composite_bow2.png">
+</td>
+<td>A short, strongly recurved bow with a wood core, a bone belly and a sinew back. It pulls hard for its size. Made only at the <a href="Guide_to_Crafting.html#dedicated-crafting-stations">bowyer's bench</a>.</td>
+<td>Any era with a bowyer's bench</td>
+<td>Yes</td>
+<td>Arrows</td>
+</tr>
+<tr>
+<td>Crossbow</td>
+<td>
+<img src="../images/Crossbow1.png"> <img src="../images/Crossbow2.png">
+</td>
+<td>A different kind of bow, with its string capable of storing energy until the lever of the frame is pulled, firing a bolt at high speeds.</td>
+<td>1013 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td>Bolts</td>
+</tr>
+<tr>
+<td>Firelance</td>
+<td>
+<img src="../images/Firelance1.png"> <img src="../images/Firelance2.png">
+</td>
+<td>The true predecesor of all firearms; inefficent, one-shot and with a reach of 3 metres. Used in the first days of gunpowder.</td>
+<td>1013 A.D. - 1850 A.D.</td>
+<td>Yes</td>
+<td>Stonebullet</td>
+</tr>
+</table>
+<h3 id="greek-fire"><a class="header" href="#greek-fire">Greek fire</a></h3>
+<p><strong>Greek fire</strong> is a sticky incendiary that burns longer than ordinary fire, burns on water, and cannot be put out with water. Mix it from <strong>2 resin, 1 sulphur and 1 charcoal</strong> (3 units), or add crude petroleum for 4 units. Both weapons that use it need <strong>Fortifications</strong> research.</p>
+<ul>
+<li><strong>Fire pot</strong> (2 clay): fill it with 15 units of Greek fire, light its wick with a flame and throw it. It bursts into a 3x3 sheet of fire where it lands. Don’t hold a lit pot too long: after about 8 seconds it bursts in your hand.</li>
+<li><strong>Greek fire siphon</strong> (12 bronze): a pump that holds 100 units. Use it to throw a jet of fire 5 tiles the way it faces, 10 units a shot, every 3 seconds. Alt-click to turn it. Walls and windows stop the jet. Build it on a wall or on a ship’s deck.</li>
+</ul>
+<h2 id="1713-ad-weapons"><a class="header" href="#1713-ad-weapons">1713 A.D. Weapons</a></h2>
+<table>
+<tr>
+<th>Weapon</th>
+<th>Image</th>
+<th>Description</th>
+<th>Available</th>
+<th>Craftable?</th>
+<th>Ammo type</th>
+</tr>
+<tr>
+<td>Police baton</td>
+<td>
+<img src="../images/Police_baton.png">
+</td>
+<td>A wooden baton to catch burglars.</td>
+<td>1713 A.D. - 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Rapier</td>
+<td>
+<img src="../images/Rapier.png">
+</td>
+<td>A Rapier is type of sword with a slender and sharply-pointed two-edged blade. Common for duelling and self-defence but also as a military side arm.</td>
+<td>1713 A.D.- 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Cutlass</td>
+<td>
+<img src="../images/Cutlass.png">
+</td>
+<td>A cutlass is a short, broad sabre or slashing sword, with a straight or slightly curved blade sharpened on the cutting edge, and a hilt often featuring a solid cupped or basket-shaped guard. Dominant during the Age of Sail.</td>
+<td>1713 A.D.- 1713 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Spadroon</td>
+<td>
+<img src="../images/Spadroon.png">
+</td>
+<td>A spadroon is a light sword with a straight edged blade, enabling both cut and thrust attacks. Used primarily in the army and the navy.</td>
+<td>1713 A.D.- 1713 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Longsword</td>
+<td>
+<img src="../images/Longsword.png">
+</td>
+<td>The largest sword most of people will be able to see, even if not the largest sword that can be made. Only for true knights.</td>
+<td>1713 A.D.- 1713 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Sabre</td>
+<td>
+<img src="../images/Sabre.png">
+</td>
+<td>A sabre is a type of backsword with a curved blade associated with the light cavalry.</td>
+<td>1713 A.D.- 1873 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>Handcannon</td>
+<td>
+<img src="../images/Handcannon.png">
+</td>
+<td>The true successor to the firelance.</td>
+<td>1713 A.D. - 1850 A.D.</td>
+<td>Yes</td>
+<td>Stonebullet</td>
+</tr>
+<tr>
+<td>Musket</td>
+<td>
+<img src="../images/Musket.png">
+</td>
+<td>A muzzled-loaded long gun, the musket is a heavier version of the arquebus that became popular all around the world due to it's ability to penetrate heavy armour.</td>
+<td>1713 A.D. - 1713 A.D.</td>
+<td>Yes</td>
+<td>Musket cartridge</td>
+</tr>
+<tr>
+<td>Musketoon</td>
+<td>
+<img src="../images/Musketoon.png">
+</td>
+<td>A shorter version of the musket, the musketoon mainly was popular among pirates and acted as a service shotgun or carbine.</td>
+<td>1713 A.D. - 1713 A.D.</td>
+<td>Yes</td>
+<td>Musket cartridge</td>
+</tr>
+<tr>
+<td>Arquebus</td>
+<td>
+<img src="../images/Arquebus.png">
+</td>
+<td>The earliest version of a rifle in the 15th century, it is fired from its support stick.</td>
+<td>1713 A.D. - 1850 A.D.</td>
+<td>Yes</td>
+<td>Musket cartridge</td>
+</tr>
+<tr>
+<td>Flintlock pistol</td>
+<td>
+<img src="../images/Flintpistol.png">
+</td>
+<td>A flintlock rifle modified to be as small as a pistol. Famous around duellists, has a short range.</td>
+<td>1713 A.D. - 1850 A.D.</td>
+<td>Yes</td>
+<td>Musketball (pistol)</td>
+</tr>
+</table>
+<h2 id="1873-ad-weapons"><a class="header" href="#1873-ad-weapons">1873 A.D. Weapons</a></h2>
+<table>
+<tr>
+<th>Weapon</th>
+<th>Image</th>
+<th>Description</th>
+<th>Available</th>
+<th>Craftable?</th>
+<th>Ammo type</th>
+</tr>
+<tr>
+<td>Colt Peacemaker</td>
+<td>
+<img src="../images/Colt_peacemaker.png"> <img src="../images/Colt_peacemaker2.png">
+</td>
+<td>The Colt Single Action Army, also known as the Single Action Army and Peacemaker, is a single-action revolver with a revolving cylinder holding six metallic cartridges.</td>
+<td>1873 A.D.- 1973 A.D.</td>
+<td>Yes</td>
+<td>.45 Colt</td>
+</tr>
+<tr>
+<td>Derringer</td>
+<td>
+<img src="../images/Derringer.png"> <img src="../images/Derringer2.png">
+</td>
+<td>A single-shot muzzleloading percussion cap pistol, for the wealthy and for those who want a quick, stealthy draw.</td>
+<td>1873 A.D.- 1973 A.D.</td>
+<td>Yes</td>
+<td>.41 Short</td>
+</tr>
+<tr>
+<td>Winchester 1873</td>
+<td>
+<img src="../images/Winchester.png">
+</td>
+<td>A lever-action repeating rifle. The gun that won the West.</td>
+<td>1873 A.D.- 1973 A.D.</td>
+<td>Yes</td>
+<td>.44-40</td>
+</tr>
+<tr>
+<td>Sharps rifle</td>
+<td>
+<img src="../images/Sharps.png"> <img src="../images/Sharps2.png">
+</td>
+<td>A large-bore single-shot rifle.</td>
+<td>1873 A.D.- 1973 A.D.</td>
+<td>Yes</td>
+<td>.45-70</td>
+</tr>
+<tr>
+<td>Martini-Henry</td>
+<td>
+<img src="../images/MartiniHenry1.png"> <img src="../images/MartiniHenry2.png">
+</td>
+<td>The Martini–Henry is a breech-loading single-shot lever-actuated rifle</td>
+<td>1873 A.D.- 1973 A.D.</td>
+<td>Yes</td>
+<td>.577/540</td>
+</tr>
+<tr>
+<td>Gewehr71</td>
+<td>
+<img src="../images/Gewehr71.png">
+</td>
+<td>A german service rifle.</td>
+<td>1873 A.D.- 1973 A.D.</td>
+<td>Yes</td>
+<td>7.65x53mm</td>
+</tr>
+<tr>
+<td>Artillery</td>
+<td>
+<img src="../images/Artillery.png"> <img src="../images/ArtilleryW.png"> <img src="../images/ArtilleryN.png"> <img src="../images/ArtilleryE.png">
+</td>
+<td>A heavy set of equipment made to continuously fire artillery shells upon great distances by flying in an arc.</td>
+<td>1850 A.D.- 2020 A.D.</td>
+<td>Yes</td>
+<td>Artillery shell</td>
+</tr>
+</table>
+<h2 id="1903-2020-ad-weapons"><a class="header" href="#1903-2020-ad-weapons">1903-2020 A.D. Weapons</a></h2>
+<table>
+<tr>
+<th>Weapon</th>
+<th>Image</th>
+<th>Description</th>
+<th>Available</th>
+<th>Craftable?</th>
+<th>Ammo type</th>
+</tr>
+<tr>
+<td>Karabiner 98k</td>
+<td>
+<img src="../images/kar98k.png">
+</td>
+<td>A bolt-action rifle, the Kar98k was the standard service rifle used by the German Wehrmacht in World War II.</td>
+<td>1943 A.D. - 1943 A.D.</td>
+<td>No</td>
+<td>7.92x57mm Mauser</td>
+</tr>
+<tr>
+<td>Ak47</td>
+<td>
+<img src="../images/ak47.png"> <img src="../images/ak472.png">
+</td>
+<td>Ak47</td>
+<td>1943 A.D. - 2020 A.D.</td>
+<td>No</td>
+<td>7.62×39mm</td>
+</tr>
+<tr>
+<td>MP40</td>
+<td>
+<img src="../images/MP40.png">
+</td>
+<td>A submachine gun, the MP40 was mainly used by infantrymen, platoon officers, and paratroopers in the Wehrmacht.</td>
+<td>1943 A.D. - 1943 A.D.</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td>Compound bow</td>
+<td>
+<img src="../images/Compound_bow1.png"> <img src="../images/Compound_bow2.png">
+</td>
+<td>A bow that uses a levering system, cables and pulleys to bend the limbs to store more power inside the frame than the longbow.</td>
+<td>1958 A.D.- 2020 A.D.</td>
+<td>Yes</td>
+<td>Arrows</td>
+</tr>
+<tr>
+<td>G3</td>
+<td>
+<img src="../images/g3.png"> <img src="../images/g3w.png">
+</td>
+<td>A german select-fire battlerifle developed by Heckler &amp; Koch.</td>
+<td>1943 A.D. - 1943 A.D.</td>
+<td>No</td>
+<td>7.92x57mm Mauser</td>
+</tr>
+<tr>
+<td>Flammenwerfer</td>
+<td>
+<img src="../images/flammenwerfer.png">
+</td>
+<td>A German flamethrower used in World War II to burn Russians and Americans to a crisp; Just watch your back!. "Hans! Get ze flammenwerfer"</td>
+<td>1943 A.D. - 1943 A.D.</td>
+<td>No</td>
+<td>Flammen</td>
+</tr>
+<tr>
+<td>RPG-7</td>
+<td>
+<img src="../images/rpg7.png"> <img src="../images/rpg72.png">
+</td>
+<td>A russian-developed unguided rocket-launcher.</td>
+<td>1943 A.D. - 2020 A.D.</td>
+<td>No</td>
+<td>40 mm</td>
+</tr>
+<tr>
+<td>M16</td>
+<td>
+<img src="../images/m16.png"> <img src="../images/m162.png">
+</td>
+<td>An American rifle.</td>
+<td>1943 A.D. - 1943 A.D.</td>
+<td>No</td>
+<td>5.56×45mm NATO</td>
+</tr>
+<tr>
+<td>Shank</td>
+<td>
+<img src="../images/shank.png">
+</td>
+<td>For when the guards don't give you enough food...</td>
+<td>1973 A.D.- 2020 A.D.</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td>FN P90</td>
+<td>
+<img src="../images/p90.png"> <img src="../images/p902.png">
+</td>
+<td>FN P90</td>
+<td>1973 A.D.- 2020 A.D.</td>
+<td>No</td>
+<td>FN 5.7×28mm</td>
+</tr>
+<tr>
+<td>FN SCAR-L</td>
+<td>
+<img src="../images/scarl.png"> <img src="../images/scarl2.png">
+</td>
+<td>A light version of the FN SCAR</td>
+<td>1973 A.D.- 2020 A.D.</td>
+<td>No</td>
+<td>5.56×45mm NATO</td>
+</tr>
+<tr>
+<td>FN SCAR-H</td>
+<td>
+<img src="../images/scarh.png"> <img src="../images/scarh2.png">
+</td>
+<td>A heavy version of the FN SCAR</td>
+<td>1973 A.D.- 2020 A.D.</td>
+<td>No</td>
+<td>7.62×51mmmm NATO</td>
+</tr>
+<tr>
+<td>Makeshift AK</td>
+<td>
+<img src="../images/Makeshift_AK.png"> <img src="../images/Makeshift_AK2.png">
+</td>
+<td>A barely functional imitation of the gas-operated, 7.62×39mm assault rifle, developed in the Soviet Union by Mikhail Kalashnikov</td>
+<td>2013 A.D.- 2020 A.D.</td>
+<td>Yes</td>
+<td>7.62x39mm</td>
+</tr>
+</table>
+<hr />
+<h3 id="nailed-and-barbed-bats"><a class="header" href="#nailed-and-barbed-bats">Nailed and barbed bats</a></h3>
+<p>Use a hammer on a wooden baseball bat with iron in your other hand to drive nails through it, or use barbed wire on it to wind that round the end. Both hit harder than a plain bat, and the barbed one cuts.</p>
+<h3 id="rocket-launchers"><a class="header" href="#rocket-launchers">Rocket launchers</a></h3>
+<p>After <strong>Mechanized Warfare</strong> you can craft three World War II anti-tank launchers from steel, in the weapons category:</p>
+<div class="table-wrapper"><table><thead><tr><th>Launcher</th><th>Steel</th></tr></thead><tbody>
+<tr><td>M1A1 bazooka</td><td>12</td></tr>
+<tr><td>Panzerschreck</td><td>14</td></tr>
+<tr><td>PIAT</td><td>14</td></tr>
+</tbody></table>
+</div>
+<p><strong>Making rounds:</strong></p>
+<ol>
+<li>Craft a rocket booster (5 steel) and a rocket warhead (10 steel).</li>
+<li>Fill the booster with gunpowder.</li>
+<li>Use the warhead on the booster and choose the round you want.
+<ul>
+<li>Mechanized Warfare gives the bazooka, Panzerschreck and PIAT rounds.</li>
+<li><strong>Missiles</strong> adds the RPG-7’s anti-tank and fragmentation rockets.</li>
+</ul>
+</li>
+</ol>
+<h2 id="firearm-maintenance-and-configuration"><a class="header" href="#firearm-maintenance-and-configuration">Firearm maintenance and configuration</a></h2>
+<p>Before working, <strong>unload the chamber and internal ammunition, remove the inserted magazine even if empty, and unload any attached grenade launcher</strong>. Hold the gun and carry the part in a hand, a pocket or a bag you hold or wear. Installation or removal takes <strong>15 ticks</strong> and cancels if access, compatibility, tools or ammunition change. A gun under work cannot fire or reload.</p>
+<div class="table-wrapper"><table><thead><tr><th>Part</th><th>Required tool or station</th></tr></thead><tbody>
+<tr><td>Optic or optic rail</td><td>Screwdriver in your inventory</td></tr>
+<tr><td>Underbarrel grip, bipod, weapon light or launcher</td><td>Adjacent, anchored firearm maintenance bench</td></tr>
+<tr><td>Compatible bayonet or suppressor</td><td>Hand installation (long guns have separate muzzle and bayonet slots, so both fit at once; pistols take no bayonet)</td></tr>
+</tbody></table>
+</div>
+<p>Right-click the gun and choose <strong>Inspect Weapon</strong> (or <strong>Field Strip</strong>) to open its window. It shows whether the gun is loaded, whether you have the screwdriver or bench a part needs, each attachment slot (optic, rail adapter, muzzle, bayonet, underbarrel) with what is fitted and a <strong>Remove</strong> button, and every attachment you carry with a <strong>Fit</strong> button. A part that fits shows how handling and weight would change; one that doesn’t says exactly why, such as “needs a picatinny mount” or “unload it first”. The same tool rules apply. Integrated iron sights remain installed. Removed parts go to a free hand, then into a bag you carry, and only drop at your feet when neither has room. <strong>Remove an optic before removing its adapter.</strong></p>
+<p>Slots you can work on right now, with the tool or bench they need at hand, are highlighted. Standing next to a firearm maintenance bench, right-click the bench and choose <strong>Inspect Weapon Here</strong> to open the window for the gun you are holding.</p>
+<p>You can also look at a weapon you are not holding: examine a gun lying next to you, or a person standing next to you who holds one, and click <strong>Inspect</strong>. This view shows the gun’s parts and slots but cannot change anything; pick the gun up to work on it.</p>
+<h3 id="dovetail-to-picatinny-rail"><a class="header" href="#dovetail-to-picatinny-rail">Dovetail-to-Picatinny rail</a></h3>
+<p>Craft the adapter from <strong>2 steel</strong> in the <strong>Tools</strong> menu with <strong>Gunsmithing</strong>, in <strong>eras 6 through 8</strong>. Crafting takes <strong>120 ticks</strong>.</p>
+<p>The adapter fits one empty native dovetail optic slot on a gun without a native Picatinny mount. It physically hosts <strong>one Picatinny optic</strong>. It does not add a second optic slot, accept another adapter, change caliber or ammunition, or alter magazine, suppressor or underbarrel compatibility.</p>
+<p>The rail adds <strong>0.15 weight</strong>. Attachments retain their ergonomics factors, while added rail and part weight reduces handling through effective ergonomics. The existing firing-dispersion calculation uses that value, so more hardware is a handling tradeoff.</p>
+<h3 id="bipod"><a class="header" href="#bipod">Bipod</a></h3>
+<p>Craft a bipod from <strong>2 steel</strong> in the <strong>Weapons</strong> menu after <strong>Gunsmithing</strong>. It fits the underbarrel rail of rifles and machine guns that have a Picatinny underbarrel mount, and you fit it at a firearm maintenance bench.</p>
+<p>The bipod is <strong>braced</strong> when you have kept still for a second and are either lying prone or facing something solid right in front of you, such as a wall, sandbags, a table or a barricade. A braced gun has much less recoil and spread. On the move the bipod does nothing and makes the gun slightly harder to handle. Examine the gun to see whether it is braced.</p>
+<h3 id="weapon-light"><a class="header" href="#weapon-light">Weapon light</a></h3>
+<p>Craft a weapon light from <strong>1 electronics</strong> in the <strong>Weapons</strong> menu after <strong>Digital Computing</strong>. It takes the underbarrel rail, so a gun can carry a bipod or a weapon light but not both. Right-click the gun and choose <strong>Toggle Weapon Light</strong>. The light shines only while the gun is in your hands.</p>
+<h3 id="gun-sling"><a class="header" href="#gun-sling">Gun sling</a></h3>
+<p>Craft a gun sling from <strong>1 leather</strong> in the <strong>Weapons</strong> menu after <strong>Gunsmithing</strong>. Hold the gun in one hand and use the sling in the other to fit it. Only guns you can wear on your shoulder or back take one. If you are knocked down, stunned or knocked out and drop a slung gun, it stays on your shoulder or back as long as that slot is free.</p>
+<h3 id="modular-gun-parts"><a class="header" href="#modular-gun-parts">Modular gun parts</a></h3>
+<p>For a step-by-step walkthrough of making and assembling guns in each era, see the <a href="Guide_to_Gunsmithing.html">Guide to Gunsmithing</a>.</p>
+<p>These gun families are built from four parts:</p>
+<ul>
+<li>
+<p><strong>AK:</strong> AKM and AK-74 rifles (including the folding-stock, short and tactical versions) and the AK-101 to AK-105.</p>
+</li>
+<li>
+<p><strong>AR:</strong> the M16A1, AR-15, M16A2 and M16A4, the XM177E2, M4 and MK-18 carbines, the C7 and C8, and the semi-automatic Bushmaster XM-15.</p>
+</li>
+<li>
+<p><strong>Mauser:</strong> the Gewehr 98, Karabiner 98a and 98k, the Mauser M1890, M1893 and M1903, the Gewehr 71 and the Madsen M47 bolt-action rifles (see below).</p>
+</li>
+<li>
+<p><strong>Mosin:</strong> the Mosin M1891 and 91/30 bolt-action rifles. The sawn-off Obrez cannot be taken apart.</p>
+</li>
+<li>
+<p><strong>Arisaka:</strong> the Arisaka Type 30, 35, 38, 97 and 99 bolt-action rifles.</p>
+</li>
+<li>
+<p><strong>Lee-Enfield:</strong> the Lee-Enfield Mk. III and the Pattern 1914 Enfield.</p>
+</li>
+<li>
+<p><strong>Springfield:</strong> the M1903 Springfield, including the scoped version.</p>
+</li>
+<li>
+<p><strong>Lebel:</strong> the Lebel 1886/M93, including the scoped version.</p>
+</li>
+<li>
+<p><strong>Berthier:</strong> the Berthier M1907/15 and M1907/16, including the scoped version.</p>
+</li>
+<li>
+<p><strong>Carcano:</strong> the Carcano 1891.</p>
+</li>
+<li>
+<p><strong>Murata, Berdan, Volkssturmgewehr and M24:</strong> the Type-22 Murata, Berdan M1870, Volkssturmgewehr and M24 SWS bolt-action rifles, each a family of its own.</p>
+</li>
+<li>
+<p><strong>Sharps, Rolling-block and Martini-Henry:</strong> the single-shot Sharps, Rolling-Block (both the .45-70 and the Spanish .43 versions) and Martini-Henry rifles.</p>
+</li>
+<li>
+<p><strong>PTRD, PzB and Barrett:</strong> the PTRD-41 and PzB 39 anti-tank rifles and the Barrett M99, including the scoped versions.</p>
+</li>
+<li>
+<p><strong>Semi-automatic rifles:</strong> the SKS (including the Chinese and SKS-M versions), Gewehr 41 and 43 (one family), SVT-40, M1 Garand, M1 Carbine, Fedorov Avtomat, Volkssturmkarabiner 98, PTRS-41, SVD, VSS Vintorez, Barrett M82 and BAMR, each a family of its own.</p>
+</li>
+<li>
+<p><strong>Lever-action:</strong> every lever-action rifle, including the Winchesters, the Henry and Evans repeaters and the Cowboy Repeater, shares one family.</p>
+</li>
+<li>
+<p><strong>Pistols:</strong> the Nambu (Type A and Type 14), Bergmann, Luger, Walther P38, Browning Hi-Power, Mauser C96, Borchardt, Colt Pocket Hammerless (M1903 and M1908), M1911 (including the Colt Mark IV and STI 2011), Tokarev TT-33, Makarov, Stechkin APS, Glock (including the IOQ B-72 and Tarus G3, which take Glock magazines), Beretta M9, Jericho 941, SIG 250, SIG P220, PL-14, MP-443 and Desert Eagle.</p>
+</li>
+<li>
+<p><strong>Revolvers:</strong> the Nagant M1895, Modele 1892, Colt Single Action (Peacemaker, Storekeeper and Frontier), Colt M1892, Colt Police Positive, Smith &amp; Wesson (Model 30, Orbea Hermanos and M.10), Enfield No. 2, Webley Mk IV, Type 26, Derringer, Magnum 44, Mckellen M12, Taurus Judge and the Colt Revolving Rifle.</p>
+</li>
+<li>
+<p><strong>Shotguns:</strong> pump-action shotguns share one family; the KS-23, coach gun, MTS-225, Remington 11, SPAS-12, Saiga-12, USAS-12 and AR-12 are each a family of their own.</p>
+</li>
+<li>
+<p><strong>Submachine guns:</strong> the MP40, Erma EMP, MAB 38, Sten, Thompson (including the Tommy gun), M3 Grease Gun, PPSh, PPD, PPS, Type 100, MP5, Uzi, Skorpion, TEC-9, Kriss Vector, MAC-10, P90 and SR-3.</p>
+</li>
+<li>
+<p><strong>Automatic rifles:</strong> the StG-44, FG42, M14, FAL, G3, AR-10, HK417, SCAR (L and H), AUG, L85, QBZ-95 and VZ-58.</p>
+</li>
+<li>
+<p><strong>Machine guns:</strong> the BAR, Breda 30, Browning M1919, DP, Madsen, MG 13, MG 34, Type 96 and 99, MG 3, M60, C6, M249, Negev, RPD, RPK (47 and 74), PKM and NSV.</p>
+</li>
+</ul>
+<p>The makeshift bolt rifle, the training Arisaka, the makeshift revolver, the Panther revolver and the makeshift AK cannot be taken apart. Emplaced and vehicle-mounted guns, such as the Maxim, Vickers, DShK and autocannons, are serviced in place and have no removable parts.</p>
+<p>Hold the gun, then right-click it and choose <strong>Inspect Weapon</strong> (or <strong>Gun Parts</strong>). On a modular gun the window also shows whether the gun can fire and what is stopping it, its cartridge, handling and the magazines or clips it takes, and each installed part with its condition and a <strong>Remove</strong> button. Unload the gun before working on it. Every gun part you carry is listed too, with a preview of what fitting it would change: handling before and after, the cartridge, and whether the gun would still fire. Press <strong>Fit</strong> on any part you carry, or use it on the gun. Examining the gun up close also lists its parts. Each family’s parts only fit guns of that family.</p>
+<p><strong>Salvaging parts:</strong> next to a firearm maintenance bench, a part you carry can be scrapped from the parts panel’s <strong>Salvage</strong> button, or by using the part on the bench. You are first shown what is destroyed and what comes back, and nothing happens until you confirm. Salvage returns about half the part’s factory materials, less for worn parts: a new AK barrel (3 steel) gives back 2 steel, while a worn-out barrel gives back nothing.</p>
+<div class="table-wrapper"><table><thead><tr><th>Part</th><th>AK options</th><th>AR options</th><th>Where you can swap it</th></tr></thead><tbody>
+<tr><td>Magazine well</td><td>7.62x39mm, 5.45x39mm or 5.56x45mm</td><td>5.56x45mm (M16 and AR-15 magazines)</td><td>By hand</td></tr>
+<tr><td>Stock</td><td>Fixed or folding</td><td>Fixed or collapsible</td><td>By hand</td></tr>
+<tr><td>Barrel</td><td>7.62x39mm, 5.45x39mm or 5.56x45mm</td><td>5.56x45mm</td><td>Next to a firearm maintenance bench</td></tr>
+<tr><td>Bolt carrier group</td><td>AK</td><td>AR</td><td>Next to a firearm maintenance bench</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>Changing caliber:</strong> fit an AK barrel and magazine well of the same cartridge. The rifle then takes that ammunition and its magazines, so an AK-74 with 7.62x39mm parts loads AKM magazines and one with 5.56x45mm parts loads AK-101 magazines. Mismatched parts, or a missing bolt carrier, barrel or magazine well, stop the rifle from firing.</li>
+<li><strong>Stocks:</strong> a rifle with no stock still fires but is harder to handle. Folding and collapsible stocks are slightly less steady than fixed ones.</li>
+<li><strong>Barrel wear:</strong> every shot wears the barrel, and a worn-out barrel stops the rifle firing until you replace it. Parts keep their condition when you remove them, so swapping parts never repairs anything.</li>
+</ul>
+<p><strong>Bolt-action rifles</strong> (Mauser, Mosin, Arisaka, Lee-Enfield, Springfield, Lebel, Berthier and Carcano) have a bolt, a barrel, a fixed magazine and a wooden stock, swapped the same way as above. The magazine decides which stripper clips and rounds the rifle takes, so fit a barrel and magazine of the same cartridge to rebarrel a rifle. Mausers come in 7.92x57mm, 7.65x53mm or 7x57mm, so a Kar98k can become a 7.65x53mm rifle. Arisakas come in 6.5x50mm or 7.7x58mm, so a Type 38 can take Type 99 clips. Mosins only come in 7.62x54mmR, and the other bolt-action families in their own single cartridge. A Berthier takes either the three-round magazine or the longer five-round M16 magazine, which changes the clips it takes and how many rounds it holds.</p>
+<p><strong>Single-shot rifles</strong> (Sharps, Rolling-block, Martini-Henry, PTRD, PzB and Barrett) have a breechblock or bolt, a barrel, an extractor or breech that takes one round at a time, and a stock. A Rolling-Block rifle can be converted between .45-70 and .43 Spanish by fitting a barrel and extractor of the other cartridge.</p>
+<p><strong>Semi-automatic and lever-action rifles</strong> work the same way, with a bolt carrier (or lever) instead of a bolt:</p>
+<ul>
+<li>An SKS can be fitted with the SKS-M magazine well to take SKS-M and AK-47 magazines, and an SKS-M can go back to the fixed ten-round magazine loaded from clips.</li>
+<li>A Gewehr 41 and a Gewehr 43 swap between the fixed clip-loaded magazine and the detachable Gewehr 43 magazine the same way.</li>
+<li>A Volkssturmkarabiner 98 keeps its magazine in while you load a five-round 7.92x33mm clip into it.</li>
+<li>Lever-action barrels and tube magazines come in .44-40, .357 Magnum and .45-70. The tube keeps the rifle’s own length, so a Winchester M1873 rebarrelled to .45-70 still holds 14 rounds.</li>
+</ul>
+<p><strong>Pistols</strong> have a slide, a barrel, a magazine well and a grip; <strong>revolvers</strong> have lockwork, a barrel, a cylinder and a grip. The bare core is called a frame. Some convert between cartridges by swapping the barrel and the magazine well or cylinder:</p>
+<ul>
+<li>Colt Pocket Hammerless: .32 ACP or .380 ACP.</li>
+<li>Desert Eagle: .50 or .44 Magnum.</li>
+<li>M1911: the 2011 grip module takes STI 2011 magazines.</li>
+<li>Colt Single Action: .45 Colt or .44-40.</li>
+<li>Smith &amp; Wesson: .32 or .38.</li>
+</ul>
+<p><strong>Shotguns, submachine guns, automatic rifles and machine guns</strong> have a receiver, an action or bolt, a barrel, a magazine well (or tube magazine, breech, cylinder or feed tray) and a stock. Some convert between cartridges:</p>
+<ul>
+<li>SCAR: 5.56x45mm (STANAG magazines) or 7.62x51mm (SCAR-H magazines).</li>
+<li>RPK: 7.62x39mm (RPK-47 and AK-47 magazines) or 5.45x39mm (RPK-74 and AK-74 magazines).</li>
+<li>Type 96/99: 6.5x50mm or 7.7x58mm.</li>
+</ul>
+<p><strong>Making rifle parts in a factory:</strong> once your faction has researched <strong>Automatic Weapons</strong>, fabricators can make every AK and AR part and a bare <strong>AK receiver</strong> or <strong>AR receiver</strong>. Fit a bolt carrier and a barrel to the receiver at a firearm maintenance bench, then a magazine well and a stock, and you have a working rifle named after its family and caliber.</p>
+<div class="table-wrapper"><table><thead><tr><th>Fabricator recipe</th><th>Inputs</th><th>Minimum fabricator</th></tr></thead><tbody>
+<tr><td>AK receiver</td><td>6 steel</td><td>Automated (tier 2)</td></tr>
+<tr><td>AR receiver</td><td>5 steel</td><td>Automated (tier 2)</td></tr>
+<tr><td>AK or AR bolt carrier group</td><td>3 steel</td><td>Automated (tier 2)</td></tr>
+<tr><td>AK barrel (7.62x39mm, 5.45x39mm or 5.56x45mm) or AR barrel</td><td>3 steel</td><td>Automated (tier 2)</td></tr>
+<tr><td>AK or AR magazine well</td><td>2 steel</td><td>Assembly (tier 1)</td></tr>
+<tr><td>AK fixed stock</td><td>2 wood</td><td>Assembly (tier 1)</td></tr>
+<tr><td>AK folding stock</td><td>2 steel</td><td>Assembly (tier 1)</td></tr>
+<tr><td>AR fixed or collapsible stock</td><td>2 plastic</td><td>Assembly (tier 1)</td></tr>
+</tbody></table>
+</div>
+<p>Fabricators also make every bolt-action and single-shot part and a bare receiver for each family. The research a family needs depends on its era:</p>
+<ul>
+<li><strong>Cartridge Firearms</strong>, at Assembly (tier 1): Mauser, Mosin, Arisaka, Lee-Enfield, Springfield, Lebel, Berthier, Carcano, Murata, Berdan, Sharps, Rolling-block and Martini-Henry.</li>
+<li><strong>Cartridge Firearms</strong>, at Assembly (tier 1): lever-action.</li>
+<li><strong>Self-Loading Firearms</strong>, at Assembly (tier 1): Volkssturmgewehr, PTRD, PzB, SKS, Gewehr 41/43, SVT, M1 Garand, M1 Carbine, Fedorov, Volkssturmkarabiner and PTRS.</li>
+<li><strong>Automatic Weapons</strong>, at Automated (tier 2): M24, Barrett M99, SVD, VSS, Barrett M82 and BAMR.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Fabricator recipe</th><th>Rifles</th><th>Anti-tank and anti-materiel rifles (PTRD, PTRS, PzB, Barretts, BAMR)</th></tr></thead><tbody>
+<tr><td>Receiver</td><td>4 steel</td><td>6 steel</td></tr>
+<tr><td>Bolt, bolt carrier, lever or breechblock</td><td>2 steel</td><td>3 steel</td></tr>
+<tr><td>Barrel (any caliber of that family)</td><td>3 steel</td><td>5 steel</td></tr>
+<tr><td>Magazine, magazine well, extractor or breech (any caliber of that family)</td><td>1 steel</td><td>2 steel</td></tr>
+<tr><td>Stock</td><td>3 wood (M24: 2 steel)</td><td>2 steel</td></tr>
+</tbody></table>
+</div>
+<p>Pistol and revolver parts are made at Assembly (tier 1): pre-war designs need <strong>Cartridge Firearms</strong>, and the Makarov, Stechkin, Glock, Beretta, Jericho, SIG, PL-14, MP-443, Desert Eagle, Magnum 44, Mckellen and Taurus Judge need <strong>Automatic Weapons</strong>.</p>
+<div class="table-wrapper"><table><thead><tr><th>Fabricator recipe</th><th>Pistols and revolvers</th></tr></thead><tbody>
+<tr><td>Frame</td><td>2 steel</td></tr>
+<tr><td>Slide or lockwork</td><td>1 steel</td></tr>
+<tr><td>Barrel</td><td>1 steel</td></tr>
+<tr><td>Magazine well or cylinder</td><td>1 steel</td></tr>
+<tr><td>Grip</td><td>1 wood (Automatic Weapons designs: 1 plastic)</td></tr>
+</tbody></table>
+</div>
+<p>Shotgun, submachine gun, automatic rifle and machine gun parts need:</p>
+<ul>
+<li><strong>Cartridge Firearms</strong>, at Assembly (tier 1): pump-action, coach gun and Remington 11.</li>
+<li><strong>Self-Loading Firearms</strong>, at Assembly (tier 1): the wartime submachine guns (MP40 to Type 100), StG-44, FG42 and the BAR, Breda 30, Browning M1919, DP, Madsen, MG 13, MG 34 and Type 96/99.</li>
+<li><strong>Automatic Weapons</strong>, at Assembly (tier 1): the KS-23, MTS-225, SPAS-12, Saiga-12, USAS-12, AR-12 and the post-war submachine guns (MP5 to SR-3).</li>
+<li><strong>Automatic Weapons</strong>, at Automated (tier 2): the post-war automatic rifles (M14 to VZ-58) and machine guns (MG 3 to NSV).</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Fabricator recipe</th><th>Shotguns</th><th>Submachine guns</th><th>Automatic rifles</th><th>Machine guns (NSV)</th></tr></thead><tbody>
+<tr><td>Receiver</td><td>3 steel</td><td>3 steel</td><td>4 steel</td><td>5 steel (7)</td></tr>
+<tr><td>Action, bolt or bolt carrier</td><td>2 steel</td><td>1 steel</td><td>2 steel</td><td>2 steel (3)</td></tr>
+<tr><td>Barrel</td><td>3 steel</td><td>2 steel</td><td>3 steel</td><td>4 steel (6)</td></tr>
+<tr><td>Magazine well, tube, breech, cylinder or feed tray</td><td>1 steel</td><td>1 steel</td><td>1 steel</td><td>2 steel (3)</td></tr>
+<tr><td>Stock</td><td>3 wood, 2 steel or 2 plastic</td><td>1 steel or 1 plastic</td><td>3 wood, 2 steel or 2 plastic</td><td>3 wood, 2 steel or 2 plastic</td></tr>
+</tbody></table>
+</div>
+<p>With this many recipes, a fabricator first asks which group to choose from: <strong>General</strong>, or one family’s parts such as <strong>Glock parts</strong>.</p>
+<h3 id="emplaced-machine-guns"><a class="header" href="#emplaced-machine-guns">Emplaced machine guns</a></h3>
+<p>The heavy machine guns that stand on their own wheels or tripods are forged at an <strong>anvil</strong>. Use steel on the anvil and choose <strong>machine guns</strong>. Each takes as many seconds to forge as it costs steel.</p>
+<div class="table-wrapper"><table><thead><tr><th>Research</th><th>Machine guns</th><th>Steel</th></tr></thead><tbody>
+<tr><td><strong>Rifling</strong></td><td>Gatling gun (choose <strong>guns</strong> at the anvil)</td><td>45</td></tr>
+<tr><td><strong>Cartridge Firearms</strong></td><td>Maxim 1895, MG 08, Vickers</td><td>50 each</td></tr>
+<tr><td><strong>Cartridge Firearms</strong></td><td>Hotchkiss M1914, Type 3</td><td>45 each</td></tr>
+<tr><td><strong>Self-Loading Firearms</strong></td><td>Mounted MG 34, Mounted M1919 Browning, Mounted Breda 30</td><td>40 each</td></tr>
+<tr><td><strong>Self-Loading Firearms</strong></td><td>Type 92</td><td>45</td></tr>
+<tr><td><strong>Self-Loading Firearms</strong></td><td>DShK, M2 Browning</td><td>70 each</td></tr>
+<tr><td><strong>Automatic Weapons</strong></td><td>Mounted PKM, Mounted MG 3, Mounted FN MAG</td><td>40 each</td></tr>
+<tr><td><strong>Automatic Weapons</strong></td><td>NSVT</td><td>70</td></tr>
+<tr><td><strong>Automatic Weapons</strong></td><td>30mm autocannon</td><td>90</td></tr>
+</tbody></table>
+</div>
+<p><strong>Ammunition.</strong> Every emplaced gun also takes a plain <strong>ammo belt</strong> filled by hand, as long as the rounds are the gun’s own. The rifle-caliber guns want the <strong>machine-gun load</strong> of their cartridge from <a href="Guide_to_Crafting.html#iron-projectiles">handloading</a> where there is one: 7.62x54mmR for the Maxim and PKM, 7.92x57mm for the MG 08 and MG 34, .303 British for the Vickers, 8x50mmR Lebel for the Hotchkiss, 6.5x50mm Arisaka for the Type 3, and 7.62x51mm NATO for the MG 3 and FN MAG. The M1919 Browning takes ordinary .30-06 Springfield, the Breda 30 ordinary 6.5x52mm Carcano and the Type 92 ordinary 7.7x58mm Arisaka. The 12.7mm guns are too big to load by hand: set a fabricator to a <strong>12.7x108mm ammo can</strong> (DShK and NSVT; 3 copper, 1 steel and 2 saltpeter) or a <strong>.50 BMG ammo can</strong> (M2 Browning; 6 copper, 2 steel and 4 saltpeter). Both need <strong>Self-Loading Firearms</strong>. The 30mm autocannon takes <strong>30mm AP-T</strong> or <strong>HE-T belts</strong> from a fabricator (8 copper, 6 steel and 8 or 10 saltpeter; Automatic Weapons).</p>
+<p><strong>Gatling gun.</strong> The hand-cranked six-barrel gun comes before the Maxim. It fires .45-70 Government from a <strong>Gatling magazine</strong> (2 iron, Rifling) that holds 40 rounds: it is made empty, so fill it by hand with .45-70 cartridges. It throws a lot of lead but is slower and less accurate than the Maxim.</p>
+<p><strong>On vehicles.</strong> Push an emplaced gun onto a frame of a vehicle and it rides along wherever the vehicle goes; man it from behind as on the ground. A <strong>wrench</strong> bolts a gun nobody is manning down or frees it to be moved; the autocannon comes off the anvil bolted down. A gun counts its whole mount toward the vehicle’s weight: a general-purpose machine gun weighs less than a crewman, a 12.7mm gun about one and a half crewmen, and an autocannon three. To mount one in a <a href="Guide_to_Crafting.html#modular-tanks">tank turret</a>, stand it on the turret’s tile before you assemble the tank, or choose <strong>Fit new parts</strong> afterwards. A turret takes one machine gun beside its cannon, and a turret with only a machine gun can fire too.</p>
+<h3 id="cleaning-and-repairs"><a class="header" href="#cleaning-and-repairs">Cleaning and repairs</a></h3>
+<p>In the default catalog, craft a <strong>firearm cleaning kit from 5 iron</strong> in Tools or a <strong>firearm maintenance bench from 18 iron</strong> in Production. Tech-tree mode gates both through <strong>Gunsmithing</strong>; map catalogs, skills and other research modes still apply.</p>
+<p>A cleaning kit works on projectile firearms other than bows at <strong>50% condition up to, but excluding, 80%</strong>. After <strong>100 ticks</strong>, it restores <strong>80% condition</strong>. More severe damage needs the firearm maintenance bench.</p>
+<p>The bench repairs <strong>25 condition</strong> at a cost of <strong>1 maximum condition</strong>, taking <strong>180 ticks</strong>. The firearm must still have positive condition; a broken gun cannot be restored by this repair. Damage during work cancels the repair. Existing shot wear, jams and condition checks still apply.</p>
+<h2 id="reloading-mechanism"><a class="header" href="#reloading-mechanism">Reloading Mechanism</a></h2>
+<h3 id="matchlocks-arquebuses-and-handcannons--late-medieval-"><a class="header" href="#matchlocks-arquebuses-and-handcannons--late-medieval-">Matchlocks, arquebuses and handcannons ( Late Medieval )</a></h3>
+<p>This covers the matchlock musket and its patterns (caliver, istinggar, matchlock arquebus, musketoon and matchlock pistols), the Jezail, tanegashima, hinawaju, bajozutsu, arquebus, handcannon and fire lance.</p>
+<ol>
+<li>
+<p>Add <strong>Gunpowder</strong></p>
+<p>Click the gun with a container holding gunpowder, such as a barrel or a <strong>gunpowder pouch</strong>.</p>
+</li>
+<li>
+<p>Add a <strong>Projectile</strong></p>
+<p>Click the gun with a <strong>musket ball</strong> or a <strong>stone ball</strong>. You can also skip step 1 and load a <strong>musket cartridge</strong>, which holds both the powder and the ball.</p>
+</li>
+<li>
+<p><strong>Fire</strong></p>
+<p>The matchlock musket, tanegashima and their patterns fire normally once loaded. All but the pistols and the handgonne need your other hand free. The Jezail, arquebus, handcannon and fire lance fire when you touch them with a lit torch.</p>
+</li>
+</ol>
+<h3 id="flintlocks--early-modern-"><a class="header" href="#flintlocks--early-modern-">Flintlocks ( Early Modern )</a></h3>
+<ol>
+<li>
+<p>Make <strong>cartridges</strong></p>
+<p>Flintlocks load paper cartridges, not loose balls: see <a href="Guide_to_Crafting.html#iron-projectiles">Iron projectiles</a>. Muskets take musket cartridges and pistols take pistol cartridges.</p>
+</li>
+<li>
+<p><strong>Load</strong> the cartridge while the gun is uncocked.</p>
+</li>
+<li>
+<p>Cock the flintlock and <strong>Fire</strong></p>
+<p><strong>Press Z to cock the musket.</strong></p>
+</li>
+</ol>
+<blockquote>
+<p>Tip: Keep powder in a gunpowder pouch and musket balls within reach. These weapons fire one shot before reloading; have a plan for the reload.</p>
+</blockquote>
+<p>A flintlock’s flint wears down after a few dozen shots and then misfires about half the time. Use a sharpened flint on the gun to fit a new one; see <a href="Guide_to_Flint.html#gunflint-in-flintlocks">Gunflint in flintlocks</a>.</p>
+<h3 id="flintlock-parts-assembly"><a class="header" href="#flintlock-parts-assembly">Flintlock parts assembly</a></h3>
+<p>At <strong>ages 3 and 4</strong>, with <strong>Gunsmithing</strong> unlocked, you can assemble a flintlock pistol or musket from parts. The original weapon crafting routes remain available; this is an optional route with additional wood, steel and flint costs.</p>
+<div class="table-wrapper"><table><thead><tr><th>Part</th><th>Production route</th><th>Cost</th></tr></thead><tbody>
+<tr><td>Pistol butt</td><td>Plank Tools menu</td><td>1 softwood, 120 ticks</td></tr>
+<tr><td>Musket stock</td><td>Plank Tools menu</td><td>3 softwood, 240 ticks</td></tr>
+<tr><td>Pistol barrel</td><td>Iron on an anvil, choose flintlock parts</td><td>20 iron</td></tr>
+<tr><td>Musket barrel</td><td>Iron on an anvil, choose flintlock parts</td><td>30 iron</td></tr>
+<tr><td>Flintlock mechanism</td><td>Steel on a steel-faced or steel anvil</td><td>2 steel and a metal spring held, worn or at your feet</td></tr>
+</tbody></table>
+</div>
+<p>Existing blacksmith skill and job restrictions apply. Gather flint from rocks with <strong>Grab intent</strong>, then strike a rock with it until sharpened.</p>
+<ol>
+<li>Use sharpened flint on the mechanism: <strong>20 ticks</strong>.</li>
+<li>Use the matching barrel on the pistol butt or musket stock.</li>
+<li>Use the loaded mechanism on that barreled stock.</li>
+</ol>
+<p>The last two actions take <strong>20 ticks each for a pistol</strong>, or <strong>30 each for a musket</strong>. Hold the input in your active hand; hold the target or leave it on adjacent ground. Movement, losing an input, incapacitation or losing the research/era requirement cancels consumption. Traded parts still require Gunsmithing and age 3 or 4 to assemble. Partial assemblies survive saves.</p>
+<p>Finished guns use their existing ammunition, firing behavior and stats. See the loading instructions below. Original feature coding: <strong>Isaku4904</strong>; parts sprites: <strong>mohamed/mm2hn</strong>.</p>
+<h3 id="musketsflintlocks--early-gunpowder-age-"><a class="header" href="#musketsflintlocks--early-gunpowder-age-">Muskets/Flintlocks ( Early Gunpowder Age )</a></h3>
+<p>Some muskets use prepared ammunition instead of separate powder and balls:</p>
+<ol>
+<li>Insert the appropriate <strong>musket ammunition</strong>.</li>
+<li>Cock the musket and fire.</li>
+</ol>
+<p>Carry a useful supply in your webbing, but leave ammunition for teammates and late joiners. A compatible bayonet provides a melee option.</p>
+<h3 id="lever-actioncowboy-revolvers--the-frontier-age-"><a class="header" href="#lever-actioncowboy-revolvers--the-frontier-age-">Lever-Action/Cowboy Revolvers ( The Frontier Age )</a></h3>
+<ol>
+<li>Examine your gun to check its caliber and find compatible ammunition.</li>
+<li>Right-click the ammunition pouch and select <strong>toggle drawing method</strong> to access its contents.</li>
+<li>Load the rounds and press <strong>Z</strong> to chamber a round when required.</li>
+</ol>
+<p>Some guns require you to remove spent casings before reloading. Check the gun’s controls if fresh rounds will not load.</p>
+<h3 id="ww1ww2modern-guns"><a class="header" href="#ww1ww2modern-guns">WW1/WW2/Modern Guns</a></h3>
+<p>Insert a compatible magazine and chamber a round as required by the gun. A gun takes only the magazines and clips made for it, even when another gun’s magazine holds the same cartridge. The SVT-40, Gewehr 43, Fedorov Avtomat, SVD and SKS-M also take a hand-made <strong>magazine (30)</strong> filled with their own cartridge. Check the firing mode before engaging. Examine a gun while you hold it to count the rounds left, and a reload shows the new count above the gun.</p>
+<p><strong>Ammunition handling:</strong></p>
+<ul>
+<li>Toggle the drawing method on ammunition boxes and pouches to take ammunition from them while held.</li>
+<li>Click a gun that takes loose rounds, such as the PTRD-41, with a cartridge box of its caliber to load one round straight from the box.</li>
+<li>Refill compatible magazines or clips by combining them, or stand over ammunition piles and press <strong>C</strong>. The caliber must match. Ammunition boxes and pouches can also be refilled this way.</li>
+<li>Fired brass can be loaded again with gunpowder and iron bullets. See <a href="Guide_to_Crafting.html#iron-projectiles">cartridges</a> in the crafting guide.</li>
+<li>Caliber alone does not tell you how an engagement will go. Accuracy, cover, ammunition and positioning matter too.</li>
+</ul>
+<p><strong>Armor and ammunition types:</strong></p>
+<ul>
+<li>
+<p>Helmets and body armor reduce bullet damage. The closer the armor is to a round’s penetrating power, the more of the hit it absorbs, and armor strong enough stops the round entirely. Armor never makes a hit worse.</p>
+</li>
+<li>
+<p>Examine armor to see its bullet protection tier:</p>
+<div class="table-wrapper"><table><thead><tr><th>Tier</th><th>What it does against ordinary rounds</th></tr></thead><tbody>
+<tr><td>Light</td><td>Softens pistol and rifle rounds</td></tr>
+<tr><td>Medium</td><td>Stops pistol rounds, softens rifle rounds</td></tr>
+<tr><td>Heavy</td><td>Stops pistol and intermediate rifle rounds such as 7.62x39mm and 5.56x45mm</td></tr>
+<tr><td>Very heavy</td><td>Stops full rifle rounds such as 7.62x51mm; armor-piercing and heavy machine gun rounds still get through</td></tr>
+</tbody></table>
+</div></li>
+<li>
+<p>Absorbing hits wears armor down, so damaged armor protects for less time. Repair or replace it.</p>
+</li>
+<li>
+<p>Rounds marked <strong>(AP)</strong>, armor piercing, deal less damage but beat about one more armor tier and pass through one more layer of cover. Use them against armored targets.</p>
+</li>
+<li>
+<p>Rounds marked <strong>(HP)</strong>, hollow point, deal more damage to unprotected targets but are easily stopped by armor and do not pass through bodies or cover.</p>
+</li>
+<li>
+<p>Examine a round to see its tradeoff, and a magazine to count the AP and HP rounds in it.</p>
+</li>
+<li>
+<p>A round your armor stops does not wound you, but the impact can still knock you down.</p>
+</li>
+<li>
+<p>Shrapnel from a hit lodges in the body part that was hit.</p>
+</li>
+</ul>
+<p>For reagent handling and gunpowder production, consult the <a href="Guide_to_Chemistry.html">chemistry guide</a>.</p>
+<h2 id="weapon-types-and-how-to-use-them"><a class="header" href="#weapon-types-and-how-to-use-them">Weapon types and how to use them.</a></h2>
+<h3 id="pistols"><a class="header" href="#pistols">Pistols</a></h3>
+<p>Pistols are compact weapons for close-range defence. They are no match for a rifle in the open. Carry spare ammunition.</p>
+<h3 id="submachine-gun"><a class="header" href="#submachine-gun">Submachine Gun</a></h3>
+<p>Submachine guns suit short-range fighting in rooms and alleys. Automatic fire increases spread, so use controlled bursts and avoid prolonged engagements across open ground.</p>
+<h3 id="semi-autoautomatic-rifles"><a class="header" href="#semi-autoautomatic-rifles">Semi-Auto/Automatic Rifles</a></h3>
+<p>Rifles offer flexibility across different engagement distances. Use semi-automatic fire for controlled shots and automatic fire for close engagements or suppression.</p>
+<h3 id="bolt-action-rifles"><a class="header" href="#bolt-action-rifles">Bolt-Action Rifles:</a></h3>
+<p>Bolt-action rifles reward careful positioning and deliberate shots. Keep distance where possible and account for the time between shots. Bring spare ammunition.</p>
+<h3 id="machine-guns"><a class="header" href="#machine-guns">Machine Guns</a></h3>
+<p>Machine guns help defend positions and suppress enemy movement. Coordinate with teammates and manage ammunition.</p>
+<p>Long bursts heat the barrel. You are warned when it gets hot, and once it is red hot the gun will not fire until it has cooled for a few seconds. Mounted machine guns heat up more slowly than light ones. Examine the gun to check its barrel. Fire in short bursts to keep it working. Firing can restrict movement, leaving an exposed gunner vulnerable; choose cover before starting a sustained burst.</p>
+<p><strong>Cover and positioning:</strong></p>
+<ul>
+<li>Entrenchment and sandbags make you harder to hit.</li>
+<li>An enemy you can see may also be able to see you. Avoid staying exposed while repeatedly exchanging shots.</li>
+<li>Bullets can go through some walls.</li>
+</ul>
+<h2 id="grenades-and-what-to-do-with-them"><a class="header" href="#grenades-and-what-to-do-with-them">Grenades and What to do with them:</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Type</th><th>Use and cautions</th></tr></thead><tbody>
+<tr><td>Shrapnel</td><td>Fragments threaten nearby players. Move away from a thrown grenade and seek cover.</td></tr>
+<tr><td>High explosive / anti-tank</td><td>Explosions threaten infantry and can damage vehicles. Avoid approaching a tank’s front to throw one.</td></tr>
+<tr><td>Chemical</td><td>Gas threatens players in affected areas, especially enclosed spaces. Use appropriate protective equipment and keep teammates clear.</td></tr>
+<tr><td>Smoke</td><td>Blocks visibility and helps screen movement or casualty recovery. Smoke provides concealment; it does not make the area immune to bullets. Breathing it makes you cough and short of breath, though never enough to knock you out; a gas mask keeps it out. Coloured signal smoke is harmless.</td></tr>
+</tbody></table>
+</div>
+<h2 id="drones"><a class="header" href="#drones">Drones</a></h2>
+<p>Digital Age factions with <strong>Drones</strong> research can build flying drones from electronics: a <strong>drone controller</strong> (10), a <strong>quadcopter drone</strong> (15) and a <strong>payload drone</strong> (20).</p>
+<ol>
+<li>Place the drone, then hit it with the controller to pair them. Each controller flies one drone.</li>
+<li>Use the controller in hand to take control. Your movement keys now steer the drone, and <strong>Space</strong> takes off or lands. Use the controller in hand again to let go.</li>
+<li>A payload drone carries one grenade. Hit the landed drone with a grenade to attach it (it takes a few seconds), fly it over the target and press <strong>C</strong> (secondary activation) with the controller in hand to release it. The grenade arms as it drops.</li>
+</ol>
+<p>A broken drone stops responding until it is repaired with a welding tool or tape.</p>
+<h2 id="moving-guns-with-horses"><a class="header" href="#moving-guns-with-horses">Moving guns with horses</a></h2>
+<p>A <strong>gun limber</strong> (20 wood, 2 wheels and a shaft, Cannon) is a two-wheeled cart a field gun hooks onto. Hitch it behind a horse, an ox or a carriage the same way as any cart (Hitch Cart, or drag it onto the animal).</p>
+<ul>
+<li><strong>Limber up:</strong> drag a field gun onto the limber, or use <strong>Limber Up Gun</strong> next to both. The gun rides on the limber and the team draws it wherever it goes.</li>
+<li><strong>Unlimber:</strong> click the limber with an empty hand, or use <strong>Unlimber Gun</strong>. The gun is set down behind the limber with its muzzle pointing away from the team, ready to aim. There must be room behind the limber.</li>
+<li>Field cannons of any metal, the iron-hooped wooden cannon, the artillery cannon and field guns fit on a limber. Ship and tank guns, mortars and rocket frames do not.</li>
+</ul>
+<h2 id="war-rockets"><a class="header" href="#war-rockets">War rockets</a></h2>
+<p>A <strong>war rocket frame</strong> (10 iron, Cannon) launches iron-cased <strong>war rockets</strong> (4 iron each, Cannon). Load one rocket at a time and aim it like any artillery piece. Rockets reach 10 to 45 tiles but fly wildly, landing anywhere within about a fifth of the range of where you aimed, and burst smaller than a cannon shell. Keep them away from explosions: a stored rocket can go off.</p>
+<h2 id="how-to-use-artillery"><a class="header" href="#how-to-use-artillery">How to use artillery</a></h2>
+<p>This is the artillery menu. From the top to the bottom:</p>
+<ol>
+<li>The shell you have loaded</li>
+<li>How far you are aiming to hit</li>
+<li>The deviation to the right/left of the shell (from your character’s point of view)</li>
+</ol>
+<p><img src="../images/LWR7LVY.png" alt="image" /></p>
+<p>To have a higher chance of success at firing artillery shells on your
+enemies’ territory, it’s best if you have a telescope in hand. Or even
+better yet, a “spotter” to have their telescope always on the target,
+telling you where to aim while you control the artillery.</p>
+<p>Each tile further means you’ll have to add the value of “1” to the distance. If you want to hit 45 tiles away, you must aim for “45” distance.*</p>
+<p><img src="../images/BjuQU61.png" alt="image" /></p>
+<p>The sway is the “deviation” or just sway, that the shell will be
+affected by. If you fire from coordinates that aren’t exactly
+aligned with your enemy, you can use these to move your shell
+left-to-right instead of moving the artillery.</p>
+<p><img src="../images/uSxJ8hu.png" alt="image" /></p>
+<p>You will need to load a shell before firing, you can clearly see if
+there’s one by checking the panel.</p>
+<p><img src="../images/MKPjuJy.png" alt="image" /></p>
+<p>There are many kinds of shells, like chlorine shells, zyklon B
+shells, white phosphorus shells, makeshift nuclear shells and many
+more, but let’s see these more simple examples.</p>
+<p><img src="../images/okbGhZ8.png" alt="image" />
+This is a <b>H</b>igh-<b>E</b>xplosive shell, it will create a big explosion where
+it lands, spreading fire along. Great if your enemy has houses made out
+of wood or if there’s grass around.</p>
+<p><img src="../images/N5Xkpza.png" alt="image" />
+This is an <b>A</b>rmor-<b>P</b>iercing shell, it will pierce through the armour of
+tanks.</p>
+<p><strong>All the other shells are:</strong></p>
+<table>
+<tr>
+<td style="text-align: center;">
+<p>Chlorine</p>
+</td>
+<td style="text-align: center">
+<p>Designed to cause overexposure to the chlorine element, it causes
+respiratory system failure and severe nose and throat irritation</p>
+</td>
+</tr>
+<tr>
+<td style="text-align: center;">
+<p>Mustard</p>
+</td>
+<td style="text-align: center">
+<p>A man-made agent which causes chemical burning of the skin, eyes, and
+throat, very nasty stuff. It also burns bare arms, legs and hands, as
+does white phosphorus, so cover up.</p>
+</td>
+</tr>
+<tr>
+<td style="text-align: center;">
+<p>Phosgene</p>
+</td>
+<td style="text-align: center">
+<p>A far more potent and well disguised cousin of chlorine gas, it has a
+slightly delayed but otherwise identical effect.</p>
+</td>
+</tr>
+<tr>
+<td style="text-align: center;">
+<p>White Phosphorus</p>
+</td>
+<td style="text-align: center">
+<p>A type of pyrophoric incendiary munition, it ignites air creating a
+large smoke cloud. Temperatures high enough to cause fourth degree burns
+to anyone unfortunate enough to be in direct contact.</p>
+</td>
+</tr>
+<tr>
+<td style="text-align: center;">
+<p>Xylyl Bromide</p>
+</td>
+<td style="text-align: center">
+<p>Primarily used as a “tear gas” type agent. Stereotypical respiratory
+pain and eye, skin, and throat irritations. Not heavily lethal, however.</p>
+</td>
+</tr>
+<tr>
+<td style="text-align: center;">
+<p>Zyklon B</p>
+</td>
+<td style="text-align: center">
+<p>Cyanide-based pesticide, it impedes upon cellular respiration. In
+simpler words it ‘deactivates’ the entire human body within minutes
+post-inhalation.</p>
+</td>
+</tr>
+<tr>
+<td style="text-align: center;">
+<p>APCR</p>
+</td>
+<td style="text-align: center">
+<p>A shell designed with a hard metal penetrating core, it has extreme
+penetrative force made to wound tank crews and disable vehicle
+components.</p>
+</td>
+</tr>
+<tr>
+<td style="text-align: center;">
+<p>AP</p>
+</td>
+<td style="text-align: center">
+<p>A steel alloy shell designed to survive the shock of direct hits against
+metal armor and continue going. Not exactly fancy but it works.</p>
+</td>
+</tr>
+<tr>
+<td style="text-align: center;">
+<p>HE</p>
+</td>
+<td style="text-align: center">
+<p>A shell designed to inflict as much concussive explosive force as
+possible, applications include destruction of fortifications or direct
+anti-personnel usages.</p>
+</td>
+</tr>
+<tr>
+<td style="text-align: center;">
+<p>Makeshift Nuclear</p>
+</td>
+<td style="text-align: center">
+<p>A shell designed to irradiate a large area for long periods of time.</p>
+</td>
+</tr>
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Combat.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Armor.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Combat.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Armor.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

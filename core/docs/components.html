@@ -1,0 +1,94 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/components.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Signals and components <aside>core/docs/components.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/components.md"><img src="git.png" width="16" height="16" title="core/docs/components.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>The core's composition layer. The names follow tg (<code>RegisterSignal</code>, <code>SEND_SIGNAL</code>, <code>AddComponent</code>, <code>GetComponent</code>), so code ported from tg needs few edits, but the implementation belongs to the core and can change where that helps.</p>
+<h2 id="signals">Signals</h2>
+<pre><code class="language-dm">/datum/alarm/proc/watch(datum/door/D)
+	RegisterSignal(D, COMSIG_DOOR_OPENED, PROC_REF(on_opened))
+
+/datum/alarm/proc/on_opened(datum/door/source, mob/opener)
+	SIGNAL_HANDLER
+	ring()
+
+// in the door:
+SEND_SIGNAL(src, COMSIG_DOOR_OPENED, opener)
+</code></pre>
+<ul>
+<li>A handler gets the sender first, then the signal's arguments.</li>
+<li><code>SEND_SIGNAL</code> returns every handler's result OR'd together, so handlers can return flags the sender checks.</li>
+<li>One handler per listener, target and signal. Registering again logs a warning unless <code>override</code> is set.</li>
+<li>Handlers never sleep. <code>SIGNAL_HANDLER</code> makes DreamChecker check that.</li>
+<li>A handler that fails goes to <code>core_hooks().caught_error()</code>; the sender and the other handlers go on.</li>
+<li><code>qdel()</code> sends <code>COMSIG_QDELETING</code> before <code>Destroy()</code> and <code>COMSIG_QDELETED</code> after it, then drops every registration to and from the datum.</li>
+<li>A game names its signals with its own prefix. The core only defines <code>COMSIG_QDELETING</code>, <code>COMSIG_QDELETED</code>, <code>COMSIG_COMPONENT_ADDED</code> and <code>COMSIG_COMPONENT_REMOVING</code>.</li>
+</ul>
+<h2 id="components">Components</h2>
+<pre><code class="language-dm">/datum/component/burning
+	var/heat = 0
+
+/datum/component/burning/Initialize(start_heat)
+	if (!isatom(parent))
+		return COMPONENT_INCOMPATIBLE
+	heat = start_heat
+
+/datum/component/burning/RegisterWithParent()
+	RegisterSignal(parent, COMSIG_WATER_SPLASHED, PROC_REF(on_splashed))
+
+/datum/component/burning/UnregisterFromParent()
+	UnregisterSignal(parent, COMSIG_WATER_SPLASHED)
+
+thing.AddComponent(/datum/component/burning, 40)
+</code></pre>
+<ul>
+<li>
+<p><code>AddComponent(type, args...)</code> passes the arguments straight to <code>Initialize()</code>. It returns the component, or null if the component refused.</p>
+</li>
+<li>
+<p><code>dupe_mode</code> decides what happens when the parent already has one:</p>
+<table><thead><tr><th>Mode</th><th>Result</th></tr></thead><tbody>
+<tr><td><code>COMPONENT_DUPE_HIGHLANDER</code> (default)</td><td>The new component replaces the old one, after <code>InheritComponent(old, FALSE)</code>.</td></tr>
+<tr><td><code>COMPONENT_DUPE_ALLOWED</code></td><td>Both are kept.</td></tr>
+<tr><td><code>COMPONENT_DUPE_UNIQUE</code></td><td>The old one stays.</td></tr>
+<tr><td><code>COMPONENT_DUPE_UNIQUE_PASSARGS</code></td><td>The old one stays and gets <code>InheritComponent(null, TRUE, args...)</code>.</td></tr>
+</tbody></table>
+</li>
+<li>
+<p><code>qdel(component)</code> detaches it. Destroying the parent destroys all its components.</p>
+</li>
+</ul>
+<h2 id="differences-from-tg">Differences from tg</h2>
+<ul>
+<li>Components are filed under their <code>dupe_key</code>, which is their own type unless set. <code>GetComponent</code> is one lookup and never walks parent types; give related components the same <code>dupe_key</code> when one should stand in for another.</li>
+<li><code>AddComponent</code> takes plain arguments, with no wrapper list.</li>
+<li>There are no signal sources yet. They will be added when a game needs them.</li>
+</ul>
+<h2 id="elements">Elements</h2>
+<p>An element is one shared datum that gives the same behaviour to many targets. Use one when the behaviour keeps no
+state per target; a component costs one datum per target.</p>
+<pre><code class="language-dm">/datum/element/slippery
+	bespoke = TRUE
+
+/datum/element/slippery/Attach(datum/target, strength)
+	. = ..()
+	RegisterSignal(target, COMSIG_MOVABLE_CROSSED, PROC_REF(on_crossed)) // a signal the game defines
+
+thing.AddElement(/datum/element/slippery, 4)
+thing.RemoveElement(/datum/element/slippery, 4)
+</code></pre>
+<ul>
+<li>A plain element has one instance and ignores later arguments. A <code>bespoke</code> element has one instance per set of
+arguments, so its arguments are part of its key.</li>
+<li><code>Attach()</code> returns <code>ELEMENT_INCOMPATIBLE</code> to refuse a target; <code>AddElement</code> then returns null.</li>
+<li>A destroyed target is detached on its own (the base <code>Attach()</code> listens for <code>COMSIG_QDELETING</code>, so call <code>..()</code>).</li>
+</ul>
+<h2 id="traits">Traits</h2>
+<p>A trait is a named flag on any datum, given by one or more sources. It stays while any source still gives it.</p>
+<pre><code class="language-dm">ADD_TRAIT(mob, &quot;magnetic&quot;, &quot;belt&quot;)
+ADD_TRAIT(mob, &quot;magnetic&quot;, REF(boots))
+HAS_TRAIT(mob, &quot;magnetic&quot;)                 // TRUE
+REMOVE_TRAIT(mob, &quot;magnetic&quot;, &quot;belt&quot;)      // still magnetic from the boots
+REMOVE_TRAITS_FROM(mob, REF(boots))        // gone
+</code></pre>
+<ul>
+<li>A source is a text or a datum's <code>REF()</code>; <code>trait_sources(trait)</code> lists them.</li>
+<li><code>COMSIG_TRAIT_GAINED(trait)</code> is sent when the first source gives a trait and <code>COMSIG_TRAIT_LOST(trait)</code> when the
+last one takes it away, so listeners never see the same change twice.</li>
+<li>Trait names belong to games. The core defines none.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

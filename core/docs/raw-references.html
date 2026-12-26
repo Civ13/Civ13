@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/raw-references.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Finding and fixing raw references <aside>core/docs/raw-references.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/raw-references.md"><img src="git.png" width="16" height="16" title="core/docs/raw-references.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p><code>tools/refs/check_refs.py</code> finds fields that point straight at something elsewhere in the world. It fails CI on new
+ones and rewrites them as lazy or weak fields (<a href="core/docs/lazy-references.html">lazy-references.md</a>). It reads only the game's
+<code>.dme</code> include list, so any game can run it.</p>
+<pre><code class="language-sh">python3 core/tools/refs/check_refs.py scan     --dme game.dme --config refs.json
+python3 core/tools/refs/check_refs.py baseline --dme game.dme --config refs.json   # once, records today's fields
+python3 core/tools/refs/check_refs.py check    --dme game.dme --config refs.json   # CI
+python3 core/tools/refs/check_refs.py fix      --dme game.dme --config refs.json --new
+</code></pre>
+<h2 id="what-it-looks-for">What it looks for</h2>
+<p>A field typed as an <code>/obj</code>, <code>/mob</code> or <code>/atom</code> path that is not:</p>
+<ul>
+<li>a <code>LAZY_VAR</code>;</li>
+<li>a typepath default (<code>= /obj/item/ammo</code>) or a part made with its holder (<code>= new ...</code>);</li>
+<li>marked on its line as something that comes and goes with the holder: <code>// carried</code> (it sits in the holder's contents),
+<code>// owned</code> (the holder makes and deletes it, such as a HUD panel) or <code>// holder</code> (it carries or made this one);</li>
+<li><code>global</code>, <code>static</code> or <code>const</code>.</li>
+</ul>
+<p>Each field it finds is one of three kinds:</p>
+<table><thead><tr><th>Kind</th><th>Which fields</th><th>Fix</th></tr></thead><tbody>
+<tr><td><code>lazy</code></td><td>saved fields</td><td><code>LAZY_VAR</code> and <code>SET_LAZY</code></td></tr>
+<tr><td><code>weak</code></td><td><code>tmp</code> fields, and fields of types the game never saves</td><td><code>SET_WEAK</code></td></tr>
+<tr><td><code>place</code></td><td>turf fields</td><td>Counted by <code>scan</code> only, for a later move to places</td></tr>
+</tbody></table>
+<p><code>check</code> also reports a plain write to a field that is already a <code>LAZY_VAR</code>, such as <code>engine = E</code>: it compiles and works
+until the next save, which then loses the link. <code>fix --new</code> rewrites it as <code>SET_LAZY</code>. Writes inside an expression,
+through <code>vars[]</code> or on a receiver whose type the tool can't confirm are not reported.</p>
+<p><code>fix --new</code>, <code>--prefix</code> and <code>--from-report</code> convert only <code>lazy</code> fields. A <code>weak</code> field they find is listed for a
+person, because <code>SET_WEAK</code> forgets a value that is being deleted: a field that holds a unit while it is removed would
+lose it. Convert one after checking its uses with <code>fix --field owner.name</code>.</p>
+<p><code>refs.json</code> holds the game's settings. <code>unsaved_when</code> names a type-level variable that marks types the game never
+saves, for example <code>{&quot;unsaved_when&quot;: {&quot;should_save&quot;: &quot;FALSE&quot;}}</code>.</p>
+<h2 id="the-baseline">The baseline</h2>
+<p><code>refs-baseline.json</code> lists the raw references a game had when it started. <code>check</code> fails on any raw reference the
+baseline doesn't list. A baseline entry that is no longer raw is printed as a note and still returns 0 (two merges
+that cross can leave one behind). <code>fix</code> drops the fields it fixed from the baseline, and <code>fix --new</code> also drops
+entries that are no longer raw.</p>
+<p>In CI, pass the base branch's baseline as <code>--allowed-baseline</code>: only entries in both files count, so a pull request
+can't hide a new raw reference by adding it to the baseline.</p>
+<h2 id="the-fix">The fix</h2>
+<p>The fix makes these rewrites:</p>
+<ul>
+<li>A declaration <code>var/obj/door/door = null</code> becomes <code>LAZY_VAR(/obj/door, door)</code>.</li>
+<li>A write <code>door = D</code> inside the owner's procs becomes <code>SET_LAZY(door, D)</code>.</li>
+<li>A write <code>X.door = D</code> becomes <code>SET_LAZY_ON(X, door, D)</code>, but only when no other type has a field of that name.</li>
+<li>For weak fields, writes become <code>SET_WEAK</code>, and the declaration stays as it is.</li>
+</ul>
+<p>Some writes are listed for a person instead of rewritten:</p>
+<ul>
+<li>writes inside a larger expression;</li>
+<li>writes through <code>vars[]</code>;</li>
+<li>writes to a field name another type also uses;</li>
+<li>declarations inside <code>var</code> blocks.</li>
+</ul>
+<p>A proc's own local variable or argument of the same name is never touched.</p>
+<p>Ways to pick fields:</p>
+<ul>
+<li><code>--field /obj/lever.door</code> fixes one field. Repeat it for several.</li>
+<li><code>--prefix code/modules/multiz</code> fixes every raw field declared in that folder, for conversion batches.</li>
+<li><code>--new</code> fixes every raw field the baseline doesn't list.</li>
+<li><code>--from-report data/logs/raw_refs.json</code> fixes the fields the save guard reported from play. Inherited fields are
+found on the type that declares them.</li>
+</ul>
+<p>Use <code>--dry-run</code> to change nothing and <code>--json</code> for machine-readable output.</p>
+<h2 id="in-a-games-ci">In a game's CI</h2>
+<p>Run <code>check</code> on every pull request, with the base branch's copy of the tool, settings and baseline. When it fails:</p>
+<ol>
+<li>CI runs <code>fix --new --json</code>, compiles, and pushes the rewrite to the pull request branch as a commit. Pushes made
+with the workflow's own token start no new run; a token in a secret does.</li>
+<li>If the fix can't be pushed, the problems go on the pull request as a review. This happens for a pull request
+from a fork, when the fixed code doesn't compile, or when the tool can't make the rewrite itself.</li>
+<li>Writes the fixer lists for a person (its <code>manual</code> list) also become review comments, on their own lines.</li>
+</ol>
+<p><code>tools/refs/ci_review.py</code> does the review half with the standard library only:</p>
+<pre><code class="language-sh"># in the pull request job, which may be a fork's with a read-only token
+check_refs.py check ... --allowed-baseline base-baseline.json --json &gt; check.json
+check_refs.py fix --new ... --allowed-baseline base-baseline.json --json &gt; fix.json
+git diff -U0 &gt; fix.diff
+ci_review.py report --check check.json --fix fix.json --diff fix.diff --pr N --head SHA \
+    [--pushed SHA] --not-pushed-reason &quot;this pull request comes from a fork&quot; --out report.json
+# upload report.json as an artifact
+
+# in a workflow_run job on the default branch, with pull-requests: write
+ci_review.py post --report report.json --repo owner/name --run-head SHA --fix-command &quot;&lt;the game's fix command&gt;&quot;
+</code></pre>
+<p><code>report</code> turns each <code>-U0</code> hunk of the fix into a suggestion on the lines it replaces. <code>post</code> reads the report as
+data only, posts nothing when the pull request's head has moved, puts comments only on lines the pull request
+changed, and puts everything else in the review's body. Civ13's <code>.github/workflows/raw-refs.yml</code> and
+<code>raw-refs-review.yml</code> are a working pair to copy.</p>
+<p>The <code>--json</code> outputs give everything those steps need. <code>check --json</code> gives <code>problems</code> with <code>file</code>, <code>line</code>, <code>key</code>,
+<code>kind</code> and <code>message</code>. <code>fix --json</code> gives <code>fixed</code> (field keys), <code>files</code> (changed files) and <code>manual</code>
+(<code>file:line: what to do</code>).</p>
+<p>Tests: <code>tools/refs/test_check_refs.py</code> and <code>tools/refs/test_ci_review.py</code> (CI runs both).</p></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

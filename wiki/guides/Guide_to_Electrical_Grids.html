@@ -1,0 +1,663 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Electrical Grids - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Electrical_Grids.html">
+<meta name="description" content="A cable grid is more than one number. Each grid carries direct current (DC) or alternating current (AC) at a voltage: low (LV), medium (MV) or high (HV). Cables have a rating they must not exceed. AC grids have a frequency. Converters and transformers join grids of different kinds. This guide builds">
+<meta property="og:title" content="Electrical Grids - Civilization 13 Wiki">
+<meta property="og:description" content="A cable grid is more than one number. Each grid carries direct current (DC) or alternating current (AC) at a voltage: low (LV), medium (MV) or high (HV). Cables have a rating they must not exceed. AC grids have a frequency. Converters and transformers join grids of different kinds. This guide builds">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Electrical_Grids.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Electrical Grids - Civilization 13 Wiki">
+<meta name="twitter:description" content="A cable grid is more than one number. Each grid carries direct current (DC) or alternating current (AC) at a voltage: low (LV), medium (MV) or high (HV). Cables have a rating they must not exceed. AC grids have a frequency. Converters and transformers join grids of different kinds. This guide builds">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Electrical Grids - Civilization 13 Wiki"},{"type":10,"content":"A cable grid is more than one number. Each grid carries direct current (DC) or alternating current (AC) at a voltage: low (LV), medium (MV) or high (HV). Cables have a rating they must not exceed. AC grids have a frequency. Converters and transformers join grids of different kinds. This guide builds"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Electrical_Grids.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Electrical_Grids.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="electrical-grids"><a class="header" href="#electrical-grids">Electrical Grids</a></h1>
+<p>A cable grid is more than one number. Each grid carries <strong>direct current (DC)</strong> or <strong>alternating current (AC)</strong> at a <strong>voltage</strong>: low (LV), medium (MV) or high (HV). Cables have a rating they must not exceed. AC grids have a frequency. Converters and transformers join grids of different kinds. This guide builds on <a href="Guide_to_Power.html">Power &amp; Batteries</a>, which covers batteries, generators, laying cable, outlets and poles.</p>
+<p>Examine any cable to read its grid’s current, voltage, line loss, rating, loading and, on AC, frequency. A <a href="Guide_to_Power.html#transformers-outlets-poles-and-power-meters">power meter</a> shows the same as rows on its panel.</p>
+<h2 id="ac-and-dc"><a class="header" href="#ac-and-dc">AC and DC</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Feeds DC</th><th>Feeds AC</th></tr></thead><tbody>
+<tr><td>Batteries and cells, dynamos, wind chargers, waterwheel generators, photovoltaic panels</td><td>Turbo-alternators, hydroelectric and wind turbines, alternators</td></tr>
+</tbody></table>
+</div>
+<p>An engine’s generator is a dynamo (DC) unless you change it. With the engine off, right-click it and choose <strong>Swap Generator (AC/DC)</strong>. Examine an engine or generator to see what it gives.</p>
+<p>Most machines run on either kind. The <strong>electroplating bath</strong>, <strong>electrolysis tank</strong> and <strong>chlor-alkali brine cell</strong> need DC. A <strong>plug-in adapter</strong> (Electricity, 1 copper) used on one of them lets it run on AC as well. It draws a tenth more power while it runs on the other kind, and stays fitted.</p>
+<h3 id="choosing-ac-or-dc"><a class="header" href="#choosing-ac-or-dc">Choosing AC or DC</a></h3>
+<div class="table-wrapper"><table><thead><tr><th></th><th>AC</th><th>DC</th></tr></thead><tbody>
+<tr><td>Distance</td><td>Steps up through transformers to medium and high voltage, which lose a hundredth and a ten-thousandth as much</td><td>Stays on low voltage until Power Electronics, but loses only seven tenths as much as AC on the same cable</td></tr>
+<tr><td>Storage</td><td>Lead-acid batteries need an inverter or motor-generator set</td><td>Batteries, cells and solar panels feed it directly</td></tr>
+<tr><td>Stability</td><td>Has a frequency that sags under overload, and grids must be in step to join</td><td>No frequency to keep</td></tr>
+<tr><td>Machines</td><td>Everything that runs on either kind</td><td>Also electrolysis and electroplating</td></tr>
+</tbody></table>
+</div>
+<p>AC wins for long lines from one big plant. DC suits a small battery or solar setup, a workshop with electrolysis, or, late on, an HVDC link for the longest runs.</p>
+<p>When AC and DC sources share one grid, the grid takes the kind with more live output. The smaller side stands idle and is not used. Nothing is damaged, and examine says which sources are idle. A lead-acid accumulator stores DC: it does not charge or discharge on an AC grid. A lithium-ion bank works on either. When the generators of an AC grid stop, a discharging lithium-ion bank keeps it running on AC, so its transformers and AC machines still work.</p>
+<p>All of these need <strong>Electricity</strong> research:</p>
+<div class="table-wrapper"><table><thead><tr><th>Machine</th><th>Built from</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Alternator</td><td>12 iron, a shaft, 2 bearings, a belt, 4 copper</td><td>The dynamo’s AC sibling: turns a shaft drive into AC</td></tr>
+<tr><td>Motor-generator set</td><td>16 iron, 2 shafts, 4 bearings, 8 copper</td><td>Turns AC into DC or DC into AC (Alt-click while off to swap), 85%, up to 50 kW</td></tr>
+<tr><td>Rotary converter</td><td>20 iron, a shaft, 2 bearings, 10 copper</td><td>Turns AC into DC, 90%, up to 200 kW</td></tr>
+</tbody></table>
+</div>
+<p><strong>Setting up a converter:</strong> secure it with a wrench. Lay its <strong>output</strong> cable on its own tile and its <strong>input</strong> cable on the tile behind it, then switch it on. To turn it, right-click it and choose <strong>Rotate Converter</strong> while it is unfastened. It keeps the two cables apart, so they are two grids. A second cable run joining them makes one grid, and the converter stops. It passes on what the output grid asks for, taken from the input grid’s spare supply, minus its losses. Examine it to see what it draws and gives, or why it has stopped.</p>
+<h2 id="voltage-levels"><a class="header" href="#voltage-levels">Voltage levels</a></h2>
+<p>Ordinary cable is <strong>low voltage</strong> (230 V). Machines only draw from low-voltage cable.</p>
+<ul>
+<li><strong>Medium-voltage cable</strong> (Electricity, 3 copper for 10 pieces) carries power across a town at 11 kV.</li>
+<li><strong>High-voltage cable</strong> (High Voltage Transmission, 4 aluminium for 10 pieces) carries power across the map at 132 kV.</li>
+</ul>
+<p>Cables of different voltages never join, end to end or by overhead wire.</p>
+<p>Every cable tile loses a little power, more as the grid’s load rises: 0.2% per low-voltage copper tile at full load. Medium voltage loses a hundredth of that per tile, and high voltage a hundredth again. An idle grid loses nothing. Iron, aluminium and gold cable add their own loss on top (see <a href="Guide_to_Power.html#cable-of-other-metals">Cable of other metals</a>).</p>
+<p>Transformers work on AC only. Direct current cannot be transformed.</p>
+<div class="table-wrapper"><table><thead><tr><th>Device</th><th>Research</th><th>Built from</th><th>Steps</th></tr></thead><tbody>
+<tr><td>Step-up transformer</td><td>Electricity</td><td>25 iron, 12 copper, 6 steel</td><td>LV to MV, 98%, up to 500 kW</td></tr>
+<tr><td>Substation transformer</td><td>High Voltage Transmission</td><td>30 steel, 30 copper</td><td>HV to MV, 99%, up to 5 MW</td></tr>
+<tr><td>Distribution transformer</td><td>Electricity</td><td>10 iron</td><td>Placed on MV cable, it steps the power down for every machine within 5 tiles</td></tr>
+</tbody></table>
+</div>
+<p>Set up the step-up and substation transformers like a converter: input behind, output under. Alt-click either one while it is off to reverse it. A step-up transformer then steps MV down to LV, and a substation steps a power station’s MV up onto a high-voltage line. Outlets and wooden or concrete poles on MV cable feed nothing; use a distribution transformer.</p>
+<h3 id="poles-and-pylons"><a class="header" href="#poles-and-pylons">Poles and pylons</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Pole</th><th>Research</th><th>Built from</th><th>Longest wire</th><th>Height</th><th>Carries</th></tr></thead><tbody>
+<tr><td>Utility pole</td><td>Electricity</td><td>6 wood</td><td>8 tiles</td><td>up to 2 storeys</td><td>LV or MV</td></tr>
+<tr><td>Concrete pole</td><td>Electricity</td><td>4 concrete</td><td>12 tiles</td><td>up to 3 storeys</td><td>LV or MV</td></tr>
+<tr><td>Transmission pylon</td><td>High Voltage Transmission</td><td>12 steel</td><td>30 tiles</td><td>up to 4 storeys</td><td>HV only</td></tr>
+</tbody></table>
+</div>
+<p>A wire between two different poles reaches only as far as the shorter of the two allows. Pylons are strung with high-voltage cable coil and feed no machines.</p>
+<p>To change a pole’s height, unfasten it, right-click it and choose <strong>Set Pole Height</strong>. Its wires hang at the top, and join poles whose tops are within one storey of each other. This lets a line run from the ground to a pole standing on a roof or an upper storey. Changing a height takes down any wire that no longer reaches.</p>
+<h2 id="ratings-fuses-and-breakers"><a class="header" href="#ratings-fuses-and-breakers">Ratings, fuses and breakers</a></h2>
+<p>Every cable can carry only so much: 500 kW on low voltage, 10 MW on medium and 500 MW on high, less for weaker metals (iron cable carries 85 kW). A grid is only as strong as its weakest cable. Examine a cable to see the rating and how loaded the grid is.</p>
+<p>If a grid asks for more than its weakest cable carries and nothing protects it, that cable crackles and sparks. If the overload lasts five seconds, the cable burns through, and it can start a fire.</p>
+<p>All three devices sit on a cable and cut it there when open. Secure one on a cable with a wrench. Each side of an open device is then its own grid.</p>
+<div class="table-wrapper"><table><thead><tr><th>Device</th><th>Research</th><th>Built from</th><th>How it opens</th></tr></thead><tbody>
+<tr><td>Fuse box</td><td>Electricity</td><td>2 iron</td><td>Blows when the grid draws past its rating (10 to 500 kW, Alt-click to choose). Use a piece of cable on a blown fuse to rewire it</td></tr>
+<tr><td>Circuit breaker</td><td>Electricity</td><td>6 steel</td><td>Trips past its setting (50 kW to 250 MW, Alt-click). Click it to close it again, or to open it by hand</td></tr>
+<tr><td>Isolator switch</td><td>Electricity</td><td>4 iron</td><td>Never trips. Click it to open or close the line, to make a section dead for work or split a grid</td></tr>
+</tbody></table>
+</div>
+<p>When several devices on one grid would trip, only the one with the lowest setting opens.</p>
+<p>Fuse boxes, breakers and isolators can be <strong>fixed to a wall</strong> beside their cable: hold a hammer, right-click the device and choose <strong>Fix to Wall</strong>. The device hangs on the wall and stays on its cable. It can only be seen from inside the room, and a wrench cannot unfasten it until it is taken down the same way. Once the cable feeding it is hidden under the floor, along the ceiling or in a chase in that wall, it hangs flush with no conduit down to the floor.</p>
+<h2 id="switches"><a class="header" href="#switches">Switches</a></h2>
+<p>Switches sit in a cable run like a fuse box and never trip. While a switch is off, everything fed through it goes dead: lights, outlets, pumps or machines. Secure one on a cable with a wrench, or fix it to a wall beside the cable. The <a href="#power-electronics">grid control panel</a> lists and works them too.</p>
+<div class="table-wrapper"><table><thead><tr><th>Switch</th><th>Research</th><th>Built from</th><th>How it works</th></tr></thead><tbody>
+<tr><td>Line switch</td><td>Electricity</td><td>2 copper</td><td>Click it to switch on or off</td></tr>
+<tr><td>Time switch</td><td>Electricity</td><td>4 brass</td><td>On during the times of day set on its dial: Alt-click to pick them. As built it is on in the evening and at night</td></tr>
+<tr><td>Daylight switch</td><td>Consumer Electronics</td><td>3 copper</td><td>On from dusk until morning, for street lamps and yard lights</td></tr>
+</tbody></table>
+</div>
+<p>Switching a time or daylight switch by hand holds it until the next change of the time of day. With no times set on its dial, a time switch stays as last switched. To work all the lights in one room without wiring, use a light switch instead (see <a href="Guide_to_Lighting.html#light-switches">Light switches</a>).</p>
+<h2 id="power-strips"><a class="header" href="#power-strips">Power strips</a></h2>
+<p>A <strong>power strip</strong> (Electricity, 2 copper) plugs into a wall outlet, pole or distribution transformer within that point’s reach. Set it down and secure it with a wrench. Machines on the tiles around it plug into it, and clicking it switches them all on or off at once. Switched off, those machines stay off rather than drawing from the outlet. A strip cannot plug into another strip. It can also plug into the sockets of a <a href="Guide_to_Power.html#portable-generators">portable generator</a>.</p>
+<h2 id="ac-frequency"><a class="header" href="#ac-frequency">AC frequency</a></h2>
+<p>An AC grid runs at about <strong>50 Hz</strong>, a little lower under heavy load, and every grid drifts a few hundredths of a hertz from the next. DC grids have no frequency.</p>
+<p>When supply suddenly falls short, for example because an engine stops or a line is cut, the <strong>spinning</strong> machines on the grid carry the gap from their momentum. These are engines, turbines and alternators. For up to five seconds they hold a shortfall of up to a tenth of their output while the frequency sags. Machines already running keep their power, but new ones cannot start. After that, or at once for a bigger shortfall, ordinary machines are switched off first and <a href="Guide_to_Power.html#transformers-outlets-poles-and-power-meters">priority machines</a> last. Transformers, rectifiers, inverters and batteries do not spin, so a grid fed only through them has no such reserve.</p>
+<h3 id="joining-two-ac-grids"><a class="header" href="#joining-two-ac-grids">Joining two AC grids</a></h3>
+<p>Closing a breaker or isolator between two live AC grids joins them, and they must be in step. A <strong>synchroscope</strong> (Electricity, 4 brass) shows when they are. Secure it with a wrench on the same tile as the breaker or isolator, then click or examine it. It shows both frequencies and how far apart the grids are. Close the switch while it reads <strong>in step</strong>, with the needle at twelve o’clock. Closing out of step trips the switch open again at once and wears the engines on both grids.</p>
+<h2 id="high-voltage-transmission"><a class="header" href="#high-voltage-transmission">High-voltage transmission</a></h2>
+<p><strong>High Voltage Transmission</strong> research (after Electricity and Steelmaking) adds high-voltage cable, transmission pylons and substation transformers, all covered above. It also adds the <strong>mercury-arc rectifier</strong> (15 steel, 6 glass, 8 copper), which turns AC into DC at 95%, up to 2 MW, and only works one way.</p>
+<p>A typical long line goes: a generator, a step-up transformer to MV, a substation (reversed) up to HV, pylons across the map, then a substation down to MV in the town, and distribution transformers for the machines.</p>
+<p>High-voltage cable can also be laid on the ground as a buried run.</p>
+<h2 id="power-electronics"><a class="header" href="#power-electronics">Power electronics</a></h2>
+<p><strong>Power Electronics</strong> research (after Electronic Computing and High Voltage Transmission) adds converters with no moving parts:</p>
+<div class="table-wrapper"><table><thead><tr><th>Device</th><th>Built from</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Solid-state rectifier</td><td>8 steel, 2 electronics, 6 copper</td><td>AC to DC, 97%, up to 1 MW</td></tr>
+<tr><td>Inverter</td><td>6 steel, 3 electronics, 4 copper</td><td>DC to AC, 95%, up to 500 kW. Lets batteries, solar panels or a DC line feed an AC grid</td></tr>
+<tr><td>HVDC converter station</td><td>40 steel, 10 electronics, 40 copper</td><td>High-voltage AC to high-voltage DC, 98.5%, up to 50 MW. Alt-click while off to receive instead</td></tr>
+<tr><td>Subsea HVDC cable</td><td>6 copper for 10 pieces</td><td>Armoured high-voltage cable for the seabed</td></tr>
+<tr><td>Grid control panel</td><td>8 steel, 4 electronics, 2 glass</td><td>A control-room display for one grid</td></tr>
+</tbody></table>
+</div>
+<p>Set these up like the converters above. Two HVDC stations, one sending and one receiving, with a high-voltage line between them, join two AC grids that do not need to be in step. The line can cross water on subsea HVDC cable.</p>
+<p>The <strong>grid control panel</strong> is secured on a cable with a wrench; click it to open its display. It shows the grid’s current, voltage, frequency, supply and demand against its rating, line loss and warnings. It lists every fuse, breaker and isolator on or at the edge of the grid, with a synchroscope reading for open ones, and every converter feeding or drawing from it. Use it to open or close breakers and isolators from the control room. Closing still needs the grids to be in step.</p>
+<h2 id="wireless-power"><a class="header" href="#wireless-power">Wireless power</a></h2>
+<p>There is no power broadcast through the air, only two short, aimed forms.</p>
+<p>The <strong>inductive charging pad</strong> (Consumer Electronics, 4 copper and 2 electronics) charges batteries without a plug:</p>
+<ol>
+<li>Secure it on a powered cable with a wrench.</li>
+<li>Lay power cells or a laptop on it, or park an electric rover over it.</li>
+<li>Click it with an empty hand, or click it with an item, which lays the item on the pad.</li>
+</ol>
+<p>It draws 5 kW, delivers nine tenths of it, and stops by itself once everything on it is full.</p>
+<p>The <strong>microwave power transmitter</strong> and <strong>rectenna</strong> (Orbital Flight) beam power from one grid to another. The transmitter takes 12 aluminium, 8 electronics and 10 copper; the rectenna takes 10 aluminium, 6 electronics and 8 copper.</p>
+<ul>
+<li>Secure the transmitter on a cable on the sending grid. A screwdriver turns it.</li>
+<li>Secure the rectenna on a cable on the receiving grid, facing back at it. Turn it with <strong>Rotate Converter</strong> while it is unfastened.</li>
+<li>Switch the rectenna on.</li>
+<li>The two must be on the same level, within 60 tiles, with nothing in between. Walls, rock and hills block the beam.</li>
+</ul>
+<p>The rectenna turns the beam into DC, up to 500 kW. It delivers 85% when the two are close, falling to 40% at 60 tiles, so it suits crossing a gap, a valley or water rather than replacing a line. Anyone who walks into the beam is burnt, and the beam stops until they leave it.</p>
+<h2 id="troubleshooting"><a class="header" href="#troubleshooting">Troubleshooting</a></h2>
+<ul>
+<li><strong>A machine says the grid carries the wrong current:</strong> it needs DC (or AC). Fit a plug-in adapter to it, feed it through a converter, or swap the engine’s generator.</li>
+<li><strong>Machines beside a power strip have no power:</strong> check that the strip is switched on and that a wall outlet on a live cable is in reach of it.</li>
+<li><strong>Batteries idle on an AC grid:</strong> lead-acid accumulators are DC. Put them on a DC grid, and feed an AC grid from them through an inverter or motor-generator set.</li>
+<li><strong>A converter or transformer does nothing:</strong> examine it. It names the problem: switched off, no input cable behind it, input and output on one grid, wrong current, or the wrong voltage on one side.</li>
+<li><strong>A machine beside MV or HV cable has no power:</strong> machines draw only from low voltage. Use a distribution transformer on MV, or a substation first on HV.</li>
+<li><strong>A cable burnt out:</strong> the grid drew more than its weakest cable carries. Lay heavier cable, split the load, or add a fuse or breaker below that cable’s rating.</li>
+<li><strong>A breaker keeps tripping when closed:</strong> the grids on either side are out of step. Use a synchroscope.</li>
+<li><strong>An overhead wire will not string:</strong> check the distance, that both poles carry the same voltage (pylons carry only HV), and that their heights are within a storey.</li>
+<li><strong>The rectenna finds no transmitter:</strong> check that both face each other, are within 60 tiles on one level, and that nothing blocks the line between them.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Power.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Factory_Automation.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Power.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Factory_Automation.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

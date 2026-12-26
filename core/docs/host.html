@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/host.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Host lifecycle and planned stops <aside>core/docs/host.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/host.md"><img src="git.png" width="16" height="16" title="core/docs/host.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>The launcher and the host scripts on the same machine talk to a running world through
+<code>core/modules/host/host_lifecycle.dm</code>. Players are warned through <code>core/modules/host/host_countdown.dm</code>.</p>
+<h2 id="turning-it-on">Turning it on</h2>
+<p>The host writes two files next to the world:</p>
+<ul>
+<li><code>config/lifecycle-token.txt</code>: 32 lowercase hex digits, a secret only the host knows.</li>
+<li><code>config/lifecycle-revision.txt</code>: the commit id (40 hex digits) of the build it started.</li>
+</ul>
+<p>The interface stays off until both files exist. Requests only count when they come from <code>127.0.0.1</code> and carry the token. A game can move either file by subtyping <code>/datum/host_lifecycle</code> and setting <code>token_path</code> / <code>revision_path</code>.</p>
+<h2 id="requests">Requests</h2>
+<p>A request is a world/Topic call: <code>host_lifecycle=1&amp;token=&lt;token&gt;&amp;action=&lt;name&gt;</code>, plus the action's own parameters and nothing else. Any parameter the action does not know is refused with <code>malformed_request</code>. Every answer is JSON: the status snapshot with <code>ok</code> and <code>error</code>.</p>
+<table><thead><tr><th>Action</th><th>Parameters</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>status</code></td><td>none</td><td>The snapshot: <code>revision</code>, <code>session</code>, <code>port</code>, <code>clients</code>, <code>ready</code>, <code>busy</code>, <code>operation</code>, <code>shutdown_in</code>, <code>shutdown_kind</code>, <code>actions</code>, plus the game's fields</td></tr>
+<tr><td><code>planned_notice</code></td><td><code>seconds</code> (1-3600), optional <code>kind</code></td><td>Counts players down to an update (or <code>restart</code>, <code>maintenance</code>, <code>shutdown</code>). The host carries the stop out when <code>shutdown_in</code> reaches 0. If staff call the notice off, <code>shutdown_in</code> goes back to null</td></tr>
+<tr><td><code>cancel_notice</code></td><td>none</td><td>Calls off a notice that is still counting down</td></tr>
+<tr><td><code>save_shutdown</code></td><td><code>session</code>, <code>operation</code>, optional <code>warn</code> (0-3600)</td><td>Warns players for <code>warn</code> seconds, then saves through the game and stops the world. If the save fails, the world keeps running and reports <code>error</code> <code>save_failed</code></td></tr>
+</tbody></table>
+<p>An action that starts work must carry the world's boot <code>session</code> (read it from <code>status</code>) and a fresh <code>operation</code> id of 32 hex digits. A world never accepts the same operation id twice, and rejects any session from an earlier boot. This means a replayed or stale request does nothing.</p>
+<h2 id="game-hooks">Game hooks</h2>
+<p>Subtype <code>/datum/host_lifecycle</code> and set <code>host_lifecycle_type</code>:</p>
+<ul>
+<li><code>status_extra(state)</code>: the game's own status fields (map, save generation).</li>
+<li><code>world_ready()</code>: whether the world has finished starting. <code>save_shutdown</code> is refused with <code>refused:not_ready</code> before then, so a half-loaded world is never saved over the good save.</li>
+<li><code>held_elsewhere()</code>: whether something else holds the world, such as a save or a load already running.</li>
+<li><code>save_generation()</code>: the id of the last completed save. <code>save_failed</code> leaves the status once a later save completes.</li>
+<li><code>save_for_stop(operation)</code>: saves before a stop and returns TRUE on success.</li>
+<li><code>stop_world(operation)</code>: stops the world. The base calls <code>shutdown()</code>. A world still running 30 seconds later (<code>stop_wait</code>) plays on and reports <code>stop_failed</code>.</li>
+</ul>
+<p>The game adds its own actions, such as handovers or moving players, by subtyping <code>/datum/host_action</code>:</p>
+<ul>
+<li><code>name</code>: the action's name.</li>
+<li><code>params</code> / <code>optional</code>: the parameters it requires or accepts.</li>
+<li><code>operation</code>: <code>HOST_OP_NONE</code>, <code>HOST_OP_NEW</code> or <code>HOST_OP_CURRENT</code>.</li>
+<li><code>perform(L, input, state)</code>: does the work and returns an error text or null. It must not sleep, so spawn any longer work and let the host follow it through <code>status</code>.</li>
+</ul>
+<p>The Topic keyword is <code>host_lifecycle</code>. If a game's launcher already uses another keyword, subtype <code>/datum/world_topic/host_lifecycle</code> with that keyword. The lifecycle checks whichever keyword routed the request.</p>
+<h2 id="countdowns">Countdowns</h2>
+<p><code>host_countdown().countdown(kind, seconds, reason)</code> sleeps until the time is up. It returns TRUE when the time runs out, and FALSE when staff call it off (<code>cancel(by)</code>) or a newer countdown replaces it. Players get a reminder at each of <code>marks</code>. <code>remaining()</code> and <code>status_text()</code> feed status panels.</p>
+<p>Subtype <code>/datum/host_countdown</code> and set <code>host_countdown_type</code> to change how the countdown behaves:</p>
+<ul>
+<li><code>say(kind, seconds, first)</code> and <code>say_cancelled(kind)</code>: how players hear it.</li>
+<li><code>announce(event, kind, seconds, reason)</code>: what Discord hears.</li>
+<li>The <code>headline</code>, <code>detail</code> and <code>noun</code> texts.</li>
+<li><code>before_stop(kind, serial)</code>: holds the stop while something unsafe is happening.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

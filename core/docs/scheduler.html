@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/scheduler.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Subsystem scheduler <aside>core/docs/scheduler.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/scheduler.md"><img src="git.png" width="16" height="16" title="core/docs/scheduler.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>Runs every subsystem's periodic work inside a share of each tick. It is modelled on tg's master controller but written for the core.</p>
+<pre><code class="language-dm">/datum/subsystem/weather
+	name = &quot;Weather&quot;
+	wait = 50 // deciseconds between fires
+	priority = 40 // higher fires first within a tick
+	init_order = 10 // higher initializes first
+	var/list/queue = null
+
+/datum/subsystem/weather/Initialize()
+	queue = list()
+	return SS_INIT_SUCCESS
+
+/datum/subsystem/weather/fire(resumed)
+	while (length(queue))
+		var/datum/front = queue[1]
+		queue.Cut(1, 2)
+		front.process_weather()
+		if (MC_TICK_CHECK)
+			return // fire(TRUE) carries on next tick
+</code></pre>
+<p>The game starts the scheduler once its world is ready: <code>scheduler().start()</code>.</p>
+<h2 id="rules">Rules</h2>
+<ul>
+<li>
+<p>Every subtype of <code>/datum/subsystem</code> that has a <code>name</code> is made at start-up. A type without a name is abstract.</p>
+</li>
+<li>
+<p><code>Initialize()</code> runs once, highest <code>init_order</code> first, before anything fires. It returns one of these:</p>
+<ul>
+<li><code>SS_INIT_SUCCESS</code>;</li>
+<li><code>SS_INIT_NO_NEED</code>;</li>
+<li><code>SS_INIT_FAILURE</code>, which means the subsystem never fires and staff are told.</li>
+</ul>
+</li>
+<li>
+<p>Each tick, the order is:</p>
+<ol>
+<li>subsystems that paused last tick resume first;</li>
+<li>then due subsystems run, highest <code>priority</code> first;</li>
+<li><code>SS_BACKGROUND</code> subsystems run last.</li>
+</ol>
+</li>
+<li>
+<p>The scheduler fills a tick up to <code>scheduler_tick_limit</code> (70% by default), or less while sending the map is expensive
+(<code>95 - world.map_cpu</code>, at least 40%). When the tick is already busy as it wakes, it still gets
+<code>scheduler_minimum_share</code> (10%), so nothing starves on a server that is always busy.</p>
+</li>
+<li>
+<p>Each subsystem gets a share of that by its <code>priority</code>: a long job can't keep the others from running. Time the others
+leave goes to those that spent their share, still in the same tick.</p>
+</li>
+<li>
+<p><code>wait</code> counts from the start of one round of work to the start of the next, pauses included. A <code>wait</code> of 0 fires every
+tick.</p>
+</li>
+<li>
+<p><code>fire()</code> never sleeps. For long work, check <code>MC_TICK_CHECK</code>, which pauses the subsystem when its share is spent. One that
+sleeps anyway is logged and holds up nobody else; it fires again once it has returned. Staff are told when it takes
+longer than a minute.</p>
+</li>
+<li>
+<p>If a <code>fire()</code> throws an error, it goes to <code>core_hooks().caught_error()</code>. After <code>failure_limit</code> failures in a row (3; 0 =
+no limit) the subsystem stops and staff are told; the others keep running.</p>
+</li>
+<li>
+<p>A second loop looks every ten seconds whether the scheduler still counts ticks, and restarts its loop if not.
+<code>stop()</code> and <code>start()</code> can be used at any time: subsystems initialize only once, and an earlier loop ends.</p>
+</li>
+<li>
+<p>Flags:</p>
+<table><thead><tr><th>Flag</th><th>Effect</th></tr></thead><tbody>
+<tr><td><code>SS_NO_INIT</code></td><td>No <code>Initialize()</code> call.</td></tr>
+<tr><td><code>SS_NO_FIRE</code></td><td>No <code>fire()</code> calls.</td></tr>
+<tr><td><code>SS_BACKGROUND</code></td><td>Runs after all other due subsystems.</td></tr>
+<tr><td><code>SS_KEEP_TIMING</code></td><td>The next fire is scheduled from the last planned time, not the last actual one.</td></tr>
+</tbody></table>
+</li>
+<li>
+<p>A game turns a subsystem off with <code>can_fire = FALSE</code>.</p>
+</li>
+<li>
+<p><code>scheduler().report()</code> gives one line per subsystem for staff panels.</p>
+</li>
+<li>
+<p><code>CHECK_TICK</code> is for code that may sleep, such as start-up loops: once the share is spent it waits for a tick with time
+left, up to seven ticks.</p>
+</li>
+</ul>
+<h2 id="callbacks-and-timers">Callbacks and timers</h2>
+<pre><code class="language-dm">var/datum/callback/C = CALLBACK(src, PROC_REF(open), TRUE)
+C.Invoke()        // src.open(TRUE)
+C.Invoke(&quot;extra&quot;) // src.open(TRUE, &quot;extra&quot;)
+
+var/id = addtimer(CALLBACK(src, PROC_REF(close)), 50) // in 5 seconds
+timeleft(id) // deciseconds left, or null
+deltimer(id)
+</code></pre>
+<ul>
+<li>
+<p>Timers fire from the Timers subsystem, so nothing fires until <code>scheduler().start()</code>.</p>
+</li>
+<li>
+<p>Destroying a callback's target drops its timers at once, so a long timer never keeps a destroyed thing in memory.</p>
+</li>
+<li>
+<p>A wait is rounded up to whole ticks and is one tick at least, also for a loop or a timer that starts itself again.</p>
+</li>
+<li>
+<p>A callback that fails is logged through <code>core_hooks().caught_error()</code>; the other timers go on.</p>
+</li>
+<li>
+<p>Flags:</p>
+<table><thead><tr><th>Flag</th><th>Effect</th></tr></thead><tbody>
+<tr><td><code>TIMER_UNIQUE</code></td><td>While one timer for the same target, proc and arguments is waiting, a second is refused and returns the first one's id. The wait makes no difference.</td></tr>
+<tr><td><code>TIMER_UNIQUE</code> with <code>TIMER_OVERRIDE</code></td><td>The new timer replaces the waiting one.</td></tr>
+<tr><td><code>TIMER_LOOP</code></td><td>Fires every wait until <code>deltimer()</code>.</td></tr>
+</tbody></table>
+</li>
+<li>
+<p>Every timer returns an id. <code>TIMER_STOPPABLE</code> and <code>TIMER_NO_HASH_WAIT</code> are accepted so ported code compiles. There are
+no client-time timers.</p>
+</li>
+</ul>
+<h2 id="differences-from-tg">Differences from tg</h2>
+<ul>
+<li>Timers live in one queue ordered by fire time, with no buckets. That is plenty for core-sized loads; a game that needs tg's bucket wheel can replace the subsystem.</li>
+<li>One flat queue per tick. There are no runlevels and no tick-drift compensation.</li>
+<li>Subsystems are found by type with <code>scheduler().get(path)</code>, not through globals named <code>SSfoo</code>.</li>
+<li>A failing subsystem is stopped and reported; when the scheduler's loop dies, it restarts with the same subsystems.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

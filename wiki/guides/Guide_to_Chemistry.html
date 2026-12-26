@@ -1,0 +1,788 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Chemistry - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Chemistry.html">
+<meta name="description" content="Use a laboratory reaction bench when several recipes share feedstocks: it lets you choose the intended reaction instead of relying on automatic mixing. These are simplified game conversions, not real laboratory instructions.">
+<meta property="og:title" content="Chemistry - Civilization 13 Wiki">
+<meta property="og:description" content="Use a laboratory reaction bench when several recipes share feedstocks: it lets you choose the intended reaction instead of relying on automatic mixing. These are simplified game conversions, not real laboratory instructions.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Chemistry.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Chemistry - Civilization 13 Wiki">
+<meta name="twitter:description" content="Use a laboratory reaction bench when several recipes share feedstocks: it lets you choose the intended reaction instead of relying on automatic mixing. These are simplified game conversions, not real laboratory instructions.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Chemistry - Civilization 13 Wiki"},{"type":10,"content":"Use a laboratory reaction bench when several recipes share feedstocks: it lets you choose the intended reaction instead of relying on automatic mixing. These are simplified game conversions, not real laboratory instructions."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Chemistry.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Chemistry.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-chemistry"><a class="header" href="#guide-to-chemistry">Guide to Chemistry</a></h1>
+<p>Use a laboratory reaction bench when several recipes share feedstocks: it lets you choose the intended reaction instead of relying on automatic mixing. These are simplified game conversions, not real laboratory instructions.</p>
+<h2 id="equipment-and-feedstocks"><a class="header" href="#equipment-and-feedstocks">Equipment and feedstocks</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Equipment</th><th>Materials</th><th>Tech-tree gate</th><th>Use</th></tr></thead><tbody>
+<tr><td>Laboratory reaction bench</td><td>10 glass</td><td>Apothecary</td><td>Holds an installed glass container inert while you select a recipe.</td></tr>
+<tr><td>Laboratory feedstock dispenser</td><td>20 glass</td><td>Pharmacology</td><td>Stores feedstocks. A newly built one starts empty: pour in chemicals you have made from reagent containers, then fill beakers with its UI.</td></tr>
+<tr><td>Extraction kit</td><td>14 iron</td><td>Apothecary</td><td>Collects biological feedstocks into an empty kit.</td></tr>
+<tr><td>Laboratory burner</td><td>4 iron</td><td>Apothecary</td><td>Consumes purified ethanol to heat the installed bench beaker.</td></tr>
+<tr><td>Laboratory centrifuge</td><td>24 electronics</td><td>Pharmacology</td><td>Separates supported mixtures; needs anchoring, cable power, medical skill and an empty collector vial.</td></tr>
+<tr><td>Chlor-alkali brine cell</td><td>12 steel</td><td>Electricity</td><td>Splits salt water into hydrogen, chlorine and sodium hydroxide; needs cable power.</td></tr>
+<tr><td>Air separation plant</td><td>25 steel</td><td>Electricity</td><td>Liquefies and distils air into nitrogen and oxygen; needs cable power.</td></tr>
+</tbody></table>
+</div>
+<p>The bench, dispenser and burner are offered in global and Carib catalogs through the Modern Age; the centrifuge is also available in both. Map catalogs, era, skills and the active research mode still determine what you can craft. A dispenser you build starts empty and never restocks itself, so make each chemical with the routes below and pour it in. Dispensers already placed in the world keep the stock they came with.</p>
+<h2 id="run-a-selected-reaction"><a class="header" href="#run-a-selected-reaction">Run a selected reaction</a></h2>
+<ol>
+<li>Use a glass container on the bench to install it. Keep it installed while preparing the mixture.</li>
+<li>Set transfer amounts on your other glass containers and use them on the bench to add the feedstocks. The installed mixture stays inert, avoiding competing automatic reactions.</li>
+<li>Click the bench and choose the named recipe. Include any catalysts and leave room for the output; the bench scales to the available inputs. Missing inputs, catalysts or output space reject the operation without consuming ingredients.</li>
+<li>Use <strong>Remove reaction beaker</strong> when finished. Ejection restores its previous mixing behavior, so remaining reagents can react again. It also clears heat.</li>
+</ol>
+<h2 id="elements-from-ore"><a class="header" href="#elements-from-ore">Elements from ore</a></h2>
+<p>An empty extraction kit also purifies ore into its element. Use the kit on a stack of iron ore (or sponge or pig iron), silver, gold, copper, tin, calamine, lead, uranium, coal, charcoal, sulphur, saltpeter or bauxite. Each use takes <strong>one</strong> ore from the stack and fills the kit with <strong>5 units</strong>. Saltpeter ore gives 5 units of saltpeter (see <a href="#saltpeter">Saltpeter</a>). The rest of the stack stays, so empty the kit and use it again for more.</p>
+<h2 id="elements-from-water-salt-and-lime"><a class="header" href="#elements-from-water-salt-and-lime">Elements from water, salt and lime</a></h2>
+<ul>
+<li>
+<p><strong>Hydrogen and oxygen.</strong> An electrolysis tank (or another gas works) fills a gasbag. Use the gasbag on a reaction bench with an installed beaker to bubble <strong>10 units</strong> of its gas into the beaker each time.</p>
+</li>
+<li>
+<p><strong>Hydrogen, chlorine and sodium hydroxide.</strong> Build a chlor-alkali brine cell, anchor it and connect cable power (6). Pour in salt water or seawater from an open container, or pipe in water and salt. Each step turns 2 salt and 2 water into 1 hydrogen, 1 chlorine and 2 sodium hydroxide. Fill a gasbag with the hydrogen. Use an empty glass container on the cell to draw chlorine or sodium hydroxide, or pipe them away. Seawater is only a little salty, so concentrated brine works much faster.</p>
+</li>
+<li>
+<p><strong>Calcium.</strong> Once you know Galvanic Cells, use an empty extraction kit on quicklime from a lime kiln. Each use takes one lump and gives 3 calcium and 2 oxygen.</p>
+</li>
+<li>
+<p><strong>Phosphorus.</strong> Use an empty extraction kit on a bone stack to char and grind one bone into 5 bone ash. At a heated reaction bench, 4 bone ash, 2 sulphuric acid and 2 carbon make 2 phosphorus.</p>
+</li>
+<li>
+<p><strong>Bromine and iodine.</strong> Once you know Pharmacology, the reaction bench frees halogens from salt brine. 20 salt and 1 chlorine make 1 bromine. 20 salt, 1 chlorine and 1 sulphuric acid make 1 iodine. These only work in the bench’s installed beaker.</p>
+</li>
+<li>
+<p><strong>Silicon.</strong> Once you know Electricity, hold coal or charcoal in your other hand and use an empty extraction kit on sand. Each use takes one sand and one coal and gives 5 silicon.</p>
+</li>
+<li>
+<p><strong>Nitrogen and oxygen.</strong> Build an air separation plant, anchor it and connect cable power (10). Each step makes 3 nitrogen and 1 oxygen. Fill a gasbag with the oxygen, use an empty glass container on the plant to draw liquid nitrogen, or pipe either away.</p>
+</li>
+</ul>
+<h2 id="elements-from-feedstock-ores"><a class="header" href="#elements-from-feedstock-ores">Elements from feedstock ores</a></h2>
+<p>Mining can also turn up five feedstock ores. Each only appears once your land has reached a late enough age, and some continents have more of one than another. Use an empty extraction kit on a stack: each use takes one lump and gives <strong>5 units</strong> of the element, once you know the research it needs.</p>
+<div class="table-wrapper"><table><thead><tr><th>Ore</th><th>Element</th><th>Research needed</th></tr></thead><tbody>
+<tr><td>Fluorite</td><td>Fluorine</td><td>Electricity</td></tr>
+<tr><td>Borax</td><td>Boron</td><td>Galvanic Cells</td></tr>
+<tr><td>Spodumene</td><td>Lithium</td><td>Galvanic Cells</td></tr>
+<tr><td>Wolframite</td><td>Tungsten</td><td>Steelmaking</td></tr>
+<tr><td>Rutile</td><td>Titanium</td><td>Alloys</td></tr>
+</tbody></table>
+</div>
+<p>The bench only lists recipes whose research you know. The same goes for a factory reaction vessel.</p>
+<h2 id="gelatin-from-meat-or-papaya"><a class="header" href="#gelatin-from-meat-or-papaya">Gelatin from meat or papaya</a></h2>
+<p>An empty extraction kit collects <strong>4 units</strong> from one supported source: collagen from an unspoiled raw meat slab or a cleaned bone (clean a bone with a knife first), Digestive Protease from a vomit decal, or Fruit Protease from an unspoiled papaya. A successful extraction consumes the source. Empty the kit into the bench before reusing it; spoiled or unsupported sources and nonempty kits consume nothing.</p>
+<p>Gather wild papaya seeds in jungle or savanna, plant and tend them using <a href="Guide_to_Farming.html">farming</a>, then harvest with a knife, hatchet, bayonet or scythe. Papaya currently shares orange fruit/tree sprites; read the item’s name. Other fruit does not supply Fruit Protease through this route.</p>
+<div class="table-wrapper"><table><thead><tr><th>Step</th><th>Inputs</th><th>Output</th></tr></thead><tbody>
+<tr><td>Acid precursor, if using acid treatment</td><td>2 hydrogen + 2 chlorine; then 1 hydrogen chloride + 5 water</td><td>1 hydrogen chloride; then 5 hydrochloric acid</td></tr>
+<tr><td>Choose one treatment at the bench</td><td>4 collagen + 1 hydrochloric acid, Digestive Protease <strong>or</strong> Fruit Protease</td><td>5 unpurified gelatin</td></tr>
+<tr><td>Separate in centrifuge</td><td>5 unpurified gelatin</td><td>4 purified gelatin</td></tr>
+<tr><td>Finish at the bench</td><td>4 purified gelatin + 1 water <strong>or purified ethanol</strong></td><td>5 solid gelatin</td></tr>
+</tbody></table>
+</div>
+<p>Ordinary ethanol and blood plasma will not do. A third finishing route uses purified gelatin with both water and purified ethanol.</p>
+<h3 id="gelatin-bandages"><a class="header" href="#gelatin-bandages">Gelatin bandages</a></h3>
+<ol>
+<li>Optionally whip 5 gelatin into gelatin foam at the bench.</li>
+<li>Use a container holding 5 units of gelatin or gelatin foam on an empty <strong>drying rack</strong> to spread it out to dry into <strong>dry gelatin</strong>.</li>
+<li>Cut dry gelatin with a knife into a <strong>gelatin sheet</strong>.</li>
+<li>Use a gelatin sheet in hand to fold it into a <strong>gelatin bandage</strong>, which works like any other bandage roll, including as a <a href="Guide_to_Medical.html#severed-arteries-and-tourniquets">tourniquet</a>.</li>
+</ol>
+<h2 id="wood-pulp-and-fibres"><a class="header" href="#wood-pulp-and-fibres">Wood pulp and fibres</a></h2>
+<p>Wood chips can be pulped at the bench, and the pulp centrifuged into cellulose. Cellulose spins into <strong>rayon</strong> (from 1890) or <strong>lyocell</strong> (from 1980) fibre, which makes ordinary cloth.</p>
+<h2 id="polymer-products"><a class="header" href="#polymer-products">Polymer products</a></h2>
+<p>Polymers from the bench can be made into useful items:</p>
+<ul>
+<li><strong>Polyethylene and butyl rubber:</strong> a closed plastic bottle. <strong>Polypropylene:</strong> a reusable storage bag. Either polymer makes a plastic sheet.</li>
+<li><strong>Polypropylene</strong> also makes cloth or a plastic comb; <strong>polyethylene</strong> makes a throwable play ball.</li>
+<li>With <strong>Industrial Plastics</strong> (World War II), 4 units of either polymer granulate into a measure of thermoplastic pellets for the <a href="Guide_to_Factory_Automation.html#plastics-molding-machine">plastics molding machine</a>.</li>
+<li><strong>Butyl</strong> makes adhesive tape, stoppers and gaskets. Tape repairs drones and wraps a copper ingot into an insulated power cable; stoppers and gaskets seal small vials and drink bottles.</li>
+<li>Using a copper ingot on a plastic sheet makes one piece of insulated power cable.</li>
+<li>Plastic sheets also craft decorative plastic pipes, elbows and junctions. These are decoration only and do not carry liquids.</li>
+</ul>
+<h2 id="automated-chemistry"><a class="header" href="#automated-chemistry">Automated chemistry</a></h2>
+<p>Pipe networks, pumps, holding tanks, reaction vessels, bottlers and the automatic tablet press can run chemistry without anyone at the bench. See <a href="Guide_to_Factory_Automation.html#pipe-networks">Factory Automation</a>.</p>
+<h2 id="centrifuge-setup"><a class="header" href="#centrifuge-setup">Centrifuge setup</a></h2>
+<p>Secure it with a wrench and <a href="Guide_to_Crafting.html#wiring">connect cable power</a>. It needs <strong>30 kW</strong>, so a single <a href="Guide_to_Power.html">battery</a> is insufficient. Your character must meet its medical skill requirement to load and operate it.</p>
+<p>Take the lid off before pouring: a lidded beaker or vial cannot pour in or collect. Pour the input into the centrifuge; each container interaction transfers up to 10 units. Install an open, <strong>empty vial</strong> as collector, then click the machine to begin its <strong>15-second</strong> cycle. Power is checked at start and completion, and the centrifuge only holds its 30 kW on the grid while a cycle is running. Use <strong>Remove Vial</strong> after it stops.</p>
+<p>The largest reagent in the mixture determines the separation: unpurified gelatin yields 80% purified gelatin; 10 blood yields 6 plasma, 3 red-cell reagent and 1 white-cell reagent; salt yields equal sodium/chlorine fractions. Capacity limits the processed amount, leaving excess input for later. Unsupported input, unavailable collector space or lost power preserves the input. Salt fractions can react again in ordinary containers; use an inert bench for elemental feedstocks.</p>
+<h2 id="heat-and-polypropylene"><a class="header" href="#heat-and-polypropylene">Heat and polypropylene</a></h2>
+<p>Fill the burner with <strong>purified ethanol</strong> from a glass container, then use it on the bench while adjacent on the same level. One unit heats the secured beaker for <strong>one game minute</strong>. Choose polypropylene before heat expires: 2 propylene produces 25 solid units and requires catalysts of 10 titanium tetrachloride (<code>titaniumchloride</code>), 5 boron trifluoride and 5 aluminum chloride, which are retained. Use a container large enough for the expanded output plus catalysts. Ejecting or replacing the beaker clears its heat.</p>
+<p>The bench also selects calcium, wood-processing, polymer precursor and gasoline-chain recipes. Liquid titanium tetrachloride and solid titanium trichloride are separate reagents; the latter does not replace the catalyst.</p>
+<h2 id="engine-fuel"><a class="header" href="#engine-fuel">Engine fuel</a></h2>
+<p>Select <strong>Engine fuel - 9:1 blend</strong> with 9 gasoline and 1 purified ethanol to produce 10 units of Blended Engine Fuel. Internal engines that already accept gasoline accept this blend with the same consumption and power behavior. Diesel-only engines do not gain it, and it retains gasoline’s toxicity and fire-contact behavior. See <a href="Guide_to_Crafting.html#engines">engines and vehicles</a> for tank attachment and installation.</p>
+<h2 id="aspirin-from-willow-bark"><a class="header" href="#aspirin-from-willow-bark">Aspirin from willow bark</a></h2>
+<p>Strip bark from a willow tree with a knife and steep one strip in an open container holding at least 10 units of water; the strip adds 10 units of salicin. Mix 2 salicin with 1 sulphuric acid to get 2 salicylic acid, then mix 2 salicylic acid with 1 ethanol to get 2 aspirin. Both steps happen on their own in any beaker. See the <a href="Guide_to_Medical.html">Guide to Medical</a> for finding willows and chewing the bark.</p>
+<h2 id="antibiotics"><a class="header" href="#antibiotics">Antibiotics</a></h2>
+<p><strong>Penicillin</strong> (10 enzyme + 1 acetone makes 5) mixes in any beaker, and a powered reaction vessel can also run it as a recipe to brew it in bulk. <strong>Prontosil (sulfa)</strong> is a heated bench recipe: select it with 1 benzene, 1 sulphuric acid and 1 ammonia while the laboratory burner heats the bench beaker to get 2 prontosil, or run it in a reaction vessel. It does not form in a loose beaker. See the <a href="Guide_to_Medical.html#wound-infections">Guide to Medical</a> for what each one treats.</p>
+<h2 id="temperature-and-stirring"><a class="header" href="#temperature-and-stirring">Temperature and stirring</a></h2>
+<p>Every container has a temperature. Examine it to see whether it feels cold, warm or hot. It drifts back to room temperature on its own, losing half the difference every minute.</p>
+<ul>
+<li><strong>Heat</strong> a container by holding it over an open flame (campfire, brazier, oven, furnace, lit torch) on <strong>grab</strong> intent. Each go takes 3 seconds and warms it by 25 °C, up to 250 °C. A beaker on a heated reaction bench sits at a boil (100 °C). A pot of plain water, oil, pitch, sand or lead held over a lit brazier or oven takes one longer hold instead and comes straight to the boil, ready for <a href="Guide_to_Trenches.html">pouring from a wall</a>. A mixture heated to the boil scalds when poured too.</li>
+<li><strong>Cool</strong> a container by holding it against snow, ice, a block of ice or open water on <strong>grab</strong> intent. Each go cools it by 15 °C, down to 0 °C.</li>
+<li><strong>Stir</strong> an open glass container by using a stirring rod or a spoon on it. Stirring lasts 10 seconds, so add the last ingredient and stir straight away. A stirring rod is made from 1 glass (Apothecary).</li>
+</ul>
+<p>Some reactions only run when the mixture is warm enough or stirred. Some have a safe upper limit: past it, most mixtures froth and boil over and lose half of each ingredient. Nitroglycerin bursts instead.</p>
+<h2 id="saltpeter"><a class="header" href="#saltpeter">Saltpeter</a></h2>
+<p>Saltpeter is its own reagent. Get it from saltpeter ore with an extraction kit, by putting saltpeter ore into an open barrel (3 units per ore), or by mixing 2 dung (or fertiliser) with 1 urine. It replaces potassium in gunpowder, guncotton, nitrocellulose and chemsmoke, and those recipes still accept potassium. To get potassium from saltpeter, select <strong>Potassium (saltpeter, heated)</strong> on a heated reaction bench: 2 saltpeter makes 1 potassium.</p>
+<p>Water and potassium no longer explode on contact. Gunpowder only goes off when an open flame is within two tiles as it forms, such as a torch, a lit match, a cigarette or a campfire.</p>
+<h2 id="explosives-and-incendiaries"><a class="header" href="#explosives-and-incendiaries">Explosives and incendiaries</a></h2>
+<p>The fillers below are mixtures that you pack into bombs and charges. The <a href="Guide_to_Explosives.html">Guide to Explosives</a> covers the casings, fuses and detonators.</p>
+<div class="table-wrapper"><table><thead><tr><th>Filler</th><th>Ingredients</th><th>Conditions</th><th>Makes</th></tr></thead><tbody>
+<tr><td>Corned powder</td><td>3 gunpowder, 1 water</td><td>Stirred, 40 to 120 °C. Hotter and it flashes off.</td><td>3</td></tr>
+<tr><td>Pitch fire</td><td>2 pitch, 1 fat oil</td><td>At least 60 °C</td><td>3</td></tr>
+<tr><td>Nitroglycerin</td><td>1 glycerol, 2 nitric acid, with 2 sulphuric acid present</td><td>Stirred, 30 °C or below. Warmer and it bursts.</td><td>2</td></tr>
+<tr><td>Dynamite paste</td><td>2 nitroglycerin, 1 ash</td><td>Stirred</td><td>3</td></tr>
+<tr><td>Cap compound</td><td>1 mercury, 2 nitric acid, 2 ethanol</td><td>Stirred</td><td>1</td></tr>
+<tr><td>Picric acid</td><td>1 benzene, 3 nitric acid, with 2 sulphuric acid present</td><td>At least 60 °C</td><td>2</td></tr>
+<tr><td>TNT</td><td>1 toluene, 3 nitric acid, with 2 sulphuric acid present</td><td>80 to 150 °C</td><td>2</td></tr>
+<tr><td>Ammonium nitrate</td><td>1 ammonia, 1 nitric acid</td><td>None</td><td>2</td></tr>
+<tr><td>Amatol</td><td>1 TNT, 1 ammonium nitrate</td><td>At least 80 °C</td><td>2</td></tr>
+<tr><td>ANFO</td><td>6 ammonium nitrate, 1 diesel</td><td>None</td><td>7</td></tr>
+<tr><td>Plastic explosive</td><td>3 TNT, 1 butyl rubber, 1 diesel</td><td>Stirred, at least 60 °C</td><td>4</td></tr>
+<tr><td>Thermite</td><td>2 aluminium, 1 iron, 1 oxygen</td><td>None</td><td>3</td></tr>
+</tbody></table>
+</div>
+<p>No research is needed to mix any of them. The casings that use them are gated in the tech tree.</p>
+<p>Nitroglycerin and cap compound are shock-sensitive. A thrown container holding 5 or more units bursts where it lands.</p>
+<h2 id="additional-chemical-reactions"><a class="header" href="#additional-chemical-reactions">Additional chemical reactions</a></h2>
+<p>This table does not list every bench recipe. Use the workflows above and the recipe menu for selected reactions. <strong>Ctrl-F</strong> searches this page.</p>
+<h2 id="chemical-reactions-list"><a class="header" href="#chemical-reactions-list">Chemical Reactions List</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Result</th><th>Ingredients</th><th>Catalysts</th><th>Inhibitors</th><th>Produced Amount</th><th>ID</th></tr></thead><tbody>
+<tr><td>Penicillin</td><td>10u. enzyme 1u. acetone</td><td>none</td><td>none</td><td>5</td><td>penicillin</td></tr>
+<tr><td>Tramadol</td><td>1u. opium 1u. ethanol 1u. acetone</td><td>none</td><td>none</td><td>3</td><td>tramadol</td></tr>
+<tr><td>Paracetamol</td><td>1u. tramadol 1u. sugar 1u. water</td><td>none</td><td>none</td><td>3</td><td>paracetamol</td></tr>
+<tr><td>Oxycodone</td><td>1u. ethanol 1u. tramadol</td><td>5u. tungsten</td><td>none</td><td>1</td><td>oxycodone</td></tr>
+<tr><td>Adrenaline</td><td>1u. acetone 1u. sugar 1u. diethylamine 1u. potassium_chloride</td><td>none</td><td>none</td><td>5</td><td>adrenaline</td></tr>
+<tr><td>Soporific</td><td>1u. chloralhydrate 4u. sugar</td><td>none</td><td>u. phosphorus</td><td>5</td><td>stoxin</td></tr>
+<tr><td>Chloral Hydrate</td><td>1u. ethanol 3u. hclacid 1u. water</td><td>none</td><td>none</td><td>1</td><td>chloralhydrate</td></tr>
+<tr><td>Potassium Chloride</td><td>1u. sodiumchloride 1u. potassium</td><td>none</td><td>none</td><td>2</td><td>potassium_chloride</td></tr>
+<tr><td>Potassium Chlorophoride</td><td>1u. potassium_chloride 1u. tungsten 1u. chloralhydrate</td><td>none</td><td>none</td><td>4</td><td>potassium_chlorophoride</td></tr>
+<tr><td>Diethylamine</td><td>1u. ammonia 1u. ethanol</td><td>none</td><td>none</td><td>2</td><td>diethylamine</td></tr>
+<tr><td>Foaming Agent</td><td>1u. lithium 1u. hydrazine</td><td>none</td><td>none</td><td>1</td><td>foaming_agent</td></tr>
+<tr><td>Hydrochloric Acid</td><td>1u. hydrogen_chloride 5u. water</td><td>none</td><td>none</td><td>5</td><td>hclacid</td></tr>
+<tr><td>Potassium Iodide</td><td>1u. potassium 1u. iodine</td><td>none</td><td>none</td><td>1</td><td>potassium_iodide</td></tr>
+<tr><td>Ammonia</td><td>1u. nitrogen 3u. hydrogen</td><td>none</td><td>none</td><td>1</td><td>ammonia</td></tr>
+<tr><td>Acetone</td><td>1u. carbon 2u. ethanol</td><td>none</td><td>none</td><td>1</td><td>acetone</td></tr>
+<tr><td>Table Salt</td><td>1u. sodium 1u. chlorine</td><td>none</td><td>none</td><td>1</td><td>sodiumchloride</td></tr>
+<tr><td>Hydrogen Chloride</td><td>2u. hydrogen 2u. chlorine</td><td>none</td><td>none</td><td>1</td><td>hydrogen_chloride</td></tr>
+<tr><td>Hydrogen Peroxide</td><td>1u. chlorine 1u. water 1u. oxygen</td><td>none</td><td>none</td><td>3</td><td>hydrogen_peroxide</td></tr>
+<tr><td>Water</td><td>1u. oxygen 1u. hydrogen</td><td>none</td><td>none</td><td>1</td><td>water</td></tr>
+<tr><td>Cider</td><td>10u. applejuice</td><td>5u. enzyme</td><td>none</td><td>10</td><td>cider</td></tr>
+<tr><td>Glycerol</td><td>3u. cornoil 1u. sacid</td><td>none</td><td>none</td><td>3</td><td>glycerol</td></tr>
+<tr><td>Glycerol</td><td>3u. cornoil 1u. hclacid</td><td>none</td><td>none</td><td>3</td><td>glycerol</td></tr>
+<tr><td>Sodium Chloride</td><td>1u. sodium 1u. hclacid</td><td>none</td><td>none</td><td>2</td><td>sodiumchloride</td></tr>
+<tr><td>Aspirin</td><td>5u. carbon 4u. water 2u. oxygen</td><td>none</td><td>none</td><td>5</td><td>aspirin</td></tr>
+<tr><td>Salicylic Acid</td><td>2u. salicin 1u. sacid</td><td>none</td><td>none</td><td>2</td><td>salicylic_acid_from_salicin</td></tr>
+<tr><td>Aspirin</td><td>2u. sal_acid 1u. ethanol</td><td>none</td><td>none</td><td>2</td><td>aspirin_from_salicylic_acid</td></tr>
+<tr><td>Calcium carbonate</td><td>1u. carbon 1u. calcium 3u. oxygen</td><td>none</td><td>none</td><td>5</td><td>calcium_carbonate</td></tr>
+<tr><td>Carbon dioxide</td><td>1u. carbon 2u. oxygen</td><td>none</td><td>none</td><td>2</td><td>carbon_dioxide</td></tr>
+<tr><td>Sulphuric acid</td><td>1u. sulfur 1u. oxygen 1u. hydrogen</td><td>none</td><td>none</td><td>2</td><td>sacid</td></tr>
+<tr><td>Saline Glucose solution</td><td>1u. sodiumchloride 8u. water 1u. sugar</td><td>none</td><td>none</td><td>10</td><td>saline_glucose</td></tr>
+<tr><td>Aqua regia</td><td>1u. nitric_acid 3u. clorhydric_acid</td><td>none</td><td>none</td><td>2</td><td>aqua_regia</td></tr>
+<tr><td>Nitric acid</td><td>2u. nitrogen 5u. oxygen 3u. water</td><td>none</td><td>none</td><td>4</td><td>nitric_acid</td></tr>
+<tr><td>Clorhydric acid</td><td>1u. hydrogen 1u. chlorine</td><td>none</td><td>none</td><td>1</td><td>clorhydric_acid</td></tr>
+<tr><td>Baking soda</td><td>1u. carbon_dioxide 1u. ammonia 2u. sodium_chloride</td><td>none</td><td>none</td><td>2</td><td>baking_soda</td></tr>
+<tr><td>Bleach</td><td>1u. sodium_hypochlorite 9u. water</td><td>none</td><td>none</td><td>10</td><td>bleach</td></tr>
+<tr><td>Sodium hypochlorite</td><td>1u. potassium 1u. oxygen 1u. chlorine</td><td>none</td><td>none</td><td>2</td><td>sodium_hypochlorite</td></tr>
+<tr><td>Hydrazine</td><td>1u. ammonia 1u. hydrogen 1u. nitrogen</td><td>none</td><td>none</td><td>1</td><td>hydrazine</td></tr>
+<tr><td>Condensed Capsaicin</td><td>2u. capsaicin</td><td>5u. tungsten</td><td>none</td><td>1</td><td>condensedcapsaicin</td></tr>
+<tr><td>Methylphenidate</td><td>1u. mindbreaker 1u. hydrazine</td><td>none</td><td>none</td><td>3</td><td>methylphenidate</td></tr>
+<tr><td>Citalopram</td><td>1u. mindbreaker 1u. carbon</td><td>none</td><td>none</td><td>3</td><td>citalopram</td></tr>
+<tr><td>Paroxetine</td><td>1u. mindbreaker 1u. acetone</td><td>none</td><td>none</td><td>3</td><td>paroxetine</td></tr>
+<tr><td>Lysergic acid diethylamide</td><td>1u. enzyme 1u. diethylamine</td><td>none</td><td>none</td><td>2</td><td>mindbreaker</td></tr>
+<tr><td>Nitroglycerin</td><td>1u. glycerol 2u. nitric_acid</td><td>2u. sacid</td><td>none</td><td>2</td><td>nitroglycerin</td></tr>
+<tr><td>Nitrocellulose (explodes)</td><td>1u. cotton 1u. potassium</td><td>none</td><td>1u. sacid</td><td>2</td><td>nitrocellulose</td></tr>
+<tr><td>Guncotton</td><td>2u. cotton 1u. potassium</td><td>5u. sacid</td><td>none</td><td>2</td><td>guncotton</td></tr>
+<tr><td>Guncotton</td><td>2u. cotton 1u. nitric_acid</td><td>none</td><td>none</td><td>2</td><td>guncotton</td></tr>
+<tr><td>Smokeless powder</td><td>2u. guncotton 1u. ethanol</td><td>none</td><td>none</td><td>3</td><td>smokeless_powder</td></tr>
+<tr><td>Gunpowder</td><td>1u. sulfur 1u. carbon 1u. potassium</td><td>none</td><td>none</td><td>3</td><td>gunpowder</td></tr>
+<tr><td>Gunpowder</td><td>1u. sulfur 1u. charcoal 1u. potassium</td><td>none</td><td>none</td><td>3</td><td>gunpowder</td></tr>
+<tr><td>Saltpeter</td><td>2u. poo 1u. urine</td><td>none</td><td>none</td><td>1</td><td>saltpeter</td></tr>
+<tr><td>Saltpeter</td><td>2u. fertilizer 1u. urine</td><td>none</td><td>none</td><td>1</td><td>saltpeter</td></tr>
+<tr><td>Napalm</td><td>1u. gasoline 1u. cotton</td><td>none</td><td>none</td><td>1</td><td>napalm</td></tr>
+<tr><td>Chemsmoke</td><td>1u. potassium 1u. sugar 1u. phosphorus</td><td>none</td><td>none</td><td>0.4</td><td>chemsmoke</td></tr>
+<tr><td>Hexachloroetane</td><td>6u. chlorine 2u. carbon</td><td>none</td><td>none</td><td>10</td><td>hexachloroetane</td></tr>
+<tr><td>Chlorine Gas</td><td>5u. chlorine 5u. hydrogen</td><td>none</td><td>none</td><td>5</td><td>chlorine_gas</td></tr>
+<tr><td>Mustard Gas</td><td>4u. carbon 8u. hydrogen 2u. chlorine 1u. sulfur</td><td>none</td><td>none</td><td>10</td><td>mustard_gas</td></tr>
+<tr><td>White Phosphorus Gas</td><td>5u. phosphorus 5u. hydrogen</td><td>none</td><td>none</td><td>5</td><td>white_phosphorus_gas</td></tr>
+<tr><td>Phosgene Gas</td><td>5u. chlorine 2.5u. carbon 2.5u. oxygen</td><td>5u. carbon</td><td>none</td><td>5</td><td>phosgene_gas</td></tr>
+<tr><td>Xylyl Bromide</td><td>6u. carbon 4u. hydrogen 1u. bromine</td><td>none</td><td>none</td><td>5</td><td>xylyl_bromide</td></tr>
+<tr><td>Zyklon B</td><td>10u. cyanide 5u. hydrogen</td><td>none</td><td>none</td><td>5</td><td>zyklon_b</td></tr>
+<tr><td>Cyanide</td><td>1u. carbon 1u. nitrogen</td><td>none</td><td>none</td><td>1</td><td>cyanide</td></tr>
+<tr><td>Gasoline Kevlar</td><td>5u. sacid 5u. gasoline</td><td>none</td><td>none</td><td>1</td><td>gas_kevlar</td></tr>
+<tr><td>Diesel Kevlar</td><td>5u. sacid 5u. diesel</td><td>none</td><td>none</td><td>1</td><td>diesel_kevlar</td></tr>
+<tr><td>Biodiesel Kevlar</td><td>5u. sacid 5u. biodiesel</td><td>none</td><td>none</td><td>1</td><td>biodiesel_kevlar</td></tr>
+<tr><td></td><td>1u. acetone 1u. carbon 1u. sugar</td><td>none</td><td>none</td><td>3</td><td></td></tr>
+<tr><td>Hot Coco</td><td>5u. water 1u. coco</td><td>none</td><td>none</td><td>5</td><td>hot_coco</td></tr>
+<tr><td>Cheesewheel</td><td>40u. milk</td><td>5u. enzyme</td><td>none</td><td>1</td><td>cheesewheel</td></tr>
+<tr><td>Meatball</td><td>5u. protein 5u. flour</td><td>none</td><td>none</td><td>3</td><td>meatball</td></tr>
+<tr><td>Dough</td><td>5u. water 10u. flour</td><td>none</td><td>none</td><td>1</td><td>dough</td></tr>
+<tr><td>Sweet Dough</td><td>3u. egg 10u. flour 2u. sugar</td><td>none</td><td>none</td><td>1</td><td>sweet_dough</td></tr>
+<tr><td>Goldschlager</td><td>10u. vodka 1u. gold</td><td>none</td><td>none</td><td>10</td><td>goldschlager</td></tr>
+<tr><td>Patron</td><td>10u. tequilla 1u. silver</td><td>none</td><td>none</td><td>10</td><td>patron</td></tr>
+<tr><td>Bilk</td><td>1u. milk 1u. beer</td><td>none</td><td>none</td><td>2</td><td>bilk</td></tr>
+<tr><td>Iced Tea</td><td>1u. ice 2u. tea</td><td>none</td><td>none</td><td>3</td><td>icetea</td></tr>
+<tr><td>Iced Coffee</td><td>1u. ice 2u. coffee</td><td>none</td><td>none</td><td>3</td><td>icecoffee</td></tr>
+<tr><td>Moonshine</td><td>10u. nutriment</td><td>5u. enzyme</td><td>none</td><td>5</td><td>moonshine</td></tr>
+<tr><td>Grenadine Syrup</td><td>10u. berryjuice</td><td>5u. enzyme</td><td>none</td><td>10</td><td>grenadine</td></tr>
+<tr><td>Wine</td><td>10u. grapejuice</td><td>5u. enzyme</td><td>none</td><td>10</td><td>wine</td></tr>
+<tr><td>Melon Liquor</td><td>10u. watermelonjuice</td><td>5u. enzyme</td><td>none</td><td>5</td><td>melonliquor</td></tr>
+<tr><td>Vodka</td><td>10u. potato</td><td>5u. enzyme</td><td>none</td><td>5</td><td>vodka</td></tr>
+<tr><td>Coca Wine</td><td>10u. wine 1u. cocaine</td><td>5u. enzyme</td><td>none</td><td>10</td><td>cocawine</td></tr>
+<tr><td>Sake</td><td>10u. rice</td><td>5u. enzyme</td><td>none</td><td>5</td><td>sake</td></tr>
+<tr><td>Gin and Tonic</td><td>2u. gin 1u. tonic</td><td>none</td><td>none</td><td>3</td><td>gintonic</td></tr>
+<tr><td>Classic Martini</td><td>2u. gin 1u. vermouth</td><td>none</td><td>none</td><td>3</td><td>martini</td></tr>
+<tr><td>Vodka Martini</td><td>2u. vodka 1u. vermouth</td><td>none</td><td>none</td><td>3</td><td>vodkamartini</td></tr>
+<tr><td>White Russian</td><td>2u. blackrussian 1u. cream</td><td>none</td><td>none</td><td>3</td><td>whiterussian</td></tr>
+<tr><td>Screwdriver</td><td>2u. vodka 1u. orangejuice</td><td>none</td><td>none</td><td>3</td><td>screwdrivercocktail</td></tr>
+<tr><td>Bloody Mary</td><td>2u. vodka 3u. tomatojuice 1u. limejuice</td><td>none</td><td>none</td><td>6</td><td>bloodymary</td></tr>
+<tr><td>Tequilla Sunrise</td><td>2u. tequilla 1u. orangejuice</td><td>none</td><td>none</td><td>3</td><td>tequillasunrise</td></tr>
+<tr><td>Irish Cream</td><td>2u. whiskey 1u. cream</td><td>none</td><td>none</td><td>3</td><td>irishcream</td></tr>
+<tr><td>The Manly Dorf</td><td>1u. beer 2u. ale</td><td>none</td><td>none</td><td>3</td><td>manlydorf</td></tr>
+<tr><td>Irish Coffee</td><td>1u. irishcream 1u. coffee</td><td>none</td><td>none</td><td>2</td><td>irishcoffee</td></tr>
+<tr><td>Margarita</td><td>2u. tequilla 1u. limejuice</td><td>none</td><td>none</td><td>3</td><td>margarita</td></tr>
+<tr><td>Red Mead</td><td>1u. blood 1u. mead</td><td>none</td><td>none</td><td>2</td><td>red_mead</td></tr>
+<tr><td>Garum</td><td>1u. sodiumchloride 2u. fish</td><td>5u. enzyme</td><td>none</td><td>2</td><td>garum</td></tr>
+<tr><td>Mead must</td><td>1u. honey 1u. water</td><td>none</td><td>none</td><td>2</td><td>honey_must</td></tr>
+<tr><td>Iced Beer</td><td>5u. beer 1u. ice</td><td>none</td><td>none</td><td>6</td><td>iced_beer</td></tr>
+<tr><td>Cafe Latte</td><td>1u. coffee 1u. milk</td><td>none</td><td>none</td><td>2</td><td>cafe_latte</td></tr>
+<tr><td>Andalusia</td><td>1u. rum 1u. whiskey 1u. lemonjuice</td><td>none</td><td>none</td><td>3</td><td>andalusia</td></tr>
+<tr><td>Snow White</td><td>1u. beer 1u. lemon_lime</td><td>none</td><td>none</td><td>2</td><td>snowwhite</td></tr>
+<tr><td>Syndicate Bomb</td><td>1u. beer 1u. whiskeycola</td><td>none</td><td>none</td><td>2</td><td>syndicatebomb</td></tr>
+<tr><td>Driest Martini</td><td>1u. nothing 1u. gin</td><td>none</td><td>none</td><td>2</td><td>driestmartini</td></tr>
+<tr><td>Lemonade</td><td>1u. lemonjuice 1u. sugar 1u. water</td><td>none</td><td>none</td><td>3</td><td>lemonade</td></tr>
+<tr><td>Kira Special</td><td>1u. orangejuice 1u. limejuice 1u. sodawater</td><td>none</td><td>none</td><td>3</td><td>kiraspecial</td></tr>
+<tr><td>Milkshake</td><td>1u. cream 2u. ice 2u. milk</td><td>none</td><td>none</td><td>5</td><td>milkshake</td></tr>
+<tr><td>Luminol</td><td>2u. hydrogen 2u. carbon 2u. ammonia</td><td>none</td><td>none</td><td>6</td><td>luminol</td></tr>
+<tr><td>rum</td><td>3u. sugar 1u. water</td><td>5u. enzyme</td><td>none</td><td>1</td><td>rum</td></tr>
+<tr><td>gin</td><td>3u. sugar 1u. juniper_juice</td><td>5u. enzyme</td><td>none</td><td>1</td><td>gin</td></tr>
+<tr><td>beer</td><td>2u. barleyflour 2u. water 1u. hops</td><td>5u. enzyme</td><td>none</td><td>2</td><td>beer</td></tr>
+<tr><td>mezcal</td><td>5u. agave 2u. water</td><td>5u. enzyme</td><td>none</td><td>2</td><td>mezcal</td></tr>
+<tr><td>wheat beer</td><td>2u. flour 2u. water</td><td>5u. enzyme</td><td>none</td><td>2</td><td>wheatbeer</td></tr>
+<tr><td>ale</td><td>2u. barleyflour 2u. water</td><td>5u. enzyme</td><td>none</td><td>2</td><td>ale</td></tr>
+<tr><td>Lard Soap</td><td>20u. lard 2u. lye</td><td>none</td><td>none</td><td>1</td><td>lard_soap</td></tr>
+</tbody></table>
+</div>
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Books_and_Scholars.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Power.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Books_and_Scholars.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Power.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

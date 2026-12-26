@@ -1,0 +1,916 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Tanks - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Tanks.html">
+<meta name="description" content="Tank crews need coordination as well as firepower.">
+<meta property="og:title" content="Tanks - Civilization 13 Wiki">
+<meta property="og:description" content="Tank crews need coordination as well as firepower.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Tanks.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tanks - Civilization 13 Wiki">
+<meta name="twitter:description" content="Tank crews need coordination as well as firepower.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Tanks - Civilization 13 Wiki"},{"type":10,"content":"Tank crews need coordination as well as firepower."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Tanks.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Tanks.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-tanks"><a class="header" href="#guide-to-tanks">Guide to Tanks</a></h1>
+<p>Tank crews need coordination as well as firepower.</p>
+<p>There are 5 roles for the crew of the tank. In order to be effective,
+all roles must communicate with each other, organize and work
+together.</p>
+<h2 id="the-roles"><a class="header" href="#the-roles">The Roles</a></h2>
+<ul>
+<li>
+<p><strong>The Commander</strong>: The commander of the tank is the role requiring
+the most responsibility. You’re the one calling the shots (quite
+literally). Your job is to calculate the distance between you and
+enemy and inform your gunner about the meter and the left right
+sway. You also have to organize the tank crew, tell driver where to
+drive, yell at loader what ammo type to load, and order
+machine-gunner to fire. To calculate the distance of the enemy, you
+have to buckle yourself down to the commander’s seat. Once you sit
+down, you will now calculate the distance of anything between you,
+by clicking on it. After sitting, you will also be available to use
+the telescope of the tank. This way, you can see afar, and thus be
+able to calculate the longer distances. (That’s the whole purpose)</p>
+</li>
+<li>
+<p><strong>The Loader</strong>: Your job is the easiest one. You will wait for the
+commander to tell you what shell type to load, and you will simply
+take the said shell from the rack or floor (depending on where your crew stored it) and will insert it into the turret. To achieve that, get
+behind the turret of the tank. Click on the rack behind you, then
+click on the shell. After taking the shell into your hand, click on
+the turret of the tank. Check that you loaded the requested shell type.</p>
+</li>
+<li>
+<p><strong>The Gunner</strong>: As a gunner, you lay and fire the turret’s guns.
+Click the turret to climb in: the first free seat is the gunner’s.
+Seated, you hold the turret controls. A and D traverse the turret
+left and right, W and S set the range a tile further or closer
+(from 5 tiles up to the selected weapon’s reach), and using the
+controls (Z) fires. The secondary use switches between the cannon
+and the turret’s machine gun. A dotted line on the ground shows
+where you are aiming. Your weapons panel shows the selected weapon
+and what is loaded; its Unload button takes the round out, or on a
+tank with an autoloader, Reload loads a shell from a rack within
+reach. (Probably missed though)</p>
+</li>
+<li>
+<p><strong>The Machine-Gunner</strong>; You are expected to operate the machine gun
+in front of the tank. To do that, approach to the machine gun in
+front, inside the tank. Take an ammo belt from the floor into your
+hands, then left click on the gun to load the ammo. Once the ammo is
+loaded, left click on the gun with empty hands. Congratulations, you
+managed to man the gun. You are also now aiming forward to enhance
+your view. Now, to fire the gun, simply press on the direction you
+want to fire. (Have you actually hit anything with that machine
+gun?!)</p>
+</li>
+<li>
+<p><strong>The Driver</strong>: You are expected to drive/rotate the tank. Your job
+is more complex compared to the other roles, but do not let that
+scare you off. In order to start the tank, you must first sit on the
+driver’s seat. After sitting (Buckle yourself by dragging your sprite into the Driver’s seat or use the hotkey B) and having the Driver Wheel in your
+hand, you can start the engine by pressing Z, you must wait for the engine to fully start (Once the engine visibly starts to vibrate) and you can accelerate
+it by pressing Z again. To decelerate or to kill the engine, you
+must press the “C” key. To turn the tank left, you must press “A”.
+To turn the tank to right, you must press “D”. In order to shift to
+reverse you must press the button “S”, but to do so, you must be halted. To be able to move
+forward again, you must press the key “W” to shift into forward. Keep practicing to master your
+blitzkrieg/encirclement skills.(You will probably run over your own
+soldiers)</p>
+<p>Holding <strong>A</strong> or <strong>D</strong> turns the tank smoothly to any angle, and it
+drives the way it points. A tank can turn on the spot; cars, trucks
+and buses steer the same way but only turn while rolling. The hull is
+drawn turned a little towards your heading, and once you turn more
+than halfway to the next side it swings round to face that side.
+Driving at an angle into a wall, the vehicle slides along it and on
+round its end instead of stopping dead; only a head-on hit is a crash.
+<strong>Ctrl and a direction key</strong> swings it round to face straight that
+way and eases it back into line with the tiles, which helps in tight
+spaces.</p>
+</li>
+</ul>
+<h3 id="instrument-panels"><a class="header" href="#instrument-panels">Instrument panels</a></h3>
+<p>Every crew seat puts up a small instrument panel in the top right corner
+of the screen, next to the driving buttons. It goes away when you get up
+or are knocked out.</p>
+<ul>
+<li><strong>Driver</strong> (also in cars, trucks and APCs): a fuel gauge (click it
+to read the fuel left, what the engine burns and how far the fuel
+takes you), the hull
+seen from above with each side’s armour (green, amber, red, or
+black and cracked when breached) and any broken track, and the
+engine lamp with your gear. Warnings underneath tell you about a
+broken engine, low fuel, tracks out or breached sides.</li>
+<li><strong>Gunner</strong>: buttons to traverse left and right, a dial showing
+where the gun points against the tank’s nose, buttons to set the
+range with the range in a window between them, a button to switch
+weapon, the breech (green when loaded; click it to unload or, with
+an autoloader, reload) and a fire button. Underneath: the weapon
+and what is in it.</li>
+<li><strong>Loader</strong>: the breech, the weapon and its load, and how many shells
+of the right calibre sit in racks within reach.</li>
+<li><strong>Commander</strong>: the gun’s bearing dial, the hull, a crew board with a
+lamp for each seat (driver, gunner, loader, commander: dark when
+empty, green when crewed, red when that crewman is down), fuel, the
+breech and the engine, with the gun’s bearing and range and any
+warnings underneath.</li>
+</ul>
+<h3 id="crew-displays"><a class="header" href="#crew-displays">Crew displays</a></h3>
+<p>Every crew seat also has a <strong>display</strong> key on its panel (or use <strong>Crew
+displays</strong> on the seat). It opens a bigger instrument window that you
+can drag onto a second monitor. Click the key again for a second window
+on another page; the keys along the bottom turn its pages.</p>
+<ul>
+<li><strong>DRIVE</strong> (driver and commander): a speedometer against your top
+gear, the gear, forward or reverse, the engine, fuel in litres and
+how far it takes you, and every warning. The driver gets keys to
+start the engine, change gear, stop, turn and shift between forward
+and reverse.</li>
+<li><strong>HULL</strong> (driver, gunner and commander): the vehicle from above with
+each side’s armour, every wheel or track where it runs and how worn
+it is, the engine and a leaking fuel tank.</li>
+<li><strong>GUN</strong> (gunner, loader and commander): where the gun points against
+the hull and the compass, the weapon, what is in the breech, rounds
+within reach and the range. The gunner gets keys to traverse, set
+the range, switch weapon, work the breech and fire; the loader gets
+the breech.</li>
+<li><strong>CREW</strong> (commander): a lamp for each seat, the gun on the hull, the
+engine, fuel and range, and every warning.</li>
+<li><strong>STORES</strong> (every seat): every crate, locker, cargo hold and barrel
+aboard with its weight and what it holds, a barrel’s liquid, and
+what lies loose on the deck. A store with a lock on it shows only
+its weight. The vehicle’s own fuel tank is on DRIVE, not here.</li>
+</ul>
+<p>Cars, trucks and APCs have DRIVE, HULL and STORES for the driver.</p>
+<p><strong>Tips:</strong></p>
+<ul>
+<li>The tank can only go forward or backwards and rotate to left and
+right. This is different from WASD(W to go forward, S to go back, you
+know the drill) control, so it may take some time to master. It is
+advised to drive jeeps first to get used to the driving system.</li>
+<li>Cars, trucks, buses and tanks roll smoothly instead of jumping from tile to tile. Take one out of gear and it coasts on a little, slowing, and stops square on the next tile. A turn squares it on its tiles first, then the whole vehicle swings round smoothly to its new heading, with everyone aboard carried round with it. The same goes for planes, helicopters, workshop ships and submarines.</li>
+<li>You can run over trees with your tank and it does not damage your tank.</li>
+<li>Any vehicle can ram a wall, pillar, door or barricade. The heavier it is and the faster it goes, the harder it hits: a wall that gives way lets it through a gear slower, one that holds stops it. The vehicle’s front takes damage and the crew are thrown about. A tank pushes through wood and clay at a crawl; a light car mostly wrecks its own front on stone. Bollards stop vehicles while people walk between them; see <a href="Guide_to_Construction.html#fences-barricades-and-barriers">Fences, barricades and barriers</a>.</li>
+<li>You can insta gib/kill any infantry if you run over them.</li>
+<li>It is advised to face directly towards the enemy. It will make
+shooting it a lot easier. Most tanks have their heaviest armour on the front.</li>
+<li>Your loader can not load the turret if you are moving. Let him load the gun
+by halting the tank.</li>
+<li>If you run over non-deployed anti-tank mines/anti-tank grenades, they
+will still explode and damage your tank.</li>
+<li>You can not rotate your tank on its own axis if it is standing still.
+The tank must be moving in order rotate it.</li>
+<li>Keep reading the chatlog for your commander’s instructions.</li>
+<li>Rotating the tank at same time when right next to another tank causes
+a rare tank meeting to happen.(It is a bug and it completely ruins both
+of the collided tanks.)</li>
+<li>Faster you go, easier it is to rotate the tank.</li>
+<li>Do not rotate your tank near deep water tiles. If a single tile of
+your tank is on the deep water tile, you will be stuck there for an
+eternity.</li>
+</ul>
+<h3 id="driving"><a class="header" href="#driving">Driving</a></h3>
+<p>So you want to finally be useful and not just dead weight to a crew eh? Few can drive, or well enough to do anything worthy
+of mentioning. If you want to know how to drive you’ve got to listen
+carefully to the steps given, and learn the mechanics of how our
+machines really work. Also a tip, <strong>the tank is safest place you can
+be</strong>, if you leave it because the tracks were broken you should shoot
+yourself. You’re not a true tanker. A real tanker stays with his tank
+regardless of the damage until there is no tank to cling to. That
+armored coffin becomes a moving pillbox if you use it well enough.</p>
+<ul>
+<li>All modular vehicles are built with a matrix of a 5x5 area. This is
+how you’ll judge where you’ll be turning. Learn the position of the
+vehicle in all 4 directions and know where it is in that 5x5 area. A
+good idea is often to use a place, like the driver’s seat for
+reference. Most vehicles have the front at the edge of the 5x5 area.
+Tanks are one of them.</li>
+<li>Tanks should be well equipped for the enemy you’re facing. If it’s
+enemy armor, take more AP and APCR shells. If it’s more infantry and
+buildings, take more HE. Overstock and you’ll be too heavy to move.
+A good idea is to empty a crate of belts onto the floor for your MG
+in case you become stranded. The MG’s will be your main tool of
+survival.</li>
+<li>A tank crew can operate smoothly and effectively with just 1 crewman
+if they’re a true veteran at it. However most can’t run a tank
+effectively by themselves. The main things that you should have the
+experienced crew members in the tank be are the commander, to give
+fire orders and call hits, and driver. Your success relies almost
+entirely on these two positions. However you can get by alright
+without a commander if you’re not against enemy armor. A good driver
+is the key to success.</li>
+</ul>
+<h4 id="example-turning-in-tight-spaces"><a class="header" href="#example-turning-in-tight-spaces">Example: turning in tight spaces</a></h4>
+<p>A vehicle turns inside a square as wide as its longest side, which is 5x5 for most tanks. Its front always sits against the edge of that square. That means the tank’s position inside the area shifts each time it turns: facing north, the tank sits against the north edge; facing south, against the south edge, and so on. Use the driver’s seat as your reference point.</p>
+<p>Use this to get into spaces you cannot turn into directly. Say you want to enter a narrow alley to your left, but a wall to the north stops you from turning left:</p>
+<ol>
+<li>Drive up alongside the wall so the alley entrance is next to you.</li>
+<li>Turn right instead, before the tank reaches the wall. Turning moves the tank to the other side of its square, clear of the wall.</li>
+<li>Shift into reverse and back into the alley.</li>
+</ol>
+<p>This lets you flank the enemy through routes they may not expect a tank to fit through.</p>
+<p>For possibly better explanation with a moving visual aid, take a gander at this poor quality video.</p>
+<p><video controls preload="metadata" width="640" src="https://github.com/civ13/civ13-wiki/releases/download/assets/tank_maneuvering.mp4">Your browser cannot play this video. <a href="https://github.com/civ13/civ13-wiki/releases/download/assets/tank_maneuvering.mp4">Download tank_maneuvering.mp4</a>.</video></p>
+<h3 id="maintenance"><a class="header" href="#maintenance">Maintenance</a></h3>
+<p>Wheels and tracks wear as you drive, and hits damage walls, glass, headlights and the fuel tank. <strong>Inspect vehicle</strong> on any frame shows every part and sets your character to mend, fit or replace it. The same window swaps a car onto a tank axis, bolts on armour plates and fits a turret or a jeep gun mount. See <a href="Guide_to_Vehicle_Maintenance.html">Vehicle Maintenance</a>.</p>
+<h3 id="fuel-feed"><a class="header" href="#fuel-feed">Fuel feed</a></h3>
+<p>A fuel transfer pump (4 steel, Combustion Engine) keeps the engine’s tank topped up on the move. Set it on the vehicle’s floor. When the engine’s tank falls below a quarter, it fills the tank from barrels and spare fuel tanks aboard that hold a fuel the engine burns. It cannot draw from a locked barrel. Without a pump, refuel by hand as usual. Spare tanks and barrels show on the <strong>STORES</strong> crew display.</p>
+<h3 id="doors"><a class="header" href="#doors">Doors</a></h3>
+<p>Tanks, trucks and cars have doors you can work by hand. Examine a vehicle to see whether its door is open, shut or locked, and who is holding it.</p>
+<ul>
+<li><strong>From outside</strong>, use an empty hand on the door. This works on any intent except grab, which climbs onto the roof. An open door swings shut. A shut door that isn’t locked pulls open. A locked door won’t move.</li>
+<li><strong>From inside</strong>, a locked door still opens: use it with an empty hand and the inside handle or emergency release opens it after a moment. A lock keeps people out, never in. The door is left unlocked and open.</li>
+<li><strong>Locks</strong>: a vehicle with a key or a door code keeps its shut doors locked. The key unlocks the door and swings it open. Used on an open door, or on a shut one that isn’t locked, the key locks it. A door shut by hand is not locked. A door with no lock never locks.</li>
+<li><strong>Wheel padlocks and cargo holds</strong>: a padlock through a wheel stops anyone driving the vehicle until it is unlocked or cut off, and a cargo hold takes a lock on its lid. See <a href="Guide_to_Construction.html#locks">Locks</a>.</li>
+<li><strong>Holding the door shut</strong>: from inside, use the door on <strong>grab intent</strong>, or the <strong>Hold Car Door</strong> verb (IC tab). The door goes into your hand. Use it in hand, or <strong>Tighten or Loosen Grip</strong>, to brace it. Drop it, or use the verb again, to let go.</li>
+<li><strong>Yanking it open</strong>: anyone outside who pulls on a held door starts a tug of war. Each pull takes a moment. The stronger side is more likely to win, and pulling with both hands free helps. A tight grip holds much better than a loose one. A grip taken or tightened a second ago isn’t braced yet, so a quick yank can catch it. Every pull you hold off tires your arm, and the arm recovers if the pulling stops.</li>
+<li>You let go of the door if you leave your seat’s tile for outside the vehicle, pass out, or are tied up. A fall can shake a loose hold free. A blow to your hand can break even a tight grip.</li>
+</ul>
+<h3 id="lever-board-and-crew-buttons"><a class="header" href="#lever-board-and-crew-buttons">Lever board and crew buttons</a></h3>
+<p>A <strong>lever board</strong> (4 wood, under mechanisms) works several parts of a vehicle at once. Build it on any tile of the vehicle and use it with an empty hand:</p>
+<ul>
+<li><strong>Set up a group</strong>: name a lever (such as doors, lamps or bell) and pick the parts aboard it should work: a frame’s doors, its headlight, or anything a cord can work, such as a bell or a door. Pick a part again to take it off the lever. A vehicle has up to 8 levers.</li>
+<li><strong>Throw</strong> a lever to work its parts: if any of them is open or on, they all shut or switch off; otherwise they all open or switch on. A bell rings each time. A locked door stays shut until its key opens it. A headlight switched off stays dark even with the engine running.</li>
+<li><strong>Seat buttons</strong>: pick a seat aboard and the levers it should have buttons for, up to 6. Whoever sits there gets a button for each lever and loses them on standing up. The buttons only work while a lever board is aboard.</li>
+</ul>
+<p>On a registered vehicle, the crew can always use the board and the buttons; anyone else only while one of the owners is in the world, as with the guns.</p>
+<p>Two later boards do everything a lever board does and one thing more:</p>
+<ul>
+<li><strong>Clockwork cam board</strong> (6 iron, with <strong>Optics &amp; Instruments</strong>): peg its drum with up to 8 steps. Each step turns a lever’s parts on, turns them off or throws the lever, a set number of seconds (0 to 30) after the step before. <strong>Start the drum</strong> to play the steps in order. The drum is also a part a lever can work, so a seat button can start it.</li>
+<li><strong>Relay panel</strong> (6 copper, with <strong>Electricity</strong>): wire up to 6 relays, each from a sensor to a lever. When the sensor comes on, the relay turns that lever’s parts on or off or throws it, once each time. Sensors: the vehicle is moving, it stands still, the engine is running, the tank is under a fifth full, someone stands outside beside a door, and anyone stands within 5 tiles outside the vehicle. Relays cannot tell friend from foe. The panel runs off the vehicle’s battery and does nothing when it is flat.</li>
+</ul>
+<p>A turret’s gun can join a lever too: pick the turret in <strong>Set up a group</strong> and working the lever, a cam board step or a relay fires its selected gun once along its current bearing and range, with nobody in the gunner’s seat. It fires at whatever is there, friend or foe, and aims worse than a gunner. Machine guns and rifles fire this way; cannons still need a gunner. A <a href="Guide_to_Levers_and_Mechanisms.html#gun-rests">gun rest</a> built aboard works the same way.</p>
+<p>With <strong>Digital Computing</strong>, a <a href="Guide_to_Integrated_Circuits.html#the-vehicle-port">vehicle port</a> lets an integrated circuit read the vehicle and work its levers.</p>
+<h3 id="ramps-tailgates-and-gangways"><a class="header" href="#ramps-tailgates-and-gangways">Ramps, tailgates and gangways</a></h3>
+<p>A <strong>ramp hinge</strong> (6 wood, under logistics, with <strong>Wagons &amp; Ships</strong>) lets a row of a vehicle down as a ramp or tailgate. Build it on a frame of the vehicle’s outer row: on the back row it works the back, and on another edge it works the side with nothing beyond it, the back first. Use it with an empty hand and turn its winch for 3 seconds:</p>
+<ul>
+<li><strong>Lower the ramp</strong>: the whole outer row on that side moves out a tile, and the wall on its outer side opens flat so people and carts can walk up. Anyone and anything standing on the row goes with it. Something solid on the tiles behind keeps it up.</li>
+<li><strong>Raise the ramp</strong>: the row comes back and its wall shuts again.</li>
+</ul>
+<p>The vehicle has to be stopped to lower it, and it can’t drive or turn while the ramp is down. A lever can work the hinge too: pick it in <strong>Set up a group</strong> on the lever board.</p>
+<p>An <strong>extending gangway</strong> (8 iron, under logistics, with <strong>Wagons &amp; Ships</strong>) runs one frame straight out from the vehicle’s edge, like a boarding bridge, a ladder or an outrigger. Build it on a frame of the outer row: it runs out the front first, otherwise the open side. Use it and choose <strong>Run it out 1, 2 or 3 tiles</strong>, or <strong>Draw it in</strong>. A deck runs out behind the frame so people can walk across, over water too. Anything solid along the way stops it, and the vehicle can’t drive or turn until it is drawn in. A lever runs it all the way out and draws it all the way in.</p>
+<p>A <strong>vehicle crane</strong> (16 iron) sits on a <strong>crane turntable</strong> (10 iron), both under logistics with <strong>Steam Power</strong>. Build the turntable on a frame of the vehicle, then the crane on the same tile, and load the crane with coal, charcoal or wood like a steam crane. Use the crane with an empty hand and choose <strong>Lower the outriggers</strong>: they stand out on both sides of the vehicle, so both tiles just past its sides need firm ground with nothing solid on them. The vehicle has to be stopped, and it can’t drive or turn until you <strong>Stow the outriggers</strong> again. With the outriggers down, drag an unfastened object within 4 tiles onto the crane:</p>
+<ul>
+<li><strong>Swing it aboard</strong>: from the ground onto a clear tile of the vehicle.</li>
+<li><strong>Set it down beside the vehicle</strong>: from the vehicle onto clear ground.</li>
+<li><strong>Swing it onto</strong> another vehicle that is standing still.</li>
+<li><strong>Raise or lower it one level</strong> through open air, like any steam crane.</li>
+</ul>
+<h3 id="windows-holes-and-emergency-exits"><a class="header" href="#windows-holes-and-emergency-exits">Windows, holes and emergency exits</a></h3>
+<ul>
+<li><strong>Breaking the glass:</strong> a vehicle’s windows can be smashed with a weapon or tool on <strong>harm intent</strong>. From inside it takes about a second and a half, so passengers can always break out. From outside it takes about five seconds. The broken window is an opening you can climb through.</li>
+<li><strong>Shot-out walls:</strong> a vehicle wall or door shot down to nothing leaves a hole that people can pass through, and a wrecked door hangs open. Submarine hulls are the exception: they stay shut and leak instead.</li>
+<li><strong>Mending:</strong> hold a <strong>welding tool</strong> in one hand and use <strong>2 steel</strong> on the broken side of the vehicle. It takes eight seconds and puts the wall or window back, badly dented.</li>
+<li><strong>Tank escape hatch:</strong> a tank or other vehicle on a heavy axis has an escape hatch in its belly. From inside, with the vehicle stopped, right-click it and choose <strong>Drop through the escape hatch</strong>. After six seconds you crawl out from under it onto the nearest clear ground beside it, lying down. The hatch only opens from inside. Examining the tank from inside reminds you it is there.</li>
+</ul>
+<h3 id="towing"><a class="header" href="#towing">Towing</a></h3>
+<p>A vehicle that will not move by itself, with no fuel, a dead engine or a broken track, can be towed by another.</p>
+<ol>
+<li>Park the towing vehicle in front of the other one, <strong>in line, facing the same way</strong>, with no more than <strong>2 tiles</strong> between them. Both must stand still.</li>
+<li>Use a <strong>rope</strong> on the vehicle to be towed. After five seconds the line is fast and one rope is used.</li>
+<li>Drive off. The towed vehicle rolls when you roll and <strong>turns where you turned</strong>, the same distance behind you all the way.</li>
+</ol>
+<ul>
+<li>The towing vehicle’s engine pulls the <strong>weight of both</strong>. An engine too small for the pair stalls, so tow with something at least as strong as what it pulls. Its axis only has to bear its own weight.</li>
+<li>If the towed vehicle is blocked, or cannot make a turn, the line pays out. More than <strong>3 tiles</strong> behind and it <strong>snaps</strong>; the rope is lost.</li>
+<li>You cannot <strong>reverse</strong> with a tow line out. Cast it off first.</li>
+<li>To let go, stop, right-click either vehicle and choose <strong>Cast Off Tow Line</strong>. The rope drops beside the towed vehicle.</li>
+<li>A vehicle takes one tow line and pulls one, so vehicles can be chained in a column. The line is gone after a server restart.</li>
+</ul>
+<p>Examining either vehicle tells you what it tows or what tows it. Boats tow boats the same way; aircraft cannot be towed.</p>
+<h4 id="drawbars-and-trailers"><a class="header" href="#drawbars-and-trailers">Drawbars and trailers</a></h4>
+<p>A <strong>drawbar</strong> (4 wood, Wagons &amp; Ships) couples a wagon, cart, trailer or car behind another vehicle for good. Line them up the same way as for a tow line and use the drawbar on the vehicle behind instead of a rope.</p>
+<ul>
+<li>The vehicle behind follows like a towed one, but a drawbar <strong>never snaps</strong>. If it is blocked, the vehicle in front cannot pull away either.</li>
+<li>You can <strong>reverse in the lowest gear</strong> while the vehicle behind is straight behind you; it is pushed back first. Straighten out after a turn before backing up.</li>
+<li>The coupling <strong>stays after a server restart</strong>, as long as both vehicles are still parked in line.</li>
+<li><strong>Cast Off Tow Line</strong> uncouples it, and the drawbar drops beside the vehicle behind. Boats cannot take a drawbar.</li>
+</ul>
+<h4 id="car-trailers"><a class="header" href="#car-trailers">Car trailers</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Trailer</th><th>Cost</th><th>Research</th><th>Holds</th></tr></thead><tbody>
+<tr><td><strong>Car trailer</strong></td><td>12 steel</td><td><strong>Automobiles</strong></td><td>As much as a large crate, 50</td></tr>
+<tr><td><strong>Animal trailer</strong></td><td>18 steel</td><td><strong>Automobiles</strong></td><td>Two cows, four sheep or a coop of hens</td></tr>
+</tbody></table>
+</div>
+<p>Stand the trailer beside a car or truck, right-click it and choose <strong>Hitch trailer</strong>. It follows and turns the way you drive. Choose <strong>Hitch trailer</strong> again to let it go. If it is left more than a few tiles behind, it comes loose.</p>
+<p>To load animals, open the animal trailer and drag each one onto it from beside it. They have to be tame and calm. Shut it before you drive. To let them out, open it and click it on <strong>Grab intent</strong>.</p>
+<h4 id="fuel-and-power-lines"><a class="header" href="#fuel-and-power-lines">Fuel and power lines</a></h4>
+<p><strong>Fuel and power lines</strong> (3 copper, Automobiles) join two hitched vehicles, on a tow line or a drawbar. Use them on either vehicle once they are coupled.</p>
+<ul>
+<li>A <a href="#fuel-feed">fuel transfer pump</a> on either vehicle also draws from the barrels and spare tanks on the other, so a tanker trailer can keep the tug running.</li>
+<li>The two batteries even out a little with every tile the running one drives, so a flat battery charges from the other.</li>
+<li>The lines drop beside the vehicle behind when the hitch is cast off or snaps. They stay connected through a restart when they run along a drawbar.</li>
+</ul>
+<h3 id="half-tracks-and-soft-ground"><a class="header" href="#half-tracks-and-soft-ground">Half-tracks and soft ground</a></h3>
+<p>Wheels bog down on soft ground: snow, mud, flooded ground, standing water and sand. Roads and floors are always firm.</p>
+<ul>
+<li><strong>Wheels</strong> are <strong>1.6x</strong> slower on soft ground.</li>
+<li><strong>Tracks</strong> keep their speed everywhere.</li>
+<li><strong>Half-tracks</strong>, with wheels at the front and tracks at the back, are a little slower than wheels on firm ground (1.25x) but much better on soft ground (1.3x).</li>
+</ul>
+<p>With <strong>Mechanized Warfare</strong>, the automobile workshop builds an armoured half-track. The vehicle designer also lets you put wheels on some corners and tracks on others.</p>
+<h3 id="hills-and-slopes"><a class="header" href="#hills-and-slopes">Hills and slopes</a></h3>
+<p>Cars, tanks, half-tracks and motorcycles feel the lie of the land, the way trains feel a grade.</p>
+<ul>
+<li><strong>Uphill</strong> slows you for every level you climb, and more when the vehicle is heavily loaded for its engine. A steep climb is much slower than a gentle one.</li>
+<li><strong>Downhill</strong> is a little quicker, but never runs away with you.</li>
+<li>A climb too steep for the load stops the vehicle with a message. Unload some cargo or passengers, or find a gentler way up.</li>
+<li>A <strong>bank or drop of three levels</strong> from one tile to the next is too steep for wheels, up or down. Tracks and half-tracks manage one level more.</li>
+<li>Roads, floors, bridges and graded ground count as level.</li>
+</ul>
+<h3 id="rolling-over"><a class="header" href="#rolling-over">Rolling over</a></h3>
+<p>A car, truck or tank at least two tiles wide can roll over when its weight sits too far to one side. Heavy parts, cargo and people all count, and so does where they stand.</p>
+<ul>
+<li><strong>Hard turns:</strong> turning in third gear or higher throws the weight to the outside of the turn. If the vehicle is already heavy on that side, it may roll. The faster you go, the greater the chance. An evenly loaded vehicle never rolls on flat ground.</li>
+<li><strong>Across a slope:</strong> driving along a hillside with one side three or more levels lower than the other may roll any vehicle. Two levels is enough if the vehicle is heavy on the downhill side. Driving straight up or down a hill never rolls it.</li>
+</ul>
+<p>A rolled vehicle lies on its side. Its engine stops, people in its seats are knocked about, and anyone riding on top is thrown off. It can’t drive or turn until it is righted. To right it, right-click one of its frames and choose <strong>Right vehicle</strong>. You need enough people standing beside it to push together (one for every 150 of its weight, at least two), or another vehicle with its engine running on a tow line to it.</p>
+<p>The vehicle designers mark where a design’s weight sits and warn when it is too far to one side.</p>
+<h3 id="driving-under-buildings"><a class="header" href="#driving-under-buildings">Driving under buildings</a></h3>
+<p>A vehicle drives on the ground floor. You can drive or park under an upper floor or a gallery. The upper floor, everything on it and anyone standing there are left alone: nothing up there is crushed, nobody up there is run over, and the floor does not ride off with a parked car. A wall, table or anything else on the ground floor still blocks the way as usual.</p>
+<h3 id="steam-traction-engine"><a class="header" href="#steam-traction-engine">Steam traction engine</a></h3>
+<p>The <strong>steam traction engine</strong> is a road locomotive. The automobile workshop builds one, or you can assemble it by hand. It has no fuel tank: light the furnace beside the engine, then start it from the driver’s wheel.</p>
+<ul>
+<li>It is slow, but it pulls very heavy loads. Tow vehicles behind it with a rope, or hitch a hand cart with <strong>Hitch Cart</strong>.</li>
+<li>Parked with its engine running, it drives belted machines next to it like a stationary engine.</li>
+</ul>
+<h3 id="driving-to-a-neighbouring-land"><a class="header" href="#driving-to-a-neighbouring-land">Driving to a neighbouring land</a></h3>
+<p>Where one land carries on into the next, a tank or armoured car can drive over the border like a car (see <a href="Guide_to_Travel.html#walking-to-a-neighbouring-land">Walking to a neighbouring land</a>). Drive forward off the edge with the crew aboard. It arrives whole, with its turret aimed where it was, the shell still in the breech, the belts in its machine guns, its shell racks and radio, and the wear on its tracks. Anyone who is not crossing must get out of the turret seats first. A tank cannot be put into vehicle storage.</p>
+<h3 id="vehicle-papers"><a class="header" href="#vehicle-papers">Vehicle papers</a></h3>
+<p>A vehicle nobody has registered drives for anyone who sits in it. To make a tank, truck or car yours, <strong>right-click the driver’s seat</strong> and choose <strong>Vehicle Papers</strong>.</p>
+<div class="table-wrapper"><table><thead><tr><th>Entry</th><th>What it does</th></tr></thead><tbody>
+<tr><td><strong>Register it to your faction</strong></td><td>The vehicle is yours and you are its <strong>commander</strong>. Without a faction it is registered to you alone</td></tr>
+<tr><td><strong>Sign on crew</strong></td><td>Add someone standing near the seat as <strong>commander</strong>, <strong>driver</strong>, <strong>mechanic</strong>, <strong>gunner</strong> or <strong>crewman</strong></td></tr>
+<tr><td><strong>Change a role or strike off</strong></td><td>Change a crew member’s role or remove them</td></tr>
+<tr><td><strong>Bar someone</strong> / <strong>Lift a bar</strong></td><td>A barred person leaves the crew and cannot ask to join</td></tr>
+<tr><td><strong>Who may join</strong></td><td>Anyone may sign on, new crew must ask, or no new crew</td></tr>
+<tr><td><strong>Write the memo</strong></td><td>A note every member of the crew can read in the papers</td></tr>
+<tr><td><strong>Name the vehicle</strong></td><td>Give it a name of its own</td></tr>
+<tr><td><strong>Our vehicles</strong></td><td>Lists every registered vehicle of your faction: how far, which way, whether it is rolling and who is driving</td></tr>
+<tr><td><strong>Give up the vehicle</strong></td><td>Strike it from the register. Anyone may then drive or register it</td></tr>
+</tbody></table>
+</div>
+<p>Who may drive a registered vehicle:</p>
+<ul>
+<li><strong>Members of the owning faction</strong>, and listed crew who are <strong>commander</strong> or <strong>driver</strong>, drive as usual.</li>
+<li><strong>Anyone else</strong> is asked whether to <strong>force the controls</strong>. It takes about 15 seconds and everyone aboard is warned. On Gaia this remains possible even when no owner is in the world; elsewhere it requires an owner to be present.</li>
+<li>Away from Gaia, with <strong>no owner about</strong>, the controls are locked.</li>
+</ul>
+<p>The <strong>turret guns</strong> follow a simpler rule: anyone on the crew list, whatever their role, can always fire them. A stranger can fire them on Gaia or while an owner is in the world.</p>
+<p>Slowing down and stopping are never locked. A vehicle that needs a <strong>key</strong> still needs it; the papers are a second lock, not a replacement. Examine the driver’s seat to see who a vehicle belongs to. Modular boats and aircraft have the same papers at their driver’s seat.</p>
+<h3 id="freight-depots"><a class="header" href="#freight-depots">Freight depots</a></h3>
+<p>A <strong>freight depot</strong> is a notice board where one faction pays another to haul a crate with a registered vehicle. Craft one from <strong>8 wood</strong> under vehicle parts (it needs the <strong>Wagons &amp; Ships</strong> research) and set it up anywhere on land. Click it for its menu. A faction can <strong>Claim the depot</strong>, name it, and decide whether it takes freight from every party or only its own. A depot nobody has claimed can be taken down with a <strong>crowbar</strong> or <strong>pickaxe</strong> for its 8 wood, under the same rules as a <a href="Guide_to_Boats.html#harbours-and-the-sea-chart">mooring post</a>.</p>
+<p>To take freight, bring a vehicle that is registered in its <a href="#vehicle-papers">vehicle papers</a>, with you among its owners or crew, within <strong>8 tiles</strong> of the depot.</p>
+<p><strong>Freight</strong> works exactly like the <a href="Guide_to_Boats.html#freight-contracts">freight contracts</a> of a harbour: one faction leaves a sealed crate and a reward, another carries the crate to the depot or harbour it is bound for and is paid there. Freight can go from depot to depot, or between a depot and a harbour’s mooring post.</p>
+<h4 id="freight-for-other-lands"><a class="header" href="#freight-for-other-lands">Freight for other lands</a></h4>
+<p>On linked servers you can hire someone to carry goods to <a href="Guide_to_Travel.html">another land</a>. Click a freight depot or a mooring post, choose <strong>Freight</strong>, then <strong>Freight for other lands</strong>.</p>
+<p>To send goods:</p>
+<ol>
+<li>Put the goods in your other hand, or in a closed, unlocked crate within <strong>2 tiles</strong>. A bale is one person’s load: up to 20 things, and no more than a large backpack holds. Send more in several bales.</li>
+<li>Hold the haulier’s pay in your active hand and choose <strong>Send goods</strong>.</li>
+<li>Choose the land, and write the name of the person or the faction the goods are for. Only they, or you, can collect the bale from a depot there, so spell it right.</li>
+<li>Choose the deposit the haulier must leave, up to 500 copper, silver or gold coins, and whether they have 3, 7 or 14 real days. Ask for a deposit worth more than the goods and the pay if you don’t know who will take it.</li>
+</ol>
+<p>To carry a bale:</p>
+<ol>
+<li>Hold the deposit in your active hand and choose <strong>Take a bale</strong>. You need no vehicle papers.</li>
+<li>Take it to the other land any way you like: in your hands, on a cart, or aboard a vehicle, a ship or a train. Leave it sealed.</li>
+<li>Hand it in at any freight depot or mooring post in that land, or click the person it is for with the bale in hand. You get the pay and a <strong>signed receipt</strong>.</li>
+<li>Bring the receipt to the depot the bale came from and choose <strong>Hand in a receipt</strong> to get the deposit. Whoever holds the receipt is given it, so you can also send it back with another traveller or by <a href="Guide_to_Communications.html#letters-between-lands">homing pigeon</a>.</li>
+</ol>
+<p>Members of your faction can also <a href="Guide_to_Factions.html#carrying-goods-to-another-land">carry a bale while their players are away</a>.</p>
+<p>If you can’t deliver a bale, bring it back sealed to the depot it came from: you get the deposit, and the bale is on offer again. Using a sealed bale in your hand breaks the seal. The goods and the pay fall out, and no receipt can be signed for it.</p>
+<p>If no receipt comes back in time, the sender can choose <strong>Keep an overdue deposit</strong>. A sender can also <strong>withdraw</strong> a bale nobody has taken. A delivered bale waits at the depot until it is collected; use it in your hand to unpack it.</p>
+<h4 id="standing-requests"><a class="header" href="#standing-requests">Standing requests</a></h4>
+<p>A depot also holds <strong>standing requests</strong>: wanted notices for gasoline, diesel, steel sheets, rubber sheets, brass ingots or cloth. Click the depot and choose <strong>Standing requests</strong>.</p>
+<ul>
+<li><strong>Post a request:</strong> choose the good and how much you want (up to 5000). Hold one stack, such as coins, to put it up as pay, or post it unpaid. For gasoline or diesel, hold the empty container the fuel should go into (the pay in your other hand); the request asks no more than the container holds.</li>
+<li><strong>Fill a request:</strong> hold the goods (a stack, or a container with that fuel) and pick the request. The depot takes up to what is still wanted, and you get the matching share of the pay. Part deliveries are fine: the shares add up to the whole pay by the last delivery.</li>
+<li><strong>Collect deliveries:</strong> whoever posted the request, or their faction, collects what was handed in at the depot. A fuel container stays until the request is filled.</li>
+<li><strong>Withdraw a request:</strong> take it down and get back what was handed in and the pay that is left.</li>
+</ul>
+<p>A depot holds 12 requests, 3 per faction. Anyone may fill one. The only pay is what the poster put in, and the goods are the real items handed in. If a depot is destroyed, the goods and pay it held drop on the ground.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Trains.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Aircraft.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Trains.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Aircraft.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

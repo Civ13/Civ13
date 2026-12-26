@@ -1,0 +1,655 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Travel Between Lands - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Travel.html">
+<meta name="description" content="Some persistent servers are linked into a group of lands: separate worlds, each on its own server, that characters can travel between. This page covers how your character lives in one land at a time, how to travel and what you can take, how to mark out new trails, how factions travel and found colon">
+<meta property="og:title" content="Travel Between Lands - Civilization 13 Wiki">
+<meta property="og:description" content="Some persistent servers are linked into a group of lands: separate worlds, each on its own server, that characters can travel between. This page covers how your character lives in one land at a time, how to travel and what you can take, how to mark out new trails, how factions travel and found colon">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Travel.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Travel Between Lands - Civilization 13 Wiki">
+<meta name="twitter:description" content="Some persistent servers are linked into a group of lands: separate worlds, each on its own server, that characters can travel between. This page covers how your character lives in one land at a time, how to travel and what you can take, how to mark out new trails, how factions travel and found colon">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Travel Between Lands - Civilization 13 Wiki"},{"type":10,"content":"Some persistent servers are linked into a group of lands: separate worlds, each on its own server, that characters can travel between. This page covers how your character lives in one land at a time, how to travel and what you can take, how to mark out new trails, how factions travel and found colon"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Travel.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Travel.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="travel-between-lands"><a class="header" href="#travel-between-lands">Travel Between Lands</a></h1>
+<p>Some persistent servers are linked into a group of <strong>lands</strong>: separate worlds, each on its own server, that characters can travel between. This page covers how your character lives in one land at a time, how to travel and what you can take, how to mark out new trails, how factions travel and found colonies, your party’s own train and rail yard, and raids into raid worlds.</p>
+<p>On a server that is not linked to other lands, trails lead nowhere and none of this applies.</p>
+<h2 id="your-home-land"><a class="header" href="#your-home-land">Your home land</a></h2>
+<p>Your character lives in one land at a time, its <strong>home</strong>.</p>
+<ul>
+<li><strong>New characters start on the mainland,</strong> <a href="../maps/Gaia.html">Gaia</a>. To live anywhere else, travel there.</li>
+<li>If you join a land that is not your character’s home, the game tells you which land your character belongs to and links you to it.</li>
+<li><strong>Travelling moves your home</strong> with your character.</li>
+<li><strong>When you die,</strong> your home stays in the land where you died if you have an assigned bed there, and your next character starts beside that bed. Without a bed, your home goes back to the mainland. Sleep in a free bed to make it yours (see <a href="../Starter_Guide.html#saving-your-character">Saving your character</a>).</li>
+</ul>
+<h2 id="the-lands"><a class="header" href="#the-lands">The lands</a></h2>
+<p>Every land of Earth, and Gaia in its Atlantic, has a page in <a href="../regions/Regions.html">Regions of the World</a> covering its climate, peoples, resources and how to get there.</p>
+<div class="table-wrapper"><table><thead><tr><th>Land</th><th>What it is</th><th>How to get there</th></tr></thead><tbody>
+<tr><td><a href="../maps/Gaia.html">Gaia</a></td><td>The mainland. New characters start here. A land of several continents in the Atlantic, with a seabed for submarines and the fastest-growing crops.</td><td>You start here. Sail there (see <a href="Guide_to_Boats.html#sailing-between-the-continents">Sailing between the continents</a>) or fly there (see <a href="Guide_to_Aircraft.html#flying-to-another-continent">Flying to another continent</a>).</td></tr>
+<tr><td><a href="../maps/The_Americas.html">North America</a> and <a href="../maps/The_Americas.html">South America</a></td><td>Two continents joined at the isthmus, each with hills, flooding rivers and every climate from ice to jungle.</td><td>By ship or plane, then on foot between the two (see <a href="../maps/The_Americas.html#walking-between-north-and-south-america">Walking between North and South America</a>).</td></tr>
+<tr><td><a href="../regions/Europe.html">Europe</a>, <a href="../regions/Africa.html">Africa</a>, <a href="../regions/Asia.html">Asia</a> and <a href="../regions/Oceania.html">Oceania</a></td><td>Lands drawn after the real continents, each rich in its own ores.</td><td>On foot where the land carries on (see <a href="#walking-to-a-neighbouring-land">Walking to a neighbouring land</a>), by ship or by plane.</td></tr>
+<tr><td><a href="../regions/Greenland.html">Greenland</a> and <a href="../regions/Antarctica.html">Antarctica</a></td><td>Islands of ice at the ends of the Earth.</td><td>By ship or plane only.</td></tr>
+<tr><td>New lands across the sea</td><td>Lands found by a ship’s crew, which they can settle, claim or abandon.</td><td>A sea voyage (see <a href="Guide_to_Boats.html#voyages-to-new-lands">Voyages to new lands</a>).</td></tr>
+<tr><td>Rail yard</td><td>Each party’s own train berth.</td><td>Your party’s train (see <a href="#party-trains">Party trains</a>).</td></tr>
+<tr><td>Orbit</td><td>Party space stations.</td><td>By rocket from a launch pad, from 1969 (see <a href="Guide_to_Space_Stations.html">Space Stations</a>).</td></tr>
+<tr><td>The Moon and Mars</td><td>Two cold worlds to survey and settle in sealed habitats.</td><td>By rocket from a launch pad, from 1969 for the Moon and 2026 for Mars. No trail leads there (see <a href="Guide_to_the_Moon.html">The Moon &amp; Mars</a>).</td></tr>
+<tr><td>Raid worlds</td><td>Dangerous zones to loot and leave. Nobody lives there.</td><td>Through some trails (see <a href="#raid-worlds">Raid worlds</a>).</td></tr>
+</tbody></table>
+</div>
+<p>Every land keeps its own research and its own era, so carry your books with you (see <a href="#what-you-can-take">What you can take</a>).</p>
+<h2 id="walking-to-a-neighbouring-land"><a class="header" href="#walking-to-a-neighbouring-land">Walking to a neighbouring land</a></h2>
+<p>Where one land carries on into the next, you can simply walk across. There is no gate or trail post: walk to the very edge of the map on dry land (wading just beside it works too) and keep walking, or pedalling, straight outward to cross. There is no confirmation. Walking along the border does not cross it.</p>
+<div class="table-wrapper"><table><thead><tr><th>From</th><th>Walk off the</th><th>Into</th></tr></thead><tbody>
+<tr><td>North America</td><td>south edge, at the isthmus</td><td>South America, north edge</td></tr>
+<tr><td>South America</td><td>north edge, at the isthmus</td><td>North America, south edge</td></tr>
+<tr><td>Europe</td><td>east edge</td><td>Asia, west edge (northern part)</td></tr>
+<tr><td>Asia</td><td>west edge, northern part</td><td>Europe, east edge</td></tr>
+<tr><td>Asia</td><td>west edge, southern part</td><td>Africa, east edge</td></tr>
+<tr><td>Africa</td><td>east edge, beyond the desert peninsula</td><td>Asia, west edge (southern part)</td></tr>
+<tr><td>Asia</td><td>south edge, among the southern islands</td><td>Oceania, north edge</td></tr>
+<tr><td>Oceania</td><td>north edge, among the northern islands</td><td>Asia, south edge</td></tr>
+</tbody></table>
+</div>
+<p>You come out three tiles inside the facing edge of the other land, about as far along it as you were, always on dry ground. Everything else works as for <a href="../maps/The_Americas.html#walking-between-north-and-south-america">walking between North and South America</a>: you take what you wear and carry, a mount, one led animal, a hand cart, a bicycle, a motorcycle or forklift you are riding, or a carriage, your wounds come with you, and the other land must be running or asleep.</p>
+<p>A car, truck, bus, rover, traction engine, tank or armoured car can drive across the same borders too. Drive forward off the edge with your crew aboard and the vehicle comes through whole, three tiles inside the facing edge, facing on, with you back at the wheel, your crew aboard and the engine running again if it was running when you left. Loose things lying anywhere on the vehicle go with it, with whatever is inside them. Up to four shut crates and closets standing on it go along with what they hold, and so do cargo holds, shell racks, radios and lamps. A lock on a crate or a hold goes with it, so keep the key. A tank or armoured car keeps its turret, aimed where it was, with its guns still loaded and its gunner’s, loader’s and commander’s seats. Open crates, spare fuel barrels and hitched trailers must come off first, and nobody who is staying behind may sit in a turret seat. Reversing over the edge does not cross. If something aboard cannot travel, or a crew member cannot, the vehicle stays put and you are told why; try again after fixing it.</p>
+<p>A motorcycle or forklift is ridden across: it arrives with its condition, paint and fuel, with you still on it and the engine running. It must carry nothing and nobody else. Small boats can cross these borders on the water too (see <a href="Guide_to_Boats.html#crossing-to-a-neighbouring-land-by-small-boat">Crossing to a neighbouring land by small boat</a>). Bicycles and carriages cross as above. A ship built of ship frames, a submarine on the surface included, sails over the edge of the sea (see <a href="Guide_to_Boats.html#sailing-a-modular-ship-to-another-land">Sailing a modular ship to another land</a>), and planes fly (see <a href="Guide_to_Aircraft.html#flying-to-another-continent">Flying to another continent</a>).</p>
+<p>A whole train can drive across the same borders on a railway that reaches the edge on both sides (see <a href="Guide_to_Trains.html#driving-into-a-neighbouring-land">Driving into a neighbouring land</a>).</p>
+<p>Seas are not walked: Gaia, Greenland and Antarctica, and the crossing between Asia and North America, are reached by ship or plane.</p>
+<h2 id="seeing-the-other-lands"><a class="header" href="#seeing-the-other-lands">Seeing the other lands</a></h2>
+<p>Open <strong>OOC &gt; Regions</strong> (or press <strong>Esc</strong> and choose <strong>Regions</strong>) to see every land in the group: what kind of land it is, whether it is up, asleep or stopped, and how many players are there. A <strong>Join</strong> link next to a land that is up or asleep takes you to its server; an asleep land wakes when someone arrives. Press <strong>Refresh</strong> at the bottom to check every land again; the window shows how many seconds ago they were last checked.</p>
+<h2 id="talking-to-other-lands"><a class="header" href="#talking-to-other-lands">Talking to other lands</a></h2>
+<p><strong>OOC chat is shared by every land in the group.</strong> An OOC message you send shows in every other land too, marked with the name of the land it came from, such as <strong>[North America]</strong>. Lines from your own land have no mark. OOC from every land also reaches the community Discord, marked with its land; messages from Discord show in the OOC of every land. Everything said in character stays in its own land; radio reaches another land only through a working long-range relay station at both ends.</p>
+<h2 id="using-a-trail"><a class="header" href="#using-a-trail">Using a trail</a></h2>
+<p>Trails are the posts and gates that lead to other lands. Examine one to see where it leads, or why it is closed.</p>
+<ol>
+<li>Stand beside the trail and use it.</li>
+<li>Confirm the trip. Your character leaves this land with what they wear and carry.</li>
+<li>The game sends you to the other land’s server. Join it to continue as the same character, with the same skills, looks, hunger and thirst. If that land cannot take your character in, you find them back where they left.</li>
+</ol>
+<p>You can set off only with a BYOND account (not as a guest), awake, at full health, and not restrained, buckled or pulling anything. A trail can also be closed for a moment while the world saves or while someone else is using it.</p>
+<h3 id="waiting-to-leave"><a class="header" href="#waiting-to-leave">Waiting to leave</a></h3>
+<p>Once you confirm a trip, you stay put until you leave. This applies to a trail, a walk over the edge of the land, a ship’s crossing, a flight and a lander. Everyone travelling with you stays put too, such as your ship’s crew or the others aboard. You can look around and chat, but you cannot move, use, drop or pick up anything. Whatever you were doing stops. Waking a quiet land can take a few minutes.</p>
+<p>Meanwhile nobody else can touch you or anything you carry. They also cannot touch what you ride or pull, or board, reach onto or move your ship or aircraft. If the trip falls through, you are told and can act again straight away.</p>
+<h3 id="what-you-can-take"><a class="header" href="#what-you-can-take">What you can take</a></h3>
+<p>You take everything you wear, hold or carry in pockets, belt and bags, just as it is: clothing with its colours, accessories and anything in its pockets, filled waterskins and bottles, baskets and bags with whatever is inside (even a bag inside a bag), loaded guns, tools, books with their chapters and notes, ore, bones, coins and food, eaten or not.</p>
+<p>A few things stay behind:</p>
+<ul>
+<li>Animals. A creature carried in a bag cannot come; let it out first. When you walk over the edge of a land, a mount, one led animal and a cart can come along (see <a href="#walking-to-a-neighbouring-land">Walking to a neighbouring land</a>).</li>
+<li>Things that are not items, such as a barrel or a crate you are not pulling.</li>
+<li>An unusually heavy load. You can take at most 40 worn or held things, and if all of it together is too much to send, the trail says so.</li>
+</ul>
+<p>If something cannot travel, the trail lists what to leave behind first.</p>
+<p>Your character arrives as they left: wounds, an illness you are fighting, what your body has built up against sickness and poison, habits and tolerance for drink and drugs, mercury poisoning, how clean you are, deeds still waiting to be carved and the papers you have studied all come with you. Your settings, tutorial progress, design sketches, sticker album and standing with the nomad clans are kept with your account, so they are the same in every land.</p>
+<h2 id="factions-and-colonies"><a class="header" href="#factions-and-colonies">Factions and colonies</a></h2>
+<p>Each faction lives in the land where it was founded. <strong>You stay a member when you travel:</strong> arriving back in your faction’s own land, you rejoin it, and arriving in a land where your faction has a colony, you join the colony. Anywhere else you arrive without a faction, but you are still counted as one of its members.</p>
+<p>A faction’s leader can found a <strong>colony</strong> in another land:</p>
+<ol>
+<li>Build a <strong>colony charter</strong> from <strong>8 wood planks</strong> (economy &amp; production section) in the new land.</li>
+<li>Travel there as the faction’s leader and do not join a faction in that land.</li>
+<li>If this is your faction’s first colony on another continent, bring another active member of your faction. Both of you must be awake, signed into separate BYOND accounts and no more than one tile from the charter on the same floor. Stay there until the leader finishes confirming. This is not needed to rebuild an existing charter or claim an expedition island, and you can still travel, scout or trade alone.</li>
+<li>Use the charter post and confirm. Your faction now exists in that land under the same name, with you as its leader there. It starts with that land’s research, so carry your books along.</li>
+</ol>
+<p>Members who arrive later join the colony at once, within the faction’s member limit. Once the staff have marked the land as settled, members can also <strong>start a new character at the colony</strong>: when you join in your faction’s own land, choose <strong>With</strong> the colony <strong>in</strong> its land, then join that land’s server as the game tells you. Your character starts beside the charter post, already a member. A colony stands only while its charter post stands: if raiders destroy it, members stop joining the colony on arrival until a leader of the faction plants a new charter. A colony on a land across the sea that the faction has claimed is the exception: it stands while the claim does (see <a href="Guide_to_Boats.html#settle-claim-or-abandon">Settle, claim or abandon</a>). If fewer than two members have lived at a colony for three days, it stops taking new characters’ starts and stops adding to the faction’s member limit, until two members live there again.</p>
+<h2 id="party-trains"><a class="header" href="#party-trains">Party trains</a></h2>
+<p>A party, meaning your faction or you alone if you have none, can build its own train. It lives in the <strong>rail yard</strong>, a land of its own with a berth for every party.</p>
+<h3 id="building-the-train"><a class="header" href="#building-the-train">Building the train</a></h3>
+<ol>
+<li>Lay track that runs all the way to the <strong>edge of the map</strong>, where your train leaves the land (see <a href="Guide_to_Trains.html">Trains</a>). The track can bend and branch; rails on neighbouring tiles count as one connected line.</li>
+<li>Build a <strong>railway works office</strong> from <strong>20 wood</strong> (trains section of the crafting menu) within two tiles of that track.</li>
+<li>Use the office and confirm to start your party’s train project. A party has one project or train at a time.</li>
+<li>Hit the office with materials until it has <strong>200 iron, 60 steel, 150 wood, 30 glass and 40 cloth</strong>. Anyone can contribute; the office takes only what is still missing from a stack. Use the office to see what it still needs.</li>
+<li>When the last material is in, the train is finished and the office becomes your party’s station. The track must still reach the map edge whenever someone boards: if it is broken or cut short, the train waits until it is mended.</li>
+</ol>
+<p>The office keeps the delivered materials, so vehicles cannot crush it and explosions do not destroy it. Progress and the finished train are saved with the world, and a renamed faction keeps its project.</p>
+<p>Your party is always your <strong>current</strong> faction. A solo player who finishes a train and then joins a faction boards as that faction, and someone who has left a faction can no longer board its train.</p>
+<h3 id="riding-to-the-rail-yard"><a class="header" href="#riding-to-the-rail-yard">Riding to the rail yard</a></h3>
+<p>Party members board at the station office. The trip takes you, with what you can carry, to your party’s berth in the rail yard, and your home moves there.</p>
+<ul>
+<li>The first member to arrive claims a free numbered <strong>berth</strong> for the party; everyone after arrives at the same berth.</li>
+<li>Each berth has a three-car train: a locomotive cab, a common car with tables and racks, and a sleeper with ten beds and crates. Its walls cannot be broken, and its doors open only for your party.</li>
+<li>Sleep in a sleeper bed to make it your bed, so that if you die, your next character starts aboard.</li>
+<li>Use your <strong>berth marker</strong> to ride back to the land your party came from. You arrive at your party’s station.</li>
+<li>If the yard is full, a party that has never ridden its train cannot board until a berth frees up.</li>
+</ul>
+<h3 id="train-freight"><a class="header" href="#train-freight">Train freight</a></h3>
+<p>Your party’s station office doubles as a freight office. Use it to <strong>load</strong> goods onto the train and <strong>unload</strong> them later. A train carries up to <strong>30 shipments</strong>.</p>
+<ul>
+<li><strong>Load what you hold</strong> ships the item in your active hand, with anything inside it.</li>
+<li><strong>Load a crate next to the office</strong> ships a closed crate standing beside the office, with everything in it (up to 60 items).</li>
+<li><strong>Unload a shipment</strong> brings one back to your feet, inside the same kind of crate if it went in one.</li>
+</ul>
+<p>Loaded goods leave the map, so they cannot rot, burn or be stolen, and they are saved with the world. Only members of the train’s party can load or unload. Freight stays with the office in the land you loaded it in; it does not travel to the rail yard.</p>
+<p>Most everyday goods can be shipped: clothing, guns (with their rounds), bags and what is in them, tools, material sheets, ore, coins, medical stacks, untouched food and drink, and magazines. If anything in a shipment cannot be shipped, nothing goes, and you are told which items to take out.</p>
+<h3 id="raiding-a-train"><a class="header" href="#raiding-a-train">Raiding a train</a></h3>
+<p>A train’s doors have a <strong>combination lock</strong>. Party members who come to the door in its first two weeks remember the combination; after that, members tell it to each other and to anyone else who should get in. Anyone who knows it can open the door, and from inside it opens by hand.</p>
+<p>Other parties in the yard can force a train’s doors with weapons, kicks, gunfire or explosives, but <strong>only while a member of the owning party is playing in the yard</strong>. While the owners are away, the doors are sealed. A door gives way after enough damage (gunfire counts for half), then stays open; it is never destroyed. Anyone can push a forced door shut again by hand.</p>
+<h2 id="raid-worlds"><a class="header" href="#raid-worlds">Raid worlds</a></h2>
+<p>Some trails lead into a <strong>raid world</strong>: a dangerous extraction-style zone that persistent characters enter to loot and then leave. Nobody lives there.</p>
+<ul>
+<li><strong>Getting out.</strong> Use an <strong>extraction point</strong> to go home to the land you came from, with what you wear and carry. The same carry rules apply as for any trail, so plan what you bring back.</li>
+<li><strong>Dying.</strong> If you die in a raid world, your body and gear stay there, and your home goes back to the land you came from. Your next character starts there, beside your bed if you have one.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../topics/Travel_and_Regions.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Map_Making.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../topics/Travel_and_Regions.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Map_Making.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

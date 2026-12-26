@@ -1,0 +1,910 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Treatments by Ailment - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Treatments.html">
+<meta name="description" content="What to look for, what to do at once and what treats each ailment. The Available column says when a society can supply each treatment: “from the start” means anyone can, from the first epoch, with wild plants, crops or simple care. Later treatments need the named research. A doctor’s handbook used o">
+<meta property="og:title" content="Treatments by Ailment - Civilization 13 Wiki">
+<meta property="og:description" content="What to look for, what to do at once and what treats each ailment. The Available column says when a society can supply each treatment: “from the start” means anyone can, from the first epoch, with wild plants, crops or simple care. Later treatments need the named research. A doctor’s handbook used o">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Treatments.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Treatments by Ailment - Civilization 13 Wiki">
+<meta name="twitter:description" content="What to look for, what to do at once and what treats each ailment. The Available column says when a society can supply each treatment: “from the start” means anyone can, from the first epoch, with wild plants, crops or simple care. Later treatments need the named research. A doctor’s handbook used o">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Treatments by Ailment - Civilization 13 Wiki"},{"type":10,"content":"What to look for, what to do at once and what treats each ailment. The Available column says when a society can supply each treatment: “from the start” means anyone can, from the first epoch, with wild plants, crops or simple care. Later treatments need the named research. A doctor’s handbook used o"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Treatments.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Treatments.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="treatments-by-ailment"><a class="header" href="#treatments-by-ailment">Treatments by Ailment</a></h1>
+<p>What to look for, what to do at once and what treats each ailment. The
+<strong>Available</strong> column says when a society can supply each treatment: “from the
+start” means anyone can, from the first epoch, with wild plants, crops or
+simple care. Later treatments need the named research. A doctor’s handbook
+used on a patient shows the same advice, listing only what your society can
+supply. See the <a href="Guide_to_Medical.html">Medical</a> guide for how each treatment
+works.</p>
+<h3 id="wounds-and-burns"><a class="header" href="#wounds-and-burns">Wounds and burns</a></h3>
+<h4 id="bleeding-wounds"><a class="header" href="#bleeding-wounds">Bleeding wounds</a></h4>
+<ul>
+<li><strong>Signs:</strong> Open or bleeding wounds on a limb; blood on the ground.</li>
+<li><strong>First aid:</strong> Press and bandage every bleeding wound. A bandage on a limb with a cut artery works as a tourniquet; loosen it within an hour.</li>
+<li><strong>Limits:</strong> Severe internal bleeding needs surgery; a bandage does not stop it.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Pressure and a bandage</td><td>stops surface bleeding</td><td>from the start</td></tr>
+<tr><td>Yarrow</td><td>slows bleeding</td><td>from the start</td></tr>
+<tr><td>Cloth or leather bandages</td><td>closes wounds</td><td>Herbalism (5000 B.C.)</td></tr>
+<tr><td>Trauma kits</td><td>closes and cleans wounds</td><td>Apothecary (1013)</td></tr>
+<tr><td>Surgery</td><td>repairs a cut artery</td><td>Field Surgery (313 B.C.)</td></tr>
+</tbody></table>
+</div>
+<h4 id="burns"><a class="header" href="#burns">Burns</a></h4>
+<ul>
+<li><strong>Signs:</strong> Burned skin on a limb.</li>
+<li><strong>First aid:</strong> Get away from the heat and keep the burn clean.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Comfrey</td><td>soothes</td><td>from the start</td></tr>
+<tr><td>Chewed healing herbs</td><td>salves and cleans</td><td>from the start</td></tr>
+<tr><td>Burn kits</td><td>salves deep burns</td><td>Apothecary (1013)</td></tr>
+</tbody></table>
+</div>
+<h4 id="infected-wounds"><a class="header" href="#infected-wounds">Infected wounds</a></h4>
+<ul>
+<li><strong>Signs:</strong> A wound that is red, hot and getting worse; fever (a thermometer reads 37.5 degrees or more).</li>
+<li><strong>First aid:</strong> Clean and dress the wound; keep the patient washed.</li>
+<li><strong>Limits:</strong> Washing only helps before an infection sets in; after that it needs medicine. An infection left long enough kills the limb.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Washing the wound</td><td>halves the germs before infection sets in</td><td>from the start</td></tr>
+<tr><td>Washing with soap</td><td>cleans the wound before infection sets in</td><td>from the start</td></tr>
+<tr><td>Rinsing with wine or spirits</td><td>cleans the wound before infection sets in</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>A clean operating room</td><td>surgery brings in far fewer germs</td><td>Germ Theory (1873)</td></tr>
+<tr><td>Chewed healing herbs</td><td>fights the infection</td><td>from the start</td></tr>
+<tr><td>Silver dressings</td><td>cleans the wound</td><td>Herbalism (5000 B.C.)</td></tr>
+<tr><td>Trauma kits</td><td>cleans the wound</td><td>Apothecary (1013)</td></tr>
+<tr><td>Prontosil (sulfa)</td><td>three quarters as strong as penicillin</td><td>Pharmacology (1903)</td></tr>
+<tr><td>Penicillin</td><td>strongest cure</td><td>Pharmacology (1903)</td></tr>
+</tbody></table>
+</div>
+<h3 id="fractures-and-limb-loss"><a class="header" href="#fractures-and-limb-loss">Fractures and limb loss</a></h3>
+<h4 id="broken-bones"><a class="header" href="#broken-bones">Broken bones</a></h4>
+<ul>
+<li><strong>Signs:</strong> A limb that bends wrong, cries of pain when it moves.</li>
+<li><strong>First aid:</strong> Splint the limb before moving the patient.</li>
+<li><strong>Limits:</strong> A splinted bone mends in about twenty minutes, twice as fast lying down; surgery mends it at once.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Wooden splints</td><td>holds the bone; it mends with time</td><td>Herbalism (5000 B.C.)</td></tr>
+<tr><td>Setting the bone</td><td>halves the mending time left</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>An X-ray machine</td><td>shows every break</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>Surgery</td><td>mends the bone at once</td><td>Field Surgery (313 B.C.)</td></tr>
+</tbody></table>
+</div>
+<h4 id="open-fractures"><a class="header" href="#open-fractures">Open fractures</a></h4>
+<ul>
+<li><strong>Signs:</strong> A broken limb under a deep cut or puncture, the bone showing through the wound.</li>
+<li><strong>First aid:</strong> Cover the wound and splint the limb; clean the wound before anyone sets the bone.</li>
+<li><strong>Limits:</strong> Only a surgeon who knows Surgical Theory can set an open fracture, and only once the wound is clean; Field Surgery alone sets closed breaks. Once the wound closes, it mends as a closed break.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Wooden splints</td><td>holds the bone; it mends at half pace until set</td><td>Herbalism (5000 B.C.)</td></tr>
+<tr><td>Washing with soap</td><td>cleans the wound over the break</td><td>from the start</td></tr>
+<tr><td>Rinsing with wine or spirits</td><td>cleans the wound over the break</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>Setting an open fracture</td><td>mends at the normal pace again and halves the time left</td><td>Surgical Theory (1713)</td></tr>
+<tr><td>Surgery</td><td>mends the bone at once</td><td>Field Surgery (313 B.C.)</td></tr>
+</tbody></table>
+</div>
+<h4 id="lost-or-ruined-limbs"><a class="header" href="#lost-or-ruined-limbs">Lost or ruined limbs</a></h4>
+<ul>
+<li><strong>Signs:</strong> A gored limb or a stump.</li>
+<li><strong>First aid:</strong> Stop the bleeding first.</li>
+<li><strong>Limits:</strong> Nothing regrows a lost limb.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Surgery</td><td>amputates a ruined limb cleanly and fits prosthetics</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>Tying off the stump</td><td>the stump of a surgical amputation does not bleed</td><td>Surgical Theory (1713)</td></tr>
+<tr><td>A wooden hook</td><td>replaces a lost hand; holds tools but not guns or fine work</td><td>Herbalism (5000 B.C.)</td></tr>
+<tr><td>An iron hook</td><td>a sturdier hook for a lost hand</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>A wooden arm</td><td>replaces a lost arm, with a hook</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>A jointed arm</td><td>replaces a lost arm or hand with a hand that holds anything</td><td>Modern Medicine (1969)</td></tr>
+</tbody></table>
+</div>
+<h3 id="blood-loss-and-shock"><a class="header" href="#blood-loss-and-shock">Blood loss and shock</a></h3>
+<h4 id="pain-and-shock"><a class="header" href="#pain-and-shock">Pain and shock</a></h4>
+<ul>
+<li><strong>Signs:</strong> Screaming, shaking, unable to stand from the pain.</li>
+<li><strong>First aid:</strong> Lay the patient down and keep them still, then treat what hurts.</li>
+<li><strong>Limits:</strong> Strong painkillers such as morphine overdose easily: measure the dose.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Bed rest</td><td>rest lets the pain fade</td><td>from the start</td></tr>
+<tr><td>Willow bark</td><td>eases pain</td><td>from the start</td></tr>
+<tr><td>Wine or spirits</td><td>dulls pain</td><td>from the start</td></tr>
+<tr><td>Aspirin</td><td>eases pain</td><td>Pharmacology (1903)</td></tr>
+<tr><td>Morphine</td><td>stops severe pain</td><td>Pharmacology (1903)</td></tr>
+</tbody></table>
+</div>
+<h4 id="blood-loss-and-shock-1"><a class="header" href="#blood-loss-and-shock-1">Blood loss and shock</a></h4>
+<ul>
+<li><strong>Signs:</strong> Pale, weak and cold; fainting; a racing or thready pulse.</li>
+<li><strong>First aid:</strong> Stop the bleeding, lay the patient down, keep them warm, fed and drinking.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Bed rest</td><td>blood comes back faster when fed, watered and kept warm in bed</td><td>from the start</td></tr>
+<tr><td>Blood transfusion</td><td>replaces lost blood</td><td>Surgical Theory (1713)</td></tr>
+<tr><td>Saline glucose drip</td><td>replaces lost volume</td><td>Surgical Theory (1713)</td></tr>
+</tbody></table>
+</div>
+<h3 id="breathing-and-oxygen-loss"><a class="header" href="#breathing-and-oxygen-loss">Breathing and oxygen loss</a></h3>
+<h4 id="not-breathing"><a class="header" href="#not-breathing">Not breathing</a></h4>
+<ul>
+<li><strong>Signs:</strong> Blue lips, gasping, no breath.</li>
+<li><strong>First aid:</strong> Get the patient into fresh air. If the heart has stopped, give CPR straight away.</li>
+<li><strong>Limits:</strong> CPR only works in the first minutes after death.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Trained resuscitation</td><td>restarts a stopped heart more often</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>A patient monitor</td><td>warns the moment the heart stops</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>A bag valve mask</td><td>breathes for the patient</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>A ventilator</td><td>breathes for a patient in bed, even unconscious</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>A defibrillator</td><td>restarts a stopped heart</td><td>Emergency Medicine (2013)</td></tr>
+</tbody></table>
+</div>
+<h3 id="poisoning-and-radiation"><a class="header" href="#poisoning-and-radiation">Poisoning and radiation</a></h3>
+<h4 id="poisoning"><a class="header" href="#poisoning">Poisoning</a></h4>
+<ul>
+<li><strong>Signs:</strong> Vomiting, sweating, weakness after eating, drinking or being bitten.</li>
+<li><strong>First aid:</strong> Stop the exposure: nothing more from the same food, drink or fumes. Keep the patient drinking and resting.</li>
+<li><strong>Limits:</strong> A doctor’s handbook lists each poison’s signs; with Pharmacology it also says which poison they point to. A lab test names the poison and the dose.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Tea</td><td>slowly clears poisons</td><td>from the start</td></tr>
+<tr><td>Milk thistle tea</td><td>clears poisons and binds death cap poison</td><td>from the start</td></tr>
+<tr><td>Powdered charcoal</td><td>binds poisons in the stomach and blood</td><td>Apothecary (1013)</td></tr>
+<tr><td>A centrifuge blood test</td><td>names the poison and how much</td><td>Pharmacology (1903)</td></tr>
+<tr><td>A poison residue swab</td><td>names the poison left on the weapon, cup or dish</td><td>Criminal Investigation (1903)</td></tr>
+<tr><td>A centrifuge stomach test</td><td>names a swallowed poison not yet absorbed</td><td>Pharmacology (1903)</td></tr>
+<tr><td>A medical analyzer</td><td>names the poisons and doses at the bedside</td><td>Emergency Medicine (2013)</td></tr>
+<tr><td>Dimercaprol</td><td>draws out mercury and arsenic</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>Sodium thiosulfate</td><td>binds cyanide</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>Naloxone</td><td>reverses an opioid overdose</td><td>Emergency Medicine (2013)</td></tr>
+<tr><td>A dialysis machine</td><td>filters toxins and purges the blood</td><td>Modern Medicine (1969)</td></tr>
+</tbody></table>
+</div>
+<h4 id="snake-bite-and-venom"><a class="header" href="#snake-bite-and-venom">Snake bite and venom</a></h4>
+<ul>
+<li><strong>Signs:</strong> A swollen, burning wound; faintness and sweating.</li>
+<li><strong>First aid:</strong> Keep the patient still and lying down, with the bitten limb low.</li>
+<li><strong>Limits:</strong> Swallowed venom does no harm; only venom in the blood does.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Bed rest</td><td>helps the body recover</td><td>from the start</td></tr>
+<tr><td>Powdered charcoal</td><td>binds some of the venom</td><td>Apothecary (1013)</td></tr>
+<tr><td>A centrifuge blood test</td><td>confirms venom</td><td>Pharmacology (1903)</td></tr>
+<tr><td>Antivenom</td><td>binds the venom</td><td>Pharmacology (1903)</td></tr>
+</tbody></table>
+</div>
+<h4 id="poison-convulsions"><a class="header" href="#poison-convulsions">Poison convulsions</a></h4>
+<ul>
+<li><strong>Signs:</strong> Rigid spasms, an arched back and a clenched jaw; startles at every sound.</li>
+<li><strong>First aid:</strong> Keep the patient somewhere quiet and dark, away from anything they could strike.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Powdered charcoal</td><td>binds the poison</td><td>Apothecary (1013)</td></tr>
+<tr><td>A sedative</td><td>stops the spasms and halves the harm while it lasts</td><td>Pharmacology (1903)</td></tr>
+<tr><td>A centrifuge blood test</td><td>names the poison</td><td>Pharmacology (1903)</td></tr>
+</tbody></table>
+</div>
+<h4 id="paralysis-from-a-dart-or-arrow"><a class="header" href="#paralysis-from-a-dart-or-arrow">Paralysis from a dart or arrow</a></h4>
+<ul>
+<li><strong>Signs:</strong> Limp, heavy limbs and shallow breathing after a dart or arrow wound, though awake.</li>
+<li><strong>First aid:</strong> Keep the patient breathing. The weakness passes within a minute and leaves a short spell of resistance.</li>
+<li><strong>Limits:</strong> Swallowed dart poison does no harm.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>A bag valve mask</td><td>breathes for the patient</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>A ventilator</td><td>breathes for a patient in bed</td><td>Modern Medicine (1969)</td></tr>
+</tbody></table>
+</div>
+<h4 id="bleeding-from-rat-poison"><a class="header" href="#bleeding-from-rat-poison">Bleeding from rat poison</a></h4>
+<ul>
+<li><strong>Signs:</strong> Bruises that came up from nothing; bleeding gums.</li>
+<li><strong>First aid:</strong> Keep the patient still and away from blows. Stop any bleeding.</li>
+<li><strong>Limits:</strong> Rat poison works slowly, over a long time.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Vitamin K</td><td>undoes the poison and lets the blood clot</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>Blood transfusion</td><td>replaces lost blood</td><td>Surgical Theory (1713)</td></tr>
+<tr><td>A centrifuge blood test</td><td>names the poison</td><td>Pharmacology (1903)</td></tr>
+</tbody></table>
+</div>
+<h4 id="radiation-sickness"><a class="header" href="#radiation-sickness">Radiation sickness</a></h4>
+<ul>
+<li><strong>Signs:</strong> Burns and sickness after time near radioactive material.</li>
+<li><strong>First aid:</strong> Get away from the source.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Powdered charcoal</td><td>draws some out</td><td>Apothecary (1013)</td></tr>
+<tr><td>Potassium iodide</td><td>draws it out</td><td>found or traded</td></tr>
+<tr><td>A chemo pump</td><td>drips charcoal or potassium iodide in steadily and draws out far more</td><td>Modern Medicine (1969)</td></tr>
+</tbody></table>
+</div>
+<h3 id="dental-and-organ-damage"><a class="header" href="#dental-and-organ-damage">Dental and organ damage</a></h3>
+<h4 id="organ-damage"><a class="header" href="#organ-damage">Organ damage</a></h4>
+<ul>
+<li><strong>Signs:</strong> Pain inside the body after a heavy blow or wound.</li>
+<li><strong>First aid:</strong> Rest. Viable organs heal slowly on their own.</li>
+<li><strong>Limits:</strong> A destroyed organ does not heal; it must be replaced by a donor organ or a device. Devices do not heal on their own either.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Bed rest</td><td>helps organs recover</td><td>from the start</td></tr>
+<tr><td>An X-ray machine</td><td>shows which organ is hurt and any shrapnel</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>Surgery</td><td>repairs damaged organs</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>Glass eyes</td><td>fill empty eye sockets; they give no sight</td><td>Surgical Theory (1713)</td></tr>
+<tr><td>A pacemaker</td><td>helps a damaged heart pump and keeps it from running slow</td><td>Modern Medicine (1969)</td></tr>
+<tr><td>An artificial heart</td><td>replaces a failed heart; never rejected</td><td>Emergency Medicine (2013)</td></tr>
+<tr><td>Artificial kidneys</td><td>replace failed kidneys; never rejected</td><td>Emergency Medicine (2013)</td></tr>
+<tr><td>A retinal implant</td><td>gives blurry sight back after the eyes are lost</td><td>Emergency Medicine (2013)</td></tr>
+<tr><td>A cochlear implant</td><td>gives back hearing lost for good to blasts</td><td>Emergency Medicine (2013)</td></tr>
+</tbody></table>
+</div>
+<h4 id="tooth-decay-and-lost-teeth"><a class="header" href="#tooth-decay-and-lost-teeth">Tooth decay and lost teeth</a></h4>
+<ul>
+<li><strong>Signs:</strong> Toothache; missing teeth.</li>
+<li><strong>First aid:</strong> Keep teeth clean with a chewing stick.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Surgery</td><td>draws bad teeth; later research fills them and fits dentures</td><td>Field Surgery (313 B.C.)</td></tr>
+</tbody></table>
+</div>
+<h3 id="temperature-hunger-and-dehydration"><a class="header" href="#temperature-hunger-and-dehydration">Temperature, hunger and dehydration</a></h3>
+<h4 id="cold-and-heat"><a class="header" href="#cold-and-heat">Cold and heat</a></h4>
+<ul>
+<li><strong>Signs:</strong> Shivering, or sweating and dizziness.</li>
+<li><strong>First aid:</strong> Get warm by a fire in dry clothes, or into shade and water.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Warmth</td><td>brings body heat back</td><td>from the start</td></tr>
+</tbody></table>
+</div>
+<h4 id="hunger-and-thirst"><a class="header" href="#hunger-and-thirst">Hunger and thirst</a></h4>
+<ul>
+<li><strong>Signs:</strong> Weakness, a growling stomach, a dry mouth.</li>
+<li><strong>First aid:</strong> Eat and drink. Boil water first.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Boiled water</td><td>safe to drink</td><td>from the start</td></tr>
+<tr><td>Salted, sweetened water</td><td>rehydrates fast</td><td>from the start</td></tr>
+</tbody></table>
+</div>
+<h4 id="scurvy"><a class="header" href="#scurvy">Scurvy</a></h4>
+<ul>
+<li><strong>Signs:</strong> Sore, bleeding gums, aching old bruises and slow-returning stamina after a long time without fresh food, such as at sea.</li>
+<li><strong>First aid:</strong> Eat fresh fruit or vegetables. Without them, drink pine bark tea.</li>
+<li><strong>Limits:</strong> Pine bark tea only keeps the vitamins just adequate; a varied diet needs fresh food.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Fresh fruit and vegetables</td><td>cures it</td><td>from the start</td></tr>
+<tr><td>Pine bark tea</td><td>cures it slowly</td><td>from the start</td></tr>
+</tbody></table>
+</div>
+<h3 id="infections-and-parasites"><a class="header" href="#infections-and-parasites">Infections and parasites</a></h3>
+<h4 id="influenza"><a class="header" href="#influenza">Influenza</a></h4>
+<ul>
+<li><strong>Signs:</strong> Sniffing, coughing and sneezing, then a high fever (a thermometer reads 38.5 degrees or more).</li>
+<li><strong>First aid:</strong> Rest in bed and keep warm. A sterile mask stops it spreading.</li>
+<li><strong>Limits:</strong> Antibiotics such as penicillin do nothing for flu.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Bed rest</td><td>halves the illness</td><td>from the start</td></tr>
+<tr><td>Tea</td><td>eases the fever</td><td>from the start</td></tr>
+<tr><td>Elderflower tea</td><td>eases the fever</td><td>from the start</td></tr>
+<tr><td>Willow bark</td><td>eases the fever</td><td>from the start</td></tr>
+<tr><td>Chewed healing herbs</td><td>eases the fever</td><td>from the start</td></tr>
+<tr><td>Aspirin</td><td>eases the fever</td><td>Pharmacology (1903)</td></tr>
+</tbody></table>
+</div>
+<h4 id="plague"><a class="header" href="#plague">Plague</a></h4>
+<ul>
+<li><strong>Signs:</strong> A deep cough, fever and weakness. Spreads to people nearby and from bodies.</li>
+<li><strong>First aid:</strong> Keep the patient apart from others and in bed. Bury the dead.</li>
+<li><strong>Limits:</strong> The body clears it on its own in time, faster in bed.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Bed rest</td><td>doubles the body’s fight</td><td>from the start</td></tr>
+<tr><td>Plenty to drink</td><td>eases the ache</td><td>from the start</td></tr>
+<tr><td>A sickroom</td><td>a very slow full course</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>A clean sickroom</td><td>half again as fast as a sickroom</td><td>Sanitation (1713)</td></tr>
+<tr><td>Chewed healing herbs</td><td>a slow full course</td><td>from the start</td></tr>
+<tr><td>Penicillin</td><td>a fast full course</td><td>Pharmacology (1903)</td></tr>
+</tbody></table>
+</div>
+<h4 id="typhus"><a class="header" href="#typhus">Typhus</a></h4>
+<ul>
+<li><strong>Signs:</strong> Fever and weakness after flea bites.</li>
+<li><strong>First aid:</strong> Wash, keep clean bedding, and rest in bed.</li>
+<li><strong>Limits:</strong> The body clears it on its own in time, faster in bed.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Bed rest</td><td>doubles the body’s fight</td><td>from the start</td></tr>
+<tr><td>Plenty to drink</td><td>eases the ache</td><td>from the start</td></tr>
+<tr><td>A sickroom</td><td>a very slow full course</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>A clean sickroom</td><td>half again as fast as a sickroom</td><td>Sanitation (1713)</td></tr>
+<tr><td>Chewed healing herbs</td><td>a slow full course</td><td>from the start</td></tr>
+<tr><td>Penicillin</td><td>a fast full course</td><td>Pharmacology (1903)</td></tr>
+</tbody></table>
+</div>
+<h4 id="cholera"><a class="header" href="#cholera">Cholera</a></h4>
+<ul>
+<li><strong>Signs:</strong> Shivering, weakness and fierce thirst after drinking unboiled water.</li>
+<li><strong>First aid:</strong> Keep the patient drinking boiled water. Only drink boiled water yourself.</li>
+<li><strong>Limits:</strong> Cholera dries the body out; keep the patient drinking.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Salted, sweetened water</td><td>replaces lost fluid and helps the body fight it</td><td>from the start</td></tr>
+<tr><td>A sickroom</td><td>a very slow full course</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>A clean sickroom</td><td>half again as fast as a sickroom</td><td>Sanitation (1713)</td></tr>
+<tr><td>Saline glucose drip</td><td>replaces lost fluid and helps the body fight it</td><td>Surgical Theory (1713)</td></tr>
+<tr><td>Chewed healing herbs</td><td>a slow full course</td><td>from the start</td></tr>
+<tr><td>Penicillin</td><td>a fast full course</td><td>Pharmacology (1903)</td></tr>
+<tr><td>Cholera immunization</td><td>prevents new cases</td><td>Immunization (1903)</td></tr>
+</tbody></table>
+</div>
+<h4 id="malaria"><a class="header" href="#malaria">Malaria</a></h4>
+<ul>
+<li><strong>Signs:</strong> Fever and chills. Passes by blood, not by breath.</li>
+<li><strong>First aid:</strong> Rest in bed. Never share needles or blood from a sick person.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Bed rest</td><td>doubles the body’s fight</td><td>from the start</td></tr>
+<tr><td>Plenty to drink</td><td>eases the ache</td><td>from the start</td></tr>
+<tr><td>A sickroom</td><td>a very slow full course</td><td>Field Surgery (313 B.C.)</td></tr>
+<tr><td>A clean sickroom</td><td>half again as fast as a sickroom</td><td>Sanitation (1713)</td></tr>
+<tr><td>Quinine</td><td>a full course</td><td>from the start</td></tr>
+<tr><td>Chewed healing herbs</td><td>a slow full course</td><td>from the start</td></tr>
+</tbody></table>
+</div>
+<h4 id="intestinal-worms"><a class="header" href="#intestinal-worms">Intestinal worms</a></h4>
+<ul>
+<li><strong>Signs:</strong> Cramps and constant hunger after raw meat or dirty water.</li>
+<li><strong>First aid:</strong> Cook meat and boil water. They pass on their own in time, faster in bed.</li>
+<li><strong>Limits:</strong> Antibiotics such as penicillin do nothing for worms.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>A centrifuge stomach test</td><td>confirms worms</td><td>Pharmacology (1903)</td></tr>
+<tr><td>Wormwood tea</td><td>purges them</td><td>from the start</td></tr>
+<tr><td>Chewed healing herbs</td><td>purges them</td><td>from the start</td></tr>
+<tr><td>Absinthe</td><td>purges them</td><td>found or traded</td></tr>
+</tbody></table>
+</div>
+<h3 id="event-only-illnesses"><a class="header" href="#event-only-illnesses">Event-only illnesses</a></h3>
+<h4 id="zombie-infection"><a class="header" href="#zombie-infection">Zombie infection</a></h4>
+<ul>
+<li><strong>Signs:</strong> Rising fever and a pounding head after a bite.</li>
+<li><strong>First aid:</strong> Keep the patient apart from others.</li>
+<li><strong>Limits:</strong> Only appears in events.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Treatment</th><th>What it does</th><th>Available</th></tr></thead><tbody>
+<tr><td>Potassium iodide</td><td>stops it if given early</td><td>found or traded</td></tr>
+</tbody></table>
+</div>
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Medical.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Hygiene.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Medical.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Hygiene.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

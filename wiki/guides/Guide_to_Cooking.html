@@ -1,0 +1,1100 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Cooking - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Cooking.html">
+<meta name="description" content="For meat, offal and specialized stomachs, see Harvesting dead animals. Offal uses existing meat preparation and decay handling; cook or preserve it as food. It cannot replace a surgical organ.">
+<meta property="og:title" content="Cooking - Civilization 13 Wiki">
+<meta property="og:description" content="For meat, offal and specialized stomachs, see Harvesting dead animals. Offal uses existing meat preparation and decay handling; cook or preserve it as food. It cannot replace a surgical organ.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Cooking.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cooking - Civilization 13 Wiki">
+<meta name="twitter:description" content="For meat, offal and specialized stomachs, see Harvesting dead animals. Offal uses existing meat preparation and decay handling; cook or preserve it as food. It cannot replace a surgical organ.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Cooking - Civilization 13 Wiki"},{"type":10,"content":"For meat, offal and specialized stomachs, see Harvesting dead animals. Offal uses existing meat preparation and decay handling; cook or preserve it as food. It cannot replace a surgical organ."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Cooking.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Cooking.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-cooking"><a class="header" href="#guide-to-cooking">Guide to Cooking</a></h1>
+<p>For meat, offal and specialized stomachs, see <a href="Guide_to_Ranching.html#harvesting-dead-animals">Harvesting dead animals</a>. Offal uses existing meat preparation and decay handling; cook or preserve it as food. It cannot replace a surgical organ.</p>
+<h2 id="why-cook"><a class="header" href="#why-cook">Why cook?</a></h2>
+<p>Cooking is useful for making meat and water safe to consume, as well as
+increasing the nutrition value of every other non-meat food, like
+vegetables and wheat-derived products.</p>
+<p>Furthermore, more complex recipes are also even more nutritious and improve <strong><a href="../Starter_Guide.html#mood">mood</a></strong>. Besides, this also presents interesting RP options, such as being vegetarian, perhaps pork-free, et cetera, some of which could be enforced with selectable <strong><a href="Guide_to_Character.html#traits">traits</a></strong>.</p>
+<h2 id="what-to-eat"><a class="header" href="#what-to-eat">What to eat?</a></h2>
+<ul>
+<li><strong><a href="Guide_to_Farming.html">Guide to Farming</a></strong></li>
+<li><strong><a href="Guide_to_Ranching.html">Guide to Ranching</a></strong></li>
+<li><strong><a href="Guide_to_Fishing.html">Guide to Fishing</a></strong></li>
+</ul>
+<h2 id="balanced-diet"><a class="header" href="#balanced-diet">Balanced diet</a></h2>
+<p>A varied diet, and food your character enjoys, raises how much stamina you can store and spend, by up to 25%. An ordinary diet never lowers your normal stamina. Calories, hunger and malnourishment are explained in <a href="../Starter_Guide.html#calories-hunger-and-body-status">Calories, hunger and Body Status</a>.</p>
+<ul>
+<li><strong>Four nutrient groups:</strong> carbohydrate, protein, fat and vitamins. Every bit of food you digest adds to its groups. Each group that is at least <em>adequate</em> adds 5% stamina capacity.</li>
+<li><strong>Hidden tastes:</strong> each character likes one flavour and dislikes another in each taste category (grain, vegetable, animal, fruit and sweet). Eating a liked flavour adds up to another 10%; a disliked one wears that down. The first time you eat a flavour you like or dislike, you find out, and it is listed under <strong>IC &gt; Notes</strong>.</li>
+<li><strong>Prepared dishes</strong> such as vegetable potage, hearty stew and <a href="#seasonings-and-garnishes">seasoned dishes</a> earn extra enjoyment when they contain flavours you like, more for higher-quality meals. Meat and eggs in a stew count too.</li>
+<li>Once a group is at <em>plenty</em>, your body stores no more of it and passes the rest, so you need the toilet sooner. Too much protein or salt also makes you thirstier.</li>
+<li><strong>Check Diet</strong> and <strong>Body Status</strong> (IC tab) show each group as depleted, low, adequate or plenty, whether it is rising or falling, and which foods would help the low ones. The Status tab shows your current <strong>Diet energy</strong> bonus.</li>
+<li><strong>Examining food</strong> shows its nutrient make-up and any tastes you have already learned about it.</li>
+<li>Reserves fade slowly while you are awake: a group at plenty stays adequate for about 50 minutes without more of that food.</li>
+</ul>
+<h3 id="well-fed"><a class="header" href="#well-fed">Well fed</a></h3>
+<p>Keeping every group well above adequate, toward plenty, makes you <strong>well fed</strong>. It helps you get more out of a day:</p>
+<ul>
+<li>Skills you train by practice (crafting, farming, medicine, weapons, hunting and the like) improve up to <strong>10% faster</strong>. Strength, stamina and dexterity already gain more from a good diet through workouts, as above.</li>
+<li>Finishing a mining or chopping action gives back up to <strong>10% of the stamina</strong> it cost, so a well-fed miner gets another rock or two out of each rest. On Push you still work faster and still pay more.</li>
+</ul>
+<p>The bonus grows gradually as all four groups fill, so missing one group caps it at about three quarters. An ordinary diet gives normal skill gain and work costs; a poor one adds nothing beyond the warnings below. You get no bonus while starving. <strong>Check Diet</strong> and the <strong>Balance</strong> part of <strong>Body Status</strong> show both numbers.</p>
+<p>If two or more groups stay low for about 15 minutes you get a warning, and the bonus fades as your reserves fall. On Nomads maps, if the narrow diet goes on for about 30 minutes more, your stamina also recovers 25% more slowly (never while you are starving). Eating varied food again brings both back gradually. Every group can be grown or hunted in any season: meat and eggs give fat and protein, and grain can be grown in caves or out of season in a powered greenhouse (see <a href="Guide_to_Farming.html#powered-greenhouses">Powered greenhouses</a>).</p>
+<h3 id="scurvy"><a class="header" href="#scurvy">Scurvy</a></h3>
+<p>On Gaia and other Nomads maps, letting your vitamin reserves stay depleted can cause scurvy on land or at sea. It slows stamina recovery, and severe scurvy slows it further. Use <strong>IC &gt; Check Diet</strong> to see whether you have scurvy and which foods can help. Eat vitamin-rich food such as fruit, vegetables, berries or mushrooms to replenish your reserves. <a href="#citrus-juice">Citrus juice</a> counts as fruit and keeps far longer than the fruit itself, so it is worth squeezing before a long voyage. Recovery takes time, and traveling to another region does not clear it.</p>
+<h4 id="pine-bark-tea"><a class="header" href="#pine-bark-tea">Pine bark tea</a></h4>
+<p>When there is no fresh fruit or vegetables, as on a long voyage or in winter, pine bark tea keeps scurvy away:</p>
+<ol>
+<li>Click a living pine with a knife (any intent except harm) to strip two handfuls of <strong>pine bark and needles</strong>. Without a knife, right-click the pine and choose <strong>Strip Needles and Bark</strong>. A pine can be stripped again after about ten minutes, and pines stay green all year.</li>
+<li>Put a handful in an open pot or wooden mug and add water: 4 units of water for each unit of needles. One handful makes 10 units of tea.</li>
+<li>Boil it: set the pot on a lit campfire, brazier, stove or oven until it finishes boiling, or use a wooden mug’s hot-stone action beside a campfire.</li>
+</ol>
+<p>The tea restores some vitamins, but only up to an adequate level, so it cures scurvy slowly and never replaces a varied diet. Fresh fruit and vegetables remain the better cure.</p>
+<h2 id="kitchen-implements"><a class="header" href="#kitchen-implements">Kitchen implements</a></h2>
+<p>See the <strong><a href="../Full_Crafting_List.html">Full Crafting List</a></strong> for more details about crafting the implements from the list.</p>
+<table>
+<tbody>
+<tr>
+<td wwidth="52"><img src="../images/e.png"> <img src="../images/bronze_knife.png"> <img src="../images/steel_knife.png"></td>
+<td><b>Knife</b></td>
+<td>Made with either 4 bone pieces or 1 unit of manifold materials: stone, copper, bronze, iron, steel, tin, even gold, silver and diamonds. A versatile tool that is used to cut various foods. Also has other, non-culinary uses described in the <b><a href="Guide_to_Crafting.html#tools">Guide to Crafting</a></b>.</td>
+</tr>
+<tr>
+<td><img src="../images/hammer.png"> <img src="../images/clawhammer.png"></td>
+<td><b>Hammer</b></td>
+<td>Made with 5 wood logs, or 3 iron ingots and a wood handle (clawhammer, the bottom one, a modern and quicker variant of the hammer). Beat the crap out of food to rid it of any contaminants (at least sizeable ones)! Required in some culinary processes. Same as knife, has use in other areas - <b><a href="Guide_to_Crafting.html#tools">Guide to Crafting</a></b>.</td>
+</tr>
+<tr>
+<td><img src="../images/mill.png"></td>
+<td><b>Mill</b></td>
+<td>Made with 4 wood. Used to produce flour and cereals.</td>
+</tr>
+<tr>
+<td><img src="../images/rolling_pin.png"></td>
+<td><b>Rolling pin</b></td>
+<td>Made with 1 wood log (!). An essential element of marriage RP.</td>
+</tr>
+<tr>
+<td><img src="../images/fermentation_jar.png"></td>
+<td><b>Fermentation jar</b></td>
+<td>Made with 3 glass. Used to obtain <b>yeast</b>, which is essential to the alcoholic drinks production.</td>
+</tr>
+<tr>
+<td><img src="../images/cutting_board.png"></td>
+<td><b>Cutting board</b></td>
+<td>Made with 5 wood. Used to form meat and mince it before the invention of the meat grinder. Place <b>meat steaks</b>, <b>dried meat cutlets</b>, and <b>fish</b>, then mince them with a knife. Place <b>mince</b> on the board and use knife again to make <b>meatballs</b>, which you can then press into <b>patties</b>.</td>
+</tr>
+<tr>
+<td><img src="../images/meat_grinder.png"></td>
+<td><b>Meat grinder</b></td>
+<td>Made with 8 iron. Used to mince fish and various meats. More efficient than the cutting board. The minceable items: <b>steaks</b>, <b>cutlets</b>, <b>fish</b>, <b>ham leg</b>, <b>chicken (carcass, thigh, wing, breast)</b>.</td>
+</tr>
+<tr>
+<td><img src="../images/pot_clay.png"><img src="../images/pot_tin.png"><img src="../images/pot_copper.png"><img src="../images/pot_copper_large.png"></td>
+<td><b>Pot</b></td>
+<td>Clay pot is made with 2 clay (also needs firing in a campfire or an oven), tin pot - 3 tin, small copper pot - 3 copper, large - 5. Used to boil water to make it safe to drink (water from <b>wells</b> does not require boiling, unless the surrounding area is <b><a href="Guide_to_Hygiene.html#keeping-the-place-clean">unclean</a></b>.</td>
+</tr>
+<tr>
+<td><img src="../images/cooking_pot.png"></td>
+<td><b>Cooking pot</b></td>
+<td>Made with 8 iron. Used to cook <b>stew</b> and boil food in general. One of the benefits of this fascinating cooking pot is the fact that its contents will never go stale or decompose, allowing you to store food indefinitely!<br> It needs a lit campfire, fire pit, stove or oven within one tile. A campfire or fire pit is easiest, because it keeps burning. Braziers and iron furnaces only heat small pots. Examine the pot to see whether a fire is heating it.<br> To boil meat, pasta, vegetables etc. without stewing them, fill the pot with water, add a single item, wait for the message that says "X finishes boiling", then click the pot to remove what you have added.</td>
+</tr>
+<tr>
+<td><img src="../images/dehydrator.png"></td>
+<td><b>Dehydrator</b></td>
+<td>Made with 5 wood. Used to dry various items, including meat cutlets and fish fillets (slice meat and fish with the knife).</td>
+</tr>
+<tr>
+<td><img src="../images/salting_container.png"></td>
+<td><b>Salting container</b></td>
+<td>Made with 6 wood. Used to cure meat and fish with salt.</td>
+</tr>
+<tr>
+<td><img src="../images/food_drying_rack.png"></td>
+<td><b>Drying rack</b></td>
+<td>Made with 8 iron. Used to hang certain <b>salted</b> foods to dry (ham, cod, salami etc.)</td>
+</tr>
+<tr>
+<td><img src="../images/canner.png"></td>
+<td><b>Canner</b></td>
+<td>Made with 7 iron. Used to can food in <b>tin cans</b>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="food-storage"><a class="header" href="#food-storage">Food storage</a></h2>
+<p><del>Store in a cool, dry place, away from direct sunlight.</del></p>
+<p>Most foods will spoil and decay (read, vanish from existence) if left in the open. Some preserved, as well as canned food are an exception and will last as long the world does (until the end of the round). Food left loose or in open baskets near a mouse nest gets eaten and gnawed; clay storage jars keep mice out (see <a href="Guide_to_Mice.html">Mice &amp; Pests</a>).</p>
+<p>Finding a formerly bursting-at-the-seams pantry devoid of its delicious contents may very well reduce a hungry soul to tears. Fortunately, there are ways to extend the shelf life of your food stock, which boil down to storing food inside any crate or a fridge.</p>
+<p>Check <strong><a href="../Food_Decay_Times.html">here</a></strong> for the decay times for different <strong>unstored</strong> foods.</p>
+<p><strong>Meat and fish products also rot! It takes half the time of full decay!</strong> Meaning, it takes a meat slab 15 minutes to decay, but it will become rotten after 7.5 minutes.</p>
+<blockquote>
+<table><tr><td width=52><img src="../images/icons/guides.png"></td><td><i>To be precise, from 14 minutes 45 seconds to 15 minutes 15 seconds for meat to decay and from 7 minutes 52 seconds to 8 minutes 8 seconds for rotting.</i></td></tr></table>
+</blockquote>
+<p><code>Learn more about how decay works and about food items at</code> <strong><a href="../Food_Decay_Times.html">Food Decay Times</a></strong>.</p>
+<BR>
+<p>Decay time of products stored in any containers is <strong>doubled</strong>.</p>
+<p>A <strong>zeer pot</strong> (4 clay, needs <strong>Pottery &amp; Cookware</strong>) is a Stone Age cooler. It is one clay pot inside another, with sand between them. Fire it in a kiln or oven like a storage jar. It holds five small things. Pour water into it from a bucket, pot or any other open vessel, up to 60 units. While the sand is wet, food inside keeps three times as long as on its own. In desert, semiarid and savanna lands it keeps food four times as long, and in jungles and at sea, where little water evaporates, about two and a half times as long. The sand dries out in about three hours, or about two in the heat and a little faster again in dry lands. It does not dry while it is freezing. Examine the pot to see how long it will stay damp. Dry, it keeps food like a clay storage jar.</p>
+<p>A <strong>cellar</strong> keeps food cool without any ice. Anything in a mine or a natural cave stays around 12 degrees all year: a little colder in winter and a little warmer in summer, but never above 18. A cellar dug down under a house, or a gallery in the rock below it, stays near the land’s average temperature for the year instead. Under a hot land that is warmer than 12, and under a frozen land it is below freezing. Food keeps by the temperature around it (see <a href="../Food_Decay_Times.html#temperature">Food Decay Times</a>), so a cool cellar keeps it about twice as long as a mild room, a frozen one keeps it like a freezer, and a cellar under a hot land barely helps.</p>
+<p>An <strong>ice house</strong> (10 wood, needs <strong>Cooperage &amp; Containers</strong>) needs no power. Pack <strong>snow piles</strong> into it, each good for an hour of cold, or <strong>blocks of ice</strong>, each good for three hours, up to twenty hours. While it holds snow or ice, food inside keeps about as long as in a freezer crate, longer than in a powered fridge. It melts a minute at a time unless it is freezing out. Built underground, or in a cave, where the earth stays cool, it melts four times more slowly, so ice stored in winter lasts far into summer. Examine the ice house to see how much cold is left. Once it has all melted, it keeps food like any other crate.</p>
+<p>To get ice, cut an <a href="Guide_to_Fishing.html#ice-fishing">ice hole</a> in frozen water, then use a pickaxe, hatchet or chisel on the hole to cut a block from its edge. Each hole gives four blocks. A block left lying about in the warm melts away in about forty minutes, so carry it straight to the ice house.</p>
+<p>Decay time for the food stored in a fridge is <strong>eight time longer!</strong>. <strong>A fridge must be <a href="Guide_to_Crafting.html#wiring">connected</a> to a <a href="Guide_to_Crafting.html#engines">power source</a> to work!</strong> If fridge not connected, it will still better than a regular container: decay time is <strong>tripled</strong>.</p>
+<h2 id="campfire-oven-and-wood-stove"><a class="header" href="#campfire-oven-and-wood-stove">Campfire, Oven and Wood Stove</a></h2>
+<p>Campfires and ovens can be used to roast food and prepare advanced
+recipes, as well as to boil water for safe consumption and burn down
+any uncookable item into a burned mess (disappears after a while).</p>
+<p>You can roast plenty of things: vegetables, meat, fish etc.</p>
+<ul>
+<li>Make a campfire with wood, an oven with iron, or a wood stove with
+steel. A campfire can cook two items at a time, whereas an oven can
+cook three at a time, and the best being the wood stove which can
+cook four items at a time which is the best way to save fuel. Oven and stove also cook much faster.</li>
+<li>Put some fuel inside (wood or coal, for instance).</li>
+<li>Place food or container filled with water to boil.</li>
+<li>Wait for it to finish cooking/boiling.</li>
+<li>Eat!</li>
+</ul>
+<p>A more detailed section on campfires and ovens could be found <strong><a href="Guide_to_Crafting.html#campfire-iron-oven-and-wood-stove">here</a></strong>.</p>
+<h3 id="turnspit"><a class="header" href="#turnspit">Turnspit</a></h3>
+<p>A <strong>turnspit</strong> turns a spit over a campfire or fire pit with a little clockwork jack. Make it from 4 iron in the <strong>kitchen</strong> crafting menu (Iron Tools), with a gear set and a spring held or at your feet (<a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a>).</p>
+<ul>
+<li>Use it on a campfire or fire pit to set it up over the fire. A wrench takes it down again.</li>
+<li>Click it with an empty hand to wind it. One winding turns the spit for <strong>6 roasts</strong>.</li>
+<li>While it is wound, the food the fire roasts comes off <strong>spit-roasted</strong>: it is half again as satisfying to eat as plain roasted food.</li>
+<li>The spit holds more: the fire takes 4 more small things while a turnspit stands over it.</li>
+<li>You can put food and fuel in by clicking the turnspit or the fire. Examine the turnspit to see how many roasts it has left.</li>
+</ul>
+<h3 id="grill-griddle-fryer-and-oven-dishes"><a class="header" href="#grill-griddle-fryer-and-oven-dishes">Grill, griddle, fryer and oven dishes</a></h3>
+<p>A grill, griddle, fryer or oven (including wood stoves and stoves) cooks some raw foods into their own dish instead of plain roasted food. A campfire or fireplace only roasts them. Put the food in, add fuel and light it as usual. Ovens and grills are built from iron.</p>
+<p>The <strong>electric stove</strong> (8 steel), <strong>griddle</strong> (6 steel) and <strong>fryer</strong> (6 steel) are built from steel once your people know <strong>Electricity</strong>. They burn wood or coal like an oven. Wrench one down and drag a laid cable onto it, and when it has no fuel inside, switching it on runs one cooking cycle on power from the cable instead.</p>
+<div class="table-wrapper"><table><thead><tr><th>Cooker</th><th>Put in</th><th>You get</th></tr></thead><tbody>
+<tr><td>Grill</td><td>Raw meat</td><td>Grilled steak</td></tr>
+<tr><td>Grill</td><td>Raw cutlet</td><td>Meat skewer</td></tr>
+<tr><td>Grill</td><td>Salmon fillet</td><td>Grilled salmon</td></tr>
+<tr><td>Griddle</td><td>Egg</td><td>Fried egg</td></tr>
+<tr><td>Griddle</td><td>Crumbed chicken breast (flatten it with a hammer, then crumb it with flour)</td><td>Chicken milanesa</td></tr>
+<tr><td>Griddle</td><td>Raw schnitzel (use a raw cutlet while holding a container with 5 flour)</td><td>Schnitzel</td></tr>
+<tr><td>Griddle</td><td>Crab meat</td><td>Griddled crab</td></tr>
+<tr><td>Fryer</td><td>Fish fillet</td><td>Fried fish</td></tr>
+<tr><td>Fryer</td><td>Carrot</td><td>Carrot fries</td></tr>
+<tr><td>Fryer</td><td>Crumbed chicken wing</td><td>Fried chicken wing</td></tr>
+<tr><td>Fryer</td><td>Crumbed chicken drumstick</td><td>Fried drumstick</td></tr>
+<tr><td>Fryer</td><td>Crumbed chicken breast (flattened, then crumbed)</td><td>Chicken katsu</td></tr>
+<tr><td>Oven or stove</td><td>Potato</td><td>Baked potato</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li>A dish is as filling as the roasted food would be, but it tastes better.</li>
+<li>Rotten food only roasts, and putting a dish back in the fire burns it.</li>
+<li>Special meats keep their own name and are only roasted.</li>
+</ul>
+<h3 id="seasonings-and-garnishes"><a class="header" href="#seasonings-and-garnishes">Seasonings and garnishes</a></h3>
+<p>Use a seasoning or garnish on cooked food: roasted food, the dishes above, or fries.</p>
+<ul>
+<li><strong>Seasonings</strong>: salt, pepper, vinegar, or olive, sunflower or corn oil (a container of it adds 1 unit), or dried mint (used up). Salty water does not count as salt.</li>
+<li><strong>Garnishes</strong>: fresh mint, parsley, a pickle (crock-pickled vegetables count), roasted sunflower seeds, or 2 units of jam from a jar.</li>
+</ul>
+<p>Each seasoning counts once, and a dish takes one garnish. Meat you salted before cooking is already salted. Salting raw meat to keep it works as before.</p>
+<p>A dish’s quality is up to two seasonings plus one for a garnish, out of 3. Examine it to see. Each one makes the food taste better, and eating a good helping of a seasoned dish lifts your <strong><a href="../Starter_Guide.html#mood">mood</a></strong> to the same level as a prepared stew of that quality. Liked flavours in it also count towards your <a href="#balanced-diet">balanced diet</a>, like prepared stews.</p>
+<h3 id="field-kitchen"><a class="header" href="#field-kitchen">Field kitchen</a></h3>
+<p>A <strong>field kitchen</strong> (20 iron, <strong>Trench Warfare</strong>, kitchen category) is a large iron kettle on a two-wheeled cart, with its own firebox. It cooks like a cooking pot: add water and ingredients and choose <strong>Prepare meal</strong>. It holds up to 45 ingredients and serves three portions for every five ingredients, up to 27 portions. The portions share the food that went in, so a bigger batch does not make more food.</p>
+<p>Put wood or coal in the firebox and light it with any flame. The fuel burns away minute by minute; choose <strong>Put Out Firebox</strong> to rake it out. A fire beside the kitchen works too. The kitchen can be pulled along like a cart, and a wrench sets its brake.</p>
+<h2 id="ingredients"><a class="header" href="#ingredients">Ingredients</a></h2>
+<p>All great dishes require ingredients! Here you will find the
+ingredients needed to make your fantastic dishes, uma delicia!</p>
+<p><strong>Numbers in the steps description mean there is more than one way to make something (“1” is one way, “2” - another, etc.)</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th style="background-color=#cc7000;" width="52"></th>
+<th style="background-color=#cc7000;">Ingredient</th>
+<th style="background-color=#cc7000;">Steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="../images/yeast.png"></td>
+<td>Yeast</td>
+<td>Put either wheat or flour in a fermentation jar and wait for the message about fermentation.</td>
+</tr>
+<tr>
+<td><img src="../images/salt.png"></td>
+<td>Salt</td>
+<td>Boil saltwater.</td>
+</tr>
+<tr>
+<td><img src="../images/flour.png"></td>
+<td>Flour</td>
+<td>Grind wheat, oat or barley with the mill to get respective kind of flour. Each sack contains 10 units of flour.</td>
+</tr>
+<tr>
+<td><img src="../images/rice.png"></td>
+<td>Rice</td>
+<td>Grind rice stalks with the mill.</td>
+</tr>
+<tr>
+<td><img src="../images/Dough.png"></td>
+<td>Dough</td>
+<td>- Hold a flour sack in the active hand and a container with water in the off-hand.<br>- Click the flour sack. A piece of dough takes 5 u of water and 5 u of flour.</td>
+</tr>
+<tr>
+<td><img src="../images/dough_flat.png"></td>
+<td>Flat dough</td>
+<td>Flatten dough with the rolling pin.</td>
+</tr>
+<tr>
+<td><img src="../images/dough_slice.png"></td>
+<td>Dough slice</td>
+<td>Slice flat dough with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/spaghetti.png"></td>
+<td>Spaghetti</td>
+<td>Cut dough with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/noodles.png"></td>
+<td>Noodles</td>
+<td>Cut spaghetti with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/egg.png"></td>
+<td>Egg</td>
+<td>Get a chicken or a turkey to lay an egg.</td>
+</tr>
+<tr>
+<td><img src="../images/Cheese.png"></td>
+<td>Cheese</td>
+<td>Collect milk in a container and add one piece of yeast.</td>
+</tr>
+<tr>
+<td><img src="../images/potato_raw_sticks.png"></td>
+<td>Raw potato sticks</td>
+<td>Cut a potato with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/cooking_reagent_bottle.png"></td>
+<td>Fat oil</td>
+<td>Made from <b><a href="Guide_to_Crafting.html#animals">animal fat</a></b>.</td>
+</tr>
+<tr>
+<td><img src="../images/Cutlet.png"></td>
+<td>Meat cutlet</td>
+<td>Cut a meat slab with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/fish_fillet.png"></td>
+<td>Fish fillet</td>
+<td>Cut a fish with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/minced_meat.png"></td>
+<td>Minced meat</td>
+<td>1. Put meat steaks and fish on the cutting board and mince with a knife.<br>2. Grind meat and fish with the meat grinder.</td>
+</tr>
+<tr>
+<td><img src="../images/minced_meat_dried.png"></td>
+<td>Minced dried meat</td>
+<td>Put dried meat cutlets on the cutting board and mince with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/Meatball.png"></td>
+<td>Meatball</td>
+<td>1. Add flour to a slab of meat.<br>2. Form mince on the cutting board with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/patty_raw.png"></td>
+<td>Meat patty</td>
+<td>Put a meatball on the cutting board and press it into a patty with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/ham_leg.png"></td>
+<td>Ham leg</td>
+<td>Butcher a pig.</td>
+</tr>
+<tr>
+<td><img src="../images/stomach_cow.png"></td>
+<td>Stomach</td>
+<td>Butcher either a cow, a sheep, a goat or a pig. Cow stomach provides more of tripe and sausage casings (the latter starting from the 313 BC epoch).</td>
+</tr>
+<tr>
+<td><img src="../images/sausage_casing.png"></td>
+<td>Sausage casing</td>
+<td>Cut a stomach with a knife. From the 313 BC epoch you can also use a knife on grab intent on whole, fresh, uncooked animal intestines to make one casing. Filling casings with minced meat makes sausages.</td>
+</tr>
+<tr>
+<td><img src="../images/tripe.png"></td>
+<td>Tripe</td>
+<td>Cut a stomach with a knife. Tripe is edible raw, but hardly a delicacy.</td>
+</tr>
+<tr>
+<td><img src="../images/chicken_carcass.png"></td>
+<td>Chicken carcass</td>
+<td>Butcher a chicken. Do not roast it whole, it will not work. Cut it into separate parts (below) with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/chicken_breast.png"></td>
+<td>Chicken breast</td>
+<td>Cut a chicken carcass with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/chicken_wing.png"></td>
+<td>Chicken wing</td>
+<td>Cut a chicken carcass with a knife.</td>
+</tr>
+<tr>
+<td><img src="../images/chicken_drumstick.png"></td>
+<td>Chicken drumstick</td>
+<td>Cut a chicken carcass with a knife.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recipes"><a class="header" href="#recipes">Recipes</a></h2>
+<p>There are many different recipes to be made that can perfect your
+culinary art!</p>
+<h3 id="food"><a class="header" href="#food">Food</a></h3>
+<h4 id="basic"><a class="header" href="#basic">Basic</a></h4>
+<table>
+<thead>
+<tr class="header">
+<th style="background-color=#cc7000;" width="52"></th>
+<th style="background-color=#cc7000;">Dish</th>
+<th style="background-color=#cc7000;">Recipe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="../images/Flatbread.png"></td>
+<td>Flatbread</td>
+<td>Roast flat dough.</td>
+</tr>
+<tr>
+<td><img src="../images/Bread.png"></td>
+<td>Bread</td>
+<td>Roast a ball of dough.</td>
+</tr>
+<tr>
+<td><img src="../images/Bread_slice.png"></td>
+<td>Bread slice</td>
+<td>Cut bread with a knife (who would have thought?)</td>
+</tr>
+<tr>
+<td><img src="../images/Fries.png"></td>
+<td>Fries</td>
+<td>Roast raw potato sticks.</td>
+</tr>
+<tr>
+<td><img src="../images/Dried_cutlet.png"></td>
+<td>Dried meat cutlets</td>
+<td>Simply take your raw meat cutlets and click on a dehydrator to dry them. In a short time they will come off as dry cutlets. A dehydrator in a roofed room upstairs dries half again as fast.</td>
+</tr>
+<tr>
+<td><img src="../images/pemmican.png"></td>
+<td>Pemmican</td>
+<td>Hold minced dried meat in the active hand and an open glass vessel (lid off) with at least 5u of fat oil in the off-hand, then click the minced dried meat.</td>
+</tr>
+<tr>
+<td><img src="../images/dried_fish.png"></td>
+<td>Dried fish</td>
+<td>Same as above, only hanging fish fillets.</td>
+</tr>
+<tr>
+<td><img src="../images/lobster_boiled.png"></td>
+<td>Boiled lobster</td>
+<td>Boil a lobster in a cooking pot.</td>
+</tr>
+<tr>
+<td><img src="../images/rice_boiled.png"></td>
+<td>Boiled rice</td>
+<td>Boil rice in a cooking pot.</td>
+</tr>
+<tr>
+<td><img src="../images/ramen.png"></td>
+<td>Ramen</td>
+<td>Boil noodles in a cooking pot.</td>
+</tr>
+<tr>
+<td><img src="../images/spaghetti_and_meatballs.png"></td>
+<td>Spaghetti and meatballs</td>
+<td>Boil spaghetti in a cooking pot and add a meatball.</td>
+</tr>
+<tr>
+<td><img src="../images/Stew.png"></td>
+<td>Stew</td>
+<td>Pour 100 units of water into a cooking pot and add any ingredients (meat, vegetables etc. - <b>except salty ingredients</b>) to the pot to make stew. The more ingredients, the better! Let it simmer for a while, and soon it will turn into hearty stew. Click the cooking pot with an empty wooden bowl or fired clay bowl to take a portion; a drinking glass or a clay bowl with drink still in it won't take stew. When the stew is finished you get the bowl back. Each bowl carries its share of everything that went into the pot, so a vegetable stew feeds vitamins and a meat stew feeds protein and fat, just as the ingredients would.<br>The advantage of stew is that you get rid of thirst and hunger at the same time, as long as you do not cook it with salty water or dried meat, as those contain salt and will dehydrate you.</td>
+</tr>
+<tr>
+<td><img src="../images/cod_salted.png"></td>
+<td>Salted cod</td>
+<td>Put up to 3 codfish in a salting container, add 3 piles of salt and wait 6 minutes.</td>
+</tr>
+</tbody>
+</table>
+<h4 id="complex"><a class="header" href="#complex">Complex</a></h4>
+<h5 id="jamon"><a class="header" href="#jamon">Jamon</a></h5>
+<p>Delicious Iberian ham.</p>
+<table>
+<thead>
+<tr class="header">
+<th style="background-color=#cc7000;" width="52"></th>
+<th style="background-color=#cc7000;">Steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="../images/jamon_container_full.png"></td>
+<td>Take a ham leg and beat it with a hammer to remove the excess blood. Put up to 3 legs in a salting container.</td>
+</tr>
+<tr>
+<td><img src="../images/salting_container_salting.png"></td>
+<td>Fill the container with 3 piles of salt. Salting takes 6 minutes.</td>
+</tr>
+<tr>
+<td><img src="../images/jamon_drying.png"></td>
+<td>Hang the salted ham on a drying rack, up to 3 legs on a rack. Drying takes 20 minutes.</td>
+</tr>
+<tr>
+<td><img src="../images/jamon_dried.png"></td>
+<td>When drying is over, slice dried ham with a knife, 5 slices per leg.</td>
+</tr>
+<tr>
+<td><img src="../images/jamon_slice.png"></td>
+<td>Enjoy! Pair with some good red wine and Iberian cheeses.</td>
+</tr>
+</tbody>
+</table>
+<h5 id="salami"><a class="header" href="#salami">Salami</a></h5>
+<table>
+<thead>
+<tr class="header">
+<th style="background-color=#cc7000;" width="52"></th>
+<th style="background-color=#cc7000;">Steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="../images/salami_container_full.png"></td>
+<td>Fill 1 sausage casing with 1 minced meat to make a sausage. Put up to 5 sausages in a salting container.</td>
+</tr>
+<tr>
+<td><img src="../images/salting_container_salting.png"></td>
+<td>Fill the container with 3 piles of salt. Salting takes 6 minutes.</td>
+</tr>
+<tr>
+<td><img src="../images/salami_drying.png"></td>
+<td>Hang the salted sausages on a drying rack, up to 5 sausages on a rack. Drying takes 2.5 minutes.</td>
+</tr>
+<tr>
+<td><img src="../images/salami_dried.png"></td>
+<td>When drying is over, slice salami with a knife, 4 slices per sausage.</td>
+</tr>
+<tr>
+<td><img src="../images/salami_slice.png"></td>
+<td>Enjoy!</td>
+</tr>
+</tbody>
+</table>
+<h3 id="beverages"><a class="header" href="#beverages">Beverages</a></h3>
+<h4 id="tea"><a class="header" href="#tea">Tea</a></h4>
+<ul>
+<li>Can be drunk directly from the leaves, placed in a container, or
+dissolved into water.</li>
+</ul>
+<h4 id="milk"><a class="header" href="#milk">Milk</a></h4>
+<ul>
+<li>Use a bucket or pot on a cow, goat, or sheep.</li>
+</ul>
+<h4 id="olive-oil"><a class="header" href="#olive-oil">Olive Oil</a></h4>
+<ul>
+<li>Add olives to a container.</li>
+<li>Can also be used as lamp or engine fuel.</li>
+</ul>
+<h4 id="grape-juice"><a class="header" href="#grape-juice">Grape Juice</a></h4>
+<ul>
+<li>Add grapes to a container.</li>
+</ul>
+<h4 id="citrus-juice"><a class="header" href="#citrus-juice">Citrus Juice</a></h4>
+<ul>
+<li>Use a lemon, lime or orange on an open bucket, barrel, beaker or glass bottle to squeeze 10 units of its juice into it. The fruit is used up.</li>
+<li>Citrus juice is mostly vitamins, and 10 units is close to an adequate vitamin reserve. It keeps far longer in a container than the fruit does, so it is the store to put by for winter.</li>
+<li>A drinking glass or a clay bowl will not take it.</li>
+</ul>
+<h4 id="wine"><a class="header" href="#wine">Wine</a></h4>
+<ul>
+<li>Add one piece of yeast to a container with grape juice.</li>
+</ul>
+<h4 id="palm-wine"><a class="header" href="#palm-wine">Palm wine</a></h4>
+<ul>
+<li>Make a tribal pot out of glass</li>
+<li>Take a knife and a tribal pot in your hands</li>
+<li>Cut a palm tree with a knife</li>
+<li>Wait for the palm sap to ferment</li>
+</ul>
+<h4 id="beer"><a class="header" href="#beer">Beer</a></h4>
+<ul>
+<li>Get a barrel and fill it with 100u of water 1u of yeast and 100 of
+flour.</li>
+</ul>
+<h2 id="syrups"><a class="header" href="#syrups">Syrups</a></h2>
+<p>Syrups are made by boiling. Put the ingredients in a small pot, set the pot on a lit campfire, brazier, oven or wood stove, and let it finish boiling.</p>
+<ul>
+<li><strong>Tree sap</strong>: at the end of winter and in spring, hold a knife in one hand and use an open container (a bucket or pot) on a living broadleaf tree in a temperate or northern forest. You catch 10 units of sap, and the same tree drips again after about 20 minutes. Pines give resin instead, and the sap does not run in summer or autumn.</li>
+<li><strong>Maple syrup</strong>: boil sap down. Every 8 units of sap give 1 unit of thick maple syrup.</li>
+<li><strong>Simple syrup</strong>: boil sugar with the same amount of water.</li>
+<li><strong>Maple sugar</strong>: boil maple syrup on its own, with no water in the pot, and it sets into sugar.</li>
+<li><strong>Molasses</strong>: boil simple syrup on its own, with no water in the pot. Clean sugar crystallises out and leaves dark molasses behind.</li>
+</ul>
+<p>Uses:</p>
+<ul>
+<li><strong>Fruit syrup</strong>: mix 5 berry, grape, apple, apricot or orange juice with 10 simple syrup to get 15 fruit syrup.</li>
+<li><strong>Lemonade</strong>: mix 1 lemon juice with 2 simple syrup to get 3 lemonade.</li>
+<li><strong>Jam</strong>: 5 maple syrup sets 10 fruit juice into jam, just as sugar or honey does.</li>
+<li><strong>Rum</strong>: molasses and water ferment into rum with yeast. You need less molasses than sugar for the same amount of rum.</li>
+<li>All syrups are sweet food and lift your mood a little.</li>
+</ul>
+<h2 id="butter"><a class="header" href="#butter">Butter</a></h2>
+<p><img src="../images/butter_churn.png"> <img src="../images/butter.png"> <img src="../images/butter_salted.png"> <img src="../images/buttered_bread.png"></p>
+<p>Once your group knows <strong>Pottery &amp; Cookware</strong>, you can make a <strong>butter churn</strong> from 3 soft wood (kitchen category).</p>
+<ul>
+<li><strong>Churning</strong>: pour <a href="#milk">milk</a> or cream into the churn, put the lid on (use it in hand), then Alt-click it or use <strong>Churn Butter</strong>. Churning takes about 20 seconds. Every 30 milk gives a pat of butter and leaves 20 buttermilk, and every 15 cream gives a pat and leaves 5 buttermilk. Buttermilk is drinkable and quenches thirst like milk.</li>
+<li><strong>Salted butter</strong>: add 1 salt to the churn for each pat, or click a pat with a salt shaker or salt pile. Fresh butter turns rancid after about an hour on the ground, but salted butter keeps four times as long. Stored butter lasts longer still, the same as any other stored food.</li>
+<li><strong>Buttered bread</strong>: click a slice of bread with a pat of butter. Each pat spreads two slices.</li>
+<li><strong>Potted food</strong>: butter or lard seals cooked meat and fish in a clay crock so it keeps. See <a href="Guide_to_Farming.html#preserves">Preserves</a>.</li>
+<li>Butter counts as fat in a <a href="#balanced-diet">balanced diet</a>.</li>
+</ul>
+<h2 id="canning"><a class="header" href="#canning">Canning</a></h2>
+<p>Canning is a good way to preserve food for later consumption.</p>
+<p><img src="../images/tin_can_large.png"><img src="../images/tin_can.png"><img src="../images/tin_can_small.png"></p>
+<ul>
+<li>Make tin cans with tin. Large cans hold 10 units, regular - 5, small - 3 units. 1 food item = 1 unit.</li>
+<li>Fill cans with whatever food.</li>
+<li>Seal cans with the canner, entering a brand name and selecting colours for the can’s design.</li>
+<li>When the time comes, open sealed cans with a knife, then click them with an empty hand to remove food.</li>
+<li>Used cans could be recycled back into tin with the <strong><a href="Guide_to_Metallurgy.html#furnaces">furnace</a></strong>.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../topics/Food_and_Farming.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../Food_Decay_Times.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../topics/Food_and_Farming.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../Food_Decay_Times.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

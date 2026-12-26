@@ -1,0 +1,1117 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Pepelsibirsk - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/maps/Pepelsibirsk.html">
+<meta name="description" content="Welcome to Pepelsibirsk, a humble city in the northern Urals. The weather is cold and drab - certainly no tropical resort! The year is 1976. The Soviet central government has collapsed following a limited nuclear exchange with the United States. The city must govern itself, trading with neighbouring">
+<meta property="og:title" content="Pepelsibirsk - Civilization 13 Wiki">
+<meta property="og:description" content="Welcome to Pepelsibirsk, a humble city in the northern Urals. The weather is cold and drab - certainly no tropical resort! The year is 1976. The Soviet central government has collapsed following a limited nuclear exchange with the United States. The city must govern itself, trading with neighbouring">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/maps/Pepelsibirsk.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Pepelsibirsk - Civilization 13 Wiki">
+<meta name="twitter:description" content="Welcome to Pepelsibirsk, a humble city in the northern Urals. The weather is cold and drab - certainly no tropical resort! The year is 1976. The Soviet central government has collapsed following a limited nuclear exchange with the United States. The city must govern itself, trading with neighbouring">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Pepelsibirsk - Civilization 13 Wiki"},{"type":10,"content":"Welcome to Pepelsibirsk, a humble city in the northern Urals. The weather is cold and drab - certainly no tropical resort! The year is 1976. The Soviet central government has collapsed following a limited nuclear exchange with the United States. The city must govern itself, trading with neighbouring"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/maps/Pepelsibirsk.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/maps/Pepelsibirsk.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="the-city-of-pepelsibirsk"><a class="header" href="#the-city-of-pepelsibirsk">The City of Pepelsibirsk</a></h1>
+<p>Welcome to Pepelsibirsk, a humble city in the northern Urals. The weather is cold and drab - certainly no tropical resort!
+The year is 1976. The Soviet central government has collapsed following a limited nuclear exchange with the United States. The city must govern itself, trading with neighbouring settlements and remaining military installations to guarantee its continued survival and security.</p>
+<p>This map has special mechanics and is designed for a specific type of realistic roleplay, so I would highly recommend reading (or better yet - keeping on-hand) the following guide. It is useful for prospective rulers, government ministers, tyrants, rebels, criminals, businessmen, and even common citizens.</p>
+<h1 id="special-mechanics"><a class="header" href="#special-mechanics">Special Mechanics</a></h1>
+<p>Pepelsibirsk has several special mechanics to take into consideration.</p>
+<ul>
+<li>Trading: You can buy and sell supplies with both traveling merchants and nearby settlements.</li>
+<li>Diplomacy: Tied directly into the trading system. Having low relations with other settlements and trader factions will prevent trading and cause… unwanted side-effects.</li>
+<li>Time: Time actually advances. One season = 1 quarter = 3 months = 1/4th of a year. You can use this to calculate realistic term lengths for political offices, as well as prison sentences and rent. The current date appears as the “Epoch” on the sidebar.</li>
+<li>Personal documents: These appear on your character at game-start and generate a background for your character to assist with roleplay. They can also store notes by writing on them with a pen.</li>
+</ul>
+<h1 id="map"><a class="header" href="#map">Map</a></h1>
+<img src="../images/Pepelsibirsk.png">
+<p><em>Everything past this point consists of suggestions and additional info about the map.</em></p>
+<h1 id="politics"><a class="header" href="#politics">Politics</a></h1>
+<p><em>These are just RP suggestions - feel free to come up with your own system of government. Note, however, that the following wiki is written with the historical system in mind.</em></p>
+<h3 id="historical"><a class="header" href="#historical">Historical</a></h3>
+<p>Historically, the Soviet government operated using a theoretically “bottom-up” system, in which local Soviets (councils) elected by industrial, agricultural, and military personnel sent delegates to regional Soviets, eventually going all the way up to the Supreme Soviet of the Soviet Union, or, earlier, the Congress of Soviets. Candidates in these elections were required approval by the Communist Party of the Soviet Union, and elections were not competitive - you could merely vote for or against a candidate, the latter only being successful in isolated cases. Factionalism was banned (theoretically an emergency measure enacted in 1921, but this ban on factions remained until 1989) and Soviets were always expected to vote unanimously, resulting in minimal diversity of opinion and the Soviets being reduced to a de-facto rubber stamp for the bureaucratized CPSU.</p>
+<p>This system can be implemented on a smaller scale in Pepelsibirsk, using the City Soviet as a stand-in for the Supreme Soviet, with the city’s ruler being Chairman of the Communist Party of Pepelsibirsk (or whatever you choose to call it).</p>
+<h3 id="soviet-democracy"><a class="header" href="#soviet-democracy">Soviet Democracy</a></h3>
+<p>This is similar to the historical system, but without the ban on factionalism and competitive elections within the Soviets. This is similar to the system initially implemented at the start of the October Revolution, and can be considered a form of semi-direct democracy.</p>
+<h3 id="anarchism"><a class="header" href="#anarchism">Anarchism</a></h3>
+<p>Another socialist system, anarchism in this guide is represented as a more decentralized form of Soviet Democracy. The state is minimal, with all decisions made democratically by the Soviets. Civil liberties are absolute, and legal punishments are minimized as much as possible. The power of the Supreme Soviet is reduced to only military and diplomatic affairs. Economically, money is either abolished or reduced in importance, and all businesses are operated as community-run cooperatives - the factory worker runs the factory, the farmer runs the farm, and the soldier runs the brigade. Even in the army, the soldiers are expected to elect their commanding officers, subject to recall at any time.</p>
+<h3 id="parliamentary-republic"><a class="header" href="#parliamentary-republic">Parliamentary Republic</a></h3>
+<p>In a parliamentary republic, an elected parliament runs the state, typically with a Chancellor or Prime Minister chosen to be the head of government (and de-facto head of state). It is a non-socialist system of government, and does not make use of workplace democracy, typically preferring simple multi-party elections. An example to follow would be the Federal Republic of Germany, led by a Chancellor.</p>
+<h3 id="directorial-republic"><a class="header" href="#directorial-republic">Directorial Republic</a></h3>
+<p>In a directorial republic, multiple people serve as Head of State and sometimes Head of Government, typically operating alongside an elected parliament, though not always. This system can be combined with either socialist or non-socialist systems; historically, the Soviet Union used a similar system of “Collective Leadership” in which multiple people had near-equal power in the CPSU, particularly during the Brezhnev era. Switzerland uses this system as well, as did the Roman Republic and both the French Directory and Consulate.</p>
+<h3 id="presidential-republic"><a class="header" href="#presidential-republic">Presidential Republic</a></h3>
+<p>In a Presidential Republic, the government is dominated by the executive officer, typically titled President, who serves as both Head of Government and Head of State. Radical republicans in the 18th and 19th centuries tended to institute these. Examples include most states in the Americas (incl. the United States), Turkey, and South Korea.</p>
+<h1 id="ministries"><a class="header" href="#ministries">Ministries</a></h1>
+<p>You will want at the very least a Ministry of Internal Affairs, a Ministry of Economic Planning (Ministry of Economy), and a Ministry of Defense.</p>
+<h3 id="ministry-of-internal-affairs"><a class="header" href="#ministry-of-internal-affairs">Ministry of Internal Affairs</a></h3>
+<p>This ministry handles internal law &amp; order, and contains both the intelligence services (KGB) and law enforcement (Militsiya). You will need them to make sure the laws are followed and efficiency is maintained.</p>
+<h3 id="ministry-of-economic-planning"><a class="header" href="#ministry-of-economic-planning">Ministry of Economic Planning</a></h3>
+<p>This ministry handles both distribution of resources and imports/exports. Insufficient staffing here will lead to supply shortages and mismanagement. It also handles pricing, assigning workers, and wages.</p>
+<p>In a market system, substitute this with the Ministry of Economics, a drastically reduced ministry with its purview limited to imports and exports.</p>
+<h3 id="ministry-of-defense"><a class="header" href="#ministry-of-defense">Ministry of Defense</a></h3>
+<p>This ministry handles the city’s defense and internal security against armed revolutionaries, as well as the protection of military arsenals. It can additionally serve as a reserve force for the Ministry of Internal Affairs.</p>
+<h3 id="buildings-requiring-management"><a class="header" href="#buildings-requiring-management">Buildings requiring management</a></h3>
+<p>The following buildings/compounds/factories may need managers assigned at the start of the game:</p>
+<ul>
+<li>In the far east of the map, there is a combined prison/police station. This may be effectively used to suppress and contain <em>hardened criminals</em>.</li>
+<li>Just south of the city Soviet is located a hospital, well-equipped to deal with the injuries naturally caused whilst preserving the legacy of October.</li>
+<li>In the center of the map is a warehouse, equipped with the latest advances in <em>☭Soviet Superscience☭</em>, allowing you to easily view its complete contents. Use this to assist in resource allocation and planning.</li>
+<li>In the northeast of the map is a large mine and steel mill, which can be used to extract minerals and clay for both domestic use and export.</li>
+<li>In the southwest of the map is a car factory, well equipped for the mass production of vehicles.</li>
+<li>In the northwest is a huge collective farm. It requires a large labor force to plow, but its theoretical capacity is enormous compared to the city’s population.</li>
+<li>In the far south is a power plant, capable of powering the city. It must be wired to the buildings to provide power.</li>
+<li>West of the power plant is the local newspaper.</li>
+</ul>
+<h1 id="trade--diplomacy"><a class="header" href="#trade--diplomacy">Trade &amp; Diplomacy</a></h1>
+<p>There are other settlements and powers which can be traded with. You must maintain your relations with these settlements to maintain your economy.</p>
+<h3 id="pepelsibirsk-1"><a class="header" href="#pepelsibirsk-1">Pepelsibirsk-1</a></h3>
+<p>Unrelated to Pepelsibirsk itself, this is a military settlement. You may purchase weapons from it.</p>
+<ul>
+<li>If relations with them are low, they will refuse to sell you things, and will periodically launch invasions.</li>
+</ul>
+<h3 id="narodnyygorod"><a class="header" href="#narodnyygorod">Narodnyygorod</a></h3>
+<p>A small town located near Pepelsibirsk, containing a port. It is somewhat wealthy, but maintains a defensive military posture.</p>
+<ul>
+<li>If relations with them are low, they will refuse to trade with you.</li>
+</ul>
+<p>They are your only source of rubles.</p>
+<h3 id="the-peoples-republic-of-china"><a class="header" href="#the-peoples-republic-of-china">The People’s Republic of China</a></h3>
+<p>The wastes of the eastern RSFSR have proven to be very lucrative for the People’s Republic of China.</p>
+<ul>
+<li>If relations with them are low, they will constantly bomb the city and stop sending traders.</li>
+</ul>
+<p>They will periodically send traders.</p>
+<h3 id="the-soviet-union"><a class="header" href="#the-soviet-union">The Soviet Union</a></h3>
+<p>What little remains of the Soviet central government. They are willing to tolerate your de-facto independence as long as you provide a steady source of revenue.</p>
+<ul>
+<li>If relations with them are low, they will constantly bomb the city and stop sending traders.</li>
+</ul>
+<p>They will periodically send traders.</p>
+<h3 id="the-united-states-of-the-pacific"><a class="header" href="#the-united-states-of-the-pacific">The United States of the Pacific</a></h3>
+<p>Following the collapse of the United States, the governments of California, Nevada, Oregon, Arizona, Utah, Idaho, and Washington State formed a federation for mutual protection and economic benefit. They are willing to sell you very advanced technology at high prices.</p>
+<ul>
+<li>If relations are low, they will permanently stop sending traders.</li>
+</ul>
+<p>They will periodically send traders.</p>
+<h3 id="managing-relations"><a class="header" href="#managing-relations">Managing Relations</a></h3>
+<p>Diplomatic relations are naturally raised via trading, and lowered by scams and hostility.</p>
+<ul>
+<li>Purchasing items from a trader or buying/selling imports/exports will increase relations by 0.02 per ruble spent or earned.</li>
+<li>You can kill visiting traders to make them drop valuable items. This will immediately reduce relations by between 10 and 25.</li>
+<li>You can scam Pepelsibirsk-1 and Narodnyygorod out of their money by choosing not to pay for imported goods. This will reduce relations by 0.08 per ruble.</li>
+</ul>
+<p>Relations go from 0 to 100, anything below 25 counting as hostile.</p>
+<h1 id="law-enforcement"><a class="header" href="#law-enforcement">Law Enforcement</a></h1>
+<p>Police should enforce the written laws of their faction. A court is present near the police station and library, which can readily host legal proceedings.</p>
+<h3 id="historical-laws"><a class="header" href="#historical-laws">Historical Laws</a></h3>
+<p>These are historical laws taken from the <a href="https://en.wikisource.org/wiki/Criminal_Code_of_the_Russian_Soviet_Federative_Socialist_Republic_(1960)">Criminal Code of the Russian SFSR.</a>
+One in-game season = 3 months.</p>
+<hr />
+<ul>
+<li>“Anti-Soviet agitation and propaganda”, punishable by anything between 6 months of imprisonment, to the death penalty, depending on the severity of the offense.</li>
+<li>“Private entrepreneurial activity and activity as a commercial middleman”, punishable by up to 5 years imprisonment and confiscation or property.</li>
+<li>“Using threats or violence toward an official or public worker”, punishable by up to 6 months imprisonment.</li>
+<li>“Willful appropriation of the title or authority of an official”, punishable by up to 3 years imprisonment.</li>
+<li>“Obstructing the execution of an electoral law”, punishable by up to 2 years imprisonment, or 1 year of corrective labour.</li>
+</ul>
+<hr />
+<ul>
+<li>“The appropriation of state or public property by means of theft, robbery, assault, embezzlement, or fraud”, punishable by 3-15 years of imprisonment.</li>
+<li>“The willful destruction or damaging of state or public property”, punishable by either 1 year of imprisonment (10 years in the case of arson) or a fine of 1000 rubles.</li>
+<li>“Theft” against a private individual, punishable by between 2 and 10 years imprisonment depending on the criminal record of the offender.</li>
+</ul>
+<hr />
+<ul>
+<li>“Premeditated homicide”, punishable by up to 10 years imprisonment, increased to the death penalty in the case of recidivism, “venal motives”, or hooliganism.</li>
+<li>“The premeditated infliction of serious bodily injury”, punishable by up to 8 years imprisonment.</li>
+<li>“The premeditated infliction of slight bodily injury, or battery”, punishable by up to 1 year imprisonment.</li>
+<li>“Hooliganism”, punishable by up to 1 year imprisonment or the same time in corrective labour, or a fine not exceeding 500 rubles.</li>
+</ul>
+<hr />
+<ul>
+<li>“The abuse of authority or of official position”, punishable by up to 8 years imprisonment.</li>
+<li>“The taking of bribes”, punishable by up to 5 years imprisonment.</li>
+<li>“The giving of a bribe”, punishable by up to 3 years imprisonment, or 1 year of corrective labour.</li>
+<li>“Unauthorized appropriation of Land and unauthorized construction”, punishable by a fine of up to 1000 rubles and 6 months of corrective labour.</li>
+</ul>
+<hr />
+<ul>
+<li>“Escape from place of confinement or from guards”, punishable by up to 10 years imprisonment or corrective labour.</li>
+<li>“Resisting a representative of established government or of society who is performing his duty to keep public order”, punishable by up to 3 years imprisonment, 1 year of corrective labour, or a fine not exceeding 600 rubles.</li>
+<li>“Contumely toward a representative of established government or a representative of society who is performing his duty to keep public order”, punishable by up to 1 year of corrective labour or a fine not exceeding 500 rubles.</li>
+</ul>
+<hr />
+<ul>
+<li>“Illegal carrying, custody, manufacture, or sale of weapons or explosives”, punishable by up to 2 years imprisonment.</li>
+<li>“The manufacture or sale of poisonous or narcotic substances”, punishable by up to 1 year imprisonment.</li>
+</ul>
+<hr />
+<p>It is recommended to copy/paste these into your faction’s criminal code, adjusting as necessary for your government. When modifying it, be clear as to the crime and punishment, but not overly specific. A good criminal code is readily accessible to the public.</p>
+<details>
+<summary><b>HTML</b></summary>
+<p>[H3]Criminal Code of Pepelsibirsk[/H3]<br></p>
+<p>[small]
+—<br></p>
+<ul>
+<li>“Anti-Soviet agitation and propaganda”, punishable by anything between 6 months of imprisonment, to the death penalty, depending on the severity of the offense.<br></li>
+<li>“Private entrepreneurial activity and activity as a commercial middlemen”, punishable by up to 5 years imprisonment and confiscation or property.<br></li>
+<li>“Using threats or violence toward an official or public worker”, punishable by up to 6 months imprisonment.<br></li>
+<li>“Willful appropriation of the title or authority of an official”, punishable by up to 3 years imprisonment.<br></li>
+<li>“Obstructing the execution of an electoral law”, punishable by up to 2 years imprisonment, or 1 year of corrective labour.<br></li>
+</ul>
+<p>—<br></p>
+<ul>
+<li>“The appropriation of state or public property by means of theft, robbery, assault, embezzlement, or fraud”, punishable by 3-15 years of imprisonment.<br></li>
+<li>“The willful destruction or damaging of state or public property”, punishable by either 1 year of imprisonment (10 years in the case of arson) or a fine of 1000 rubles.<br></li>
+<li>“Theft” against a private individual, punishable by between 2 and 10 years imprisonment depending on the criminal record of the offender.<br></li>
+</ul>
+<p>—<br></p>
+<ul>
+<li>“Premeditated homicide”, punishable by up to 10 years imprisonment, increased to the death penalty in the case of recidivism, “venal motives”, or hooliganism.<br></li>
+<li>“The premeditated infliction of serious bodily injury”, punishable by up to 8 years imprisonment.<br></li>
+<li>“The premeditated infliction of slight bodily injury, or battery”, punishable by up to 1 year imprisonment.<br></li>
+<li>“Hooliganism”, punishable by up to 1 year imprisonment or the same time in corrective labour, or a fine not exceeding 500 rubles.<br></li>
+</ul>
+<p>—<br></p>
+<ul>
+<li>“The abuse of authority or of official position”, punishable by up to 8 years imprisonment.<br></li>
+<li>“The taking of bribes”, punishable by up to 5 years imprisonment.<br></li>
+<li>“The giving of a bribe”, punishable by up to 3 years imprisonment, or 1 year of corrective labour.<br></li>
+<li>“Unauthorized appropriation of Land and unauthorized construction”, punishable by a fine of up to 1000 rubles and 6 months of corrective labour.<br></li>
+</ul>
+<p>—<br></p>
+<ul>
+<li>“Escape from place of confinement or from guards”, punishable by up to 10 years imprisonment or corrective labour.<br></li>
+<li>“Resisting a representative of established government or of society who is performing his duty to keep public order”, punishable by up to 3 years imprisonment, 1 year of corrective labour, or a fine not exceeding 600 rubles.<br></li>
+<li>“Contumely toward a representative of established government or a representative of society who is performing his duty to keep public order”, punishable by up to 1 year of corrective labour or a fine not exceeding 500 rubles.<br></li>
+</ul>
+<p>—<br></p>
+<ul>
+<li>“Illegal carrying, custody, manufacture, or sale of weapons or explosives”, punishable by up to 2 years imprisonment.<br></li>
+<li>“The manufacture or sale of poisonous or narcotic substances”, punishable by up to 1 year imprisonment.<br>
+[/small]<br></li>
+</ul>
+</details>
+<h1 id="economic-planning"><a class="header" href="#economic-planning">Economic Planning</a></h1>
+<p>Make use of <a href="https://en.wikipedia.org/wiki/Soviet-type_economic_planning">Soviet-type economic planning</a> and <a href="https://en.wikipedia.org/wiki/Material_balance_planning">material-balance planning</a>, with a centralized ministry of economic planning preparing short-term and long-term economic plans, giving orders to various industries, and directing labour, all the while keeping a strict watch on the city’s material stockpiles.</p>
+<h1 id="phonebook"><a class="header" href="#phonebook">Phonebook</a></h1>
+<p>Most important buildings have a telephone.</p>
+<h3 id="government-and-ministries"><a class="header" href="#government-and-ministries">Government and Ministries</a></h3>
+<ul>
+<li>Local Leadership: 1111</li>
+<li>Military Command: 1112</li>
+<li>KGB: 1113</li>
+<li>Economic Planning Ministry: 1114</li>
+<li>Miscellaneous Ministry (unused): 1115</li>
+<li>City Soviet: 1116</li>
+<li>Financial Services: 1117</li>
+</ul>
+<h3 id="services-and-outreach"><a class="header" href="#services-and-outreach">Services and Outreach</a></h3>
+<ul>
+<li>Lead Editor: 2221</li>
+<li>Warehouse: 2222</li>
+<li>Hospital (non-emergency): 2223</li>
+<li>Police (non-emergency): 2224</li>
+<li>Fire Department (non-emergency): 2225</li>
+<li>Court: 2226</li>
+<li>Emergency Services: 911</li>
+</ul>
+<h3 id="factories-farms-infrastructure-and-mines"><a class="header" href="#factories-farms-infrastructure-and-mines">Factories, Farms, Infrastructure, and Mines</a></h3>
+<ul>
+<li>Car Factory: 3331</li>
+<li>Pepelsibirsk Power Plant: 3332</li>
+<li>Collective Farm: 3333</li>
+<li>Steel Mill: 3334</li>
+<li>Mine: 3335</li>
+<li>Research and Development Laboratory: 3336</li>
+</ul>
+<h1 id="ideologies"><a class="header" href="#ideologies">Ideologies</a></h1>
+<p>A short list of real-world ideologies to RP with, for those unfamiliar with politics. Each category is placed in order from left-wing to right-wing, and the ideologies within each category are ordered from the most right-wing to most left-wing.</p>
+<h2 id="socialist-ideologies"><a class="header" href="#socialist-ideologies">Socialist Ideologies</a></h2>
+<p>Socialism is defined as the philosophical belief in the concept of classes and class struggle in the Marxist tradition, or otherwise radical egalitarianism.</p>
+<h3 id="social-democracy"><a class="header" href="#social-democracy">Social Democracy</a></h3>
+<p>Social Democrats believe in western-style liberal democracy and capitalism, but believe in regulation and a strong welfare state to ensure good living conditions for the working class. Traditionally, they also believe that these reforms will eventually produce an egalitarian and socialist society.</p>
+<h3 id="center-marxism"><a class="header" href="#center-marxism">Center-Marxism</a></h3>
+<p>Similar to Social Democrats, Center-Marxists believe in a middle road between revolutionary socialism and reformist socialism (i.e. Social Democracy). What exactly Center-Marxism <em>is</em> manifests differently from party to party. Examples include the historical German SPD during the interwar era, and the Mensheviks.</p>
+<h3 id="right-communism"><a class="header" href="#right-communism">Right-Communism</a></h3>
+<p>The politics of Deng Xiaoping and Nikolai Bukharin. Combines the belief in workplace democracy and a single-party state with a “socialist market economy”, claiming that true communism can only be achieved after a lengthy period of capitalism.</p>
+<h3 id="marxism-leninism"><a class="header" href="#marxism-leninism">Marxism-Leninism</a></h3>
+<p>As the official ideology of the Soviet Union, Marxism-Leninism supports a single-party state and a fully state-planned economy. It is traditionally opposed to a cult of personality and in favour of collective leadership, although the Stalinist faction (previously dominant) within it prefers a strong leader acting as a de-facto dictator.</p>
+<p>The main distinguishing factors of it is support for “Socialism in One Country” (disavowing immediate world revolution) and a large, top-heavy bureaucracy.</p>
+<p>The politics of Mao Zedong, or Maoism, is a more agrarian and anti-bureaucratic branch of Stalinism.</p>
+<h3 id="left-communism"><a class="header" href="#left-communism">Left-Communism</a></h3>
+<p>Left-communism differs from party to party, but it usually manifests as a critique of Marxism-Leninism from a theoretical perspective, advocating for fierce internationalism and a rejection of participation in liberal-democratic parliaments. It is typically also anti-Stalinist, and varies in authoritarianism.</p>
+<h3 id="anarchism-left"><a class="header" href="#anarchism-left">Anarchism (Left)</a></h3>
+<p>Anarcho-Communism. No Gods, no Masters! Often accused of being contradictory, but influential nonetheless. It supports worker cooperatives, the abolition of money and its replacement by mutual aid, the complete abolition of the state and its monopoly on violence, and local communes using a form of direct democracy for voluntary governance.</p>
+<h2 id="liberal-ideologies"><a class="header" href="#liberal-ideologies">Liberal Ideologies</a></h2>
+<p>Liberalism is the form of politics promoted during the Enlightenment, focused on a combination of a capitalist economic structure with support for civil liberties, the rule of law, and representative democracy. The most influential form of politics in the geopolitical west.</p>
+<h3 id="anarchism-right"><a class="header" href="#anarchism-right">Anarchism (Right)</a></h3>
+<p>Anarcho-Capitalism. The belief in the abolition of the state and its replacement by a society built on pure capitalism, free trade, and non-aggression.</p>
+<h3 id="market-liberalism"><a class="header" href="#market-liberalism">Market Liberalism</a></h3>
+<p>Market Liberals believe in free trade and laissez-faire capitalism. Most are in favour of liberal democracy, although some (e.g. Pinochet) have been authoritarian or even dictatorial.</p>
+<h3 id="liberal-conservatism"><a class="header" href="#liberal-conservatism">Liberal Conservatism</a></h3>
+<p>Liberal Conservatives combine the economic beliefs of market liberals with conservative politics and support for democracy. They are the typical centrist conservatives of the era. Examples of liberal conservatives include Margaret Thatcher and Ronald Reagan.</p>
+<h3 id="classical-liberalism"><a class="header" href="#classical-liberalism">Classical Liberalism</a></h3>
+<p>The liberals of the Enlightenment. They combine support for human rights and democracy with laissez-faire economic policy.</p>
+<h3 id="social-liberalism"><a class="header" href="#social-liberalism">Social Liberalism</a></h3>
+<p>Social Liberals are nearly identical to Social Democrats, except renouncing socialist politics and support for a socialist society.</p>
+<h3 id="radicalism"><a class="header" href="#radicalism">Radicalism</a></h3>
+<p>Radical Republicans, supporting the abolition of monarchy, religion, aristocracy, and all tyranny. They are civic egalitarians and oftentimes sympathetic to socialists. They first emerged during the French Revolution, came back with a vengeance in 1848, and have been slowly dying ever since. Highly internationalist in nature.</p>
+<h2 id="conservative-reactionary-ideologies"><a class="header" href="#conservative-reactionary-ideologies">Conservative-Reactionary Ideologies</a></h2>
+<p>The first half of this category focuses on ideologies which prioritize social conservatism and reactionary politics, rejecting the Enlightenment, liberalism, and egalitarianism.</p>
+<p>The latter half of this category has more in common with liberals, but is typically highly opposed to socialist egalitarianism and social policies.</p>
+<h3 id="fascism"><a class="header" href="#fascism">Fascism</a></h3>
+<p>Fascism is a combination of revolutionary nationalism, reactionary social policy, populism, corporatism, and paternalistic welfare. It is not truly reactionary, but is nevertheless situated on the far-right. Examples include Mussolini’s Italy, Hitler’s Germany, and Franco’s Spain.</p>
+<h3 id="monarchism-absolutesemi-constitutional"><a class="header" href="#monarchism-absolutesemi-constitutional">Monarchism (Absolute/Semi-Constitutional)</a></h3>
+<p>Support for a hereditary monarchy holding non-ceremonial absolute or executive power. Typically associated with reactionary social policy.</p>
+<h3 id="paternalism"><a class="header" href="#paternalism">Paternalism</a></h3>
+<p>Support for an authoritarian state which acts as a paternal figure over the population, regulating their behaviour but also ensuring no one goes hungry. One example of a paternalist is Otto von Bismarck.</p>
+<h3 id="conservatism"><a class="header" href="#conservatism">Conservatism</a></h3>
+<p>Support for things to stay the way they are or to act according to ideological or social tradition. This can be mixed with virtually any ideology.</p>
+<h3 id="constitutional-monarchism"><a class="header" href="#constitutional-monarchism">Constitutional Monarchism</a></h3>
+<p>Support for a ceremonial monarch who does not wield executive power under normal circumstances. Not necessarily illiberal, but technically reactionary if in a republic.</p>
+<h3 id="moderatism"><a class="header" href="#moderatism">Moderatism</a></h3>
+<p>Support for moderate reformism while keeping the basic political form of society intact. Like conservatism, it can be mixed with any ideology.</p>
+<h1 id="decrees"><a class="header" href="#decrees">Decrees</a></h1>
+<p>Here are is a set of pre-made decrees/laws to enact should you choose to do so. They are designed for historical communist parties.</p>
+<h3 id="decree-on-the-prohibition-of-factions"><a class="header" href="#decree-on-the-prohibition-of-factions">Decree on the Prohibition of Factions</a></h3>
+<ol>
+<li>Due to current circumstances, unity within the Party must be maintained.</li>
+<li>Factionalism within the Party may pose a danger to the proletarian dictatorship.</li>
+<li>The Central Committee of the Communist Party henceforth declares all factions within the Party to be dissolved.</li>
+<li>Legitimate criticisms of the Party’s actions/policies must be delivered without delay, in the most precise form possible, to the relevant authorities.</li>
+<li>Failure to follow this decree will result in immediate expulsion from the Party and all relevant administrative offices.</li>
+<li>This decree is valid until further notice.</li>
+</ol>
+<details>
+<summary><b>HTML</b></summary>
+<p>[H3]Decree on the Prohibition of Factions[/H3]<br></p>
+<p>[small]<br></p>
+<ol>
+<li>Due to current circumstances, unity within the Party must be maintained.<br></li>
+<li>Factionalism within the Party may pose a danger to the proletarian dictatorship.<br></li>
+<li>The Central Committee of the Communist Party henceforth declares all factions within the Party to be dissolved.<br></li>
+<li>Legitimate criticisms of the Party’s actions/policies must be delivered without delay, in the most precise form possible, to the relevant authorities.<br></li>
+<li>Failure to follow this decree will result in immediate expulsion from the Party and all relevant administrative offices.<br></li>
+<li>This decree is valid until further notice.<br>
+[/small]<br></li>
+</ol>
+</details>
+<h3 id="decree-on-martial-law"><a class="header" href="#decree-on-martial-law">Decree on Martial Law</a></h3>
+<ol>
+<li>All civil liberties are suspended.</li>
+<li>Activity by the Ministry of Internal Affairs is to be suspended and all duties and personnel transferred to the Ministry of Defense.</li>
+<li>Discretionary power with regards to law enforcement and legal sentencing is granted to the Ministry of Defense.</li>
+<li>Failure to follow subsequent instructions by the State or state organs will result in legal punishment.</li>
+<li>This decree is valid until further notice.</li>
+</ol>
+<details>
+<summary><b>HTML</b></summary>
+<p>[H3]Decree on Martial Law[/H3]<br></p>
+<p>[small]<br></p>
+<ol>
+<li>All civil liberties are suspended.<br></li>
+<li>Activity by the Ministry of Internal Affairs is to be suspended and all duties and personnel transferred to the Ministry of Defense.<br></li>
+<li>Discretionary power with regards to law enforcement and legal sentencing is granted to the Ministry of Defense.<br></li>
+<li>Failure to follow subsequent instructions by the State or state organs will result in legal punishment.<br></li>
+<li>This decree is valid until further notice.<br>
+[/small]<br></li>
+</ol>
+</details>
+<h3 id="decree-on-internal-security"><a class="header" href="#decree-on-internal-security">Decree on Internal Security</a></h3>
+<ol>
+<li>The Ministry of Internal Affairs and its personnel are henceforth granted legal immunity to prosecution, subject to removal by the Central Committee on an individual basis.</li>
+<li>The Ministry of Internal Affairs is granted discretionary authority with regards to law enforcement and legal sentencing for the purpose of defending the proletarian dictatorship.</li>
+<li>The Ministry of Internal Affairs may preemptively revoke the civil liberties of specific individuals suspected of anti-Soviet agitation.</li>
+<li>This decree is valid until further notice.</li>
+</ol>
+<details>
+<summary><b>HTML</b></summary>
+<p>[H3]Decree on Internal Security[/H3]<br></p>
+<p>[small]<br></p>
+<ol>
+<li>The Ministry of Internal Affairs and its personnel are henceforth granted legal immunity to prosecution, subject to removal by the Central Committee on an individual basis.<br></li>
+<li>The Ministry of Internal Affairs is granted discretionary authority with regards to law enforcement and legal sentencing for the purpose of defending the proletarian dictatorship.<br></li>
+<li>The Ministry of Internal Affairs may preemptively revoke the civil liberties of specific individuals suspected of anti-Soviet agitation.<br></li>
+<li>This decree is valid until further notice.<br>
+[/small]<br></li>
+</ol>
+</details>
+<h3 id="decree-on-soviet-elections"><a class="header" href="#decree-on-soviet-elections">Decree on Soviet Elections</a></h3>
+<ol>
+<li>In accordance with the principle of workplace democracy, delegates to the Supreme Soviet are to be elected in every farm, factory, and barracks, using a universal and secret vote.</li>
+<li>Delegates to the Supreme Soviet must be members of the Communist Party, and approved by the Supreme Soviet.</li>
+<li>Only one candidate may stand in each election; they may be approved or rejected by the electorate. If they are rejected twice, a new candidate will be chosen by the Supreme Soviet.</li>
+<li>Elections are to be held immediately after the dissolution of the Supreme Soviet by the Chairman of the Supreme Soviet.</li>
+<li>This decree is valid until further notice.</li>
+</ol>
+<details>
+<summary><b>HTML</b></summary>
+<p>[H3]Decree on Soviet Elections[/H3]<br></p>
+<p>[small]<br></p>
+<ol>
+<li>In accordance with the principle of workplace democracy, delegates to the Supreme Soviet are to be elected in every farm, factory, and barracks, using a universal and secret vote.<br></li>
+<li>Delegates to the Supreme Soviet must be members of the Communist Party, and approved by the Supreme Soviet.<br></li>
+<li>Only one candidate may stand in each election; they may be approved or rejected by the electorate. If they are rejected twice, a new candidate will be chosen by the Supreme Soviet.<br></li>
+<li>Elections are to be held immediately after the dissolution of the Supreme Soviet by the Chairman of the Supreme Soviet.<br></li>
+<li>This decree is valid until further notice.<br>
+[/small]<br></li>
+</ol>
+</details>
+<h3 id="decree-on-party-unity"><a class="header" href="#decree-on-party-unity">Decree on Party Unity</a></h3>
+<ol>
+<li>In accordance with the principle of democratic centralism, failure to maintain party discipline in voting is considered anti-Soviet agitation.</li>
+<li>All voting on measures in the Supreme Soviet is to be conducted in public and announced immediately to the public.</li>
+<li>Constructive internal debate within the party is permitted and encouraged.</li>
+<li>Once the party line on a particular subject has been decided by consensus, further discussion of the subject is prohibited.</li>
+<li>All members of the Party must work towards the implementation of party policy, without complaint or dissent.</li>
+<li>This decree is valid until further notice.</li>
+</ol>
+<details>
+<summary><b>HTML</b></summary>
+<p>[H3]Decree on Party Unity[/H3]<br></p>
+<p>[small]<br></p>
+<ol>
+<li>In accordance with the principle of democratic centralism, failure to maintain party discipline in voting is considered anti-Soviet agitation.<br></li>
+<li>All voting on measures in the Supreme Soviet is to be conducted in public and announced immediately to the public.<br></li>
+<li>Constructive internal debate within the party is permitted and encouraged.<br></li>
+<li>Once the party line on a particular subject has been decided by consensus, further discussion of the subject is prohibited.<br></li>
+<li>All members of the Party must work towards the implementation of party policy, without complaint or dissent.<br></li>
+<li>This decree is valid until further notice.<br>
+[/small]<br></li>
+</ol>
+</details>
+<h1 id="premade-constitutions"><a class="header" href="#premade-constitutions">Premade Constitutions</a></h1>
+<p>These constitutions are provided to aid in the establishment of new factions.</p>
+<h3 id="constitution-of-the-pepelsibirsk-soviet-socialist-republic"><a class="header" href="#constitution-of-the-pepelsibirsk-soviet-socialist-republic">Constitution of the Pepelsibirsk Soviet Socialist Republic</a></h3>
+<p><strong>Article 1</strong><br />
+The Pepelsibirsk Soviet Socialist Republic, henceforth referred to as the Pepelsibirsk SSR, is a socialist state, founded on the ideology of Marxism-Leninism, and the advancement of the working class.</p>
+<p><strong>Article 2</strong><br />
+All power in the Pepelsibirsk SSR is held by the people, expressed through their elected People’s Deputies in the Supreme Soviet.</p>
+<p><strong>Article 3</strong><br />
+The Communist Party of Pepelsibirsk holds a leading role in guiding and developing the Pepelsibirsk SSR. It is the voice of the people’s will.</p>
+<p><strong>Article 4</strong><br />
+The official ideology of the Communist Party of Pepelsibirsk is Marxism-Leninism.</p>
+<p><strong>Article 5</strong><br />
+Trade unions, labour organizations, and worker cooperatives shall work to benefit the advancement of the people of the Pepelsibirsk SSR.</p>
+<p><strong>Article 6</strong><br />
+The Pepelsibirsk SSR operates on the principle of Soviet democracy and Democratic Centralism. Workers shall elect delegates to the Supreme Soviet, as directed by the Communist Party of Pepelsibirsk.</p>
+<p><strong>Article 7</strong><br />
+The economy of the Pepelsibirsk SSR operates on the principle of socialist economic planning, in which all economic activity is managed by the State for the benefit of the working class.</p>
+<p><strong>Article 8</strong><br />
+Private ownership of the means of production is illegal and banned. No one has the right to use their personal property in a selfish or greedy manner. Personal property used in such a manner is forfeit.</p>
+<p><strong>Article 9</strong><br />
+Personal property includes clothing, food (within a reasonable quantity for personal consumption), money, and simple consumer goods. The right to own and cherish one’s personal property is protected by the State. Personal property shall not be used in contradiction to Article 8.</p>
+<p><strong>Article 10</strong><br />
+The Armed Forces of the Pepelsibirsk SSR, henceforth referred to as the Red Army, is formed for the protection of the working class, our achievements, and our rights.</p>
+<p><strong>Article 11</strong><br />
+All citizens of the Pepelsibirsk SSR are eligible for conscription into the Red Army.</p>
+<p><strong>Article 12</strong><br />
+The Supreme Soviet is to elect the Presidium of the Supreme Soviet, which operates in-between sessions of the Supreme Soviet and holds all powers of the Supreme Soviet except for the power to make constitutional amendments.</p>
+<p><strong>Article 13</strong><br />
+Citizenship in the Pepelsibirsk SSR is granted to all working residents of the city of Pepelsibirsk.</p>
+<p><strong>Article 14</strong><br />
+All citizens of the Pepelsibirsk SSR have the right to:</p>
+<ul>
+<li>Vote, using a secret ballot, for delegates to the Supreme Soviet.</li>
+<li>Work, for the benefit of society.</li>
+<li>Expression, of all personal beliefs, excluding those against the constitutional order.</li>
+<li>Housing, in a building assigned by the State.</li>
+<li>Healthcare, free of any charge.</li>
+<li>Security, including protection from crime and anti-constitutional expressions.</li>
+<li>Education, including full literacy, and knowledge about the socialist system.</li>
+<li>Act in a manner in accordance with civil society and this Constitution.</li>
+</ul>
+<p><strong>Article 15</strong><br />
+It is the duty of every citizen to perform labour beneficial to society. Evasion of this labour is considered social parasitism and will be punished according to the law.</p>
+<p><strong>Article 16</strong><br />
+All candidates for election to the Supreme Soviet must be a citizen of the Pepelsibirsk SSR, at least 18 years of age, and free of mental illness.</p>
+<p><strong>Article 17</strong><br />
+Those who lose eligibility to be a candidate for election to the Supreme Soviet shall lose their seat in the Supreme Soviet.</p>
+<p><strong>Article 18</strong><br />
+The following organizations may approve candidates for election to the Supreme Soviet:</p>
+<ul>
+<li>The Communist Party of Pepelsibirsk</li>
+<li>The Red Army</li>
+<li>The United Industrial-Agricultural Workers Union</li>
+</ul>
+<p><strong>Article 19</strong><br />
+All industrial and agricultural workers in the Pepelsibirsk SSR are automatically members of the United Industrial-Agricultural Workers Union, whose leader is appointed by the Supreme Soviet.</p>
+<p><strong>Article 20</strong><br />
+There are four ministries:</p>
+<ul>
+<li>The Ministry of Defence, charged with commanding the Red Army.</li>
+<li>The Ministry of Internal Affairs, charged with maintaining public order.</li>
+<li>The Ministry of Economic Planning, charged with planning and managing the economy.</li>
+<li>The Ministry of State, charged with keeping order within the government itself. The Minister of State acts as Head of State.</li>
+</ul>
+<p>The ministers of these ministries are appointed by the Supreme Soviet from its own membership, and are automatically members of the Presidium of the Supreme Soviet.</p>
+<p><strong>Article 21</strong><br />
+The Chairman of the Supreme Soviet is elected from the membership of the Supreme Soviet, and serves as head of government. They are automatically a member of the Presidium of the Supreme Soviet. The Chairman is subject to the confidence of the Supreme Soviet, and may be removed by a majority vote.</p>
+<p><strong>Article 22</strong><br />
+Elections are mandatory after the vacancy of a majority of the seats in the Supreme Soviet. Elections may additionally called by decision of the Supreme Soviet, or its Chairman.</p>
+<details>
+<summary><b>HTML</b></summary>
+<p>[H3]Constitution of the Pepelsibirsk Soviet Socialist Republic[/H3]<br></p>
+<p>[b]Article 1[/b]<br>
+[small]The Pepelsibirsk Soviet Socialist Republic, henceforth referred to as the Pepelsibirsk SSR, is a socialist state, founded on the ideology of Marxism-Leninism, and the advancement of the working class.[/small]<br></p>
+<p>[b]Article 2[/b]<br>
+[small]All power in the Pepelsibirsk SSR is held by the people, expressed through their elected People’s Deputies in the Supreme Soviet.[/small]<br></p>
+<p>[b]Article 3[/b]<br>
+[small]The Communist Party of Pepelsibirsk holds a leading role in guiding and developing the Pepelsibirsk SSR. It is the voice of the people’s will.[/small]<br></p>
+<p>[b]Article 4[/b]<br>
+[small]The official ideology of the Communist Party of Pepelsibirsk is Marxism-Leninism.[/small]<br></p>
+<p>[b]Article 5[/b]<br>
+[small]Trade unions, labour organizations, and worker cooperatives shall work to benefit the advancement of the people of the Pepelsibirsk SSR.[/small]<br></p>
+<p>[b]Article 6[/b]<br>
+[small]The Pepelsibirsk SSR operates on the principle of Soviet democracy and Democratic Centralism. Workers shall elect delegates to the Supreme Soviet, as directed by the Communist Party of Pepelsibirsk.[/small]<br></p>
+<p>[b]Article 7[/b]<br>
+[small]The economy of the Pepelsibirsk SSR operates on the principle of socialist economic planning, in which all economic activity is managed by the State for the benefit of the working class.[/small]<br></p>
+<p>[b]Article 8[/b]<br>
+[small]Private ownership of the means of production is illegal and banned. No one has the right to use their personal property in a selfish or greedy manner. Personal property used in such a manner is forfeit.[/small]<br></p>
+<p>[b]Article 9[/b]<br>
+[small]Personal property includes clothing, food (within a reasonable quantity for personal consumption), money, and simple consumer goods. The right to own and cherish one’s personal property is protected by the State. Personal property shall not be used in contradiction to Article 8.[/small]<br></p>
+<p>[b]Article 10[/b]<br>
+[small]The Armed Forces of the Pepelsibirsk SSR, henceforth referred to as the Red Army, is formed for the protection of the working class, our achievements, and our rights.[/small]<br></p>
+<p>[b]Article 11[/b]<br>
+[small]All citizens of the Pepelsibirsk SSR are eligible for conscription into the Red Army.[/small]<br></p>
+<p>[b]Article 12[/b]<br>
+[small]The Supreme Soviet is to elect the Presidium of the Supreme Soviet, which operates in-between sessions of the Supreme Soviet and holds all powers of the Supreme Soviet except for the power to make constitutional amendments.[/small]<br></p>
+<p>[b]Article 13[/b]<br>
+[small]Citizenship in the Pepelsibirsk SSR is granted to all working residents of the city of Pepelsibirsk.[/small]<br></p>
+<p>[b]Article 14[/b]<br>
+[small]All citizens of the Pepelsibirsk SSR have the right to:<br></p>
+<ul>
+<li>Vote, using a secret ballot, for delegates to the Supreme Soviet.<br></li>
+<li>Work, for the benefit of society.<br></li>
+<li>Expression, of all personal beliefs, excluding those against the constitutional order.<br></li>
+<li>Housing, in a building assigned by the State.<br></li>
+<li>Healthcare, free of any charge.<br></li>
+<li>Security, including protection from crime and anti-constitutional expressions.<br></li>
+<li>Education, including full literacy, and knowledge about the socialist system.<br></li>
+<li>Act in a manner in accordance with civil society and this Constitution.[/small]<br></li>
+</ul>
+<p>[b]Article 15[/b]<br>
+[small]It is the duty of every citizen to perform labour beneficial to society. Evasion of this labour is considered social parasitism and will be punished according to the law.[/small]<br></p>
+<p>[b]Article 16[/b]<br>
+[small]All candidates for election to the Supreme Soviet must be a citizen of the Pepelsibirsk SSR, at least 18 years of age, and free of mental illness.[/small]<br></p>
+<p>[b]Article 17[/b]<br>
+[small]Those who lose eligibility to be a candidate for election to the Supreme Soviet shall lose their seat in the Supreme Soviet.[/small]<br></p>
+<p>[b]Article 18[/b]<br>
+[small]The following organizations may approve candidates for election to the Supreme Soviet:<br></p>
+<ul>
+<li>The Communist Party of Pepelsibirsk<br></li>
+<li>The Red Army<br></li>
+<li>The United Industrial-Agricultural Workers Union[/small]<br></li>
+</ul>
+<p>[b]Article 19[/b]<br>
+[small]All industrial and agricultural workers in the Pepelsibirsk SSR are automatically members of the United Industrial-Agricultural Workers Union, whose leader is appointed by the Supreme Soviet.[/small]<br></p>
+<p>[b]Article 20[/b]<br>
+[small]There are four ministries:<br></p>
+<ul>
+<li>The Ministry of Defence, charged with commanding the Red Army.<br></li>
+<li>The Ministry of Internal Affairs, charged with maintaining public order.<br></li>
+<li>The Ministry of Economic Planning, charged with planning and managing the economy.<br></li>
+<li>The Ministry of State, charged with keeping order within the government itself. The Minister of State acts as Head of State.<br></li>
+</ul>
+<p>The ministers of these ministries are appointed by the Supreme Soviet from its own membership, and are automatically members of the Presidium of the Supreme Soviet.[/small]<br></p>
+<p>[b]Article 21[/b]<br>
+[small]The Chairman of the Supreme Soviet is elected from the membership of the Supreme Soviet, and serves as head of government. They are automatically a member of the Presidium of the Supreme Soviet. The Chairman is subject to the confidence of the Supreme Soviet, and may be removed by a majority vote.[/small]<br></p>
+<p>[b]Article 22[/b]<br>
+[small]Elections are mandatory after the vacancy of a majority of the seats in the Supreme Soviet. Elections may additionally called by decision of the Supreme Soviet, or its Chairman.[/small]<br></p>
+</details>
+<h3 id="constitution-of-the-republic-of-pepelsibirsk"><a class="header" href="#constitution-of-the-republic-of-pepelsibirsk">Constitution of the Republic of Pepelsibirsk</a></h3>
+<p><strong>Article 1</strong><br />
+The Republic of Pepelsibirsk, henceforth referred to as Pepelsibirsk, is a republic founded on the principle of popular sovereignty.</p>
+<p><strong>Article 2</strong><br />
+All power in Pepelsibirsk is held by the people, expressed through popular elections for President.</p>
+<p><strong>Article 3</strong><br />
+The Armed Forces of Pepelsibirsk, henceforth referred to as the Army, is formed for the protection of the state and its people.</p>
+<p><strong>Article 4</strong><br />
+All citizens of Pepelsibirsk are eligible for conscription into the Army.</p>
+<p><strong>Article 5</strong><br />
+Citizenship in Pepelsibirsk is granted to all working residents of the city of Pepelsibirsk.</p>
+<p><strong>Article 6</strong><br />
+All citizens of the Pepelsibirsk SSR have the right to:</p>
+<ul>
+<li>Vote, using a secret ballot, for the President.</li>
+<li>Expression, of all personal beliefs.</li>
+<li>Housing, in a building assigned by the State.</li>
+<li>Security, including protection from crime.</li>
+<li>Education, including full literacy.</li>
+</ul>
+<p><strong>Article 7</strong><br />
+All candidates for election to the position of President must be a citizen of Pepelsibirsk at least 18 years of age.</p>
+<p><strong>Article 8</strong><br />
+There are three ministries:</p>
+<ul>
+<li>The Ministry of Defence, charged with commanding the Army.</li>
+<li>The Ministry of Internal Affairs, charged with maintaining public order.</li>
+<li>The Ministry of Economics, charged with managing the economy.</li>
+</ul>
+<p>The ministers of these ministries are appointed by the President.</p>
+<p><strong>Article 9</strong>
+Elections are to be called every 10 years, or upon the order of the President.</p>
+<details>
+<summary><b>HTML</b></summary>
+<p>[H3]Constitution of the Republic of Pepelsibirsk[/H3]<br></p>
+<p>[b]Article 1[/b]<br>
+[small]The Republic of Pepelsibirsk, henceforth referred to as Pepelsibirsk, is a republic founded on the principle of popular sovereignty.[/small]<br></p>
+<p>[b]Article 2[/b]<br>
+[small]All power in Pepelsibirsk is held by the people, expressed through popular elections for President.[/small]<br></p>
+<p>[b]Article 3[/b]<br>
+[small]The Armed Forces of Pepelsibirsk, henceforth referred to as the Army, is formed for the protection of the state and its people.[/small]<br></p>
+<p>[b]Article 4[/b]<br>
+[small]All citizens of Pepelsibirsk are eligible for conscription into the Army.[/small]<br></p>
+<p>[b]Article 5[/b]<br>
+[small]Citizenship in Pepelsibirsk is granted to all working residents of the city of Pepelsibirsk.[/small]<br></p>
+<p>[b]Article 6[/b]<br>
+[small]All citizens of the Pepelsibirsk SSR have the right to:<br></p>
+<ul>
+<li>Vote, using a secret ballot, for the President.<br></li>
+<li>Expression, of all personal beliefs.<br></li>
+<li>Housing, in a building assigned by the State.<br></li>
+<li>Security, including protection from crime.<br></li>
+<li>Education, including full literacy.[/small]<br></li>
+</ul>
+<p>[b]Article 7[/b]<br>
+[small]All candidates for election to the position of President must be a citizen of Pepelsibirsk at least 18 years of age.[/small]<br></p>
+<p>[b]Article 8[/b]<br>
+[small]There are three ministries:<br></p>
+<ul>
+<li>The Ministry of Defence, charged with commanding the Army.<br></li>
+<li>The Ministry of Internal Affairs, charged with maintaining public order.<br></li>
+<li>The Ministry of Economics, charged with managing the economy.<br></li>
+</ul>
+<p>The ministers of these ministries are appointed by the President.[/small]<br></p>
+<p>[b]Article 9[/b]<br>
+[small]Elections are to be called every 10 years, or upon the order of the President.[/small]<br></p>
+</details>
+<h1 id="lore"><a class="header" href="#lore">Lore</a></h1>
+<img src="../images/pepelsibirsk_map_new.png">
+<p>A map of the world as known to Pepelsibirsk in early 1976. The greyer a part of the map, the less those areas are under a recognizable centralized authority - though these areas are not typically lawless, instead ruled by roving gangs of bandits demanding protection money, small city-states, local councils, military forces engaged in brutal fighting, and disorganized rebels or guerillas fighting against central authority. Flags represent areas that are controlled as a central or federal government, whereas coats of arms represent governments that are highly decentralized and have no clear borders, claimed or unclaimed.</p>
+<p>Major conflicts include the recent civil war between the Central Asian Federal Republic and the Turkestan SFSR, the Japanese Civil War between communists and loyalists to the Yamato dynasty, and the Second Chinese Civil War, which began mere days ago after the launch and spectacular success of Project ‘National Glory’ by the Republic of China/Taiwan.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../maps/Oil_Rush.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../maps/Stranded.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../maps/Oil_Rush.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../maps/Stranded.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

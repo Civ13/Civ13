@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/side-view.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Side view <aside>core/docs/side-view.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/side-view.md"><img src="git.png" width="16" height="16" title="core/docs/side-view.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p><code>core/modules/camera/side_view.dm</code> draws a cutaway picture of a map's storeys, and of stacked z-levels, seen from the side. It is meant for submarines, ships and tall buildings, where a view from above shows one deck at a time.</p>
+<p>It is a prototype. No game uses it yet, and nothing runs until a game makes a <code>/datum/side_view</code>.</p>
+<h2 id="how-it-draws">How it draws</h2>
+<p>The picture is a slice. Columns run across the way the camera looks, rows are the storeys, and each cell is filled from the cut backwards: what stands on the cut tile, then the tile behind it, a little darker each time, until a wall closes the view. Everything nearer than the cut is left out, so moving the cut walks through a hull from side to side.</p>
+<p>BYOND icons are drawn from above, so this is not a true side view:</p>
+<ul>
+<li>People, machines and crates stand upright and look as they do on the map. Facings are turned to the camera, so someone walking along a hull shows in profile.</li>
+<li>Floors are squashed into a thin slab and walls are stretched from floor to ceiling.</li>
+<li>Ladders and stairs are not drawn from their icons. The core draws a ladder or a flight of steps from the floor it stands on up to the next one, through the slab between them. Stairs climb the way they face: up to the side, or step over step when they climb towards or away from the camera.</li>
+<li>Something else that only makes sense from above (a rug, a chalk mark) looks wrong until the game returns a side icon for it from <code>side_look()</code>.</li>
+</ul>
+<h2 id="using-it">Using it</h2>
+<pre><code class="language-dm">/datum/side_view/submarine
+	see_invisible = 60 // when the game hides other storeys by invisibility
+
+/datum/side_view/submarine/fluid_share(turf/T, storey)
+	return my_water_share(T, storey)
+
+/datum/side_view_camera/submarine/usable()
+	return ..() &amp;&amp; viewer_is_at_the_station(viewer)
+
+var/datum/side_view/submarine/V = new(station, WEST) // looks west, so north is right
+V.left = 8
+V.right = 8
+new /datum/side_view_camera/submarine(user, V, &quot;CENTER-8,CENTER&quot;)
+</code></pre>
+<p>The camera owns the view and closes itself when <code>usable()</code> says no. <code>move_cut(1)</code> and <code>move_cut(-1)</code> step the cut, and <code>turn_about()</code> looks from the other side. For another window, give a <code>screen_loc</code> on a second map control.</p>
+<table><thead><tr><th>Proc on <code>/datum/side_view</code></th><th>The game answers</th></tr></thead><tbody>
+<tr><td><code>kind_of(A)</code></td><td>Hidden, floor, wall, standing, ladder or stairs. The default reads <code>density</code> and <code>opacity</code>, and draws whatever <code>storey_connector()</code> names as a ladder. Games with floor pieces, roofs, cables or see-through effects override it</td></tr>
+<tr><td><code>side_look(A, facing)</code></td><td>A side icon for A, or null to use its own</td></tr>
+<tr><td><code>climb_rise(A)</code></td><td>How many storeys a ladder or stairs goes up from its floor. The default is 1; -1 for a hatch that leads down; 0 for an end whose other half is drawn already</td></tr>
+<tr><td><code>fluid_share(T, storey)</code></td><td>How full of water the room is, 0 to 1</td></tr>
+<tr><td><code>darkness(T, storey)</code></td><td>How black the room is drawn, 0 to 255</td></tr>
+</tbody></table>
+<p>Storeys come from the places hooks (<a href="core/docs/places.html">places.md</a>): <code>storey_of()</code>, <code>storey_range()</code>, <code>level_above()</code> and <code>level_below()</code>.</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>It ignores line of sight. The game decides who may have the picture.</li>
+<li>The world builds each picture again every <code>refresh</code> (half a second). A 17 by 5 tile slice of three storeys on a Civ13 submarine took 8 to 15 ms, so one viewer costs 2 to 3% of the server and ten would cost too much. A busy game should share one picture between viewers or refresh less often.</li>
+<li><code>cap</code> limits the things copied into one picture.</li>
+<li>It has been drawn from a running world by byond-devtools, not looked at in Dream Seeker. Each copy relies on a KEEP_TOGETHER group inside another one, which is the first thing to check there.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

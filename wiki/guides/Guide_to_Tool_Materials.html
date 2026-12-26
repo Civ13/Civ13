@@ -1,0 +1,703 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Tool Materials - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Tool_Materials.html">
+<meta name="description" content="Most tools can be made from more than one material. A softer material is easier to come by and works more slowly; a better one works faster. You are never locked out of a job for lacking iron, you are only slower at it.">
+<meta property="og:title" content="Tool Materials - Civilization 13 Wiki">
+<meta property="og:description" content="Most tools can be made from more than one material. A softer material is easier to come by and works more slowly; a better one works faster. You are never locked out of a job for lacking iron, you are only slower at it.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Tool_Materials.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tool Materials - Civilization 13 Wiki">
+<meta name="twitter:description" content="Most tools can be made from more than one material. A softer material is easier to come by and works more slowly; a better one works faster. You are never locked out of a job for lacking iron, you are only slower at it.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Tool Materials - Civilization 13 Wiki"},{"type":10,"content":"Most tools can be made from more than one material. A softer material is easier to come by and works more slowly; a better one works faster. You are never locked out of a job for lacking iron, you are only slower at it."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Tool_Materials.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Tool_Materials.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="tool-materials"><a class="header" href="#tool-materials">Tool Materials</a></h1>
+<p>Most tools can be made from more than one material. A softer material is easier to come by and works more slowly; a better one works faster. You are never locked out of a job for lacking iron, you are only slower at it.</p>
+<h2 id="reading-a-material"><a class="header" href="#reading-a-material">Reading a material</a></h2>
+<p>Examine any tool, weapon or part made of a material to see a <strong>Material</strong> line. It describes the material in plain words, such as how firm, tough and hard-wearing it is and whether it burns, rusts or throws sparks.</p>
+<h2 id="picks-shovels-and-hatchets"><a class="header" href="#picks-shovels-and-hatchets">Picks, shovels and hatchets</a></h2>
+<p>The head sets how fast the tool works. Heads you cast in moulds or assemble from a head and a handle follow the same order as the ready-made tools:</p>
+<div class="table-wrapper"><table><thead><tr><th>Head</th><th>Pickaxe</th><th>Shovel</th><th>Hatchet</th></tr></thead><tbody>
+<tr><td>Bone</td><td>Slowest</td><td>Slowest</td><td>Slowest</td></tr>
+<tr><td>Flint or stone</td><td>Slow</td><td>Slow</td><td>Slow</td></tr>
+<tr><td>Copper</td><td>Between stone and iron</td><td>Between bone and iron</td><td>Between stone and bronze</td></tr>
+<tr><td>Bronze</td><td>A little slower than iron</td><td>A little slower than iron</td><td>A little slower than iron</td></tr>
+<tr><td>Iron</td><td>The usual speed</td><td>The usual speed</td><td>The usual speed</td></tr>
+<tr><td>Steel</td><td>Fastest</td><td>Fastest</td><td>Fastest</td></tr>
+</tbody></table>
+</div>
+<p>A light handle speeds a pick or shovel up a little and a heavy one slows it down. A steel head on a tool you assemble yourself works at the full steel speed.</p>
+<p>The <strong>navvy shovel</strong> is the fastest hand shovel, a broad steel blade on a long handle. It takes 3 steel from the <strong>Tools</strong> menu once your people know Machined Tools, and digs about two thirds faster than an iron shovel.</p>
+<p>The <strong>mattock</strong> is a pick-mattock, a broad adze blade and a pick on a long haft. Make it from 3 copper, bronze, iron or steel under <strong>Tools</strong> once your people know <strong>Bronze Working</strong>. It does every job a shovel does and breaks ground faster than a shovel of the same metal, with an iron mattock about a third faster than an iron shovel. It is clumsy with loose earth, though: shovelling up piles, filling tunnels back in and filling roads go at half speed. Carry a shovel as well for that work.</p>
+<p>The <strong>wheelbarrow</strong> (8 wood and a wheel, <strong>Iron Tools</strong>) carries six loads of dirt or sand. Dirt and sand you dig with a shovel go straight into a wheelbarrow you are pulling or standing beside, instead of piling up on the ground. You can also put a dirt pile or some sand in it by hand. Click it with an empty hand to tip one load out onto its tile.</p>
+<h2 id="who-holds-the-tool"><a class="header" href="#who-holds-the-tool">Who holds the tool</a></h2>
+<p>The worker matters as much as the tool. Digging, mining, chopping and tilling all get faster the stronger you are:</p>
+<div class="table-wrapper"><table><thead><tr><th>Work</th><th>Draws on</th></tr></thead><tbody>
+<tr><td>Digging, trenching and moving earth</td><td>Mostly strength, some stamina</td></tr>
+<tr><td>Mining</td><td>Mostly strength, a little stamina</td></tr>
+<tr><td>Felling trees</td><td>Mostly strength, some dexterity</td></tr>
+<tr><td>Tilling and ploughing</td><td>Mostly farming, some strength</td></tr>
+</tbody></table>
+</div>
+<p>An average worker with an iron tool works at the usual speed. Someone twice as strong works about twice as fast. A very weak worker is never slower than half speed. The Navvy, Miner and Woodcutter trades speed up their own work further (see <a href="Guide_to_Character.html#trades">Character</a>). However good the tool and the worker, a job never takes less than a quarter of the usual time.</p>
+<h2 id="hand-tools-in-other-metals"><a class="header" href="#hand-tools-in-other-metals">Hand tools in other metals</a></h2>
+<p>Hold a stack of the metal, open its crafting menu and look in <strong>Tools</strong>. The tool comes out named for its metal and tinted to match.</p>
+<div class="table-wrapper"><table><thead><tr><th>Tool</th><th>Usual material</th><th>Also made from</th><th>Research</th></tr></thead><tbody>
+<tr><td>Hammer</td><td>Wood (5)</td><td>Copper, bronze or steel (3, plus a wood handle)</td><td>Basic Toolmaking</td></tr>
+<tr><td>Chisel</td><td>Stone, sandstone or iron</td><td>Bone (4), copper, bronze or steel (8)</td><td>Basic Toolmaking</td></tr>
+<tr><td>Wrench</td><td>Iron (5)</td><td>Bronze or steel</td><td>Basic Toolmaking</td></tr>
+<tr><td>Shears</td><td>Bronze or iron (2)</td><td>Copper or steel</td><td>Basic Agriculture</td></tr>
+<tr><td>Screwdriver</td><td>Iron (2)</td><td>Bronze or steel</td><td>Iron Tools</td></tr>
+<tr><td>Saw</td><td>Iron (3)</td><td>Copper, bronze or steel</td><td>Iron Tools</td></tr>
+<tr><td>Crowbar</td><td>Iron (4)</td><td>Bronze or steel</td><td>Iron Tools</td></tr>
+<tr><td>Wirecutters</td><td>Steel (4)</td><td>Iron or bronze</td><td>Iron Tools</td></tr>
+</tbody></table>
+</div>
+<p>Compared with the usual tool, copper works at about two thirds of the speed, bronze a little under full speed and steel a little over. You feel it when you saw logs into planks and when you fasten or unfasten something with a wrench.</p>
+<h2 id="sickle-and-hoe"><a class="header" href="#sickle-and-hoe">Sickle and hoe</a></h2>
+<p>Both come with the <strong>Basic Agriculture</strong> research and are made from the stack you hold, under <strong>Tools</strong>.</p>
+<div class="table-wrapper"><table><thead><tr><th>Tool</th><th>Made from</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Sickle</td><td>2 copper, bronze, iron or steel, with 1 wood (a log or a sawn plank) and a hammer to hand</td><td>Harvests like a knife and also reaps ripe plants of the same crop beside the one you cut: 2 with copper, 3 with bronze or iron, 4 with steel.</td></tr>
+<tr><td>Hoe</td><td>2 wood, or 2 copper, bronze, iron or steel with a wood handle</td><td>Breaks ground for planting the way a plough does. A wooden hoe works at two thirds of a plough’s speed and a metal one about matches it. It is small enough to hang from a belt.</td></tr>
+</tbody></table>
+</div>
+<p>Examine a sickle to see how many neighbours it reaps.</p>
+<h2 id="soft-tools-wear-out"><a class="header" href="#soft-tools-wear-out">Soft tools wear out</a></h2>
+<p>A tool softer than what it cuts still works, but badly. You wait about four seconds before it bites, and the tool takes heavy wear each time.</p>
+<div class="table-wrapper"><table><thead><tr><th>Work</th><th>Tool</th><th>Too soft</th><th>Cuts cleanly</th></tr></thead><tbody>
+<tr><td>Carving rock walls, cave floors and stone walls</td><td>Chisel</td><td>Bone, copper</td><td>Stone, bronze, iron, steel</td></tr>
+<tr><td>Carving marble or sandstone walls</td><td>Chisel</td><td>Bone, copper</td><td>Stone, bronze, iron, steel</td></tr>
+<tr><td>Cutting copper, aluminium, silver or gold cable</td><td>Wirecutters</td><td>-</td><td>Bronze, iron, steel</td></tr>
+<tr><td>Cutting iron cable, barbed wire or chain-link fence</td><td>Wirecutters</td><td>Bronze</td><td>Iron, steel</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li>A tool in a metal that lasts less well than its usual one also wears a little on every such job, even when it is hard enough.</li>
+<li>Examine a tool to see whether it shows some wear, is worn or is nearly worn out. A worn-out tool breaks.</li>
+<li>Nothing here applies when you strike on harm intent.</li>
+</ul>
+<h2 id="heads-handles-and-lashings"><a class="header" href="#heads-handles-and-lashings">Heads, handles and lashings</a></h2>
+<p>Hafted work tools wear their head, their handle and, where a head is lashed on, the lashing apart from each other. This covers the pickaxe, shovel, mattock, sickle, scythe, pitchfork, hoe, hammer, adze and work hatchet. Examine the tool to see the condition of each part.</p>
+<ul>
+<li>The <strong>head</strong> does the cutting and lasts about half again as long as the rest.</li>
+<li>When the <strong>handle</strong> gives out, the head drops off with the wear it had left. Fit it to a new handle as you made the tool, or bind a stone or flint head to a new branch.</li>
+<li>The <strong>lashing</strong> on a stone, bone or flint head is the weakest part, at about three quarters of a handle’s life. When it gives way, the head and the handle both drop.</li>
+<li><strong>Re-lash</strong> a loosening head by using sinew, rope or crude twine on the tool. It takes a few seconds and one length.</li>
+<li>When a <strong>metal head</strong> is worn out, it drops as a tool head that needs sharpening on a grindstone before you can fit a new handle. A flint or other brittle head shatters instead.</li>
+<li>Sharpening restores the head only, and each sharpening wears a little off what it can hold.</li>
+<li>Battle axes, hand axes and tools with no haft still wear as one piece.</li>
+<li>A tool made before any of this applied takes its head and handle condition from how worn it already was.</li>
+</ul>
+<p>See <a href="Guide_to_Repairs_and_Wear.html">Repairs &amp; Wear</a> for the same rules on machines, guns, armor and furniture.</p>
+<h2 id="recipes-that-need-a-second-material"><a class="header" href="#recipes-that-need-a-second-material">Recipes that need a second material</a></h2>
+<p>Some builds need a second material as well as the one you are holding. A raft needs 2 rope and a carriage needs 20 rope and 4 wheels. The second material can be in your other hand, worn on you or lying at your feet. It is only taken when the build finishes, so a cancelled build costs you nothing. The Crafting window lists what a recipe still needs.</p>
+<h2 id="machine-parts"><a class="header" href="#machine-parts">Machine parts</a></h2>
+<p>Gear sets, shafts, bearings, springs, drive belts and wheels are items you make from a material of your choice. Examine a part to see how much work it does and how long it lasts compared with the standard one; steel is the standard for gears, shafts, bearings and springs, and leather for belts.</p>
+<div class="table-wrapper"><table><thead><tr><th>Part</th><th>By hand</th><th>At an anvil, under <strong>Parts</strong></th><th>Cast in a parts mold</th></tr></thead><tbody>
+<tr><td>Gear set</td><td>Wood or bone (4), with a chisel</td><td>Bronze, iron or steel (4)</td><td>Copper, bronze, brass, iron or steel</td></tr>
+<tr><td>Shaft</td><td>Wood (2), with a hatchet</td><td>Bronze, iron or steel (2)</td><td>Copper, bronze, brass, iron or steel</td></tr>
+<tr><td>Bearing</td><td>Wood (2) and 1 animal fat, with a chisel</td><td>Bronze, iron or steel (2), as a bushing</td><td>Copper, bronze, brass, iron or steel</td></tr>
+<tr><td>Spring</td><td>-</td><td>Bronze, iron or steel (2)</td><td>-</td></tr>
+<tr><td>Drive belt</td><td>Rope (3), leather (2) or cloth (3), with a knife</td><td>Bronze, iron or steel (3), as a drive chain</td><td>-</td></tr>
+<tr><td>Wheel</td><td>Wood (3), with a hatchet and a chisel</td><td>Bronze, iron or steel (4)</td><td>Copper, bronze, brass, iron or steel</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>By hand:</strong> hold the stack, open its crafting menu and look in <strong>Machine parts</strong>. The tool can be held, worn or at your feet.</li>
+<li><strong>At an anvil:</strong> use bronze, iron or steel on the anvil and pick <strong>Parts</strong>.</li>
+<li><strong>Cast:</strong> shape an <strong>unfired parts mold</strong> from 3 clay (in <strong>Molds</strong>, with Bronze Working), fire it like any other mold, fill it from a blacksmith pot and use it on an anvil. You pick the shape there. Brass now pours into every mold at the same cost as bronze.</li>
+</ul>
+<p>Wooden parts are the cheapest and the weakest: a wooden gear set does about two fifths of the work of a steel one and wears out five times as fast. Bronze and brass come close to iron. Metals that are too soft, such as lead, tin and gold, cannot be made into gears, shafts or bearings at all. Carving parts by hand and forging them, springs included, needs Basic Toolmaking.</p>
+<p>Many builds take parts as well as their main material, held, worn or at your feet:</p>
+<ul>
+<li><strong>Wheels:</strong> carts (2), the wheelbarrow (1), the wheelchair (2), the shopping cart and the carriage (4), the gun limber, the reaping machine and both fire engines (2), the spinning wheel and spinning jenny (1).</li>
+<li><strong>Gear sets and springs:</strong> the tower clock (2 gear sets and a shaft); the wall clock, watches and the marine chronometer (a metal gear set and a metal spring); tumbler and combination locks, padlocks, the spring latch and the hydraulic closer (a metal spring); spring closers and spring hinges (a spring); the mechanical trap and snap mousetrap (a spring); the <a href="Guide_to_Cooking.html#turnspit">turnspit</a> (a gear set and a spring); the flintlock mechanism (a metal spring); guns from the <a href="Guide_to_Gunsmithing.html#the-gunsmithing-bench">gunsmithing bench</a> (1 to 4 metal springs laid on the bench).</li>
+<li><strong>Shafts, gear sets, bushings and belts:</strong> the <a href="Guide_to_Farming.html#coffee">coffee mill</a> (and a gear set), the potter’s wheel, grindstone, cotton gin, meat grinder, windlass, Archimedes screw, diving air pump and fire hose reel take a shaft; the cement mixer, windmill pump and gate and boom winches add a gear set; sewing and threshing machines add a drive belt; the steam lift engine and electric lift motor take a gear set, a shaft and 2 bushings. The spinning wheel and jenny take a drive belt too.</li>
+<li><strong>Engines and power tools:</strong> see <a href="Guide_to_Crafting.html#construction">Engines</a>, the chainsaw and the jackhammer.</li>
+</ul>
+<p>An <strong>iron-shod wheel</strong> is a wooden wheel with an iron tyre: hold 2 iron with a wheel and a hammer to hand, and pick it in <strong>Machine parts</strong>. It lasts twice as long as the bare wooden wheel.</p>
+<p>Wheels go into bicycles. A <strong>pedal bicycle</strong> needs 8 steel or aluminium, two wheels and a drive belt or chain, fitted with a wrench; an aluminium one is about 15% quicker. A <strong>running bike</strong> needs 6 wood and two wheels and comes with the Carts research: it has no pedals or chain and is slower than a bicycle. See <a href="Guide_to_Crafting.html#pedal-bicycles">Pedal bicycles</a>.</p>
+<h2 id="lathes"><a class="header" href="#lathes">Lathes</a></h2>
+<p>A part you carve, forge or cast is <strong>rough</strong>. A lathe makes <strong>precise</strong> parts; examine a part to see which it is.</p>
+<div class="table-wrapper"><table><thead><tr><th>Lathe</th><th>Research</th><th>Built from</th><th>Cuts</th><th>You also need</th></tr></thead><tbody>
+<tr><td>Pole lathe</td><td>Workshops</td><td>8 wood and 2 rope</td><td>Wood, bone and brass</td><td>A chisel held, worn or at your feet</td></tr>
+<tr><td>Engine lathe</td><td>Machined Tools</td><td>12 iron, plus a gear set, a shaft and 2 bearings of any material, with a wrench</td><td>Copper, bronze, brass, iron and steel</td><td>Nothing; it works twice as fast</td></tr>
+</tbody></table>
+</div>
+<p>Both are in the <strong>Economy &amp; production</strong> crafting menu of their main material and are fastened down with a wrench like other workshop machines. The parts that go into an engine lathe can be rough, so you never need a lathe to build your first one.</p>
+<ul>
+<li><strong>Turn a new part:</strong> use a stack of the material on the lathe and pick a gear set (4), shaft (2) or bearing (2).</li>
+<li><strong>True a rough part:</strong> use a rough gear set, shaft or bearing on the lathe. It keeps its material and becomes precise.</li>
+</ul>
+<p>Springs, drive belts and chains are never turned.</p>
+<h2 id="parts-inside-machines"><a class="header" href="#parts-inside-machines">Parts inside machines</a></h2>
+<p>The hand mill, the large mill, the large and powered saw mills, the loom, the printing press, the wind and water generators, combustion engines and land oil wells have working parts that wear out. Examine one to see its parts, their condition and how fast the machine is running.</p>
+<div class="table-wrapper"><table><thead><tr><th>Machine</th><th>Parts</th><th>Built with</th></tr></thead><tbody>
+<tr><td>Mill</td><td>Shaft, bearing</td><td>Wood</td></tr>
+<tr><td>Large mill</td><td>Gear set, shaft, bearing</td><td>Wood</td></tr>
+<tr><td>Large saw mill</td><td>Gear set, shaft, bearing</td><td>Wood</td></tr>
+<tr><td>Powered saw mill</td><td>Gear set, shaft, bearing</td><td>Iron</td></tr>
+<tr><td>Loom</td><td>Shaft, bearing</td><td>Wood</td></tr>
+<tr><td>Printing press</td><td>Shaft (the press screw)</td><td>Wood</td></tr>
+<tr><td>Waterwheel generator</td><td>Shaft, bearing</td><td>Wood</td></tr>
+<tr><td>Wind charger</td><td>Gear set, shaft, bearing</td><td>Iron</td></tr>
+<tr><td>Wind turbine</td><td>Gear set, shaft, bearing</td><td>Steel</td></tr>
+<tr><td>Combustion engine (in cars, trucks, planes, boats and generators)</td><td>Bearing, spring (the valve springs)</td><td>Steel</td></tr>
+<tr><td>Oil well</td><td>Shaft, bearing (the pump)</td><td>Wood</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li>A new machine runs at its usual speed. Each finished job wears its parts a little; the wooden parts a machine is built with last about 400 jobs.</li>
+<li>A <strong>worn</strong> part makes the machine a quarter slower. A <strong>failing</strong> part sometimes jams a job before it starts. A <strong>worn out</strong> part stops the machine.</li>
+<li>To replace a part, use a matching gear set, shaft, bearing or spring on the machine. A part you fitted earlier comes back out; the original part is scrap.</li>
+<li>The machine works as fast as its weakest part. Bronze, iron or steel parts in a wooden machine make it faster, up to a quarter faster than usual, and last several times longer.</li>
+<li>The powered saw mill, the wind charger and the wind turbine need accurate parts. A rough part fitted to one runs at 60% at best, so true your parts on a lathe first.</li>
+<li>A generator’s power follows its parts in the same way: better parts give more power and a worn out part gives none. Generators never jam, and a standard set lasts about 110 hours of running.</li>
+<li>A combustion engine wears its bearing and springs while it runs: a standard set lasts about 22 hours of running. A failing part may keep it from starting, and a worn out one makes it knock and die; it won’t start again until you fit a new part. Engines need accurate parts, so keep lathe-cut steel springs and bearings as spares.</li>
+<li>An oil well wears its pump shaft and bearing with every stroke: a standard set lasts about 13 hours of pumping. A failing part sometimes loses a batch, and a worn out one stops the pump. Offshore rigs have no pump parts.</li>
+<li><strong>Greasing.</strong> Use animal fat, or a container holding at least 5 units of fat oil, olive oil, corn oil or castor oil, on a machine to grease its gear sets, shafts, bearings and wheels. It takes some wear off each part that is not yet worn out, more for a skilled hand, and the machine cannot be greased again until it has done a good deal more work. Grease cannot save a worn out part. <strong>Castor oil</strong> stays on twice as long as the others because it stays thick when hot; grind castor beans in an empty mortar to get it (3 units a bean).</li>
+<li>Taking a machine apart with a hammer gives back the parts you fitted, with their wear. The original parts and worn out parts are lost. Engines and oil wells keep their fitted parts only while they stand.</li>
+</ul>
+<p>Carts, locks, door closers, clocks, watches, traps, power tools and hand-worked pumps, winches and mills wear their parts the same way. See <a href="Guide_to_Repairs_and_Wear.html#things-built-from-machine-parts">Repairs &amp; Wear</a> for what each one does when a part gives out, and <a href="Guide_to_Repairs_and_Wear.html#engine-retrofits">Engine retrofits</a> for converting an engine to a sister type.</p>
+<h2 id="pipes"><a class="header" href="#pipes">Pipes</a></h2>
+<p>Pipe can be made of bamboo, logs, lead, copper, iron or steel. Tougher material carries more of a pump’s flow, a network runs at its weakest pipe, and lead pipe slowly poisons the water. See <a href="Guide_to_Factory_Automation.html#pipes-of-other-materials-and-plumbing-before-electricity">Factory Automation</a> for the table and the hand pump, wooden intake, cistern and water trough.</p>
+<h2 id="cannon-barrels"><a class="header" href="#cannon-barrels">Cannon barrels</a></h2>
+<p>With the <strong>Cannon</strong> research you can make the cannon from more than steel. Hold the stack, open its crafting menu and look in <strong>Siege Weapons</strong>.</p>
+<div class="table-wrapper"><table><thead><tr><th>Cannon</th><th>Made from</th><th>Barrel lasts</th><th>How it ends</th></tr></thead><tbody>
+<tr><td>Cannon (steel)</td><td>35 steel</td><td>No limit</td><td>It does not wear.</td></tr>
+<tr><td>Iron cannon</td><td>35 iron</td><td>About 204 shots</td><td>No warning. Once it has fired about half of that, any shot has a small chance to burst it.</td></tr>
+<tr><td>Bronze cannon</td><td>35 bronze</td><td>About 101 shots</td><td>The barrel starts to bulge at three quarters, splits when spent, and bursts on the shot after.</td></tr>
+<tr><td>Iron-hooped wooden cannon</td><td>12 wood, 4 iron and a hammer</td><td>About 5 shots</td><td>The same warnings as bronze.</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li>Examine a cannon to read its barrel, how many shots it is good for and its condition.</li>
+<li>A bursting barrel explodes where the cannon stands and destroys it. Stop firing a bulged barrel and stand clear of an old iron one.</li>
+<li>Artillery and tank guns always have steel barrels.</li>
+</ul>
+<h2 id="sparks"><a class="header" href="#sparks">Sparks</a></h2>
+<p>Iron, steel and flint throw sparks. If you strike a barrel that holds gunpowder or fuel with a tool made of one of them while on <strong>Harm intent</strong>, there is a small chance each blow sets it off. Tools of bronze, copper, wood and bone never spark, so keep a bronze or copper set for work around powder and fuel. Examine a barrel to see whether its contents are dangerous. Filling, pouring and carrying a barrel are always safe.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../Miscellaneous_Crafting.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Repairs_and_Wear.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../Miscellaneous_Crafting.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Repairs_and_Wear.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,668 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Thorium Reactors - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Thorium_Reactors.html">
+<meta name="description" content="A thorium molten-salt reactor makes 300 kW of heat. Its fuel is dissolved in a molten fluoride salt that is pumped through a graphite core. This guide covers building and fuelling one, starting it from cold, reading its gauges, refuelling, shutting it down, emergencies and troubleshooting. For the o">
+<meta property="og:title" content="Thorium Reactors - Civilization 13 Wiki">
+<meta property="og:description" content="A thorium molten-salt reactor makes 300 kW of heat. Its fuel is dissolved in a molten fluoride salt that is pumped through a graphite core. This guide covers building and fuelling one, starting it from cold, reading its gauges, refuelling, shutting it down, emergencies and troubleshooting. For the o">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Thorium_Reactors.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Thorium Reactors - Civilization 13 Wiki">
+<meta name="twitter:description" content="A thorium molten-salt reactor makes 300 kW of heat. Its fuel is dissolved in a molten fluoride salt that is pumped through a graphite core. This guide covers building and fuelling one, starting it from cold, reading its gauges, refuelling, shutting it down, emergencies and troubleshooting. For the o">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Thorium Reactors - Civilization 13 Wiki"},{"type":10,"content":"A thorium molten-salt reactor makes 300 kW of heat. Its fuel is dissolved in a molten fluoride salt that is pumped through a graphite core. This guide covers building and fuelling one, starting it from cold, reading its gauges, refuelling, shutting it down, emergencies and troubleshooting. For the o"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Thorium_Reactors.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Thorium_Reactors.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="thorium-reactors"><a class="header" href="#thorium-reactors">Thorium Reactors</a></h1>
+<p>A thorium molten-salt reactor makes 300 kW of heat. Its fuel is dissolved in a molten fluoride salt that is pumped through a graphite core. This guide covers building and fuelling one, starting it from cold, reading its gauges, refuelling, shutting it down, emergencies and troubleshooting. For the other reactors see <a href="Guide_to_Steam_and_Nuclear_Power.html">Steam &amp; Nuclear Power</a>.</p>
+<h2 id="building-one"><a class="header" href="#building-one">Building one</a></h2>
+<p>Research <strong>Molten-Salt Reactors</strong> (after Research Reactors).</p>
+<ul>
+<li><strong>Reactor</strong> (120 steel). It is built empty: the drain tank holds no salt until you add fuel salt canisters.</li>
+<li><strong>Radiator panels</strong> (20 aluminium each). Bolt them down right beside the vessel. Each sheds 80 kW. A steam generator beside the vessel works too.</li>
+<li><strong>Fuel.</strong> Make fuel salt and thorium salt canisters at a fuel fabrication bench:</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Canister</th><th>Takes</th></tr></thead><tbody>
+<tr><td>Fuel salt</td><td>4 measures of enriched uranium, 30 units of FLiBe salt, a steel sheet</td></tr>
+<tr><td>Thorium salt</td><td>30 units of FLiBe salt, 30 units of thorium fluoride, a steel sheet</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>Salts.</strong> Purify ores with an extraction kit: spodumene gives lithium, beryl gives beryllium, monazite sand gives thorium and fluorite gives fluorine. In a beaker, 2 lithium, 1 beryllium and 4 fluorine make 3 FLiBe salt, and 1 thorium with 4 fluorine makes 1 thorium fluoride. Pour them into the bench’s salt pots from the beaker; each pot holds 120 units.</li>
+<li>Use up to 6 fuel salt canisters on the new reactor to fill its drain tank, then follow the cold start.</li>
+</ul>
+<h2 id="how-it-works"><a class="header" href="#how-it-works">How it works</a></h2>
+<ul>
+<li><strong>The salt.</strong> The fuel salt is FLiBe, a mix of lithium and beryllium fluorides, carrying uranium and thorium. It freezes below <strong>459 C</strong> and is meant to run near <strong>650 C</strong>, at about normal air pressure. If it freezes, nothing moves.</li>
+<li><strong>The fuel.</strong> Fuel salt canisters carry low-enriched uranium, which keeps the chain reaction going. Thorium salt canisters add thorium. Thorium can’t run the reactor on its own, but some of it turns into new fuel inside the salt. With thorium in the salt, the uranium lasts about a tenth longer.</li>
+<li><strong>Self-regulation.</strong> Hot salt expands and the reactor loses power. Cooler salt gives more power. So the reactor settles at the temperature where its heat output matches the heat being carried away. The control rods trim power and shut the reactor down.</li>
+<li><strong>The heat path.</strong> Heat leaves the core through the coolant-salt loop, which only runs while the coolant pump is on. It goes to the steam generators or radiator panels that stand right next to the vessel. The colder the salt, the less heat the exchanger can pass, so a cold core heats up until heat out matches heat in.</li>
+<li><strong>The drain tank.</strong> Under the core is a drain tank, shaped so the salt can’t stay critical in it. A plug of frozen salt in the drain line holds the salt up in the core. A fan keeps that plug frozen.</li>
+<li><strong>Grid power.</strong> The coolant pump, the trace heaters, the plug fan and the helium sparge all run on grid power. Cable the reactor to the grid.</li>
+</ul>
+<h2 id="controls"><a class="header" href="#controls">Controls</a></h2>
+<p>Click the reactor to open its controls. Examine it to read its state.</p>
+<div class="table-wrapper"><table><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Rods in 10 / Rods out 10</td><td>Moves the control rods. The rods can’t be drawn while the salt is at 720 C or hotter.</td></tr>
+<tr><td>Scram</td><td>Drops every rod in at once.</td></tr>
+<tr><td>Fill core</td><td>Pumps the salt from the drain tank up into the core. This takes a minute. It needs molten salt, a frozen plug and grid power.</td></tr>
+<tr><td>Thaw freeze plug</td><td>Stops the plug fan on purpose. The plug thaws in about four minutes and the salt drains.</td></tr>
+<tr><td>Plug fan on / off</td><td>Keeps the freeze plug frozen, or lets it thaw.</td></tr>
+<tr><td>Trace heaters on / off</td><td>Heats the salt up to 560 C whenever it is colder. The heaters stop by themselves at 560 C.</td></tr>
+<tr><td>Coolant pump on / off</td><td>Carries heat from the core to the steam generators and radiator panels.</td></tr>
+<tr><td>Sparge on / off</td><td>Bubbles helium through the salt and carries xenon off to the charcoal beds.</td></tr>
+</tbody></table>
+</div>
+<h2 id="gauges"><a class="header" href="#gauges">Gauges</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Gauge</th><th>Normal</th><th>Act when</th></tr></thead><tbody>
+<tr><td>Salt temperature</td><td>600 to 680 C running, 560 C standing by</td><td>Above 690 C (alarm sounds) or below 480 C</td></tr>
+<tr><td>Salt</td><td>in core (running) or in drain tank (standing by)</td><td>It says frozen</td></tr>
+<tr><td>Rods in</td><td>Whatever holds the power you want</td><td>-</td></tr>
+<tr><td>Power</td><td>Up to 300 kW</td><td>It falls while the rods haven’t moved: check temperature and xenon</td></tr>
+<tr><td>Decay heat</td><td>Falls slowly after a shutdown</td><td>-</td></tr>
+<tr><td>Heat carried away</td><td>About equal to power plus decay heat</td><td>Well below that: the coolant loop is failing</td></tr>
+<tr><td>Freeze plug</td><td>frozen</td><td>thawing or open while you want the salt in the core</td></tr>
+<tr><td>Xenon</td><td>0% with the sparge on</td><td>Rising: turn the sparge on</td></tr>
+<tr><td>Vessel wear</td><td>0%</td><td>Any rise: the salt has been over 704 C</td></tr>
+<tr><td>Fresh fuel</td><td>Above 20%</td><td>Below 20%: add fuel salt</td></tr>
+<tr><td>Thorium</td><td>Any</td><td>0%: add thorium salt to stretch the uranium</td></tr>
+<tr><td>Grid power</td><td>on</td><td>off</td></tr>
+</tbody></table>
+</div>
+<p>The key temperatures:</p>
+<ul>
+<li><strong>459 C:</strong> the salt freezes.</li>
+<li><strong>560 C:</strong> the trace heaters hold the salt here.</li>
+<li><strong>650 C:</strong> the design running temperature.</li>
+<li><strong>690 C:</strong> the alarm sounds.</li>
+<li><strong>704 C:</strong> the vessel alloy’s limit. Above this the vessel wears.</li>
+<li><strong>710 C:</strong> the plug fan can no longer keep the plug frozen, so the plug starts to thaw.</li>
+<li><strong>720 C:</strong> the rods drop in by themselves.</li>
+</ul>
+<h2 id="cold-start"><a class="header" href="#cold-start">Cold start</a></h2>
+<p>A reactor standing by has its salt molten at 560 C in the drain tank and its plug frozen: start at step 3. A new or frozen reactor starts at step 1.</p>
+<ol>
+<li><strong>Power and heat.</strong> Cable the reactor to the grid, then check that Grid power reads on. Turn on the trace heaters. Frozen salt takes about half an hour to warm past 459 C. Wait until Salt reads “in drain tank”, not “frozen in tank”.</li>
+<li><strong>Freeze the plug.</strong> Turn on the plug fan. An open plug takes about ten minutes to freeze solid again. Wait until Freeze plug reads frozen.</li>
+<li><strong>Check the heat path.</strong> At least one steam generator or radiator panel must stand right beside the vessel. A steam generator takes heat only while it is bolted down and holds water: fill it with water from an open container or pipe feedwater to it. Turn on the coolant pump and the sparge. Check that the rods are fully in (100%).</li>
+<li><strong>Fill.</strong> Choose Fill core. The salt reaches the core after a minute. Salt then reads “in core”.</li>
+<li><strong>Raise power.</strong> Draw the rods 10% at a time. Watch Salt temperature and Heat carried away. The salt warms toward 650 C and settles where heat out matches heat in. With more heat sinks beside the vessel, it settles cooler at a higher power.</li>
+<li><strong>Settle.</strong> Leave the trace heaters on. They only work below 560 C, and they keep the salt from freezing if power drops.</li>
+</ol>
+<h2 id="running-and-refuelling"><a class="header" href="#running-and-refuelling">Running and refuelling</a></h2>
+<ul>
+<li><strong>Fuel salt.</strong> The core holds 6 fuel salt canisters. Each lasts about 30 days of full power. Mix one in by using it on the reactor while it runs, with the salt molten and in the core. When the core is full, adding a canister draws off the most spent one. If a spent fuel pool stands beside the vessel, the spent canister goes into it. Otherwise it drops on the floor.</li>
+<li><strong>Spent canisters.</strong> A spent canister is hot and very radioactive. Keep it in the spent fuel pool for an hour, then move it to a lead safe or dry cask.</li>
+<li><strong>Thorium salt.</strong> Mix thorium salt in the same way. The salt holds up to 4 canisters, each good for about 60 days of full power. While there is thorium in the salt, the uranium burns about a tenth slower.</li>
+<li><strong>Xenon.</strong> Running without the sparge builds up xenon, which chokes the power by up to 30%. Turn the sparge on and the xenon clears in a few minutes.</li>
+</ul>
+<h2 id="shutting-down"><a class="header" href="#shutting-down">Shutting down</a></h2>
+<ul>
+<li><strong>Normal shutdown.</strong> Drive the rods all the way in, or press Scram. Keep the coolant pump on: decay heat keeps coming for a while after shutdown. Leave the salt in the core with the trace heaters on and the plug fan running.</li>
+<li><strong>Standing by in the drain tank.</strong> To lay the reactor up, choose Thaw freeze plug. After about four minutes the salt drains into the drain tank, and the tank’s own cooling takes the decay heat. Turn the plug fan back on so the plug freezes, and keep the trace heaters on so the salt stays molten.</li>
+<li><strong>Last-resort shutdown.</strong> Draining always stops the reactor, whatever the rods are doing.</li>
+</ul>
+<h2 id="emergencies"><a class="header" href="#emergencies">Emergencies</a></h2>
+<h3 id="salt-overheating-alarm-at-690-c"><a class="header" href="#salt-overheating-alarm-at-690-c">Salt overheating (alarm at 690 C)</a></h3>
+<ol>
+<li>Drive the rods in, or scram.</li>
+<li>Check that the coolant pump is on, that Grid power reads on, and that the steam generators or radiator panels beside the vessel are working.</li>
+<li>At 710 C the freeze plug starts to thaw, and about four minutes later the salt drains. That is the reactor protecting itself. Let it happen if you can’t bring the temperature down.</li>
+<li>Every second above 704 C wears the vessel. When Vessel wear reaches 100%, the vessel cracks.</li>
+</ol>
+<h3 id="power-cut"><a class="header" href="#power-cut">Power cut</a></h3>
+<p>With no grid power, the pumps, the heaters, the plug fan and the sparge all stop.</p>
+<ul>
+<li>The plug thaws in about four minutes and the salt drains into the drain tank. That stops the reactor.</li>
+<li>With no heaters, the salt cools slowly. Left for about an hour, it freezes solid.</li>
+<li>Restore power as soon as you can, then follow the cold start.</li>
+</ul>
+<h3 id="frozen-salt"><a class="header" href="#frozen-salt">Frozen salt</a></h3>
+<p>Salt below 459 C can’t be pumped, drained or run. Turn on the grid power and the trace heaters, then wait until the salt is molten again. Frozen salt in the core stays in the core until it thaws.</p>
+<h3 id="cracked-vessel"><a class="header" href="#cracked-vessel">Cracked vessel</a></h3>
+<p>If the vessel wears through, it cracks. Fuel salt spills into the drip pan and freezes where it lands, and fission gas escapes. Nothing burns or explodes, but the area is very radioactive.</p>
+<ul>
+<li>Leave the room and keep people out.</li>
+<li>The reactor is ruined. Seal it under 20 concrete sheets.</li>
+<li>Keep away from the frozen spilled salt around it.</li>
+</ul>
+<h2 id="troubleshooting"><a class="header" href="#troubleshooting">Troubleshooting</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Problem</th><th>Likely cause</th><th>Fix</th></tr></thead><tbody>
+<tr><td>“The drain tank holds no salt.”</td><td>A new reactor with no fuel</td><td>Use fuel salt canisters on it</td></tr>
+<tr><td>“The fill pump needs grid power.”</td><td>No grid power</td><td>Cable the reactor and power the grid</td></tr>
+<tr><td>“The salt in the drain tank is frozen.”</td><td>Salt below 459 C</td><td>Trace heaters on, then wait</td></tr>
+<tr><td>“The freeze plug is not frozen yet.”</td><td>Plug fan off or only just turned on</td><td>Plug fan on, then wait about ten minutes</td></tr>
+<tr><td>Power stays low with the rods out</td><td>Salt running hot, too little heat carried away, xenon, or spent fuel</td><td>Add steam generators or radiator panels, turn the sparge on, add fuel salt</td></tr>
+<tr><td>Heat carried away is 0</td><td>Coolant pump off, no grid power, no heat sink beside the vessel, or the steam generators are dry</td><td>Pump on, check power, place a steam generator or radiator panel against the vessel, fill the steam generators with water</td></tr>
+<tr><td>Salt drained by itself</td><td>Plug fan stopped, a power cut, or salt over 710 C</td><td>Find the cause, freeze the plug, then refill</td></tr>
+<tr><td>Radiator panel sheds less heat</td><td>It is damaged</td><td>Weld it until it reads its full rating</td></tr>
+<tr><td>Can’t mix in fuel or thorium</td><td>Salt drained or frozen</td><td>Get the salt molten and into the core first. A drain tank with room still takes fuel salt, but never thorium</td></tr>
+</tbody></table>
+</div>
+<h2 id="hazards"><a class="header" href="#hazards">Hazards</a></h2>
+<ul>
+<li>The fuel salt is far too radioactive to handle. Fuel and thorium go in by sealed canister only.</li>
+<li>The reactor makes no item you can separate uranium-233 from. Nothing is reprocessed on board.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Steam_and_Nuclear_Power.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Computers.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Steam_and_Nuclear_Power.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Computers.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

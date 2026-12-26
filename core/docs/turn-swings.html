@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/turn-swings.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Turning swings <aside>core/docs/turn-swings.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/turn-swings.md"><img src="git.png" width="16" height="16" title="core/docs/turn-swings.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>A vehicle made of many tiles turns on the server in one go: every part is set down on its new tile, facing the new way. <code>core/modules/vehicles/turn_swing.dm</code> shows players that turn as the whole body swinging round a point. Nothing here moves anything or owns a timer.</p>
+<h2 id="showing-a-turn">Showing a turn</h2>
+<p>Note where everything stands before the move, and which way it faces. Then move it all, and call:</p>
+<pre><code class="language-dm">// was_at: thing = the tile it left. dirs: thing = the dir it had.
+var/list/left_out = turn_swing_all(was_at, dirs, null, turn_swing_span(was_at))
+</code></pre>
+<ul>
+<li>It finds the turn that carried most of them (<code>turn_swing_fit()</code>), a quarter turn either way or a half turn. Pass the angle, in degrees anticlockwise, when you know it.</li>
+<li>Each thing is drawn back where it stood and carried round the pivot on an arc. The swing starts slowly, runs evenly and settles.</li>
+<li>It returns the things that did not move with the body, for you to slide some other way. That is all of them when the moves were not one turn.</li>
+<li><code>turn_swing_time(span)</code> gives the time, 5 to 10 tenths of a second by the body's size, unless you pass one.</li>
+<li>Set <code>turn_swing_turns()</code> to return TRUE on things whose icons are seen from above, such as floors and roofs. They turn as they go. Everything else stays upright.</li>
+<li>A body drawn leaning off its tiles passes <code>lean_from</code> and <code>lean_to</code>, each <code>list(degrees clockwise, middle x, middle y)</code>. The swing then runs from the old lean to the new.</li>
+<li>To swing one thing, call <code>turn_swing(M, pivot x, pivot y, angle, time)</code>.</li>
+</ul>
+<p>Set everything to a whole-tile glide first, or players see it slide from its old tile while it swings.</p>
+<h2 id="riders-who-walk">Riders who walk</h2>
+<p>A rider's camera swings with them. A step's own animation would cut the swing off, so draw a step through these:</p>
+<ul>
+<li><code>step_lag_drawn(x, y, time)</code> draws a mob sliding onto its place from x, y pixels off. FALSE means that no swing is running and no map is turned, so slide it your usual way.</li>
+<li><code>own_step_animate_flags()</code> gives the <code>animate()</code> flags for a step's other animations.</li>
+<li><code>craft_drawing_mob(M, time)</code> says that something else, such as a glide, is drawing M for that long.</li>
+</ul>
+<h2 id="what-the-game-supplies">What the game supplies</h2>
+<p>Subtype <code>/datum/core_hooks</code>. All of them may be left alone.</p>
+<table><thead><tr><th>Hook</th><th>The game returns or does</th></tr></thead><tbody>
+<tr><td><code>swing_deck_place(M)</code></td><td>Where M stands on the vehicle: <code>list(vehicle, x, y)</code> in pixels from a part of it. Needed when the vehicle can sail on while it swings, so that its way is not taken for M's own steps</td></tr>
+<tr><td><code>swing_lies_with_floor(M)</code></td><td>TRUE for other things drawn turned with the floor under them</td></tr>
+<tr><td><code>maps_turned()</code></td><td>TRUE while a player's map is turned from north</td></tr>
+<tr><td><code>camera_shaken(M)</code></td><td>TRUE while something shakes M's camera</td></tr>
+<tr><td><code>swing_carries_camera(C)</code></td><td>TRUE when this player's view draws the camera's swing itself</td></tr>
+<tr><td><code>swing_hung(...)</code>, <code>swing_drawn(...)</code>, <code>swing_shown(...)</code>, <code>swing_walked(...)</code></td><td>Whatever else has to follow: things in a floor's <code>vis_contents</code>, shadows, views of the game's own</td></tr>
+</tbody></table>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>The transforms move in straight lines between the arc's keyframes, one each 30 degrees, or 15 for a body 6 tiles or more across. Turning things are drawn 4% larger meanwhile to keep the seams shut.</li>
+<li>The smoke test checks the geometry and where things start. It has no client.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

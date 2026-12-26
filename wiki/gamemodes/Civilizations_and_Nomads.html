@@ -1,0 +1,1083 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Civilizations &amp; Nomads - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/gamemodes/Civilizations_and_Nomads.html">
+<meta name="description" content="Read the map and research selection in the lobby. Start with the Starter Guide: find water, arrange a reliable food supply and build shelter before spending resources on expansion. Agree with your faction on who will gather supplies, build and research. The Research Guide explains the technology tre">
+<meta property="og:title" content="Civilizations &amp; Nomads - Civilization 13 Wiki">
+<meta property="og:description" content="Read the map and research selection in the lobby. Start with the Starter Guide: find water, arrange a reliable food supply and build shelter before spending resources on expansion. Agree with your faction on who will gather supplies, build and research. The Research Guide explains the technology tre">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/gamemodes/Civilizations_and_Nomads.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Civilizations &amp; Nomads - Civilization 13 Wiki">
+<meta name="twitter:description" content="Read the map and research selection in the lobby. Start with the Starter Guide: find water, arrange a reliable food supply and build shelter before spending resources on expansion. Agree with your faction on who will gather supplies, build and research. The Research Guide explains the technology tre">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Civilizations & Nomads - Civilization 13 Wiki"},{"type":10,"content":"Read the map and research selection in the lobby. Start with the Starter Guide: find water, arrange a reliable food supply and build shelter before spending resources on expansion. Agree with your faction on who will gather supplies, build and research. The Research Guide explains the technology tre"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/gamemodes/Civilizations_and_Nomads.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/gamemodes/Civilizations_and_Nomads.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="civilizations-and-nomads"><a class="header" href="#civilizations-and-nomads">Civilizations and Nomads</a></h1>
+<h2 id="your-first-settlement"><a class="header" href="#your-first-settlement">Your first settlement</a></h2>
+<p>Read the map and research selection in the lobby. Start with the <a href="../Starter_Guide.html">Starter Guide</a>: find water, arrange a reliable food supply and build shelter before spending resources on expansion. Agree with your faction on who will gather supplies, build and research. The <a href="../guides/Guide_to_Research.html">Research Guide</a> explains the technology tree and its crafting gates.</p>
+<div id="admonition-quote" class="admonition admonish-quote">
+<div class="admonition-title">
+<p>Quote</p>
+<p><a class="admonition-anchor-link" href="#admonition-quote"></a></p>
+</div>
+<div>
+<p><em><strong>“I’m cold and starving, <a href="../Starter_Guide.html">WHAT DO I
+DO?</a>”</strong></em></p>
+<p><em>- A confused player</em></p>
+</div>
+</div>
+<h2 id="what-is-civilizations-and-nomads-mode"><a class="header" href="#what-is-civilizations-and-nomads-mode">What is Civilizations and Nomads mode?</a></h2>
+<p>In Nomads, everyone spawns without any predetermined roles or <strong><a href="#factions">Factions</a></strong>. The <strong><a href="#nomads-maps">map</a></strong> is a complete wilderness, ready to be explored and settled. There are no prebuilt structures, except for occasional ancient ruins.</p>
+<p>You can stay factionless (a nomad), create your own faction, or join an existing one. Only members of a faction can research new technologies and accumulate research points.</p>
+<p>A land has several peoples, each speaking its own language, which a speaker of a different language cannot understand at first. On most lands you choose your people when you arrive; see <a href="../guides/Guide_to_Peoples_and_Languages.html">Peoples and Languages</a>.</p>
+<p>There is no predetermined goal.</p>
+<p>What will each civilization desire? Military power? World domination? Scholars with advanced technology? Mass resource output and production? Commerce and trade? Raiding? It’s up to you or your leaders to decide!</p>
+<h2 id="what-is-rp-map-mode"><a class="header" href="#what-is-rp-map-mode">What is RP Map mode?</a></h2>
+<p>In the RP mode, everyone chooses a role to play as before spawning. There may be one or more preset factions. The map has some prebuilt structures, but there is also plenty of space to expand with new buildings.</p>
+<p>The map sets the era, starting technology and research rules. Check the round briefing before assuming research is available or that the technology rules match a Nomads round.</p>
+<p>There may or may not be specific goals, which are listed at the start of the round. A brief outline for goals on different maps where they are present (mostly accumulating points for factions under certain conditions):</p>
+<ul>
+<li>Gulag (1946) - the prisoners - hold as much money as possible within your faction and escape; the camp guard - force the prisoners to work and send out the resources.</li>
+<li><strong><a href="The_Art_of_the_Deal.html">The Art of the Deal</a></strong> (1994) - the company members - arrange deals to acquire disks and money; the police - jail company members and confiscate disks and money.</li>
+</ul>
+<p>Maps without a set goal:</p>
+<ul>
+<li>Bohemia (1013) - live in a city in Medieval Europe.</li>
+<li><strong><a href="../maps/Colony.html">Colony</a></strong> (1713) - build a New World colony (two maps with different climates).</li>
+<li>Little Creek (1873) - live in a Wild West town.</li>
+<li>Pioneers (1873) - develop a town in the prairies.</li>
+</ul>
+<h2 id="what-else-is-there"><a class="header" href="#what-else-is-there">What else is there?</a></h2>
+<p>There are also other modes and maps which are, effectively, a mix of the previous two modes, with a number of extra features. Currently it includes:</p>
+<ul>
+<li><strong><a href="../maps/Tribes.html">Tribes</a></strong> - a fantasy mode with several different races (chosen randomly upon spawning), each forming a preset faction.</li>
+<li>Wasteland (2013) - survive in a post-apocalyptic environment (two variations - zombies and nuclear apocalypse).</li>
+</ul>
+<h2 id="becoming-civilized"><a class="header" href="#becoming-civilized">Becoming Civilized</a></h2>
+<p>Perhaps you have noticed that your ability to craft things is a bit
+limited in comparison to other people, and you would like to make more.
+Perhaps you are finding surviving alone difficult. Perhaps you enjoy the
+company and roleplay opportunity that comes with engaging with other
+players. If those apply to you, then you should consider joining or
+starting a faction.</p>
+<p>The benefits of joining or assembling a faction:</p>
+<ul>
+<li>You gain access to that faction’s research levels, which equates to craft. See <strong><a href="#the-research-milestones">The Research Milestones</a></strong>.</li>
+<li>More opportunity to roleplay in a manner you want. From becoming a town’s blacksmith, simple farmer, village idiot, to village chieftain, diplomat, emperor, or anything you want to try and make happen.</li>
+<li>Depending on the faction, you might have access to shared resources and facilities.</li>
+<li>Safety in numbers. Raiders will think twice before attacking a city, whereas a loner is an easy target for burglars, thieves, pillagers, and robbers.</li>
+</ul>
+<h3 id="factions"><a class="header" href="#factions">Factions</a></h3>
+<p>Factions are basically “teams.” Everyone in the same faction shares the same research points, and everyone in the faction contributes to everyone else when they perform research.</p>
+<p>But that also means that lazy people can take advantage of your technology and resources and not contribute a thing.</p>
+<p>A small, tight-knit group of contributors is often better off than a large group of slackers that just consume.</p>
+<p>Pick your members wisely. Or cunningly use them to your advantage.</p>
+<p>Work smart, not hard!</p>
+<div id="admonition-tip" class="admonition admonish-tip">
+<div class="admonition-title">
+<p>Tip</p>
+<p><a class="admonition-anchor-link" href="#admonition-tip"></a></p>
+</div>
+<div>
+<p>New to factions? <a href="../guides/Guide_to_Factions.html">Factions, Provinces &amp; Nations</a> walks through founding a faction, its offices, holding provinces, faction islands, nations and war step by step. The sections below are the full reference.</p>
+</div>
+</div>
+<h4 id="general"><a class="header" href="#general">General</a></h4>
+<ul>
+<li>To <strong>Create</strong> a faction, open the <strong>Faction tab</strong> and click <strong>Create Faction</strong>. Choose a name for it and draw your faction’s symbol on the 32x32 canvas, or stamp one of the classic shapes and draw over it. Your banner colours are taken from the drawing. As Leader you can change the symbol later with <strong>Modify Faction Symbol</strong> on the <strong>Faction tab</strong>.</li>
+<li>Both symbol canvases have <strong>Copy design code</strong> and <strong>Paste design code</strong>. The design code is the symbol written out as text, starting with <code>C13SYMBOL/</code>, so you can keep it outside the game and use it again for a new faction or on another land. Pasting only fills the canvas: in <strong>Modify Faction Symbol</strong>, press <strong>Save</strong> to put it on your banners. A code keeps up to 16 colours; a busier symbol keeps its 16 most used colours.</li>
+<li>To join a faction, you must be <strong>Recruited</strong> by its leader or by a member who has the <strong>Recruitment</strong> permission, or join through one of its <a href="#recruitment-stations">recruitment stations</a>. If you are already in another faction, accepting moves you over and you join as an ordinary member, without any rank or permissions you had before.</li>
+<li>You can leave a faction by clicking <strong>Abandon Faction</strong> on the <strong>Faction tab</strong>. Take note, that <strong>you will not be able to rejoin the same faction for 24 hours!</strong></li>
+<li>Creating a faction makes you the default <strong>Leader</strong>.</li>
+<li>Every faction has a <strong>member limit</strong>: 10 members to begin with, raised by building a <a href="#faction-halls">faction hall</a>. A full faction cannot take new members, but anyone already counted among its members can rejoin. Your place counts for your account, so it is kept when your character dies; it is freed when you abandon the faction or after two weeks without playing a member.</li>
+</ul>
+<h4 id="faction-halls"><a class="header" href="#faction-halls">Faction halls</a></h4>
+<p>A faction grows by building a hall. Craft a <strong>faction hall seat</strong> from <strong>20 wood planks</strong> (in the <strong>economy &amp; production</strong> category) and place it; the leader clicks it and chooses <strong>Designate</strong>. Members then hand it materials to raise it, one stage at a time:</p>
+<div class="table-wrapper"><table><thead><tr><th>Hall</th><th>Members</th><th>Needs</th><th>Materials</th></tr></thead><tbody>
+<tr><td>Council fire</td><td>15</td><td>Stone Age</td><td>40 wood, 40 stone</td></tr>
+<tr><td>Longhouse</td><td>25</td><td>Classical Age, indoors</td><td>150 wood, 100 stone, 30 cloth</td></tr>
+<tr><td>Town hall</td><td>35</td><td>Medieval Age, indoors</td><td>300 stone, 60 iron, 40 glass</td></tr>
+<tr><td>Capitol</td><td>50</td><td>Industrial Age, indoors</td><td>600 stone, 150 steel, 80 glass, 20 gold</td></tr>
+</tbody></table>
+</div>
+<p>From the longhouse on, the hall must stand under a roof. If the hall is destroyed, the faction loses its stages and cannot take in new members beyond 10 until it builds again; nobody is removed. Each <a href="../guides/Guide_to_Travel.html#factions-and-colonies">colony</a> your faction holds in another land adds room for 5 more members. Examine the hall to see how many members the faction may have and what the next stage needs.</p>
+<p>To move the hall, the leader (or an officer allowed to move the faction’s hall and fixtures) right-clicks it and chooses <strong>Fasten or Unfasten</strong>, pulls it to its new place, and fastens it again. It keeps its stage and any materials already handed in. While it stands loose it counts for nothing, and anyone can pull it away, so fasten it again quickly; only the leader or such an officer can. The same works for the nation assembly seat, recruitment stations, the colony charter and the faction strongbox.</p>
+<h4 id="nations"><a class="header" href="#nations">Nations</a></h4>
+<p>In the connected lands of the wider world, factions can band together into a <strong>nation</strong>. Each faction keeps its own leader, research, members and treasury, and factions of one nation can still disagree or fight; the nation is what they stand for together. A nation can hold factions from different lands. Leaders use <strong>Nation</strong> on the <strong>Faction tab</strong>:</p>
+<ul>
+<li><strong>Found a nation</strong>: stand within a few steps of the leader of another faction from your land, name the nation, and both agree. You become its head.</li>
+<li><strong>Apply to a nation</strong>: the leaders of its member factions vote. Over half of them saying yes admits you; half or more saying no refuses you. An application not decided within 3 days lapses.</li>
+<li><strong>Vote for a head</strong>: the head speaks for the nation, chosen when over half of the member factions agree. It gives no power over the other factions.</li>
+<li><strong>Vote on a common money</strong>: over half of the member factions can adopt one member’s coin as the nation’s common money. Nation view shows it, and money changers list it next to their rate for that coin.</li>
+<li><strong>Secede</strong>: leave at any time. Your faction cannot apply to that nation again for 3 days. A nation left with one faction dissolves.</li>
+</ul>
+<p>Answers arrive within a few minutes, once the lands have conferred. A colony’s members belong to their faction’s nation, but only the leader in the faction’s own land can act for it. Examining someone shows which nation they are a citizen of.</p>
+<p>A nation holds <strong>3 factions</strong> at first. To hold more, a member faction builds a <strong>nation assembly</strong>: craft a <strong>nation assembly seat</strong> from <strong>30 wood planks</strong> (<strong>economy &amp; production</strong>), place it in your faction’s own land and <strong>Designate</strong> it, then members hand it materials like a faction hall:</p>
+<div class="table-wrapper"><table><thead><tr><th>Assembly</th><th>Factions</th><th>Needs</th><th>Materials</th></tr></thead><tbody>
+<tr><td>Meeting ground</td><td>4</td><td>Classical Age</td><td>120 wood, 120 stone</td></tr>
+<tr><td>Assembly hall</td><td>6</td><td>Medieval Age, indoors</td><td>400 stone, 80 iron, 40 glass, 60 cloth</td></tr>
+<tr><td>Parliament</td><td>8</td><td>Industrial Age, indoors</td><td>800 stone, 200 steel, 100 glass, 40 gold</td></tr>
+</tbody></table>
+</div>
+<p>The best assembly any member faction keeps standing counts. If it burns or loses its roof, the nation can take in fewer factions, but no faction is removed.</p>
+<h4 id="nation-government"><a class="header" href="#nation-government">Nation government</a></h4>
+<p>Every nation starts as a <strong>confederation</strong>: the rules above, one vote per member faction. Under <strong>Nation &gt; Government</strong> it can choose another system. Each member faction keeps its own leader, offices and courts whatever the nation’s government.</p>
+<div class="table-wrapper"><table><thead><tr><th>Government</th><th>Head</th><th>Needs</th><th>What changes</th></tr></thead><tbody>
+<tr><td>Confederation</td><td>none</td><td>-</td><td>Member factions vote on everything; any member may leave at once.</td></tr>
+<tr><td>Theocracy</td><td>High Priest</td><td>-</td><td>The leader of the state faith rules alone. Leaving takes a day’s notice.</td></tr>
+<tr><td>Monarchy</td><td>Monarch</td><td>Classical Age</td><td>The monarch rules for life, admits members and chooses the money. Holds 1 more faction. Leaving takes 2 days’ notice.</td></tr>
+<tr><td>Dictatorship</td><td>Dictator</td><td>Classical Age</td><td>The dictator rules alone. Holds 2 more factions. Leaving takes 3 days’ notice.</td></tr>
+<tr><td>Republic</td><td>Consul</td><td>Classical Age</td><td>A senate of faction leaders votes, each weighted by its active citizens. The consul is elected every 14 days. Holds 1 more faction.</td></tr>
+<tr><td>Democracy</td><td>Archon</td><td>Classical Age</td><td>Citizens vote in referendums and elect the archon every 7 days.</td></tr>
+<tr><td>Merchant league</td><td>Doge</td><td>Medieval Age</td><td>A council of faction leaders votes, each weighted by its strongbox (no faction over two fifths). The doge is elected every 14 days. Holds 1 more faction.</td></tr>
+<tr><td>Council of elders</td><td>Eldest</td><td>-</td><td>Votes like a republic’s senate. The eldest is elected every 14 days and may be away a week. Leaving takes a day’s notice.</td></tr>
+<tr><td>Feudal crown</td><td>King</td><td>Medieval Age</td><td>Like a monarchy, with an heir and a throne to claim. Keeps up to 8 vassal nations, which must serve 28 days before they can declare independence. A little easier to overthrow. Holds 1 more faction.</td></tr>
+<tr><td>Constitutional monarchy</td><td>Prime Minister</td><td>Industrial Age</td><td>A parliament votes like a republic’s senate. The prime minister is elected every 14 days. Hard to overthrow. Holds 2 more factions.</td></tr>
+<tr><td>One-party state</td><td>Chairman</td><td>Cold War</td><td>The chairman rules alone. Holds 3 more factions, but a quarter of citizens are enough to start a revolt. Leaving takes 3 days’ notice.</td></tr>
+</tbody></table>
+</div>
+<p>A government’s age counts when most member factions’ lands have reached it. Under a confederation, two thirds of the member factions must agree to a change. A ruler decides alone, and elective governments put it to a vote. A change takes effect a day after it passes, at most once a week. The head must be a citizen with a verified Discord account.</p>
+<p><strong>Citizens.</strong> In elective governments, eligible citizens can vote, stand for election and, in a democracy, propose motions from <strong>Nation &gt; Motions and elections</strong>. An eligible citizen has a verified account, has been a member for 3 days and has played this week. Your house counts as one citizen with one vote, and a nation seat or office you win belongs to your house. In a democracy, a motion needs over half the votes, with at least a third of eligible citizens taking part. A change of government needs two thirds of the votes, with half of them taking part. In a senate or council, motions pass on the weighted votes of faction leaders, and a change of government still needs two thirds.</p>
+<p><strong>Succession.</strong> A head who stays away too long loses the seat. That is 7 days for a monarch, king, eldest or High Priest and 3 days for the others.</p>
+<ul>
+<li>A monarch’s or king’s chosen heir (<strong>Name an heir</strong>) takes the throne. With no heir, any verified citizen can claim the empty throne by holding a nation assembly for 30 minutes. Another citizen standing nearby pauses the count.</li>
+<li>A consul’s deputy (<strong>Name a deputy</strong>) stands in while a new election opens. An archon, doge, eldest or prime minister is replaced by an election.</li>
+<li>An absent dictator’s nation falls back to a confederation. An absent chairman’s seat stays empty until the member factions choose again.</li>
+<li>A theocracy’s seat passes to whoever leads the state faith.</li>
+</ul>
+<p>While a ruler’s seat is empty, the member factions decide as in a confederation.</p>
+<p><strong>Offices of state.</strong> Every government with a head has three offices, filled from <strong>Nation &gt; Offices of state</strong>:</p>
+<ul>
+<li><strong>Treasurer</strong>: chooses the common money in the ruler’s place, or brings it to a vote in an elective government.</li>
+<li><strong>Chancellor</strong>: under a ruler, admits or refuses applications in the ruler’s place.</li>
+<li><strong>Marshal</strong>: guards the nation’s assemblies. While the marshal stands within 3 tiles, nobody can make progress claiming a throne or holding a revolt there.</li>
+</ul>
+<p>The head appoints a citizen with a verified account. A ruler’s appointment stands at once, while a senate, council or the citizens must confirm it by a majority. The head can dismiss an officer and an officer can resign, both at any time. One person holds one office at most, and offices lapse when the government changes.</p>
+<p><strong>Treaties.</strong> Nations deal with each other from <strong>Nation &gt; Foreign affairs</strong>:</p>
+<ul>
+<li><strong>Alliance</strong>, <strong>non-aggression pact</strong> and <strong>trade treaty</strong>: both nations must agree, and none can be made while they are at war.</li>
+<li><strong>War</strong>: one nation declares it alone, which ends any alliance or pact between them.</li>
+<li><strong>Peace</strong>: both nations must agree, and it ends the war.</li>
+</ul>
+<p>Each nation decides by its own government. A ruler decides alone. A senate, council or the citizens decide by a majority vote, and in a confederation more than half of the member factions’ leaders must agree. One nation’s agreement stands as an offer for 7 days, until the other agrees too. Either nation can renounce an alliance, pact or trade treaty on its own. Citizens hear when a treaty starts or ends, and <strong>View nations</strong> lists every nation’s treaties.</p>
+<p>Treaties also decide how nations fight over <a href="#sieges-and-defence-windows">provinces</a>. A nation allied to the holder, or bound to it by a non-aggression pact, can never take its provinces by stake. One nation can only besiege another while they are at war.</p>
+<p><strong>Vassals.</strong> One nation can become another’s vassal, also from <strong>Foreign affairs</strong>:</p>
+<ul>
+<li><strong>By agreement:</strong> one nation chooses <strong>Take as a vassal</strong> and the other <strong>Become their vassal</strong>, in either order. A nation losing a war can surrender this way, which ends the war.</li>
+<li><strong>Imposed:</strong> a nation at war that has won <strong>2 sieges</strong> against the other in the last 14 days can choose <strong>Impose vassalage</strong> on its own. This ends the war and costs the new vassal some legitimacy.</li>
+<li><strong>Tribute:</strong> each week, every member faction of the vassal pays a tenth of the coin in its strongbox, up to 100 silver, into the strongbox of one of the overlord’s factions in the same land. If the overlord has no strongbox in that land, nothing is paid there.</li>
+<li>An overlord and its vassal can’t declare war on each other. They count as allies, so they never take each other’s provinces and they defend each other’s besieged seats.</li>
+<li>The overlord can release a vassal at any time. After 14 days (28 under a feudal crown) a vassal can <strong>Declare independence</strong>, which frees it, starts a war and raises its legitimacy.</li>
+<li>A vassal can’t have vassals of its own, a nation with vassals can’t become a vassal, and an overlord can keep up to 4 vassals (8 for a feudal crown).</li>
+</ul>
+<p><strong>Legitimacy.</strong> Every government except a confederation shows a legitimacy score from 0 to 100, and a new government starts at 50. The score rises when the head plays each day, motions pass and factions join. It falls when the head stays away, the seat stands empty, motions fail and factions secede. Surviving a revolt raises it. The lower the legitimacy, the fewer signatures a revolt petition needs, down to half the usual share. A high score makes revolt harder.</p>
+<p><strong>Revolt.</strong> Citizens can overthrow any government:</p>
+<ol>
+<li>An eligible citizen opens a petition from <strong>Nation &gt; Revolt</strong>, naming the government they want and its head.</li>
+<li>Eligible citizens have 2 days to sign it. The petition needs half of the eligible citizens. Against a dictatorship it needs only a third, a merchant league two fifths, a republic two thirds and a democracy three quarters, at a legitimacy of 50. <strong>Nation &gt; Revolt</strong> shows the share needed now.</li>
+<li>Once the petition fills, every citizen is warned. From a day later, the signers have 3 days to hold any member faction’s nation assembly for 30 minutes. In a province, this only counts during its defence window. A citizen who did not sign standing within 3 tiles pauses the count.</li>
+<li>Success installs the new government at once.</li>
+</ol>
+<p>After a filled petition, the nation cannot be petitioned again for a week. Signing is not a crime, only the number of signers is shown, and a failed revolt removes no one from play.</p>
+<p><strong>Secession.</strong> Under any government but a confederation, <strong>Secede</strong> gives notice. <strong>Stay</strong> withdraws it before the notice runs out.</p>
+<h4 id="starting-with-your-faction"><a class="header" href="#starting-with-your-faction">Starting with your faction</a></h4>
+<p>Once you have joined a faction in character, your new characters can start with it. When you join the round, you are asked whether to start <strong>here, on your own</strong> or <strong>with</strong> your faction. Choosing your faction starts you beside one of its <a href="#recruitment-stations">recruitment stations</a>, already a member. You cannot start with a faction you have never joined in play, and the faction needs a working recruitment station (see <a href="#provinces">Provinces</a>) with free space beside it.</p>
+<h4 id="recruitment-stations"><a class="header" href="#recruitment-stations">Recruitment stations</a></h4>
+<p>On maps that allow custom factions, a faction can take members through a <strong>recruitment station</strong> instead of recruiting each person by hand. Craft one from <strong>10 planks</strong> (in the <strong>economy &amp; production</strong> category) and place it. The leader then clicks it and chooses <strong>Designate for my faction</strong>, and the station takes the faction’s colours. Only the leader can release it again. A faction can have at most <strong>3</strong> designated stations; to designate another, the leader must release one first.</p>
+<ul>
+<li>
+<p><strong>Joining:</strong> click a station to see the faction’s rules and whether you meet them. Depending on the rules you can <strong>Join</strong> straight away or <strong>Apply</strong> with a short introduction. You can <strong>Withdraw</strong> an application at any time. If it is approved, come back to a station and <strong>Confirm and join</strong>. You must not be in another faction to apply.</p>
+</li>
+<li>
+<p><strong>Reviewing:</strong> the leader and members with the <strong>Recruitment</strong> permission can approve, reject or revoke applications at any station of their faction, or from anywhere with <strong>Recruitment Applications</strong> on the <strong>Faction tab</strong>. They can give a reason, which the applicant sees. Applicants and reviewers are told about new decisions when they log in.</p>
+</li>
+<li>
+<p><strong>Rules (leader only):</strong> the leader chooses the mode:</p>
+<ul>
+<li><strong>Closed</strong> stops new applications.</li>
+<li><strong>Review every application</strong> sends every application to the queue. New stations start in this mode.</li>
+<li><strong>Accept matching applicants at once</strong> lets players who meet the rules join immediately.</li>
+</ul>
+<p>Further rules set a required language and minimum skill levels (0-10) in crafting, farming, medical and combat. Players who don’t meet the rules either still go to review or cannot apply, as the leader chooses. <strong>Open recruitment</strong> sets the language and skill rules aside, so everyone eligible counts as matching. Automatic acceptance needs open recruitment or at least one rule.</p>
+</li>
+<li>
+<p>Applications and approved offers expire after <strong>7 days</strong>. Dying ends that character’s application.</p>
+</li>
+</ul>
+<h4 id="provinces"><a class="header" href="#provinces">Provinces</a></h4>
+<p>Each continent is divided into <strong>provinces</strong> that follow the land: coasts, rivers, lakes, mountain ranges and straits. Choose <strong>Province Holdings</strong> on the <strong>Faction tab</strong> to see which province you stand in, whether you count as one of your faction’s residents there (and if not, why), and how much stake every side has in every province.</p>
+<p>There is no button or item that claims a province. Your faction claims one by living there: settle enough residents around a fastened hall to lead the province on stake, and keep that lead until the province is yours.</p>
+<ul>
+<li><strong>Stake:</strong> each resident is worth 1 point. A resident is a member who has been in the faction for 3 days, has had their own bed for 3 days within 40 tiles of one of the faction’s fastened halls, and plays regularly: 10 hours in all on this land, and 4 hours over at least 3 different days of the last week. Your faction’s best hall in the province adds 2 points per stage, never more than its residents there. Factions of one nation add their stake together, but a large group’s residents count for less beyond the first 10.</li>
+<li><strong>Leading:</strong> a side leads a province with at least 6 points from at least 4 people, 35% of all the stake there and 1.25 times the next side.</li>
+<li><strong>Taking and holding:</strong> a side that leads a province for <strong>72 hours</strong> in a row takes it. It keeps it until a rival out-stakes it by the same margin for 72 hours. A holder that drops below 6 points from 4 people is warned and loses the province after <strong>48 hours</strong> unless it recovers, so rebuild destroyed beds and halls quickly. A side holds at most <strong>3</strong> provinces of a land. A take or a loss that falls due waits for the province’s daily <a href="#sieges-and-defence-windows">defence window</a>. Leaders are told when their hold slips, recovers, is challenged, taken or lost.</li>
+<li><strong>Stations:</strong> once the preview shown in Province Holdings ends, a recruitment station on a continent works only in a province its side holds, and only when its faction has <strong>3</strong> residents of its own there. An idle station keeps its faction, rules and applications, and examining it says why it is idle. Starting with your faction uses working stations only.</li>
+<li><strong>Plots fall to ruin:</strong> once the preview ends, a faction whose registered plots lie in a province where it has had fewer than <strong>3</strong> residents for <strong>14 days</strong> in a row loses those plots. The deeds go void and the buildings stay for anyone to take over. Province Holdings warns you while the days run.</li>
+</ul>
+<h4 id="settlements-camp-to-city"><a class="header" href="#settlements-camp-to-city">Settlements: Camp to City</a></h4>
+<p>In a province your side holds, your best hall there is the <strong>seat</strong> of a settlement: everything within 40 tiles of it. Click the hall to open its <strong>Province ledger</strong>, which shows the settlement’s rank, what each rank needs with a tick beside what is done, and what the rank gives. A rank rises as soon as everything is in place. If something goes missing, the leaders are warned and the settlement drops a rank after <strong>48 hours</strong> unless it is repaired.</p>
+<div class="table-wrapper"><table><thead><tr><th>Rank</th><th>Seat</th><th>Resident members</th><th>Also needs</th></tr></thead><tbody>
+<tr><td><strong>Camp</strong></td><td>council fire</td><td>4</td><td>-</td></tr>
+<tr><td><strong>Village</strong></td><td>longhouse</td><td>7</td><td>3 members’ beds under a roof, a well or cistern, a working recruitment station, 4 registered plots, 2 guest beds (fastened, unclaimed)</td></tr>
+<tr><td><strong>Town</strong></td><td>town hall</td><td>11</td><td>a closed wall or palisade ring around the seat with a gate, a roofed upper floor within 10 tiles of a gate (a watchtower), the faction’s strongbox with a sales or business tax set, 10 plots, a market stall, 4 guest beds</td></tr>
+<tr><td><strong>City</strong></td><td>capitol</td><td>16</td><td>the whole ring of stone, brick or concrete, 12 arrow slits, gun loops or battlements in it, 2 gates with a portcullis or a murder hole above, 60 paved tiles inside, a research bench, 20 plots, 6 guest beds</td></tr>
+</tbody></table>
+</div>
+<p>Each rank also needs everything the ranks below it need. Doors inside roofed buildings do not break the ring; a door or castle gate in the open is a gate.</p>
+<p>What a rank gives:</p>
+<ul>
+<li><strong>Harder to take:</strong> a rival needs 1.25 times your stake against a Camp, 1.35 times against a Village, 1.5 against a Town and 1.6 against a City.</li>
+<li><strong>Slower to lose:</strong> if your hold slips you have 48 hours to recover, 60 for a Town and 72 for a City.</li>
+<li><strong>More members:</strong> your side’s best province adds 3 members a rank to each of its factions’ member limits.</li>
+<li><strong>Safer beds:</strong> a resident’s bed start inside a Town costs 1.5 times what a station start costs, and inside a City 1.25 times, instead of double.</li>
+</ul>
+<p><strong>Upkeep:</strong> a ranked settlement costs coin from its faction’s strongbox every week: nothing for a Camp, 50 silver for a Village, 150 for a Town and 400 for a City. Your side’s second ranked province on a land costs 1.5 times as much and its third twice. The first week is free. Unpaid upkeep counts as something missing, so the leaders are warned and the settlement drops a rank after 48 hours unless coin is put in the box. The ledger shows when the next payment is due.</p>
+<h4 id="sieges-and-defence-windows"><a class="header" href="#sieges-and-defence-windows">Sieges and defence windows</a></h4>
+<p>Every province your side holds has a daily <strong>defence window</strong> of 3 hours, or 4 when your side holds two or more provinces of the land. The ledger and the war banner show it. A leader chooses its start among the server’s busiest hours with <strong>Defence Window</strong> on the <strong>Faction tab</strong>. A change takes effect 3 days later. A province changes hands only during its window, so a side that plays at other hours cannot lose it overnight.</p>
+<ul>
+<li><strong>Declaring:</strong> a rival leader crafts a <strong>war banner</strong> from wood (in the <strong>economy &amp; production</strong> category), plants it in the province and clicks it to declare. Their faction must be at least 7 days old, have 4 members with 2 hours played on the land, and hold <strong>100 silver</strong> in its strongbox as a deposit. On Gaia only a Town or City can be besieged.</li>
+<li><strong>The siege</strong> begins in the first window at least 24 hours after the declaration. The attackers take the seat by standing within 3 tiles of it with no defender there: 10 minutes against a Camp or an unranked seat, 15 against a Village, 20 against a Town and 30 against a City. A defender at the seat pauses the count.</li>
+<li><strong>If nobody comes,</strong> the attackers’ deposit is spent. If they came but the window closes before they take the seat, the siege fails. Breaking the war banner calls the siege off. Either way, that side must wait 3 days to declare there again.</li>
+<li><strong>Nations and treaties:</strong> a nation can only declare a siege on another nation’s province while the two are at war. If they make peace, a pact or an alliance during the siege, it is called off, the deposit is kept and nobody has to wait to declare again. Members of a nation allied to the holder count as defenders at the seat. Allies of the attacker count as attackers, unless they are allied to the holder too, when they defend. Factions outside a nation siege as before.</li>
+<li><strong>A taken seat</strong> suspends one rank’s benefits for 7 days, and the province cannot be besieged again for 3 days. Against a Camp or an unranked settlement, or when the same side wins twice within 14 days, the holder’s hold also starts slipping.</li>
+</ul>
+<p>Lands across the sea have no provinces, so stations there always work. A faction’s claimed land across the sea stays its own unless the faction leaves it empty (see <a href="../guides/Guide_to_Boats.html#settle-claim-or-abandon">Settle, claim or abandon</a>), and only the people the faction lets land can reach it (see <a href="../guides/Guide_to_Boats.html#your-factions-island">Your faction’s island</a>).</p>
+<h4 id="family-and-adoption"><a class="header" href="#family-and-adoption">Family and adoption</a></h4>
+<p>On Nomads maps you can right-click someone next to you and choose <strong>Offer Adoption</strong>. If they accept, their last name becomes yours. An adopted character can use <strong>Un-adopt Yourself</strong> in the IC tab to get their original name back. You cannot adopt someone who is already adopted, and you need a last name to offer.</p>
+<h4 id="player-houses"><a class="header" href="#player-houses">Player Houses</a></h4>
+<p>In persistent Nomads and Civilizations regions that support houses, use <strong>Player Houses</strong> in the <strong>Faction</strong> tab to register a regional house. A steward can use this menu to <strong>Invite Member</strong> or <strong>Appoint Co-steward</strong> and select a nearby character. That character must accept. A shared name, adoption, faction membership or another character on the same account does not grant a house role.</p>
+<p>Stewardship ends with that character’s death, even if they are revived. The house itself survives. Appoint a co-steward while you can; if no steward can act, ask staff about succession. Stewards can <a href="../guides/Guide_to_Companies.html#house-charters">charter and operate companies</a> without holding their shares. Being an ordinary house member does not grant that authority.</p>
+<h4 id="changing-your-name"><a class="header" href="#changing-your-name">Changing your name</a></h4>
+<p>You can take a new name, for a new faith, a trade, a fresh start or any other reason.</p>
+<ul>
+<li><strong>In a faction:</strong> ask whoever keeps your faction’s papers (see <strong>Census and papers</strong> below). Stand beside them; they choose <strong>Record a change of name</strong> in <strong>Faction Papers</strong>, you type your new name, and you get a written record of the change. Your papers keep working and now show your new name.</li>
+<li><strong>In no faction:</strong> use <strong>Take a new name</strong> in the IC tab.</li>
+<li>After a change you must wait 7 real days before changing again. You can’t take a name someone else in the region already goes by.</li>
+<li>Your old name stays on record. Your own locks, traps and crew places on boats still know you, and warrants or fines against you still stand.</li>
+<li>Taking a new name ends an adopted family name for good, so <strong>Un-adopt Yourself</strong> goes away.</li>
+</ul>
+<h4 id="as-a-leader"><a class="header" href="#as-a-leader">As a Leader</a></h4>
+<ul>
+<li>You can invite people to your faction by getting close to them, <strong>right-clicking</strong> them, and selecting <strong>Recruit</strong> from the menu.</li>
+<li>You <strong>cannot</strong> force someone to leave your faction; They have to <strong>abandon</strong> it themselves. How to get them to do that, is up to
+you…</li>
+<li>You can set a lower member limit than your hall allows with <strong>Set Member Limit</strong> on the <strong>Faction tab</strong>. Members already counted keep their place.</li>
+<li>You can make someone else a Leader by clicking <strong>Transfer Leadership</strong> on the <strong>Faction tab</strong> while near to your successor.</li>
+<li>You can rename a faction you founded with <strong>Rename Faction</strong> in the <strong>Faction panel</strong> (on maps that allow custom factions). For the next 8 seasons, the Faction List, examining a member and examining your banners and posters show that it was recently renamed, and from what.</li>
+<li>You can split your members into <strong>fire teams</strong> with <strong>Roster</strong> in the IC tab. Click a team number next to a person to put them in that team, <strong>none</strong> to take them out, or <strong>lead</strong> to make them the team’s leader. Teammates you can see show a numbered badge (gold for the leader), and examining someone shows their team. The tracker arrow points fire team members to their fire team leader. Fire teams are kept with each character when the server restarts.</li>
+<li>You can choose <strong>Rally Point</strong> in the IC tab to plant a rally point where you stand. For ten minutes your members’ tracker arrow points to it. Any member can right-click something they see and choose <strong>Spot Enemy</strong> to warn the faction. See <a href="../guides/Guide_to_Leadership.html#spotting-enemies-and-rally-points">Spotting enemies and rally points</a>.</li>
+<li>You can jail someone: right-click a closed door and choose <strong>Cell Timer</strong> to hold it shut for 1 to 30 minutes. Nobody can open it until the time is served, then it opens by itself and everyone nearby hears it click. Examining the door shows the time left, and the time carries over when the server restarts. Use <strong>Cell Timer</strong> again to release the prisoner early. The door can still be broken down.</li>
+<li>You can make <strong>Announcements</strong> that are received by every member of your faction. Open the <strong>Officer tab</strong> and select <strong>Faction Announcement</strong>.</li>
+<li>You can delegate your power to other faction members by giving them certain <strong>officer permissions</strong>. <strong>Right-click</strong> a member of your faction and select <strong>Faction Perms</strong>. These are the permissions you can give or revoke, if the person already has them:
+<ul>
+<li><strong>Permission Management</strong> - lets them give or revoke <strong>Announcements</strong> and <strong>Giving Titles</strong>. Only the leader can hand out Permission Management and Recruitment.</li>
+<li><strong>Announcements</strong></li>
+<li><strong>Giving Titles</strong></li>
+<li><strong>Recruitment</strong> - lets them invite people into the faction. It does not make them a leader: they get no treasury, tax or permission powers.</li>
+</ul>
+</li>
+</ul>
+<h4 id="offices-and-elections"><a class="header" href="#offices-and-elections">Offices and elections</a></h4>
+<p><strong>Faction Offices</strong> on the <strong>Faction tab</strong> lists your faction’s offices, who holds them, and any election under way.</p>
+<ul>
+<li>A faction starts with a <strong>Treasurer</strong>, who keeps the <a href="../guides/Guide_to_Money.html#faction-treasury">strongbox</a>, and a <strong>Registrar</strong>, who keeps the <a href="../guides/Guide_to_Money.html#land-and-deeds">land register</a>.</li>
+<li>The leader can create up to 12 offices, such as Judge or Herald, and choose what each one may do. The choices are keeping the treasury, keeping the land register, cutting and revoking <a href="../guides/Guide_to_Paperwork.html">seals</a>, cutting coin dies, holding court, issuing papers, making treaties, and moving the faction’s hall and fixtures.</li>
+<li>The leader appoints members to offices, for a set number of days or with no limit, and can dismiss them. An office belongs to the holder’s house, so any of their characters in the faction can act for it.</li>
+<li>A <a href="../guides/Guide_to_Paperwork.html">faction seal</a> cut for an office gives that office’s powers to whoever carries it. To lend an office, hand over its seal. Revoke the seal to take it back.</li>
+<li>The leader can call an <strong>election</strong> for the leadership or for any office. The leader can also set a <strong>term</strong>. Any member can call a leadership election if the leader has served longer than the term, if no one leads, or if the leader hasn’t played for more than 3 days.</li>
+<li>An election lasts 30 minutes. Members <strong>stand</strong> as candidates and <strong>vote</strong>, one vote per house: however many of your characters are in the faction, you stand once and vote once. The most votes wins, and a tie goes to whoever stood first. An elected leader takes over the faction. An elected officer serves for the faction’s term.</li>
+</ul>
+<h4 id="laws-and-courts"><a class="header" href="#laws-and-courts">Laws and courts</a></h4>
+<p><strong>Faction Justice</strong> on the <strong>Faction tab</strong> holds your faction’s laws and court record. The leader writes the laws, judges hear cases at a <strong>gavel block</strong>, and rulings bind on the faction’s own land. See <a href="../guides/Guide_to_Laws_and_Courts.html">Laws and Courts</a> for cases, sentences, custody, juries, suits and appeals.</p>
+<h4 id="census-and-papers"><a class="header" href="#census-and-papers">Census and papers</a></h4>
+<p><strong>Faction Papers</strong> on the <strong>Faction tab</strong> keeps your faction’s census and its papers.</p>
+<ul>
+<li>Any member can read the <strong>census</strong>, which shows each member’s join date, dues paid and plots registered to them, along with each office, who holds it and how many papers are in force.</li>
+<li>Anyone with the <strong>papers</strong> power can issue papers to a person standing beside them. That means the leader, an office given that power, or someone carrying that office’s seal. Each one uses a blank sheet of paper from your hands or at your feet.
+<ul>
+<li><strong>Citizenship papers</strong> last until they are revoked.</li>
+<li>A <strong>travel pass</strong> lasts 1 to 30 days.</li>
+<li>A <strong>building permit</strong> or <strong>trading licence</strong> lasts 1 to 30 days, or until revoked.</li>
+</ul>
+</li>
+<li>Papers name their holder and only work for that person, so stolen or copied papers open nothing. Examine papers to check whether they’re still in force. The papers power can revoke any papers.</li>
+<li>The papers power also records a <strong>change of name</strong> for a member standing beside them, using a blank sheet. The census lists the changes on record.</li>
+<li>Papers only count when held in your hands or worn, not packed in a bag. Doors don’t read papers: give keys to whoever should get in, or post a guard.</li>
+<li>Permits aren’t required unless the papers power chooses <strong>Require permits on our land</strong>. That can require a <strong>building permit</strong> to build on the faction’s registered plots, a <strong>trading licence</strong> to set up a market stall there, or both. Members never need one, and neither does whoever carries the plot’s deed. Permits don’t open border doors.</li>
+</ul>
+<h4 id="treaties"><a class="header" href="#treaties">Treaties</a></h4>
+<p><strong>Faction Treaties</strong> on the <strong>Faction tab</strong> keeps the treaties made in your land.</p>
+<ul>
+<li>Anyone can read every treaty: its terms, the parties, who signed for each and when, and what has happened to it since.</li>
+<li>Anyone with the <strong>diplomacy</strong> power (the leader, an office given that power, or someone carrying that office’s seal) can draft a treaty with one to five other factions. Give it a title and terms. Your faction signs as soon as you draft it.</li>
+<li>Each other faction’s diplomacy power reads the draft and signs or refuses it. Once every party has signed, the treaty is in force. The members of every party hear about each step.</li>
+<li>A party can <strong>renounce</strong> a treaty in force and give a reason. The treaty stays on record, marked as renounced, along with who broke it and why.</li>
+<li>You can write out a copy of a treaty on a blank sheet of paper and seal it.</li>
+<li>The game doesn’t enforce treaties. The factions do.</li>
+</ul>
+<h4 id="as-a-member"><a class="header" href="#as-a-member">As a Member</a></h4>
+<ul>
+<li>You can ask the leader to give you <strong>officer permissions</strong>.</li>
+<li>Members with the <strong>Recruitment</strong> permission can recruit new members while the leader is away.</li>
+<li>Anyone in the faction can become a new leader if the current one is dead, by clicking <strong>Become Faction Leader</strong> on the <strong>Faction tab</strong>.</li>
+</ul>
+<h2 id="research"><a class="header" href="#research">Research</a></h2>
+<p>For rounds using the newer tech-tree mode, use the <a href="../guides/Guide_to_Research.html">Research guide</a>. The sections below describe legacy modes; their point-pool rules do not describe the tech tree. Always check the lobby’s selected mode.</p>
+<p>Research is one of the most important aspects of Civilizations and
+Nomads. It is with it that your faction can unlock new craftables and
+better equipment!</p>
+<p>A small faction with advanced research and guns can usually topple the
+large group of Stone Age characters armed with bows and arrows.</p>
+<p>Research methods depend on the map and lobby selection. For technology-tree progression, requirements and crafting gates, use the <a href="../guides/Guide_to_Research.html">Research Guide</a>. The following sections describe the other research selections.</p>
+<p>Research mode is voted at the lobby before the game begins.</p>
+<div id="admonition-note" class="admonition admonish-note">
+<div class="admonition-title">
+<p>Note</p>
+<p><a class="admonition-anchor-link" href="#admonition-note"></a></p>
+</div>
+<div>
+<p>Remember, you need to create or join a faction to save research points.</p>
+</div>
+</div>
+<h3 id="classic-research"><a class="header" href="#classic-research">Classic Research</a></h3>
+<p>The original research method! And the most tedious.</p>
+<p>Use a <strong>Research Kit</strong> on Scientific Literature, Scientific Rock Slate,
+Scientific Books, or Bookcases.</p>
+<p>You can make those with the following materials: <strong>wood, bamboo, stone, sandstone and marble</strong>.</p>
+<p>The points you get depend on how advanced the person who wrote the literature was, and what the subject of their writing is.</p>
+<div id="admonition-tip-1" class="admonition admonish-tip">
+<div class="admonition-title">
+<p>Tip</p>
+<p><a class="admonition-anchor-link" href="#admonition-tip-1"></a></p>
+</div>
+<div>
+<p>If you are struggling with your own research, it might be a good idea to see if any neighboring factions will let you study their bookcases. Buy, trade, and negotiate access to them to boost your research. Or fight them, rob them… get creative (within the rules).</p>
+</div>
+</div>
+<h3 id="auto-research"><a class="header" href="#auto-research">Auto Research</a></h3>
+<p>As the name suggests, all factions in the world gain the same amount of
+points in all areas at the same rate, without doing anything.</p>
+<p>Sit back and relax. Or go plan a war against that one guy who looked at
+you funny.</p>
+<p>Just remember, if you can make guns, so can they…</p>
+<p>The world keeps advancing age by age, past the Modern Age into the
+<strong>Digital Age (2026)</strong>, with its smartphones, drones, lithium-ion batteries,
+LED lighting and 3D printers.</p>
+<h3 id="resource-based-research"><a class="header" href="#resource-based-research">Resource-Based Research</a></h3>
+<p>In this mode, you create a <strong>Research Bench</strong> with <strong>wood</strong>, place any
+items on it, and select a category to research.</p>
+<p>This means that this mode rewards productivity and exploitation of
+natural resources. No slacking off!</p>
+<p>Different items are worth different amounts.</p>
+<p>Experiment!</p>
+<h3 id="chad-mode"><a class="header" href="#chad-mode">Chad Mode</a></h3>
+<p><em>It started as a joke, now it’s too late to go back…</em></p>
+<p>Chad Mode uses no research progression. Read the mode briefing and <a href="../rules/Rules.html">server rules</a> for its roleplay and combat rules; the research selection does not waive server rules.</p>
+<h3 id="chad-mode-1"><a class="header" href="#chad-mode-1">Chad Mode+</a></h3>
+<p>Just like Chad Mode, but with research! To do chad research, build an <strong>Altar of Chad</strong>. Using living or dead characters on the altar provides research points; follow the mode briefing and server rules. Living are worth 12, dead are worth 8.</p>
+<div id="admonition-danger" class="admonition admonish-danger">
+<div class="admonition-title">
+<p>Danger</p>
+<p><a class="admonition-anchor-link" href="#admonition-danger"></a></p>
+</div>
+<div>
+<p>Chad Mode+ can be chaotic and dangerous; the game may become very unpredictable.</p>
+</div>
+</div>
+<p><strong>If a faction member is sacrificed to advance a certain category of research, that faction loses all their research points in that category!</strong></p>
+<h3 id="no-research"><a class="header" href="#no-research">No Research</a></h3>
+<p>In this mode, you’re stuck in the epoch you started in, with all
+technology of that epoch unlocked. The lobby offers starts from the Bronze
+Age up to the <strong>Digital Age (2026)</strong>, the newest age, which comes after the
+Modern Age.</p>
+<p>Research mechanics won’t yield any improvements.</p>
+<h2 id="the-research-milestones"><a class="header" href="#the-research-milestones">The Research Milestones</a></h2>
+<p>A list of the most important technology that you’ll unlock, and at what
+research level.
+This is just a list of major milestones- For the full list of
+craftables (over 700!) with all the costs and necessary research
+levels, check <strong><a href="../Full_Crafting_List.html">Full Crafting List</a></strong>.</p>
+<h4 id="industrial"><a class="header" href="#industrial">Industrial</a></h4>
+<ul>
+<li>8: forks, knives, spoons. Copper hatchet &amp; spear <strong>(requires 8 in Military too)</strong></li>
+<li>14: chair, wood chest, bookcase, target dummy</li>
+<li>15: dice, bow</li>
+<li>17: gold and silver hatchets and spears <strong>(requires 16 points in Military too)</strong></li>
+<li>18: coin pouch. floors, wood walls, doors</li>
+<li>19: roman sandals, loom, pipe, mill, dehydrator, barrel, pen, foldable canopy</li>
+<li>21: water well, bronze hatchet, spear, shield, and battle axe <strong>(requires 16 points in Military too)</strong></li>
+<li>22: rolling pin, mop, drinking glass, small bottle</li>
+<li>24: diamond hatchet and spear <strong>(requires 30 points in Military too)</strong></li>
+<li>25: anvil</li>
+<li>25: comfy chair <strong>(requires 25 points in Health too)</strong></li>
+<li>26: furnace</li>
+<li>27: iron tools, spear and shield <strong>(requires 16 points in Military too)</strong></li>
+<li>28: lanterns, doors, keys, coffins</li>
+<li>29: fortified walls</li>
+<li>33: iron brazier, iron pot, table, oven</li>
+<li>39: medieval leather shoes</li>
+<li>41: coffin, wardrobe</li>
+<li>43: gravestone</li>
+<li>45: paper, violin</li>
+<li>47: crosses</li>
+<li>49: wine glass</li>
+<li>50: steel hatchet and spear <strong>(requires 44 points in Military too)</strong></li>
+<li>52: printing press</li>
+<li>55: black leather shoes, black leather boots, leather boots <strong>(requires 25 points in Health too)</strong></li>
+<li>85: gunpowder pouch, bandolier</li>
+<li>90: bakelizer</li>
+<li>95: canner, tin cans</li>
+<li>96: Global Exchange</li>
+<li>105: oil well</li>
+<li>141: 2-way radio, portable radio</li>
+<li>178: walkie-talkie radio</li>
+<li>235 (Digital Age): smartphone, LED panel, lithium-ion battery bank, 3D printer</li>
+</ul>
+<h4 id="military"><a class="header" href="#military">Military</a></h4>
+<ul>
+<li>12: bone armor</li>
+<li>14: wood shield</li>
+<li>15: leather armor</li>
+<li>21: bronze chest plate <strong>(requires 34 points in Industrial too)</strong>, wood sarissa, wood dory</li>
+<li>32: mechanical trap</li>
+<li>33: catapult, catapult projectiles, siege ladder <em>(requires 24 points in Industrial too)</em></li>
+<li>34: copper small sword <strong>(requires 18 points in Industrial too)</strong>, bronze small sword <strong>(requires 27 points in Industrial too)</strong></li>
+<li>39: pike, halberd <strong>(requires 33 points in Industrial too)</strong></li>
+<li>42: copper spadroon <strong>(requires 18 points in Industrial too)</strong>, bronze spadroon <strong>(requires 27 points in Industrial too)</strong></li>
+<li>46: telescope</li>
+<li>49: Fire Lance, Stone Bullets</li>
+<li>56: Hand Cannon</li>
+<li>62: Arquebus</li>
+<li>70: Matchlock Musket</li>
+<li>80: iron bullets, cannon balls</li>
+<li>79: cannon <strong>(requires 71 points in Industrial too)</strong></li>
+<li>235 (Digital Age): drone controller, quadcopter drone, payload drone</li>
+</ul>
+<h4 id="health"><a class="header" href="#health">Health</a></h4>
+<ul>
+<li>15: ancient clothing</li>
+<li>18: wood peglegs, wood feet</li>
+<li>19: bandages</li>
+<li>23: cigars &amp; cigarettes</li>
+<li>24: teapot, teacup <strong>(requires 49 points in Industrial too)</strong></li>
+<li>25: ancient hats</li>
+<li>26: bronze surgery tools <strong>(requires 18 points in Industrial too)</strong></li>
+<li>28: bedsheets</li>
+<li>29: opium</li>
+<li>38: medieval clothing</li>
+<li>43: burn kit</li>
+<li>44: splints <strong>(requires 35 points in Industrial too)</strong></li>
+<li>48: doctor handbook <strong>(requires 33 points in Industrial too)</strong></li>
+<li>51: operating table <strong>(requires 25 points in Industrial too)</strong></li>
+<li>52: 1713’s hats</li>
+<li>55: retractor, bone saw, scalpel, bone setter. <strong>(requires 35 points in Industrial too)</strong></li>
+<li>56: trauma kit</li>
+<li>57: Jackets and vests</li>
+<li>59: Renaissance clothing</li>
+<li>67: cautery, hemostat <strong>(requires 35 points in Industrial too)</strong></li>
+<li>79: Colonial clothing, Colonial coats</li>
+<li>89: Industrial Jackets &amp; Vests</li>
+<li>98: Industrial Hats &amp; Clothes</li>
+<li>109: Modern Hats</li>
+<li>112: Modern Jackets, Vests &amp; Outfits</li>
+<li>130: custom camo uniform</li>
+<li>145: NBC suits and hoods</li>
+</ul>
+<h4 id="blacksmithing"><a class="header" href="#blacksmithing">Blacksmithing</a></h4>
+<ul>
+<li>From 313 B.C.: Iron Xiphos, Iron Gladius, ancient armors and helmets</li>
+<li>From 1013: Steel small sword, steel spadroon, Iron small sword, spadroon and longsword, medieval armors and helmets</li>
+<li>From 1713: Steel swords, Iron swords, Flintlock Muskets</li>
+<li>From 1873: Lever-Action Rifles, Single-Action Revolvers</li>
+</ul>
+<h4 id="gunsmithing"><a class="header" href="#gunsmithing">Gunsmithing</a></h4>
+<ul>
+<li>From 1903: Bolt Actions, Revolvers, Small semi-auto guns (pistols)</li>
+<li>From 1943: Full-Auto Guns, Semi-Auto Rifles</li>
+<li>From 1969: Selective-Fire Guns</li>
+</ul>
+<h2 id="environments"><a class="header" href="#environments">Environments</a></h2>
+<p>The environment lives and breathes and will be the single biggest factor that influences your life!</p>
+<p>Each map has either a single biome or several different ones.</p>
+<p>There are seasons of the year, effects of which are different in every biome. Some biomes have four seasons, while others have only two.</p>
+<p>On large maps with multiple biomes each biome has its own list of plants that could be grown there. Many plants also grow only in certain seasons. See the <strong><a href="../guides/Guide_to_Farming.html">Guide to Farming</a></strong>.</p>
+<p>To determine the biome you are in, read the descriptions below and look at your surroundings. Looking at the map of <strong><a href="../images/map_pangea.png">Pangea</a></strong> that has almost every biome may also help. From top to bottom: Tundra, Taiga (roughly the southern half of the snowed area, before the northern mountains), Temperate, Semi-Arid, Desert, Savanna, Jungle. The one biome missing is Sea.</p>
+<h3 id="biomes-and-seasons"><a class="header" href="#biomes-and-seasons">Biomes and seasons</a></h3>
+<h4 id="tundra"><a class="header" href="#tundra">Tundra</a></h4>
+<ul>
+<li>Snow covers the ground all year round and does not melt during summer (unlike in Temperate).</li>
+<li>Trees and animals are somewhat rare here.</li>
+</ul>
+<p>Seasons:</p>
+<ul>
+<li>Summer: Mild temperatures, some snow melts, revealing dirt, and crops can grow. No chance of snowfall or blizzard. Wild animals respawn.</li>
+<li>Winter: Icy temperatures that require a coat, a high chance of snowfall, and a chance of deadly blizzard. Crops stop growing and snow covers all land. Have a shelter ready or you probably won’t survive until summer.</li>
+</ul>
+<h4 id="taiga"><a class="header" href="#taiga">Taiga</a></h4>
+<p>Similar to Tundra in many regards, but considerably more trees.</p>
+<h4 id="temperate"><a class="header" href="#temperate">Temperate</a></h4>
+<p>Plenty of trees and grassy meadows (“wild grass” tiles).</p>
+<p>Seasons:</p>
+<ul>
+<li>Spring: Mild temperatures, a little leftover snow from the winter.
+Sparse rains cause mud slowdowns. Snow starts melting.</li>
+<li>Summer: Hot temperatures, no rain. Chance of heat-waves that
+evaporate all puddles. All snow melts. Wild animals respawn at a
+faster rate.</li>
+<li>Fall: Cooler temperatures, sparse rain and occasional snowfall will
+slow you down.</li>
+<li>Winter: Around freezing by day and colder at night; a coat over your
+clothes keeps you safe. Some lakes and rivers freeze over, allowing
+you to walk on them. Constant
+snowfall slows you down, <strong>crops will not grow and animals won’t
+respawn</strong>. Chance of blizzards that cause a whiteout, and can kill
+you even with fur coats. Have a shelter ready!</li>
+</ul>
+<h4 id="sea"><a class="header" href="#sea">Sea</a></h4>
+<p>Smaller islands on larger maps usually have this biome.</p>
+<h4 id="semi-arid"><a class="header" href="#semi-arid">Semi-Arid</a></h4>
+<p>Large expanses of dry dirt with occasional groves.</p>
+<h4 id="desert"><a class="header" href="#desert">Desert</a></h4>
+<p>Sand. Lots of sand.</p>
+<p>Seasons:</p>
+<ul>
+<li>Dry Season: All the water sources dry up, has a chance of
+sandstorms, which impair vision, but cause no other ill-effects.
+Heat is intense and can harm you if you stay in the sun too long.</li>
+<li>Wet Season: All water sources fill up, sandstorms die down. Wild
+animals respawn.</li>
+</ul>
+<h4 id="savanna"><a class="header" href="#savanna">Savanna</a></h4>
+<p>Wide plains covered with sunburnt dry grass. Acacia trees are a common sight here.</p>
+<h4 id="jungle"><a class="header" href="#jungle">Jungle</a></h4>
+<p>Lush vegetation with massive jungle trees and large bushes; thick jungle grass covers the ground.</p>
+<p>Seasons:</p>
+<ul>
+<li>Dry Season: Fertile floodplains on the riverbanks are uncovered, sunny weather most of the time.</li>
+<li>Wet Season: Heavy rains and the arable land along the rivers is flooded.</li>
+</ul>
+<h2 id="nomads-maps"><a class="header" href="#nomads-maps">Nomads maps</a></h2>
+<p>See <strong><a href="../maps/Nomads_Maps.html">Nomads Maps</a></strong>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../gamemodes/Events.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../gamemodes/The_Art_of_the_Deal.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../gamemodes/Events.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../gamemodes/The_Art_of_the_Deal.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

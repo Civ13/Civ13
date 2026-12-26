@@ -1,0 +1,927 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Art of the Deal - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/gamemodes/The_Art_of_the_Deal.html">
+<meta name="description" content="Welcome to The Art of the Deal, a game mode where you will need to plan, negotiate, bribe, and backstab if you wish to become the winning faction. This game mode has specific mechanics and rules that you need to familiarize with before playing, so read below - this article is not exhaustive, it only">
+<meta property="og:title" content="Art of the Deal - Civilization 13 Wiki">
+<meta property="og:description" content="Welcome to The Art of the Deal, a game mode where you will need to plan, negotiate, bribe, and backstab if you wish to become the winning faction. This game mode has specific mechanics and rules that you need to familiarize with before playing, so read below - this article is not exhaustive, it only">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/gamemodes/The_Art_of_the_Deal.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Art of the Deal - Civilization 13 Wiki">
+<meta name="twitter:description" content="Welcome to The Art of the Deal, a game mode where you will need to plan, negotiate, bribe, and backstab if you wish to become the winning faction. This game mode has specific mechanics and rules that you need to familiarize with before playing, so read below - this article is not exhaustive, it only">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Art of the Deal - Civilization 13 Wiki"},{"type":10,"content":"Welcome to The Art of the Deal, a game mode where you will need to plan, negotiate, bribe, and backstab if you wish to become the winning faction. This game mode has specific mechanics and rules that you need to familiarize with before playing, so read below - this article is not exhaustive, it only"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/gamemodes/The_Art_of_the_Deal.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/gamemodes/The_Art_of_the_Deal.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="the-art-of-the-deal"><a class="header" href="#the-art-of-the-deal">The Art of the Deal</a></h1>
+<p>Welcome to <strong>The Art of the Deal</strong>, a game mode where you will need to
+plan, negotiate, bribe, and backstab if you wish to become the winning
+faction. This game mode has specific mechanics and rules that you need to
+familiarize with before playing, so read below - this article is not exhaustive,
+it only takes a few minutes.
+<strong>Not knowing the rules because you haven’t read them before playing
+isn’t a valid excuse if you’re caught breaking them.</strong></p>
+<h2 id="the-factions"><a class="header" href="#the-factions">The Factions</a></h2>
+<p>Before spending shared resources, contact your company and check its stock, outstanding orders and trading needs. Agree on a trade, confirm the requested items and quantities, and coordinate collection or delivery. Keep track of company funds rather than carrying them into unnecessary danger. Read the rules below before involving the police or using force.</p>
+<p>There are four companies in the game mode:</p>
+<ul>
+<li><strong>Goldstein Solutions</strong>, known as the <em>yellow team</em>, with its base being
+on the <strong>North-West</strong> part of the map. Phone number: <strong>4444</strong></li>
+<li><strong>Kogama Kraftsmen</strong>, known as the <em>green team</em>, with its base being on
+the <strong>South-West</strong> part of the map. Phone number: <strong>3333</strong></li>
+<li><strong>Giovanni Blu Stocks</strong>, known as the <em>blue team</em>, with its base being on the
+<strong>North-East</strong> part of the map. Phone number: <strong>2222</strong></li>
+<li><strong>Rednikov Industries</strong>, known as the <em>red team</em>, with its base being on
+the <strong>South-East</strong> part of the map. Phone number: <strong>1111</strong></li>
+</ul>
+<p>In some rounds, <strong>the Police</strong> might be active. The Police station is
+near the center of the map - see <a href="#the-police">The Art of the Deal#The
+Police</a> for their specific
+mechanics.</p>
+<p>There are also <strong>Paramedics</strong>. They have a fully furnished hospital and
+ambulances. <strong>Be aware that killing a paramedic will greatly reduce your
+faction’s score!</strong> Both the Police and Paramedics can be reached by
+calling <strong>911</strong>.</p>
+<h2 id="the-work-week"><a class="header" href="#the-work-week">The Work Week</a></h2>
+<p>A round is one working week, Monday to Friday. Each day lasts about 12 minutes
+and starts once the grace wall comes down.</p>
+<ul>
+<li>On <strong>Monday</strong> morning every vault gets a real and a fake disk and $2,000
+of opening capital.</li>
+<li>During each day your company receives <strong>deal missions</strong> by e-mail (see
+<a href="#deal-missions">Deal Missions</a>).</li>
+<li>At each day’s <strong>close</strong>, salaries are paid, share prices move and the Daily
+Ledger lists what every company is worth.</li>
+<li>At <strong>Friday’s close</strong> the company worth the most wins, and the five richest
+people of the week are named. A company worth <strong>$20,000</strong> wins at once.</li>
+</ul>
+<p>A company’s worth is the money in its safe plus its points.</p>
+<h2 id="seasons"><a class="header" href="#seasons">Seasons</a></h2>
+<p>Four weeks make a season. Cash, gear, shares and jobs still start fresh every
+week, so you can join at any point and play on equal terms. What carries over:</p>
+<ul>
+<li><strong>Season table.</strong> At Friday’s close the most valuable company scores 4
+season points, then 3, 2 and 1. After the fourth week the company with the
+most points wins the season, the three best weeks by personal worth are
+named, and a new season starts.</li>
+<li><strong>Catch-up capital.</strong> On Monday the season leader opens with the usual
+$2,000. Second place gets 10% more, third 15% and last 20%.</li>
+<li><strong>Heat on the leader.</strong> The Sheriff’s Office starts each week with a search
+warrant for the season leader’s HQ.</li>
+<li><strong>A head start for last place.</strong> The first deal mission of each day pays
+out to the company last on the season table.</li>
+<li><strong>Unfinished deals.</strong> Up to six mission disks still unclaimed on Friday come
+back in the owners’ vaults on Monday, and both companies get an e-mail.</li>
+<li><strong>Wanted list.</strong> Anyone with an open arrest warrant on Friday is wanted
+again when they join next week. That warrant lasts the week and does not
+carry over a second time.</li>
+<li><strong>Your career.</strong> The <strong>Career</strong> verb (IC tab) shows your weeks worked, deals
+closed, best week, best week this season, and how often your own company
+killed you, plus the season table.</li>
+</ul>
+<h2 id="companies"><a class="header" href="#companies">Companies</a></h2>
+<h3 id="the-hq"><a class="header" href="#the-hq">The HQ</a></h3>
+<p>Each company headquarters features a meeting room, an armory/storage
+room, a vault, a common area, and a garage. Below is a screenshot of the
+Red Corporation’s HQ - all others have a similar layout.</p>
+<p><img src="../images/red_hq.png" alt="Red HQ" /></p>
+<h4 id="meeting-room"><a class="header" href="#meeting-room">Meeting Room</a></h4>
+<p>This is where the team members spawn. Players should take some time
+before the grace wall ends to plan their strategy. There is a wall map
+that can be used to check which areas to go to.</p>
+<h4 id="armory"><a class="header" href="#armory">Armory</a></h4>
+<p>At every company’s HQ there is a storage room with equipment racks.
+While the equipment is free, you will have to spend some of the company
+money to buy weapons at the gun shop or on the DEEPNET.</p>
+<h4 id="vault"><a class="header" href="#vault">Vault</a></h4>
+<p>The vault is where your team’s starting disks are located. The vault is
+where money should be deposited to keep it safe. Team leaders should
+make sure the money is spent appropriately.</p>
+<h4 id="the-map"><a class="header" href="#the-map">The Map</a></h4>
+<p>The map is divided into 10 columns from A to J, and 10 lines from 1 to
+10. Each square has 22x22 tiles. You can check your current position on
+the top of the screen, along with the coordinates. At the HQ, there is a
+wall map that can be used for planning during the briefing: this map can
+be drawn on. Players also spawn with a <strong>portable map</strong>.</p>
+<p><img src="../images/minimap.png" alt="Minimap" /></p>
+<h3 id="radios-and-phones"><a class="header" href="#radios-and-phones">Radios and Phones</a></h3>
+<p>Each person spawns with a single-frequency <strong>radio</strong> tuned to that
+faction’s frequency. It can be used to securely talk with their fellow faction
+members. You will need another faction’s radio to listen to their frequency.</p>
+<p><strong>Company Telephones</strong> can be used to contact 911 or other companies.
+The numbers are pre-stored in the address book of the static phones at
+the HQ.</p>
+<p>CEO have a personal cellular phone at their disposal.</p>
+<h3 id="computers"><a class="header" href="#computers">Computers</a></h3>
+<p>Each base has computers that can be used to access the black market
+(DEEPNET), the E-LEKTRA store and to send e-mails to other companies.
+Each company has a general e-mail, as described below,
+but each member also has a personal e-mail.
+When you login you can see all the personal and global e-mails.</p>
+<div class="table-wrapper"><table><thead><tr><th>Company</th><th>HQ Phone</th><th>Global E-mail</th></tr></thead><tbody>
+<tr><td>Rednikov Industries</td><td>1111</td><td>mail@rednikov.ug</td></tr>
+<tr><td>Kogama Kraftsmen</td><td>3333</td><td>mail@kogama.ug</td></tr>
+<tr><td>Giovanni Blu Stocks</td><td>2222</td><td>mail@blu.ug</td></tr>
+<tr><td>Goldstein Solutions</td><td>4444</td><td>mail@goldstein.ug</td></tr>
+</tbody></table>
+</div>
+<h3 id="disks"><a class="header" href="#disks">Disks</a></h3>
+<p>Each company starts with several <strong>real</strong> and <strong>fake</strong> disks.
+<em>Only the company who produced the disk can check if it is real or not by
+examining the disk!</em></p>
+<p>Disks also have active and inactive states. To activate a disk, touch it
+with another company’s disk during an exchange. <strong>Both companies must be
+there:</strong> the person touching the disks must work for one of the two
+companies, and someone from the other company must stand beside them, awake
+and free. Disks can only be activated once. You can check if a disk is
+active by examining it.</p>
+<p>To read a disk, <strong>put it into the computer at the HQ</strong>. What you get for
+it depends on three factors: 1) if the disk is real, 2) if it is active,
+and 3) if it was exchanged (activated) with a real or fake disk.</p>
+<p>Reading an <strong>inactive disk</strong>:</p>
+<ul>
+<li>If <strong>real</strong>, you gain 100 dollars and 100 points.</li>
+<li>If <strong>fake</strong>, you lose 100 points.</li>
+</ul>
+<p>Reading an <strong>active disk</strong>:</p>
+<div class="table-wrapper"><table><thead><tr><th></th><th></th><th></th></tr></thead><tbody>
+<tr><td>A↓ B→</td><td>Real</td><td>Fake</td></tr>
+<tr><td>Real</td><td>Both give $200 &amp; 200 pts</td><td>Real gives $500 &amp; 500 pts</td></tr>
+<tr><td>Fake</td><td>Real gives $500 &amp; 500 pts</td><td>Both lose 400 pts</td></tr>
+</tbody></table>
+</div>
+<h3 id="deal-missions"><a class="header" href="#deal-missions">Deal Missions</a></h3>
+<p>Several times a day the company inbox gets a mission. Each one names the
+companies involved and what the disk is worth to the company it is meant
+for. Putting the <strong>real</strong> mission disk into your own computer pays its full
+value in dollars and the same in points; a <strong>fake</strong> costs you half its value
+in points. As always, only the company that made a disk can tell if it is
+real.</p>
+<div class="table-wrapper"><table><thead><tr><th>Mission</th><th>What happens</th></tr></thead><tbody>
+<tr><td>Transaction</td><td>One company’s vault gets a disk meant for another company. The holder sells it; the buyer agrees a price.</td></tr>
+<tr><td>Acquisition</td><td>A courier leaves a disk at a postbox for one company. One rival hears about it too.</td></tr>
+<tr><td>3-Way Deal</td><td>Three companies each hold the disk the next one needs. Trade, or take.</td></tr>
+</tbody></table>
+</div>
+<h3 id="payday-hiring-and-shares"><a class="header" href="#payday-hiring-and-shares">Payday, Hiring and Shares</a></h3>
+<ul>
+<li><strong>Salaries:</strong> the CEO uses <strong>Set Salaries</strong> (IC tab) to choose a daily
+salary of up to $500 (it starts at $20). At each day’s close every employee present is paid
+from the company safe into their <strong>JUNGLE Bank</strong> account. An empty safe pays
+nobody.</li>
+<li><strong>Hiring and firing:</strong> the CEO can <strong>Hire</strong> someone standing beside them who
+works for no company, the police or the hospital. They get the company’s key
+and radio. <strong>Fire Employee</strong> takes the key and company radio back.</li>
+<li><strong>JUNGLE Bank:</strong> every company computer runs it. Withdraw your pay as cash,
+deposit cash, and buy or sell shares. Each company lists 10 shares, priced
+from the company’s worth after each day’s close. Shareholders earn a cut
+whenever that company earns disk points.</li>
+</ul>
+<h3 id="briefcases-and-counterfeits"><a class="header" href="#briefcases-and-counterfeits">Briefcases and Counterfeits</a></h3>
+<p>A payment is only what it looks like once you open it.</p>
+<ul>
+<li><strong>Combination briefcase:</strong> every CEO starts with one. Use its secondary
+action (with it in hand) to set a three-digit combination and lock it; use it
+again and enter the combination to unlock it. Nobody can look inside, take
+anything out or put anything in while it is locked.</li>
+<li><strong>Counterfeit bills:</strong> sometimes sold on the DEEPNET. They look exactly like
+five dollar bills but are worth nothing to safes, shops and the bank, and the
+JUNGLE Bank teller keeps any you try to deposit.</li>
+<li><strong>Counterfeit detector pen:</strong> each CEO’s briefcase holds one. Use it on bills
+to check them before you hand over the goods.</li>
+</ul>
+<h3 id="manufacturing-chips-components"><a class="header" href="#manufacturing-chips-components">Manufacturing chips (components)</a></h3>
+<p>Each company has a factory area that can be used to produce electronic
+<strong>components (chips)</strong>. They need a specific <strong>precursor crystal</strong> to produce
+their faction-specific component, that must be acquired from other
+companies - They will also be able to order a precursor needed for another
+company to manufacture their proprietary component.</p>
+<p>To produce, use the crystals on the loader part of the machine and wait
+about <strong>1 minute</strong>.</p>
+<p>Example: <strong>Red</strong> needs <em>Yellow chips</em>, so <strong>Red</strong> buys <em>yellow precursor crystals</em> and makes
+a deal with <strong>Yellow</strong>, they trade the precursor and cash for chips. <strong>Yellow</strong> then takes the
+<em>yellow precursor</em> and manufactures <em>yellow chips.</em>
+<strong>Yellow</strong> then gives back the <em>yellow chips</em> to <strong>Red</strong> (or not).</p>
+<p>The company will receive e-mails with orders for components regularly,
+so be sure to check the desktop computer. Each order will feature a
+<strong>postbox location</strong> where the products are to be delivered in the correct amount.
+The payment will be delivered directly to the safe at the company’s HQ.</p>
+<p><strong>Precursors (crystals)</strong> can be ordered from the <em>E-LEKTRA</em> marketplace on each
+desktop.</p>
+<div class="table-wrapper"><table><thead><tr><th>Company</th><th>Precursor Needed</th><th>Chip Produced</th></tr></thead><tbody>
+<tr><td>Red</td><td>crimsonite crystals</td><td>RDKV S-445 chip</td></tr>
+<tr><td>Green</td><td>verdine crystals</td><td>KOGM S5R1 chip</td></tr>
+<tr><td>Yellow</td><td>galdonium crystals</td><td>GS-IC-M3 chip</td></tr>
+<tr><td>Blue</td><td>indigon crystals</td><td>GBSA-1994 chip</td></tr>
+</tbody></table>
+</div>
+<h3 id="vehicles"><a class="header" href="#vehicles">Vehicles</a></h3>
+<p><strong>Do not drive a vehicle without knowing how, make sure you drive on the right side of the road!</strong>
+<a href="../guides/Guide_to_Tanks.html#driving">Read the vehicle driving guide</a>.
+Vehicles can be bought at the <strong>car dealership</strong> in the center.</p>
+<p>With Automobiles and Electricity research, players can also manufacture the existing car layouts at an <a href="../guides/Guide_to_Crafting.html#automobile-workshop">automobile workshop</a>. Built cars need fuel and a clear assembly bay.
+Be aware that driving stolen cars will get you a warrant!</p>
+<h3 id="guns"><a class="header" href="#guns">Guns</a></h3>
+<p>There are two ways of acquiring guns - legal and illegal.</p>
+<p>To get them <strong>legally</strong>: go to the Police Station with <strong>100 dollars</strong>
+and use the terminal at the reception. You need to have the money in your hands when ordering it.
+You will need to have a clean police record. Then you can go to the gun store and buy them.</p>
+<p>To get them <strong>illegally</strong>, you will need to either buy them from another
+company, get someone to buy them for you, or find a black market vendor.
+Be aware that unregistered <strong>guns with their numbers filed out are
+illegal to possess even when you have a gun permit.</strong></p>
+<h3 id="citizens-arrest"><a class="header" href="#citizens-arrest">Citizen’s Arrest</a></h3>
+<p>You can arrest a member of another company who has a pending warrant.
+Bring him handcuffed/roped to the station and use the terminal near the
+reception. You will get paid <strong>100 dollars</strong>.</p>
+<h2 id="the-police"><a class="header" href="#the-police">The Police</a></h2>
+<p>The police is in charge of making sure everyone follows the law. Check
+<a href="#rules">The Art of the Deal#rules</a> for
+which laws can be enforced.</p>
+<h3 id="the-station"><a class="header" href="#the-station">The Station</a></h3>
+<p><img src="../images/police_station.png" alt="Police Station" /></p>
+<h4 id="main-room"><a class="header" href="#main-room">Main Room</a></h4>
+<p>This is where the team members spawn. Players should take some time
+before the grace wall ends to plan their strategy. Each member spawns with a map
+that can be used to check which areas to go to.</p>
+<h4 id="armory-1"><a class="header" href="#armory-1">Armory</a></h4>
+<p>The Police armory has plenty of equipment available for free for all the
+members of the force. Other factions can’t access the lockers.</p>
+<h4 id="evidence-room"><a class="header" href="#evidence-room">Evidence Room</a></h4>
+<p>This is where the Police should keep apprehended money, unlicensed guns, and disks.
+They will count towards the score as long as they’re there.</p>
+<h4 id="jail"><a class="header" href="#jail">Jail</a></h4>
+<p>If the police manage to arrest a faction member, they should be brought
+here. Sit them in the bench next to the terminal, and use it to check
+for warrants. If the suspect has pending warrants, it will automatically
+clear them and give the Police points, so they can be released.</p>
+<h4 id="garage"><a class="header" href="#garage">Garage</a></h4>
+<p>The Police Department has two starting police interceptors below the police station, this zone is not available to the public and anyone trespassing should be detained and booked.</p>
+<h4 id="the-map-1"><a class="header" href="#the-map-1">The Map</a></h4>
+<p>See <a href="#the-map">The Art of the Deal#The
+Map</a>.</p>
+<h3 id="radios"><a class="header" href="#radios">Radios</a></h3>
+<p>Police radios are single-frequency and encrypted, meaning that other
+factions cannot listen to police communications unless they manage to
+get one of their radios.</p>
+<h3 id="police-codes"><a class="header" href="#police-codes">Police Codes</a></h3>
+<p>As an officer, you can use police codes for fast broadcasting. It will
+be automatically converted to plaintext. Just use the radio prefix
+followed by the code, for example, <strong>“;10-4”</strong> for affirmative.</p>
+<div class="table-wrapper"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>10-0</td><td>On my way (show current location)</td></tr>
+<tr><td>10-1</td><td>Share Location</td></tr>
+<tr><td>10-2</td><td>Report in as being available</td></tr>
+<tr><td>10-3</td><td>Report in as being busy</td></tr>
+<tr><td>10-4</td><td>Affirmative / Roger</td></tr>
+<tr><td>10-5</td><td>Negative / Impossible</td></tr>
+<tr><td>10-6</td><td>Returning to the Police Station</td></tr>
+<tr><td>10-7</td><td>Prisoner in custody / Arrested suspect</td></tr>
+<tr><td>10-8</td><td>Request immediate assistance / Officer injured - All non-busy units should answer with a <strong>10-0</strong> and proceed to location (shows current location)</td></tr>
+<tr><td>10-9</td><td>Officer down, all units should answer with a <strong>10-0</strong> and proceed to location (shows current location) - This is automatically sent if an officer gets killed, no need for manual input, use <strong>10-8</strong> instead.</td></tr>
+</tbody></table>
+</div>
+<h3 id="going-undercover"><a class="header" href="#going-undercover">Going Undercover</a></h3>
+<p>As a police officer, you can go undercover by switching into civilian
+clothes (available at the armory) and <strong>toggling the undercover mode
+under the IC tab</strong>. Make sure to bring your badge in case you get detained.</p>
+<h3 id="forensics"><a class="header" href="#forensics">Forensics</a></h3>
+<p>The map has two <strong>crime scene kits</strong>, an <strong>electron microscope</strong> and a <strong>DNA analyzer</strong>. Find them early so you know where to bring evidence. Each kit holds swabs, fingerprint cards, fingerprint powder, a luminol bottle, crime scene markers, a UV light and evidence bags. Wear gloves at a scene, or your own prints end up on the evidence.</p>
+<div class="table-wrapper"><table><thead><tr><th>Tool</th><th>How to use it</th></tr></thead><tbody>
+<tr><td><strong>Crime scene markers</strong></td><td>Place them to mark points of interest before you collect anything.</td></tr>
+<tr><td><strong>Luminol</strong></td><td>Spray it over a scene to reveal blood that someone has cleaned away.</td></tr>
+<tr><td><strong>UV light</strong></td><td>Use it in hand to switch it on. It shows fluorescent traces within three tiles.</td></tr>
+<tr><td><strong>Fingerprint powder</strong></td><td>Use it on an object to lift its fingerprints onto a print sample.</td></tr>
+<tr><td><strong>Fingerprint card</strong></td><td>Use it on a person to take their prints. They must not be wearing gloves. A restrained suspect can resist unless they are lying down.</td></tr>
+<tr><td><strong>Swab</strong></td><td>Use it on a bloody object for a blood sample, or on clothing for gunshot residue. On a person, target the mouth for saliva or a hand for gunshot residue.</td></tr>
+<tr><td><strong>Evidence bag</strong></td><td>Put an item in a bag to keep it labelled and separate.</td></tr>
+</tbody></table>
+</div>
+<p><strong>Analysing samples:</strong></p>
+<ul>
+<li><strong>Fingerprints:</strong> Insert a lifted print sample or a fingerprint card into the microscope. It prints a report you can compare with a suspect’s card.</li>
+<li><strong>Gunshot residue:</strong> Put a residue swab into a <strong>microscope slide</strong>, then insert the slide into the microscope.</li>
+<li><strong>Blood:</strong> Open the DNA analyzer’s lid, insert a used swab, close the lid and start the scan. It prints a report when it finishes.</li>
+</ul>
+<p>Keep evidence and reports in the evidence room.</p>
+<h2 id="objectives-and-rules"><a class="header" href="#objectives-and-rules">Objectives and Rules</a></h2>
+<p>Each faction has different objectives that will count towards the score.</p>
+<h3 id="companies-1"><a class="header" href="#companies-1">Companies</a></h3>
+<p>Each company must be worth as much as possible at Friday’s close. Dead
+members reduce the score, and killing reduces the killer’s company score
+even more. When someone dies, half the cash they carry is lost. Money must be stored in the safe. To see how the disk
+conversion to money works, check <a href="#disks">The Art of the
+Deal#disks</a>. Attacking Police
+Officers <em>should be avoided at all costs</em>, as it will reduce the
+company’s points and give the police reason to search the HQ!</p>
+<p><strong>Score Values:</strong></p>
+<div class="table-wrapper"><table><thead><tr><th></th><th></th></tr></thead><tbody>
+<tr><td>Money</td><td>1$ = 1 pt</td></tr>
+<tr><td>Dead Members</td><td>-100 pts</td></tr>
+<tr><td>Killing another company’s member</td><td>-300 pts</td></tr>
+<tr><td>Killed Police Officer</td><td>-100 pts and a search warrant</td></tr>
+<tr><td>Killed Paramedic or Government</td><td>-500 pts</td></tr>
+</tbody></table>
+</div>
+<h3 id="police"><a class="header" href="#police">Police</a></h3>
+<p>The Sheriff’s Office holds the county if, at Friday’s close, its points reach
+half of the leading company’s worth (at least 1,000). The Daily Ledger shows
+how far it has to go.</p>
+<p>The police get points for arresting company members after bringing them to
+jail at the police station, after processing their warrant.
+They will lose points for every officer killed.
+Apprehended disks and money also count towards the score, and
+are to be kept in the <strong>Evidence Room</strong> in order to take effect.
+Crystals and chips are legal and are not considered contraband.</p>
+<h4 id="rules"><a class="header" href="#rules">Rules</a></h4>
+<p><strong>Escalation is required for any role when they are attacking another role with the exception of
+Police Officers when they are enforcing the law, only.</strong> Paramedics, Doctors, Nurses may only defend themselves and are to rely on the protection of the Police.</p>
+<p>The police has the right to stop and search any person with <strong>reasonable suspicion</strong> and/or <strong>solid evidence</strong> of a crime.
+A police dog indicating contraband on a person in a public area is valid grounds for a search.
+Vehicles <strong>may be searched at all times without probable cause</strong>,
+including setting up road blocks to search all traffic coming through.
+Company’s properties are exempt from this rule, as <em>a search can only be conducted if there is a search warrant</em>,
+issued either automatically when a company harms or kills a police officer, or by a Judge.</p>
+<p>Police officers must prioritize <strong>non-lethal force at all times</strong>.
+Fleeing suspects may not be shot if they aren’t hostile.</p>
+<ul>
+<li>is discharging a firearm towards another person;</li>
+<li>is attempting to run over another person;</li>
+<li>attempts to fire at, run over, or physically harm a police officer;</li>
+<li>is armed with firearms, explosives, knives, or other dangerous weapons and refuses to disarm, or be disarmed, upon request by an officer;</li>
+<li>is armed and is about to discharge their firearm or use any dangerous weapon at another person. (Judged within reason and the circumstances.)</li>
+<li>is actively engaged in a violent assault on another person, posing an immediate threat to that person’s life.</li>
+<li>is involved in a hostage situation where the life of an innocent person is in imminent danger.</li>
+<li>is found to be in possession of a deadly weapon, and there is an immediate threat to the safety of others.</li>
+<li>is part of an ongoing and violent criminal activity that requires police intervention to protect the public.</li>
+<li>refuses to comply with lawful police orders and poses a significant risk to the safety of officers or the public.</li>
+</ul>
+<p>A police officer has the authority to <strong>arrest</strong> a suspect if they:</p>
+<ul>
+<li>are openly carrying offensive weapons without a license, such as firearms, explosives, or silencers, or are discovered to be in possession of them while being searched;</li>
+<li>are in possession of a disk of any company, even their own regardless of state (active or not);</li>
+<li>are trespassing on the property of another company, as certified by a member of that company;</li>
+<li>are trespassing within the restricted area of the police station (anything after a warning stripe mark);</li>
+<li>are trespassing inside a publicly prohibited area of a government building;</li>
+<li>have police equipment such as police armor, police weapons, and police keys, as well as police radios;</li>
+<li>have stolen things on their person;</li>
+<li>having an active arrest warrant; or were previously fleeing from police.</li>
+</ul>
+<p>Should a suspect flee from law enforcement and enter their workplace, entrance may be forced; otherwise, a search warrant is required.</p>
+<p>The following items <strong>may</strong> be <strong>confiscated, without an arrest being necessary</strong>:</p>
+<ul>
+<li>a vehicle being driven by a member of another faction, if claimed as stolen by the owner;</li>
+<li>possession of more than 500$ in cash.</li>
+<li>any offensive weapons, including firearms, explosives, or silencers found in the possession of an individual, with or without an arrest.</li>
+<li>any equipment or items associated with illicit activities, as determined by a police officer, including but not limited to shovels, knives, clawhammers.</li>
+</ul>
+<p>Suspects in confinement have the right to food and medical care while in custody.
+Within reason and if security measures allow it, a suspect in confinement may request legal representation from a genuine attorney (for the time being, a “Legitimate Businessman”) and confer with them.
+In that regard, privacy is not guaranteed and is at the discretion of the police.
+Only if the attorney interferes with police work will they be prosecuted for Obstruction of Justice.</p>
+<p>Suspects can be <strong>bailed out of jail</strong> for nonviolent crimes for a fee of <strong>500$</strong> or a reasonable amount set by the sheriff.
+This amount is to be paid in cash at the station and stored in the <strong>Evidence room</strong>.
+In the case of violent crimes, a suspect may be released after some time on the Sheriff’s responsibility or on a court order from the Judge (or on an administrative request).</p>
+<p>Breaking the above rules will result in penalty points and, at the discretion of an admin, job bans up to and including a playing ban.</p>
+<p><strong>Score Values:</strong></p>
+<div class="table-wrapper"><table><thead><tr><th></th><th></th></tr></thead><tbody>
+<tr><td>Company’s Disks</td><td>400 pts</td></tr>
+<tr><td>Processed Warrants</td><td>300 pts</td></tr>
+<tr><td>Citizen’s Arrest Warrants</td><td>100 pts</td></tr>
+<tr><td>Money</td><td>1$ = 1 pts</td></tr>
+<tr><td>Dead Officers</td><td>-250 pts</td></tr>
+</tbody></table>
+</div>
+<h2 id="round-example"><a class="header" href="#round-example">Round Example</a></h2>
+<p>The Red team contacts all the other teams to sell their disk. Green and
+Blue are interested. Blue offers more money, so they decide to go with
+them; however, Red decides to double-cross the Green team, scheduling a
+meeting near the gas station and warning the police about it.</p>
+<p>Blue and Red successfully trade a disk for 400$. Meanwhile, the police
+show up and manage to arrest one of the green company members, while the
+rest of the team gets away.</p>
+<p>The Green team contacts the Police in order to bail out their member:
+They offer 350$. The Police accept and both schedule a meeting to
+deliver the money.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../gamemodes/Civilizations_and_Nomads.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../gamemodes/Football.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../gamemodes/Civilizations_and_Nomads.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../gamemodes/Football.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

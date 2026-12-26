@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../"><link rel="stylesheet" href="dmdoc.css"><title>core/AGENTS.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Civ13 core - Agent guide <aside>core/AGENTS.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/AGENTS.md"><img src="git.png" width="16" height="16" title="core/AGENTS.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>This repository is the Civ13 core framework: game-neutral engine systems that SS13-family games include
+through <code>core.dme</code>. Read <a href="core.html">README.md</a> first.</p>
+<ul>
+<li>Nothing in <code>core/</code> names a game's maps, jobs, factions, eras or content. The core asks the game through
+<code>/datum/core_hooks</code>; add a hook there instead of calling into game code.</li>
+<li>Civ13 core is its own framework. Borrow from tg where it helps, but never promise tg's interfaces.</li>
+<li>No eager global lists: make registries on first use (BYOND caps the global initialiser).</li>
+<li>CI stays lean, focused on compilation, like DiscordPHP's: a clean compile on Linux and Windows plus the boot
+smoke test (<code>tools/ci/smoke.py</code>). Extend the smoke test for a new system; don't add heavy regression suites.
+Game repositories test their own content.</li>
+<li>Before pushing: <code>DreamMaker -max_errors 0 core.dme</code> (0 errors, 0 warnings) and
+<code>python3 tools/ci/smoke.py --byond-bin &lt;BYOND bin&gt;</code> (PASS). List both results in the PR.</li>
+<li>The BYOND pin is <code>tools/byond/version.json</code>; CI downloads from the community mirror
+(byond-builds.dm-lang.org). Actions stay pinned to full commit SHAs with the version in a comment.</li>
+<li>Keep existing formatting, use &quot;-&quot; instead of em dashes, and preserve unrelated work.</li>
+</ul>
+<h2 id="selective-include-compatibility-tg-based-games">Selective-include compatibility (tg-based games)</h2>
+<p>Games that pull individual modules from <code>core/</code> instead of all of <code>core.dme</code> rely on these conventions:</p>
+<ul>
+<li>Annotate every singleton accessor proc (<code>/proc/core_hooks()</code>, <code>/proc/discord_bridge()</code>, <code>/proc/discord_link()</code>,
+<code>/proc/discord_voice()</code>, <code>/proc/host_countdown()</code>, <code>/proc/agent_api()</code>, etc.) with
+<code>#ifdef SPACEMAN_DMM</code>, <code>set SpacemanDMM_return_type = /datum/&lt;type&gt;</code>, and <code>#endif</code> so DreamChecker
+callers stay warning-free with no compile-time cost.</li>
+<li>Guard optional cross-module references in standalone modules (<code>#ifndef CORE_AGENT_API_EXTERNAL_TOPIC</code>,
+<code>#ifdef CORE_HAS_SCHEDULER</code>, <code>#ifdef CORE_HAS_LAZY_REF</code>) and avoid hard <code>istype(..., /datum/&lt;other_module&gt;)</code>
+dependencies across unrelated modules (for example, add sensitive field names to the flat protected-var
+list in <code>core/modules/agent/agent_api.dm</code> instead of type-checking an optional module datum).</li>
+<li>Keep optional payload hooks game-neutral (for example, <code>roster_world()</code> returns <code>null</code> and omits <code>&quot;world&quot;</code>
+by default for byte-identical payloads) and preserve <code>swift=1</code> reply padding
+(<code>AGENT_API_SWIFT_BYTES = 4200</code>) in <code>core/modules/agent/agent_api.dm</code> so short replies avoid BYOND's
+&lt;= 4096-byte ~100ms send delay.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

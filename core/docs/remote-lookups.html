@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/remote-lookups.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Remote lookups <aside>core/docs/remote-lookups.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/remote-lookups.md"><img src="git.png" width="16" height="16" title="core/docs/remote-lookups.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>A lazy reference names its target by persistent id. When the target is neither live here nor in the unloaded store,
+it may have travelled to another region of the group. Remote lookups find it and read the fields the game allows,
+without moving it.</p>
+<pre><code class="language-dm">remote_lookup().configure(group_token)      // the group's shared token, 32+ characters
+var/list/answer = remote_lookup().read(ref.target_id, list(&quot;name&quot;, &quot;health&quot;))
+// list(&quot;state&quot; = &quot;loaded&quot;, &quot;region&quot; = &quot;north&quot;, &quot;fields&quot; = list(&quot;name&quot; = &quot;Ada&quot;, &quot;health&quot; = 80))
+remote_lookup().where(ref.target_id)         // &quot;north&quot;, or null
+</code></pre>
+<p><code>state</code> is one of four values:</p>
+<ul>
+<li><code>loaded</code>: live in that region;</li>
+<li><code>unloaded</code>: in that region's unloaded store;</li>
+<li><code>moved</code>: the trail ends at a forward record;</li>
+<li><code>gone</code>: no region knows the thing.</li>
+</ul>
+<p><code>read()</code> returns null when a region on the way can't be reached.</p>
+<h2 id="finding-the-region">Finding the region</h2>
+<ol>
+<li>This world: a live object, the unloaded store, or a forward record.</li>
+<li>The region it was last found in (cached for ten minutes).</li>
+<li>The game's own index: <code>core_hooks().locate_remote(id)</code>, for example a transfer agent that tracks moves.</li>
+<li>The region that made the id. Ids start with the world id that made them, and
+<code>core_hooks().region_of_world_id()</code> turns that world id into a region.</li>
+</ol>
+<p>Each world remembers where the things it held went. The game's travel code calls <code>note_departed(id, region)</code> when a
+thing leaves and <code>note_arrived(id)</code> when one comes in. A lookup follows these records across at most four regions and
+never asks one region twice. Forward records are kept for the newest 4,096 things; <code>save_data()</code> and <code>load_data()</code>
+let the game store them with its saves.</p>
+<h2 id="answering-other-regions">Answering other regions</h2>
+<ul>
+<li>Worlds ask each other through the private <code>remote_lookup</code> Topic keyword with the group token. A host that sends five
+bad tokens is locked out for ten minutes.</li>
+<li>Only fields <code>core_hooks().remote_field_allowed(field, thing)</code> allows are answered. Nothing is readable until the
+game allows it. Values are text, numbers or null; anything else reads as null.</li>
+<li>Lookups sleep while they wait for an answer (five seconds per region at most). Call them from code that may sleep.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

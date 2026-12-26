@@ -1,0 +1,717 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Vehicle Maintenance - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Vehicle_Maintenance.html">
+<meta name="description" content="Every vehicle has parts that wear with use and take damage in a fight. You keep them running by hand, wherever the vehicle stands. No workshop is needed, except where the job really needs lifting gear or a fixed place (a jack for a wheel, an engine shed for a locomotive overhaul).">
+<meta property="og:title" content="Vehicle Maintenance - Civilization 13 Wiki">
+<meta property="og:description" content="Every vehicle has parts that wear with use and take damage in a fight. You keep them running by hand, wherever the vehicle stands. No workshop is needed, except where the job really needs lifting gear or a fixed place (a jack for a wheel, an engine shed for a locomotive overhaul).">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Vehicle_Maintenance.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Vehicle Maintenance - Civilization 13 Wiki">
+<meta name="twitter:description" content="Every vehicle has parts that wear with use and take damage in a fight. You keep them running by hand, wherever the vehicle stands. No workshop is needed, except where the job really needs lifting gear or a fixed place (a jack for a wheel, an engine shed for a locomotive overhaul).">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Vehicle Maintenance - Civilization 13 Wiki"},{"type":10,"content":"Every vehicle has parts that wear with use and take damage in a fight. You keep them running by hand, wherever the vehicle stands. No workshop is needed, except where the job really needs lifting gear or a fixed place (a jack for a wheel, an engine shed for a locomotive overhaul)."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Vehicle_Maintenance.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Vehicle_Maintenance.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="vehicle-maintenance"><a class="header" href="#vehicle-maintenance">Vehicle Maintenance</a></h1>
+<p>Every vehicle has parts that wear with use and take damage in a fight. You keep them running by hand, wherever the vehicle stands. No workshop is needed, except where the job really needs lifting gear or a fixed place (a jack for a wheel, an engine shed for a locomotive overhaul).</p>
+<p>The rules are the same for every kind of vehicle:</p>
+<ul>
+<li><strong>Parts wear only for a reason.</strong> Running gear wears as you drive, blades as you fly, landing legs as you land. Nothing wears while a vehicle is parked, and nothing breaks at random.</li>
+<li><strong>Glass breaks only from damage.</strong> Windows, windshields and canopies never crack on their own.</li>
+<li><strong>Worn parts warn you first.</strong> A part under 60 is worn and under 25 is failing, and each step makes the vehicle slower or weaker. The vehicle stops only when the part reaches 0.</li>
+</ul>
+<h2 id="the-inspect-window"><a class="header" href="#the-inspect-window">The Inspect window</a></h2>
+<p>Each vehicle has an <strong>Inspect</strong> verb (right-click the vehicle, or use the verb tab while standing next to it):</p>
+<div class="table-wrapper"><table><thead><tr><th>Vehicle</th><th>Verb</th><th>Where</th></tr></thead><tbody>
+<tr><td>Cars, trucks, tanks, planes and helicopters</td><td>Inspect vehicle</td><td>any frame of the vehicle</td></tr>
+<tr><td>Bicycles, motorcycles, carriages, rafts, canoes and boats</td><td>Inspect vehicle</td><td>the vehicle</td></tr>
+<tr><td>Airships</td><td>Inspect airship</td><td>the helm</td></tr>
+<tr><td>Trains</td><td>Inspect train</td><td>any car</td></tr>
+<tr><td>Ships</td><td>Inspect ship</td><td>the tiller</td></tr>
+<tr><td>Spacecraft</td><td>Inspect spacecraft</td><td>the orbital helm</td></tr>
+<tr><td>Landers</td><td>Inspect lander</td><td>the landed lander</td></tr>
+<tr><td>Rockets</td><td>Inspect rocket parts</td><td>the launch stand</td></tr>
+</tbody></table>
+</div>
+<p>The window has a <strong>Condition</strong> section that says whether the vehicle is ready to go and what it still needs. Below that, each part has its own row with its condition and buttons such as <strong>Fit</strong>, <strong>Mend</strong>, <strong>Replace</strong>, <strong>Remove</strong> or <strong>Patch</strong>.</p>
+<p>A button doesn’t fix the part instantly. It sets your character to work: they walk to the part, take the tools and spares from their hands, their bags, or the vehicle’s floor and crates, and do the job by hand. It takes as long as doing it yourself. If something is missing, the window tells you what, and moves on to the next job.</p>
+<ul>
+<li><strong>Fix and fit everything I can</strong> queues every job you have the tools and spares for right now.</li>
+<li><strong>Stop</strong> ends the queue. Being knocked out, or walking more than six tiles away, also ends it.</li>
+</ul>
+<p>While a plane is in the air, the window shows condition only.</p>
+<p>For cars, trucks, tanks, planes and helicopters the window also compares the vehicle with its <strong>sheet</strong>. A vehicle built from a vehicle sheet keeps that sheet. Any other vehicle draws its own lines the first time someone inspects it, as it stands then. The <strong>Against its sheet</strong> section lists each tile that lacks something the sheet shows, such as a frame, a wheel or the engine. <strong>Show what’s missing</strong> outlines the tiles that need work for 30 seconds, and only you see the outlines: red where a part is missing, broken or beaten through, amber where a wheel or wall is worn below half.</p>
+<h2 id="cars-trucks-and-tanks"><a class="header" href="#cars-trucks-and-tanks">Cars, trucks and tanks</a></h2>
+<h3 id="wheels-and-tracks"><a class="header" href="#wheels-and-tracks">Wheels and tracks</a></h3>
+<p>Wheels and tracks wear with every tile driven. A set lasts about 30 hours of road driving. Rough ground (grass, dirt, rock, snow) and sand wear them twice as fast, and mud and standing water three times as fast.</p>
+<div class="table-wrapper"><table><thead><tr><th>Condition</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Under 60 (worn)</td><td>The vehicle is slightly slower, and the wheel looks worn</td></tr>
+<tr><td>Under 25 (failing)</td><td>The vehicle is noticeably slower</td></tr>
+<tr><td>0</td><td>The wheel or track gives out and the vehicle stops</td></tr>
+</tbody></table>
+</div>
+<p>A <strong>welding tool</strong> on the wheel or its frame mends it back to full in 20 seconds.</p>
+<h3 id="jacks-and-swapping-wheels"><a class="header" href="#jacks-and-swapping-wheels">Jacks and swapping wheels</a></h3>
+<p>To take a wheel or track off, first lift that corner with a jack. Use the jack on a frame with a wheel or track, then use a <strong>wrench</strong> on the jacked frame to take the wheel off or lower the jack. A jacked vehicle can’t drive.</p>
+<ul>
+<li><strong>Screw jack:</strong> 8 seconds to lift, <strong>Automobiles</strong> research.</li>
+<li><strong>Hydraulic jack:</strong> 3 seconds to lift, <strong>Assembly Line</strong> research.</li>
+</ul>
+<p>Putting a wheel on an empty corner (drag it onto the frame) needs no jack. An engine also goes into an empty bay just by dragging it there.</p>
+<p>In the Inspect window, <strong>Replace</strong> on a wheel jacks the corner, takes off the old wheel, fits the best loose spare within two tiles and lowers the jack for you.</p>
+<h3 id="wheel-upgrades"><a class="header" href="#wheel-upgrades">Wheel upgrades</a></h3>
+<p>Each wheel or track can carry one upgrade:</p>
+<div class="table-wrapper"><table><thead><tr><th>Upgrade</th><th>Fits</th><th>Benefit</th><th>Drawback</th><th>Recipe</th></tr></thead><tbody>
+<tr><td>Snow chains</td><td>wheel, by hand</td><td>Much less slowdown in snow</td><td>Slightly slower and twice the wear on a made road</td><td>2 steel, <strong>Automobiles</strong></td></tr>
+<tr><td>Mud tyre</td><td>wheel, jacked, with a wrench</td><td>Much less slowdown in mud, sand and flooded ground</td><td>Slightly slower on a made road</td><td>3 rubber, <strong>Automobiles</strong></td></tr>
+<tr><td>Run-flat tyre</td><td>wheel, jacked, with a wrench</td><td>The first time the wheel would give out, it limps on at 15 instead</td><td>Used up once it saves the wheel</td><td>4 rubber, <strong>Synthetics</strong></td></tr>
+<tr><td>Track grousers</td><td>track, with a wrench</td><td>Half the track wear on rough, muddy and snowy ground</td><td>None</td><td>3 steel, <strong>Automobiles</strong></td></tr>
+</tbody></table>
+</div>
+<p>Fit and remove upgrades with the wrench, or with <strong>Upgrade</strong> and <strong>Remove upgrade</strong> on the wheel rows of the Inspect window, which also jacks the corner when needed.</p>
+<h3 id="fuel-tank-holes"><a class="header" href="#fuel-tank-holes">Fuel tank holes</a></h3>
+<p>A shot on a frame with a fuel tank can hole it (one hit in ten, or one in two for a shell), up to three holes. Each hole lets out fuel while you drive, but never while parked. Patch a hole with one piece of cloth, rubber or plastic (4 seconds).</p>
+<h3 id="doors-windows-and-panels"><a class="header" href="#doors-windows-and-panels">Doors, windows and panels</a></h3>
+<p>The plain walls, doors and glass of a car or truck are bolt-on parts. Armour and a model’s own hull sections are not.</p>
+<ul>
+<li><strong>To take one off:</strong> use a wrench on the frame and pick the side (4 seconds). A locked vehicle can only be unbolted from inside.</li>
+<li><strong>To put one on:</strong> hold the part with a wrench in the other hand and use it on a frame side that has no wall (4 seconds). A bare frame from a vehicle sheet gets its body this way.</li>
+</ul>
+<p>Each part does something:</p>
+<ul>
+<li><strong>Doors</strong> give cover, keep the weather out, and are the only thing the vehicle’s lock works on. A side with no door has no lock and no cover.</li>
+<li><strong>Glass</strong> stops light shots and lets you see out.</li>
+<li><strong>Panels</strong> give cover but no view.</li>
+</ul>
+<p>Recipes (<strong>Automobiles</strong> research): car body panel (2 steel), car door (3 steel), car window (2 glass), windshield (3 glass), glazed car door (3 glass).</p>
+<p>Damaged walls and glass are mended by hand: steel with a welding tool in the other hand for walls, a glass sheet for windows and windshields.</p>
+<h3 id="battery-and-hand-crank"><a class="header" href="#battery-and-hand-crank">Battery and hand crank</a></h3>
+<p>Every car and heavy vehicle comes with a full battery. Starting the engine uses some charge, and driving with the engine running puts it back (a little slower with the headlights on).</p>
+<p>With no battery or a flat one, the engine starts by <strong>hand crank</strong>: stand next to the engine and start it with an empty hand. Cranking takes 3 seconds and doesn’t always catch.</p>
+<p>A wrench on the engine’s frame takes the battery out. To fit one, hold the battery with a wrench in the other hand. Recipe: car battery (3 steel, <strong>Electricity</strong>).</p>
+<p>Drivers and passengers can sound the horn and turn on the heater on the car’s display. The heater warms everyone inside while the engine runs.</p>
+<h3 id="car-alarm"><a class="header" href="#car-alarm">Car alarm</a></h3>
+<p>A car alarm (crafted from 2 electronics) rings for up to 40 seconds when somebody breaks the vehicle’s glass, and drains the battery while it does. Sit in the car and use the alarm on it to wire it in (8 seconds). Starting the engine stops the ringing.</p>
+<p>To take it out again, use wirecutters on the car from inside on help intent (6 seconds). Without the key this sets it off. You can tell a car with an alarm by examining it.</p>
+<h3 id="siphoning-fuel"><a class="header" href="#siphoning-fuel">Siphoning fuel</a></h3>
+<p>Hold an open can, bucket or bottle, stand by the vehicle’s tank and use the <strong>Siphon Fuel</strong> verb on the vehicle. The engine has to be off, and the vessel has to be empty or hold the same fuel.</p>
+<h3 id="hitting-people-and-animals"><a class="header" href="#hitting-people-and-animals">Hitting people and animals</a></h3>
+<ul>
+<li>A slow car shoves a person back and staggers them for a few seconds.</li>
+<li>A fast or heavy vehicle knocks them over. So does a second hit while they still stagger.</li>
+<li>Somebody who lies in the way is run over, which hurts the most.</li>
+</ul>
+<p>The dead keep everything they carried, and loose items are pushed out of the way.</p>
+<h3 id="headlights"><a class="header" href="#headlights">Headlights</a></h3>
+<p>Headlights bolt onto a frame on the front row of the vehicle. They light while the engine runs and the battery has charge. Only hits smash them; clear a smashed one with a wrench. Recipe: headlight (1 glass, <strong>Automobiles</strong>).</p>
+<h3 id="the-wrench-menu"><a class="header" href="#the-wrench-menu">The wrench menu</a></h3>
+<p>When one frame has several wrench jobs (take off a wheel, lower the jack, take out the battery, unbolt a headlight, door, window or panel), the wrench asks which one you mean.</p>
+<h3 id="turning-a-car-into-a-tank"><a class="header" href="#turning-a-car-into-a-tank">Turning a car into a tank</a></h3>
+<p>A hand-built car can be moved onto a heavy (tank) axis, or the other way round:</p>
+<ol>
+<li>Stop the vehicle, turn the engine off, make sure nobody is seated, and jack up at least one corner.</li>
+<li>Put a loose axis of the other kind within two tiles.</li>
+<li>In the Inspect window, under <strong>Axis and turret</strong>, press the swap button. It takes 20 seconds with a wrench.</li>
+</ol>
+<p>The vehicle keeps its name, paint, battery charge and key. The old axis is left where the new one stood.</p>
+<p>On a heavy vehicle you can then add:</p>
+<ul>
+<li><strong>Armour plates</strong> (8 steel, <strong>Mechanized War</strong> research), bolted onto open outer sides like body panels and mended with steel and a welder.</li>
+<li><strong>A turret:</strong> put a built tank turret within two tiles, along with any tank cannon, machine gun and crew seats, and the window fits them (10 seconds).</li>
+</ul>
+<h3 id="gun-mounts-on-jeeps-and-trucks"><a class="header" href="#gun-mounts-on-jeeps-and-trucks">Gun mounts on jeeps and trucks</a></h3>
+<p>A car can carry a machine gun on one of two mounts (6 steel each, <strong>Automobiles</strong>):</p>
+<ul>
+<li><strong>Roof gun mount:</strong> a hatch ring over a sunroof in the middle of the roof. The roof stays on and the gunner stands up through the hatch.</li>
+<li><strong>Rear gun mount:</strong> a clamp on the back. The back row loses its roof and becomes an open bed, like a technical’s.</li>
+</ul>
+<p>Put the mount, a loose emplaced machine gun (not a tank cannon) and a gunner’s seat beside the car, then press <strong>Gun mount: Fit</strong> in the Inspect window. The gunner always stays inside the vehicle. Heavy vehicles can take either mount too.</p>
+<h2 id="stripping-a-vehicle-down"><a class="header" href="#stripping-a-vehicle-down">Stripping a vehicle down</a></h2>
+<p>A vehicle you built by hand comes apart from its axis with <strong>Take it apart</strong>. Any other vehicle, such as one from a factory or one you captured, has to be cut apart instead: press <strong>Strip it down</strong> in the Inspect window or on its axis, or right-click a frame and choose <strong>Strip vehicle down</strong>.</p>
+<p>Hold a cutting tool that suits the hull:</p>
+<div class="table-wrapper"><table><thead><tr><th>Hull</th><th>Tools</th><th>Time per frame</th></tr></thead><tbody>
+<tr><td>Timber (carriages, wooden boats)</td><td>hatchet or saw</td><td>about 4 seconds</td></tr>
+<tr><td>Metal (cars, trucks, tanks, planes)</td><td>welding torch</td><td>about 4 seconds</td></tr>
+<tr><td>Either</td><td>chisel</td><td>about 10 seconds</td></tr>
+</tbody></table>
+</div>
+<p>The vehicle must be stopped with its engine off and nobody seated, and any padlock through a wheel must be opened or cut off first. Frames and parts stay where they stood, loose, with the wear they had, so you can rebuild the vehicle or use the parts on another one. If you stop partway, the frames already cut stay cut and you can carry on later.</p>
+<p>If you don’t hold the vehicle’s key (or the key to its doors), the work takes three times as long, and the noise carries a long way. The locks are cut away, so the loose parts no longer need the old key.</p>
+<h2 id="wrecks"><a class="header" href="#wrecks">Wrecks</a></h2>
+<p>A frame that takes enough damage breaks, and a broken frame hit hard again is destroyed and leaves a gap. When the gaps cut a car, truck or tank in two, the part that still holds its axis stays the vehicle and the rest breaks off as a <strong>wreck</strong>. The wheels, engine, driver’s seat and turrets on the broken-off part go with it, at the wear they had, and anyone standing on it stays where they are. A vehicle that loses its engine or driver’s seat this way can’t drive until you fit new ones.</p>
+<p>A wreck whose frames still fill a rectangle of at least 2 by 2 becomes a vehicle of its own, with no key: tow it away with a rope, or <strong>Take it apart</strong> from its axis for its parts. A smaller piece is left as loose frames, and you can set an axis on them to build them into a vehicle again. Examine a frame to see whether it broke off a vehicle.</p>
+<p>A boat built from ship frames breaks apart the same way, and the cut-off part floats as a wrecked boat section that you can tow. A plane that loses a wing or its tail in the air crashes; see <a href="Guide_to_Aircraft.html">Aircraft</a>. Built ships and spacecraft don’t break apart: a hole floods them instead, and bulkheads keep the water to one part.</p>
+<p>A wreck left for a week anywhere but on a <a href="Guide_to_Money.html#land-and-deeds">registered plot</a> rusts away: its frames fall to a little steel, and its wheels, engine and other parts are left lying loose. Tow a wreck onto your plot to keep it, or build it into a vehicle again, which makes it an ordinary vehicle once more.</p>
+<h2 id="planes-and-helicopters"><a class="header" href="#planes-and-helicopters">Planes and helicopters</a></h2>
+<p>The Inspect window says <strong>Ready to fly</strong> instead of ready to drive.</p>
+<ul>
+<li><strong>Airframe:</strong> damage is split between fuselage, wings and tail. Worn wings lengthen the takeoff roll and lower the ceiling, and torn wings refuse a takeoff. A welding tool mends the worst section.</li>
+<li><strong>Landing gear</strong> wears a little on a runway landing, more on a field and a lot on a rough landing. Worn gear can buckle on a rough landing. A welding tool mends it.</li>
+<li><strong>Propellers and rotors</strong> wear slowly in flight (about 40 hours) and can be chipped by hits. Worn blades are slower and climb less, and broken blades stop the engine (a helicopter comes down). Swap them on the ground with the engine stopped, using a wrench and a spare: propeller (6 wood, <strong>Powered Flight</strong>) or rotor blades (8 aluminium, <strong>Rotorcraft</strong>).</li>
+<li><strong>Canopy:</strong> hits on the cockpit can crack it, and a cracked canopy shatters at the next hit. A whole canopy keeps ground fire off the pilot. One glass sheet mends a crack, and two refit a shattered canopy.</li>
+</ul>
+<h2 id="airships"><a class="header" href="#airships">Airships</a></h2>
+<p>Use <strong>Inspect airship</strong> on the helm.</p>
+<ul>
+<li><strong>Deck planks</strong> are worn by shots from the ground and by branches. A holed deck lets more shots through to the crew on that tile and keeps the ship from lifting off. A bundle of the tile’s own planks mends it, on the ground or while she holds position.</li>
+<li><strong>Airscrews</strong> wear slowly under way (about 40 hours) and can be chipped by hits. Worn airscrews push less. Swap one with a propeller and a wrench, with the engine stopped and the ship held in place.</li>
+<li><strong>Gas cells</strong> are patched with cloth as before.</li>
+</ul>
+<h2 id="bicycles-motorcycles-and-carriages"><a class="header" href="#bicycles-motorcycles-and-carriages">Bicycles, motorcycles and carriages</a></h2>
+<p>Use <strong>Inspect vehicle</strong> on the vehicle.</p>
+<div class="table-wrapper"><table><thead><tr><th>Vehicle</th><th>Part</th><th>Wears</th><th>Mend</th></tr></thead><tbody>
+<tr><td>Bicycle</td><td>Wheels</td><td>per tile, faster off roads</td><td>Wrench</td></tr>
+<tr><td>Bicycle</td><td>Chain</td><td>per tile; a badly worn chain slips</td><td>2 units of axle oil</td></tr>
+<tr><td>Bicycle</td><td>Frame</td><td>bent by shots</td><td>Hammer</td></tr>
+<tr><td>Motorcycle</td><td>Wheels</td><td>per tile; won’t move at 0</td><td>Wrench</td></tr>
+<tr><td>Motorcycle</td><td>Frame and tank</td><td>dented by shots; a shot can make the tank leak</td><td>Welder, hammer</td></tr>
+<tr><td>Carriage</td><td>Wheels, axle, harness</td><td>per tile, faster on rough ground; stops at 0</td><td>Wood (wheels), hammer (axle), leather or rope (harness)</td></tr>
+</tbody></table>
+</div>
+<p>Rafts, canoes and boats show their existing upkeep (hull, lashings, soak, bilge, sail, fuel, motor) in the same window, with buttons for each job. See <a href="Guide_to_Boats.html#small-boat-upkeep">Small boat upkeep</a>.</p>
+<h2 id="trains"><a class="header" href="#trains">Trains</a></h2>
+<p><strong>Inspect train</strong> on any car opens one window for the whole train, with a section for each car. It shows the servicing a train already needs (axle boxes, brake shoes, mileage, fire clinker and boiler scale) and queues the jobs: oiling, bearings, brake shoes, the fire, washouts and overhauls. Overhauls still need an engine shed, fire cleaning an ash pit and washouts a water crane or tower. See <a href="Guide_to_Trains.html#servicing">Servicing</a>.</p>
+<h2 id="ships"><a class="header" href="#ships">Ships</a></h2>
+<p><strong>Inspect ship</strong> on the tiller of a commissioned hull shows every open hole, the bilge, seams, deck, bottom fouling and each mast. “Shipshape” means nothing is due. The window queues patching (wood and a hammer), bailing (an empty bucket), caulking (tarred oakum and a chisel or hammer), swabbing (a mop or a bucket of water), and mending sails and splicing rigging (cloth or rope). Scraping her bottom and trimming sails are shown but done by hand. See <a href="Guide_to_Ship_Damage_Control.html">Ship Damage Control</a>.</p>
+<h2 id="spacecraft-landers-and-rockets"><a class="header" href="#spacecraft-landers-and-rockets">Spacecraft, landers and rockets</a></h2>
+<h3 id="spacecraft"><a class="header" href="#spacecraft">Spacecraft</a></h3>
+<p><strong>Inspect spacecraft</strong> on the orbital helm shows propulsion, each module and the solar wings.</p>
+<ul>
+<li><strong>Thrusters</strong> wear as propellant burns, about a quarter for a full tank. Below half, each push costs more propellant, up to half as much again. Worn thrusters never strand you. Refit them with a welder and 2 steel sheets on the helm while she lies off a station or site.</li>
+<li><strong>Hull breaches</strong> come from debris and meteors and are sealed from inside with habitat sealant.</li>
+<li><strong>Hatches</strong> are damaged by hits. Weld them with a welder and a steel sheet.</li>
+<li><strong>Scrubber cartridges</strong> and <strong>solar wing cells</strong> are shown with buttons to replace them.</li>
+</ul>
+<p>See <a href="Guide_to_Space_Stations.html">Space Stations</a>.</p>
+<h3 id="landers"><a class="header" href="#landers">Landers</a></h3>
+<p>A landed lander’s <strong>legs</strong> and <strong>engine bell</strong> wear with each landing: a little on a normal landing, a lot on a rough one. Below 25, either one keeps the lander from lifting off. Nothing wears while it sits. Mend it where it stands:</p>
+<ul>
+<li><strong>Legs:</strong> 2 steel sheets and a wrench.</li>
+<li><strong>Engine bell:</strong> 2 steel sheets and a welder, or an engine overhaul kit to make it like new.</li>
+</ul>
+<p><strong>Inspect lander</strong> shows the legs, bell, ascent propellant, power and oxygen, and queues the mends.</p>
+<h3 id="rockets"><a class="header" href="#rockets">Rockets</a></h3>
+<p><strong>Inspect rocket parts</strong> on a launch stand lists the rocket sections within two tiles, with their condition, flights flown and inspection status. It queues the existing repairs and inspections (see <a href="Guide_to_Rockets.html">Rockets</a>). <strong>Fix everything I can</strong> repairs first, then inspects.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Rockets.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../topics/Combat.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Rockets.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../topics/Combat.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

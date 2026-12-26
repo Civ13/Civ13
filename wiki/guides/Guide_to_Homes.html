@@ -1,0 +1,687 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Making a Home - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Homes.html">
+<meta name="description" content="A comfortable, well-kept home lifts your mood and lets you wake well rested. When you fall asleep under a roof, the room around you is judged. You are told how it rated when you wake, and what it still lacks.">
+<meta property="og:title" content="Making a Home - Civilization 13 Wiki">
+<meta property="og:description" content="A comfortable, well-kept home lifts your mood and lets you wake well rested. When you fall asleep under a roof, the room around you is judged. You are told how it rated when you wake, and what it still lacks.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Homes.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Making a Home - Civilization 13 Wiki">
+<meta name="twitter:description" content="A comfortable, well-kept home lifts your mood and lets you wake well rested. When you fall asleep under a roof, the room around you is judged. You are told how it rated when you wake, and what it still lacks.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Making a Home - Civilization 13 Wiki"},{"type":10,"content":"A comfortable, well-kept home lifts your mood and lets you wake well rested. When you fall asleep under a roof, the room around you is judged. You are told how it rated when you wake, and what it still lacks."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Homes.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Homes.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="making-a-home"><a class="header" href="#making-a-home">Making a Home</a></h1>
+<p>A comfortable, well-kept home lifts your mood and lets you wake well rested. When you fall asleep under a roof, the room around you is judged. You are told how it rated when you wake, and what it still lacks.</p>
+<h2 id="what-makes-a-room-comfortable"><a class="header" href="#what-makes-a-room-comfortable">What makes a room comfortable</a></h2>
+<p>A room is the roofed space around you, closed in by walls, doors and windows. Each of these counts once, so a variety of things matters more than a lot of one thing:</p>
+<div class="table-wrapper"><table><thead><tr><th>Comfort</th><th>What counts</th></tr></thead><tbody>
+<tr><td>A covered floor</td><td>Wood, stone, marble, tiles, carpet, woven rugs or mosaics over at least half the floor</td></tr>
+<tr><td>Finished walls</td><td>At least half the walls limewashed, painted, papered or tiled (see below)</td></tr>
+<tr><td>A light</td><td>A lamp, lantern, brazier, torch stand or fireplace</td></tr>
+<tr><td>A bed, a seat and a table</td><td>All three; a bedroll is not a bed</td></tr>
+<tr><td>A work of art</td><td>A painting, a tapestry, a woven rug, a glazed or painted pot set down, a statue, a figurine set down, a mosaic, a stained glass window, clipped topiary, a flower bed in bloom or rock art, in the room or on its walls</td></tr>
+<tr><td>A living plant</td><td>A filled plant pot or flowers</td></tr>
+<tr><td>A named house</td><td>A custom sign with a name on it, on a wall or inside</td></tr>
+<tr><td>A place to wash</td><td>A wash basin or washstand with water in it, a sink or tap, a shower, a bath or a public bath</td></tr>
+<tr><td>A clean room</td><td>No more than a couple of stains or bits of rubbish, and no pit latrine, outhouse or dung in the room</td></tr>
+<tr><td>A tidy room</td><td>A basket, jar, chest, crate or closet to keep things in, and no more than 5 things left lying on the floor</td></tr>
+<tr><td>Sound walls</td><td>No cracked or badly weathered walls</td></tr>
+<tr><td>A quiet bedroom upstairs</td><td>A bed in a room above the ground floor, with no stove, oven, forge, anvil, loom, dehydrator or workbench in it</td></tr>
+</tbody></table>
+</div>
+<p>The room rates as <strong>bare</strong>, <strong>cosy</strong>, <strong>comfortable</strong>, <strong>fine</strong> or <strong>splendid</strong> depending on how many it has. Any nine of the twelve make it splendid.</p>
+<h3 id="wash-basins-and-washstands"><a class="header" href="#wash-basins-and-washstands">Wash basins and washstands</a></h3>
+<p>Shape a <strong>clay wash basin</strong> from 3 clay, by hand or on the potter’s wheel, and fire it like a pot. Hold the fired basin and use it to set it down where you stand. A wooden <strong>washstand</strong> (6 soft wood, Hygiene research) holds a basin and a pitcher. Fill either with a bucket, pipe water to it, or set it beside running water. On <strong>Help intent</strong>, click it to wash your hands, or target another body part to wash that. Each wash takes a little water: a basin holds 30 units and a washstand 50, at 5 a wash.</p>
+<p>Stand in a room and use <strong>Judge This Room</strong> (IC tab) to see how it would rate and what is missing. It also tells you how well the room holds its warmth, whether it is draughty, and whether its fire is big enough; see <a href="Guide_to_Construction.html#keeping-a-building-warm">Keeping a building warm</a>.</p>
+<h2 id="what-a-good-home-does"><a class="header" href="#what-a-good-home-does">What a good home does</a></h2>
+<ul>
+<li><strong>Mood.</strong> A cosy or better home lifts your resting mood more than a plain roof does. It counts all day after you sleep there, like a good bed.</li>
+<li><strong>A higher ceiling.</strong> A fine or splendid home lets your mood settle a little higher than living conditions alone otherwise allow.</li>
+<li><strong>Rested research.</strong> On worlds with book research, sleeping in a proper bed in a roofed room with a seat and a table banks bonus research points, and a more comfortable room holds more of them; see <a href="Guide_to_Books_and_Scholars.html#rested-research">Rested research</a>.</li>
+<li><strong>Well rested.</strong> Waking in a comfortable, fine or splendid home leaves you well rested for half an hour, 45 minutes or an hour. You get your breath back faster and grow hungry and thirsty more slowly.</li>
+</ul>
+<h2 id="using-every-storey"><a class="header" href="#using-every-storey">Using every storey</a></h2>
+<p>Each floor of a house is good for something:</p>
+<ul>
+<li><strong>The cellar.</strong> A room dug out underground keeps a steady temperature whatever the weather: a dug cellar stays near the land’s average temperature for the year, and the caves around 12 degrees. Food keeps longer there when the ground is cool, and it is the coolest place to rest in summer. An ice house built there melts more slowly too. See <a href="Guide_to_Cooking.html#food-storage">Food storage</a>.</li>
+<li><strong>The ground floor.</strong> Keep the kitchen and the workshop here. Floods reach the ground floor and the cellar, and grain, seed and flour left on the floor are spoiled by them. Mice only nest on the ground floor.</li>
+<li><strong>The rooms upstairs.</strong> Mice never nest upstairs, and floods don’t reach it, so it’s the safe place for grain and stores. A bed up there, away from stoves and workbenches, makes a quiet bedroom. A chimney built over the hearth below carries its warmth up (see <a href="Guide_to_Construction.html#keeping-a-building-warm">Keeping a building warm</a>).</li>
+<li><strong>The loft.</strong> A dehydrator in a roofed room upstairs dries food half again as fast.</li>
+<li><strong>The roof.</strong> You can see the land below from the roof and shoot down at people standing under the open air. Smoke signals sent from a rooftop fire are seen further away, and from the ground as well.</li>
+</ul>
+<h2 id="upkeep"><a class="header" href="#upkeep">Upkeep</a></h2>
+<p>Keep the room clean and the walls in repair, renew the paint on the walls now and then, and keep papered rooms dry. Rubbish, stains, cracked walls and things left lying about each cost the room a point until you deal with them. Walls weather over the years and can be repaired with their building material (see <strong><a href="Guide_to_Construction.html">Construction</a></strong>).</p>
+<h2 id="boarding-up-doors-and-windows"><a class="header" href="#boarding-up-doors-and-windows">Boarding up doors and windows</a></h2>
+<p>Hold a hammer in one hand and wood, iron or steel sheets in the other, and use either on a window, an empty window frame or a closed door. Each board takes one sheet, and up to four fit. All of them have to be of the same material; metal ones take more than twice the beating.</p>
+<ul>
+<li>Nobody gets through, and the door does not open, until the boards are off. They break one at a time.</li>
+<li>From the third board on, nobody can see through.</li>
+<li>Some shots still get through, fewer with each board.</li>
+<li>A crowbar, not on Harm intent, takes them off one by one, and you usually get the sheet back. A hammer does it too, more slowly.</li>
+</ul>
+<h2 id="limewash-paint-and-stain"><a class="header" href="#limewash-paint-and-stain">Limewash, paint and stain</a></h2>
+<ol>
+<li>Burn stone or marble in a <strong>lime kiln</strong> to get <strong>quicklime</strong> (see <strong><a href="Guide_to_Pottery_and_Lime.html">Pottery and Lime</a></strong>).</li>
+<li>Fill a bucket or another open container with at least 20 units of water, then use a lump of quicklime on it. The quicklime slakes the water into 20 units of white <strong>limewash</strong>.</li>
+<li>To colour it, use a <strong>pigment</strong> on the container (see <strong><a href="Guide_to_Painting.html">Painting</a></strong>). This tints all the limewash in it and uses up one use of the pigment.</li>
+<li>Use the container on a built wall or a laid floor. Each wall or floor tile takes 5 units.</li>
+</ol>
+<p>On walls and stone floors it is a wash or paint. On wooden floors it soaks in as a stain, and plain limewash gives limed, pale wood. Roads, bridges, carpets, thatch and mats cannot be coated.</p>
+<p>A coat of limewash lasts about two weeks. After that it looks worn and patchy, and the walls no longer count as finished until you give them a fresh coat.</p>
+<h3 id="better-paints"><a class="header" href="#better-paints">Better paints</a></h3>
+<p>Stir limewash with other things to make paints that last longer. Each is coloured with a pigment the same way, and goes on 5 units to a wall or floor:</p>
+<div class="table-wrapper"><table><thead><tr><th>Paint</th><th>Mix</th><th>Research</th><th>Lasts</th></tr></thead><tbody>
+<tr><td>Distemper</td><td>2 limewash, 1 milk</td><td>Stone Masonry</td><td>About two weeks</td></tr>
+<tr><td>Oil paint</td><td>2 limewash, 1 linseed oil</td><td>Fine Arts &amp; Leisure</td><td>About six weeks</td></tr>
+<tr><td>Emulsion</td><td>2 limewash, 1 latex, 1 water</td><td>Industrial Plastics</td><td>About three months</td></tr>
+</tbody></table>
+</div>
+<p>Examining a wall names its paint. Walls can be plastered first for a smooth face (see <strong><a href="Guide_to_Construction.html#keeping-a-building-warm">Keeping a building warm</a></strong>); with no paint, plaster shows its own colour.</p>
+<h2 id="wallpaper-and-wall-tiles"><a class="header" href="#wallpaper-and-wall-tiles">Wallpaper and wall tiles</a></h2>
+<p><strong>Wallpaper.</strong></p>
+<ol>
+<li>Use a <strong>pigment</strong> on a sheet of paper and choose a pattern to print a roll of wallpaper in that colour.</li>
+<li>Mix wallpaper paste: stir flour into twice as much water in a bucket or pot (2 units of flour in 4 of water makes 6 paste). Use the roll on an open container holding at least 5 paste.</li>
+<li>Use the pasted roll on a plastered or wooden wall, not on Harm intent.</li>
+</ol>
+<p>The patterns you can print depend on what you know:</p>
+<div class="table-wrapper"><table><thead><tr><th>Patterns</th><th>Research</th></tr></thead><tbody>
+<tr><td>Painted cloth, fleur-de-lis</td><td>Tailoring</td></tr>
+<tr><td>Damask, toile, chinoiserie, regency stripe</td><td>Printing Press</td></tr>
+<tr><td>Floral, trellis, leaf</td><td>Factories</td></tr>
+<tr><td>Art deco</td><td>Modern Construction</td></tr>
+<tr><td>Geometric</td><td>Industrial Plastics</td></tr>
+<tr><td>Vinyl</td><td>Synthetic Fabrics</td></tr>
+</tbody></table>
+</div>
+<p>A papered wall counts as finished. Paper does not like damp: in a draughty room, one open to the weather, or an unheated room in winter or the wet season, it starts to peel after a few days and then peels badly. Badly peeling paper no longer counts. Hang a fresh roll over it, and keep the room closed and heated.</p>
+<p><strong>Wall tiles.</strong> With Glassworking, use 2 terracotta on a plastered or stone, brick or earth wall, not on Harm intent, and choose square, metro or small mosaic tiles. Tiles count as finished, never peel and never wear out. Use a pigment on a tiled wall to colour the glaze.</p>
+<p>Paint does not go over paper or tiles. A crowbar, not on Harm intent, strips paper or tiles off a wall, and a second go strips the plaster underneath.</p>
+<h2 id="dyed-furniture-and-curtains"><a class="header" href="#dyed-furniture-and-curtains">Dyed furniture and curtains</a></h2>
+<ul>
+<li>When you pad a bed, chair, sofa or stool with <strong>cloth</strong>, you choose a dye for it. Leather padding keeps its own colour.</li>
+<li>To change the colour later, use another sheet of cloth on the padding and pick a new dye.</li>
+<li>Use a sheet of cloth on a cloth curtain to dye it.</li>
+</ul>
+<p>The dyes are the same ones you know for tailoring. Weaving gives the natural dyes. Classical Dress and Fine Garments add more, and Textile Mills lets you mix any colour.</p>
+<h2 id="furniture-of-your-own-design"><a class="header" href="#furniture-of-your-own-design">Furniture of your own design</a></h2>
+<p>With <strong>Basic Furniture</strong> you can design your own chair, bed or portable stool, much like tailoring clothes.</p>
+<ol>
+<li>Craft a <strong>furniture project</strong> from four finished planks in the Furniture menu. Use it in hand to choose the frame (chair, bed or stool) and a natural, honey or dark wood finish.</li>
+<li>Use a sheet of cloth, wool cloth or leather on the project and pick the part to fit: a chair has a <strong>seat</strong> and a <strong>back</strong>, a bed a <strong>mattress</strong> and a <strong>cover</strong>, and a stool one <strong>seat</strong>. Each part costs one sheet. Cloth and wool cloth take the tailoring dyes you know; leather keeps its own colour. Any part can be left bare.</li>
+<li><strong>Remove upholstery</strong> takes a part off again and gives its sheet back. When you are happy, confirm <strong>Cut parts</strong> to lock the design, then stand on clear ground and <strong>Assemble</strong> it at your feet.</li>
+<li>Later, use a new sheet on the piece while nobody is using it to replace one part, or wirecutters to take one part off. The rest of the piece stays as it is. A removed part gives back one sheet without its dye, and taking the piece apart returns each fitted sheet once.</li>
+</ol>
+<p>These are looks and materials only; they do not make the furniture more comfortable.</p>
+<h2 id="using-and-sitting-on-furniture"><a class="header" href="#using-and-sitting-on-furniture">Using and sitting on furniture</a></h2>
+<p>People turn to the furniture they use, and move the way it asks: they type at a computer, look along a shelf, pull a drawer, lift a lid, turn a knob, crank a mill or hold their hands out to a fire.</p>
+<ul>
+<li><strong>Furniture with a front</strong>, such as a bookcase, a cabinet, a computer or a sink, is used from its front. From the side or from behind people only reach for it. It still works from there.</li>
+<li><strong>Furniture without a front</strong>, such as a table, a barrel, a crate or a campfire, is used the same way from every side.</li>
+<li><strong>Sitting people</strong> keep facing the way their seat faces. Put a chair so that it faces the desk or table, and whoever sits there works at it. Things beside the chair are still within reach.</li>
+<li><strong>Stools and bar stools</strong> can be sat on too. Stand on the stool’s tile and press <strong>B</strong>, or drag yourself onto it. A stool has no front, so you keep facing the way you did and can still turn with <strong>Ctrl</strong> and a direction. Click the stool or press <strong>B</strong> to get up. Nobody can pick it up or drag it away while you sit on it. A stool gives you your breath back as a chair does, sooner when it is padded.</li>
+</ul>
+<h2 id="arranging-things"><a class="header" href="#arranging-things">Arranging things</a></h2>
+<p>Use <strong>Nudge Object</strong> (IC tab) next to a piece of furniture, a picture, a sign or something lying on the floor to shift it a couple of pixels at a time, up to a quarter of a tile from where it sits. A picture or sign on a wall stays on its wall. <strong>Reset</strong> puts it back on the grid.</p>
+<h2 id="pottery-of-your-own-design"><a class="header" href="#pottery-of-your-own-design">Pottery of your own design</a></h2>
+<ol>
+<li>Make an <strong>unfired clay vessel</strong> from 3 clay, by hand or on the potter’s wheel (Pottery &amp; Cookware).</li>
+<li>Use it in hand to work it:
+<ul>
+<li><strong>Shape</strong>: a cup, bowl, jug, jar, vase, amphora, pilgrim flask or storage jar.</li>
+<li><strong>Paint band</strong>: paint a band round the pot with the pigments you carry, as you would a painting (see <strong><a href="Guide_to_Painting.html">Painting</a></strong>). Anything left in the clay colour stays bare.</li>
+<li><strong>Glaze</strong>: dip it in a slip or glaze. White and red ochre slip need nothing more. Pottery &amp; Cookware adds black gloss and wood-ash glaze, Glassworking adds turquoise, amber and green lead glazes, and Fine Arts &amp; Leisure adds celadon, tin white and cobalt blue.</li>
+</ul>
+</li>
+<li>Fire it in an oven or kiln. It becomes a working container, from a 30 unit cup to a 200 unit storage jar.</li>
+</ol>
+<p>A glazed or painted pot set down on a floor or table counts as a work of art.</p>
+<h2 id="rugs-and-tapestries"><a class="header" href="#rugs-and-tapestries">Rugs and tapestries</a></h2>
+<ol>
+<li>Make a <strong>warp</strong> from cloth (Weaving): a small rug (2 cloth), a runner two tiles long (3), a large rug two tiles by two (6), a tapestry (2) or a wide tapestry two tiles across (3).</li>
+<li>Hold the warp beside a <strong>loom</strong> and use it. Weave the design pixel by pixel with the dyes you know for tailoring, and their blends. Give it a title and finish it.</li>
+<li>Use a finished rug on a floor tile next to you to lay it. It stretches east, and a large rug north too. Use <strong>Roll Up Rug</strong> on it to take it back.</li>
+<li>Hang a tapestry on a wall in front of you like a painting. A wide tapestry hangs on a wall to your north, and the wall must run on to your right.</li>
+</ol>
+<p>Rugs count as a covered floor where they lie and as art. Tapestries count as art like any picture on the wall.</p>
+<p>Statues, figurines, mosaics, stained glass, jewellery, topiary, flower beds and sheet music are in <strong><a href="Guide_to_Decorative_Crafts.html">Decorative Crafts</a></strong>.</p>
+<h2 id="electric-appliances"><a class="header" href="#electric-appliances">Electric appliances</a></h2>
+<p>From the Cold War, homes can run electric appliances. Each one works from the cable grid: drag a laid cable next to it onto it, or set it within reach of a wall outlet. It only draws power while it is working.</p>
+<div class="table-wrapper"><table><thead><tr><th>Appliance</th><th>Built from</th><th>Research</th><th>What it does</th></tr></thead><tbody>
+<tr><td><strong>Air conditioner</strong></td><td>10 steel</td><td><strong>Automation</strong></td><td>While it is on, people within 3 tiles in the same room feel up to 12 C cooler, but never below 20 C.</td></tr>
+<tr><td><strong>Dishwasher</strong></td><td>8 steel</td><td><strong>Automation</strong></td><td>Load plates, bowls, trays, glasses, mugs, cutlery, small pots and beakers. A 15-second cycle washes off leftovers and blood.</td></tr>
+<tr><td><strong>Microwave oven</strong></td><td>6 electronics</td><td><strong>Electronic Computing</strong></td><td>Cooks food in 5 seconds, the same dishes an oven makes.</td></tr>
+<tr><td><strong>Vacuum cleaner</strong></td><td>4 steel</td><td><strong>Automation</strong></td><td>Needs a live cable within one tile or a powered outlet in reach. Picks up dirt, ash, debris, flour and cobwebs. Blood, vomit, smudges and graffiti still need a mop.</td></tr>
+</tbody></table>
+</div>
+<h3 id="music-and-films"><a class="header" href="#music-and-films">Music and films</a></h3>
+<ul>
+<li><strong>Record player</strong> (4 electronics) and <strong>jukebox</strong> (10 electronics), with <strong>Automation</strong>: craft <strong>vinyl records</strong> from plastic. Each record holds one tune, chosen when it is made. Everyone within 7 tiles hears it. A jukebox holds six records and plays them in turn.</li>
+<li><strong>Electric guitar</strong> (8 soft wood) and <strong>guitar amplifier</strong> (4 electronics), with <strong>Electronic Computing</strong>: unplugged, the guitar is heard only within 4 tiles. Played within 2 tiles of a powered amplifier, it carries up to 25 tiles.</li>
+<li><strong>Film projector</strong> (6 electronics) and <strong>cinema screen</strong> (6 cloth), with <strong>Automation</strong>: the projector shows a newsreel, a western or a cartoon, scene by scene, on a screen up to 6 tiles in front of it. Walls and anything else that blocks sight block the picture.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Construction.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Lighting.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Construction.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Lighting.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

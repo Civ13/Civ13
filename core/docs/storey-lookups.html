@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/storey-lookups.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Storey lookups <aside>core/docs/storey-lookups.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/storey-lookups.md"><img src="git.png" width="16" height="16" title="core/docs/storey-lookups.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>A turf on a storey map holds several floors. <code>locate(/obj/bed) in T</code> and <code>for (var/mob/M in T)</code> see what stands
+on every storey of T, so a bed in the loft above, or a body in the cellar below, answers for the tile beside
+someone. Most storey bugs come from this: items made on the ground under an upper floor, bodies on another storey
+acting as walls, water or fire passing through floors.</p>
+<h2 id="helpers-core-datums-places-dm">Helpers (core/datums/places.dm)</h2><table><thead><tr><th>Instead of</th><th>Use</th></tr></thead><tbody>
+<tr><td><code>locate(type) in T</code></td><td><code>storey_locate(type, T, who)</code>: the first thing of type on who's storey of T</td></tr>
+<tr><td><code>for (var/x in T)</code></td><td><code>for (var/x in storey_contents(T, who))</code></td></tr>
+<tr><td>a known storey number</td><td><code>storey_locate_at(type, T, storey)</code>, <code>storey_contents_at(T, storey)</code></td></tr>
+</tbody></table>
+<p><code>who</code> is whoever is asking (usually <code>src</code>; a held item counts as being on its holder's storey). While the
+game's <code>storeys_in_use()</code> hook is FALSE the tile is looked up as it is, so a world without storeys pays nothing. Once
+storeys are in use every tile is sorted by storey, also one with only the ground storey: someone in a loft never finds
+what is on the open ground beside it, nor someone on the ground what flies overhead.</p>
+<p>A lookup that must see every storey (an explosion that breaks every floor, clearing a tile, map generation) says so
+with <code>// any storey</code> on its line.</p>
+<h2 id="the-check-tools-storeys-check-storey-lookups-py">The check (tools/storeys/check_storey_lookups.py)</h2>
+<pre><code>python3 tools/storeys/check_storey_lookups.py scan  --dme game.dme [--config storeys.json]
+python3 tools/storeys/check_storey_lookups.py check --dme game.dme --baseline storey-baseline.json [--allowed-baseline base.json] [--base-scan scan.json] [--json]
+python3 tools/storeys/check_storey_lookups.py baseline --dme game.dme --baseline storey-baseline.json [--next --allowed-baseline base.json]
+python3 tools/storeys/check_storey_lookups.py fix   --dme game.dme --baseline storey-baseline.json (--new | --prefix code/x | --file code/x.dm)
+</code></pre>
+<p>It flags <code>locate(type) in X</code> (also written <code>locate(type, X)</code>), <code>for (var/... in X)</code> and <code>for (M in X)</code> when X is a tile: <code>get_turf()</code>, <code>get_step()</code>
+and their kin, <code>locate(x, y, z)</code>, a typed turf variable or field (the variable of a loop over tiles included), <code>loc</code>
+in a proc of a type that stands on a tile (<code>loc_is_tile</code>), <code>M.loc</code> with M of such a type, and <code>T.contents</code> for any of
+those. Text inside a string is not code and is skipped (an
+<code>[interpolation]</code> is still read). <code>check</code> fails on lookups the baseline doesn't list. Entries that are
+gone are only a note (<code>stale</code> in the JSON), because two merges that cross can leave one on the base branch and that is
+not the next pull request's fault; <code>fix --new</code> lowers them. With <code>--allowed-baseline</code> (the base branch's copy) it also
+fails when the submitted baseline adds an entry or raises a count, so the baseline only shrinks. <code>--base-scan</code> takes a
+baseline written from the base branch's code: only lookups found there may use the list, so a leftover entry can't let
+its lookup back in. Entries are counted per file, proc and line text, so moving a
+line doesn't change them.</p>
+<p><code>fix</code> rewrites flagged lookups in procs of a type that has a storey of its own (<code>who_roots</code>) to ask about src's
+storey, and one in <code>M.loc</code> to ask about M's. A lookup in a global proc, a turf or a plain datum is listed for a person, who picks whose storey it means,
+and so is <code>locate(src) in T</code>: it asks whether that very thing is there, which a type lookup can't say.</p>
+<p>Check the asker before keeping a rewrite. Effects, roofs and covers have no storey of their own (smoke, a spray
+puff, a chimney looking at the fireplace below), and an airship aloft answers with its sky storey: those lookups
+need a storey passed in, or <code>// any storey</code> when the code filters by storey itself.</p>
+<h3 id="when-the-tool-starts-to-see-more">When the tool starts to see more</h3>
+<p>A wider tool finds lookups the base branch's tool can't, and the older check would call their baseline entries grown.
+Raise <code>TOOL</code> in the script and write the baseline with <code>baseline --next --allowed-baseline &lt;base branch's copy&gt;</code>: what
+the base branch doesn't list goes under <code>next</code>, which older tools ignore. The next plain <code>baseline</code> folds it in;
+<code>fix</code> lowers the counts and keeps the two parts apart.</p>
+<p>The config is JSON. Every key is optional:</p>
+<table><thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>locate</code>, <code>contents</code></td><td><code>storey_locate</code>, <code>storey_contents</code></td><td>The game's helper names, if it has its own</td></tr>
+<tr><td><code>who_roots</code></td><td><code>/obj</code>, <code>/mob</code>, <code>/atom/movable</code></td><td>Procs of these types are fixed with src as the asker</td></tr>
+<tr><td><code>loc_is_tile</code></td><td><code>/mob</code>, <code>/obj/structure</code>, <code>/obj/machinery</code></td><td>Types whose <code>loc</code> is a tile</td></tr>
+<tr><td><code>skip_prefixes</code></td><td>none</td><td>Files the check ignores (the game's own storey helpers)</td></tr>
+<tr><td><code>any_storey_types</code></td><td>none</td><td>Types that belong to the whole tile rather than one storey (roofs, lighting overlays, map markers); lookups for them are never flagged</td></tr>
+</tbody></table>
+<p>Game CI runs it like the raw reference check: the base branch's tool and baseline decide, a fix commit is pushed to
+same-repository branches when it compiles, and anything else becomes a review (<code>tools/refs/ci_review.py report --kind storeys</code>). Tests: <code>tools/storeys/test_check_storey_lookups.py</code>.</p></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

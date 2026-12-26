@@ -1,0 +1,740 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Resource Extraction - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Resource_Extraction.html">
+<meta name="description" content="Use underground mining for larger batches from finite deposits, or gather smaller trace batches without consuming terrain. Fossils come from finite deposits only. Check the map’s crafting catalog, your skills and your faction’s research before planning a machine chain.">
+<meta property="og:title" content="Resource Extraction - Civilization 13 Wiki">
+<meta property="og:description" content="Use underground mining for larger batches from finite deposits, or gather smaller trace batches without consuming terrain. Fossils come from finite deposits only. Check the map’s crafting catalog, your skills and your faction’s research before planning a machine chain.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Resource_Extraction.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Resource Extraction - Civilization 13 Wiki">
+<meta name="twitter:description" content="Use underground mining for larger batches from finite deposits, or gather smaller trace batches without consuming terrain. Fossils come from finite deposits only. Check the map’s crafting catalog, your skills and your faction’s research before planning a machine chain.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Resource Extraction - Civilization 13 Wiki"},{"type":10,"content":"Use underground mining for larger batches from finite deposits, or gather smaller trace batches without consuming terrain. Fossils come from finite deposits only. Check the map’s crafting catalog, your skills and your faction’s research before planning a machine chain."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Resource_Extraction.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Resource_Extraction.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="resource-extraction"><a class="header" href="#resource-extraction">Resource Extraction</a></h1>
+<p>Use underground mining for larger batches from finite deposits, or gather smaller trace batches without consuming terrain. Fossils come from finite deposits only. Check the map’s crafting catalog, your skills and your faction’s research before planning a machine chain.</p>
+<h2 id="manual-trace-gathering"><a class="header" href="#manual-trace-gathering">Manual trace gathering</a></h2>
+<p>On uncovered, non-mineable dirt or sand, choose <strong>Crafting &gt; Sift soil for resources</strong>. Stay still for three minutes to obtain one random unit. <strong>Basic Toolmaking</strong> unlocks a wooden resource sieve costing <strong>4 wood</strong>; activate it in your active hand for a two-minute, one-unit batch.</p>
+<p>Copper, tin, raw sand and stone are available first. Iron and calamine (zinc ore) join the soil pool at age 1; coal, saltpeter, sulphur and lead join at age 2. Trace gathering does not supply fossils.</p>
+<p>For <strong>Pan river sediment</strong>, hold a wooden bowl in your active hand on eligible soil beside shallow freshwater. A two-minute action yields one random copper, tin, silver or gold ore. Bottled water, salt water and deep water do not qualify. Movement, incapacitation, changing the active hand or replacing the soil interrupts gathering; panning also needs the original water tile to remain valid.</p>
+<h2 id="powered-gathering"><a class="header" href="#powered-gathering">Powered gathering</a></h2>
+<p><strong>Electricity</strong> unlocks the industrial drill, powered soil sifter and powered river concentrator. Each costs <strong>20 electronics and 20 steel</strong>, reserves <strong>150 cable power</strong>, and produces <strong>2 random units every 2 minutes</strong> while running.</p>
+<div class="table-wrapper"><table><thead><tr><th>Machine</th><th>Placement</th><th>Output</th></tr></thead><tbody>
+<tr><td>Industrial drill</td><td>Anchored on uncovered dirt, on the surface or underground</td><td>Mineral pool</td></tr>
+<tr><td>Powered soil sifter</td><td>Anchored on uncovered, non-mineable dirt or sand</td><td>Soil trace pool</td></tr>
+<tr><td>Powered river concentrator</td><td>The same soil, beside shallow freshwater</td><td>Copper, tin, silver or gold ore</td></tr>
+</tbody></table>
+</div>
+<p>Connect cable power and activate the machine. Every restart waits a full interval. Loss of power, invalid terrain or anchoring, or blocked output stops extraction. The concentrator also stops if its water tile is replaced or no longer qualifies.</p>
+<p>Output fills matching stacks up to their limits. A tile holds at most <strong>12 output stacks</strong>; room in existing matching stacks remains usable at that limit. Clear output when the machine cannot place another batch. Saving restores these machines stopped: reconnect and activate them to resume.</p>
+<p><a href="Guide_to_Power.html">Power &amp; Batteries</a> explains cable supplies. <strong>Paved Infrastructure</strong> provides plain white cable for the Electricity prototype; colored cable and electronics require Electricity. Electronics use copper and iron. Use <a href="Guide_to_Metallurgy.html">Metallurgy</a> to establish molds, furnaces and metal production.</p>
+<h2 id="mining-several-ores"><a class="header" href="#mining-several-ores">Mining several ores</a></h2>
+<p>Each ore in a rock wall rolls on its own, so one mined wall can drop several kinds of ore at once, for example coal together with iron. Coal is twice as common as it used to be. Some walls now give no ore at all, because the drops cluster. A wall that gives ore also gives 8-12 stone, and a wall with no ore gives 16-24.</p>
+<h2 id="each-continents-ores"><a class="header" href="#each-continents-ores">Each continent’s ores</a></h2>
+<p>On the continents, each one is rich in its own resources, which turn up <strong>twice as often</strong> there:</p>
+<div class="table-wrapper"><table><thead><tr><th>Continent</th><th>Rich in</th></tr></thead><tbody>
+<tr><td><a href="../maps/Gaia.html">Gaia</a></td><td>copper</td></tr>
+<tr><td><a href="../maps/The_Americas.html">North America</a></td><td>iron and lead</td></tr>
+<tr><td><a href="../maps/The_Americas.html">South America</a></td><td>gold, silver and bauxite</td></tr>
+<tr><td><a href="../regions/Europe.html">Europe</a></td><td>coal and calamine (zinc)</td></tr>
+<tr><td><a href="../regions/Africa.html">Africa</a></td><td>sulphur and tin</td></tr>
+<tr><td><a href="../regions/Asia.html">Asia</a></td><td>saltpeter, silver and gemstones</td></tr>
+<tr><td><a href="../regions/Oceania.html">Oceania</a></td><td>bauxite, uranium and gemstones</td></tr>
+<tr><td><a href="../regions/Greenland.html">Greenland</a></td><td>calamine (zinc), lead and gold</td></tr>
+<tr><td><a href="../regions/Antarctica.html">Antarctica</a></td><td>coal; meteorites on its blue ice (the only source of meteoric iron and iridium)</td></tr>
+</tbody></table>
+</div>
+<p>Everywhere else these are scarcer: copper, tin, coal, calamine, silver, gold and gems turn up at half the usual rate, and saltpeter, sulphur, lead and bauxite at a third (these lower rates phase in over a world’s first two weeks). <strong>Iron</strong> is found at the usual rate on every continent. Gaia also keeps tin at the usual rate, so you can reach bronze and iron there on your own, but it has <strong>no bauxite or uranium</strong>: later industry needs trade or a foothold on another continent. This applies to rock walls, gold and silver lodes, gem pockets and mountain seams. Lands across the sea keep their own ores. <strong>Province Holdings</strong> on the Faction tab shows what your continent is rich in.</p>
+<h3 id="rubber-trees"><a class="header" href="#rubber-trees">Rubber trees</a></h3>
+<p>Rubber comes only from the jungle. In the jungles of <strong>Africa</strong> and <strong>Asia</strong>, every living jungle tree is a rubber tree. Other continents have none; lands across the sea keep theirs.</p>
+<ol>
+<li>Hold a <strong>knife</strong> in one hand and use an open container (a bucket, bowl or jar) on the tree. It catches <strong>10 units of latex</strong>. A tree can be tapped again after about 20 minutes.</li>
+<li>Use a container holding at least 10 latex on a <strong>sulphur rock</strong> to cure one <strong>sheet of rubber</strong>.</li>
+</ol>
+<p>Rubber does what plastic sheeting does in these places: a sheet and a copper ingot make <strong>insulated cable</strong>, five sheets rubberise an <a href="Guide_to_Aircraft.html">airship gas cell</a>, and three make <strong>rubber boots</strong>.</p>
+<h3 id="meteorites-and-iridium"><a class="header" href="#meteorites-and-iridium">Meteorites and iridium</a></h3>
+<p>Meteorites come only from the blue ice of <a href="../regions/Antarctica.html#meteorites-on-the-blue-ice">Antarctica</a>. Hammered on an anvil, iron and stony-iron meteorites give meteoric iron in any age, along with nickel and cobalt once those can be mined. From the Modern age a reaction bench dissolves them for <strong>iridium</strong>, a metal found nowhere else.</p>
+<h3 id="rich-provinces"><a class="header" href="#rich-provinces">Rich provinces</a></h3>
+<p>Two or three <a href="../gamemodes/Civilizations_and_Nomads.html#provinces">provinces</a> of each continent are rich in one of its own resources. There that resource turns up <strong>three times as often</strong> instead of twice. Each rich province also has a <strong>rich seam</strong>, a tile near its middle marked with the ore. Work it with a pickaxe for a load of that ore at a time. It never runs out, but it gives only so many loads a day:</p>
+<div class="table-wrapper"><table><thead><tr><th>Holder’s settlement</th><th>Loads a day</th></tr></thead><tbody>
+<tr><td>Nobody holds it, or no rank yet</td><td>4</td></tr>
+<tr><td>Camp</td><td>6</td></tr>
+<tr><td>Village</td><td>10</td></tr>
+<tr><td>Town</td><td>16</td></tr>
+<tr><td>City</td><td>24</td></tr>
+</tbody></table>
+</div>
+<p>Anyone can work a rich seam, so the side that holds the province will want to guard it. A side’s third and later rich provinces on a land give half as many loads. Each ore can be worked from the same age as in a rock wall. <strong>Province Holdings</strong> and the seat’s Province ledger name the rich provinces and give each seam’s position.</p>
+<h2 id="opening-a-mined-mountain-to-the-sky"><a class="header" href="#opening-a-mined-mountain-to-the-sky">Opening a mined mountain to the sky</a></h2>
+<p>Mining into a mountain leaves the rock above you in place, so a dug-out hall stays dark and roofed and needs mine supports. To open it up, use a pickaxe on a mined tile that sits next to open ground. After about 12 seconds (faster with strength and a better pickaxe) the rock overhead is broken away and that spot is outdoors: it gets sun and rain, outdoor crops grow there, and it no longer needs supports. Work inward from the open edge one tile at a time. This gives no stone or ore, and the rock does not grow back, but you can still build a roof over the spot later. Clear away furniture and other structures first; mine supports can stay.</p>
+<h2 id="old-mountain-floor-and-ore-seams"><a class="header" href="#old-mountain-floor-and-ore-seams">Old mountain floor and ore seams</a></h2>
+<p>On the North and South America and Asia lands, the ground left behind once a mountain has been mined away is still worth working. Use a pickaxe on that bare floor. Each job takes twice as long as breaking a rock wall.</p>
+<ul>
+<li>Most of the old floor is bedrock and gives <strong>6-10 stone</strong> every time. It never runs out.</li>
+<li>About one tile in twelve is an <strong>ore seam</strong>. Mining the rock above a seam reveals it (“A vein of copper runs on down into the floor here.”), and a faint ore mark stays on the tile. Each job on a seam gives <strong>4-8 ore</strong> and some stone. Coal gives 8-12, saltpeter, sulphur and lead 3-4, and silver and gold 1-2.</li>
+<li>A seam holds <strong>six loads</strong>. When it is worked out it gives stone only, and one load comes back every <strong>20 minutes</strong>. Examine a seam to see whether it is rich, thinning or worked out.</li>
+<li>Seams of the same ore cluster together, so one hillside may be a copper district and the next an iron district. Iron and calamine seams can be worked from age 1, and coal, saltpeter, sulphur and lead seams from age 2. Until then such a seam gives only stone.</li>
+<li>Gems, flint, obsidian, diamonds and other rare finds still come only from fresh rock, and fresh rock is about twice as productive, so unmined mountains remain the better dig.</li>
+</ul>
+<h2 id="digging-down"><a class="header" href="#digging-down">Digging down</a></h2>
+<p>Under every land lie two storeys of earth and then solid rock, and you dig down into them storey by storey. Dig <strong>Cellar Steps</strong> with a shovel to go down into the earth (see <a href="Guide_to_Construction.html#cellars">Cellars</a>). From the floor of the second cellar storey, a <strong>pickaxe</strong> cuts <strong>rock steps</strong> down into the rock, one storey at a time, and you break out the <strong>rock faces</strong> around you for stone and ore (see <a href="Guide_to_Construction.html#galleries-in-the-rock">Galleries in the rock</a>). The deepest storey you can reach is the 33rd under the ground.</p>
+<p>On a land, the shovel’s first choice is <strong>Cellar Steps</strong>, and it has no <strong>Tunnel</strong>. A shovel’s <strong>Tunnel</strong> is only where there is a level below to dig into, as between the floors of a <a href="Guide_to_Mines.html">mine</a>.</p>
+<p>The deeper you dig, the richer the ores, though each one still needs the age it normally needs:</p>
+<div class="table-wrapper"><table><thead><tr><th>Storeys under the ground</th><th>Richer in</th></tr></thead><tbody>
+<tr><td>3rd to 8th</td><td>The ordinary mix of ores, flint and bauxite</td></tr>
+<tr><td>9th to 16th</td><td>Iron, copper, tin, calamine and lead, and twice as much coal</td></tr>
+<tr><td>17th to 24th</td><td>Silver, gold, gemstones, diamonds and uranium, and sulphur and saltpetre</td></tr>
+<tr><td>25th and deeper</td><td>The richest silver and gold, the most diamonds, gemstones and uranium, and more nickel, cobalt, chromite, cinnabar and obsidian</td></tr>
+</tbody></table>
+</div>
+<p>Flint and bauxite lie near the top: there is less bauxite below the eighth storey, and no flint below the sixteenth. The beds the rock lies in change what you find too (see <a href="Guide_to_Construction.html#galleries-in-the-rock">Galleries in the rock</a>). From the 25th storey down you can sink the head of a <a href="Guide_to_Mines.html">deep shaft</a>, whose floors reach deeper and richer rock still.</p>
+<p>The rock opens up only where you dig: each face you break shows the rock around it, and now and then you break into a natural cavern. Shallow water and lava on the land above stop your digging, and under the sea and deep lakes and rivers you can dig only in the rock below the bottom. <a href="Guide_to_Construction.html#galleries-in-the-rock">Galleries in the rock</a> tells you how to read the rock faces before you break them.</p>
+<h2 id="blasting-rock"><a class="header" href="#blasting-rock">Blasting rock</a></h2>
+<p>Once your faction knows <strong>Gunpowder</strong>, find the in-game blasting charge entry in the
+<strong>Crafting Atlas</strong>. A detonated blasting charge near ordinary mineable rock leaves
+finite <strong>blasted rock clusters</strong> where the rock opened. It does not refill
+exposed floors, spent clusters, or loose debris. Stay clear of the game’s
+ordinary blast damage. The wall rolls its source geology once. Part of a
+multi-unit ore find comes loose, and the rest stays in the cluster as
+<strong>ore-bearing rubble</strong>. Deeper rock gives more building stone, not more ore
+rolls. A charge leaves the rock faces of a gallery under a land as they are, so
+blast mountain rock or the rock of a mine.</p>
+<p>Use a <strong>pickaxe</strong> on a cluster to break off up to <strong>five units</strong> at a time.
+Inspect the cluster to see what’s left. Clear the output from the floor if
+it backs up. The cluster shrinks as you work; it disappears when exhausted
+and does not refill on restart. Use the stone for <strong>stone bricks</strong> or crush it
+for sand. When you harvest named rubble, such as <strong>iron-bearing rubble</strong>, use a
+stone crusher or stamp mill to recover one unit of that ore per chunk. The
+rubble keeps the same ore when you carry it to another region. Sandstone and
+marble use their own ordinary crafting routes.</p>
+<p>Some dry pockets on the floors of a <a href="Guide_to_Mines.html">mine</a> have <strong>hard
+quarry rock</strong>. Pickaxes and shovels cannot open these walls. Ordinary blasting
+charges open shallow hard bands on a mine’s first two floors. On the third and
+fourth floors of a deep shaft, <strong>deep quarry rock</strong> needs a <strong>reinforced quarry
+charge</strong>, unlocked by <strong>Deep Quarrying</strong> after Ore Dressing. Both charges still need gunpowder to use.
+The stronger charge reaches
+harder rock, not farther. Examine the wall before using a charge.</p>
+<p>For the same stone roll, shallow hard bands leave one-third more stone
+than blasting ordinary rock; deep bands leave about two-thirds more.
+The bands are pockets: use ordinary rock or an open pocket to dig around
+one if you are only trying to reach the next floor.</p>
+<p>On a mine’s <strong>last floor</strong>, a reinforced quarry charge set on a clear,
+exposed dirt floor can loosen a fresh layer of rock beneath it when the blast
+opens no nearby wall. It leaves one quarry cluster of <strong>20 plain stone</strong> and
+no ore; it does not dig a shaft or change the floor. Mine the cluster out and
+clear the stone before blasting the same spot again. A built floor, structure,
+ladder, floodwater or an unfinished cluster stops a new one. New ore still has
+to come from untouched rock.</p>
+<p>In the dedicated <strong>Tutorial</strong> region, read <strong>Quarry stone and process it</strong> on
+the camp lesson board. A sample cluster, pickaxe, and crusher are in the yard
+past the camp’s north door. It teaches collection and processing without
+needing a charge.</p>
+<h2 id="digging-for-dirt-underground"><a class="header" href="#digging-for-dirt-underground">Digging for dirt underground</a></h2>
+<p>Dirt piles make dirt walls and barricades, turn into clay with water, and fill graded ground back up. On the surface you scoop them from dirt ground with a shovel or cut them out of a hill. Underground there is more:</p>
+<ul>
+<li><strong>Dig out cave rock:</strong> use a shovel on a soft cave rock wall in a mountain or a mine (the rock faces of a gallery need a pickaxe). After about 30 seconds (faster with strength and a better shovel) the wall is dug out and leaves <strong>2 dirt piles</strong>; sandy rock also leaves a sand pile. You get no stone or ore this way, so use a pickaxe when you want those. The new floor can still be scooped for more dirt.</li>
+<li><strong>Clear rubble:</strong> use a shovel on cave-in rubble to clear it in about 12 seconds for <strong>1 dirt pile</strong>.</li>
+<li><strong>Dig a tunnel:</strong> when you finish digging a tunnel down or up with a shovel, the earth from the shaft is left as <strong>2 dirt piles</strong> at your feet.</li>
+</ul>
+<p>Frozen rock is too hard for a shovel; break it with a pickaxe. A dug-out tunnel can cave in like a mined one, so put up mine supports.</p>
+<h3 id="filling-tunnels-back-in"><a class="header" href="#filling-tunnels-back-in">Filling tunnels back in</a></h3>
+<ul>
+<li><strong>Close a hole:</strong> use a dirt pile on a tunnel entrance or dug hole. Each pile takes a couple of seconds and four piles close it for good. Examine the hole to see how many piles it still needs; the count is kept across saves. If a wooden ladder is fitted, you get it back when the hole closes.</li>
+<li><strong>Pack a tunnel:</strong> below ground, hold a shovel on help or grab intent with a dirt pile in your other hand (or lying on the tile) and use the shovel on an open tunnel floor next to you. After about 6 seconds the tile is packed solid with earth. The tile must be empty of people and objects, and a hole right above it must be closed first. Packed earth can be dug out again for its one dirt pile.</li>
+</ul>
+<p>Water cannot stand on packed earth, so a packed tile stays dry.</p>
+<h2 id="stone-crushing"><a class="header" href="#stone-crushing">Stone crushing</a></h2>
+<p>Use a <strong>stone crusher</strong> (Resource Processing) or <strong>powered stamp mill</strong> (Electricity) for named ore-bearing rubble or excess stone. Stone blocks are one kind, whether you forage them, dig them out of a cellar or quarry them, but each stack remembers the land it was found on, and stone from different lands does not stack. Crushing stone gives mostly sand with a chance of trace ore, and that chance follows the ores of the land the stone came from, not the land you crush it on. Examine a stack to see its land, and hold it and select <strong>Prospect</strong> to see what it can yield. See <a href="Guide_to_Factory_Automation.html#stone-crushing">Factory Automation</a>.</p>
+<h2 id="petroleum-wells"><a class="header" href="#petroleum-wells">Petroleum wells</a></h2>
+<p>Wooden oil wells must sit on an oil spring or a drilled wellhead. Use a barrel on the well to load it; click a loaded well to remove the barrel, or an empty well to connect a nearby barrel. Extraction runs when the spring and contained barrel are valid. The well does not fill unrelated barrels on the ground. Unloading or destroying the well returns its barrel. Saving retains the barrel and petroleum; check the barrel connection after loading before collecting output. A well pumps 20 units of petroleum every two minutes, which is enough to keep one refinery working, so it fills a wood barrel in about 25 minutes.</p>
+<p>On the continents, springs and wells draw on <strong>oil fields</strong> hidden under the land. Each field covers a patch of ground about eight tiles square, and every spring and well on that patch shares it. Fields are most common and richest under <strong>desert ground</strong> (desert sand or dust), above all in <strong>Africa</strong>. Elsewhere they are fewer and thinner, and grassland, forest and snow seldom hold any. A field holds <strong>10,000 units per level of richness</strong> (thin, good or rich), so a good field keeps one wooden well pumping for about 33 hours.</p>
+<p>When a field is pumped dry, its springs stop and a well over it stops. Oil doesn’t run out for good, though: a new field forms some distance away on the same kind of ground, and spent ground fills again after about four days. Find the new field and drill a well into it, as below. Examine a well to see how rich its field is and how much oil is left, or examine a spring to see whether it still flows. Lands across the sea keep their springs. Offshore rigs work on every continent.</p>
+<h3 id="finding-oil"><a class="header" href="#finding-oil">Finding oil</a></h3>
+<ul>
+<li><strong>Seeps:</strong> examine open ground. Over good and rich fields some tiles show dark, oily stains seeping up through the ground. A seep always marks a real field.</li>
+<li><strong>Depth:</strong> every field lies some storeys under the ground, and richer fields lie deeper: thin fields about 4 to 12 storeys down, good fields 8 to 20, rich fields 14 to 30. If you dig galleries in the rock (see <a href="Guide_to_Construction.html#galleries-in-the-rock">Galleries in the rock</a>), the rock at a field’s depth seeps oil when you examine it.</li>
+<li><strong>Prospector’s kit</strong> (Steam Power; 2 iron, a shaft and leather): use it in hand on open natural ground. After about 20 seconds of augering it tells you how rich the field under you is, how much oil it has left, and which way the best field within about 24 tiles lies. It also tells you how many spits down the water lies there, how plentiful the ground water is and how far it has been drawn down.</li>
+<li><strong>Seismic survey set</strong> (Electricity; 3 steel, 2 copper and two springs, wrench): use it in hand on open natural ground. After about 30 seconds of recording it lists up to eight fields within about 24 tiles, richest and nearest first, with the direction to each, a tile near its centre and about how many storeys down it lies. It also lists the beds of rock under you and the storey each one starts at (see <a href="Guide_to_Construction.html#galleries-in-the-rock">Galleries in the rock</a>).</li>
+</ul>
+<h3 id="drilling-a-new-well"><a class="header" href="#drilling-a-new-well">Drilling a new well</a></h3>
+<ol>
+<li>Build a <strong>cable-tool derrick</strong> (Steam Power; 30 soft wood planks, a drive belt and a shaft, hammer) on open natural ground over a field.</li>
+<li>Work its spring pole by hand. Each stroke takes five seconds, and each storey down takes about two and a half minutes of strokes. The derrick bores down to the field, or as deep as it reaches (12 storeys), so a bore takes up to about 30 minutes. Examine it to see how far down it is. A prime mover driving the derrick bores faster. Progress is kept if you stop.</li>
+<li>When the bore is done over a field, it leaves a <strong>wellhead</strong>. Wells and buckets use a wellhead just like a spring. If there is no field below, you get a dry hole, unless the bore <a href="#striking-gas">strikes gas</a>. If the field lies deeper than the derrick can reach, the bit comes up dry but the cuttings smell of oil: bring a rotary rig.</li>
+<li>Take the derrick down with a hammer and build a wooden oil well or pump jack on the wellhead.</li>
+</ol>
+<p>Striking a <strong>rich</strong> field with an uncased bore causes a <strong>gusher</strong>: oil sprays for about a minute, 1,000 units of the field are lost, oil covers the tiles around it, and a flame within two tiles sets it alight. Keep fire away from a drilling site.</p>
+<ul>
+<li><strong>Rotary drilling rig</strong> (Combustion; 20 steel, a gear set, a shaft and two bearings, all metal, wrench): bores three times as fast as the derrick and reaches 33 storeys down, deep enough for any field. Use 5 steel sheets on it to run casing down the bore, so a rich strike does not gush.</li>
+<li><strong>Pump jack</strong> (Combustion; 15 steel, a gear set, a shaft and a bearing, all metal, wrench): a well for a wellhead or spring that pumps 30 units a batch (about 900 an hour). It needs 2 cable power and pumps nothing without it. Examine it to see whether it has power. Take it down with a hammer for steel.</li>
+</ul>
+<h3 id="striking-gas"><a class="header" href="#striking-gas">Striking gas</a></h3>
+<p>Some rock deep under the ground holds pockets of natural gas (see <a href="Guide_to_Construction.html#galleries-in-the-rock">Galleries in the rock</a>, where a rock face over one hisses). If there is no oil field within a rig’s reach, the derrick or rotary rig bores down to the nearest gas pocket under it instead.</p>
+<ul>
+<li>Striking a pocket leaves a <strong>gas wellhead</strong>. It fills with natural gas under its own pressure: fill a gasbag at it, run a gas hose from a gas holder, or pipe it away. Natural gas burns in <a href="Guide_to_Construction.html#gas-lamps">gas lamps</a>, and a helium separator works beside a gas wellhead.</li>
+<li>A pocket holds a lot of gas, but not without end. Examine the wellhead to see its pressure. The flow slows as the pocket empties, and stops when it is spent.</li>
+<li>One wellhead drains the whole pocket around it. A second bore within about 8 tiles only gets a weak breath of gas from the same pocket.</li>
+<li>If a pocket lies deeper than the rig can reach, the cuttings smell faintly of gas.</li>
+<li>A cable-tool derrick’s open bore <strong>blows out</strong> when it strikes gas: gas roars out for about a minute and some of the pocket is lost. A flame within two tiles sets it alight and burns the tiles around the bore. A rotary rig’s casing holds it.</li>
+</ul>
+<h2 id="offshore-drilling-rigs"><a class="header" href="#offshore-drilling-rigs">Offshore drilling rigs</a></h2>
+<p><strong>Modern Construction</strong> unlocks offshore oil. You need three steel crafts:</p>
+<div class="table-wrapper"><table><thead><tr><th>Item</th><th>Cost</th><th>Use</th></tr></thead><tbody>
+<tr><td>Offshore survey kit</td><td>2 steel</td><td>Checks a tile of sea for oil from a boat</td></tr>
+<tr><td>Offshore platform kit</td><td>24 steel</td><td>Becomes a fixed steel platform on the continental shelf</td></tr>
+<tr><td>Offshore oil tank</td><td>12 steel</td><td>A 1,000-unit tank for the rig or for a ship’s deck</td></tr>
+</tbody></table>
+</div>
+<p>The <strong>offshore drilling rig</strong> itself costs <strong>45 steel</strong>.</p>
+<ol>
+<li><strong>Survey.</strong> Stop and anchor your boat, then use the survey kit on the water beside you (or use it in hand to check the tile you face). The report says how rich the oil field is, whether the tile is on the buildable shelf, and whether the field has already been pumped dry. Seabed fields are thin, good or rich; not every stretch of sea holds oil.</li>
+<li><strong>Lower the platform.</strong> From the same anchored boat, use the platform kit on a shelf tile that has oil. Platforms only go on the continental shelf near land, not in the deep ocean. The shelf is where the bottom lies two to four storeys down, and the survey report also says how deep the bottom is.</li>
+<li><strong>Build the rig.</strong> Step onto the platform and build the rig there. Run a cable to it, then load a clean barrel or an offshore oil tank. A rig on a platform holds <strong>4 power</strong> on its grid while it pumps.</li>
+<li><strong>Pump.</strong> A thin field gives <strong>10 petroleum</strong>, a good one <strong>20</strong> and a rich one <strong>30</strong> every two minutes. Each field holds <strong>10,000 units per level of richness</strong> and does not refill. Rigs on the same field share it, so more rigs drain it faster. Examine a rig to see how much oil is left and why it has stopped: no platform, no power, a full or dirty tank, a dry field, or severe weather. Storms only pause a rig; it starts again when the weather clears.</li>
+</ol>
+<p>To move the crude, connect factory pipes to the rig as you would a land well, or bring a ship. Anchor the ship beside the rig with a clean offshore oil tank on its deck, then use <strong>Load Offshore Oil Cargo</strong> on the rig. Each load sends up to <strong>100 units</strong> from the rig’s tank. Carry the tank to a refinery ashore.</p>
+<p>A hammer takes a rig apart and returns some of its steel. Older rigs that stand on ordinary bridge decks keep working and draw from the same limited fields, but a new rig needs a platform.</p>
+<h2 id="coal-liquefaction"><a class="header" href="#coal-liquefaction">Coal liquefaction</a></h2>
+<p>From World War II, a land with coal but no oil can make its own crude. Research <strong>Industrial Plastics</strong> and craft a <strong>coal liquefaction plant</strong> from <strong>30 steel</strong>. It looks like a refinery.</p>
+<ol>
+<li>Wire it to a cable network with <strong>200 available power</strong>.</li>
+<li>Use coal on it to fill its hopper (up to 100), and pour water into it (up to 500 units).</li>
+<li>Set an empty barrel, or one holding only petroleum, in it.</li>
+<li>Use it to start it.</li>
+</ol>
+<p>Every minute it turns <strong>2 coal</strong> and <strong>10 water</strong> into <strong>10 units of crude petroleum</strong> in the barrel. It shuts itself down and says why when the coal, the water, the room in the barrel or the power runs out. Use it again to shut it down. <strong>Take Out Barrel</strong> hands the barrel back. Refine the crude at a petroleum refinery as usual.</p>
+<h2 id="hydraulic-fracturing"><a class="header" href="#hydraulic-fracturing">Hydraulic fracturing</a></h2>
+<p>At <strong>Modern</strong>, research <strong>Hydraulic Fracturing</strong>, which requires <strong>Electricity</strong> and <strong>Modern Construction</strong>. Craft the rig from <strong>20 electronics and 20 steel</strong>.</p>
+<p>On the continents, fracking works only in <strong>North and South America</strong>, and only in a <a href="../gamemodes/Civilizations_and_Nomads.html#provinces">province</a> your side holds. It costs the land around it: each batch <a href="Guide_to_Pollution.html">pollutes</a> the ground within 3 tiles of the rig, so nearby crops slow and then stop growing, and it fouls the groundwater, so wells and puddles within 6 tiles give dirty water for a day. Lands across the sea frack as before.</p>
+<ol>
+<li>Anchor it beside an undepleted, mineable underground rock tile on the same level.</li>
+<li>Connect a cable network with <strong>300 available power</strong>.</li>
+<li>Load a barrel containing only freshwater, an empty or petroleum-only barrel with at least <strong>50 units free</strong>, and at least <strong>5 raw sand</strong>.</li>
+<li>Activate the rig and allow the two-minute batch to complete.</li>
+</ol>
+<p>Each successful batch consumes <strong>20 water</strong>, <strong>5 sand</strong> and <strong>one rock tile</strong>, producing <strong>50 petroleum</strong>. The rig stops after each batch; check supplies and the next target before restarting. Missing or contaminated inputs, removed inputs, replaced terrain, insufficient output capacity or lost power stop the batch without paying its inputs. <strong>Unload Fracking Rig</strong> stops it and returns contained inputs.</p>
+<p>Depleted rock stays depleted through saves. Moving or rebuilding a rig does not renew that deposit. Saved rigs retain their contained inputs and restore stopped. <strong>Combustion</strong> unlocks the petroleum refinery; refine and use fuel accepted by the destination engine rather than assuming every petroleum mixture works in every engine.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../topics/Mining_and_Metalwork.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Mines.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../topics/Mining_and_Metalwork.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Mines.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

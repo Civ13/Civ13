@@ -1,0 +1,664 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>the Discord Bot - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_the_Discord_Bot.html">
+<meta name="description" content="Our Discord bot lets you look in on your characters, your land and your faction’s work board while you are away from the game, and write letters to the people you play with. This guide is for anyone playing a persistent world such as Gaia.">
+<meta property="og:title" content="the Discord Bot - Civilization 13 Wiki">
+<meta property="og:description" content="Our Discord bot lets you look in on your characters, your land and your faction’s work board while you are away from the game, and write letters to the people you play with. This guide is for anyone playing a persistent world such as Gaia.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_the_Discord_Bot.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="the Discord Bot - Civilization 13 Wiki">
+<meta name="twitter:description" content="Our Discord bot lets you look in on your characters, your land and your faction’s work board while you are away from the game, and write letters to the people you play with. This guide is for anyone playing a persistent world such as Gaia.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## the Discord Bot - Civilization 13 Wiki"},{"type":10,"content":"Our Discord bot lets you look in on your characters, your land and your faction’s work board while you are away from the game, and write letters to the people you play with. This guide is for anyone playing a persistent world such as Gaia."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_the_Discord_Bot.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_the_Discord_Bot.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-the-discord-bot"><a class="header" href="#guide-to-the-discord-bot">Guide to the Discord Bot</a></h1>
+<p>Our Discord bot lets you look in on your characters, your land and your faction’s
+work board while you are away from the game, and write letters to the people you
+play with. This guide is for anyone playing a persistent world such as
+<a href="../maps/Gaia.html">Gaia</a>.</p>
+<div id="admonition-info" class="admonition admonish-info">
+<div class="admonition-title">
+<p>Info</p>
+<p><a class="admonition-anchor-link" href="#admonition-info"></a></p>
+</div>
+<div>
+<p>These commands read the persistent worlds. They do nothing on
+<a href="../gamemodes/Team_Combat.html">Team Combat</a> and the other round-based modes.</p>
+</div>
+</div>
+<h2 id="getting-started"><a class="header" href="#getting-started">Getting started</a></h2>
+<p>Link your Discord account to your in-game account first. You can do it either way
+round:</p>
+<ul>
+<li>In game, use the <strong>Verify Discord</strong> verb and follow the code it gives you.</li>
+<li>In Discord, use <strong><code>/approveme</code></strong> and give your BYOND username.</li>
+</ul>
+<p>Once you are linked, type <strong><code>/civ</code></strong> in Discord. Everything the bot shows you is a
+private card that only you can see, with buttons for whatever comes next.
+<strong><code>/civ menu</code></strong> lists every command you may use, including the older <code>!</code> ones.</p>
+<h2 id="what-you-can-do"><a class="header" href="#what-you-can-do">What you can do</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Command</th><th>What it shows</th></tr></thead><tbody>
+<tr><td><code>/civ character view</code></td><td>Your characters: skills, birth sign, gear, land and faction, with a portrait you can turn to all four sides</td></tr>
+<tr><td><code>/civ world overview</code></td><td>Every land and ocean: who is online, the epoch and the season</td></tr>
+<tr><td><code>/civ world region</code></td><td>One land close up: its status, epoch, local time, season and settlement</td></tr>
+<tr><td><code>/civ orders view</code></td><td>Your faction’s work board, with a <strong>Wake</strong> button if the land is asleep</td></tr>
+<tr><td><code>/civ orders requests</code></td><td>Plans and orders waiting for your approval, for leaders and officers</td></tr>
+<tr><td><code>/civ mail view</code></td><td>Letters waiting for your characters at their faction’s board</td></tr>
+<tr><td><code>/civ mail send</code></td><td>Write a letter to a fellow member of your faction</td></tr>
+<tr><td><code>/civ notify settings</code></td><td>Choose which notices reach you while you are away</td></tr>
+<tr><td><code>/civ ask</code></td><td>Answers a question about playing, like Ask for help in the game</td></tr>
+<tr><td><code>/civ design</code></td><td>Designs a building, vehicle, ship or anything else a design sheet can draw, from your own words</td></tr>
+</tbody></table>
+</div>
+<h2 id="work-orders"><a class="header" href="#work-orders">Work orders</a></h2>
+<p><code>/civ orders view</code> shows the open orders on your faction’s work board, the same
+ones you would read standing in front of it. See
+<a href="Guide_to_Factions.html">Factions, Provinces &amp; Nations</a> for who counts as an officer.</p>
+<p>Officers can also run the board from Discord:</p>
+<ul>
+<li><strong><code>/civ orders post</code></strong> puts up a funded order: what it asks for (logs, sawmill
+planks or unworked flint), how many, the pay for each one, and whether it is
+paid in copper, silver or gold coins from the strongbox or on credit. Urgent
+orders are listed first.</li>
+<li><strong><code>/civ orders cancel</code></strong> takes an open order down and returns its coins to the
+strongbox. You need the order number shown on the board.</li>
+</ul>
+<p>If the land is only sleeping, press <strong>Wake</strong> and it will come back. A land that has
+been shut down starts again only when a player travels there.</p>
+<h2 id="requests-waiting-for-approval"><a class="header" href="#requests-waiting-for-approval">Requests waiting for approval</a></h2>
+<p>A plan or order that a member proposes on the work board waits for the leader, or an
+officer whose office keeps the plans. If that is you, <code>/civ orders requests</code> lists
+what is waiting, with <strong>Approve</strong> and <strong>Decline</strong> for each one. Your character can be
+asleep or away from the board, but the land has to be awake. Declining takes the
+request off the board.</p>
+<p>To hear about a new request while you are logged out, turn on <strong>A request needs my
+approval</strong> in <code>/civ notify settings</code>. That notice has the same two buttons.</p>
+<h2 id="designs"><a class="header" href="#designs">Designs</a></h2>
+<p><code>/civ design</code> takes a plain request, such as “a small stone smithy with a bedroom
+upstairs”, “a diesel truck for 100 crates” or “a steam train for coal”, and answers
+with a picture and a design code. It tells you what you asked for that is not in the
+design.</p>
+<p>It can design a house or room, car, truck or bus, tank, plane, airship, ship or boat,
+submarine, train, railway, rocket, spacecraft, space station, underwater base,
+aqueduct or sewer, harbor, or contraption. Your words decide which. To choose it
+yourself, use the <strong>designer</strong> option.</p>
+<ul>
+<li><strong>Another layout</strong> or <strong>Another design</strong> shows a different one for the same request.</li>
+<li><strong>Change it</strong> adds to your request, such as “make it bigger”.</li>
+<li><strong>Share in this channel</strong> posts the design for everyone.</li>
+</ul>
+<p>To build it, hold a design sheet and a pen in game, choose <strong>Import a design code</strong>
+and paste the code. Build the stairs facing the way the picture shows, so that you
+step onto them from clear floor. See
+<a href="Guide_to_Construction.html#planning-a-house-on-paper">Planning a house on paper</a>.</p>
+<h2 id="letters"><a class="header" href="#letters">Letters</a></h2>
+<p><code>/civ mail send</code> writes to another member of your own faction, by character name,
+and the name fills itself in as you type. A letter never leaves your faction and
+never reaches a stranger, and it carries nothing but words.</p>
+<p>A letter travels for a while before it arrives, depending on how advanced your land
+is:</p>
+<div class="table-wrapper"><table><thead><tr><th>Epoch</th><th>Carried by</th><th>Time on the road</th></tr></thead><tbody>
+<tr><td>Up to the Bronze Age</td><td>a runner</td><td>1 hour</td></tr>
+<tr><td>Iron Age and Medieval</td><td>a rider</td><td>30 minutes</td></tr>
+<tr><td>Gunpowder age</td><td>the post</td><td>10 minutes</td></tr>
+<tr><td>Industrial age and later</td><td>the telegraph</td><td>2 minutes</td></tr>
+</tbody></table>
+</div>
+<p>When it arrives it waits at your faction’s notice board. Stand at the board and use
+<strong>Collect letters</strong> to take yours as a sealed envelope, or read it in Discord with
+<code>/civ mail view</code>. Each character may send five letters a day, and a letter waits at
+the board for thirty days.</p>
+<h2 id="notices"><a class="header" href="#notices">Notices</a></h2>
+<p><code>/civ notify settings</code> turns on alerts for things that happen while you are logged
+out. They all start switched off, and you choose each one:</p>
+<ul>
+<li>your character died,</li>
+<li>your character was hurt,</li>
+<li>your land is about to restart,</li>
+<li>one of your work orders was filled,</li>
+<li>a letter arrived for you,</li>
+<li>a plan or order on your faction’s board needs your approval.</li>
+</ul>
+<p>Notices arrive in your own private thread in the mail channel on our Discord.
+Nobody else can see that thread. Only your own characters are reported, and the bot
+sends at most six notices an hour.</p>
+<h2 id="tips"><a class="header" href="#tips">Tips</a></h2>
+<ul>
+<li>Link your account before you need it. Everything above needs a verified account.</li>
+<li><code>/civ world overview</code> is the quickest way to see whether anyone is around before
+you sit down to play.</li>
+<li>Letters are slow on purpose in an early epoch. If you need an answer soon, agree
+on a time to meet in game instead.</li>
+<li>Posting an order from Discord takes the coins out of the strongbox straight away,
+the same as posting it at the board.</li>
+</ul>
+<h2 id="see-also"><a class="header" href="#see-also">See also</a></h2>
+<ul>
+<li><a href="Guide_to_Factions.html">Factions, Provinces &amp; Nations</a></li>
+<li><a href="Guide_to_Travel.html">Travel Between Lands</a></li>
+<li><a href="Guide_to_Accolades_and_Characters.html">Accolades &amp; Characters</a></li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../Blacksmith.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Knowing_People.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../Blacksmith.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Knowing_People.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

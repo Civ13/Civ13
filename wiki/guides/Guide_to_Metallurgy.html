@@ -1,0 +1,798 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Metallurgy - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Metallurgy.html">
+<meta name="description" content="Sticks, stones and bones can only carry you so far, but Mother Nature is infinitely generous with her gifts, among which she includes a marvelous class of materials - metals. Grateful and astounded, we accept it and pledge that it will not be wasted on trifles. It shall serve us greatly in mastering">
+<meta property="og:title" content="Metallurgy - Civilization 13 Wiki">
+<meta property="og:description" content="Sticks, stones and bones can only carry you so far, but Mother Nature is infinitely generous with her gifts, among which she includes a marvelous class of materials - metals. Grateful and astounded, we accept it and pledge that it will not be wasted on trifles. It shall serve us greatly in mastering">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Metallurgy.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Metallurgy - Civilization 13 Wiki">
+<meta name="twitter:description" content="Sticks, stones and bones can only carry you so far, but Mother Nature is infinitely generous with her gifts, among which she includes a marvelous class of materials - metals. Grateful and astounded, we accept it and pledge that it will not be wasted on trifles. It shall serve us greatly in mastering">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Metallurgy - Civilization 13 Wiki"},{"type":10,"content":"Sticks, stones and bones can only carry you so far, but Mother Nature is infinitely generous with her gifts, among which she includes a marvelous class of materials - metals. Grateful and astounded, we accept it and pledge that it will not be wasted on trifles. It shall serve us greatly in mastering"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Metallurgy.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Metallurgy.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-metallurgy"><a class="header" href="#guide-to-metallurgy">Guide to Metallurgy</a></h1>
+<p>Sticks, stones and bones can only carry you so far, but Mother Nature is infinitely generous with her gifts, among which she includes a marvelous class of materials - metals. Grateful and astounded, we accept it and pledge that it will not be wasted on trifles.  It shall serve us greatly in mastering ways of cutting, slashing, gutting, chopping and slicing. We shall use it to harness flames and tame explosions, to travel swiftly across vast distances and to bring the Torch of Civilization to the realms of dark ignorance! Bless you, Mother!</p>
+<hr>
+<p>Metallurgy concerns manipulating raw ores and turning them into metals, from which a myriad of tools, weapons and devices could be produced.</p>
+<p>Before proceeding to metallurgy, it is recommended to check the <strong><a href="Guide_to_Crafting.html">Guide to Crafting</a></strong> for the basics of crafting.</p>
+<p><strong>Building the metallurgy equipment (kiln, bloomery etc.) requires certain research levels – check the <a href="../Full_Crafting_List.html">Full Crafting List</a></strong>.</p>
+<h2 id="basics"><a class="header" href="#basics">Basics</a></h2>
+<h3 id="obtaining-metals"><a class="header" href="#obtaining-metals">Obtaining metals</a></h3>
+<p>Different metals are produced from <strong><a href="Guide_to_Crafting.html#ores">ores</a></strong> in different furnaces. See sections on <strong><a href="#furnaces">Furnaces</a></strong> and on respective <strong><a href="#ores-and-metals">metals</a></strong> for more details.</p>
+<h3 id="general-steps-of-metalworking"><a class="header" href="#general-steps-of-metalworking">General steps of metalworking</a></h3>
+<p>The primary component of metalworking is <strong><a href="#molds">molds</a></strong>. At the very least, you will need a <strong>blacksmith pot</strong> or a <strong>blacksmith jug</strong> to melt ores in them.</p>
+<ul>
+<li>Put ore or metal (ingots) in a blacksmith pot or a blacksmith jug.</li>
+<li>Place a pot or a jug inside a <strong>kiln</strong>.</li>
+<li>Light fire in the kiln and wait until the ore melts.</li>
+<li>Pour molten metal into a mold of your choosing.</li>
+<li>Take the mold and click a suitable(1) anvil with it(2).</li>
+<li>Select a metal item to make(3).</li>
+</ul>
+<p>(1): Some metals could only be worked on a more advanced anvil. For example, iron items are produced on the iron, steel-faced and steel anvils, not on the stone one. See the <strong><a href="#anvils">Anvils</a></strong> section.</p>
+<p>(2): To make other items that are not cast via molds, click the anvil with metal ingots or sheets.</p>
+<p>(3): The list of available items depends on the epoch.</p>
+<h2 id="molds"><a class="header" href="#molds">Molds</a></h2>
+<p>Molds are made with <strong><a href="../Full_Crafting_List.html#clay">Clay</a></strong> (to make clay, fill a container – a barrel, a bucket etc. – with water, dig dirt piles and click them with the container). Molds are used to cast tools and melee weapons from different metals. Each mold has a certain volume it can hold.  1 unit of volume = 1 unit of ore = 1 unit of molten metal = 1 metal ingot. Making different items requires a different amount of metal.</p>
+<p><strong>Clay molds are made raw and need to be fired in <a href="Guide_to_Crafting.html#campfire-and-ovens">a campfire or an oven</a> before using!</strong></p>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/mold_blacksmith_pot_full.png"></td>
+<td><b>Blacksmith pot</b></td>
+<td>Made with 2 clay. Used to melt ores and metals in a kiln.</td>
+</tr>
+<tr>
+<td><img src="../images/mold_blacksmith_jug_full.png"></td>
+<td><b>Blacksmith jug</b></td>
+<td>Made with 5 clay. Used to melt ores and metals in a kiln.</td>
+</tr>
+<tr>
+<td><img src="../images/mold_ingot_full.png"></td>
+<td><b>Ingot</b></td>
+<td>Made with 1.5 clay.</td>
+</tr>
+<tr>
+<td><img src="../images/mold_knife_full.png"></td>
+<td><b>Knife</b></td>
+<td>Made with 1 clay.</td>
+</tr>
+<tr>
+<td><img src="../images/mold_pickaxe_full.png"></td>
+<td><b>Pickaxe</b></td>
+<td>Made with 3 clay. Add a wood handle to a pickaxe head to make a pickaxe.</td>
+</tr>
+<tr>
+<td><img src="../images/mold_shovel_full.png"></td>
+<td><b>Shovel</b></td>
+<td>Made with 3 clay.</td>
+</tr>
+<tr>
+<td><img src="../images/mold_axehead_full.png"></td>
+<td><b>Axehead</b></td>
+<td>Made with 1.5 clay. Add a wood handle to an axehead to make a hatchet.</td>
+</tr>
+<tr>
+<td><img src="../images/mold_spearhead_full.png"></td>
+<td><b>Spearhead</b></td>
+<td>Made with 1.5 clay. Add a wooden handle to a spearhead to make a spear.</td>
+</tr>
+<tr>
+<td><img src="../images/mold_arrowhead_full.png"></td>
+<td><b>Arrowhead</b></td>
+<td>Made with 1 clay. Add an arrow shaft to an arrowhead to make an arrow.</td>
+</tr>
+<tr>
+<td><img src="../images/mold_sword_full.png"></td>
+<td><b>Sword</b></td>
+<td>Made with 5 clay.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="furnaces"><a class="header" href="#furnaces">Furnaces</a></h2>
+<p>Furnaces are operated similarly to the <strong><a href="Guide_to_Crafting.html#campfire-and-ovens">campfire and ovens</a></strong>, apart from that they do not have continuous fire - the fire will go out after an operation is finished. To insert items into a furnace be on help intent.</p>
+<p>Bloomeries and blast furnaces burn <strong>charcoal</strong>, <strong>coke</strong> or <strong>wood</strong>. Raw mineral coal is refused, because its sulphur ruins iron. A firing needs 2 fuel to heat up plus 1 per iron ore. A log gives 1 fuel and a lump of coke gives 3. A lump of charcoal gives <strong>2.5 fuel in a bloomery</strong> and <strong>2 fuel in a blast furnace</strong>. For example, 10 iron ore in a bloomery take 12 logs or 5 charcoal; the charcoal leaves 0.5 fuel for the next batch. Examine a furnace to see how much fuel its next firing needs. Kilns still burn 2 fuel per firing, and coal works in them.</p>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/kiln_clay.png"></td>
+<td><b>Kiln</b></td>
+<td>Made with either 10 clay, stone or sandstone. Used to melt all ores and metals in blacksmith jugs and pots, except for Iron.</td>
+</tr>
+<tr>
+<td><img src="../images/bloomery.png"></td>
+<td><b>Bloomery</b></td>
+<td>Made with 10 clay. Used to <strong>only smelt iron</strong> ore into <strong>sponge iron</strong>. Can also be used to recycle metal items back into metal.</td>
+</tr>
+<tr>
+<td><img src="../images/blast_furnace.png"></td>
+<td><b>Blast furnace</b></td>
+<td>Made with 25 iron (Blast Furnaces & Coke). Used to <strong>only smelt iron</strong> ore into <strong>pig iron</strong>. It needs a water wheel or windmill nearby to drive its bellows.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ores-and-metals"><a class="header" href="#ores-and-metals">Ores and Metals</a></h2>
+<p>Some particulars about smelting certain ores and working with certain metals.</p>
+<h3 id="kiln-only"><a class="header" href="#kiln-only">Kiln-only</a></h3>
+<p><strong>Tin</strong>, <strong>copper</strong>, <strong>zinc</strong>, <strong>gold</strong>, <strong>silver</strong>, <strong>bronze</strong> and <strong>brass</strong> only need a kiln. Just melt ores in jugs and pots.</p>
+<h4 id="bronze"><a class="header" href="#bronze"><a href="../Full_Crafting_List.html#bronze">Bronze</a></a></h4>
+<img src="../images/sheet_bronze.png">
+<p>Bronze is an alloy of tin and copper. You need to melt <strong>equal amounts</strong>  (1:1 ratio) of tin and copper ore in the same jug or pot to produce bronze. For example, 1 unit of tin and 1 unit of copper make 1 unit of bronze. If you load more of one metal than the other, the spare stays in the vessel unmelted: pour the bronze out and fire the vessel again to melt it.</p>
+<h4 id="brass"><a class="header" href="#brass"><a href="../Full_Crafting_List.html#brass">Brass</a></a></h4>
+<img src="../images/sheet_brass.png">
+<p>Brass is an alloy of zinc and copper, available from 313 B.C. Its zinc comes from <strong>calamine</strong>, a pale zinc ore found by mining, crushing stone or sifting soil. Melt <strong>equal amounts</strong> (1:1 ratio) of calamine and copper ore in the same jug or pot to produce brass, the same way as bronze: 1 unit of calamine and 1 unit of copper make 1 unit of brass. Calamine melted on its own gives <strong>zinc</strong>, which can be cast into zinc ingots.</p>
+<p>Brass ingots are used for ammunition casings, instruments such as the trombone and handbell, globes, razor blades and statues. Zinc ingots are used for electroplating; see the <a href="Guide_to_Electroplating.html">Guide to Electroplating</a>.</p>
+<h3 id="iron"><a class="header" href="#iron"><a href="../Full_Crafting_List.html#iron">Iron</a></a></h3>
+<img src="../images/sheet_iron.png">
+* Smelt raw iron ore in the bloomery to obtain **sponge iron**.
+* Work sponge iron at any anvil into usable iron ingots.
+* Pig iron from a blast furnace is too brittle to hammer. Refine it into iron in a **finery forge** (2 pig iron make 1 iron) or a **puddling furnace** (see [Steelworks](#steelworks)).
+* To cast iron tools or weapons with molds, **put iron ingots in a jug or a pot and melt them in a kiln**.
+<h3 id="steel"><a class="header" href="#steel"><a href="../Full_Crafting_List.html#steel">Steel</a></a></h3>
+<img src="../images/sheet_steel.png">
+<p>Steel is iron with just the right amount of carbon. It is hard to make. Before the steelworks of the industrial age, smiths only had small, slow ways to make it.</p>
+<ul>
+<li><strong>Steely bloom.</strong> Pump the bellows beside a bloomery before you light it. Some of the sponge iron from a blown firing comes out as <strong>steely bloom</strong>. Sort it on an anvil into <strong>blister steel</strong>.</li>
+<li><strong>Carburizing pot</strong> (8 clay, Iron Smithing). Pack wrought iron bars into it with charcoal: one charcoal per bar, plus 4 to hold the heat. Then seal it with an empty hand. After ten minutes the bars come out as <strong>blister steel</strong>, though a few take too little carbon and stay iron. Iron tools packed in with the bars come out <strong>case-hardened</strong> and a little better. A pot sometimes cracks as it cools.</li>
+<li><strong>Crucible steel</strong> (Crucible Steel research). Make a crucible from 1 clay and fire it. Pack it with 2 iron and 1 charcoal, then seal it in hand. Set it in a kiln and fire the kiln three times, pumping the bellows before each firing. If the crucible holds, it breaks open on a cake of <strong>fine steel</strong>. Skilled smiths crack fewer crucibles.</li>
+<li><strong>Tamahagane</strong>, folded from a tatara bloom, gives <strong>fine steel</strong> (see below).</li>
+<li>In the industrial age, steel is made in bulk at the <a href="#steelworks">steelworks</a>.</li>
+</ul>
+<p>To cast steel tools or weapons with molds, <strong>put steel sheets in a jug or a pot and melt them in a kiln</strong>.</p>
+<h4 id="steel-grades"><a class="header" href="#steel-grades">Steel grades</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Grade</th><th>Made by</th><th>What you forge from it</th></tr></thead><tbody>
+<tr><td>Blister steel</td><td>Steely bloom, carburizing pot, cementation furnace</td><td>A little worse than usual</td></tr>
+<tr><td>Steel</td><td>Folding blister steel, Bessemer converter, recycling</td><td>Normal</td></tr>
+<tr><td>Fine steel</td><td>Crucible, tamahagane, open hearth, electric arc furnace</td><td>A little better than usual</td></tr>
+</tbody></table>
+</div>
+<p>To even out blister steel, <strong>fold</strong> it on an anvil that works steel: every 2 bars of blister steel make 1 bar of steel. A quench tub hardens a forged piece by the same step whatever its grade, so fine steel stays the best.</p>
+<h3 id="steelworks"><a class="header" href="#steelworks">Steelworks</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Works</th><th>Made from</th><th>Research</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Coke bank</td><td>15 clay</td><td>Blast Furnaces &amp; Coke</td><td>Load 5 to 20 coal and light it. Five minutes later every 5 coal are 3 <strong>coke</strong>, which burns hot and clean enough for iron.</td></tr>
+<tr><td>Finery forge</td><td>15 iron</td><td>Blast Furnaces &amp; Coke</td><td>Burns the carbon out of pig iron: 2 pig iron make 1 wrought iron. Burns charcoal or coke.</td></tr>
+<tr><td>Cementation furnace</td><td>30 stone</td><td>Blast Furnaces &amp; Coke</td><td>A big carburizing pot: up to 30 iron bars become blister steel over a long firing. Burns charcoal.</td></tr>
+<tr><td>Puddling furnace</td><td>30 stone</td><td>Blast Furnaces &amp; Coke</td><td>Turns up to 10 pig iron into wrought iron. While it boils, stir it with an empty hand: stirred, 10 pig iron give 8 iron; left alone, only half that. Coal is fine here.</td></tr>
+<tr><td>Bessemer converter</td><td>40 iron</td><td>Steelmaking</td><td>Load 5 to 15 pig iron and coke, then light it. Air roars through the melt. When the flame at the mouth <strong>drops</strong>, tip it with an empty hand: 10 pig iron give 9 steel. Tip too early and it is still pig iron. Tip too late, or not at all, and it burns down to wrought iron.</td></tr>
+<tr><td>Open hearth furnace</td><td>50 stone</td><td>Open Hearth Steel</td><td>Slowly melts pig iron and scrap steel together into <strong>fine steel</strong>. Burns coal, coke or charcoal.</td></tr>
+<tr><td>Electric arc furnace</td><td>40 steel</td><td>Alloys</td><td>Cable it to a powered grid. It melts scrap steel, iron or pig iron into <strong>fine steel</strong>, burns no fuel, and pauses while the power is off.</td></tr>
+</tbody></table>
+</div>
+<h3 id="alloy-steels"><a class="header" href="#alloy-steels">Alloy steels</a></h3>
+<p>From the industrial age, once Open Hearth Steel can be researched, mining sometimes turns up <strong>nickel ore</strong>. <strong>Cobalt ore</strong> follows from the Early Modern age and <strong>chromite</strong> from the World War age. Add them to the open hearth or the electric arc furnace beside the charge (up to 20 lumps in the open hearth and 40 in the arc furnace, enough for a full charge; examine the furnace to see them). Whatever is not used stays in for the next firing, and <strong>Empty</strong> gives it back.</p>
+<div class="table-wrapper"><table><thead><tr><th>Alloy</th><th>Where</th><th>Add</th><th>What it is good for</th></tr></thead><tbody>
+<tr><td>Nickel steel</td><td>Open hearth</td><td>1 nickel ore for every 4 steel tapped</td><td>Blades a little better than fine steel. Armour forged from it stops blows a little better and <strong>bullets and arrows much better</strong>.</td></tr>
+<tr><td>Maraging steel</td><td>Electric arc furnace, from the Cold War age</td><td>1 nickel and 1 cobalt ore for every 2 bars</td><td>Comes out <strong>unaged</strong>: set it in a kiln and fire the kiln once to age it hard (up to 40 bars a firing, a full furnace load). Aged, it is the best steel for blades and armour. Forged before aging, it is only ordinary steel.</td></tr>
+<tr><td>Inconel</td><td>Electric arc furnace</td><td>3 nickel ore and 1 chromite for every bar</td><td>Not a steel, and not forged: it keeps its strength red hot. Overhaul a locomotive with 5 Inconel and its engine wears half as fast (see <a href="Guide_to_Trains.html#overhaul">Trains</a>).</td></tr>
+</tbody></table>
+</div>
+<p>Armour and blades forged on an anvil from any of these steels keep the better quality, up to a limit: plate is already near that limit against cuts, thrusts and arrows, so there maraging steel mostly shows against blows and bullets. Melting alloy steel down again in a furnace gives ordinary fine steel.</p>
+<h3 id="tamahagane-steel-from-iron-sand"><a class="header" href="#tamahagane-steel-from-iron-sand">Tamahagane (steel from iron sand)</a></h3>
+<p>Steel does not need iron ore. Smiths in Japan made it from black iron sand in a clay furnace called a <strong>tatara</strong>.</p>
+<h4 id="iron-sand"><a class="header" href="#iron-sand">Iron sand</a></h4>
+<img src="../images/iron_sand.png">
+<p>From the Classical Age on, iron sand is gathered, never mined. Asia’s rivers and coasts give more of it than other lands.</p>
+<div class="table-wrapper"><table><thead><tr><th>How</th><th>Where</th><th>You get</th></tr></thead><tbody>
+<tr><td>Hold a wooden bowl and use <strong>Pan river sediment</strong>, then pick <strong>Iron sand</strong></td><td>Dirt or sand beside shallow fresh water</td><td>3 iron sand per two-minute pan (5 on Asia)</td></tr>
+<tr><td><strong>Sift soil for resources</strong> (by hand or with a sieve), then pick <strong>Iron sand</strong></td><td>Beach sand</td><td>2 iron sand per sift (4 on Asia)</td></tr>
+<tr><td>Use the <strong>washing channel</strong> with an empty hand</td><td>A channel built beside shallow fresh water</td><td>2 iron sand per 30 seconds (4 on Asia)</td></tr>
+<tr><td>Use ordinary sand on a washing channel, or on a wooden bowl while standing beside shallow fresh water</td><td>Anywhere with fresh water</td><td>1 iron sand for every 5 sand (2 on Asia)</td></tr>
+</tbody></table>
+</div>
+<p><img src="../images/kanna_channel.png"> The <strong>washing channel</strong> is a wooden sluice trough (6 wood, Tatara Smelting research). Running water carries the light soil away and the heavy black sand settles behind the riffles. Each spot gives 20 loads before the soil there is washed out. After that, one load comes back every minute. A hammer takes the channel apart.</p>
+<p>An ordinary <strong>bloomery</strong> also smelts iron sand: every 2 iron sand become 1 sponge iron. The blast furnace will not take it.</p>
+<h4 id="the-tatara"><a class="header" href="#the-tatara">The tatara</a></h4>
+<p><img src="../images/tatara.png"> <img src="../images/tatara_on.png"></p>
+<p>The <strong>tatara</strong> is a clay furnace made from 20 clay once you know <strong>Tatara Smelting</strong> (Iron Smithing first). It is built for a single firing.</p>
+<ol>
+<li><strong>Charge it by turns.</strong> Put in charcoal, then iron sand on top, and repeat. It holds up to 30 of each. Charge it at least 3 times, or it makes only half the kera. Only iron sand matched by charcoal smelts.</li>
+<li><strong>Light it</strong> with at least 3 charcoal and 3 iron sand inside. The firing lasts ten minutes. You can keep charging it for the first five.</li>
+<li><strong>Work the bellows.</strong> Set bellows beside the tatara and keep pumping them through the firing (one pump blows for a minute and a half). With no blast you get 1 kera for every 6 iron sand. With the bellows going all the way through you get 1 for every 3.</li>
+<li><strong>Break it open.</strong> When the fire dies the furnace is spent. Break it with a hammer or pickaxe to get the <strong>kera</strong>, some <strong>pig iron</strong> (1 for every 10 iron sand) and 5 clay back. Then build a new one for the next firing.</li>
+</ol>
+<h4 id="kera-and-tamahagane"><a class="header" href="#kera-and-tamahagane">Kera and tamahagane</a></h4>
+<p><img src="../images/kera.png"> <img src="../images/tamahagane.png"></p>
+<p>Use <strong>kera</strong> on an iron anvil to break and sort it. Half of it is <strong>tamahagane</strong>, three tenths is soft wrought iron, and the rest is slag. Then use tamahagane on the anvil to fold it: every 3 chunks become <strong>2 fine steel sheets</strong>. The pig iron from the tatara is refined like any other pig iron.</p>
+<p>To forge things from that steel you need an anvil that works steel. Tatara Smelting also lets you weld a steel face onto an iron anvil (see <a href="#anvils">Anvils</a>).</p>
+<h2 id="anvils"><a class="header" href="#anvils">Anvils</a></h2>
+<p>Anvils are used to forge armor and weapons across the centuries, from ancient swords to muskets and makeshift AK-47s. See the <strong><a href="Guide_to_Weapons.html">Guide to Weapons</a></strong> for more information on specific weapons and their availability in different ages.</p>
+<p><strong>Using anvils requires a Crafting skill of 1.20x.</strong></p>
+<p>Click anvils with a mold with molten metal or with some metal sheets or ingots to craft metal items.</p>
+<p>Using iron, steel, bronze or kevlar sheets on an anvil opens the <strong>Crafting window</strong> with everything that metal can be forged into there, in one list. It works like the window for a material in your hand: search by name, use the tabs, click an item to see its cost and press <strong>Craft</strong>, or double-click a ready item to forge one straight away. Items you have too little metal for are listed under <strong>Missing something</strong>, and ones you have not learned under <strong>Not learned yet</strong>. Stay next to the anvil with the metal in your active hand while you work. Molds still ask what to cast in pop-up menus, and <strong>Classic interface</strong> brings the menus back for sheet metal too.</p>
+<table>
+<tbody>
+<tr>
+<td width="5%"><img src="../images/anvil_stone.png"></td>
+<td><b>Stone</b></td>
+<td>Made with 25 stone. Used to work tin, copper, zinc, bronze, brass and sponge iron.</td>
+</tr>
+<tr>
+<td><img src="../images/anvil_iron.png"></td>
+<td><b>Iron</b></td>
+<td>Made with 20 iron. Used to work tin, copper, zinc, bronze, brass, gold, silver and iron.</td>
+</tr>
+<tr>
+<td><img src="../images/anvil_steelfaced.png"></td>
+<td><b>Steel-faced</b></td>
+<td>An iron anvil with a hardened steel face welded on. Once you know Steelmaking or Tatara Smelting, use 5 steel sheets on an iron anvil to weld the face on; it stays where it stands. Used to work everything the iron anvil does, plus steel and lead.</td>
+</tr>
+<tr>
+<td><img src="../images/anvil_steel.png"></td>
+<td><b>Steel</b></td>
+<td>Solid cast steel, made with 25 steel from the Industrial Age on. Used to work all kinds of metals, plus <b><a href="Guide_to_Crafting.html#acidic-bath">kevlar</a></b>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quench-tub"><a class="header" href="#quench-tub">Quench tub</a></h3>
+<p>A <strong>quench tub</strong> is a wooden tub of water that stands next to an anvil. Make one from 8 soft wood once you know Iron Smithing, set it beside the anvil and fasten it with a wrench or hammer.</p>
+<ul>
+<li>Fill it with a bucket (it holds 60 units), pipe water to it, or build it beside running water such as a river with a current, an aqueduct channel, a fountain, a tap or a sink, so it never runs dry. Examine it to see how much it holds.</li>
+<li>Every <strong>iron</strong> or <strong>steel</strong> piece you forge on that anvil is quenched as it comes off. It uses 10 units of water, and the piece comes out hardened at <strong>Excellent</strong> quality, so it hits harder.</li>
+<li>Without a tub, or with the tub dry, forging works as usual. Bronze, copper and the other soft metals gain nothing from quenching. Iron and steel pieces made from a mold at the anvil are quenched the same way.</li>
+</ul>
+<h4 id="clay-hardening"><a class="header" href="#clay-hardening">Clay hardening</a></h4>
+<p>Once you know <strong>Japanese Swordsmithing</strong> (Steel Blades and Tatara Smelting first), a steel <strong>katana, wakizashi, tachi, tanto or naginata</strong> forged beside a watered quench tub can be clay-hardened. Forge it with the steel (sheets, or a mold of steel) in your working hand and clay (a clay lump or unfired clay) in your other hand, or leave the clay on the anvil’s tile; the tub must be fastened down within a tile of the anvil. If something is missing, the game tells you what. The blade is coated thin at the edge and thick at the spine before the quench. It uses 1 clay and the tub’s water, and comes out harder than plain quenching makes it, with a hamon line along the edge. Japanese Swordsmithing also teaches the <strong>tachi</strong>, the older long cavalry sword.</p>
+<h3 id="trip-hammer"><a class="header" href="#trip-hammer">Trip hammer</a></h3>
+<img src="../images/Trip_hammer.png">
+<p>A <strong>trip hammer</strong> is a heavy hammer lifted by a turning shaft and dropped on the work. Fastened next to an anvil, it <strong>halves the time of everything you forge there</strong>, though no piece takes less than a second.</p>
+<ul>
+<li>Build it from <strong>10 wood</strong>, with <strong>6 iron</strong> and <strong>1 shaft</strong> held or at your feet. You need to know <strong>Watermills</strong>.</li>
+<li>Stand it next to the anvil and fasten it with a wrench.</li>
+<li>It only strikes while a treadwheel, horse gin, mill wheel or windmill is turning next to it. See <a href="Guide_to_Pottery_and_Lime.html#mechanical-power">Mechanical power</a>.</li>
+<li>Click it with an empty hand, or examine it, to see whether it is striking.</li>
+</ul>
+<h3 id="machine-shop"><a class="header" href="#machine-shop">Machine shop</a></h3>
+<p>Three later machines also stand next to an anvil and take work off the smith. Fasten each with a wrench. An anvil uses its best hammer and its best fitting machine together, so a steam hammer, a drill press and a hydraulic press around one anvil all count.</p>
+<div class="table-wrapper"><table><thead><tr><th></th><th>Machine</th><th>Made from</th><th>Research</th><th>Works when</th><th>At the anvil</th></tr></thead><tbody>
+<tr><td><img src="../images/Steam_hammer.png"></td><td><strong>Steam hammer</strong></td><td>16 iron, 1 shaft, 1 spring</td><td>Steam Power</td><td>it has fuel in its firebox</td><td>everything takes about a third of the time</td></tr>
+<tr><td><img src="../images/Drill_press.png"></td><td><strong>Drill press</strong></td><td>10 iron, 1 gear set, 1 shaft, 1 drive belt</td><td>Machined Tools</td><td>a treadwheel, horse gin, mill wheel or windmill turns next to it</td><td>guns, gun parts and machine parts take two fifths less time</td></tr>
+<tr><td><img src="../images/Hydraulic_press.png"></td><td><strong>Hydraulic press</strong></td><td>14 iron, 1 shaft, 2 bearings</td><td>Factories</td><td>always; it is pumped by hand</td><td>helmets, armour and shields take two fifths less time</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li>The parts are <a href="Guide_to_Tool_Materials.html">machine parts</a> of any material, held or at your feet when you build.</li>
+<li>Stoke the steam hammer by using coal, charcoal, wood, planks or bamboo on it. One coal pays for 4 forging jobs, one charcoal for 3 and one piece of wood for 1. The firebox holds fuel for 60 jobs.</li>
+<li>A steam hammer replaces a trip hammer: only the better of the two counts.</li>
+<li>Click a machine with an empty hand, or examine it, to see whether it is ready.</li>
+<li>No piece takes less than a second, however many machines help.</li>
+</ul>
+<h3 id="rolling-mill"><a class="header" href="#rolling-mill">Rolling mill</a></h3>
+<img src="../images/Rolling_mill.png">
+<p>A <strong>rolling mill</strong> squeezes hot metal between two heavy rolls, and makes long stock from less metal than forging it.</p>
+<ul>
+<li>Build it from <strong>16 iron</strong>, with <strong>2 gear sets</strong>, <strong>2 shafts</strong> and <strong>2 bearings</strong> held or at your feet. You need to know <strong>Railways and Steam Locomotion</strong>.</li>
+<li>Fasten it with a wrench next to a treadwheel, horse gin, mill wheel or windmill. It only rolls while that machine is turning, and a faster one rolls faster. See <a href="Guide_to_Pottery_and_Lime.html#mechanical-power">Mechanical power</a>.</li>
+<li>Use iron or steel on it. It keeps rolling until the metal in your hand runs out or you step away, and the stock lands on the mill’s tile.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Metal used</th><th>The mill rolls</th><th>By hand</th></tr></thead><tbody>
+<tr><td>1 iron</td><td>2 pairs of <a href="Guide_to_Trains.html">rails</a></td><td>1 pair</td></tr>
+<tr><td>1 steel</td><td>3 pairs of rails</td><td>-</td></tr>
+<tr><td>10 steel</td><td>1 <a href="Guide_to_Space_Stations.html">hull armour plate</a></td><td>15 steel</td></tr>
+</tbody></table>
+</div>
+<p>You still need the research for what you roll, as you would to forge it.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Obsidian.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Placer_Mining.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Obsidian.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Placer_Mining.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,661 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Weather &amp; Climate - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Weather.html">
+<meta name="description" content="The weather is a living sky. Air of different warmth, damp and pressure lies over the land, lows and highs drift across it with the wind, and storms travel with them. This guide explains how it all fits together, how to read what is coming, and which instruments each age can build to forecast it. Fo">
+<meta property="og:title" content="Weather &amp; Climate - Civilization 13 Wiki">
+<meta property="og:description" content="The weather is a living sky. Air of different warmth, damp and pressure lies over the land, lows and highs drift across it with the wind, and storms travel with them. This guide explains how it all fits together, how to read what is coming, and which instruments each age can build to forecast it. Fo">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Weather.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Weather &amp; Climate - Civilization 13 Wiki">
+<meta name="twitter:description" content="The weather is a living sky. Air of different warmth, damp and pressure lies over the land, lows and highs drift across it with the wind, and storms travel with them. This guide explains how it all fits together, how to read what is coming, and which instruments each age can build to forecast it. Fo">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Weather & Climate - Civilization 13 Wiki"},{"type":10,"content":"The weather is a living sky. Air of different warmth, damp and pressure lies over the land, lows and highs drift across it with the wind, and storms travel with them. This guide explains how it all fits together, how to read what is coming, and which instruments each age can build to forecast it. Fo"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Weather.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Weather.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="weather-and-climate"><a class="header" href="#weather-and-climate">Weather and Climate</a></h1>
+<p>The weather is a living sky. Air of different warmth, damp and pressure lies over the land, lows and highs drift across it with the wind, and storms travel with them. This guide explains how it all fits together, how to read what is coming, and which instruments each age can build to forecast it. For staying alive in it, see <a href="Guide_to_Survival.html">Winter and Long Rounds</a>.</p>
+<div id="admonition-info" class="admonition admonish-info">
+<div class="admonition-title">
+<p>Info</p>
+<p><a class="admonition-anchor-link" href="#admonition-info"></a></p>
+</div>
+<div>
+<p>Weather happens wherever there is open sky. Under a roof and underground none of it reaches you, though you still feel the cold. A flat rooftop with nothing built over it is open sky: rain, hail and the wind reach you up there. A cellar or a mine is underground even when it lies under an open field.</p>
+</div>
+</div>
+<h2 id="climate-and-seasons"><a class="header" href="#climate-and-seasons">Climate and seasons</a></h2>
+<p>Every land has its own climate: temperate, coast, taiga, tundra, semi-arid, desert, savanna or jungle. The climate sets how warm each season is, how big the swing is between day and night, and how damp the air usually is. The <a href="Guide_to_Survival.html#how-cold-it-gets">table of temperatures</a> gives each land’s mid-winter and mid-summer.</p>
+<ul>
+<li><strong>Through the year</strong> temperatures change smoothly, coldest in mid-winter and warmest in mid-summer.</li>
+<li><strong>Through the day</strong> it is coldest at early morning and warmest in the afternoon. Water warms and cools slowly, so the coast and the sea swing less than inland. Cloud and rain bring day and night closer together.</li>
+<li><strong>High ground</strong> is colder: about 6.5 C for every kilometre you climb.</li>
+<li><strong>Rainy seasons</strong> differ by land. Savanna gets its rain in summer and fall and is dry in winter and spring. Jungle gets its heaviest rain and its monsoons in summer and fall, and light rain the rest of the year. Taiga gets rain or snow all year.</li>
+<li><strong>The south</strong> has its seasons the other way round, and each land keeps its own <a href="Guide_to_Survival.html#time-zones-and-seasons-across-the-lands">local time</a>.</li>
+</ul>
+<h2 id="the-air"><a class="header" href="#the-air">The air</a></h2>
+<p>Over the land lies a patchwork of air, about 16 tiles across each, and each patch has four things that change by the minute:</p>
+<div class="table-wrapper"><table><thead><tr><th>What</th><th>What it means</th></tr></thead><tbody>
+<tr><td><strong>Temperature</strong></td><td>how warm the air is, what a thermometer reads</td></tr>
+<tr><td><strong>Humidity</strong></td><td>how damp the air is, from bone-dry desert to steaming jungle. The <strong>dew point</strong> is how far the air would have to cool to start wetting the ground</td></tr>
+<tr><td><strong>Pressure</strong></td><td>the weight of the air, about <strong>1013 hPa</strong> on an ordinary day. Below 1000 is stormy, above 1020 is settled</td></tr>
+<tr><td><strong>Cloud</strong></td><td>how much of the sky is covered. Clouds keep the nights milder and the days cooler</td></tr>
+</tbody></table>
+</div>
+<p>Neighbouring patches blend into one another, so the weather changes gradually as you walk.</p>
+<h2 id="lows-highs-and-fronts"><a class="header" href="#lows-highs-and-fronts">Lows, highs and fronts</a></h2>
+<p>The big weather comes from <strong>lows</strong> and <strong>highs</strong>, wide areas of low and high pressure that form at the edge of the land and drift across it with the wind, more slowly than the wind itself. A low lasts from half an hour to an hour.</p>
+<ul>
+<li><strong>A low</strong> brings unsettled weather. Storms gather along its front, a little ahead of its heart. The air ahead of a low turns milder, and colder air follows behind it. You feel both, and so do your crops and stored food: a cold front can take 4 C off the day. A falling barometer is the first sign that one is coming.</li>
+<li><strong>A high</strong> brings settled, clear weather. In summer a strong high can bring a <strong>heat wave</strong>, which drifts with it and can cross from one land into the next.</li>
+<li><strong>Thunderstorms</strong> can also build on their own on a hot, humid afternoon. They bring heavy rain and lightning, and blow themselves out in a quarter of an hour or so.</li>
+</ul>
+<h3 id="tornadoes"><a class="header" href="#tornadoes">Tornadoes</a></h3>
+<p>A severe thunderstorm over warm, humid land can, rarely, spin up a <strong>tornado</strong> on the persistent worlds. Before it touches down, people near its path get a warning and about 45 seconds to act, and a thin funnel can be seen hanging from the cloud. Once down, it tracks across the land with the storm for up to a couple of minutes. Its winds can knock down or push people caught in the open, scatter light loose things, and damage crops and fragile roofs.</p>
+<p>When warned, get <strong>underground</strong> or into a <strong>sturdy, closed room</strong>. Tornadoes do not form over water, in snowstorms or in dust storms, and they die out when they leave land or the storm weakens.</p>
+<p>Lows, highs and storms do not stop at the edge of a land. Neighbouring lands and oceans share them, so a storm you watch roll off the map carries on into the next region.</p>
+<h2 id="wind"><a class="header" href="#wind">Wind</a></h2>
+<p>Wind blows from high pressure toward low, turned by the turning of the world: north of the equator it circles a low anticlockwise, and south of it clockwise. On top of that:</p>
+<ul>
+<li><strong>A storm</strong> overhead blows a strong wind, and a severe one a gale.</li>
+<li><strong>Along a coast</strong> a sea breeze blows in off the water on sunny afternoons, and a land breeze blows out to sea on clear nights.</li>
+<li><strong>Hills</strong> are windier on top and sheltered in the valleys, valleys turn the wind along their floor, and on clear nights cold air drains down the slopes.</li>
+</ul>
+<p>The wind can come from any of eight directions and turns an eighth of the way at a time. Sailors, windmills and anyone out in the cold feel it; see <a href="Guide_to_Boats.html#sailing-and-the-wind">Sailing and the wind</a>.</p>
+<div class="table-wrapper"><table><thead><tr><th>Beaufort force</th><th>Wind</th><th>What it means</th></tr></thead><tbody>
+<tr><td>0 to 2</td><td>calm to a light breeze</td><td>fog can form on a clear night</td></tr>
+<tr><td>3 to 4</td><td>a gentle to moderate breeze</td><td>no new fog, and a moderate breeze blows fog away</td></tr>
+<tr><td>5 to 6</td><td>a fresh to strong breeze</td><td>a strong wind: sails can tear, and a plain canoe stays ashore on salt water</td></tr>
+<tr><td>7 and up</td><td>a near gale or worse</td><td>a gale: furl the sails</td></tr>
+</tbody></table>
+</div>
+<h2 id="rain-snow-sleet-and-hail"><a class="header" href="#rain-snow-sleet-and-hail">Rain, snow, sleet and hail</a></h2>
+<p>What falls from a storm depends on how cold the air is where you stand, not on the season’s name:</p>
+<ul>
+<li><strong>Rain</strong> above about 3 C, <strong>sleet</strong> just above freezing, and <strong>snow</strong> below it. A winter storm may snow at night and rain on a mild afternoon, and hilltops may get snow while the valley gets rain.</li>
+<li><strong>Freezing rain</strong> falls when milder air arrives ahead of a low over frozen ground. It glazes the ground with ice for about ten minutes; watch for its pale sheen, because you can slip on it.</li>
+<li><strong>Hail</strong> falls from the heart of a violent summer thunderstorm, and hurts unless you wear a helmet. It also bruises smaller animals left outside and beats growing crops back (see <a href="Guide_to_Farming.html#hail">Hail</a>).</li>
+<li><strong>Hills</strong> catch more rain and snow on the side facing the wind; the far side lies in a drier <strong>rain shadow</strong>.</li>
+<li><strong>In the desert</strong> a storm raises sand instead.</li>
+</ul>
+<h2 id="fog-dew-and-frost"><a class="header" href="#fog-dew-and-frost">Fog, dew and frost</a></h2>
+<p>On a clear, still night the ground cools under the open sky. When it cools to the dew point:</p>
+<ul>
+<li><strong>dew</strong> settles on the ground, and an open barrel collects it;</li>
+<li>if it is near freezing, <strong>frost</strong> whitens the ground instead and can nip young crops (see <a href="Guide_to_Farming.html#frost">Frost</a>);</li>
+<li>in damp air <strong>fog</strong> forms, thickest in the valleys. It lingers into the morning and burns off by midday. A breeze or rain stops it.</li>
+</ul>
+<p>Over the sea, damp air can lie as <strong>sea fog</strong> even by day while the wind is light. Deserts rarely see fog at all. See <a href="Guide_to_Survival.html#fog-mist-dew-and-frost">Fog, mist, dew and frost</a> for how far you can see in it.</p>
+<h2 id="how-the-air-feels"><a class="header" href="#how-the-air-feels">How the air feels</a></h2>
+<p>Your body warms or cools toward what the air <strong>feels</strong> like, not what the thermometer says. Out of doors:</p>
+<ul>
+<li><strong>wind chill</strong> makes cold air colder;</li>
+<li><strong>humid heat</strong> stops sweat cooling you;</li>
+<li><strong>the sun</strong> adds a few degrees on a clear afternoon.</li>
+</ul>
+<p>A windproof coat keeps off the wind, and a brimmed hat or light robe keeps off the sun. See <a href="Guide_to_Survival.html#wind-humidity-and-sun">Wind, humidity and sun</a>.</p>
+<h2 id="reading-the-weather-ahead"><a class="header" href="#reading-the-weather-ahead">Reading the weather ahead</a></h2>
+<p>Each age can build better instruments, and the better the instrument, the further and surer its forecast. Instruments that stand on the ground only work out of doors.</p>
+<div class="table-wrapper"><table><thead><tr><th>Instrument</th><th>Made from</th><th>Research</th><th>What it tells you</th><th>How far ahead</th></tr></thead><tbody>
+<tr><td><strong>Weather vane</strong></td><td>6 soft wood</td><td>Primitive Construction</td><td>where the wind is from, how strong, and whether the sky upwind is dark</td><td>no time, only “it is coming”</td></tr>
+<tr><td><strong>Rain gauge</strong></td><td>3 bronze</td><td>Bronze Working</td><td>how many mm of rain, or melted snow, fell since you last tipped it out</td><td>none: it records</td></tr>
+<tr><td><strong>Thermometer</strong></td><td>1 glass and quicksilver</td><td>Optics &amp; Instruments</td><td>the air’s temperature, and outdoors what it feels like</td><td>none</td></tr>
+<tr><td><strong>Barometer</strong></td><td>8 iron and quicksilver</td><td>Optics &amp; Instruments</td><td>the pressure in hPa and whether it is rising or falling</td><td>a quarter of an hour, to about five minutes</td></tr>
+<tr><td><strong>Hygrometer</strong></td><td>2 soft wood</td><td>Optics &amp; Instruments</td><td>the humidity and dew point</td><td>tonight’s dew, frost or fog</td></tr>
+<tr><td><strong>Anemometer</strong></td><td>6 iron</td><td>Steam Power</td><td>the wind in m/s, km/h and Beaufort force, and its chill</td><td>none</td></tr>
+<tr><td><strong>Weather station</strong></td><td>15 soft wood</td><td>Electricity</td><td>everything above, from one screen, plus a log of the day</td><td>half an hour, to the minute, with what will fall and the lows and highs coming in</td></tr>
+</tbody></table>
+</div>
+<p>How to use them:</p>
+<ul>
+<li><strong>Hand instruments</strong> (thermometer, barometer, hygrometer): use them in your hand. The barometer and thermometer need quicksilver poured in first; see <a href="Guide_to_Quicksilver_Crafts.html#barometer-and-thermometer">Quicksilver Crafts</a>.</li>
+<li><strong>Standing instruments</strong> (weather vane, rain gauge, anemometer, weather station): build them outdoors and examine them. An empty hand tips out a rain gauge, and opens a weather station’s log. The log gets one line as each part of the day begins and keeps the last twelve.</li>
+<li><strong>The <a href="Guide_to_Farming.html#farmers-almanac">farmer’s almanac</a></strong> gives the season’s typical temperature and a short outlook.</li>
+</ul>
+<p><strong>Reading the signs:</strong></p>
+<ul>
+<li>A <strong>falling</strong> barometer means a low or a storm is coming, and <strong>falling fast</strong> means a severe one.</li>
+<li>A <strong>rising</strong> barometer means it is clearing.</li>
+<li>A <strong>damp evening with a clear sky</strong> means dew, frost or fog by morning.</li>
+<li>A <strong>dark sky upwind</strong> means rain is on its way, even without instruments.</li>
+</ul>
+<p>A forecast supposes the wind holds. If the wind shifts, a storm can turn away from you, or toward you.</p>
+<h2 id="tips"><a class="header" href="#tips">Tips</a></h2>
+<ul>
+<li>Farmers: watch the hygrometer on clear autumn and spring evenings, and cover tender crops when it promises frost.</li>
+<li>Sailors: a falling barometer and a rising wind mean it is time to reef or make for harbour.</li>
+<li>Everyone: a tornado warning means shelter now, below ground or in a sturdy closed room.</li>
+<li>Builders: a lightning rod near a thatched roof, a haystack or a wooden village keeps storms from setting it alight.</li>
+<li>Swimmers: on a sandy beach in a rough sea, watch for rip currents and swim along the shore to get out of one.</li>
+<li>Travellers: in fog, keep to roads you know, and wait for the midday sun to burn it off.</li>
+<li>Rain barrels and crops are only watered where the rain actually falls, so a rain gauge shows you which fields got it.</li>
+</ul>
+<h2 id="see-also"><a class="header" href="#see-also">See also</a></h2>
+<ul>
+<li><a href="Guide_to_Survival.html">Winter and Long Rounds</a> for cold, storms, wet clothes and footwear</li>
+<li><a href="Guide_to_Farming.html#frost">Farming</a> for frost and covering crops</li>
+<li><a href="Guide_to_Boats.html#sailing-and-the-wind">Boats</a> for sailing and the wind</li>
+<li><a href="Guide_to_Floods.html">Rivers &amp; Floods</a></li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Survival.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Floods.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Survival.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Floods.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

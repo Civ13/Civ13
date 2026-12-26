@@ -1,0 +1,719 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Rivers &amp; Floods - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Floods.html">
+<meta name="description" content="On lands with hills, such as North and South America, Gaia, Europe, Jungle and Asia, rivers rise and fall. A long rain or a spring thaw can push a river over its banks and onto the low ground beside it. This page covers when rivers rise, what floodwater does to you, and how to keep your home out of ">
+<meta property="og:title" content="Rivers &amp; Floods - Civilization 13 Wiki">
+<meta property="og:description" content="On lands with hills, such as North and South America, Gaia, Europe, Jungle and Asia, rivers rise and fall. A long rain or a spring thaw can push a river over its banks and onto the low ground beside it. This page covers when rivers rise, what floodwater does to you, and how to keep your home out of ">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Floods.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Rivers &amp; Floods - Civilization 13 Wiki">
+<meta name="twitter:description" content="On lands with hills, such as North and South America, Gaia, Europe, Jungle and Asia, rivers rise and fall. A long rain or a spring thaw can push a river over its banks and onto the low ground beside it. This page covers when rivers rise, what floodwater does to you, and how to keep your home out of ">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Rivers & Floods - Civilization 13 Wiki"},{"type":10,"content":"On lands with hills, such as North and South America, Gaia, Europe, Jungle and Asia, rivers rise and fall. A long rain or a spring thaw can push a river over its banks and onto the low ground beside it. This page covers when rivers rise, what floodwater does to you, and how to keep your home out of "},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Floods.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Floods.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="rivers--floods"><a class="header" href="#rivers--floods">Rivers &amp; Floods</a></h1>
+<p>On lands with hills, such as <a href="../maps/The_Americas.html">North and South America</a>, <a href="../maps/Gaia.html">Gaia</a>, Europe, Jungle and Asia, rivers rise and fall. A long rain or a spring thaw can push a river over its banks and onto the low ground beside it. This page covers when rivers rise, what floodwater does to you, and how to keep your home out of it.</p>
+<h2 id="when-rivers-rise"><a class="header" href="#when-rivers-rise">When rivers rise</a></h2>
+<ul>
+<li><strong>Rain.</strong> Storms raise every river whose land they rain on. A storm upstream sends a rise downstream a few minutes later, so a river can climb after the rain has stopped where you are.</li>
+<li><strong>Snowmelt.</strong> Snow that falls in winter stays on the hills and runs into the rivers in spring. Spring brings the biggest floods.</li>
+<li><strong>Seasons.</strong> Rivers run high in spring and in the wet season. They run low at the end of summer, in the dry season and under a heat wave.</li>
+<li><strong>Size.</strong> A big river with a lot of land draining into it rises highest and stays up longest. A small stream rises a little and drops quickly.</li>
+</ul>
+<p>Floods come only from rivers, lakes and swamps. The sea does not flood the land.</p>
+<p>A flood fills land in order of height. Banks a step above the water go under first. Land behind a ridge stays dry until the water tops the ridge. Water you see standing on flat ground near a river during a storm is a warning that the river is already high.</p>
+<p>Rain also gathers in <strong>hollows</strong>: low ground with no way out. A long storm can leave a hollow ankle- or knee-deep even far from any river, and the water soaks away over a few hours. A river that rises over a ridge or a wall fills the land behind it up to the river’s own level.</p>
+<h2 id="walking-in-floodwater"><a class="header" href="#walking-in-floodwater">Walking in floodwater</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Water</th><th>What it does to you</th></tr></thead><tbody>
+<tr><td>Ankle-deep</td><td>A little slower, and your feet get wet.</td></tr>
+<tr><td>Knee-deep</td><td>Slower again.</td></tr>
+<tr><td>Waist-deep</td><td>As slow as a flooded deck.</td></tr>
+<tr><td>Over your head</td><td>You must swim. You tire, slip under holding your breath, and drown just as in deep water. Good swimmers last longer.</td></tr>
+</tbody></table>
+</div>
+<p>Boots made for wading help in shallow water, as they do in a river’s shallows. A boat, a lifejacket or a diving suit keeps you up in deep floodwater. Use <strong>Check Movement</strong> (IC tab) to see how deep the floodwater under you is and how much it slows you.</p>
+<h2 id="reading-the-land"><a class="header" href="#reading-the-land">Reading the land</a></h2>
+<p>After a flood, examine a tree, a wall or the ground. A line of dried silt shows how high the last floods rose there, from ankle-deep up to over your head. The marks fade over a few years, so they show recent floods. Look for them before you choose where to build. Where a flood has just gone down, the ground it covered is also left with a skin of dried silt, thicker where the water stood deeper, which fades along with the marks.</p>
+<p>If you examine ground that is under water, you are told how deep the water is.</p>
+<h2 id="fire"><a class="header" href="#fire">Fire</a></h2>
+<p>Floodwater puts out fires on the ground, and it puts out campfires that it reaches. A campfire under water can’t be lit until the water goes down, so build your fire on high ground.</p>
+<h2 id="farms-and-wells"><a class="header" href="#farms-and-wells">Farms and wells</a></h2>
+<ul>
+<li><strong>Crops drown.</strong> A crop standing in knee-deep floodwater dies after a few minutes, and faster in deeper water. Shallow floodwater only waters it. <strong>Rice</strong> grows in standing water and never drowns.</li>
+<li><strong>Silt.</strong> A crop that comes through a flood alive leaves fresh silt in its plot, which brings back the soil’s goodness. This is why people have always farmed floodplains despite the risk.</li>
+<li><strong>Wells.</strong> Floodwater that gets over the rim fouls the well, and drinking that water unboiled can give you cholera. A <a href="Guide_to_Your_First_Day.html#digging-a-well">dug well</a> can also fill faster as the river rises, even before floodwater enters from above. At low water a shallow well can go dry.</li>
+<li><strong>Stores.</strong> Floodwater ruins flour sacks, rots grain and seed, and empties gunpowder pouches left on the floor, and from knee depth it floats small things away toward the river. Keep supplies on a table, which keeps them dry until the water is waist-deep, on high ground, or upstairs.</li>
+<li><strong>Clothes.</strong> Waist-deep floodwater soaks your clothes, the same as wading in a river. Wring them out or dry them by a fire.</li>
+</ul>
+<h3 id="protecting-wells-from-floodwater"><a class="header" href="#protecting-wells-from-floodwater">Protecting wells from floodwater</a></h3>
+<p>Use <strong>Improve Well</strong> on a lined well. A <strong>raised stone rim</strong> blocks ankle- and knee-deep floodwater. A <strong>closed cover</strong> or a <strong>working downhill runoff drain</strong> blocks ankle-deep water only. None of them stops waist-deep water or sewage seeping through the ground. If the well site regularly floods waist-deep, choose a higher site.</p>
+<p>If floodwater gets in, wait for it to recede and deal with any other contamination source. Open the cover if fitted and use <strong>Clean Out Well</strong> with a shovel and empty, open bucket, or scrub the well with soap. Then let the well refill before drawing drinking water. See <a href="Guide_to_Your_First_Day.html#well-runoff-protection">Well runoff protection</a> for tools, materials and drain placement.</p>
+<h2 id="sewers"><a class="header" href="#sewers">Sewers</a></h2>
+<p>On these lands a flushing toilet needs a drain, or it backs up onto the floor.</p>
+<ul>
+<li><strong>Drain ditch.</strong> Dig one with a shovel (<strong>Drain Ditch</strong>). Ditches on neighbouring tiles join into one line.</li>
+<li><strong>Stone drain.</strong> A drain covered with stone slabs, built from 2 stone once your people know <strong>Sanitation</strong>. It joins ditches and other drains the same way.</li>
+<li><strong>Floor drain.</strong> A stone grate set in a floor, built from 1 stone once your people know <strong>Sanitation</strong>. It joins drains beside it, or a drain on the storey below through a pair of floor sleeves (see <a href="Guide_to_Construction.html#cables-and-pipes-through-walls-and-floors">Construction</a>). Water spilt on it or right beside it runs away and washes blood, vomit and other slops on that tile down with it, and stains that land on the grate go straight down. Put one in a bathhouse, a butcher’s or a sickroom. Foul water from it fouls the outfall like a toilet’s waste. It only drains while its line runs somewhere; hair and scum choke it now and then, so examine it and pull it clear by hand.</li>
+<li><strong>Bath water.</strong> A running shower wets the floor under it about once a minute, and a tub that is turned off slops its water onto the floor beside it. A floor drain on or right beside the shower or tub takes the water away; a closed curtain round a shower keeps it in too. Someone stepping out of a bath or shower drips a little puddle where they step, unless they step onto a <strong>bath mat</strong> (2 cloth, once your people know <strong>Weaving</strong>) laid beside it. Puddles run away down a floor drain like any other water.</li>
+<li><strong>Where it goes.</strong> Lay the drain from beside the toilet to a river, a lake or the sea, where it spills into the water, or to a <strong>cesspit</strong> (dig one with a shovel). A gap anywhere in the line stops the flow.</li>
+<li><strong>Cesspits</strong> fill up. Examine one to see how full it is, and dig it out with a shovel when it is full. What comes out is compost for your fields.</li>
+<li><strong>Draining low ground.</strong> A drain laid in a hollow carries away the rainwater pooled there, as long as it runs to a river, lake or sea. Ditches drain slowly, stone drains faster and <strong>brick sewers</strong> (3 stone bricks, once your people know <strong>Imperial Architecture</strong>) fastest. In a heavy storm a small drain can run full; toilets on it then back up for a while.</li>
+<li><strong>Flap gates.</strong> When the river floods over the end of a drain, it pushes back up the drain: low ground fills and toilets surge. Hang a <strong>flap gate</strong> (3 wood, <strong>Sanitation</strong>) on the end of the drain where it meets the water. It shuts against the river and opens again when the river falls.</li>
+<li><strong>Clogs.</strong> Drains silt up now and then; ditches most, brick sewers least. Examine a drain to see if it is choked, and dig it clear with a shovel.</li>
+<li><strong>Pumping stations.</strong> A flap gate keeps the river out, but while the river is up nothing drains out either. A pumping station built on the end of a drain lifts the water out over the flood, so low ground behind your walls and gates stays dry and toilets keep flushing. Its valve shuts against the river even when it is stopped. Use it with an empty hand to start or stop it.
+<ul>
+<li><strong>Steam pumping engine</strong> (12 iron, once your people know <strong>Steam Power</strong>). Feed it coal, charcoal or wood; coal lasts longest. It stops when the fire burns out, so start it when the river rises and stop it when the river falls.</li>
+<li><strong>Electric sewage pump</strong> (8 steel, <strong>Utilities</strong>). Lifts more than the steam engine. Lay a powered cable under it or run it from an outlet.</li>
+</ul>
+</li>
+<li><strong>Settling tanks</strong> (6 stone bricks, <strong>Germ Theory</strong>). Set one on the end of a drain where it spills into the water, and the waste settles out as sludge instead of fouling the water downstream. Dig the sludge out with a shovel when it fills; it makes compost. Open ditches upstream still foul wells near them.</li>
+<li><strong>Septic tanks</strong> (6 concrete, <strong>Public Health</strong>). A sealed tank that takes the place of a cesspit. It fouls no wells, holds three times as much, and slowly digests what it holds, so it rarely needs digging out.</li>
+<li><strong>Keep sewage away from wells.</strong> A well fouls if an open ditch that carries waste runs within two tiles of it, if a cesspit holding waste is within two tiles, or if a drain empties into the water within four tiles. Covered stone drains do not foul anything along their length.</li>
+<li><strong>Upstream and downstream.</strong> On a river with a current, a drain only fouls wells and aqueduct intakes downstream of where it empties. Take your water above your own outfall.</li>
+</ul>
+<h2 id="water-in-the-house"><a class="header" href="#water-in-the-house">Water in the house</a></h2>
+<p>On these lands sinks, toilets, urinals, showers and baths only give the water the mains bring them, and what they use goes down the drain.</p>
+<ul>
+<li><strong>Water in.</strong> Build the fixture beside an <a href="#aqueducts">aqueduct</a> channel or water pipe and it tops itself up about once a minute, or join it to a pumped pipe network (see <a href="Guide_to_Factory_Automation.html">Factory Automation</a>). A bucket of water poured into a toilet, urinal, shower or bath also works. A river, well or other sink beside it does not count, and a sink no longer refills by itself.</li>
+<li><strong>How much.</strong> A sink holds 200 units and uses a little for each wash or drink. A toilet’s cistern holds enough for three flushes, and a toilet with a dry cistern will not flush: the waste stays on the floor. A urinal flushes with a splash. A shower uses water the whole time it runs and stops when it runs dry. Examine a fixture to see how much it holds.</li>
+<li><strong>Clean water.</strong> Foul aqueduct water leaves a sink dirty, and so does a pipe network that draws from a dirty river. Drinking or filling from a dirty sink can make you ill, like a dirty well.</li>
+<li><strong>Water out.</strong> Lay a drain or floor drain beside the fixture, leading to a river, a lake, a cesspit or a septic tank. Washing water does not foul a river where the drain empties, but it does fill a cesspit or septic tank: about every 100 units counts like one flush of waste, so a house with a bath needs a bigger tank or more digging out. A sink or urinal with no drain spills onto the floor.</li>
+</ul>
+<h2 id="water-works-and-sewage-works"><a class="header" href="#water-works-and-sewage-works">Water works and sewage works</a></h2>
+<p>Bigger towns can store and clean their water and treat their sewage.</p>
+<ul>
+<li><strong>Water tower</strong> (20 steel, <strong>Factories</strong>). A big tank on legs for a pipe network that holds only water. Pumps fill it, and it keeps feeding the sinks, taps, toilets and showers on its pipes even while no pump runs. Examine it to see how full it is.</li>
+<li><strong>Slow sand filter</strong> (6 stone, <strong>Sanitation</strong>). Lay it in an aqueduct line like a channel. Foul water that runs through it comes out clean. Scum builds up on the sand while it filters foul water, and after a couple of hours of that it chokes and lets foul water through; scrape it with a shovel.</li>
+<li><strong>Chlorinator</strong> (6 steel, <strong>Public Health</strong>). Set it on a pipe network and charge it with chlorine or bleach, poured in or piped from a tank. It kills the germs a water intake draws from a dirty river, so the taps and sinks on that network give clean water while it has some left.</li>
+<li><strong>Leach field</strong> (3 stone, <strong>Public Health</strong>). Lay one or two beside a septic tank: the liquid soaks away through them and the tank digests faster, up to three times as fast. Keep wells away: while the tank holds waste, the ground within two tiles of a field fouls a well.</li>
+<li><strong>Trickling filter</strong> (8 stone bricks, <strong>Germ Theory</strong>). Build it beside the settling tank on the end of a drain. It slowly eats the sludge the tank catches, and even when the tank is full, what runs over it is treated and no longer fouls the river.</li>
+<li><strong>Aeration basin</strong> (8 concrete, <strong>Utilities</strong>). Does the same three times as fast. Lay a powered cable under it, and use it with an empty hand to start or stop its blowers.</li>
+</ul>
+<h2 id="pollution-downstream"><a class="header" href="#pollution-downstream">Pollution downstream</a></h2>
+<p>What goes into a river travels with it. A drain that has carried waste lately, a body or carcass left in the water, and waste dropped in it all foul the stretch of river they lie in, and the water carries that filth down to the next stretch and the one after. Left alone, it clears within a quarter of an hour or so.</p>
+<ul>
+<li><strong>Scum.</strong> Fouled river water shows a film of scum, thicker the worse it gets. Examine the water up close to be sure.</li>
+<li><strong>Big rivers dilute.</strong> The same sewage barely touches a wide river but makes a small stream foul.</li>
+<li><strong>Effects.</strong> Foul water carries more germs for anyone who drinks or washes in it, an aqueduct drawing from it is fouled, and fish grow back more slowly there. A well within three tiles of foul river water draws the filth through the bank and turns dirty, even with a raised rim or closed cover. Once the river runs clean again, <a href="Guide_to_Your_First_Day.html#well-runoff-protection">clean out the well</a> or scrub it with soap.</li>
+<li><strong>What to do.</strong> Put a settling tank on your outfalls, pull bodies out of the river, and if the town upstream is fouling your water, take it from somewhere else.</li>
+</ul>
+<h2 id="aqueducts"><a class="header" href="#aqueducts">Aqueducts</a></h2>
+<p>An aqueduct carries river water by gravity to a town below it. Every piece is built from the crafting menu once your people know <strong>Irrigation</strong>. Lay the pieces on touching tiles from the river to where the water is wanted.</p>
+<ul>
+<li><strong>Intake</strong> (4 stone). Build it on the bank of a river or lake. Sea and coast water won’t do, and swamp water is foul.</li>
+<li><strong>Noria</strong> (12 wood). A water wheel set on a flowing river lifts the water two levels above the river. Still water doesn’t turn it.</li>
+<li><strong>Channel</strong> (2 stone). The ordinary run along the ground. Water can’t climb: it only flows into a channel on ground no higher than the water, and it settles to the ground’s level as it goes.</li>
+<li><strong>Arches</strong> (5 stone) and <strong>timber flume</strong> (3 wood). Raised runs that keep the water at its level across a valley or low ground. People can walk underneath.</li>
+<li><strong>Qanat shaft</strong> (3 stone). An underground run that keeps the water’s level through a hill.</li>
+<li><strong>Clay pipe</strong> (1 clay) and <strong>lead pipe</strong> (1 lead, <strong>Sanitation</strong>). Pipes carry water down a dip and back up to the level it came in at. Lead pipes slowly put lead into the water drawn from a fountain or tap beside them.</li>
+</ul>
+<p>Water reaches the pieces about once a minute, and everything beside a wet piece is fed:</p>
+<ul>
+<li>A <strong>public fountain</strong> (6 stone) fills only from the aqueduct. Draw water with a bucket or drink from it.</li>
+<li>A <strong>water tap</strong> (2 bronze, <strong>Sanitation</strong>) fills the same way and holds half as much.</li>
+<li>A <strong>public bath</strong> (4 stone, <strong>Hygiene</strong>) fills and drains about five minutes after the water stops. Undress and bathe in it to get clean and in a better mood. A lit brazier or fire beside it warms the water for a better soak.</li>
+<li>A <strong>cistern</strong> beside a channel fills up.</li>
+<li>A <strong>mill wheel</strong> beside a channel turns as a mill race, even away from a river.</li>
+<li>A clogged <strong>sewer drain</strong> beside a channel is flushed clear.</li>
+</ul>
+<p><strong>An intake only brings so much water.</strong> Each minute an intake brings enough to fill six fountains by a third, and a noria enough for four. Fountains, taps, baths, cisterns and plumbed fixtures take what they need out of that in the order the water reaches them: the ones nearest the intake fill first, and the far end of a long line waits its turn. A full fountain takes nothing, a bath takes a little every minute to stay full, and mill races, canals and drains cost nothing. A second intake on the same line adds its water.</p>
+<p><strong>A low river brings less.</strong> Where rivers rise and fall, a river with no rain runs low through a summer or a dry season, and an intake on it then brings half its usual water. In a drought, when a heat wave sits over the river’s country as well, it brings a quarter. Rain on the river brings it back. Examine the intake: it says when the river is low, and when it could not fill everything along its channels. Build a cistern or two while the river is high, and put the fountains people need most nearest the intake.</p>
+<p>Keep bodies and waste out of the channels. Anything rotting in a piece fouls all the water below it, and foul water from a fountain or bath can make people ill until the channel is cleaned. Breaking any piece cuts off the water to everything below it, so guard the line in a war.</p>
+<h3 id="planning-waterworks-on-paper"><a class="header" href="#planning-waterworks-on-paper">Planning waterworks on paper</a></h3>
+<p>A design sheet can hold a plan for one aqueduct or sewer route. Hold a blank design sheet (see <a href="Guide_to_Boats.html#design-sheets">Guide to Boats</a>) with a pen or pencil in your other hand, use it and choose <strong>Draw waterworks on the sheet</strong>.</p>
+<ul>
+<li>Pick <strong>Aqueduct</strong> or <strong>Sewer</strong>, then pick a part and click tiles in order along their edges, starting at the intake (or the first floor drain). The board is 7 tiles square and a route can be up to 24 tiles long. Click a numbered tile with another part selected to swap it, or use <strong>Remove last</strong>.</li>
+<li>An aqueduct starts at an intake beside fresh water and ends at a fountain or cistern. A sewer starts at a floor drain and ends at a stone drain on the water’s edge. A sewer tile beside water before the end would spill there too, so the plan flags it.</li>
+<li>Stand on the tile you want as the plan’s south-west corner and press <strong>Preview site</strong>. The checks show where water can’t climb, where a tile isn’t firm dry ground, what is in the way, and warnings such as an uphill sewer or a sewer emptying into fresh water. Only tiles you can see in good light are checked. The list of materials counts only the parts not already built there.</li>
+<li>Press <strong>Save to sheet</strong>. Then use the sheet, stand on the same corner and choose <strong>Peg out the saved route here</strong>. Builder’s pegs mark each part still to build, and each one disappears once that part is built. Pegging somewhere else moves the sheet’s pegs; <strong>Pull up its pegs</strong> removes them.</li>
+</ul>
+<p>The plan doesn’t build anything, supply materials or teach research. Build each part from the crafting menu as usual. <strong>Export</strong> and <strong>Import</strong> share the drawing as a code starting <code>C13WATER</code>, without its place or pegs.</p>
+<h2 id="rivers-in-flood"><a class="header" href="#rivers-in-flood">Rivers in flood</a></h2>
+<ul>
+<li><strong>Faster current.</strong> A high river carries swimmers, empty rafts and anything left in the water twice as far. At low water the current is weak.</li>
+<li><strong>Waterwheels</strong> make up to twice their power when the river is high and as little as half when it is low. Examine a waterwheel to see whether the river is high or low.</li>
+</ul>
+<h2 id="low-water-and-fords"><a class="header" href="#low-water-and-fords">Low water and fords</a></h2>
+<p>When a river runs low, the deep water along its banks falls far enough to wade. In a dry spell you can wade the deep water right beside the bank, and in a dry season or a long drought you can wade two tiles out from it. A narrow river can then be crossed on foot, slower than in the shallows but without swimming, tiring or drowning, and things you drop there stay on the gravel. Rain raises the river again and closes the ford. A wide river is never fordable all the way across, and the sea never is. A low-water ford shows as ripples over gravel. Examine the water or use <strong>Check Movement</strong> to make sure before you step in. Animals still won’t cross deep water.</p>
+<h2 id="keeping-dry"><a class="header" href="#keeping-dry">Keeping dry</a></h2>
+<ul>
+<li>
+<p><strong>Build high.</strong> The banks just above a river are the first land to flood. A step or two of height keeps a home dry through most floods.</p>
+</li>
+<li>
+<p><strong>Raise the ground.</strong> Put a pile of dirt on a tile and pack it with a stone rammer to raise it one level (see <a href="../maps/The_Americas.html#tamping-paths-and-grading-hills">Tamping paths and grading hills</a>). Raised ground stays dry until the flood rises above its new height.</p>
+</li>
+<li>
+<p><strong>Build a wall.</strong> A finished dirt, sandbag, rock or sandstone half-wall holds back floodwater one level higher than the ground it stands on, and a concrete half-wall a level and a half. A line of them along a bank keeps the land behind dry until the river rises over the top. A gap anywhere in the line lets the water through. Palisades let water pass between their stakes.</p>
+</li>
+<li>
+<p><strong>Flood walls.</strong> A <strong>brick flood wall</strong> (4 stone bricks, once your people know <strong>Imperial Architecture</strong>) holds floodwater back two levels above the ground it stands on, and a <strong>concrete flood wall</strong> (4 concrete, <strong>Reinforced Concrete</strong>) two and a half. Only the worst floods top a concrete flood wall. A <strong>demountable flood barrier</strong> (6 steel, <strong>Modern Construction</strong>) holds two levels while its stop-logs are fitted. Use it with an empty hand to take them down so people can pass, and fit them again before the river rises. Flood walls and barriers join up with each other into one line, and like any wall, a single gap lets the water through.</p>
+</li>
+<li>
+<p><strong>Culverts.</strong> A <strong>stone culvert</strong> (4 stone, <strong>Paved Infrastructure</strong>) laid in a hollow that floods carries the pooled water away under the ground, a little each minute, down to the level of its own mouth. Lay it at the lowest point to empty the hollow completely. A <strong>corrugated iron culvert</strong> (4 iron, <strong>Rail &amp; Steam</strong>) carries three times as much and silts up less often. Water can’t run out lower than the river outside. When the river stands higher than the water in the hollow, it runs back in through the culvert, unless a <strong>flap gate</strong> stands on the same tile. Silt chokes a culvert now and then: examine it, and dig it clear with a shovel.</p>
+</li>
+<li>
+<p><strong>Retention ponds.</strong> A <strong>retention pond</strong> (6 stone, <strong>Irrigation</strong>) is a stone-lined basin built at the low point of a hollow that floods. When rain pools there it fills first, holding a good share of the water, and lets it soak slowly away into the ground, so the hollow stands lower and dries sooner. Several ponds hold more. Examine one to see whether it is dry, holding water or brim full. It does nothing on ground where no water pools.</p>
+</li>
+<li>
+<p><strong>Build on stilts or a plinth.</strong> A <strong>stilt platform</strong> (4 wood, once your people know <strong>Primitive Construction</strong>) keeps everything on it dry until the water outside stands two levels deep. A <strong>stone plinth</strong> (4 stone, <strong>Stone Masonry</strong>) does the same for one level. Build your floors, walls and stores on top.</p>
+</li>
+<li>
+<p><strong>Sluice gates.</strong> A <strong>sluice gate</strong> (6 wood, <strong>Irrigation</strong>) set in a gap in a levee holds the river back like the bank around it while it is shut. Draw it up with an empty hand to let floodwater onto the fields behind on purpose: the water leaves fertile silt where it stands. Shut it again to keep the next flood out. A <a href="Guide_to_Levers_and_Mechanisms.html">lever’s cord</a> can draw it up and lower it from a distance.</p>
+</li>
+<li>
+<p><strong>Lifting water out.</strong> A <strong>shaduf</strong> (4 wood, <strong>Basic Agriculture</strong>) or an <strong>Archimedes screw</strong> (8 wood and a shaft, <strong>Irrigation</strong>) on the edge of a flooded hollow, beside the ground outside it, lifts the pooled water out over the rim while you work it. The screw lifts three times as much as the shaduf. Set a screw beside a treadwheel, horse gin, mill wheel or windmill, or on a line shaft, and it turns on its own and drains the hollow while it is driven.</p>
+</li>
+<li>
+<p><strong>Cisterns.</strong> A <strong>cistern</strong> (10 stone, once your people know <strong>Paved Infrastructure</strong>) stores rainwater for the dry months. Rain falling on it runs in, and so does rain from every roofed tile within two tiles through the gutters, so build it beside your houses. Draw from it with a bucket. A pump can also fill it through a factory pipe. Set up on an upper floor, it feeds the water pipes beside it and the floors below; see <a href="Guide_to_Construction.html#cables-and-pipes-through-walls-and-floors">Construction</a>.</p>
+</li>
+<li>
+<p><strong>River gauge.</strong> Drive a <strong>river gauge</strong> (2 wood, <strong>Basic Agriculture</strong>) in within two tiles of the river and examine it to read how far the river stands below the top of its banks, and how high the last floods rose. Hang a <strong>handbell</strong> on the gauge to make it a <strong>flood bell</strong>: it rings for everyone nearby when the river rises close under the top of its banks, and rings again, louder, when the river tops them. Take the bell down with an empty hand.</p>
+</li>
+<li>
+<p><strong>Cellars.</strong> A cellar or mine takes floodwater two ways:</p>
+<ul>
+<li><strong>Seepage.</strong> While the river stands high, water seeps through the ground into a cellar dug in earth near it, up to about knee-deep. Galleries cut in rock stay dry. Use a bucket or other open container on the cellar floor to bail out the tiles around you for about ten minutes; it seeps back while the river stays high.</li>
+<li><strong>Down the steps.</strong> When floodwater stands over the top of the cellar steps, a ladder or a shaft, it pours down and fills the cellar to its ceiling, a few tiles further every minute. While it keeps pouring in, it also runs on down any steps that lead deeper. A thin film of water at the top doesn’t pour in. Anyone down there then has to get out or drown. Walls hold it back, and a cellar whose ways down all stay dry only seeps, even under a flooded street. You can’t bail this water out. Once the flood above falls, the water on every storey soaks away, a tile a minute.</li>
+<li>Dig cellars under high ground, away from the river, and put the top of the steps where floodwater won’t reach. You can see water standing on the floor of the storey you are on. Examine the floor to see how deep it is.</li>
+</ul>
+</li>
+<li>
+<p><strong>Cellar pumps.</strong> A pump set on a cellar floor keeps the tiles within its reach on that storey dry while it works, against seepage and against water coming down the steps. Set on a gallery floor in the rock, it also lifts out the water of a <a href="Guide_to_Construction.html#galleries-in-the-rock">flooded passage</a> within its reach, a share each minute:</p>
+<ul>
+<li><strong>Lever pump</strong> (6 iron, <strong>Workshops</strong>). Work the handle; it lifts water while you work it, from within three tiles.</li>
+<li><strong>Steam mine pump</strong> (12 iron, <strong>Steam Power</strong>). Feed it coal, charcoal or wood and start it; it lifts four times as much as the lever pump, from within seven tiles, until the fire burns out.</li>
+<li><strong>Sump pump</strong> (4 steel, <strong>Utilities</strong>). Lay a powered cable under it or run it from an outlet. It starts by itself when water comes in, and its battery keeps it pumping for an hour if the power fails in a storm.</li>
+</ul>
+</li>
+<li>
+<p><strong>Windmill pump</strong> (12 wood, a gear set and a shaft, <strong>Watermills</strong>). Set on the edge of low ground that floods, beside the ground outside it, it lifts the pooled water out whenever the wind blows, with nobody at it. The stronger the wind, the faster it drains. Use it to set or release the brake.</p>
+</li>
+<li>
+<p><strong>Mind your digging.</strong> Lowering ground through a ridge or wall opens a way for the water. The change takes effect within about a minute.</p>
+</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Weather.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Exercise.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Weather.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Exercise.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

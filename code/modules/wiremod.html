@@ -1,0 +1,207 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>code/modules/wiremod/README.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Integrated circuits (Wiremod core) <aside>code/modules/wiremod/README.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/code/modules/wiremod/README.md"><img src="git.png" width="16" height="16" title="code/modules/wiremod/README.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>Programmable circuits modelled on tgstation's Wiremod. Ported to Civ13 by
+Terrariola (GitHub <code>Terra1</code>); audited and hardened afterwards (see
+<code>tests/wiremod</code>).</p>
+<h2 id="where-it-comes-from">Where it comes from</h2>
+<ul>
+<li>The DM code in this folder is a Civ13 implementation of tgstation's Wiremod
+design (typed ports, components, shells), written against Civ13's own item,
+timer and window code. tgstation's code is AGPL-3.0, the same licence as
+Civ13.</li>
+<li>The editor in <code>tgui/src/interfaces/IntegratedCircuit/</code> and
+<code>tgui/src/interfaces/common/Connections.tsx</code> is based on tgstation's, from
+<code>tgstation/tgstation@bacb22efd80de34f9b992ec3c731a1321147119e</code> (AGPL-3.0,
+see <code>tgui/THIRD_PARTY.md</code>). <code>index.jsx</code> and <code>VariableMenu.jsx</code> have small
+Civ13 changes for variable setter nodes; the other scripts are unchanged.
+<code>WiremodCircuit.tsx</code>, <code>backend.ts</code>, <code>assets.ts</code> and <code>layouts/</code> are the Civ13
+adapters around it.</li>
+<li><code>icons/obj/devices/circuitry_n_data.dmi</code> and <code>icons/obj/science/circuits.dmi</code>
+are tgstation's files at the same revision, CC BY-SA 3.0; see the
+<code>.LICENSE.md</code> file beside each.</li>
+</ul>
+<p>tgstation's history is not part of this repository. Shells other than the
+compact remote, hardware integrations, admin components and the component
+printer are not ported.</p>
+<h2 id="what-is-here">What is here</h2>
+<ul>
+<li><code>datatypes/</code> - one file per datatype (any, number, string, boolean, signal,
+list, assoc list, option, entity), each a <code>/datum/circuit_datatype</code> subtype,
+and <code>_datatype.dm</code> with the base type and the registry built from the subtypes.</li>
+<li><code>core/port.dm</code> - ports. A port holds only null, a finite number, text up to
+<code>PORT_MAX_STRING_LENGTH</code> bytes, a flat list of up to
+<code>CIRCUIT_MAX_LIST_LENGTH</code> numbers and texts, an associative list of up to
+<code>CIRCUIT_MAX_ASSOC_ENTRIES</code> text-keyed plain values, or the weak reference of
+a thing in the world. It never holds a game object.</li>
+<li><code>core/component.dm</code> - <code>/obj/item/circuit_component</code>, the base component.</li>
+<li><code>core/operator.dm</code> - <code>/obj/item/circuit_component/operator</code>, the base of the
+components that work a Result out of inputs A and B.</li>
+<li><code>core/integrated_circuit.dm</code> - <code>/obj/item/integrated_circuit</code>: the component
+list, the execution queue, the continuation queue used by list loops, and
+the two lists of component types.</li>
+<li><code>core/circuit_ui.dm</code> - the editor window: who may use it, the data it shows,
+its actions and its refreshes.</li>
+<li><code>core/variables.dm</code> - circuit variables and their getter, setter and
+triggered setter nodes; list and associative variables have setters too.</li>
+<li><code>core/world.dm</code> - the shell-only anchor and the helpers that read a place's
+contents or air, wrap effects in bounds, and keep a loose circuit inert.</li>
+<li><code>core/speech_hooks.dm</code> - the speech and radio registries, called from
+<code>code/game/mob/living/say.dm</code> and <code>radio_broadcast()</code> in <code>code/modules/1713/</code>.</li>
+<li><code>components/</code> - math, list, string, entity, sensor, action and utility
+components. Each has a <code>desc</code>, which is what the editor's info button shows.</li>
+<li><code>shell/circuit_shell.dm</code> - <code>/obj/item/circuit_shell</code>, the base item that holds
+one integrated circuit. An integrated circuit goes in by hand and a screwdriver
+takes it out.</li>
+<li><code>shell/compact_remote.dm</code> - <code>/obj/item/circuit_shell/compact_remote</code>, a handheld
+remote that adds its signal source to the integrated circuit inserted into it.</li>
+<li>Constants are in <code>code/__defines/wiremod.dm</code>.</li>
+</ul>
+<h2 id="how-it-is-put-together">How it is put together</h2>
+<ul>
+<li><strong>Datatypes.</strong> Each <code>/datum/circuit_datatype</code> subtype in <code>datatypes/</code> is one
+datatype and holds everything about it: what a wire may deliver to it
+(<code>convert</code>), how a typed value is read (<code>parse_manual</code>) and the message for
+one that cannot be, which outputs it accepts, its colour in the editor and
+what the editor is shown of a value (<code>ui_value</code>, <code>ui_data</code>). Defining a
+subtype with a <code>datatype</code> name registers it (<code>wiremod_datatypes()</code>); the
+editor code names no datatype's colour or rules. The colours are
+tgstation's: any blue, number green, string orange, signal teal, boolean
+red (&quot;bad&quot;), list white, assoc list label, option violet, entity purple.
+An associative list is its own type, not a flat list with keys. Two lists
+stay explicit on purpose: <code>CIRCUIT_USER_TYPES</code>, the types a player may type
+a value for, and <code>CIRCUIT_VARIABLE_TYPES</code>, the types a variable may have.</li>
+<li><strong>Entities.</strong> An entity is a person or an object (<code>/atom/movable</code>). A port or
+variable holds its <code>/datum/weakref</code>, never the thing: the handle does not
+keep it alive and stops resolving once it is deleted. A port holding one also
+registers with <code>GLOB.destroyed_event</code> and empties itself when the thing is
+deleted (<code>/datum/port/proc/hold</code> is the one place a port's value changes and
+pairs the registering with the letting go); nothing is run from that
+deletion. An entity reads as its name in a text input and in the editor,
+cannot be typed, is never put in a list and is not saved. A component hands
+a port <code>WEAKREF(thing)</code>.</li>
+<li><strong>Marking.</strong> tgstation marks a thing with a multitool and presses the entity
+input. Here pressing an entity (or untyped) input marks the item in the
+player's other hand, or the player when no other item is held; marking the
+same thing again clears the input. The request carries only a flag, so a
+player can mark only what they hold or themselves.</li>
+<li><strong>Lists on ports are never changed in place.</strong> <code>set_output()</code> stores a copy of
+what a component hands it, and a component that wants a different list builds
+a new one. A wire can therefore pass the same list to a list or untyped input
+without checking and copying it again (<code>/datum/port/input/proc/receive_from</code>).
+A flat list and an associative list are not interchangeable. Every other
+value is converted on every hop.</li>
+<li><strong>Components are named by <code>circuit_id</code>.</strong> A circuit numbers each component as
+it goes in and never gives a number out twice, so a request that arrives
+after its component was removed reaches nothing. Port names sent to the
+editor (<code>input-&lt;id&gt;-&lt;position&gt;</code>) are built from the same number. The upstream
+editor sends list positions; <code>WiremodCircuit.tsx</code> turns each into the id of
+the component shown at that position.</li>
+<li><strong>Editor actions are one table.</strong> <code>ui_action_table()</code> in <code>core/circuit_ui.dm</code>
+maps each action to its handler proc (<code>act_&lt;action&gt;</code>) and the fields it may
+carry. The lists the window transport asks for and the dispatch in <code>ui_act()</code>
+are all read from it. To add an action, add one row and one proc.</li>
+<li><strong>Component types are in one of two lists</strong> in <code>core/integrated_circuit.dm</code>:
+<code>wiremod_available_components()</code>, kept by hand, is what the editor offers
+and all <code>print_component</code> will make; <code>wiremod_unlisted_components()</code> names
+every other type with the reason. The tests fail for a type in neither.</li>
+<li><strong>Two-input components</strong> derive from <code>/obj/item/circuit_component/operator</code>:
+set <code>operand_type</code>, <code>result_type</code> and, for a choice of operations,
+<code>operations</code>, then write <code>operate(left, right, chosen)</code>.</li>
+<li><strong>Triggering is explicit.</strong> A component that has a Trigger input writes only
+when that signal arrives. A pure calculation without one writes when any of
+its inputs changes and also fires its <code>Triggered</code> output. Filter List and
+For Each walk one entry per trigger, using the circuit's continuation queue
+so the downstream chain can settle before the next entry.</li>
+<li><strong>World-facing components use the shell.</strong> A loose circuit has no anchor, so
+sensors report nothing and actions do nothing; the helpers in <code>core/world.dm</code>
+are the only path to the map. A Voice Activator also hears speech and radio
+traffic near the shell, and a Radio component uses Civ13's radio network; a
+radio message never tells the circuit who originally spoke.</li>
+<li><strong>Editor refreshes are spaced out.</strong> A circuit that runs sends its open
+editors the new state at once, then at most once every
+<code>CIRCUIT_UI_REFRESH_INTERVAL</code> deciseconds; the last state is always sent.</li>
+</ul>
+<h2 id="how-it-plays">How it plays</h2>
+<p>Use an integrated circuit in hand to open the editor. Drag components in from
+the component menu, type values into unconnected inputs, pick an operation from
+the dropdown on operation inputs, and drag from an output to an input to connect
+them. The (i) button on a component shows what it does and lists its ports.
+An input takes one connection. Variables are made in the variable menu and
+read and written through getter, setter or triggered setter nodes; setters work
+for flat and associative variables too. Lists come from String Split and the
+list literal components, and pass between the list components. Pressing a
+signal input in the editor fires it by hand.</p>
+<p>Speech, radio and world sensors require a shell on a turf or directly held by a mob on a turf. Putting that shell inside another item or enclosing its holder prevents those actions. A
+loose circuit cannot see, hear, speak, light, print or transmit: those
+components have no anchor. Install the circuit in a shell before wiring a
+sensor, a Voice Activator, a Radio or Pathfinder. A Voice Activator fires on
+nearby speech or on a radio message heard at the shell; a Radio sends through
+Civ13's radio network and reports only the message, not who spoke it.</p>
+<p>A compact remote is empty when crafted. Use an integrated circuit on it to
+insert one; the remote attaches its own signal source to that circuit. Use the
+remote in hand to fire the circuit and Alt-click it to edit the circuit. Use a
+screwdriver on the remote to take the circuit out again; the signal source stays
+with the remote and is attached when another circuit goes in. Its User output is
+the presser as an entity; wired into a text input it gives their visible name.
+The Direction component gives the compass direction and distance to an entity
+within <code>CIRCUIT_DIRECTION_RANGE</code> tiles of the circuit.</p>
+<p>Not ported, because Civ13 has no matching mechanic: ID Access Reader, ID
+Getter and ID Info Reader (no card access data on ports), Get Column, Index
+Table and Select Query (no USB database connection), MMI, NTNet Receiver and
+NTNet Transmitter (no NTnet), Access Checker (no ID card signal), Pull (only
+Drone shells) and MOD Action (no MOD suit interface). Module is deferred until
+the module shell exists.</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li><code>CIRCUIT_MAX_COMPONENTS</code> components and <code>CIRCUIT_MAX_VARIABLES</code> variables per
+circuit. A port holds at most <code>PORT_MAX_STRING_LENGTH</code> bytes of text,
+<code>CIRCUIT_MAX_LIST_LENGTH</code> flat list entries and <code>CIRCUIT_MAX_ASSOC_ENTRIES</code>
+associative entries.</li>
+<li>One propagation may queue <code>CIRCUIT_MAX_EXECUTIONS</code> component calls. Past that
+the rest is dropped and the circuit overloads: it tells its holder and ignores
+inputs for <code>CIRCUIT_OVERLOAD_COOLDOWN</code> deciseconds. This is what stops a
+feedback loop.</li>
+<li>The Delay component waits between <code>CIRCUIT_DELAY_MIN</code> and <code>CIRCUIT_DELAY_MAX</code>
+seconds and holds one timer; retriggering restarts it. Sound and Speech have
+a <code>CIRCUIT_SOUND_COOLDOWN</code>/<code>CIRCUIT_SPEECH_COOLDOWN</code> of ten deciseconds.</li>
+<li>Binary Conversion reads and writes <code>CIRCUIT_BINARY_BITS</code> bits, least
+significant first. An out-of-range or non-whole number gives no bits.</li>
+<li>Filter List and For Each take at most <code>CIRCUIT_MAX_LOOP_STEPS</code> entries in one
+run. Direction and the near-field sensors look <code>CIRCUIT_DIRECTION_RANGE</code>
+tiles from the shell; a View Sensor reports at most
+<code>CIRCUIT_MAX_VIEW_ENTITIES</code> entities. Pathfinder searches at most
+<code>CIRCUIT_MAX_PATH_STEPS</code> steps and <code>CIRCUIT_MAX_PATH_NODES</code> tiles.</li>
+<li>A component made in the editor is deleted when it is removed, so the editor
+cannot be used to produce items. A component inserted by hand goes back to the
+hand.</li>
+<li>A circuit takes <code>CIRCUIT_MAX_COMPONENT_ID</code> insertions over its whole life.</li>
+<li>Circuits, components and remotes have <code>should_save = FALSE</code>: the port graph is
+live state and is not written to persistent saves.</li>
+</ul>
+<h2 id="availability">Availability</h2>
+<p><code>/obj/item/integrated_circuit</code> and <code>/obj/item/circuit_shell/compact_remote</code> are
+crafted from electronics (<code>config/crafting/material_recipes_global.txt</code>). A
+crafted remote ships empty and needs an integrated circuit inserted before it
+can send signals. Components are made only in a circuit's editor;
+<code>code/game/mob/crafting_atlas_admin.dm</code> keeps <code>/obj/item/circuit_component</code> out
+of the public Crafting Atlas.</p>
+<h2 id="tests">Tests</h2>
+<ul>
+<li><code>python3 -m unittest tests/wiremod/test_wiremod_core.py</code> - offline source
+checks (also the <code>wiremod</code> suite in <code>scripts/ci_baseline.py</code>).</li>
+<li><code>python3 tests/wiremod/run.py --byond-bin &lt;pinned BYOND bin&gt;</code> - compiles the
+module with <code>tests/wiremod/probe.dm</code> and runs it on the engine.</li>
+<li><code>python3 tests/ecology_spawning/run_linux.py . tests/wiremod/game_probe.dm</code> -
+the same module inside the whole game (no maps): real items, mobs, timers,
+qdel and the window transport, driven as an agent body's button presses.</li>
+<li><code>cd tgui &amp;&amp; npx vitest run src/interfaces/WiremodCircuit.test.tsx</code> - the editor
+adapter.</li>
+<li><code>cd tgui &amp;&amp; CHROMIUM_PATH=&lt;chromium&gt; node scripts/wiremod-browser-smoke.mjs</code> -
+real clicks on the production bundle in Chromium: the operation dropdown
+opens above the board and sends the chosen operation, the info button shows
+the description and ports, an entity input sends a mark request. It is part
+of <code>npm run test:browser</code>. <code>WIREMOD_SCREENSHOT_DIR=&lt;dir&gt;</code> saves screenshots.</li>
+</ul>
+<p>tgui-core draws Dropdown menus and Tooltips in a portal at the end of <code>&lt;body&gt;</code>.
+<code>tgui/src/styles.scss</code> loads its <code>Floating</code> stylesheet and puts <code>.Floating</code>
+above every layer a window stacks; without that the operation menu opened
+underneath the full-window editor and nothing could be picked.</p>
+<p>The RV32I core can start up to 16 fetches per clock callback. All cores share 256 fetches per world tick, including fetches requested by Reset. A core without remaining world budget retries on its next clock callback. The shell shares 512 KiB across its memory components. Each touched 4 KiB page uses one flat list of 16-bit halves, with no per-word lists retained.</p></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

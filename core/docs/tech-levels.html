@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/tech-levels.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Tech levels <aside>core/docs/tech-levels.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/tech-levels.md"><img src="git.png" width="16" height="16" title="core/docs/tech-levels.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>The tech level service answers &quot;has this group reached that level?&quot; and &quot;does it know that tech?&quot; by name, so game
+code never compares era numbers.</p>
+<pre><code class="language-dm">/datum/tech_level/iron
+	id = &quot;iron&quot;
+	name = &quot;Iron Age&quot;
+	order = 20
+	techs = list(&quot;smelting&quot;)
+
+/datum/tech_level/steam
+	id = &quot;steam&quot;
+	name = &quot;Steam Age&quot;
+	order = 50
+	techs = list(&quot;boilers&quot;)
+</code></pre>
+<pre><code class="language-dm">tech_levels().reached(user, &quot;iron&quot;)            // the user's scope is at Iron or further
+tech_levels().knows(user, &quot;smelting&quot;)          // from its level or unlocked early
+tech_levels().unlock(&quot;land:north&quot;, &quot;printing&quot;, &quot;books&quot;)
+tech_levels().set_level(&quot;land:north&quot;, &quot;steam&quot;) // sends COMSIG_TECH_LEVEL_CHANGED on the scope
+tech_levels().raise_level(&quot;land:north&quot;, &quot;iron&quot;) // FALSE: it is past Iron, and this never moves a scope back
+tech_levels().compare(&quot;iron&quot;, &quot;steam&quot;)         // -1
+</code></pre>
+<h2 id="rules">Rules</h2>
+<ul>
+<li>Levels sort by <code>order</code>. A level without an <code>id</code> is abstract.</li>
+<li>A scope is any group that progresses on its own: the whole world, a land, a faction or a team.
+<code>core_hooks().tech_scope_of(thing)</code> gives a thing's scope key (&quot;world&quot; by default). Text passed in place of a thing
+is used as the key.</li>
+<li>A new scope starts at <code>core_hooks().tech_start_level(key)</code>, or at the lowest level when that returns null.</li>
+<li>A scope knows the techs of its level and of every level below it. It can also know single techs early: those are
+traits on the scope, each with its sources (<code>unlock(thing, tech, source)</code>, <code>forget(thing, tech, source)</code>), so a
+tech stays known while any source still gives it.</li>
+<li><code>scope(thing).save_data()</code> and <code>load_data(data)</code> give the game a plain list to store with its own saves.</li>
+<li>Level and tech names belong to games. The core defines none.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

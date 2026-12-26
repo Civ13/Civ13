@@ -1,0 +1,871 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Research - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Research.html">
+<meta name="description" content="Civ13’s research system is a tech tree, not a point pool. Instead of feeding items into a desk to raise three abstract Industrial/Military/Health numbers, your faction builds research benches, assigns each one a specific invention to study, and watches it complete — either by passive study over time">
+<meta property="og:title" content="Research - Civilization 13 Wiki">
+<meta property="og:description" content="Civ13’s research system is a tech tree, not a point pool. Instead of feeding items into a desk to raise three abstract Industrial/Military/Health numbers, your faction builds research benches, assigns each one a specific invention to study, and watches it complete — either by passive study over time">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Research.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Research - Civilization 13 Wiki">
+<meta name="twitter:description" content="Civ13’s research system is a tech tree, not a point pool. Instead of feeding items into a desk to raise three abstract Industrial/Military/Health numbers, your faction builds research benches, assigns each one a specific invention to study, and watches it complete — either by passive study over time">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Research - Civilization 13 Wiki"},{"type":10,"content":"Civ13’s research system is a tech tree, not a point pool. Instead of feeding items into a desk to raise three abstract Industrial/Military/Health numbers, your faction builds research benches, assigns each one a specific invention to study, and watches it complete — either by passive study over time"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Research.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Research.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="research-tree"><a class="header" href="#research-tree">Research Tree</a></h1>
+<p>Civ13’s research system is a <strong>tech tree</strong>, not a point pool. Instead of feeding items into a desk to raise three abstract Industrial/Military/Health numbers, your faction builds <strong>research benches</strong>, assigns each one a specific invention to study, and watches it complete — either by passive study over time, by building a working prototype, or by learning it from another faction’s research book.</p>
+<p>This page describes the tech-tree mode. On persistent worlds, research works through books instead; see <a href="Guide_to_Books_and_Scholars.html">Books and Scholars</a>. Check the round’s selected research mode first; <a href="../gamemodes/Civilizations_and_Nomads.html#research">legacy modes</a> work differently. Unlocking a node still requires the recipe to exist in the active map’s crafting catalog and your character to meet its skill requirements. In this mode, colored cable recipes and electronics are gated by <strong>Electricity</strong>; possessing a battery does not grant cable access. Laboratory benches and burners use <strong>Apothecary</strong>, while laboratory feedstock dispensers and centrifuges use <strong>Pharmacology</strong>. See <a href="Guide_to_Chemistry.html">Chemistry</a> and <a href="Guide_to_Power.html">Power &amp; Batteries</a> for setup.</p>
+<p>Completing a node unlocks every recipe gated behind it, faction-wide, permanently.</p>
+<h2 id="contents"><a class="header" href="#contents">Contents</a></h2>
+<ul>
+<li><a href="#the-tree-layers-and-lines">The tree: layers and lines</a></li>
+<li><a href="#eras-and-baseline-research">Eras and baseline research</a></li>
+<li><a href="#research-benches">Research benches</a></li>
+<li><a href="#faction-roles-who-can-direct-research">Faction roles: who can direct research</a></li>
+<li><a href="#how-a-node-gets-completed">How a node gets completed</a></li>
+<li><a href="#research-trade-goods-notes-and-books">Research trade goods: notes and books</a></li>
+<li><a href="#bench-tiers">Bench tiers</a></li>
+<li><a href="#the-resource-forge-raising-your-bench-cap">The resource forge: raising your bench cap</a></li>
+<li><a href="#full-node-reference">Full node reference</a></li>
+</ul>
+<hr />
+<h2 id="the-tree-layers-and-lines"><a class="header" href="#the-tree-layers-and-lines">The tree: layers and lines</a></h2>
+<p>The tree has three intersecting <strong>layers</strong> — Industrial, Military, and Health — each broken into several <strong>functional lines</strong>. Nodes ladder up within a line, but many also cross-reference nodes in <em>other</em> layers (e.g. Steel Blades needs Iron Smithing from the Metallurgy line, not just its own Melee line). That’s deliberate: it’s what makes this a tree instead of three independent ladders.</p>
+<div class="table-wrapper"><table><thead><tr><th>Layer</th><th>Lines</th></tr></thead><tbody>
+<tr><td><strong>Industrial</strong></td><td>Toolmaking, Metallurgy, Construction, Production, Textiles, Furniture, Power, Vehicles, Infrastructure, Agriculture</td></tr>
+<tr><td><strong>Military</strong></td><td>Melee, Archery, Firearms, Artillery, Armor</td></tr>
+<tr><td><strong>Health</strong></td><td>Medicine, Surgery, Sanitation</td></tr>
+</tbody></table>
+</div>
+<p>See the <a href="#full-node-reference">full reference table</a> for node eras, study costs and prerequisites.</p>
+<h3 id="what-needs-what"><a class="header" href="#what-needs-what">What needs what</a></h3>
+<p>A subject only requires what you really need to build it: the same craft one step earlier, the material it is made of, or the power that drives it.</p>
+<ul>
+<li><strong>Tools, metals and power are the trunk.</strong> Bronze Working, Iron Smithing, Steelmaking and Alloys, and Watermills, Steam Power, Electricity and the Combustion Engine are what most late subjects lean on.</li>
+<li><strong>Every other branch can be left alone.</strong> Farming, health, clothing, building, culture, arms and vehicles each start from a subject with no prerequisites.</li>
+<li><strong>Some subjects are side steps.</strong> Irrigation, Imperial Architecture, Classical Dress, Siege Engines and Mail &amp; Plate unlock their own things, and nothing later needs them. Armour is taught by the armour subjects (Primitive Armor, Mail &amp; Plate, Trench Warfare, Modern Armor), not by the blade and firearm subjects. A farmer can go from Basic Agriculture straight to Advanced Agriculture, then to Soil Science or Crop Breeding. Irrigation leads only to Hydroponics.</li>
+<li><strong>Civil subjects never need military ones.</strong> Rocketry and Drones follow from flight. Military subjects need a civil one only where they are built from it, such as Steelmaking for Rifling or the Combustion Engine for tanks.</li>
+</ul>
+<hr />
+<h2 id="eras-and-baseline-research"><a class="header" href="#eras-and-baseline-research">Eras and baseline research</a></h2>
+<p>Every node has an <strong>era tier</strong> (0–9, from the Stone Age to the Digital Age, matching the map’s ages). This is the key rule that makes the tree playable instead of a grind wall:</p>
+<p><strong>Main-tree baseline research is granted up to a faction’s founding era.</strong> That baseline is frozen: another faction advancing the world does not automatically unlock later nodes for an established faction. Research beyond your baseline must be earned.</p>
+<p>Factionless players receive Main-tree baseline nodes up to the current era. A new faction starts with the era baseline at its founding; loaded faction state and map setup still matter.</p>
+<p><strong>Specialist trees</strong>, including Agriculture and Tailoring, do not receive era-based automatic completion. For example, Modern does not grant Irrigation. Unlock its gateway, meet the bench tier and complete the node.</p>
+<p><strong>Persistent worlds</strong> don’t use faction research. Knowledge lives in books there, the world starts in 5000 B.C. and moves on only when someone finishes a capstone. See <a href="Guide_to_Books_and_Scholars.html">Books and Scholars</a>.</p>
+<p>Raised baselines and research tables are saved with the world, so they survive a restart.</p>
+<hr />
+<h2 id="research-benches"><a class="header" href="#research-benches">Research benches</a></h2>
+<p>A <strong>research bench</strong> is a craftable structure. Assign it one invention from the tree, and it will make progress on that invention — nothing else — until it’s done, at which point you reassign it to the next thing.</p>
+<ul>
+<li><strong>Building one:</strong> costs 8 planks in the default global recipe. Anyone can build one, in a faction or not.</li>
+<li><strong>Ownership:</strong> a bench built by a faction member belongs to that faction. It is <em>not</em> shared infrastructure between factions. A bench built by someone without a faction belongs to nobody until a faction claims it, and it doesn’t count toward any faction’s cap.</li>
+<li><strong>Viewing vs. acting:</strong> anyone can open a bench’s interface to see the state of their faction’s tree and what’s currently being researched. Only the Leader, Research Director, or an appointed Researcher can <em>change</em> what a bench is working on, or produce trade goods from it.</li>
+<li><strong>Claiming a bench:</strong> a faction under its own bench cap can claim a bench that belongs to nobody, or one whose faction has died out completely (no living members left). The claimed bench’s old research assignment is cleared.</li>
+</ul>
+<h3 id="how-many-benches-can-a-faction-have"><a class="header" href="#how-many-benches-can-a-faction-have">How many benches can a faction have?</a></h3>
+<pre><code>bench cap = (1 + current era) + forge bonus slots
+</code></pre>
+<p>The cap rises by <strong>+1 automatically every time the map advances an era</strong>, starting at 1 bench in the Stone Age. Beyond that, a faction can buy more slots at a <a href="#the-resource-forge-raising-your-bench-cap">resource forge</a>.</p>
+<p>Trying to build (or claim) a bench while at your faction’s cap will fail with a warning — build a forge and melt down some coin first.</p>
+<hr />
+<h2 id="faction-roles-who-can-direct-research"><a class="header" href="#faction-roles-who-can-direct-research">Faction roles: who can direct research</a></h2>
+<p>Three roles can change what a bench researches and produce research trade goods:</p>
+<div class="table-wrapper"><table><thead><tr><th>Role</th><th>Appointed by</th><th>Notes</th></tr></thead><tbody>
+<tr><td><strong>Leader</strong></td><td>(elected/self-appointed via the existing faction system)</td><td>Always has full research authority. Can appoint and dismiss the Research Director and Researchers.</td></tr>
+<tr><td><strong>Research Director</strong></td><td>The Leader, at a bench</td><td>One per faction. The Leader picks the title (defaults to “Research Director” but can be renamed to whatever fits your faction’s flavor). Can appoint/dismiss Researchers.</td></tr>
+<tr><td><strong>Researcher</strong></td><td>The Leader or the Research Director, at a bench</td><td>Any number of them. Rank-and-file staff trusted to redirect research and produce trade goods.</td></tr>
+</tbody></table>
+</div>
+<p>All of these appointments happen through a bench’s interface — approach any bench your faction owns and use it to appoint, dismiss, or rename these roles. Ordinary faction members can still <em>view</em> the tree and bench progress; they just can’t redirect research or write trade goods.</p>
+<hr />
+<h2 id="how-a-node-gets-completed"><a class="header" href="#how-a-node-gets-completed">How a node gets completed</a></h2>
+<p>Every node completes one of three ways, depending on its <strong>mode</strong>:</p>
+<h3 id="1-passive-study-analysis-mode--most-nodes"><a class="header" href="#1-passive-study-analysis-mode--most-nodes">1. Passive study (Analysis mode — most nodes)</a></h3>
+<p>The assigned bench ticks forward automatically, once every <strong>10 seconds</strong>, contributing 1 tick per bench per tick. Multiple benches assigned to the <em>same</em> node stack additively — two benches on Steelmaking means 2 ticks every 10 seconds toward it, not 1.</p>
+<p>A bench must be at least the node’s <strong>minimum bench tier</strong> (the era) before it can work on it at all — see <a href="#bench-tiers">Bench tiers</a>.</p>
+<h3 id="2-build-a-prototype-prototype-mode--12-key-nodes"><a class="header" href="#2-build-a-prototype-prototype-mode--12-key-nodes">2. Build a prototype (Prototype mode — 12 key nodes)</a></h3>
+<p>Some inventions (Bronze Working, Watermills, Gunpowder, Printing Press, Steam Power, Electricity, Powered Flight, Mechanized Warfare, Aviation &amp; Rocketry, Nuclear Power, Digital Computing, Digital Networks) need more than theory — they need a <strong>working prototype</strong>. These require <strong>both</strong> the full passive study <strong>and</strong> the matching prototype item fed to the bench (see the <a href="#full-node-reference">reference table</a>) — it’s an extra requirement, not a shortcut. Whichever you finish second is what completes the node: submit the prototype after study is done and it finishes at once; submit it early and the node completes the moment the ticks catch up.</p>
+<p><a href="#research-trade-goods-notes-and-books">Research notes</a> still help on these techs, since they grant ticks toward the study half.</p>
+<p><strong>These are the era-changing capstones.</strong> The first time <em>any</em> faction completes one ahead of the current era, the <strong>whole world advances into that era</strong>, with a server-wide announcement. Three eras can be opened from either side: the <strong>Imperial</strong> era opens with Gunpowder <em>or</em> the Printing Press, the <strong>Industrial (1903)</strong> era with Electricity <em>or</em> Powered Flight, and the <strong>World War II</strong> era with Mechanized Warfare <em>or</em> Aviation &amp; Rocketry, so a peaceful people never has to study weapons to move the world on. Existing factions retain their founding Main-tree baseline; they must earn later nodes. New factions receive the Main-tree baseline of their founding era, while factionless players follow the current Main-tree baseline. Specialist trees do not gain automatic completion. Capstones have a <strong>passive tick cost of 5× the listed base cost</strong> (the tick numbers in the reference table below are the pre-multiplier base values).</p>
+<h3 id="studying-samples-any-analysisprototype-node"><a class="header" href="#studying-samples-any-analysisprototype-node">Studying samples (any Analysis/Prototype node)</a></h3>
+<p>While a bench is researching a node, you can feed it a <strong>sample</strong>: an existing example of something that node will unlock (reverse-engineering). Since you can’t craft the locked item yet, samples have to be looted, traded, or found. Each distinct item type teaches something only once per assignment, and each grants a chunk of ticks. Only works on the bench’s currently-selected subject.</p>
+<h3 id="research-queue"><a class="header" href="#research-queue">Research queue</a></h3>
+<p>A bench can hold a <strong>queue</strong> of nodes (add any not-current tech from its detail popup). As each subject completes, the bench automatically advances to the next still-valid node in the queue, so research staff don’t have to re-assign after every finish. Queued nodes whose prerequisites aren’t met yet are held until they become researchable. Note: benches only make passive progress while a Leader, Research Director, or Researcher of the faction is actually connected — you can’t queue everything and log off to drag the server forward.</p>
+<h3 id="3-learn-from-a-book-book-mode--reserved-currently-unused"><a class="header" href="#3-learn-from-a-book-book-mode--reserved-currently-unused">3. Learn from a book (Book mode — reserved, currently unused)</a></h3>
+<p>A mode exists for nodes that can <em>only</em> be learned by importing a research book from a faction that already has it — no passive ticking, no prototype shortcut. No current node uses this mode, but it’s there for future content that should represent knowledge that can’t be independently rediscovered.</p>
+<hr />
+<h2 id="research-trade-goods-notes-and-books"><a class="header" href="#research-trade-goods-notes-and-books">Research trade goods: notes and books</a></h2>
+<p>Once your faction has completed a node, your Research staff can <strong>write it up</strong> at the bench that researched it, producing an item another faction can use to shortcut the same research. This is a deliberate trade good — sell it, gift it, or use it as leverage in diplomacy.</p>
+<div class="table-wrapper"><table><thead><tr><th></th><th><strong>Research Notes</strong></th><th><strong>Research Book</strong></th></tr></thead><tbody>
+<tr><td>Write time</td><td>6 seconds</td><td>35 seconds</td></tr>
+<tr><td>Effect on the buyer’s matching node</td><td>Grants a tick boost worth <strong>30% of the node’s total cost</strong></td><td><strong>Completes the node outright</strong>, instantly</td></tr>
+<tr><td>Reusable?</td><td>Consumed on use</td><td>Consumed on use</td></tr>
+</tbody></table>
+</div>
+<p><strong>Writing:</strong> at a bench assigned to a node your faction has already completed, choose to write notes or a full book. Only Leader/Director/Researcher can do this.</p>
+<p><strong>Using someone else’s notes/book:</strong> bring it to a bench assigned to the <em>matching</em> node (the subject must line up), and feed it to the bench like any other item. Prerequisites still apply — a book can’t skip nodes your faction hasn’t unlocked the prerequisites for.</p>
+<p>Notes work on any tick-accumulating node — which today means every node except the (currently unused) Book-mode. A full book completes any node outright, including Prototype-mode ones, bypassing the need to ever find or build the prototype item.</p>
+<hr />
+<h2 id="bench-tiers"><a class="header" href="#bench-tiers">Bench tiers</a></h2>
+<p>A bench’s tier is the <strong>current era</strong>: Stone Age (era 0) benches are tier 0, Bronze Age (era 1) benches tier 1, and so on, up to tier 8. A bench keeps the highest era tier it has reached, even when carried to a land in an earlier age; a newly built bench starts at the tier of the land it stands in. Higher-tier nodes need a bench of at least their tier before they can be worked at all.</p>
+<p>You don’t pay anything to raise it. When the world advances an era, every bench rises to the new tier on its own. The node’s prerequisites and other requirements still apply.</p>
+<hr />
+<h2 id="the-resource-forge-raising-your-bench-cap"><a class="header" href="#the-resource-forge-raising-your-bench-cap">The resource forge: raising your bench cap</a></h2>
+<p>A <strong>resource forge</strong> is a separate structure (one serves your whole faction, not tied to any single bench) that raises your faction’s bench cap beyond the automatic per-era increase.</p>
+<p><strong>Feed it copper, silver, or gold coins</strong> — nothing else is accepted. Coins are valued in silver-equivalents:</p>
+<div class="table-wrapper"><table><thead><tr><th>Coin</th><th>Silver-equivalent value</th></tr></thead><tbody>
+<tr><td>Copper</td><td>0.1</td></tr>
+<tr><td>Silver</td><td>1</td></tr>
+<tr><td>Gold</td><td>4</td></tr>
+</tbody></table>
+</div>
+<p>Those values are for full-weight coins. A debased coin counts only for the metal in it (see <a href="Guide_to_Money.html#debased-coins">Money &amp; Coins</a>).</p>
+<p>When you interact with the forge, you’re prompted for how many coins to melt (so a full purse isn’t accidentally vaporized in one click).</p>
+<p><strong>Cost to grant the Nth bonus bench slot:</strong></p>
+<pre><code>silver needed = 300 x (N + 1)
+</code></pre>
+<p>The first bonus slot costs 300 silver-equivalent, the second costs 600, the third 900, and so on. Since a coin stack caps at 500, later slots are paid off cumulatively across multiple feedings — progress carries over between visits to the forge.</p>
+<hr />
+<h2 id="full-node-reference"><a class="header" href="#full-node-reference">Full node reference</a></h2>
+<p><strong>Legend:</strong> <em>Era</em> = the node’s era tier, used for Main-tree baseline eligibility under the rules above; specialist nodes must be earned. <em>Ticks</em> = base passive study cost; Prototype nodes require <strong>5× this cost plus their prototype item</strong>. <em>Min Tier</em> = lowest bench tier that can work this node. Era tier alone does not complete research or guarantee a recipe is available in the active catalog.</p>
+<h3 id="industrial-layer"><a class="header" href="#industrial-layer">Industrial layer</a></h3>
+<h4 id="toolmaking"><a class="header" href="#toolmaking">Toolmaking</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Basic Toolmaking</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Iron Tools</td><td>1</td><td>130</td><td>0</td><td>Analysis</td><td>Basic Toolmaking, Iron Smithing</td></tr>
+<tr><td>Machined Tools</td><td>4</td><td>200</td><td>3</td><td>Analysis</td><td>Iron Tools, Steelmaking</td></tr>
+<tr><td>Power Tools</td><td>6</td><td>270</td><td>5</td><td>Analysis</td><td>Machined Tools, Electricity</td></tr>
+</tbody></table>
+</div>
+<h4 id="metallurgy"><a class="header" href="#metallurgy">Metallurgy</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Bronze Working</td><td>1</td><td>142</td><td>0</td><td><strong>Prototype</strong> (cast axehead mold)</td><td>Basic Toolmaking</td></tr>
+<tr><td>Iron Smithing</td><td>1</td><td>195</td><td>0</td><td>Analysis</td><td>Bronze Working</td></tr>
+<tr><td>Steelmaking</td><td>4</td><td>200</td><td>3</td><td>Analysis</td><td>Iron Smithing</td></tr>
+<tr><td>Alloys</td><td>5</td><td>270</td><td>4</td><td>Analysis</td><td>Steelmaking</td></tr>
+</tbody></table>
+</div>
+<h4 id="construction"><a class="header" href="#construction">Construction</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Primitive Construction</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Stone Masonry</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>Primitive Construction</td></tr>
+<tr><td>Brickmaking</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Stone Masonry</td></tr>
+<tr><td>Imperial Architecture</td><td>3</td><td>165</td><td>2</td><td>Analysis</td><td>Brickmaking</td></tr>
+<tr><td>Reinforced Concrete</td><td>4</td><td>200</td><td>3</td><td>Analysis</td><td>Brickmaking, Steelmaking</td></tr>
+<tr><td>Modern Construction</td><td>6</td><td>270</td><td>5</td><td>Analysis</td><td>Reinforced Concrete</td></tr>
+</tbody></table>
+</div>
+<h4 id="culture--faith"><a class="header" href="#culture--faith">Culture &amp; Faith</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Ritual &amp; Worship</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Regalia &amp; Heraldry</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>Weaving</td></tr>
+<tr><td>Monuments &amp; Statuary</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Stone Masonry, Ritual &amp; Worship</td></tr>
+<tr><td>Fine Arts &amp; Leisure</td><td>3</td><td>165</td><td>2</td><td>Analysis</td><td>Ritual &amp; Worship</td></tr>
+</tbody></table>
+</div>
+<h4 id="production"><a class="header" href="#production">Production</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Pottery &amp; Cookware</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Cooperage &amp; Containers</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>Basic Toolmaking</td></tr>
+<tr><td>Resource Processing</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>Basic Toolmaking</td></tr>
+<tr><td>Trade &amp; Coinage</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Workshops</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Bronze Working</td></tr>
+<tr><td>Glassworking</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Pottery &amp; Cookware</td></tr>
+<tr><td>Papermaking</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Printing Press</td><td>3</td><td>165</td><td>2</td><td><strong>Prototype</strong> (envelope or wax seal stamp)</td><td>Papermaking</td></tr>
+<tr><td>Optics &amp; Instruments</td><td>3</td><td>165</td><td>2</td><td>Analysis</td><td>Glassworking</td></tr>
+<tr><td>Factories</td><td>4</td><td>200</td><td>3</td><td>Analysis</td><td>Workshops, Steam Power</td></tr>
+<tr><td>Assembly Line</td><td>5</td><td>235</td><td>4</td><td>Analysis</td><td>Factories</td></tr>
+<tr><td>Automation</td><td>7</td><td>305</td><td>6</td><td>Analysis</td><td>Assembly Line, Electricity</td></tr>
+<tr><td>Digital Computing</td><td>8</td><td>510</td><td>7</td><td><strong>Prototype</strong> (Cold War-era camera)</td><td>Automation, Electricity</td></tr>
+<tr><td>Digital Networks</td><td>9</td><td>560</td><td>8</td><td><strong>Prototype</strong> (mobile phone)</td><td>Digital Computing</td></tr>
+<tr><td>Consumer Electronics</td><td>9</td><td>420</td><td>8</td><td>Analysis</td><td>Digital Networks</td></tr>
+<tr><td>3D Printing</td><td>9</td><td>420</td><td>8</td><td>Analysis</td><td>Digital Computing</td></tr>
+</tbody></table>
+</div>
+<h4 id="textiles-gateway"><a class="header" href="#textiles-gateway">Textiles (gateway)</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Weaving</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Furriery</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>Weaving</td></tr>
+</tbody></table>
+</div>
+<p><strong>Weaving</strong> (basic) stays on the Main tree as the textiles gateway — it covers basic weaving and the basic tailoring tools (e.g. the loom). <strong>Furriery</strong> (fur coats from any pelt, white pelts included, plus fur hats and fur caps) is also on the Main tree, so it comes with the era like other Main-tree nodes and players without a faction can make warm clothes. The advanced tailoring nodes are in the standalone <strong>Tailoring</strong> tree (see below).</p>
+<h4 id="furniture"><a class="header" href="#furniture">Furniture</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Basic Furniture</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Fine Furniture</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Basic Furniture</td></tr>
+<tr><td>Manufactured Furniture</td><td>4</td><td>200</td><td>3</td><td>Analysis</td><td>Fine Furniture</td></tr>
+</tbody></table>
+</div>
+<h4 id="power"><a class="header" href="#power">Power</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Watermills</td><td>2</td><td>165</td><td>1</td><td><strong>Prototype</strong> (flour)</td><td>Resource Processing, Iron Smithing</td></tr>
+<tr><td>Steam Power</td><td>4</td><td>300</td><td>3</td><td><strong>Prototype</strong> (machined handle)</td><td>Watermills, Iron Smithing</td></tr>
+<tr><td>Electricity</td><td>5</td><td>352</td><td>4</td><td><strong>Prototype</strong> (cable coil)</td><td>Steam Power, Galvanic Cells</td></tr>
+<tr><td>Combustion Engine</td><td>4</td><td>235</td><td>3</td><td>Analysis</td><td>Steam Power, Steelmaking</td></tr>
+<tr><td>Atomic Piles</td><td>6</td><td>400</td><td>5</td><td>Analysis</td><td>Electricity, Alloys</td></tr>
+<tr><td>Gas-Cooled Reactors</td><td>6</td><td>450</td><td>5</td><td>Analysis</td><td>Atomic Piles</td></tr>
+<tr><td>Heavy Water Reactors</td><td>6</td><td>480</td><td>5</td><td>Analysis</td><td>Atomic Piles</td></tr>
+<tr><td>Nuclear Power</td><td>7</td><td>458</td><td>6</td><td><strong>Prototype</strong> (geiger counter)</td><td>Electricity, Alloys, Atomic Piles</td></tr>
+<tr><td>Research Reactors</td><td>7</td><td>420</td><td>6</td><td>Analysis</td><td>Nuclear Power</td></tr>
+<tr><td>Compact Reactors</td><td>7</td><td>520</td><td>6</td><td>Analysis</td><td>Nuclear Power</td></tr>
+<tr><td>Hydraulic Fracturing</td><td>8</td><td>400</td><td>7</td><td>Analysis</td><td>Combustion Engine, Electricity</td></tr>
+</tbody></table>
+</div>
+<p>Electricity unlocks the powered soil sifter and river concentrator. The reactor nodes unlock the reactors in <a href="Guide_to_Steam_and_Nuclear_Power.html">Steam &amp; Nuclear Power</a>. Hydraulic Fracturing unlocks the finite petroleum rig; see <a href="Guide_to_Resource_Extraction.html">Resource Extraction</a> for input and power requirements. Automobiles and Electricity are both needed to use the <a href="Guide_to_Crafting.html#automobile-workshop">automobile workshop</a>. Lighter-than-Air Flight unlocks the basic <a href="Guide_to_Aircraft.html#crewed-airships">wooden airship kit</a> before Powered Flight, which unlocks the aircraft hangar and runway. Submarines unlocks the submarine pen and the parts to build a submarine by hand; see <a href="Guide_to_Boats.html#submarines">Submarines</a>. Naval Aviation unlocks the shipyard office that lays down a carrier; see <a href="Guide_to_Aircraft_Carriers.html">Aircraft Carriers</a>.</p>
+<h4 id="vehicles"><a class="header" href="#vehicles">Vehicles</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Carts</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Oared Ships</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>Carts</td></tr>
+<tr><td>Wagons &amp; Ships</td><td>3</td><td>165</td><td>2</td><td>Analysis</td><td>Carts</td></tr>
+<tr><td>Rail &amp; Steam</td><td>4</td><td>200</td><td>3</td><td>Analysis</td><td>Wagons &amp; Ships, Steam Power</td></tr>
+<tr><td>Automobiles</td><td>5</td><td>235</td><td>4</td><td>Analysis</td><td>Wagons &amp; Ships, Combustion Engine</td></tr>
+<tr><td>Lighter-than-Air Flight</td><td>5</td><td>235</td><td>4</td><td>Analysis</td><td>Wagons &amp; Ships, Utilities</td></tr>
+<tr><td>Powered Flight</td><td>5</td><td>270</td><td>4</td><td><strong>Prototype</strong> (small fuel tank)</td><td>Combustion Engine</td></tr>
+<tr><td>Submarines</td><td>5</td><td>270</td><td>4</td><td>Analysis</td><td>Wagons &amp; Ships, Combustion Engine, Electricity</td></tr>
+<tr><td>Aviation &amp; Rocketry</td><td>6</td><td>305</td><td>5</td><td><strong>Prototype</strong> (aluminium airship plank)</td><td>Powered Flight, Alloys</td></tr>
+<tr><td>Rotorcraft</td><td>7</td><td>340</td><td>6</td><td>Analysis</td><td>Aviation &amp; Rocketry</td></tr>
+<tr><td>Naval Aviation</td><td>6</td><td>305</td><td>5</td><td>Analysis</td><td>Powered Flight, Wagons &amp; Ships</td></tr>
+</tbody></table>
+</div>
+<h4 id="infrastructure"><a class="header" href="#infrastructure">Infrastructure</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Paved Infrastructure</td><td>1</td><td>165</td><td>0</td><td>Analysis</td><td>Stone Masonry</td></tr>
+<tr><td>Utilities</td><td>5</td><td>235</td><td>4</td><td>Analysis</td><td>Electricity</td></tr>
+<tr><td>Municipal Waterworks</td><td>6</td><td>270</td><td>5</td><td>Analysis</td><td>Germ Theory, Steam Power</td></tr>
+</tbody></table>
+</div>
+<h4 id="agriculture-gateway"><a class="header" href="#agriculture-gateway">Agriculture (gateway)</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Basic Agriculture</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>-</td></tr>
+</tbody></table>
+</div>
+<p><strong>Basic Agriculture</strong> is the Bronze Age gateway for farming, and lives in the <strong>Main</strong> tree: completing it unlocks the basic farming tools (plough, iron plough, planting trowel, pitchfork, shears, berries gatherer, produce basket, seed collector) <em>and</em> opens the standalone <strong>Agriculture</strong> tree (see below).</p>
+<p>The bench interface presents research as switchable <strong>tabs</strong> — the Main tree first, then any specialized trees, each its own standalone tab reachable once its Main-tree gateway is researched.</p>
+<h3 id="specialized-tree-tailoring"><a class="header" href="#specialized-tree-tailoring">Specialized tree: Tailoring</a></h3>
+<p>The Tailoring tree contains advanced clothing and armour research, split into two layers: <strong>Textiles</strong> and <strong>Armour</strong>. Its Main-tree gateways are Weaving and Primitive Armor.</p>
+<p><strong>Textiles</strong> (gateway: Weaving)</p>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Classical Dress</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>Weaving</td></tr>
+<tr><td>Tailoring</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Weaving</td></tr>
+<tr><td>Fine Garments</td><td>3</td><td>165</td><td>2</td><td>Analysis</td><td>Tailoring</td></tr>
+<tr><td>Haberdashery</td><td>3</td><td>165</td><td>2</td><td>Analysis</td><td>Tailoring</td></tr>
+<tr><td>Textile Mills</td><td>4</td><td>200</td><td>3</td><td>Analysis</td><td>Tailoring, Steam Power</td></tr>
+<tr><td>Ready-Made Clothing</td><td>5</td><td>235</td><td>4</td><td>Analysis</td><td>Textile Mills</td></tr>
+<tr><td>Synthetic Fabrics</td><td>7</td><td>305</td><td>6</td><td>Analysis</td><td>Textile Mills, Combustion Engine</td></tr>
+</tbody></table>
+</div>
+<p><strong>Armour</strong> (gateway: Primitive Armor)</p>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Mail &amp; Plate</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Primitive Armor, Iron Smithing</td></tr>
+<tr><td>Trench Warfare</td><td>5</td><td>235</td><td>4</td><td>Analysis</td><td>Primitive Armor, Field Defenses, Steelmaking</td></tr>
+<tr><td>Modern Armor</td><td>7</td><td>305</td><td>6</td><td>Analysis</td><td>Trench Warfare, Alloys</td></tr>
+</tbody></table>
+</div>
+<h3 id="specialized-tree-agriculture"><a class="header" href="#specialized-tree-agriculture">Specialized tree: Agriculture</a></h3>
+<p>Its own standalone tab, reachable once Basic Agriculture (in the Main tree) is researched.</p>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Irrigation</td><td>2</td><td>165</td><td>1</td><td>Analysis</td><td>Basic Agriculture</td></tr>
+<tr><td>Advanced Agriculture</td><td>4</td><td>235</td><td>3</td><td>Analysis</td><td>Basic Agriculture</td></tr>
+</tbody></table>
+</div>
+<p><strong>Irrigation</strong> unlocks the shovel’s “dig an irrigation channel” action.</p>
+<h3 id="military-layer"><a class="header" href="#military-layer">Military layer</a></h3>
+<h4 id="melee"><a class="header" href="#melee">Melee</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Stone Arms</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Bronze Arms &amp; Armor</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>Stone Arms, Bronze Working</td></tr>
+<tr><td>Steel Blades</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Bronze Arms &amp; Armor, Iron Smithing</td></tr>
+</tbody></table>
+</div>
+<h4 id="archery"><a class="header" href="#archery">Archery</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Archery</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Crossbows</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Archery</td></tr>
+</tbody></table>
+</div>
+<h4 id="order--defense"><a class="header" href="#order--defense">Order &amp; Defense</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Law &amp; Order</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Field Defenses</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Fortifications</td><td>2</td><td>165</td><td>1</td><td>Analysis</td><td>Field Defenses, Stone Masonry</td></tr>
+</tbody></table>
+</div>
+<h4 id="firearms"><a class="header" href="#firearms">Firearms</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Gunpowder</td><td>3</td><td>248</td><td>2</td><td><strong>Prototype</strong> (pouch of gunpowder)</td><td>Iron Smithing</td></tr>
+<tr><td>Gunsmithing</td><td>3</td><td>200</td><td>2</td><td>Analysis</td><td>Gunpowder</td></tr>
+<tr><td>Rifling</td><td>4</td><td>200</td><td>3</td><td>Analysis</td><td>Gunpowder, Steelmaking</td></tr>
+<tr><td>Cartridge Firearms</td><td>5</td><td>235</td><td>4</td><td>Analysis</td><td>Rifling</td></tr>
+<tr><td>Self-Loading Firearms</td><td>6</td><td>270</td><td>5</td><td>Analysis</td><td>Cartridge Firearms</td></tr>
+<tr><td>Automatic Weapons</td><td>7</td><td>305</td><td>6</td><td>Analysis</td><td>Self-Loading Firearms</td></tr>
+</tbody></table>
+</div>
+<p><em>Field Defenses gates the shovel’s “dig a trench” action in tech-tree mode. Gunsmithing is a separate firearm research node.</em></p>
+<h4 id="artillery"><a class="header" href="#artillery">Artillery</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Siege Engines</td><td>1</td><td>130</td><td>0</td><td>Analysis</td><td>Primitive Construction</td></tr>
+<tr><td>Cannon</td><td>3</td><td>165</td><td>2</td><td>Analysis</td><td>Gunpowder</td></tr>
+<tr><td>Field Artillery</td><td>4</td><td>200</td><td>3</td><td>Analysis</td><td>Cannon, Steelmaking</td></tr>
+<tr><td>Mechanized Warfare</td><td>6</td><td>405</td><td>5</td><td><strong>Prototype</strong> (tank shell casing)</td><td>Field Artillery, Combustion Engine, Steelmaking</td></tr>
+<tr><td>Missiles</td><td>7</td><td>305</td><td>6</td><td>Analysis</td><td>Aviation &amp; Rocketry, Gunpowder</td></tr>
+<tr><td>Drones</td><td>9</td><td>450</td><td>8</td><td>Analysis</td><td>Consumer Electronics, Powered Flight</td></tr>
+</tbody></table>
+</div>
+<h4 id="armor-gateway"><a class="header" href="#armor-gateway">Armor (gateway)</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Primitive Armor</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+</tbody></table>
+</div>
+<p><strong>Primitive Armor</strong> stays on the Main tree as the armour gateway. Advanced armour nodes are in the standalone <strong>Tailoring</strong> tree above.</p>
+<h3 id="health-layer"><a class="header" href="#health-layer">Health layer</a></h3>
+<h4 id="medicine"><a class="header" href="#medicine">Medicine</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Herbalism</td><td>0</td><td>60</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Apothecary</td><td>2</td><td>130</td><td>1</td><td>Analysis</td><td>Herbalism</td></tr>
+<tr><td>Pharmacology</td><td>5</td><td>235</td><td>4</td><td>Analysis</td><td>Apothecary</td></tr>
+<tr><td>Modern Medicine</td><td>7</td><td>305</td><td>6</td><td>Analysis</td><td>Pharmacology</td></tr>
+</tbody></table>
+</div>
+<h4 id="surgery"><a class="header" href="#surgery">Surgery</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Field Surgery</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>Herbalism</td></tr>
+<tr><td>Surgical Theory</td><td>3</td><td>165</td><td>2</td><td>Analysis</td><td>Field Surgery, Papermaking</td></tr>
+<tr><td>Anesthetic Surgery</td><td>4</td><td>235</td><td>3</td><td>Analysis</td><td>Surgical Theory, Apothecary</td></tr>
+<tr><td>Field Medicine</td><td>6</td><td>270</td><td>5</td><td>Analysis</td><td>Anesthetic Surgery, Germ Theory</td></tr>
+</tbody></table>
+</div>
+<h4 id="sanitation"><a class="header" href="#sanitation">Sanitation</a></h4>
+<div class="table-wrapper"><table><thead><tr><th>Node</th><th>Era</th><th>Ticks</th><th>Min Tier</th><th>Mode</th><th>Prerequisites</th></tr></thead><tbody>
+<tr><td>Hygiene</td><td>1</td><td>95</td><td>0</td><td>Analysis</td><td>-</td></tr>
+<tr><td>Sanitation</td><td>3</td><td>165</td><td>2</td><td>Analysis</td><td>Hygiene</td></tr>
+<tr><td>Germ Theory</td><td>4</td><td>235</td><td>3</td><td>Analysis</td><td>Sanitation</td></tr>
+<tr><td>Public Health</td><td>7</td><td>305</td><td>6</td><td>Analysis</td><td>Germ Theory</td></tr>
+</tbody></table>
+</div>
+<hr />
+<p><em>This system replaces the old flat Industrial/Military/Health point-pool research. Recipes not yet migrated into the tree still use the legacy threshold gate as a fallback — over time, more of the crafting catalogue will be tied to specific nodes above.</em></p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Epochs.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Books_and_Scholars.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Epochs.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Books_and_Scholars.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,1000 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Aircraft - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Aircraft.html">
+<meta name="description" content="Light planes are the first things in Civ13 that leave the ground. There are thirteen powered hangar models: the two-seat light plane, the four-seat cabin plane, the small two-seat trainer, the cargo plane, the bigger twin-engine plane, the airliner, the jet fighter, the helicopter, the two-seat earl">
+<meta property="og:title" content="Aircraft - Civilization 13 Wiki">
+<meta property="og:description" content="Light planes are the first things in Civ13 that leave the ground. There are thirteen powered hangar models: the two-seat light plane, the four-seat cabin plane, the small two-seat trainer, the cargo plane, the bigger twin-engine plane, the airliner, the jet fighter, the helicopter, the two-seat earl">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Aircraft.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Aircraft - Civilization 13 Wiki">
+<meta name="twitter:description" content="Light planes are the first things in Civ13 that leave the ground. There are thirteen powered hangar models: the two-seat light plane, the four-seat cabin plane, the small two-seat trainer, the cargo plane, the bigger twin-engine plane, the airliner, the jet fighter, the helicopter, the two-seat earl">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Aircraft - Civilization 13 Wiki"},{"type":10,"content":"Light planes are the first things in Civ13 that leave the ground. There are thirteen powered hangar models: the two-seat light plane, the four-seat cabin plane, the small two-seat trainer, the cargo plane, the bigger twin-engine plane, the airliner, the jet fighter, the helicopter, the two-seat earl"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Aircraft.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Aircraft.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="aircraft"><a class="header" href="#aircraft">Aircraft</a></h1>
+<p>Light planes are the first things in Civ13 that leave the ground. There are thirteen powered hangar models: the two-seat <strong>light plane</strong>, the four-seat <strong>cabin plane</strong>, the small two-seat <strong>trainer</strong>, the <strong>cargo plane</strong>, the bigger <strong>twin-engine plane</strong>, the <strong>airliner</strong>, the <strong>jet fighter</strong>, the <strong>helicopter</strong>, the two-seat <strong>early helicopter</strong> and four large planes (the <strong>troop transport</strong>, <strong>medium bomber</strong>, <strong>heavy bomber</strong> and <strong>heavy transport</strong>), and planes can also be built by hand or from a vehicle sheet. Every plane takes off and lands best on a <strong>runway</strong>. Airborne, it flies high over the land it took off from: people, trees and low walls on the ground pass under it, its shadow falls on the ground below, and only what was aboard when it lifted off flies with it. Nobody on the ground can reach anyone or anything aboard, and the crew can walk about the plane but cannot step off it in the air.</p>
+<p><img src="../images/civ13-light-plane-sprites.png" alt="Two cream light planes seen from above with their noses to the east, one with its propeller still and one with it spinning" /></p>
+<p>Two light planes with their noses to the east. The left wingtip light is red and the right one is green, so you can tell at a glance which way a plane is facing.</p>
+<h2 id="research-and-materials"><a class="header" href="#research-and-materials">Research and materials</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Part</th><th>Cost</th><th><a href="Guide_to_Research.html">Tech tree</a> node</th><th><a href="../gamemodes/Civilizations_and_Nomads.html#research">Legacy research</a></th></tr></thead><tbody>
+<tr><td>Aircraft hangar</td><td>40 steel</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>Runway (one tile)</td><td>1 stone</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>Light plane</td><td>40 wood, 10 steel, 6 glass, 8 cloth, 8 cable, 4 unattached wheels</td><td>Built at the hangar</td><td>Built at the hangar</td></tr>
+<tr><td>Cabin plane</td><td>48 aluminium, 16 steel, 8 glass, 8 cloth, 8 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Trainer</td><td>28 wood, 8 steel, 4 glass, 6 cloth, 6 cable, 4 unattached wheels</td><td>Built at the hangar</td><td>Built at the hangar</td></tr>
+<tr><td>Cargo plane</td><td>44 aluminium, 16 steel, 6 glass, 2 cloth, 8 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Twin-engine plane</td><td>64 aluminium, 26 steel, 8 glass, 6 cloth, 14 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Airliner</td><td>90 aluminium, 26 steel, 14 glass, 12 cloth, 16 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Jet fighter</td><td>70 aluminium, 40 steel, 6 glass, 2 cloth, 16 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Troop transport</td><td>150 aluminium, 40 steel, 18 glass, 22 cloth, 24 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Medium bomber</td><td>140 aluminium, 60 steel, 20 glass, 8 cloth, 28 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Heavy bomber</td><td>220 aluminium, 110 steel, 26 glass, 10 cloth, 44 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Heavy transport</td><td>220 aluminium, 80 steel, 24 glass, 36 cloth, 40 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Helicopter</td><td>80 aluminium, 34 steel, 12 glass, 8 cloth, 20 cable, 4 unattached wheels (its skids)</td><td>Built at the hangar, after Rotorcraft</td><td>Built at the hangar</td></tr>
+<tr><td>Early helicopter</td><td>30 aluminium, 20 steel, 8 glass, 10 cloth, 12 cable, 4 unattached wheels</td><td>Built at the hangar, after Aviation &amp; Rocketry</td><td>Built at the hangar</td></tr>
+<tr><td>Radar station</td><td>25 steel</td><td>Powered Flight</td><td>None</td></tr>
+<tr><td>Aircraft transponder</td><td>3 electronics</td><td>Aviation &amp; Rocketry</td><td>None</td></tr>
+<tr><td>Control tower console</td><td>12 electronics</td><td>Aviation &amp; Rocketry</td><td>None</td></tr>
+<tr><td>Gun director</td><td>10 steel</td><td>Powered Flight</td><td>None</td></tr>
+<tr><td>ILS localizer</td><td>10 electronics</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>ILS glide slope antenna</td><td>8 electronics</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>Aircraft bomb casing</td><td>8 steel</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>Light bomb casing</td><td>4 steel</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>Bombsight</td><td>3 steel, 2 glass, 1 gear</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>Heavy bomb casing</td><td>20 steel</td><td>Aviation &amp; Rocketry</td><td>None</td></tr>
+<tr><td>Incendiary bomb casing</td><td>6 steel</td><td>Aviation &amp; Rocketry</td><td>None</td></tr>
+<tr><td>Cluster bomb casing</td><td>10 steel</td><td>Aviation &amp; Rocketry</td><td>None</td></tr>
+<tr><td>Bomb bay kit</td><td>16 steel, 2 gears, 1 shaft</td><td>Aviation &amp; Rocketry</td><td>None</td></tr>
+<tr><td>Wing flap kit</td><td>8 steel, 1 shaft, 4 cable</td><td>Aviation &amp; Rocketry</td><td>None</td></tr>
+<tr><td>Airframe section</td><td>4 steel</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>Airframe controls</td><td>12 steel</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>Pilot’s seat</td><td>8 steel</td><td>Powered Flight</td><td>Industrial 126</td></tr>
+<tr><td>Airship planks (one deck tile)</td><td>3 wood</td><td>Lighter-than-Air Flight</td><td>Industrial 126</td></tr>
+<tr><td>Airship gas cell</td><td>20 cloth</td><td>Lighter-than-Air Flight</td><td>Industrial 126</td></tr>
+<tr><td>Airship helm</td><td>10 wood</td><td>Lighter-than-Air Flight</td><td>Industrial 126</td></tr>
+<tr><td>Gasbag</td><td>4 leather</td><td>Lighter-than-Air Flight</td><td>Industrial 126</td></tr>
+<tr><td>Airship yard</td><td>40 wood</td><td>Lighter-than-Air Flight</td><td>Industrial 126</td></tr>
+</tbody></table>
+</div>
+<p><strong>Powered Flight</strong> is an Early Modern (1903) node in the Vehicles line. It needs <strong>Combustion Engine</strong>; <strong>Aviation &amp; Rocketry</strong> (World War II, 1943) is researched after it, and <strong>Rotorcraft</strong> (Cold War, 1969) after that. The hangar is in the <strong>production</strong> crafting category and runway in <strong>roads</strong>. The hangar only assembles planes for a faction that has finished the Powered Flight node. With Powered Flight alone it builds the wood-and-cloth <strong>trainer</strong> and <strong>light plane</strong>. The all-metal <strong>cabin</strong>, <strong>cargo</strong> and <strong>twin-engine</strong> planes, the <strong>airliner</strong>, the <strong>jet fighter</strong>, the <strong>early helicopter</strong> and the four large planes also need <strong>Aviation &amp; Rocketry</strong>, and so does a plane with engines on its wings built by hand. The <strong>helicopter</strong> needs <strong>Rotorcraft</strong>.</p>
+<h2 id="building-the-hangar-and-the-plane"><a class="header" href="#building-the-hangar-and-the-plane">Building the hangar and the plane</a></h2>
+<ol>
+<li>Lay a power cable, then craft the aircraft hangar from 40 steel while standing on or next to the cable. The <strong>4x4</strong> square to its <strong>northeast</strong> must be dry, open floor: the finished plane appears there. The hangar is not built if the research, the bay or the cable is missing, and you are told which.</li>
+<li>Feed wood or aluminium for the airframe, and steel, glass, cloth and cable stacks into the hangar, and drag four unused, unbroken, unattached wheels onto it. Give it a network with <strong>20 available power</strong>: it connects by itself to a laid cable on or next to its tile, or to a transformer or outlet in reach, as for the automobile workshop. Examine the hangar to see what it holds.</li>
+<li>Click the hangar, choose a model and stay next to it while it works. Loose objects or people in the bay stop the assembly, and nothing is spent until the plane is finished. <strong>Unload inputs</strong> returns the stock.</li>
+<li>The plane is delivered with a gasoline engine, an <strong>empty</strong> fuel tank and its key. Fill the tank with gasoline before you try to taxi; see <a href="Guide_to_Crafting.html#engines">Engines</a> for fuel.</li>
+</ol>
+<p>The plane can also be built <strong>piece by piece</strong>, by several people. Choose <strong>Start a Light plane piece by piece</strong> with the bay clear. Then bring each piece in turn to the hangar or to the airframe in the bay: the <strong>airframe</strong> (2 pieces, 10 wood each), <strong>landing gear</strong> (4 wheels, dragged on), the <strong>engine and propeller</strong> (10 steel and 8 cable), the <strong>skin</strong> (2 pieces, 10 wood each), the <strong>canopy</strong> (6 glass) and the <strong>seats</strong> (8 cloth). The aluminium planes pay their airframe and skin in aluminium instead. The plane takes shape from the tail to the nose. Fitting pieces needs no power. When the last piece is on, choose <strong>Roll out</strong>, which needs 20 power and gives the same plane, key and empty tank as a one-go build. A half-built plane survives saves, and <strong>Abandon</strong> loses everything fitted so far. The bay cannot hangar a plane while a project is in it. See <a href="Guide_to_Crafting.html#building-a-car-piece-by-piece">Building a car piece by piece</a> for how stacks and wheels are taken.</p>
+<p>The light plane is four tiles long and three wide: the nose with the engine and propeller, the cockpit between the wings, a fuselage section with one passenger seat, and the tail. The pilot sits in the cockpit and flies from the <strong>control column</strong>.</p>
+<p>The <strong>cabin plane</strong> has the same airframe and size, so it fits the same hangar bay and carrier elevators, but its whole fuselage row is a cabin with <strong>three passenger seats</strong>. The extra seats need a longer take-off roll: <strong>10 tiles</strong> of runway or <strong>20</strong> of open ground. Built piece by piece, it takes the same pieces as the light plane, with 8 cloth for the seats.</p>
+<p>The <strong>trainer</strong> is the smallest plane: just the nose, the wings and cockpit, and a tail with an instructor’s seat behind the pilot. It is three tiles long and turns in a <strong>3x3</strong> square, is the cheapest to build and takes off soonest: <strong>6 tiles</strong> of runway or <strong>12</strong> of open ground.</p>
+<p>The <strong>cargo plane</strong> has the light plane’s size, but its fuselage row is three <strong>cargo bays</strong> instead of seats, so only the pilot flies in it. Anything put on a cargo bay flies with the plane and stays aboard when it is hangared. It needs <strong>9 tiles</strong> of runway or <strong>18</strong> of open ground.</p>
+<p><img src="../images/civ13-twin-engine-plane.png" alt="The white twin-engine plane, five tiles across with an engine and propeller on each wing, beside the three-tile light plane" /></p>
+<p>The <strong>twin-engine plane</strong> is <strong>5 tiles</strong> across the wings and 4 long, with an engine and propeller on each wing, the pilot and three passenger seats. The hangar builds it in the <strong>5x5</strong> square northeast of the press, so clear that much room first; a hangar placed for the smaller planes still works. Each engine has its own fuel tank, so fill both. Starting the engine from the control column starts the other engine too, and with both running it lifts more weight. A wing engine with an empty tank stays off. It needs <strong>12 tiles</strong> of runway or <strong>24</strong> of open ground, and to use a runway every tile under it must be runway, so lay it <strong>5 tiles wide</strong>. It is too big to hangar.</p>
+<p>The <strong>airliner</strong> is the twin-engine plane with a long cabin: 5 tiles across and <strong>6</strong> long, with the pilot and <strong>six passenger seats</strong> either side of an aisle you can walk down, and a door on each cabin row. The hangar builds it in a <strong>6x6</strong> square northeast of the press. Like the twin it has an engine and a fuel tank on each wing. It needs <strong>16 tiles</strong> of runway, 5 wide, or <strong>30</strong> of open ground, and more when it is loaded. It is too big to hangar.</p>
+<p>The <strong>jet fighter</strong> uses the twin-engine plane’s airframe, 5 tiles across and 4 long, with a <strong>turbojet</strong> under each wing instead of propellers and room for the <strong>pilot only</strong>. Both turbojets burn <strong>diesel</strong>, and they burn a lot of it. Each one has its own tank, so fill both. They start and stop together, like the twin’s engines, and their nozzles glow while they run. It needs a long roll: <strong>16 tiles</strong> of runway, 5 wide, or <strong>32</strong> of open ground. In the air it is the fastest plane there is. It is too big to hangar.</p>
+<h3 id="large-planes"><a class="header" href="#large-planes">Large planes</a></h3>
+<p><img src="../images/civ13-large-planes.png" alt="The olive troop transport, seven tiles wide with two engines, beside the grey-green heavy bomber, nine tiles wide with four engines and a glass nose" /></p>
+<p>The large planes have a cabin three tiles across that the crew can walk about in, doors along its right side, and <a href="#flaps">wing flaps</a> fitted. Every engine has its own fuel tank, so fill them all.</p>
+<div class="table-wrapper"><table><thead><tr><th>Plane</th><th>Size</th><th>Engines</th><th>Carries</th><th>Clear square</th><th>Runway</th><th>Open ground</th></tr></thead><tbody>
+<tr><td><strong>Troop transport</strong></td><td>7 wide, 8 long</td><td>2</td><td>Pilot, co-pilot and 10 soldiers</td><td>8x8</td><td>14 tiles</td><td>26 tiles</td></tr>
+<tr><td><strong>Medium bomber</strong></td><td>7 wide, 7 long</td><td>2</td><td>Crew of 4, 2 bomb bays, a bombsight</td><td>7x7</td><td>16 tiles</td><td>30 tiles</td></tr>
+<tr><td><strong>Heavy bomber</strong></td><td>9 wide, 9 long</td><td>4</td><td>Crew of 5, 4 bomb bays, a bombsight</td><td>9x9</td><td>20 tiles</td><td>38 tiles</td></tr>
+<tr><td><strong>Heavy transport</strong></td><td>9 wide, 9 long</td><td>4</td><td>Pilot, co-pilot and 16 soldiers</td><td>9x9</td><td>18 tiles</td><td>34 tiles</td></tr>
+</tbody></table>
+</div>
+<p>The rolls are with the flaps up; lowering them for take-off cuts a quarter off. A runway must be as wide as the plane. When one engine stops, the plane flies on with those that still run. Large planes are too big to hangar.</p>
+<h2 id="the-helicopter"><a class="header" href="#the-helicopter">The helicopter</a></h2>
+<p>After <strong>Rotorcraft</strong> the hangar also builds a <strong>UH-1 helicopter</strong>. It is 3 tiles wide and 7 long, with the pilot on the front right, a co-pilot beside them and five cabin seats. It is built in the <strong>7x7</strong> square northeast of the hangar, so clear that much room first. Its turboshaft engine burns <strong>diesel</strong>. It needs no runway, and it is too big to hangar.</p>
+<p><strong>Flying it:</strong></p>
+<ul>
+<li><strong>Cyclic.</strong> The pilot flies from the cyclic: use it to start the engine and fly forward faster, and right-click it to slow down. The left and right keys work the pedals and turn it, on the spot while it hovers.</li>
+<li><strong>Collective.</strong> Climb and Descend raise and lower the collective a notch at a time.</li>
+<li><strong>Lifting off.</strong> Raised on the ground, the collective spools the rotor up for a few seconds and then lifts the helicopter straight off.</li>
+<li><strong>In the air.</strong> Raised, it climbs, faster at the top notch. Level, it holds its height. Lowered, it sinks, faster at the bottom notch.</li>
+<li><strong>Moving.</strong> Stopped in the air it hangs in a hover. From a hover it backs up slowly in reverse.</li>
+<li><strong>Leaving the seat.</strong> If the pilot unbuckles in the air, the engine keeps running and the helicopter hovers until someone sits down at the controls again.</li>
+<li><strong>Landing.</strong> Lower the collective close to the ground at low speed to set it down on any dry, fairly level ground.</li>
+<li><strong>Water.</strong> It hovers and flies safely over deep water, though it cannot set down there.</li>
+</ul>
+<p><strong>The instrument panel.</strong> While you sit in the pilot’s seat, the vehicle buttons on the right of the screen become the helicopter’s panel:</p>
+<ul>
+<li><strong>Collective row:</strong> buttons to lower and raise the collective, with the lever between them showing its notch: idle, spooling, hover, or how many notches up or down.</li>
+<li><strong>Gauge row:</strong> the rotor tachometer, the vertical speed indicator with your height, and the fuel gauge. Click the fuel gauge to read the fuel left, the burn and the range.</li>
+<li><strong>Bottom row:</strong> buttons to slip a tile left or right while you hover or fly slowly, and the caution lamps between them.</li>
+<li><strong>Caution lamps:</strong> engine out and low rotor speed (red), and low fuel and terrain ahead (amber).</li>
+<li><strong>Text under the panel:</strong> your heading and speed, your height above the ground, and the map edge ahead when there is one.</li>
+</ul>
+<p><strong>The early helicopter.</strong> After Aviation &amp; Rocketry the hangar builds a small two-seat <strong>early helicopter</strong>.</p>
+<ul>
+<li><strong>Size:</strong> it is 3 tiles wide and 5 long, built in the <strong>5x5</strong> square northeast of the hangar. The pilot and one passenger sit side by side.</li>
+<li><strong>Fuel:</strong> its piston engine burns <strong>gasoline</strong>.</li>
+<li><strong>Flying:</strong> it flies with the same controls and panel as the UH-1. Its engine is weak, so it climbs only slowly. At the top notch of the collective, the rotor droops and the low rotor lamp lights.</li>
+</ul>
+<p><strong>Engine failure.</strong> If the engine quits in the air, the panel says <strong>ENGINE OUT - COLL DOWN</strong>.</p>
+<ul>
+<li>Lower the collective at once. That keeps the rotor turning and lets the helicopter come down steadily (autorotation).</li>
+<li>Keep some forward speed, and set it down on clear ground.</li>
+<li>With the collective up, the rotor runs down and the helicopter drops. A landing with the rotor below about 70% is a crash.</li>
+<li>If the engine catches again, the rotor bites and it flies on.</li>
+</ul>
+<h2 id="radar"><a class="header" href="#radar">Radar</a></h2>
+<p>A <strong>radar station</strong> is a lattice mast with a turning array and an operator’s cabinet.</p>
+<ul>
+<li><strong>Building and power:</strong> craft it from 25 steel after Powered Flight, and wire it to a powered cable. Use it to switch it on. While it runs it draws 40 power.</li>
+<li><strong>The scope:</strong> use the station again to read the scope or switch it off. The scope lists every aircraft in the air within <strong>60 tiles</strong> of the mast, with its distance, bearing and heading. An aircraft with a <a href="#transponder">transponder</a> also gives its name, type, height and speed, and your own registered aircraft are marked as yours. Any other aircraft is listed as an <strong>unidentified aircraft</strong>.</li>
+<li><strong>The radar picture:</strong> reading the scope also opens a window with a dark map of the land for 60 tiles around the mast, north up. It shows water, rock and roads, but not buildings. Runways are white lines with their numbers at each end, and the beam of each powered <a href="#instrument-landing-ils">ILS localizer</a> is a dashed blue line. Each aircraft has a line showing where it has flown over the last two minutes. An aircraft with a transponder points the way it flies and has a tag giving its name, its type and heading, its height (<strong>ALT</strong>, with <strong>HIGH</strong> when cruising) and its ground speed in tiles a second (<strong>SPD</strong>). Your own registered aircraft are green and all others amber. An aircraft without a transponder is a plain grey dot with no tag, and you cannot tell whose it is. The picture updates every 5 seconds and closes when you step away or the station goes off.</li>
+<li><strong>Warnings:</strong> each new contact makes the station ping and warns everyone in sight of it. The red lamp blinks for a while.</li>
+<li><strong>Power cuts:</strong> if the power fails, the station switches itself off.</li>
+<li><strong>Moving it:</strong> a wrench bolts it down or unbolts it while it is off.</li>
+</ul>
+<h3 id="transponder"><a class="header" href="#transponder">Transponder</a></h3>
+<p>An <strong>aircraft transponder</strong> (3 electronics, <strong>Aviation &amp; Rocketry</strong>) is a small radio box. Use it on any section of a plane or helicopter to fit it; each aircraft takes one. It answers every radar sweep with the aircraft’s type, height and speed, so radar shows its full tag. A plane you built by hand shows as a light plane, twin-engine plane or jet, by its shape.</p>
+<p>Before fitting it, use the transponder in your hand to set its <strong>IFF code</strong> (1 to 999). A gun director set to the same code holds fire on that aircraft.</p>
+<h3 id="control-tower"><a class="header" href="#control-tower">Control tower</a></h3>
+<p>A <strong>control tower console</strong> (12 electronics, <strong>Aviation &amp; Rocketry</strong>) is a controller’s desk with a wide scope. Wire it to a powered cable with <strong>20 power</strong> to spare and use it to switch it on. Use it again to watch the picture or switch it off.</p>
+<ul>
+<li><strong>The picture:</strong> one dark map of the whole land, north up, with every runway and powered ILS beam. It shows the aircraft seen by <strong>every running radar station in the land</strong>, with the same tags and tracks as a station’s own picture. Dashed squares mark what each radar covers, and the ground no radar covers is dimmed. With no running radar station the picture shows no aircraft.</li>
+<li><strong>Where each aircraft is bound:</strong> an aircraft with a transponder also shows the runway of its <a href="#flight-plans">flight plan</a>, or the approach its autopilot is flying.</li>
+<li><strong>Calling an aircraft:</strong> click an aircraft on the picture or in the list under it. You can then send it a call: <strong>Cleared to land</strong> (pick a runway from the list first to name it), <strong>Go around</strong>, <strong>Hold</strong>, <strong>Climb</strong>, <strong>Descend</strong>, <strong>Turn</strong> north, east, south or west, <strong>Say intentions</strong> or <strong>Leave airspace</strong>. Everyone aboard hears the call, and it stays on the aircraft’s <a href="#cockpit-displays">TRAFFIC page</a>. A call is only words: the pilot still flies the plane. The pilot’s answer shows against the aircraft on your picture.</li>
+<li>An aircraft without a transponder is a plain grey dot here too, and cannot be called.</li>
+</ul>
+<p><img src="../images/civ13-control-tower.png" alt="The control tower picture: two radar squares over a map of the land, four aircraft with tags, one picked with its flight plan and the row of calls" /></p>
+<h3 id="gun-director"><a class="header" href="#gun-director">Gun director</a></h3>
+<p>A <strong>gun director</strong> (10 steel, <strong>Powered Flight</strong>) is a plotting cabinet that aims guns at aircraft for you. Build it within <strong>10 tiles</strong> of a radar station and use it to switch it on. While the radar runs, every two seconds it picks the nearest aircraft in the air whose shadow is within <strong>20 tiles</strong>, lays every loaded <a href="Guide_to_Levers_and_Mechanisms.html#gun-rests">gun rest</a> and turret gun within <strong>7 tiles</strong> of it on that shadow, and fires them. Flak guns are the ones that reach a plane at height.</p>
+<p>It fires at every aircraft in reach, yours included, unless you set its <strong>IFF code</strong> from the same menu and fit your aircraft with transponders carrying that code. An aircraft without a transponder, or with another code, is fired on. It never fires in barracks or behind a grace wall. Each shot uses the gun’s ammunition and wears it, so keep the guns loaded.</p>
+<p><img src="../images/civ13-radar-scope.png" alt="The radar picture: a dark map with lakes, roads and two runways, an ILS beam, two aircraft with transponder tags and a third shown as a plain dot, with the tracks they have flown" /></p>
+<p>Radar, transponders and the control tower also work on a station in orbit, for spacecraft: see <a href="Guide_to_Space_Traffic.html">Space Traffic</a>.</p>
+<h2 id="designing-your-own-plane"><a class="header" href="#designing-your-own-plane">Designing your own plane</a></h2>
+<p>Hold a blank <strong>design sheet</strong> and a pen or pencil, use the sheet and choose <strong>Draw a plane on the sheet</strong>. The designer opens on a light plane you can change tile by tile: the size, the engine, where the tanks, the pilot and the seats go. The <strong>Checks</strong> list says what would keep it on the ground. The <strong>Figures</strong> panel shows, for a full tank, how much fuel the plane burns a minute, how long it stays up in low flight and at cruise, its takeoff roll on a runway and on open ground, its flying speeds and its range, and they change as you swap the engine or the tank. It also shows the gears a plane stalls under and lands at, and its glide in tiles. The flight time is the same figure you are told at liftoff. The <a href="Guide_to_Crafting.html#drawing-a-vehicle-sheet">crafting guide</a> covers the window itself.</p>
+<p>A single-engine airframe is <strong>3 wide</strong> and <strong>3 to 6 long</strong>. A twin-engine airframe is <strong>5 wide</strong> and <strong>4 to 6 long</strong>: every row past the fourth is one more cabin row behind the wings, so a 5 by 6 design has the airliner’s body. Under <strong>Start from</strong>, the <strong>twin transport</strong> is a ready-made 5 by 5 twin with a pilot and four seats.</p>
+<p>A large airframe is <strong>7 wide</strong> and <strong>6 to 8 long</strong> with two engines, or <strong>9 wide</strong> and <strong>7 to 9 long</strong> with four. <strong>Start from</strong> has a ready-made <strong>medium bomber</strong> and <strong>troop transport</strong>.</p>
+<p>A longer plane carries more and pays for it on the ground. The wings of a twin bear more weight with each cabin row, and every two sections past the light plane’s twelve add a tile to the take-off roll (two on open ground); past thirty sections it takes eight more to add a tile. A heavy load still lengthens the roll, slows the climb and burns more fuel, so check the figures before filling every tile with seats and tanks.</p>
+<h2 id="building-a-plane-from-a-sheet"><a class="header" href="#building-a-plane-from-a-sheet">Building a plane from a sheet</a></h2>
+<p>A plane drawn on a <a href="Guide_to_Crafting.html#drawing-a-vehicle-sheet">vehicle sheet</a> can be built at the hangar: use the sheet on the hangar, with the square northeast of it clear as far as the plane’s longest side (6x6 for a 6-long plane, 9x9 for the largest). A sheet with engines on the wings needs <strong>Aviation &amp; Rocketry</strong>. See the crafting guide for what it costs. The hangar can also build the sheet <a href="Guide_to_Crafting.html#drawing-a-vehicle-sheet">piece by piece</a>, the way a slipway builds a ship.</p>
+<p><strong>Stores and fittings on a sheet.</strong> The designer’s parts list also offers what a plane is <a href="#rockets-missiles-and-flares">fitted with</a> once she is built, and the hangar fits them as it builds her:</p>
+<div class="table-wrapper"><table><thead><tr><th>Part</th><th>Steel</th><th>Research</th><th>Where to draw it</th></tr></thead><tbody>
+<tr><td>Aircraft rocket pod</td><td>8</td><td>Missiles</td><td>On a wing section: the second row from the front, either side of the fuselage. The hangar hangs it under that wing, empty.</td></tr>
+<tr><td>Crop duster hopper</td><td>10</td><td>Crop Breeding</td><td>On a wing section, like a rocket pod.</td></tr>
+<tr><td>Flare dispenser</td><td>4</td><td>Missiles</td><td>On any spare section. One is enough for a plane.</td></tr>
+<tr><td>Ejection seat</td><td>12</td><td>Aviation &amp; Rocketry</td><td>On any spare section. The hangar fits it under the pilot’s seat.</td></tr>
+<tr><td>Bomb bay</td><td>16</td><td>Aviation &amp; Rocketry</td><td>In the middle of the fuselage behind the cockpit, or on any cabin section of a plane 7 or 9 wide, with nothing else on it.</td></tr>
+<tr><td>Bombsight</td><td>3</td><td>Powered Flight</td><td>On any spare section.</td></tr>
+<tr><td>Wing flap kit</td><td>8</td><td>Aviation &amp; Rocketry</td><td>On any spare section.</td></tr>
+</tbody></table>
+</div>
+<p>The hangar won’t build a sheet with one of these unless you know its research. A store drawn off the wings, or any of them drawn on a car or a tank, fails the sheet’s checks. Each one adds its weight to her, and the figures count it. If you assemble the plane by hand from a clipped sheet, fit them yourself afterwards.</p>
+<h2 id="building-a-plane-by-hand"><a class="header" href="#building-a-plane-by-hand">Building a plane by hand</a></h2>
+<p>Without a hangar, a plane can be put together from loose parts like a <a href="Guide_to_Crafting.html#modular-tanks">hand-built vehicle</a>. Craft the airframe sections, airframe controls and pilot’s seat in the <strong>vehicle parts</strong> category.</p>
+<ol>
+<li>Lay airframe sections side by side in a rectangle <strong>3 sections wide</strong> and <strong>3 to 6 long</strong>. The 3 is the wingspan; the long side runs from nose to tail.</li>
+<li>Stand the parts on the sections: an engine and a fuel tank (on the middle of the front row, so the engine turns the propeller), the <strong>pilot’s seat</strong> on the middle of the second row, a wheel on each of the four corners, and passenger seats anywhere behind. A car’s driver’s seat does not fly a plane.</li>
+<li>Put the airframe controls on any section and click them. The survey says what the airframe still needs. Choose <strong>Assemble it</strong>, then pick which way the nose points: along the long side.</li>
+</ol>
+<p>Every section takes the shape its place calls for: the front row becomes the nose, the second row the wings with the cockpit under the pilot, the last row the tail and anything between the fuselage. A <strong>3 by 3</strong> plane is a short trainer, <strong>3 by 4</strong> has the light plane’s shape, and <strong>3 by 5</strong> or <strong>3 by 6</strong> is a long transport. Planes longer than the light plane need a longer take-off roll, one more runway tile for every two extra sections, and a 5-long plane does not fit a 4x4 hangar bay. Parts stood on it later are fitted with <strong>Fit new parts</strong>, and its builders can <strong>Take it apart</strong> again. Fill the tank and it flies like any other plane.</p>
+<p>An airframe <strong>5 wide</strong> and <strong>4 to 6 long</strong> becomes a <strong>twin-engine plane</strong> instead, with the 5 sections as the wingspan: point the nose along the 5-section side. Stand an engine and a fuel tank on the second and fourth sections of the front row, the pilot’s seat in the middle of the second row, and wheels on the four corners. The front corners and the outer sections of the third row are open air beside the nose and cabin. A 5 by 4 twin takes the same 12 and 24 tile rolls as the hangar’s twin. A 5 or 6 long one has one or two more cabin rows between the wings and the tail, carries more, and needs a longer roll. Taking it apart loosens both engines.</p>
+<p>An airframe <strong>7 wide</strong> and <strong>6 to 8 long</strong>, or <strong>9 wide</strong> and <strong>7 to 9 long</strong>, becomes a <a href="#large-planes">large plane</a>. Point the nose along the wide side, put the pilot’s seat in the second row and wheels on the four corners. The wings are in the third row, or the fourth when the plane is 8 or 9 long. Stand the engines, each with a fuel tank, in the row ahead of the wings: on the second and sixth sections of a 7-wide plane, and on the second, third, seventh and eighth of a 9-wide one. The three middle columns become the cabin.</p>
+<h2 id="laying-a-runway"><a class="header" href="#laying-a-runway">Laying a runway</a></h2>
+<p>Runway is a road cover crafted from <strong>1 stone per tile</strong> in the roads category, like a modern road. A take-off needs <strong>8 tiles</strong> of straight runway in front of the plane at full throttle, against <strong>16 tiles</strong> of open ground without one, after pressing <strong>Climb</strong> to line up. A runway is not needed to land: flat, smooth ground works too. A long runway is just the easiest target. Lay it three tiles wide so the whole plane is over tarmac, and keep the ends clear of walls, trees and vehicles. A faction can also <a href="Guide_to_Factions.html#plans-what-to-build-next">order a runway</a> on its work board, for members who work while away to lay.</p>
+<h2 id="taxiing"><a class="header" href="#taxiing">Taxiing</a></h2>
+<p>On the ground a plane drives like a car. Start the engine with the control column, throttle up a gear, steer with the arrow keys and switch to reverse while stopped with the down arrow or the HUD button. You can taxi in any gear along roads, aprons and runways, into and out of a hangar bay, without lifting off by accident: away from a runway the plane only leaves the ground once you have lined it up for a takeoff (see below). The HUD shows <strong>PARKED</strong> or <strong>TAXI</strong> while you are on the ground, and <strong>TAKEOFF</strong> once you have lined up. A plane that has just landed rolls on at first gear, ready to taxi.</p>
+<h2 id="flying"><a class="header" href="#flying">Flying</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Use the control column</td><td>Throttle up one gear</td></tr>
+<tr><td>Right-click the control column</td><td>Throttle down one gear</td></tr>
+<tr><td>Arrow keys</td><td>Steer</td></tr>
+<tr><td><strong>Climb</strong> (verb on the control column, or the HUD button)</td><td>In the air, aim 5 height levels higher. On the ground, with the engine running, it lines the plane up for takeoff and tells you what is still needed</td></tr>
+<tr><td><strong>Descend</strong> (verb or HUD button)</td><td>Aim 5 height levels lower; just above the ground at low speed, land</td></tr>
+</tbody></table>
+</div>
+<p>A plane taxis and flies smoothly rather than jumping from tile to tile, carrying everyone and everything aboard with it. Taking off, landing and changing between low flight and cruise still happen in one go.</p>
+<p>The HUD shows the plane’s height while you are in the pilot’s seat, such as <strong>LOW 7</strong> or <strong>HIGH 18</strong>. Examining the control column also shows how far above the ground you are and the height you are heading for.</p>
+<ul>
+<li><strong>Take-off:</strong> on a runway, throttle to full and roll straight ahead: after 8 tiles of runway (for a light plane with a normal load) the plane takes off by itself. Off a runway, press <strong>Climb</strong> first to line up, then roll 16 tiles of open ground at full throttle. Without that, a full-throttle roll over open ground just keeps taxiing. The wheels leave the ground two levels up and the plane climbs on to height 6 in <strong>low flight</strong>. Coming to a stop against something stands the takeoff down again.</li>
+<li><strong>Height:</strong> a plane’s height uses the same 0 to 15 scale as the hills. It climbs 2 levels for every tile it flies (1 when heavily loaded) and sinks 2, toward the height you set with Climb and Descend.</li>
+<li><strong>Low flight (height 15 and below):</strong> the plane flies among the hills. Anything ahead that reaches its height is flown into: a hillside, a tree or a wall (3 levels above the ground it stands on), or an upper storey. A <strong>Terrain ahead</strong> warning tells you the height of ground within 5 tiles in front of you that you would hit, so climb above it in time. A plane that flies into a building hits it with its loaded weight and speed: a light plane knocks a hole in a wooden house, a heavy one at speed goes through it, and stone mostly holds. The plane breaks up where it hit, and a fuelled plane sets wood and thatch alight. A plane that breaks up over a building comes down on its roof. Anyone can shoot at a plane in low flight.</li>
+<li><strong>Cruise (above 15):</strong> past the top of the hill scale the plane cruises over every hill, tree and rooftop, and only heavy weapons reach it. It cannot sink back into low flight over an upper storey or the highest peaks, and you have to come down to low flight before you can land. The pilot sees the ground below from the cockpit, and people on the ground see the plane’s shadow pass over them.</li>
+<li><strong>Stalling:</strong> a plane that flies too slowly for 3 seconds stalls: under <strong>second gear</strong> for most planes with a normal load. You get one warning to throttle up first. A stalling plane drops its nose and falls 4 levels, which gives it back its speed. Within 5 levels of the ground there is no room for that, and it crash-lands on the nearest clear ground below.</li>
+<li><strong>Leaving the seat:</strong> if the pilot unbuckles in the air, the engine keeps running and the plane flies straight on until someone sits down at the controls again.</li>
+<li><strong>Map edge:</strong> where another land or an ocean lies beyond, the plane flies on over the edge (see <a href="#flying-to-another-continent">Flying to another continent</a>). Where nothing lies that way, it stops at the edge and warns you. Turn back at once, because a plane that stays there stalls.</li>
+<li><strong>Speed:</strong> on the ground a plane taxis at a car’s pace. In low flight it is a little faster than a car, and at cruise it flies <strong>twice as fast as a car</strong> at full throttle.</li>
+<li><strong>Fuel:</strong> planes burn fuel by the distance flown, at real-world economy: a tile is a metre and a unit of fuel a litre. A light plane burns about 16 units every 100 km at cruise and twice that in low flight, and a heavier load burns more, so a full small tank keeps a kit plane up for many hours. A hand-built plane burns no more in the air than a hangar-built one, whatever engine you fit. The vehicle designer shows the flight time of a plane you draw before you build it. A plane’s flight panel has a <strong>fuel gauge</strong> under Climb: it shows how full the tank is, turns amber when it runs low, and when clicked tells you the fuel left, what you burn a minute and every 100 km, and how far and how long the fuel takes you at this height and at cruise. As you lift off you are told how long and how far the tank takes you, and with about 20 seconds left you are warned to land. An engine that runs dry in the air is a stall.</li>
+</ul>
+<h3 id="lift-drag-and-power"><a class="header" href="#lift-drag-and-power">Lift, drag and power</a></h3>
+<p>How a plane flies comes from the airframe it was built with, so a design of your own has its own manners.</p>
+<ul>
+<li><strong>Lift:</strong> wing sections carry the plane, and so does the cabin between them. A plane with too much weight on its wings needs one gear more to stay in the air and a longer take-off roll. One that is light on its wings stays up a gear slower.</li>
+<li><strong>Drag and power:</strong> the fuselage, wings, wheels, lowered flaps and anything hung under the wings hold the plane back. Strong engines on a clean airframe fly faster, and weak engines on a big one fly slower. Bombs in a <a href="#arming-the-plane">bomb bay</a> add no drag.</li>
+<li><strong>Wind:</strong> a headwind shortens the take-off roll and a tailwind lengthens it, so take off into the wind.</li>
+</ul>
+<h3 id="flaps"><a class="header" href="#flaps">Flaps</a></h3>
+<p>A <strong>wing flap kit</strong> fits any section of a plane; the large planes come with one. Choose <strong>Flaps</strong> on the control column or press <strong>FLAPS</strong> on the FLIGHT display to lower them. With the flaps down the plane stalls one gear lower, can land a gear faster and lifts off in three quarters of the roll, but it flies no faster than third gear. Slow to third gear before you lower them in the air.</p>
+<h3 id="gliding"><a class="header" href="#gliding">Gliding</a></h3>
+<p>A plane whose engines all stop glides. It sinks one level every 2 to 4 tiles, and you are told about how many tiles that leaves you. Use the control column to put the nose down, trading a level of height for speed, or right-click it to ease the nose up and slow down. It cannot climb without power. Pick a runway or flat ground, slow to landing gear and <strong>Descend</strong> as usual. Helicopters without power come down their own way.</p>
+<h3 id="seeing-further-in-the-air"><a class="header" href="#seeing-further-in-the-air">Seeing further in the air</a></h3>
+<p>Everyone aboard a plane or helicopter in the air sees much further than on the ground, not only the pilot. The view opens out over a few seconds after takeoff: widest while cruising, a little narrower in low flight. It closes again on landing. The crew of a crewed airship off the ground and the rider of a pedal airship aloft get the same wider view as low flight. Using a scope or looking into the distance takes over as usual, and the wider view comes back afterwards. You can turn it off in Preferences with <strong>Wider view when flying</strong>.</p>
+<h2 id="flying-to-another-continent"><a class="header" href="#flying-to-another-continent">Flying to another continent</a></h2>
+<p>Every land can be reached by air: Gaia, North and South America, Europe, Africa, Asia, Oceania, Greenland and Antarctica (see <a href="../regions/Regions.html">Regions of the World</a>).</p>
+<ol>
+<li>Head for the land you want and keep flying, in the air, off the edge of the map.</li>
+<li>The plane flies on by itself to whatever lies that way. A land that shares the edge is a short hop. Oceans are crossed straight over on the same heading, to the land on the far side, or to Gaia or Greenland if your line passes over the island.</li>
+<li>The whole flight’s fuel is taken from the tank as you set off: about 20 seconds of cruise fuel for a hop, and more for each stretch of ocean, so fill the tank before a long flight. With too little fuel, or with nothing to land on that way (north over the Arctic, or round the Southern Ocean), the plane stops at the edge and stalls unless you turn back.</li>
+</ol>
+<p><strong>Sending word ahead.</strong> A land that nobody is playing in sleeps, and it wakes when a plane comes within 30 tiles of its edge. To have it ready sooner, use <strong>Tune ILS</strong> on the control column and choose <strong>Send word ahead</strong>, on the ground or in the air, then pick the land over one of the edges. You are told whether it is ready or how long it needs. Only players who have verified their Discord account can send word, once every two minutes.</p>
+<p>Everyone aboard flies with you, with what they carry and what is stowed in the hold. Loose things lying on the airframe fly too, with whatever is inside them. Every model can make the flight, gliders and the large planes included, and each wing engine goes with its own tank. Up to four shut crates and closets standing on the airframe fly too, with what they hold. Animals cannot make the flight, and a plane carrying an open crate, a spare fuel barrel or a mounted weapon is refused; you are told what to unload. You arrive in the air near the edge of the other land, flying inward from it in the same gear, with the controls in your hands, the engines running and your passengers back in their seats. The plane keeps its wear: where its airframe is damaged, how worn its blades are and any cracked canopy. Your character lives in the land you fly to from then on; fly back to return.</p>
+<h2 id="weight"><a class="header" href="#weight">Weight</a></h2>
+<p>Everything aboard counts: passengers, cargo on the bays and loose items on the airframe. Each model is built to fly with one person in every seat and a little cargo. Above that the plane is <strong>loaded down</strong>:</p>
+<ul>
+<li>its take-off roll grows with the load, on a runway and on open ground alike;</li>
+<li>a <strong>heavily loaded</strong> plane (about a quarter over its normal load) climbs only 1 level a tile, burns more fuel and cruises more slowly;</li>
+<li>at almost twice its normal load it <strong>will not lift off</strong>: unload it first.</li>
+</ul>
+<p>Where the weight sits matters too. A plane is balanced when its weight sits over its wings. More than a row ahead of them makes it <strong>nose-heavy</strong>, more than a row behind <strong>tail-heavy</strong>, and more than a quarter of the way out toward one wingtip <strong>wing-heavy</strong>: each of these lengthens the take-off roll, more the further off it is. More than three rows ahead of or behind the wings, the pilot cannot lift the nose or keep the tail off the ground and the plane <strong>will not take off</strong>: move heavy cargo, seats or stores toward the wings. The designer’s <strong>Checks</strong> list warns about a sheet that is off balance before you build it.</p>
+<p>Examine any part of the plane to see how its load affects it, and press <strong>Climb</strong> on the ground to see the roll you need now.</p>
+<h2 id="landing"><a class="header" href="#landing">Landing</a></h2>
+<p>Descend until the plane skims just above the ground, then fly at <strong>second gear or slower</strong> and <strong>Descend</strong> once more. Too fast, and the plane stays in the air and tells you to slow down.</p>
+<ul>
+<li><strong>On a runway:</strong> a smooth landing. At least half of the airframe has to be over runway for the wheels to find it. The flight deck of an <a href="Guide_to_Aircraft_Carriers.html">aircraft carrier</a> is a runway too, and its arresting wires stop the plane on the spot.</li>
+<li><strong>On flat open ground:</strong> with no runway below, the plane can set down on dry, open ground such as grass, dirt, sand, snow, roads or floors, with nothing standing in the way under any part of the airframe. Where that ground is <strong>perfectly level</strong> under the whole plane (no step in height between neighbouring tiles; built floors and roads count as level) and has no loose rock or gravel, the landing is as smooth as on a runway: no damage, and the plane rolls on at taxi speed.</li>
+<li><strong>On a gentle slope or rocky ground:</strong> where the ground under the plane differs by one height level, or there is rock or gravel under it, the plane still lands, but in a <strong>rough landing</strong>: it bounces down, stops dead and the airframe takes damage, which a weld repairs. A plane whose airframe is already badly torn also breaks its landing gear. Steeper ground than that is no place to land.</li>
+<li><strong>Over water, trenches or obstacles:</strong> the plane warns you and keeps flying so you can go round again.</li>
+</ul>
+<p>Where you cannot land, <strong>Descend twice within 5 seconds</strong> to force a crash landing. The plane comes down on the nearest clear ground with its engine off and its landing gear broken, and the crew are bruised. With no clear ground within reach the airframe breaks up and everyone aboard falls. A plane that loses a wing or its tail section in the air comes down the same way.</p>
+<h2 id="instrument-landing-ils"><a class="header" href="#instrument-landing-ils">Instrument landing (ILS)</a></h2>
+<p>An instrument landing system guides a plane down to a runway by radio, so you can line up and descend on instruments instead of by eye.</p>
+<p><strong>On the ground</strong>, build two stations from electronics (next to the radios in the electronics crafting list) and wire each to a powered cable, like a radio. A station is dark until it has power.</p>
+<ul>
+<li><strong>ILS localizer:</strong> stand it on the runway’s centreline just beyond the far end, facing back down the runway toward where planes come in (<strong>Rotate</strong> turns it). It beams the centreline up to 60 tiles out, in a cone that widens with distance. Pilots know it by the runway number of its landing direction: a localizer that faces north serves planes landing heading south, <strong>ILS 18</strong> (north is 36, east 09, west 27). <strong>Name approach</strong> adds up to three letters, such as L and R for two parallel runways.</li>
+<li><strong>ILS glide slope antenna:</strong> stand it beside the runway where planes should touch down, within 5 tiles of the centreline. It adds a glide path that rises one height level for every 2 tiles out from the touchdown point, up to 40 tiles. Without it the localizer gives the course only.</li>
+</ul>
+<p><strong>Runways need no stations.</strong> Every runway in the land shows up in the ILS by itself, with an approach from each end named by the heading you land on: a north-south strip gives <strong>RWY 36</strong> (landing north) and <strong>RWY 18</strong> (landing south). Its centreline and glide path come from the strip itself, so it needs no power, and the glide path touches down two tiles in from the end you come in over. A runway whose approach already has a localizer is listed under the localizer’s name instead. A carrier’s flight deck counts as a runway too.</p>
+<p><strong>In the cockpit</strong>, use <strong>Tune ILS</strong> on the control column or click the ILS dial on the HUD, under the height button, and pick an approach: every runway in the land, and any localizer in range. The dial works like a real cross-pointer: fly toward the needles. The upright needle is the centreline and the flat one is the glide path. The text under it reads, for example, <strong>ILS 18 - DIST 14</strong> and <strong>LEFT 3 - DOWN 2</strong>: steer 3 tiles left and come down 2 levels. Striped flags show a part of the signal you are not receiving, and <strong>TURN TO RUNWAY</strong> means you are not pointing in the landing direction. A chime and a message mark the <strong>outer marker</strong> 20 tiles from touchdown and the <strong>middle marker</strong> at 6.</p>
+<p><strong>Approach mode</strong> puts the autopilot in charge of the whole approach and the landing. Choose it from the same menu once you are in the air, anywhere in the land:</p>
+<ol>
+<li>Away from the approach, the autopilot climbs above the rooftops and flies round to a point on the centreline about 24 tiles out from the runway, then turns down it.</li>
+<li>Pointing down the approach, it captures the course and lamps <strong>AUTO APPROACH</strong>. It eases the plane sideways onto the centreline, slows to <strong>second gear</strong> and follows the glide path down, keeping clear of anything tall on the way in.</li>
+<li>Three tiles from touchdown it flares, sets the plane down on the runway and brakes to a stop, then hands you the controls.</li>
+<li>If the plane is not down by the end of the runway it goes around and flies the approach again. After two go-arounds it climbs away and gives the controls back.</li>
+</ol>
+<p>On an approach with a localizer but no glide slope antenna, the autopilot holds the course and comes down once it is over the runway. Climb, Descend, a turn of your own or losing the signal disconnects approach mode. Helicopters can read the dial but have no approach mode.</p>
+<h3 id="flight-plans"><a class="header" href="#flight-plans">Flight plans</a></h3>
+<p>A flight plan sends the autopilot runway to runway, in this land or another one. Choose <strong>Flight plan</strong> from the ILS menu, on the ground or in the air, and pick a runway: <strong>Here:</strong> for one in this land, or a land the map edges lead to, with the number of crossings it takes. Lands far away list the runways they have told this one about.</p>
+<p>Before the plan is set you are shown roughly how far it is and how much fuel it needs against what is in the tank. That covers the flying over land at cruise height and each crossing’s fuel (see <a href="#flying-to-another-continent">Flying to another continent</a>). If the tank falls short you are warned and can refuel, or set the plan anyway and land on the way.</p>
+<p>Once the plane is in the air the autopilot flies the plan. In each land it climbs to cruise height, opens the throttle and heads for the stretch of edge that leads on, then flies off the edge. After each crossing it carries on in the new land. In the last land it flies approach mode down to the runway and lands. If the plane is held at an edge it cannot cross, the autopilot turns it away and gives you the controls rather than stall there. A turn, Climb or Descend of your own, or <strong>Cancel the flight plan</strong>, ends it.</p>
+<h3 id="cockpit-displays"><a class="header" href="#cockpit-displays">Cockpit displays</a></h3>
+<p>The cockpit has optional multi-function displays: bigger windows for the flight instruments, the ILS and the autopilot. Click the display key on the HUD, left of the turn buttons, to open one. Each display is its own window, so you can drag it onto a second monitor. Click the key again to open a second display on another page. The keys along the bottom of a display turn its pages, or press the number on the key.</p>
+<ul>
+<li>
+<p><strong>FLIGHT:</strong> a height tape showing your height, the height you are set to hold, the ground under you, the highest ground ahead and your ceiling. It also shows your heading, the throttle against the gears you stall under and land at, ground speed, fuel and minutes of flight left, the glide left, the head- or tailwind, and every warning. Its keys work the throttle, turns, Climb, Descend, the flaps and the <a href="#dropping-paratroops">paratroop light</a>. While the window has focus, <strong>W</strong>/<strong>S</strong> work the throttle, <strong>A</strong>/<strong>D</strong> turn, and <strong>Q</strong>/<strong>E</strong> climb and descend.</p>
+</li>
+<li>
+<p><strong>ILS:</strong> a large cross-pointer for the tuned approach, the distance to touchdown, the marker lamps and approach mode’s lamps: armed, localizer and glide slope captured, flare, and go-arounds. Click an approach in the list to tune it. <strong>APPR</strong> arms approach mode and <strong>DISC</strong> disconnects it, <strong>ILS OFF</strong> switches the receiver off, and <strong>SEND WORD</strong> sends word ahead to a land over the edge.</p>
+</li>
+<li>
+<p><strong>WEAPONS:</strong> what hangs under each wing and in each bomb bay, the kind of bomb to drop, how bombs are released, where the next one would land, and keys for the bombs, guns, rockets, missiles and flares.</p>
+</li>
+<li>
+<p><strong>AUTO:</strong> what the autopilot is doing, a map of the land showing your plane, its runways and the edge your plan flies for, your plan’s legs, and the runways a plan can end on. Click a runway to see how far it is and how much fuel it takes against your tank, then press <strong>SET PLAN</strong>. If the tank falls short, <strong>SET ANYWAY</strong> sets it regardless. <strong>CANCEL</strong> ends the plan.</p>
+</li>
+<li>
+<p><strong>TRAFFIC:</strong> the aircraft in the air within <strong>40 tiles</strong> of you, north up, with you in the middle. Your plane needs a <a href="#transponder">transponder</a> for this page to work, and it shows other aircraft that carry one: a diamond with the name and how many levels it flies above or below you. While a running radar station has you in range, aircraft without transponders show too, as rings. An aircraft within 12 tiles and near your height lights <strong>TRAFFIC NEAR</strong>, and within 5 tiles <strong>TRAFFIC CLOSE</strong>; the FLIGHT page shows the same warnings. A ring has no height to go by, so one within 12 tiles lights TRAFFIC NEAR whatever its height. The <strong>TOWER</strong> box shows the last call from a <a href="#control-tower">control tower</a>, and the pilot answers with <strong>WILCO</strong>, <strong>UNABLE</strong>, <strong>SAY AGAIN</strong> or <strong>REQ LAND</strong> (ask to land). The first three answer a call; if the tower that called switches off, its call leaves the page.</p>
+</li>
+</ul>
+<p><img src="../images/civ13-aircraft-traffic-page.png" alt="The TRAFFIC page: a square plot with an aircraft close by in amber, a jet far above and an unidentified ring, the list of aircraft and a tower call with the answer keys" /></p>
+<p>Passengers can open a display with <strong>Cockpit display</strong> on the airframe to watch. Only the pilot can work the controls. Helicopters have the FLIGHT, ILS, TRAFFIC and WEAPONS pages.</p>
+<h2 id="arming-the-plane"><a class="header" href="#arming-the-plane">Arming the plane</a></h2>
+<p>A light plane can carry a gun and bombs under its wings:</p>
+<ul>
+<li><strong>Nose gun:</strong> take any light machine gun, such as a Madsen or a Type 99, and use it on the <strong>nose</strong> section of the plane to bolt it in. Use a magazine on the nose section to load it, and a <strong>wrench</strong> to take the gun out again. Examine the nose to see what is mounted and how many rounds are left.</li>
+<li><strong>Firing:</strong> with the control column in one hand and the other free, choose <strong>Fire guns</strong> on the column. The burst goes straight along the plane’s heading from the nose: down the runway on the ground, or onto the ground ahead of the nose in low flight, so you strafe by flying low over the target. From cruise height you are too high to aim.</li>
+<li><strong>Bombs:</strong> craft a casing, fill it from any container and use it on a <strong>wing</strong> section to hang it. A wrench takes a bomb down again.</li>
+<li><strong>Bombing:</strong> in the air, choose <strong>Drop bomb</strong> on the column or use the <strong>WEAPONS</strong> page of the <a href="#cockpit-displays">cockpit display</a>. Bombs cannot be dropped on the ground.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Bomb</th><th>Room</th><th>Filling</th><th>Research</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Light bomb</td><td>1</td><td>5 units of high explosive</td><td>Powered Flight</td><td>A small blast</td></tr>
+<tr><td>Aircraft bomb</td><td>2</td><td>10 units of high explosive</td><td>Powered Flight</td><td>A blast</td></tr>
+<tr><td>Heavy bomb</td><td>4</td><td>30 units of high explosive</td><td>Aviation &amp; Rocketry</td><td>A great blast</td></tr>
+<tr><td>Incendiary bomb</td><td>2</td><td>20 units of napalm or another incendiary</td><td>Aviation &amp; Rocketry</td><td>Sets the ground on fire</td></tr>
+<tr><td>Cluster bomb</td><td>2</td><td>15 units of high explosive</td><td>Aviation &amp; Rocketry</td><td>Scatters 8 bomblets around where it falls</td></tr>
+<tr><td>Guided bomb</td><td>2</td><td>15 units of high explosive</td><td>Guided Missiles</td><td>Steers for the spot the pilot marked</td></tr>
+</tbody></table>
+</div>
+<p><a href="Guide_to_Chemistry.html">TNT or nitroglycerin</a> will do as the high explosive. Casings are in the <strong>weapons</strong> menu; the guided bomb casing is made in a factory from 12 steel and 3 electronics.</p>
+<p><strong>Room.</strong> A small wing has room for <strong>2</strong>, and a wing with an engine or a jet on it, or a large plane’s wing, has room for <strong>4</strong>. A <strong>bomb bay</strong> has room for <strong>8</strong> and holds only bombs. Fit a <strong>bomb bay kit</strong> to the middle of the fuselage behind the cockpit, or to any cabin section of a large plane, with no seat or cargo on it. Bombs weigh the plane down, so check the roll before you take off with a full load.</p>
+<p><strong>How a bomb falls.</strong> It keeps some of the plane’s speed and lands ahead of where it was let go, further the higher and faster you fly. A strong wind carries it aside, and from high up it scatters. A <strong>bombsight</strong>, fitted to any section, shows the pilot where the next bomb would land and tightens the scatter to a third.</p>
+<p><strong>Releasing.</strong> <strong>Set bomb release</strong> on the column drops bombs one at a time, two together, in train (one for each tile you fly) or all at once. For a <strong>guided bomb</strong>, click the target on the ground with the control column first: the bomb steers up to 7 tiles to reach it.</p>
+<p>Filled bombs go off when a heavy blast reaches them, on the plane or in a store, so keep them apart from anything else that explodes. An empty casing is harmless.</p>
+<h3 id="rockets-missiles-and-flares"><a class="header" href="#rockets-missiles-and-flares">Rockets, missiles and flares</a></h3>
+<p>Once your society knows <strong>Missiles</strong>, a plane’s wings carry more than bombs. Each wing (and each cabin side of a Huey) is a hardpoint that also takes a rocket pod, a missile or a crop duster hopper, as long as it has <a href="#arming-the-plane">room</a> left.</p>
+<ul>
+<li><strong>Aircraft rocket pod</strong> (8 steel): hang it on a hardpoint and fill it with <a href="Guide_to_Chemistry.html">nitroglycerin</a>, 2 units per rocket, for 8 rockets. In low flight, <strong>Fire rockets</strong> on the column fires them in pairs at the ground ahead of the nose.</li>
+<li><strong>Air-to-air missile:</strong> an <strong>anti-aircraft missile</strong> from a factory (steel, electronics and saltpeter) hangs on a hardpoint too. Choose <strong>Fire missile</strong> on the column and pick another aircraft within 20 tiles; it hits <strong>70%</strong> of the time.</li>
+<li><strong>Flare dispenser</strong> (4 steel): fit it to any section of the plane and reload it with road flares. Every missile fired at you warns the crew two seconds before it arrives; choose <strong>Release flares</strong> and for six seconds a missile has only a quarter of its usual chance to hit.</li>
+<li><strong>Crop duster hopper</strong> (10 steel, <strong>Crop Breeding</strong>): fill it with pesticide or fertilizer and choose <strong>Spray crops</strong> in low flight. See <a href="Guide_to_Farming.html#pesticide-and-herbicide">Farming</a>.</li>
+</ul>
+<p>A wrench takes any store down again.</p>
+<h2 id="bailing-out"><a class="header" href="#bailing-out">Bailing out</a></h2>
+<p>Anyone aboard a plane in the air can right-click the floor they stand on and choose <strong>Bail out</strong>.</p>
+<ul>
+<li>It takes two seconds. A plane with a door opens it for you. A plane with no door, such as a small single-seater, jettisons its cockpit canopy.</li>
+<li>You drop to the ground straight below, or to the nearest open tile if something solid stands there.</li>
+<li>With a <strong>parachute pack</strong> on your back you float down and land on your feet. Sew one from 12 cloth once your society knows <strong>Powered Flight</strong>.</li>
+<li>Without one, a jump just off the ground is a hard landing. From any higher you break both legs, and from cruise height you are badly hurt as well.</li>
+<li>A jettisoned canopy stays off. On the ground, use <strong>2 sheets of glass</strong> on the cockpit to fit a new one, which takes eight seconds. Examining the plane shows when the canopy is missing.</li>
+<li>Flying with the canopy off is an open cockpit. If the engine was last greased with castor oil, it throws a fine mist of it back over the cockpit every half minute or so. Anyone there without a mask, a helmet that covers the face or a scarf swallows some and soon feels sick.</li>
+</ul>
+<p>An <strong>ejection seat</strong> (12 steel, <strong>Aviation &amp; Rocketry</strong>) is fitted to the cockpit. Bailing out from it is instant and you come down under the seat’s own parachute, with or without a pack of your own. The seat is spent after one use.</p>
+<h3 id="dropping-paratroops"><a class="header" href="#dropping-paratroops">Dropping paratroops</a></h3>
+<p>Passengers with a parachute pack can go out together from any plane with a door:</p>
+<ol>
+<li>Each one right-clicks the floor under them and chooses <strong>Hook up</strong>. Choosing it again unhooks them.</li>
+<li>In the air, the pilot turns the light green with <strong>Jump light</strong> on the control column or the <strong>JUMP</strong> key of the FLIGHT display, which shows how many are ready.</li>
+<li>They leave in the order they hooked up, one for each tile the plane flies, and land in a line along its course. The pilot can turn the light red to stop.</li>
+</ol>
+<h2 id="damage-and-repair"><a class="header" href="#damage-and-repair">Damage and repair</a></h2>
+<p>Planes and helicopters also wear their landing gear, propellers or rotors and canopy, and airships their deck planks and airscrews. <strong>Inspect vehicle</strong> (or <strong>Inspect airship</strong> on the helm) shows each part and queues the repairs. See <a href="Guide_to_Vehicle_Maintenance.html#planes-and-helicopters">Vehicle Maintenance</a>.</p>
+<p>People on the ground can shoot at a plane as it passes over them:</p>
+<ul>
+<li>In <strong>low flight</strong> any gun that fires across the ground under the plane has a <strong>40%</strong> chance of hitting it.</li>
+<li>At <strong>cruise</strong> height only heavy weapons reach it, such as heavy machine guns, cannon and shells, with a <strong>20%</strong> chance.</li>
+<li>A <strong>40mm anti-aircraft gun</strong> throws flak made for the job: each round crossing under the plane has a <strong>70%</strong> chance of hitting it in low flight and <strong>50%</strong> at cruise.</li>
+</ul>
+<h3 id="anti-aircraft-guns"><a class="header" href="#anti-aircraft-guns">Anti-aircraft guns</a></h3>
+<p>The 40mm anti-aircraft gun is forged at the anvil from 100 steel once your society knows <strong>Self-Loading Firearms</strong>. It loads <strong>40mm flak clips</strong> of four rounds: 6 steel each by hand, or made at a factory from copper, steel and saltpeter. Man it like any mounted gun and fire at the plane’s shadow on the ground. Its flak also hurts anything it lands on, so keep it clear of your own people.</p>
+<p>Every hit tears the airframe and can break a wheel, and hits on the nose can stop the engine. When accumulated damage reaches the airframe’s limit the plane fails and comes down as a crash landing. Examine the plane to read its damage, and <strong>weld</strong> any frame section on the ground to mend the airframe. A crash breaks the landing gear, and the plane will not roll until it is fixed. The landing gear counts as one part: once the airframe is whole, one more weld on any frame section, or welding any one wheel, fixes every wheel.</p>
+<h3 id="anti-aircraft-missiles"><a class="header" href="#anti-aircraft-missiles">Anti-aircraft missiles</a></h3>
+<p>Jets and helicopters are hard to reach with guns. Once your society knows <strong>Missiles</strong>, it can build missile weapons that fire the factory-made <strong>anti-aircraft missile</strong>:</p>
+<ul>
+<li><strong>Shoulder missile launcher</strong> (10 steel): load a missile, aim at an aircraft whose shadow is within <strong>14 tiles</strong> and hold for two seconds to lock on. It hits <strong>65%</strong> of the time in low flight and <strong>45%</strong> at cruise height.</li>
+<li><strong>Missile launcher</strong> (30 steel): an emplacement with two rails. It is aimed from a running <a href="#radar">radar station</a> within <strong>10 tiles</strong>, reaches <strong>40 tiles</strong>, and hits <strong>80%</strong> of the time.</li>
+</ul>
+<p>A missile hit badly damages the airframe and can stop the engine. Pilots can spoil a shot with <a href="#rockets-missiles-and-flares">flares</a>.</p>
+<h2 id="hangaring-a-plane"><a class="header" href="#hangaring-a-plane">Hangaring a plane</a></h2>
+<p>The aircraft hangar also stores up to <strong>2 planes</strong> off the map. A plane in the hangar is not on the airfield, so it cannot be shot, stolen or caught by a save while it is in the air.</p>
+<ol>
+<li>Land, then taxi the plane into the 4x4 bay to the northeast of the hangar, where planes are built. The whole airframe has to be inside the bay. Runway under the bay is fine.</li>
+<li>Switch the engine off, get everyone out and take loose items off it. Bombs, stores and fitted kits can stay on.</li>
+<li>Click the hangar and choose <strong>Hangar the parked aircraft</strong>. Stay next to it for a few seconds.</li>
+<li>To fly again, clear the bay and choose <strong>Roll out a hangared aircraft</strong>. The plane comes back where it was parked, with the same fuel and damage.</li>
+</ol>
+<p>You need to hold the plane’s key to hangar it and to roll it out. Examine the hangar to see which planes it holds. Cars go in a <a href="Guide_to_Crafting.html#vehicle-garage">vehicle garage</a>.</p>
+<h3 id="folding-wings"><a class="header" href="#folding-wings">Folding wings</a></h3>
+<p>A <strong>wing fold</strong> (6 aluminium, under logistics, with <strong>Aviation &amp; Rocketry</strong>) folds a wide plane’s outer wing up so it takes less room on a carrier deck or in a hangar bay. It works on the 5-section-wide planes (the twin-engine plane, the airliner and the jet fighter). Build it on the wing root, the section just in from a wing tip, and use it with an empty hand: <strong>Fold the wing</strong> pulls the pins for 3 seconds and folds the whole outer column (the wing tip, the tailplane and the open sections) up over the next column in. The plane has to be on the ground and stopped, and nothing may stand on the sections that fold. The landing gear at the folded corners moves in under the wing root.</p>
+<p>With a wing folded the plane can still taxi and turn, but it can’t take off, and it can’t be hangared or struck below until you choose <strong>Spread the wing</strong>. Spreading needs the tiles beside the plane clear. A lever can fold and spread it too.</p>
+<h2 id="towing-a-plane"><a class="header" href="#towing-a-plane">Towing a plane</a></h2>
+<p>A plane on the ground can be towed like a car. Park it in line behind a truck or another vehicle, both facing the same way and standing still, within 2 tiles, and use a <strong>rope</strong> on the plane. It then rolls and turns wherever the tug goes, which is handy for pulling a plane out of a hangar bay or along a taxiway without starting its engine. The tug pulls the plane’s weight too: a light plane is too heavy for a small car, so use a truck. A plane cannot take off while it is on a tow line, and a plane in the air cannot take one. Right-click either vehicle and choose <strong>Cast Off Tow Line</strong> to let go.</p>
+<h2 id="gliders"><a class="header" href="#gliders">Gliders</a></h2>
+<p>Once your society knows <strong>Aviation &amp; Rocketry</strong>, the aircraft hangar builds two engineless gliders: a <strong>3x3 glider</strong> and a <strong>3x6 troop glider</strong> that carries a pilot and nine others.</p>
+<ul>
+<li><strong>Launching:</strong> tie a rope from a plane to the glider on the runway and the plane lifts it with it on take-off. A ground vehicle can tow it the same way while the pilot chooses <strong>Climb</strong>. A glider can also <strong>Climb</strong> off a hilltop that has a drop ahead of it.</li>
+<li><strong>Flying:</strong> choose <strong>Release Tow Line</strong> to let go. From then on the glider loses one level of height every few tiles, so plan where you will come down. <strong>Dive</strong> trades height for speed.</li>
+<li><strong>Landing:</strong> choose <strong>Descend</strong> to land it like any other aircraft.</li>
+</ul>
+<h2 id="balloons"><a class="header" href="#balloons">Balloons</a></h2>
+<p>Balloons rise on a tether over the spot where they are built. From the basket of a balloon aloft you can see for miles: use the spyglass in the basket to look about.</p>
+<div class="table-wrapper"><table><thead><tr><th>Balloon</th><th>Cost</th><th>Research</th><th>Lift</th></tr></thead><tbody>
+<tr><td><strong>Hot-air balloon</strong></td><td>30 cloth</td><td><strong>Optics &amp; Instruments</strong></td><td>Wood or charcoal in its brazier</td></tr>
+<tr><td><strong>Observation balloon</strong></td><td>40 cloth</td><td><strong>Lighter-than-Air Flight</strong></td><td>120 units of hydrogen or helium</td></tr>
+<tr><td><strong>Barrage balloon</strong></td><td>40 cloth</td><td><strong>Self-Loading Firearms</strong></td><td>120 units of hydrogen or helium</td></tr>
+</tbody></table>
+</div>
+<ol>
+<li>Fuel it: feed wood or charcoal to a hot-air balloon’s brazier, or empty gasbags or cylinders of hydrogen or helium into a gas balloon.</li>
+<li>Drag yourself onto it to climb into the basket, then use the balloon to rise. Use it again to come down. Someone on the ground beside it can also wind it down.</li>
+<li>A hot-air balloon comes down when its brazier burns out. A gas balloon stays up until it is wound down, but gunfire can set it alight and bring it down in flames, burning whoever is in the basket.</li>
+</ol>
+<p>A <strong>barrage balloon</strong> has no basket: use it from the ground to send it up or wind it down. While it is up, its steel cable stands over its tile, and a plane flying low over that tile hits it.</p>
+<h2 id="crewed-airships"><a class="header" href="#crewed-airships">Crewed airships</a></h2>
+<p>An airship is a deck you build yourself on the ground, held up by gas cells and steered from a helm. A crew walks around on it while it flies high over the land, as a plane does. The planks, gas cells and helm are crafted in the <strong>vehicle parts</strong> category. In tech-tree games, research <strong>Lighter-than-Air Flight</strong> from the Early Modern (1903) age after <strong>Wagons &amp; Ships</strong> and <strong>Utilities</strong>. A faction that already knows <strong>Powered Flight</strong> can also make the basic wooden kit. Lighter-than-Air Flight does not unlock powered aircraft, metal airship frames or the bomb hatch.</p>
+<p><img src="../images/civ13-airship-deck.png" alt="An airship deck of wooden planks with a helm at the stern and two gas cells over it" /></p>
+<ol>
+<li>Use <strong>airship planks</strong> on clear, dry, level ground beside you, with nothing built or standing on it. Each bundle lays one tile of deck. Keep laying planks edge to edge from the deck you already have. A deck can be up to 60 tiles.</li>
+<li>Use <strong>gas cells</strong> on the deck to hang them, one per tile. A cell hangs empty: fill it with hydrogen or helium (see <a href="#lifting-gas">Lifting gas</a>). A full cell holds up 12: every tile of wooden deck counts as 1 and so does every person aboard (see <a href="#airship-materials">Airship materials</a> for lighter and stronger parts).</li>
+<li>Set up the <strong>airship helm</strong> on the deck, facing the way you want the bow to point, and use it to commission the deck as an airship and name her.</li>
+<li>Get the crew aboard, then on the ground choose <strong>Lift off</strong> at the helm. Everyone and everything standing on her deck rises with her; the ground under her stays where it is. She needs enough gas cells and open sky over every tile of her deck, so walk her out from under any roof first: on the ground she creeps along over clear ground only.</li>
+<li>At the helm, choose <strong>Cast off</strong>, pick a speed and steer north, east, south or west. Choose <strong>Hold position</strong> to stop her where she is.</li>
+<li>To come down, hold position and choose <strong>Land</strong>. Every tile under her must be clear, level ground with no tree, building or water. She settles onto it, and her crew and cargo are back on the ground.</li>
+</ol>
+<div class="table-wrapper"><table><thead><tr><th>Condition</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Not enough gas cells</td><td>She cannot cast off or move until more cells are hung or fewer people are aboard</td></tr>
+<tr><td>No engine</td><td>She drifts along at slow ahead</td></tr>
+<tr><td>A running <a href="Guide_to_Crafting.html">engine</a> on the deck</td><td>Half or full ahead, depending on its power against her size. It burns its fuel as she goes, and a bigger engine burns more without making her any faster than full ahead, so fit the smallest engine that gives the speed you want. Sails and oars do nothing up here</td></tr>
+<tr><td>Roofs, upper storeys, ladders, cliffs and rock walls, a balloon’s cable, another airship or a plane, and the map edge</td><td>She stops in front of them. People, trees and low walls pass under her</td></tr>
+<tr><td>The edge of the deck</td><td>The crew cannot step off in the air: bring her down to get off</td></tr>
+</tbody></table>
+</div>
+<p>Up there the crew sees the ground around her, and her shadow falls on it. Nobody on the ground can reach the crew or anything aboard, and the crew cannot reach down by hand, but from the deck you can shoot, throw and drop things onto the ground below by aiming at it, as from a <a href="Guide_to_Crafting.html#fighting-from-the-basket">pedal airship</a>. Whatever the crew sets down or builds on her deck stays aboard. Nobody can build on her from the ground while she flies. To add planks or take a gas cell down with a wrench, hold position first, then use <strong>Refit the deck</strong> at the helm. <strong>Strike the airship</strong> turns her back into a deck that stays where it is. An airship saved in flight comes back holding her position.</p>
+<p><strong>Helm displays</strong> at the top of the helm’s menu opens a bigger window of her instruments that you can drag onto a second monitor. Open it again for a second window on the other page.</p>
+<ul>
+<li><strong>HELM:</strong> the engine-order telegraph, whether she is aloft, landed, holding position or changing height, a compass with her heading and the wind, her engines with their fuel, and what her gas cells hold up against what she weighs. Its keys ring the telegraph, steer her, cast off or hold position, and lift off or land, with the same rules as the menu. While the window has focus, <strong>W</strong>/<strong>S</strong> move the telegraph and <strong>Q</strong>/<strong>E</strong> turn her.</li>
+<li><strong>GAS:</strong> every gas cell seen from above around the helm, with its gas, how full it is, its holes and whether it has burnt, worst first. It also shows her lift against her load and warns when she is sinking, when she will fall, and which cells hold hydrogen that can burn.</li>
+</ul>
+<h3 id="cabins-and-decks-aboard"><a class="header" href="#cabins-and-decks-aboard">Cabins and decks aboard</a></h3>
+<p>An airship can have a cabin or hold under her deck and decks over it, built the same way as on a ship (see <a href="Guide_to_Boats.html#below-deck-and-the-bilge">Below deck and the bilge</a> and the upper deck in <a href="Guide_to_Boats.html#building-your-own-hull">Building your own hull</a>). They are part of her own tiles, so they rise, sink, fly and land with her, along with everyone and everything on them.</p>
+<ul>
+<li><strong>Below her deck:</strong> build a <strong>companionway</strong> or <strong>deck hatch</strong> on her deck, then lay <strong>below-deck planking</strong> or <strong>hold floor</strong> from it. She has no bilge, so bilge boards and bilge hatches cannot be built on an airship, and nothing below her deck floods.</li>
+<li><strong>Above her deck:</strong> stand <strong>roof supports</strong> or walls on her deck and build a roof over it. The roof shelters the deck under it, and its top is her <strong>upper deck</strong>, reached by a <strong>deck ladder</strong>. Her deck holds up two storeys, as soft ground does. A roof on her own deck does not stop her lifting off.</li>
+<li><strong>Weight:</strong> every tile of planking under or over her deck weighs 1 against her gas cells, the same as a tile of wooden deck, and a tile of steel hold floor weighs 2. People, crates, chests, engines and loose things down there or up there count as they do on her deck.</li>
+<li><strong>Rain and snow:</strong> while rain, sleet or snow falls on her, it soaks into her gas cells. Every two cells weigh 1 more until it stops, so a ship flying close to her limit can start to sink in bad weather.</li>
+</ul>
+<h3 id="airship-materials"><a class="header" href="#airship-materials">Airship materials</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Part</th><th>Made from</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Airship planks</td><td>3 wood</td><td>Weigh 1 per tile and can catch fire</td></tr>
+<tr><td>Aluminium airship frame</td><td>3 aluminium</td><td>Weighs half as much as planks and does not burn</td></tr>
+<tr><td>Steel airship frame</td><td>3 steel</td><td>Weighs twice as much as planks, does not burn, and treetops never catch it</td></tr>
+<tr><td>Gas cell</td><td>20 cloth</td><td>Holds up 12; each hole costs 3</td></tr>
+<tr><td>Rubberised gas cell</td><td>Use 5 plastic or rubber sheets on a folded gas cell</td><td>Holds up 12; each hole costs only 2. Patch it with cloth or plastic</td></tr>
+<tr><td>Goldbeater’s skin cell</td><td>Use 6 sausage casings on a folded gas cell</td><td>Holds up 15; each hole costs 5</td></tr>
+</tbody></table>
+</div>
+<p>Frames are laid like planks, and one deck can mix them. A wooden deck under a burning gas cell catches fire.</p>
+<h3 id="lifting-gas"><a class="header" href="#lifting-gas">Lifting gas</a></h3>
+<p>A gas cell takes 60 units of gas and lifts in proportion to how full it is. Hydrogen lifts the most but burns; helium lifts a tenth less and never catches fire. A cell holds one gas: take it down with a wrench to let the gas out before switching. All of these are crafted in the <strong>production</strong> category.</p>
+<p>For a first wooden airship, use the <strong>water-gas retort</strong> unlocked by <strong>Factories</strong>. Feed it coal or charcoal and water, fill a <strong>leather gasbag</strong> at the retort, then use the filled bag on an empty, hung gas cell. You do not need a powered compressor or gas cylinder for this route.</p>
+<div class="table-wrapper"><table><thead><tr><th>Gas works</th><th>How it works</th></tr></thead><tbody>
+<tr><td>Hydrogen generator (wood)</td><td>Pour in sulphuric or hydrochloric acid and drop in iron or zinc. It gives off hydrogen until one runs out</td></tr>
+<tr><td>Electrolysis tank (steel)</td><td>Cable it to power and give it water: pour it in, pipe it in, or set it beside running water. It splits the water into hydrogen and half as much oxygen</td></tr>
+<tr><td>Water-gas retort (steel)</td><td>Stoke it with coal or charcoal and give it water. It gives off hydrogen</td></tr>
+<tr><td>Helium separator (steel)</td><td>Set it beside a working oil well or a <a href="Guide_to_Resource_Extraction.html#striking-gas">gas wellhead</a> and cable it to power. It slowly draws off helium</td></tr>
+</tbody></table>
+</div><div class="table-wrapper"><table><thead><tr><th>Storage</th><th>How it works</th></tr></thead><tbody>
+<tr><td>Gasbag (leather)</td><td>Use it on a gas works or gas holder to fill it with 60 units, and on a gas cell, gas holder or gas compressor to empty it</td></tr>
+<tr><td>Gas cylinder (steel)</td><td>Holds 240 units. Only a powered gas compressor fills it</td></tr>
+<tr><td>Gas compressor (steel)</td><td>Put a cylinder in and cable it to power. It fills the cylinder from a gas holder beside it, from gasbags emptied into it, or from gas piped to it</td></tr>
+<tr><td>Gas holder (steel)</td><td>Holds 3000 units of one gas. Empty gasbags and cylinders into it or pipe gas in. Couple a <strong>gas hose</strong> to it, then use the hose on gas cells within six tiles, even one level up</td></tr>
+</tbody></table>
+</div>
+<p>Gas works, gas holders and compressors join <a href="Guide_to_Factory_Automation.html">factory pipe networks</a> like other machines. Hold a bag or cylinder of oxygen to someone’s face to ease their breathing.</p>
+<h3 id="airship-damage-and-bombing"><a class="header" href="#airship-damage-and-bombing">Airship damage and bombing</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Event</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Shot from the ground under her deck</td><td>About half of shots passing under her strike her. Some hit whoever stands on that tile; most hole the gas cell over it, and each hole costs a quarter of its lift. An airship flying a whole level up (one lifted off from the top of a ladder on a land with levels above the ground) is harder to hit: half as often again for each level further down the shooter stands, and anything solid between them stops the shot</td></tr>
+<tr><td>Fire arrow, fire bolt or incendiary shot</td><td>The cell bursts into flame, lifts nothing more, and sets anyone under it alight</td></tr>
+<tr><td>Less lift than she needs</td><td>She stops and sinks (a level at a time, if she flies a level up) until cells are patched or replaced, people get off, or she comes to rest on the ground</td></tr>
+<tr><td>Sinking onto a few trees</td><td>Her weight flattens trees under up to a quarter of her deck, but the branches tear the gas cells over them</td></tr>
+<tr><td>Sinking onto a forest</td><td>Trees under more than a quarter of her deck catch her in the canopy and tear her cells; she hangs there, and breaks up if that leaves her under half her lift</td></tr>
+<tr><td>Less than half the lift she needs</td><td>She breaks up and falls. Everyone and everything aboard drops to the ground under her and is hurt, and the deck, cells and helm are wrecked. Anyone falling onto a tree comes down beside its trunk a little less hurt</td></tr>
+</tbody></table>
+</div>
+<p>Use <strong>cloth</strong> on a holed gas cell to patch one hole; this works in flight. A burnt cell must be cut away with a wrench and replaced. Your own crew’s shots go down, never up into your cells.</p>
+<p>The <strong>airship bomb hatch</strong> (steel, vehicle parts) is built on the deck. Load it with up to two filled <a href="#arming-the-plane">aircraft bombs</a>, then pull its ring to drop one straight onto the ground below. A wrench takes a bomb back out.</p>
+<h3 id="building-an-airship-at-the-yard"><a class="header" href="#building-an-airship-at-the-yard">Building an airship at the yard</a></h3>
+<p>Instead of laying her plank by plank, you can draw an airship on a design sheet and have an <strong>airship yard</strong> (wood, <strong>production</strong> category, after Lighter-than-Air Flight) build her.</p>
+<ol>
+<li>Hold a blank <strong>design sheet</strong> and a pen or pencil, use the sheet and choose <strong>Draw an airship on the sheet</strong> (see <a href="Guide_to_Crafting.html#drawing-a-vehicle-sheet">Drawing a vehicle sheet</a>). The designer shows her deck plan: pick planks, frames, gas cells, a helm, an engine and its fuel tanks, and bomb hatches, and click or drag over the tiles. Choose the engine kind and size and how many people she should carry. The figures show her weight with full tanks against her lift, her cost and her engine push. Beside the palette the designer also lists, for full tanks, her best speed, the fuel tank each engine draws from, what an engine burns a minute, and how long and how far a full tank takes her at slow, half and full ahead. The checks list anything that would stop her flying, and warn when a full tank would last under five minutes. One note marks her centre of mass, and a warning says when it sits well ahead of, behind or beside the middle of her gas cells, so she would hang bow-down, stern-down or over to one side. Click a finding to see the tiles it means. <strong>Gas display</strong> shows her gas cells, lift and load as the display at her helm will. <strong>Save to the sheet</strong> when she is ready. To copy an airship you already built, choose <strong>Draw her lines</strong> at her helm while holding a blank sheet of paper. Airship sheets export and import as design codes like every other plan (see <a href="Guide_to_Boats.html#sharing-plans-as-design-codes">Sharing plans as design codes</a>).</li>
+<li>Feed the yard its stock: wood, aluminium, steel, cloth, and plastic or rubber sheets for rubberised cells and sausage casings for goldbeater’s skin cells, as the sheet needs. Cable it to a supply with 20 power to spare.</li>
+<li>Clear the ground northeast of the yard, as many tiles east as she is wide and north as she is long. It must be dry, level and open, with nothing on it.</li>
+<li>Use the sheet on the yard. It refuses a sheet whose checks fail, one your faction lacks the research for, ground that is not clear, or stock it does not have, and says why. You must also have the metal <a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a> for her engines held, worn or at your feet, as for the <a href="Guide_to_Crafting.html#construction">engine maker</a>; they are used up when she is built.</li>
+</ol>
+<p>She is laid facing north, commissioned under the sheet’s name and held in place. Her gas cells hang empty and her fuel tanks are empty, with each engine connected to the nearest tank. Fill the cells with <a href="#lifting-gas">lifting gas</a> and the tanks with fuel, then cast off and lift off at her helm.</p>
+<p>To break an airship down for parts, land her wholly on the ground northeast of the yard with nobody aboard, then use the yard and choose <strong>Break down the (her name) for parts</strong>. A window shows what goes back before anything starts. Everything she cost goes back into the yard’s stock, less for damaged parts, and her cargo is set down by the yard. If she is registered, only her owners or her captain can do this. If she is registered to nobody, only a player with a verified Discord account can.</p>
+<h2 id="tips"><a class="header" href="#tips">Tips</a></h2>
+<ul>
+<li>Hangar the plane when you are done flying. A hangared plane is kept safe across saves.</li>
+<li>Land before a save. A plane saved in the air is set down on the ground below when the world loads, and that is a hard landing with broken wheels unless the ground directly beneath it is clear.</li>
+<li>Pick a flat meadow or a road when there is no runway. Level, smooth ground is a free landing; a slope or rocky patch costs airframe damage every time, and a torn plane lands on broken wheels.</li>
+<li>Build the runway right out of the hangar bay. The plane is delivered facing south on the 4x4 square northeast of the hangar, so a strip running south from there is the shortest taxi.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Tanks.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Aircraft_Carriers.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Tanks.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Aircraft_Carriers.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

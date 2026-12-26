@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/rounds.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Rounds and rulesets <aside>core/docs/rounds.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/rounds.md"><img src="git.png" width="16" height="16" title="core/docs/rounds.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>A ruleset says how a round plays: which rules are on, its settings, how it starts and how it ends. It is kept apart
+from the map, which says where the round plays, so one map can host several rulesets and one ruleset several maps.</p>
+<pre><code class="language-dm">/datum/ruleset/crew
+	id = &quot;crew&quot;
+	name = &quot;Crew&quot;
+	min_players = 4
+	rules = list(&quot;antagonists&quot;, &quot;shift_end&quot;)
+	settings = list(&quot;shuttle_vote_minutes&quot; = 60)
+
+/datum/ruleset/crew/setup(players)
+	// pick antagonists, make teams; return a text to call the start off
+	return null
+
+/datum/ruleset/crew/check_finished()
+	return shuttle_left ? &quot;The shuttle left.&quot; : null
+
+/datum/ruleset/extended
+	id = &quot;extended&quot;
+	name = &quot;Extended&quot;
+	includes = list(/datum/ruleset/crew)
+	rules = list(&quot;-antagonists&quot;, &quot;-shift_end&quot;)
+</code></pre>
+<pre><code class="language-dm">round_rules().options(players)        // ids a vote may offer
+round_rules().choose(&quot;extended&quot;)      // refusal text or null
+round_rules().start(players)          // refusal text or null
+round_rules().start(players, TRUE)    // staff start it anyway: no player count or map check
+round_rules().rule(&quot;antagonists&quot;)     // FALSE
+round_rules().setting(&quot;shuttle_vote_minutes&quot;, 90)
+round_rules().finish(&quot;Staff ended the round.&quot;)
+round_rules().report()                // round-end lines
+</code></pre>
+<h2 id="rules">Rules</h2>
+<ul>
+<li>A ruleset with no <code>id</code> is abstract.</li>
+<li><code>includes</code> lists rulesets to start from, in order. Their rules are joined, and &quot;-name&quot; drops one. Their settings
+are copied, and the ruleset's own settings override them.</li>
+<li>Rules are traits on <code>round_rules()</code>, so a game can listen for <code>COMSIG_TRAIT_GAINED(rule)</code>. Staff change them
+with <code>set_rule(name, on)</code> and settings with <code>set_setting(name, value)</code>.</li>
+<li><code>start()</code> checks <code>min_players</code>, <code>max_players</code> and the game's <code>core_hooks().ruleset_refusal(ruleset, players)</code>
+(for example a map that doesn't suit the ruleset). Then it runs <code>setup()</code>, and then <code>started()</code>.
+<code>COMSIG_ROUND_STARTED</code> is sent on <code>round_rules()</code>.</li>
+<li>While <code>core_hooks().load_in_progress()</code> or <code>save_in_progress()</code> is TRUE, no round starts (not even a forced one) and
+a running one is not checked for its end.</li>
+<li>The Round rules subsystem calls <code>check_finished()</code> every <code>check_wait</code> deciseconds. A reason ends the round:
+<code>finished(reason)</code> runs, then <code>COMSIG_ROUND_FINISHED</code>.</li>
+<li><code>reset()</code> clears the round, for worlds that run another round without rebooting. Persistent worlds that never
+end a round simply return null from <code>check_finished()</code>.</li>
+<li>Rule and setting names belong to games. The core defines none.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

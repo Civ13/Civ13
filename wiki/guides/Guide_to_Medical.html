@@ -1,0 +1,1298 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Medical - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Medical.html">
+<meta name="description" content="On round types that have specified doctors or surgeon jobs please only join these roles if you have had prior experience with Civilization 13 medical on other rounds, as they are limited and many people will be relying on you to act fast.">
+<meta property="og:title" content="Medical - Civilization 13 Wiki">
+<meta property="og:description" content="On round types that have specified doctors or surgeon jobs please only join these roles if you have had prior experience with Civilization 13 medical on other rounds, as they are limited and many people will be relying on you to act fast.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Medical.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Medical - Civilization 13 Wiki">
+<meta name="twitter:description" content="On round types that have specified doctors or surgeon jobs please only join these roles if you have had prior experience with Civilization 13 medical on other rounds, as they are limited and many people will be relying on you to act fast.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Medical - Civilization 13 Wiki"},{"type":10,"content":"On round types that have specified doctors or surgeon jobs please only join these roles if you have had prior experience with Civilization 13 medical on other rounds, as they are limited and many people will be relying on you to act fast."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Medical.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Medical.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-medical"><a class="header" href="#guide-to-medical">Guide to Medical</a></h1>
+<p>On round types that have specified doctors or surgeon jobs please only
+join these roles if you have had prior experience with Civilization 13
+medical on other rounds, as they are limited and many people will be
+relying on you to act fast.</p>
+<h2 id="severe-illness"><a class="header" href="#severe-illness">Severe illness</a></h2>
+<p>Plague, typhus, malaria and cholera deteriorate while the infected human is actively processed. Symptoms become debilitating after about three minutes and critical after fifteen: pain, drowsiness, coughing and collapses. The illness does not kill on a timer. Untreated, the body fights it off by itself after about half an hour of play, or about fifteen minutes while buckled to a bed, and then resists that illness for a while. Disconnecting pauses this progression. A sick, collapsing patient is still at risk from other injuries, hunger, thirst and the weather, so keep them safe while they recover.</p>
+<div class="table-wrapper"><table><thead><tr><th>Illness</th><th>Medicine</th><th>Complete oral course</th></tr></thead><tbody>
+<tr><td>Plague, typhus, cholera</td><td>Penicillin</td><td>2 units</td></tr>
+<tr><td>Malaria</td><td>Quinine</td><td>10 units</td></tr>
+<tr><td>Cholera</td><td>Saline glucose (fluids)</td><td>a slow course of about 20 minutes</td></tr>
+</tbody></table>
+</div>
+<p>Penicillin is an antibiotic: it does nothing for flu or worms. Fever remedies (tea, elderflower tea, willow bark, healing herbs, aspirin) are what help with flu.</p>
+<p>Continuous appropriate treatment pauses deterioration and cures the illness after three minutes, much faster than waiting it out. Interrupting treatment resets course completion; provide a fresh complete course before the deadline. Flu and zombie infection use separate behavior.</p>
+<p><strong>Healing herbs</strong> are the early alternative. Activate a herb stack in hand while conscious and able to eat. One herb supplies 10 herbal remedy, lasting about three minutes twenty seconds. Take <strong>three herbs</strong>, redosing before the previous remedy runs out, for a continuous <strong>ten-minute course</strong>. Keep a separate herb for planting; a cultivated harvest starts at three herbs, so building a treatment reserve takes multiple harvests. Herbs come from their jungle-bush forage and herb-stack planting route, not random herb seeds.</p>
+<p>For renewable penicillin, extract charcoal and ethanol: <strong>1 charcoal + 2 ethanol makes 1 acetone</strong>, then <strong>10 enzyme + 1 acetone makes 5 penicillin</strong>. Wood-derived charcoal avoids finite coal. The other carbon route uses a barrel: one charcoal item adds three carbon units; a beaker does not accept the item directly. Cinchona supplies quinine. A powered reaction vessel brews penicillin in bulk, and prontosil (sulfa) is made on a heated laboratory bench; see <a href="Guide_to_Chemistry.html#antibiotics">Chemistry</a>.</p>
+<p>A grain or flour starter can ferment without existing yeast. Let the culture grow before withdrawing a yeast container if you want to retain it; each container holds 50 enzyme. Distilling 4 beer produces 2 ethanol. The starter jar needs glass and <strong>Pottery Storage</strong>; apothecary equipment follows <strong>Herbalism</strong> and <strong>Apothecary</strong>. The softwood ethanol-distillery recipe uses the legacy Economy &amp; Production threshold of 45 where that research mode applies.</p>
+<p>Flu passes to someone standing right next to a sick person, and a sneeze can carry it two tiles; walls stop both. Plague spreads to anyone within two tiles of a sick person or a body that died of it, but not through walls. Floors stop flu, sneezes and plague as well: they pass between people on the same floor of a building, not to the room above or the cellar below. A sterile mask stops your own sneezes and halves your chance of catching either. Weak Immune System doubles the chance of catching any illness and Strong Immune System cuts it to a fifth, and recent resistance to an illness also lowers the odds of catching it again. Typhus comes only from fleas and cholera only from swallowed unboiled water, so neither spreads from person to person; malaria and zombie infection do not either. Each mouthful of contaminated food or drink is one chance to catch it, larger for bigger doses, and Strong Immune System lowers it.</p>
+<p>A sick person’s blood and raw flesh carry their illness. Blood drawn from someone with plague, typhus, cholera or malaria infects whoever it is injected into, and drinking it is a chance to catch it (malaria only passes by injection). Meat butchered from a sick body carries plague, typhus, cholera or intestinal worms. Cooking meat in an oven or pot kills every germ in it.</p>
+<p>Resting buckled to a bed (not a chair) helps the body fight any illness twice as fast. A severely ill patient who is kept well watered aches less. Once your society knows Field Surgery, a <strong>sickroom</strong> helps too: a patient with plague, typhus, cholera or malaria resting in a bed indoors, under a roof, with another bed within two tiles, gets a slow course of care that clears the illness in about half an hour, and the body fights at the treated pace meanwhile. Once your society also knows Sanitation, a <strong>clean sickroom</strong> works half again as fast (about twenty minutes): put a bedsheet on the patient’s bed and keep blood, vomit, mucus, urine, dirt and dung off the floor within two tiles. A patient bleeding from an open, unbandaged wound bloodies the sheet; wash it at a sink or in a washing machine. The doctor’s handbook says whether the sickroom is clean and what to clean. Medicine is faster. Walls and closed doors stop flu and plague spreading, so a closed room keeps the sick apart. Being ill does not stop you using <strong>Sleep</strong> in a bed: flu passes twice as fast while you sleep there, and a severe illness or worms simply waits until you wake. A doctor’s handbook used on a patient names the illness and its stage, gives first aid, and lists the treatments your society can supply; it ends with a first-aid line for each injury it found, such as bleeding, broken bones, burns, blood loss or trouble breathing; later treatments show up as your research reaches them. See <a href="Guide_to_Treatments.html">Treatments by Ailment</a> for the full table.</p>
+<p>A filled thermometer used on someone on help intent takes their temperature: 37.5 degrees or more is a fever, 38.5 or more a high fever, under 36 is chilled and 35 or less is dangerously cold.</p>
+<p>The handbook also feels a living patient’s pulse and says what it points to: slow from deep sleep, cold or a sedative; fast from pain, fever or fright; racing from heavy blood loss or poison; thready when near death from blood loss or shock. No pulse means give CPR at once.</p>
+<p>A handbook shows poisoning by its signs: something harmful still in the stomach, or poison in the blood, and each poison’s own signs, such as rigid spasms or bruises that came up from nothing. A reader whose society knows Pharmacology also reads which poison the signs point to. To name the poison and the dose, draw a blood sample with a syringe and spin it in a powered laboratory centrifuge (Pharmacology) with an empty vial as its collector. It prints a blood test report that lists the poisons in the bloodstream with their doses and confirms plague, typhus, cholera or malaria in the sample.</p>
+<p>A swallowed poison or intestinal worms show up in a stomach test instead. Scoop the patient’s vomit into an empty, open beaker or vial and spin it in the centrifuge: it prints a stomach test report naming the swallowed poisons not yet absorbed, and confirming worms.</p>
+<p>Once your society knows Emergency Medicine, a <strong>medical analyzer</strong> (3 electronics) used on someone on help intent reads it all at the bedside: blood type and volume, pulse, temperature, the poisons in the blood and stomach with their doses, and the illness by name.</p>
+<p>Once your society knows Modern Medicine, a <strong>patient monitor</strong> (4 electronics) keeps watch over a patient in bed. Set it beside a bed, medical bed or operating table and click it to switch it on: examine it to read the patient’s heartbeat and breathing, and its screen flashes an alarm the moment their heart stops.</p>
+<p>To write down what the handbook finds, hold a blank sheet of paper in your other hand while you consult the handbook on a living patient. The sheet becomes their <strong>medical record</strong>: blood type, current illness, resistances, lost limbs and the prostheses fitted to them, signed with your name. The patient can carry it to a doctor in another land.</p>
+<p>To send medicine with someone, pack it in a bag, box or crate and write a <strong>supply manifest</strong>: with a blank sheet of paper in your other hand, use the doctor’s handbook on the bag or box, or on an open crate. The sheet lists the dressings and splints inside by count and every bottle, pill or pack with its doses, including bags and boxes packed inside, signed with your name. Whoever receives the shipment can check it against the sheet. A closed crate has to be opened first.</p>
+<p>Once a test names the poison, some poisons have their own antidote:</p>
+<ul>
+<li><strong>Arsenic</strong> and mercury: dimercaprol (Modern Medicine age; glycerol, bromine and sodium sulfide) binds them in the blood.</li>
+<li><strong>Cyanide</strong>: sodium thiosulfate (Modern Medicine age; mix sodium sulfide, sulfur and water) binds it in the blood and stomach and eases the choking.</li>
+<li><strong>Snake venom</strong>: antivenom (Pharmacology; 1 snake venom and 2 blood on a laboratory bench) binds it in the blood.</li>
+<li><strong>Rat poison</strong>: vitamin K (Modern Medicine; equal parts benzene, carbon and ethanol on a laboratory bench) undoes it and lets the blood clot.</li>
+<li><strong>Strychnine</strong>: a sedative in the blood (chloral hydrate, sleep toxin or morphine) stops the spasms and halves the harm while it lasts.</li>
+<li><strong>Death cap poison</strong>: milk thistle tea binds it.</li>
+<li><strong>Opioid overdose</strong>: naloxone (from 2013; mix morphine, acetone and sulphuric acid) pushes opioids out of the body and brings back the breathing. Anyone dependent on opioids goes straight into withdrawal.</li>
+</ul>
+<p>The <a href="Guide_to_Poisons.html">Guide to Poisons</a> lists every poison, where it comes from and its signs.</p>
+<h2 id="first-aid"><a class="header" href="#first-aid">First-Aid</a></h2>
+<ul>
+<li>
+<p>The first thing you need to do is drag them (quickly hold CTRL then
+click, or right-click then select Pull) away from wildlife or people
+chasing/shooting them before they get finished off.</p>
+</li>
+<li>
+<p>SHIFT+click or right-click Examine at the person to look more closely
+at them, you might see where the bleeding is, but you should ask them as
+well as they can tell you about anything that is covered up (if they
+don’t know how you can use
+<span style="font-family:Fixedsys;">LOOC</span> chat to tell them that
+they need to click on their face icon on the right side of the screen).
+If you have a doctor’s handbook you can use that on them to get fastest
+details for triage.</p>
+</li>
+<li>
+<p>Bandage or trauma-kit any bleeding as top priority, and get them
+buckled to a bed which will also help them stabilize. Don’t take them
+any further than the closest bed unless you have to, and tell them to
+stay buckled to the bed and not try walking/crawling as moving around
+more with broken bones does more damage. Food and water help healing
+too, but do not stuff them full of dried meat as the salt in it can
+overdose and do more damage to an already near-death person, so fresh
+food is better.</p>
+</li>
+<li>
+<p>After main bleeds are stopped, the most injured body parts might also
+have internal bleeding, which is important to fix as soon as you can,
+but you should not operate while they are “incredibly wounded” when you
+SHIFT+click or right-click Examine at them and let bed rest and food
+make them slightly safer to operate on first as there’s a chance to make
+mistakes and do damage. If your character does slip up due to lack of
+experience in medicine, poor tools or bad luck, examine them, and
+depending on how close to death you might need to stop operating,
+cauterise the opened (bleeding) wound and then bandage any bleeding you
+caused.</p>
+</li>
+<li>
+<p>If doctor’s handbooks haven’t been invented yet you’re going to need
+to open this person up and check inside each body part (at bottom-right)
+that was bleeding with your bare hands like a true blood-covered
+witch-doctor/chiurgeon. Anyone can use <a href="#surgery">proper tools that get invented
+later</a>, but in dire situations if your character
+has had some previous experience in medicine (*Character tab at the
+top-right, Medical <a href="Guide_to_Character.html#skills">skill</a></p>
+</li>
+<li>
+<p>You can advance with
+practice or reading scientific stone slates/papyrus/books*) you will be
+able to fix internal bleeding with a simple knife to open an incision,
+hemp rope to clamp, wood handle to retract the skin, hemp rope again to
+tie the bleeding vein inside, and a burning torch to cauterise to close
+the incision back up again. You can fix broken bones with a wooden
+hammer or bone-setter after fixing veins but this is not advised if they
+are heavily wounded as the steps can fail and do damage when your top
+priority is getting the internal bleeding stopped first, and there might
+still be other body parts that have internal bleeding you haven’t
+checked yet. If the chest is one of the body parts do that first and
+also try to bandage the heart just in case after the first incision, or
+if doing separately after fixing internal bleeding, simply cauterise
+again afterwards. Then try do the same for the brain which will also
+help with blurry eyes. You can RP this in ancient times as healing
+salves and ointments being applied, some of which might have been later
+forgotten by history.</p>
+</li>
+<li>
+<p>Now you have a person that will stay alive as long as they don’t move.
+The next step is to check for any broken parts missed, as when someone
+moves with broken bones it will do them damage unless it is Splinted.
+A splinted bone is safe to walk on while it heals. Moving with broken skulls leads to
+blindness, brain damage and pain paralysis that will lead to eventual
+death from starvation/thirst, cold snow or rain, hot sandstorms or other
+hazards.</p>
+</li>
+<li>
+<p>In the absence of a doctor’s handbook, to check body parts for broken
+bones click the yellow button at the bottom-right to go into Grab mode,
+click them, then double-click the Grab icon that appears in your hands
+in the bottom-middle of the screen to double it up and turn it into an
+“aggressive” grab - then change to green/help mode and click on the
+person with the body part you want to check selected at bottom-right,
+and the chat box will start telling you what your fingers find there.
+Now <a href="#surgery">read about Surgery here</a>, remind them not to
+start walking around again straight after while seriously wounded or the
+bone will just break again, they need to stay in bed and heal up before
+leaving (again, food and water helps with this). This time is a good
+opportunity to talk about the causes of the wound or illness and to get
+to know your patient.</p>
+</li>
+</ul>
+<h3 id="autoinjectors"><a class="header" href="#autoinjectors">Autoinjectors</a></h3>
+<p>The modern combat medicine kit carries <strong>autoinjectors</strong>: one-use pens of morphine, adrenaline or clotting agent. They inject someone else in one second instead of three. The clotting agent seals bleeding wounds one after another over the next minute.</p>
+<h3 id="time-since-death"><a class="header" href="#time-since-death">Time since death</a></h3>
+<p>Examine a body from the next tile to see roughly how long ago they died. A medic, or anyone with a <strong>medical</strong> skill of 50 or more, also learns whether CPR or a defibrillator could still bring them back, whether their wounds or blood loss must be treated first, or whether it is too late.</p>
+<h3 id="reviving-the-recently-dead"><a class="header" href="#reviving-the-recently-dead">Reviving the recently dead</a></h3>
+<p>Someone who died in the last <strong>8 minutes</strong> can be brought back while their body is still there. On green/help intent, click the body with an empty hand to give CPR: each round of chest compressions takes 5 seconds and has a chance to restart the heart. Keep going until it works. While you keep up compressions the clock stops, so a steady rescuer buys time. Uncover both mouths so your rescue breaths also help.</p>
+<ul>
+<li>A higher <strong>medical</strong> skill, or being a medic, improves the odds.</li>
+<li>Once your society knows <strong>Modern Medicine</strong>, trained CPR works more often.</li>
+<li><strong>Adrenaline</strong> in their blood (a syringe or autoinjector of 5 units or more) makes each round much more likely to work.</li>
+<li>A charged <strong>defibrillator</strong> restarts the heart in one shock.</li>
+</ul>
+<p>Some things keep a person dead for good:</p>
+<ul>
+<li>More than 8 minutes have passed, or the body has started to rot.</li>
+<li>The head is gone, or a vital organ (heart or brain) is missing or ruined. Someone who succumbed has a ruined brain.</li>
+<li>There is a lot of poison in their body.</li>
+<li>The player has moved on: they started a new character, gave up their body or left the game.</li>
+</ul>
+<p>Lethal wounds and heavy blood loss only have to be treated first: bandage and heal the body, or give blood, then try again. The revived wake up later, weak and near death, with more brain damage the longer they were gone, so keep treating them. They keep their name and what they knew.</p>
+<h3 id="after-you-die-on-a-persistent-world"><a class="header" href="#after-you-die-on-a-persistent-world">After you die on a persistent world</a></h3>
+<p>On persistent worlds such as Gaia, death doesn’t send you straight back to the lobby. Your spirit stays with your body: you can’t respawn yet, and as a ghost you can’t wander more than 15 tiles from your body or its grave.</p>
+<p>Your spirit is freed once your body is gone: when it rots away, is destroyed or loses its head. You are also freed if someone brings you back. Otherwise press <strong>Respawn</strong> and choose <strong>Move on</strong>, which takes 5 minutes.</p>
+<p>Once you have moved on, or your body is gone, you are sent back to the <a href="../regions/Regions.html#the-way-in">gateway</a> on your own, from any land. You wait in the cartographer’s room until you go through its door, which takes you to where your next character starts: the start land, or the land where you have a bed. If your body is destroyed later while you wait beside it, you are sent back then. <strong>Respawn</strong> takes you to the gateway too.</p>
+<p>While your spirit is still there, anyone can right-click your body and choose <strong>Pray for Them</strong>. They kneel for 30 seconds, and the gods may answer by bringing you back, with just enough strength to live. Nobody can be brought back without a head.</p>
+<h3 id="watching-as-a-spirit"><a class="header" href="#watching-as-a-spirit">Watching as a spirit</a></h3>
+<p>On persistent worlds, the dead and anyone who picks <strong>Observe</strong> in the lobby watch the world as a spirit:</p>
+<ul>
+<li>You see only a few steps into the dark around you.</li>
+<li>You hear only speech and emotes near you, and no radio.</li>
+<li><strong>Haunt</strong> follows a living player, and <strong>Jump to Mob</strong> takes you to one. Both are in the <strong>Ghost</strong> tab, which lists players by the name others see them as. While your spirit is still bound to your body, you can only reach people close to it.</li>
+<li>Solid walls and closed doors stop you.</li>
+<li>Death notices tell you who died, not where.</li>
+</ul>
+<p>Observers from the lobby start out where new players arrive.</p>
+<p>A small bar at the bottom of the screen shows whether your spirit is still bound, how long until you have moved on, and how far you can drift from your body. Its buttons haunt, jump or return you to your body, and clicking the status starts moving on, or takes you back to the gateway once you are free.</p>
+<h3 id="triage-tags"><a class="header" href="#triage-tags">Triage tags</a></h3>
+<p>When several people are hurt at once, a medic, or anyone with a <strong>medical</strong> skill of 50 or more, can right-click a person next to them and choose <strong>Triage Tag</strong>. The tag shows on the body, and anyone who examines the person sees it.</p>
+<div class="table-wrapper"><table><thead><tr><th>Tag</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Red</td><td>Urgent, treat now</td></tr>
+<tr><td>Yellow</td><td>Serious, can wait a little</td></tr>
+<tr><td>Green</td><td>Walking wounded</td></tr>
+<tr><td>Black</td><td>Beyond help or dead</td></tr>
+</tbody></table>
+</div>
+<p>Choose <strong>Remove the tag</strong> to take it off.</p>
+<p>Anyone who can triage also gets a suggested tag from the doctor’s handbook: black for the dead, red for someone unconscious, in shock, or badly hurt or bled, yellow for a broken bone or a serious wound, and green for lesser hurts.</p>
+<p>The same people see a small badge over wounded people around them: yellow for hurt, a red drop for bleeding, a flashing red cross for critical or unconscious, and a skull for dead. In team rounds they only see their own side.</p>
+<h3 id="physical-healing"><a class="header" href="#physical-healing">Physical Healing</a></h3>
+<h4 id="bleeding"><a class="header" href="#bleeding">Bleeding</a></h4>
+<p>A bleeding person who is dragged along the ground leaves a smear of blood on each tile, which also shows where they were taken.</p>
+<p><strong>Holding a wound:</strong> Pressing a free hand on a bleed slows it a lot. Use
+grab intent with an empty hand and click yourself. The hand holds the limb
+you are aiming at if it bleeds, otherwise the worst bleed it can reach (a
+hand can’t hold its own arm, so use the other hand for that). Each hand
+holds one bleed, so you can hold two at once: swap hands and click yourself
+again. Clicking yourself again with the same hand moves it to another
+wound. You can do this while knocked down. The hand lets go when you pick
+something up with it, pass out, or the bleeding stops. To hold someone
+else’s wound, grab them, tighten it to an aggressive grab, then click them
+on help intent with the grab in hand.</p>
+<p><strong>Healing Herbs:</strong> Mostly used by primitive peoples, it will not help
+stop the bleeding but will also clean the wound, so it is always
+preferable. Can be gathered from bushes with a knife.</p>
+<p><strong>Bandages:</strong> Quick and effective, most people should carry some all
+times, reduces the pain on most wounds and helps to treat bleeding as
+well. A bandaged wound also halves arterial bleeding. Cloth, leather,
+gauze and gelatin bandage rolls all work.</p>
+<p><strong>Silver dressings:</strong> Bandages woven with silver thread, crafted from 1
+silver with no research. Each one dresses and disinfects a wound like a
+trauma kit without the healing, so it is the antiseptic dressing of the
+eras before sulfa drugs. They are still bandage rolls, so they can be
+tied as tourniquets.</p>
+<p><strong>Splints:</strong> Lash a broken or dislocated limb still. Iron splints need
+medical research; <strong>wooden splints</strong> craft from 2 wood once your society knows
+Herbalism, the first medical research, so every era can splint a fracture. A splinted fracture
+<a href="#splinted-fractures-heal">heals on its own</a> over time.</p>
+<h4 id="severed-arteries-and-tourniquets"><a class="header" href="#severed-arteries-and-tourniquets">Severed arteries and tourniquets</a></h4>
+<p>A sharp hit can sever the artery in a limb, which bleeds very fast.
+Use any bandage roll on an arm, leg, hand or foot with a severed artery
+to tie it as a <strong>tourniquet</strong> (one bandage, about 3 seconds). Nothing
+bleeds on that limb or below it while the tourniquet is on, and
+examining the patient shows it.</p>
+<ul>
+<li>Bandage the wound under the tourniquet. A limb artery with a tourniquet
+and a bandaged wound clots closed after about 10 minutes.</li>
+<li>Once the artery has closed, use a bandage on the limb again to loosen
+the tourniquet. While the artery is still cut, the tourniquet stays
+tight.</li>
+<li>Do not leave it on. After 30 minutes the limb throbs with pain, and
+after 60 minutes the limb dies and needs debridement surgery.</li>
+<li>The <a href="#internal-bleeding">internal bleeding surgery</a> also repairs a
+severed artery and removes the tourniquet.</li>
+</ul>
+<p><strong>Makeshift tourniquets:</strong> In an emergency, rope or crude twine works as
+a tourniquet. Use it on help intent on any bleeding arm, leg, hand or
+foot, your own too (rope about 4 seconds, twine about 5). A makeshift
+tourniquet only slows the bleeding, but together with a hand holding the
+wound it stops it. It doesn’t last: rope slips loose after about 5
+minutes and twine after about 2. Replace it before then by using a
+bandage roll on a limb with a cut artery (this ties a proper tourniquet),
+or by tying fresh rope or twine.</p>
+<h4 id="splinted-fractures-heal"><a class="header" href="#splinted-fractures-heal">Splinted fractures heal</a></h4>
+<p>A broken limb with a splint mends on its own after about 20 minutes;
+time spent resting counts double. While splinted, walking around does
+not hurt the bone or the organs under it, the lasting fracture pain
+stops, and splinted ribs slow you much less. Getting hit there still
+hurts. The splint then
+comes off and drops at the patient’s feet. Breaking the bone again
+resets the progress. Bone surgery is still the fast way to fix a
+fracture.</p>
+<p><strong>Setting the bone:</strong> Once your society knows Field Surgery, use another
+splint on someone’s splinted broken limb to set the bone. It takes about
+6 seconds, does not use up the splint, and halves the mending time left.
+Each break can be set once, and nobody can set their own bone.</p>
+<p><strong>Open fractures:</strong> A break under a deep cut or puncture on the same limb is
+an open fracture, and the doctor’s handbook names it. Splinted, it mends at
+half pace until the bone is set. Setting an open fracture needs a surgeon
+whose society knows Surgical Theory, and the wound over the break must be
+clean first: wash it with soap in hand, or rinse it with wine or spirits.
+Once set, or once the wound has closed, it mends at the usual pace.</p>
+<p><strong>Holding a broken bone:</strong> With no splint to hand, hold the break still
+yourself. Use grab intent with an empty hand and click yourself while
+aiming at the broken limb. While that hand stays empty the bone counts as
+splinted: moving doesn’t hurt it or the organs under it and the lasting
+pain eases, but it doesn’t heal. If nothing is aimed, the hand holds the
+worst break it can reach, ribs and skull first. Holds work like holding a
+wound: one limb per hand, a hand can’t hold its own arm, and the hand lets
+go when you pick something up or pass out. A hand pressing on a bleeding
+break keeps holding the bone after the bleeding stops.</p>
+<h4 id="blood-recovery"><a class="header" href="#blood-recovery">Blood recovery</a></h4>
+<p>Lost blood comes back twice as fast while the patient is well fed and
+well watered, so give food and clean water after any big bleed. Fed,
+watered and kept warm in a bed, it comes back three times as fast.</p>
+<p>Blood only starts to come back once every wound has stopped bleeding.
+Deep cuts do not close on their own, so bandage them all; the game
+reminds you while you are short of blood and still bleeding. Blood given
+by syringe must match the patient’s blood type. The wrong type sickens
+them instead of helping, and they are told so. A filled blood pack is
+labelled with the blood type it holds, so stored packs can be kept in a
+blood bank and matched to the patient. Empty blood packs (2 plastic) need
+<strong>Field Medicine</strong>.</p>
+<p>A <strong>roller bed</strong> (5 steel, Field Medicine) folds up to carry and unfolds
+into a bed on wheels: buckle a casualty onto it and pull them to the
+surgeon.</p>
+<h4 id="stimulants-pain-relievers-and-cleansing-agents"><a class="header" href="#stimulants-pain-relievers-and-cleansing-agents">Stimulants, pain relievers and cleansing agents.</a></h4>
+<p><strong>Tea:</strong> Tea heals toxins and helps fight drowsiness and
+hallucinations! Cure for flu.</p>
+<p><strong>Charcoal:</strong> Charcoal heals toxins very effectively, slight anti-rad,
+but does not help with drowsiness and hallucinations.</p>
+<p><strong>Leech:</strong> Drains toxins and bloods from patients, good alternative to
+tea, can end up weakening the patient.</p>
+<p><strong>Coal:</strong> Removes any chemical in the blood.</p>
+<p><strong>Coffee:</strong> Will give you that extra caffeine and increase your speed!</p>
+<p><strong>Cocaine:</strong> A powerful stimulant. Very addictive. 2 times worse
+painkiller than opium. See <a href="Guide_to_Drugs.html">Drugs and Stimulants</a>.</p>
+<p><strong>Peyote Cactus:</strong> Stabilizes critical damage, slight painkiller, and
+makes you see many colors. Also using in tribes gamemode for
+communicating with gods</p>
+<p><strong>Orange Juice:</strong> Heals suffocation.</p>
+<p><strong>Iron:</strong> Helps replenish blood.</p>
+<p><strong>Alcohol:</strong> Used as a painkiller when there’s no opium around. This
+includes beer, ale, and rum. Also makes for a great party drink!</p>
+<p><strong>Opium:</strong> Made from poppies and used as an extreme painkiller. Helps a
+lot when patients are mostly suffering from pain. Laudanum, morphine and
+the dangers of opiates are in <a href="Guide_to_Drugs.html">Drugs and Stimulants</a>.</p>
+<p><strong>Willow bark:</strong> Weeping willows grow beside rivers, lakes and swamps in
+temperate and taiga lands. Hold a knife on any intent except harm and
+click a willow to strip its bark; each tree gives four strips, and the
+bark grows back over time. Chew a strip (eat it) for mild, slow pain
+relief that also helps fight flu fever. You can also hold the bark and
+click an open container with at least 10 units of water to steep it
+into a bitter willow bark tea that works the same way. Too much upsets
+the stomach.</p>
+<p><strong>Wild herbs:</strong> Yarrow, comfrey, elderflower, milk thistle and wormwood grow wild
+on open grass. Pick a sprig by hand (help intent); each plant gives three
+sprigs, grows them back over time, and has nothing to pick in winter.</p>
+<ul>
+<li><strong>Yarrow</strong> (temperate, taiga and semi-arid lands): press it into a
+wound like a bandage to slow the bleeding.</li>
+<li><strong>Comfrey</strong> (temperate lands): spread it over bruises like a salve.
+It is not for eating.</li>
+<li><strong>Elderflower</strong> (temperate and taiga lands): hold it and click an open
+container with at least 10 units of water to steep a tea that helps
+fight flu and brings a fever down.</li>
+<li><strong>Milk thistle</strong> (temperate and semi-arid lands): steep it the same
+way for a bitter tea that slowly clears poisons from the body.</li>
+<li><strong>Wormwood</strong> (temperate, taiga and semi-arid lands): steep it the
+same way for a harsh, bitter tea; one cup purges intestinal worms.</li>
+</ul>
+<p><strong>Aspirin:</strong> A refined, stronger form of willow bark. It eases pain and
+helps fight flu fever. Chemists can make it from willow bark (see the
+Guide to Chemistry), and tablet presses turn it into aspirin tablets.</p>
+<p><strong>Potassium Iodide:</strong> Heals radiation. Cure for zombie virus.</p>
+<p><strong>Penicillin:</strong> An antibiotic. It cures plague, typhus and cholera and is
+the strongest antibiotic for infected wounds, but does nothing for flu or
+worms.</p>
+<p><strong>Silver:</strong> An antiseptic. On skin it kills germs and it cleans objects,
+and taken in it works as a weak antibiotic.</p>
+<h3 id="wound-infections"><a class="header" href="#wound-infections">Wound infections</a></h3>
+<p>An infected wound or limb needs an antibiotic. Every era has one:</p>
+<div class="table-wrapper"><table><thead><tr><th>Antibiotic</th><th>Strength</th></tr></thead><tbody>
+<tr><td>Penicillin</td><td>Full</td></tr>
+<tr><td>Prontosil (sulfa)</td><td>Three quarters</td></tr>
+<tr><td>Healing herbs (chewed)</td><td>Half; one chewed herb is enough to fight the infection</td></tr>
+<tr><td>Silver</td><td>Weak</td></tr>
+</tbody></table>
+</div>
+<p>The antibiotic works whether it is in the blood or in the stomach.
+Cleaning a wound with a trauma kit, healing herbs, sulfa or a silver
+dressing also knocks back a limb infection that has not spread yet, so
+clean wounds early.</p>
+<p><strong>Washing wounds:</strong> Washing a wounded part with clean water (help intent,
+a container of water used on that part, or a sink, tap or fresh water)
+halves the germs in its open wounds and, before an infection sets in, in
+the limb itself. Holding soap in your other hand while washing cleans the
+wounds completely. Once your society knows Field Surgery, an open container
+holding at least 5 units of wine, beer or spirits, used on a wounded part on
+help intent, rinses its wounds clean the same way. It stings. None of these
+cure an infection that has already set in; that needs an antibiotic.</p>
+<p><strong>Clean operating room:</strong> Once your society knows Germ Theory, a surgeon
+operating indoors on a patient lying on an operating table, bed or table,
+with no blood on or next to it, passes on only a quarter of the germs on
+their hands or gloves. Wash your hands and mop up blood between patients.</p>
+<h3 id="advanced"><a class="header" href="#advanced">Advanced</a></h3>
+<p><strong>Trauma Kit:</strong> Probably the Most useful and effective medical supply,
+this specialized kit for trauma wounds will take care of most of the
+wounds, stopping pain. Also used in Surgeries to repair Organ Damage.</p>
+<p><strong>Burn Kit:</strong> Mostly used to treat burn wounds, but can also help heal
+the area. It treats one burn at a time, like the other medical items.</p>
+<p>Very skilled medics close the outer wounds on a limb with a trauma kit
+or herbs in one go, but internal bleeding still needs surgery. Any
+medical item used on a limb that is cut open on an operating surface
+takes part in the surgery instead of treating the skin.</p>
+<h3 id="hospital-machines"><a class="header" href="#hospital-machines">Hospital machines</a></h3>
+<p><strong>Modern Medicine</strong> research adds four electronic hospital machines. Each is built from electronics and needs a cable coil used on it to connect it to a powered grid. The three bedside machines disconnect when the patient leaves the bed or moves away from it, and switch off if their power fails.</p>
+<ul>
+<li><strong>X-ray machine</strong> (8 electronics): the patient lies on a bed, an operating table or a table beside it. Each exposure prints an X-ray film showing broken bones (open or splinted), shrapnel and other objects inside the body, missing limbs and damaged organs, with where each one is. Only someone with a medical skill of 120 or more can read the film. Each exposure gives the patient a small dose of radiation.</li>
+<li><strong>Ventilator</strong> (6 electronics): buckle the patient into a bed beside it, then use the machine or drag it onto them. While it runs it breathes for them, even if they are unconscious or their lungs are damaged.</li>
+<li><strong>Dialysis machine</strong> (6 electronics): connected the same way, it steadily removes toxins and chemicals from the blood, including the build-up from damaged kidneys.</li>
+<li><strong>Chemo pump</strong> (4 electronics): load a beaker or a blood or IV bag and set the drip rate. It drips the contents into the patient’s blood. Charcoal, potassium iodide or pentetic acid given through it also draws out extra <a href="Guide_to_Radiation.html">radiation</a>.</li>
+</ul>
+<h2 id="continued-care"><a class="header" href="#continued-care">Continued Care</a></h2>
+<p>Without proper care, individuals may end up ill or even worse.</p>
+<h3 id="diseases"><a class="header" href="#diseases">Diseases</a></h3>
+<p>There are currently 6 diseases. Try not to catch them, they will make
+your day a whole lot more miserable. Especially in early game, when
+advanced medicine doesn’t exist.</p>
+<h4 id="plague"><a class="header" href="#plague">Plague</a></h4>
+<p>The rarest and the most dangerous disease. It leaves you weak and
+collapsing for a long time unless treated with penicillin.</p>
+<ul>
+<li>Caught from fleas: sleeping or lying near a flea-ridden mouse nest, or digging one out bare-handed (see <a href="Guide_to_Mice.html#fleas-and-plague">Mice &amp; Pests</a>).</li>
+<li>Transmits from person to person.</li>
+<li>It can be spotted by the lumps on your skin and vomiting blood.</li>
+<li>If you survive, you will get immunity.</li>
+</ul>
+<h4 id="malaria"><a class="header" href="#malaria">Malaria</a></h4>
+<p>A deadly disease caused by parasites.</p>
+<ul>
+<li>Transmitted by mosquitoes.</li>
+<li>Does not transmit from person to person.</li>
+<li>Will give you very high fevers with shivering and convulsions.</li>
+<li>Normally survivable without treatment, but it is a long, miserable
+illness.</li>
+<li>Damage can be greatly reduced by taking quinine (harvested from the
+Chinchona plant).</li>
+<li>After you recover you resist malaria for a while.</li>
+</ul>
+<h4 id="cholera"><a class="header" href="#cholera">Cholera</a></h4>
+<p>A disease caused by water-borne bacteria.</p>
+<ul>
+<li>Caught by drinking unboiled water: straight from a river, lake,
+puddle or trench, or from a container filled there. Swamp water is
+the worst, then jungle and flood water.</li>
+<li>A well is clean unless there is fecal waste within four tiles of it.
+Plumbed toilets and fertilizer do not count.</li>
+<li>Boiling or cooking water and food removes the germs.</li>
+<li>The more contaminated water you swallow at once, the higher the
+chance. A mouthful of river water is roughly a one in eight chance.</li>
+<li>It does not spread from person to person.</li>
+<li>After about three minutes you become weak, drowsy, feverish and in
+pain, and you shiver now and then. After about fifteen minutes you
+start to collapse.</li>
+<li>Cholera dries you out: once it worsens you get thirsty about twice
+as fast, so keep the patient drinking boiled water.</li>
+<li>Cholera does not kill you by itself, but a collapsing patient can
+still die of wounds, hunger, thirst or the cold.</li>
+<li><strong>Cures:</strong>
+<ul>
+<li><strong>Fluids:</strong> saline glucose, drunk or given by IV drip, quenches
+thirst and helps the body fight cholera (a drip rehydrates a
+patient too weak to drink); kept up for about twenty
+minutes it clears it (about 60 units by mouth). Mix one unit each of
+salt and sugar into eight of water for ten units: salt comes from
+boiling sea water, sugar from sugarcane, parsnips or maple syrup.</li>
+<li><strong>Penicillin:</strong> a continuous course of 2 units cures it in about
+three minutes.</li>
+<li><strong>Healing herbs:</strong> the Stone Age cure. Chew three herbs, one
+after another before the last runs out, for a ten-minute course.</li>
+<li><strong>Waiting:</strong> the body fights it off on its own after about half an
+hour of play.</li>
+</ul>
+</li>
+<li>Plain water, tea and charcoal do not cure cholera, but drinking
+keeps the patient from drying out.</li>
+<li>After you recover you resist cholera for a while.</li>
+</ul>
+<h4 id="flu"><a class="header" href="#flu">Flu</a></h4>
+<p>Just a normal flu.</p>
+<ul>
+<li>Caught from being dirty.</li>
+<li>Passes to people standing right next to you, and a sneeze can
+carry it two tiles. Walls stop it. Keep the sick apart and wear a
+sterile mask.</li>
+<li>Will very probably not kill you, but can be an annoyance, causing
+blurred vision, blackouts, and fever.</li>
+<li>Manageable by eating and drinking until full, and resting (buckling
+to a bed halves how long it lasts).</li>
+<li>Tea, willow bark tea, elderflower tea, healing herbs or aspirin help
+bring the fever down. Penicillin does nothing for flu.</li>
+<li>You might get immunity after surviving it.</li>
+</ul>
+<h4 id="typhus"><a class="header" href="#typhus">Typhus</a></h4>
+<p>You’ve been covered with lice for days and now you feel sick.</p>
+<ul>
+<li>You catch it from fleas. Clothes that stay filthy for a long time
+(about an hour on average) can get fleas. Chat warns you when fleas
+start biting, you itch now and then while they stay, and the flea
+sprites show on you. Most fleas are only a nuisance; about one
+infestation in ten carries typhus, and wearing those for an hour
+gives roughly a one in three chance of catching it.</li>
+<li>Washing your clothes gets rid of the fleas: use the clothes on a
+sink or open water, or put them in a washing machine.</li>
+<li>It does not spread from person to person; only fleas carry it.</li>
+<li>Look for a red rash on the skin. After about three minutes you
+become weak, drowsy, feverish and in pain, and you cough now and
+then. After about fifteen minutes you start to collapse.</li>
+<li>Typhus does not kill you by itself, but a collapsing patient can
+still die of wounds, hunger, thirst or the cold.</li>
+<li><strong>Cures:</strong>
+<ul>
+<li><strong>Penicillin:</strong> a continuous course of 2 units cures it in about
+three minutes.</li>
+<li><strong>Healing herbs:</strong> the Stone Age cure. Chew three herbs, one
+after another before the last runs out, for a ten-minute course.</li>
+<li><strong>Waiting:</strong> the body fights it off on its own after about half an
+hour of play.</li>
+</ul>
+</li>
+<li>Tea, aspirin and charcoal do not help with typhus.</li>
+<li>After you recover you resist typhus for a while.</li>
+</ul>
+<h4 id="intestinal-worms"><a class="header" href="#intestinal-worms">Intestinal worms</a></h4>
+<p>Parasites living in your gut.</p>
+<ul>
+<li>Caught from raw meat (about one animal carcass in ten carries worm
+eggs, and so does the flesh of a person who has them) and from
+unboiled dirty water. Cook meat and boil water to be safe.</li>
+<li>They do not spread from person to person.</li>
+<li>After about five minutes you feel hungrier than you should and get
+cramps now and then. They never become dangerous on their own.</li>
+<li><strong>Cures:</strong>
+<ul>
+<li><strong>Wormwood tea:</strong> pick wormwood (a silvery wild herb with small
+yellow flowers) and steep a sprig in water. One cup purges them.</li>
+<li><strong>Healing herbs:</strong> chew one herb and the remedy purges them in
+about three and a half minutes.</li>
+<li><strong>Absinthe:</strong> the wormwood in it purges them while you keep
+drinking.</li>
+<li><strong>Waiting:</strong> the body passes them after about an hour and a half
+of play, or about 45 minutes in bed.</li>
+</ul>
+</li>
+<li>Penicillin does nothing for worms, and you can catch them again.</li>
+</ul>
+<h3 id="combating-illness"><a class="header" href="#combating-illness">Combating Illness</a></h3>
+<p>If you are a medical professional or just a beginner you may wish to
+learn how to keep people from ending up sick and useless.</p>
+<ul>
+<li>
+<p><strong>Salt overdose</strong>: Heavy thirst from drinking sea-water (even
+boiled) or eating a lot of salt or dried meat. Salt alone will not
+kill, but a large dose can make the patient nauseous and vomit.
+Give them plenty of fresh water or tea to clear the thirst.</p>
+</li>
+<li>
+<p><strong>Cholera</strong>: Caught from puddle or river water (or a well with
+feces near it) that hasn’t been boiled. Cure it with penicillin, a
+course of healing herbs or saline glucose fluids, and keep the
+patient fed and drinking while they recover.</p>
+</li>
+<li>
+<p><strong>Food poisoning</strong>: Cooked food, clean water and healing tea.</p>
+</li>
+<li>
+<p><strong>Swallowed poison</strong>: Throwing up brings back much of what is still
+in the stomach, so poison that has not been absorbed yet leaves
+with it and the patient feels a little better. Feeding someone
+more food or drink than their stomach can hold makes them throw
+it all back up, along with some of what they had already eaten.</p>
+</li>
+<li>
+<p><strong>Flu:</strong> Causes victims to suffer from weakness or even fever,
+fevers will worsen depending on certain factors, weather and
+fullness. The flu can be cured, it can also cause people to become
+immune to it if they are sick enough.</p>
+</li>
+<li>
+<p><strong>Plague:</strong> Take Infected individuals away from large groups, burn
+Infected Corpses and burry them far away.</p>
+</li>
+</ul>
+<h2 id="surgery"><a class="header" href="#surgery">Surgery</a></h2>
+<p>Besides the usual instruments (Scalpel, Hemostat, Retractor, Bone
+Setter, Bone Saw, Cautery) some alternative tools can be used, at the cost
+of decreased effectiveness or success.</p>
+<p><strong>Scalpel</strong>
+Alternatives: Knife, Bone Knife, Glass Shard</p>
+<p><strong>Hemostat</strong>
+Alternatives: Catgut, Rope, Torch</p>
+<p><strong>Retractor</strong>
+Alternatives: Crowbar, Wood Handle, Fork</p>
+<p><strong>Bone Setter</strong>
+Alternatives: Wrench, Hammer</p>
+<p><strong>Bone Saw</strong>
+Alternatives: Hatchet, Tribal Hatchet, Bone Knife
+Alternatives for Amputation: + Battle Axe, + Machete</p>
+<p><strong>Cautery</strong>
+Alternatives: Cigar, Torch</p>
+<h3 id="internal-bleeding"><a class="header" href="#internal-bleeding">Internal Bleeding</a></h3>
+<ul>
+<li>
+<p>Usual procedure: Scalpel &gt; Retractor &gt; Hemostat &gt; Bonesaw &gt; Retractor&gt; Trauma Kit/Bandages &gt; Retractor &gt; Cautery</p>
+</li>
+<li>
+<p>The vein-fixing step also repairs a severed artery and removes any tourniquet on that limb.</p>
+</li>
+<li>
+<p>Alternative (example): Knife &gt; Wood handle &gt; Rope/Cable coil &gt; Torch</p>
+</li>
+</ul>
+<h3 id="broken-bones"><a class="header" href="#broken-bones">Broken Bones</a></h3>
+<p>A splinted fracture also heals on its own over time (see <a href="#splinted-fractures-heal">Splinted fractures heal</a>); surgery is the fast way.</p>
+<ul>
+<li>
+<p>Usual procedure: Scalpel &gt; Retractor &gt; Hemostat &gt; Bone Setter &gt; Cautery</p>
+</li>
+<li>
+<p>Alternative (example): Knife &gt; Wood handle &gt; Wood hammer &gt; Torch</p>
+</li>
+</ul>
+<h3 id="damaged-organs"><a class="header" href="#damaged-organs">Damaged Organs</a></h3>
+<p>Bruised internal organs and brain damage heal slowly on their own, faster
+while resting, and the pain fades as they heal. Dead, missing or removed
+organs do not recover, and infection or blood loss stops the healing.
+Surgery is still needed for serious organ damage.</p>
+<ul>
+<li>
+<p>Usual procedure: Scalpel &gt; Retractor &gt; Hemostat &gt; Bone Saw &gt; Retractor &gt; Trauma kit/Bandages &gt; Retractor &gt; Cautery</p>
+</li>
+<li>
+<p>Alternative (example): Knife &gt; Wood handle &gt; Rope &gt; Hatchet &gt; Wood Handle &gt; Healing Herbs &gt; Wood Handle &gt; Torch</p>
+</li>
+</ul>
+<h3 id="amputation"><a class="header" href="#amputation">Amputation</a></h3>
+<p>Use the bone saw or a hatchet on the affected body part. Not to be used
+on the head or limbs, for obvious reasons.</p>
+<p>Once your society knows Surgical Theory, the surgeon ties off the vessels
+at the end of a surgical amputation, so the stump does not bleed. Without
+it, bandage the stump straight away.</p>
+<h3 id="prosthetics"><a class="header" href="#prosthetics">Prosthetics</a></h3>
+<p>A surgeon with a medical skill of at least 150 fits a prosthesis by using it on the patient on help intent.</p>
+<div class="table-wrapper"><table><thead><tr><th>Prosthesis</th><th>Research</th><th>Made from</th><th>Replaces</th></tr></thead><tbody>
+<tr><td>Wooden pegleg</td><td>Herbalism</td><td>5 wood</td><td>a lost leg</td></tr>
+<tr><td>Wooden foot</td><td>Herbalism</td><td>3 wood</td><td>a lost foot</td></tr>
+<tr><td>Wooden hook</td><td>Herbalism</td><td>2 wood</td><td>a lost hand</td></tr>
+<tr><td>Iron hook</td><td>Field Surgery</td><td>2 iron</td><td>a lost hand</td></tr>
+<tr><td>Wooden arm</td><td>Field Surgery</td><td>6 wood</td><td>a lost arm, ending in a hook</td></tr>
+<tr><td>Jointed arm</td><td>Modern Medicine</td><td>6 plastic</td><td>a lost arm, or just a lost hand</td></tr>
+</tbody></table>
+</div>
+<p>A hook holds tools and weapons, but it cannot grip a gun, surgical tools, a pen or a syringe. A jointed arm ends in a working hand that holds anything. A hook needs the arm above it: someone who lost the whole arm needs a wooden or jointed arm.</p>
+<h3 id="artificial-organs"><a class="header" href="#artificial-organs">Artificial organs</a></h3>
+<p>An artificial organ is fitted like a donor organ (see <a href="#organ-removal">Organ removal</a>): open the body, take out the failed organ, and place the device in the empty place. A pacemaker and a cochlear implant go in beside the natural organs, so nothing has to come out for them.</p>
+<div class="table-wrapper"><table><thead><tr><th>Device</th><th>Research</th><th>Made from</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Glass eyes</td><td>Surgical Theory</td><td>1 glass</td><td>Fill empty eye sockets. They look like eyes but give no sight.</td></tr>
+<tr><td>Pacemaker</td><td>Modern Medicine</td><td>2 electronics</td><td>Placed in the chest beside a damaged natural heart. A broken heart pumps 80% instead of 70%, a bruised one pumps fully, and the pulse never runs slow.</td></tr>
+<tr><td>Cochlear implant</td><td>Emergency Medicine</td><td>2 electronics</td><td>Placed in the head. Gives back hearing lost for good to blasts and loud noise. It does not help someone born deaf.</td></tr>
+<tr><td>Retinal implant</td><td>Emergency Medicine</td><td>3 electronics</td><td>Placed where the eyes were. Gives back sight, always a little blurry.</td></tr>
+<tr><td>Artificial heart</td><td>Emergency Medicine</td><td>8 plastic</td><td>Replaces the heart. It pumps at a steady 90%, and drugs do not speed it up or slow it down.</td></tr>
+<tr><td>Artificial kidneys</td><td>Emergency Medicine</td><td>6 plastic</td><td>Replace the kidneys, and take more damage before they fail.</td></tr>
+</tbody></table>
+</div>
+<p>The body never rejects a device, whatever the blood type, and a device does not spoil, so it can be made ahead and stored. A device does not heal on its own: treat its damage in surgery as you would a natural organ, or replace it.</p>
+<h3 id="shrapnel-removal"><a class="header" href="#shrapnel-removal">Shrapnel removal</a></h3>
+<ul>
+<li>Scalpel</li>
+<li>Retractor</li>
+<li>Hemostat</li>
+<li>Bonesaw</li>
+<li>Retractor</li>
+<li>Hemostat</li>
+<li>Retractor</li>
+<li>Cautery</li>
+</ul>
+<h3 id="organ-removal"><a class="header" href="#organ-removal">Organ removal</a></h3>
+<ul>
+<li>Scalpel</li>
+<li>Retractor</li>
+<li>Hemostat</li>
+<li>Bonesaw</li>
+<li>Retractor</li>
+<li>Scalpel</li>
+<li>Retractor</li>
+<li>Cautery</li>
+</ul>
+<h3 id="keeping-removed-organs"><a class="header" href="#keeping-removed-organs">Keeping removed organs</a></h3>
+<p>A removed organ starts to spoil at once. Examine it to see how fresh it is and its blood type. A spoiled organ carries an infection into whoever receives it, and a recipient with an incompatible blood type rejects it. The surgeon is warned about both before the transplant goes ahead.</p>
+<ul>
+<li>An <strong>organ box</strong> (2 cloth) holds one organ and keeps it clean, so it spoils much more slowly.</li>
+<li>A <strong>refrigerator</strong> or <strong>freezer</strong> slows spoiling a lot, even with the organ inside a box. A refrigerator without power helps less.</li>
+<li>Nothing makes a spoiled organ fresh again, and a dead organ stays dead.</li>
+<li>An organ left on the ground is cleared away after a few minutes.</li>
+</ul>
+<h3 id="catgut"><a class="header" href="#catgut">Catgut</a></h3>
+<p>Use a sausage casing in your hand to twist it into two lengths of catgut. Catgut ties off bleeders and mends torn veins better than rope does.</p>
+<h3 id="tendons"><a class="header" href="#tendons">Tendons</a></h3>
+<ul>
+<li>Scalpel</li>
+<li>Retractor</li>
+<li>Hemostat</li>
+<li>Hemostat</li>
+<li>Cautery</li>
+</ul>
+<p>Rudimentary/emergency: Knife</p>
+<ul>
+<li>Wood handle</li>
+<li>Hemp rope</li>
+<li>Hemp rope</li>
+<li>Wood torch</li>
+</ul>
+<h2 id="teeth-and-dentistry"><a class="header" href="#teeth-and-dentistry">Teeth and dentistry</a></h2>
+<p>You have 32 teeth. A hard punch, kick or blunt blow to the mouth can knock
+some out, and they never grow back on their own.</p>
+<h3 id="tooth-decay-and-toothache"><a class="header" href="#tooth-decay-and-toothache">Tooth decay and toothache</a></h3>
+<ul>
+<li>Every bite of food leaves a little plaque on your teeth. Sweet food
+(sugar, honey and syrup) leaves much more.</li>
+<li>Too much plaque slowly rots a tooth. A cavity gives you a dull
+toothache now and then, and pain when you bite down.</li>
+<li>A cavity left untreated for about two hours can turn into an
+<strong>abscess</strong>: a throbbing, swollen jaw that others can see, worse pain
+and a little sickness. It never kills on its own.</li>
+<li>Painkillers dull the ache. Drawing the rotten tooth ends an abscess,
+and so does penicillin (the tooth still needs treating).</li>
+<li><strong>Keep teeth clean:</strong> use a <strong>chewing stick</strong> (Hygiene; carved from
+wood with a knife, 6 uses) or a <strong>toothbrush</strong> (Sanitation; carved
+from bone with a knife, lasts) in your hand. A chewing stick clears
+most plaque, a toothbrush all of it.</li>
+</ul>
+<h3 id="treating-teeth"><a class="header" href="#treating-teeth">Treating teeth</a></h3>
+<p>Aim at the <strong>mouth</strong> on <strong>help intent</strong> and use the tool on the patient
+(or yourself). The patient’s mouth must be uncovered.</p>
+<ul>
+<li><strong>Drawing a tooth:</strong> dental forceps (iron or bronze, Field Surgery)
+work best; a hemostat or wirecutters will do at a pinch. A rotten
+tooth always comes out first.</li>
+<li><strong>Putting a tooth back:</strong> a knocked-out tooth stays fresh for about
+ten minutes. Use it on its owner’s mouth (Surgical Theory) to press
+it back in. About half take straight away, fewer the longer you
+wait; a tooth that does not take is dead.</li>
+<li><strong>Filling a cavity</strong> (Surgical Theory): first scrape the rot out with
+a dental pick or a surgical drill, then pack the cavity with a sheet
+of lead, tin or gold, or a lump of silver amalgam (Anesthetic
+Surgery). A filled tooth no longer decays. An abscessed tooth must be
+drawn, or the infection cleared, before it can be filled.</li>
+<li><strong>Numbing the mouth:</strong> inject a unit or more of <strong>procaine</strong> (a heated
+laboratory recipe: benzene, nitric acid and diethylamine, one part each)
+before dental work, and nothing done to the teeth hurts while it lasts.
+Cocaine numbs the mouth too. Numbing also stops toothache and abscess pain.</li>
+<li><strong>Root canal</strong> (Modern Medicine): <strong>root canal files</strong> (1 steel) on an
+abscessed tooth clear the infection and leave the tooth cleaned out, so
+you can fill or crown it instead of drawing it. Without numbing it is
+agony.</li>
+<li><strong>Crowns:</strong> a <strong>gold crown</strong> (Anesthetic Surgery, 1 gold) or a
+<strong>porcelain crown</strong> (Modern Medicine, 1 clay fired in an oven or kiln)
+goes over a cleaned-out tooth instead of a filling. A crowned tooth no
+longer decays.</li>
+<li><strong>Braces</strong> (Modern Medicine, 1 steel): fitted on someone with at least
+16 teeth, they stay on for about four hours of play. Food sticks to them,
+so clean your teeth more often. Wirecutters or a hemostat on the mouth
+take them off; after the full time the teeth are left straight.</li>
+<li><strong>Fluoride toothpaste</strong> (Modern Medicine, 1 plastic, 10 uses): squeeze it
+onto a toothbrush, then brush. For about twelve hours of play your teeth
+rot half as often.</li>
+</ul>
+<h3 id="replacing-lost-teeth"><a class="header" href="#replacing-lost-teeth">Replacing lost teeth</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Replacement</th><th>Research</th><th>Made from</th><th>Chewing</th></tr></thead><tbody>
+<tr><td>Gold band bridge</td><td>Field Surgery</td><td>1 gold and 3 teeth</td><td>3 teeth, fully</td></tr>
+<tr><td>Carved bone dentures</td><td>Surgical Theory</td><td>3 bone, with a knife</td><td>poor</td></tr>
+<tr><td>Human-tooth dentures</td><td>Surgical Theory</td><td>2 bone and 16 teeth, with a knife</td><td>fair</td></tr>
+<tr><td>Porcelain dentures</td><td>Anesthetic Surgery</td><td>2 clay, fired in an oven or kiln</td><td>good, but can shatter</td></tr>
+<tr><td>Vulcanite dentures</td><td>Anesthetic Surgery</td><td>2 rubber and a porcelain set</td><td>very good</td></tr>
+<tr><td>Acrylic dentures</td><td>Modern Medicine</td><td>2 plastic</td><td>full</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li>A <strong>bridge</strong> is bound to the teeth either side of a gap by using it on
+the mouth. It needs at least two natural teeth to hold on to, and
+falls out if fewer are left.</li>
+<li><strong>Dentures</strong> fill every remaining gap. Use them on your own or a
+patient’s mouth. To take yours out, click your own mouth with an
+empty hand on help intent. A hard blow can knock them out.</li>
+</ul>
+<h3 id="living-with-missing-teeth"><a class="header" href="#living-with-missing-teeth">Living with missing teeth</a></h3>
+<ul>
+<li>With fewer than 16 teeth that can chew, you eat in smaller bites
+(half size with none).</li>
+<li>With 8 or more gaps, your “s” sometimes whistles into “th”.</li>
+<li>A full set of false teeth fixes your speech and hides the gaps.</li>
+</ul>
+<h2 id="human-bodies-and-remains"><a class="header" href="#human-bodies-and-remains">Human bodies and remains</a></h2>
+<p>A dead body left out in the open starts to rot after <strong>2 season changes</strong> and turns to bones after <strong>4</strong>. Where the seasons do not change, it starts to rot after <strong>6 hours</strong> and turns to bones after <strong>12</strong>. Bones take the same time again to vanish. Time while the server is down does not count.</p>
+<p>You get a warning when a body starts to rot, so there is time to recover or revive it. Reviving a body resets its decay. Moving a body to a new spot also resets it. Bodies kept in a morgue, coffin, closet, vehicle or other container do not rot, nor do bodies being pulled, carried or buckled.</p>
+<p>When a body turns to bones, everything it carried drops where it lies. Bags keep their contents and guns keep their attachments and ammunition.</p>
+<p>On zombie maps, a body that still has its head rises as a zombie instead of turning to bones.</p>
+<h3 id="circumcision"><a class="header" href="#circumcision">Circumcision</a></h3>
+<p>Use a Circumsion Knife on a naked individual.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../topics/Health_and_Survival.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Treatments.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../topics/Health_and_Survival.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Treatments.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

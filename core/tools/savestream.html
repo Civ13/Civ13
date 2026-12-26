@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/tools/savestream/README.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Stream saves <aside>core/tools/savestream/README.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/tools/savestream/README.md"><img src="git.png" width="16" height="16" title="core/tools/savestream/README.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>Out-of-process 64-bit stream save serialization for BYOND Dream Daemon.</p>
+<p>A level <code>/savefile</code> is materialized in Dream Daemon as an in-memory tree at
+roughly 5 to 7 times the file size, and BYOND never returns that memory to the
+OS. A stream save never builds that tree in Dream Daemon: DM hands each path
+and value through a 32-bit <code>call_ext</code> shim to a 64-bit helper process, which
+writes the indexed binary stream sequentially in its own address space.</p>
+<h2 id="pieces">Pieces</h2><table><thead><tr><th>Path</th><th>What</th></tr></thead><tbody>
+<tr><td><code>src/savestream_shim.c</code></td><td>32-bit library loaded with <code>call_ext</code> (classic string interface). Spawns the helper, forwards framed requests over a pipe, reports helper readiness (<code>savestream_waiting</code>), and runs threaded file read/copy jobs (<code>savestream_file_*</code>).</td></tr>
+<tr><td><code>src/savestream_helper.c</code></td><td>64-bit helper: <code>write</code> (stream writer, blob deduplication, structural validation), <code>read</code> (index lookups, directory listing, ordered iteration, <code>OP_TEXT</code> rendering), <code>dump</code>.</td></tr>
+<tr><td><code>src/savestream_format.h</code></td><td>File format, wire tokens, and pipe protocol.</td></tr>
+<tr><td><code>build.sh</code></td><td>Builds <code>bin/linux/{libsavestream.so,savestream_helper}</code> or <code>bin/windows/{savestream.dll,savestream_helper.exe}</code> (reproducible <code>--no-insert-timestamp</code> on mingw-w64).</td></tr>
+<tr><td><code>ram_scratch.py</code></td><td>Opt-in <code>RIGMESH_RAM_DIR</code> scratch directory discovery for 64-bit helper/build tooling with symlink/junction/space/root confinement checks and tempdir fallback.</td></tr>
+<tr><td><code>tests/</code></td><td>Offline unit tests for the 64-bit helper, Linux shim async file jobs, and <code>ram_scratch.py</code>.</td></tr>
+<tr><td><code>core/modules/persistence/save_stream.dm</code></td><td>DM API: <code>/datum/save_stream</code> (<code>open_write</code>, <code>put</code>, <code>put_text</code>, <code>put_savefile_text</code>, <code>finish</code>, <code>open_read</code>, <code>get</code>, <code>dir</code>, <code>iterate</code>, <code>seek</code>, <code>subtree</code>, <code>import_text</code>).</td></tr>
+<tr><td><code>core/modules/host/async_files.dm</code></td><td>DM API for background file reads, copies, and change-stamped file watches (<code>async_file_text</code>, <code>async_file_copy</code>, <code>/datum/async_file_watch</code>).</td></tr>
+</tbody></table>
+<h2 id="building-testing">Building &amp; Testing</h2>
+<pre><code class="language-bash">bash tools/savestream/build.sh linux      # bin/linux/libsavestream.so (i386) + savestream_helper (x86_64)
+bash tools/savestream/build.sh windows    # bin/windows/savestream.dll (x86) + savestream_helper.exe (x64)
+python3 -m unittest discover -s tools/savestream/tests -v
+</code></pre></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

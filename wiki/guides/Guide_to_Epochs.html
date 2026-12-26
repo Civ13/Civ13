@@ -1,0 +1,624 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Epochs - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Epochs.html">
+<meta name="description" content="Civ13 uses ten epochs. The date identifies the stage of the game, not the tier of a particular research bench; menus and research announcements sometimes use different names for the same date. These are game labels, not historical boundaries. Not every mode offers every starting epoch, and the list ">
+<meta property="og:title" content="Epochs - Civilization 13 Wiki">
+<meta property="og:description" content="Civ13 uses ten epochs. The date identifies the stage of the game, not the tier of a particular research bench; menus and research announcements sometimes use different names for the same date. These are game labels, not historical boundaries. Not every mode offers every starting epoch, and the list ">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Epochs.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Epochs - Civilization 13 Wiki">
+<meta name="twitter:description" content="Civ13 uses ten epochs. The date identifies the stage of the game, not the tier of a particular research bench; menus and research announcements sometimes use different names for the same date. These are game labels, not historical boundaries. Not every mode offers every starting epoch, and the list ">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Epochs - Civilization 13 Wiki"},{"type":10,"content":"Civ13 uses ten epochs. The date identifies the stage of the game, not the tier of a particular research bench; menus and research announcements sometimes use different names for the same date. These are game labels, not historical boundaries. Not every mode offers every starting epoch, and the list "},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Epochs.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Epochs.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="epochs"><a class="header" href="#epochs">Epochs</a></h1>
+<p>Civ13 uses ten epochs. The date identifies the stage of the game, not the tier of a particular research bench; menus and research announcements sometimes use different names for the same date. These are game labels, not historical boundaries. Not every mode offers every starting epoch, and the list is not a live server status.</p>
+<h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Tier</th><th>Epoch date</th><th>In-game age name</th><th>Capstone that opens it</th></tr></thead><tbody>
+<tr><td>0</td><td><a href="#stone-age-5000-bc">5000 B.C.</a></td><td>Stone Age</td><td>(starting age)</td></tr>
+<tr><td>1</td><td><a href="#bronze-or-classical-age-313-bc">313 B.C.</a></td><td>Bronze Age (also Classical Age)</td><td>Bronze Working</td></tr>
+<tr><td>2</td><td><a href="#medieval-age-1013">1013</a></td><td>Medieval Age (also Middle Ages)</td><td>Watermills</td></tr>
+<tr><td>3</td><td><a href="#imperial-age-1713">1713</a></td><td>Imperial Age</td><td>Printing Press or Gunpowder</td></tr>
+<tr><td>4</td><td><a href="#industrial-age-1873">1873</a></td><td>Industrial Age</td><td>Steam Power</td></tr>
+<tr><td>5</td><td><a href="#early-modern-age-1903">1903</a></td><td>Early Modern Age (also WW1)</td><td>Electricity or Powered Flight</td></tr>
+<tr><td>6</td><td><a href="#world-war-ii-1943">1943</a></td><td>World War II (WW2)</td><td>Aviation &amp; Rocketry or Mechanized Warfare</td></tr>
+<tr><td>7</td><td><a href="#cold-war-1969">1969</a></td><td>Cold War</td><td>Nuclear Power</td></tr>
+<tr><td>8</td><td><a href="#modern-age-2013">2013</a></td><td>Modern Age</td><td>Digital Computing</td></tr>
+<tr><td>9</td><td><a href="#digital-age-2026">2026</a></td><td>Digital Age</td><td>Digital Networks</td></tr>
+</tbody></table>
+</div>
+<h2 id="how-to-use-this-guide"><a class="header" href="#how-to-use-this-guide">How to use this guide</a></h2>
+<p>The advice below is for <strong>persistent worlds</strong> such as Gaia. Finishing a <a href="Guide_to_Books_and_Scholars.html#research-benches">capstone chapter</a> moves the land you are in into its next age. Each land keeps its own age, so the other lands are not moved until a copy of that capstone reaches them. That opens the stage for new work; it does not teach every player its recipes. Study the relevant chapters and check your skills, stations and the <a href="https://civ13.github.io/Civ13/crafting/">Crafting Atlas</a>. <a href="Guide_to_Research.html">Faction research</a> works differently in other modes.</p>
+<p>Each age below has three parts: <strong>what changes</strong> when the world enters it, what to <strong>focus</strong> on while you are in it, and what to <strong>prepare</strong> so your group is ready to open the next one.</p>
+<h3 id="what-every-age-has-in-common"><a class="header" href="#what-every-age-has-in-common">What every age has in common</a></h3>
+<ul>
+<li><strong>An age lives in writing.</strong> A land stays in its age only while a book, manual or torn chapter somewhere in that land still holds the capstone that opened it (or a later one). If the last copy is destroyed or carried to another land, the land keeps its age for two hours. Bring a copy back in that time and nothing is lost; otherwise the land falls back one age, then one more each hour while the copies stay missing. Characters keep what they studied, and anyone who still knows the capstone can write it down again to bring the age straight back, with no bill to pay a second time.</li>
+<li><strong>Books carry ages between lands.</strong> A capstone book carried into a land that has not reached its age yet does nothing at first. If it stays there for two hours, that land moves forward one age, then one more each hour until it reaches the book’s age. Take it away before then and the wait starts again. So a book that leaves home for good slowly takes its age with it, while one brought back within two hours changes nothing.</li>
+<li><strong>Keep spare copies.</strong> Store copies of each capstone in more than one place, with more than one group and in every land you want to keep in that age, so one fire, raid, lost bag or journey cannot cost a land its age.</li>
+<li><strong>Late capstones need materials.</strong> From Steam Power on, each capstone also needs a bill of materials delivered to the bench while its book is on it. Anyone may deliver, from any faction. Deliveries are written into that book, so they travel with it, but a copied or printed book starts its bill again.</li>
+<li><strong>Some capstones need a demonstration.</strong> Steam Power, Electricity, Nuclear Power, Digital Computing and Digital Networks each need the researcher to watch a working machine for a set time. Stay close to it and keep it running until the recording finishes.</li>
+</ul>
+<h2 id="stone-age-5000-bc"><a class="header" href="#stone-age-5000-bc">Stone Age (5000 B.C.)</a></h2>
+<ul>
+<li><strong>What changes:</strong> This is the starting age. Flint tools, campfires and basic shelters get you through the first days. Founding a faction gives its founder a blank book and a writing slate. Research your first chapters at a bench, then study them to learn them.</li>
+<li><strong>Focus:</strong> Get food, water and shelter sorted, then study <strong>Basic Toolmaking</strong> and set up a research bench. Start with <a href="Guide_to_Your_First_Day.html">Your First Day</a>.</li>
+<li><strong>Prepare for 313 B.C.:</strong> Research <strong>Bronze Working</strong> and keep clay for the unfired axehead mold that completes it. Locate copper and tin so you can cast bronze once the age opens. <strong>Stone Masonry</strong>, <strong>Cooperage &amp; Containers</strong> and <strong>Resource Processing</strong> are worth starting now too.</li>
+</ul>
+<h2 id="bronze-or-classical-age-313-bc"><a class="header" href="#bronze-or-classical-age-313-bc">Bronze or Classical Age (313 B.C.)</a></h2>
+<ul>
+<li><strong>What changes:</strong> <strong>Bronze Working</strong> opens this age. Bronze tools and other cast goods become possible for those who have studied it, and masonry, monuments and better containers come through their own chapters. <strong>Iron Smithing</strong> belongs to this age too, so a bloomery and <strong>Iron Tools</strong> can follow bronze.</li>
+<li><strong>Focus:</strong> Get copper and tin reliably, fire clay molds, and set up a kiln so you can make bronze tools rather than replacing stone ones one at a time. See <a href="Guide_to_Metallurgy.html">Metallurgy</a>.</li>
+<li><strong>Prepare for 1013:</strong> Research <strong>Iron Smithing</strong> and <strong>Resource Processing</strong>, then <strong>Watermills</strong>. Its prototype is flour, so grind some grain and keep it for the bench.</li>
+</ul>
+<h2 id="medieval-age-1013"><a class="header" href="#medieval-age-1013">Medieval Age (1013)</a></h2>
+<ul>
+<li><strong>What changes:</strong> <strong>Watermills</strong> opens this age. Mill wheels and windmills, brickmaking, glassworking and papermaking give settlements new ways to build, equip and teach.</li>
+<li><strong>Focus:</strong> Put mills to work and build up iron production so the settlement can make better equipment. Use paper and books to spread knowledge beyond one smith or scholar.</li>
+<li><strong>Prepare for 1713:</strong> Choose a route, or take both: <strong>Papermaking</strong> leads to <strong>Printing Press</strong>, whose prototype is a carved stamp; <strong>Iron Smithing</strong> leads to <strong>Gunpowder</strong>, which has its own prototype. Either one opens the next age.</li>
+</ul>
+<h2 id="imperial-age-1713"><a class="header" href="#imperial-age-1713">Imperial Age (1713)</a></h2>
+<ul>
+<li><strong>What changes:</strong> <strong>Printing Press</strong> or <strong>Gunpowder</strong> opens this age. The press is a peaceful route into the same age; war-related recipes still need their own research.</li>
+<li><strong>Focus:</strong> Spread useful chapters with <a href="Guide_to_Paperwork.html">paperwork and printing</a>, and develop water-powered workshops, blast furnaces and a bulk metal supply.</li>
+<li><strong>Prepare for 1873:</strong> <strong>Steam Power</strong> needs <strong>Watermills</strong> and <strong>Iron Smithing</strong>. Stock 60 coal, 40 iron ingots and 10 copper ingots for its bill, and build a steam engine: the bench needs a recorded demonstration of it running for one minute, and study alone does not finish the chapter.</li>
+</ul>
+<h2 id="industrial-age-1873"><a class="header" href="#industrial-age-1873">Industrial Age (1873)</a></h2>
+<ul>
+<li><strong>What changes:</strong> <strong>Steam Power</strong> opens the Industrial Age. Steam machinery, factories, steelmaking and rail make bulk production and freight practical as their own chapters are learned.</li>
+<li><strong>Focus:</strong> Pick one production chain to keep supplied and use <a href="Guide_to_Trains.html">rail</a> where hauling is the bottleneck. Grow your fuel and metal supply before building more machines.</li>
+<li><strong>Prepare for 1903:</strong> Choose <strong>Electricity</strong> (needs <strong>Steam Power</strong> and <strong>Galvanic Cells</strong>) or <strong>Powered Flight</strong> (needs the <strong>Combustion Engine</strong>, which follows Steam Power and Steelmaking). Electricity’s bill is 80 copper ingots, 30 zinc ingots, 20 lead ingots and 20 rubber sheets, and its demonstration is an electric lamp kept lit from an engine or generator for one minute. Powered Flight’s bill is 120 steel sheets, 40 rubber sheets, 30 brass ingots and 40 cloth, and its demonstration is a fueled light plane kept in the air for a minute and landed intact. Rubber comes from only some lands, so arrange a supply early.</li>
+</ul>
+<h2 id="early-modern-age-1903"><a class="header" href="#early-modern-age-1903">Early Modern Age (1903)</a></h2>
+<ul>
+<li><strong>What changes:</strong> <strong>Electricity</strong> or <strong>Powered Flight</strong> opens this age, called <strong>WW1</strong> in some research announcements. Power generation, batteries and wiring support machines, and the first light planes take to the air; assembly lines open through separate chapters.</li>
+<li><strong>Focus:</strong> Build a small, reliable <a href="Guide_to_Power.html">power grid</a> and organize <a href="Guide_to_Factory_Automation.html">factory production</a>. Work out what your settlement can produce steadily and what you need to trade for.</li>
+<li><strong>Prepare for 1943:</strong> Choose <strong>Aviation &amp; Rocketry</strong> (needs <strong>Powered Flight</strong> and <strong>Alloys</strong>) or <strong>Mechanized Warfare</strong> (needs <strong>Field Artillery</strong>, the <strong>Combustion Engine</strong> and <strong>Steelmaking</strong>). Aviation &amp; Rocketry’s bill is 80 steel sheets, 30 aluminium ingots and 20 rubber sheets; it has no demonstration, so the bill takes the place of a prototype, but study is still required. Mechanized Warfare’s bill is 200 steel sheets, 40 rubber sheets, 40 lead ingots, 30 sulphur and 30 saltpeter, and its demonstration is a fueled motor vehicle carrying a loaded crate on a convoy run.</li>
+</ul>
+<h2 id="world-war-ii-1943"><a class="header" href="#world-war-ii-1943">World War II (1943)</a></h2>
+<ul>
+<li><strong>What changes:</strong> <strong>Aviation &amp; Rocketry</strong> or <strong>Mechanized Warfare</strong> opens this age. Aluminium <a href="Guide_to_Aircraft.html">aircraft</a>, armour and heavier industry have their own downstream chapters; the two capstones do not grant each other’s knowledge.</li>
+<li><strong>Focus:</strong> Secure steel, rubber, fuel and spare parts before relying on aircraft or industrial machinery. Research <strong>Alloys</strong>, which much of the later tree builds on, and keep experienced crews and working infrastructure supplied.</li>
+<li><strong>Prepare for 1969:</strong> <strong>Nuclear Power</strong> needs <strong>Electricity</strong>, <strong>Alloys</strong> and <strong>Atomic Piles</strong>. Its bill is 30 uranium ore, 120 lead ingots, 150 steel sheets and 100 concrete, and the demonstration is a reactor core kept making heat, below its scram temperature, for three minutes. A <a href="Guide_to_Steam_and_Nuclear_Power.html#nuclear-reactors">graphite pile</a> from Atomic Piles will do; practise running it safely before you record it.</li>
+</ul>
+<h2 id="cold-war-1969"><a class="header" href="#cold-war-1969">Cold War (1969)</a></h2>
+<ul>
+<li><strong>What changes:</strong> <strong>Nuclear Power</strong> opens this age. With more research, settlements can pursue automation and <a href="Guide_to_Computers.html">electronic computing</a>. The Moon comes within reach for groups that follow the rocketry and spaceflight chapters.</li>
+<li><strong>Focus:</strong> Learn to run and maintain your power and production systems before expanding them. If you pursue spaceflight, follow the <a href="Guide_to_Space_Stations.html">space station guide</a> and <a href="Guide_to_the_Moon.html">The Moon &amp; Mars</a>.</li>
+<li><strong>Prepare for 2013:</strong> <strong>Digital Computing</strong> needs <strong>Automation</strong>, <strong>Electricity</strong> and <strong>Electronic Computing</strong>. Its bill is 250 copper, 100 aluminium, 60 gold and 60 silver ingots, 60 electronics and 15 gems, and the demonstration is a computerized fabricator kept running for one minute.</li>
+</ul>
+<h2 id="modern-age-2013"><a class="header" href="#modern-age-2013">Modern Age (2013)</a></h2>
+<ul>
+<li><strong>What changes:</strong> <strong>Digital Computing</strong> opens this age. It lays the groundwork for advanced electronics and 3D printing; it is not a shortcut to Digital Age networks or consumer devices.</li>
+<li><strong>Focus:</strong> Make electronics production reliable. Train enough specialists to keep power and computing working without relying on one person.</li>
+<li><strong>Prepare for 2026:</strong> <strong>Digital Networks</strong> builds on <strong>Digital Computing</strong>. Its bill is 350 copper, 150 aluminium, 80 gold and 80 silver ingots, 100 electronics and 25 gems, and the demonstration is a mobile phone call kept connected through a cell tower for one minute. Arrange suppliers early and keep spare copies of the chapters.</li>
+</ul>
+<h2 id="digital-age-2026"><a class="header" href="#digital-age-2026">Digital Age (2026)</a></h2>
+<ul>
+<li><strong>What changes:</strong> <strong>Digital Networks</strong> opens the last age. Further research includes <strong>Consumer Electronics</strong>, <strong>3D Printing</strong>, <strong>Smart Home</strong> and <strong>Drones</strong>, and Mars comes within reach for groups that have done the spaceflight chapters.</li>
+<li><strong>Focus:</strong> Pick useful projects and maintain the electricity, parts and material supply they depend on. Keep teaching and copying newer research that other players do not already know.</li>
+<li><strong>Prepare for what comes after:</strong> There is no later age, so the work is keeping this one. Hold copies of the Digital Networks chapter in several safe places, and if your group settles off-world, secure life support, replacement equipment and a route home before committing to a base.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../topics/Research_and_Technology.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Research.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../topics/Research_and_Technology.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Research.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

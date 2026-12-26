@@ -1,0 +1,600 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Team Combat - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/gamemodes/Team_Combat.html">
+<meta name="description" content="Team combat scenarios give factions an objective on a particular map. Read the lobby and opening briefing: equipment, victory conditions, round length and grace periods vary between scenarios. Use the Maps Overview to find your map’s guide.">
+<meta property="og:title" content="Team Combat - Civilization 13 Wiki">
+<meta property="og:description" content="Team combat scenarios give factions an objective on a particular map. Read the lobby and opening briefing: equipment, victory conditions, round length and grace periods vary between scenarios. Use the Maps Overview to find your map’s guide.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/gamemodes/Team_Combat.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Team Combat - Civilization 13 Wiki">
+<meta name="twitter:description" content="Team combat scenarios give factions an objective on a particular map. Read the lobby and opening briefing: equipment, victory conditions, round length and grace periods vary between scenarios. Use the Maps Overview to find your map’s guide.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Team Combat - Civilization 13 Wiki"},{"type":10,"content":"Team combat scenarios give factions an objective on a particular map. Read the lobby and opening briefing: equipment, victory conditions, round length and grace periods vary between scenarios. Use the Maps Overview to find your map’s guide."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/gamemodes/Team_Combat.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/gamemodes/Team_Combat.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="team-combat"><a class="header" href="#team-combat">Team Combat</a></h1>
+<p>Team combat scenarios give factions an objective on a particular map. Read the lobby and opening briefing: equipment, victory conditions, round length and grace periods vary between scenarios. Use the <a href="../maps_overview.html">Maps Overview</a> to find your map’s guide.</p>
+<p>On the TDM server you wait between rounds in the <a href="TDM_Barracks.html">TDM Barracks</a>, and join each battle from there.</p>
+<h2 id="choosing-a-role"><a class="header" href="#choosing-a-role">Choosing a role</a></h2>
+<p>On a map with roles, <strong>Join</strong> opens a list of the roles you can take, each with its side, how many players have it now and how many slots are filled. Type in the search box to narrow a long list.</p>
+<p>Click a role to look at it before you commit:</p>
+<ul>
+<li>Your own character is shown in that role’s starting kit. Use <strong>Front</strong> and <strong>Back</strong> to turn it around.</li>
+<li><strong>Worn</strong> and <strong>Carried</strong> list what you spawn with, and what is packed inside your pouches, pack and pockets.</li>
+<li>The role’s briefing and the skills it is good or poor at are shown beside the figure.</li>
+</ul>
+<p>Some kits vary a little between spawns, such as the boots or jacket. Press <strong>Join as</strong> at the bottom to take the role. A role with no free slot can still be looked at, but not joined.</p>
+<h2 id="your-first-deployment"><a class="header" href="#your-first-deployment">Your first deployment</a></h2>
+<ol>
+<li>Check your faction, role and objective before spawning.</li>
+<li>Coordinate with your team. Identify who will lead, carry supplies and treat casualties. Squad leaders and officers should read <a href="../guides/Guide_to_Leadership.html">Leading a Squad</a>.</li>
+<li>Equip for your job and check your weapon before leaving the spawn area. Read <a href="../guides/Guide_to_Combat.html">Combat Basics</a> for the controls, and the <a href="../guides/Guide_to_Weapons.html">Weapons Guide</a> if you need help loading or operating your weapon.</li>
+<li>Observe the announced grace period and map boundaries. Wait for the scenario to permit combat.</li>
+<li>Move with teammates and keep the objective in mind. Report threats and casualties; use the <a href="../guides/Guide_to_Medical.html">Medical Guide</a> when helping an injured teammate.</li>
+</ol>
+<h2 id="objectives"><a class="header" href="#objectives">Objectives</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Objective</th><th>Team priorities</th></tr></thead><tbody>
+<tr><td>Siege</td><td>Attackers must take the designated position; defenders must hold it. Read the briefing for the capture area and deadline.</td></tr>
+<tr><td>Area control</td><td>Occupy and defend the announced capture areas. Check capture announcements before moving on.</td></tr>
+<tr><td>King of the hill</td><td>Contest the designated position and maintain control. The map determines how control contributes to victory.</td></tr>
+<tr><td>Protect a VIP</td><td>Keep the designated character alive and follow the scenario’s instructions. Assign an escort instead of leaving them alone.</td></tr>
+<tr><td>Hostage or rescue scenario</td><td>Identify the person or group being protected or rescued, and read the required destination or condition before acting.</td></tr>
+<tr><td>Firefight</td><td>Coordinate your team’s movement and preserve its fighting strength. Follow the round’s stated elimination or score condition.</td></tr>
+</tbody></table>
+</div>
+<p>When the round ends, the chat lists a few round facts, such as who drew first blood, who had the most kills and which weapon was deadliest. Each player also gets their own line: shots fired, hits, kills, deaths, friendly hits and medals.</p>
+<h2 id="how-you-died"><a class="header" href="#how-you-died">How you died</a></h2>
+<p>When you die, the chat lists who hurt you in your last minute, how many times and with what, and who landed the killing blow.</p>
+<p>If you choose <strong>Succumb</strong> in the IC tab while badly hurt, you can leave <strong>last words</strong>. People within three tiles hear them, and the round end lists them after the fallen.</p>
+<h2 id="dog-tags-and-the-fallen"><a class="header" href="#dog-tags-and-the-fallen">Dog tags and the fallen</a></h2>
+<p>Right-click a fallen soldier and choose <strong>Take Dog Tags</strong> to take their named tags. Each body has one set. At the end of the round the chat lists every side’s fallen, how many of their tags comrades brought home, and how many the enemy took. The same list reads out any medals your officers awarded (see <a href="../guides/Guide_to_Leadership.html#medals">Medals</a>).</p>
+<h2 id="friendly-fire"><a class="header" href="#friendly-fire">Friendly fire</a></h2>
+<p>If you hit someone on your own side, you are both told who did it, and the round facts count friendly hits. Check your target before you fire.</p>
+<h2 id="signal-smoke"><a class="header" href="#signal-smoke">Signal smoke</a></h2>
+<p>Red, green, yellow and purple <strong>signal smoke grenades</strong> mark a position, a landing zone or a target in thick coloured smoke. Agree on what each colour means with your team before the fight. They call in nothing by themselves. Craft one from <strong>2 tin</strong> in the <strong>Weapons</strong> menu after <strong>Automatic Weapons</strong> research, where crafting is available.</p>
+<h2 id="mine-detector"><a class="header" href="#mine-detector">Mine detector</a></h2>
+<p>Armed mines are hard to see. Craft a <strong>mine detector</strong> from <strong>2 electronics</strong> in the <strong>Tools</strong> menu after <strong>Mechanized Warfare</strong> research, where crafting is available. Switch it on and hold it. It beeps once when an armed mine is within five tiles, twice within three tiles and three times right next to one, and it circles the mines within three tiles for you. Disarm a mine with wirecutters, or dig it up carefully.</p>
+<h2 id="ghillie-suits"><a class="header" href="#ghillie-suits">Ghillie suits</a></h2>
+<p>Lie down in a <strong>ghillie suit</strong> on grass, dirt or brush and keep still for three seconds, and you fade into the ground. You show again the moment you move, stand, fire, get hit or get bumped. The winter ghillie suit works on snow instead. Craft a ghillie suit (6 cloth) or headcover (2 cloth) in the <strong>Military &amp; Law Enforcement Clothes</strong> menu after <strong>Rifling</strong> research, where crafting is available.</p>
+<h2 id="night-vision-goggles"><a class="header" href="#night-vision-goggles">Night-vision goggles</a></h2>
+<p><strong>Night-vision goggles</strong> let you see 8 tiles in total darkness, where you otherwise see only 2: wear them, then right-click them and choose <strong>Toggle</strong> to switch them on. A flare or searchlight switched on in your view floods them and blurs your sight for a few seconds. Craft them from <strong>4 electronics</strong> in the <strong>Tools</strong> menu after <strong>Consumer Electronics</strong> research, where crafting is available.</p>
+<h2 id="breaching-charges"><a class="header" href="#breaching-charges">Breaching charges</a></h2>
+<p>A <strong>breaching charge</strong> blows one door or window open. Craft an empty charge from <strong>2 steel</strong> in the <strong>Weapons</strong> menu after <strong>Automatic Weapons</strong> research, then pour in <strong>3 units of nitroglycerin</strong> (see <a href="../guides/Guide_to_Chemistry.html">Chemistry</a>). Click a door or window with it to plant it, which takes three seconds, then step aside: it goes off five seconds later. Whoever is right behind the door is knocked down and deafened, while people on your side only have their ears ring. It does not work on sandbags.</p>
+<h2 id="helmet-cameras-and-overwatch"><a class="header" href="#helmet-cameras-and-overwatch">Helmet cameras and overwatch</a></h2>
+<p>Clip a <strong>helmet camera</strong> onto your hat or helmet by using it in hand while you wear the headgear; right-click the helmet and choose <strong>Remove Helmet Camera</strong> to take it off. Officers, squad leaders and commanders (or faction leaders outside team rounds) can open an <strong>overwatch laptop</strong> in hand and pick one of their own people wearing a camera to see what they see. The feed stops when you move, put the laptop down, use it again, or the wearer dies or loses the camera. Enemy cameras never show up. Craft a helmet camera from <strong>2 electronics</strong> and an overwatch laptop from <strong>6 electronics</strong> in the <strong>Tools</strong> menu after <strong>Digital Computing</strong> research, where crafting is available.</p>
+<h3 id="squad-camera"><a class="header" href="#squad-camera">Squad camera</a></h3>
+<p>Anyone wearing headgear with a helmet camera fitted can also watch their teammates’ cameras in a small picture in the top right corner of the screen, without a laptop and without standing still. Right-click the hat or helmet, or open the <strong>IC</strong> tab, and choose <strong>Squad Camera</strong> to switch the picture on or off. <strong>Next Squad Camera</strong>, the arrow buttons on its frame, or a click on the picture itself moves to the next teammate; the <strong>X</strong> closes it. The label on the frame names whose camera you are watching.</p>
+<p>The picture cycles through living people on your side who wear a helmet camera: your own fire team first, then the rest of your squad, then everyone else on your side. It shows only what that person can see, so nothing behind walls, and dark places stay dark. If nobody else on your side has a camera, the picture shows static until someone fits one. It closes by itself when you take the headgear off or lose its camera.</p>
+<p>To keep the picture on another monitor, press the window button beside the arrows or choose <strong>Squad Camera Window</strong>: the picture moves out of the corner into a window of its own, which you can drag anywhere and resize, and the picture grows with it. The window has the same arrows, and the window button puts the picture back in the corner. Closing the window switches the camera off. The game remembers which way you last had it.</p>
+<h2 id="assistant-gunners"><a class="header" href="#assistant-gunners">Assistant gunners</a></h2>
+<p>A mounted machine gun works best with two people. While someone is on the gun, a friendly soldier standing right next to it feeds the belt: the barrel heats half as fast, and guns with a slow reload load twice as quickly. The helper has to be on their feet, and enemies beside the gun don’t count. Examine the gun to see who is feeding it.</p>
+<h2 id="grace-periods-and-roleplay"><a class="header" href="#grace-periods-and-roleplay">Grace periods and roleplay</a></h2>
+<p>A barrier opening or timer ending tells you when an area becomes accessible; it does not by itself establish permission to attack in a roleplay scenario. Follow both the briefing and the <a href="../rules/Rules.html">Rules</a>. Do not assume a timer or capture mechanic from another map applies to the current round.</p>
+<h2 id="watching-as-a-ghost"><a class="header" href="#watching-as-a-ghost">Watching as a ghost</a></h2>
+<p>After you die, <strong>Toggle Observer HUD</strong> in the Ghost tab shows every soldier’s squad chevron, fire team number and health badge while you watch. The <strong>Status</strong> panel shows how long until you can respawn. Ghosts are told when a player dies and where, with a <strong>follow</strong> link to watch the body; <strong>Toggle Death Notices</strong> in the Ghost tab turns this off.</p>
+<p>In a building with storeys or cellars you see one storey at a time: the one the person you follow is on, or the one you pick. <strong>Storey Up</strong> and <strong>Storey Down</strong> in the Ghost tab step between them. The up and down arrows at the right edge of the screen, the go up and go down keys and <strong>Move Upwards</strong>/<strong>Move Downwards</strong> do the same, moving to the next storey with floors nearby before they change level.</p>
+<h2 id="individual-survival-rounds"><a class="header" href="#individual-survival-rounds">Individual survival rounds</a></h2>
+<p>Battle royale uses an individual survival objective rather than the team objectives above. Watch the playable boundary and the round announcements. Check the scenario briefing before treating another player as a teammate.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../gamemodes/Game_Modes.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../gamemodes/TDM_Barracks.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../gamemodes/Game_Modes.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../gamemodes/TDM_Barracks.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

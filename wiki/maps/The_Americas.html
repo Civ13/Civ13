@@ -1,0 +1,643 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>North and South America - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/maps/The_Americas.html">
+<meta name="description" content="North America and South America are two of the regions of the world. Each is its own world on its own server, drawn loosely after the real continents, and the two meet at the isthmus: from one, the other is a walk away down the isthmus. New characters start on Gaia and come here by ship or plane. Bo">
+<meta property="og:title" content="North and South America - Civilization 13 Wiki">
+<meta property="og:description" content="North America and South America are two of the regions of the world. Each is its own world on its own server, drawn loosely after the real continents, and the two meet at the isthmus: from one, the other is a walk away down the isthmus. New characters start on Gaia and come here by ship or plane. Bo">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/maps/The_Americas.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="North and South America - Civilization 13 Wiki">
+<meta name="twitter:description" content="North America and South America are two of the regions of the world. Each is its own world on its own server, drawn loosely after the real continents, and the two meet at the isthmus: from one, the other is a walk away down the isthmus. New characters start on Gaia and come here by ship or plane. Bo">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## North and South America - Civilization 13 Wiki"},{"type":10,"content":"North America and South America are two of the regions of the world. Each is its own world on its own server, drawn loosely after the real continents, and the two meet at the isthmus: from one, the other is a walk away down the isthmus. New characters start on Gaia and come here by ship or plane. Bo"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/maps/The_Americas.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/maps/The_Americas.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="north-and-south-america"><a class="header" href="#north-and-south-america">North and South America</a></h1>
+<p>North America and South America are two of the <a href="../regions/Regions.html">regions of the world</a>. Each is its own world on its own server, drawn loosely after the real continents, and the two meet at the isthmus: from one, the other is a walk away down the isthmus. New characters start on <a href="Gaia.html">Gaia</a> and come here by ship or plane. Both lands start in the Stone Age, and every recipe is studied from a book first; <a href="../guides/Guide_to_Your_First_Day.html">Your First Day</a> walks a new character through it.</p>
+<p><a href="Gaia.html">Gaia</a> lies across the sea to the east: build a ship and sail there from either east coast (see <a href="../guides/Guide_to_Boats.html#sailing-between-the-continents">Sailing between the continents</a>, or fly there: <a href="../guides/Guide_to_Aircraft.html#flying-to-another-continent">Flying to another continent</a>). The other lands are listed in <a href="../regions/Regions.html">Regions of the World</a>.</p>
+<h2 id="the-two-lands"><a class="header" href="#the-two-lands">The two lands</a></h2>
+<div class="table-wrapper"><table><thead><tr><th></th><th>North America</th><th>South America</th></tr></thead><tbody>
+<tr><td>Size</td><td>1132 x 920 tiles, about 300,000 tiles of land</td><td>848 x 1224 tiles, about 400,000 tiles of land</td></tr>
+<tr><td>North</td><td>Tundra and sea ice, then a wide belt of taiga</td><td>The isthmus, joining North America</td></tr>
+<tr><td>West</td><td>Mountain chains with passes through them, dry plains and a desert in the south-west</td><td>A mountain chain down the whole coast, with a coastal desert and a high, cold plateau</td></tr>
+<tr><td>Middle and east</td><td>Temperate forest, the great lakes and a long river system draining the middle</td><td>Jungle along the great river basin, then savanna and dry scrub</td></tr>
+<tr><td>South</td><td>Jungle down the narrowing land to the isthmus, and islands in the warm sea</td><td>Temperate grassland and a cold cape with ice at the bottom</td></tr>
+<tr><td>Local time</td><td>7 hours behind the reference time; northern seasons</td><td>4 hours behind the reference time; southern seasons, so its summer is the north’s winter</td></tr>
+<tr><td>Rich in</td><td>Iron and lead</td><td>Gold, silver and bauxite</td></tr>
+<tr><td>Peoples</td><td>Inuit, Cherokee, Sioux, Navajo and Aztecs</td><td>Inca, Tupi and Caribs</td></tr>
+</tbody></table>
+</div>
+<p>Each land is one surface level, with rock below it and open sky above it.</p>
+<ul>
+<li><strong>Rock below.</strong> Dig a cellar with a shovel, then cut steps down into the rock under the land with a pickaxe, storey by storey (see <a href="../guides/Guide_to_Resource_Extraction.html#digging-down">Digging down</a>). Under the sea and deep lakes and rivers you dig only in the rock below the bottom.</li>
+<li><strong>Up to four floors.</strong> Roofs carry up to four floors, and <a href="../guides/Guide_to_Aircraft.html">planes</a> fly on the air level over the land.</li>
+<li><strong>Diving.</strong> The sea goes down storey by storey to its bottom, and divers and submarines go down through the water itself (see <a href="../guides/Guide_to_Boats.html#diving-down-through-the-sea">Diving down through the sea</a>).</li>
+<li><strong>Wild plants and animals</strong> grow from each area’s climate, so the jungle, the taiga and the desert each have their own trees, bushes, crops and wildlife. In the savanna and the desert, the fertile banks along the rivers can be ploughed, and desert scrub bushes give desert seeds.</li>
+<li><strong>Ores.</strong> Both lands are rich in their own ores, which turn up twice as often, and both hold twice as much cinnabar as other lands. Other ores are scarcer than usual, except iron (see <a href="../guides/Guide_to_Resource_Extraction.html#each-continents-ores">Each continent’s ores</a>).</li>
+<li><strong>Oil.</strong> Springs on land run dry here, but the Americas are the only lands where <a href="../guides/Guide_to_Resource_Extraction.html#hydraulic-fracturing">fracking</a> works.</li>
+<li><strong>Mountains keep giving.</strong> Mined-out mountain floor can still be worked with a pickaxe for stone, and ore seams in it come back over time (see <a href="../guides/Guide_to_Resource_Extraction.html#old-mountain-floor-and-ore-seams">Old mountain floor and ore seams</a>).</li>
+</ul>
+<h2 id="map-layout"><a class="header" href="#map-layout">Map layout</a></h2>
+<figure>
+<img class="pixelated" style="image-rendering: pixelated; height: auto" src="../images/maps/americas_north.png" width="1132" height="920" loading="lazy" alt="Overview of North America: ice and tundra in the north, mountains in the west, forest and lakes in the east, a desert in the south-west and the isthmus at the bottom">
+<figcaption>North America, one pixel per tile. Blue lines are rivers, grey and black are mountains, and the yellow mark at the bottom is the crossing to South America.</figcaption>
+</figure>
+<figure>
+<img class="pixelated" style="image-rendering: pixelated; height: auto" src="../images/maps/americas_south.png" width="848" height="1224" loading="lazy" alt="Overview of South America: the isthmus at the top left, jungle along a great river, mountains down the west coast, grassland in the south and an icy cape">
+<figcaption>South America, one pixel per tile. The yellow mark at the top left is the crossing to North America.</figcaption>
+</figure>
+<h2 id="walking-between-north-and-south-america"><a class="header" href="#walking-between-north-and-south-america">Walking between North and South America</a></h2>
+<p>There is no gate or trail post at the isthmus. The land simply runs off the bottom of the North America map and onto the top of the South America map, at a neck 14 tiles wide.</p>
+<ol>
+<li>Walk to the very edge of the map on the isthmus: the bottom edge in North America, the top edge in South America. Wading in the water just beside the neck works too.</li>
+<li>Keep walking straight outward (or pedalling, on a bicycle) to cross. There is no confirmation, and walking along the border does not cross.</li>
+<li>Your character leaves with what they wear and carry, under the same rules as a trail (see <a href="../guides/Guide_to_Travel.html#what-you-can-take">What you can take</a>), and the game sends you to the other land’s server. Join it to carry on.</li>
+<li>You come out on the facing edge of the other land, as far along the neck as you were, three tiles in and facing inland. Your home moves with you.</li>
+</ol>
+<p>Some things to know:</p>
+<ul>
+<li>You need a BYOND account (not a guest), and you must be awake and not restrained.</li>
+<li>Your wounds come with you. Unlike a trail, you do not need to be at full health to walk across.</li>
+<li><strong>Riders take their mount along</strong> if it carries nothing: it stands beside you on the far side, and you get back on. A mount with saddlebags or anything else on it stays behind.</li>
+<li><strong>A led animal follows you.</strong> One tame animal you lead by hand, close beside you, crosses with its name and health if nobody rides it and it carries nothing. Wild animals stay behind.</li>
+<li><strong>Hand carts and travois</strong> that you pull by hand cross with their load, shut inside. Everything in the load must be something that could travel on its own (the same list as above); if not, the game names what to unload first. A cart hitched behind a horse or carriage must be unhitched and pulled by hand.</li>
+<li><strong>Bicycles.</strong> Ride or wheel a bicycle or running bike to the edge: you get off and wheel it across, and it stands beside you on the far side.</li>
+<li><strong>Carriages.</strong> Drive the team straight on at the edge to cross. The carriage crosses with its team in harness (horses or cattle) and the shut crates on its seats; the driver climbs back up on the far side. Passengers must get down and walk across themselves, and anything aboard that cannot travel, such as a barrel or a hitched cart, keeps the carriage on this side.</li>
+<li><strong>Motorcycles and forklifts</strong> are ridden across with you still aboard, if they carry nothing and nobody else.</li>
+<li><strong>Cars, trucks, buses, rovers and traction engines</strong> drive across with their crew and any loose things aboard (see <a href="../guides/Guide_to_Travel.html#walking-to-a-neighbouring-land">Walking to a neighbouring land</a>). Tanks and other armoured vehicles cannot.</li>
+<li><strong>Anything else you drag cannot cross.</strong> Let go and walk on.</li>
+<li>If the other land is asleep, your arrival wakes it. If it is stopped, the crossing is closed and the staff are told someone is waiting.</li>
+<li>The crossing is closed for a moment while the world saves.</li>
+</ul>
+<h2 id="hills"><a class="header" href="#hills">Hills</a></h2>
+<p>Both lands have hills. Soft lines on the ground follow each height level: where the lines sit close together the slope is steep, and where there are none the ground is flat. Light comes from the north-west, so lines and slopes facing north-west are a warm, lighter colour and those facing south-east are darker. Water and beaches are not shaded.</p>
+<p>The land follows the map. Beaches and marshes are low and flat, and the ground climbs gently away from the rivers and lakes. The mountain chains rise highest, and the passes through them are the easiest way across.</p>
+<p>Hills change how fast you walk:</p>
+<ul>
+<li>Climbing is slow, and each extra level of steepness costs more than the last. A gentle slope of one level per tile takes about half again as long as flat ground, two levels more than twice as long, and the steepest grades about four times as long.</li>
+<li>Going downhill is quick: a gentle slope is about half again as fast as flat ground, and two levels per tile almost twice as fast. Drops steeper than that are picked down more carefully, so they are less of a gain.</li>
+<li>When you hold a direction and slide freely, your pace follows the slope under you smoothly, not one tile at a time. Setting off on a slope, you start at your usual pace and speed up or slow down steadily over a second or two instead of all at once. Keep going downhill and you build momentum: you get faster still, and the speed carries you across a few tiles of flat ground and partway up the next rise. Stopping or turning back loses it. With Tap To Step, quick taps feel the slope one tile at a time.</li>
+<li>Steep steps of three levels or more are tiring: scrambling up one spends some stamina, and the game tells you when you scramble up or pick your way down a steep slope.</li>
+<li>Running down a steep drop of three levels or more can trip you. The steeper the drop, the more speed you carry and the more tired you are, the likelier you are to fall. You go down, roll on down the slope while it stays steep and get a few bruises for each tile you roll. Walking down a steep slope is always safe.</li>
+</ul>
+<p>For a long trip, going around a big hill can be faster than going over it, and a pass or a gentle inland slope is usually faster than scaling a range from its steep seaward side.</p>
+<p><a href="Gaia.html">Gaia</a> and the Europe, Jungle, Desert and Asia maps have hills too, and they work the same way.</p>
+<p>Built floors and walls level the ground under them. Floors and roads you lay (wood, stone, tiles, dirt roads and the like) are not shaded, and walking onto, off or across them ignores the hill. Grass, dirt, snow, sand, rocky ground, gravel, mined floor and trenches keep it.</p>
+<p>Hills also block your view. Ridges, cliffs and plateau edges hide whatever is behind them, so you can’t see past a ridge or onto a plateau well above your eyes. Gentle slopes and small rises don’t: you see over a low rise, though the ground just behind a rise about your own height may be hidden while a person standing there still shows. From high ground you see further down the slopes. Lying down lowers your eyes and hides more. Tall things show over a crest before the ground they stand on, so you may see someone’s head or a treetop beyond a ridge. From high ground you can also see over lower walls, fences and trees into the open ground beyond them; the ground right behind a wall stays hidden, and you never see into a roofed building this way.</p>
+<p>Bullets follow the hills too. A ridge between you and your target stops the shot, and a shot fired downhill that misses lands in the ground beyond. From well above them you can fire over lower cover, walls and people in your way, and over the roofs of buildings below you. On level ground cover works as usual. Hostile NPCs follow the same rule: they can’t see you behind a ridge.</p>
+<p>On hilly maps bullets also drop with range. Each weapon is sighted for a set distance (rifles about 12 tiles, pistols about 7, shotguns and muskets about 6, bows about 5); beyond it the shot falls lower the further it goes. Where you click on your target sets your aim: click higher on a distant target to hold over, or the shot lands short. Shooting steeply down from high ground is more forgiving.</p>
+<h3 id="tamping-paths-and-grading-hills"><a class="header" href="#tamping-paths-and-grading-hills">Tamping paths and grading hills</a></h3>
+<p>Craft a <strong>stone rammer</strong> from 2 stone and a wood handle (Tools, once you have studied <strong>Basic Toolmaking</strong>). Click bare dirt with it to pound the tile into <strong>tamped earth</strong> in a few seconds; stronger characters work faster. Tamped earth keeps the shape of the hill, but climbing onto it is about half as hard, and it never turns to mud in the rain. Clear grass with a shovel first, and clear any snow; the rammer will not work on a tile with a crop or a floor on it. A shovel breaks tamped earth back into loose dirt.</p>
+<p>To change the ground itself, grade it one level at a time:</p>
+<ul>
+<li><strong>Flatten with the rammer:</strong> use the stone rammer on a dirt or tamped-earth tile that is higher than the tile you stand on. After about 10 seconds it is pounded one level lower, stays tamped, and the loose dirt piles up at your feet. Keep ramming until the tile is level with you. On level ground the rammer only tamps.</li>
+<li><strong>Cut with a shovel:</strong> use a shovel on <strong>disarm</strong> intent on dirt or tamped earth. After about 10 seconds the tile is one level lower and you get a pile of dirt on it.</li>
+<li><strong>Fill:</strong> put a pile of dirt on a tile and use the stone rammer on it. The dirt is packed in, the tile rises one level and becomes tamped earth. The rammer reminds you to do this when you tamp a spot lower than yours. With a loaded wheelbarrow beside you, you don’t need a pile on the tile: the rammer takes a load from the barrow.</li>
+</ul>
+<p>For bigger jobs:</p>
+<ul>
+<li><strong>Wheelbarrow</strong> (8 wood and a wheel, <strong>Iron Tools</strong>). The dirt you cut with a shovel goes straight into a wheelbarrow beside you, up to six loads, so you can wheel it to the low spots. See <a href="../guides/Guide_to_Tool_Materials.html#picks-shovels-and-hatchets">Tool Materials</a>.</li>
+<li><strong>Slip scraper</strong> (6 iron, <strong>Wagons &amp; Ships</strong>). A steel scoop that a horse or an ox draws, made from iron in the <strong>Logistics</strong> menu. Hitch it to the animal like a cart, then right-click it and choose <strong>Raise or Lower Scraper Blade</strong> (or Alt-click it) to lower the blade. Each step the team takes cuts the tile under the scraper and the tiles either side of it one level, so three steps grade a 3x3 patch. The scoop holds nine loads of earth. To build ground up, raise the blade and click the scraper with an empty hand: it tips one load onto its own tile and each tile beside it, raising them one level as tamped earth. If none of them can be raised, the earth is tipped out in piles.</li>
+<li><strong>Steam shovel</strong> (<strong>Steam Power</strong>). Besides digging out loose dirt, it can cut the ground within reach down one level, up to 12 tiles in a job, and heap the earth at its foot. See <a href="../guides/Guide_to_Construction.html#earthworks-steam-roller-and-steam-shovel">Earthworks</a>.</li>
+</ul>
+<p>Each tile can be dug down or built up by at most two levels from the natural ground, so ridges and cliffs can be eased but not removed. Ground next to water, or with snow, a floor, a crop or anything solid on it, cannot be graded. Levelling an area means planning cuts and fills and carrying dirt from the high spots to the low ones.</p>
+<h3 id="what-slows-you-down"><a class="header" href="#what-slows-you-down">What slows you down</a></h3>
+<p>Use the <strong>Check Movement</strong> verb (IC tab) to see what is slowing you and by how much. It lists each cause as a share of your normal step, gives your step time next to an unhindered one, says what the tile under you is and how high it stands, and shows how much each neighbouring tile rises or falls.</p>
+<p>The usual causes, roughly from largest to smallest:</p>
+<ul>
+<li><strong>Hunger and thirst.</strong> Until your food and water are each over about half full, you are slowed far more than by any gentle hill, and more the emptier you are.</li>
+<li><strong>Hills.</strong> Each level you climb in a tile costs more than the last: one level is about half again as slow as flat ground, two levels about twice as slow. Downhill is faster.</li>
+<li><strong>Water, mud and snow.</strong> Wading, flood water and flooded trenches are slow. Dirt and grass turn to mud in the rain in most climates. Snow slows you unless you wear snowshoes, and snowshoes are clumsy off the snow.</li>
+<li><strong>Injuries and pain</strong>: broken or missing limbs, unsplinted ribs, shock and heavy pain.</li>
+<li><strong>Load and gear</strong>: carrying a lot of weight, bulky armour or clothing, shields, a full backpack, wet clothes, or pulling or carrying something.</li>
+<li><strong>Low mood</strong>, drowsiness and some traits.</li>
+</ul>
+<p><strong>Making a fast path.</strong> Tamping and grading make a hill easier, but they never make it flat: tamped earth keeps the hill and only halves the cost of climbing, and grading moves a tile at most two levels. For the fastest path, lay a floor or road over the ground (wood, stone, a dirt road and the like). Built ground counts as level, so walking onto, off or along it ignores the hill, and it never turns to mud. Where you can’t build, tamp the uphill tiles and follow the gentlest slope.</p>
+<h2 id="rivers-floods-and-the-sea"><a class="header" href="#rivers-floods-and-the-sea">Rivers, floods and the sea</a></h2>
+<p>Rivers flow downhill to the sea, and a belt of sea along each coast carries a current. Examine the water to see which way it runs (see <a href="../guides/Guide_to_Boats.html#sea-currents-and-swimming">Sea currents and swimming</a>). After a long rain or a spring thaw, rivers can rise over their banks and fill the low hollows beside them; <a href="../guides/Guide_to_Floods.html">Floods</a> covers when that happens and how to keep your home dry.</p>
+<h2 id="weather"><a class="header" href="#weather">Weather</a></h2>
+<p>Both lands have the usual Nomads seasons and weather, and each area keeps its own climate, from the ice of the far north and the cold cape to the jungle and the deserts.</p>
+<p>New here? <a href="../guides/Guide_to_Your_First_Day.html">Your First Day</a> covers getting a research book, food, water and shelter. For general play, see <a href="../gamemodes/Civilizations_and_Nomads.html">Civilizations &amp; Nomads</a>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../maps/Gaia.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../regions/Europe.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../maps/Gaia.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../regions/Europe.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

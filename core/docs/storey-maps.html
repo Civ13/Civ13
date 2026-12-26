@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/storey-maps.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Storey maps from z-level maps <aside>core/docs/storey-maps.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/storey-maps.md"><img src="git.png" width="16" height="16" title="core/docs/storey-maps.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>Mappers draw buildings, station decks, maintenance storeys and caves as separate z-levels. The game then runs each map as storeys of a single level. <code>tools/storeys/build_storeys.py</code> folds every authored map into a runtime storey map, using byond-devtools' <code>storeys</code> converter. It does this the same way everywhere: in CI, on a developer's PC and in the host's update step.</p>
+<h2 id="declaring-a-games-maps">Declaring a game's maps</h2>
+<p>Put a <code>storeys.json</code> at the game's root:</p>
+<pre><code class="language-json">{
+  &quot;devtools&quot;: &quot;&lt;byond-devtools commit, 40 hex digits&gt;&quot;,
+  &quot;dme&quot;: &quot;game.dme&quot;,
+  &quot;maps&quot;: [
+    {&quot;map&quot;: &quot;maps/station.dmm&quot;, &quot;out&quot;: &quot;maps/station.storeys.dmm&quot;, &quot;surface&quot;: 1,
+     &quot;profile_file&quot;: &quot;maps/station.storeys-profile.json&quot;},
+    {&quot;map&quot;: &quot;maps/fort.dmm&quot;, &quot;out&quot;: &quot;maps/fort.storeys.dmm&quot;, &quot;surface&quot;: 6, &quot;profile&quot;: &quot;ps13&quot;}
+  ]
+}
+</code></pre>
+<p>Each map entry:</p>
+<ul>
+<li>Names the authored <code>map</code> and the <code>out</code> file to write. Gitignore every <code>out</code> file.</li>
+<li>Gives its <code>surface</code> level: the level the storeys fold onto.</li>
+<li>Gives either a built-in <code>profile</code> (<code>civ13</code> or <code>ps13</code>) or the game's own <code>profile_file</code>. A profile file is JSON that extends a built-in profile with the game's own types (see byond-devtools <code>storeys --profile-file</code>). It may list more hide levels to allow more storeys.</li>
+<li>May add <code>levels</code> (which levels above the surface to fold) and <code>below</code> (which levels under it to fold, for rock profiles).</li>
+</ul>
+<h2 id="building">Building</h2>
+<pre><code class="language-sh">python3 core/tools/storeys/build_storeys.py --byond-bin &lt;BYOND bin&gt; [--root .] [--config storeys.json] [--only maps/station.storeys.dmm]
+</code></pre>
+<p>The script fetches byond-devtools at the pinned commit into <code>.cache/</code> (gitignore it) and needs git and Node. For each map it:</p>
+<ol>
+<li>copies the map to <code>out</code>;</li>
+<li>plans the storeys;</li>
+<li>applies the plan;</li>
+<li>drops the folded levels;</li>
+<li>lints the result against the game's code.</li>
+</ol>
+<p>The build fails, and leaves no output, when the converter cannot read a type or when the storey map names a type or var the code lacks. The authored map is never changed.</p>
+<p>Run it in three places:</p>
+<ul>
+<li><strong>Game CI:</strong> run it after checking out the submodule, so a map change that no longer folds fails the PR.</li>
+<li><strong>Host update:</strong> run it after <code>git submodule update --init --recursive</code> and before the compile.</li>
+<li><strong>Locally:</strong> run it before playing a map you changed.</li>
+</ul>
+<p>The core's own CI runs only the tool's offline tests (<code>tools/storeys/test_build_storeys.py</code>). Real maps belong to each game's CI.</p></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

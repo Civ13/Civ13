@@ -1,0 +1,656 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Hygiene - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Hygiene.html">
+<meta name="description" content="Clean water, a place to wash and somewhere private to use the toilet help keep your character and settlement clean. Your neighbours will appreciate the effort, even if they never thank the plumber.">
+<meta property="og:title" content="Hygiene - Civilization 13 Wiki">
+<meta property="og:description" content="Clean water, a place to wash and somewhere private to use the toilet help keep your character and settlement clean. Your neighbours will appreciate the effort, even if they never thank the plumber.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Hygiene.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hygiene - Civilization 13 Wiki">
+<meta name="twitter:description" content="Clean water, a place to wash and somewhere private to use the toilet help keep your character and settlement clean. Your neighbours will appreciate the effort, even if they never thank the plumber.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Hygiene - Civilization 13 Wiki"},{"type":10,"content":"Clean water, a place to wash and somewhere private to use the toilet help keep your character and settlement clean. Your neighbours will appreciate the effort, even if they never thank the plumber."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Hygiene.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Hygiene.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-hygiene"><a class="header" href="#guide-to-hygiene">Guide to Hygiene</a></h1>
+<p>Clean water, a place to wash and somewhere private to use the toilet help keep your character and settlement clean. Your neighbours will appreciate the effort, even if they never thank the plumber.</p>
+<p>Crafting options depend on the map, epoch, skills and research mode.</p>
+<p>You can wash with a bucket of clean water (pots and barrels also work), a shower or a bath. <a href="../Miscellaneous_Crafting.html#lard-soap">Soap</a> improves washing.</p>
+<h2 id="getting-dirty"><a class="header" href="#getting-dirty">Getting dirty</a></h2>
+<p>You get dirty slowly just by living, faster in hot weather, and mostly from work. Farming and mining dirty you a little, butchering more, and using the toilet more still. A miner or butcher will want a wash at the end of the day.</p>
+<h2 id="dirty-hands"><a class="header" href="#dirty-hands">Dirty hands</a></h2>
+<p>Butchering, using the toilet and picking up dung leave your hands dirty. Gloves keep them clean. Examine yourself to check.</p>
+<p>The first bite of each meal with dirty hands can give you food poisoning, and hands that touched waste can give you cholera or worms. Wash your hands first: use a sink or tap, click any fresh water with an empty hand on <strong>Help intent</strong>, or target a hand and click yourself with a bucket of clean water. Any wash at a bath or shower cleans your hands too.</p>
+<h2 id="clean-dishes-and-cutlery"><a class="header" href="#clean-dishes-and-cutlery">Clean dishes and cutlery</a></h2>
+<p>Bowls, plates, trays, forks, spoons and chopsticks get dirty after a meal. A dish is dirty once the food in it is eaten or goes bad. A fork, spoon or chopsticks get dirty when they scoop food, but stay fine for the rest of that piece. Examine one to see if it is dirty. Wash it at a sink, tap, washbasin or dishwasher, or hold it and click fresh water on <strong>Help intent</strong>.</p>
+<p>To serve food, click cooked food with an empty plate, tray or bowl. Food that needs slicing has to be sliced first. Stew ladled from a pot goes into the bowl you hold. You get the dish back when the food is gone.</p>
+<p>Eating with clean cutlery from food in a clean dish lifts your mood, at most once every 20 minutes. The food never touches your hands, so dirty hands don’t matter. Eating from a dish or with cutlery left dirty from an earlier meal can give you food poisoning.</p>
+<h2 id="washing-one-part-of-the-body"><a class="header" href="#washing-one-part-of-the-body">Washing one part of the body</a></h2>
+<p>The body part you target says what you mean to do. On <strong>Help intent</strong>, target any part and:</p>
+<ul>
+<li>click yourself, or someone next to you, with a bucket, pot, mug, cup or glass of clean water. Each wash uses a little water; or</li>
+<li>click a sink, tap, fountain, wash basin or fresh water to wash that part of yourself.</li>
+</ul>
+<p>Washing a hand cleans it. Washing any other part cleans the blood off the clothes over it, or makes you a little cleaner where the skin is bare. Rinsing a wound with clean water washes out some of its germs, which lowers the chance it becomes infected. Hold soap in your other hand to disinfect the wound fully and get cleaner. Once a wound is already infected, washing will not cure it; you need medicine.</p>
+<p>To drink from a cup, canteen or bucket, or to give someone else a drink, target the <strong>mouth</strong>. If you click yourself with water on another intent, the message reminds you to switch to <strong>Help intent</strong> to wash instead.</p>
+<h2 id="seeing-where-you-are-dirty"><a class="header" href="#seeing-where-you-are-dirty">Seeing where you are dirty</a></h2>
+<p>Examine yourself (click the health icon on the right of your screen) to see which parts need washing. Hands show <strong>dirty</strong> or <strong>bloody</strong>. When you are less than clean, every part you have not washed since shows <strong>dirty</strong>, or <strong>filthy</strong> when you are very dirty. Parts under clothes show as <strong>covered</strong>: washing there only cleans the clothes, so take them off first. A washed part stays clean for a while as you go on working. Each wash also tells you how clean you now feel.</p>
+<h2 id="bathing-in-rivers-and-lakes"><a class="header" href="#bathing-in-rivers-and-lakes">Bathing in rivers and lakes</a></h2>
+<p>Undress, stand in fresh water and use <strong>Bathe</strong> (IC tab). After fifteen seconds you are clean: running river water gets you properly clean, still water a little less. Soap makes it a full wash. Bathing in foul water, like a swamp or a river with scum on it, can make you ill.</p>
+<p>Getting properly clean gives you a small mood lift for being freshly bathed.</p>
+<h2 id="bucket-and-the-like"><a class="header" href="#bucket-and-the-like">Bucket and the like</a></h2>
+<ol>
+<li>Fill a bucket with at least 30 units of clean water. Use well water, or boil water collected from a puddle or river in a pot.</li>
+<li>Remove your clothing before washing. Find a private spot first.</li>
+<li>Target your chest on Harm intent and click yourself with the bucket.</li>
+<li>A bucket wash gets you only part of the way clean. For a full wash, bathe in a river, use a bath or shower, or use soap.</li>
+</ol>
+<h2 id="shower"><a class="header" href="#shower">Shower</a></h2>
+<p><img src="../images/shower.png"><br></p>
+<p>To craft a shower, hold 10 glass and press <strong>Z</strong>, then select the shower option. <strong>It is built behind you</strong>, so face away from the wall where you want it placed.</p>
+<p>Remove your clothing, turn the shower on and stand underneath it. Stay for several seconds until the dirt cloud disappears and the shower becomes steamy.</p>
+<h2 id="baths"><a class="header" href="#baths">Baths</a></h2>
+<p>Bath materials depend on the epoch. Search for “bath” in the <a href="../Full_Crafting_List.html">Full Crafting List</a>. Public baths are larger versions of regular baths.</p>
+<ol>
+<li>Remove your clothing.</li>
+<li>Click the empty bath to fill it with water.</li>
+<li>Click the full bath, or drag yourself onto it, to climb in. After ten seconds of soaking you are clean.</li>
+<li>Click the bath again, or walk in any direction, to climb out.</li>
+</ol>
+<p>A bath holds one person lying down; a public bath fits four. Drag someone else onto a bath to put them in and wash them. Alt-click a bath (or right-click it and choose <strong>Pull the Plug</strong>) to empty it.</p>
+<p>Every bath and shower gets you equally clean. On the persistent world a bath or shower needs water from the mains: build it beside an aqueduct channel or water pipe, or join it to a pumped pipe network, and it fills itself; or pour water in with a bucket. A river or sink beside it does not count. Filling a bath takes a tubful, 100 units, or 80 for bronze and steel baths, so better baths use less water. A shower uses water the whole time it runs and turns itself off when it runs dry. See <a href="Guide_to_Floods.html#water-in-the-house">Water in the house</a> for sinks, toilets and drains.</p>
+<h2 id="soap"><a class="header" href="#soap">Soap</a></h2>
+<p><img src="../images/soap_lard.png"><br></p>
+<p>Soap improves washing and lets you wash on any water tile. You can also use it in a filled bath or under a running shower. Remove your clothing, stand in the water and click yourself with the soap. A bar has up to 30 uses, and washing with soap gives a mood boost.</p>
+<p>To make soap, mix 20 units of corn oil with 2 units of lye in a container. Using 20 olive oil instead makes deluxe soap.</p>
+<h2 id="using-the-washroom"><a class="header" href="#using-the-washroom">Using the washroom</a></h2>
+<p>Use a pit latrine, wooden outhouse or glass toilet. Keep the area private and clean up afterwards. Open the toilet lid before using it.</p>
+<p><strong>Knowing when to go:</strong> a small toilet icon appears on your screen when you need to go, and turns orange and then red as it gets urgent. Click it, or use <strong>Body Status</strong> in the IC tab, to see how full your bladder and bowels are. You are told once when you need to go, again when you really need to, and once more when it is urgent, with a reminder every few minutes after that. Even when it is urgent you usually have several minutes to find a toilet. Drinking past full, salty food and more protein than your body needs all fill the bladder faster; food your body has no use for fills the bowels faster.</p>
+<p><strong>Holding it in:</strong> if you are about to wet or soil yourself and no toilet is near, switch to grab intent, aim at your groin and click yourself with both hands empty. You can hold it for a little while, but you move slowly, your mood drops and your hands are busy. Click again to let go. If you hold on until you can’t any longer, the urge only gets worse, so head for a toilet.</p>
+<p><strong>Digging a latrine:</strong></p>
+<p><img src="../images/pit_latrine.png"><br></p>
+<ol>
+<li>Hold a shovel, press <strong>Z</strong> and choose <strong>Pit Latrine</strong>.</li>
+<li>Stand over it and use the <strong>pee</strong> or <strong>poop</strong> emote. Use the Emote tab, or type <code>*pee</code> or <code>*poop</code> in chat.</li>
+<li>Use an enclosed, private space.</li>
+</ol>
+<p>Fill a pit latrine with four dirt piles to remove it.</p>
+<p><strong>Emptying a latrine:</strong></p>
+<p>A pit latrine or outhouse fills up as it is used. Examine it to see how full it is. A full pit overflows onto the ground, so dig it out before that happens.</p>
+<ul>
+<li><strong>Night soil:</strong> click the pit with a shovel to dig out one shovelful at a time. Open an outhouse first. Spread night soil on a field like manure, put it in a compost bin, or put it in a barrel with urine to make saltpetre.</li>
+<li><strong>Urine:</strong> click the pit with an open bucket, pot or other open container to draw off the urine standing in it.</li>
+</ul>
+<p>Night soil is still human waste. Handling it dirties your hands unless you wear gloves, so wash before you eat. Do not leave it lying near water.</p>
+<p><strong>Building an outhouse:</strong></p>
+<p><img src="../images/outhouse.png"><br></p>
+<p>Hold at least 35 wood, press <strong>Z</strong>, then choose an outhouse in the <strong>Hygiene</strong> category. The three options differ in appearance. Use a hammer to deconstruct it.</p>
+<p><strong>Crafting a toilet:</strong></p>
+<p><img src="../images/toilet.png"><br></p>
+<p>Hold glass, press <strong>Z</strong> and choose <strong>Toilet</strong>.</p>
+<p>A glass (porcelain) toilet is plumbed: waste in it or on it does not contaminate nearby wells or puddles. A pit latrine or outhouse with waste in it fouls wells and puddles within two tiles until it is dug out, so keep them away from water.</p>
+<h2 id="shaving"><a class="header" href="#shaving">Shaving</a></h2>
+<p>Cast a razor using a <a href="Guide_to_Metallurgy.html#molds">knife mold</a>. Hold it, aim at the <strong>head</strong>, and click yourself on any intent except <strong>Harm</strong>. The <strong>Haircut</strong> window opens:</p>
+<ul>
+<li>The figure on the left is you without headwear. Use the arrows to turn it to the front, side and back, and switch between <strong>Now</strong> and <strong>After the cut</strong> to compare.</li>
+<li>Click a picture on the right to try a hairstyle or facial hair. Your current style is marked <strong>Now</strong>. The length buttons and the <strong>Find a style</strong> box narrow a long list.</li>
+<li>The left panel lists what will change. Press <strong>Start cutting</strong> and stand still for about eight seconds, or press <strong>Cancel</strong> to keep your current look. Nothing changes until the cut finishes.</li>
+</ul>
+<p><img src="../images/Haircut_window.png" alt="The Haircut window with a new hairstyle and beard picked" /></p>
+<p>Click someone standing next to you the same way to cut their hair; you see the same window for them, and you must stay beside them until the cut finishes. The window closes if you put the razor away. Yesterday’s dinner is better kept on a plate than in your beard.</p>
+<h3 id="designing-a-style"><a class="header" href="#designing-a-style">Designing a style</a></h3>
+<p>Open the <strong>Design Style</strong> tab in the Haircut window to mix hairstyles. Pick a source style for the <strong>crown and bangs</strong>, the <strong>sides</strong>, and the <strong>back and nape</strong>, then turn the preview to check every side. <strong>Apply style</strong> changes how the hair is arranged without changing its length, colour or the beard. <strong>Restore base cut</strong> goes back to the plain cut, and a new haircut also replaces the design. Only styles your hair could normally be cut into are offered, and headwear is not shown in the preview.</p>
+<p>A stylist can keep up to eight named patterns in the <strong>Style book</strong> and try any of them on a neighbour; saving a pattern does not change anyone’s hair.</p>
+<h3 id="dyeing-hair-and-beards"><a class="header" href="#dyeing-hair-and-beards">Dyeing hair and beards</a></h3>
+<p>Hold a sheet of cloth or wool cloth on <strong>Help</strong> intent, aim at your <strong>head</strong> for your hair or at your <strong>mouth</strong> for your beard, and click yourself. Pick a colour and keep holding the sheet until you finish. Each finished dye uses one sheet; cancelling or choosing the colour you already have costs nothing. You can only dye your own hair.</p>
+<p>The colours are the tailoring dyes you know: Weaving gives the first ones, Classical Dress and Fine Garments add more, and Textile Mills lets you mix any colour. Hair and beard can be different colours, and dye never changes the cut or length.</p>
+<p>Hair and beards grow back slowly while you play: a shaved face grows a short beard after about three hours, then grows to medium, long and very long about every three hours after that. Head hair grows one length about every four hours. The razor only offers styles your hair is long enough for, so a shaved face has to grow out before you can trim it into a beard.</p>
+<h2 id="washing-clothes"><a class="header" href="#washing-clothes">Washing clothes</a></h2>
+<p>Dirty clothing and footwear can carry parasites and disease. Examine an item with <strong>Shift+Click</strong> to check its dirtiness. Hold it and click a water tile, well or puddle to wash it.</p>
+<p>Washing with soap or laundry detergent also keeps clothes clean for longer. For a while after the wash, worn clothing gets dirty much more slowly. Examine the item to see whether this still applies.</p>
+<ul>
+<li><strong>By hand:</strong> hold the soap or detergent in your other hand while you wash the clothing at a sink, well, puddle or water tile. Each wash uses 2 of a soap bar’s 30 uses.</li>
+<li><strong>Washing machine:</strong> click the machine with soap or detergent to load one dose. Its next finished wash treats every item inside. Examine the machine to see whether a dose is loaded.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Cleaner</th><th>Dirt prevented</th><th>Lasts (worn time)</th></tr></thead><tbody>
+<tr><td>Lard soap</td><td>35%</td><td>About an hour</td></tr>
+<tr><td>Soap or deluxe soap</td><td>50%</td><td>About an hour</td></tr>
+<tr><td>Laundry detergent</td><td>75%</td><td>About two hours</td></tr>
+</tbody></table>
+</div>
+<p>Laundry detergent is an industrial product. Mix 10 units of petroleum, 5 units of sulfuric acid and 5 units of lye in a container to make a box. A box is good for 20 washes.</p>
+<h2 id="keeping-the-place-clean"><a class="header" href="#keeping-the-place-clean">Keeping the place clean</a></h2>
+<p>Waste and sanitation structures such as outhouses within four tiles of a well can contaminate its water. Keep them away from drinking-water supplies. Examining a well that has been fouled by waste gives off a foul smell; a well that does not smell is not guaranteed to be safe.</p>
+<h3 id="municipal-well-filters"><a class="header" href="#municipal-well-filters">Municipal well filters</a></h3>
+<p>From 1903 on, on worlds where <a href="Guide_to_Books_and_Scholars.html">research is written into books</a>, a lined well can be surveyed and its hand pump fitted with a filter. All of it is done from the well’s right-click menu while standing next to it.</p>
+<ol>
+<li><strong>Survey the well.</strong> Choose <strong>Survey Municipal Well</strong>. After a few seconds you are told whether the well holds water and whether a source of pollution is close by. A survey is not a promise that the water is safe. Your first survey teaches some Medicine and a little Natural Science.</li>
+<li><strong>Fit the filter.</strong> The well needs a <a href="Guide_to_Your_First_Day.html">cast iron hand pump</a>, and you need to have studied <strong>Germ Theory</strong> or <strong>Municipal Waterworks</strong>. Hold one cloth in one hand and one charcoal in the other and choose <strong>Fit or Service Municipal Filter</strong>. Both are used up. A new filter treats 120 units of foul water, or 200 if you know Municipal Waterworks, and it cannot be renewed until it is spent. Examine the well to see how much it has left.</li>
+<li><strong>Draw water as usual.</strong> Anyone who fills a container at the pump gets the benefit. While the well is fouled by waste, the filter removes most of the germs from each draw until it runs out. Clean water does not wear it.</li>
+</ol>
+<p>The filter only treats water drawn through the pump. It does not clean the well, it does nothing for radioactive water, and filtered water still carries some germs, so keep boiling it. A fouled well still has to be cleaned out and its source of pollution removed.</p>
+<p>Surveying, fitting and testing also count as <a href="Guide_to_Books_and_Scholars.html#field-work">field work</a> towards <strong>Municipal Waterworks</strong>.</p>
+<p>Food scraps and animal remains can be thrown into a <strong>lit stone brazier</strong>, where they burn as a little fuel.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Treatments.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Survival.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Treatments.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Survival.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,654 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Resins, Silk &amp; Fabrics - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Resins_and_Fabrics.html">
+<meta name="description" content="Tree sap and treated cloth run through every era. In the Stone Age you tap pine trees for resin and cook it into lumps. Later you raise silkworms, coat cloth against the rain and brush lacquer onto your best wooden things. With industry, the bakelizer turns petroleum into phenolic resin, nylon, epox">
+<meta property="og:title" content="Resins, Silk &amp; Fabrics - Civilization 13 Wiki">
+<meta property="og:description" content="Tree sap and treated cloth run through every era. In the Stone Age you tap pine trees for resin and cook it into lumps. Later you raise silkworms, coat cloth against the rain and brush lacquer onto your best wooden things. With industry, the bakelizer turns petroleum into phenolic resin, nylon, epox">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Resins_and_Fabrics.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Resins, Silk &amp; Fabrics - Civilization 13 Wiki">
+<meta name="twitter:description" content="Tree sap and treated cloth run through every era. In the Stone Age you tap pine trees for resin and cook it into lumps. Later you raise silkworms, coat cloth against the rain and brush lacquer onto your best wooden things. With industry, the bakelizer turns petroleum into phenolic resin, nylon, epox">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Resins, Silk & Fabrics - Civilization 13 Wiki"},{"type":10,"content":"Tree sap and treated cloth run through every era. In the Stone Age you tap pine trees for resin and cook it into lumps. Later you raise silkworms, coat cloth against the rain and brush lacquer onto your best wooden things. With industry, the bakelizer turns petroleum into phenolic resin, nylon, epox"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Resins_and_Fabrics.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Resins_and_Fabrics.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-resins-silk-and-fabrics"><a class="header" href="#guide-to-resins-silk-and-fabrics">Guide to Resins, Silk and Fabrics</a></h1>
+<p>Tree sap and treated cloth run through every era. In the Stone Age you tap pine trees for resin and cook it into lumps. Later you raise silkworms, coat cloth against the rain and brush lacquer onto your best wooden things. With industry, the bakelizer turns petroleum into phenolic resin, nylon, epoxy and printing resin, which make laminate armour, fiberglass and precise printed parts.</p>
+<div id="admonition-info" class="admonition admonish-info">
+<div class="admonition-title">
+<p>Info</p>
+<p><a class="admonition-anchor-link" href="#admonition-info"></a></p>
+</div>
+<div>
+<p>Tapping a tree and cutting bark both need a <strong>knife in your other hand</strong>. A tapped tree needs about twenty minutes before it bleeds again, so tap several trees.</p>
+</div>
+</div>
+<h2 id="spinning-yarn"><a class="header" href="#spinning-yarn">Spinning yarn</a></h2>
+<p>A loom weaves one cloth from each pile of raw cotton, retted fibre or wool. Spin the fibre into <strong>yarn</strong> first and every skein weaves <strong>two</strong> cloth, on a hand loom or a power loom.</p>
+<ul>
+<li><strong>Spinning wheel</strong> (6 soft wood, Tailoring): use cotton, ginned cotton, retted fibre or wool on it to spin the whole pile, about 3 seconds a skein (quicker with good dexterity). Cotton makes cotton yarn, retted fibre makes linen yarn and wool makes wool yarn, which weaves wool cloth.</li>
+<li><strong>Spinning jenny</strong> (12 soft wood, Fine Garments): works the same way, four times as fast.</li>
+<li><strong>Cotton gin</strong> (8 soft wood, Fine Garments): crank picked cotton through it to get <strong>ginned cotton</strong>, which spins in half the time. Every five piles ginned give back a cotton seed.</li>
+</ul>
+<p>Wrench the machines in place before use, and break them down for planks with a hammer.</p>
+<h2 id="sewing-machine"><a class="header" href="#sewing-machine">Sewing machine</a></h2>
+<p>A treadle <strong>sewing machine</strong> (6 iron, a gear set, a shaft and a drive belt, <strong>Ready-Made Clothing</strong>) speeds up tailoring. Stand next to a free, fastened machine and cutting, sewing, small alterations and restyling bags take a third of the usual time. It needs no power, because you work the treadle yourself.</p>
+<p>To patch worn clothes, use the garment on the machine while you hold a sheet of cloth, wool cloth or leather in your other hand. One sheet restores the garment fully.</p>
+<h2 id="pine-resin"><a class="header" href="#pine-resin">Pine resin</a></h2>
+<p>Any living pine, on any land, bleeds resin.</p>
+<ol>
+<li><strong>Tap the tree.</strong> Hold a knife in one hand and an open container, such as a bowl or bucket, in the other. Click the pine with the container. You score the bark and catch 10 units of liquid resin.</li>
+<li><strong>Cook it down.</strong> In help intent, click a lit brazier, hearth or stove with a container holding 10 resin. You get a <strong>lump of resin</strong>, and 2 units of <strong>turpentine</strong> stay behind in the container.</li>
+<li><strong>Melt it again.</strong> Heat an open container over a fire in grab intent, then click a resin lump with it to melt the lump back into 10 units of liquid resin.</li>
+</ol>
+<p>Liquid resin and turpentine also refuel torches and lamps. Resin lumps go into the resin body shield at the armor workbench (8 cloth and 4 resin), into spirit varnish and into the hot press.</p>
+<h2 id="silk"><a class="header" href="#silk">Silk</a></h2>
+<p>On the Asian lands of Earth, and on lands that are not one of Earth’s continents, living broadleaf trees are <strong>mulberries</strong>.</p>
+<ol>
+<li><strong>Pick leaves.</strong> Click a mulberry in grab intent with an empty hand for <strong>mulberry leaves</strong>. Now and then the leaves carry a <strong>clutch of silkworm eggs</strong>. Eggs and leaves can be carried and traded, so silk can be raised anywhere that gets leaves.</li>
+<li><strong>Rear the worms.</strong> Build a <strong>silkworm tray</strong> (4 wood, economy &amp; production category, needs Weaving). Put in one clutch of eggs and 6 mulberry leaves. After about ten minutes the tray gives 6 <strong>cocoons</strong> and keeps the clutch for the next batch.</li>
+<li><strong>Reel the thread.</strong> Heat an open container of water, then click the cocoons with it. Up to 5 cocoons unwind into <strong>silk thread</strong>, one thread each.</li>
+<li><strong>Weave.</strong> Use the thread on a loom to weave <strong>silk cloth</strong>.</li>
+</ol>
+<p>Silk cloth makes kimonos, hanfu, sashes and scarves, and it is the best cloth for resin laminate.</p>
+<h2 id="coated-cloth"><a class="header" href="#coated-cloth">Coated cloth</a></h2>
+<p>Plain cloth soaked in a coating keeps out rain and spray. Click a stack of cloth with an open container of the coating: each sheet takes 5 units, up to 5 sheets at a time.</p>
+<div class="table-wrapper"><table><thead><tr><th>Coating</th><th>Makes</th><th>Rain kept out by clothes made from it</th></tr></thead><tbody>
+<tr><td>Pitch from the tar kiln</td><td>Tarred canvas</td><td>75%</td></tr>
+<tr><td>Linseed, olive, sunflower or corn oil</td><td>Oilcloth</td><td>75%</td></tr>
+<tr><td>A cake of beeswax, rubbed in</td><td>Waxed cloth (up to 3 sheets per cake)</td><td>70%</td></tr>
+<tr><td>Latex, with sulphur held in your other hand</td><td>Rubberised cloth</td><td>90%</td></tr>
+</tbody></table>
+</div>
+<p>For waxed cloth, click the cloth with a beeswax cake (or the cake with the cloth); the cake is used up. For rubberised cloth, one lump of sulphur cures a whole batch.</p>
+<p>Clothes sewn from coated cloth keep out as much rain as the cloth does. The oilskin coat and sou’wester are made from oilcloth. Oilcloth and rubberised cloth both make ponchos, and rubberised cloth also makes gas masks and rubberised gas cells for airships. Fifteen sheets of tarred canvas make a small tarred sail.</p>
+<h2 id="lacquer-and-varnish"><a class="header" href="#lacquer-and-varnish">Lacquer and varnish</a></h2>
+<p><strong>Lacquer</strong> comes from the same broadleaf trees as silk. Hold a knife in one hand and click the tree with an open container: it catches 5 units of raw lacquer. Keep it off bare skin, because it raises a rash.</p>
+<p><strong>Spirit varnish</strong> can be made anywhere. Mix 2 units of liquid resin with 1 unit of distilled ethanol in a container for 3 units of varnish.</p>
+<p>To use either, make a <strong>finishing pot</strong> (2 wood, tools category, needs Fine Furniture) and pour in at least 5 units. In help intent, click an item of wood, bamboo or leather, a wooden shield, or leather or lamellar armour. Each coat uses 5 units. A finished item wears out 25% more slowly until the coat is worn through, and lacquer lasts about twice as long as varnish. A finish never changes armour or weapon stats. You can brush on a fresh coat once the old one is half worn.</p>
+<h2 id="the-bakelizer-and-its-resins"><a class="header" href="#the-bakelizer-and-its-resins">The bakelizer and its resins</a></h2>
+<p>The bakelizer cooks petroleum into plastic sheets. Use its <strong>Change Setting</strong> verb to make something else instead. More settings open as your era advances:</p>
+<div class="table-wrapper"><table><thead><tr><th>Setting</th><th>From</th><th>Every 5 petroleum makes</th><th>Take it out</th></tr></thead><tbody>
+<tr><td>Plastic</td><td>Always</td><td>Plastic sheets</td><td>Comes out as sheets</td></tr>
+<tr><td>Phenolic resin</td><td>Always</td><td>10 units of liquid resin</td><td>Click with an empty container</td></tr>
+<tr><td>Thermoplastic pellets</td><td>World War II, needs Industrial Plastics</td><td>1 measure of pellets</td><td><strong>Remove Plastic</strong></td></tr>
+<tr><td>Nylon thread</td><td>World War II</td><td>2 skeins of nylon thread</td><td>Remove verb</td></tr>
+<tr><td>Synthetic rubber</td><td>World War II</td><td>1 sheet of rubber, or from 10 units of alcohol instead</td><td>Remove verb</td></tr>
+<tr><td>Epoxy</td><td>Cold War</td><td>10 units of epoxy</td><td>Click with an empty container</td></tr>
+<tr><td>Photopolymer</td><td>Digital Age</td><td>2 bottles of photopolymer resin</td><td>Remove verb</td></tr>
+</tbody></table>
+</div>
+<p>Turn the bakelizer off before changing its setting. Each batch takes a minute and needs cable power.</p>
+<h3 id="synthetic-rubber"><a class="header" href="#synthetic-rubber">Synthetic rubber</a></h3>
+<p>On the <strong>synthetic rubber</strong> setting the bakelizer makes the same rubber sheets as cured latex. This gives lands without rubber trees a source of rubber.</p>
+<ul>
+<li><strong>From petroleum:</strong> each batch takes five units of crude petroleum, like any other setting.</li>
+<li><strong>From alcohol:</strong> pour ethanol into the bakelizer while it is on this setting. Ten units of alcohol make one batch.</li>
+<li><strong>Which feed goes first:</strong> alcohol is used before petroleum. The bakelizer only takes alcohol on this setting.</li>
+<li><strong>Collecting:</strong> take the sheets out with the Remove verb. Examine the bakelizer to see how much alcohol and how many sheets it holds.</li>
+</ul>
+<h3 id="making-thermoplastic-pellets"><a class="header" href="#making-thermoplastic-pellets">Making thermoplastic pellets</a></h3>
+<ol>
+<li>Learn <strong>Industrial Plastics</strong> in World War II. With the cabled bakelizer off, use <strong>Change Setting</strong> and choose <strong>Thermoplastic pellets</strong>.</li>
+<li>Use a container of crude petroleum on the bakelizer, then click it with an empty hand to start. Five units of crude make one measure of pellets per minute. Use <strong>Remove Plastic</strong> to collect them.</li>
+<li>As an alternative, secure a beaker containing polyethylene or polypropylene in a <strong>laboratory reaction bench</strong>. Choose <strong>Granulate polyethylene into thermoplastic pellets</strong> or <strong>Granulate polypropylene into thermoplastic pellets</strong> to match the contents. Each batch spends four units of the selected polymer and gives one measure of pellets.</li>
+</ol>
+<p>Use pellets in the <a href="Guide_to_Factory_Automation.html#plastics-molding-machine">plastics molding machine</a>. Plastic sheets and printer resin are not pellet feedstock.</p>
+<h2 id="resin-laminate"><a class="header" href="#resin-laminate">Resin laminate</a></h2>
+<p>The <strong>hot press</strong> (12 steel, production category, needs Combustion Engine) bonds cloth and resin into hard <strong>resin laminate</strong>.</p>
+<ol>
+<li>Pour at least 10 units of phenolic resin, or plain pine resin, into the press from a container.</li>
+<li>Click the press with 4 sheets of plain cloth or silk.</li>
+</ol>
+<p>Phenolic resin gives 2 sheets of laminate from cloth and 3 from silk. Plain pine resin gives half as much. At the armor workbench, Dayfield body armor takes 4 laminate and 6 steel, and heavy Dayfield body armor takes 6 laminate and 14 steel.</p>
+<h2 id="particle-board"><a class="header" href="#particle-board">Particle board</a></h2>
+<p>Large and powered saw mills leave a pile of <strong>sawdust</strong> beside the planks for every two logs they cut. The primitive saw mill leaves none. The hot press bonds sawdust and resin into <strong>particle board</strong>:</p>
+<ol>
+<li>Pour at least 10 units of phenolic resin, or plain pine resin, into the press.</li>
+<li>Click the press with 4 piles of sawdust.</li>
+</ol>
+<p>Phenolic resin gives 3 sheets and pine resin gives 2. Particle board is cheaper and quicker to build with than planks, but weaker. Use the sheets in hand to build these:</p>
+<div class="table-wrapper"><table><thead><tr><th>Build</th><th>Sheets</th></tr></thead><tbody>
+<tr><td>Shelf</td><td>4</td></tr>
+<tr><td>Table</td><td>4</td></tr>
+<tr><td>Wardrobe</td><td>4</td></tr>
+<tr><td>Wall cabinet</td><td>3</td></tr>
+<tr><td>Bookcase</td><td>4</td></tr>
+<tr><td>Partition wall</td><td>3</td></tr>
+<tr><td>Floor</td><td>1</td></tr>
+</tbody></table>
+</div>
+<p>Particle board is for indoor work only, and it cannot be built aboard a ship. Keep it dry. Sheets or builds that sit in floodwater, puddles or open water, or out in the rain, swell after about two minutes. Swollen sheets can no longer be built with, and a swollen partition wall is half as strong. After about five wet minutes it falls apart and drops whatever it held.</p>
+<h2 id="nylon"><a class="header" href="#nylon">Nylon</a></h2>
+<p>Weave nylon thread at a loom for <strong>nylon cloth</strong>, a light, strong cloth that does not rot. It makes foldable canopies, ponchos, folding umbrellas and rope.</p>
+<h2 id="fiberglass-and-aramid-laminate"><a class="header" href="#fiberglass-and-aramid-laminate">Fiberglass and aramid laminate</a></h2>
+<p>Weave glass sheets at a loom for <strong>glass cloth</strong>. Then build a <strong>layup table</strong> (10 steel, production category, needs Modern Construction) and pour in at least 10 units of epoxy.</p>
+<ul>
+<li>3 glass cloth lay up into 2 sheets of <strong>fiberglass</strong>, which makes hardhats.</li>
+<li>3 Kevlar sheets bond into 2 sheets of <strong>aramid laminate</strong>, which makes civilian kevlar armor and the 6B3 body armor.</li>
+</ul>
+<h2 id="resin-3d-printing"><a class="header" href="#resin-3d-printing">Resin 3D printing</a></h2>
+<p>The <strong>resin 3D printer</strong> (12 electronics, needs 3D Printing) stands beside the plastic printer and needs cable power in the same way. Load bottles of photopolymer resin by hand or with arms and belts. It prints small, precise parts: lathe-grade gear sets, bearings and springs, chess sets and dice. The plastic printer keeps all its own recipes. See the <a href="Guide_to_Factory_Automation.html">Guide to Factory Automation</a> for powering and feeding printers.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Pottery_and_Lime.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Pouches_and_Gemstones.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Pottery_and_Lime.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Pouches_and_Gemstones.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

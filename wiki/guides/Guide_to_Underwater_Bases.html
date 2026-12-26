@@ -1,0 +1,654 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Underwater Bases - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Underwater_Bases.html">
+<meta name="description" content="From 1969 a party can build a sealed base on the bottom of the sea. A base is a set of habitat modules, the same kind used for space stations. On the seabed the sea is what you keep out: a hole floods a module instead of letting the air out.">
+<meta property="og:title" content="Underwater Bases - Civilization 13 Wiki">
+<meta property="og:description" content="From 1969 a party can build a sealed base on the bottom of the sea. A base is a set of habitat modules, the same kind used for space stations. On the seabed the sea is what you keep out: a hole floods a module instead of letting the air out.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Underwater_Bases.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Underwater Bases - Civilization 13 Wiki">
+<meta name="twitter:description" content="From 1969 a party can build a sealed base on the bottom of the sea. A base is a set of habitat modules, the same kind used for space stations. On the seabed the sea is what you keep out: a hole floods a module instead of letting the air out.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Underwater Bases - Civilization 13 Wiki"},{"type":10,"content":"From 1969 a party can build a sealed base on the bottom of the sea. A base is a set of habitat modules, the same kind used for space stations. On the seabed the sea is what you keep out: a hole floods a module instead of letting the air out."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Underwater_Bases.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Underwater_Bases.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="underwater-bases"><a class="header" href="#underwater-bases">Underwater Bases</a></h1>
+<p>From 1969 a party can build a sealed base on the bottom of the sea. A base is a set of habitat modules, the same kind used for <a href="Guide_to_Space_Stations.html">space stations</a>. On the seabed the sea is what you keep out: a hole floods a module instead of letting the air out.</p>
+<p>A base stands on the bottom of the sea, storeys down under the water: see <a href="#bases-on-the-bottom">Bases on the bottom</a>. See <a href="Guide_to_Boats.html#diving-on-the-seabed">Diving on the seabed</a> for diving suits and the depth zones.</p>
+<h2 id="research"><a class="header" href="#research">Research</a></h2>
+<p>Everything here is in the crafting menu’s <strong>spaceflight</strong> section.</p>
+<div class="table-wrapper"><table><thead><tr><th>Node (Industrial)</th><th>Unlocks</th></tr></thead><tbody>
+<tr><td><strong>Sealed Habitats</strong> (after Crewed Flight)</td><td>Habitat, greenhouse, workshop, storage, airlock and <strong>moon pool</strong> module kits, hull patch kit, <strong>seabed works office</strong>, <strong>marker buoy</strong>, <strong>subsea cable</strong>, <strong>hull cable gland</strong>, <strong>cable landing station</strong>, <strong>cable drum</strong></td></tr>
+<tr><td><strong>Life Support</strong> (after Sealed Habitats)</td><td>CO2 scrubber, heater, electrolyser, <strong>bilge pump</strong>, water recycler, oxygen reclaimer, sorbent cartridge</td></tr>
+</tbody></table>
+</div>
+<h2 id="planning-a-base"><a class="header" href="#planning-a-base">Planning a base</a></h2>
+<p>Plans are drawn on a <strong>design sheet</strong> (1 wood, papermaking), the same sheet used to plan boats and stations.</p>
+<ol>
+<li>Hold a blank design sheet and a pen or pencil, use the sheet, and choose <strong>Draw an underwater base on the sheet</strong>. You can start from a ready-made plan.</li>
+<li>Pick a module and click or drag it onto the 7 x 7 grid, north at the top. Right-click clears a slot. Modules side by side dock, with a watertight hatch in the wall they share.</li>
+<li>Pick the <strong>hull rating</strong>: the deepest water the base is built for (the shelf, open water, the deep or the abyss). Each zone past the shelf costs 20 more steel for every module.</li>
+<li>The window shows the cost and anything wrong with the plan as you draw. Save the plan to the sheet when you are done. Plans can be exported and imported as design codes.</li>
+</ol>
+<p>A plan must have:</p>
+<ul>
+<li>exactly one <strong>command module</strong>, which holds the life support, the bilge pump and the supply crate;</li>
+<li>a way in for divers: a <strong>moon pool</strong>, or an <strong>airlock</strong> docked to exactly one module so that its outer hatch faces the sea;</li>
+<li>every module docked to the rest, and at most 12 modules.</li>
+</ul>
+<div class="table-wrapper"><table><thead><tr><th>Module</th><th>What it is</th></tr></thead><tbody>
+<tr><td>Command module</td><td>Heater, CO2 scrubber, electrolyser, bilge pump, fuel cell, two bunks and a supply crate</td></tr>
+<tr><td>Quarters</td><td>Two bunks</td></tr>
+<tr><td>Greenhouse</td><td>Two hydroponics trays</td></tr>
+<tr><td>Workshop</td><td>A workbench</td></tr>
+<tr><td>Storage</td><td>Two crates</td></tr>
+<tr><td>Moon pool</td><td>A wet room open to the sea through a well in its floor</td></tr>
+<tr><td>Airlock</td><td>A lock-out with an inner and an outer hatch</td></tr>
+</tbody></table>
+</div>
+<p>A base of up to 4 modules costs <strong>160 steel, 20 glass, 30 copper and 40 electronics</strong>. Each module past 4 costs 60 more steel.</p>
+<h2 id="building-the-base"><a class="header" href="#building-the-base">Building the base</a></h2>
+<ol>
+<li>Build a <strong>seabed works office</strong> (40 steel) on a dock or a moored barge. Use it to start your party’s base project.</li>
+<li>Use your base plan on the office. It checks the plan and your research and then asks for what the plan costs.</li>
+<li>Hand over the materials.</li>
+<li>Build a <strong>marker buoy</strong> (5 steel) and float it on open sea within 8 tiles of the office, over the spot you want the base.</li>
+<li>Use the office. The base is founded on the seabed under the buoy, exactly as drawn, with every module built to the plan’s hull rating.</li>
+</ol>
+<p>The office refuses a site where the seabed is deeper than the hull is built for, where the base would run onto rock, or where something is in the way. Examine the buoy to see which depth zone it marks.</p>
+<p>The command module comes with its machines already cabled to a fuelled fuel cell. Its crate holds hull patch kits, cable, sorbent cartridges, rations and canteens.</p>
+<h2 id="getting-in-and-out"><a class="header" href="#getting-in-and-out">Getting in and out</a></h2>
+<p>Divers in a sealed diving suit with air can swim down to the base. You can also stand beside the marker buoy and use it to climb down its line into the water beside the base.</p>
+<ul>
+<li><strong>Moon pool:</strong> from inside, use the moon pool to drop through it into the water beside it, at the base’s depth. From outside, use the moon pool module’s hull to swim up into it.</li>
+<li><strong>Personal submersible:</strong> a dry moon pool is also a docking bay for one <a href="Guide_to_Boats.html#personal-submersible">personal submersible</a>. Its crew dock up into the pool and climb out into the module, and a submersible charger in the module recharges it.</li>
+<li><strong>Airlock:</strong> shut both hatches and use the airlock’s pump to <strong>Pump down</strong>, then open the outer hatch. The airlock floods and you can walk out. To come back in, shut the outer hatch and <strong>Pressurise</strong>: the air blows the water out.</li>
+<li><strong>Submarine:</strong> a dived submarine you built can dock with a watertight door against a module’s hatch, so her crew walk straight in without diving suits. See <a href="Guide_to_Boats.html#diving-a-hull-you-built">Diving a hull you built</a>.</li>
+</ul>
+<h2 id="bases-on-the-bottom"><a class="header" href="#bases-on-the-bottom">Bases on the bottom</a></h2>
+<p>The sea goes down storey by storey to its bottom (<a href="Guide_to_Boats.html#diving-down-through-the-sea">Diving down through the sea</a>), and a base is built down there:</p>
+<ul>
+<li><strong>From the office:</strong> the seabed works office founds the base on the shallowest bottom under the marker buoy, with the command module under the buoy. Its hull rating must cover that depth.</li>
+<li><strong>From a kit:</strong> a diver in a sealed suit in the water uses a module kit where they swim. The module unfolds at that depth if every tile of it is open water with nobody else in the way. A kit unfolded next to a module at the same depth docks to it, with a hatch in the shared wall.</li>
+<li>Inside, the modules are dry floors: you breathe the base’s air, feel its warmth and walk instead of swimming. A missing hull piece lets the sea in (see <a href="#flooding">Flooding</a>).</li>
+<li>The <strong>marker buoy’s line</strong> lands a diver in the water beside the base. A <strong>moon pool</strong> module lets a sealed diver out into the water beside it at the base’s depth, and a diver beside its hull comes back up through the pool.</li>
+<li>A <strong>submarine</strong> dived with her main deck at the base’s depth docks where a watertight door on her deck edge stands against a module’s hatch. Open both, and her crew walk across. A <strong>personal submersible</strong> at a moon pool’s depth docks in the pool.</li>
+</ul>
+<h2 id="flooding"><a class="header" href="#flooding">Flooding</a></h2>
+<ul>
+<li>A <strong>breach</strong> (a missing hull panel, or a hatch left open to the sea) lets water in. Under water the air is not lost. It is squeezed into a smaller pocket instead, so the water stops rising once the pocket holds the sea back. On the shelf about a third of the module is left as air. Deeper down a breach floods the module almost to the ceiling.</li>
+<li>A hull rated shallower than the seabed it stands on <strong>leaks</strong> even with no breach. Use deep hull plating on a module’s core to raise its rating one zone.</li>
+<li>Open hatches let water spread between modules. A shut hatch holds it back, so shut the hatches to keep a flood to one module.</li>
+<li>Floors more than half flooded slow you down.</li>
+<li>A <strong>flooded</strong> module cannot be breathed. Anyone in it without a sealed suit and air drowns.</li>
+<li>The <strong>moon pool</strong> stays dry only while its air holds the water down. If it loses its air it floods. Pump air back in and the water is pushed out again.</li>
+</ul>
+<p>To pump a module dry, patch the breach first with a hull patch kit. Then let a cabled <strong>bilge pump</strong> in the module drain it, or work a bilge pump’s handle to pump slowly by hand. Examine a module’s core to see its depth zone, its hull rating, how much water it holds and whether the hull is breached.</p>
+<h2 id="air-and-warmth"><a class="header" href="#air-and-warmth">Air and warmth</a></h2>
+<p>Bases are kept at one atmosphere inside, so you need no decompression when you come and go.</p>
+<ul>
+<li>Under water the <strong>electrolyser</strong> draws seawater, so it never needs filling.</li>
+<li>The <strong>CO2 scrubber</strong> removes what the crew breathe out, and greenhouse plants help.</li>
+<li>The sea is cold, and colder the deeper the base is. The <strong>heater</strong> keeps it warm.</li>
+<li>All of these need cable power. The command module’s fuel cell powers them to begin with.</li>
+</ul>
+<h2 id="power-from-the-shore"><a class="header" href="#power-from-the-shore">Power from the shore</a></h2>
+<p>The fuel cell runs out in time. To run a base on the land’s generators, bring their power down a subsea cable.</p>
+<div class="table-wrapper"><table><thead><tr><th>Item</th><th>Cost</th><th>What it does</th></tr></thead><tbody>
+<tr><td><strong>Subsea cable</strong> (10m)</td><td>3 steel</td><td>Armoured cable for the seabed. Lay it where you stand, like any cable. It joins ordinary cable end to end.</td></tr>
+<tr><td><strong>Hull cable gland</strong></td><td>5 steel</td><td>Carries a cable through a module’s hull without breaching it.</td></tr>
+<tr><td><strong>Cable landing station</strong></td><td>30 steel</td><td>Brings a subsea cable ashore and reports on the run.</td></tr>
+<tr><td><strong>Cable drum</strong></td><td>25 steel</td><td>Built on a ship’s deck. Lays subsea cable on the seabed as she sails.</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li>Ordinary cable laid on the seabed <strong>shorts out</strong> in the sea and carries nothing. Use subsea cable there.</li>
+<li>Build a <strong>cable landing station</strong> on the shore. Use a coil of cable on it to run your land cable in, and a coil of subsea cable to run the subsea cable in. Every cable on its tile joins the others.</li>
+<li>Lay the subsea cable out across the water to open sea. Where a subsea cable on the open sea lies straight above a subsea cable on the seabed, the two join. A diver then lays the rest of the run along the seabed to the base.</li>
+<li>To get the cable inside, stand beside a hull panel, inside the module or outside it, and use a <strong>hull cable gland</strong> on the panel. Lay cable up to the gland from both sides. A wrench takes the gland out again.</li>
+<li>Sealed data cable can be laid through a gland too, so the base can join the land’s data network.</li>
+<li>Cable lies on the bottom of the sea: a diver lays subsea cable only on the bottom, never in open water above it, and runs on neighbouring tiles join even where the bottom drops a storey. A subsea cable on the surface of deep water joins the one on the bottom straight below it. The cable drum pays out onto the bottom, and anchors and trawls snag only cable lying there. Data cable, terminals and computers in a base work on the base’s own floor.</li>
+</ul>
+<h3 id="laying-cable-from-a-ship"><a class="header" href="#laying-cable-from-a-ship">Laying cable from a ship</a></h3>
+<p>A long run is quicker to lay from a ship than by a diver. Build a <strong>cable drum</strong> on her deck and wind subsea cable onto it by using coils on it. It holds 200 pieces.</p>
+<ol>
+<li>Bring her over the open sea where the run should start. If it starts straight under the end of a subsea cable on the surface, or beside the loose end of one on the seabed, the run joins it.</li>
+<li>Use the drum and choose <strong>Pay out</strong>.</li>
+<li>Sail at <strong>slow</strong> or <strong>half ahead</strong>. The drum lays the cable on the seabed straight below it as she moves, turning where she turns.</li>
+</ol>
+<p>Paying out stops when the drum is empty, when she goes faster than half ahead, when she leaves the open sea or when she sails back over her own cable. A sharp swing can part the cable; the drum then starts a new run from where it is, and a diver joins the two ends. Use the drum to stop paying out or to take cable off it.</p>
+<h3 id="power-from-another-land"><a class="header" href="#power-from-another-land">Power from another land</a></h3>
+<p>An <strong>interconnector station</strong> (40 electronics, spaceflight section, after <strong>Sealed Habitats</strong>) trades power with another land along a subsea cable run out to the edge of the world.</p>
+<ol>
+<li>Build the station on the shore and fasten it. Run your land cable into it with a coil of cable, and your subsea cable with a coil of subsea cable.</li>
+<li>Lay the subsea cable out across the water until it reaches the edge of the world.</li>
+<li>Use the station to set a <strong>link key</strong>, then switch it on. The other land builds a station of its own, runs its cable to the edge and uses the same key.</li>
+</ol>
+<p>Once a minute each station tells the other what its grid can spare and what it lacks. Power then flows from the land with power to spare to the land that is short of it, up to 300 each way. The receiving station feeds it into its grid like a generator, and the sending station draws it from its grid like any load. Use the station to read its board: the link, both lands’ offers and the power flowing each way.</p>
+<p>If the cable is cut, the station is switched off or nothing is heard from the other land for a few minutes, the flow stops. The station wears while it trades. Repair it with electronics or copper.</p>
+<p>A working station also carries mail. A region uplink standing next to the station sends and receives mail with the other land over the cable, with no radio relay needed.</p>
+<h3 id="cuts-and-splicing"><a class="header" href="#cuts-and-splicing">Cuts and splicing</a></h3>
+<p>An anchor dropped on a subsea cable, a trawl dragged over it or an explosion close by cuts it, and nothing flows past the cut. Use the landing station to read its board: the supply and demand, the length of the run, and where each break is. A diver mends a cut by using a piece of subsea cable on it. Wirecutters take subsea cable up, slowly.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Space_Traffic.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Rockets.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Space_Traffic.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Rockets.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

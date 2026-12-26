@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="dmdoc.css"><title>core/README.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Civ13 core <aside>core/README.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/README.md"><img src="git.png" width="16" height="16" title="core/README.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p><a href="https://github.com/valzargaming/civ13-core/actions/workflows/ci.yml"><img src="https://github.com/valzargaming/civ13-core/actions/workflows/ci.yml/badge.svg?branch=main" alt="Core CI" /></a>
+<a href="https://github.com/valzargaming/civ13-core/blob/main/tools/byond/version.json"><img src="https://github.com/valzargaming/civ13-core/raw/badges/byond-build.svg" alt="BYOND build" /></a>
+<img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-blue" alt="Platforms" />
+<img src="https://img.shields.io/badge/language-DM-orange" alt="DM" />
+<a href="https://github.com/valzargaming/civ13-core/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a></p>
+<p>The engine layer of <a href="https://github.com/Civ13/Civ13">Civilization 13</a>, packaged as a framework for any
+SS13-family game on BYOND. A game includes <code>core.dme</code>, pins a core version and builds its own content on top.
+Civ13 is the first game on it. Station Crew (a traditional station round) and Pocket Stronghold 13 are next.</p>
+<p>Civ13 core is its own framework. It borrows from /tg/station where tg's approach is good, but it is not a tg
+fork and it does not promise tg's interfaces. Each core system is designed for long-running, persistent,
+multi-server worlds first.</p>
+<h2 id="why-build-on-civ13-core-instead-of-forking-tg-station">Why build on Civ13 core instead of forking /tg/station</h2><table><thead><tr><th></th><th>Civ13 core</th><th>A /tg/station fork</th></tr></thead><tbody>
+<tr><td><strong>Starting point</strong></td><td>A small engine layer. You add only the systems your game needs</td><td>A complete space station game. You start by deleting or working around the station, jobs, antagonists and maps you don't want</td></tr>
+<tr><td><strong>Staying current</strong></td><td>Pin a core version, then bump it when you're ready. Your game code is yours, so there are no upstream merges</td><td>You keep merging a very active upstream into a diverging fork. Merges get harder every month, and most forks stop syncing</td></tr>
+<tr><td><strong>Persistence</strong></td><td>Built in: lazy references survive saves and level edges, objects have persistent ids, and repositories can load what isn't in memory. A generic sparse saver writes only the cells players changed</td><td>Round-based. Every round starts from the map, so long-term persistence is a custom project</td></tr>
+<tr><td><strong>Several servers, one world</strong></td><td>Region hosting and transfers come from Civ13's shard group: worlds that link to each other, a gateway, and characters and cargo that travel between regions through a journalled transfer agent</td><td>One server, one world. Linking servers is out of scope</td></tr>
+<tr><td><strong>Multi-storey maps</strong></td><td>Storeys: several floors on one z-level, so every floor of a building or a multi-deck vehicle shares one level. Mappers still draw in ordinary z-levels, and an automated build step converts each map</td><td>Stacked z-levels with open-space turfs: each floor is a separate level</td></tr>
+<tr><td><strong>Finding objects</strong></td><td>Repositories with pluggable cache backends (weak, memory with time to live, more to come) look objects up by id. No world scans</td><td>Global lists and <code>for (... in world)</code> loops, which get slower as worlds grow</td></tr>
+<tr><td><strong>Game-specific rules</strong></td><td>Kept out of the core. The core asks the game through one hooks datum (<code>/datum/core_hooks</code>), so nothing in the core names your maps, jobs or factions</td><td>Station assumptions live in base types: access, departments, the shuttle, game modes</td></tr>
+<tr><td><strong>CI</strong></td><td>Lean and focused on compilation, like DiscordPHP's: the core compiles cleanly on Linux and Windows and boots. Game repositories run only their own checks</td><td>You inherit tg's full CI and its maintenance load</td></tr>
+<tr><td><strong>Global initialiser size</strong></td><td>Registries are created on first use, so the core adds nothing to BYOND's capped global initialiser</td><td>Large eager global lists</td></tr>
+<tr><td><strong>Built-in services</strong></td><td>Civ13's enhancements come as core modules: chat translation, the agent and operator API, the Ask for Help assistant, Discord verification and chat bridge, and pop-out instrument windows</td><td>Add-ons you write or port yourself</td></tr>
+<tr><td><strong>Tooling</strong></td><td>Built for the same ecosystem as Civ13: the BYOND server manager launcher (several games, one host), byond-devtools (map render, lint, edit, storey conversion, MCP server), and the CivilizationBot Discord bridge</td><td>tgstation-server and tg's own tools</td></tr>
+<tr><td><strong>Licence</strong></td><td>AGPL-3.0, the same as tg, so code can move between the two</td><td>AGPL-3.0</td></tr>
+</tbody></table>
+<h3 id="when-a-tg-fork-is-still-the-better-choice">When a tg fork is still the better choice</h3>
+<p>Pick tg if you want a classic station round running this month and its content library (thousands of items,
+every job, every antagonist) matters more than persistence or several linked servers. Civ13 core gives you
+the foundations, and your game supplies the content.</p>
+<h2 id="storeys-several-floors-on-one-tile">Storeys: several floors on one tile</h2>
+<p>BYOND allows one turf and one area per tile of a z-level. A building's upper floor, a ship's lower deck and a
+cellar can't each have their own turf on the same tile. /tg/station solves this with more z-levels, one per floor.
+Civ13 folds the floors onto one z-level as storeys.</p>
+<h3 id="how-storeys-get-around-one-turf-per-tile">How storeys get around one turf per tile</h3><table><thead><tr><th>What a turf normally gives a floor</th><th>How a storey gets it</th></tr></thead><tbody>
+<tr><td>Something to stand on</td><td>The ground storey keeps the tile's turf. Every other storey's floor is an object (a floor piece) that wears the look of the turf it stands in for</td></tr>
+<tr><td>Walls</td><td>A wall piece on that storey. Rock that nobody dug is no object at all: a rock face appears only beside a dug tile</td></tr>
+<tr><td>Empty air</td><td>Nothing. Only floors someone built or mapped exist, so empty storeys cost no memory</td></tr>
+<tr><td>Which floor a thing is on</td><td>A storey number on the thing (<code>storey_of()</code>); 0 is the ground and negative storeys are cellars and holds. A held thing counts as being on its holder's storey</td></tr>
+<tr><td>Footsteps, slowdown, flooding, fire</td><td>Asked of the floor piece on the thing's storey, through the game's storey helpers, instead of the turf</td></tr>
+<tr><td>Moving, reach, sight, blasts</td><td>Storey-aware helpers (<code>core/datums/places.dm</code>). Another floor blocks reach unless stairs or a ladder join the two, and things on other storeys are hidden from view</td></tr>
+</tbody></table>
+<p>Mappers never place floor pieces by hand. They draw each floor as an ordinary z-level, and the build step
+(<code>tools/storeys/build_storeys.py</code> with byond-devtools, <a href="core/docs/storey-maps.html">docs/storey-maps.md</a>) folds the levels
+into storeys:</p>
+<ul>
+<li>a floor turf becomes a floor piece in its look;</li>
+<li>a dense turf becomes a wall piece;</li>
+<li>open air or undug rock becomes nothing;</li>
+<li>stairs become stairs between storeys;</li>
+<li>everything else moves onto its storey's floor.</li>
+</ul>
+<h3 id="what-the-storeys-of-a-tile-share">What the storeys of a tile share</h3>
+<ul>
+<li><strong>The area.</strong> One area per tile, so its storeys share it. Facts that differ by floor, such as rooms or
+temperature, live on the pieces or in the game's room records.</li>
+<li><strong>Lighting corners.</strong> In Civ13 a lamp upstairs still casts a glow on the room below, as a sensory effect.
+Anything that needs light to work, such as reading or creatures that shun light, counts only light from its own
+storey or from storeys open to it.</li>
+<li><strong>Turf procs.</strong> <code>ChangeTurf()</code> and a turf's <code>density</code> describe the ground storey only. Code that asks &quot;can I walk
+here&quot; or &quot;is this blocked&quot; must ask the storey helpers on a storey map, not the turf.</li>
+</ul>
+<h3 id="how-this-differs-from-tg-station">How this differs from /tg/station</h3><table><thead><tr><th></th><th>Civ13 storeys</th><th>/tg/station multi-z</th></tr></thead><tbody>
+<tr><td>Floors on a tile</td><td>Many storeys on one z-level; upper floors are objects</td><td>One turf per z-level; each floor is its own level</td></tr>
+<tr><td>Memory</td><td>Only built floors cost anything</td><td>Every tile of every level is a turf (255 x 255 x 5 is about 325,000 turfs)</td></tr>
+<tr><td>Seeing other floors</td><td>Each storey is hidden or shown per viewer; turfs are never put in <code>vis_contents</code> (it costs bandwidth)</td><td>Open-space turfs show the level below through <code>vis_contents</code> and transparency planes</td></tr>
+<tr><td>Above and below</td><td><code>place_above()</code> and <code>place_below()</code> walk storeys inside a turf, then the next z-level</td><td><code>GET_TURF_ABOVE</code> / <code>GET_TURF_BELOW</code> from the mapping subsystem's level links</td></tr>
+<tr><td>Falling, gas, light</td><td>Stop at a floor piece, pass where a floor is open</td><td>Pass through open-space turfs; each level has its own atmos and lighting</td></tr>
+<tr><td>Areas</td><td>One per tile, shared by its storeys</td><td>One per tile on each level</td></tr>
+<tr><td>Maps</td><td>Drawn in z-levels, folded into storeys by the build step, which runs in CI and on host updates</td><td>Drawn and run as z-levels</td></tr>
+<tr><td>Mixing both</td><td>The places helpers walk storeys, then stacked z-levels, so one game can use both</td><td>Z-levels only</td></tr>
+</tbody></table>
+<h2 id="what-is-in-the-core-today">What is in the core today</h2><table><thead><tr><th>System</th><th>Files</th><th>Status</th></tr></thead><tbody>
+<tr><td>Datum lifecycle (<code>qdel</code>, <code>Destroy</code>) and weak references</td><td><code>core/datums/datum.dm</code>, <code>core/datums/weakref.dm</code></td><td>In core</td></tr>
+<tr><td>Game hooks (world id, storeys, load state, logging)</td><td><code>core/datums/hooks.dm</code></td><td>In core</td></tr>
+<tr><td>Lazy references, lazy and weak fields, lazy lists, the save guard and its raw reference report (see <a href="core/docs/lazy-references.html">docs/lazy-references.md</a>)</td><td><code>core/datums/lazy_ref.dm</code>, <code>core/datums/lazy_fields.dm</code></td><td>In core</td></tr>
+<tr><td>Unloaded store HTTP client: opt-in loopback gateway client (<code>127.0.0.1</code> only, <code>X-Storage-Token</code>, validated keys and payload cap) for unloaded persistent objects</td><td><code>core/modules/persistence/unloaded_store.dm</code></td><td>In core</td></tr>
+<tr><td>Repositories and cache backends</td><td><code>core/datums/repository.dm</code></td><td>In core</td></tr>
+<tr><td>Subsystem scheduler, callbacks and timers (see <a href="core/docs/scheduler.html">docs/scheduler.md</a>)</td><td><code>core/controllers/scheduler.dm</code>, <code>core/controllers/subsystems/timer.dm</code>, <code>core/datums/callback.dm</code></td><td>In core</td></tr>
+<tr><td>Signals and components (see <a href="core/docs/components.html">docs/components.md</a>)</td><td><code>core/datums/signals.dm</code>, <code>core/datums/components.dm</code></td><td>In core</td></tr>
+<tr><td>Traits with sources and elements (shared behaviour datums), see <a href="core/docs/components.html">docs/components.md</a></td><td><code>core/datums/traits.dm</code>, <code>core/datums/elements.dm</code></td><td>In core</td></tr>
+<tr><td>Region directory: group settings, peer records, doorman sleep states, polling with timeouts</td><td><code>core/modules/regions/region_directory.dm</code></td><td>In core</td></tr>
+<tr><td>Transfer agent client: journalled effects, save captures, reconciliation after a load, hold</td><td><code>core/modules/regions/transfer_agent.dm</code></td><td>In core</td></tr>
+<tr><td>Character travel and the gateway: escrowed departures, arrivals waiting for their player, replays, home routing</td><td><code>core/modules/regions/region_travel.dm</code></td><td>In core</td></tr>
+<tr><td>Remote lookups: find and read a thing that travelled to another region, by persistent id (forward records, private Topic with the group token, allowed fields only)</td><td><code>core/modules/regions/remote_lookup.dm</code>, <a href="core/docs/remote-lookups.html">docs/remote-lookups.md</a></td><td>In core</td></tr>
+<tr><td>Rulesets: how a round plays apart from the map; included rulesets, rules as traits, settings, start, end and report</td><td><code>core/modules/rounds/rulesets.dm</code>, <a href="core/docs/rounds.html">docs/rounds.md</a></td><td>In core</td></tr>
+<tr><td>Tech levels: named levels and techs per scope (world, land, faction), asked by name instead of era numbers, with save data</td><td><code>core/modules/tech/tech_levels.dm</code>, <a href="core/docs/tech-levels.html">docs/tech-levels.md</a></td><td>In core</td></tr>
+<tr><td>Places across storeys and z-levels: storey of a thing, above and below, open floors, reach, vertical walks, what an effect touches</td><td><code>core/datums/places.dm</code>, <a href="core/docs/places.html">docs/places.md</a></td><td>In core</td></tr>
+<tr><td>Moving limbs: arms, legs and head that move apart in any clothes, with poses, gaits, single movements and routines; masks and looks come from the game</td><td><code>core/modules/limbs</code>, <a href="core/docs/limbs.html">docs/limbs.md</a></td><td>In core</td></tr>
+<tr><td>Turning swings: a vehicle that turned on the server in one go is shown swinging round, riders, their steps and cameras with it</td><td><code>core/modules/vehicles/turn_swing.dm</code>, <a href="core/docs/turn-swings.html">docs/turn-swings.md</a></td><td>In core</td></tr>
+<tr><td>Storey lookup check and fixer: finds tile lookups that see every storey (<code>locate() in T</code>, <code>for (... in T)</code>), CI ratchet against a baseline, rewrites them with <code>storey_locate</code>/<code>storey_contents</code></td><td><code>tools/storeys/check_storey_lookups.py</code>, <a href="core/docs/storey-lookups.html">docs/storey-lookups.md</a></td><td>In core</td></tr>
+<tr><td>Raw reference check and fixer: finds fields that point straight at other objects, CI ratchet against a baseline, rewrites them as lazy or weak fields, reads the save guard's report</td><td><code>tools/refs/check_refs.py</code>, <a href="core/docs/raw-references.html">docs/raw-references.md</a></td><td>In core</td></tr>
+<tr><td>Z-level to storey map build step: games declare maps and profiles in <code>storeys.json</code>, one command for CI, PCs and host updates</td><td><code>tools/storeys/build_storeys.py</code>, <a href="core/docs/storey-maps.html">docs/storey-maps.md</a></td><td>In core</td></tr>
+<tr><td>Storey pieces and storey gameplay (lofts, decks, rock storeys)</td><td>Each game's own types (Civ13 <code>code/modules/multiz</code>, PS13 <code>dwarfs/code/modules/storeys</code>), on the core's place helpers</td><td>Stays in games</td></tr>
+<tr><td>Generic sparse saver (per-level untouched-tile baselines)</td><td>New</td><td>Being built</td></tr>
+<tr><td>Chat translation: players read other players' words in their own language (server side, cached, rate limited)</td><td><code>core/modules/chat/chat_translate.dm</code></td><td>In core</td></tr>
+<tr><td>Agent API: authenticated world/Topic control for LLM players, staff tools and bots (scopes, lockout, rate limit, audit; game actions by subtype)</td><td><code>core/modules/agent/agent_api.dm</code></td><td>In core</td></tr>
+<tr><td>Agent jobs: proc calls that answer at once or run as a job the agent follows</td><td><code>core/modules/agent/agent_jobs.dm</code></td><td>In core</td></tr>
+<tr><td>Agent characters and admin verb calls</td><td>Each game's own bodies and staff ranks, built as <code>/datum/agent_action</code> subtypes (Civ13 <code>code/modules/agent_control</code>)</td><td>Stays in games</td></tr>
+<tr><td>Ask for Help: questions to a helper bridge through a spool folder, hashed accounts, per-account and global limits, conversation turns</td><td><code>core/modules/help/player_help.dm</code></td><td>In core</td></tr>
+<tr><td>Markdown answers: basic Markdown to safe HTML, link allow list, Ask for Help <code>answer_markup()</code></td><td><code>core/datums/markdown.dm</code>, <code>core/modules/help/player_help.dm</code></td><td>In core</td></tr>
+<tr><td>Ask for Help window (layout and theme)</td><td>Each game's own UI, drawn from <code>answer_markup()</code> (Civ13 <code>code/game/mob/player_help.dm</code>)</td><td>Stays in games</td></tr>
+<tr><td>Discord account links: in-game codes checked with the bot over https or loopback, link list</td><td><code>core/modules/discord/discord_link.dm</code></td><td>In core</td></tr>
+<tr><td>Discord bridge: queued world-to-bot requests (chat relays, tickets, lobby chat, voice rosters) and the bot-to-world record files, read by <code>poll()</code></td><td><code>core/modules/discord/discord_bridge.dm</code></td><td>In core</td></tr>
+<tr><td>Discord Social SDK, world side: lobby chat rides the bridge, voice lobbies, tickets; launcher presence and Join live in byond-server-manager</td><td><code>core/modules/discord/</code></td><td>In core</td></tr>
+<tr><td>Admin-help tickets in Discord: one private Discord thread per ticket, replies both ways, closes from Discord by ticket id, reopen and idle expiry</td><td><code>core/modules/discord/discord_tickets.dm</code></td><td>In core</td></tr>
+<tr><td>Discord voice: launcher voice keys, the roster lease with the bot (provisional accounts, world and team lobbies) and proximity volumes for the launcher</td><td><code>core/modules/discord/discord_voice.dm</code></td><td>In core</td></tr>
+<tr><td>MFD frame: pop-out display windows, timed readings, pages, paced orders; sources answer <code>mfd_*</code> procs</td><td><code>core/modules/mfd/mfd.dm</code></td><td>In core</td></tr>
+<tr><td>MFD page layouts (the window's look per source kind)</td><td>Each game's own UI through <code>mfd_frame().page_html()</code> (Civ13 <code>code/modules/mfd/mfd_page.dm</code>)</td><td>Stays in games</td></tr>
+<tr><td>Side view (prototype, unused until a game asks for it): a cutaway picture of storeys and stacked z-levels from the side, with a movable cut, water levels and hooks for side icons</td><td><code>core/modules/camera/side_view.dm</code>, <a href="core/docs/side-view.html">docs/side-view.md</a></td><td>In core</td></tr>
+<tr><td>world/Topic routing: launcher status and ping, region directory, agent API, flood guard, game handlers by subtype</td><td><code>core/modules/host/world_topic.dm</code></td><td>In core</td></tr>
+<tr><td>Launcher update and restart hooks: host lifecycle control (status, planned notices, save and stop, game actions by subtype) and planned stop countdowns</td><td><code>core/modules/host/host_lifecycle.dm</code>, <code>host_countdown.dm</code>, <a href="core/docs/host.html">docs/host.md</a></td><td>In core</td></tr>
+</tbody></table>
+<h2 id="using-it">Using it</h2>
+<ol>
+<li>Add this repository to your game as a git submodule at <code>core/</code>, pinned to a commit:
+<code>git submodule add https://github.com/valzargaming/civ13-core core</code>. Clone games with
+<code>git clone --recurse-submodules</code>, and have build scripts, CI (<code>actions/checkout</code> with <code>submodules: true</code>)
+and host updates run <code>git submodule update --init --recursive</code>, so the core always matches the game's pin.
+Moving to a newer core is an ordinary PR that bumps the submodule; Dependabot can open those.</li>
+<li>Include <code>core\core.dme</code> before your own sources, above <code>// BEGIN_INCLUDE</code> (Dream Maker sorts that block). A game
+that moves over step by step includes <code>core\core_base.dme</code> first: the datum lifecycle, signals, callbacks, saved
+references, repositories, places and text, without the scheduler, timers and host modules. It moves on to
+<code>core\core_timers.dme</code> (the same plus the scheduler and timers) once it drops its own. After either, it can add
+single modules by file, such as <code>core\core\modules\host\world_topic.dm</code>, until it is ready for <code>core.dme</code>.</li>
+<li>Subtype <code>/datum/core_hooks</code> for your game and set <code>core_hook_type</code> to it, so the core can ask for your
+world id, storeys, load state and logging.</li>
+<li>Find objects with <code>repository(kind)</code> and <code>atom_repository()</code>, and keep long-lived links with <code>lazy_ref()</code>.
+See <a href="core/docs/repositories.html">docs/repositories.md</a>.</li>
+</ol>
+<p>The BYOND version is pinned in <code>tools/byond/version.json</code>.</p>
+<h2 id="checks">Checks</h2>
+<pre><code class="language-bash">DreamMaker -max_errors 0 core.dme                    # expect 0 errors, 0 warnings
+python3 tools/ci/smoke.py --byond-bin &lt;BYOND bin&gt;    # builds and boots the core, prints PASS
+</code></pre>
+<p>CI runs the same on Linux and Windows for every push and pull request. On <code>main</code> it also publishes the
+BYOND build badge: the pinned build CI compiled with, and whether both platforms passed.</p>
+<h2 id="licence">Licence</h2>
+<p>GNU Affero General Public License v3.0; see <a href="https://github.com/valzargaming/civ13-core/blob/main/LICENSE">LICENSE</a>.</p></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

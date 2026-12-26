@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/lifecycle.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Datum lifecycle <aside>core/docs/lifecycle.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/lifecycle.md"><img src="git.png" width="16" height="16" title="core/docs/lifecycle.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p><code>core/datums/datum.dm</code>. Destroy things with <code>qdel(D)</code>, never <code>del</code>.</p>
+<p><code>qdel(D, force)</code>:</p>
+<ol>
+<li>marks D as being destroyed (<code>QDELETED(D)</code> and <code>QDESTROYING(D)</code> are TRUE from here, so two things that destroy each
+other don't loop and a weak reference to D stops resolving);</li>
+<li>sends <code>COMSIG_QDELETING</code>;</li>
+<li>calls <code>D.Destroy(force)</code>, where a type lets go of what it holds. Weak and lazy fields that point at D still do, so
+it can free whoever uses it (<code>if (user.seat == src)</code>);</li>
+<li>sends <code>COMSIG_QDELETED</code>, which clears those fields (not when D asked to live);</li>
+<li>drops D's components, signals and <code>tag</code> (BYOND never frees a datum with a tag);</li>
+<li>hands D to <code>core_hooks().qdel_finish(D, hint)</code>, which by default takes it off the map so BYOND can free it, and
+deletes natively what never goes away by itself (a turf, an image, anything that asked for it).</li>
+</ol>
+<p><code>/atom/movable/Destroy()</code> destroys what the thing still holds, because BYOND never frees a container that has contents. A
+type that spills its contents moves them out before it calls <code>..()</code>.</p>
+<p><code>Destroy()</code> returns a hint:</p>
+<table><thead><tr><th>Hint</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>QDEL_HINT_QUEUE</code> (also no return value)</td><td>Forget D. A turf or an image is deleted natively, because neither goes away when nothing refers to it</td></tr>
+<tr><td><code>QDEL_HINT_LETMELIVE</code></td><td>Keep D: it is no longer marked, unless <code>force</code> was passed</td></tr>
+<tr><td><code>QDEL_HINT_IWILLGC</code></td><td>D frees itself or stays in use (a turf that is only being replaced)</td></tr>
+<tr><td><code>QDEL_HINT_HARDDEL</code></td><td>For a game's own collector: delete D natively later. The core only drops it</td></tr>
+<tr><td><code>QDEL_HINT_HARDDEL_NOW</code></td><td>Delete D natively at once</td></tr>
+</tbody></table>
+<p>A game with its own garbage collector overrides <code>qdel_finish(datum/D, hint)</code> and queues D there; without <code>..()</code> it also
+deletes turfs, images and <code>QDEL_HINT_HARDDEL_NOW</code> natively itself. One that measures clean-up overrides
+<code>qdel_destroy(datum/D, force)</code>, which runs <code>Destroy()</code> and returns its hint. Set <code>core_hook_type</code> from
+a global variable's initialiser when the game does this: map objects are made, and may be destroyed, before <code>/world/New()</code>.</p>
+<p>Something that is not a datum is logged and deleted natively.</p></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

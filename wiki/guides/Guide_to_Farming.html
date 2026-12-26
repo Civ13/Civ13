@@ -1,0 +1,1524 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Farming - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Farming.html">
+<meta name="description" content="Being a grower of crops is an important role. You farm both food and cash crops. Growing food is vital for a nation to increase in wealth and power.">
+<meta property="og:title" content="Farming - Civilization 13 Wiki">
+<meta property="og:description" content="Being a grower of crops is an important role. You farm both food and cash crops. Growing food is vital for a nation to increase in wealth and power.">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Farming.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Farming - Civilization 13 Wiki">
+<meta name="twitter:description" content="Being a grower of crops is an important role. You farm both food and cash crops. Growing food is vital for a nation to increase in wealth and power.">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Farming - Civilization 13 Wiki"},{"type":10,"content":"Being a grower of crops is an important role. You farm both food and cash crops. Growing food is vital for a nation to increase in wealth and power."},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Farming.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Farming.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-farming"><a class="header" href="#guide-to-farming">Guide to Farming</a></h1>
+<p>Being a grower of crops is an important role. You farm both food and
+cash crops. Growing food is vital for a nation to increase in wealth and
+power.</p>
+<h2 id="tools"><a class="header" href="#tools">Tools</a></h2>
+<h3 id="starting-a-farm"><a class="header" href="#starting-a-farm">Starting a farm</a></h3>
+<p>In the default global catalog, <strong>2 raw wood</strong> makes a wooden knife. A Stone Age hatchet costs <strong>2 stone</strong> through baseline Basic Tools; use it to split <strong>1 raw wood into 2 planks</strong>. A starter research bench costs <strong>8 planks</strong>. At a tier-zero bench, <strong>Basic Agriculture</strong> has no prerequisite and costs <strong>95 study ticks</strong>, unlocking the <strong>4-plank wooden plough</strong>. Faction permissions, bench upgrades, map catalogs and skills still apply. Established factions do not gain this research merely because another faction advances the era.</p>
+<p>Use a knife on a small bush with <strong>Help intent</strong> for random seeds; the bush regrows its seed supply after <strong>10 minutes</strong>. Continental, Pangea, New World, Mediterranean, Gaia, Europe, Asia, North America and South America use biome seed catalogs when this forage route is present. Pangea also has placed seed stacks; check actual resources on your map. Healing herbs use jungle-bush forage or planting a herb stack, consuming one herb, rather than random herb seeds. Seeds still need suitable soil, biome and season.</p>
+<h3 id="wild-plants"><a class="header" href="#wild-plants">Wild plants</a></h3>
+<p>On Nomads maps a few ripe wild crops grow on their own in open countryside, away from players and settlements. Depending on the biome and season you may find wild herbs, mushrooms, wheat, oat, barley, rice, potatoes, carrots, cabbage, turnips, parsnips, beans, tomatoes, corn, pumpkins, zucchini, red peppers, celery, parsley, chamomile, dandelions, mint, sunflowers, roses, grapes, watermelons, agave, juniper, flax, cotton, tea, sugarcane, bamboo, liquorice, or fruit trees such as apples, cherries, olives, oranges and coconuts. Every seed you can plant can be found again in the wild, from a wild plant or by foraging, and flax and tea turn up more often in the right land. They are sparse, so explore away from built-up areas to find them. Harvest one with a knife, scythe, hatchet or bayonet to get its produce and two seeds (herbs give healing herbs, flax and cotton give fibre), which is a quick way to start a farm. Wild plants do not grow or need water; out of season (for example in winter) they wither away.</p>
+<h3 id="wild-forage"><a class="header" href="#wild-forage">Wild forage</a></h3>
+<p>Forests and riverbanks hold wild food you can pick by hand. Click a patch with <strong>Help intent</strong> to gather a handful. A patch has three handfuls and grows one back every 20 minutes while it is in season; out of season it dies back. Raw, this food fills you only a little, and some of it is bitter or stings. Roast it on a campfire or in an oven and it is worth about five times as much.</p>
+<div class="table-wrapper"><table><thead><tr><th>Plant</th><th>Where it grows</th><th>Season</th><th>Raw</th></tr></thead><tbody>
+<tr><td><strong>Wild garlic</strong></td><td>Temperate woods, among trees</td><td>Spring, summer</td><td>Mild</td></tr>
+<tr><td><strong>Stinging nettles</strong></td><td>Temperate and cold lands, near water or trees</td><td>Spring to autumn</td><td>Stings</td></tr>
+<tr><td><strong>Chanterelles</strong></td><td>Deep among trees, including jungle</td><td>Summer, autumn, wet season</td><td>Mild</td></tr>
+<tr><td><strong>Fallen acorns</strong></td><td>Under a tree in temperate land</td><td>Autumn</td><td>Bitter, but filling</td></tr>
+<tr><td><strong>Cattails</strong></td><td>Beside fresh water</td><td>Any season but winter</td><td>Chewy, but filling</td></tr>
+<tr><td><strong>Fiddlehead ferns</strong></td><td>Among trees, including jungle</td><td>Spring, wet season</td><td>Bitter</td></tr>
+<tr><td><strong>Fire morels</strong></td><td>Beside ground a grass fire burned, in temperate and cold lands</td><td>Spring to autumn</td><td>Upsets your stomach</td></tr>
+</tbody></table>
+</div>
+<p>Fire morels come up only after a grass fire, some time after the ground has burned, and they do not grow back once picked. Always roast them before eating.</p>
+<h3 id="searching-as-you-walk"><a class="header" href="#searching-as-you-walk">Searching as you walk</a></h3>
+<p>On maps with foraging, <strong>Search As You Walk</strong> in the <strong>Crafting</strong> tab keeps you looking around while you go about your day. Use it again to stop.</p>
+<ul>
+<li>Stones, sticks, wild seeds and mushrooms near you show up with a bright edge. Only you see them. Click one beside you to pick it up.</li>
+<li>You see things about three tiles away at first. <strong>Farming</strong> or <strong>Hunting</strong> skill raises that to as much as eleven.</li>
+<li>Darkness, storms and running make you miss things.</li>
+<li><strong>Forage nearby</strong> lists the kinds of finds. Pick one there to spot it from further away and other things from less far.</li>
+<li>Finds lie elsewhere every few hours. Each patch of ground still holds only a few, shared by everybody, so search where nobody has been.</li>
+</ul>
+<h3 id="forests"><a class="header" href="#forests">Forests</a></h3>
+<p>Trees grow close together in forests and stand far apart in open country. Over time ferns, tall grass, bushes and wild forage fill the open ground between trees in a forest, out of sight of players and away from settlements. A tree only blocks you at its trunk, and walking straight into a trunk slides you around it.</p>
+<h3 id="trees-grow-back"><a class="header" href="#trees-grow-back">Trees grow back</a></h3>
+<p>Chopping down a tree on a Nomads map leaves a <strong>tree stump</strong>. Outside winter, a stump slowly grows back into the same kind of tree, usually over a few hours, while nobody is nearby. To keep cleared land clear, dig the stump out with any shovel or chop it with a hatchet. Either way the roots give you 2 wood logs.</p>
+<h3 id="planting-trees"><a class="header" href="#planting-trees">Planting trees</a></h3>
+<p>You can grow new timber trees on a ploughed plot under open sky, away from roofs, walls and other crops.</p>
+<ul>
+<li><strong>From seed:</strong> forage tree seeds from small bushes with a kitchen knife on Help intent, then use them on the plot.</li>
+<li><strong>From a cutting:</strong> with an empty hand on Harm intent, break a branch off a living broadleaf tree. Switch to Help intent and click the fallen branch to pick it up as a <strong>tree cutting</strong>, then use it on the plot. Dead trees, pines and palms do not give cuttings. A plot that is not suitable does not use up the seed or cutting.</li>
+</ul>
+<p>Water and fertilise the seedling like any crop. It grows through six stages, about a minute each while the season suits it, and then becomes an ordinary tree you can chop for logs. Winter, drought, snowstorms and sandstorms stop or kill it. A shovel or spade uproots a seedling, and gives nothing back.</p>
+<p>If you would rather have a stick, click the cutting in your hand to set it down, Grab to strip its leaves and Harm to trim it. A trimmed stick can no longer be planted.</p>
+<p>To farm, you will require some basic tools.</p>
+<table>
+<tbody>
+<tr>
+<td width="5%">
+<img src="../images/e.png">
+</td>
+<td>
+<b>Knife</b>
+</td>
+<td>Used for harvesting crops. Can be made out of Wood, Bone, Copper, Bronze, Iron, Steel, Silver, Gold and Diamond (metal knives are made via casting in the <b><a href="Guide_to_Metallurgy.html#molds">knife molds</a></b>.</td>
+</tr>
+<tr>
+<td>
+<img src="../images/plough_normal.png">
+</td>
+<td>
+<b>Plough</b>
+</td>
+<td>A plough is made out of wood and used to plough fields for farming! Used once on the grass and once on the dirt underneath the grass. You can also plough snowy dirt and flooded plains dirt (found along the jungle rivers). In case of snowy grass, you will have to shovel the snow first. Lastly, there are places where you cannot plough: infertile soil, permafrost etc. You can also make an iron plough out of iron ingots to plough land faster.</td>
+</tr>
+<tr>
+<td>
+<img src="../images/Digging_stick.png">
+</td>
+<td>
+<b>Digging stick</b>
+</td>
+<td>A pointed, fire-hardened stick weighted with a stone, made from 2 wood once you know Basic Toolmaking (Stone and Bronze Ages). It works the ground just like a plough, at half the speed, so you can start a farm before you have Basic Agriculture. It can't be hitched to cattle.</td>
+</tr>
+<tr>
+<td>
+<img src="../images/trench_shovel.png">
+</td>
+<td>
+<b>Trench shovel</b>
+</td>
+<td>A trench shovel is made out of iron ingots and a wooden handle. A trench shovel, as the name suggests, digs trenches. To dig a trench, simply click a dirt tile twice. If you dig a trench next to water tiles, the trench will get flooded, providing crops with water and serving as an extra barrier.</td>
+</tr>
+<tr>
+<td>
+<img src="../images/bone_shovel.png">
+</td>
+<td>
+<b>Shovel</b>
+</td>
+<td>Made with either 2 bone pieces or a <b><a href="Guide_to_Metallurgy.html#molds">cast shovel head</a></b>, plus a wooden handle. Used to dig irrigation channels that water crops and do not hinder your movement, unlike flooded trenches. To dig an irrigation channel, hold a shovel in the active hand and click it, or press Ctrl-Z or Z in the hotkeys mode, then choose the respective option.</td>
+</tr>
+<tr>
+<td>
+<img src="../images/seeds.png">
+</td>
+<td>
+<b>Seeds</b>
+</td>
+<td>Some sort of seeds to plant and grow. You may find seeds simply lying on the ground, but you can also collect them in the wilderness by using any type of knife on bushes and small bushes.</td>
+</tr>
+<tr>
+<td>
+<img src="../images/seed_collector.png">
+</td>
+<td>
+<b>Seed collector</b>
+</td>
+<td>Made out of leather. Very useful for picking up seeds during large-scale farming. Have a seed collector in your active hand, stand over the seeds on the ground, then click the collector or press Ctrl-Z, and you will put the seeds in the bag. Just do not misplace it.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="farming"><a class="header" href="#farming">Farming</a></h2>
+<p>Just plough a plot of land by yourself or by attaching the plough to a cow or bull for quicker soil disruption, surround said plot of land with trenches with a trench shovel (Can’t be walked over easily) or with irrigation channels with a basic shovel (can be walked over easily)
+filled with fresh water or plough near a river, put some seeds in the
+ground and watch them grow! Well, it is a bit more nuanced.</p>
+<h3 id="turning-a-dirt-road-into-a-garden"><a class="header" href="#turning-a-dirt-road-into-a-garden">Turning a dirt road into a garden</a></h3>
+<p>A plough on <strong>Disarm</strong> intent packs a dirt road. If you change your mind, stand beside a road you packed this way, hold the plough in your active hand and use it on the road on <strong>Help</strong> intent. After the usual tilling time (longer over grass) the road becomes one ordinary ploughed plot, ready to plant and water. You get no materials back, and the soil keeps its current nutrition, so this does not refresh worn-out ground. It only works over plain grass or bare soil that is free of snow, water, crops, other floors and structures. Roads that were already part of the map stay roads; a shovel still removes any dirt road and leaves the ground underneath.</p>
+<h3 id="watering"><a class="header" href="#watering">Watering</a></h3>
+<p>Crops only need watering <strong>once or twice a season</strong>. A full watering
+lasts a whole season in mild lands. Some places and weather dry the soil
+faster, and each adds one more watering a season:</p>
+<ul>
+<li>the Desert, Savanna and Semi-Arid biomes,</li>
+<li>a dry season,</li>
+<li>a heatwave.</li>
+</ul>
+<p>So a desert field in a heatwave needs three waterings a season, while a
+temperate field needs one. Crops differ in how much water they hold, but a
+full watering lasts the same time for every crop.</p>
+<p>A crop that runs out of water <strong>wilts</strong> instead of dying. A wilted crop
+grows at about a third of its usual pace, and every minute it stays wilted
+costs part of its harvest, up to half of it (you always get at least one
+crop). Watering it again brings back its normal pace, but not the harvest it
+already lost. Examine a crop to see whether it is wilting or went thirsty
+earlier. Bred drought hardiness makes a crop lose water more slowly.</p>
+<p>There are a few ways to provide the crops with water:</p>
+<ul>
+<li>
+<p>Plough land within two tiles of fresh water, which is any water,
+except for saltwater. Accepted freshwater within two tiles keeps crops watered; empty channels do not water them. Mushrooms do not require watering.</p>
+</li>
+<li>
+<p>Dig or build a <strong>well</strong> next to the field. A well that holds water
+keeps every crop within three tiles of it watered, out of the water it
+holds: each full watering of one crop costs the well about as much as
+two drinks. A few rows cost a well next to nothing. A big field in dry
+country can empty a well faster than it refills, and on the continents
+it lowers the <a href="Guide_to_Your_First_Day.html#digging-a-well">ground water</a>
+under the whole neighbourhood. Rain, and fresh water or a filled channel
+within two tiles, water the crop first and cost the well nothing. A dry
+or empty well waters nothing, and a wilting crop beside a well tells
+you when the well holds too little.</p>
+</li>
+<li>
+<p>Dig a flooded trench from the nearest fresh water to irrigate remote
+fields. Use a suitable shovel and complete <strong>Field Defenses</strong> for the
+trench-digging action. Crafting the tool still depends on the active
+catalog, research selection and skill requirements. Dig the first trench
+on a lakeshore or on a riverbank, then the second trench next to the
+first one and so on. Farming fields should be within two tiles of
+the water channel as well. A trench could be removed by filling it with 2 piles of dirt.</p>
+</li>
+<li>
+<p>Dig an irrigation channel from the nearest fresh water with a shovel. In tech-tree mode, <strong>Irrigation</strong> requires <strong>Basic Agriculture</strong>, a <strong>tier-one bench</strong> and <strong>165 study ticks</strong>. It is a specialist Agriculture node and is not automatically granted by reaching Modern. Channels function like flooded trenches without blocking movement; fill a channel with 1 dirt to remove it.</p>
+</li>
+<li>
+<p>Water the plants manually. Bring the fresh water in buckets and
+barrels and splash it on the ploughed field (the ground, not the plant).</p>
+</li>
+<li>
+<p>Rain counts as a <strong>full watering</strong> for crops under the open sky.</p>
+</li>
+</ul>
+<p>Cardinally connected channels propagate flooding and salinity. Only flooded fresh channels or trenches irrigate; salty ones do not. Adding a fresh source does not clear existing salt, and removing a source does not drain water already present. Filled-in channels and ordinary floor do not supply phantom irrigation. Natural water is not consumed as a finite volume by this system.</p>
+<h3 id="soil-nutrition"><a class="header" href="#soil-nutrition">Soil Nutrition</a></h3>
+<p>The soil, as in real life, has its level of nutrition. The plants that you plant in the soil will consume its nutrition little by little, until it reaches zero.
+If you let the soil rest, without farm plants, it will recover little by little.
+World saves preserve soil nutrition rather than restoring depleted plots to maximum. Partial trench digging and filling progress also survives saves.
+The maximum soil nutrition is 150.</p>
+<p><strong>To examine the soil, stand close to it and examine it.</strong>
+When it is at or above 130:
+“The soil looks very alive and the plants will grow very easily.”
+When it is at or above 80:
+“The soil looks alive, plants would grow very well.”
+When it is above or equal to 25:
+“The soil seems half dead and the plants would not develop as well as they should.”
+When it is greater than 0 and less than 25:
+“The soil looks pretty dead and the plants would have a tough time growing.”
+When it is 0:
+“The soil looks dead and plants would hardly grow.”</p>
+<h3 id="impact-of-soil-nutrition-on-plant-growth"><a class="header" href="#impact-of-soil-nutrition-on-plant-growth">Impact of soil nutrition on plant growth</a></h3>
+<p>Plants have various stages of growth. And to grow from one stage to the next, soil nutrition will be very important.
+When soil nutrition is,</p>
+<ul>
+<li>above 80: Guaranteed growth.</li>
+<li>greater than or equal to 40: Growth probability equal to soil fertility.</li>
+<li>greater than 0 and less than 40: 40% growth probability.</li>
+<li>equal to zero: 20% chance of growth.</li>
+</ul>
+<h3 id="soil-recovery"><a class="header" href="#soil-recovery">Soil recovery</a></h3>
+<p>You can let a plot of land rest, with no farm plants on it, and it will recover every 20 minutes.
+After the time has passed, the soil will receive 20 to 40 nutrition points automatically.
+Considering a soil with 0 nutrition, it would take from 2.5 to 1.25 hours for it to fully regenerate.</p>
+<h3 id="pollution"><a class="header" href="#pollution">Pollution</a></h3>
+<p>Furnaces, factories, engines and spilled fuel pollute the ground nearby. On grimy, polluted soil crops grow at about half speed, and on heavily polluted soil they do not grow at all. Keep fields away from industry, and see the <a href="Guide_to_Pollution.html">Guide to Pollution</a> for how to clean polluted ground.</p>
+<h3 id="fertilizing"><a class="header" href="#fertilizing">Fertilizing</a></h3>
+<p>Many kinds of animals leave manure on the ground, which could be used to
+fertilize a field. This is one way to restore nutrition to your soil.
+You can use manure, fertilizer, dung or crushed shell to nourish it.
+Manure left lying on the ground rots away after about four hours, so gather it soon. Manure you carry or keep in storage does not rot, and neither do compost, dry dung or crushed shell.
+By fertilizing the soil, you will automatically fertilize all the soil in 3x3, around the soil that you have fertilized.</p>
+<p>Manure: 10 points of nutrition,
+Dung: 20 nutrition points,
+Crushed shell: 15 nutrition points for each handful (made from <a href="Guide_to_Ranching.html#chitin-from-crabs-and-beetles">crab chitin</a>),
+Fertilizer: 60 nutrition points.
+Synthetic fertilizer: 100 nutrition points, from a <strong>fertilizer sack</strong> (see <a href="#pesticide-and-herbicide">below</a>).</p>
+<p>The <strong>compost bin</strong> (10 wood, “economy and production” section) also turns food scraps, plant matter (seeds, some plants) and something unpleasant else into fertilizer. Just place it in the bin and wait for a while. Fertilizer could also be used to refuel ovens etc.</p>
+<p>When the soil health is above 80 points, out of a maximum of 150, you can harvest up to two extra products, out of the normal harvest product.</p>
+<h3 id="severe-weather"><a class="header" href="#severe-weather">Severe weather</a></h3>
+<p>Be aware that blizzards will freeze the plants and kill them. A
+heatwave, as noted in the Watering section, means one more watering
+that season. Sandstorms will also destroy the plants.
+Any roof shelters crops from blizzards and sandstorms, but no rain falls
+under a roof, so roofed crops must be watered by hand, from fresh water
+within two tiles or from a well within three.</p>
+<h3 id="hail"><a class="header" href="#hail">Hail</a></h3>
+<p>Hail from a violent summer thunderstorm beats a growing crop back by one stage, at most once a storm. Ripe crops, trees and mushrooms are not harmed. A cloth row cover or a glass cloche keeps it off, and so does a roof; straw mulch does not. Bring chickens, sheep and other smaller animals under a roof, because hail bruises them.</p>
+<h3 id="frost"><a class="header" href="#frost">Frost</a></h3>
+<p>On a clear, still night when the air drops to about freezing, frost can <strong>nip a growing crop back</strong> by one stage, at most once a night. A ripe crop is not harmed by a light frost. A <strong>hard freeze</strong>, at about -4 C or colder, kills a crop whatever its stage, in any weather. Winter-hardy crops such as turnips, trees and mushrooms are not hurt, and neither is anything under a roof or a greenhouse’s glass. Wind and cloud keep a light frost away.</p>
+<p>To protect a crop, use one of these on it:</p>
+<div class="table-wrapper"><table><thead><tr><th>Use on the crop</th><th>Cover</th><th>Keeps off about</th></tr></thead><tbody>
+<tr><td>1 straw or hay</td><td>Straw mulch</td><td>2 degrees of frost</td></tr>
+<tr><td>2 cloth</td><td>Cloth row cover</td><td>3 degrees</td></tr>
+<tr><td>2 glass</td><td>Glass cloche</td><td>5 degrees</td></tr>
+</tbody></table>
+</div>
+<p>A crop takes one cover at a time. Click it with an <strong>empty hand</strong> to take the cover off; you get the material back, and you also get it back when you harvest or uproot the crop. Examining a crop names its cover and tells you if frost has nipped it.</p>
+<h3 id="greenhouses"><a class="header" href="#greenhouses">Greenhouses</a></h3>
+<p>A crop under a <strong>glass roof</strong> keeps growing out of season, at half speed, as
+long as the land’s climate suits it. Everything else stays the same: it still
+needs watering and good soil, and glass does not let a crop grow in a climate
+it does not suit. Other roofs only shelter crops; they do not extend the
+season. Glass roofing is made from glass and needs the Imperial Architecture
+research. Examining a crop that the glass is keeping alive tells you so.</p>
+<h3 id="powered-greenhouses"><a class="header" href="#powered-greenhouses">Powered greenhouses</a></h3>
+<p>With electricity you can farm ordinary crops in caves, under solid roofs and
+out of their season. Both machines are crafted from steel in <strong>Electrical</strong>
+once you have the <strong>Utilities</strong> research:</p>
+<div class="table-wrapper"><table><thead><tr><th>Machine</th><th>Cost</th><th>Power</th><th>What it does</th></tr></thead><tbody>
+<tr><td><strong>Grow light</strong></td><td>4 steel</td><td>3</td><td>Lights plots in a cave or under an opaque roof</td></tr>
+<tr><td><strong>Greenhouse climate controller</strong></td><td>8 steel</td><td>6</td><td>Gives sheltered plots a suitable climate and season</td></tr>
+</tbody></table>
+</div>
+<ol>
+<li>Plough a plot in a cave or under a roof. On the surface a glass roof
+already gives daylight, so a grow light is only needed underground or under
+opaque roofs.</li>
+<li>Place the machine within <strong>three tiles</strong> of the plot on the same floor.
+Anchor it with a wrench if needed, connect a working power cable and make
+sure it has a good bulb, just like an electric lamp.</li>
+<li>Keep a clear path to the plot. A wall, window or closed door blocks it, and
+the climate controller also needs a roofed path. The controller does not
+give light, so a cave plot needs a grow light as well.</li>
+<li>Sow ordinary seeds and keep them watered. The machines do not feed the soil
+or protect against pollution, and they stop helping when the power goes.</li>
+</ol>
+<p>Examining a plot tells you when powered equipment is giving it climate and
+light. Mushrooms still grow underground without water or a grow light.</p>
+<h3 id="skill"><a class="header" href="#skill">Skill</a></h3>
+<p>Every time you make a ploughed field, plant seeds or harvest a crop you gain more
+insight into the business of agriculture. When your farming skill
+reaches 1.6, examining a plant will, in general terms, tell you whether
+it has enough water. At 2.2, you will be able to determine the exact
+water level and nutrition of a plant.
+At 1.3 or higher skill, you will be able to tell when a plant is sufficiently well nourished to give extra crops.</p>
+<p>At 1.3, dead crops also advise uprooting before replanting. At 1.6, living crops give qualitative water and depleted-soil guidance; 2.2 reveals numerical water and nutrition. Mushrooms report their water exemption. Soil advice reflects the crop’s last nutrition sample, so fertilizer appears in diagnostics after the next growth cycle.</p>
+<p>A crop takes about six minutes to ripen in good soil, then stays ready to harvest for about 24 minutes before it dies of old age. Poor soil slows both. Out of season a ripe crop stops ageing.</p>
+<p>Harvest a ready crop, or uproot an unready or dead one, with a knife, hatchet, bayonet or scythe. This removes the plant.</p>
+<p>Each harvest also trains farming, and a skilled farmer gathers more. Above 1.0 skill, every 0.01 adds 1% more seeds and crops: at 1.5 a crop gives about half again as much, and at 2.0 or higher it gives double (for example 4 seeds instead of 2). The bonus stacks with the extra crops from well-fed soil.</p>
+<h3 id="biomes-and-seasons"><a class="header" href="#biomes-and-seasons">Biomes and seasons</a></h3>
+<p>Different biomes have different plants that could be cultivated in them.
+Take notice, that some plants grow only in certain seasons. Biome
+restriction applies on Continental, Pangea, New World, Mediterranean, Europe,
+Asia, Gaia, North America and South America. Check the crop’s listed biomes and seasons on these maps.</p>
+<p>Crops grow about a quarter faster on <strong>Gaia</strong>, the starting continent: they reach harvest sooner, and the harvest window stays as long as anywhere else.</p>
+<p>Wet (winter and spring) and dry (summer and fall) seasons apply to the
+Desert, Savanna and Jungles biomes.</p>
+<h3 id="strains-and-breeding"><a class="header" href="#strains-and-breeding">Strains and breeding</a></h3>
+<p>Seed carries a strain with bred traits for yield, vigour, hardiness and resistance. Keep the seed of well-fed, watered harvests to improve it, cross strains, and later breed hybrids or engineer crops: see <a href="Guide_to_Breeding_and_Genetics.html">Breeding &amp; Genetics</a>.</p>
+<h2 id="farm-machinery"><a class="header" href="#farm-machinery">Farm machinery</a></h2>
+<p>Larger fields can be worked faster with machines. Each one works the ground on every tile it rolls onto.</p>
+<div class="table-wrapper"><table><thead><tr><th>Machine</th><th>Cost</th><th>Research</th><th>Drawn by</th><th>What it does</th></tr></thead><tbody>
+<tr><td><strong>Scythe</strong></td><td>3 iron or 3 steel</td><td><strong>Iron Tools</strong></td><td>Held in hand</td><td>Reaping a ripe crop also reaps the ripe crops either side of it.</td></tr>
+<tr><td><strong>Seed drill</strong></td><td>20 wood</td><td><strong>Advanced Agriculture</strong></td><td>A horse or an ox</td><td>Sows the seed packed in its box into every empty ploughed tile of a three-tile swath.</td></tr>
+<tr><td><strong>Reaping machine</strong></td><td>10 iron, 2 wheels and a gear set</td><td><strong>Advanced Agriculture</strong></td><td>A horse or an ox</td><td>Reaps the ripe crops (produce and seed) of a three-tile swath into its box. It leaves unripe crops and trees alone.</td></tr>
+<tr><td><strong>Gang plough</strong></td><td>12 steel</td><td><strong>Automobiles</strong></td><td>A car or tractor</td><td>Ploughs a three-tile swath.</td></tr>
+<tr><td><strong>Combine harvester</strong></td><td>30 steel</td><td><strong>Power Tools</strong></td><td>A car or tractor</td><td>Reaps a five-tile swath into its grain tank, which holds 80 loads.</td></tr>
+</tbody></table>
+</div>
+<p>Hitch a seed drill or reaping machine to a horse, cow or bull the same way as a <a href="Guide_to_Animals.html#hitching-a-cart">hand cart</a>, and tow a gang plough or combine behind a car or tractor like a cargo trailer. Open the box or tank to take out what the machine has gathered.</p>
+<p>The <strong>threshing machine</strong> (15 wood, a gear set, a shaft and a drive belt, <strong>Advanced Agriculture</strong>) separates grain. It runs from a turning prime mover such as a stoked stationary steam engine, placed beside it or joined to it by a line shaft. Load up to 40 sheaves of wheat, oats, barley or rice. Each sheaf gives <strong>2 seed grain</strong> and <strong>1 straw</strong>, piled on the machine’s tile. Factory belts and arms can feed and empty it like any other hopper machine. With nothing driving it, it does nothing.</p>
+<h3 id="superphosphate"><a class="header" href="#superphosphate">Superphosphate</a></h3>
+<p><strong>Superphosphate</strong> is the first factory fertiliser. Mix <strong>2 bone ash</strong> with <strong>1 sulphuric acid</strong> to make 3 units. Pour it into a seed drill’s hopper (60 units): the drill spends 1 unit on each tile it sows and adds 40 soil nutrition there.</p>
+<h3 id="pesticide-and-herbicide"><a class="header" href="#pesticide-and-herbicide">Pesticide and herbicide</a></h3>
+<p>Chemistry adds three field chemicals. Mix them as <a href="Guide_to_Chemistry.html">reagents</a>:</p>
+<div class="table-wrapper"><table><thead><tr><th>Chemical</th><th>Recipe</th><th>Use</th></tr></thead><tbody>
+<tr><td><strong>Pesticide</strong></td><td>1 benzene, 2 chlorine, 1 ethanol</td><td>Mice will not eat a sprayed crop. It protects the crop until harvest, so spray each new sowing.</td></tr>
+<tr><td><strong>Herbicide</strong></td><td>1 benzene, 1 chlorine, 1 acetic acid</td><td>Kills tall grass, flowers, bushes and wild plants on a tile. It spares crops you sowed.</td></tr>
+<tr><td><strong>Synthetic fertilizer</strong></td><td>1 ammonia, 1 nitric acid</td><td>Adds 100 soil nutrition to each tile of a 3x3 plot, up to the soil’s maximum.</td></tr>
+</tbody></table>
+</div>
+<p>Each needs a container to apply it. Each dose uses 2 units per tile, and only tiles that were actually treated use any.</p>
+<ul>
+<li><strong>Fertilizer sack</strong> (2 cloth, <strong>Soil Science</strong>): spreads synthetic fertilizer over a 3x3 plot, 10 units at a time.</li>
+<li><strong>Herbicide jug</strong> (2 steel, <strong>Soil Science</strong>) and <strong>pesticide jug</strong> (2 steel, <strong>Crop Breeding</strong>): treat one tile.</li>
+<li><strong>Knapsack pesticide sprayer</strong> (6 steel, <strong>Crop Breeding</strong>): holds 60 units of pesticide or herbicide and sprays the clicked tile and the eight around it.</li>
+<li><strong>Crop duster hopper</strong> (10 steel, <strong>Crop Breeding</strong>): hang it on a plane’s wing and fill it with pesticide, synthetic fertilizer or superphosphate. In low flight, <strong>Spray crops</strong> on the control column treats a three-tile strip behind the plane every second, for up to 15 passes. It stops when the plane climbs out of low flight or the hopper runs dry. See <a href="Guide_to_Aircraft.html#rockets-missiles-and-flares">Aircraft</a>.</li>
+</ul>
+<h2 id="hydroponics"><a class="header" href="#hydroponics">Hydroponics</a></h2>
+<p>Powered hydroponics trays grow vegetables and wheat indoors, all year round.</p>
+<ol>
+<li>Research <strong>Hydroponics</strong> (needs Advanced Agriculture and Electricity).</li>
+<li>Craft a <strong>hydroponics tray frame</strong> from 4 steel, fit two glass sheets, then one length of cable to finish the tray. Fasten it with a wrench.</li>
+<li>Plant potato, carrot, cabbage, tomato, bean or wheat seeds.</li>
+<li>Pour water into the tray from any open container, and dissolve compost from a compost bin into it for nutrients (one compost gives 3 nutrient). The tray holds 60 units of water and nutrient combined, so leave room for both. If you fill it with only one, right-click the tray and choose <strong>Drain Reservoir</strong> to empty it.</li>
+<li>Connect a cable carrying 5 kW of power.</li>
+</ol>
+<p>A crop grows through six cycles. Each cycle takes a minute of power, 2 units of water and 1 unit of nutrient, so a crop needs about two composts. Without power, water or nutrient the crop pauses and keeps its progress, but <strong>tomatoes and beans</strong> die if they go about ten minutes without water. Examine the tray to see its reservoir and progress. Harvest a ready crop by hand; clear a dead one with a knife, hatchet or scythe. A tray outdoors with no roof loses its crop to snowstorms and sandstorms like a field.</p>
+<h3 id="planter-boxes"><a class="header" href="#planter-boxes">Planter boxes</a></h3>
+<p>A planter box grows vegetables where there is no soil, such as a roof, a balcony or a paved yard. It needs no power.</p>
+<ol>
+<li>Craft it from 6 wood.</li>
+<li>Dig two piles of dirt with a shovel and use them on the box.</li>
+<li>Plant potato, carrot, cabbage, tomato, bean, turnip, corn, pumpkin or wheat seeds.</li>
+<li>Water it from any open container. Rain fills it by itself. Compost dissolved in it makes crops grow twice as fast.</li>
+</ol>
+<p>It needs the open sky or a glass roof over it. Tomatoes, corn, wheat and pumpkins stop growing in the cold months unless there is glass over them. A ripe crop is picked and cleared as in a hydroponics tray.</p>
+<h2 id="herbs-and-teas"><a class="header" href="#herbs-and-teas">Herbs and teas</a></h2>
+<p>Several crops are steeped into teas. Hold the herb and click an open container (a cup, pot or beaker) that holds water; the tea replaces the same amount of water. Drying first on a <strong>dehydrator</strong> gives a stronger brew that also keeps without spoiling.</p>
+<ul>
+<li><strong>Chamomile</strong>: fresh flowers make 5 units of tea, dried flowers 10. The tea lifts your mood and eases dizziness and the jitters.</li>
+<li><strong>Mint</strong>: fresh or dried, like chamomile. Mint tea clears food poisoning from your stomach.</li>
+<li><strong>Dandelion</strong>: the greens are eaten as they are. Every harvest also gives a root; roast it on a dehydrator and steep it for <strong>dandelion coffee</strong>, a warming drink that keeps you a little more awake without coffee’s kick.</li>
+<li><strong>Sunflower</strong>: use a sunflower head in hand to shell it into three handfuls of seeds, a filling snack that keeps well.</li>
+<li><strong>Rose</strong>: a harvest gives rose hips and a handful of petals. Eat the hips, or steep them for <strong>rosehip tea</strong>, which slowly heals bruises. Dry the petals on a dehydrator and steep them for a cheering <strong>rose tea</strong>.</li>
+</ul>
+<p>Wild yarrow, comfrey, elderflower, milk thistle and wormwood can be picked for remedies too; see the <a href="Guide_to_Medical.html#stimulants-pain-relievers-and-cleansing-agents">Guide to Medical</a>.</p>
+<h3 id="mortar-and-pestle"><a class="header" href="#mortar-and-pestle">Mortar and pestle</a></h3>
+<p>Once your group knows <strong>Herbalism</strong>, you can craft a stone <strong>mortar and pestle</strong> from 2 stone (kitchen category). Hold an ingredient and click the mortar to grind it, then pour the result out like any other container:</p>
+<ul>
+<li><strong>Wheat, oat or barley</strong>: 5 units of flour each, half of what a mill gives, so you can bake before you have a mill.</li>
+<li><strong>Shelled sunflower seeds</strong>: 5 units of sunflower oil.</li>
+<li><strong>Flax seeds</strong>: 2 units of linseed oil per seed.</li>
+<li><strong>Olives</strong>: 6 units of olive oil.</li>
+</ul>
+<p>Sunflower and linseed oil fuel lanterns, oil lamps and torches like the other plant oils.</p>
+<h2 id="coffee"><a class="header" href="#coffee">Coffee</a></h2>
+<p>Coffee grows wild in <strong>jungle</strong> and <strong>savanna</strong>, and you can forage its seeds there. Plant them in jungle, savanna or semi-arid soil. A harvest gives <strong>green coffee</strong>, a handful of coffee cherries. They are not a drink yet:</p>
+<ol>
+<li><strong>Roast</strong> the green coffee in a lit campfire, stove or oven. It comes out as <strong>roasted coffee beans</strong>, which never spoil. You can chew them for a small pick-me-up, but roasting them a second time burns them.</li>
+<li><strong>Grind</strong> the roasted beans in a mortar and pestle. Each handful gives 3 units of <strong>coffee grounds</strong>. A <strong>coffee mill</strong> is quicker and gets 4 units from each handful in half the time: make it from 2 wood in the <strong>kitchen</strong> crafting menu (Basic Toolmaking), with a gear set and a shaft of any material held or at your feet (<a href="Guide_to_Tool_Materials.html#machine-parts">machine parts</a>). Hold the beans and use them on the mill, then pour the grounds out like any container. It grinds nothing but roasted coffee.</li>
+<li><strong>Brew</strong> the grounds with water. Use a small pot on a lit campfire or stove; the coffee is ready when the pot finishes boiling. You can also use a wooden mug with a hot stone (the mug’s hot-stone action). Each unit of grounds turns 4 units of water into 5 units of coffee, so one handful of beans makes 15 units. If there isn’t enough water, the leftover grounds wait for more.</li>
+</ol>
+<p>Coffee keeps you awake and alert, warms you, gives you back a little energy and lifts your mood slightly. Drinking too much at once gives you the jitters. Mix it with milk for a café latte or with ice for iced coffee.</p>
+<h2 id="bees"><a class="header" href="#bees">Bees</a></h2>
+<p>Wild honey hunting, kept hives, frame hives, pollination, beeswax, sealing wax, mead and beekeeping clothes are covered in the <a href="Guide_to_Beekeeping.html">Guide to Beekeeping</a>. Bees near your fields help fruit, beans, cotton and flax give more crop at harvest.</p>
+<h2 id="preserves"><a class="header" href="#preserves">Preserves</a></h2>
+<p>Once your group knows <strong>Pottery &amp; Cookware</strong>, you can make a <strong>clay crock</strong> from 3 clay (kitchen category) and fire it in a kiln, and a <strong>preserve jar</strong> from 1 glass.</p>
+<ul>
+<li><strong>Vinegar</strong>: pour wine, cider, beer or mead into a crock and put the lid on (use it in hand). While closed it slowly sours into vinegar, a few units every couple of minutes.</li>
+<li><strong>Pickling</strong>: with the lid off, click fruit or vegetables onto the crock to pack up to 4 of them inside. Add 5 vinegar and 2 salt for each one, then close the lid. After about six minutes they come out pickled and never spoil. Alt-click the open crock to take food back out.</li>
+<li><strong>Potting under fat</strong>: with the lid off, click cooked, unspoiled meat or fish onto the crock to pack it inside. Seal each piece with 5 butter or 5 lard. To add butter, click the open crock with a pat (<a href="Guide_to_Cooking.html#butter">butter</a>). Then close the lid. After about six minutes the food comes out potted. Potted food ages six times more slowly while it stays in the closed crock. Opening the crock or taking the food out lets it spoil as usual. Potted food can go back into a crock.</li>
+<li><strong>Jam</strong>: mix 10 berry, grape, apple, apricot or orange juice with 5 sugar, 5 honey or 5 maple syrup (<a href="Guide_to_Cooking.html#syrups">syrups</a>) to get 10 jam. A preserve jar holds 20 jam; click a slice of bread with it to spread 5 jam and make jellied toast.</li>
+</ul>
+<h2 id="farmers-almanac"><a class="header" href="#farmers-almanac">Farmer’s almanac</a></h2>
+<p>Skilled farmers (high Farming skill, with Basic Agriculture researched) can craft a <strong>farmer’s almanac</strong> from 12 soft wood. Reading it describes the local climate’s seasonal weather and which seeds will thrive there, which helps when you settle somewhere new. Its Sky and Outlook lines give the weather over the spot where you stand and whether a storm is on its way.</p>
+<h2 id="crop-catalogue"><a class="header" href="#crop-catalogue">Crop catalogue</a></h2>
+<p><strong>The table is sortable - click the headers to sort the column’s contents.</strong></p>
+<p><strong>✓ = grows; X = does not grow.</strong></p>
+<table class="sortable">
+<thead>
+<tr>
+<th style="background-color=#cc7000;">Crop</th>
+<th style="background-color=#cc7000;text-align:center">Tundra</th>
+<th style="background-color=#cc7000;text-align:center">Taiga</th>
+<th style="background-color=#cc7000;text-align:center">Temperate</th>
+<th style="background-color=#cc7000;text-align:center">Sea</th>
+<th style="background-color=#cc7000;text-align:center">Semi-Arid</th>
+<th style="background-color=#cc7000;text-align:center">Desert</th>
+<th style="background-color=#cc7000;text-align:center">Savanna</th>
+<th style="background-color=#cc7000;text-align:center">Jungle</th>
+<th style="background-color=#cc7000;">Season</th>
+<th style="background-color=#cc7000;text-align:center">Max Water Level</th>
+<th style="background-color=#cc7000;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rice</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">30</td>
+<td>Used as food and to make sake.</td>
+</tr>
+<tr>
+<td>Apricot</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">40</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Cherry</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">40</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Banana</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">45</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Barley</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>Spring, Summer, Fall, Wet</td>
+<td style="text-align:center">50</td>
+<td>Used as food and to make beer.</td>
+</tr>
+<tr>
+<td>Beans</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">50</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Cotton</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>Spring, Summer, Wet, Dry</td>
+<td style="text-align:center">50</td>
+<td>Used to make cloth.</td>
+</tr>
+<tr>
+<td>Oat</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>Spring, Summer, Fall, Wet</td>
+<td style="text-align:center">50</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Wheat</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>Spring, Summer, Fall, Wet</td>
+<td style="text-align:center">50</td>
+<td>Used to feed cattle, make flour and beer.</td>
+</tr>
+<tr>
+<td>Tea</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">50</td>
+<td>Drinkable, used to cure illnesses and treat toxin damage.</td>
+</tr>
+<tr>
+<td>Tomato</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>Spring, Summer, Wet, Dry</td>
+<td style="text-align:center">55</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Tobacco</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">55</td>
+<td>Dry it, then chew it, smoke it in a pipe, or roll cigarettes in paper. See <b><a href="Guide_to_Drugs.html">Drugs and Stimulants</a></b>.</td>
+</tr>
+<tr>
+<td>Mushroom</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>Spring, Summer, Fall, Winter, Wet</td>
+<td style="text-align:center">55</td>
+<td>Used as food. Also, the only crop that grows underground and in caves.</td>
+</tr>
+<tr>
+<td>Flax</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">60</td>
+<td>Used to make <b><a href="Guide_to_Crafting.html#retting-trough">retted fabric</a></b>.</td>
+</tr>
+<tr>
+<td>Hemp</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td>Spring, Summer, Fall, Wet, Dry</td>
+<td style="text-align:center">60</td>
+<td>Used to make rope and <b><a href="Guide_to_Crafting.html#retting-trough">retted fabric</a></b>.</td>
+</tr>
+<tr>
+<td>Cannabis</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td>Spring, Summer, Fall, Wet, Dry</td>
+<td style="text-align:center">60</td>
+<td>Dried tops are smoked; fresh tops are rubbed into hashish. See <b><a href="Guide_to_Drugs.html">Drugs and Stimulants</a></b>.</td>
+</tr>
+<tr>
+<td>Sugarcane</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">60</td>
+<td>Used to make sugar.</td>
+</tr>
+<tr>
+<td>Grapes</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>Spring, Summer, Fall, Wet, Dry</td>
+<td style="text-align:center">65</td>
+<td>Used as food and to make wine.</td>
+</tr>
+<tr>
+<td>Corn</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>Spring, Summer, Wet, Dry</td>
+<td style="text-align:center">70</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Cabbage</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">70</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Olives</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">70</td>
+<td>Used as food and to make olive oil.</td>
+</tr>
+<tr>
+<td>Carrot</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">75</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Potato</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">75</td>
+<td>Used as food and to make vodka.</td>
+</tr>
+<tr>
+<td>Poppy</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">75</td>
+<td>Lance ripe pods for opium, a strong painkiller. See <b><a href="Guide_to_Drugs.html">Drugs and Stimulants</a></b>.</td>
+</tr>
+<tr>
+<td>Lime</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">75</td>
+<td>Used as food; squeeze it into a container for juice.</td>
+</tr>
+<tr>
+<td>Lemon</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">75</td>
+<td>Used as food; squeeze it into a container for juice.</td>
+</tr>
+<tr>
+<td>Apple</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">75</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Orange</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">75</td>
+<td>Used as food; squeeze it into a container for juice.</td>
+</tr>
+<tr>
+<td>Coca</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">75</td>
+<td>Leaves are chewed or brewed into tea, and refined into cocaine. See <b><a href="Guide_to_Drugs.html">Drugs and Stimulants</a></b>.</td>
+</tr>
+<tr>
+<td>Khat</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">50</td>
+<td>Fresh shoots are chewed as a stimulant and wilt within the hour. See <b><a href="Guide_to_Drugs.html">Drugs and Stimulants</a></b>.</td>
+</tr>
+<tr>
+<td>Bamboo</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td>Spring, Summer, Fall, Winter, Wet</td>
+<td style="text-align:center">80</td>
+<td>A construction material.</td>
+</tr>
+<tr>
+<td>Coffee</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">80</td>
+<td>Roast, grind and brew into coffee. Grows wild in jungle and savanna.</td>
+</tr>
+<tr>
+<td>Tree</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td>Spring, Summer, Fall, Wet, Dry</td>
+<td style="text-align:center">80</td>
+<td>Cultivated to obtain wood.</td>
+</tr>
+<tr>
+<td>Melon</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td>Spring, Summer, Wet</td>
+<td style="text-align:center">90</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Pumpkin</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">90</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Peyote</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">100</td>
+<td>A painkiller, slowly heals brain damage.</td>
+</tr>
+<tr>
+<td>Coconut</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">100</td>
+<td>Used as food.</td>
+</tr>
+<tr>
+<td>Chamomile</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">50</td>
+<td>Steeped (fresh, or dried for a stronger brew) into a calming chamomile tea.</td>
+</tr>
+<tr>
+<td>Dandelion</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">50</td>
+<td>Edible greens; each harvest also gives a root that roasts into dandelion coffee.</td>
+</tr>
+<tr>
+<td>Mint</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td>All</td>
+<td style="text-align:center">70</td>
+<td>Steeped (fresh or dried) into mint tea, which settles food poisoning.</td>
+</tr>
+<tr>
+<td>Sunflower</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">40</td>
+<td>Shell the head in hand for seeds to eat.</td>
+</tr>
+<tr>
+<td>Rose</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">✓</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td style="text-align:center">X</td>
+<td>All</td>
+<td style="text-align:center">50</td>
+<td>Rose hips (food, or steeped into a healing tea) and petals that dry into rose tea.</td>
+</tr>
+</tbody>
+</table>
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../Food_Decay_Times.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Breeding_and_Genetics.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../Food_Decay_Times.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Breeding_and_Genetics.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

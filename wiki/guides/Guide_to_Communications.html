@@ -1,0 +1,875 @@
+<!DOCTYPE HTML>
+<html lang="en" class="navy sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Communications - Civilization 13 Wiki</title>
+
+
+        <!-- Custom HTML head -->
+        <link rel="canonical" href="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Communications.html">
+<meta name="description" content="Type of Tower">
+<meta property="og:title" content="Communications - Civilization 13 Wiki">
+<meta property="og:description" content="Type of Tower">
+<meta property="og:url" content="https://civ13.github.io/Civ13/wiki/guides/Guide_to_Communications.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Civilization 13 Wiki">
+<meta property="og:image" content="https://civ13.github.io/public/img/banner.png">
+<meta property="og:image:alt" content="Civilization 13 banner">
+<meta property="og:image:width" content="450">
+<meta property="og:image:height" content="232">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Communications - Civilization 13 Wiki">
+<meta name="twitter:description" content="Type of Tower">
+<meta name="twitter:image" content="https://civ13.github.io/public/img/banner.png">
+<meta name="twitter:image:alt" content="Civilization 13 banner">
+<script id="discord:component-embed" type="application/json">{"component":{"type":17,"components":[{"type":10,"content":"## Communications - Civilization 13 Wiki"},{"type":10,"content":"Type of Tower"},{"type":12,"items":[{"media":{"url":"https://civ13.github.io/public/img/banner.png"},"description":"Civilization 13 banner"}]},{"type":1,"components":[{"type":2,"style":5,"label":"Read this chapter","url":"https://civ13.github.io/Civ13/wiki/guides/Guide_to_Communications.html"}]}]}}</script>
+        <meta name="theme-color" content="#0f1a1d">
+        
+        <!-- Load fflate decompression library -->
+        <script type="importmap">
+          {
+            "imports": {
+              "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm"
+            }
+          }
+        </script>
+        
+        <!-- The Civ13 DMI Sprite Web Component -->
+        <script type="module">
+            import { decompressSync } from 'fflate';
+        
+            const metadataCache = {};
+            const imageCache = {};
+        
+            const DIR_MAP = {
+                "1": 0, "south": 0,
+                "2": 1, "north": 1,
+                "4": 2, "east": 2,
+                "8": 3, "west": 3,
+                "5": 4, "southeast": 4,
+                "6": 5, "southwest": 5,
+                "9": 6, "northeast": 6,
+                "10": 7, "northwest": 7
+            };
+        
+            class DmiSprite extends HTMLElement {
+                constructor() {
+                    super();
+                    this.attachShadow({ mode: 'open' });
+                    this.canvas = document.createElement('canvas');
+                    this.ctx = this.canvas.getContext('2d');
+                    this.shadowRoot.appendChild(this.canvas);
+                    this.animationFrameId = null;
+                    this.currentFrame = 0;
+        
+                    const style = document.createElement('style');
+                    style.textContent = `canvas { image-rendering: pixelated; display: inline-block; }`;
+                    this.shadowRoot.appendChild(style);
+                }
+        
+                static get observedAttributes() {
+                    return ['src', 'state', 'dir', 'animated', 'scale'];
+                }
+        
+                attributeChangedCallback() {
+                    this.loadAndRender();
+                }
+        
+                disconnectedCallback() {
+                    this.stopAnimation();
+                }
+        
+                stopAnimation() {
+                    if (this.animationFrameId) {
+                        clearTimeout(this.animationFrameId);
+                        this.animationFrameId = null;
+                    }
+                }
+        
+                async loadAndRender() {
+                    this.stopAnimation();
+        
+                    const src = this.getAttribute('src');
+                    const stateName = this.getAttribute('state') || "";
+                    const dirAttr = (this.getAttribute('dir') || "south").toLowerCase();
+                    const animated = this.getAttribute('animated') === "true";
+                    const scale = parseInt(this.getAttribute('scale')) || 1;
+        
+                    if (!src) {
+                        console.warn('DMI: No src attribute');
+                        return;
+                    }
+        
+                    try {
+                        if (!metadataCache[src]) {
+                            metadataCache[src] = this.parseDmiMetadata(src);
+                        }
+                        const metadata = await metadataCache[src];
+                        if (!metadata) {
+                            console.warn('DMI: Failed to load metadata');
+                            return;
+                        }
+        
+                        const img = await this.loadImage(src);
+        
+                        let startFrameIndex = 0;
+                        let targetState = null;
+        
+                        for (const s of metadata.states) {
+                            if (s.name === stateName) {
+                                targetState = s;
+                                break;
+                            }
+                            startFrameIndex += s.dirs * s.frames;
+                        }
+        
+                        if (!targetState) {
+                            console.warn('DMI: State not found:', stateName, 'available:', metadata.states.map(s => s.name));
+                            return;
+                        }
+        
+                        const tileWidth = metadata.width;
+                        const tileHeight = metadata.height;
+                        const cols = Math.floor(img.width / tileWidth);
+        
+                        this.canvas.width = tileWidth * scale;
+                        this.canvas.height = tileHeight * scale;
+                        this.ctx.imageSmoothingEnabled = false;
+        
+                        const dirIndex = DIR_MAP[dirAttr] !== undefined ? DIR_MAP[dirAttr] : 0;
+                        const finalDir = dirIndex < targetState.dirs ? dirIndex : 0;
+        
+                        const renderFrame = () => {
+                            const localFrameIndex = (this.currentFrame * targetState.dirs) + finalDir;
+                            const globalFrameIndex = startFrameIndex + localFrameIndex;
+        
+                            const col = globalFrameIndex % cols;
+                            const row = Math.floor(globalFrameIndex / cols);
+        
+                            const sx = col * tileWidth;
+                            const sy = row * tileHeight;
+        
+                            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                            this.ctx.drawImage(
+                                img,
+                                sx, sy, tileWidth, tileHeight,
+                                0, 0, this.canvas.width, this.canvas.height
+                            );
+        
+                            if (animated && targetState.frames > 1) {
+                                const delay = (targetState.delay && targetState.delay[this.currentFrame]) ? targetState.delay[this.currentFrame] * 100 : 200;
+                                this.currentFrame = (this.currentFrame + 1) % targetState.frames;
+                                this.animationFrameId = setTimeout(renderFrame, delay);
+                            }
+                        };
+        
+                        this.currentFrame = 0;
+                        renderFrame();
+        
+                    } catch (err) {
+                        console.error("Failed to render DMI Sprite:", err);
+                    }
+                }
+        
+                loadImage(url) {
+                    if (imageCache[url]) return imageCache[url];
+                    imageCache[url] = new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = "anonymous";
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                    return imageCache[url];
+                }
+        
+                async parseDmiMetadata(url) {
+                    let response;
+                    try {
+                        response = await fetch(url);
+                    } catch (fetchErr) {
+                        // fetch() is blocked when the page is opened via file:// (browser security).
+                        // Host the wiki through a local server (e.g. `mdbook serve`) to enable sprites.
+                        console.warn('dmi-sprite: fetch blocked (file:// origin). Serve the wiki via a local HTTP server to display sprites.', fetchErr);
+                        return null;
+                    }
+                    const arrayBuffer = await response.arrayBuffer();
+                    const view = new DataView(arrayBuffer);
+                    let offset = 8;
+        
+                    while (offset + 8 <= arrayBuffer.byteLength) {
+                        if (offset + 8 > arrayBuffer.byteLength) break;
+                        
+                        let length;
+                        try {
+                            length = view.getUint32(offset);
+                        } catch (e) {
+                            break;
+                        }
+                        
+                        if (offset + 12 + length > arrayBuffer.byteLength) break;
+                        
+                        let chunkType;
+                        try {
+                            chunkType = String.fromCharCode(
+                                view.getUint8(offset + 4), view.getUint8(offset + 5),
+                                view.getUint8(offset + 6), view.getUint8(offset + 7)
+                            );
+                        } catch (e) {
+                            offset += 12 + length;
+                            continue;
+                        }
+        
+                        if (chunkType === 'zTXt') {
+                            try {
+                                const data = new Uint8Array(arrayBuffer, offset + 8, length);
+                                let keyword = "";
+                                let i = 0;
+                                while (i < length && data[i] !== 0) {
+                                    keyword += String.fromCharCode(data[i]);
+                                    i++;
+                                }
+        
+                                if (keyword === "Description" && i + 1 < length) {
+                                    const compressionMethod = data[i + 1];
+                                    if (compressionMethod !== 0) {
+                                        offset += 12 + length;
+                                        continue;
+                                    }
+                                    
+                                    const compressedData = data.slice(i + 2);
+                                    if (compressedData.length > 2) {
+                                        try {
+                                            const decompressed = decompressSync(compressedData);
+                                            if (decompressed && decompressed.length > 0) {
+                                                const metadataString = new TextDecoder("utf-8").decode(decompressed);
+                                                if (metadataString && metadataString.length > 0) {
+                                                    return this.parseDmiText(metadataString);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            console.warn('DMI metadata decompress failed:', err.message);
+                                        }
+                                    }
+                                }
+                            } catch (chunkErr) {
+                                // Skip malformed chunk
+                            }
+                        }
+                        offset += 12 + length;
+                    }
+                    return null;
+                }
+        
+                parseDmiText(text) {
+                    const lines = text.split('\n');
+                    const result = { states: [], width: 32, height: 32 };
+                    let currentState = null;
+        
+                    for (let line of lines) {
+                        line = line.trim();
+                        try {
+                            if (line.startsWith('width =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.width = val;
+                            }
+                            if (line.startsWith('height =')) {
+                                const val = parseInt(line.split('=')[1].trim());
+                                if (!isNaN(val)) result.height = val;
+                            }
+        
+                            if (line.startsWith('state = "')) {
+                                const match = line.match(/"([^"]+)"/);
+                                if (match && match[1]) {
+                                    currentState = { name: match[1], dirs: 1, frames: 1, delay: [] };
+                                    result.states.push(currentState);
+                                }
+                            } else if (currentState) {
+                                if (line.startsWith('dirs =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.dirs = val;
+                                }
+                                if (line.startsWith('frames =')) {
+                                    const val = parseInt(line.split('=')[1].trim());
+                                    if (!isNaN(val)) currentState.frames = val;
+                                }
+                                if (line.startsWith('delay =')) {
+                                    const delays = line.split('=')[1].trim().split(',').map(s => {
+                                        const n = Number(s.trim());
+                                        return isNaN(n) ? 0 : n;
+                                    });
+                                    currentState.delay = delays;
+                                }
+                            }
+                        } catch (e) {
+                            // Skip malformed lines
+                        }
+                    }
+                    return result.states.length > 0 ? result : null;
+                }
+            }
+        
+            customElements.define('dmi-sprite', DmiSprite);
+        </script>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="highlight-css" href="../highlight.css">
+        <link rel="stylesheet" id="tomorrow-night-css" href="../tomorrow-night.css">
+        <link rel="stylesheet" id="ayu-highlight-css" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/compiled/admonish.css">
+        <link rel="stylesheet" href="../theme/civ13.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "navy";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('navy')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Civilization 13 Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/Civ13/Civ13/tree/master/wiki" title="Git repository" aria-label="Git repository">
+                            <i id="git-repository-button" class="fa fa-github"></i>
+                        </a>
+                        <a href="https://github.com/Civ13/Civ13/edit/master/wiki/src/guides/Guide_to_Communications.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <i id="git-edit-button" class="fa fa-edit"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <i class="fa fa-spinner fa-spin"></i>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="guide-to-communications"><a class="header" href="#guide-to-communications">Guide to Communications</a></h1>
+<h2 id="towers"><a class="header" href="#towers">Towers</a></h2>
+<table class="sortable">
+<thead>
+<tr class="header">
+<th><p>Type of Tower</p></th>
+<th><p>Image</p></th>
+<th><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><p>Utility pole</p></td>
+<td>
+<img src="../images/ea.png">
+</td>
+<td><p>Will only work with <strong>2</strong> tiles in between each pole. <strong>Cannot be diagonal.</strong> Be extremely careful building as it cannot be deconstructed and only destroyed with a catapult or cannon/explosives.
+<p><strong>Building a good telegraph line:</strong><details></p>
+  <summary>Click to expand!</summary>
+<ul>
+<li>First setup the telegraph in the desired location. Typically the corner of a building.</li>
+<li>Build the utility pole adjacent to the telegraph on the other side of the wall.</li>
+<li>Use spare materials to map out your utility pole line.</li>
+<li>Create the telegraph at the other end.</li>
+<li>Build your new building around it.</li>
+<li>Construct the telegraph lines. For a paper record, place a telegraph printer next to the receiving telegraph and load paper into it.</li>
+</ul>
+</details></p></td>
+</tr>
+<tr>
+<td><p>Cell Tower</p></td>
+<td>
+<img src="../images/eas.png">
+</td>
+<td><p>Built from steel. Mobile phones get a signal anywhere without one, so a tower is not needed for calls.</p></td>
+</tr>
+</tbody>
+</table>
+<h2 id="devices"><a class="header" href="#devices">Devices</a></h2>
+<ul>
+<li>
+<p><strong>Shouting:</strong> a quick way to alert nearby players. Tell them what help you need.</p>
+</li>
+<li>
+<p><strong>Megaphone:</strong> hold one in either hand and your speech carries twice as far. See <a href="Guide_to_Crafting.html#more-tools-and-everyday-items">Crafting</a>.</p>
+</li>
+<li>
+<p><strong>Bone horn:</strong> blow it to signal a charge or an enemy invasion.</p>
+</li>
+<li>
+<p><strong>Campfire:</strong> use a cloth or leather sheet on a lit campfire to make smoke
+signals. Players within 25 tiles are told which direction the smoke is in.</p>
+</li>
+<li>
+<p><strong>Lanterns:</strong> lit lanterns can be used for limited communication for certain
+situations. (Use a telescope to see them from afar)</p>
+</li>
+<li>
+<p><strong>Messengers:</strong> these are men who dedicate their lives to delivering letters
+to people who need them in time usually on horseback.</p>
+</li>
+<li>
+<p><strong>Telegraph:</strong> place it within two tiles of a utility pole on a connected
+line. Telegraphs do not need power. A receiving telegraph shows a message to
+people nearby; a teleprinter within one tile, loaded with paper with enough
+room, can also record it. A printer is not required to send or receive.</p>
+<p>To acknowledge a clinic shipment, name the receiving telegraph with <strong>Name</strong>
+and put its name and a request reference of 1–12 letters or digits on the
+paper notice. Once the goods have been dispatched, stand next to the sending
+telegraph and choose <strong>Confirm Clinic Shipment</strong>. Enter the receiving
+station name and reference. The message is sent only if exactly one station
+with that name is reachable on the connected lines. The sender is told whether
+it was printed. This confirms dispatch, not delivery; the goods still travel
+physically. The origin name is a player-set label, not proof of identity.
+There is no offline queue or cross-region route.</p>
+</li>
+<li>
+<p><strong>Cameras:</strong> a simple form of relaying information through photographs,
+either for keeping memories of the past or for spying on enemy nations
+and war journalism.</p>
+</li>
+<li>
+<p><strong>Stationary phone:</strong> must be within 2 tiles of a utility pole on a
+connected pole line. Use it in hand to dial a 4-digit number, and use it again
+to pick up or hang up. Examine a phone to see its number.</p>
+</li>
+<li>
+<p><strong>Stationary Radio:</strong> requires power and a microphone in order to respond to
+calls, it has a set frequency which you can change at any time.</p>
+</li>
+<li>
+<p><strong>Mobile Radio backpack:</strong> requires no power and takes up the backpack slot.</p>
+</li>
+<li>
+<p><strong>Mobile phone:</strong> works anywhere on the map and needs no power. Use it in
+hand to call a number, call a saved contact or add a contact. Examine the
+phone to see its own number.</p>
+</li>
+<li>
+<p><strong>Smartphone:</strong> a Digital Age mobile phone (15 electronics, Consumer
+Electronics research). It calls like a mobile phone, and its secondary action
+(<strong>C</strong>) switches a built-in flashlight on or off.</p>
+</li>
+<li>
+<p><strong>Walkie Talkie:</strong> small version of a radio and can be placed in a pocket or
+coin pouch slot.</p>
+</li>
+<li>
+<p><strong>Tape recorder:</strong> made from 4 electronics from 1969 onward, once the
+Automation research is complete. Cassette tapes are made from 1 plastic. Use a
+tape on the recorder to load it, then use the recorder in hand to <strong>Record</strong>,
+<strong>Stop</strong>, <strong>Play</strong>, <strong>Erase tape</strong> or <strong>Eject tape</strong>. While recording it picks
+up everything said within earshot, even from a pocket or belt; whispers are
+only picked up when the recorder sits on the ground next to the speaker.
+Playback repeats each line aloud with the speaker’s voice, and listeners who
+do not speak the recorded language hear it garbled. A tape holds ten minutes
+of recording; examine a tape or the recorder to see how much is used. Write on
+a tape with a pen to label it.</p>
+</li>
+</ul>
+<h2 id="telephone-switchboard"><a class="header" href="#telephone-switchboard">Telephone switchboard</a></h2>
+<p>A <strong>telephone switchboard</strong> (5 electronics, Utilities) is a manual exchange worked by an operator. Stand it within 2 tiles of a utility pole and fasten it with a wrench; it has its own number like a stationary phone, and it serves every phone on the same run of line. Examine it to see how many phones it serves.</p>
+<ul>
+<li>A caller rings the switchboard’s number. The operator picks up and asks who they want.</li>
+<li><strong>Alt-click</strong> the board, or use <strong>Patch Through</strong>, and type the number wanted. The board rings that phone while the caller holds; when it is picked up within 20 seconds, the two are connected and the operator’s line is free for the next call.</li>
+<li>The board puts through one call at a time. It refuses a busy phone, the caller’s own number, or a number that is not on its lines.</li>
+</ul>
+<h2 id="telex"><a class="header" href="#telex">Telex</a></h2>
+<p>A telex machine is a keyboard teleprinter that sends typed messages along the
+telephone pole line. It is made from 6 electronics once the Utilities research
+is complete.</p>
+<ol>
+<li>Place the machine within two tiles of a communications pole on a connected
+line.</li>
+<li>Power it: drag an adjacent laid cable onto the machine.</li>
+<li>Use it and choose <strong>Name Station</strong>. The name addresses messages to this
+machine and answers back to senders.</li>
+<li>Load blank sheets of paper (up to 10). Each message arrives on its own sheet.</li>
+</ol>
+<p>To send, choose <strong>Send</strong>, pick a station on the line (or <strong>ALL STATIONS</strong>) and
+type up to 250 characters. The telex prints capital letters, digits, spaces
+and <code>. , ? : ' - / ( ) =</code> and <code>+</code>; anything else is dropped. Every machine that
+takes the message answers back with its station name. A powered machine with
+no paper holds up to five messages and prints them, oldest first, as soon as
+paper is loaded. An unpowered machine gives no answer-back. <strong>Directory</strong> lists
+the named stations on the line.</p>
+<p><strong>Radiotelex to another land:</strong> put a <a href="#long-range-radio-relay">long-range radio relay</a>
+within two tiles of a pole on the telex line (or right beside the machine) and
+key it to match a relay in the other land. <strong>Send</strong> then offers <strong>Another land
+(radiotelex)</strong>: type the far station’s name (or ALL) and the message. It goes
+through every relay on the line that is on the air, and prints at the matching
+station on the far relay’s telex line, headed with the sending station and its
+land. Radio gives no answer-back, and a relay in poor repair garbles the text.</p>
+<h2 id="fax-machine"><a class="header" href="#fax-machine">Fax machine</a></h2>
+<p>A fax machine sends a copy of a written page along the telephone pole line. It
+is made from 8 electronics once the Automation research is complete.</p>
+<ol>
+<li>Place it within two tiles of a communications pole on a connected line and
+power it with an adjacent laid cable, as for a telex.</li>
+<li>Examine it to see its four-digit number. Use it and choose <strong>Set Number</strong> to
+change the number; two machines on one line cannot share a number.</li>
+<li>Load blank sheets (up to 20) into a machine that should receive faxes.</li>
+</ol>
+<p>To send, use a written page on the machine and dial the other machine’s
+number. Stay beside it while the page feeds through. The receiving machine
+prints a copy on one of its blank sheets, and you keep your original. The fax
+tells you if the other machine is out of paper or does not answer. Pages the
+printing press cannot copy cannot be faxed either.</p>
+<h2 id="radio-bands"><a class="header" href="#radio-bands">Radio bands</a></h2>
+<p>A two-way radio’s frequency, in kHz, decides how far it carries and what it gets through. Use <strong>Change</strong> on the radio’s panel to tune it. The panel shows the frequency and its band.</p>
+<div class="table-wrapper"><table><thead><tr><th>Band</th><th>Frequency</th><th>How it carries</th></tr></thead><tbody>
+<tr><td>Longwave (AM)</td><td>below 300 kHz</td><td>Across the whole land, even through earth and rock</td></tr>
+<tr><td>Mediumwave (AM)</td><td>300 kHz to 3 MHz</td><td>Across the whole land, but not from deep underground</td></tr>
+<tr><td>Shortwave (AM)</td><td>3 to 30 MHz</td><td>Out to about 40 tiles, then a silent skip zone, then back again from about 80 tiles out</td></tr>
+<tr><td>VHF (FM)</td><td>30 to 300 MHz</td><td>Line of sight, about 60 tiles. Hills and rock block it, each wall in the way shortens it a lot, and sets on higher storeys reach further</td></tr>
+<tr><td>UHF (FM)</td><td>300 MHz to 3 GHz</td><td>Line of sight, about 30 tiles, but walls shorten it much less, so it works better through buildings</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>What each set can tune:</strong> radio receivers and transmitters cover longwave and mediumwave (150 kHz to 3 MHz). Two-way radios, loudspeakers and portable radios reach shortwave (up to 30 MHz), and a crystal radio set hears up to 3 MHz. Walkie-talkies tune 2 to 88 MHz and start at 40 MHz (VHF). Radio headsets tune 30 MHz to 3 GHz and start at 446 MHz (UHF).</li>
+<li><strong>Underground:</strong> in a cave, or two or more storeys down in a cellar or rock gallery, every band except longwave only reaches sets within about 15 tiles along the tunnels. A shallow cellar is fine. A radio that can’t get out also can’t reach a long-range relay.</li>
+</ul>
+<h2 id="radio-stations"><a class="header" href="#radio-stations">Radio stations</a></h2>
+<p>From 1903 you can run your own <strong>radio station</strong>. Once the Electricity research
+is complete, anyone with 105 crafting can build the three pieces:</p>
+<div class="table-wrapper"><table><thead><tr><th>Piece</th><th>Cost</th></tr></thead><tbody>
+<tr><td>Powered radio program desk</td><td>6 electronics</td></tr>
+<tr><td>Broadcast antenna</td><td>5 iron</td></tr>
+<tr><td>Powered broadcast receiver</td><td>3 electronics each</td></tr>
+</tbody></table>
+</div>
+<ul>
+<li><strong>Setting up:</strong> place the antenna within one tile of the desk. Lay cable
+next to the desk and each receiver, then drag the cable onto them to power
+them. Use <strong>Equipment</strong> on the desk and on each receiver to switch them on
+and tune them to the same frequency (150 to 300).</li>
+<li><strong>Range:</strong> receivers work up to 60 tiles from the desk on the same level.
+People within three tiles of a receiver hear it.</li>
+<li><strong>Presenting live:</strong> use the desk and choose <strong>Present live</strong>, then talk
+normally while you stand next to it. Up to 32 listeners hear each line, with
+the station’s name in front. <strong>Stop presenting</strong> ends your show, and walking
+away, losing power or losing the antenna also takes you off the air. Deaf and
+sleeping listeners hear nothing, and listeners who do not know your language
+hear it garbled.</li>
+<li><strong>Station name and faction tag:</strong> set a name and an optional faction tag
+from the desk. They only change how your station is labelled.</li>
+<li><strong>Skill courses:</strong> a presenter with at least 100 in crafting, farming or
+medical can prepare that course under <strong>Equipment &gt; Program</strong>. Examine the
+desk to see when each course airs. Each lesson improves a listener’s skill a
+little, once per lesson per character.</li>
+<li><strong>Other lands:</strong> a working long-range radio relay (below) also carries your
+live show to tuned receivers in linked lands.</li>
+</ul>
+<h2 id="television-stations"><a class="header" href="#television-stations">Television stations</a></h2>
+<p>From 1969 you can run a <strong>television station</strong>. It works like a radio
+station, and also lets viewers watch live video from your cameras. Once the
+Automation research is complete, anyone with 160 crafting can build:</p>
+<div class="table-wrapper"><table><thead><tr><th>Piece</th><th>Cost</th></tr></thead><tbody>
+<tr><td>Television program desk</td><td>10 electronics</td></tr>
+<tr><td>Educational television receiver</td><td>3 electronics each</td></tr>
+<tr><td>Studio, street or helmet television camera</td><td>4 electronics each</td></tr>
+</tbody></table>
+</div>
+<p>The desk also needs a broadcast antenna within one tile, as for radio.</p>
+<ul>
+<li><strong>Setting up:</strong> power the desk and each receiver with laid cable, then tune
+them to the same frequency (150 to 300). Receivers work up to 60 tiles from
+the desk on the same level.</li>
+<li><strong>Live shows and courses:</strong> <strong>Present live</strong>, station names, faction tags and
+the crafting, farming and medical skill courses work just like on radio.
+Radio and television audiences are separate.</li>
+<li><strong>Pairing cameras:</strong> hold a camera and use it on your desk. Only cameras
+paired with your desk can go on air; matching the frequency is not enough. If
+you retune the desk, pair the cameras again.</li>
+<li><strong>Fixed cameras:</strong> switch the studio or street camera on in hand, choose
+<strong>Install</strong>, and drag a laid cable within one tile onto it. A wrench unfastens
+it again.</li>
+<li><strong>Helmet cameras:</strong> charge it from a power cell, switch it on and choose
+<strong>Fit to helmet</strong> while wearing headgear. Its battery lasts about 16 minutes
+while switched on. <strong>Remove Television Camera</strong> takes it off.</li>
+<li><strong>Going on air:</strong> choose <strong>Video feed</strong> at the desk and pick one of your
+powered cameras within 60 tiles. One camera airs at a time; <strong>Stop video</strong> ends
+the feed.</li>
+<li><strong>Watching:</strong> stand next to a powered, tuned receiver, choose <strong>Watch video</strong>
+and pick the station. Up to 32 viewers can watch one station. Moving, or
+clicking the receiver again, stops watching.</li>
+<li><strong>When video stops:</strong> the feed ends if the camera, desk or receiver loses
+power or goes out of range, the antenna is lost, the camera’s wearer takes off
+the headgear, or the helmet battery runs out. Cameras can be smashed or shot.
+After a world is loaded, start the feed and watch again.</li>
+</ul>
+<h2 id="long-range-radio-relay"><a class="header" href="#long-range-radio-relay">Long-range radio relay</a></h2>
+<p>Radios normally only reach the land you are in. A <strong>long-range radio relay</strong>
+carries radio traffic to other lands that are linked to yours, but only while
+a relay is working on both sides.</p>
+<ul>
+<li><strong>Building it:</strong> the relay is a Modern age structure made from electronics
+once the Factories research is complete. It needs a laid, powered cable
+(40 power, like the broadcast station) and a broadcast antenna within one
+tile of it.</li>
+<li><strong>Network key:</strong> use the relay and set a key of up to 16 characters (lower
+case letters, digits, <code>-</code> and <code>_</code>). Only relays in other lands with the same
+key exchange traffic with yours. A relay with no key is off the air.</li>
+<li><strong>What crosses:</strong> every radio broadcast in your land, on any frequency. A
+listener in the other land hears it on a radio tuned to the same frequency,
+with the speaker’s name, the land it came from and the relay that carried it.
+Languages carry across as usual. Each relay forwards at most ten messages
+every ten seconds.</li>
+<li><strong>Wear and repair:</strong> a running relay slowly loses condition, faster in rain
+and much faster in extreme weather, and explosions damage it. Below 40%
+condition it garbles what it carries; at 0% it falls silent. Switch it off and
+use electronics or copper wire on it to repair it (crafting 100).</li>
+<li><strong>Checking the link:</strong> examine the relay to see its key, its condition and
+whether each other land is linked, has no key set, has no working relay, or
+is down.</li>
+</ul>
+<h2 id="secure-communications"><a class="header" href="#secure-communications">Secure communications</a></h2>
+<p>Radios can be overheard by anyone on the same frequency. Cold War electronics give you ways to keep messages private, or to listen in on others.</p>
+<div class="table-wrapper"><table><thead><tr><th>Device</th><th>Built from</th><th>Research</th><th>What it does</th></tr></thead><tbody>
+<tr><td><strong>Cipher machine</strong></td><td>8 electronics</td><td><strong>Electricity</strong></td><td>Put a written paper in with a key word to encipher it. The same key word deciphers it.</td></tr>
+<tr><td><strong>Radio jammer</strong></td><td>15 electronics</td><td><strong>Mechanized Warfare</strong></td><td>A powered cabinet. While it runs, no radio within <strong>15 tiles</strong> can send or receive.</td></tr>
+<tr><td><strong>Voice scrambler</strong></td><td>4 electronics</td><td><strong>Electronic Computing</strong></td><td>Set a key number and fit it to any radio; a screwdriver takes it out again. A scrambled radio sounds like warble to every set that has no scrambler on the same key, and to relays in other lands.</td></tr>
+<tr><td><strong>Listening bug</strong></td><td>2 electronics</td><td><strong>Electronic Computing</strong></td><td>Hide it anywhere. A <strong>bug receiver</strong> (4 electronics) on the bug’s channel hears speech within <strong>3 tiles</strong> of it.</td></tr>
+</tbody></table>
+</div>
+<p>A jammer needs power from the cable grid: use a cable coil on it. Jammers silence listening bugs as well as radios.</p>
+<h2 id="data-cables"><a class="header" href="#data-cables">Data cables</a></h2>
+<p>In the Modern era you can link <strong>land data terminals</strong> with physical cable and send short text messages between them. Data cable carries no electricity, and it doesn’t connect to cable network terminals or landline phones.</p>
+<ul>
+<li><strong>Craft</strong> land data cable coils from copper and land data terminals from electronics. <strong>Sealed data cable</strong> (copper and one plastic sheet) works in water as well as on land.</li>
+<li><strong>Lay</strong> one coil on each tile of the route, including the tiles under both terminals. Ordinary cable only goes on dry floor; use sealed cable across water.</li>
+<li><strong>Shape</strong> each segment with a wrench to cycle through a junction, straights and corners. Examine a segment to see its open ports. Neighbouring segments join only where their ports face each other, never diagonally.</li>
+<li><strong>Power</strong> each terminal separately with ordinary electrical cable, then switch it on. A terminal’s address is its tile’s x.y.z, so place one terminal per tile.</li>
+<li><strong>Send</strong> a message of up to 200 characters to any powered terminal on the same cable route. It appears to everyone within three tiles of the recipient, so it isn’t private. Each terminal can send once every two seconds.</li>
+<li><strong>Cut</strong> a segment with wirecutters to recover it. A broken route stops delivery unless another continuous route remains. A network of more than 256 segments doesn’t deliver at all.</li>
+</ul>
+<p><strong>Under the sea.</strong> Sealed cable can also be laid on the seabed, the bottom of the sea storeys down, reached by ordinary diving. A diver lays sealed cable only on the bottom. To join the surface to the seabed, lay a sealed segment on open deep salt water and another on the bottom of the same tile, then use a screwdriver on both. Examine either one to see whether they’re connected. Keep the powered terminals on dry land; the floor of an underwater base counts.</p>
+<p><strong>Upper floors.</strong> Data cable laid on an upper floor, below deck or in a base joins only cable on that same floor, and terminals and computers plug into the cable on their own floor. A terminal on an upper floor has the floor added to its address.</p>
+<h2 id="clocks-and-bells"><a class="header" href="#clocks-and-bells">Clocks and bells</a></h2>
+<p>Before radios, people told the time and raised alarms with these. Each can be crafted once its research is done.</p>
+<div class="table-wrapper"><table><thead><tr><th>Piece</th><th>Recipe</th><th>Research</th><th>Use</th></tr></thead><tbody>
+<tr><td>Sundial</td><td>3 stone</td><td>Stone Masonry</td><td>Click or examine it to read the hour. It only works outdoors in the morning, at midday and in the afternoon, under a clear sky.</td></tr>
+<tr><td>Water clock</td><td>4 clay</td><td>Pottery &amp; Cookware</td><td>Fill it with water, up to 120 units; one drains each minute. While it holds water it reads the time to the half hour, day or night.</td></tr>
+<tr><td>Hourglass</td><td>1 glass</td><td>Glassworking</td><td>Turn it in your hand and it tells you when a minute has passed.</td></tr>
+<tr><td>Tower clock</td><td>15 iron, 2 gear sets and a shaft</td><td>Optics &amp; Instruments</td><td>Wind it by hand (5 seconds) for two hours of running. It strikes each hour on a bell within two tiles.</td></tr>
+<tr><td>Clock face</td><td>3 wood</td><td>Optics &amp; Instruments</td><td>Hang it on a wall like a sign. It shows the time to the half hour while a running tower clock is within 7 tiles.</td></tr>
+<tr><td>Bell</td><td>8 bronze</td><td>Bronze Working</td><td>Ring it by hand as an alarm. Everyone within 60 tiles who is more than 7 tiles away hears it and is told which way it lies.</td></tr>
+</tbody></table>
+</div>
+<h2 id="pigeon-post"><a class="header" href="#pigeon-post">Pigeon post</a></h2>
+<p>Homing pigeons carry letters without wires or electricity. Build a <strong>pigeon loft</strong> (6 soft wood, <strong>Paper &amp; Printing</strong>) on open, dry ground outdoors. Wild pigeons live on temperate, semiarid and savanna land.</p>
+<ol>
+<li>Pull a live pigeon next to the loft, right-click the loft and choose <strong>Train Homing Pigeon</strong>. Keep pulling the bird until training finishes.</li>
+<li>Take the pigeon anywhere else on the same level of the same land, or to a <a href="#letters-between-lands">neighbouring land</a>. On <strong>Help</strong> intent, use a sheet of paper on it, or a closed envelope holding exactly one sheet.</li>
+<li>Stay with the bird for the short release. The bird and that same letter land together at the foot of its home loft, where anyone can pick the letter up, so seal it in an envelope if it is private.</li>
+<li>A pigeon only ever flies home. Carry it back to the sender for the next letter, or swap birds trained at each settlement so both sides can write back. If a loft is destroyed or rebuilt, its birds must be trained again.</li>
+</ol>
+<p>Pigeons cannot fly between levels. Within one land, a roof over the loft, a blocked landing spot or open water stops the flight. The loft does not store letters or tell anyone a letter has come. Pigeons can be hurt like other animals, so keep yours somewhere safe.</p>
+<h3 id="letters-between-lands"><a class="header" href="#letters-between-lands">Letters between lands</a></h3>
+<p>A trained pigeon remembers its loft when you take it to another land. Lead it across the land’s edge, or bring it on the deck of a ship. Let it go there with a letter, as in step 2, and it flies home by itself.</p>
+<ul>
+<li>It only flies home from lands next to its own. If its loft is too far away, the game tells you and you keep the bird and the letter.</li>
+<li>The flight takes a few minutes. If nobody is awake in the bird’s home land, it arrives once that land is running again.</li>
+<li>It lands at its loft. If the loft is gone or covered, it comes down on clear ground nearby, or at the place where travellers usually arrive in that land.</li>
+</ul>
+<p>To write in both directions, trade birds: keep a few that were trained at your friends’ loft, and give them some that were trained at yours.</p>
+<h2 id="visual-signals"><a class="header" href="#visual-signals">Visual signals</a></h2>
+<p>Before radio, messages can be sent by sight. Signals are read only by people who are awake, under the open sky and on the same level. A reader is told which way the signal came from and roughly how far away it was. Holding <strong>binoculars</strong> doubles the distance you can read flags, a heliograph or a signal lamp.</p>
+<div class="table-wrapper"><table><thead><tr><th>Signaller</th><th>Recipe</th><th>Research</th><th>Read up to</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Signal flags</td><td>4 cloth</td><td>Wagons &amp; Ships</td><td>40 tiles</td><td>Hoist one of twelve standard signals, such as heave to, need assistance, keep clear, enemy in sight, man overboard, fire aboard or surrender, or spell out up to 60 letters, about half a second a letter.</td></tr>
+<tr><td>Semaphore tower</td><td>20 wood</td><td>Optics &amp; Instruments</td><td>120 tiles</td><td>Daylight only, tower to tower. See below.</td></tr>
+<tr><td>Heliograph</td><td>4 brass</td><td>Field Artillery</td><td>200 tiles</td><td>Flashes morse with the sun, so only while the sun is up.</td></tr>
+<tr><td>Signal lamp</td><td>4 steel</td><td>Electricity</td><td>60 tiles</td><td>Flashes morse by day or night.</td></tr>
+</tbody></table>
+</div>
+<p>All four are in the <strong>signalling</strong> crafting category. Use flags, a heliograph or a lamp in hand and type your message. You must stand under the open sky yourself.</p>
+<h3 id="semaphore-towers"><a class="header" href="#semaphore-towers">Semaphore towers</a></h3>
+<p>A semaphore tower’s operator spells a message, and every other tower within 120 tiles shows it to anyone within 7 tiles of that tower. Each tower keeps its last 10 messages, and its crew can pass the latest one on to the next tower down the line. A chain of towers carries a message across a whole land in daylight.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/Guide_to_Factions.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/Guide_to_Laws_and_Courts.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/Guide_to_Factions.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/Guide_to_Laws_and_Courts.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../scripts/nav-additions.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

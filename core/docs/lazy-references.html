@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/lazy-references.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Lazy references and lazy fields <aside>core/docs/lazy-references.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/lazy-references.md"><img src="git.png" width="16" height="16" title="core/docs/lazy-references.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p>A field that points at something elsewhere in the world (a ladder's other end, a followed mob, a connected drone)
+must survive saves, loads, unloaded areas and travel to other regions. A raw pointer does none of that, and it keeps a
+deleted object alive. Lazy references do all of it.</p>
+<h2 id="which-kind-of-field">Which kind of field</h2><table><thead><tr><th>The field points at</th><th>Declare and set it with</th><th>Saved as</th></tr></thead><tbody>
+<tr><td>Something elsewhere in the world</td><td><code>LAZY_VAR(/obj/structure/drone, drone)</code> and <code>SET_LAZY(drone, D)</code></td><td><code>drone_ref</code>, a lazy reference</td></tr>
+<tr><td>Something the holder carries (in its contents)</td><td>a plain <code>var/obj/item/cell/cell</code></td><td>the object, with its holder</td></tr>
+<tr><td>Someone busy right now, not saved</td><td>a <code>var/tmp/mob/user</code> and <code>SET_WEAK(user, M)</code></td><td>not saved</td></tr>
+<tr><td>Several things elsewhere</td><td><code>var/datum/lazy_list/followers</code> (<code>add</code>, <code>remove</code>, <code>has</code>, <code>live</code>, <code>prune</code>)</td><td>lazy references</td></tr>
+</tbody></table>
+<pre><code class="language-dm">/obj/structure/ladder
+	LAZY_VAR(/obj/structure/ladder, target)
+
+/obj/structure/ladder/proc/link_to(obj/structure/ladder/other)
+	SET_LAZY(target, other)        // other.SET_LAZY... -&gt; SET_LAZY_ON(other, target, src)
+
+/obj/structure/ladder/proc/climb(mob/M)
+	if (target)                    // reads as usual
+		M.forceMove(target.loc)
+</code></pre>
+<ul>
+<li><code>LAZY_VAR</code> declares the field as <code>tmp</code> and a saved <code>&lt;name&gt;_ref</code> beside it, so reading code never changes.</li>
+<li>After a load, <code>lazy_ref_note_restored(D)</code> binds every lazy field of <code>D</code>: at once when the target is loaded, or the
+moment it arrives later in the load.</li>
+<li>When the target is destroyed, lazy and weak fields are cleared, so they never keep a deleted object alive. That
+happens right after the target's <code>Destroy()</code>, which can still use them (&quot;if (user.seat == src) free the user&quot;).</li>
+</ul>
+<h2 id="converting-a-field-a-game-already-saves">Converting a field a game already saves</h2>
+<p>A save made before the change holds the field itself and no <code>&lt;name&gt;_ref</code>. The game's loader asks
+<code>lazy_field_saved_raw(owner, field, saved_fields)</code> for each saved field. When it answers TRUE, the loader sets the
+field as before (although it is <code>tmp</code> now) and passes it to <code>lazy_fields_adopt(owner, fields)</code>. The field gets its lazy
+reference when the load ends, so converting it costs no world its links.</p>
+<p>A target in nullspace is saved only through a raw pointer to it: move it into its holder instead of converting the
+field. Code that copies fields by name sets them with <code>set_link_field(field, value)</code>.</p>
+<h2 id="the-save-guard">The save guard</h2>
+<p>A field that still points straight at something elsewhere is fixed when the world saves:</p>
+<ul>
+<li>The game's saver passes each field that holds a movable through <code>lazy_ref_guard(owner, field, value)</code>. A carried
+thing or a plain value comes back unchanged. A movable outside the owner comes back as a lazy reference, and a
+destroyed one as null.</li>
+<li>The loader passes the saved value through <code>lazy_ref_guard_restore(owner, field, value)</code>, which binds the field
+again and returns the live target. <code>lazy_ref_guard_restore_fields(owner, fields)</code> does it for every field a load
+just set.</li>
+<li>A target may have been written by an earlier level's file before any link gave it a persistent id. When the load
+ends, <code>lazy_ref_settle_waiting()</code> looks on the reference's last tile and storey (and inside what stands there) for the one
+thing of the target's type without an id, gives it the id and binds the links. Two candidates bind neither, and
+neither does one object that two ids would claim. A failed load passes <code>guess = FALSE</code> and skips this. The saver
+should record the place where the target's own level wrote it (it may have moved since), not where it stands now.</li>
+<li>A reference imported as an empty shell (past an importer's defer depth) and bound before its fields arrive is
+bound again when <code>lazy_ref_note_restored()</code> sees it.</li>
+<li>Each fixed field is noted once per type and field in <code>lazy_ref_report()</code>, with a count and no values or names.
+<code>flush()</code> writes it to <code>data/logs/raw_refs.json</code>. <code>tools/refs/check_refs.py --from-report</code> turns the report into
+a code fix.</li>
+<li><code>core_hooks().lazy_guard_skip(owner, field, value)</code> lets a game keep a raw pointer it already saves another way.</li>
+</ul></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>

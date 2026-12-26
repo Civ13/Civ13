@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><base href="../../"><link rel="stylesheet" href="dmdoc.css"><title>core/docs/repositories.md - Civilization 13</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="search.css"><script defer src="search.js"></script></head><body><header><a href="index.html">Civilization 13</a> - <a href="index.html#modules">Modules</a> - <a href="index.html#types">Types</a> - <a href="index.html#search">Search</a></header><main><h1>Repositories and cache backends <aside>core/docs/repositories.md</aside> <a href="https://github.com/Civ13/Civ13/blob/19fffbba50965609b41e5ae08859bccd7d5edce0/core/docs/repositories.md"><img src="git.png" width="16" height="16" title="core/docs/repositories.md"></a></h1><table class="summary" cellspacing="0"><tr><td colspan="2"><p><code>core/datums/repository.dm</code> is the framework layer for finding objects by id.
+Use a repository instead of a <code>for (... in world)</code> scan or a new global list.</p>
+<table><thead><tr><th>Piece</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>repository(kind, type)</code></td><td>The one repository for <code>kind</code>, made on first use (no global initialiser cost)</td></tr>
+<tr><td><code>get(id)</code></td><td>The object this world holds under <code>id</code>, or null. Never loads</td></tr>
+<tr><td><code>fetch(id)</code></td><td><code>get(id)</code>, then <code>load(id)</code> for an object the cache does not hold, kept once found</td></tr>
+<tr><td><code>add</code>, <code>remove</code>, <code>has</code>, <code>count</code>, <code>ids</code>, <code>all</code>, <code>where(field, value)</code></td><td>Keep and list entries</td></tr>
+<tr><td><code>on_add(id, D)</code>, <code>on_remove(id, D)</code></td><td>Hooks for a kind that reacts to entries coming and going</td></tr>
+<tr><td><code>/datum/cache_backend/weak</code></td><td>Default backend: weak references, so the cache never keeps an object alive</td></tr>
+<tr><td><code>/datum/cache_backend/memory</code></td><td>Values in a list, with optional time to live and least-recently-used size cap</td></tr>
+<tr><td><code>atom_repository()</code></td><td>World objects by persistent id, over the lazy reference registry (<code>core/datums/lazy_ref.dm</code>)</td></tr>
+</tbody></table>
+<p>A new kind overrides <code>id_field</code> or <code>id_of()</code>, and <code>load()</code> when its objects can
+live somewhere other than this world's memory (a save, an unloaded area, or
+another region through the transfer agent). A new storage overrides the
+backend procs (<code>get</code>, <code>set_value</code>, <code>remove</code>, <code>keys</code>, <code>clear</code>, <code>sweep</code>) and is
+returned from the repository's <code>make_backend()</code>.</p>
+<p>Planned next steps, in order: repositories for characters, accounts and
+factions in place of the busiest world scans; a backend over the region
+transfer agent so <code>fetch</code> and lazy references reach objects on another region;
+then on-demand loading through the existing <code>/datum/unloaded_store</code> hooks.</p>
+<p>Checked by the boot smoke test (<code>tools/ci/smoke.py</code>).</p></td></tr></table></main><footer>civ13.dme <a href="https://github.com/Civ13/Civ13/tree/19fffbba50965609b41e5ae08859bccd7d5edce0">19fffbb</a> (api-docs-build → 19fffbba50965609b41e5ae08859bccd7d5edce0) — <a href="https://github.com/SpaceManiac/SpacemanDMM/blob/master/crates/dmdoc/README.md">dmdoc 1.10.0</a></footer></body></html>
