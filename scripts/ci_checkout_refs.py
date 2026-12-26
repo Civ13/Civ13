@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -15,10 +16,120 @@ class ShallowBoundaryChanged(RuntimeError):
     """Git could not acquire a stable shallow boundary."""
 
 
-def git(*args, check=True, cwd=None, timeout=90):
+def _shallow_lock_path(cwd=None):
+    """Locate .git/shallow.lock without invoking git (keeps git-mock unit tests stable)."""
+    current = Path(cwd).resolve() if cwd else Path.cwd().resolve()
+    for directory in (current, *current.parents):
+        dot_git = directory / '.git'
+        if dot_git.is_dir():
+            git_dir = dot_git
+        elif dot_git.is_file():
+            try:
+                content = dot_git.read_text(encoding='utf-8').strip()
+            except OSError:
+                return None
+            if not content.startswith('gitdir:'):
+                return None
+            git_dir = (directory / content[len('gitdir:'):].strip()).resolve()
+        else:
+            continue
+        commondir = git_dir / 'commondir'
+        if commondir.is_file():
+            try:
+                raw_common = commondir.read_text(encoding='utf-8').strip()
+                if raw_common:
+                    git_dir = (git_dir / raw_common).resolve()
+            except OSError:
+                return None
+        return git_dir / 'shallow.lock'
+    return None
+
+
+def _terminate_timed_out_process(proc):
+    """Terminate a timed-out git process and its children; return True only once confirmed exited."""
+    if os.name == 'nt':
+        try:
+            subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'],
+                           capture_output=True, text=True, check=False, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        if proc.poll() is None:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        try:
+            proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            return False
+        return proc.poll() is not None
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        try:
+            proc.communicate(timeout=1)
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+    try:
+        proc.communicate(timeout=2)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            return False
+    deadline = time.monotonic() + 2.0
+    while True:
+        try:
+            os.killpg(proc.pid, 0)
+        except ProcessLookupError:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+
+
+def _run_git_with_timeout_cleanup(args, *, env, cwd, timeout):
+    shallow_lock = _shallow_lock_path(cwd)
+    had_lock = shallow_lock is not None and shallow_lock.exists()
+    popen_kwargs = {
+        'stdout': subprocess.PIPE,
+        'stderr': subprocess.PIPE,
+        'text': True,
+        'encoding': 'utf-8',
+        'errors': 'replace',
+        'env': env,
+        'cwd': cwd,
+    }
+    if os.name == 'nt':
+        popen_kwargs['creationflags'] = getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+    else:
+        popen_kwargs['start_new_session'] = True
+    proc = subprocess.Popen(['git', *args], **popen_kwargs)
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        exited = _terminate_timed_out_process(proc)
+        if exited and not had_lock and shallow_lock is not None:
+            try:
+                shallow_lock.unlink()
+            except OSError:
+                pass
+        raise
+    return subprocess.CompletedProcess(['git', *args], proc.returncode, stdout, stderr)
+
+
+def git(*args, check=True, cwd=None, timeout=90, cleanup_on_timeout=False):
     env = os.environ.copy()
     env['GIT_TERMINAL_PROMPT'] = '0'
-    result = subprocess.run(['git', *args], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, env=env, cwd=cwd)
+    if cleanup_on_timeout:
+        result = _run_git_with_timeout_cleanup(args, env=env, cwd=cwd, timeout=timeout)
+    else:
+        result = subprocess.run(['git', *args], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, env=env, cwd=cwd)
     if check and result.returncode:
         message = 'Git preparation failed: ' + (result.stderr or result.stdout)[-2000:]
         stderr = result.stderr.strip()
@@ -303,6 +414,44 @@ def atlas_pr_comparison(base, head, *, fetch=False, cwd=None):
                 raise
 
 
+FETCH_ATTEMPTS = 3
+FETCH_ATTEMPT_TIMEOUT_SECONDS = 30
+FETCH_TOTAL_BUDGET_SECONDS = 100
+FETCH_RETRY_DELAY_SECONDS = 2
+TRANSIENT_FETCH_ERROR = re.compile(
+    r'(?i)(?:'
+    r'RPC failed(?!; HTTP 4\d\d)|early EOF|index-pack failed|remote end hung up unexpectedly'
+    r'|connection (?:timed out|reset|refused|closed|aborted)|operation timed out'
+    r'|failed to connect|could not resolve host|temporary failure'
+    r'|recv failure|send failure|http/2 stream'
+    r'|returned error: 5\d\d|ssl_error_|gnutls|openssl ssl_'
+    r'|internal server error|service unavailable|bad gateway|gateway time-?out'
+    r')'
+)
+
+
+def _fetch_comparison_commit(base):
+    """Fetch one exact comparison commit with bounded retries inside the 2-minute step."""
+    deadline = time.monotonic() + FETCH_TOTAL_BUDGET_SECONDS
+    for attempt in range(1, FETCH_ATTEMPTS + 1):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired('git fetch', FETCH_TOTAL_BUDGET_SECONDS)
+        try:
+            git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', 'origin', base,
+                timeout=min(FETCH_ATTEMPT_TIMEOUT_SECONDS, remaining), cleanup_on_timeout=True)
+            return
+        except (subprocess.TimeoutExpired, ShallowBoundaryChanged, RuntimeError) as error:
+            retryable = (isinstance(error, (subprocess.TimeoutExpired, ShallowBoundaryChanged))
+                         or bool(TRANSIENT_FETCH_ERROR.search(str(error))))
+            if not retryable or attempt == FETCH_ATTEMPTS:
+                raise
+            sleep_for = min(FETCH_RETRY_DELAY_SECONDS * attempt, deadline - time.monotonic())
+            if sleep_for <= 0:
+                raise
+            time.sleep(sleep_for)
+
+
 def prepare(head, base, event, payload=None, *, atlas_ancestry=False):
     if not SHA.fullmatch(head) or head == '0' * 40:
         raise ValueError('Expected a nonzero full head SHA')
@@ -319,7 +468,7 @@ def prepare(head, base, event, payload=None, *, atlas_ancestry=False):
     if not SHA.fullmatch(base):
         raise ValueError('Expected a full comparison SHA')
     if git('cat-file', '-e', base + '^{commit}', check=False).returncode:
-        git('fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', 'origin', base)
+        _fetch_comparison_commit(base)
     if git('cat-file', '-e', base + '^{commit}', check=False).returncode:
         raise RuntimeError('Comparison commit unavailable after fetch')
     if git('rev-parse', '--verify', 'HEAD^{commit}').stdout.strip() != head:
