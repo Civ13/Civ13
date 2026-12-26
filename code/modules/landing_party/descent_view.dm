@@ -279,8 +279,8 @@
 /// Returns what a landing of this grade is called and what it did.
 /proc/descent_verdict(grade)
 	switch (grade)
-		if (DESCENT_SOFT) return SPAN_NOTICE("Soft landing. The Kettle stands level.")
-		if (DESCENT_FIRM) return SPAN_NOTICE("Firm landing. The Kettle is sound.")
+		if (DESCENT_SOFT) return SPAN_NOTICE("Soft landing: the Kettle stands level.")
+		if (DESCENT_FIRM) return SPAN_NOTICE("Firm landing: the Kettle is sound.")
 		if (DESCENT_HARD) return SPAN_WARNING("Hard landing. A leg has buckled and your cargo lies strewn about.")
 	return SPAN_DANGER("The Kettle has crashed. Its hull is holed and leaking: put your helmets on and find the hull patch kits.")
 

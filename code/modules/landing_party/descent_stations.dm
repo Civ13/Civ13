@@ -15,7 +15,7 @@
 #define CHART_MIDDLE_Y 96
 #define CHART_ZOOM 4
 #define CHART_TILES 32
-#define PANEL_TEXT "font-family:Arial;-dm-text-outline:1px #000000;"
+#define PANEL_TEXT "font-family: Arial;-dm-text-outline:1px #000000;"
 
 /obj/screen/descent/panel
 	icon = 'icons/landing/descent_panel.dmi'
