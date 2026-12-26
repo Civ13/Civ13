@@ -126,6 +126,22 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
         catch_part = body.split('catch(var/exception/error)', 1)[1].split('return new /savefile', 1)[0]
         self.assertIn('sleep(2)', catch_part)
 
+    def test_stream_helper_preflight_and_blob_seed_have_fallback(self):
+        self.assertIn('helper_can_preflight()', SAVE_STREAM)
+        self.assertIn('savestream_preflight', SAVE_STREAM)
+        self.assertIn('call_ext savestream_preflight failed', SAVE_STREAM)
+        self.assertIn('preflight_supported = FALSE', SAVE_STREAM)
+        self.assertIn('helper_can_seed_blobs()', SAVE_STREAM)
+        self.assertIn('savestream_seed_blobs', SAVE_STREAM)
+        self.assertIn('call_ext savestream_seed_blobs failed', SAVE_STREAM)
+        self.assertIn('blob_seed_supported = FALSE', SAVE_STREAM)
+        self.assertIn('/map_storage/stream_level_preflight(', LEVEL_STREAM)
+        self.assertIn('backup_stream = "map_backups/[level_stream_name(path)]"', LEVEL_STREAM)
+        self.assertIn('stream.seed_blobs(backup_stream)', LEVEL_STREAM)
+        validate = proc_body(LOADING, '/map_storage/proc/validate_world_save()')
+        self.assertIn('stream_level_preflight(F, round_state["generation"])', validate)
+        self.assertIn('/map_storage/proc/stream_level_preflight(', LOADING)
+
 
 
 

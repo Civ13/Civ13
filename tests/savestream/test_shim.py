@@ -49,7 +49,10 @@ class Shim(unittest.TestCase):
         return answer
 
     def test_version_names_the_file_jobs(self):
-        self.assertIn("files=1", self.call("version"))
+        version = self.call("version")
+        self.assertIn("files=1", version)
+        self.assertIn("preflight=1", version)
+        self.assertIn("blobseed=1", version)
 
     def test_read_returns_the_text_once_per_change(self):
         path = self.tmp / "bans.json"

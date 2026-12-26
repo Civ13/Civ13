@@ -444,10 +444,29 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 
 // TRUE when the library can say whether the helper has answered.
 /datum/save_stream/var/library_can_wait = null
+/datum/save_stream/var/library_can_preflight = null
+/datum/save_stream/var/library_can_seed_blobs = null
+/datum/save_stream/var/preflight_supported = TRUE
+/datum/save_stream/var/blob_seed_supported = TRUE
+
 /datum/save_stream/proc/helper_can_wait()
 	if(isnull(library_can_wait))
 		library_can_wait = findtext(lib_call("savestream_version", list()), "files=1") ? TRUE : FALSE
 	return library_can_wait
+
+/datum/save_stream/proc/helper_can_preflight()
+	if(!preflight_supported) return FALSE
+	if(isnull(library_can_preflight))
+		library_can_preflight = findtext(lib_call("savestream_version", list()), "preflight=1") ? TRUE : FALSE
+		if(!library_can_preflight) preflight_supported = FALSE
+	return library_can_preflight
+
+/datum/save_stream/proc/helper_can_seed_blobs()
+	if(!blob_seed_supported) return FALSE
+	if(isnull(library_can_seed_blobs))
+		library_can_seed_blobs = findtext(lib_call("savestream_version", list()), "blobseed=1") ? TRUE : FALSE
+		if(!library_can_seed_blobs) blob_seed_supported = FALSE
+	return library_can_seed_blobs
 
 // Sleeps while the helper still owes the reply to the last request.
 /datum/save_stream/proc/wait_for_helper()
@@ -616,6 +635,37 @@ var/global/regex/save_stream_child_break = regex(@"\n(?!\t)")
 		var/value = get(path)
 		if(found) S[path] << value
 	return missing_count
+
+// Runs 64-bit helper structural preflight on an open read stream without
+// materialising scratch savefiles in Dream Daemon. Returns decoded JSON list,
+// or null when the shim/helper predates OP_PREFLIGHT (caller falls back).
+/datum/save_stream/proc/preflight(expected_generation = null, deep = TRUE)
+	if(mode != "read") CRASH("save stream is not reading")
+	if(!helper_can_preflight()) return null
+	var/opts = deep ? "deep=1" : "deep=0"
+	if(istext(expected_generation) && length(expected_generation) && !findtext(expected_generation, "\n"))
+		opts = "generation=[expected_generation]\n[opts]"
+	var/reply = lib_call("savestream_preflight", list(id, opts))
+	if(failed(reply))
+		if(findtext(last_error, "call_ext savestream_preflight failed") == 1 || last_error == "unknown op")
+			preflight_supported = FALSE
+			return null
+		CRASH("stream preflight failed: [last_error]")
+	return json_decode(reply)
+
+// Seeds cross-save blob deduplication metadata from a previous format-1 stream
+// file. Non-fatal: returns null when unsupported or the seed file is unusable.
+/datum/save_stream/proc/seed_blobs(prev_stream_path)
+	if(mode != "write") CRASH("save stream is not writing")
+	if(!prev_stream_path || !fexists(prev_stream_path) || !helper_can_seed_blobs()) return null
+	var/reply = lib_call("savestream_seed_blobs", list(id, "[prev_stream_path]"))
+	if(failed(reply))
+		if(findtext(last_error, "call_ext savestream_seed_blobs failed") == 1 || last_error == "unknown op")
+			blob_seed_supported = FALSE
+			return null
+		world.log << "Stream blob seed skipped for [prev_stream_path]: [last_error]"
+		return null
+	return json_decode(reply)
 
 // One value as a wire token. DM's jointext() and "[]" embedding drop text
 // macros (\improper and friends) from saved names, so text that holds one is

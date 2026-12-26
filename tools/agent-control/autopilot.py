@@ -2288,13 +2288,16 @@ def ask_ollama(url, model, messages, token=None, timeout=120, num_ctx=8192, thin
 
 
 def model_timing(reply):
-    """Ollama's own timing for one reply: seconds per phase and token counts (fields it did not send are left out)."""
+    """Ollama's own timing for one reply: seconds per phase, token counts, stop reason and served model (fields it did not send are left out)."""
     timing = {}
     for key in ("total_duration", "load_duration", "prompt_eval_duration", "eval_duration"):
         if isinstance(reply.get(key), (int, float)):
             timing[key[:-len("_duration")]] = reply[key] / 1e9
     for key in ("prompt_eval_count", "eval_count"):
         if isinstance(reply.get(key), int):
+            timing[key] = reply[key]
+    for key in ("done_reason", "model"):
+        if isinstance(reply.get(key), str) and reply[key]:
             timing[key] = reply[key]
     return timing
 

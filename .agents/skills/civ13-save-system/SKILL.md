@@ -112,7 +112,7 @@ Read this skill before touching:
 
 - On Windows under BYOND `516.1694` (`tools/byond/version.json`), when locking `<path>.lk` fails briefly (e.g. AV scanner or transient sharing conflict), `Sfile::Open` closes and zeroes `obj->fp` before the destructor runs, skipping `RemoveLockEntry(fp)`.
 - The freed `FILE*` returns to the UCRT freelist while a stale `{fp, old_path.lk}` lock entry remains registered, so immediate same-tick retries on brand-new paths reuse that `FILE*` and collide with the old locked `.lk` file.
-- **Mitigations (introduced in PR #10555, not yet on `master` at `cdc09f72b30`):**
+- **Mitigations (merged in PR #10555):**
   - `sleep(2)` between retry attempts in `new_scratch_savefile()`.
   - Backoff, `decoded_values` re-check, and `fcopy()` fallback with unconditional 0-byte destination cleanup in `decode_value_file()`.
 

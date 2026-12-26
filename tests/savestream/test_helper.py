@@ -293,6 +293,192 @@ class HelperTest(unittest.TestCase):
         h.close()
         self.assertFalse(out.exists())
 
+    def test_preflight_validates_structure_and_generation(self):
+        batch = "".join([
+            record("/generation", "round-v2:ok"),
+            record("/level", 1),
+            record("/map/1/1/1", 1),
+            record("/entries/0/1/type", Path_("/turf/floor")),
+            record("/entries/0/1/content", ["2"]),
+            record("/entries/0/2/type", Path_("/obj/item")),
+            record("/entries/0/2/icon", {"kind": "value", "value": Raw(ICON_TEXT)}),
+            record("/entries/0/2/tags", {"kind": "list", "ref": 1}),
+            record("/entries/0/2/owner", {"kind": "entry", "ref": 1}),
+            record("/lists/1", {"kind": "scalars", "length": 1, "keys": ["a"], "values": [None]}),
+            record("/entries/1/513/type", Path_("/obj/removed")),
+        ])
+        out, summary = self.write("preflight_ok.stream", [batch])
+        self.assertTrue(summary["valid"], summary)
+        r = Helper(self.exe, "read", out)
+        try:
+            pf = json.loads(r.request("P", "generation=round-v2:ok\ndeep=1"))
+            self.assertTrue(pf["ok"], pf)
+            self.assertTrue(pf["valid"], pf)
+            self.assertTrue(pf["generation_ok"], pf)
+            self.assertEqual(pf["generation"], "round-v2:ok")
+            self.assertEqual(pf["entries"], 3)
+            self.assertEqual(pf["lists"], 1)
+            self.assertEqual(pf["map_cells"], 1)
+            self.assertEqual(pf["blob_refs"], 1)
+            self.assertEqual(pf["missing_entry_refs"], 0)
+            self.assertEqual(pf["missing_content_refs"], 0)
+            self.assertEqual(pf["missing_lists"], 0)
+            self.assertEqual(pf["bad_shard_entries"], 0)
+            self.assertEqual(pf["duplicate_turf_refs"], 0)
+            self.assertEqual(pf["null_type_turfs"], 0)
+            mismatch = json.loads(r.request("P", "generation=round-v2:other"))
+            self.assertFalse(mismatch["valid"], mismatch)
+            self.assertFalse(mismatch["generation_ok"], mismatch)
+            self.assertTrue(r.request("P", "bogus=1").startswith(b"ERR:"))
+            shallow = json.loads(r.request("P", "deep=0"))
+            self.assertTrue(shallow["valid"], shallow)
+        finally:
+            r.close()
+
+    def test_preflight_rejects_corrupt_refs_shards_and_turfs(self):
+        # Missing content ref, bad shard placement, duplicate turf ref, null turf type.
+        batch = "".join([
+            record("/generation", "round-v2:bad"),
+            record("/map/1/1/1", 1),
+            record("/map/1/1/2", 1),
+            record("/entries/0/1/type", None),
+            record("/entries/0/1/content", ["99"]),
+            record("/entries/1/2/type", Path_("/obj/misplaced")),
+            record("/entries/0/2/owner", {"kind": "entry", "ref": 77}),
+            record("/entries/0/2/bag", {"kind": "list", "ref": 55}),
+        ])
+        out, summary = self.write("preflight_bad.stream", [batch], force=True)
+        self.assertTrue(summary["published"])
+        r = Helper(self.exe, "read", out)
+        try:
+            pf = json.loads(r.request("P", ""))
+            self.assertTrue(pf["ok"], pf)
+            self.assertFalse(pf["valid"], pf)
+            self.assertGreaterEqual(pf["missing_content_refs"], 1)
+            self.assertEqual(pf["first_missing_content"], 99)
+            self.assertGreaterEqual(pf["missing_entry_refs"], 1)
+            self.assertGreaterEqual(pf["missing_lists"], 1)
+            self.assertEqual(pf["first_missing_list"], 55)
+            self.assertEqual(pf["bad_shard_entries"], 1)
+            self.assertEqual(pf["duplicate_turf_refs"], 1)
+            self.assertEqual(pf["null_type_turfs"], 1)
+            self.assertTrue(pf["first_error"])
+        finally:
+            r.close()
+
+    def test_preflight_in_write_mode_rejected(self):
+        out = self.tmp / "pf_write.stream"
+        h = Helper(self.exe, "write", out)
+        try:
+            self.assertTrue(h.request("P", "").startswith(b"ERR:"))
+        finally:
+            h.request("A")
+            h.close()
+
+    def test_preflight_rejects_out_of_range_ids_without_crashing(self):
+        batch = "".join([
+            record("/generation", "gen-oom"),
+            record("/lists/999999999999/length", 1),
+            record("/map/1/1/1", 1e30),
+            record("/entries/1953124999/999999999999/type", Path_("/obj")),
+            record("/entries/0/1/type", Path_("/obj")),
+            record("/entries/0/1/ref_bad", {"kind": "entry", "ref": 1e30}),
+        ])
+        out, summary = self.write("preflight_oom.stream", [batch], force=True)
+        self.assertTrue(summary["published"])
+        r = Helper(self.exe, "read", out)
+        try:
+            pf = json.loads(r.request("P", ""))
+            self.assertTrue(pf["ok"], pf)
+            self.assertFalse(pf["valid"], pf)
+            self.assertGreaterEqual(pf["bad_values"], 3, pf)
+            self.assertGreaterEqual(pf["bad_shard_entries"], 1, pf)
+        finally:
+            r.close()
+
+    def test_blobs_distinguish_params_with_identical_bytes(self):
+        icon_b = (
+            'filedata("name=other.dmi;length=4;crc32=0x0;encoding=base64",{"\n'
+            'AAECAw==\n"})'
+        )
+        batch = "".join([
+            record("/entries/0/1/type", Path_("/obj")),
+            record("/entries/0/1/icon", {"kind": "value", "value": Raw(ICON_TEXT)}),
+            record("/entries/0/2/type", Path_("/obj")),
+            record("/entries/0/2/icon", {"kind": "value", "value": Raw(icon_b)}),
+            record("/entries/0/3/type", Path_("/obj")),
+            record("/entries/0/3/icon", {"kind": "value", "value": Raw(ICON_TEXT)}),
+        ])
+        out, summary = self.write("blobs_params.stream", [batch])
+        self.assertEqual(summary["blobs"], 2, summary)
+        self.assertEqual(summary["blob_refs"], 3, summary)
+        self.assertEqual(summary["blob_collisions"], 0, summary)
+        r = Helper(self.exe, "read", out)
+        try:
+            v1, _ = parse_token(r.request("G", "/entries/0/1/icon"))
+            v2, _ = parse_token(r.request("G", "/entries/0/2/icon"))
+            v3, _ = parse_token(r.request("G", "/entries/0/3/icon"))
+            self.assertIn("name=t.dmi;", v1[1][1].text)
+            self.assertIn("name=other.dmi;", v2[1][1].text)
+            self.assertIn("name=t.dmi;", v3[1][1].text)
+        finally:
+            r.close()
+
+    def test_seed_blobs_cross_save_reuse_and_bounds(self):
+        icon_b = (
+            'filedata("name=b.dmi;length=4;crc32=0x0;encoding=base64",{"\n'
+            'BAUGBw==\n"})'
+        )
+        gen1_batch = "".join([
+            record("/entries/0/1/type", Path_("/obj")),
+            record("/entries/0/1/icon", {"kind": "value", "value": Raw(ICON_TEXT)}),
+        ])
+        gen1, sum1 = self.write("seed_gen1.stream", [gen1_batch])
+        self.assertEqual(sum1["blobs"], 1)
+
+        gen2 = self.tmp / "seed_gen2.stream"
+        h = Helper(self.exe, "write", gen2)
+        try:
+            seeded = json.loads(h.request("B", str(gen1)))
+            self.assertTrue(seeded["ok"], seeded)
+            self.assertEqual(seeded["seeded"], 1)
+            self.assertEqual(seeded["bytes"], 4)
+            # Seeding twice is rejected cleanly without harming the session.
+            self.assertTrue(h.request("B", str(gen1)).startswith(b"ERR:"))
+            gen2_batch = "".join([
+                record("/entries/0/1/type", Path_("/obj")),
+                record("/entries/0/1/icon", {"kind": "value", "value": Raw(ICON_TEXT)}),
+                record("/entries/0/2/type", Path_("/obj")),
+                record("/entries/0/2/icon", {"kind": "value", "value": Raw(ICON_TEXT)}),
+                record("/entries/0/3/type", Path_("/obj")),
+                record("/entries/0/3/icon", {"kind": "value", "value": Raw(icon_b)}),
+            ])
+            self.assertEqual(h.request("W", gen2_batch), b"OK")
+            sum2 = json.loads(h.request("F", ""))
+        finally:
+            h.close()
+        self.assertTrue(sum2["valid"], sum2)
+        self.assertEqual(sum2["blobs"], 2, sum2)
+        self.assertEqual(sum2["blob_refs"], 3, sum2)
+        self.assertEqual(sum2["blob_seeded"], 1, sum2)
+        self.assertEqual(sum2["blob_reused"], 1, sum2)
+        self.assertEqual(sum2["blob_reused_bytes"], 4, sum2)
+
+        # Missing or corrupt seed files fail softly without breaking writes.
+        bad_seed = self.tmp / "corrupt_seed.stream"
+        bad_seed.write_bytes(b"not a stream")
+        gen3 = self.tmp / "seed_gen3.stream"
+        h = Helper(self.exe, "write", gen3)
+        try:
+            self.assertTrue(h.request("B", str(self.tmp / "does_not_exist.stream")).startswith(b"ERR:"))
+            self.assertTrue(h.request("B", str(bad_seed)).startswith(b"ERR:"))
+            self.assertEqual(h.request("W", gen1_batch), b"OK")
+            sum3 = json.loads(h.request("F", ""))
+            self.assertTrue(sum3["valid"], sum3)
+            self.assertEqual(sum3["blob_seeded"], 0)
+        finally:
+            h.close()
+
 
 class ShippedBinariesTest(unittest.TestCase):
     """The Windows shim and helper ship at the repository root for Gaia."""
