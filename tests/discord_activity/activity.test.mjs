@@ -914,17 +914,34 @@ test('keys.js supports Space sights, saved action_keybindings overrides, and mob
   assert.equal(meaning({ key: 't', code: 'KeyT' }, custom.map)?.page, 'say');
   assert.equal(custom.keysByAction.get('aim'), 'j');
 
-  // Modifier toggles: off -> once -> lock -> off
+  // Modifier toggles: off -> once -> lock -> off (including right-click pill)
   let mods = createModifierState();
+  assert.equal(mods.right, 'off');
+  assert.equal(cycleModifier(mods, 'bogus'), mods);
   mods = cycleModifier(mods, 'shift');
   assert.equal(mods.shift, 'once');
   const first = consumeModifiers(mods, { ctrlKey: true });
-  assert.deepEqual([first.shiftKey, first.ctrlKey, first.altKey, first.next.shift], [true, true, false, 'off']);
+  assert.deepEqual([first.shiftKey, first.ctrlKey, first.altKey, first.rightClick, first.next.shift], [true, true, false, false, 'off']);
   mods = cycleModifier(cycleModifier(first.next, 'alt'), 'alt');
   assert.equal(mods.alt, 'lock');
   const locked = consumeModifiers(mods, {});
-  assert.deepEqual([locked.altKey, locked.next.alt], [true, 'lock']);
+  assert.deepEqual([locked.altKey, locked.rightClick, locked.next.alt], [true, false, 'lock']);
   assert.equal(cycleModifier(locked.next, 'alt').alt, 'off');
+
+  let rightMods = cycleModifier(createModifierState(), 'right');
+  assert.equal(rightMods.right, 'once');
+  const rightOnce = consumeModifiers(rightMods, {});
+  assert.deepEqual([rightOnce.rightClick, rightOnce.next.right], [true, 'off']);
+  rightMods = cycleModifier(cycleModifier(rightOnce.next, 'right'), 'right');
+  assert.equal(rightMods.right, 'lock');
+  const rightLocked = consumeModifiers(rightMods, {});
+  assert.deepEqual([rightLocked.rightClick, rightLocked.next.right], [true, 'lock']);
+  assert.equal(consumeModifiers(createModifierState(), { button: 2 }).rightClick, true);
+  assert.equal(cycleModifier(rightLocked.next, 'right').right, 'off');
+  assert.deepEqual(
+    playRequest({ op: 'input', inputs: [{ do: 'click', id: 5, button: 'right', shift: 1, ctrl: 1, alt: 1, ix: 16, iy: 16, sx: 240, sy: 240 }] }),
+    { op: 'input', inputs: [{ do: 'click', id: 5, button: 'right', shift: 1, ctrl: 1, alt: 1, ix: 16, iy: 16, sx: 240, sy: 240 }] },
+  );
 });
 
 test('legacy single-game config synthesizes civ13 and serves /api/games', async () => {

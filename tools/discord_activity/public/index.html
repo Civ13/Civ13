@@ -74,6 +74,7 @@
           <button type="button" role="tab" data-inspector-tab="verbs" aria-selected="false">Verbs</button>
         </div>
         <button type="button" id="tile-inspect-btn" class="plain" title="Inspect your tile (or Alt-click any tile)">Inspect</button>
+        <button type="button" id="touch-toggle" class="plain" aria-pressed="false" aria-controls="touch-overlay" title="Show or hide touch controls">Controls</button>
       </div>
       <div id="inspector-panel" hidden>
         <div id="inspector-status" role="tabpanel" aria-label="Status"></div>
@@ -81,7 +82,28 @@
         <div id="inspector-verbs" role="tabpanel" aria-label="Verbs" hidden></div>
       </div>
     </section>
-    <div id="log" role="log" aria-label="Chat"></div>
+    <div id="chat-wrap">
+      <div id="log" role="log" aria-label="Chat"></div>
+      <div id="touch-overlay" class="touch-overlay" aria-label="Touch controls" hidden>
+        <div id="touch-mods" role="group" aria-label="Click modifiers">
+          <button type="button" class="plain mod-btn touch-mod-btn" data-mod="shift" aria-pressed="false" data-state="off" title="Shift for next click (tap twice to lock)">Shift</button>
+          <button type="button" class="plain mod-btn touch-mod-btn" data-mod="ctrl" aria-pressed="false" data-state="off" title="Ctrl for next click (tap twice to lock)">Ctrl</button>
+          <button type="button" class="plain mod-btn touch-mod-btn" data-mod="alt" aria-pressed="false" data-state="off" title="Alt for next click (tap twice to lock)">Alt</button>
+          <button type="button" class="plain mod-btn touch-mod-btn" data-mod="right" aria-pressed="false" data-state="off" title="Right-click for next click (tap twice to lock)">Right</button>
+        </div>
+        <div id="touch-dpad" role="group" aria-label="Walk">
+          <button type="button" class="plain dpad-diag dpad-nw" data-dir="9" aria-label="North-west"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V9h8"/></svg></button>
+          <button type="button" class="plain dpad-cardinal dpad-n" data-dir="1" aria-label="North"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button type="button" class="plain dpad-diag dpad-ne" data-dir="5" aria-label="North-east"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9h8v8"/></svg></button>
+          <button type="button" class="plain dpad-cardinal dpad-w" data-dir="8" aria-label="West"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <span class="dpad-center" aria-hidden="true"></span>
+          <button type="button" class="plain dpad-cardinal dpad-e" data-dir="4" aria-label="East"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button type="button" class="plain dpad-diag dpad-sw" data-dir="10" aria-label="South-west"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7v8h8"/></svg></button>
+          <button type="button" class="plain dpad-cardinal dpad-s" data-dir="2" aria-label="South"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button type="button" class="plain dpad-diag dpad-se" data-dir="6" aria-label="South-east"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h8V7"/></svg></button>
+        </div>
+      </div>
+    </div>
     <form id="talk">
       <div id="fits" role="listbox" aria-label="Commands" hidden></div>
       <select id="how" aria-label="Say, emote or command"><option value="say">Say</option><option value="emote">Emote</option><option value="command">Command</option></select>

@@ -165,14 +165,14 @@ export function meaning(event, keymap = known) {
   return keymap.get(event.shiftKey ? `shift+${plain}` : plain) ?? null;
 }
 
-/** Touch/mobile modifier toggle state: 'off' | 'once' | 'lock' for shift, ctrl and alt. */
+/** Touch/mobile modifier toggle state: 'off' | 'once' | 'lock' for shift, ctrl, alt and right. */
 export function createModifierState() {
-  return { shift: 'off', ctrl: 'off', alt: 'off' };
+  return { shift: 'off', ctrl: 'off', alt: 'off', right: 'off' };
 }
 
 /** Cycles one modifier button between off -> once -> lock -> off. */
 export function cycleModifier(state, mod) {
-  if (!['shift', 'ctrl', 'alt'].includes(mod)) return state;
+  if (!['shift', 'ctrl', 'alt', 'right'].includes(mod)) return state;
   const order = { off: 'once', once: 'lock', lock: 'off' };
   return { ...state, [mod]: order[state[mod]] ?? 'once' };
 }
@@ -183,8 +183,9 @@ export function consumeModifiers(state, event = {}) {
   const shiftKey = Boolean(event.shiftKey) || state.shift !== 'off';
   const ctrlKey = Boolean(event.ctrlKey) || state.ctrl !== 'off';
   const altKey = Boolean(event.altKey) || state.alt !== 'off';
-  for (const mod of ['shift', 'ctrl', 'alt']) {
+  const rightClick = event.button === 2 || state.right !== 'off';
+  for (const mod of ['shift', 'ctrl', 'alt', 'right']) {
     if (next[mod] === 'once') next[mod] = 'off';
   }
-  return { shiftKey, ctrlKey, altKey, next };
+  return { shiftKey, ctrlKey, altKey, rightClick, next };
 }
