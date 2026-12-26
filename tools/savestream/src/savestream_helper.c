@@ -1326,7 +1326,7 @@ static int pf_validate_value(preflight_t *pf, FILE *f, int depth, int is_content
 		return 1;
 	case 'l': {
 		if (!rd_varint(f, &n) || n > rindex_off) { pf->bad_values++; pf_err(pf, "bad list count at %s", path); return 0; }
-		int saw_kind = 0; uint64_t ref_val = 0; int saw_ref = 0; int bad_ref = 0;
+		int saw_kind = 0; uint64_t ref_val = 0; int saw_ref = 0; int saw_zero_ref = 0; int bad_ref = 0;
 		for (uint64_t i = 0; i < n; i++) {
 			int ktag = 0; int key_role = 0;
 			if (!pf_validate_value(pf, f, depth + 1, is_content, path, &ktag, NULL, &key_role, NULL)) return 0;
@@ -1336,7 +1336,9 @@ static int pf_validate_value(preflight_t *pf, FILE *f, int depth, int is_content
 				if (!pf_validate_value(pf, f, depth + 1, is_content, path, &vtag, &vf, &val_role, NULL)) return 0;
 				if (ktag == 's' && key_role == 1 && vtag == 's' && (val_role == 3 || val_role == 4)) saw_kind = val_role;
 				else if (ktag == 's' && key_role == 2 && vtag == 'f') {
-					if (!isnan(vf) && !isinf(vf) && vf >= 1.0f && vf <= (float)SAVESTREAM_MAX_ID && floorf(vf) == vf) {
+					if (!isnan(vf) && !isinf(vf) && vf == 0.0f) {
+						saw_zero_ref = 1;
+					} else if (!isnan(vf) && !isinf(vf) && vf >= 1.0f && vf <= (float)SAVESTREAM_MAX_ID && floorf(vf) == vf) {
 						ref_val = (uint64_t)vf; saw_ref = 1;
 					} else {
 						bad_ref = 1;
@@ -1346,12 +1348,20 @@ static int pf_validate_value(preflight_t *pf, FILE *f, int depth, int is_content
 				pf->bad_values++; pf_err(pf, "bad list assoc marker at %s", path); return 0;
 			}
 		}
-		if (saw_kind && bad_ref) {
-			pf->bad_values++;
-			pf_err(pf, "invalid ref value at %s", path);
-		} else if (saw_kind && saw_ref) {
-			if (saw_kind == 3) vec_push(&pf->entry_refs, ref_val);
-			else if (saw_kind == 4) vec_push(&pf->list_refs, ref_val);
+		if (saw_kind == 3) {
+			if (bad_ref) {
+				pf->bad_values++;
+				pf_err(pf, "invalid ref value at %s", path);
+			} else if (saw_ref) {
+				vec_push(&pf->entry_refs, ref_val);
+			}
+		} else if (saw_kind == 4) {
+			if (bad_ref || saw_zero_ref) {
+				pf->bad_values++;
+				pf_err(pf, "invalid ref value at %s", path);
+			} else if (saw_ref) {
+				vec_push(&pf->list_refs, ref_val);
+			}
 		}
 		return 1;
 	}
