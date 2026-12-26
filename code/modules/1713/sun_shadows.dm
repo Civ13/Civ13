@@ -70,13 +70,13 @@ var/global/list/sun_phase_day_share = list(
 		return null
 	var/half_day = rise <= -1 ? 180 : arccos(rise)
 	var/hour = -half_day + 2 * half_day * day_share
-	var/elevation = arcsin(sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(hour))
+	var/elevation = arcsin(clamp(sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(hour), -1, 1))
 	// Azimuth measured from the south toward the west, then turned to north-clockwise.
 	var/from_south = arctan(cos(hour) * sin(latitude) - tan(declination) * cos(latitude), sin(hour))
 	var/azimuth = (from_south + 180) % 360
 	if (azimuth < 0)
 		azimuth += 360
-	return list(round(azimuth, 1), round(elevation, 1))
+	return list(round(azimuth, 1) % 360, round(elevation, 1))
 
 var/global/list/sun_angles_cache = list()
 
@@ -88,7 +88,7 @@ var/global/list/sun_angles_cache = list()
 	var/share = sun_phase_day_share[tod]
 	if (isnull(share))
 		return null
-	var/key = "[map.sun_latitude]|[season]|[tod]"
+	var/key = "[map.sun_latitude]|[map.sun_axial_tilt]|[season]|[tod]"
 	if (key in sun_angles_cache)
 		return sun_angles_cache[key]
 	var/list/angles = sun_position(map.sun_latitude, sun_declination(map.sun_latitude, season), share)
@@ -166,7 +166,7 @@ var/global/daylight_level_key = null
 /proc/daylight_level()
 	if (!sun_enabled())
 		return time_of_day2luminosity[time_of_day]
-	var/key = daylight_on_client() ? "[map.sun_latitude]|[time_of_day]|[season]" : "[map.sun_latitude]|[time_of_day]"
+	var/key = daylight_on_client() ? "[map.sun_latitude]|[map.sun_axial_tilt]|[map.sun_sky]|[time_of_day]|[season]" : "[map.sun_latitude]|[map.sun_axial_tilt]|[map.sun_sky]|[time_of_day]"
 	if (key != daylight_level_key)
 		daylight_level_key = key
 		daylight_level_now = sun_light_at(map.sun_latitude, season, time_of_day, map.sun_sky == SUN_SKY_AIR ? moon_fullness() : 0)
@@ -276,6 +276,10 @@ var/global/list/sun_tree_shadow_images = list()
 var/global/list/sun_shadow_casters = list()
 // TRUE while a phase change is updating the shadows.
 var/global/sun_shadows_busy = FALSE
+// Bumped by every phase change so a newer pass supersedes an older yielding one.
+var/global/sun_shadows_serial = 0
+// Cached surface z-level for the active phase (0 until first queried).
+var/global/sun_shadow_surface_z = 0
 
 // Shadow sprite state, null for no shadow.
 /obj/structure/wild/var/sun_shadow_shape = null
@@ -466,7 +470,7 @@ var/global/list/sun_silhouette_fits = null
 					foot_right = x
 	var/list/fit = null
 	if (bottom)
-		fit = list((foot_left + foot_right - 1) / 2, bottom - 1, right - left + 1, top - bottom + 1)
+		fit = list((foot_left + foot_right - 1) / 2, bottom - 1, right - left + 1, top - bottom + 1, wide, high)
 	sun_silhouette_fits[key] = fit
 	return fit
 
@@ -479,9 +483,8 @@ var/global/list/sun_silhouette_fits = null
 	var/list/fit = sun_silhouette_fit(icon_file, state)
 	if (fit)
 		var/el = angles[2]
-		var/icon/sheet = icon(icon_file, state, SOUTH, 1)
-		var/half_x = sheet.Width() / 2
-		var/half_y = sheet.Height() / 2
+		var/half_x = fit[5] / 2
+		var/half_y = fit[6] / 2
 		var/matrix/M = matrix()
 		// Transforms turn about the sprite's centre: bring its foot there first.
 		M.Translate(half_x - fit[1], half_y - fit[2])
@@ -500,11 +503,26 @@ var/global/list/sun_silhouette_fits = null
 	sun_tree_shadow_images[key] = I
 	return I
 
+/// Returns TRUE when this wild caster stands under the open sky (not underground, covered by an upper storey, or under a roof).
+/obj/structure/wild/proc/sun_shadow_under_sky(surface_z = 0)
+	if (!isturf(loc))
+		return FALSE
+	if (!surface_z)
+		if (!sun_shadow_surface_z)
+			sun_shadow_surface_z = multiz_top_z()
+		surface_z = sun_shadow_surface_z
+	if (z < surface_z || storey_covered(src))
+		return FALSE
+	var/turf/T = loc
+	if (locate(/obj/roof) in T) // any storey: a roof covers the ground beneath it
+		return FALSE
+	return TRUE
+
 // Gives this tree the shadow for the current sun. Returns TRUE when it changed.
 /// Updates the sun shadow overlay of this plant. Returns TRUE when it changed.
-/obj/structure/wild/proc/sun_shadow_update()
+/obj/structure/wild/proc/sun_shadow_update(surface_z = 0)
 	var/obj/effect/sun_tree_shadow/want = null
-	if (sun_tree_angles && sun_shadow_shape && isturf(loc))
+	if (sun_tree_angles && sun_shadow_shape && sun_shadow_under_sky(surface_z))
 		var/shape = sun_shadow_state()
 		if (shape == "silhouette")
 			want = sun_silhouette_shadow_image(icon, icon_state, sun_tree_angles)
@@ -534,12 +552,15 @@ var/global/list/sun_silhouette_fits = null
 
 // Swaps every caster's shadow to the current sun. Returns casters changed.
 /// Applies the current sun's tree shadows to every shadow caster. Returns the count handled.
-/proc/sun_tree_shadows_apply()
+/proc/sun_tree_shadows_apply(serial = 0)
 	. = 0
+	var/surface_z = sun_shadow_surface_z || multiz_top_z()
 	var/list/casters = sun_shadow_casters.Copy()
 	for (var/i in 1 to casters.len)
+		if (serial && serial != sun_shadows_serial)
+			return
 		var/obj/structure/wild/W = casters[i]
-		if (!QDELETED(W) && W.sun_shadow_update())
+		if (!QDELETED(W) && W.sun_shadow_update(surface_z))
 			.++
 		CHECK_TICK
 
@@ -553,15 +574,22 @@ var/global/list/sun_silhouette_fits = null
 	sun_hills_phase(angles, sun_next_tod(tod))
 	if (sun_same_angles(angles, sun_tree_angles))
 		return
+	var/serial = ++sun_shadows_serial
+	sun_shadow_surface_z = multiz_top_z()
 	sun_tree_angles = angles
 	sun_shadow_turned_reset()
 	if (wall_sun)
 		wall_sun.set_phase(angles)
 	sun_shadows_busy = TRUE
-	sun_tree_shadows_apply()
+	sun_tree_shadows_apply(serial)
+	if (serial != sun_shadows_serial)
+		return
 	sun_mast_shadows_apply() // naval/sea_shadows.dm
+	if (serial != sun_shadows_serial)
+		return
 	sun_ambient_shadow_refresh()
-	sun_shadows_busy = FALSE
+	if (serial == sun_shadows_serial)
+		sun_shadows_busy = FALSE
 
 // The time of day after tod in this map's cycle.
 /// Returns the time of day that follows tod, or null if unknown.
@@ -607,9 +635,7 @@ var/global/list/sun_shadow_turned_clients = null
 /obj/effect/sun_tree_shadow/proc/sun_turned_twin(a)
 	if (!sun_cast)
 		return null
-	var/az = sun_az - a
-	if (az < 0)
-		az += 360
+	var/az = ((sun_az - a) % 360 + 360) % 360
 	var/list/angles = list(az, sun_el)
 	switch (sun_cast[1])
 		if ("tree")
@@ -660,6 +686,16 @@ var/global/list/sun_shadow_turned_clients = null
 	// on FLOAT_PLANE it was drawn over her sails and rails.
 	I.plane = GAME_PLANE
 
+/// Drops disconnected clients from sun_shadow_turned_clients and clears the list when empty.
+/proc/sun_shadow_turned_prune()
+	if (!sun_shadow_turned_clients)
+		return
+	for (var/i = sun_shadow_turned_clients.len, i >= 1, i--)
+		if (!sun_shadow_turned_clients[i])
+			sun_shadow_turned_clients.Cut(i, i + 1)
+	if (!sun_shadow_turned_clients.len)
+		sun_shadow_turned_clients = null
+
 /// Notes that shared shadow S is shown under the current sun, and sends its turned picture to every client whose map is turned.
 /proc/sun_shadow_shown_now(obj/effect/sun_tree_shadow/S)
 	if (!S || (sun_shadow_current && sun_shadow_current[S]))
@@ -668,12 +704,18 @@ var/global/list/sun_shadow_turned_clients = null
 	sun_shadow_current[S] = TRUE
 	if (!sun_shadow_turned_clients)
 		return
+	sun_shadow_turned_prune()
+	if (!sun_shadow_turned_clients)
+		return
 	for (var/client/C in sun_shadow_turned_clients)
 		C.sun_shadow_turned_give(S)
 
 /// A new sun casts new shadows: takes the last sun's turned shadows off every turned client (the new ones are sent as they are shown).
 /proc/sun_shadow_turned_reset()
 	sun_shadow_current = null
+	if (!sun_shadow_turned_clients)
+		return
+	sun_shadow_turned_prune()
 	if (!sun_shadow_turned_clients)
 		return
 	for (var/client/C in sun_shadow_turned_clients)
@@ -706,8 +748,11 @@ var/global/list/sun_shadow_turned_clients = null
 	if (!a)
 		if (sun_shadow_turned_clients)
 			sun_shadow_turned_clients -= src
+			sun_shadow_turned_prune()
 		sun_shadow_turn_masts()
 		return
+	LAZYINITLIST(sun_shadow_turned_clients)
+	sun_shadow_turned_prune()
 	LAZYINITLIST(sun_shadow_turned_clients)
 	sun_shadow_turned_clients |= src
 	if (sun_shadow_current)
