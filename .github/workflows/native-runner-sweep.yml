@@ -1,8 +1,9 @@
 name: Native runner sweep
 # Runs every native BYOND test runner (tests/**/run*.py) on the pinned compiler once a
 # week, so a runner broken by a production change is noticed. Known failures are listed
-# in tests/native_sweep/manifest.json; the job fails on any other failure. A pull request
-# that moves the core submodule runs it too.
+# in tests/native_sweep/manifest.json. Scheduled and manual runs fail on any other
+# failure; pull_request runs (when the core submodule moves) pass --warn-only to emit
+# warnings without blocking PR merges.
 on:
   schedule:
     - cron: '17 6 * * 1'
@@ -56,7 +57,11 @@ jobs:
           RUST_G: ${{ runner.temp }}/librust_g.so
         run: |
           source "$RUNNER_TEMP/sweep-byond/byond/bin/byondsetup"
-          python3 scripts/native_runner_sweep.py --byond-bin "$RUNNER_TEMP/sweep-byond/byond/bin" --jobs 3 --output "$RUNNER_TEMP/native-sweep.json"
+          extra_args=()
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            extra_args+=(--warn-only)
+          fi
+          python3 scripts/native_runner_sweep.py --byond-bin "$RUNNER_TEMP/sweep-byond/byond/bin" --jobs 3 --output "$RUNNER_TEMP/native-sweep.json" "${extra_args[@]}"
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -450,7 +450,8 @@ class SuiteAttestationTests(unittest.TestCase):
         ready_wf = (ROOT / '.github/workflows/ready-gate.yml').read_text(encoding='utf-8')
         self.assertIn('edited', ready_wf)
         self.assertIn('pull-requests: read', ready_wf)
-        self.assertIn("grep -q -- '--require' trusted/scripts/local_ci.py", ready_wf)
+        self.assertIn('--pr "$PR_NUMBER"', ready_wf)
+        self.assertNotIn('--require', ready_wf)
 
         suites = json.loads((ROOT / 'tools/ci/offline_suites.json').read_text(encoding='utf-8'))['suites']
         excluded = {

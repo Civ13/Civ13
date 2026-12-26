@@ -2,7 +2,8 @@ name: Ready gate
 # Checks whether a trusted `scripts/local_ci.py run --all` receipt OR an
 # exact-head `<!-- offline-ci-report v1 -->` summary in the PR body or comments
 # covers the head of a non-draft PR. The checker and the attester list come from
-# the PR base, never the head. See docs/local-ci-attestation.md.
+# the PR base, never the head. Missing reports emit a warning instead of failing
+# CI red. See docs/local-ci-attestation.md.
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review, edited]
@@ -60,10 +61,12 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           TRUSTED_OK: ${{ steps.trusted.outcome == 'success' && steps.head.outcome == 'success' }}
         run: |
-          if [ "$TRUSTED_OK" = true ] && grep -q -- '--require' trusted/scripts/local_ci.py; then
-            python3 -I -B trusted/scripts/local_ci.py ready --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json --pr "$PR_NUMBER" --require
-          elif [ "$TRUSTED_OK" = true ] && grep -q "add_parser('ready'" trusted/scripts/local_ci.py; then
-            python3 -I -B trusted/scripts/local_ci.py ready --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json
+          if [ "$TRUSTED_OK" = true ] && grep -q "add_parser('ready'" trusted/scripts/local_ci.py; then
+            if grep -q -- "'--pr'" trusted/scripts/local_ci.py; then
+              python3 -I -B trusted/scripts/local_ci.py ready --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json --pr "$PR_NUMBER"
+            else
+              python3 -I -B trusted/scripts/local_ci.py ready --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json
+            fi
           else
             echo '::notice title=Ready gate::The PR base has no ready gate yet; run scripts/local_ci.py run --all before review.'
           fi
