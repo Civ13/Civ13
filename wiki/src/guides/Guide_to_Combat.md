@@ -22,6 +22,24 @@ Your **intent** decides what your empty hand, or the item in it, does when you c
 
 Keep **Help** intent around teammates and switch to **Harm** only when you mean it.
 
+Intent also decides what your body and your weapon do:
+
+| | Help | Disarm | Grab | Harm |
+| --- | --- | --- | --- | --- |
+| **Walk into someone** | You pass each other if they are on Help too. Otherwise you stop. | You try to slip past without pushing them. Dexterity decides it. | You push them. If someone walks into *you*, you stand firm, which costs a little stamina. | You shoulder them aside and may leave them staggering. |
+| **Resist a grab** | You try to pull free. | You twist, with the best odds of getting free. | You grab them back. Once you hold them too, Resist tries to pull free. | You strike the person holding you, which can loosen their hold. |
+| **Click someone with a weapon in hand** | You hold back and nobody is hurt. | You go for a [takedown](#takedowns). | You strike, and you keep a firmer hold on what you carry. | You strike with full force. |
+
+Standing firm also makes it harder for a sprinter to knock you over. You can't walk through friends while you do it.
+
+### Takedowns
+
+A weapon on **Disarm** intent is for stopping someone, not killing them. If you aim at the head or body, the blow goes for the arm or hand that holds their weapon instead. If their hands are empty, it goes for their legs so they can't run. If you aim at an arm or leg yourself, it stays where you aim.
+
+These blows do about a third less damage and never cut an artery or take a limb off. They can put a joint out, knock the weapon from their hand or take their legs out from under them. The wounds still bleed, so treat your prisoner.
+
+A gun follows the same rule. Clicking a distant person on Disarm shoots at their weapon arm or legs, though a stray bullet can still hit anything. Clicking someone beside you strikes them with the gun instead of firing it.
+
 ## Aiming at body parts
 
 The targeting doll on your HUD chooses which body part your attacks aim for. Click it, or use the numpad:
@@ -69,7 +87,7 @@ A reaction only happens while you are standing, awake and free of any grab, and 
 
 ## Grabbing
 
-On Grab intent, an empty hand grabs whichever part of the person you are aiming at, such as their arm, leg or head. Use the grab in your hand to tighten it, and drop it to let go. The person you grab can break free with **Resist**; the tighter the grab, the harder that is. You can't grab a limb they no longer have.
+On Grab intent, an empty hand grabs whichever part of the person you are aiming at, such as their arm, leg or head. Use the grab in your hand to tighten it, and drop it to let go. The person you grab can break free with **Resist**; the tighter the grab, the harder that is. Their [intent](#intents) changes how they try. You can't grab a limb they no longer have.
 
 **Holding hands:** aim at one of their hands while it is empty and grab it. If they are awake and standing, you hold hands, and each of you has the other's hand in yours. When you walk, they come along with you. Either of you can drop the hand to let go, or use it in hand to squeeze. If their hand is full, you grab them by the wrist instead.
 

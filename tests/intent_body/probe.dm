@@ -61,14 +61,16 @@ var/intent_body_runtime = null
 	H.SetStunned(0)
 	H.lying = FALSE
 	H.canmove = TRUE
-	H.stats["stamina"] = list(100, 100)
+	for (var/stat in list("strength", "dexterity", "stamina")) // dodging trains dexterity
+		H.stats[stat] = list(100, 100)
 	H.next_body_bump = 0
 	H.next_hold_ground = 0
 	H.next_sprint_collision = 0
 	H.slip_past_ref = null
 	H.a_intent = intent
 	H.targeted_organ = "chest"
-	H.revive()
+	if (H.getBruteLoss() || H.stat)
+		H.revive()
 
 /proc/intent_body_grab(mob/living/human/by, mob/living/human/of, state)
 	var/obj/item/weapon/grab/G = new(by, of)
