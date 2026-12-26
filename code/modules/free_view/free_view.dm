@@ -1534,6 +1534,8 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		if (!L.storey_climb_now() && moves_with_storey(L, L.loc, 1))
 			fade_in(I)
 		I.appearance_flags = (I.appearance_flags | PIXEL_SCALE) & ~KEEP_TOGETHER
+		if (owner.view_squash != 1)
+			I.color = creature_light(L) // look_light() comes up to a third of a second later
 		creatures[L] = I
 		person_sources -= L
 	else if (owner.view_squash != 1 && lifts[L] != lift_of(L))

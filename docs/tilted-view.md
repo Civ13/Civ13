@@ -168,6 +168,9 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 - `hall_hide()` hides what is upstairs but not shown with empty override images. The client forgets those of things it has not been
   sent yet, and shows such a thing when it comes. So they are sent again when the galleries come into sight
   (`loft_under_sight_resend_soon()`).
+- `hall_hide()` goes over everything only now and then. Whoever passes to another storey is hidden or shown at once by
+  `hall_passed()`, for climbs at the moment they turn (`storey_climb_settle()`). On stairs from a storey that is cut away they come
+  into sight half way down, and on the way up they fade out there (`climb_fade()`).
 - A storey that is cut away, or comes back, fades in half a second with its people, lamps and furniture (`fade.dm`). What fades
   out stays in the list it was in until it is gone, and turns with the rest. A fade runs beside the picture's own movement, so a
   picture that is moved anew gets the rest of its fade again: always move one through `run_shown()`.
