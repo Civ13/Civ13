@@ -32,7 +32,8 @@ NORTH, SOUTH, EAST, WEST = 1, 2, 4, 8
 FLOOR, FLOOR_SEAM = (160, 155, 142), (145, 140, 127)
 CAP = mix(BONE_DARK, BONE, .35)
 CLEAR = (0, 0, 0, 0)
-LIGHTS = {"open": OCHRE, "filling": (96, 176, 172), "good": (128, 196, 118)}
+LIGHTS = {"open": (224, 100, 52), "filling": (96, 176, 226), "good": (128, 206, 108)}
+FULL = {"open": .2, "filling": .6, "good": 1}                                      # how far its gauge is lit
 
 
 # ------------------------------------------------------------ the machines
@@ -87,13 +88,15 @@ def folded(flat):
 
 
 def air_unit(state):
-    """A squat machine with its back to the wall: an oxygen bottle across the top, a grille and one lamp."""
+    """A squat machine with its back to the wall: an oxygen bottle across the top, a gauge of the room's air and one lamp."""
     def build(flat):
         k = lambda z: up(z, flat)
         body = Solid(32, 34, k(30) + 3)
         body.box(6, 20, 0, 26, 31, k(3), DARK)
         body.box(6, 20, k(3), 26, 31, k(18), lambda x, y, z: OCHRE if z < k(6) else BONE)
-        body.box(8, 19, k(8), 18, 20, k(16), lambda x, y, z: DARK if z > k(9) else STEEL)     # the grille
+        low, tall = k(8), k(16) - k(8)
+        gauge = lambda x, y, z: DARK if x in (8, 17) or (z + .5 - low) / tall > FULL[state] else LIGHTS[state]
+        body.box(8, 19, low, 18, 20, low + tall, gauge)
         body.box(20, 19, k(11), 24, 20, max(k(11) + 2, k(15)), LIGHTS[state])               # the lamp
         body.box(20, 19, k(7), 24, 20, k(7) + 1, INK)                                      # its label
         r = k(6) if flat else 5
