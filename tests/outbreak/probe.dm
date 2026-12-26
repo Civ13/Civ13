@@ -1684,10 +1684,6 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	D.wheel.attack_self(driver)
 	var/until = world.time + 150
 	while (world.time < until && A.x < open.x + 12 && !QDELETED(H))
-		if (H.vehicle_hit_at > 0 && !seen["gap"])
-			seen["gap"] = 100
-			for (var/obj/structure/vehicleparts/frame/one in A.components)
-				seen["gap"] = min(seen["gap"], open.x + 6 - one.x)
 		if (H.weakened)
 			seen["down"] = TRUE
 		else if (H.vehicle_stagger_until > world.time)
@@ -1695,7 +1691,6 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		if (locate(/obj/structure/vehicleparts/frame) in H.loc)
 			seen["aboard"] = TRUE
 		sleep(1)
-	check(seen["gap"] <= 1, "it touches them when it hits them ([seen["gap"]] tiles off)")
 	check(seen["stagger"] && !seen["aboard"] && !QDELETED(H), "driven into at a crawl they stagger, and are never taken aboard ([json_encode(seen)], gear [A.currentspeed], car at [A.x - open.x], hurt [H.getBruteLoss()])")
 
 	// The dead leave a body beside the road, whether the car kills them or they lay there.
@@ -1761,16 +1756,20 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(lying.len >= 2, "its turn kills who stands there ([lying.len])")
 	bodies_beside(A, lying, lying.len, A.x, "killed by its turn")
 
-	// Backing into somebody.
+	// It hits people when it comes onto their tile, not before, forwards and backwards.
 	for (var/obj/B in lying)
 		qdel(B)
-	A.reverse = TRUE
-	A.currentspeed = 1
-	var/list/rear = A.ram_leading_frames()
-	steady(H, get_step(rear[1], A.ram_dir()))
-	hurt = H.getBruteLoss()
-	A.do_vehicle_check()
-	check(H.getBruteLoss() > hurt && !(locate(/obj/structure/vehicleparts/frame) in H.loc), "a car that backs into somebody hits them too (hurt [H.getBruteLoss() - hurt])")
+	for (var/back in 0 to 1)
+		A.reverse = back
+		A.currentspeed = 1
+		var/obj/structure/vehicleparts/frame/lead = A.ram_leading_frames()[1]
+		var/turf/next = get_step(lead, A.ram_dir())
+		steady(H, get_step(next, A.ram_dir()))
+		var/went = A.do_vehicle_check()
+		check(went && H.vehicle_hit_at < 0, "[back ? "backing" : "driving"], it leaves who stands two tiles off alone (went [went], hit at [H.vehicle_hit_at])")
+		steady(H, next)
+		went = A.do_vehicle_check()
+		check(went && H.vehicle_hit_at > 0 && !(locate(/obj/structure/vehicleparts/frame) in H.loc) && H.loc != next, "[back ? "backing" : "driving"], it hits who stands before it and clears its way (went [went], hit at [H.vehicle_hit_at], [H.x - next.x],[H.y - next.y] off)")
 	A.reverse = FALSE
 	A.currentspeed = 0
 
