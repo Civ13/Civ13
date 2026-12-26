@@ -263,6 +263,8 @@ var/global/list/limb_water_masks = null
 	var/matrix/T = transform
 	if (T && (T.a != 1 || T.b != 0 || T.c != 0 || T.d != 0 || T.e != 1 || T.f != 0))
 		return FALSE
+	if (dance_rig?.crew && dance_rig.mode == LIMBS_DANCE)
+		return FALSE // drawn directly, their place in the group shows, up to ten tiles off, and it doesn't turn or tilt with the floor
 	return TRUE
 
 /mob/living/human/creature_depth_view(d, direct = FALSE)
