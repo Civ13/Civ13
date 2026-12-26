@@ -2327,7 +2327,7 @@
 "/datum/discord_activity:handle_window_link": ["datum/discord_watch/W, mob/M, window_id, href", "Follows a window or chat link shown to the player via Topic()."],
 "/datum/discord_activity:has_watchers": ["", "TRUE when at least one watch is active."],
 "/datum/discord_activity:hidden_atoms": ["datum/discord_watch/W, mob/M, turf/center, see", "Optional set (atom -> TRUE) of movable atoms hidden from M's sight on this frame."],
-"/datum/discord_activity:include_area_appearance": ["", "TRUE when area appearance indices should be included in turf cells (cell[3])."],
+"/datum/discord_activity:include_area_appearance": ["", "TRUE when area appearance indices should be included in turf cells (the 3rd cell entry)."],
 "/datum/discord_activity:is_blocked_atom": ["atom/movable/AM, see, list/hidden", "TRUE when movable atom AM should be omitted from a tile cell."],
 "/datum/discord_activity:keybindings_for": ["datum/discord_watch/W, mob/M", "Returns saved hotkeymode action keybindings map for M."],
 "/datum/discord_activity:new_appearance_table": ["", "Creates an appearance table configured with this service's plane filter and icon prefix."],
