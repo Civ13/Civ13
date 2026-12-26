@@ -8693,6 +8693,7 @@
 "/mob/living:speech_gas_verb": ["verb", "Returns the speech verb as the gas this mob breathes changes it; the verb itself when it changes nothing."],
 "/mob/living:speech_range_bonus": ["range", "Returns the speech range, increased when the mob holds a megaphone."],
 "/mob/living:standard_weapon_hit_effects": ["obj/item/I, mob/living/user, var/effective_force, var/blocked, var/hit_zone", "returns FALSE if the effects failed to apply for some reason, TRUE otherwise."],
+"/mob/living:step_slide_pending": ["", "Returns TRUE while this body's pixel_w/pixel_z hold the start of a step slide that is drawn at the end of the tick."],
 "/mob/living:step_slide_take": ["", "Ends the slide this body's last step is drawn in, for something else that goes on from there. Returns list(pixels east, north off its place now, deciseconds that were left), or null when it is in none."],
 "/mob/living:stop_aiming": ["var/obj/item/thing, var/no_message = FALSE", "Stops this mob aiming, optionally only for the given thing, and suppresses the message when no_message is set."],
 "/mob/living:storey_climb_appears": ["datum/storey_climb/C, atom/movable/hidden, full", "Draws the rest of climb C of this body for whoever sees it for the first time in it. hidden: the limbs that were kept out of sight until now, full: how opaque they were."],
