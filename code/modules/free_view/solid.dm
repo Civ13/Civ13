@@ -799,7 +799,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/list/pieces = solid_pieces(A, shape, seen)
 	var/list/reused = null
 	if (had)
-		if (had[SOLID_REC_LOOK] == A.appearance)
+		// The blank of a door that is drawn with its wall stays through a new look: a newer one would hide the top of that wall, which takes the door's place too.
+		if (had[SOLID_REC_LOOK] == A.appearance || (shape == TILT_SHAPE_DOOR && !pieces[1][8]))
 			reused = solid_keep(had[SOLID_REC_PIECES], pieces)
 		for (var/list/piece as anything in had[SOLID_REC_PIECES])
 			if (!reused?[piece[1]])

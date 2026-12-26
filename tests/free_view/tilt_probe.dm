@@ -1191,6 +1191,8 @@ var/tilt_runtime_error = FALSE
 	D.owner = new /datum/tilt_probe_owner
 	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
 	D.solids = door_kept
+	var/list/door_then = door_kept[door]
+	var/image/door_blank = door_then[3][1][1]
 	D.read_site(doorway)
 	door.icon_state = "[door.basic_icon]open"
 	var/image/swinging = tilt_opening_overlay(door, TILT_STOREY, "#ffffff")
@@ -1198,6 +1200,8 @@ var/tilt_runtime_error = FALSE
 	tilt_check(swung.icon_state == door.basic_icon, "a door that starts to open is drawn shut in its wall ([swung.icon_state])")
 	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
 	var/swing_mark = D.marks[doorway]
+	var/list/door_now = door_kept[door]
+	tilt_check(door_now[3][1][1] == door_blank, "and leaves the top of that wall over it")
 	door.density = FALSE
 	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
 	var/list/door_site = D.sites[doorway]
