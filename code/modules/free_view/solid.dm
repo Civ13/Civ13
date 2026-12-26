@@ -445,16 +445,16 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 			return list(y, -x, 0, deep, -wide, 0)
 	return list(x, y, wide, 0, 0, deep)
 
-/// Returns the sides of a tile that face the viewer at any time in the leg in hand, as directions of the map.
-/datum/free_view/proc/sides_seen()
+/// Returns the sides of a tile that face the viewer at any time in the leg in hand, as directions of the map. lean: how many degrees clockwise what stands there is drawn turned, for the sides of that.
+/datum/free_view/proc/sides_seen(lean = 0)
 	. = 0
 	// The whole of the leg, also what is behind it: a side left out half way would have everything made anew in the middle of the turn.
 	var/list/angles = leg_angles()
 	if (angles.len > 1 && leg_nodes)
 		angles = angles + leg_nodes
 	for (var/off in angles)
-		var/x = -sin(quarter + off)
-		var/y = -cos(quarter + off)
+		var/x = -sin(quarter + off - lean)
+		var/y = -cos(quarter + off - lean)
 		if (abs(x) > SOLID_SEEN)
 			. |= x > 0 ? EAST : WEST
 		if (abs(y) > SOLID_SEEN)
@@ -806,7 +806,9 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		seen_key = (ew & (NORTH | SOUTH)) ? (seen & (NORTH | SOUTH)) : (seen & (EAST | WEST))
 	else if (shape == TILT_SHAPE_DOOR)
 		seen_key = door_way(A) == SOUTH ? !!(seen & SOUTH) : !!(seen & EAST)
-	var/key = "[seen_key],[quarter],[A.dir],[A.x],[A.y],[A.z],[ground_of(A)]"
+	// While a car's turn is drawn she goes on over the tile lines and may get another look. Her pieces hang on her and go along: made anew they came round a little after the rest of her.
+	var/swung = shape == TILT_SHAPE_CAR && swings[A]
+	var/key = "[seen_key],[quarter],[A.dir],[swung ? "swings" : "[A.x],[A.y],[A.z],[ground_of(A)]"]"
 	if (shape == TILT_SHAPE_CLIMB)
 		climbs[A.loc] = A
 		var/list/cached_climb = solid_adj[A]
@@ -847,9 +849,9 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 				adj = ",[stand_way(A)]"
 			solid_adj[A] = list(A.loc, A.dir, adj, looks)
 			key += adj
-	if (had && had[SOLID_REC_LOOK] == A.appearance && had[SOLID_REC_KEY] == key)
+	if (had && (swung || had[SOLID_REC_LOOK] == A.appearance) && had[SOLID_REC_KEY] == key)
 		kept[A] = had
-		if (reorder && shape != TILT_SHAPE_PIT)
+		if (reorder && shape != TILT_SHAPE_PIT && !swung)
 			for (var/list/piece in had[SOLID_REC_PIECES])
 				var/image/I = piece[1]
 				I.layer = tilt_layer(A, piece[6], piece[5])

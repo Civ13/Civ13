@@ -144,6 +144,8 @@
 			var/atom/movable/AM = A
 			if (AM.bound_width > 32 || AM.bound_height > 32)
 				. += (max(0, (1 - AM.bound_width / 32) * depth_sin) + max(0, (1 - AM.bound_height / 32) * depth_cos)) * TILT_ROW
+	if (swung_rows?[A])
+		. += swung_nearer(A) * TILT_ROW
 
 /// Takes the raised pieces off the player. With crossing, what the tiles were found to have on them is kept: it is the same from every side.
 /datum/free_view/proc/clear_raised(crossing = FALSE)
@@ -1959,7 +1961,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 
 /// Returns whether A is left out for the player: it goes with the wall or ceiling it hangs on, and a lamp hung under a floor is not seen from above.
 /datum/free_view/proc/left_out(atom/A, turf/T)
-	return reader && (wall_gone(A, T) || ceiling_gone(A, T) || (tilt_hang(A) && floor_hides(A, T)))
+	return tilt_car_covers(A) || (reader && (wall_gone(A, T) || ceiling_gone(A, T) || (tilt_hang(A) && floor_hides(A, T))))
 
 /// Returns whether A hangs on a wall that is cut away for the player.
 /datum/free_view/proc/wall_gone(obj/A, turf/T)

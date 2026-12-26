@@ -154,6 +154,7 @@ var/global/dance_viewed_at = -1
 	if (home_dir)
 		home_dir = turn(home_dir, angle)
 	facing = turn(facing, angle)
+	face_dirty = TRUE // else face() finds the body turned that way already and leaves its pieces as they were cut
 	face_due = null
 	for (var/obj/effect/dance_rig/R in rigs()) // this one first, which the others go by
 		R.join_in(src)

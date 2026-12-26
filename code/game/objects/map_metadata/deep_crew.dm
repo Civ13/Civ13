@@ -926,6 +926,10 @@ var/global/list/deep_crew_sub_markers
 /obj/map_metadata/proc/late_spawn_refusal(mob/new_player/P, rank)
 	return null
 
+/// Map hook: the role the lobby's Join button gives on a nomad map (new_player.dm).
+/obj/map_metadata/proc/nomad_role()
+	return "Nomad"
+
 /// Map hook: the round types players vote on at the start, each with the players it needs, or null for the usual gamemode vote.
 /obj/map_metadata/proc/round_types()
 	return null

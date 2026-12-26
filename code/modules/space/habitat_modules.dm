@@ -667,8 +667,8 @@ var/global/list/habitat_cores = list()
 /obj/item/habitat_sealant
 	name = "hull patch kit"
 	desc = "Quick-setting panels and foam for patching a breach in a habitat module's hull. Use it on the hole."
-	icon = 'icons/obj/storage.dmi'
-	icon_state = "firstaid"
+	icon = 'icons/obj/patch_kits.dmi'
+	icon_state = "hull"
 	w_class = ITEM_SIZE_NORMAL
 
 // The core whose hull ring T is part of, or null.
@@ -747,7 +747,8 @@ var/global/list/habitat_cores = list()
 
 /obj/structure/life_support/examine(mob/user)
 	..()
-	to_chat(user, SPAN_NOTICE(powersource ? "It is cabled to a power grid." : "Run a cable to it to power it."))
+	if (powerneeded > 0)
+		to_chat(user, SPAN_NOTICE(powersource ? "It is cabled to a power grid." : "Run a cable to it to power it."))
 	var/turf/T = get_turf(src)
 	if (!istype(T, /turf/floor/habitat) && !(compartments_enabled() && compartment_of(src)))
 		to_chat(user, SPAN_WARNING("It only works inside a habitat module or a sealed room."))

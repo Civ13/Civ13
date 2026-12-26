@@ -17,6 +17,7 @@
 /obj/structure/var/tilt_foot = MODEL_FOOT // and how many pixels up them the middle of its tile is.
 /obj/structure/var/tilt_glows = FALSE // Whether it gives its own light there, and keeps its colour in the dark.
 /obj/structure/var/tilt_lower = 0 // How many pixels lower than a ceiling light it hangs there, so that a flat one meets its truss.
+/obj/structure/var/tilt_reaches = null // The way it reaches out of its tile, in degrees anticlockwise from its front, so that it goes before or behind what shares the tile.
 /obj/structure/var/tilt_ceiling = FALSE // Whether it hangs from the ceiling, and is only drawn there with a floor or roof over it.
 
 /// Returns an object to hang in each picture of it on a tilted screen, for a light whose colour keeps changing, or null.
@@ -144,17 +145,28 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 	if (own)
 		return tilt_lit(., own)
 
-/// Returns the layer of the picture of standing thing A. A seat seen from behind goes over whoever sits in it.
+/// Returns the layer of the picture of standing thing A.
 /datum/free_view/proc/standing_layer(atom/A)
-	. = tilt_layer(A, free_view_storey(A), TILT_THINGS)
-	if (istype(A, /obj/structure/bed/chair) && tilt_model(A))
-		var/turned = orbit_heading_normal(depth_bearing + tilt_model_turned(A))
-		var/behind = turned > 101 && turned < 259
-		if (tilt_car_over(A.loc))
-			// Between whoever sits in it and the car's side and roof (vehicles_raised.dm), also where its own layer is over people's, as that of a seat facing north is.
-			. += TILT_PART * ((behind ? 1.35 : 0.15) - clamp(A.layer - TURF_LAYER, 0, 5) * 0.15)
-		else if (behind)
-			. += TILT_ROW * 0.06
+	return tilt_layer(A, free_view_storey(A), TILT_THINGS) + order_in_tile(A, depth_bearing) * TILT_ROW
+
+/// Returns how many rows nearer than the middle of its tile A goes at bearing: a seat seen from behind goes over whoever sits in it, and what reaches out of its tile (tilt_reaches) goes by the way it does.
+/datum/free_view/proc/order_in_tile(atom/A, bearing)
+	if (!order_turns_in_tile(A))
+		return 0
+	var/obj/structure/S = A
+	if (!isnull(S.tilt_reaches))
+		return 0.3 * cos(bearing + tilt_model_turned(A) + S.tilt_reaches)
+	var/turned = orbit_heading_normal(bearing + tilt_model_turned(A))
+	var/behind = turned > 101 && turned < 259
+	if (tilt_car_over(A.loc))
+		// Between whoever sits in it and the car's side and roof (vehicles_raised.dm), also where its own layer is over people's, as that of a seat facing north is.
+		return ((behind ? 1.35 : 0.15) - clamp(A.layer - TURF_LAYER, 0, 5) * 0.15) / TILT_ROW_PARTS
+	return behind ? 0.06 : 0
+
+/// Returns whether that is another number from another side.
+/proc/order_turns_in_tile(atom/A)
+	var/obj/structure/S = A
+	return istype(S) && (!isnull(S.tilt_reaches) || (istype(S, /obj/structure/bed/chair) && tilt_model(S)))
 
 /// Returns how many degrees A is turned anticlockwise from facing south, with the course of the vehicle it stands on.
 /proc/tilt_model_turned(atom/A)

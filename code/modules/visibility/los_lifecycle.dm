@@ -100,7 +100,7 @@
 // (Toggle Aghost Sight, admin_spectate.dm), gets line-of-sight presentation.
 /proc/los_sight_body(mob/M)
 	if(ishuman(M))
-		return TRUE
+		return !istype(M.loc, /obj/structure/descent_craft) // seen from above, no ridge hides anything (landing_party/descent.dm)
 	var/mob/observer/ghost/G = M
 	return istype(G) && G.admin_body_sight()
 
