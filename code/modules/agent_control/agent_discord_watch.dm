@@ -24,10 +24,7 @@
 
 /datum/discord_watch/civ13/set_target(mob/M)
 	..()
-	if (ishuman(M))
-		SET_WEAK(watched_body, M)
-	else
-		watched_body = null
+	SET_WEAK(watched_body, ishuman(M) ? M : null)
 
 /datum/discord_watch/civ13/start_over()
 	..()
