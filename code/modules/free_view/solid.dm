@@ -860,6 +860,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		// Its picture changes as the swing starts, and it opens or shuts as the swing ends.
 		if (shape == TILT_SHAPE_DOOR && (had[SOLID_REC_LOOK] != A.appearance || had[SOLID_REC_DENSE] != A.density))
 			door_moved(A.loc)
+	else if (shape == TILT_SHAPE_DOOR && !pieces[1][8])
+		door_wall_anew(A, gone) // out of sight until now, so its blank is newer than that wall
 	kept[A] = list(A.appearance, key, pieces, A.density)
 	var/comes = !had && moves_with_storey(A, A.loc, 1)
 	for (var/list/piece as anything in pieces)

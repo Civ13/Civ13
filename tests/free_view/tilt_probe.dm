@@ -1297,6 +1297,19 @@ var/tilt_runtime_error = FALSE
 	var/list/door_site = D.sites[doorway]
 	var/list/door_ajar = door_site[7] // TILT_AJAR
 	tilt_check(door_ajar["0"] == door && D.marks[doorway] != swing_mark, "and its wall is drawn anew once it has opened ([swing_mark], [D.marks[doorway]])")
+	// One that comes into sight shut, in a wall drawn before it.
+	door.density = TRUE
+	D.read_site(doorway)
+	var/list/wall_then = D.raised_pieces(doorway, 99)
+	D.raised[doorway] = list("", wall_then, null, 0, 99, 0, 0)
+	D.raised_from = D.centre
+	var/list/wall_gone = list()
+	D.solids = list()
+	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, list(), list(0), 0, list(), list(), wall_gone, FALSE)
+	tilt_check(!D.raised[doorway] && isnull(D.raised_from) && length(wall_gone) == wall_then.len, "a shut door that comes into sight has its wall drawn after its blank ([length(wall_gone)] of [wall_then.len])")
+	door.density = FALSE
+	D.read_site(doorway)
+	D.solids = door_kept
 	D.owner = null
 	var/list/open = D.door_pieces(door, SOUTH, 0, 0)
 	tilt_check(open.len == 1 && open[1][4] == TILT_DOOR && open[1][8], "an open one stands in its doorway")

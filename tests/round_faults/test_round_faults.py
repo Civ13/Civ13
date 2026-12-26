@@ -65,6 +65,12 @@ class RoundFaultsTest(unittest.TestCase):
         for proc in ('refresh', 'refresh_targets'):
             self.assertIn('limbs_revealed()', presenter.split(f'/proc/{proc}(')[1].split('\n/')[0])
 
+    def test_tilted_views_hear_of_a_door_that_opens_or_shuts_out_of_sight(self):
+        door = (ROOT / 'code/game/objects/structures/door.dm').read_text(encoding='utf-8')
+        for proc, density in (('Open', 'FALSE'), ('Close', 'TRUE')):
+            body = door.split(f'/obj/structure/simple_door/proc/{proc}(')[1].split('\n/')[0]
+            self.assertLess(body.index(f'density = {density}'), body.index('free_views_door_moved(src)'))
+
     def test_job_outfits_need_no_client(self):
         wrong = []
         for path in sorted((ROOT / 'code/modules/1713/jobs').rglob('*.dm')):

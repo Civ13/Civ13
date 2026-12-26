@@ -75,6 +75,8 @@
 		var/atom/movable/blocker = changed
 		cx += blocker.step_x / 32
 		cy += blocker.step_y / 32
+	// A blocker between two tiles, or on a hull under way, stands elsewhere than its tile says.
+	var/on_tile = !deck && cx == cell.x - ex && cy == cell.y - ey
 	for(var/atom/A in visible_targets)
 		if(!A || !owns_atom(A) || A.z != cell.z)
 			continue
@@ -89,10 +91,35 @@
 		if(get_turf(A) == cell)
 			continue
 		if(los_footprint_hits_cell(0, 0, tx, ty, 0.5, cx, cy))
+			// What the refresh would show again at once must not go black until then.
+			if(on_tile && still_seen_past(A, tx, ty, cell))
+				continue
 			var/image/I = hidden_image(A)
 			images[A] = I
 			owned_images[I] = TRUE
 			owner.images |= I
+
+/// Returns whether A, seen until now at (tx, ty) from the viewer's tile, stays in sight with cell blocking it, by the rules of decision_snapshot().
+/datum/los_presenter/proc/still_seen_past(atom/A, tx, ty, turf/cell)
+	var/ex = los_eye_x(context.body) / 32
+	var/ey = los_eye_y(context.body) / 32
+	var/cx = cell.x - context.body.x - ex
+	var/cy = cell.y - context.body.y - ey
+	var/half_size = 0.25
+	if(A.opacity)
+		half_size = 0
+	if(!los_footprint_hits_cell(0, 0, tx - ex, ty - ey, half_size, cx, cy))
+		return TRUE
+	if(!A.opacity || root_tree_family(A))
+		return FALSE
+	// A wall is seen from the open ground beside it (opaque_borders_visible()).
+	for(var/way in alldirs)
+		var/turf/N = get_step(A, way)
+		if(!N || N == cell || !visible_targets[N] || images[N] || los_turf_blocks_sight(N))
+			continue
+		if(!los_footprint_hits_cell(0, 0, N.x - context.body.x - ex, N.y - context.body.y - ey, 0.25, cx, cy))
+			return TRUE
+	return FALSE
 
 /datum/los_presenter/proc/owns_atom(atom/A)
 	if(!A || A.gcDestroyed || A.gc_destroyed)

@@ -356,6 +356,7 @@
 			L.update_overlay()
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(1)
+		free_views_door_moved(src)
 		door_opened()
 		power_point_barrier_changed(get_turf(src), storey_fitting)
 
@@ -401,6 +402,7 @@
 			L.update_overlay()
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(TRUE, recheck_openings = TRUE)
+		free_views_door_moved(src)
 		door_closed()
 		power_point_barrier_changed(get_turf(src), storey_fitting)
 		if (automatic_closer)
