@@ -1695,8 +1695,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 
 	// The dead leave a body beside the road, whether the car kills them or they lay there.
 	halt(A)
+	outbreak().dead.still = TRUE
 	H.forceMove(locate(open.x, open.y + 6, 1))
 	var/list/lying = list()
+	var/list/standing = list()
 	for (var/turf/T in block(A.x - 10, open.y - 5, 1, A.x + 24, open.y + 6, 1))
 		streamed_ground.require(T.x, T.y)
 		for (var/obj/structure/S in T) // any storey
@@ -1708,6 +1710,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/obj/structure/vehicleparts/frame/one in fronts)
 		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(one.x + 5, one.y, 1), WEST)
 		Z.health = 1
+		standing += Z
 		lying += new /obj/structure/outbreak_body(locate(one.x + 8, one.y, 1))
 		lying += new /obj/structure/outbreak_body(locate(one.x + 1, one.y, 1))
 	var/from = A.x
@@ -1718,6 +1721,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		sleep(1)
 	halt(A)
 	check(A.x >= from + 12, "it drives on over them ([A.x - from] tiles)")
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z in standing)
+		check(QDELETED(Z), "it kills who stood in its way")
 	bodies_beside(A, lying, 6, from, "driven into")
 
 	// Turning over them.
