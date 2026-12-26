@@ -618,7 +618,7 @@ var/looks_runtime_error = FALSE
 	looks_check(looks_drawn(turned_ground_cut('icons/obj/vehicles/car_bodies/isuzu.dmi', "cdd_lp_p", SOUTH)) && !looks_drawn(turned_ground_cut('icons/obj/vehicles/car_bodies/isuzu.dmi', "cdd_lp_p", NORTH)), "a part out of sight from one side stays out of sight on a turned screen")
 	looks_check(looks_drawn(turned_ground_cut('icons/obj/vehicles/vehicleparts.dmi', "axis_motorcycle", NORTH)), "a picture with one direction is drawn from every side")
 
-	var/datum/free_view/V = new(null)
+	var/datum/free_view/civ13/V = new(null)
 	var/datum/looks_client/C = new
 	V.owner = C
 	var/obj/structure/vehicleparts/axis/A = looks_works(/obj/effects/premadevehicles/tank/t34, EAST)

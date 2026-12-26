@@ -1807,7 +1807,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 /datum/outbreak_probe/proc/tilted_car(turf/T, way)
 	var/obj/structure/vehicleparts/axis/A = outbreak_car_build(2, T.x, T.y, T.z, way, "#446688")
 	var/what = "a car facing [dir2text(way)]"
-	var/datum/free_view/V = new(null)
+	var/datum/free_view/civ13/V = new(null)
 	var/list/seats = list()
 	var/list/looks = list()
 	for (var/obj/structure/vehicleparts/frame/F in A.components)

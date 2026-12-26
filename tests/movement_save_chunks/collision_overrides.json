@@ -888,6 +888,16 @@
       ]
     },
     {
+      "path": "code/modules/space/orbit_map_turn.dm",
+      "declarations": [
+        {
+          "owner": "/datum/orbit_map_turn",
+          "declaration": "parent_type = /datum/map_turn",
+          "sha256_body": "6300d5e08d3ece7d4e079a709e6aee6406c3ae96a1201a02cb7b66c3d36e0ca9"
+        }
+      ]
+    },
+    {
       "path": "code/processes/__processScheduler.dm",
       "declarations": [
         {

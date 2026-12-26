@@ -70,6 +70,9 @@ var/tilt_runtime_error = FALSE
 	var/datum/los_presenter/los_presenter = null
 	var/list/creature_depth_shown = null
 	var/list/item_pile_images = null
+	var/datum/map_turn/orbit_map_turn = null
+	var/list/roofs_hidden = null
+	var/list/roofs_lifted = null
 	var/ckey = "probe"
 
 /datum/tilt_probe_owner/proc/is_preference_enabled(preference)
@@ -191,7 +194,7 @@ var/tilt_runtime_error = FALSE
 	tilt_check(!tilt_model(seat), "and one built from parts keeps its own look")
 	seat.modular_furniture_shape = null
 	var/mob/living/human/tilt_probe/sitter = new(here)
-	var/datum/free_view/round = new(null)
+	var/datum/free_view/civ13/round = new(null)
 	for (var/d in cardinal)
 		seat.dir = d
 		var/hides = ""
@@ -204,7 +207,7 @@ var/tilt_runtime_error = FALSE
 	qdel(sitter)
 	qdel(seat)
 	var/obj/structure/bed/chair/comfy/fancy_sofa/sofa = new(here)
-	var/datum/free_view/S = new(null)
+	var/datum/free_view/civ13/S = new(null)
 	S.quarter = 0
 	for (var/d in cardinal)
 		sofa.dir = d
@@ -368,7 +371,7 @@ var/tilt_runtime_error = FALSE
 
 
 	// ---- Stairs, ramps and raised floors ----
-	var/datum/free_view/C = new(null)
+	var/datum/free_view/civ13/C = new(null)
 	C.quarter = 0
 	var/obj/structure/loft_stairs/built/flight = new(locate(3, 3, 1))
 	flight.dir = NORTH
@@ -424,7 +427,7 @@ var/tilt_runtime_error = FALSE
 	shot.loft_storey = 2
 	tilt_check(free_view_storey(shot) == 2, "and so is the shot")
 	qdel(shot)
-	var/datum/free_view/glowing = new(null)
+	var/datum/free_view/civ13/glowing = new(null)
 	glowing.owner = new /datum/tilt_probe_owner
 	glowing.lights[here] = "#202020"
 	for (var/glow in list(/obj/effect/sparks, /obj/effect/explosion, /obj/effect/fire, /obj/effect/expl_particles))
@@ -451,7 +454,7 @@ var/tilt_runtime_error = FALSE
 	qdel(dust)
 
 	// ---- How far back a view from high up looks ----
-	var/datum/free_view/lofty = new(null)
+	var/datum/free_view/civ13/lofty = new(null)
 	lofty.owner = new /datum/tilt_probe_owner
 	lofty.owner.view = "29x29"
 	lofty.centre = locate(round(world.maxx / 2), round(world.maxy / 2), here.z)
@@ -475,7 +478,7 @@ var/tilt_runtime_error = FALSE
 	qdel(lofty)
 
 	// ---- Hard pixels ----
-	var/datum/free_view/soft = new(null)
+	var/datum/free_view/civ13/soft = new(null)
 	var/datum/tilt_probe_owner/looker = new
 	looker.view_squash = 1
 	soft.owner = looker
@@ -494,7 +497,7 @@ var/tilt_runtime_error = FALSE
 	qdel(ground_plane)
 
 	// ---- Tipping from flat to tilted ----
-	var/datum/free_view/tipping = new(null)
+	var/datum/free_view/civ13/tipping = new(null)
 	tilt_check(tipping.tip_of(1) == 1 && !tipping.tip_left(), "a view that isn't being tipped is tilted all the way")
 	tipping.tip_from = 0
 	tipping.tip_to = 1
@@ -528,7 +531,7 @@ var/tilt_runtime_error = FALSE
 	map.terrain_height_file = "test"
 	map.terrain_heights_cache = terrain_heights_parse("civ13-terrain-heights 2\nsize 30 30\nz 1\n[rows.Join("\n")]\n", world.maxx, world.maxy, world.maxz)
 	tilt_check(!map.terrain_heights_cache.error, "a cone of a hill ([map.terrain_heights_cache.error])")
-	var/datum/free_view/hill = new(null)
+	var/datum/free_view/civ13/hill = new(null)
 	hill.reader = new /datum/side_view(null, null)
 	hill.centre = locate(6, 16, 1)
 	hill.ground_base = 3
@@ -589,7 +592,7 @@ var/tilt_runtime_error = FALSE
 		var/obj/covers/repairedfloor/ship/plank = new(T)
 		plank.afloat = TRUE
 		aboard += list(plank, new /obj/covers/brick_wall(T), new /obj/roof/wood(T), new /obj/structure/loft/upper_deck(T), new /obj/structure/loft/wall/built(T))
-	var/datum/free_view/ship = new(null)
+	var/datum/free_view/civ13/ship = new(null)
 	ship.reader = new /datum/side_view(null, null)
 	ship.centre = stern
 	tilt_check(free_view_carrier(ahead) == ahead && istype(free_view_carrier(stern), /obj/covers/repairedfloor/ship), "what stands on a ship hangs on her deck, and elsewhere on the ground")
@@ -658,7 +661,7 @@ var/tilt_runtime_error = FALSE
 
 	// ---- Drawn straight onto the screen: the same places as on a plane that turns with the ground ----
 	var/datum/tilt_probe_owner/viewer = new
-	var/datum/free_view/flat_plane = new(null)
+	var/datum/free_view/civ13/flat_plane = new(null)
 	flat_plane.owner = viewer
 	viewer.eye = locate(15, 15, 1)
 	var/list/middle = flat_plane.straight_middle()
@@ -795,7 +798,7 @@ var/tilt_runtime_error = FALSE
 	var/obj/covers/repairedfloor/ship/lean_deck = new(lane_a)
 	lean_deck.afloat = TRUE
 	var/obj/covers/brick_wall/lean_wall = new(lane_a)
-	var/datum/free_view/lean = new(null)
+	var/datum/free_view/civ13/lean = new(null)
 	lean.owner = viewer
 	lean.reader = new /datum/side_view(null, null)
 	lean.centre = lane_a
@@ -864,7 +867,7 @@ var/tilt_runtime_error = FALSE
 				new /obj/covers/brick_wall(T)
 			else
 				new /obj/covers/wood(T)
-	var/datum/free_view/V = new(null)
+	var/datum/free_view/civ13/V = new(null)
 	V.reader = new /datum/side_view(null, null)
 	V.centre = locate(12, 13, 1)
 	for (var/bearing in list(0, 30, 90, 200, 315))
@@ -1258,7 +1261,7 @@ var/tilt_runtime_error = FALSE
 	qdel(V)
 
 	// ---- Doors ----
-	var/datum/free_view/D = new(null)
+	var/datum/free_view/civ13/D = new(null)
 	D.reader = new /datum/side_view(null, null)
 	D.centre = locate(4, 4, 1)
 	D.quarter = 0
@@ -1311,7 +1314,7 @@ var/tilt_runtime_error = FALSE
 	var/image/door_blank = door_then[3][1][1]
 	D.read_site(doorway)
 	door.icon_state = "[door.basic_icon]open"
-	var/image/swinging = tilt_opening_overlay(door, TILT_STOREY, "#ffffff")
+	var/image/swinging = D.tilt_opening_overlay(door, TILT_STOREY, "#ffffff")
 	var/image/swung = swinging.overlays[1]
 	tilt_check(swung.icon_state == door.basic_icon, "a door that starts to open is drawn shut in its wall ([swung.icon_state])")
 	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
@@ -1457,7 +1460,7 @@ var/tilt_runtime_error = FALSE
 	tilt_check(tilt_on_seat(seat_mob) == 6, "fancy sofa lifts sitter 6 px ([tilt_on_seat(seat_mob)])")
 	var/list/sl_off = tilt_seat_offset(seat_mob)
 	tilt_check(sl_off && sl_off[1] == -3 && sl_off[2] == -4, "south fancy_sofa/l shifts forward 4 and inboard -3")
-	var/datum/free_view/SFV = new(null)
+	var/datum/free_view/civ13/SFV = new(null)
 	SFV.quarter = 0
 	var/list/diag_sofa = SFV.sofa_pieces(sl, SOUTH | EAST, 0, 0)
 	var/diag_covers = 0

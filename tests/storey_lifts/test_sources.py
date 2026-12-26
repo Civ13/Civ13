@@ -88,18 +88,21 @@ class StoreyLiftsSources(unittest.TestCase):
 
     def test_the_tilted_view_draws_the_car(self):
         self.assertIn('/obj/structure/lift_platform = TILT_SHAPE_LIFT', read('code/modules/free_view/solid.dm'))
-        tilt = read('code/modules/free_view/tilt.dm')
-        self.assertIn('istype(floors["[s]"], /obj/structure/loft/lift_car) ? lift_pieces(', tilt)
+        core_tilt = read('core/core/modules/free_view/tilt.dm')
+        civ_tilt = read('code/modules/free_view/tilt.dm')
+        self.assertIn('fv_is_lift_car(floors["[s]"]) ? fv_lift_pieces(', core_tilt)
+        self.assertIn('istype(A, /obj/structure/loft/lift_car)', civ_tilt)
+        self.assertIn('return lift_pieces(A, seen, up, storey)', civ_tilt)
         # The flat map's own drift moves the pictures too, and is taken off again.
-        rising = read('code/modules/free_view/rising.dm')
+        rising = read('core/core/modules/free_view/rising.dm')
         self.assertEqual(rising.count('lag.len > 3'), 2)
 
     def test_the_view_shows_each_storey_a_rider_passes(self):
-        tilt = read('code/modules/free_view/tilt.dm')
-        look = tilt.split('/datum/free_view/proc/look_cut(', 1)[1].split('\n/', 1)[0]
+        core_tilt = read('core/core/modules/free_view/tilt.dm')
+        look = core_tilt.split('/datum/free_view/proc/look_cut(', 1)[1].split('\n/', 1)[0]
         # What is hidden goes by the storey the view shows, so it is worked out last.
-        self.assertIn('var/storey = own_storey()', look)
-        self.assertLess(look.index('hall_look('), look.index('ride_passes()'))
+        self.assertIn('var/storey = fv_own_storey()', look)
+        self.assertLess(look.index('hall_look('), look.index('fv_ride_passes()'))
         # The server has them on the storey they left: without this nothing on the way up would be sent to them.
         self.assertIn('storey_hide_level(lift_passes())', read('code/game/mob/living/life.dm'))
         self.assertIn('watched ? null : lift_passes()', read('code/modules/multiz/loft_storeys.dm'))

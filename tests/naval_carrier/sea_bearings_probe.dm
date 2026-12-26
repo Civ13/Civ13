@@ -199,7 +199,7 @@ var/naval_runtime_error = FALSE
 	var/mob/living/human/naval_probe/view_walker = new(locate(5, 5, 2))
 	FS.steer_tilt = 12
 	naval_check(sea_vessel_tilt(FS) == 12 && sea_vessel_tilt(null) == 0 && free_view_bearing_of(view_deck) == 12, "her drawn lean counts, so her decks stay square on the screen ([free_view_bearing_of(view_deck)])")
-	var/datum/free_view/lost = new(null)
+	var/datum/free_view/civ13/lost = new(null)
 	naval_check(lost.north_known(), "a view of nobody's shows its needle")
 	qdel(lost)
 	// A player 2.5 tiles aft of her middle sees her middle the same place on the screen on both sides of a quarter turn: leaning 15 to starboard facing north, then 15 to port facing east.

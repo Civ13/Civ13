@@ -12,8 +12,6 @@
 /datum/free_view
 	var/list/tops = list() // roof or turret picture of a vehicle sent to this player = list(the turned copy in its place, the appearance and the direction it was made from)
 
-/datum/free_view/var/list/roofed = list() // tile under a vehicle's roof this player sees = the layer of that roof
-
 /// Notes the tiles the player sees a vehicle's roof over. On a tilted screen what stands is drawn over everything flat, and would show through it.
 /datum/free_view/proc/vehicle_roofs_note()
 	roofed = list()

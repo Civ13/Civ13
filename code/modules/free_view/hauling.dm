@@ -14,7 +14,6 @@
 #define SHAFT_FADE 6 // pixels before and after a floor in which the car fades
 
 /image/free_view_picture
-	var/datum/dumbwaiter_trip/trip = null // for a picture of a dumbwaiter's car on its way: that way,
 	var/trip_part = 0 // its place in the order of its tile (tilt_layer()),
 	var/trip_over = 0 // and how many storeys over the lower hatch the one is that it is drawn with
 
