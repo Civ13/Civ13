@@ -307,6 +307,8 @@ var/global/list/train_step_moves = null
 	if (!istype(L) || QDELETED(L) || dir != heading || stepped || !L.train_offset_args)
 		return FALSE
 	var/list/drawn = list()
+	if (free_view_straights && carried.len)
+		free_view_raised_dirty = TRUE
 	for (var/atom/movable/A in carried)
 		var/list/own = carried[A]
 		drawn[A] = list(A.step_x, A.step_y)

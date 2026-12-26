@@ -15,7 +15,7 @@
 #define TILT_ROWS 60 // most rows from the middle that are kept in order
 #define TILT_STUB 8 // pixels left of a wall that is cut away in front of the player
 #define TILT_DARK 38 // how bright the block in place of a tile that is out of sight is, of 255
-#define TILT_RESCAN 20 // deciseconds a tile's walls and floors are kept for
+#define TILT_RESCAN 60 // deciseconds a tile's walls and floors are kept for
 #define TILT_HALL 20 // tiles to the walls round a hall that is open to its roof
 #define TILT_HALL_STOREYS 4 // and the most storeys of galleries seen across it
 #define TILT_GALLERY 10 // tiles the floor of such a hall goes on under its galleries,
@@ -51,7 +51,11 @@
 
 /datum/free_view
 	var/list/raised = list() // turf = list(TILT_REC_...), the walls, upper floors and roofs drawn
+	var/list/raised_blanks = list() // turf = list(atom = blank override image) or FALSE when none, kept across quarter crossings
+	var/list/raised_blanks_inv = list() // turf = see_invisible value raised_blanks[turf] was built for
+	var/list/raised_blanks_los = list() // turf = los_presenter.last_refresh value raised_blanks[turf] was built for
 	var/list/solids = list() // thing = list(its look, what else its shape goes by, its pieces), the furniture with a shape (solid.dm)
+	var/list/solid_adj = list() // atom = cached neighbour key suffix for solid_look(), kept across quarter crossings
 	var/list/scanned = list() // turf = when its walls and floors are to be read again
 	var/list/stamps = list() // turf = what its walls and floors looked like when they were last read (site_stamp())
 	var/list/marks = list() // turf = a number that is another one each time that changes
@@ -64,6 +68,7 @@
 	var/list/cut_own = list() // the building the player is in, or those round their hall = TRUE
 	var/list/near_ways = list() // the sides of a tile that face the viewer
 	var/list/hall_rows = list() // row or column = where the open floor of the player's hall begins and ends in it, as of the last look
+	var/turf/hall_rows_centre = null // centre that hall_rows was cached for
 	var/list/hall_floor = list() // the floor of that hall, open or under a gallery (read_hall())
 	var/list/hall_spans = list() // "x5" or "y5" = the first and the last tile of it in that column or row
 	var/hall_read = 0 // when it was found
@@ -71,6 +76,7 @@
 	var/raised_for = null // the bearing and middle the pieces were last ordered for
 	var/list/lights = list() // turf = the colour of its light, as of the last look
 	var/lights_at = 0 // when that was
+	var/lights_sky_changed_at = 0 // when daylight last changed
 	var/lights_sky = null // and the daylight then
 	var/day_red = null // and how much of each colour full daylight has
 	var/day_green = 0
@@ -82,6 +88,22 @@
 	var/hall_top = 0 // the highest storey of the galleries that they see across that hall from its floor, or 0
 	var/view_storey = 0 // the storey the player stands on
 	var/view_ceiling = 1 // and the next one up that has a floor or roof over them
+	var/list/raised_sets = null // cached matrices for run_raised() for raised_sets_angles
+	var/list/raised_sets_angles = null
+	var/list/upright_sets = null // cached matrices for run_upright() for upright_sets_angles
+	var/list/upright_sets_angles = null
+
+/datum/free_view/proc/raised_sets_for(list/angles)
+	if (raised_sets_angles != angles)
+		raised_sets_angles = angles
+		raised_sets = list()
+	return raised_sets
+
+/datum/free_view/proc/upright_sets_for(list/angles)
+	if (upright_sets_angles != angles)
+		upright_sets_angles = angles
+		upright_sets = list()
+	return upright_sets
 
 /// Returns how far up the screen A stands off the ground.
 /datum/free_view/proc/lift_of(atom/A)
@@ -89,20 +111,78 @@
 
 /// Returns the layer of a picture of A on this screen.
 /datum/free_view/proc/tilt_layer(atom/A, storey, part)
-	. = view_depth_layer(A, depth_bearing, storey, part, depth_zero)
+	if (depth_trig_for != depth_bearing)
+		depth_trig_for = depth_bearing
+		depth_sin = sin(depth_bearing)
+		depth_cos = cos(depth_bearing)
+	. = TILT_LAYER + clamp(-(A.x * depth_sin + A.y * depth_cos) - depth_zero, -TILT_ROWS, TILT_ROWS) * TILT_ROW + storey * TILT_LEVEL + part * TILT_PART
 	if (part >= TILT_THINGS)
-		. += order_wide_rows(A, sin(depth_bearing), cos(depth_bearing)) * TILT_ROW
+		var/own_layer = A.layer
+		if (ismob(A))
+			var/mob/M = A
+			if (M.creature_depth_hidden && own_layer == FLOAT_LAYER)
+				own_layer = M.creature_depth_layer_kept
+		. += clamp(own_layer - TURF_LAYER, 0, 5) * TILT_PART * 0.15
+		if (ismovable(A))
+			var/atom/movable/AM = A
+			if (AM.bound_width > 32 || AM.bound_height > 32)
+				. += (max(0, (1 - AM.bound_width / 32) * depth_sin) + max(0, (1 - AM.bound_height / 32) * depth_cos)) * TILT_ROW
 
 /// Takes the raised pieces off the player. With crossing, what the tiles were found to have on them is kept: it is the same from every side.
 /datum/free_view/proc/clear_raised(crossing = FALSE)
 	clear_covers()
 	climbs = list()
+	raised_sets_angles = null
 	if (!crossing)
 		scanned = list()
 		stamps = list()
 		marks = list()
 		sites = list()
+		solid_adj = list()
+		lights = list()
+		if (owner && raised_blanks.len)
+			var/list/bgone = list()
+			for (var/turf/T as anything in raised_blanks)
+				var/list/blist = raised_blanks[T]
+				if (islist(blist))
+					for (var/atom/A as anything in blist)
+						bgone += blist[A]
+			if (bgone.len)
+				owner.images -= bgone
+		raised_blanks = list()
+		raised_blanks_inv = list()
+		raised_blanks_los = list()
 	if (!raised.len && !solids.len)
+		return
+	if (crossing)
+		// Keep non-fading raised pieces and solids alive into look_over(TRUE)/look_raised() so raised_keep()/solid_keep() reuse images across quarter crossings instead of destroying and resending thousands of images.
+		if (owner && fades.len)
+			var/list/fgone = list()
+			for (var/atom/A as anything in solids.Copy())
+				var/has_fade = FALSE
+				for (var/list/piece as anything in solids[A][3])
+					if (fades[piece[1]])
+						has_fade = TRUE
+						break
+				if (has_fade)
+					for (var/list/piece as anything in solids[A][3])
+						fgone += piece[1]
+					solids -= A
+			for (var/turf/T as anything in raised.Copy())
+				var/has_fade = FALSE
+				for (var/list/piece as anything in raised[T][TILT_REC_PIECES])
+					if (fades[piece[1]])
+						has_fade = TRUE
+						break
+				if (has_fade)
+					for (var/list/piece as anything in raised[T][TILT_REC_PIECES])
+						fgone += piece[1]
+					raised -= T
+			if (fgone.len)
+				owner.images -= fgone
+		settled = list()
+		carried_light = list()
+		raised_for = null
 		return
 	if (owner)
 		var/list/gone = list()
@@ -112,11 +192,11 @@
 		for (var/turf/T in raised)
 			for (var/list/piece in raised[T][TILT_REC_PIECES])
 				gone += piece[1]
-		owner.images -= gone
+		if (gone.len)
+			owner.images -= gone
 	raised = list()
 	solids = list()
 	settled = list()
-	lights = list()
 	carried_light = list()
 	raised_for = null
 
@@ -169,15 +249,23 @@
 		at[k] = (at[k] - 1 + quarter / 90) % 4 + 1
 	return at
 
+var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/255)
+
 /// Returns the colour matrix that draws a raised piece (raised_piece()) in the light of its tile's corners. Tiles share those, so the light runs on from one piece to the next without a step.
 /datum/free_view/proc/piece_shade(list/piece)
 	var/image/I = piece[1]
-	var/turf/T = get_turf(I.loc)
+	var/turf/T = isturf(I.loc) ? I.loc : get_turf(I.loc)
 	var/turf/lit_by = piece[8]
-	var/list/colour = rgb2num(piece[7])
-	var/red = colour[1] / 255
-	var/green = colour[2] / 255
-	var/blue = colour[3] / 255
+	LAZYINITLIST(tilt_rgb_norm)
+	var/cname = piece[7]
+	var/list/norm = tilt_rgb_norm[cname]
+	if (!norm)
+		var/list/colour = rgb2num(cname)
+		norm = list(colour[1] / 255, colour[2] / 255, colour[3] / 255)
+		tilt_rgb_norm[cname] = norm
+	var/red = norm[1]
+	var/green = norm[2]
+	var/blue = norm[3]
 	var/plain = lit_by && lit_by.plain_daylight()
 	if (!T || !lit_by || (!plain && (!lit_by.lighting_overlay || !T.corner_ne)))
 		return list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1, red,green,blue,0)
@@ -189,13 +277,25 @@
 	if (isnull(day_red))
 		look_day()
 	var/day = lit_by.get_window_coeff()
+	var/dr = day * day_red
+	var/dg = day * day_green
+	var/db = day * day_blue
 	// The light at the four corners of the picture, up to 1, as red, green and blue in a row.
 	var/list/L = list()
 	for (var/k = 1 to at.len)
-		var/datum/lighting_corner/C = T.get_corner(at[k])
-		var/r = C ? C.lum_r + day * day_red : (plain ? day * day_red : 1)
-		var/g = C ? C.lum_g + day * day_green : (plain ? day * day_green : 1)
-		var/b = C ? C.lum_b + day * day_blue : (plain ? day * day_blue : 1)
+		var/datum/lighting_corner/C
+		switch (at[k])
+			if (1)
+				C = T.corner_ne
+			if (2)
+				C = T.corner_se
+			if (3)
+				C = T.corner_sw
+			if (4)
+				C = T.corner_nw
+		var/r = C ? C.lum_r + dr : (plain ? dr : 1)
+		var/g = C ? C.lum_g + dg : (plain ? dg : 1)
+		var/b = C ? C.lum_b + db : (plain ? db : 1)
 		var/share = 1 / max(1, r, g, b)
 		L += list(max(0, r) * share * red, max(0, g) * share * green, max(0, b) * share * blue)
 	// The picture's red grows to the right, its green upward, and its blue is the two multiplied. What lies on the piece resets the colours but takes on whatever this does with opacity, so that row stays plain.
@@ -216,7 +316,7 @@
 /proc/tilt_lit(colour, light)
 	if (light == "#ffffff")
 		return colour
-	if (!colour)
+	if (!colour || colour == "#ffffff")
 		return light
 	if (!istext(colour))
 		return colour
@@ -233,6 +333,8 @@
 	carried_light = list()
 	// Every tile afresh when the daylight changes, and now and then for what else lets it in; between, those whose own light has.
 	var/afresh = sky != lights_sky || !(looks % 20)
+	if (sky != lights_sky)
+		lights_sky_changed_at = world.time
 	lights_sky = sky
 	look_day()
 	for (var/turf/T as anything in lights)
@@ -311,18 +413,20 @@
 		return
 	if ((piece.len > 9 ? swings.len : swing_tiles.len) && run_swinging(piece, angles, each))
 		return
+	var/image/I = piece[1]
 	if (piece.len == 9)
-		var/image/I = piece[1]
-		var/lean = isturf(I.loc) ? 0 : leaning_tiles[get_turf(I.loc)]
-		if (lean)
-			run_leaning(piece, lean, angles, each)
-			return
+		if (leaning_tiles.len && !isturf(I.loc))
+			var/lean = leaning_tiles[get_turf(I.loc)]
+			if (lean)
+				run_leaning(piece, lean, angles, each)
+				return
 		if (piece[2] == "back")
-			I.alpha = 0 // of a vehicle that lies square again
+			if (I.alpha)
+				I.alpha = 0 // of a vehicle that lies square again
 			return
-		if (ismovable(I.loc))
+		if (ismovable(I.loc) && I.alpha != 255)
 			I.alpha = 255
-	var/key = "[piece[2]],[piece[3]],[piece[4]]"
+	var/key = piece.len > 9 ? piece[2] : "[piece[2]],[piece[3]],[piece[4]]"
 	var/list/M = sets[key]
 	if (!M)
 		M = list()
@@ -340,27 +444,276 @@
 		sets[key] = M
 	// From indoors, the storeys over the player were not there in the flat view.
 	var/list/alphas = null
-	if (tips && piece[6] > view_storey && cut_own.len)
-		alphas = tip_fade()
-	else if (tips && piece.len > 9)
-		alphas = tip_shapes()
-	if (alphas || fades[piece[1]])
-		tilt_gather(piece[1])
-	else
-		tilt_part(piece[1])
-	run_shown(piece[1], M, angles, each, alphas)
+	if (tips)
+		if (piece[6] > view_storey && cut_own.len)
+			alphas = tip_fade()
+		else if (piece.len > 9)
+			alphas = tip_shapes()
+	if (alphas || (fades.len && fades[I]))
+		tilt_gather(I)
+	else if (I.appearance_flags & KEEP_TOGETHER)
+		tilt_part(I)
+	run_shown(I, M, angles, each, alphas)
 
 /datum/free_view/proc/draw_raised(list/angles, each)
-	var/list/sets = list()
-	for (var/turf/T in raised)
-		for (var/list/piece in raised[T][TILT_REC_PIECES])
-			run_raised(piece, angles, each, sets)
+	var/list/sets = raised_sets_for(angles)
+	if (straight && !tips && !run_later && !swings.len && !swing_tiles.len && !leaning_tiles.len && !climb_ends && !vehicle_offset_riders.len)
+		draw_raised_fast(angles, each, sets)
+		for (var/image/I as anything in leaving)
+			run_raised(leaving[I], angles, each, sets)
+		draw_covers(angles, each)
+		return
+	for (var/turf/T as anything in raised)
+		for (var/list/piece as anything in raised[T][TILT_REC_PIECES])
+			if (piece[8])
+				run_raised(piece, angles, each, sets)
 	for (var/atom/A as anything in solids)
-		for (var/list/piece in solids[A][3])
-			run_raised(piece, angles, each, sets)
+		for (var/list/piece as anything in solids[A][3])
+			if (piece[8])
+				run_raised(piece, angles, each, sets)
 	for (var/image/I as anything in leaving)
 		run_raised(leaving[I], angles, each, sets)
 	draw_covers(angles, each)
+
+/// Fast straight-plane draw loop for static raised walls/floors/solids: hoists leg invariants and per-turf coordinates out of the per-piece loop, skipping run_raised()/run_shown() dispatch.
+/datum/free_view/proc/draw_raised_fast(list/angles, each, list/sets)
+	var/list/grounds = straight_grounds(angles)
+	var/list/steps = order_angles == angles ? order_steps_row : order_through_row(angles)
+	var/n = angles.len
+	var/const_each = isnum(each)
+	var/first_t = n >= 2 ? (const_each ? each : free_view_step_time(each, 1)) : 0
+	var/t2 = n >= 3 ? (const_each ? each : free_view_step_time(each, 2)) : 0
+	var/sx = straight_x
+	var/sy = straight_y
+	var/q = quarter
+	var/ox = order_x
+	var/oy = order_y
+	var/list/shift = order_shift
+	var/s1x = shift ? shift[1] : 0
+	var/s1y = shift ? shift[2] : 0
+	var/s1c = shift ? shift[3] : 0
+	var/list/S1 = steps ? steps[1] : null
+	var/list/S2 = steps && n >= 2 ? steps[2] : null
+	var/list/S3 = steps && n >= 3 ? steps[3] : null
+	var/has_fades = fades.len > 0
+	var/list/gm_map = list()
+	for (var/turf/T as anything in raised)
+		var/list/pieces = raised[T][TILT_REC_PIECES]
+		if (!pieces.len)
+			continue
+		var/tx = T.x * 32 - sx
+		var/ty = T.y * 32 - sy
+		var/tfx
+		var/tfy
+		switch (q)
+			if (90)
+				tfx = -ty
+				tfy = tx
+			if (180)
+				tfx = -tx
+				tfy = -ty
+			if (270)
+				tfx = ty
+				tfy = -tx
+			else
+				tfx = tx
+				tfy = ty
+		var/t_shift = shift ? (T.x * s1x + T.y * s1y + s1c) * TILT_ROW : 0
+		var/tdx = T.x - ox
+		var/tdy = T.y - oy
+		var/l1 = S1 ? (tdx * S1[1] + tdy * S1[2]) : 0
+		var/l2 = S2 ? (tdx * S2[1] + tdy * S2[2]) : 0
+		var/l3 = S3 ? (tdx * S3[1] + tdy * S3[2]) : 0
+		for (var/list/piece as anything in pieces)
+			if (!piece[8])
+				continue
+			var/image/free_view_picture/I = piece[1]
+			var/atom/A = I.loc
+			if (A != T || I.plane != TILT_PLANE || I.trip || (has_fades && fades[I]))
+				run_raised(piece, angles, each, sets)
+				continue
+			var/plen = piece.len
+			if (plen == 9 && piece[2] == "back")
+				if (I.alpha)
+					I.alpha = 0
+				continue
+			if (I.appearance_flags & KEEP_TOGETHER)
+				tilt_part(I)
+			var/key = plen > 9 ? piece[2] : "[piece[2]],[piece[3]],[piece[4]]"
+			var/list/gm = gm_map[key]
+			if (!gm)
+				var/list/M = sets[key]
+				if (!M)
+					M = list()
+					for (var/k = 1 to n)
+						if (piece[2] == "laid")
+							var/matrix/laid = matrix()
+							laid.Turn(-q)
+							M += laid * tilt_matrix("top", angles[k], owner.view_squash, piece[3], 0)
+						else
+							M += plen > 9 ? tilt_face_matrix(piece[10], angles[k], owner.view_squash, piece[3], piece[4]) : tilt_matrix(piece[2], angles[k], owner.view_squash, piece[3], piece[4])
+					sets[key] = M
+				gm = straight_gm_of(M, grounds)
+				gm_map[key] = gm
+			var/fx = tfx
+			var/fy = tfy
+			if (I.pixel_x || I.pixel_y || I.pixel_w || I.pixel_z || isnull(I.icon_dx) || I.icon_dx || I.icon_dy)
+				var/ix = tx + I.pixel_x
+				var/iy = ty + I.pixel_y
+				var/ir = I.pixel_w
+				var/iu = I.pixel_z
+				if (isnull(I.icon_dx))
+					if (I.icon && I.icon != 'icons/effects/tilt_ground.dmi' && I.icon != 'icons/effects/effects.dmi')
+						var/list/psize = free_view_icon_size(I.icon)
+						I.icon_dx = (psize[1] - 32) * 0.5
+						I.icon_dy = (psize[2] - 32) * 0.5
+					else
+						I.icon_dx = 0
+						I.icon_dy = 0
+				ir += I.icon_dx
+				iu += I.icon_dy
+				switch (q)
+					if (90)
+						fx = -iy + ir
+						fy = ix + iu
+					if (180)
+						fx = -ix + ir
+						fy = -iy + iu
+					if (270)
+						fx = iy + ir
+						fy = -ix + iu
+					else
+						fx = ix + ir
+						fy = iy + iu
+			if (t_shift)
+				I.layer -= t_shift
+			var/list/T1 = gm[1]
+			I.transform = matrix(T1[1], T1[2], T1[3] + T1[7] * fx + T1[8] * fy, T1[4], T1[5], T1[6] + T1[9] * fx + T1[10] * fy)
+			if (n == 3)
+				var/list/T2 = gm[2]
+				var/list/T3 = gm[3]
+				if (steps)
+					var/base_layer = I.layer
+					I.layer = base_layer - l1
+					animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), layer = base_layer - l2, time = first_t)
+					animate(transform = matrix(T3[1], T3[2], T3[3] + T3[7] * fx + T3[8] * fy, T3[4], T3[5], T3[6] + T3[9] * fx + T3[10] * fy), layer = base_layer - l3, time = t2)
+				else
+					animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), time = first_t)
+					animate(transform = matrix(T3[1], T3[2], T3[3] + T3[7] * fx + T3[8] * fy, T3[4], T3[5], T3[6] + T3[9] * fx + T3[10] * fy), time = t2)
+			else if (n >= 2)
+				if (steps)
+					var/base_layer = I.layer
+					I.layer = base_layer - l1
+					var/list/T2 = gm[2]
+					animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), layer = base_layer - l2, time = first_t)
+					for (var/k = 3 to n)
+						var/list/Tk = gm[k]
+						var/list/Sk = steps[k]
+						animate(transform = matrix(Tk[1], Tk[2], Tk[3] + Tk[7] * fx + Tk[8] * fy, Tk[4], Tk[5], Tk[6] + Tk[9] * fx + Tk[10] * fy), layer = base_layer - (tdx * Sk[1] + tdy * Sk[2]), time = const_each ? each : free_view_step_time(each, k - 1))
+				else
+					var/list/T2 = gm[2]
+					animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), time = first_t)
+					for (var/k = 3 to n)
+						var/list/Tk = gm[k]
+						animate(transform = matrix(Tk[1], Tk[2], Tk[3] + Tk[7] * fx + Tk[8] * fy, Tk[4], Tk[5], Tk[6] + Tk[9] * fx + Tk[10] * fy), time = const_each ? each : free_view_step_time(each, k - 1))
+	for (var/atom/A as anything in solids)
+		var/list/pieces = solids[A][3]
+		if (!pieces.len)
+			continue
+		var/atom/movable/AM = ismovable(A) ? A : null
+		if (AM && (!isturf(A.loc) || AM.step_x || AM.step_y || AM.storey_climb || AM.bound_width > 32 || AM.bound_height > 32 || isliving(A) || straight_at[A] || free_view_moved?[A]))
+			for (var/list/piece as anything in pieces)
+				if (piece[8])
+					run_raised(piece, angles, each, sets)
+			continue
+		var/ax = A.x * 32 - sx + (AM ? AM.pixel_x : 0)
+		var/ay = A.y * 32 - sy + (AM ? AM.pixel_y : 0)
+		var/aright = AM ? AM.pixel_w : 0
+		var/aup = AM ? AM.pixel_z : 0
+		var/t_shift = shift ? (A.x * s1x + A.y * s1y + s1c) * TILT_ROW : 0
+		var/tdx = A.x - ox
+		var/tdy = A.y - oy
+		var/l1 = S1 ? (tdx * S1[1] + tdy * S1[2]) : 0
+		var/l2 = S2 ? (tdx * S2[1] + tdy * S2[2]) : 0
+		var/l3 = S3 ? (tdx * S3[1] + tdy * S3[2]) : 0
+		for (var/list/piece as anything in pieces)
+			if (!piece[8])
+				continue
+			var/image/free_view_picture/I = piece[1]
+			if (I.loc != A || I.plane != TILT_PLANE || I.trip || (has_fades && fades[I]))
+				run_raised(piece, angles, each, sets)
+				continue
+			if (I.appearance_flags & KEEP_TOGETHER)
+				tilt_part(I)
+			var/key = piece[2]
+			var/list/gm = gm_map[key]
+			if (!gm)
+				var/list/M = sets[key]
+				if (!M)
+					M = list()
+					for (var/k = 1 to n)
+						M += tilt_face_matrix(piece[10], angles[k], owner.view_squash, piece[3], piece[4])
+					sets[key] = M
+				gm = straight_gm_of(M, grounds)
+				gm_map[key] = gm
+			if (isnull(I.icon_dx))
+				if (I.icon && I.icon != 'icons/effects/tilt_ground.dmi' && I.icon != 'icons/effects/effects.dmi')
+					var/list/psize = free_view_icon_size(I.icon)
+					I.icon_dx = (psize[1] - 32) * 0.5
+					I.icon_dy = (psize[2] - 32) * 0.5
+				else
+					I.icon_dx = 0
+					I.icon_dy = 0
+			var/ix = ax + I.pixel_x
+			var/iy = ay + I.pixel_y
+			var/ir = aright + I.pixel_w + I.icon_dx
+			var/iu = aup + I.pixel_z + I.icon_dy
+			var/fx
+			var/fy
+			switch (q)
+				if (90)
+					fx = -iy + ir
+					fy = ix + iu
+				if (180)
+					fx = -ix + ir
+					fy = -iy + iu
+				if (270)
+					fx = iy + ir
+					fy = -ix + iu
+				else
+					fx = ix + ir
+					fy = iy + iu
+			if (t_shift)
+				I.layer -= t_shift
+			var/list/T1 = gm[1]
+			I.transform = matrix(T1[1], T1[2], T1[3] + T1[7] * fx + T1[8] * fy, T1[4], T1[5], T1[6] + T1[9] * fx + T1[10] * fy)
+			if (n == 3)
+				var/list/T2 = gm[2]
+				var/list/T3 = gm[3]
+				if (steps)
+					var/base_layer = I.layer
+					I.layer = base_layer - l1
+					animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), layer = base_layer - l2, time = first_t)
+					animate(transform = matrix(T3[1], T3[2], T3[3] + T3[7] * fx + T3[8] * fy, T3[4], T3[5], T3[6] + T3[9] * fx + T3[10] * fy), layer = base_layer - l3, time = t2)
+				else
+					animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), time = first_t)
+					animate(transform = matrix(T3[1], T3[2], T3[3] + T3[7] * fx + T3[8] * fy, T3[4], T3[5], T3[6] + T3[9] * fx + T3[10] * fy), time = t2)
+			else if (n >= 2)
+				if (steps)
+					var/base_layer = I.layer
+					I.layer = base_layer - l1
+					var/list/T2 = gm[2]
+					animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), layer = base_layer - l2, time = first_t)
+					for (var/k = 3 to n)
+						var/list/Tk = gm[k]
+						var/list/Sk = steps[k]
+						animate(transform = matrix(Tk[1], Tk[2], Tk[3] + Tk[7] * fx + Tk[8] * fy, Tk[4], Tk[5], Tk[6] + Tk[9] * fx + Tk[10] * fy), layer = base_layer - (tdx * Sk[1] + tdy * Sk[2]), time = const_each ? each : free_view_step_time(each, k - 1))
+				else
+					var/list/T2 = gm[2]
+					animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), time = first_t)
+					for (var/k = 3 to n)
+						var/list/Tk = gm[k]
+						animate(transform = matrix(Tk[1], Tk[2], Tk[3] + Tk[7] * fx + Tk[8] * fy, Tk[4], Tk[5], Tk[6] + Tk[9] * fx + Tk[10] * fy), time = const_each ? each : free_view_step_time(each, k - 1))
 
 /// Runs the raised pieces of floor A, which has just begun to ride (riding.dm).
 /datum/free_view/proc/raised_rides(atom/movable/A, list/angles, each)
@@ -398,15 +751,17 @@
 		cuts_by = cut_by
 		cuts_moved = TRUE
 		settled_for = null
+	var/was_hall_top = hall_top
 	hall_look(in_hall && !storey ? min(view_ceiling - 1, TILT_HALL_STOREYS) : 0)
-	if (hall_top)
+	var/turning = turn_time > 0 && world.time < turn_start + turn_time
+	if (hall_top && (cuts_moved || hall_top != was_hall_top || !(looks % (turning ? 12 : 6))))
 		hall_hide(tiles)
 	if (. && owner.mob.storey_climb)
 		ride_passes()
 
 /// Brings the raised pieces in line with the walls, floors and roofs around the player.
 /datum/free_view/proc/look_raised(list/tiles, reach, list/angles, each)
-	var/list/sets = list()
+	var/list/sets = raised_sets_for(angles)
 	var/list/fresh = list()
 	var/list/gone = list()
 	var/list/hidden = owner.los_presenter ? owner.los_presenter.images : null
@@ -416,11 +771,23 @@
 	var/list/unseen = list() // the tiles of buildings that are out of sight
 	var/list/seen_part = null // the corners of the part of the building round the player's hall that they see, as list(west, south, east, north)
 	raised_for = order
+	var/see_inv = owner?.mob ? owner.mob.see_invisible : 100
+	var/los_rev = owner?.los_presenter ? owner.los_presenter.last_refresh : 0
+	var/seen_sides = sides_seen()
 	for (var/turf/T in raised)
 		if (get_dist(T, centre) > reach)
 			for (var/list/piece in raised[T][TILT_REC_PIECES])
 				gone += piece[1]
 			raised -= T
+	for (var/turf/T in raised_blanks)
+		if (get_dist(T, centre) > reach)
+			var/list/blist = raised_blanks[T]
+			if (islist(blist))
+				for (var/atom/A as anything in blist)
+					gone += blist[A]
+			raised_blanks -= T
+			raised_blanks_inv -= T
+			raised_blanks_los -= T
 	for (var/turf/T in scanned)
 		if (get_dist(T, centre) > reach)
 			scanned -= T
@@ -433,6 +800,14 @@
 			read_site(T)
 		var/list/had = raised[T]
 		if (!sites[T] && !had)
+			if (!isnull(raised_blanks[T]))
+				var/list/blist = raised_blanks[T]
+				if (islist(blist))
+					for (var/atom/A as anything in blist)
+						gone += blist[A]
+				raised_blanks -= T
+				raised_blanks_inv -= T
+				raised_blanks_los -= T
 			continue
 		var/sight = hidden ? tilt_sight(T, hidden) : TILT_SEEN
 		if (sight == TILT_SEEN && !isnull(reader.building_level(T)))
@@ -445,23 +820,58 @@
 				gone += piece[1]
 			raised -= T
 		if (sight == TILT_UNSEEN)
+			if (!isnull(raised_blanks[T]))
+				var/list/blist = raised_blanks[T]
+				if (islist(blist))
+					for (var/atom/A as anything in blist)
+						gone += blist[A]
+				raised_blanks -= T
+				raised_blanks_inv -= T
+				raised_blanks_los -= T
 			if (!isnull(reader.building_level(T)))
 				unseen += T
 			continue
+		if (stale || isnull(raised_blanks[T]) || raised_blanks_inv[T] != see_inv || raised_blanks_los[T] != los_rev)
+			raised_blanks_sync(T, see_inv, los_rev, hidden, fresh, gone)
 		var/cut = tilt_cut(T)
 		var/list/turned = swing_tiles[T]
 		var/atom/movable/carrier = free_view_carrier(T)
 		var/lean = carrier == T ? 0 : tilt_lean(carrier)
-		var/key = "[cut],[ground_of(T)],[turned ? turned[1] : null],[!!lean]"
-		for (var/way in near_ways)
-			var/turf/N = get_step(T, way)
-			key += N ? ",[tilt_cut(N)][cut == view_storey && tile_unseen(N) ? "u" : ""]" : ","
+		var/list/sp = sites[T]
+		var/floor_only = sp && !sp[1].len && !sp[2].len && !sp[TILT_AJAR].len && !sp[5] && T != centre
+		var/key
+		if (floor_only)
+			key = "F,[cut],[ground_of(T)],[turned ? turned[1] : null],[!!lean]"
+		else
+			key = "[quarter],[seen_sides],[cut],[ground_of(T)],[turned ? turned[1] : null],[!!lean]"
+			for (var/way in near_ways)
+				var/turf/N = get_step(T, way)
+				key += N ? ",[tilt_cut(N)][cut == view_storey && tile_unseen(N) ? "u" : ""]" : ","
 		var/same = had && had[TILT_REC_KEY] == key && !(reorder && turned)
-		var/made_from = stale || !same ? site_marks(T) : null
-		if (same && stale && had[TILT_REC_MARKS] == made_from && had[TILT_REC_AGE] < TILT_REMAKE)
-			// Nothing changed on it or beside it, and pictures made again would all have to be sent again.
-			had[TILT_REC_AGE]++
-			stale = FALSE
+		var/made_from = stale || !same ? (floor_only ? "[marks[T]]" : site_marks(T)) : null
+		if (same && stale && had[TILT_REC_MARKS] == made_from)
+			if (had[TILT_REC_AGE] < TILT_REMAKE)
+				had[TILT_REC_AGE]++
+				stale = FALSE
+			else
+				// Only remake for corner lighting when daylight or a referenced tile's lighting overlay changed since these pieces were shaded.
+				var/lit_at = had.len >= 6 ? had[6] : 0
+				var/lit_dirty = lights_sky_changed_at > lit_at
+				if (!lit_dirty)
+					var/atom/movable/lighting_overlay/LO = T.lighting_overlay
+					if (LO && LO.changed_at > lit_at)
+						lit_dirty = TRUE
+					else
+						for (var/list/piece as anything in had[TILT_REC_PIECES])
+							var/turf/LT = piece[8]
+							if (LT && LT != T)
+								var/atom/movable/lighting_overlay/NLO = LT.lighting_overlay
+								if (NLO && NLO.changed_at > lit_at)
+									lit_dirty = TRUE
+									break
+				if (!lit_dirty)
+					had[TILT_REC_AGE] = 0
+					stale = FALSE
 		if (same && !stale)
 			if (reorder)
 				var/more = lean ? lean_layers(carrier) : 0
@@ -473,9 +883,10 @@
 			leaning_tiles -= T
 		else
 			leaning_tiles[T] = lean
-		var/list/pieces = raised_pieces(T, cut)
-		var/list/same_ones = had && carrier == T && !turned ? raised_keep(had[TILT_REC_PIECES], pieces) : null
-		if (had && carrier == T && !turned && had[TILT_REC_KEY] != key && had[TILT_REC_KEY] != TILT_UNSEEN)
+		var/list/pieces = raised_pieces(T, cut, TRUE, seen_sides)
+		var/same_quarter = !had || had.len < 7 || had[7] == quarter
+		var/list/same_ones = had && carrier == T && !turned ? raised_keep(had[TILT_REC_PIECES], pieces, !same_quarter) : null
+		if (had && same_quarter && carrier == T && !turned && had[TILT_REC_KEY] != key && had[TILT_REC_KEY] != TILT_UNSEEN)
 			swap_pieces(had[TILT_REC_PIECES], pieces, same_ones, had.len < TILT_REC_CUT ? null : had[TILT_REC_CUT], cut, gone)
 		else if (had)
 			for (var/list/piece in had[TILT_REC_PIECES])
@@ -485,9 +896,11 @@
 			swap_pieces(null, pieces, null, cuts_were?[T], cut, gone)
 		if (had)
 			raised -= T
-		raised[T] = list(key, pieces, made_from, 0, cut)
+		raised[T] = list(key, pieces, made_from, 0, cut, world.time, quarter)
 		for (var/list/piece in pieces)
 			if (same_ones?[piece[1]])
+				if (!same_quarter && !run_later)
+					run_raised(piece, angles, each, sets)
 				continue
 			run_raised(piece, angles, each, sets)
 			fresh += piece[1]
@@ -502,7 +915,9 @@
 					gone += piece[1]
 				raised -= T
 			continue
-		if (had && had[TILT_REC_CUT] == cut)
+		var/same_quarter = !had || had.len < 7 || had[7] == quarter
+		var/same_seen = !had || had.len < 8 || had[8] == seen_sides
+		if (had && had[TILT_REC_CUT] == cut && same_quarter && same_seen)
 			if (reorder)
 				for (var/list/piece in had[TILT_REC_PIECES])
 					var/image/I = piece[1]
@@ -510,13 +925,23 @@
 			continue
 		var/list/pieces = null
 		if (cut_own[building])
-			pieces = unseen_pieces(T, cut)
+			pieces = unseen_pieces(T, cut, seen_sides)
 		else
 			var/list/piece = roof_piece(T)
 			pieces = piece ? list(piece) : list()
-		swap_pieces(had ? had[TILT_REC_PIECES] : null, pieces, null, had ? had[TILT_REC_CUT] : cuts_were?[T], cut, gone)
-		raised[T] = list(TILT_UNSEEN, pieces, null, 0, cut)
+		var/list/same_ones = had ? raised_keep(had[TILT_REC_PIECES], pieces, !same_quarter) : null
+		if (same_quarter)
+			swap_pieces(had ? had[TILT_REC_PIECES] : null, pieces, same_ones, had ? had[TILT_REC_CUT] : cuts_were?[T], cut, gone)
+		else if (had)
+			for (var/list/piece in had[TILT_REC_PIECES])
+				if (!same_ones?[piece[1]])
+					gone += piece[1]
+		raised[T] = list(TILT_UNSEEN, pieces, null, 0, cut, world.time, quarter, seen_sides)
 		for (var/list/piece in pieces)
+			if (same_ones?[piece[1]])
+				if (!same_quarter && !run_later)
+					run_raised(piece, angles, each, sets)
+				continue
 			run_raised(piece, angles, each, sets)
 			fresh += piece[1]
 	if (gone.len)
@@ -524,23 +949,41 @@
 	if (fresh.len)
 		owner.images += fresh
 
+/// Returns TRUE when two colour matrices or colour strings are equal.
+/proc/tilt_shade_same(a, b)
+	if (a == b)
+		return TRUE
+	if (!islist(a) || !islist(b))
+		return FALSE
+	return a ~= b
+
 /// Puts those of the pieces in had that are the same again in the place of the ones in pieces, and returns their pictures = TRUE. They are where they should be already, and sending them again takes the client longer than finding them.
-/datum/free_view/proc/raised_keep(list/had, list/pieces)
+/datum/free_view/proc/raised_keep(list/had, list/pieces, crossed = FALSE)
 	. = list()
 	for (var/n = 1 to pieces.len)
 		var/list/piece = pieces[n]
 		var/image/I = piece[1]
+		var/flat_face = piece[2] == "top" || piece[2] == "laid"
 		for (var/list/old as anything in had)
 			var/image/was = old[1]
-			if (.[was] || was.loc != I.loc || old.len != piece.len || old[2] != piece[2] || old[3] != piece[3] || old[4] != piece[4] || old[5] != piece[5] || old[6] != piece[6])
+			if (.[was] || was.loc != I.loc || old.len != piece.len || old[3] != piece[3] || old[4] != piece[4] || old[5] != piece[5] || old[6] != piece[6])
+				continue
+			if (crossed)
+				if (flat_face || old[2] == "top" || old[2] == "laid")
+					if (old[2] != piece[2])
+						continue
+				else if (old[8] != piece[8])
+					continue
+			else if (old[2] != piece[2])
 				continue
 			var/list/laid = tilt_laid(was)
 			if (was.icon != I.icon || was.icon_state != I.icon_state || was.override != I.override || !(laid ~= tilt_laid(I)))
 				continue
+			old[2] = piece[2]
 			for (var/k = 7 to piece.len)
 				old[k] = piece[k]
 			var/shade = tilt_shade_of(I)
-			if (json_encode(tilt_shade_of(was)) != json_encode(shade))
+			if (!tilt_shade_same(tilt_shade_of(was), shade))
 				tilt_shade(was, shade)
 			if (abs(was.layer - I.layer) > TILT_PART / 10)
 				was.layer = I.layer
@@ -607,15 +1050,16 @@
 	var/list/openings = parts[2]
 	var/list/ajar = list()
 	for (var/obj/structure/simple_door/D in T) // any storey
-		if (D.loc == T && !D.density && reader.wall_beside(T, storey_of(D)))
-			ajar["[storey_of(D)]"] = D
+		var/ds = civ_storey_fast(D)
+		if (D.loc == T && !D.density && reader.wall_beside(T, ds))
+			ajar["[ds]"] = D
 	parts += list(ajar)
 	return walls.len || openings.len || ajar.len || parts[4] || parts[5] ? parts : null
 
 /// Reads what T has raised, for the looks to come.
 /datum/free_view/proc/read_site(turf/T)
 	// Spread out, so the tiles are not all read again in one tick.
-	scanned[T] = world.time + TILT_RESCAN + (T.x * 3 + T.y * 7) % 10
+	scanned[T] = world.time + TILT_RESCAN + (T.x * 3 + T.y * 7) % 30
 	var/list/parts = tilt_site(T)
 	if (parts)
 		sites[T] = parts
@@ -670,7 +1114,7 @@
 			return TILT_SEEN
 		// A door or window is part of its wall. The line of sight only shows walls from their sides, and what one can see through from
 		// straight before it, which would leave a hole in the wall for everybody who looks along it.
-		if (opening && !storey_of(A) && tilt_faces_seen(T, hidden))
+		if (opening && !civ_storey_fast(A) && tilt_faces_seen(T, hidden))
 			return TILT_SEEN
 	return TILT_UNSEEN
 
@@ -739,7 +1183,9 @@
 /datum/free_view/proc/cut_update(bearing, list/own)
 	cut_own = own
 	cuts = list()
-	hall_rows = list()
+	if (hall_rows_centre != centre || world.time >= hall_read + TILT_HALL_KEPT)
+		hall_rows = list()
+		hall_rows_centre = centre
 	near_ways = near_sides(bearing)
 	if (in_hall)
 		read_hall()
@@ -797,6 +1243,9 @@
 /datum/free_view/proc/hall_hide(list/tiles)
 	if (!ishuman(owner.mob))
 		return
+	var/mob/living/human/H = owner.mob
+	var/see_inv = H.see_invisible
+	var/list/los_hidden = owner.los_presenter ? owner.los_presenter.images : null
 	var/list/kept_out = list()
 	for (var/turf/T as anything in tiles)
 		if (!site_parts(T))
@@ -804,10 +1253,11 @@
 		var/cut = tilt_cut(T)
 		var/shown_to = cut == 99 || cut <= view_storey ? 0 : cut
 		for (var/atom/movable/A in T) // any storey
+			if (A.invisibility > see_inv || los_hidden?[A])
+				continue
 			var/level = A.invisibility ? storey_from_hide_level(A.invisibility) : 0
 			if (level > shown_to || level < 0)
 				kept_out[A] = TRUE
-	var/mob/living/human/H = owner.mob
 	H.loft_under_blanks = storey_sight_blanks_apply(owner, H.loft_under_blanks, kept_out)
 	fade_creatures(H.loft_under_blanks)
 
@@ -947,11 +1397,42 @@
 
 /// Returns the turf one tile to a side of T on this screen.
 /datum/free_view/proc/beside(turf/T, side)
+	switch (quarter)
+		if (0)
+			return get_step(T, side == "front" ? SOUTH : side == "right" ? EAST : side == "left" ? WEST : NORTH)
+		if (90)
+			return get_step(T, side == "front" ? WEST : side == "right" ? SOUTH : side == "left" ? NORTH : EAST)
+		if (180)
+			return get_step(T, side == "front" ? NORTH : side == "right" ? WEST : side == "left" ? EAST : SOUTH)
+		if (270)
+			return get_step(T, side == "front" ? EAST : side == "right" ? NORTH : side == "left" ? SOUTH : WEST)
 	var/way = quarter + (side == "front" ? 180 : side == "right" ? 90 : side == "left" ? 270 : 0)
 	return get_step(T, angle2dir(way % 360))
 
+/// Keeps the quarter-independent blank overrides for flat roofs/lofts on tile T up to date, reusing existing images across quarter crossings.
+/datum/free_view/proc/raised_blanks_sync(turf/T, see_inv, los_rev, list/los_hidden, list/fresh, list/gone)
+	var/list/old = islist(raised_blanks[T]) ? raised_blanks[T] : null
+	var/list/keep = null
+	for (var/obj/A in T) // any storey
+		if (A.loc == T && A.invisibility <= see_inv && !los_hidden?[A] && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && civ_storey_fast(A) > 0) || floor_up(A)))
+			if (!keep)
+				keep = list()
+			var/image/I = old?[A]
+			if (!I)
+				I = new /image/free_view_picture(null, A)
+				I.override = TRUE
+				fresh += I
+			keep[A] = I
+	if (old)
+		for (var/atom/A as anything in old)
+			if (!keep?[A])
+				gone += old[A]
+	raised_blanks[T] = keep || FALSE
+	raised_blanks_inv[T] = see_inv
+	raised_blanks_los[T] = los_rev
+
 /// Returns what a tile shows raised, as list(list(image, side, up, tall, part, storey, colour, the turf whose light it takes, that light)): its walls up to storey cut (a half: whole up to there, and open above), its upper floors and its roof.
-/datum/free_view/proc/raised_pieces(turf/T, cut)
+/datum/free_view/proc/raised_pieces(turf/T, cut, skip_blanks = FALSE, seen_sides = 0)
 	. = list()
 	var/list/parts = site_parts(T)
 	if (!parts)
@@ -963,22 +1444,46 @@
 	var/obj/roof/roof = parts[5]
 	var/list/ajar = parts[TILT_AJAR]
 	// What lies flat over the tile in a square view: the upper floors and the roof.
-	for (var/obj/A in T) // any storey
-		if (A.loc == T && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && storey_of(A) > 0) || floor_up(A)))
-			. += list(blank_piece(A))
+	if (!skip_blanks)
+		var/see_inv = owner?.mob ? owner.mob.see_invisible : 100
+		var/list/los_hidden = owner?.los_presenter ? owner.los_presenter.images : null
+		for (var/obj/A in T) // any storey
+			if (A.loc == T && A.invisibility <= see_inv && !los_hidden?[A] && (istype(A, /obj/roof) || istype(A, /obj/effect/loft_shade) || istype(A, /obj/effect/loft_ghost) || (istype(A, /obj/structure/loft) && civ_storey_fast(A) > 0) || floor_up(A)))
+				. += list(blank_piece(A))
 	// The walls beside it, and how high those are left: a side is only drawn where it shows.
-	var/list/next = list()
-	var/list/next_open = list()
-	var/list/next_cut = list()
+	var/list/next = null
+	var/list/next_open = null
+	var/list/next_cut = null
+	var/list/next_turf = null
 	var/atom/base = free_view_carrier(T)
-	for (var/side in swing_tiles[T] || leaning_tiles[T] ? list("front", "left", "right", "back") : list("front", "left", "right"))
-		var/turf/N = beside(T, side)
-		var/list/beyond = N ? site_parts(N) : null
-		next[side] = beyond ? beyond[1] : list()
-		next_open[side] = beyond ? beyond[2] : list()
-		next_cut[side] = N ? tilt_cut(N) : 0
-		if (cut == view_storey && next[side]["[cut]"] && tile_unseen(N))
-			next[side] = list() // a wall out of sight isn't drawn, and leaves the end of this one bare
+	var/cull_back = seen_sides && !swing_tiles[T] && !leaning_tiles[T]
+	var/left_dir = quarter == 0 ? WEST : quarter == 90 ? NORTH : quarter == 180 ? EAST : SOUTH
+	var/right_dir = quarter == 0 ? EAST : quarter == 90 ? SOUTH : quarter == 180 ? WEST : NORTH
+	if (walls.len || openings.len || ajar.len)
+		next = list()
+		next_open = list()
+		next_cut = list()
+		next_turf = list()
+		var/list/side_list
+		if (swing_tiles[T] || leaning_tiles[T])
+			side_list = list("front", "left", "right", "back")
+		else if (cull_back && !openings.len)
+			side_list = list("front")
+			if (seen_sides & left_dir)
+				side_list += "left"
+			if (seen_sides & right_dir)
+				side_list += "right"
+		else
+			side_list = list("front", "left", "right")
+		for (var/side in side_list)
+			var/turf/N = beside(T, side)
+			next_turf[side] = N
+			var/list/beyond = N ? site_parts(N) : null
+			next[side] = beyond ? beyond[1] : list()
+			next_open[side] = beyond ? beyond[2] : list()
+			next_cut[side] = N ? tilt_cut(N) : 0
+			if (cut == view_storey && next[side]["[cut]"] && tile_unseen(N))
+				next[side] = list() // a wall out of sight isn't drawn, and leaves the end of this one bare
 	for (var/s = 0 to min(top, round(cut)))
 		var/up = s * TILT_STOREY
 		var/atom/opening = openings["[s]"]
@@ -996,20 +1501,22 @@
 			tall -= TILT_DOOR
 		if (!wall || alone)
 			continue
-		var/list/style = tilt_wall_style(T, wall)
+		var/list/style = streamed_ground?.source && istype(wall, /turf/wall) ? streamed_ground.source.wall_style(T.x, T.y) : null
 		var/colour = style ? style[2] : side_view_colour(wall)
 		var/texture = style ? style[1] : wall.tilt_texture()
 		var/atom/hung = s || lintel ? base : (opening || wall)
 		for (var/side in next)
+			if (cull_back && !opening && ((side == "left" && !(seen_sides & left_dir)) || (side == "right" && !(seen_sides & right_dir))))
+				continue
 			// Between two windows in a row there is no side to see, or the row would read as a line of blocks.
 			var/obj/structure/simple_door/end = next_open[side]["[s]"]
 			if ((next[side]["[s]"] || (end && (opening || stub))) && (stub || next_cut[side] > s) && (!istype(end) || door_in_wall(end)))
 				continue
-			var/turf/faced = beside(T, side) || T
+			var/turf/faced = next_turf[side] || T
 			var/area/outer = get_area(faced)
 			var/inside = style && outer && outer.location == AREA_INSIDE
-			. += list(raised_piece(hung, stub ? null : opening, side_view_blend(inside ? style[4] : colour, "#000000", side == "front" ? 0.1 : 0.3), side, up, tall, TILT_FACE, s, FALSE, faced, inside ? style[3] : texture))
-		. += list(raised_piece(hung, null, side_view_blend(colour, "#000000", 0.4), "top", up + tall, 0, TILT_TOP, s, !s && !lintel, opening ? get_turf(wall) : null)) // over a window the top is as light as the wall beside it, not as the room
+			. += list(raised_piece(hung, stub ? null : opening, tilt_darken(inside ? style[4] : colour, side == "front" ? 0.1 : 0.3), side, up, tall, TILT_FACE, s, FALSE, faced, inside ? style[3] : texture))
+		. += list(raised_piece(hung, null, tilt_darken(colour, 0.4), "top", up + tall, 0, TILT_TOP, s, !s && !lintel, opening ? get_turf(wall) : null)) // over a window the top is as light as the wall beside it, not as the room
 	var/obj/structure/loft/lift_car/car = T == centre ? ride_floor() : null
 	if (car && car.storey > round(cut))
 		. += lift_pieces(car, NORTH | SOUTH | EAST | WEST, car.storey * TILT_STOREY, car.storey) // the player is on it, under the floor it has left
@@ -1017,26 +1524,37 @@
 		. += list(roof_top(T, roof, top))
 
 /// Returns what a tile that is out of sight shows raised, in the building round the player's hall: its upper storeys, which go on from those of the tiles beside it, and a dark block in place of whatever is on the ground there.
-/datum/free_view/proc/unseen_pieces(turf/T, cut)
+/datum/free_view/proc/unseen_pieces(turf/T, cut, seen_sides = 0)
 	. = list()
-	for (var/list/piece as anything in raised_pieces(T, cut))
+	for (var/list/piece as anything in raised_pieces(T, cut, TRUE, seen_sides))
 		if (piece[8] && (piece[6] || piece[5] == TILT_CREATURES)) // the roof of a building without upper storeys counts as on the ground
 			. += list(piece)
 	var/tall = cut <= view_storey ? TILT_STUB : TILT_STOREY
-	for (var/side in list("top", "front", "left", "right")) // a block beside it covers the side between them
+	var/list/block_sides = list("top", "front")
+	if (seen_sides)
+		var/left_dir = quarter == 0 ? WEST : quarter == 90 ? NORTH : quarter == 180 ? EAST : SOUTH
+		var/right_dir = quarter == 0 ? EAST : quarter == 90 ? SOUTH : quarter == 180 ? WEST : NORTH
+		if (seen_sides & left_dir)
+			block_sides += "left"
+		if (seen_sides & right_dir)
+			block_sides += "right"
+	else
+		block_sides += list("left", "right")
+	for (var/side in block_sides) // a block beside it covers the side between them
 		var/top = side == "top"
 		var/list/piece = raised_piece(T, null, "#ffffff", side, top ? tall : 0, top ? 0 : tall, top ? TILT_TOP : TILT_FACE, 0)
 		piece[7] = null // in no light: that would tell of the room
 		var/image/I = piece[1]
-		var/shade = (top ? TILT_DARK : TILT_DARK * 0.7) / 255
-		I.color = list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1, shade,shade,shade,0)
+		I.icon = 'icons/effects/effects.dmi'
+		I.icon_state = "white"
+		I.color = top ? "#262626" : "#1b1b1b"
 		. += list(piece)
 
 /// Returns the raised piece for upper floor boards on storey s of T, with the picture of what is laid there.
 /datum/free_view/proc/floor_piece(turf/T, obj/boards, up, s)
 	var/obj/top = boards
 	for (var/obj/covers/C in T) // any storey
-		if (floor_up(C) && storey_of(C) == s)
+		if (floor_up(C) && civ_storey_fast(C) == s)
 			top = C
 	. = raised_piece(free_view_carrier(T), null, "#ffffff", "laid", up, 0, TILT_TOP, s)
 	var/mutable_appearance/M = new
@@ -1064,7 +1582,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 
 /// Returns whether A is a floor laid on an upper storey, which is drawn as that storey's floor (floor_piece()).
 /proc/tilt_floor_up(atom/A)
-	return istype(A, /obj/covers) && !A.density && storey_of(A) > 0 && !tilt_solid(A)
+	return istype(A, /obj/covers) && !A.density && civ_storey_fast(A) > 0 && !tilt_solid(A)
 
 /// Returns whether A is a floor laid on an upper storey, worked out once a look: each look asks it of every floor several times.
 /datum/free_view/proc/floor_up(atom/A)
@@ -1103,7 +1621,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 /datum/free_view/proc/wall_gone(obj/A, turf/T)
 	if (!isobj(A) || A.density || (!site_parts(T) && !tilt_wall_light(A)))
 		return FALSE
-	var/s = max(0, storey_of(A))
+	var/s = max(0, civ_storey_fast(A))
 	if (!walled(T, s))
 		if (!tilt_wall_light(A))
 			return FALSE
@@ -1116,7 +1634,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 
 /// Returns whether A hangs from a ceiling that is left out for the player: with nothing over it, it would float in the air.
 /datum/free_view/proc/ceiling_gone(obj/structure/A, turf/T)
-	return istype(A) && A.tilt_ceiling && !ceiled(T, max(0, storey_of(A)) + 1)
+	return istype(A) && A.tilt_ceiling && !ceiled(T, max(0, civ_storey_fast(A)) + 1)
 
 /// Returns whether T has a floor on storey k, or its roof there, that is drawn for the player.
 /datum/free_view/proc/ceiled(turf/T, k)
@@ -1130,13 +1648,13 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 
 /// Returns how many tiles farther from the viewer than the player's own the ground in the middle of the screen is, for someone on an upper storey or up a hill.
 /datum/free_view/proc/tilt_behind()
-	return max(0, storey_of(owner.mob) * TILT_STOREY + view_ground) / (world.icon_size * owner.view_squash)
+	return max(0, civ_storey_fast(owner.mob) * TILT_STOREY + view_ground) / (world.icon_size * owner.view_squash)
 
 /// Returns whether a floor or roof that is drawn lies between the viewer and the middle of A, a thing on T. Every storey up covers what stands TILT_STOREY pixels of the screen farther away.
 /datum/free_view/proc/floor_hides(atom/A, turf/T)
 	if (!T)
 		return FALSE
-	var/s = max(0, storey_of(A))
+	var/s = max(0, civ_storey_fast(A))
 	var/high = s * TILT_STOREY + tilt_hang(A) + 8
 	for (var/k = s + 1 to view_storey + 1)
 		var/rows = (k * TILT_STOREY - high) / (world.icon_size * owner.view_squash)
@@ -1150,52 +1668,83 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 	I.override = TRUE
 	return list(I, "top", 0, 0, TILT_FACE, 0, null, null, null)
 
+var/global/list/tilt_darken_cache = null // lazy: "colour|share" = darkened hex
+
+/// Returns colour blended toward black by share, cached by colour and share.
+/proc/tilt_darken(colour, share)
+	LAZYINITLIST(tilt_darken_cache)
+	var/key = "[colour]|[share]"
+	. = tilt_darken_cache[key]
+	if (!.)
+		. = side_view_blend(colour, "#000000", share)
+		tilt_darken_cache[key] = .
+
 /// Returns one raised piece, hung on atom hung: plain in colour, or with opening's own picture on it. over: it stands in for the atom's own picture.
 /datum/free_view/proc/raised_piece(atom/hung, atom/opening, colour, side, up, tall, part, storey, over = FALSE, turf/lit_by = null, texture = null)
-	var/image/I = new /image/free_view_picture('icons/effects/tilt_ground.dmi', hung, "light")
+	var/image/free_view_picture/I = texture ? new(null, hung) : new('icons/effects/tilt_ground.dmi', hung, "light")
+	I.icon_dx = 0
+	I.icon_dy = 0
 	if (!isnull(ground_base))
-		var/high = ground_of(get_turf(hung))
+		var/turf/ht = isturf(hung) ? hung : get_turf(hung)
+		var/high = ground_of(ht)
 		if (side != "top" && !storey)
 			// A wall on a slope goes down to the lowest corner of its tile.
-			var/list/C = ground_corners[get_turf(hung)]
+			var/list/C = ground_corners[ht]
 			var/low = min(C[1], C[2], C[3], C[4])
 			tall += high - low
 			high = low
 		up += high
 	if (!lit_by)
-		lit_by = get_turf(hung)
+		lit_by = isturf(hung) ? hung : get_turf(hung)
 	var/light = tile_light(lit_by)
 	. = list(I, side, up, tall, part, storey, colour, lit_by, light)
-	I.color = piece_shade(.)
+	var/shade = piece_shade(.)
 	I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA // not kept together: the light's colours would run over what lies on it
 	I.plane = TILT_PLANE
 	I.layer = tilt_layer(hung, storey, part)
 	I.override = over
 	if (texture)
-		tilt_wall_cover(I, texture, storey ? up - storey * TILT_STOREY : (side == "top" ? 0 : max(0, up)), tall)
+		I.faced = TRUE
+		var/mutable_appearance/wall_ov = tilt_wall_overlay(texture, storey ? up - storey * TILT_STOREY : (side == "top" ? 0 : max(0, up)), tall)
+		if (opening && side != "top")
+			I.overlays = list(tilt_face(shade), wall_ov, tilt_opening_overlay(opening, tall, light))
+		else
+			I.overlays = list(tilt_face(shade), wall_ov)
+		return
+	var/flat = side != "laid" ? tilt_uniform_rgb(shade) : null
+	if (flat)
+		I.icon = 'icons/effects/effects.dmi'
+		I.icon_state = "white"
+		I.color = flat
+	else
+		I.color = shade
 	if (opening && side != "top")
-		// Its light is on the outer of two, so that can change (light_pieces()) while a painted door keeps its paint.
-		var/mutable_appearance/M = new
-		var/mutable_appearance/shows = new
-		var/pane = !istype(opening, /obj/structure/simple_door)
-		shows.icon = pane ? tilt_wall_cut(istype(opening, /obj/structure/window_frame) ? "broken" : "window", 1, TILT_PANE) : opening.icon
-		shows.icon_state = pane ? "" : opening.icon_state
-		shows.color = pane ? null : opening.color
-		shows.plane = FLOAT_PLANE
-		shows.layer = FLOAT_LAYER
-		// The wall's face is a tile's picture drawn out to the wall's height, and its opening is only so tall.
-		var/list/size = free_view_icon_size(shows.icon)
-		var/part_of = (pane ? TILT_PANE : TILT_DOOR) * 32 / (tall * size[2])
-		var/matrix/fit = matrix()
-		fit.Scale(1, part_of)
-		fit.Translate(0, (pane ? TILT_SILL * 32 / tall : 0) - size[2] / 2 * (1 - part_of))
-		shows.transform = fit
-		M.overlays += shows
-		M.appearance_flags = RESET_COLOR
-		M.color = light
-		M.plane = FLOAT_PLANE
-		M.layer = FLOAT_LAYER
-		I.overlays += M
+		I.overlays += tilt_opening_overlay(opening, tall, light)
+
+/// Returns the overlay for a door or window opening placed on a raised wall face.
+/proc/tilt_opening_overlay(atom/opening, tall, light)
+	// Its light is on the outer of two, so that can change (light_pieces()) while a painted door keeps its paint.
+	var/mutable_appearance/M = new
+	var/mutable_appearance/shows = new
+	var/pane = !istype(opening, /obj/structure/simple_door)
+	shows.icon = pane ? tilt_wall_cut(istype(opening, /obj/structure/window_frame) ? "broken" : "window", 1, TILT_PANE) : opening.icon
+	shows.icon_state = pane ? "" : opening.icon_state
+	shows.color = pane ? null : opening.color
+	shows.plane = FLOAT_PLANE
+	shows.layer = FLOAT_LAYER
+	// The wall's face is a tile's picture drawn out to the wall's height, and its opening is only so tall.
+	var/list/size = free_view_icon_size(shows.icon)
+	var/part_of = (pane ? TILT_PANE : TILT_DOOR) * 32 / (tall * size[2])
+	var/matrix/fit = matrix()
+	fit.Scale(1, part_of)
+	fit.Translate(0, (pane ? TILT_SILL * 32 / tall : 0) - size[2] / 2 * (1 - part_of))
+	shows.transform = fit
+	M.overlays += shows
+	M.appearance_flags = RESET_COLOR
+	M.color = light
+	M.plane = FLOAT_PLANE
+	M.layer = FLOAT_LAYER
+	return M
 
 /datum/orbit_map_turn/free/planes()
 	. = ..()

@@ -106,3 +106,11 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 // Stairs belong to both ends, and a trapdoor over stairs is in reach of whoever stands on them (storey_trapdoors.dm).
 /datum/core_hooks/civ13/storey_connector(atom/A, atom/other)
 	return istype(A, /obj/structure/loft_stairs) || storey_trapdoor_reach(A, other)
+
+// ---------------------------------------------------------------- moving limbs (code/game/mob/living/carbon/human/dance_views.dm)
+
+/datum/core_hooks/civ13/limb_active_quarters()
+	return dance_active_quarters()
+
+/datum/core_hooks/civ13/limb_tracks_watched()
+	return agent_control && world.time < agent_control.discord_watched_until

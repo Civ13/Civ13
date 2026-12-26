@@ -153,6 +153,14 @@ var/global/list/view_stands_cache = null // lazy: type = TRUE when it stands
 /atom/proc/view_turns_itself()
 	return FALSE
 
+/// Returns TRUE when a flat thing's picture looks the same from every quarter, so a turned view needs no lying picture of it.
+/atom/proc/view_same_every_way()
+	return FALSE
+
+/// Returns TRUE when this flat floor cover completely fills its tile opaquely, hiding the floor turf beneath it.
+/atom/proc/view_covers_floor()
+	return FALSE
+
 // On a view that goes round with the ship her sides then never change their looks as she turns.
 /obj/structure/railing/built/gunwale/view_turns_itself()
 	return TRUE

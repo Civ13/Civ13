@@ -35,7 +35,7 @@
 /datum/free_view/proc/moves_with_storey(atom/A, turf/T, way)
 	if (!reader || !isturf(T))
 		return FALSE
-	var/s = max(0, storey_of(A))
+	var/s = max(0, civ_storey_fast(A))
 	if (storey_moved(T, s, way))
 		return s || tilt_wall_light(A) || tilt_hang(A) || walled(T, 0)
 	return tilt_wall_light(A) && storey_moved(get_step(T, A.dir), s, way)
@@ -145,6 +145,8 @@
 				fade_to(I, 255)
 		else if (!fades_out(I) && moves_with_storey(L, L.loc, -1))
 			fade_to(I, 0, TRUE)
+			if (I.vis_contents.len)
+				aim_person(L, I)
 
 /// Sorts out what a tile had raised and what it has now, after more or less of it or of a tile beside it is cut away: the storeys that differ fade. A wall's side that a wall beside it covers again stays until that is whole. Pictures to take off the player at once go into gone. same: those that were kept. was: the storey the tile was cut from before.
 /datum/free_view/proc/swap_pieces(list/had, list/pieces, list/same, was, cut, list/gone)

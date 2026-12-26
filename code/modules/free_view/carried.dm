@@ -17,16 +17,15 @@
 
 /// Returns what pictures over T hang on: the deck of a ship or vehicle that carries the tile, or else T itself.
 /proc/free_view_carrier(turf/T)
-	. = T
 	for (var/obj/A in T) // any storey
-		if (A.loc != T || storey_of(A))
-			continue
 		if (istype(A, /obj/structure/vehicleparts/frame))
-			return A
-		if (istype(A, /obj/covers))
+			if (A.loc == T && !civ_storey_fast(A))
+				return A
+		else if (istype(A, /obj/covers))
 			var/obj/covers/C = A
-			if (C.afloat)
+			if (C.afloat && C.loc == T && !civ_storey_fast(C))
 				return C
+	return T
 
 /// Has every tilted screen take along what stands on the tiles that a vehicle has just moved. from and onto pair up by index and may hold nulls.
 /proc/free_view_carried(list/from, list/onto)

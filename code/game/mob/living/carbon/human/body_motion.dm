@@ -31,6 +31,8 @@
 	var/tmp/body_motion_drawn_turned = null
 	var/tmp/body_motion_watch_checked = -100
 	var/tmp/body_motion_watch_cached = FALSE
+	var/tmp/limbs_seen_checked = -100
+	var/tmp/limbs_seen_cached = FALSE
 	// No swim stroke before this world.time (one per 12 ds at most).
 	var/tmp/body_motion_stroke_next = 0
 
@@ -65,18 +67,30 @@
 /mob/living/human/proc/limbs_seen()
 	if (client)
 		return TRUE
+	if (world.time < limbs_seen_checked + 10)
+		return limbs_seen_cached
+	limbs_seen_checked = world.time
+	limbs_seen_cached = FALSE
 	if (!body_motion_watched())
 		return FALSE
 	var/turf/here = get_turf(src)
+	if (!here)
+		return FALSE
 	for (var/client/C in clients)
 		var/mob/M = C.mob
 		if (!M || M.see_invisible < invisibility || (C.los_presenter && C.los_presenter.images[src]))
 			continue
-		for (var/atom/viewer in list(M, C.eye))
-			var/turf/there = get_turf(viewer)
-			if (there && here && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+		var/turf/there = get_turf(M)
+		if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+			limbs_seen_cached = TRUE
+			return TRUE
+		if (C.eye && C.eye != M)
+			there = get_turf(C.eye)
+			if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+				limbs_seen_cached = TRUE
 				return TRUE
-	return discord_watcher_near(here)
+	limbs_seen_cached = discord_watcher_near(here)
+	return limbs_seen_cached
 
 /// Returns TRUE when somebody followed on the page inside Discord, who has no client, is near enough to see a body here.
 /proc/discord_watcher_near(turf/here)

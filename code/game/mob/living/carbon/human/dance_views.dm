@@ -3,6 +3,56 @@
 // their depth images show it to them (creature_depth.dm). Here is what such a rig
 // takes over from the first one for Civ13's dances, acts and seats.
 
+/// Bitmask of cardinal directions currently used by any client's creature_depth view, cached per tick.
+var/global/dance_viewed_dirs = 0
+var/global/dance_viewed_at = -1
+
+/proc/dance_active_quarters()
+	if (dance_viewed_at == world.time)
+		return dance_viewed_dirs
+	dance_viewed_at = world.time
+	var/mask = 0
+	for (var/client/C in clients)
+		if (!C.mob)
+			continue
+		if (C.free_view && !C.free_view.flat() && (C.free_view.person_bearing() %% 90))
+			continue
+		mask |= C.creature_depth_top()
+	if (length(discord_watched_bodies()))
+		mask |= NORTH
+	if (!mask)
+		mask = clients.len ? LIMB_QUARTERS_NONE : NORTH
+	dance_viewed_dirs = mask
+	return mask
+
+/// Drops the unused *creature render target on the mob itself while a cut-up depth-hidden rig draws its own *limb-rig target or direct vis_contents.
+/obj/effect/dance_rig/proc/release_mob_target()
+	if (by || !dancer || !cut_up || (!render_target && !direct_vis) || !dancer.creature_depth_hidden)
+		return
+	dancer.render_target = null
+	dancer.appearance_flags &= ~KEEP_TOGETHER
+
+/// Restores the mob's *creature render target if it is still depth-hidden.
+/obj/effect/dance_rig/proc/restore_mob_target()
+	if (by || !dancer || !dancer.creature_depth_hidden || dancer.render_target)
+		return
+	dancer.render_target = "*creature-\ref[dancer]"
+	dancer.appearance_flags |= KEEP_TOGETHER
+
+/obj/effect/dance_rig/on_cut_state_changed(is_cut)
+	if (is_cut)
+		release_mob_target()
+	else
+		restore_mob_target()
+
+/obj/effect/dance_rig/put_on(datum/limb_state/state, list/over_hands, new_hem)
+	..()
+	page_look()
+
+/obj/effect/dance_rig/note_holds()
+	..()
+	page_look()
+
 /obj/effect/dance_rig/follow(obj/effect/dance_rig/main)
 	..()
 	dance = main.dance
@@ -34,9 +84,15 @@
 
 /// Moves what players with a turned map see of this body by the difference between how it leans on the map and how they should see it lean. by_quarter has "90", "180" and "270" = a list of list(transform, time, easing), starting after delay.
 /obj/effect/dance_rig/proc/lean_views(list/by_quarter, delay = 0)
+	if (direct_vis)
+		to_direct(FALSE)
 	for (var/obj/effect/dance_rig/V in views)
+		if (V.direct_vis)
+			V.to_direct(FALSE)
 		V.lean_until = limb_lean(V, by_quarter["[V.by]"], delay)
 	for (var/obj/effect/limb_between/V in betweens)
+		if (V.direct_vis)
+			V.to_direct(FALSE)
 		// From between two quarters it goes as far as it does from each.
 		var/list/one = by_quarter["[V.first.by]"]
 		var/list/two = by_quarter["[V.second.by]"]
@@ -65,11 +121,17 @@
 
 /// Puts what players with a turned map see straight on the body again when a motion of the whole body is cut short.
 /obj/effect/dance_rig/proc/lean_end()
+	if (direct_vis)
+		to_direct(FALSE)
 	for (var/obj/effect/dance_rig/V in views)
+		if (V.direct_vis)
+			V.to_direct(FALSE)
 		if (world.time < V.lean_until)
 			V.lean_until = 0
 			animate(V, transform = matrix(), time = 1, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 	for (var/obj/effect/limb_between/V in betweens)
+		if (V.direct_vis)
+			V.to_direct(FALSE)
 		if (world.time < V.lean_until)
 			V.lean_until = 0
 			animate(V, transform = matrix(), time = 1, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)

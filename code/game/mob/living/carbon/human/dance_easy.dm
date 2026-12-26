@@ -9,15 +9,24 @@
 
 /// Returns the dances that are done once and then end.
 /proc/dance_single()
-	return list("stretch", "sip", "lean back", "shrug")
+	var/static/list/cached = null
+	if (!cached)
+		cached = list("stretch", "sip", "lean back", "shrug")
+	return cached
 
 /// Returns the dances that carry on in the dancer's walk.
 /proc/dance_walks()
-	return list("stroll", "panic run")
+	var/static/list/cached = null
+	if (!cached)
+		cached = list("stroll", "panic run")
+	return cached
 
 /// Returns the dances that are done lying in a hammock.
 /proc/dance_lounging()
-	return list("hammock swing", "hammock sip")
+	var/static/list/cached = null
+	if (!cached)
+		cached = list("hammock swing", "hammock sip")
+	return cached
 
 /// Returns TRUE when this person dances, on the spot or while walking.
 /mob/living/human/proc/dancing()

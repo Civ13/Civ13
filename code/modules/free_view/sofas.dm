@@ -200,8 +200,9 @@ var/global/list/tilt_sofa_cache = null // lazy: picture = tilt_sofa_art()
 
 /// Returns whether another sofa stands to one side of A.
 /proc/tilt_sofa_beside(atom/A, way)
+	var/a_storey = civ_storey_fast(A)
 	for (var/obj/O in get_step(A, way)) // any storey
-		if (O.dir == A.dir && tilt_solid(O) == TILT_SHAPE_SOFA && storey_of(O) == storey_of(A))
+		if (O.dir == A.dir && tilt_solid(O) == TILT_SHAPE_SOFA && civ_storey_fast(O) == a_storey)
 			return TRUE
 	return FALSE
 

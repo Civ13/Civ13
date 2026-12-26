@@ -26,6 +26,7 @@
 	var/straight_until = 0 // when it may be drawn so again
 	var/list/straight_turns = null // the ground's matrix at each of straight_angles
 	var/list/straight_angles = null
+	var/list/straight_gm = null // lazy: matrices list ref = list(list(a,b,c,d,e,f), ...) pre-multiplied by straight_turns
 	var/list/straight_since = null // lazy: thing that moved this tick = where it was when its pictures were put in place later in the tick
 	var/list/straight_at = list() // creature or thing that flies by = where its picture was put last
 	var/list/straight_raised_at = null // lazy: raised picture = where its carrier was when it was put in place
@@ -77,6 +78,9 @@
 /datum/free_view/proc/straight_begin(list/angles)
 	straight = straight_fits()
 	straight_angles = null
+	straight_gm = null
+	raised_sets_angles = null
+	upright_sets_angles = null
 	if (!straight)
 		free_view_straight_gone(src)
 		return
@@ -90,10 +94,29 @@
 /datum/free_view/proc/straight_grounds(list/angles)
 	if (straight_angles != angles)
 		straight_angles = angles
+		straight_gm = null
 		straight_turns = list()
 		for (var/k = 1 to angles.len)
 			straight_turns += ground_matrix(angles[k], k)
 	return straight_turns
+
+/// Returns the pre-multiplied G * M matrix tuples plus (G.a - 1, G.b, G.d, G.e - 1) for matrices against grounds, cached by matrices ref while straight_angles holds.
+/datum/free_view/proc/straight_gm_of(list/matrices, list/grounds)
+	if (straight_gm)
+		var/list/cached = straight_gm[matrices]
+		if (cached)
+			return cached
+	else
+		straight_gm = list()
+	var/list/out = list()
+	for (var/k = 1 to matrices.len)
+		var/matrix/M = matrices[k]
+		var/matrix/G = grounds[k]
+		out += list(list(G.a * M.a + G.b * M.d, G.a * M.b + G.b * M.e, G.a * M.c + G.b * M.f,\
+			G.d * M.a + G.e * M.d, G.d * M.b + G.e * M.e, G.d * M.c + G.e * M.f,\
+			G.a - 1, G.b, G.d, G.e - 1))
+	straight_gm[matrices] = out
+	return out
 
 /// Runs the planes, which are turned as ground, through the leg in hand, and up or down with a player who climbs to another storey.
 /datum/free_view/proc/run_planes(list/angles, each)
@@ -156,8 +179,159 @@
 
 /// Puts picture I, which is on the map, at the first matrix and runs it through the rest, one for each of angles. alphas and states as in free_view_run(). placed: its layer has just been worked out.
 /datum/free_view/proc/run_shown(image/I, list/matrices, list/angles, each, list/alphas = null, list/states = null, placed = FALSE)
-	if (climb_ends?[I])
+	if (climb_ends && climb_ends[I])
 		climb_end_take(I)
+	var/atom/A = I.loc
+	var/moving = ismovable(A)
+	// Fast path for the common straight-plane case: avoids list allocations (free_view_place, free_view_screen_offset, order_layers, straight_matrices) and dynamic colon dispatch in free_view_run().
+	if (straight && I.plane == TILT_PLANE && A && !alphas)
+		var/image/free_view_picture/P = istype(I, /image/free_view_picture) ? I : null
+		var/atom/movable/AM = moving ? A : null
+		if ((!P || !P.trip) && (!AM || (!AM.storey_climb && AM.bound_width <= 32 && AM.bound_height <= 32)))
+			var/mob/living/L = moving && isliving(A) ? A : null
+			if (!L || !L.straight_slide || world.time >= L.straight_slide[3] + L.straight_slide[4])
+				var/list/fade = fades.len ? fades[I] : null
+				if (fade)
+					I.alpha = fade_now(fade)
+				if (!placed && order_shift)
+					I.layer -= (A.x * order_shift[1] + A.y * order_shift[2] + order_shift[3]) * TILT_ROW
+				var/ax
+				var/ay
+				if (isturf(A))
+					ax = A.x * 32
+					ay = A.y * 32
+				else if (moving && isturf(A.loc))
+					ax = A.x * 32 + AM.step_x
+					ay = A.y * 32 + AM.step_y
+				else
+					var/turf/T = get_turf(A)
+					ax = T ? T.x * 32 : 0
+					ay = T ? T.y * 32 : 0
+				if (moving)
+					if (straight_at[A])
+						straight_at[A] = list(ax, ay)
+					if (vehicle_offset_riders.len || AM.step_x || AM.step_y)
+						LAZYSET(straight_raised_at, I, list(ax, ay))
+					if (free_view_moved?[A])
+						LAZYSET(straight_since, A, list(ax, ay))
+				var/x = ax - straight_x + I.pixel_x
+				var/y = ay - straight_y + I.pixel_y
+				var/right = I.pixel_w
+				var/up = I.pixel_z
+				if (moving)
+					x += AM.pixel_x
+					y += AM.pixel_y
+					right += AM.pixel_w
+					up += AM.pixel_z
+				if (P)
+					if (isnull(P.icon_dx))
+						if (P.icon && P.icon != 'icons/effects/tilt_ground.dmi' && P.icon != 'icons/effects/effects.dmi')
+							var/list/psize = free_view_icon_size(P.icon)
+							P.icon_dx = (psize[1] - 32) * 0.5
+							P.icon_dy = (psize[2] - 32) * 0.5
+						else
+							P.icon_dx = 0
+							P.icon_dy = 0
+					right += P.icon_dx
+					up += P.icon_dy
+				else if (I.icon && I.icon != 'icons/effects/tilt_ground.dmi' && I.icon != 'icons/effects/effects.dmi')
+					var/list/size = free_view_icon_size(I.icon)
+					right += (size[1] - 32) * 0.5
+					up += (size[2] - 32) * 0.5
+				var/fx
+				var/fy
+				switch (quarter)
+					if (90)
+						fx = -y + right
+						fy = x + up
+					if (180)
+						fx = -x + right
+						fy = -y + up
+					if (270)
+						fx = y + right
+						fy = -x + up
+					else
+						fx = x + right
+						fy = y + up
+				var/list/gm = straight_angles == angles ? straight_gm?[matrices] : null
+				if (!gm)
+					gm = straight_gm_of(matrices, straight_grounds(angles))
+				var/n = gm.len
+				var/list/T1 = gm[1]
+				var/matrix/m1 = matrix(T1[1], T1[2], T1[3] + T1[7] * fx + T1[8] * fy, T1[4], T1[5], T1[6] + T1[9] * fx + T1[10] * fy)
+				I.transform = m1
+				if (states)
+					I.icon_state = states[1]
+					if (n >= 2)
+						var/list/steps = order_angles == angles ? order_steps_row : order_through_row(angles)
+						var/const_each = isnum(each)
+						var/parts = (states.len - 1) / (n - 1)
+						var/base_layer = I.layer
+						var/dx = A.x - order_x
+						var/dy = A.y - order_y
+						var/layer = base_layer
+						if (steps)
+							var/list/S1 = steps[1]
+							layer = base_layer - (dx * S1[1] + dy * S1[2])
+							I.layer = layer
+						var/matrix/begin = m1
+						var/sn = 1
+						for (var/k = 2 to n)
+							var/list/Tk = gm[k]
+							var/matrix/end = matrix(Tk[1], Tk[2], Tk[3] + Tk[7] * fx + Tk[8] * fy, Tk[4], Tk[5], Tk[6] + Tk[9] * fx + Tk[10] * fy)
+							var/layer_from = layer
+							var/layer_to = layer
+							if (steps)
+								var/list/Sk = steps[k]
+								layer_to = base_layer - (dx * Sk[1] + dy * Sk[2])
+							var/step_t = (const_each ? each : free_view_step_time(each, k - 1)) / parts
+							for (var/part = 1 to parts)
+								var/done = part / parts
+								var/matrix/M = end
+								if (part < parts)
+									M = matrix(begin.a + (end.a - begin.a) * done, begin.b + (end.b - begin.b) * done, begin.c + (end.c - begin.c) * done, begin.d + (end.d - begin.d) * done, begin.e + (end.e - begin.e) * done, begin.f + (end.f - begin.f) * done)
+								layer = steps ? layer_from + (layer_to - layer_from) * done : layer_to
+								sn++
+								if (sn == 2)
+									if (steps)
+										animate(I, transform = M, icon_state = states[sn], layer = layer, time = step_t)
+									else
+										animate(I, transform = M, icon_state = states[sn], time = step_t)
+								else
+									if (steps)
+										animate(transform = M, icon_state = states[sn], layer = layer, time = step_t)
+									else
+										animate(transform = M, icon_state = states[sn], time = step_t)
+							begin = end
+					if (fade)
+						fade_run(I)
+					return
+				if (n >= 2)
+					var/list/steps = order_angles == angles ? order_steps_row : order_through_row(angles)
+					var/const_each = isnum(each)
+					var/first_t = const_each ? each : free_view_step_time(each, 1)
+					if (steps)
+						var/base_layer = I.layer
+						var/dx = A.x - order_x
+						var/dy = A.y - order_y
+						var/list/S = steps[1]
+						I.layer = base_layer - (dx * S[1] + dy * S[2])
+						var/list/T2 = gm[2]
+						S = steps[2]
+						animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), layer = base_layer - (dx * S[1] + dy * S[2]), time = first_t)
+						for (var/k = 3 to n)
+							var/list/Tk = gm[k]
+							S = steps[k]
+							animate(transform = matrix(Tk[1], Tk[2], Tk[3] + Tk[7] * fx + Tk[8] * fy, Tk[4], Tk[5], Tk[6] + Tk[9] * fx + Tk[10] * fy), layer = base_layer - (dx * S[1] + dy * S[2]), time = const_each ? each : free_view_step_time(each, k - 1))
+					else
+						var/list/T2 = gm[2]
+						animate(I, transform = matrix(T2[1], T2[2], T2[3] + T2[7] * fx + T2[8] * fy, T2[4], T2[5], T2[6] + T2[9] * fx + T2[10] * fy), time = first_t)
+						for (var/k = 3 to n)
+							var/list/Tk = gm[k]
+							animate(transform = matrix(Tk[1], Tk[2], Tk[3] + Tk[7] * fx + Tk[8] * fy, Tk[4], Tk[5], Tk[6] + Tk[9] * fx + Tk[10] * fy), time = const_each ? each : free_view_step_time(each, k - 1))
+				if (fade)
+					fade_run(I)
+				return
 	if (!placed)
 		order_bring(I)
 	var/image/free_view_picture/P = I
@@ -165,8 +339,8 @@
 		run_trip(P, matrices, angles, each)
 		return
 	var/list/layers = order_layers(I, angles, each)
-	var/atom/movable/A = I.loc
-	var/datum/storey_climb/climb = !ismovable(A) || !A.storey_climb || alphas || states ? null : A.storey_climb_now()
+	var/atom/movable/AM2 = moving ? A : null
+	var/datum/storey_climb/climb = !AM2 || !AM2.storey_climb || alphas || states ? null : AM2.storey_climb_now()
 	if (climb && owner.view_squash != 1)
 		run_climbing(I, matrices, angles, each, climb)
 		return
@@ -181,13 +355,13 @@
 			climb_fade(I, climb)
 		return
 	var/list/grounds = straight_grounds(angles)
-	var/list/slide = straight_slide_of(I.loc)
+	var/list/slide = isliving(A) ? straight_slide_of(A) : null
 	if (slide && matrices.len == 1 && !alphas && !states)
 		// Nothing turns, but its thing is still on its way to where it is.
 		each = slide[3] + slide[4] - world.time
 		matrices = list(matrices[1], matrices[1])
 		grounds = list(grounds[1], grounds[1])
-		var/nearer = order_slide_rows(I.loc, sin(depth_bearing), cos(depth_bearing)) * TILT_ROW
+		var/nearer = order_slide_rows(A, depth_sin, depth_cos) * TILT_ROW
 		if (nearer)
 			each = list(each, world.tick_lag)
 			matrices += matrices[1]
@@ -200,44 +374,55 @@
 /// Returns these matrices of picture I, made for a plane that is turned by grounds, for one that isn't. each: the time between two. slide: what straight_slide_of() returns for its thing.
 /datum/free_view/proc/straight_matrices(image/I, list/matrices, list/grounds, each = 0, list/slide = null)
 	var/atom/A = I.loc
+	var/moving = ismovable(A)
 	var/list/at = free_view_place(A)
 	if (straight_at[A])
 		straight_at[A] = at
-	if (!straight_raised_at)
-		straight_raised_at = list()
-	straight_raised_at[I] = at
-	if (free_view_moved?[A])
-		LAZYSET(straight_since, A, at)
+	if (moving)
+		if (!straight_raised_at)
+			straight_raised_at = list()
+		straight_raised_at[I] = at
+		if (free_view_moved?[A])
+			LAZYSET(straight_since, A, at)
 	var/x = at[1] - straight_x + I.pixel_x
 	var/y = at[2] - straight_y + I.pixel_y
-	var/list/hung = wide_corner(A)
-	var/right = I.pixel_w + hung[1]
-	var/up = I.pixel_z + hung[2]
-	if (ismovable(A))
+	var/right = I.pixel_w
+	var/up = I.pixel_z
+	if (moving)
 		var/atom/movable/M = A
+		if (quarter && (M.bound_width > 32 || M.bound_height > 32))
+			var/list/hung = wide_corner(A)
+			right += hung[1]
+			up += hung[2]
 		x += M.pixel_x
 		y += M.pixel_y
 		right += M.pixel_w
 		up += M.pixel_z
-	if (I.icon)
+	if (I.icon && I.icon != 'icons/effects/tilt_ground.dmi' && I.icon != 'icons/effects/effects.dmi')
 		var/list/size = free_view_icon_size(I.icon)
 		right += (size[1] - 32) / 2
 		up += (size[2] - 32) / 2
-	var/list/from = free_view_screen_offset(x, y, quarter)
-	from[1] += right
-	from[2] += up
+	var/fx
+	var/fy
+	if (quarter)
+		var/list/from = free_view_screen_offset(x, y, quarter)
+		fx = from[1] + right
+		fy = from[2] + up
+	else
+		fx = x + right
+		fy = y + up
+	var/list/gm = straight_gm_of(matrices, grounds)
 	. = list()
-	for (var/k = 1 to matrices.len)
-		x = from[1]
-		y = from[2]
+	for (var/k = 1 to gm.len)
+		x = fx
+		y = fy
 		if (slide)
 			var/list/off = straight_slide_off(slide, free_view_step_at(each, k - 1))
 			x += off[1]
 			y += off[2]
-		var/matrix/M = matrices[k]
-		var/matrix/G = grounds[k]
-		. += matrix(G.a * M.a + G.b * M.d, G.a * M.b + G.b * M.e, G.a * M.c + G.b * M.f + (G.a - 1) * x + G.b * y,\
-			G.d * M.a + G.e * M.d, G.d * M.b + G.e * M.e, G.d * M.c + G.e * M.f + G.d * x + (G.e - 1) * y)
+		var/list/T = gm[k]
+		. += matrix(T[1], T[2], T[3] + T[7] * x + T[8] * y,\
+			T[4], T[5], T[6] + T[9] * x + T[10] * y)
 
 // ---- Hard pixels ----
 // The client blends neighbouring pixels of a turned plane, which softens everything on it: the ground, and in a view from
@@ -258,6 +443,7 @@
 
 var/global/list/free_view_straights = null // views whose TILT_PLANE is drawn straight; null when there are none
 var/global/list/free_view_moved = null // things that moved this tick, while there are any
+var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writes happened this tick (vehicle_offset.dm, swing_join.dm)
 /mob/living
 	var/tmp/list/straight_slide = null // the slide this body is drawn in: list(pixels east and north off its place at the start, when that was, how long it takes)
 
@@ -305,13 +491,16 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	LAZYREMOVE(free_view_straights, V)
 	if (!free_view_straights)
 		free_view_moved = null // nobody goes through it now, and what is in it would be old when somebody does again
+		free_view_raised_dirty = FALSE
 
 /// Takes every straight plane along with its player, and the pictures with whoever moved. Runs at the end of every tick.
 /proc/free_view_straight_tick()
 	var/list/moved = free_view_moved
+	var/raised_dirty = free_view_raised_dirty
 	free_view_moved = list()
+	free_view_raised_dirty = FALSE
 	for (var/datum/free_view/V as anything in free_view_straights)
-		V.straight_step(moved)
+		V.straight_step(moved, raised_dirty)
 
 /// Notes where one raised piece hangs on the straight plane and returns TRUE when its carrier has moved since it was drawn.
 /datum/free_view/proc/straight_raised_moved(list/piece, list/seen)
@@ -340,7 +529,7 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 		run_raised(piece, angles, each, list())
 
 /// Does that for this view.
-/datum/free_view/proc/straight_step(list/moved)
+/datum/free_view/proc/straight_step(list/moved, raised_dirty = TRUE)
 	var/list/since = straight_since
 	straight_since = null
 	if (!straight || !owner || !owner.eye || !planes.len)
@@ -379,20 +568,29 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 			straight_at -= A
 			continue
 		var/list/was = straight_at[A]
-		now = free_view_place(A)
+		var/ax
+		var/ay
+		if (isturf(A.loc))
+			ax = A.x * 32 + A.step_x
+			ay = A.y * 32 + A.step_y
+		else
+			var/turf/T = get_turf(A)
+			ax = T ? T.x * 32 : 0
+			ay = T ? T.y * 32 : 0
 		if (A.storey_climb && (climb = A.storey_climb_now()))
-			if (climb.started != world.time && now[1] == was[1] && now[2] == was[2])
+			if (climb.started != world.time && ax == was[1] && ay == was[2])
 				continue
-			straight_at[A] = now
+			straight_at[A] = list(ax, ay)
 			if (creatures[A])
 				lifts[A] = lift_of(A)
-				I.layer = tilt_layer(A, storey_of(A), TILT_CREATURES)
+				I.layer = tilt_layer(A, civ_storey_fast(A), TILT_CREATURES)
 			run_upright(I, angles, each, creatures[A] ? 0 : shown[A][FREE_PIC_RISE], creatures[A] ? stood_person(A) : stood(A), list(), lift_of(A))
 			continue
-		slide = straight_slide_of(A)
-		if (now[1] != was[1] || now[2] != was[2] || (slide && slide[3] == world.time))
-			straight_at[A] = now
-			straight_shift(I, now[1] - was[1], now[2] - was[2], slide, angles, each)
+		var/mob/living/L = isliving(A) ? A : null
+		slide = L && (L.straight_slide || L.storey_climb) ? straight_slide_of(L) : null
+		if (ax != was[1] || ay != was[2] || (slide && slide[3] == world.time))
+			straight_at[A] = list(ax, ay)
+			straight_shift(I, ax - was[1], ay - was[2], slide, angles, each)
 	for (var/atom/movable/A as anything in moved)
 		if (straight_at[A] || QDELETED(A))
 			continue
@@ -413,7 +611,7 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 				straight_shift(piece[1], now[1] - was[1], now[2] - was[2], null, angles, each)
 				if (straight_raised_at)
 					straight_raised_at[piece[1]] = now
-	if (raised.len || solids.len)
+	if (raised_dirty && (raised.len || solids.len))
 		straight_raised(angles, each)
 
 /// Moves picture I, whose thing went x, y pixels across the map and is drawn in slide.
@@ -425,7 +623,7 @@ var/global/list/free_view_moved = null // things that moved this tick, while the
 	var/layer = I.layer
 	if (walks)
 		// The next pass over the creatures would come too late: the floor of the tile they step on would be drawn over their legs until then.
-		layer = tilt_layer(M, storey_of(M), TILT_CREATURES)
+		layer = tilt_layer(M, civ_storey_fast(M), TILT_CREATURES)
 		I.layer = layer
 	if (walks && angles.len > 1)
 		run_upright(I, angles, each, 0, stood_person(M), list(), lift_of(M))

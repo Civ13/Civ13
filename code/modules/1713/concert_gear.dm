@@ -242,7 +242,10 @@
 	tilt_shape = TILT_SHAPE_OWN
 
 /obj/structure/concert/truss/tilt_faces()
-	return list(list("truss_side", "both", 0, -17, 20), list("truss_lid", "lid", 0, -1, 31), list("truss_side", "both", 0, -6, 20))
+	var/static/list/faces = null
+	if (!faces)
+		faces = list(list("truss_side", "both", 0, -17, 20), list("truss_lid", "lid", 0, -1, 31), list("truss_side", "both", 0, -6, 20))
+	return faces
 
 /obj/structure/concert/truss_leg
 	name = "truss tower"
@@ -300,6 +303,9 @@
 	layer = 1.99
 	deck_height = 14
 
+/obj/covers/stage_deck/view_covers_floor()
+	return TRUE
+
 /obj/covers/stage_deck/lip
 	name = "stage edge"
 	desc = "The front of the stage, with a black cloth down to the floor."
@@ -316,6 +322,12 @@
 	amount = 0
 	layer = 1.99
 
+/obj/covers/dance_floor/view_same_every_way()
+	return TRUE
+
+/obj/covers/dance_floor/view_covers_floor()
+	return TRUE
+
 /// Short, plain carpet. It has no pattern on purpose: a woven lattice is hard on some eyes.
 /obj/covers/club_carpet
 	name = "charcoal carpet"
@@ -328,6 +340,12 @@
 	not_movable = TRUE
 	amount = 0
 	layer = 1.99
+
+/obj/covers/club_carpet/view_same_every_way()
+	return TRUE
+
+/obj/covers/club_carpet/view_covers_floor()
+	return TRUE
 
 /obj/covers/club_carpet/plum
 	name = "plum carpet"
@@ -787,7 +805,10 @@
 	lit_range = 0
 
 /obj/structure/concert/light/panel/strip/tilt_faces()
-	return list(list("led_strip_side", "both", 0, -15, 0))
+	var/static/list/faces = null
+	if (!faces)
+		faces = list(list("led_strip_side", "both", 0, -15, 0))
+	return faces
 
 /obj/structure/concert/light/strobe
 	name = "strobe light"

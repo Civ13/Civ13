@@ -157,6 +157,11 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertRegex(WATCH, r"limb_news\(W\.rigs\)\n\tW\.rigs = null")
         motion = (ROOT / "code/game/mob/living/carbon/human/body_motion.dm").read_text(encoding="utf-8")
         self.assertEqual(motion.count("discord_watcher_near(here)"), 2)
+        views = (ROOT / "code/game/mob/living/carbon/human/dance_views.dm").read_text(encoding="utf-8")
+        for proc in ("/obj/effect/dance_rig/put_on(", "/obj/effect/dance_rig/note_holds("):
+            body = views.split(proc, 1)[1].split("\n/", 1)[0]
+            self.assertIn("\n\tpage_look()", body)
+            self.assertNotIn("limb_tracks_watched()", body)
 
     def test_a_walk_is_drawn_once_without_the_dream_seeker_slide(self):
         # The page moves a body between its tiles; the server's pixel_w/pixel_z step

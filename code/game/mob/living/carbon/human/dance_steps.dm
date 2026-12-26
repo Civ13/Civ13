@@ -7,16 +7,25 @@
 
 /// Returns the dances two people beside each other do as a couple.
 /proc/dance_couples()
-	return list("waltz", "tango", "swing", "high five")
+	var/static/list/cached = null
+	if (!cached)
+		cached = list("waltz", "tango", "swing", "high five")
+	return cached
 
 /// Returns the dances that can be done sitting down or in the saddle.
 /proc/dance_seated()
-	return list("seat bop", "saddle bop", "row", "seat wave", "seat sway", "saddle bounce", "sip", "shrug", "point and shout")
+	var/static/list/cached = null
+	if (!cached)
+		cached = list("seat bop", "saddle bop", "row", "seat wave", "seat sway", "saddle bounce", "sip", "shrug", "point and shout")
+	return cached
 
 /// Returns the dances that need both hands: whatever is held is out of sight until they end.
 /proc/dance_free_hands()
-	return list("swim", "clap", "stomp clap", "crab walk", "lantern", "panic run", "letter i", "letter d", "letter g", "letter a", "letter f", "hand jive", "floss", "raise the roof", "sprinkler", "air guitar", "air drums", "conductor", "high five", "chicken",
-		"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz") + dance_rave_free_hands()
+	var/static/list/cached = null
+	if (!cached)
+		cached = list("swim", "clap", "stomp clap", "crab walk", "lantern", "panic run", "letter i", "letter d", "letter g", "letter a", "letter f", "hand jive", "floss", "raise the roof", "sprinkler", "air guitar", "air drums", "conductor", "high five", "chicken",
+			"backflip", "cartwheel", "worm", "windmill", "headspin", "handstand", "six step", "star jump", "superman", "row", "tango", "swing", "waltz") + dance_rave_free_hands()
+	return cached
 
 /// Returns one round of a dance as a list of steps for this dancer, as written for someone facing south (dance_turned.dm).
 /proc/dance_steps_front(dance, obj/effect/dance_rig/R)

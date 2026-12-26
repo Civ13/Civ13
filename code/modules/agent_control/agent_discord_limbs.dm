@@ -44,27 +44,15 @@
 /obj/effect/dance_rig/proc/page_look()
 	page_looked = page_note()
 
-/obj/effect/dance_rig/put_on(datum/limb_state/state, list/over_hands, new_hem)
-	..()
-	page_look()
-
-/obj/effect/dance_rig/note_holds()
-	..()
-	page_look()
-
-/obj/effect/dance_rig/play_track(atom/movable/P, part, list/track, time, kind)
-	var/was = struck[part]
-	..()
-	if (struck[part] != was && page_note())
+/obj/effect/dance_rig/on_track_played(part, list/track, time, kind)
+	if (page_note())
 		page_moves[part] = list(page_serial, world.time, track, time, kind)
 
-/obj/effect/dance_rig/place_piece(atom/movable/P, part, matrix/at)
-	..()
+/obj/effect/dance_rig/on_piece_placed(part, matrix/at)
 	if (page_note())
 		page_moves[part] = list(page_serial, world.time, at)
 
-/obj/effect/dance_rig/loop_piece(atom/movable/P, part, list/tracks, joint, phase, time)
-	..()
+/obj/effect/dance_rig/on_piece_looped(part, list/tracks, joint, phase, time)
 	if (page_note())
 		page_moves[part] = list(page_serial, world.time, tracks, time, joint, phase)
 

@@ -37,7 +37,7 @@
 	if (istype(A, /obj/item/projectile))
 		var/obj/item/projectile/shot = A
 		return shot.loft_storey
-	. = storey_of(A)
+	. = civ_storey_fast(A)
 	if (. || !istype(A, /obj/effect))
 		return
 	if (istype(A, /obj/effect/effect/smoke))

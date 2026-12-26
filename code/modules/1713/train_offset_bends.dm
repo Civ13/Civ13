@@ -137,6 +137,8 @@
 // Draws everything carried s pixels along its own way, on top of its own offset.
 /// Draws every carried object for a bend at stage s.
 /datum/vehicle_offset/train/proc/bend_draw(s)
+	if (free_view_straights && carried.len)
+		free_view_raised_dirty = TRUE
 	for (var/atom/movable/A in carried)
 		var/list/own = carried[A]
 		if (QDELETED(A) || !isturf(A.loc))

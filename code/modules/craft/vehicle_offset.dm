@@ -121,6 +121,8 @@ var/global/list/vehicle_offset_riders = list()
 /// Starts carrying A square on its tile of the vehicle and draws it there.
 /datum/vehicle_offset/proc/seat_square(atom/movable/A, body = FALSE)
 	carry_at(A, 0, 0, body)
+	if (free_view_straights)
+		free_view_raised_dirty = TRUE
 	draw_one(A)
 
 // Stops carrying A. With keep_place it stays where it is drawn (a rider getting
@@ -135,12 +137,16 @@ var/global/list/vehicle_offset_riders = list()
 	if (vehicle_offset_riders[A] == src)
 		vehicle_offset_riders -= A
 	if (!QDELETED(A) && !keep_place)
+		if (free_view_straights)
+			free_view_raised_dirty = TRUE
 		A.step_x = own[1]
 		A.step_y = own[2]
 
 // Writes the shared offset on everything carried. Direct writes: no Move(), no turf events.
 /// Redraws every carried thing at the current offset.
 /datum/vehicle_offset/proc/draw()
+	if (free_view_straights && carried.len)
+		free_view_raised_dirty = TRUE
 	for (var/atom/movable/A in carried)
 		if (QDELETED(A))
 			carried -= A
@@ -400,6 +406,8 @@ var/global/list/vehicle_offset_riders = list()
 		var/px = (A.x - T.x) * VEHICLE_OFFSET_TILE + A.step_x
 		var/py = (A.y - T.y) * VEHICLE_OFFSET_TILE + A.step_y
 		A.loc = T
+		if (free_view_straights)
+			free_view_raised_dirty = TRUE
 		A.step_x = px
 		A.step_y = py
 	return TRUE
@@ -539,6 +547,8 @@ var/global/list/vehicle_offset_riders = list()
 		return
 	if (A.loc != T)
 		A.loc = T
+	if (free_view_straights)
+		free_view_raised_dirty = TRUE
 	A.step_x = px - cx * VEHICLE_OFFSET_TILE
 	A.step_y = py - cy * VEHICLE_OFFSET_TILE
 

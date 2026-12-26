@@ -91,8 +91,6 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 
 /// Returns the shape of A on a tilted screen, or 0 when it has none.
 /proc/tilt_solid(atom/A)
-	if (tilt_model(A))
-		return 0
 	LAZYINITLIST(tilt_solid_cache)
 	. = tilt_solid_cache[A.type]
 	if (isnull(.))
@@ -112,7 +110,7 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 			if (!C.stairs && !C.ramp_sections && !C.deck_height)
 				. = 0 // most floors lie flat
 		tilt_solid_cache[A.type] = .
-	if (!. || (. == TILT_SHAPE_CLIMB && !tilt_climb(A)))
+	if (!. || tilt_model(A) || (. == TILT_SHAPE_CLIMB && !tilt_climb(A)))
 		return 0
 	if (. == TILT_SHAPE_OWN)
 		return
@@ -134,7 +132,17 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 /proc/tilt_on_table(atom/A)
 	if (!isitem(A) || !isturf(A.loc))
 		return 0
-	var/obj/structure/table/T = storey_locate_at(/obj/structure/table, A.loc, storey_of(A))
+	var/turf/at = A.loc
+	var/obj/structure/table/T = locate() in at // any storey
+	if (!T)
+		return 0
+	var/s = civ_storey_fast(A)
+	if (civ_storey_fast(T) != s)
+		T = null
+		for (var/obj/structure/table/T2 in at) // any storey
+			if (civ_storey_fast(T2) == s)
+				T = T2
+				break
 	return T && tilt_solid(T) == TILT_SHAPE_TABLE ? SOLID_TABLE_UP : 0
 
 /// Returns how far up someone is because of what they sit or lie on.
@@ -364,13 +372,25 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 
 /// Returns the place of an upright face with its foot's middle at x, y whose picture runs toward ax, ay.
 /datum/free_view/proc/upright_place(x, y, ax, ay)
-	return free_view_screen_offset(x, y, quarter) + free_view_screen_offset(ax, ay, quarter)
+	switch (quarter)
+		if (90)
+			return list(-y, x, -ay, ax)
+		if (180)
+			return list(-x, -y, -ax, -ay)
+		if (270)
+			return list(y, -x, ay, -ax)
+	return list(x, y, ax, ay)
 
 /// Returns the place of a flat picture at x, y, wide and deep of a tile, laid the way the map lies.
 /datum/free_view/proc/flat_place(x, y, wide = 1, deep = 1)
-	var/list/right = free_view_screen_offset(wide, 0, quarter)
-	var/list/far = free_view_screen_offset(0, deep, quarter)
-	return free_view_screen_offset(x, y, quarter) + list(right[1], far[1], right[2], far[2])
+	switch (quarter)
+		if (90)
+			return list(-y, x, 0, -deep, wide, 0)
+		if (180)
+			return list(-x, -y, -wide, 0, 0, -deep)
+		if (270)
+			return list(y, -x, 0, deep, -wide, 0)
+	return list(x, y, wide, 0, 0, deep)
 
 /// Returns the sides of a tile that face the viewer at any time in the leg in hand, as directions of the map.
 /datum/free_view/proc/sides_seen()
@@ -394,15 +414,21 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/image/I = null
 	if (source == A)
 		I = picture_of(A)
-		I.appearance_flags |= KEEP_TOGETHER | PIXEL_SCALE // an end post has a layer of its own, which would lift it over the floors above
+		if (I.overlays.len || I.vis_contents.len)
+			I.appearance_flags |= KEEP_TOGETHER // an end post has a layer of its own, which would lift it over the floors above
+		I.appearance_flags |= PIXEL_SCALE
 		I.dir = turn(SOUTH, -quarter) // the client turns it back to its front, whose rows the piece is placed by
 	else
-		I = new /image/free_view_picture(source, A, state)
-		I.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | KEEP_TOGETHER | PIXEL_SCALE
-		I.alpha = A.alpha
+		var/image/free_view_picture/FP = new(source, A, state)
+		FP.appearance_flags = RESET_TRANSFORM | RESET_COLOR | RESET_ALPHA | PIXEL_SCALE
+		FP.alpha = A.alpha
+		if (source == 'icons/effects/effects.dmi')
+			FP.icon_dx = 0
+			FP.icon_dy = 0
+		I = FP
 	I.override = over
-	var/turf/T = get_turf(A)
-	var/light = tile_light(T)
+	var/turf/T = isturf(A.loc) ? A.loc : get_turf(A)
+	var/light = lights[T] || tile_light(T)
 	if (!colour)
 		colour = A.color || "#ffffff"
 	I.color = tilt_lit(colour, light)
@@ -414,16 +440,35 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/lean = tilt_lean(A)
 	if (lean)
 		place = tilt_place_turned(place, lean)
-	return list(I, "[json_encode(place)]", up, tall, part, storey, istext(colour) ? colour : null, T, light, place, lean, base_place)
+	var/key
+	if (place.len == 4)
+		key = "[place[1]],[place[2]],[place[3]],[place[4]],[up],[tall]"
+	else if (place.len == 6)
+		key = "[place[1]],[place[2]],[place[3]],[place[4]],[place[5]],[place[6]],[up],[tall]"
+	else
+		key = "[place[1]],[place[2]],[place[3]],[place[4]],[place[5]],[place[6]],[place[7]],[up],[tall]"
+	return list(I, key, up, tall, part, storey, istext(colour) ? colour : null, T, light, place, lean, base_place)
 
 /// Returns whether the tile to one side of A has another of its shape on A's storey.
 /proc/tilt_joined(atom/A, way, kind)
-	return !!storey_locate_at(kind, get_step(A, way), storey_of(A))
+	var/turf/N = get_step(A, way)
+	if (!N)
+		return FALSE
+	var/obj/found = locate(kind) in N // any storey
+	if (!found)
+		return FALSE
+	var/s = civ_storey_fast(A)
+	if (civ_storey_fast(found) == s)
+		return TRUE
+	for (var/obj/O in N) // any storey
+		if (istype(O, kind) && civ_storey_fast(O) == s)
+			return TRUE
+	return FALSE
 
 /// Returns the pieces of solid thing A.
 /datum/free_view/proc/solid_pieces(atom/A, shape, seen)
 	. = list()
-	var/storey = storey_of(A)
+	var/storey = civ_storey_fast(A)
 	var/lift = storey * TILT_STOREY + (shape == TILT_SHAPE_CLIMB ? 0 : on_climb(A))
 	switch (shape)
 		if (TILT_SHAPE_TABLE)
@@ -519,11 +564,12 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/turf/T = get_turf(A)
 	if (!reader || !T)
 		return SOUTH
-	var/s = max(0, storey_of(A))
+	var/a_storey = civ_storey_fast(A)
+	var/s = max(0, a_storey)
 	var/beside = 0
 	for (var/way in cardinal)
 		for (var/obj/structure/O in get_step(T, way)) // any storey: the storey is checked below
-			if (storey_of(O) == storey_of(A) && tilt_one_front(O))
+			if (civ_storey_fast(O) == a_storey && tilt_one_front(O))
 				beside |= way
 				break
 	var/list/backs = cardinal
@@ -540,7 +586,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 /// Returns whether the raised wall round door A shows it: it is shut, and there is a wall, which isn't cut away for the player.
 /datum/free_view/proc/door_in_wall(atom/A)
 	var/turf/T = get_turf(A)
-	var/s = max(0, storey_of(A))
+	var/s = max(0, civ_storey_fast(A))
 	if (!A.density || !reader || tilt_cut(T) <= s)
 		return FALSE
 	for (var/way in cardinal)
@@ -551,7 +597,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 
 /// Returns the way door A faces, across the wall it is in: SOUTH or EAST.
 /datum/free_view/proc/door_way(atom/A)
-	var/s = max(0, storey_of(A))
+	var/s = max(0, civ_storey_fast(A))
 	var/turf/T = get_turf(A)
 	if (reader)
 		var/across = walled(get_step(T, EAST), s) + walled(get_step(T, WEST), s)
@@ -596,7 +642,9 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		else
 			var/turned = stands == "back" ? -1 : 1
 			piece = solid_piece(A, A.icon, face[1], null, upright_place(x, y, ax * turned, ay * turned), lift + face[5] + (size[2] - 32) / 2, 32, storey, part, 0, first)
-		var/image/I = piece[1]
+		var/image/free_view_picture/I = piece[1]
+		I.icon_dx = (size[1] - 32) * 0.5
+		I.icon_dy = (size[2] - 32) * 0.5
 		I.pixel_w = 16 - size[1] / 2
 		I.pixel_z = 16 - size[2] / 2
 		// Where it stands in its tile is in the faces.
@@ -680,7 +728,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 /datum/free_view/proc/look_doors(list/angles, each)
 	var/list/fresh = list()
 	var/list/gone = list()
-	var/list/sets = list()
+	var/list/sets = raised_sets_for(angles)
 	var/seen = sides_seen()
 	for (var/atom/A as anything in solids)
 		if (istype(A, /obj/structure/simple_door) && !QDELETED(A) && A.loc)
@@ -693,33 +741,53 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 /// Brings solid thing A's pieces up to date and marks it kept. seen: the sides that face the viewer (sides_seen()).
 /datum/free_view/proc/solid_look(atom/A, shape, seen, list/kept, list/angles, each, list/sets, list/fresh, list/gone, reorder)
 	var/list/had = solids[A]
-	var/key = "[seen],[quarter],[A.dir],[A.x],[A.y],[ground_of(A)]"
+	var/seen_key = seen
+	if (shape == TILT_SHAPE_EDGE)
+		var/ew = A.dir & (A.dir - 1) ? (A.dir & (NORTH | SOUTH)) : A.dir
+		seen_key = (ew & (NORTH | SOUTH)) ? (seen & (NORTH | SOUTH)) : (seen & (EAST | WEST))
+	else if (shape == TILT_SHAPE_DOOR)
+		seen_key = door_way(A) == SOUTH ? !!(seen & SOUTH) : !!(seen & EAST)
+	var/key = "[seen_key],[quarter],[A.dir],[A.x],[A.y],[ground_of(A)]"
 	if (shape == TILT_SHAPE_CLIMB)
 		climbs[A.loc] = A
-		key += climb_key(A)
-	else
+		var/list/cached_climb = solid_adj[A]
+		if (cached_climb && cached_climb[1] == A.loc && cached_climb[2] == A.dir && looks - cached_climb[4] < 3)
+			key += cached_climb[3]
+		else
+			var/ck = climb_key(A)
+			solid_adj[A] = list(A.loc, A.dir, ck, looks)
+			key += ck
+	else if (climbs.len)
 		key += ",[on_climb(A)]"
+	else
+		key += ",0"
 	if (shape == TILT_SHAPE_PIT)
 		key += pit_key(A)
 	if (shape == TILT_SHAPE_CAR)
 		key += car_key(A)
 	if (shape == TILT_SHAPE_DOOR)
-		key += ",[door_in_wall(A)],[door_way(A)],[reader ? storey_of(A) > round(tilt_cut(get_turf(A))) : 0]"
+		key += ",[door_in_wall(A)],[door_way(A)],[reader ? civ_storey_fast(A) > round(tilt_cut(get_turf(A))) : 0]"
 	if (istype(A, /obj/structure/closet/crate/dumbwaiter))
 		key += shaft_key(A)
 	if (shape == TILT_SHAPE_LIFT)
-		key += ",[storey_of(A)],[!!lift_ride_of(A)]"
-	if ((shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE || shape == TILT_SHAPE_BOX || shape == TILT_SHAPE_SOFA) && had && looks % 3 && findtext(had[SOLID_REC_KEY], key, 1, length(key) + 1))
-		key = had[SOLID_REC_KEY]
-	else if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE)
-		// Its neighbours decide where it ends. They are asked every third look.
-		key += ","
-		for (var/way in cardinal)
-			key += tilt_joined(A, way, shape == TILT_SHAPE_TABLE ? /obj/structure/table : A.type) ? "1" : "0"
-	else if (shape == TILT_SHAPE_SOFA)
-		key += ",[tilt_sofa_beside(A, turn(A.dir, 90))][tilt_sofa_beside(A, turn(A.dir, -90))]"
-	else if (shape == TILT_SHAPE_BOX)
-		key += ",[stand_way(A)]"
+		key += ",[civ_storey_fast(A)],[!!lift_ride_of(A)]"
+	if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE || shape == TILT_SHAPE_BOX || shape == TILT_SHAPE_SOFA)
+		var/list/cached_adj = solid_adj[A]
+		if (cached_adj && cached_adj[1] == A.loc && cached_adj[2] == A.dir && looks - cached_adj[4] < 3)
+			key += cached_adj[3]
+		else
+			var/adj
+			if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE)
+				// Its neighbours decide where it ends. Recomputed after three looks.
+				adj = ","
+				for (var/way in cardinal)
+					adj += tilt_joined(A, way, shape == TILT_SHAPE_TABLE ? /obj/structure/table : A.type) ? "1" : "0"
+			else if (shape == TILT_SHAPE_SOFA)
+				adj = ",[tilt_sofa_beside(A, turn(A.dir, 90))][tilt_sofa_beside(A, turn(A.dir, -90))]"
+			else
+				adj = ",[stand_way(A)]"
+			solid_adj[A] = list(A.loc, A.dir, adj, looks)
+			key += adj
 	if (had && had[SOLID_REC_LOOK] == A.appearance && had[SOLID_REC_KEY] == key)
 		kept[A] = had
 		if (reorder && shape != TILT_SHAPE_PIT)
@@ -727,19 +795,46 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 				var/image/I = piece[1]
 				I.layer = tilt_layer(A, piece[6], piece[5])
 		return
+	var/list/pieces = solid_pieces(A, shape, seen)
+	var/list/reused = null
 	if (had)
-		for (var/list/piece in had[SOLID_REC_PIECES])
-			gone += piece[1]
+		if (had[SOLID_REC_LOOK] == A.appearance)
+			reused = solid_keep(had[SOLID_REC_PIECES], pieces)
+		for (var/list/piece as anything in had[SOLID_REC_PIECES])
+			if (!reused?[piece[1]])
+				gone += piece[1]
 		if (shape == TILT_SHAPE_DOOR && had[SOLID_REC_LOOK] != A.appearance)
 			door_moved(A.loc)
-	var/list/pieces = solid_pieces(A, shape, seen)
 	kept[A] = list(A.appearance, key, pieces)
 	var/comes = !had && moves_with_storey(A, A.loc, 1)
-	for (var/list/piece in pieces)
-		if (comes && piece[8])
+	for (var/list/piece as anything in pieces)
+		if (comes && piece[8] && !reused?[piece[1]])
 			fade_in(piece[1])
 		run_raised(piece, angles, each, sets)
-		fresh += piece[1]
+		if (!reused?[piece[1]])
+			fresh += piece[1]
+
+/// Reuses unchanged solid images from had in pieces (e.g. across quarter crossings) and returns reused image = TRUE.
+/datum/free_view/proc/solid_keep(list/had, list/pieces)
+	. = list()
+	for (var/n = 1 to pieces.len)
+		var/list/piece = pieces[n]
+		var/image/I = piece[1]
+		for (var/list/old as anything in had)
+			var/image/was = old[1]
+			if (.[was] || was.loc != I.loc || was.icon != I.icon || was.icon_state != I.icon_state || was.dir != I.dir || was.override != I.override || was.alpha != I.alpha || was.pixel_x != I.pixel_x || was.pixel_y != I.pixel_y || was.pixel_w != I.pixel_w || was.pixel_z != I.pixel_z)
+				continue
+			if ((was.appearance_flags & KEEP_TOGETHER) != (I.appearance_flags & KEEP_TOGETHER) || was.overlays.len != I.overlays.len || was.vis_contents.len != I.vis_contents.len)
+				continue
+			if ((was.overlays.len && !(was.overlays ~= I.overlays)) || (was.vis_contents.len && !(was.vis_contents ~= I.vis_contents)))
+				continue
+			if (was.color != I.color)
+				was.color = I.color
+			if (abs(was.layer - I.layer) > TILT_PART / 10)
+				was.layer = I.layer
+			piece[1] = was
+			.[was] = TRUE
+			break
 
 #undef SOLID_STOOL_BACK
 #undef SOLID_TABLE_UP
