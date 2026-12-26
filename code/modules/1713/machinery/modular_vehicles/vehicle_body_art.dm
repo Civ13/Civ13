@@ -20,6 +20,7 @@
 #define VEHICLE_BODY_LAYER 10          // the cut open body, where the walls are drawn
 #define VEHICLE_BODY_ROOF_LAYER 10.6   // the closed body over it, under lamps and roof guns
 #define VEHICLE_BODY_DAMAGE_LAYER 10.7 // holes and open doors, over both
+#define VEHICLE_BODY_BACK_LAYER 4.5    // the back wall of a cabin before an open bed
 #define VEHICLE_BODY_WHEEL_DROP -20    // near-side wheels of a car seen from the side sit up in the arches
 #define VEHICLE_BODY_PLATED 20
 #define VEHICLE_BODY_FOOTPLATE 9       // how far up a traction engine's driver sits, over the back wheels
@@ -119,7 +120,8 @@
 			// Over the paint: on the roof image the trim is an overlay, and takes its place from that.
 			I.layer = open ? VEHICLE_BODY_LAYER + 0.01 : FLOAT_LAYER
 		if (copytext(part, 1, 2) == "f")
-			I.layer = FLOAT_LAYER
+			// The back of a Lodge's cabin goes over who sits in there and under the tanks behind it.
+			I.layer = style == "lodge" && copytext(state, 2, 3) == "c" ? VEHICLE_BODY_BACK_LAYER : FLOAT_LAYER
 		made[key] = I
 	return I
 
@@ -393,6 +395,10 @@
 /proc/body_has_wheels(list/look)
 	return look && look[BODY_STYLE] == "traction"
 
+/// Returns TRUE when a body has pictures that go under the people and the load on it.
+/proc/body_has_floor(list/look)
+	return body_has_wheels(look) || (look && look[BODY_STYLE] == "lodge")
+
 /// Returns how far up a seat on a frame that draws look is, on a vehicle facing heading.
 /proc/vehicle_body_seat_lift(list/look, heading)
 	if (body_has_wheels(look))
@@ -461,8 +467,8 @@
 		overlays += vehicle_body_image(style, "[copytext(state, 1, 5)]w", "p", TRUE, dir, tint, shift)
 		overlays += vehicle_body_image(style, "[copytext(state, 1, 5)]w", "t", TRUE, dir, null, shift)
 	else
-		if (body_has_wheels(look))
-			// The plates underfoot, and what stands behind the people on them.
+		if (body_has_floor(look))
+			// The plates underfoot, and what stands behind the people or the load on them.
 			overlays += vehicle_body_image(style, state, "fp", TRUE, dir, tint)
 			overlays += vehicle_body_image(style, state, "ft", TRUE, dir)
 		overlays += vehicle_body_image(style, state, "p", TRUE, dir, tint)
@@ -558,13 +564,14 @@
 		state = "[copytext(state, 1, 5)]w"
 		if (copytext(state, 4, 5) != "m")
 			. += vehicle_body_image(look[BODY_STYLE], state, "k", TRUE, SOUTH)
-	if (body_has_wheels(look))
+	if (body_has_floor(look))
 		. += vehicle_body_image(look[BODY_STYLE], state, "fp", TRUE, SOUTH, tint)
 		. += vehicle_body_image(look[BODY_STYLE], state, "ft", TRUE, SOUTH)
 	. += vehicle_body_image(look[BODY_STYLE], state, "p", TRUE, SOUTH, tint)
 	. += vehicle_body_image(look[BODY_STYLE], state, "t", TRUE, SOUTH)
 
 #undef VEHICLE_BODY_LAYER
+#undef VEHICLE_BODY_BACK_LAYER
 #undef VEHICLE_BODY_WHEEL_DROP
 #undef VEHICLE_BODY_ROOF_LAYER
 #undef VEHICLE_BODY_DAMAGE_LAYER

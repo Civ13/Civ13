@@ -55,7 +55,7 @@ cars.STYLES.update({
     'isuzu': dict(hood=14, belt=14, roof=23, nose=3, tail=2, rake=5, back=3, lamps='none', tails='small', grille='none', bumper=TRIM, dome=1),
     'kurogane': dict(hood=11, belt=10, roof=18, nose=10, tail=10, rake=4, back=4, lamps='none', tails='round', grille='none', bumper=TRIM, dome=3),
     'rover': dict(hood=11, belt=13, roof=23, nose=6, tail=5, rake=15, back=4, lamps='none', tails='tall', grille='none', bumper=TRIM, dome=1, room=8),
-    'lodge': dict(hood=10, belt=14, roof=25, nose=9, tail=4, rake=8, back=5, lamps='none', tails='small', grille='none', bumper=TRIM, dome=2, room=9),
+    'lodge': dict(hood=14, belt=14, roof=25, nose=9, tail=4, rake=8, back=5, lamps='none', tails='small', grille='none', bumper=TRIM, dome=2, room=9, nose_room=6),
     'traction': dict(hood=12, belt=12, roof=12, nose=2, tail=0, rake=4, back=4, lamps='none', tails='none', grille='none', bumper=TRIM, dome=0, room=14),
 })
 # the rows each kind is laid out in, and the outer walls its seats may have; s is a window beside a bus's stairs
@@ -350,16 +350,19 @@ class Lodge(Car):
         roof = self.top & (self.mat == PAINT)
         # a teal strip along each side of the roof, a round hatch, a rolled mat behind it and an aerial
         self.mat[roof & (mid > 8) & (mid < 10.5)] = TEAL
+        # (drawn as high as they are they reach the next tile, which a cabin of one row shares with longer ones: there it goes without)
+        ahead = c1 - c0 > T or self.facing != S
+        behind = c1 - c0 > T or self.facing != N
         hatch = np.hypot(v - c0 - 23, s - T)
-        on = roof & (hatch < 8)
+        on = roof & (hatch < 8) & ahead
         self.h = np.where(on, self.h + 1.6, self.h)
         self.mat[on & (hatch > 6.6)] = STEEL
         self.mat[on & (hatch < 2)] = OCHRE
-        roll = roof & (v > c1 - 19) & (v < c1 - 11) & (mid > 14)
+        roll = roof & (v > c1 - 19) & (v < c1 - 11) & (mid > 14) & behind
         self.h = np.where(roll, self.h + 3.5 * np.sqrt(np.clip(1 - ((v - c1 + 15) / 4.2) ** 2, 0, 1)), self.h)
         self.mat[roll] = CANVAS
         self.mat[roll & (np.abs(mid - 20) < 1)] = TRIM
-        aerial = roof & (np.hypot(v - c0 - 13, self.l - 14) < 1.3)
+        aerial = roof & (np.hypot(v - c0 - 13, self.l - 14) < 1.3) & ahead
         self.h = np.where(aerial, self.h + 9, self.h)
         self.mat[aerial] = TRIM
 
@@ -518,6 +521,17 @@ def under(rows, cols, facing, pair):
     return paint, over, floor_paint, floor
 
 
+def bedded(rows, cols, sides, facing, cut):
+    """A Lodge's pictures in two: [paint, trim, floor paint, floor trim]. The rim and the wall across the bed go with the floor, under the tanks on it."""
+    body = Lodge('lodge', rows, cols, sides, facing, cut)
+    paint, over = body.draw()
+    paint[body.beyond] = over[body.beyond] = 0
+    whole = Lodge('lodge', rows, cols, sides, facing, False)  # the people aboard see the whole of that wall too
+    floor_paint, floor = whole.draw()
+    floor_paint[~whole.beyond] = floor[~whole.beyond] = 0
+    return paint, over, floor_paint, floor
+
+
 def bodies(kind):
     """({state: ({dir: [32x32x4]})} from outside, the same for the people aboard) for one kind."""
     whole, open_ = {}, {}
@@ -540,6 +554,8 @@ def bodies(kind):
                     pairs = {2: picture(kind, rows, 2, sides, facing, cut), 3: picture(kind, rows, 3, sides, facing, cut)}
                     if kind == 'traction':
                         pairs = {cols: under(rows, cols, facing, pair) for cols, pair in pairs.items()}
+                    elif kind == 'lodge':
+                        pairs = {cols: bedded(rows, cols, sides, facing, cut)[:4 if cut else 2] for cols in pairs}
                     for (i, j), n in names.items():
                         cols, at = (3, 1) if j == 1 else (2, j // 2)
                         for arr, layer in zip(pairs[cols], ('p', 't', 'fp', 'ft')):

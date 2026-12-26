@@ -726,6 +726,44 @@ var/tilt_runtime_error = FALSE
 	var/list/null_loc_seen = list()
 	tilt_check(!lean.straight_raised_moved(list(null_loc_pic), null_loc_seen), "straight_raised_moved ignores a raised image whose carrier is null")
 	qdel(null_loc_pic)
+	// A load on a vehicle stands in a picture of its own, which goes along with it and takes its new place in the order.
+	var/list/load_pic = lean.standing_picture(lean_crate)
+	var/image/load_image = load_pic[FREE_PIC_IMAGE]
+	lean.solids -= lean_crate
+	lean.shown[lean_crate] = load_pic
+	vehicle_offset_riders[lean_crate] = lean
+	lean.straight_raised(list(0), 0)
+	var/list/load_at = list(load_image.transform.c, load_image.transform.f)
+	lean_crate.step_y = 16
+	lean.straight_raised(list(0), 0)
+	var/list/load_by = list(load_image.transform.c - load_at[1], load_image.transform.f - load_at[2])
+	tilt_check(abs(load_by[1]) < 0.01 && abs(load_by[2] - 16 * (viewer.view_squash - 1)) < 0.01, "a load rolls up the screen with its bed ([json_encode(load_by)])")
+	var/load_layer = load_image.layer
+	lean_crate.step_y = 0
+	lean_crate.loc = get_step(lane_b, NORTH)
+	lean.rows_look(list(lean_crate))
+	tilt_check(abs(load_layer - load_image.layer - TILT_ROW) < 0.0001, "and a tile on it is a row farther back")
+	vehicle_offset_riders -= lean_crate
+	lean.shown -= lean_crate
+	tilt_check(lean.sides_seen() == SOUTH && lean.sides_seen(-12) == (SOUTH | WEST) && lean.sides_seen(12) == (SOUTH | EAST), "what leans on its course shows one of its long sides as well")
+	// What it does before or behind the middle of its tile goes round with the view.
+	var/obj/structure/lander_leg/kettle_leg = new(lane_b)
+	var/leg_near = lean.order_in_tile(kettle_leg, 0)
+	tilt_check(abs(leg_near) > 0.2 && abs(leg_near + lean.order_in_tile(kettle_leg, 180)) < 0.001, "a lander's leg on the near side comes before its tank, and on the far side goes behind")
+	var/image/leg_image = new /image/free_view_picture(kettle_leg.icon, kettle_leg, kettle_leg.icon_state)
+	leg_image.plane = TILT_PLANE
+	leg_image.layer = lean.standing_layer(kettle_leg)
+	var/bearing_was = lean.depth_bearing
+	var/zero_was = lean.depth_zero
+	lean.depth_bearing = 180
+	lean.depth_zero = view_depth_key(lean.centre, 180)
+	lean.order_shift = list(sin(180) - sin(bearing_was), cos(180) - cos(bearing_was), lean.depth_zero - zero_was, bearing_was)
+	lean.order_bring(leg_image)
+	lean.order_shift = null
+	tilt_check(abs(leg_image.layer - lean.standing_layer(kettle_leg)) < 0.0001, "also when the view turns after it was drawn ([leg_image.layer], [lean.standing_layer(kettle_leg)])")
+	lean.depth_bearing = bearing_was
+	lean.depth_zero = zero_was
+	qdel(kettle_leg)
 	qdel(lean_crate)
 	qdel(lean_wall)
 	qdel(lean_deck)
