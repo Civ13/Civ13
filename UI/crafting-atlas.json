@@ -17045,6 +17045,10 @@
 "/turf/wall/backrooms/block":{"name":"block wall","type":"/turf/wall/backrooms/block","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"Bare concrete blocks."},
 "/turf/wall/backrooms/rot":{"name":"stained wall","type":"/turf/wall/backrooms/rot","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"The wallpaper is brown with damp and has started to lift."},
 "/turf/wall/backrooms/tile":{"name":"tiled wall","type":"/turf/wall/backrooms/tile","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"Clean white tiles with wet grout."},
+"/turf/wall/brick":{"name":"brick wall","type":"/turf/wall/brick","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"It seems to be a brick wall."},
+"/turf/wall/cement":{"name":"concrete wall","type":"/turf/wall/cement","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"It seems to be a concrete wall."},
+"/turf/wall/concrete_blocks":{"name":"concrete wall","type":"/turf/wall/concrete_blocks","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"It seems to be a concrete wall."},
+"/turf/wall/generic_wall":{"name":"concrete wall","type":"/turf/wall/generic_wall","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"It seems to be a concrete wall."},
 "/turf/wall/habitat_shell":{"name":"habitat hull","type":"/turf/wall/habitat_shell","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"Insulated, airtight panels of a habitat module."},
 "/turf/wall/indestructable/party_train":{"name":"carriage wall","type":"/turf/wall/indestructable/party_train","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"The riveted steel side of a railway carriage."},
 "/turf/wall/indestructable/train_raid_gap":{"name":"gap between trains","type":"/turf/wall/indestructable/train_raid_gap","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"The track rushes past below. Cross at a boarding bridge."},
@@ -17061,5 +17065,7 @@
 "/turf/wall/sub_hull":{"name":"submarine pressure hull","type":"/turf/wall/sub_hull","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"A huge chunk of metal used to separate rooms."},
 "/turf/wall/sub_hull/carrier":{"name":"carrier hull","type":"/turf/wall/sub_hull/carrier","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"The riveted steel hull of an aircraft carrier, below the waterline."},
 "/turf/wall/sub_hull/freighter":{"name":"wheelhouse wall","type":"/turf/wall/sub_hull/freighter","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"The riveted steel wall of the freighter's wheelhouse."},
-"/turf/wall/sub_hull/freighter/hold":{"name":"freighter hull","type":"/turf/wall/sub_hull/freighter/hold","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"The riveted steel hull of a motor freighter, below the waterline."}
+"/turf/wall/sub_hull/freighter/hold":{"name":"freighter hull","type":"/turf/wall/sub_hull/freighter/hold","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"The riveted steel hull of a motor freighter, below the waterline."},
+"/turf/wall/tiles":{"name":"concrete wall","type":"/turf/wall/tiles","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"It seems to be a concrete wall."},
+"/turf/wall/wood":{"name":"hardwood wall","type":"/turf/wall/wood","label":"Initial sprite; runtime appearance may differ","entity":true,"kind":"Wall","desc":"It seems to be a hardwood wall."}
 }}
