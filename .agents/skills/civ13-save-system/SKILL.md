@@ -106,7 +106,7 @@ Read this skill before touching:
 
 - Windows UCRT limits a process to **512 open file descriptors** shared across the entire Dream Daemon world. Each open `/savefile` consumes 2 FDs (data file + `.lk` lock file), leaving room for only ~251-254 simultaneous `/savefile`s before `errno 24` kills saves/loads.
 - `code/modules/persistence/stream/level_stream.dm` enforces `#define PERSISTENCE_STREAM_SCRATCH_FILE_CAP 96` (guarded to `<= 512 // 4` by `tests/save_policy/test_stream_scratch_cap.py`). Keep scratch caches well below that ceiling.
-- Note: on `master` at `cdc09f72b30`, scratch files always live under `data/scratch-saves/<run>/`; an opt-in `PERSISTENCE_SCRATCH_DIR` override is not yet on `master`.
+- Scratch files default to `data/scratch-saves/<run>/`, with an opt-in `PERSISTENCE_SCRATCH_DIR` absolute-path override validated in `configuration.dm` and `save_stream.dm` (falls back to `data/scratch-saves/` if invalid or unwritable).
 
 ### BYOND `516.1694` `Sfile::Open` lock-entry reuse bug (`byondcore.dll`)
 
@@ -226,8 +226,11 @@ python3 tests/load_construction/run.py
 
 Note on `tests/save_policy`: `test_stream_scratch_cap.py` and `test_window_state_unsaved.py` live in `tests/save_policy/` alongside the files registered in `scripts/ci_baseline.py` `SUITES['save_policy']`; running `unittest discover -s tests/save_policy` covers both.
 
-## 6. Known Deferred Opportunities
+## 6. Helper Features Shipped & Remaining Opportunities
 
-- **C-side `savestream_helper.c` improvements** (require `mingw-w64` rebuild of `savestream.dll` + `savestream_helper.exe` and updating `tools/savestream/shipped.json`):
-  - `OP_PREFLIGHT`: move structural preflight validation entirely into the 64-bit helper to reduce DM-side readback overhead and open scratch files during cold load.
-  - Cross-run `blob_id` deduplication / reuse: `savestream_helper.c` currently deduplicates `d` and `y` blobs within a single stream file via `blob_intern()`, not across consecutive save generations or helper restarts.
+- **Shipped in PR `#10561`** (rebuilt pinned Windows `savestream.dll` + `savestream_helper.exe` and `tools/savestream/shipped.json`):
+  - `OP_PREFLIGHT` (`'P'` / `savestream_preflight`, invoked in `loading.dm`): runs structural preflight validation in the 64-bit helper before the DM-side load walk.
+  - `OP_SEED_BLOBS` (`'B'` / `savestream_seed_blobs`, wired into `level_stream.dm`): seeds cross-save blob deduplication metadata from `map_backups/<z>.stream.sav` and reports verified reuse counts.
+- **Remaining deferred opportunities:**
+  - The cold-load DM validation walk in `loading.dm` still runs after helper `OP_PREFLIGHT` to populate runtime turf, roof, and player projections.
+  - `OP_SEED_BLOBS` verifies and counts reused blobs across generations while keeping each `<z>.stream.sav` self-contained on disk (no cross-file blob store indirection yet).
