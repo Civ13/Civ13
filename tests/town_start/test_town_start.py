@@ -59,7 +59,12 @@ class TownStart(unittest.TestCase):
     def test_heartbeat_field_is_last_and_encoded(self):
         world = read('code/world.dm')
         packaged = world[world.index('/proc/get_packaged_server_status_data()'):world.index('/proc/start_serverdata_loop()')]
-        self.assertLess(packaged.index('<b>Joining</b>'), packaged.index('[town_listing_field()];'))
+        self.assertIn('serverdata_writer().build()', packaged)
+        extra = world[world.index('/datum/serverdata_writer/civ13/extra_fields(list/fields)'):world.index('/datum/serverdata_writer/civ13/should_write()')]
+        self.assertLess(extra.index('<b>Joining</b>'), extra.index('fields += town_listing_field()'))
+        core_serverdata = read('core/core/modules/host/serverdata.dm')
+        build = core_serverdata[core_serverdata.index('/datum/serverdata_writer/proc/build()'):core_serverdata.index('/datum/serverdata_writer/proc/write()')]
+        self.assertLess(build.index('extra_fields(fields)'), build.index('return jointext(fields, ";") + ";"'))
         field = proc('/proc/town_listing_field()')
         self.assertIn('url_encode(title)', field)
         self.assertIn('"towns=[jointext(encoded, "&")]"', field)

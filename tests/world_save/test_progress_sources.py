@@ -373,26 +373,38 @@ class PlayerStatusSources(unittest.TestCase):
         self.assertIn('if(world_activity) add_stat("<b>World activity:</b>", world_activity)', self.panel)
         self.assertIn('player_join_status(player_status)', self.panel)
         packaged = self.world.split('/proc/get_packaged_server_status_data()\n', 1)[1].split('\n/proc/', 1)[0]
-        self.assertIn('"<b>Server Status</b>: Online"', packaged)
-        fields = ['<b>Server Status</b>', '<b>Address</b>', '<b>Map</b>', '<b>Gamemode</b>',
-                  '<b>Players</b>', 'realtime=', 'world.address=', 'round_timer=', 'map=',
-                  'epoch=', 'season=', 'ckey_list=', 'allow_vote_restart=',
-                  '<b>World activity</b>', '<b>Joining</b>']
-        indexes = [packaged.index(field) for field in fields]
+        self.assertIn('return serverdata_writer().build()', packaged)
+        hooks = (SOURCE_ROOT / 'code/datums/core_hooks_civ13.dm').read_text(encoding='utf-8')
+        self.assertIn('serverdata_writer_type = /datum/serverdata_writer/civ13', hooks)
+        core_serverdata = (SOURCE_ROOT / 'core/core/modules/host/serverdata.dm').read_text(encoding='utf-8')
+        build = core_serverdata.split('/datum/serverdata_writer/proc/build()\n', 1)[1].split('\n/datum/serverdata_writer/proc/write()', 1)[0]
+        self.assertIn('"<b>Server Status</b>: Online"', build)
+        core_fields = ['<b>Server Status</b>', '<b>Address</b>', '<b>Map</b>', '<b>Gamemode</b>',
+                       '<b>Players</b>', 'realtime=', 'world.address=', 'round_timer=', 'map=',
+                       'epoch=', 'season=', 'format_ckey_list()', 'allow_vote_restart=',
+                       'extra_fields(fields)']
+        indexes = [build.index(field) for field in core_fields]
         self.assertEqual(indexes, sorted(indexes))
-        self.assertLess(packaged.index('allow_vote_restart='), packaged.index('<b>World activity</b>'))
-        self.assertLess(packaged.index('<b>World activity</b>'), packaged.index('<b>Joining</b>'))
+        ckey_fmt = self.world.split('/datum/serverdata_writer/civ13/format_ckey_list()\n', 1)[1].split('\n/datum/', 1)[0]
+        self.assertIn('"ckey_list=[list2params(clients)]"', ckey_fmt)
+        extra = self.world.split('/datum/serverdata_writer/civ13/extra_fields(list/fields)\n', 1)[1].split('\n/datum/', 1)[0]
+        self.assertLess(extra.index('<b>World activity</b>'), extra.index('<b>Joining</b>'))
         self.assertIn('var/world_activity = player_world_activity(player_status)', self.world)
         self.assertIn('s += "<b>World:</b> [hub_status_text(world_activity)]<br>"', self.world)
+        should_write = self.world.split('/datum/serverdata_writer/civ13/should_write()\n', 1)[1].split('\n///', 1)[0]
+        # A standby shares the region's folder; only the live world writes its heartbeat.
+        self.assertIn('return !persistence_restart || !persistence_restart.standby', should_write)
+        write_proc = core_serverdata.split('/datum/serverdata_writer/proc/write()\n', 1)[1]
+        self.assertIn('if (!should_write())', write_proc)
+        self.assertIn('return write_file(build())', write_proc)
+        write_file = core_serverdata.split('/datum/serverdata_writer/proc/write_file(text)\n', 1)[1].split('\n// ', 1)[0]
+        self.assertIn('fdel(file_path)', write_file)
+        self.assertLess(write_file.index('fdel(file_path)'), write_file.index('text2file(text, file_path)'))
         loop = self.world.split('/proc/start_serverdata_loop()\n', 1)[1].split('\nvar/global/', 1)[0]
         self.assertIn('world.update_status()', loop)
         self.assertIn('if(current_player_status != last_player_status)', loop)
         self.assertIn('sleep (100)', loop)
-        # A standby shares the region's folder; only the live world writes its heartbeat.
-        guard = 'if (!persistence_restart || !persistence_restart.standby)'
-        self.assertIn(guard, loop)
-        self.assertLess(loop.index(guard), loop.index('F << get_packaged_server_status_data()'))
-        self.assertLess(loop.index('F << get_packaged_server_status_data()'), loop.index('sleep (100)'))
+        self.assertLess(loop.index('serverdata_writer().write()'), loop.index('sleep (100)'))
 
     def test_failed_player_readiness_blocks_success_and_announcement(self):
         load = self.functions.split('/datum/controller/gameticker/proc/loadmap(', 1)[1].split('\n/map_storage/proc/capture_round_state', 1)[0]

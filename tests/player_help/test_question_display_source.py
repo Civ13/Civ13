@@ -10,8 +10,8 @@ CORE = ROOT / 'core/core/modules/help/player_help.dm'
 
 
 def proc(text, name):
-    """The body of one proc, up to the next column-zero line."""
-    return re.split(r'^(?=[/#])', text.split(name, 1)[1], maxsplit=1, flags=re.M)[0]
+    """The body of one proc, up to the next column-zero top-level line."""
+    return re.split(r'^(?=/|#(?!ifdef\b|ifndef\b|else\b|endif\b))', text.split(name, 1)[1], maxsplit=1, flags=re.M)[0]
 
 
 class QuestionDisplaySourceTests(unittest.TestCase):

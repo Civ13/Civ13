@@ -209,10 +209,13 @@ class RoundAnnouncementTests(unittest.TestCase):
         self.assertIn('discord_bridge().send(method, data)', sender)
         deliver = proc(self.webhooks, '/datum/discord_bridge/civ13/deliver(query)')
         self.assertIn('core_http_request(', deliver)
-        request = source('code/datums/core_hooks_civ13.dm').split('/proc/core_http_request(', 1)[1]
-        self.assertIn('R.begin_async()', request)
-        self.assertIn('R.is_complete()', request)
+        request = source('code/datums/core_hooks_civ13.dm').split('/proc/core_http_request(', 1)[1].split('\n// ', 1)[0]
+        self.assertIn('core_http_client().request(', request)
         self.assertNotIn('world.Export', request)
+        http_client = source('core/core/modules/host/http_client.dm')
+        self.assertIn('call_ext(lib, "http_request_async")', http_client)
+        self.assertIn('call_ext(lib, "http_check_request")', http_client)
+        self.assertNotIn('world.Export', http_client)
         tor = proc(source('code/modules/admin/ToRban.dm'), '/proc/ToRban_update()')
         self.assertLess(tor.index('R.begin_async()'), tor.index('world.Export(TOR_EXIT_LIST_URL)'))
 

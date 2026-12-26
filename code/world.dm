@@ -485,46 +485,55 @@ var/world_is_open = TRUE
 
 #undef HUB_STATUS_MAX_LENGTH
 
+/datum/serverdata_writer/civ13
+
+/datum/serverdata_writer/civ13/server_title()
+	return map ? map.title : "???"
+
+/datum/serverdata_writer/civ13/gamemode()
+	return map ? map.gamemode : "???"
+
+/datum/serverdata_writer/civ13/player_count()
+	return clients.len
+
+/datum/serverdata_writer/civ13/is_approved_only()
+	return config && config.useapprovedlist ? TRUE : FALSE
+
+/datum/serverdata_writer/civ13/elapsed_ds()
+	return round_start_time || round_elapsed_offset ? max(0, world.time - round_start_time) + round_elapsed_offset : 0
+
+/datum/serverdata_writer/civ13/has_map()
+	return map ? TRUE : FALSE
+
+/datum/serverdata_writer/civ13/epoch()
+	return map ? map.age : "-"
+
+/datum/serverdata_writer/civ13/season()
+	return get_season()
+
+/datum/serverdata_writer/civ13/format_ckey_list()
+	return "ckey_list=[list2params(clients)]"
+
+/datum/serverdata_writer/civ13/allow_vote_restart()
+	return config && config.allow_vote_restart ? TRUE : FALSE
+
+/datum/serverdata_writer/civ13/extra_fields(list/fields)
+	var/list/player_status = player_status_observation()
+	// Append new fields after the legacy positional record used by existing bots.
+	fields += "<b>World activity</b>: [player_world_activity(player_status)]"
+	fields += "<b>Joining</b>: [player_join_status(player_status)]"
+	// Settlements of Village rank or higher (province_town_start.dm), for the bot's Towns list.
+	fields += town_listing_field()
+
+/datum/serverdata_writer/civ13/should_write()
+	// A standby loads in the region's own folder while the region still runs there:
+	// its empty roster must not replace the live world's heartbeat, or the bot's
+	// player counts flicker between the two until the handover opens the port.
+	return !persistence_restart || !persistence_restart.standby
+
 /// Returns the packaged server status string with address, map, gamemode and player information for the status bot.
 /proc/get_packaged_server_status_data()
-	. = ""
-	. += "<b>Server Status</b>: Online"
-	var/list/player_status = player_status_observation()
-	. += ";"
-	. += "<b>Address</b>: byond://[world.internet_address]:[world.port]"
-	. += ";"
-	. += "<b>Map</b>: [map ? map.title : "???"]"
-	. += ";"
-	. += "<b>Gamemode</b>: [map ? map.gamemode : "???"]"
-	. += ";"
-	. += "<b>Players</b>: [clients.len]" // turns out the bot only considers itself a player sometimes? its weird. Maybe it was fixed, not sure - Kachnov
-	if (config.useapprovedlist)
-		. += ";"
-		. += "<b>Approved only</b>: Enabled"
-	. += ";"
-	. += "realtime=[num2text(world.realtime, 20)]"
-	. += ";"
-	. += "world.address=[world.address]"
-	. += ";"
-	. += "round_timer=[roundduration2text()]"
-	. += ";"
-	if (map)
-		. += "map=[map.title]"
-		. += ";"
-		. += "epoch=[map.age]"
-		. += ";"
-		. += "season=[get_season()]"
-		. += ";"
-	. += "ckey_list=[list2params(clients)]"
-	. += ";"
-	. += "allow_vote_restart=[config.allow_vote_restart?"1":"0"]"
-	. += ";"
-	// Append new fields after the legacy positional record used by existing bots.
-	. += "<b>World activity</b>: [player_world_activity(player_status)];"
-	. += "<b>Joining</b>: [player_join_status(player_status)];"
-	// Settlements of Village rank or higher (province_town_start.dm), for the bot's Towns list.
-	. += "[town_listing_field()];"
-
+	return serverdata_writer().build()
 
 /// Starts the loop that periodically refreshes the hub status and publishes server data.
 /proc/start_serverdata_loop()
@@ -535,14 +544,7 @@ var/world_is_open = TRUE
 		if(current_player_status != last_player_status)
 			world.update_status()
 			last_player_status = current_player_status
-		// A standby loads in the region's own folder while the region still runs there:
-		// its empty roster must not replace the live world's heartbeat, or the bot's
-		// player counts flicker between the two until the handover opens the port.
-		if (!persistence_restart || !persistence_restart.standby)
-			var/F = file("serverdata.txt")
-			if (fexists("serverdata.txt"))
-				fdel(F)
-			F << get_packaged_server_status_data()
+		serverdata_writer().write()
 		sleep (100)
 
 var/global/nextsave = 0
