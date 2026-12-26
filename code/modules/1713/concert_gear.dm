@@ -310,6 +310,8 @@
 	name = "stage edge"
 	desc = "The front of the stage, with a black cloth down to the floor."
 	icon_state = "stage_lip"
+	deck_top = "stage_deck"
+	deck_front = 23
 
 /obj/covers/dance_floor
 	name = "dance floor"
