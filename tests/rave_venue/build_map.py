@@ -100,7 +100,7 @@ FLIGHTS = {
     (1, 17, 26): WEST, (1, 44, 26): EAST,
     (2, 44, 7): EAST, (2, 44, 33): EAST,
 }
-WAYS_OUT_OF_FLOOR = {".", ",", ":", "b", "^", "u", "F", "R", "r", "s", "S", "z", "1", "2", "3", "w", "h", "i", "E", "Z", "_", "(", ")", ";", "%", "|", "?"}
+WAYS_OUT_OF_FLOOR = {".", ",", ":", "b", "^", "u", "F", "R", "r", "s", "S", "z", "1", "2", "3", "h", "E", "Z", "_", "(", ")", ";", "%", "|", "?"}
 
 # ---------------------------------------------------------------- storey 0: the street, the floor and the stage
 # Cases and racks only stand where their job shows: unloaded in the dock, waiting to be rolled on beside the stage, put away
