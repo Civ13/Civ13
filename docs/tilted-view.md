@@ -147,6 +147,9 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   whole front opens in one line and shows what is under them; `read_hall()` finds the floor there. The galleries themselves, and everything
   else that hides none of the open floor, show whole, with who and what is on them (`hall_look()`). Somebody under a walkway across the hall is still in it (`hall_tile()`); a room under a
   gallery is a room of its own.
+- `hall_hide()` hides what is upstairs but not shown with empty override images. The client forgets those of things it has not been
+  sent yet, and shows such a thing when it comes. So they are sent again when the galleries come into sight
+  (`loft_under_sight_resend_soon()`).
 - A storey that is cut away, or comes back, fades in half a second with its people, lamps and furniture (`fade.dm`). What fades
   out stays in the list it was in until it is gone, and turns with the rest. A fade runs beside the picture's own movement, so a
   picture that is moved anew gets the rest of its fade again: always move one through `run_shown()`.

@@ -68,6 +68,9 @@
 	LAZYINITLIST(human_tile_slides_pending)
 	human_tile_slides_pending[src] = TRUE
 
+/mob/living/simple_animal/step_slide_pending()
+	return !client && npc_smooth_pending_time > 0
+
 /// Takes back over one tick the tile a vehicle carrying this animal just crossed (vehicle_offset.dm), when no slide of its own runs.
 /mob/living/simple_animal/vehicle_carry_crossed(dx, dy)
 	if (client || (ride && rider) || isDeleted(src))
