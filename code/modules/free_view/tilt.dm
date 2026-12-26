@@ -1085,6 +1085,26 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 			scanned[N] = 1
 	raised_from = null
 
+/// Tells every tilted view near it that door A has just opened or shut. One seen from the side is out of sight while it is open, so the look over what the player sees passes it by.
+/proc/free_views_door_moved(atom/A)
+	for (var/client/C in clients)
+		if (C.view_squash != 1)
+			C.free_view?.door_moved(get_turf(A))
+
+/// Has the wall round shut door A drawn anew at this look, after the door's blank: of the pictures on one thing, a newer blank hides the top of the wall.
+/datum/free_view/proc/door_wall_anew(atom/A, list/gone)
+	var/turf/T = A.loc
+	var/list/had = raised[T]
+	for (var/list/piece in had?[TILT_REC_PIECES])
+		var/image/I = piece[1]
+		if (I.loc != A)
+			continue
+		for (var/list/old in had[TILT_REC_PIECES])
+			gone += old[1]
+		raised -= T
+		door_moved(T)
+		return
+
 /// Returns a text that is another one whenever a wall, floor, roof or anything else built on T, whose parts are these, looks different.
 /datum/free_view/proc/site_stamp(turf/T, list/parts)
 	. = "\ref[T.appearance]"
