@@ -46,7 +46,7 @@
 	var/tmp/steer_facing = FALSE            // TRUE while it faces the way of a tile step.
 	var/tmp/steer_side = 0                  // The facing to go back to after a tile step.
 	var/tmp/steer_was_reverse = FALSE       // reverse to go back to after a tile step.
-	var/tmp/list/steer_part_dirs = null     // Part = dir it had before a tile step (do_move faces every part the step's way).
+	var/tmp/list/steer_part_dirs = null     // Part = list(dir, pixel_x, pixel_y) it had before a tile step (do_move faces every part the step's way).
 	var/tmp/steer_tilt = 0                  // The turn last drawn, in degrees.
 	var/tmp/steer_align = null              // A side asked for with Ctrl and a direction, in degrees, or null.
 	var/tmp/steer_any_driver = FALSE        // Tests: steer freely for a driver with no client.
@@ -328,8 +328,9 @@ var/global/list/steer_drawn_axes = null
 		steer_drawn_set = list()
 	var/list/old = steer_drawn[A]
 	var/list/base = vehicle_tilt_base(A, old, steer_drawn_set)
-	var/sx = (A.x - F.x) * world.icon_size + A.step_x - F.step_x + base[1]
-	var/sy = (A.y - F.y) * world.icon_size + A.step_y - F.step_y + base[2]
+	var/list/middle = A.deck_picture_middle() || list(0, 0) // wider than a tile (1713/sawmill_facing.dm)
+	var/sx = (A.x - F.x) * world.icon_size + A.step_x - F.step_x + base[1] + middle[1]
+	var/sy = (A.y - F.y) * world.icon_size + A.step_y - F.step_y + base[2] + middle[2]
 	var/list/next = list(under[1] + round(sx * cos(steer_tilt) + sy * sin(steer_tilt) - sx, 1), under[2] + round(-sx * sin(steer_tilt) + sy * cos(steer_tilt) - sy, 1))
 	if (steer_turns_with_floor(A) && !A.turn_swing_turns())
 		next += old && old.len >= 3 ? old[3] : A.transform
@@ -672,10 +673,10 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 	steer_was_reverse = reverse
 	steer_part_dirs = list()
 	for (var/obj/O in components)
-		steer_part_dirs[O] = O.dir
+		steer_part_dirs[O] = list(O.dir, O.pixel_x, O.pixel_y)
 	if (offset_mover)
 		for (var/obj/O in offset_mover.carried)
-			steer_part_dirs[O] = O.dir
+			steer_part_dirs[O] = list(O.dir, O.pixel_x, O.pixel_y)
 	dir = way
 	reverse = FALSE
 	return TRUE
@@ -693,9 +694,16 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 	var/list/was = steer_part_dirs
 	steer_part_dirs = null
 	for (var/obj/O in was)
-		if (!QDELETED(O) && O.dir != was[O])
-			O.dir = was[O]
+		if (QDELETED(O))
+			continue
+		var/list/had = was[O]
+		if (O.dir != had[1])
+			O.dir = had[1]
 			O.update_icon()
+		// An engine or a plate over the line between two tiles is put there anew by its picture, without the lean it is drawn with: back it goes, or it jumps out of the body until she is next drawn (in a quarter turn, once the swing is over).
+		if (O.pixel_x != had[2] || O.pixel_y != had[3])
+			O.pixel_x = had[2]
+			O.pixel_y = had[3]
 
 /// Squares every frame vehicle drawn turned (a save starts: nothing drawn off its tiles is saved).
 /proc/steer_square_all_axes()

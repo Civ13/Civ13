@@ -29,10 +29,11 @@
 			C.free_view.swung(was_at)
 			C.free_view.swing_solids(was_at, dirs, angle, time, steps)
 			C.free_view.swing_raised(was_at, angle, time, steps, px, py)
+			C.free_view.rows_look(was_at)
 
 /// Makes the pictures of those of things that lie and have turned anew.
 /datum/free_view/proc/swung(list/things)
-	if (!quarter || !owner || !shown.len)
+	if (!owner || !shown.len || (!quarter && owner.view_squash == 1))
 		return
 	for (var/atom/movable/A as anything in things)
 		var/list/had = shown[A]

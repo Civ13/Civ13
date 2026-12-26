@@ -225,6 +225,7 @@
 #include "code\modules\free_view\free_view.dm"
 #include "code\modules\free_view\hauling.dm"
 #include "code\modules\free_view\hills.dm"
+#include "code\modules\free_view\lowered.dm"
 #include "code\modules\free_view\lying.dm"
 #include "code\modules\free_view\models.dm"
 #include "code\modules\free_view\order.dm"

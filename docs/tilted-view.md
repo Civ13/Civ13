@@ -119,11 +119,14 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   for clicks, drags and the name label.
 - Cars and trucks stand up (`vehicles_raised.dm`): a frame's lid is lifted to the height of the hood or the roof, and its outer
   walls are faces from `icons/effects/tilt_cars.dmi`, which `tests/sprites/create_car_sides.py` draws and the car's paint
-  colours. A side without a wall is a gap. Whoever sits in one sees it without roof and glass. A car that isn't a vehicle yet
+  colours. A side without a wall is a gap. Whoever sits in one sees it without roof and glass. A make that has pictures of its
+  own there, named after its `body_make` (`lodge_glass`), is drawn with those. A car that isn't a vehicle yet
   (`outbreak/cars.dm`) answers `tilt_car_look()` with the same list. Car wrecks are pictures from every side (`models.dm`) made
   from their own by `tests/sprites/create_car_wrecks.py`.
 - Any other vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
+- A vehicle rolls by pixels between its tile steps. What it carries follows it every tick (`straight_loads()`), and takes its new
+  place in the order as it comes to another tile (`rows_look()`).
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
   middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. The walls, upper decks
   and roofs of a ship's cabins hang on her deck and not on the tile, are kept with her from tile to tile, and turn and lean the
@@ -139,6 +142,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 
 ## What is cut away
 
+- A hull made of structures (the Kettle lander) is cut down to its foot on the player's side for whoever is inside
+  (`lowered.dm`): its floor names the pieces round it with `tilt_walls()`, and each has pictures for that in `tilt_low`.
 - `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
   a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
   with it (`wall_gone()`).

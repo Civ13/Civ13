@@ -372,16 +372,16 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/list/far = free_view_screen_offset(0, deep, quarter)
 	return free_view_screen_offset(x, y, quarter) + list(right[1], far[1], right[2], far[2])
 
-/// Returns the sides of a tile that face the viewer at any time in the leg in hand, as directions of the map.
-/datum/free_view/proc/sides_seen()
+/// Returns the sides of a tile that face the viewer at any time in the leg in hand, as directions of the map. lean: how many degrees clockwise what stands there is drawn turned, for the sides of that.
+/datum/free_view/proc/sides_seen(lean = 0)
 	. = 0
 	// The whole of the leg, also what is behind it: a side left out half way would have everything made anew in the middle of the turn.
 	var/list/angles = leg_angles()
 	if (angles.len > 1 && leg_nodes)
 		angles = angles + leg_nodes
 	for (var/off in angles)
-		var/x = -sin(quarter + off)
-		var/y = -cos(quarter + off)
+		var/x = -sin(quarter + off - lean)
+		var/y = -cos(quarter + off - lean)
 		if (abs(x) > SOLID_SEEN)
 			. |= x > 0 ? EAST : WEST
 		if (abs(y) > SOLID_SEEN)

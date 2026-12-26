@@ -20,7 +20,7 @@
 	var/list/order_leg = null // the angles that leg was laid out in, or null
 	var/list/order_angles = null // the angles order_steps is for
 	var/list/order_steps = null // for each of them list(sine, cosine) of its bearing less those of depth_bearing, or null when they are all the same
-	var/list/order_shift = null // while draw() goes over the pictures: what to take from their layers, in rows, as list(for each tile east, for each tile north, for all)
+	var/list/order_shift = null // while draw() goes over the pictures: what to take from their layers, in rows, as list(for each tile east, for each tile north, for all, the bearing they were for)
 
 /// Returns the rest of leg_nodes, from now on. What is made in the middle of a leg goes through the same steps as the rest: other ones would put it a little beside that, and a floor over what stands on it.
 /datum/free_view/proc/leg_rest()
@@ -89,7 +89,7 @@
 	if (angles.len > 1 && !swing)
 		order_leg = angles
 	if (was != depth_bearing || was_zero != depth_zero)
-		order_shift = list(sin(depth_bearing) - sin(was), cos(depth_bearing) - cos(was), depth_zero - was_zero)
+		order_shift = list(sin(depth_bearing) - sin(was), cos(depth_bearing) - cos(was), depth_zero - was_zero, was)
 	if (ordered)
 		raised_for = order_key()
 
@@ -142,6 +142,8 @@
 		var/s = sin(depth_bearing)
 		var/c = cos(depth_bearing)
 		I.layer += (order_wide_rows(A, s, c) - order_wide_rows(A, s - order_shift[1], c - order_shift[2])) * TILT_ROW
+	if (order_turns_in_tile(A))
+		I.layer += (order_in_tile(A, depth_bearing) - order_in_tile(A, order_shift[4])) * TILT_ROW
 
 /// Returns whether A covers more than the tile it is on.
 /proc/order_is_wide(atom/A)
@@ -177,12 +179,15 @@
 		return null
 	var/list/slide = straight_slide_of(A)
 	var/wide = order_is_wide(A)
+	var/in_tile = order_turns_in_tile(A) // a leg or a seat, which comes before or goes behind what it shares its tile with
 	. = list()
 	for (var/k = 1 to steps.len)
 		var/list/step = steps[k]
 		var/layer = I.layer - ((A.x - order_x) * step[1] + (A.y - order_y) * step[2]) * TILT_ROW
 		if (wide)
 			layer += (order_wide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) - order_wide_rows(A, sin(depth_bearing), cos(depth_bearing))) * TILT_ROW
+		if (in_tile)
+			layer += (order_in_tile(A, arctan(cos(depth_bearing) + step[2], sin(depth_bearing) + step[1])) - order_in_tile(A, depth_bearing)) * TILT_ROW
 		if (slide && free_view_step_at(each, k - 2) < slide[3] + slide[4] - world.time) // up to the first step after it has arrived
 			layer += order_slide_rows(A, sin(depth_bearing) + step[1], cos(depth_bearing) + step[2]) * TILT_ROW
 		. += layer

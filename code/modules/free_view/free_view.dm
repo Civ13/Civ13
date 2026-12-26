@@ -573,6 +573,8 @@
 	if (reorder)
 		for (var/mob/M in creatures)
 			creature_picture(M)
+	else if (!turning)
+		riders_look()
 	if (!looks++)
 		process_faction_hud(owner.mob) // the badges shown so far are not turned (passing.dm)
 	var/back = tilted ? tilt_behind() : 0
@@ -608,6 +610,7 @@
 	looked_sides = tilted ? leg_sides() : null
 	// Most of a scene is the same as a moment ago: every look goes over a third of the rows, and elsewhere over what looks different.
 	var/settling = settled_key(leaning, seen)
+	lowered_look(tilted)
 	var/quick = !crossing && !reorder && !turning && settling == settled_for
 	if (!quick)
 		settled = list()
@@ -655,7 +658,7 @@
 			var/shape = tilted ? tilt_solid(A) : 0
 			if (shape && (shape == TILT_SHAPE_CAR || !under_vehicle_roof(A)))
 				solid_look(A, shape, seen, solid, angles, each, sets, fresh, gone, reorder)
-				if (!quarter || (!isturf(A) && (shape != TILT_SHAPE_CAR || !car_opened(A)))) // a trench's floor is turned as other floors are, and that of a car somebody sees into
+				if (shape == TILT_SHAPE_CAR ? !car_opened(A) : !quarter || !isturf(A)) // a trench's floor is turned as other floors are, and that of a car somebody sees into has its wheels taken off
 					continue
 			var/list/had = shown[A]
 			if (tilted && at)
@@ -1023,7 +1026,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	var/list/hung = wide_corner(A)
 	var/list/looks = null
 	if (shares)
-		var/key = "[quarter],[facing],[rides],[hung[1]],[hung[2]]"
+		var/key = "[quarter],[facing],[rides],[hung[1]],[hung[2]],[owner && owner.view_squash != 1]"
 		LAZYINITLIST(free_view_lying)
 		looks = free_view_lying[key]
 		if (!looks)
@@ -1047,7 +1050,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	I.pixel_w = corner[1] - A.pixel_w - hung[1]
 	I.pixel_z = corner[2] - A.pixel_z - hung[2]
 	if (A.overlays.len)
-		I.overlays = lying_overlays(A.overlays, A.dir, A.pixel_w, A.pixel_z, corner)
+		I.overlays = lying_overlays(lying_pieces(A), A.dir, A.pixel_w, A.pixel_z, corner)
 	if (rides)
 		I.appearance_flags &= ~RESET_TRANSFORM
 	var/matrix/T = A.transform && !rides ? matrix(A.transform) : matrix()
@@ -1103,7 +1106,7 @@ var/global/free_view_lying_count = 0 // looks kept in it
 	if (owner.view_squash != 1)
 		var/list/model = tilt_model(A)
 		if (model)
-			return model_picture(A, model)
+			return model_picture(A, model_for(A, model))
 	var/image/free_view_picture/I = picture_of(A)
 	var/list/size = free_view_icon_size(A.icon)
 	if (A.view_keeps_picture())

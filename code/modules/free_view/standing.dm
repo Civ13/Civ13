@@ -63,6 +63,8 @@
 		/obj/structure/inductive_pad,
 		/obj/structure/kanna_channel,
 		/obj/structure/keel_blocks,
+		/obj/structure/lander_hull,
+		/obj/structure/lander_leg,
 		/obj/structure/launch_rail,
 		/obj/structure/lift_platform,
 		/obj/structure/loft,
