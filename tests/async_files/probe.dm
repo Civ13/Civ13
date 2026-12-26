@@ -25,7 +25,7 @@ var/ticks = 0
 	shell("(exec 3<>[pipe]; sleep 0.3) &")
 
 // What save_stream.dm expects of the game.
-/datum/proc/Destroy()
+/datum/proc/Destroy(force = FALSE)
 	return
 
 /datum/save_stream/slow/may_wait()

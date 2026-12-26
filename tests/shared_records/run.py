@@ -34,7 +34,7 @@ def main():
     output = args.output.resolve() / "region"
     output.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(PRODUCTION, output / "production.dm")
-    shutil.copyfile(ROOT / "code/_helpers/async_files.dm", output / "async_files.dm")
+    shutil.copyfile(ROOT / "core/core/modules/host/async_files.dm", output / "async_files.dm")
     if args.library:
         shutil.copyfile(args.library, output / "libsavestream.so")
     shutil.copyfile(ROOT / "code/modules/admin/player_notes.dm", output / "notes.dm")

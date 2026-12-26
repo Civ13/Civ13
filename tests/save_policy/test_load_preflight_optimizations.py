@@ -6,7 +6,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 LOADING = (ROOT / 'code/modules/persistence/loading.dm').read_text(encoding='utf-8')
 LEVEL_STREAM = (ROOT / 'code/modules/persistence/stream/level_stream.dm').read_text(encoding='utf-8')
-SAVE_STREAM = (ROOT / 'code/modules/persistence/stream/save_stream.dm').read_text(encoding='utf-8')
+SAVE_STREAM = (ROOT / 'core/core/modules/persistence/save_stream.dm').read_text(encoding='utf-8')
+CORE_HOOKS = (ROOT / 'code/datums/core_hooks_civ13.dm').read_text(encoding='utf-8')
 CONFIG = (ROOT / 'code/datums/configuration.dm').read_text(encoding='utf-8')
 CONFIG_TXT = (ROOT / 'config/config.txt').read_text(encoding='utf-8')
 
@@ -90,12 +91,15 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
         self.assertIn('var/persistence_scratch_dir = null', CONFIG)
         self.assertIn('if ("persistence_scratch_dir")', CONFIG)
         self.assertIn('PERSISTENCE_SCRATCH_DIR', CONFIG_TXT)
+        hooks_scratch = proc_body(CORE_HOOKS, '/datum/core_hooks/civ13/persistence_scratch_dir()')
+        self.assertIn('return config ? config.persistence_scratch_dir : null', hooks_scratch)
         norm = proc_body(SAVE_STREAM, '/proc/persistence_normalize_scratch_dir(raw)')
         self.assertIn('findtext(path, "..")', norm)
-        self.assertIn('if(!drive && !posix) return null', norm)
+        self.assertIn('if (!drive && !posix)\n\t\treturn null', norm)
         self.assertIn('text2ascii(path, i) < 32', norm)
         root = proc_body(SAVE_STREAM, '/proc/persistence_scratch_root()')
         self.assertIn('var/default_root = "data/scratch-saves/"', root)
+        self.assertIn('core_hooks().persistence_scratch_dir()', root)
         self.assertIn('persistence_normalize_scratch_dir(configured)', root)
         self.assertIn('text2file("ok", probe_path)', root)
         self.assertIn('fdel(probe_path)', root)
@@ -104,26 +108,26 @@ class LoadPreflightOptimizationsTest(unittest.TestCase):
         body = proc_body(SAVE_STREAM, '/datum/save_stream/proc/decode_value_file(file_name)')
         self.assertIn('var/list/known\n', body)
         self.assertEqual(body.count('var/list/known'), 1)
-        self.assertIn('for(var/attempt = 1, attempt <= 10, attempt++)', body)
-        self.assertIn('for(var/attempt = 1, attempt <= 20, attempt++)', body)
+        self.assertIn('for (var/attempt = 1, attempt <= 10, attempt++)', body)
+        self.assertIn('for (var/attempt = 1, attempt <= 20, attempt++)', body)
         self.assertEqual(body.count('known = decoded_values[key]'), 2)
         self.assertEqual(body.count('del(value_file)'), 1)
         self.assertIn('key = md5(file(file_name))', body)
-        self.assertIn('if(attempt <= 3 || (attempt % 4) == 0)', body)
+        self.assertIn('if (attempt <= 3 || (attempt % 4) == 0)', body)
         self.assertIn('value_file = new(file_name)', body)
         self.assertIn('fcopy(file_name, copy_name)', body)
         self.assertIn('active_copy = copy_name', body)
-        self.assertIn('if(!active_copy && fexists(copy_name)) fdel(copy_name)', body)
+        self.assertIn('if (!active_copy && fexists(copy_name))\n\t\t\t\tfdel(copy_name)', body)
         self.assertIn('sleep(attempt <= 3 ? 2 : (attempt <= 10 ? 5 : 15))', body)
         self.assertIn('decode_value_file failed for [file_name] after 20 attempts', body)
-        after_catch = body.split('catch(var/exception/err)', 1)[1]
-        self.assertLess(after_catch.index('del(value_file)'), after_catch.index('if(read_error) throw read_error'))
-        self.assertLess(after_catch.index('fdel(file_name)'), after_catch.index('if(read_error) throw read_error'))
-        self.assertLess(after_catch.index('if(active_copy) fdel(active_copy)'), after_catch.index('if(read_error) throw read_error'))
+        after_catch = body.split('catch (var/exception/err)', 1)[1]
+        self.assertLess(after_catch.index('del(value_file)'), after_catch.index('if (read_error)\n\t\tthrow read_error'))
+        self.assertLess(after_catch.index('fdel(file_name)'), after_catch.index('if (read_error)\n\t\tthrow read_error'))
+        self.assertLess(after_catch.index('if (active_copy)\n\t\tfdel(active_copy)'), after_catch.index('if (read_error)\n\t\tthrow read_error'))
 
     def test_new_scratch_savefile_sleeps_on_open_failure(self):
         body = proc_body(SAVE_STREAM, '/proc/new_scratch_savefile()')
-        catch_part = body.split('catch(var/exception/error)', 1)[1].split('return new /savefile', 1)[0]
+        catch_part = body.split('catch (var/exception/error)', 1)[1].split('return new /savefile', 1)[0]
         self.assertIn('sleep(2)', catch_part)
 
     def test_stream_helper_preflight_and_blob_seed_have_fallback(self):

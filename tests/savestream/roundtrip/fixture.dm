@@ -1,6 +1,6 @@
 // Minimal world for the stream save round trip. Writes a tree with every value
 // kind through the shim and helper, reads it back and compares.
-/datum/proc/Destroy()
+/datum/proc/Destroy(force = FALSE)
 	return
 /datum/probe_thing
 	var/a = 1
