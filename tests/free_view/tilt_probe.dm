@@ -1276,6 +1276,21 @@ var/tilt_runtime_error = FALSE
 	for (var/turf/T in block(locate(2, 27, 1), locate(6, 27, 1)))
 		D.cuts[T] = 99
 	tilt_check(D.door_way(door) == SOUTH, "a door faces across its wall ([dir2text(D.door_way(door))])")
+	// What a wall is built of covers its whole face, in pieces the client stretches round the middle of the face.
+	for (var/list/span in list(list(0, TILT_STOREY), list(TILT_DOOR, TILT_STOREY - TILT_DOOR), list(0, 8)))
+		for (var/mutable_appearance/laid in list(tilt_wall_overlay("brick", span[1], span[2]), tilt_wall_direct_overlay("brick", span[1], span[2])))
+			var/reached = 0
+			var/fits = TRUE
+			for (var/image/part as anything in laid.overlays)
+				var/matrix/M = matrix(part.transform)
+				var/icon/cut = icon(part.icon)
+				if (cut.Height() != 32)
+					fits = FALSE
+				var/foot = 16 + M.e * -16 + M.f
+				if (abs(foot - reached) > 0.01)
+					fits = FALSE
+				reached = foot + 32 * M.e
+			tilt_check(fits && reached >= 31.99, "bricks from [span[1]], [span[2]] high, cover the face ([reached] of 32)")
 	// A swing: the picture changes as it starts, and the way opens as it ends.
 	var/list/door_kept = list()
 	D.owner = new /datum/tilt_probe_owner

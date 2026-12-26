@@ -27341,6 +27341,7 @@
 ":tilt_wall_cover": ["image/I, state, up, tall", "Lays a material on a raised face from up to up + tall, or on something flat when tall is 0."],
 ":tilt_wall_cut": ["state, first, last", "Returns rows first to last of a picture of tilt_walls.dmi, counted from the ground."],
 ":tilt_wall_direct_overlay": ["state, up, tall", "Returns a cached single-pass BLEND_DEFAULT wall material overlay that inherits the parent image's uniform tint color directly (no tilt_face, no BLEND_MULTIPLY)."],
+":tilt_wall_fit": ["mutable_appearance/M, state, first, last", "Puts rows first to last of picture state on M, laid over a face of 32 by 32 pixels: in pieces of one tile each, since the client turns and stretches every picture round its own middle, which for a taller one is not that of the face."],
 ":tilt_wall_light": ["obj/A", "Returns whether A is a light on the wall beside its tile, the way it faces."],
 ":tilt_wall_overlay": ["state, up, tall", "Returns the cached material overlay for a raised face from up to up + tall, or flat when tall is 0."],
 ":tilt_wall_style": ["turf/T, atom/wall", "Returns what the walls and roof on T look like when the ground they came with says so (wall_style()), or null."],
