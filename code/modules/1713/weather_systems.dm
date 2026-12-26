@@ -104,6 +104,7 @@ var/global/weather_storm_count = 0
 	weather_sample_time = -1
 	if (S.kind == WEATHER_SYSTEM_STORM)
 		weather_storm_count = max(0, weather_storm_count - 1)
+		sync_all_weather_planes()
 	qdel(S)
 
 // Break up the weather over a place: storms there fade within two minutes,
@@ -274,6 +275,7 @@ var/global/weather_storm_count = 0
 	weather_sample_time = -1
 	if (kind == WEATHER_SYSTEM_STORM)
 		weather_storm_count++
+		sync_all_weather_planes()
 	return S
 
 // How many systems the map holds at once, and how much more often the sky is

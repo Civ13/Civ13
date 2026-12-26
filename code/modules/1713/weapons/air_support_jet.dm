@@ -44,6 +44,7 @@
 	if (!state || !istype(target) || !(heading in cardinal))
 		return null
 	var/obj/effect/air_support_jet/J = new
+	free_view_plane_used(ROOF_PLANE)
 	J.plan(target, heading, state, release_in)
 	return J
 
@@ -185,6 +186,7 @@
 
 /obj/effect/air_support_smoke/New(loc, px = 0, py = 0)
 	..()
+	free_view_plane_used(ROOF_PLANE)
 	pixel_x += px
 	pixel_y += py
 	var/matrix/M = matrix()
