@@ -49,12 +49,15 @@ def up(height, flat):
 
 # ------------------------------------------------------------ the parts
 
-def panel(kind):
-    """A hull panel, facing the front: bone outside, padded inside, ochre foot, teal band; a port or a hatch in it."""
+def panel(kind, low=False):
+    """A hull panel, facing the front: bone outside, padded inside, ochre foot, teal band; a port or a hatch in it.
+
+    Its back stands on the edge of the deck, so that two of them meet at the corner. A low one is cut down to its foot, for
+    whoever is inside and would see nothing but its back."""
     def build(flat):
-        high = up(46, flat)
-        body = Solid(32, 14, high + 2, y=9)
-        k = high / 46
+        high = up(8 if low else 46, flat)
+        body = Solid(32, 12, high + 2, y=20)
+        k = up(46, flat) / 46
 
         def shade(x, y, z):
             t = z / k
@@ -72,7 +75,12 @@ def panel(kind):
         body.box(0, 2, 0, 32, 12, high, shade)
         body.box(0, 3, high, 32, 11, high + 1, BONE_DARK)
         z = lambda t: round(t * k)
-        for front, at in ((True, 1), (False, 12)):
+        if low:
+            if kind == "hatch":
+                body.box(5, 1, z(3), 27, 12, high + 1, lambda x, y, zz: DARK if x in (5, 26) else OCHRE)
+                body.box(6, 0, 0, 26, 2, z(4) + 1, STEEL)
+            return body
+        for front, at in ((True, 1), (False, 11)):
             if kind == "port":
                 for zz in range(z(17), z(33)):
                     for x in range(8, 24):
@@ -209,13 +217,18 @@ def rover_kit(flat):
     return body
 
 
-def kettle(flat):
-    """The whole craft folded for flight: a round-shouldered hull on four short legs, a tank at each corner."""
+def kettle(flat, legs=True):
+    """The whole craft folded for flight: a round-shouldered hull on four short legs, a tank at each corner. legs: down, or drawn up under it."""
     k = FLAT_RISE if flat else 1
     body = Solid(80, 80, round(70 * k) + 4, x=-24, y=-24)
     c = 40
     for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
         x, y = c + sx * 30, c + sy * 30
+        if not legs:
+            x, y = c + sx * 17, c + sy * 17
+            body.line((c + sx * 21, c + sy * 21, round(24 * k)), (x, y, round(12 * k)), STEEL, 2)
+            body.drum(x, y, 5, 5, round(9 * k), round(12 * k), DARK)
+            continue
         body.line((c + sx * 17, c + sy * 17, round(18 * k)), (x - 1, y - 1, 2), STEEL, 3)
         body.line((c + sx * 20, c + sy * 20, round(26 * k)), (x - 1, y - 1, 3), BONE, 2)
         body.drum(x, y, 6, 6, 0, max(1, round(3 * k)), DARK)
@@ -247,7 +260,7 @@ def kettle(flat):
     front = c - 26                                                                # the hatch and its ladder
     for z in range(round(18 * k), round(40 * k)):
         body.box(c - 6, front, z, c + 6, front + 4, z + 1, lambda x, y, zz: DARK if x in (c - 6, c + 5) else GLASS if 30 < zz / k < 36 and abs(x + .5 - c) < 3 else OCHRE)
-    for z in range(0, round(18 * k)):
+    for z in range(0, round(18 * k)) if legs else ():
         body.set(c - 4, front + 1, z, STEEL)
         body.set(c + 3, front + 1, z, STEEL)
         if z % 4 == 1:
@@ -265,6 +278,7 @@ TANKS = {"tank": None, "tank_oxygen": "oxygen", "tank_water": "water", "tank_met
 # name = (its solid, whether it looks another way when it is turned, how far up its flat picture its tile's middle is)
 PARTS = {
     "panel": (panel("panel"), True, GEAR_FOOT), "port": (panel("port"), True, GEAR_FOOT), "hatch": (panel("hatch"), True, GEAR_FOOT),
+    "panel_low": (panel("panel", True), True, GEAR_FOOT), "hatch_low": (panel("hatch", True), True, GEAR_FOOT),
     "core": (core, False, GEAR_FOOT), "leaf": (leaf, True, GEAR_FOOT), "leg": (leg, True, 40),
     "hose": (hose, False, GEAR_FOOT), "rover_kit": (rover_kit, False, GEAR_FOOT),
 }
@@ -285,11 +299,11 @@ def flat_view(build, way, size, foot):
 
 
 def hose_line():
-    """64 pixels of hose lying flat, stretched to the length it runs."""
+    """64 pixels of hose lying flat, stretched to the length it runs. It goes through the middle, about which it is turned."""
     image = Image.new("RGBA", GEAR)
     for x in range(64):
         for row, colour in enumerate((mix(INK, TEAL, .3), mix(TEAL, (255, 255, 255), .25), TEAL, mix(INK, TEAL, .3))):
-            image.putpixel((x, 80 - 18 + row), (*(int(v) for v in colour), 255))
+            image.putpixel((x, GEAR[1] // 2 - 2 + row), (*(int(v) for v in colour), 255))
     return image
 
 
@@ -313,7 +327,7 @@ def dmi(size, states):
 def gear_flat():
     out = []
     for name, (build, turns, foot) in PARTS.items():
-        if name != "leg":
+        if name != "leg" and not name.endswith("_low"):  # the leg is too wide for this sheet; low panels are for the 2.5D view alone
             out.append((name, [flat_view(build, way, GEAR, foot) for way in (WAYS if turns else (S,))]))
     return out + [("hose_line", [hose_line()])]
 

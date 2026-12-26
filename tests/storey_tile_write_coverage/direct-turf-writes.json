@@ -906,6 +906,38 @@
       "why": "Map loader instantiates the authored backing turf."
     },
     {
+      "path": "code/modules/landing_party/loom_room.dm",
+      "scope": "/proc/printed_turf_clear",
+      "source": "T = T.ChangeTurf(/turf/floor/printed, TRUE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Taking a printed piece up (or breaking it) gives back the ground kept in mind when it was set down, on that same real tile."
+    },
+    {
+      "path": "code/modules/landing_party/loom_room.dm",
+      "scope": "/proc/printed_turf_clear",
+      "source": "T = T.ChangeTurf(F.ground_type, TRUE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Taking a printed piece up (or breaking it) gives back the ground kept in mind when it was set down, on that same real tile."
+    },
+    {
+      "path": "code/modules/landing_party/loom_room.dm",
+      "scope": "/proc/printed_turf_clear",
+      "source": "T = T.ChangeTurf(W.ground_type, TRUE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Taking a printed piece up (or breaking it) gives back the ground kept in mind when it was set down, on that same real tile."
+    },
+    {
+      "path": "code/modules/landing_party/loom_room.dm",
+      "scope": "/proc/printed_turf_set",
+      "source": "T = T.ChangeTurf(path, TRUE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "A printed floor or wall is set only by someone standing on the real ground, on open ground or a printed floor of the Loom's; it is the tile itself, never a raised piece."
+    },
+    {
       "path": "code/modules/multiz/dug_underground.dm",
       "scope": "/turf/sky/building/Entered",
       "source": "ChangeTurf(/turf/floor/dirt)",

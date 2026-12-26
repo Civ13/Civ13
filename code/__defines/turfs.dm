@@ -37,6 +37,7 @@
 #define HAND_CLIMB_SHOWN 3 // a place a little higher or lower, which the flat map draws higher or lower too
 #define HAND_CLIMB_LOW 4 // the same, which only a tilted view shows
 // Pixels up the screen that somebody on top of a vehicle is drawn, and their layer (vehicle_decks.dm).
+#define VEHICLE_WHEEL_LAYER 6 // the wheels and tracks drawn on a vehicle's frames
 #define VEHICLE_DECK_PIXEL_Y 14
 #define VEHICLE_DECK_LAYER 11.5
 

@@ -165,6 +165,13 @@
 			return P
 	return null
 
+/obj/structure/landed_lander/kettle/hull_panels()
+	. = list()
+	for (var/turf/T in hull_ring())
+		var/obj/structure/lander_hull/P = panel_on(T)
+		if (P)
+			. += P
+
 /obj/structure/landed_lander/kettle/hull_breaches()
 	. = 0
 	for (var/turf/T in hull_ring())
@@ -253,16 +260,7 @@
 
 /// Returns the share of full sun (0 to 1) that reaches the solar leaves now.
 /obj/structure/landed_lander/kettle/proc/sun_share()
-	if (!storey_open_sky(src))
-		return 0
-	var/share = 0
-	switch (time_of_day)
-		if ("Early Morning") share = 0.25
-		if ("Morning") share = 0.65
-		if ("Midday") share = 1
-		if ("Afternoon") share = 0.8
-		if ("Evening") share = 0.15
-	return share * barren_solar_factor(get_area(src))
+	return sun_share_at(src) // landing_party/loom.dm
 
 /// Returns its unfolded solar leaves.
 /obj/structure/landed_lander/kettle/proc/leaves()
@@ -430,6 +428,7 @@
 	tilt_icon = 'icons/obj/lander_gear_tilt.dmi'
 	tilt_state = "*"
 	tilt_foot = 40
+	tilt_low = "panel_low"
 	anchored = TRUE
 	density = TRUE
 	flammable = FALSE
@@ -501,6 +500,7 @@
 	name = "lander hatch"
 	desc = "A one-person airlock with a hatch on each side. Use it to pass through."
 	icon_state = "hatch"
+	tilt_low = "hatch_low"
 	/// Whether someone is in the lock now.
 	var/tmp/cycling = FALSE
 
@@ -572,14 +572,18 @@
 	pixel_x = -48
 	pixel_y = -24
 	tilt_icon = 'icons/obj/lander_gear_tilt.dmi'
-	tilt_state = "leg"
+	tilt_state = "*" // each corner's leg is turned its own way
 	tilt_foot = 40
+	tilt_reaches = 45 // out to the right of its front
 	anchored = TRUE
 	density = FALSE
 	layer = 2.9
 	flammable = FALSE
 	not_movable = TRUE
 	not_disassemblable = TRUE
+
+/obj/structure/lander_leg/tilt_look()
+	return icon_state
 
 /obj/structure/lander_leaf
 	name = "solar leaf"
@@ -588,13 +592,16 @@
 	icon_state = "leaf"
 	pixel_x = -16
 	tilt_icon = 'icons/obj/lander_gear_tilt.dmi'
-	tilt_state = "leaf"
+	tilt_state = "*" // it leans away from the hull
 	tilt_foot = 40
 	anchored = TRUE
 	density = TRUE
 	flammable = FALSE
 	not_movable = TRUE
 	not_disassemblable = TRUE
+
+/obj/structure/lander_leaf/tilt_look()
+	return icon_state
 
 #undef KETTLE_SEATS
 #undef KETTLE_HULL_RADIUS

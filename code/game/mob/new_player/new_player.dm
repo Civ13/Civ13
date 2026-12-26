@@ -658,7 +658,7 @@ var/global/redirect_all_players = null
 					log_admin(msg)
 					message_admins(msg, client.ckey)
 					close_spawn_windows()
-					AttemptLateSpawn("Nomad")
+					AttemptLateSpawn(map.nomad_role())
 					return TRUE
 				else
 					return FALSE
@@ -667,7 +667,7 @@ var/global/redirect_all_players = null
 
 		if (map && map.civilizations)
 			close_spawn_windows()
-			AttemptLateSpawn("Nomad")
+			AttemptLateSpawn(map.nomad_role())
 			return TRUE
 		else if (map && map.ID == MAP_ANTARCTICA)
 			close_spawn_windows()

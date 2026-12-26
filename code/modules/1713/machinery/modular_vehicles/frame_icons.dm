@@ -23,7 +23,7 @@
 			icon = broken_icon
 		else
 			icon = normal_icon
-		movemento = image(icon=mwheel.icon, loc=src, icon_state=mwheel.icon_state, layer=6, dir=mwheel.dir)
+		movemento = image(icon=mwheel.icon, loc=src, icon_state=mwheel.icon_state, layer=VEHICLE_WHEEL_LAYER, dir=mwheel.dir)
 		// Worn and failing wheels and tracks look it (vehicle_wear.dm).
 		mwheel.add_wear_overlay(movemento)
 		if (mwheel.ntype == "track")
@@ -390,7 +390,7 @@
 		for (var/image/II in overlays)
 			if (mwheel && II.icon==mwheel.icon)
 				II.color = axis.color
-				overtracks = image(icon=mwheel.icon, loc=src, icon_state="[mwheel.icon_state]_u", layer=6, dir=mwheel.dir)
+				overtracks = image(icon=mwheel.icon, loc=src, icon_state="[mwheel.icon_state]_u", layer=VEHICLE_WHEEL_LAYER, dir=mwheel.dir)
 				overtracks.color = ""
 		if (overtracks)
 			overlays += overtracks

@@ -144,6 +144,8 @@
 			var/atom/movable/AM = A
 			if (AM.bound_width > 32 || AM.bound_height > 32)
 				. += (max(0, (1 - AM.bound_width / 32) * depth_sin) + max(0, (1 - AM.bound_height / 32) * depth_cos)) * TILT_ROW
+	if (swung_rows?[A])
+		. += swung_nearer(A) * TILT_ROW
 
 /// Takes the raised pieces off the player. With crossing, what the tiles were found to have on them is kept: it is the same from every side.
 /datum/free_view/proc/clear_raised(crossing = FALSE)
@@ -404,10 +406,14 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 				relight(A, shown[A], A.loc)
 	for (var/mob/M in creatures)
 		var/image/I = creatures[M]
-		var/turf/MT = isturf(M.loc) ? M.loc : get_turf(M)
-		var/light = MT ? (lights[MT] || tile_light(MT)) : "#ffffff"
+		var/light = creature_light(M)
 		if (I.color != light)
 			I.color = light
+
+/// Returns the light that creature M is drawn in on this screen: that of its tile.
+/datum/free_view/proc/creature_light(mob/M)
+	var/turf/T = isturf(M.loc) ? M.loc : get_turf(M)
+	return T ? (lights[T] || tile_light(T)) : "#ffffff"
 
 /// Gives everything that stands on a tilted screen the light the ground has just been given, which the client puts on the ground by itself. At the next look it would come up to a third of a second later.
 /proc/tilt_lights_settled()
@@ -1538,8 +1544,7 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 	for (var/turf/T as anything in tiles)
 		if (!site_parts(T))
 			continue
-		var/cut = tilt_cut(T)
-		var/shown_to = cut == 99 || cut <= view_storey ? 0 : cut
+		var/shown_to = hall_shown_to(T)
 		for (var/atom/movable/A in T) // any storey
 			if (A.invisibility > see_inv || los_hidden?[A])
 				continue
@@ -1551,6 +1556,33 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 	if (cuts_changed || length(H.loft_under_blanks) != old_n)
 		hall_hide_rev++
 	fade_creatures(H.loft_under_blanks)
+
+/// Returns the highest storey of T whose people and things are shown to somebody on the floor of the hall.
+/datum/free_view/proc/hall_shown_to(turf/T)
+	var/cut = tilt_cut(T)
+	return cut == 99 || cut <= view_storey ? 0 : cut
+
+/// Hides A, which has just passed to another storey, or shows it, as hall_hide() would: that goes over them all only now and then.
+/datum/free_view/proc/hall_passed(atom/movable/A)
+	var/mob/living/human/H = owner?.mob
+	var/turf/T = A.loc
+	if (!istype(H) || A == H || !istype(T) || !scanned[T])
+		return
+	var/level = A.invisibility ? storey_from_hide_level(A.invisibility) : 0
+	var/out = site_parts(T) && A.invisibility <= H.see_invisible && !owner.los_presenter?.images?[A] && (level > hall_shown_to(T) || level < 0)
+	var/image/blank = H.loft_under_blanks?[A]
+	if (!out == !blank)
+		return
+	if (out)
+		blank = loft_sight_blank(A)
+		LAZYSET(H.loft_under_blanks, A, blank)
+		owner.images += blank
+	else
+		owner.images -= blank
+		LAZYREMOVE(H.loft_under_blanks, A)
+	var/mob/M = A
+	if (istype(M) && M.creature_depth_hidden)
+		owner.creature_depth_refresh() // it is drawn by a picture of it, which goes and comes with that
 
 /// Returns whether T has a wall, or a door, shut or open, or a window in one, on storey s.
 /datum/free_view/proc/walled(turf/T, s)
@@ -1929,7 +1961,7 @@ var/global/list/tilt_floor_pictures = null // lazy: picture = the same with its 
 
 /// Returns whether A is left out for the player: it goes with the wall or ceiling it hangs on, and a lamp hung under a floor is not seen from above.
 /datum/free_view/proc/left_out(atom/A, turf/T)
-	return reader && (wall_gone(A, T) || ceiling_gone(A, T) || (tilt_hang(A) && floor_hides(A, T)))
+	return tilt_car_covers(A) || (reader && (wall_gone(A, T) || ceiling_gone(A, T) || (tilt_hang(A) && floor_hides(A, T))))
 
 /// Returns whether A hangs on a wall that is cut away for the player.
 /datum/free_view/proc/wall_gone(obj/A, turf/T)

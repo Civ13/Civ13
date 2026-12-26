@@ -49,7 +49,7 @@
 
 /obj/structure/drill/regolith_rig/valid_drill_site()
 	var/turf/T = loc
-	return anchored && istype(T) && T.barren_open_ground() && !(locate(/obj/covers) in T)
+	return anchored && istype(T) && T.barren_open_ground() && T.drill_ore_table() && !(locate(/obj/covers) in T)
 
 // ---------------------------------------------------------------- melting
 

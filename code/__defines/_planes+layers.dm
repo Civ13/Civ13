@@ -51,6 +51,8 @@ What is the naming convention for planes or layers?
 
 #define OVER_OPENSPACE_PLANE -7
 
+// 13 is DESCENT_PLANE (landing_party.dm): what a crew sees on the way down.
+
 #define CHAT_PLANE 14
 
 #define HUD_PLANE 15

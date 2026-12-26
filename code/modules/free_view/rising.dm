@@ -135,7 +135,7 @@
 		else
 			. += I.layer + ends[when > ends[3] + 0.01 ? 2 : 1]
 
-/// Fades picture I about the moment climb C turns, for a player who sees only one of the two storeys, or both with a floor between them.
+/// Fades picture I about the moment climb C turns, for a player who sees only one of the two storeys, or both with a floor between them. Where the upper one is cut away, no floor hides who goes through it: they come into sight on their way down, and leave it on their way up.
 /datum/free_view/proc/climb_fade(image/I, datum/storey_climb/C)
 	if (istype(C, /datum/storey_climb/lift))
 		ride_fade(I, C)
@@ -144,11 +144,11 @@
 	var/to_ = C.fades_in
 	if (!from && !to_)
 		return
-	if (from && to_ && owner.view_squash != 1 && !C.through)
+	if (from && to_ && owner.view_squash != 1)
 		var/theirs = I.loc == owner.mob || C.leader == "\ref[owner.mob]" // whoever climbs sees themselves all the way, and what they pull
 		from = theirs || climb_sees(C.start, C.from_storey)
 		to_ = theirs || climb_sees(get_turf(I.loc), C.to_storey)
-		if (from == to_)
+		if (from == to_ && !(from && C.through))
 			return
 	storey_climb_fade_run(I, C, from, to_)
 
