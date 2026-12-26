@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -747,26 +748,127 @@ class CheckoutRefsTests(unittest.TestCase):
                 refs.prepare(head, base, 'pull_request')
         self.assertEqual(sum(args[0] == 'fetch' for args, _ in calls), refs.FETCH_ATTEMPTS)
         self.assertEqual(sleep_mock.call_count, refs.FETCH_ATTEMPTS - 1)
-        # Non-transient fetch error fails on the first attempt without sleeping or retrying.
-        fatal_outcomes = iter([ok_head, ok_missing, RuntimeError("Git preparation failed: fatal: couldn't find remote ref " + base)])
-        calls = []
-        def fake_fatal(*args, **kwargs):
-            calls.append((args, kwargs))
-            item = next(fatal_outcomes)
-            if isinstance(item, BaseException):
-                raise item
-            return item
-        with patch.object(refs, 'git', side_effect=fake_fatal), \
-             patch.object(refs.time, 'sleep') as sleep_mock:
-            with self.assertRaisesRegex(RuntimeError, "couldn't find remote ref"):
-                refs.prepare(head, base, 'pull_request')
-        self.assertEqual(sum(args[0] == 'fetch' for args, _ in calls), 1)
-        sleep_mock.assert_not_called()
+        # Non-transient fetch errors fail on the first attempt without sleeping or retrying.
+        for label, message, pattern in (
+            ('missing_ref', "Git preparation failed: fatal: couldn't find remote ref " + base, "couldn't find remote ref"),
+            ('rpc_http_403', 'Git preparation failed: error: RPC failed; HTTP 403', 'HTTP 403'),
+        ):
+            with self.subTest(non_transient=label):
+                fatal_outcomes = iter([ok_head, ok_missing, RuntimeError(message)])
+                calls = []
+                def fake_fatal(*args, **kwargs):
+                    calls.append((args, kwargs))
+                    item = next(fatal_outcomes)
+                    if isinstance(item, BaseException):
+                        raise item
+                    return item
+                with patch.object(refs, 'git', side_effect=fake_fatal), \
+                     patch.object(refs.time, 'sleep') as sleep_mock:
+                    with self.assertRaisesRegex(RuntimeError, pattern):
+                        refs.prepare(head, base, 'pull_request')
+                self.assertEqual(sum(args[0] == 'fetch' for args, _ in calls), 1)
+                sleep_mock.assert_not_called()
         # Worst-case retry budget stays safely inside the 2-minute workflow step.
         worst_case = (refs.FETCH_ATTEMPTS * refs.FETCH_ATTEMPT_TIMEOUT_SECONDS
                       + sum(refs.FETCH_RETRY_DELAY_SECONDS * i for i in range(1, refs.FETCH_ATTEMPTS)))
         self.assertLessEqual(worst_case, refs.FETCH_TOTAL_BUDGET_SECONDS)
         self.assertLess(refs.FETCH_TOTAL_BUDGET_SECONDS, 120)
+
+    def test_fetch_deadline_clamps_timeout_and_sleep_budget(self):
+        base = '2' * 40
+        # Remaining budget clamps attempt timeout, and retry sleep clamps to remaining budget.
+        clock = {'now': 100.0}
+        timeouts = []
+        sleeps = []
+
+        def fake_monotonic():
+            return clock['now']
+
+        def fake_sleep(seconds):
+            sleeps.append(seconds)
+            clock['now'] += seconds
+
+        def fake_git(*args, **kwargs):
+            timeouts.append(kwargs['timeout'])
+            if len(timeouts) == 1:
+                clock['now'] += 99.0  # 1.0s left; retry delay 2s must clamp to 1.0s
+                raise RuntimeError('Git preparation failed: error: RPC failed; HTTP 502')
+            return subprocess.CompletedProcess(['git'], 0, stdout='', stderr='')
+
+        with patch.object(refs.time, 'monotonic', side_effect=fake_monotonic), \
+             patch.object(refs.time, 'sleep', side_effect=fake_sleep), \
+             patch.object(refs, 'git', side_effect=fake_git):
+            # Advance clock inside sleep to leave 0.5s for attempt 2 instead of exhausting it.
+            def fake_sleep_partial(seconds):
+                sleeps.append(seconds)
+                clock['now'] += seconds * 0.5
+            with patch.object(refs.time, 'sleep', side_effect=fake_sleep_partial):
+                refs._fetch_comparison_commit(base)
+        self.assertEqual(timeouts, [refs.FETCH_ATTEMPT_TIMEOUT_SECONDS, 0.5])
+        self.assertEqual(sleeps, [1.0])
+
+        # Spending the entire budget during attempt 1 re-raises without sleeping.
+        clock['now'] = 100.0
+        timeouts.clear()
+        sleeps.clear()
+        def fake_git_spent(*args, **kwargs):
+            timeouts.append(kwargs['timeout'])
+            clock['now'] += refs.FETCH_TOTAL_BUDGET_SECONDS
+            raise RuntimeError('Git preparation failed: error: RPC failed; HTTP 502')
+
+        with patch.object(refs.time, 'monotonic', side_effect=fake_monotonic), \
+             patch.object(refs.time, 'sleep', side_effect=fake_sleep), \
+             patch.object(refs, 'git', side_effect=fake_git_spent):
+            with self.assertRaisesRegex(RuntimeError, 'HTTP 502'):
+                refs._fetch_comparison_commit(base)
+        self.assertEqual(timeouts, [refs.FETCH_ATTEMPT_TIMEOUT_SECONDS])
+        self.assertEqual(sleeps, [])
+
+        # Zero remaining budget before an attempt raises TimeoutExpired without calling git.
+        calls = []
+        clock['now'] = 100.0
+        with patch.object(refs.time, 'monotonic', side_effect=[100.0, 100.0 + refs.FETCH_TOTAL_BUDGET_SECONDS]), \
+             patch.object(refs, 'git', side_effect=lambda *a, **kw: calls.append(a)):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                refs._fetch_comparison_commit(base)
+        self.assertEqual(calls, [])
+
+    def test_timed_out_fetch_cleans_abandoned_shallow_lock_only(self):
+        with tempfile.TemporaryDirectory(prefix='ci-shallow-lock-') as directory:
+            repo = Path(directory)
+            git_dir = repo / '.git'
+            git_dir.mkdir()
+            lock = git_dir / 'shallow.lock'
+            real_popen = subprocess.Popen
+
+            def spawn_creator(cmd, **kwargs):
+                script = (
+                    "import pathlib, time; "
+                    f"pathlib.Path({str(lock)!r}).write_text('lock', encoding='utf-8'); "
+                    "time.sleep(30)"
+                )
+                proc = real_popen([sys.executable, '-c', script], **kwargs)
+                wait_until = time.monotonic() + 5.0
+                while not lock.exists() and time.monotonic() < wait_until:
+                    time.sleep(0.01)
+                self.assertTrue(lock.exists(), 'child did not create shallow.lock before timeout')
+                return proc
+
+            with patch.object(refs.subprocess, 'Popen', side_effect=spawn_creator):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    refs.git('fetch', '--depth=1', 'origin', '2' * 40, cwd=repo, timeout=0.3, cleanup_on_timeout=True)
+            self.assertFalse(lock.exists(), 'lock created by timed-out fetch should be removed after exit')
+
+            # A lock that already existed before the timed-out fetch must never be removed.
+            lock.write_text('existing-owner', encoding='utf-8')
+            def spawn_sleeper(cmd, **kwargs):
+                return real_popen([sys.executable, '-c', 'import time; time.sleep(30)'], **kwargs)
+
+            with patch.object(refs.subprocess, 'Popen', side_effect=spawn_sleeper):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    refs.git('fetch', '--depth=1', 'origin', '2' * 40, cwd=repo, timeout=0.3, cleanup_on_timeout=True)
+            self.assertTrue(lock.exists(), 'pre-existing lock must not be removed')
+            self.assertEqual(lock.read_text(encoding='utf-8'), 'existing-owner')
 
     def test_failed_selection_step_writes_verdict_and_fails(self):
         workflow = (ROOT / '.github/workflows/test.yml').read_text(encoding='utf-8')
