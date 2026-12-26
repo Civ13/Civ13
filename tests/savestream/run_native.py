@@ -38,9 +38,17 @@ def main() -> int:
     subprocess.run(["bash", str(ROOT / "tools/savestream/build.sh"), "linux"], check=True, stdout=subprocess.DEVNULL)
     built = ROOT / "tools/savestream/bin/linux"
     work = Path(tempfile.mkdtemp(prefix="savestream-native-"))
-    # Keep the fixture's relative include of the stream module valid.
+    # Keep the fixture's relative includes of the core stream module valid.
     shutil.copytree(FIXTURE, work / "tests/savestream/roundtrip")
-    shutil.copytree(ROOT / "code/modules/persistence/stream", work / "code/modules/persistence/stream")
+    for rel in (
+        "core/core/__defines/core.dm",
+        "core/core/datums/text.dm",
+        "core/core/datums/hooks.dm",
+        "core/core/modules/persistence/save_stream.dm",
+    ):
+        dest = work / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, dest)
     run = work / "tests/savestream/roundtrip"
     compile_log = subprocess.run(["DreamMaker", "-max_errors", "0", "roundtrip.dme"], cwd=run, env=env, capture_output=True, text=True)
     print(compile_log.stdout.strip().splitlines()[-2] if compile_log.stdout else compile_log.stderr)

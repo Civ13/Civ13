@@ -1,4 +1,7 @@
-// Native round trip for code/modules/persistence/stream (run by tests/savestream/run_native.py).
+// Native round trip for core/core/modules/persistence/save_stream.dm (run by tests/savestream/run_native.py).
 #define DEBUG
+#include "../../../core/core/__defines/core.dm"
+#include "../../../core/core/datums/text.dm"
+#include "../../../core/core/datums/hooks.dm"
 #include "fixture.dm"
-#include "../../../code/modules/persistence/stream/save_stream.dm"
+#include "../../../core/core/modules/persistence/save_stream.dm"

@@ -1,6 +1,6 @@
 """Native probe: slow disks hold up one read, copy or save, never the world.
 
-Runs code/_helpers/async_files.dm and the stream save sessions in an isolated
+Runs core/core/modules/host/async_files.dm and the stream save sessions in an isolated
 Dream Daemon, once without and once with the stream save library, and the
 shared player records fixture with it. Linux, needs gcc-multilib and the pinned
 BYOND from scripts/cloud_byond_setup.sh; about 15 s.
@@ -37,10 +37,13 @@ def main():
     with tempfile.TemporaryDirectory(prefix="civ13-async-files-") as folder:
         work = Path(folder)
         shutil.copy(Path(__file__).with_name("probe.dm"), work)
-        shutil.copy(ROOT / "code/_helpers/async_files.dm", work)
-        shutil.copy(ROOT / "code/modules/persistence/stream/save_stream.dm", work)
+        shutil.copy(ROOT / "core/core/__defines/core.dm", work)
+        shutil.copy(ROOT / "core/core/datums/text.dm", work)
+        shutil.copy(ROOT / "core/core/datums/hooks.dm", work)
+        shutil.copy(ROOT / "core/core/modules/host/async_files.dm", work)
+        shutil.copy(ROOT / "core/core/modules/persistence/save_stream.dm", work)
         shutil.copy(ROOT / "tests/savestream/slow_helper.py", work)
-        (work / "probe.dme").write_text('#include "probe.dm"\n#include "async_files.dm"\n#include "save_stream.dm"\n')
+        (work / "probe.dme").write_text('#include "probe.dm"\n#include "core.dm"\n#include "text.dm"\n#include "hooks.dm"\n#include "async_files.dm"\n#include "save_stream.dm"\n')
         built = subprocess.run(["DreamMaker", "-max_errors", "0", "probe.dme"], cwd=work, env=env, capture_output=True, text=True, timeout=120)
         if "0 errors, 0 warnings" not in built.stdout:
             raise SystemExit(built.stdout + built.stderr)
