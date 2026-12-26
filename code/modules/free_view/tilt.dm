@@ -1090,7 +1090,7 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 	. = "\ref[T.appearance]"
 	for (var/obj/A in T) // any storey
 		if (A.loc == T && !isitem(A))
-			. += "\ref[A]\ref[A.appearance]"
+			. += "\ref[A]\ref[A.appearance][A.density]" // a door opens as its swing ends, some time after its picture changed
 	if (parts)
 		// The wall round a door or window is that of the tile beside it.
 		var/list/walls = parts[1]
@@ -1729,9 +1729,10 @@ var/global/list/tilt_darken_cache = null // lazy: "colour|share" = darkened hex
 	// Its light is on the outer of two, so that can change (light_pieces()) while a painted door keeps its paint.
 	var/mutable_appearance/M = new
 	var/mutable_appearance/shows = new
-	var/pane = !istype(opening, /obj/structure/simple_door)
+	var/obj/structure/simple_door/door = opening
+	var/pane = !istype(door)
 	shows.icon = pane ? tilt_wall_cut(istype(opening, /obj/structure/window_frame) ? "broken" : "window", 1, TILT_PANE) : opening.icon
-	shows.icon_state = pane ? "" : opening.icon_state
+	shows.icon_state = pane ? "" : (door.density ? door.basic_icon : door.icon_state) // a door that starts to open is still shut in its wall
 	shows.color = pane ? null : opening.color
 	shows.plane = FLOAT_PLANE
 	shows.layer = FLOAT_LAYER

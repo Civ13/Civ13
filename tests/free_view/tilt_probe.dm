@@ -1186,7 +1186,22 @@ var/tilt_runtime_error = FALSE
 	for (var/turf/T in block(locate(2, 27, 1), locate(6, 27, 1)))
 		D.cuts[T] = 99
 	tilt_check(D.door_way(door) == SOUTH, "a door faces across its wall ([dir2text(D.door_way(door))])")
+	// A swing: the picture changes as it starts, and the way opens as it ends.
+	var/list/door_kept = list()
+	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
+	D.solids = door_kept
+	D.read_site(doorway)
+	door.icon_state = "[door.basic_icon]open"
+	var/image/swinging = tilt_opening_overlay(door, TILT_STOREY, "#ffffff")
+	var/image/swung = swinging.overlays[1]
+	tilt_check(swung.icon_state == door.basic_icon, "a door that starts to open is drawn shut in its wall ([swung.icon_state])")
+	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
+	var/swing_mark = D.marks[doorway]
 	door.density = FALSE
+	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, door_kept, list(0), 0, list(), list(), list(), FALSE)
+	var/list/door_site = D.sites[doorway]
+	var/list/door_ajar = door_site[TILT_AJAR]
+	tilt_check(door_ajar["0"] == door && D.marks[doorway] != swing_mark, "and its wall is drawn anew once it has opened ([swing_mark], [D.marks[doorway]])")
 	var/list/open = D.door_pieces(door, SOUTH, 0, 0)
 	tilt_check(open.len == 1 && open[1][4] == TILT_DOOR && open[1][8], "an open one stands in its doorway")
 	tilt_check(D.walled(doorway, 0) && !D.room(doorway), "which is still a part of its wall")

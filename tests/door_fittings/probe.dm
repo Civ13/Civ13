@@ -61,8 +61,13 @@ var/door_fittings_runtime = null
 	sleep(10)
 	return D
 
+/var/door_fittings_swing_seen = FALSE
+
 /proc/door_fittings_open(obj/structure/simple_door/D)
 	D.Open()
+	if (!door_fittings_swing_seen)
+		door_fittings_swing_seen = TRUE
+		door_fittings_assert(D.isSwitchingStates && D.icon_state == "[D.basic_icon]open", "opening_ends_on_the_open_picture")
 	sleep(12)
 
 /proc/door_fittings_hands(mob/living/human/H, obj/item/active, obj/item/other)
@@ -144,6 +149,8 @@ var/door_fittings_runtime = null
 	door_fittings_open(D)
 	D.SwitchState() // a headless mob cannot pass the hand verb's client gate
 	door_fittings_assert(D.isSwitchingStates && D.state, "manual_close_animating")
+	// The swing is often shorter than the wait, so the picture under it is already the one it ends on.
+	door_fittings_assert(D.icon_state == D.basic_icon, "closing_ends_on_the_shut_picture")
 	var/closing_token = D.close_token
 	var/obj/item/door_wedge/moving_wedge = new
 	door_fittings_hands(west, moving_wedge, null)
