@@ -114,3 +114,22 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 
 /datum/core_hooks/civ13/limb_tracks_watched()
 	return agent_control && world.time < agent_control.discord_watched_until
+
+/datum/core_hooks/civ13/limb_view_watched(atom/movable/V)
+	if (!V?.render_target)
+		return FALSE
+	var/mob/who = null
+	if (istype(V, /obj/effect/limb_between))
+		var/obj/effect/limb_between/B = V
+		who = B.main?.owner
+	else if (istype(V, /obj/effect/limb_rig))
+		var/obj/effect/limb_rig/R = V
+		who = R.owner
+	if (!who)
+		return FALSE
+	var/want = V.render_target
+	for (var/client/C as anything in clients)
+		var/datum/free_view/FV = C.free_view
+		if (FV && FV.person_sources[who] == want)
+			return TRUE
+	return FALSE

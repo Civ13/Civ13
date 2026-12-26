@@ -315,7 +315,7 @@
 		if (pic[FREE_PIC_STANDS])
 			run_picture(A, pic, angles, each, sets)
 	for (var/mob/M in creatures)
-		run_upright(creatures[M], angles, each, 0, stood_person(M), sets, lift_of(M))
+		run_creature(M, creatures[M], angles, each, sets)
 	for (var/image/I in texts)
 		run_text(I, angles, each)
 	draw_raised(angles, each)
@@ -1369,6 +1369,57 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		. = list(I.Width(), I.Height())
 		free_view_icon_sizes[from] = .
 
+/// Returns the flat screen-quarter placement laying a buckled bed-sleeper along bed.dir with the head at the far end.
+/datum/free_view/proc/bed_lying_place(atom/bed)
+	var/way = bed.dir & (bed.dir - 1) ? bed.dir & (NORTH | SOUTH) : bed.dir
+	var/a = 1
+	var/b = 0
+	var/d = 0
+	var/e = 1
+	switch (way)
+		if (NORTH)
+			a = -1
+			b = 0
+			d = 0
+			e = -1
+		if (EAST)
+			a = 0
+			b = -1
+			d = 1
+			e = 0
+		if (WEST)
+			a = 0
+			b = 1
+			d = -1
+			e = 0
+	switch (quarter)
+		if (90)
+			return list(0, 0, -d, -e, a, b)
+		if (180)
+			return list(0, 0, -a, -b, -d, -e)
+		if (270)
+			return list(0, 0, d, e, -a, -b)
+	return list(0, 0, a, b, d, e)
+
+/// Returns TRUE when creature M currently renders through a between-quarter limb atom (which drops posture_transform()'s lying turn).
+/datum/free_view/proc/creature_is_between_limb(mob/M)
+	var/ps = person_sources[M]
+	if (istype(ps, /obj/effect/limb_still) || istype(ps, /obj/effect/limb_between))
+		return TRUE
+	return istext(ps) && (findtext(ps, "*limb-still-") == 1 || findtext(ps, "*limb-between-") == 1)
+
+/// Orients creature image I upright, or flat along the mattress when a between-quarter limb view lies buckled on a bed.
+/datum/free_view/proc/run_creature(mob/M, image/I, list/angles, each, list/sets)
+	if (owner.view_squash != 1 && tilt_bed_lying(M) && creature_is_between_limb(M))
+		var/list/place = bed_lying_place(M.buckled)
+		var/up = lift_of(M) - TILT_FOOT + 1
+		var/list/mats = list()
+		for (var/k = 1 to angles.len)
+			mats += tilt_face_matrix(place, angles[k], owner.view_squash, up, 0)
+		run_shown(I, mats, angles, each)
+		return
+	run_upright(I, angles, each, 0, stood_person(M), sets, lift_of(M))
+
 /// Returns this player's own live picture of creature L, upright and in depth order on their turned screen.
 /datum/free_view/proc/creature_picture(mob/living/L)
 	var/image/I = creatures[L]
@@ -1383,8 +1434,21 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		person_sources -= L
 	else if (owner.view_squash != 1 && lifts[L] != lift_of(L))
 		run = TRUE // gone up or down a storey
+	var/was_between_bed = owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)
 	if (!person_busy || !person_sources[L])
 		aim_person(L, I) // else its turn comes (aim_people())
+	var/now_between_bed = owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)
+	if (now_between_bed != was_between_bed)
+		run = TRUE
+	var/list/soff = owner.view_squash == 1 ? null : tilt_seat_offset(L)
+	var/want_px = soff ? soff[1] : 0
+	var/want_py = soff ? soff[2] : 0
+	if (owner.view_squash != 1)
+		want_py -= tilt_seat_pixel_y(L)
+	if (I.pixel_x != want_px || I.pixel_y != want_py)
+		I.pixel_x = want_px
+		I.pixel_y = want_py
+		run = TRUE
 	lifts[L] = lift_of(L)
 	straight_at[L] = free_view_place(L)
 	var/raised = owner.view_squash != 1 && !under_vehicle_roof(L)
@@ -1398,7 +1462,7 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 			run = TRUE // its layers for the rest of the turn are others now
 	if (run)
 		var/list/angles = leg_angles()
-		run_upright(I, angles, leg_each(angles), 0, stood_person(L), list(), lift_of(L))
+		run_creature(L, I, angles, leg_each(angles), list())
 	return I
 
 // ---- The map turn that carries it ----
