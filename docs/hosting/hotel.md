@@ -9,11 +9,12 @@ It is a server of its own (`hotel.json`, kind `HOTEL`) with one small world that
 
 1. Set up [Civ13 inside Discord](../../tools/discord_activity/README.md#run-it) and name its config in the main group
    file (`discord_activity`).
-2. In the page's private config list who may come in (`servers` and `players`) and leave `everyone` off. The hotel's chat
-   has no moderation yet, so let in only people you know.
-3. In the Games tab choose **Hotel Delphine** and press **Switch on…**. The first time it sets up `hotel.json`, compiles
+2. In the Games tab choose **Hotel Delphine** and press **Switch on…**. The first time it sets up `hotel.json`, compiles
    and starts the hotel world, and restarts the host service. The page starts again within a minute and has a **Hotel**
    link. No port forwarding is needed on the router because players reach it through the Discord page.
+
+The hotel's chat does not have moderation wired yet; access follows the Discord page's private config (`servers`,
+`players`, and `everyone`).
 
 ## Management
 
@@ -42,7 +43,6 @@ It is a server of its own (`hotel.json`, kind `HOTEL`) with one small world that
 ## Troubleshooting
 
 - **"This host has not set up" the page.** Do step 1 above.
-- **"The Discord page is open to everyone".** Turn `everyone` off in the page's config, then start the page again.
 - **"The Discord page was stopped by hand".** Run the second command under [Management](#management).
 - **The link is there but the hotel does not open.** The hotel world is still starting or stopped. Choose it under
   **Server** in the Host server tab to check its state and log (`logs\world.log` in its folder).

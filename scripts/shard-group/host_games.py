@@ -155,15 +155,6 @@ def server_entry(sg, group, game, platform=None):
     return entry
 
 
-def page_config(group):
-    """The Discord page's private config, or {}. Only who may come in is read from it."""
-    try:
-        value = json.loads(Path(group['discord_activity']['config']).read_text(encoding='utf-8-sig'))
-    except (OSError, ValueError, KeyError, TypeError):
-        return {}
-    return value if isinstance(value, dict) else {}
-
-
 def main_entry(sg, group):
     game = main_game(sg, group)
     known = GAMES.get(game, {'name': 'Main world', 'about': 'The world the Host server tab runs. Start, stop and update it there.'})
@@ -273,10 +264,8 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
     if game == 'hotel':
         if not group.get('discord_activity'):
             plan['problems'].append('it is played on the Civ13 page inside Discord, which this host has not set up (discord_activity)')
-        elif page_config(group).get('everyone'):
-            plan['problems'].append('the Discord page is open to everyone, and the hotel\'s chat has no moderation yet; list who may come in instead')
         plan['steps'].append('The host service starts the Discord page again within a minute with the Hotel link.')
-        plan['warnings'].append('Its chat has no moderation yet: let in only people you know.')
+        plan['warnings'].append('Its chat has no moderation yet.')
     if GAMES[game].get('memory'):
         plan['warnings'].append(GAMES[game]['memory'])
     if not apply:
