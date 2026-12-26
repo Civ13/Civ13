@@ -17,9 +17,18 @@ var/list/global/wall_cache = list()
 	var/damage_overlay = FALSE
 	var/global/damage_overlays[16]
 	var/can_open = FALSE
+	var/initial_material = DEFAULT_WALL_MATERIAL
 	var/material/material
 	var/last_state
 	var/hitsound = 'sound/weapons/Genhit.ogg'
+
+/// Returns the active material datum, resolving initial_material lazily when streamed ground left the wall unmodified.
+/turf/wall/proc/effective_material()
+	if (material)
+		return material
+	if (initial_material)
+		return get_material_by_name(initial_material)
+	return null
 
 /// Extracts ricochet angle's tan if ischance = 1.
 /// In other case it just makes bullets and lazorz go where they're supposed to.
@@ -118,6 +127,7 @@ var/list/global/wall_cache = list()
 	name = "cave wall"
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "rock"
+	initial_material = null
 	layer = TURF_LAYER + 0.02 // above lifts
 	desc = "A massive slab of rock in the shape of a wall."
 
@@ -184,10 +194,12 @@ var/global/wall_bulk_placement = FALSE
 
 /turf/wall/New(var/newloc, var/materialtype)
 	..(newloc)
+	if (ground_placing && !istype(src, /turf/wall/rockwall) && (!materialtype || materialtype == initial_material))
+		return // Streamed ground resolves initial_material lazily and smooths walls in one pass (streamed_ground.dm).
 	if (!istype(src, /turf/wall/rockwall))
 		icon_state = "blank"
 		if (!materialtype)
-			materialtype = DEFAULT_WALL_MATERIAL
+			materialtype = initial_material || DEFAULT_WALL_MATERIAL
 		material = get_material_by_name(materialtype)
 		update_material()
 		hitsound = material.hitsound
@@ -239,12 +251,12 @@ var/global/wall_bulk_placement = FALSE
 //Appearance
 /turf/wall/examine(mob/user)
 	. = ..(user)
-
-	if (!damage && material)
+	var/material/M = effective_material()
+	if (!damage && M)
 		to_chat(user, "<span class='notice'>It looks fully intact.</span>")
 	else
-		if (material)
-			var/dam = damage / material.integrity
+		if (M)
+			var/dam = damage / M.integrity
 			if (dam <= 0.3)
 				to_chat(user, "<span class='warning'>It looks slightly damaged.</span>")
 			else if (dam <= 0.6)
@@ -263,7 +275,8 @@ var/global/wall_bulk_placement = FALSE
 /// Dismantles the wall when damage reaches its material integrity, otherwise updates its icon.
 /turf/wall/proc/update_damage()
 
-	var/cap = material ? material.integrity : 150
+	var/material/M = effective_material()
+	var/cap = M ? M.integrity : 150
 
 	if (damage >= cap)
 		dismantle_wall()
@@ -288,7 +301,8 @@ var/global/wall_bulk_placement = FALSE
 /turf/wall/ex_act(severity)
 	switch(severity)
 		if (1.0, 2.0)
-			if (!material || material.integrity < 400)
+			var/material/M = effective_material()
+			if (!M || M.integrity < 400)
 				become_destroyed_turf()
 			else
 				dismantle_wall(1,1)
@@ -297,7 +311,8 @@ var/global/wall_bulk_placement = FALSE
 
 /// Burns the wall at the given temperature, destroying it if its material burns and spreading fire to nearby walls.
 /turf/wall/proc/burn(temperature)
-	if (material.combustion_effect(src, temperature, 0.7))
+	var/material/M = effective_material()
+	if (M && M.combustion_effect(src, temperature, 0.7))
 		spawn(2)
 			become_destroyed_turf()
 			for (var/turf/wall/W in range(3,src))

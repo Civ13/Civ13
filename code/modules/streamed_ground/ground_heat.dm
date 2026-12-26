@@ -49,10 +49,23 @@
 	if (since < GROUND_HEAT_EVERY)
 		return
 	heat_at = world.time
-	for (var/atom/V as anything in visitors)
-		var/turf/T = get_turf(V)
-		if (T && T.z == z)
-			warm(T.x, T.y, min(since, 50) / 10)
+	var/amt = min(since, 50) / 10
+	if (sidecar_open && outbreak_shim_has_batch && visitors.len > 1)
+		var/amt_milli = round(amt * 1000)
+		var/list/triples = list()
+		for (var/atom/V as anything in visitors)
+			var/turf/T = get_turf(V)
+			if (T && T.z == z)
+				triples += round((T.x - 1) / GROUND_SQUARE)
+				triples += round((T.y - 1) / GROUND_SQUARE)
+				triples += amt_milli
+		if (triples.len)
+			sidecar_warm_batch(triples)
+	else
+		for (var/atom/V as anything in visitors)
+			var/turf/T = get_turf(V)
+			if (T && T.z == z)
+				warm(T.x, T.y, amt)
 	if (world.time - heat_pruned < GROUND_HEAT_HALF)
 		return
 	heat_pruned = world.time
@@ -80,6 +93,12 @@
 			if (here > best)
 				best = here
 				. = list((cx + 0.5) * GROUND_SQUARE, (cy + 0.5) * GROUND_SQUARE)
+
+/// Returns how long a square with pre-fetched warmth stays once nobody is near.
+/datum/streamed_ground/proc/linger_from_heat(warmth)
+	if (memory_tight())
+		return 0
+	return GROUND_LINGER + (GROUND_LINGER_WARM - GROUND_LINGER) * min(1, warmth / GROUND_HEAT_WARM)
 
 /// Returns how long square key stays once nobody is near: longer where people keep coming, not at all when memory is short.
 /datum/streamed_ground/proc/linger(key)

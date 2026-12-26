@@ -307,6 +307,30 @@
 	var/x = round((T.x - 1) / GROUND_SQUARE)
 	var/y = round((T.y - 1) / GROUND_SQUARE)
 	var/rings = min(12, round(reach / GROUND_SQUARE) + 1)
+	if (streamed_ground?.sidecar_open && outbreak_shim_has_batch && !moved.len)
+		var/max_cx = streamed_ground.width / GROUND_SQUARE
+		var/max_cy = streamed_ground.height / GROUND_SQUARE
+		var/base_share = world_state.dead_share()
+		var/home_share = world_state.settings.numbers
+		var/list/triples = list()
+		// Nearest ring first so nobody is moved twice; sidecar updates dead_moved in 1 RPC.
+		for (var/ring in 1 to rings)
+			for (var/cx in max(0, x - ring) to min(max_cx - 1, x + ring))
+				for (var/cy in max(0, y - ring) to min(max_cy - 1, y + ring))
+					if (max(abs(cx - x), abs(cy - y)) != ring)
+						continue
+					var/nx = cx + sign(x - cx)
+					var/ny = cy + sign(y - cy)
+					if (nx < 0 || ny < 0 || nx >= max_cx || ny >= max_cy)
+						continue
+					var/share = home_on("[cx],[cy]") ? home_share : base_share
+					var/base_cnt = max(0, round(county.dead_in(cx, cy) * share + 0.5))
+					triples += cx
+					triples += cy
+					triples += base_cnt
+		if (triples.len)
+			streamed_ground.sidecar_horde_pull_deltas(x, y, rings, 300, rand(1, 16777215), triples)
+		return
 	// The nearest first, so that nobody is moved twice.
 	for (var/ring in 1 to rings)
 		for (var/cx in x - ring to x + ring)

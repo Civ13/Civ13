@@ -174,7 +174,8 @@
 		C.try_destroy()
 	if (istype(T, /turf/wall) && !istype(T, /turf/wall/rockwall))
 		var/turf/wall/W = T
-		W.take_damage((W.material ? W.material.integrity : 150) * ROCK_SUBSIDENCE_DAMAGE)
+		var/material/WM = W.effective_material()
+		W.take_damage((WM ? WM.integrity : 150) * ROCK_SUBSIDENCE_DAMAGE)
 	for (var/obj/roof/R in range(1, T))
 		R.collapse_check()
 	storey_recheck_around(T, 2)

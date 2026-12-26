@@ -17,29 +17,49 @@
 
 /* Clay Walls*/
 /turf/wall/brick
+	name = "brick wall"
+	desc = "It seems to be a brick wall."
 	icon_state = "new_brick0"
+	initial_material = "brick"
+	explosion_resistance = 5
 /turf/wall/brick/New(var/newloc)
 	..(newloc,"brick")
 
 /turf/wall/tiles
+	name = "concrete wall"
+	desc = "It seems to be a concrete wall."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "tiles0"
+	initial_material = "concrete"
+	explosion_resistance = 5
 /turf/wall/tiles/New(var/newloc)
 	..(newloc,"concrete")
 
 /turf/wall/generic_wall
+	name = "concrete wall"
+	desc = "It seems to be a concrete wall."
 	icon_state = "generic0"
+	initial_material = "concrete"
+	explosion_resistance = 5
 turf/wall/generic_wall/New(var/newloc)
 	..(newloc,"concrete")
 
 /turf/wall/cement
+	name = "concrete wall"
+	desc = "It seems to be a concrete wall."
 	icon_state = "cement_wall0"
+	initial_material = "concrete"
+	explosion_resistance = 5
 /turf/wall/cement/New(var/newloc)
 	..(newloc,"concrete")
 
 /turf/wall/concrete_blocks
+	name = "concrete wall"
+	desc = "It seems to be a concrete wall."
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "horizontal_concrete_blocks0"
+	initial_material = "concrete"
+	explosion_resistance = 5
 /turf/wall/concrete_blocks/New(var/newloc)
 	..(newloc,"concrete")
 /turf/wall/concrete_blocks/vertical
@@ -50,14 +70,25 @@ turf/wall/generic_wall/New(var/newloc)
 
 /* Wood Walls*/
 /turf/wall/wood
+	name = "hardwood wall"
+	desc = "It seems to be a hardwood wall."
 	icon_state = "wood0"
+	initial_material = "hardwood"
+	explosion_resistance = 2
+	hitsound = 'sound/effects/woodhit.ogg'
 /turf/wall/wood/New(var/newloc)
 	..(newloc,"hardwood")
+/turf/wall/wood/low
+	opacity = FALSE
 /turf/wall/wood/low/New(var/newloc)
 	..(newloc,"hardwood")
 	opacity = FALSE
+/turf/wall/wood/straw
+	initial_material = "straw"
 /turf/wall/wood/straw/New(var/newloc)
 	..(newloc,"straw")
+/turf/wall/wood/soft
+	initial_material = "wood"
 /turf/wall/wood/soft/New(var/newloc)
 	..(newloc,"wood")
 /turf/wall/abashiri
@@ -92,14 +123,17 @@ turf/wall/generic_wall/New(var/newloc)
 	return
 /turf/wall/sandstone
 	icon_state = "stone_block_wall0"
+	initial_material = "sandstone"
 /turf/wall/sandstone/New(var/newloc)
 	..(newloc,"sandstone")
 /turf/wall/stone
 	icon_state = "stone_block_wall0"
+	initial_material = "stone"
 /turf/wall/stone/New(var/newloc)
 	..(newloc,"stone")
 /turf/wall/stone/stonebrick
 	icon_state = "new_stonebrick0"
+	initial_material = "stonebrick"
 /turf/wall/stone/stonebrick/New(var/newloc)
 	..(newloc,"stonebrick")
 /turf/wall/fortress

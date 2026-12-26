@@ -60,6 +60,8 @@ var/global/ground_placing = FALSE
 	var/list/lamps
 	/// TRUE when any /obj/roof was placed while making this square.
 	var/has_roofs = FALSE
+	/// TRUE when any /turf/wall was placed while making this square.
+	var/has_walls = FALSE
 	/// Tile number as text -> the record that stands for it on disk.
 	var/list/saved
 	/// The vehicles written down for it, as list(x, y, record), counted from its first tile (ground_vehicles.dm).
@@ -114,6 +116,10 @@ var/global/ground_placing = FALSE
 	var/last_mark = 0
 	/// Lighting overlays taken off tiles, for the next lamp.
 	var/list/spare_overlays = list()
+	/// Clean zombie_city roofs parked off-map, keyed by exact roof type, for the next load.
+	var/list/spare_roofs = list()
+	/// Clean live_tree objects parked off-map for the next load.
+	var/list/spare_trees = list()
 	/// Vehicle -> its parts standing on the ground, and each of those -> its vehicle (ground_vehicles.dm).
 	var/list/cars = list()
 	var/list/aboard = list()
@@ -280,13 +286,46 @@ var/global/ground_placing = FALSE
 				break
 			var/best = null
 			var/best_score
+			// If any missing square is within GROUND_URGENT_RANGE, no non-urgent square can outscore it via heat.
+			var/min_raw = 999999
 			for (var/key in missing)
-				var/score = missing[key]
-				if (score > GROUND_URGENT_RANGE)
-					score -= (score - GROUND_URGENT_RANGE) / 2 * min(1, heat_of(key) / GROUND_HEAT_WARM)
-				if (isnull(best) || score < best_score)
-					best = key
-					best_score = score
+				var/d = missing[key]
+				if (d < min_raw)
+					min_raw = d
+					if (d <= GROUND_URGENT_RANGE)
+						best = key
+						best_score = d
+			if (min_raw > GROUND_URGENT_RANGE)
+				var/list/batch_heats = null
+				var/list/batch_keys = null
+				if (sidecar_open && outbreak_shim_has_batch && !heat.len && missing.len > 1)
+					var/list/coords = list()
+					batch_keys = list()
+					for (var/key in missing)
+						var/comma = findtext(key, ",")
+						if (comma)
+							batch_keys += key
+							coords += text2num(copytext(key, 1, comma))
+							coords += text2num(copytext(key, comma + 1))
+					if (coords.len)
+						batch_heats = sidecar_heat_batch(coords)
+				if (islist(batch_heats) && batch_heats.len == batch_keys.len)
+					for (var/i in 1 to batch_keys.len)
+						var/key = batch_keys[i]
+						var/score = missing[key]
+						var/w = batch_heats[i] / 1000
+						if (w > 0)
+							score -= (score - GROUND_URGENT_RANGE) / 2 * min(1, w / GROUND_HEAT_WARM)
+						if (isnull(best) || score < best_score)
+							best = key
+							best_score = score
+				else
+					for (var/key in missing)
+						var/score = missing[key]
+						score -= (score - GROUND_URGENT_RANGE) / 2 * min(1, heat_of(key) / GROUND_HEAT_WARM)
+						if (isnull(best) || score < best_score)
+							best = key
+							best_score = score
 			var/list/at = splittext(best, ",")
 			load_square(text2num(at[1]), text2num(at[2]), missing[best] <= GROUND_HURRY_RANGE)
 		while (world.time < until)
@@ -320,17 +359,39 @@ var/global/ground_placing = FALSE
 	var/datum/ground_square/coldest = null
 	var/coldest_heat
 	var/datum/ground_square/oldest = null
+	var/now = world.time
+	var/tight = memory_tight()
+	var/min_linger = tight ? 0 : GROUND_LINGER
+	var/list/candidates = null
 	for (var/key in squares)
 		var/datum/ground_square/S = squares[key]
 		if (!S.ready)
 			continue
-		if (world.time - S.wanted_at > linger(key) && !(S.held && world.time - S.checked_at < GROUND_LINGER))
-			var/warmth = heat_of(key)
-			if (!coldest || warmth < coldest_heat)
-				coldest = S
-				coldest_heat = warmth
-		else if (world.time - S.checked_at > GROUND_CHECKPOINT && (!oldest || S.checked_at < oldest.checked_at))
+		// Skip heat RPCs completely for squares still within minimum linger (all active player squares).
+		if (now - S.wanted_at > min_linger && !(S.held && now - S.checked_at < GROUND_LINGER))
+			if (!candidates)
+				candidates = list()
+			candidates += S
+		else if (now - S.checked_at > GROUND_CHECKPOINT && (!oldest || S.checked_at < oldest.checked_at))
 			oldest = S
+	if (candidates)
+		var/list/batch_heats = null
+		if (sidecar_open && outbreak_shim_has_batch && !heat.len && candidates.len > 1)
+			var/list/coords = list()
+			for (var/datum/ground_square/S as anything in candidates)
+				coords += S.cx
+				coords += S.cy
+			batch_heats = sidecar_heat_batch(coords)
+		for (var/i in 1 to candidates.len)
+			var/datum/ground_square/S = candidates[i]
+			var/warmth = islist(batch_heats) ? (batch_heats[i] / 1000) : heat_of("[S.cx],[S.cy]")
+			var/need_linger = tight ? 0 : (GROUND_LINGER + (GROUND_LINGER_WARM - GROUND_LINGER) * min(1, warmth / GROUND_HEAT_WARM))
+			if (now - S.wanted_at > need_linger)
+				if (!coldest || warmth < coldest_heat)
+					coldest = S
+					coldest_heat = warmth
+			else if (now - S.checked_at > GROUND_CHECKPOINT && (!oldest || S.checked_at < oldest.checked_at))
+				oldest = S
 	if (coldest)
 		unload_square(coldest)
 	else if (oldest)
@@ -430,6 +491,9 @@ var/global/ground_placing = FALSE
 	finish_square_roofs(S)
 	if (S.ready)
 		return FALSE
+	draw_walls(S)
+	if (S.ready)
+		return FALSE
 	draw_floors(S)
 	if (S.ready)
 		return FALSE
@@ -464,10 +528,43 @@ var/global/ground_placing = FALSE
 		if (T.x >= x0 && T.x <= x1 && T.y >= y0 && T.y <= y1)
 			R.sync_initial_transparency()
 
+/// Smooths wall junctions for square S and its 1-tile rim in one pass instead of twice per wall in New().
+/datum/streamed_ground/proc/draw_walls(datum/ground_square/S)
+	if (!S.has_walls)
+		return
+	var/x0 = S.left()
+	var/y0 = S.bottom()
+	var/x1 = x0 + GROUND_SQUARE - 1
+	var/y1 = y0 + GROUND_SQUARE - 1
+	for (var/turf/wall/W in block(max(1, x0 - 1), max(1, y0 - 1), z, min(width, x1 + 1), min(height, y1 + 1), z))
+		if (!istype(W, /turf/wall/rockwall))
+			W.check_relatives(TRUE, FALSE)
+
+/// Spawns a zombie_city roof onto turf T, reusing a parked clean roof when available.
+/datum/streamed_ground/proc/spawn_roof(path, turf/T)
+	var/list/pool = spare_roofs[path]
+	if (pool && pool.len)
+		var/obj/roof/R = pool[pool.len]
+		pool.len--
+		if (R && !QDELETED(R))
+			R.ground_unpark(T)
+			return R
+	return new path(T)
+
+/// Spawns a live_tree onto turf T, reusing a parked clean tree when available.
+/datum/streamed_ground/proc/spawn_live_tree(turf/T)
+	if (spare_trees.len)
+		var/obj/structure/wild/tree/live_tree/TR = spare_trees[spare_trees.len]
+		spare_trees.len--
+		if (TR && !QDELETED(TR))
+			TR.ground_unpark(T)
+			return TR
+	return new /obj/structure/wild/tree/live_tree(T)
+
 /// Makes the tile at x, y, number index of S, with its area and what the seed puts on it. A tile with a record gets its things later.
 /datum/streamed_ground/proc/place_tile(datum/ground_square/S, x, y, index)
 	var/turf/T = locate(x, y, z)
-	var/list/record = S.saved.len ? S.saved["[index]"] : null
+	var/list/record = S.saved.len ? S.saved[ground_index_keys()[index]] : null
 	var/early = 0
 	var/path = record ? text2path(record["t"]) : null
 	if (!path)
@@ -476,6 +573,8 @@ var/global/ground_placing = FALSE
 	if (T.contents.len && (locate(/atom/movable) in T)) // any storey
 		early = tile_things(T)
 	T = new path(T)
+	if (istype(T, /turf/wall))
+		S.has_walls = TRUE
 	var/area/A = source.area_at(x, y)
 	if (T.loc != A)
 		A.contents += T
@@ -504,8 +603,14 @@ var/global/ground_placing = FALSE
 		// With something there already the tile counts as changed.
 		S.made[index] = early ? -1 : things
 
+/// Lazy floor-type -> /decl/flooring cache for draw_floors() (avoids 48k effective_flooring/get_flooring_data calls).
+var/global/list/ground_floor_type_decl = null
+
 /// Draws the floors of S, and the rim around it, whose edges its ground now touches. Placing them did not.
 /datum/streamed_ground/proc/draw_floors(datum/ground_square/S)
+	if (!ground_floor_type_decl)
+		ground_floor_type_decl = list()
+	var/list/decl_cache = ground_floor_type_decl
 	// The kinds of the square's tiles and of two more on every side, row by row.
 	var/across = GROUND_SQUARE + 4
 	var/x0 = S.left() - 2
@@ -537,10 +642,17 @@ var/global/ground_placing = FALSE
 			var/turf/floor/F = grid[at]
 			if (!istype(F))
 				continue
-			var/decl/flooring/FL = F.effective_flooring()
+			var/kind = kinds[at]
+			var/decl/flooring/FL = F.flooring
+			if (!FL && !F.flooring_stripped)
+				FL = decl_cache[kind]
+				if (isnull(FL))
+					FL = F.initial_flooring ? get_flooring_data(F.initial_flooring) : FALSE
+					decl_cache[kind] = FL
+				if (FL == FALSE)
+					FL = null
 			if (!FL)
 				continue
-			var/kind = kinds[at]
 			var/needs_draw = FL.type != F.initial_flooring || F.decals || F.weather_snow || !isnull(F.broken) || !isnull(F.burnt) || F.radiation > 15
 			if (!needs_draw && (FL.flags & TURF_HAS_EDGES))
 				// Unloaded filler around the square's perimeter is not a real floor border.
@@ -581,9 +693,30 @@ var/global/ground_placing = FALSE
 	for (var/obj/structure/vehicleparts/axis/A as anything in cars_on(S))
 		take_car(A)
 	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
+		if (!T.contents.len)
+			continue
 		for (var/atom/movable/AM as anything in T.contents) // any storey
 			if (AM.loc != T || istype(AM, /atom/movable/lighting_overlay) || isobserver(AM))
 				continue
+			var/atype = AM.type
+			if ((atype == /obj/roof/wood/zombie_city || atype == /obj/roof/concrete/zombie_city) && !QDELETED(AM))
+				var/obj/roof/R = AM
+				if (R.health == initial(R.health) && !R.onfire && !R.contents.len && !R.overlays.len)
+					var/list/rpool = spare_roofs[atype]
+					if (!rpool)
+						rpool = list()
+						spare_roofs[atype] = rpool
+					if (rpool.len < GROUND_SPARE_ROOFS)
+						R.ground_park()
+						rpool += R
+						continue
+			else if (atype == /obj/structure/wild/tree/live_tree && spare_trees.len < GROUND_SPARE_TREES && !QDELETED(AM))
+				var/obj/structure/wild/tree/live_tree/TR = AM
+				if (TR.health == initial(TR.health) && TR.leaves == initial(TR.leaves) && TR.branches == initial(TR.branches) \
+					&& TR.seedtimer == 1 && !TR.radiation && !TR.stored_unit && !TR.contents.len && !TR.overlays.len && !TR.underlays.len && !TR.filters.len)
+					TR.ground_park()
+					spare_trees += TR
+					continue
 			AM.loc = null
 			if (ismob(AM))
 				qdel(AM)
@@ -600,7 +733,8 @@ var/global/ground_placing = FALSE
 		for (var/turf/T as anything in block(x0, y, z, x0 + GROUND_SQUARE - 1, y, z))
 			if (wall_sun)
 				wall_sun.forget_turf(T)
-			strip_lighting(T)
+			if (T.lighting_overlay || T.affecting_lights || T.corner_ne || T.corner_se || T.corner_sw || T.corner_nw)
+				strip_lighting(T)
 			if (T.overlays.len)
 				T.overlays.Cut()
 			if (T.loc != filler_area)

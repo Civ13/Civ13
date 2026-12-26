@@ -19,7 +19,8 @@
 	location = AREA_INSIDE
 
 #define COUNTY_HIGHWAY 5
-#define COUNTY_PLANS_KEPT 160
+#define COUNTY_PLANS_KEPT 64
+#define COUNTY_CELLS_KEPT 96
 #define COUNTY_SQUARES_KEPT 6
 /// Woods and lakes come in patches about this large. A whole number of squares.
 #define COUNTY_PATCH 64
@@ -129,13 +130,16 @@
 /datum/ground_source/outbreak/proc/cell_at(i, j)
 	if (i < 0 || j < 0 || i >= cells_x || j >= cells_y)
 		return null
-	var/datum/outbreak_cell/C = cells["[i],[j]"]
+	var/key = "[i],[j]"
+	var/datum/outbreak_cell/C = cells[key]
 	if (!C)
 		C = new
 		C.i = i
 		C.j = j
-		cells["[i],[j]"] = C
+		cells[key] = C
 		lay_out(C)
+		while (cells.len > COUNTY_CELLS_KEPT)
+			cells.Cut(1, 2)
 	return C
 
 /// Returns the kind of place cell i, j holds. The middle of the county is a town.
@@ -753,9 +757,9 @@
 			close_up(T)
 	switch (here.roofs[index])
 		if (OUTBREAK_WOOD_ROOF)
-			new /obj/roof/wood/zombie_city(T)
+			streamed_ground.spawn_roof(/obj/roof/wood/zombie_city, T)
 		if (OUTBREAK_CONCRETE_ROOF)
-			new /obj/roof/concrete/zombie_city(T)
+			streamed_ground.spawn_roof(/obj/roof/concrete/zombie_city, T)
 	var/key = null
 	var/light = here.lights.len ? here.lights[(key = "[index]")] : null
 	if (light)
@@ -774,7 +778,7 @@
 	else if (!path && !here.roofs[index] && !light && !part)
 		overgrow(T, here.codes[index])
 	if (path)
-		var/atom/movable/AM = new path(T)
+		var/atom/movable/AM = (path == /obj/structure/wild/tree/live_tree && streamed_ground) ? streamed_ground.spawn_live_tree(T) : new path(T)
 		var/way = here.facing.len ? here.facing[(key || (key = "[index]"))] : null
 		if (way)
 			AM.set_dir(way)
@@ -920,6 +924,7 @@
 
 #undef COUNTY_HIGHWAY
 #undef COUNTY_PLANS_KEPT
+#undef COUNTY_CELLS_KEPT
 #undef COUNTY_SQUARES_KEPT
 #undef COUNTY_PATCH
 #undef COUNTY_SLOT

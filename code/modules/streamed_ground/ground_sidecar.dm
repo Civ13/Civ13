@@ -6,6 +6,24 @@ var/global/outbreak_shim_dll_path = null
 var/global/outbreak_world_helper_path = null
 var/global/outbreak_shim_checked = FALSE
 var/global/outbreak_shim_ok = FALSE
+var/global/outbreak_shim_has_batch = FALSE
+var/global/outbreak_shim_has_bridge = FALSE
+var/global/list/outbreak_shim_fns = null
+
+/// Returns a cached load_ext() handle for byond:<export_name>, or null when unavailable.
+/proc/outbreak_shim_fn(export_name)
+	if (!outbreak_shim_ok)
+		return null
+	if (!outbreak_shim_fns)
+		outbreak_shim_fns = list()
+	var/fn = outbreak_shim_fns[export_name]
+	if (!fn)
+		var/dll = outbreak_shim_dll()
+		if (!dll)
+			return null
+		fn = load_ext(dll, "byond:[export_name]")
+		outbreak_shim_fns[export_name] = fn
+	return fn
 
 /// Returns the path to the 32-bit outbreak_shim native library if present on disk, or null.
 /proc/outbreak_shim_dll()
@@ -78,10 +96,64 @@ var/global/outbreak_shim_ok = FALSE
 		var/list/info = json_decode(raw)
 		if (islist(info) && info["abi"] == "civ13-outbreak-world-v1")
 			outbreak_shim_ok = TRUE
+			var/list/feats = info["features"]
+			if (islist(feats))
+				outbreak_shim_has_batch = ("batch_sim" in feats) ? TRUE : FALSE
+				outbreak_shim_has_bridge = ("byond_bridge" in feats) ? TRUE : FALSE
 			return TRUE
 	catch
 		outbreak_shim_ok = FALSE
+		outbreak_shim_has_batch = FALSE
+		outbreak_shim_has_bridge = FALSE
 	return FALSE
+
+/// Recursively hashes a DM value tree in-process via byondapi.h without interning json_encode() strings.
+/proc/outbreak_shim_hash_value(val)
+	if (!outbreak_shim_has_bridge)
+		return null
+	var/fn = outbreak_shim_fn("hash_value")
+	if (!fn)
+		return null
+	try
+		return call_ext(fn)(val)
+	catch
+		return null
+
+/// Recursively compares two DM value trees in-process via byondapi.h without interning json_encode() strings.
+/proc/outbreak_shim_values_equal(a, b)
+	if (!outbreak_shim_has_bridge)
+		return null
+	var/fn = outbreak_shim_fn("values_equal")
+	if (!fn)
+		return null
+	try
+		return call_ext(fn)(a, b) ? TRUE : FALSE
+	catch
+		return null
+
+/// Registers a turf type's saved-field defaults assoc list under schema_id for C-speed turf_dirty() checks.
+/proc/outbreak_shim_register_turf_schema(schema_id, list/defaults)
+	if (!outbreak_shim_has_bridge)
+		return FALSE
+	var/fn = outbreak_shim_fn("register_turf_schema")
+	if (!fn)
+		return FALSE
+	try
+		return call_ext(fn)(schema_id, defaults) ? TRUE : FALSE
+	catch
+		return FALSE
+
+/// Returns TRUE if turf T has any non-fresh modified saved field under schema_id, FALSE if clean, or null if unavailable.
+/proc/outbreak_shim_turf_dirty(turf/T, schema_id)
+	if (!outbreak_shim_has_bridge || !schema_id)
+		return null
+	var/fn = outbreak_shim_fn("turf_dirty")
+	if (!fn)
+		return null
+	try
+		return call_ext(fn)(T, schema_id) ? TRUE : FALSE
+	catch
+		return null
 
 /// Returns decoded metadata from outbreak_shim, or null when unavailable.
 /proc/outbreak_shim_info()
@@ -229,12 +301,43 @@ var/global/outbreak_shim_ok = FALSE
 		log_game("Streamed ground sidecar: put_square([cx],[cy]) failed ([res || "null"]); keeping squares in memory.")
 	return FALSE
 
+/// Stores square cx, cy record list directly via C JSON serializer (zero BYOND 32-bit string-table allocation).
+/datum/streamed_ground/proc/sidecar_write_square_list(cx, cy, list/record)
+	if (!outbreak_shim_has_bridge)
+		return sidecar_write_square(cx, cy, json_encode(record))
+	if (!sidecar_open && (!sidecar_was_open || !reopen_sidecar()))
+		return FALSE
+	var/fn = outbreak_shim_fn("put_square_list")
+	if (!fn)
+		return sidecar_write_square(cx, cy, json_encode(record))
+	var/res = null
+	try
+		res = call_ext(fn)(cx, cy, record)
+	catch
+		res = "ERR:rpc"
+	if (res == "OK")
+		sidecar_fail_logged = FALSE
+		return TRUE
+	if ((res == "ERR:rpc" || res == "ERR:not open") && reopen_sidecar())
+		try
+			res = call_ext(fn)(cx, cy, record)
+		catch
+			res = "ERR:rpc"
+		if (res == "OK")
+			sidecar_fail_logged = FALSE
+			return TRUE
+	if (!sidecar_fail_logged)
+		sidecar_fail_logged = TRUE
+		log_game("Streamed ground sidecar: put_square_list([cx],[cy]) failed ([res || "null"]); keeping squares in memory.")
+	return FALSE
+
 /// Reads square cx, cy JSON record from the 64-bit Sapphire KKV WAL, or null if absent.
 /datum/streamed_ground/proc/sidecar_read_square(cx, cy)
 	if (!sidecar_open && (!sidecar_was_open || !reopen_sidecar()))
 		return null
 	try
-		var/raw = call_ext(outbreak_shim_dll(), "byond:get_square")(cx, cy)
+		var/fn = outbreak_shim_fn("get_square")
+		var/raw = fn ? call_ext(fn)(cx, cy) : call_ext(outbreak_shim_dll(), "byond:get_square")(cx, cy)
 		return istext(raw) && length(raw) ? raw : null
 	catch
 		return null
@@ -394,7 +497,18 @@ var/global/outbreak_shim_ok = FALSE
 	if (!sidecar_open)
 		return 0
 	try
-		return call_ext(outbreak_shim_dll(), "byond:sim_horde_pull")(cx, cy, rings, share_milli)
+		var/fn = outbreak_shim_fn("sim_horde_pull")
+		return fn ? call_ext(fn)(cx, cy, rings, share_milli) : call_ext(outbreak_shim_dll(), "byond:sim_horde_pull")(cx, cy, rings, share_milli)
+	catch
+		return 0
+
+/// Runs a batched ring horde pull directly against the 64-bit dead_moved grid in 1 RPC (triples = list(cx, cy, base_count, ...)).
+/datum/streamed_ground/proc/sidecar_horde_pull_deltas(cx, cy, rings, share_milli, seed_v, list/triples)
+	if (!sidecar_open || !outbreak_shim_has_batch || !length(triples))
+		return 0
+	try
+		var/fn = outbreak_shim_fn("sim_horde_pull_deltas")
+		return fn ? call_ext(fn)(cx, cy, rings, share_milli, seed_v, triples) : 0
 	catch
 		return 0
 
@@ -403,18 +517,40 @@ var/global/outbreak_shim_ok = FALSE
 	if (!sidecar_open)
 		return 0
 	try
-		return call_ext(outbreak_shim_dll(), "byond:sim_warm")(cx, cy, round(amount * 1000), world.time, GROUND_HEAT_HALF)
+		var/fn = outbreak_shim_fn("sim_warm")
+		return fn ? call_ext(fn)(cx, cy, round(amount * 1000), world.time, GROUND_HEAT_HALF) : call_ext(outbreak_shim_dll(), "byond:sim_warm")(cx, cy, round(amount * 1000), world.time, GROUND_HEAT_HALF)
 	catch
 		return 0
+
+/// Adds heat to many squares in 1 RPC (triples = list(cx, cy, amount_milli, ...)).
+/datum/streamed_ground/proc/sidecar_warm_batch(list/triples)
+	if (!sidecar_open || !outbreak_shim_has_batch || !length(triples))
+		return FALSE
+	try
+		var/fn = outbreak_shim_fn("sim_warm_batch")
+		return (fn && call_ext(fn)(triples, world.time, GROUND_HEAT_HALF)) ? TRUE : FALSE
+	catch
+		return FALSE
 
 /// Reads decayed heat (in thousandths of a unit) for square cx, cy from the 64-bit sidecar grid.
 /datum/streamed_ground/proc/sidecar_heat_get(cx, cy)
 	if (!sidecar_open)
 		return 0
 	try
-		return call_ext(outbreak_shim_dll(), "byond:sim_heat_get")(cx, cy, world.time, GROUND_HEAT_HALF)
+		var/fn = outbreak_shim_fn("sim_heat_get")
+		return fn ? call_ext(fn)(cx, cy, world.time, GROUND_HEAT_HALF) : call_ext(outbreak_shim_dll(), "byond:sim_heat_get")(cx, cy, world.time, GROUND_HEAT_HALF)
 	catch
 		return 0
+
+/// Reads decayed heats (in thousandths of a unit) for many squares in 1 RPC (coords = list(cx, cy, ...)).
+/datum/streamed_ground/proc/sidecar_heat_batch(list/coords)
+	if (!sidecar_open || !outbreak_shim_has_batch || !length(coords))
+		return null
+	try
+		var/fn = outbreak_shim_fn("sim_heat_batch")
+		return fn ? call_ext(fn)(coords, world.time, GROUND_HEAT_HALF) : null
+	catch
+		return null
 
 /// Sets heat (in thousandths of a unit) and timestamp for square cx, cy in the 64-bit sidecar grid.
 /datum/streamed_ground/proc/sidecar_heat_set(cx, cy, amount, ts = world.time)

@@ -142,9 +142,9 @@
 	var/rf = roof_at(T.x, T.y)
 	if (rf && !istype(T, /turf/wall))
 		if (rf == 1)
-			new /obj/roof/wood/zombie_city(T)
+			streamed_ground.spawn_roof(/obj/roof/wood/zombie_city, T)
 		else if (rf == 2)
-			new /obj/roof/concrete/zombie_city(T)
+			streamed_ground.spawn_roof(/obj/roof/concrete/zombie_city, T)
 	if (!here_props)
 		return
 	var/idx = (T.y - bottom - 1) * GROUND_SQUARE + T.x - left
@@ -186,7 +186,7 @@
 				ST.fuel = 0
 				AM = ST
 			if (13)
-				AM = new /obj/structure/wild/tree/live_tree(T)
+				AM = streamed_ground.spawn_live_tree(T)
 			if (14)
 				AM = new /obj/structure/props/car_wreck/vertical(T)
 			if (15)

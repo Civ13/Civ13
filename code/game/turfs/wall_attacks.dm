@@ -87,14 +87,15 @@
 	if (!istype(W, /obj/item/weapon/reagent_containers))
 		if (!W.force)
 			return attack_hand(user)
-		if (!material) // rock walls carry no material datum; nothing here can be damaged
+		var/material/M = effective_material()
+		if (!M) // rock walls carry no material datum; nothing here can be damaged
 			return
-		var/dam_threshhold = material.integrity
-		var/dam_prob = min(100,material.hardness*1.5)
+		var/dam_threshhold = M.integrity
+		var/dam_prob = min(100,M.hardness*1.5)
 		if (dam_prob < 100 && W.force > (dam_threshhold/10))
 			playsound(src, hitsound, 80, TRUE)
 			if (!prob(dam_prob))
-				visible_message("<span class='danger'>\The [user] attacks \the [src] with \the [W] and it [material.destruction_desc]!</span>")
+				visible_message("<span class='danger'>\The [user] attacks \the [src] with \the [W] and it [M.destruction_desc]!</span>")
 				dismantle_wall(1)
 			else
 				visible_message("<span class='danger'>\The [user] attacks \the [src] with \the [W]!</span>")

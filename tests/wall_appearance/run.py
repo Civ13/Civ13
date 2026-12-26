@@ -25,10 +25,18 @@ current = (repo / path).read_text()
 # Keep the frozen baseline and allow only the documented source changes.
 expected = baseline
 for old, new in (
-    ('\tupdate_material()\n\tcheck_relatives(1,1)\n', '\tupdate_material()\n'),
+    ('\tupdate_material()\n\tcheck_relatives(1,1)\n', '\tif (!newmaterial)\n\t\tinitial_material = null\n\tupdate_material()\n'),
     ('\n//Smoothwall code.', '\n///Smoothwall code.'),
     ('\t\tif (update_self)\n\t\t\tif (can_join_with(T))\n\t\t\t\tjunction |= get_dir(src,T)\n',
      '\t\tif (update_self)\n\t\t\tjunction |= get_dir(src,T)\n'),
+    ('/turf/wall/proc/update_material()\n\n\tif (!material)\n\t\treturn\n\n\tif (!material)\n\t\tmaterial = get_material_by_name(DEFAULT_WALL_MATERIAL)\n\tif (material)\n\t\texplosion_resistance = material.explosion_resistance\n\n\tname = "[material.display_name] wall"\n\tdesc = "It seems to be a [material.display_name] wall."\n\n\tset_wall_state("[material.icon_base]0")\n\n\n\tif (material.opacity > 0.5 && !opacity)\n\t\tset_light(1)\n\telse if (material.opacity < 0.5 && opacity)\n\t\tset_light(0)\n',
+     '/turf/wall/proc/update_material()\n\n\tvar/material/M = effective_material()\n\tif (!M)\n\t\treturn\n\n\tif (explosion_resistance != M.explosion_resistance)\n\t\texplosion_resistance = M.explosion_resistance\n\n\tvar/want_name = "[M.display_name] wall"\n\tif (name != want_name)\n\t\tname = want_name\n\tvar/want_desc = "It seems to be a [M.display_name] wall."\n\tif (desc != want_desc)\n\t\tdesc = want_desc\n\n\tset_wall_state("[M.icon_base]0")\n\n\tif (M.opacity > 0.5 && !opacity)\n\t\tset_light(1)\n\telse if (M.opacity < 0.5 && opacity)\n\t\tset_light(0)\n'),
+    ('/turf/wall/proc/set_wall_state(var/new_state)\n\n\tif (!material)\n\t\treturn\n\n\tif (new_state)\n\t\tlast_state = new_state\n\telse if (last_state)\n\t\tnew_state = last_state\n\telse\n\t\treturn\n\n\toverlays.Cut()\n\tdamage_overlay = FALSE\n\n\tif (!wall_cache["[new_state]-[material.icon_colour]"])\n\t\tvar/image/I = image(icon=\'icons/turf/wall_masks.dmi\',icon_state="[new_state]")\n\t\tif (material.icon_colour)\n\t\t\tI.color = material.icon_colour\n\t\twall_cache["[new_state]-[material.icon_colour]"] = I\n\toverlays |= wall_cache["[new_state]-[material.icon_colour]"]\n',
+     '/turf/wall/proc/set_wall_state(var/new_state)\n\n\tvar/material/M = effective_material()\n\tif (!M)\n\t\treturn\n\n\tif (!new_state)\n\t\tnew_state = last_state || icon_state\n\tif (!new_state)\n\t\treturn\n\n\t// Untinted walls on wall_masks.dmi draw directly via icon_state with zero overlays allocation.\n\tif (!M.icon_colour && icon == \'icons/turf/wall_masks.dmi\')\n\t\tif (overlays.len)\n\t\t\toverlays.Cut()\n\t\tif (damage_overlay != FALSE)\n\t\t\tdamage_overlay = FALSE\n\t\tif (icon_state != new_state)\n\t\t\ticon_state = new_state\n\t\treturn\n\n\tlast_state = new_state\n\tif (icon_state && icon_state != "blank" && icon == \'icons/turf/wall_masks.dmi\')\n\t\ticon_state = "blank"\n\toverlays.Cut()\n\tdamage_overlay = FALSE\n\n\tvar/ckey = "[new_state]-[M.icon_colour]"\n\tvar/image/I = wall_cache[ckey]\n\tif (!I)\n\t\tI = image(icon=\'icons/turf/wall_masks.dmi\',icon_state="[new_state]")\n\t\tif (M.icon_colour)\n\t\t\tI.color = M.icon_colour\n\t\twall_cache[ckey] = I\n\toverlays |= I\n'),
+    ('/turf/wall/update_icon()\n\tif (!material)\n\t\treturn\n\n\tif (!damage_overlays.len || !damage_overlays[1]) //list hasn\'t been populated\n\t\tgenerate_overlays()\n\n\tif (density)\n\t\tcheck_relatives(1,1)\n\telse\n\t\tset_wall_state("[material.icon_base]fwall_open")\n\n\tif (damage == FALSE)\n\t\tif (damage_overlay != FALSE)\n\t\t\toverlays -= damage_overlays[damage_overlay]\n\t\tdamage_overlay = FALSE\n\telse if (density)\n\t\tvar/integrity = material.integrity\n',
+     '/turf/wall/update_icon()\n\tvar/material/M = effective_material()\n\tif (!M)\n\t\treturn\n\n\tif (!damage_overlays.len || !damage_overlays[1]) //list hasn\'t been populated\n\t\tgenerate_overlays()\n\n\tif (density)\n\t\tcheck_relatives(1,1)\n\telse\n\t\tset_wall_state("[M.icon_base]fwall_open")\n\n\tif (damage == FALSE)\n\t\tif (damage_overlay != FALSE)\n\t\t\toverlays -= damage_overlays[damage_overlay]\n\t\t\tdamage_overlay = FALSE\n\telse if (density)\n\t\tvar/integrity = M.integrity\n'),
+    ('/turf/wall/check_relatives(var/update_self = FALSE, var/update_others = FALSE)\n\tif (!material)\n\t\treturn\n\tvar/junction\n\tif (update_self)\n\t\tjunction = FALSE\n\tfor (var/checkdir in cardinal)\n\t\tvar/turf/wall/T = get_step(src, checkdir)\n\t\tif (!istype(T) || !T.material)\n\t\t\tcontinue\n\t\tif (!can_join_with(T))\n\t\t\tcontinue\n\t\tif (update_self)\n\t\t\tjunction |= get_dir(src,T)\n\t\tif (update_others)\n\t\t\tT.check_relatives(1,0)\n\tif (!isnull(junction))\n\t\tset_wall_state("[material.icon_base][junction]")\n',
+     '/turf/wall/check_relatives(var/update_self = FALSE, var/update_others = FALSE)\n\tvar/material/M = effective_material()\n\tif (!M)\n\t\treturn\n\tvar/junction\n\tif (update_self)\n\t\tjunction = FALSE\n\tfor (var/checkdir in cardinal)\n\t\tvar/turf/wall/T = get_step(src, checkdir)\n\t\tif (!istype(T) || !T.effective_material())\n\t\t\tcontinue\n\t\tif (!can_join_with(T))\n\t\t\tcontinue\n\t\tif (update_self)\n\t\t\tjunction |= get_dir(src,T)\n\t\tif (update_others)\n\t\t\tT.check_relatives(1,0)\n\tif (!isnull(junction))\n\t\tset_wall_state("[M.icon_base][junction]")\n'),
 ):
     assert expected.count(old) == 1
     expected = expected.replace(old, new)
@@ -53,7 +61,7 @@ elif args.negative_control == 'overlay':
 def variant(text, name):
     text = re.sub(r'/turf/wall(?=[/\s)]|$)', '/turf/wall/' + name, text)
     text = text.replace('\tvar/junction\n', '\tprobe_checks++\n\tvar/junction\n')
-    text = text.replace('\toverlays.Cut()\n', '\tprobe_rebuilds++\n\toverlays.Cut()\n')
+    text = re.sub(r'^(\t+)overlays\.Cut\(\)$', r'\1probe_rebuilds++\n\1overlays.Cut()', text, flags=re.M)
     return text
 
 types = (repo / 'code/game/turfs/wall_types.dm').read_text()
@@ -89,7 +97,10 @@ with tempfile.TemporaryDirectory(prefix='civ13-wall-appearance-') as temp:
     # Collaborators the wall constructor/Del gained later: the bulk-placement flag
     # (off, as in ordinary play), and roofs, loft storeys and lighting overlays, of
     # which this fixture builds none.
-    (root / 'adapters.dm').write_text('var/global/wall_bulk_placement = FALSE\n/obj/roof/proc/collapse_check()\n\treturn\n'
+    (root / 'adapters.dm').write_text('var/global/wall_bulk_placement = FALSE\nvar/global/ground_placing = FALSE\n'
+                                      '/turf/wall/var/initial_material = DEFAULT_WALL_MATERIAL\n'
+                                      '/turf/wall/proc/effective_material()\n\treturn material ? material : (initial_material ? get_material_by_name(initial_material) : null)\n'
+                                      '/obj/roof/proc/collapse_check()\n\treturn\n'
                                       '/proc/storey_recheck_around(turf/T, radius = 3, storey = 0)\n\treturn 0\n'
                                       '/atom/movable/lighting_overlay/proc/queue_update()\n\treturn\n')
     (root / 'probe.dme').write_text(includes + '#include "adapters.dm"\n#include "probe.dm"\n#include "production.dm"\n')

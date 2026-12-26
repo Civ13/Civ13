@@ -26,6 +26,10 @@
 #define REGION_TRAVEL_ROOT_GROUND_LEFT 3
 /// Lighting overlays kept for the next lamp.
 #define GROUND_SPARE_OVERLAYS 4096
+/// Clean zombie_city roofs kept per type for the next streamed square load.
+#define GROUND_SPARE_ROOFS 2048
+/// Clean live_tree structures kept for the next streamed square load.
+#define GROUND_SPARE_TREES 4096
 /// With more squares than this loaded (about a quarter of a megabyte each), ground nobody needs right now goes at once.
 #define GROUND_PLENTY 3000
 /// The longest a well-visited square stays after its last visitor left it.

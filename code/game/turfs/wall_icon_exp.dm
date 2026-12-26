@@ -1,23 +1,25 @@
 /// Refreshes this wall's name, description and explosion resistance from its material.
 /turf/wall/proc/update_material()
 
-	if (!material)
+	var/material/M = effective_material()
+	if (!M)
 		return
 
-	if (!material)
-		material = get_material_by_name(DEFAULT_WALL_MATERIAL)
-	if (material)
-		explosion_resistance = material.explosion_resistance
+	if (explosion_resistance != M.explosion_resistance)
+		explosion_resistance = M.explosion_resistance
 
-	name = "[material.display_name] wall"
-	desc = "It seems to be a [material.display_name] wall."
+	var/want_name = "[M.display_name] wall"
+	if (name != want_name)
+		name = want_name
+	var/want_desc = "It seems to be a [M.display_name] wall."
+	if (desc != want_desc)
+		desc = want_desc
 
-	set_wall_state("[material.icon_base]0")
+	set_wall_state("[M.icon_base]0")
 
-
-	if (material.opacity > 0.5 && !opacity)
+	if (M.opacity > 0.5 && !opacity)
 		set_light(1)
-	else if (material.opacity < 0.5 && opacity)
+	else if (M.opacity < 0.5 && opacity)
 		set_light(0)
 
 	update_icon()
@@ -26,33 +28,50 @@
 /// Sets the wall icon state to new_state, or reuses the last state when none is given.
 /turf/wall/proc/set_wall_state(var/new_state)
 
-	if (!material)
+	var/material/M = effective_material()
+	if (!M)
 		return
 
-	if (new_state)
-		last_state = new_state
-	else if (last_state)
-		new_state = last_state
-	else
+	if (!new_state)
+		new_state = last_state || icon_state
+	if (!new_state)
 		return
 
+	// Untinted walls on wall_masks.dmi draw directly via icon_state with zero overlays allocation.
+	if (!M.icon_colour && icon == 'icons/turf/wall_masks.dmi')
+		if (overlays.len)
+			overlays.Cut()
+		if (damage_overlay != FALSE)
+			damage_overlay = FALSE
+		if (icon_state != new_state)
+			icon_state = new_state
+		return
+
+	last_state = new_state
+	if (icon_state && icon_state != "blank" && icon == 'icons/turf/wall_masks.dmi')
+		icon_state = "blank"
 	overlays.Cut()
 	damage_overlay = FALSE
 
-	if (!wall_cache["[new_state]-[material.icon_colour]"])
-		var/image/I = image(icon='icons/turf/wall_masks.dmi',icon_state="[new_state]")
-		if (material.icon_colour)
-			I.color = material.icon_colour
-		wall_cache["[new_state]-[material.icon_colour]"] = I
-	overlays |= wall_cache["[new_state]-[material.icon_colour]"]
+	var/ckey = "[new_state]-[M.icon_colour]"
+	var/image/I = wall_cache[ckey]
+	if (!I)
+		I = image(icon='icons/turf/wall_masks.dmi',icon_state="[new_state]")
+		if (M.icon_colour)
+			I.color = M.icon_colour
+		wall_cache[ckey] = I
+	overlays |= I
 
 /// Changes the wall's material to newmaterial and updates its properties.
 /turf/wall/proc/set_material(var/material/newmaterial)
 	material = newmaterial
+	if (!newmaterial)
+		initial_material = null
 	update_material()
 
 /turf/wall/update_icon()
-	if (!material)
+	var/material/M = effective_material()
+	if (!M)
 		return
 
 	if (!damage_overlays.len || !damage_overlays[1]) //list hasn't been populated
@@ -61,14 +80,14 @@
 	if (density)
 		check_relatives(1,1)
 	else
-		set_wall_state("[material.icon_base]fwall_open")
+		set_wall_state("[M.icon_base]fwall_open")
 
 	if (damage == FALSE)
 		if (damage_overlay != FALSE)
 			overlays -= damage_overlays[damage_overlay]
-		damage_overlay = FALSE
+			damage_overlay = FALSE
 	else if (density)
-		var/integrity = material.integrity
+		var/integrity = M.integrity
 		var/overlay = round(damage / integrity * damage_overlays.len) + 1
 		if (overlay > damage_overlays.len)
 			overlay = damage_overlays.len
@@ -95,14 +114,15 @@
 
 ///Smoothwall code. update_self for relativewall(), not for relativewall_neighbors()
 /turf/wall/check_relatives(var/update_self = FALSE, var/update_others = FALSE)
-	if (!material)
+	var/material/M = effective_material()
+	if (!M)
 		return
 	var/junction
 	if (update_self)
 		junction = FALSE
 	for (var/checkdir in cardinal)
 		var/turf/wall/T = get_step(src, checkdir)
-		if (!istype(T) || !T.material)
+		if (!istype(T) || !T.effective_material())
 			continue
 		if (!can_join_with(T))
 			continue
@@ -111,7 +131,7 @@
 		if (update_others)
 			T.check_relatives(1,0)
 	if (!isnull(junction))
-		set_wall_state("[material.icon_base][junction]")
+		set_wall_state("[M.icon_base][junction]")
 		if (istype(src, /turf/wall/sub_bulkhead))
 			var/turf/wall/sub_bulkhead/SB = src
 			if (SB.draw_color_lines)

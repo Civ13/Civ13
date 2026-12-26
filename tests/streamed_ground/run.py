@@ -84,6 +84,15 @@ def run(byond_bin: Path, dmb: Path, work: Path, part: str, args: argparse.Namesp
     params = f"skip_persistence=1&part={part}&width={args.width}&height={args.height}"
     if args.params:
         params += "&" + args.params
+    if part == "sidecar" and "outbreak_shim=" not in params:
+        if sys.platform == "win32":
+            shim_path = ROOT / "tools/outbreak_world/bin/windows/outbreak_shim.dll"
+            world_path = ROOT / "tools/outbreak_world/bin/windows/outbreak_world.exe"
+        else:
+            shim_path = ROOT / "tools/outbreak_world/bin/linux/liboutbreak_shim.so"
+            world_path = ROOT / "tools/outbreak_world/bin/linux/outbreak_world"
+        if shim_path.exists() and world_path.exists():
+            params += f"&outbreak_shim={shim_path}&outbreak_world={world_path}"
     told = [f"== {part}"]
     with (work / "stdout.log").open("w") as out:
         try:

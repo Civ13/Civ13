@@ -369,6 +369,54 @@
 		sun_wall_geometry_changed(site)
 		storey_shadow_refresh_around(site) // multiz/storey_exterior.dm
 
+/// Parks a clean unmodified zombie_city roof off-map for reuse by streamed ground without qdel/image churn.
+/obj/roof/proc/ground_park()
+	unregister_seasonal_construction()
+	if (roofs_list_index)
+		var/last_idx = roofs_list.len
+		if (roofs_list_index <= last_idx && roofs_list[roofs_list_index] == roof_overlay)
+			var/image/last_img = roofs_list[last_idx]
+			roofs_list[roofs_list_index] = last_img
+			if (istype(last_img?.loc, /obj/roof))
+				var/obj/roof/last_roof = last_img.loc
+				last_roof.roofs_list_index = roofs_list_index
+			roofs_list.len = last_idx - 1
+		else
+			roofs_list -= roof_overlay
+		roofs_list_index = 0
+	else if (roof_overlay)
+		roofs_list -= roof_overlay
+	if (clients.len)
+		for (var/mob/living/human/H as anything in human_mob_list)
+			if (H.roofs_hidden)
+				H.roofs_hidden -= roof_overlay
+			if (H.client && H.client == H.roofs_client)
+				H.client.images -= roof_overlay
+	if (roof_overlay)
+		roof_overlay.alpha = 255
+	loc = null
+	ground_mark = 0
+
+/// Re-places a parked zombie_city roof onto turf T during streamed ground placement.
+/obj/roof/proc/ground_unpark(turf/T)
+	loc = T
+	register_seasonal_construction()
+	if (!roof_overlay)
+		roof_overlay = image(icon = 'icons/turf/roofs.dmi', loc = src, icon_state = overlay_state, layer = 11.1)
+	roofs_list += roof_overlay
+	roofs_list_index = roofs_list.len
+	if (clients.len)
+		for (var/client/C as anything in clients)
+			var/mob/living/human/H = C.mob
+			if (!istype(H) || C != H.roofs_client || H.roofs_removed)
+				continue
+			if ((H.roofs_hidden || H.roofs_hidden_cover) && roof_joins_hidden(src, H.roofs_hidden, H.roofs_hidden_cover))
+				if (!H.roofs_hidden)
+					H.roofs_hidden = list()
+				H.roofs_hidden[roof_overlay] = TRUE
+			else
+				C.images += roof_overlay
+
 // Natural cover (a cave or mountain area the map made indoors) is not built
 // over, so it has no /obj/roof to join through. A room dug into a mountain
 // with roofs built around its mouth is still one building: the flood crosses

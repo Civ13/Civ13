@@ -555,6 +555,40 @@ var/list/seed_list_jungle
 	deadicon = 'icons/obj/flora/deadtrees.dmi'
 	deadicon_state = icon_state
 
+/// Parks a clean unmodified live_tree off-map for reuse by streamed ground without qdel churn.
+/obj/structure/wild/tree/live_tree/proc/ground_park()
+	if (sun_shadow_caster_index)
+		var/last_idx = sun_shadow_casters.len
+		if (sun_shadow_caster_index <= last_idx && sun_shadow_casters[sun_shadow_caster_index] == src)
+			var/obj/structure/wild/last_caster = sun_shadow_casters[last_idx]
+			sun_shadow_casters[sun_shadow_caster_index] = last_caster
+			last_caster.sun_shadow_caster_index = sun_shadow_caster_index
+			sun_shadow_casters.len = last_idx - 1
+		else
+			sun_shadow_casters -= src
+		sun_shadow_caster_index = 0
+	if (sun_shadow_overlay)
+		vis_contents -= sun_shadow_overlay
+		sun_shadow_overlay = null
+	#if CIV13_ROOT_TREE_PRESENTATION
+	root_tree_invalidate(src)
+	#endif
+	loc = null
+	ground_mark = 0
+
+/// Re-places a parked live_tree onto turf T with identical RNG call sequence to New().
+/obj/structure/wild/tree/live_tree/proc/ground_unpark(turf/T)
+	loc = T
+	sun_shadow_register()
+	pixel_x = rand(8, 24) - trunk_center_x
+	pixel_y = rand(0, 16)
+	fit_trunk_bounds()
+	icon = initial(icon)
+	icon_state = "tree_[rand(1, 5)]"
+	deadicon = 'icons/obj/flora/deadtrees.dmi'
+	deadicon_state = icon_state
+	current_icon = initial(current_icon)
+
 /obj/structure/wild/tree/live_tree/update_icon()
 	#if CIV13_ROOT_TREE_PRESENTATION
 	root_tree_invalidate(src)

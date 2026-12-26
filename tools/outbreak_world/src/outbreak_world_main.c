@@ -44,6 +44,19 @@
 #define HM_VAL_OFF(v)           ((uint64_t)(v) & 0xFFFFFFFFFFULL)
 #define HM_VAL_BYTES(v)         ((uint32_t)((uint64_t)(v) >> 40))
 
+#define SPK_CELL_CACHE_SLOTS 32u
+
+typedef struct {
+	int      valid;
+	uint32_t ci;
+	uint32_t cj;
+	int      is_pzmc;
+	uint64_t last_use;
+	uint8_t *buf;
+	size_t   len;
+	size_t   cap;
+} SpkCellSlot;
+
 typedef struct {
 	int          opened;
 	uint32_t     width;
@@ -74,7 +87,7 @@ typedef struct {
 	uint64_t     puts_count;
 	uint64_t     gets_count;
 
-	/* Optional mounted Sapphire SPK archive (zero-copy mmap) + 1-cell decompressed cache */
+	/* Optional mounted Sapphire SPK archive (zero-copy mmap) + 32-cell LRU decompressed cache */
 	int          spk_loaded;
 	int          spk_mapped;
 #ifdef _WIN32
@@ -87,13 +100,10 @@ typedef struct {
 	uint8_t     *spk_scratch;
 	size_t       spk_scratch_cap;
 
-	int          spk_cache_valid;
-	uint32_t     spk_cache_ci;
-	uint32_t     spk_cache_cj;
-	int          spk_cache_is_pzmc;
-	uint8_t     *spk_cache_buf;
-	size_t       spk_cache_len;
-	size_t       spk_cache_cap;
+	SpkCellSlot  spk_cache[SPK_CELL_CACHE_SLOTS];
+	uint64_t     spk_cache_clock;
+	uint64_t     spk_cache_hits;
+	uint64_t     spk_cache_misses;
 
 	/* 64-bit simulation arrays for all squares_x * squares_y squares */
 	uint32_t    *dead_counts;
@@ -280,7 +290,10 @@ static void state_close(WorldState *s) {
 		s->spk_buf = NULL;
 	}
 	free(s->spk_scratch); s->spk_scratch = NULL;
-	free(s->spk_cache_buf); s->spk_cache_buf = NULL;
+	for (uint32_t ci = 0; ci < SPK_CELL_CACHE_SLOTS; ci++) {
+		free(s->spk_cache[ci].buf);
+		s->spk_cache[ci].buf = NULL;
+	}
 	free(s->dead_counts); s->dead_counts = NULL;
 	free(s->dead_moved); s->dead_moved = NULL;
 	free(s->heat_milli); s->heat_milli = NULL;
@@ -426,20 +439,18 @@ static int wal_compact(WorldState *s, uint64_t *out_before, uint64_t *out_after,
 		return -1;
 	}
 
-	uint64_t cursor = 0;
-	uint64_t key = 0;
-	uint64_t val = 0;
+	uint64_t off = 0;
 	uint64_t new_off = 0;
 	uint64_t live_copied = 0;
 	int failed = 0;
 
-	while (ow_hm_next_entry(&s->index, &cursor, &key, &val)) {
-		uint64_t old_off = HM_VAL_OFF(val);
-		if (file_seek64(s->wal_fp, old_off) != 0) { failed = 1; break; }
+	/* Single sequential forward scan of the WAL: eliminates random fseek() seeks across live entries. */
+	if (file_seek64(s->wal_fp, 0) != 0) failed = 1;
+	while (!failed && off < before_bytes) {
 		OwWalRecHdr hdr;
 		if (fread(&hdr, 1, sizeof(hdr), s->wal_fp) != sizeof(hdr)) { failed = 1; break; }
 		if (hdr.magic != OW_WAL_MAGIC
-			|| (hdr.flags != OW_REC_PUT_RAW && hdr.flags != OW_REC_PUT_LZ4)
+			|| (hdr.flags != OW_REC_PUT_RAW && hdr.flags != OW_REC_PUT_LZ4 && hdr.flags != OW_REC_DELETE)
 			|| hdr.payload_len < sizeof(OwKkvSubHdr)
 			|| hdr.payload_len > OW_MAX_RECORD_PAYLOAD) {
 			failed = 1;
@@ -447,22 +458,31 @@ static int wal_compact(WorldState *s, uint64_t *out_before, uint64_t *out_after,
 		}
 		if (ensure_io_scratch(s, hdr.payload_len) != 0) { failed = 1; break; }
 		if (fread(s->io_scratch, 1, hdr.payload_len, s->wal_fp) != hdr.payload_len) { failed = 1; break; }
-		if (wal_record_crc(hdr.flags, hdr.payload_len, s->io_scratch) != hdr.crc32c) { failed = 1; break; }
-		OwKkvSubHdr sub;
-		memcpy(&sub, s->io_scratch, sizeof(sub));
-		if (sub.key != key || (uint64_t)sizeof(sub) + (uint64_t)sub.stored_len != (uint64_t)hdr.payload_len) {
-			failed = 1;
-			break;
-		}
-		if (fwrite(&hdr, 1, sizeof(hdr), cfp) != sizeof(hdr)
-			|| fwrite(s->io_scratch, 1, hdr.payload_len, cfp) != hdr.payload_len) {
-			failed = 1;
-			break;
-		}
 		uint32_t rec_total = (uint32_t)(sizeof(hdr) + hdr.payload_len);
-		if (!ow_hm_put(&new_index, key, HM_PACK_VAL(new_off, rec_total))) { failed = 1; break; }
-		new_off += rec_total;
-		live_copied++;
+		if (hdr.flags != OW_REC_DELETE) {
+			OwKkvSubHdr sub;
+			memcpy(&sub, s->io_scratch, sizeof(sub));
+			uint64_t cur_val = 0;
+			if (ow_hm_get(&s->index, sub.key, &cur_val) && HM_VAL_OFF(cur_val) == off) {
+				if (wal_record_crc(hdr.flags, hdr.payload_len, s->io_scratch) != hdr.crc32c
+					|| (uint64_t)sizeof(sub) + (uint64_t)sub.stored_len != (uint64_t)hdr.payload_len) {
+					failed = 1;
+					break;
+				}
+				if (fwrite(&hdr, 1, sizeof(hdr), cfp) != sizeof(hdr)
+					|| fwrite(s->io_scratch, 1, hdr.payload_len, cfp) != hdr.payload_len) {
+					failed = 1;
+					break;
+				}
+				if (!ow_hm_put(&new_index, sub.key, HM_PACK_VAL(new_off, rec_total))) { failed = 1; break; }
+				new_off += rec_total;
+				live_copied++;
+			}
+		}
+		off += rec_total;
+	}
+	if (!failed && live_copied != s->live_squares) {
+		failed = 1;
 	}
 
 	if (!failed && file_sync(cfp) != 0) failed = 1;
@@ -512,13 +532,7 @@ static int wal_compact(WorldState *s, uint64_t *out_before, uint64_t *out_after,
 	return 0;
 }
 
-static void maybe_auto_compact(WorldState *s) {
-	if (s->wal_write_off < AUTO_COMPACT_MIN_BYTES) return;
-	uint64_t dead_bytes = (s->wal_write_off > s->live_wal_bytes) ? (s->wal_write_off - s->live_wal_bytes) : 0ULL;
-	if (dead_bytes * 2ULL >= s->wal_write_off) {
-		(void)wal_compact(s, NULL, NULL, NULL, NULL);
-	}
-}
+/* Compaction is invoked explicitly via OW_OP_COMPACT / sidecar_maybe_compact() so hot PUT/DEL never stall ticks. */
 
 static int kkv_put_bytes(WorldState *s, uint64_t key, const uint8_t *val, uint32_t val_len) {
 	if (!s->opened || !s->wal_fp || val_len > OW_MAX_SQUARE_BYTES) return -1;
@@ -588,7 +602,6 @@ static int kkv_put_bytes(WorldState *s, uint64_t key, const uint8_t *val, uint32
 	s->lz4_raw_bytes += val_len;
 	s->lz4_stored_bytes += stored_len;
 	s->puts_count++;
-	maybe_auto_compact(s);
 	return 0;
 }
 
@@ -674,7 +687,6 @@ static int kkv_del_key(WorldState *s, uint64_t key) {
 	if (s->live_wal_bytes >= prev_bytes) s->live_wal_bytes -= prev_bytes;
 	else s->live_wal_bytes = 0;
 	s->wal_write_off = rec_off + sizeof(hdr) + sizeof(sub);
-	maybe_auto_compact(s);
 	return 0;
 }
 
@@ -746,7 +758,12 @@ static int mount_spk(WorldState *s, const char *spk_path) {
 	s->spk_scratch = sc;
 	s->spk_scratch_cap = sc_cap;
 	s->spk_loaded = 1;
-	s->spk_cache_valid = 0;
+	for (uint32_t ci = 0; ci < SPK_CELL_CACHE_SLOTS; ci++) {
+		s->spk_cache[ci].valid = 0;
+	}
+	s->spk_cache_clock = 0;
+	s->spk_cache_hits = 0;
+	s->spk_cache_misses = 0;
 	return 0;
 }
 
@@ -816,7 +833,7 @@ static int state_open(WorldState *s, const char *folder, uint32_t width, uint32_
 	return 0;
 }
 
-/* ---------- SPK 1-Cell Cache & PZMC Multi-Layer Reader ---------- */
+/* ---------- SPK 32-Cell LRU Cache & PZMC Multi-Layer Reader ---------- */
 
 static int spk_validate_pzmc_buf(const uint8_t *buf, size_t len, OwPzmcHeader *out_hdr) {
 	if (len < sizeof(OwPzmcHeader)) return 0;
@@ -833,13 +850,31 @@ static int spk_validate_pzmc_buf(const uint8_t *buf, size_t len, OwPzmcHeader *o
 	return 1;
 }
 
-/* Loads and caches full decompressed 256 x 256 cell (ci, cj) once in 64-bit RAM.
- * Returns 1 if found & cached, 0 if cell absent, -1 on error. */
-static int spk_load_cell_cached(WorldState *s, uint32_t ci, uint32_t cj) {
+/* Loads and caches full decompressed 256 x 256 cell (ci, cj) in a 32-slot LRU in 64-bit RAM.
+ * Returns 1 if found & cached (*out_slot set), 0 if cell absent, -1 on error. */
+static int spk_load_cell_cached(WorldState *s, uint32_t ci, uint32_t cj, const SpkCellSlot **out_slot) {
+	*out_slot = NULL;
 	if (!s->spk_loaded) return 0;
-	if (s->spk_cache_valid && s->spk_cache_ci == ci && s->spk_cache_cj == cj) {
-		return 1;
+	uint32_t victim = 0u;
+	uint64_t oldest = UINT64_MAX;
+	int found_empty = 0;
+	for (uint32_t i = 0; i < SPK_CELL_CACHE_SLOTS; i++) {
+		SpkCellSlot *slot = &s->spk_cache[i];
+		if (slot->valid && slot->ci == ci && slot->cj == cj) {
+			slot->last_use = ++s->spk_cache_clock;
+			s->spk_cache_hits++;
+			*out_slot = slot;
+			return 1;
+		}
+		if (!slot->valid && !found_empty) {
+			victim = i;
+			found_empty = 1;
+		} else if (!found_empty && slot->last_use < oldest) {
+			oldest = slot->last_use;
+			victim = i;
+		}
 	}
+
 	char key[64];
 	uint32_t dir_idx = 0;
 	int klen = snprintf(key, sizeof(key), "cell/%u_%u.pzmc", ci, cj);
@@ -855,29 +890,33 @@ static int spk_load_cell_cached(WorldState *s, uint32_t ci, uint32_t cj) {
 	if (ow_spk_get_blob(&s->spk_arch, dir.blob_index, &blob) != OW_SPK_OK) return -1;
 	if (blob.logical_bytes < OW_PZMC_PLANE_BYTES || blob.logical_bytes > OW_MAX_FRAME_BYTES) return -1;
 
-	if (blob.logical_bytes > s->spk_cache_cap) {
-		uint8_t *p = (uint8_t *)realloc(s->spk_cache_buf, (size_t)blob.logical_bytes);
+	SpkCellSlot *slot = &s->spk_cache[victim];
+	if (blob.logical_bytes > slot->cap) {
+		uint8_t *p = (uint8_t *)realloc(slot->buf, (size_t)blob.logical_bytes);
 		if (!p) return -1;
-		s->spk_cache_buf = p;
-		s->spk_cache_cap = (size_t)blob.logical_bytes;
+		slot->buf = p;
+		slot->cap = (size_t)blob.logical_bytes;
 	}
 	OwSpkReadRange rr;
 	rr.dir_idx = dir_idx;
 	rr._pad0 = 0;
 	rr.off = 0;
-	rr.dst = (uint64_t)(uintptr_t)s->spk_cache_buf;
+	rr.dst = (uint64_t)(uintptr_t)slot->buf;
 	rr.len = blob.logical_bytes;
 	rr.scratch = (uint64_t)(uintptr_t)s->spk_scratch;
 	rr.scratch_cap = s->spk_scratch_cap;
 	if (ow_spk_read_range(&s->spk_arch, &rr) != OW_SPK_OK) {
-		s->spk_cache_valid = 0;
+		slot->valid = 0;
 		return -1;
 	}
-	s->spk_cache_len = (size_t)blob.logical_bytes;
-	s->spk_cache_ci = ci;
-	s->spk_cache_cj = cj;
-	s->spk_cache_is_pzmc = spk_validate_pzmc_buf(s->spk_cache_buf, s->spk_cache_len, NULL);
-	s->spk_cache_valid = 1;
+	slot->len = (size_t)blob.logical_bytes;
+	slot->ci = ci;
+	slot->cj = cj;
+	slot->is_pzmc = spk_validate_pzmc_buf(slot->buf, slot->len, NULL);
+	slot->last_use = ++s->spk_cache_clock;
+	slot->valid = 1;
+	s->spk_cache_misses++;
+	*out_slot = slot;
 	return 1;
 }
 
@@ -910,14 +949,15 @@ static int spk_read_square(WorldState *s, uint32_t cx, uint32_t cy, uint8_t **ou
 
 	uint32_t ci = cx / 8u;
 	uint32_t cj = cy / 8u;
-	int rc = spk_load_cell_cached(s, ci, cj);
+	const SpkCellSlot *slot = NULL;
+	int rc = spk_load_cell_cached(s, ci, cj, &slot);
 	if (rc <= 0) return rc;
 
-	const uint8_t *terrain = s->spk_cache_buf;
-	if (s->spk_cache_is_pzmc) {
+	const uint8_t *terrain = slot->buf;
+	if (slot->is_pzmc) {
 		OwPzmcHeader h;
-		memcpy(&h, s->spk_cache_buf, sizeof(h));
-		terrain = s->spk_cache_buf + h.terrain_off;
+		memcpy(&h, slot->buf, sizeof(h));
+		terrain = slot->buf + h.terrain_off;
 	}
 	uint32_t sub_x = (cx % 8u) * 32u;
 	uint32_t sub_y = (cy % 8u) * 32u;
@@ -973,25 +1013,26 @@ static int spk_read_square_meta_json(WorldState *s, uint32_t cx, uint32_t cy, ch
 	if (!s->spk_loaded) return 0;
 	uint32_t ci = cx / 8u;
 	uint32_t cj = cy / 8u;
-	int rc = spk_load_cell_cached(s, ci, cj);
+	const SpkCellSlot *slot = NULL;
+	int rc = spk_load_cell_cached(s, ci, cj, &slot);
 	if (rc <= 0) return rc;
 
 	uint32_t sub_x = (cx % 8u) * 32u;
 	uint32_t sub_y = (cy % 8u) * 32u;
-	const uint8_t *terrain = s->spk_cache_buf;
+	const uint8_t *terrain = slot->buf;
 	const uint8_t *roofs = NULL;
 	const OwPzmcPropRec *props = NULL;
 	uint32_t props_count = 0;
 
-	if (s->spk_cache_is_pzmc) {
+	if (slot->is_pzmc) {
 		OwPzmcHeader h;
-		memcpy(&h, s->spk_cache_buf, sizeof(h));
-		terrain = s->spk_cache_buf + h.terrain_off;
+		memcpy(&h, slot->buf, sizeof(h));
+		terrain = slot->buf + h.terrain_off;
 		if (h.layer_mask & OW_PZMC_L_ROOF_FLAGS) {
-			roofs = s->spk_cache_buf + h.roof_flags_off;
+			roofs = slot->buf + h.roof_flags_off;
 		}
 		if ((h.layer_mask & OW_PZMC_L_PROPS) && h.props_count > 0) {
-			props = (const OwPzmcPropRec *)(s->spk_cache_buf + h.props_off);
+			props = (const OwPzmcPropRec *)(slot->buf + h.props_off);
 			props_count = h.props_count;
 		}
 	}
@@ -1823,6 +1864,32 @@ static int run_self_test(const char *tmp_dir) {
 	}
 	uint64_t t_spk_64 = now_us() - t_spk1;
 
+	/* 2b. Verify 32-cell LRU cache holds all 5 Knox County towns simultaneously with zero thrashing */
+	{
+		const uint32_t town_cells[5][2] = { {35u, 31u}, {52u, 45u}, {22u, 52u}, {27u, 18u}, {58u, 56u} };
+		uint64_t misses_before = g_state.spk_cache_misses;
+		uint64_t hits_before = g_state.spk_cache_hits;
+		for (int round = 0; round < 3; round++) {
+			for (int t = 0; t < 5; t++) {
+				uint8_t *tsq = NULL;
+				uint32_t tlen = 0;
+				if (spk_read_square(&g_state, town_cells[t][0] * 8u, town_cells[t][1] * 8u, &tsq, &tlen) != 1 || tlen != 1024u) {
+					fprintf(stderr, "FAIL: lru town read %d\n", t);
+					free(tsq);
+					return 1;
+				}
+				free(tsq);
+			}
+		}
+		/* Muldraugh (35,31) was already cached; 4 new towns miss once, remaining 11 reads must all hit! */
+		if ((g_state.spk_cache_misses - misses_before) != 4u || (g_state.spk_cache_hits - hits_before) != 11u) {
+			fprintf(stderr, "FAIL: 32-cell SPK LRU misses=%llu hits=%llu (expected 4 misses, 11 hits)\n",
+				(unsigned long long)(g_state.spk_cache_misses - misses_before),
+				(unsigned long long)(g_state.spk_cache_hits - hits_before));
+			return 1;
+		}
+	}
+
 	/* 3. Large payloads (>256 KB, 1 MiB, 4 MiB dense town JSON) + LZ4 ratio */
 	const uint32_t sizes[3] = { 300u * 1024u, 1024u * 1024u, 3u * 1024u * 1024u + 512u * 1024u };
 	uint64_t raw_before = g_state.lz4_raw_bytes;
@@ -2432,6 +2499,114 @@ int main(int argc, char **argv) {
 			uint8_t out[4];
 			write_u32_le(out, (uint32_t)(mv > 0xffffffffULL ? 0xffffffffu : mv));
 			write_reply(OW_STATUS_OK, out, 4u);
+		} else if (op == OW_OP_SIM_HEAT_BATCH) {
+			if (len < 12u || !g_state.opened) { write_reply_str(OW_STATUS_ERR, "ERR:bad heat batch"); continue; }
+			uint32_t now_ds = read_u32_le(req_buf + 0);
+			uint32_t half_ds = read_u32_le(req_buf + 4);
+			uint32_t count = read_u32_le(req_buf + 8);
+			if (count > 65536u || 12u + (uint64_t)count * 8ULL > len) {
+				write_reply_str(OW_STATUS_ERR, "ERR:heat batch bounds");
+				continue;
+			}
+			uint32_t out_bytes = count * 4u;
+			if (ensure_io_scratch(&g_state, out_bytes ? out_bytes : 4u) != 0) {
+				write_reply_str(OW_STATUS_ERR, "ERR:oom");
+				continue;
+			}
+			for (uint32_t i = 0; i < count; i++) {
+				uint32_t cx = read_u32_le(req_buf + 12u + i * 8u);
+				uint32_t cy = read_u32_le(req_buf + 12u + i * 8u + 4u);
+				uint32_t val = 0u;
+				if (cx < g_state.squares_x && cy < g_state.squares_y) {
+					uint64_t idx = (uint64_t)cy * g_state.squares_x + cx;
+					if (g_state.heat_milli[idx] > 0u) {
+						OwHeatDecayReq dreq = make_heat_decay_req(&g_state, now_ds, half_ds, 0u, cx, cy, cx, cy);
+						(void)ow_heat_decay_batch(&dreq);
+						val = g_state.heat_milli[idx];
+					}
+				}
+				write_u32_le(g_state.io_scratch + i * 4u, val);
+			}
+			write_reply(OW_STATUS_OK, g_state.io_scratch, out_bytes);
+		} else if (op == OW_OP_SIM_WARM_BATCH) {
+			if (len < 12u || !g_state.opened) { write_reply_str(OW_STATUS_ERR, "ERR:bad warm batch"); continue; }
+			uint32_t now_ds = read_u32_le(req_buf + 0);
+			uint32_t half_ds = read_u32_le(req_buf + 4);
+			uint32_t count = read_u32_le(req_buf + 8);
+			if (count > 65536u || 12u + (uint64_t)count * 12ULL > len) {
+				write_reply_str(OW_STATUS_ERR, "ERR:warm batch bounds");
+				continue;
+			}
+			for (uint32_t i = 0; i < count; i++) {
+				uint32_t cx = read_u32_le(req_buf + 12u + i * 12u);
+				uint32_t cy = read_u32_le(req_buf + 12u + i * 12u + 4u);
+				uint32_t amt = read_u32_le(req_buf + 12u + i * 12u + 8u);
+				if (cx < g_state.squares_x && cy < g_state.squares_y) {
+					uint64_t idx = (uint64_t)cy * g_state.squares_x + cx;
+					if (g_state.heat_milli[idx] > 0u) {
+						OwHeatDecayReq dreq = make_heat_decay_req(&g_state, now_ds, half_ds, 0u, cx, cy, cx, cy);
+						(void)ow_heat_decay_batch(&dreq);
+					}
+					uint64_t sum = (uint64_t)g_state.heat_milli[idx] + (uint64_t)amt;
+					g_state.heat_milli[idx] = sum > 0xffffffffULL ? 0xffffffffu : (uint32_t)sum;
+					g_state.heat_ts[idx] = now_ds;
+				}
+			}
+			write_reply_str(OW_STATUS_OK, "OK");
+		} else if (op == OW_OP_SIM_HORDE_PULL_DELTAS) {
+			if (len < 24u || !g_state.opened) { write_reply_str(OW_STATUS_ERR, "ERR:bad horde pull deltas"); continue; }
+			uint32_t center_x = read_u32_le(req_buf + 0);
+			uint32_t center_y = read_u32_le(req_buf + 4);
+			uint32_t rings = read_u32_le(req_buf + 8);
+			uint32_t share_milli = read_u32_le(req_buf + 12);
+			uint32_t rng = read_u32_le(req_buf + 16);
+			uint32_t count = read_u32_le(req_buf + 20);
+			if (rings > 32u) rings = 32u;
+			if (rng == 0u) rng = 0x9e3779b9u;
+			if (count > 8192u || 24u + (uint64_t)count * 12ULL > len) {
+				write_reply_str(OW_STATUS_ERR, "ERR:horde pull deltas bounds");
+				continue;
+			}
+			/* Caller supplies entries in ring-ascending order (1..rings), nearest first so nobody moves twice. */
+			uint64_t total_moved = 0ULL;
+			for (uint32_t i = 0; i < count; i++) {
+				uint32_t cx = read_u32_le(req_buf + 24u + i * 12u);
+				uint32_t cy = read_u32_le(req_buf + 24u + i * 12u + 4u);
+				uint32_t base_cnt = read_u32_le(req_buf + 24u + i * 12u + 8u);
+				if (cx >= g_state.squares_x || cy >= g_state.squares_y) continue;
+				int32_t dx = (center_x > cx) ? 1 : ((center_x < cx) ? -1 : 0);
+				int32_t dy = (center_y > cy) ? 1 : ((center_y < cy) ? -1 : 0);
+				if (dx == 0 && dy == 0) continue;
+				int64_t nx64 = (int64_t)cx + (int64_t)dx;
+				int64_t ny64 = (int64_t)cy + (int64_t)dy;
+				if (nx64 < 0 || ny64 < 0 || (uint64_t)nx64 >= g_state.squares_x || (uint64_t)ny64 >= g_state.squares_y) continue;
+				uint64_t sidx = (uint64_t)cy * g_state.squares_x + cx;
+				int64_t cur = (int64_t)base_cnt + (int64_t)g_state.dead_moved[sidx];
+				if (cur <= 0) continue;
+				uint64_t scaled = (uint64_t)cur * (uint64_t)share_milli;
+				uint64_t many = scaled / 1000ULL;
+				uint32_t rem = (uint32_t)(scaled % 1000ULL);
+				if (rem > 0u) {
+					rng ^= rng << 13;
+					rng ^= rng >> 17;
+					rng ^= rng << 5;
+					if ((rng % 1000u) < rem) many++;
+				}
+				if (many > (uint64_t)cur) many = (uint64_t)cur;
+				if (many > 0ULL) {
+					uint64_t didx = (uint64_t)ny64 * g_state.squares_x + (uint64_t)nx64;
+					int64_t s_new = (int64_t)g_state.dead_moved[sidx] - (int64_t)many;
+					int64_t d_new = (int64_t)g_state.dead_moved[didx] + (int64_t)many;
+					if (s_new < -2147483648LL) s_new = -2147483648LL;
+					if (d_new > 2147483647LL) d_new = 2147483647LL;
+					g_state.dead_moved[sidx] = (int32_t)s_new;
+					g_state.dead_moved[didx] = (int32_t)d_new;
+					total_moved += many;
+				}
+			}
+			uint8_t out[4];
+			write_u32_le(out, (uint32_t)(total_moved > 0xffffffffULL ? 0xffffffffu : total_moved));
+			write_reply(OW_STATUS_OK, out, 4u);
 		} else if (op == OW_OP_SPK_SQUARE) {
 			if (len < 8u || !g_state.opened) { write_reply_str(OW_STATUS_ERR, "ERR:not open"); continue; }
 			uint32_t cx = read_u32_le(req_buf), cy = read_u32_le(req_buf + 4);
@@ -2464,9 +2639,9 @@ int main(int argc, char **argv) {
 			uint64_t dsum = g_state.opened ? ow_dead_sum(g_state.dead_counts, g_state.total_squares) : 0ULL;
 			int64_t dmoved = g_state.opened ? ow_dead_delta_sum(g_state.dead_moved, g_state.total_squares) : 0LL;
 			uint64_t dead_bytes = (g_state.wal_write_off > g_state.live_wal_bytes) ? (g_state.wal_write_off - g_state.live_wal_bytes) : 0ULL;
-			char resp[640];
+			char resp[768];
 			snprintf(resp, sizeof(resp),
-				"{\"opened\":%d,\"width\":%u,\"height\":%u,\"live_squares\":%llu,\"puts\":%llu,\"gets\":%llu,\"wal_bytes\":%llu,\"live_wal_bytes\":%llu,\"dead_bytes\":%llu,\"tombstones\":%llu,\"compactions\":%llu,\"torn_tail_bytes\":%llu,\"lz4_raw_bytes\":%llu,\"lz4_stored_bytes\":%llu,\"spk_loaded\":%d,\"spk_entries\":%u,\"dead_total\":%llu,\"dead_moved_sum\":%lld}",
+				"{\"opened\":%d,\"width\":%u,\"height\":%u,\"live_squares\":%llu,\"puts\":%llu,\"gets\":%llu,\"wal_bytes\":%llu,\"live_wal_bytes\":%llu,\"dead_bytes\":%llu,\"tombstones\":%llu,\"compactions\":%llu,\"torn_tail_bytes\":%llu,\"lz4_raw_bytes\":%llu,\"lz4_stored_bytes\":%llu,\"spk_loaded\":%d,\"spk_entries\":%u,\"spk_cache_hits\":%llu,\"spk_cache_misses\":%llu,\"dead_total\":%llu,\"dead_moved_sum\":%lld}",
 				g_state.opened, g_state.width, g_state.height,
 				(unsigned long long)g_state.live_squares,
 				(unsigned long long)g_state.puts_count,
@@ -2481,6 +2656,8 @@ int main(int argc, char **argv) {
 				(unsigned long long)g_state.lz4_stored_bytes,
 				g_state.spk_loaded,
 				g_state.spk_loaded ? g_state.spk_arch.hdr.dir_count : 0u,
+				(unsigned long long)g_state.spk_cache_hits,
+				(unsigned long long)g_state.spk_cache_misses,
 				(unsigned long long)dsum,
 				(long long)dmoved);
 			write_reply_str(OW_STATUS_OK, resp);

@@ -172,6 +172,8 @@
 
 /// Takes T out of the light: its overlay, and every lamp's memory of it and of the corners only it still has.
 /datum/streamed_ground/proc/strip_lighting(turf/T)
+	if (!T.lighting_overlay && !T.affecting_lights && !T.corner_ne && !T.corner_se && !T.corner_sw && !T.corner_nw)
+		return
 	if (T.lighting_overlay)
 		var/atom/movable/lighting_overlay/O = T.lighting_overlay
 		O.loc = null
