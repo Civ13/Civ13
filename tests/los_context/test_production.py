@@ -1090,6 +1090,7 @@ class BlockingTreeSurface(unittest.TestCase):
         env['los_under_own_floor']=lambda M,T:False
         env['los_up_tree']=lambda M:getattr(M,'up_tree',False)
         env['los_dancing']=lambda M:getattr(M,'dancing',False)
+        env['los_open_doorway']=lambda A:getattr(A,'doorway',False)
         env['los_on_vehicle_deck']=lambda M:getattr(M,'on_deck',False)
         snapshot.blocks_target=lambda tx,ty,tile_x,tile_y,opaque:any(env['los_target_blocked'](tx,ty,b.cell_x,b.cell_y,tile_x,tile_y,b.tile_x,b.tile_y,opaque) for b in snapshot.blockers)
         own_turf=Atom(type='/turf/floor',x=10,y=10,z=1,contents=[])
@@ -1543,7 +1544,7 @@ def atom(x,y,*,tree=False,opaque=False,turf=False):
 
 def model(source=None):
     source=source or SOURCE.read_text()
-    body=atom(10,10);owner=N(images=List(),item_pile_images=List(),free_view=None,root_tree_presenter=None,los_held_at=-1)
+    body=atom(10,10);owner=N(images=List(),creature_depth_sight=lambda A,seen:None,item_pile_images=List(),free_view=None,root_tree_presenter=None,los_held_at=-1)
     context=N(body=body,revision=1,policy_key=lambda:'fresh',eligible=lambda:True,
               verified_snapshot=None,verified_snapshot_time=-1,clear_audit_scene=lambda:None)
     presenter=N(owner=owner,context=context,retired=False,dirty=True,deck=None,
@@ -1565,7 +1566,8 @@ def model(source=None):
         los_weather_cut=lambda:None,los_eye_x=lambda m:0,los_eye_y=lambda m:0,
         alldirs=[(x,y) for x in (-1,0,1) for y in (-1,0,1) if x or y],
         get_step=lambda a,way:grid.get((a.x+way[0],a.y+way[1],a.z)),
-        los_turf_blocks_sight=lambda t:t.opacity or any(a.opacity for a in t.contents))
+        los_turf_blocks_sight=lambda t:t.opacity or any(a.opacity for a in t.contents),
+        los_open_doorway=lambda A:getattr(A,'doorway',False))
     fields=list(vars(presenter))+['owns_atom','hidden_image','native_tree_image','withdraw_tree_image','clear_images','invalidate','still_seen_past']
     def project(name,args):
         declaration='/datum/los_presenter/proc/'+name
@@ -1626,6 +1628,27 @@ class FallbackTreeSource(unittest.TestCase):
         m.outcomes[crate] = 1
         self.assertTrue(m.P.refresh(m.S))
         self.assertEqual(drawn, [crate])
+
+    def test_someone_s_own_picture_goes_and_comes_with_them(self):
+        # Moving limbs are drawn apart from the body that is blanked: their picture itself must leave the screen.
+        m = model()
+        person = atom(12, 10)
+        m.include(person)
+        told = []
+        m.C.creature_depth_sight = lambda A, seen: told.append(seen) if A is person else None
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(told, [])
+        m.outcomes[person] = 0
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(told, [False])
+        m.outcomes[person] = 1
+        self.assertTrue(m.P.refresh(m.S))
+        self.assertEqual(told, [False, True])
+        m.outcomes[person] = 0
+        self.assertTrue(m.P.refresh(m.S))
+        m.P.clear_images()
+        self.assertEqual(told, [False, True, False, True])
 
     def test_turned_view_draws_its_own_trees(self):
         m = model()

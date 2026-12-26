@@ -220,6 +220,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		return H.loft_under_blanks
 	return null
 
+/datum/core_hooks/civ13/creature_depth_unseen(client/C)
+	return C?.los_presenter?.images
+
 /datum/core_hooks/civ13/creature_depth_resolve_mob(client/C, mob/M, d, list/blanked)
 	if (!isliving(M))
 		return null
