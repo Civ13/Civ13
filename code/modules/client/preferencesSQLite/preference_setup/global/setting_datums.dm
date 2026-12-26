@@ -236,7 +236,6 @@ var/list/_client_preferences_by_type
 	key = "CHAT_DEBUGLOGS"
 	enabled_description = "Show"
 	disabled_description = "Hide"
-	enabled_by_default = FALSE
 
 /datum/client_preference/admin/show_chat_prayers
 	description = "Chat Prayers"

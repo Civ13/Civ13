@@ -83,6 +83,14 @@ var/list/preferences_datums = list()
 		"FIT_VIEWPORT", "AMBIENT_OCCLUSION", "ROOT_LIT_TREES", "CHAT_DEBUGLOGS", "CHAT_PRAYER", "SOUND_ADMINHELP", "ORBIT_SKY")
 
 	var/list/preferences_disabled = list()
+	// The toggles that are on though they are off by default, as saved. The
+	// other toggles that are on need no record: they are not in preferences_disabled.
+	var/list/toggles_on = list()
+
+	// The map's icon size and zoom mode in the skin (interface.dm). -1 and ""
+	// until the player picks one, which leaves what their client has.
+	var/map_icon_size = -1
+	var/map_zoom_mode = ""
 
 /datum/preferences/New(client/C)
 
@@ -102,11 +110,49 @@ var/list/preferences_datums = list()
 			real_name = random_name(gender, species)
 			// Only brand new players are walked through the tutorial.
 			tutorial_state = TUTORIAL_ACTIVE
-			save_preferences(charprefs)
+			arrange_toggles()
+			if (!shared_prefs_gateway())
+				save_preferences(charprefs)
 
 /datum/preferences/Del()
 	save_preferences()
 	..()
+
+/// Puts every toggle in the enabled or the disabled list, by its default when it is in neither, and drops toggles that no longer exist.
+/datum/preferences/proc/arrange_toggles()
+	var/list/known = list()
+	for (var/datum/client_preference/toggle in get_client_preferences())
+		known += toggle.key
+		if ((toggle.key in preferences_enabled) || (toggle.key in preferences_disabled))
+			continue
+		if (toggle.enabled_by_default)
+			preferences_enabled += toggle.key
+		else
+			preferences_disabled += toggle.key
+	preferences_enabled &= known
+	preferences_disabled &= known
+
+/// Returns the keys of the toggles that are on though they are off by default.
+/datum/preferences/proc/toggles_turned_on()
+	var/list/turned_on = list()
+	for (var/datum/client_preference/toggle in get_client_preferences())
+		if (!toggle.enabled_by_default && (toggle.key in preferences_enabled))
+			turned_on += toggle.key
+	return turned_on
+
+// Files are saved as their path, which is only text when it is read back.
+/// Turns the saved cursor and HUD style back into their files after a load.
+/datum/preferences/proc/restore_picture_settings()
+	if (istext(cursor))
+		var/saved = cursor
+		cursor = null
+		for (var/file in list('icons/effects/red_cursors.dmi', 'icons/effects/green_cursors.dmi', 'icons/effects/white_cursors.dmi', 'icons/misc/pointer.dmi'))
+			if ("[file]" == saved)
+				cursor = file
+				break
+	var/datum/hud/style = global.HUDdatums ? global.HUDdatums[UI_style] : null
+	if (style)
+		UI_file = style.icon
 
 /// Updates every part of the player setup.
 /datum/preferences/proc/update_setup()
@@ -233,6 +279,15 @@ var/list/preferences_datums = list()
 		fps = prefs.client_fps
 	else
 		fps = DEFAULT_CLIENT_FPS
+
+/// Gives the map the icon size and zoom mode this player picked, in whichever region that was.
+/client/proc/apply_map_scale_preferences()
+	if (!prefs)
+		return
+	if (prefs.map_icon_size in list(0, 32, 48, 64, 96, 128))
+		winset(src, "mapwindow.map", "icon-size=[prefs.map_icon_size]")
+	if (prefs.map_zoom_mode in list("normal", "distort", "blur"))
+		winset(src, "mapwindow.map", "zoom-mode=[prefs.map_zoom_mode]")
 
 /// Sets the preference (a key or type) to set_preference for this client and saves it.
 /client/proc/set_preference(var/preference, var/set_preference)

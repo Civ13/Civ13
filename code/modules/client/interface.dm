@@ -39,3 +39,5 @@
 	var/now = winget(src, "mapwindow.map", "zoom-mode")
 	if (now == current && preference_choice_current(user, owner))
 		winset(src, "mapwindow.map", "zoom-mode=[modes[choice]]")
+		owner.map_zoom_mode = modes[choice]
+		owner.save_preferences()

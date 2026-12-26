@@ -288,6 +288,7 @@
 	watch_browser_panels()
 	winset(src, "mainwindow", "macro=macro")
 	apply_action_keybindings()
+	apply_map_scale_preferences()
 
 	spawn (1)
 		log_to_db()
@@ -640,5 +641,8 @@
 	clear_hover_name()
 	winset(src, "mapwindow.map", "icon-size=[size]")
 	map_icon_size_chosen(size)
+	if (prefs)
+		prefs.map_icon_size = size
+		prefs.save_preferences()
 	if (is_preference_enabled(/datum/client_preference/fit_viewport))
 		fit_viewport()

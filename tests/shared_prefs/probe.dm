@@ -142,9 +142,27 @@ var/global/shared_prefs_probe_runtime_error = FALSE
 	persistence_queue_bed_notice("alice", "Bob")
 	shared_prefs_probe_check("bed/names_region", findtext(persistence_bed_notice_message(file2text("../shared-accounts/bed-notices/bed-alice.pending")), "bed in Europe"))
 
-	// The gateway reads, never writes.
+	// Toggles: one that is off by default and turned on must be saved, and one
+	// turned back on elsewhere must not stay off in a world that remembers it off.
+	P = shared_prefs_probe_prefs("alice")
+	shared_prefs_probe_check("toggles/defaults", ("CHAT_TOOC" in P.preferences_enabled) && ("SQUARE_VIEW" in P.preferences_disabled) && !P.toggles_turned_on().len)
+	P.preferences_enabled += "SQUARE_VIEW"
+	P.preferences_disabled -= "SQUARE_VIEW"
+	shared_prefs_probe_check("toggles/turned_on_listed", json_encode(P.toggles_turned_on()) == "\[\"SQUARE_VIEW\"]")
+	write_shared_prefs("alice", "alice;preferences_disabled={CHAT_OOC}&toggles_on={SQUARE_VIEW}&cursor=icons/effects/red_cursors.dmi&map_icon_size=64&map_zoom_mode=blur")
+	P = shared_prefs_probe_prefs("alice")
+	shared_prefs_probe_check("toggles/turned_on_loaded", ("SQUARE_VIEW" in P.preferences_enabled) && !("SQUARE_VIEW" in P.preferences_disabled) && !("CHAT_OOC" in P.preferences_enabled))
+	shared_prefs_probe_check("cursor/loaded_as_file", isfile(P.cursor) && P.cursor == 'icons/effects/red_cursors.dmi')
+	shared_prefs_probe_check("map_scale/loaded", P.map_icon_size == 64 && P.map_zoom_mode == "blur")
+	write_shared_prefs("alice", "alice;preferences_disabled={}&toggles_on={}")
+	P.load_preferences()
+	shared_prefs_probe_check("reload/toggle_back_on", ("CHAT_OOC" in P.preferences_enabled) && !("CHAT_OOC" in P.preferences_disabled))
+	shared_prefs_probe_check("reload/toggle_back_off", !("SQUARE_VIEW" in P.preferences_enabled) && ("SQUARE_VIEW" in P.preferences_disabled))
+	shared_prefs_probe_check("reload/default_cursor_and_scale", isnull(P.cursor) && P.map_icon_size == -1 && P.map_zoom_mode == "")
+
+	// Settings changed at the gateway go to the lands too.
 	shard_group.kind = "GATEWAY"
-	shared_prefs_probe_check("gateway/refused", !write_shared_prefs("alice", "alice;tutorial_state=1"))
+	shared_prefs_probe_check("gateway/writes", shared_prefs_gateway() && write_shared_prefs("alice", "alice;tutorial_state=3"))
 	P = shared_prefs_probe_prefs("alice")
 	shared_prefs_probe_check("gateway/reads", P.tutorial_state == 3)
 

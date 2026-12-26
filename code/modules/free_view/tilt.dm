@@ -1775,7 +1775,7 @@ var/global/list/tilt_darken_cache = null // lazy: "colour|share" = darkened hex
 	set name = "Tilted View"
 	set category = "OOC"
 	set desc = "Look at the world from above at an angle, with walls and roofs standing up."
-	var/on = view_squash == 1 || (free_view && !free_view.tip_to)
+	var/on = !tilt_on()
 	tilt_tip(on ? 1 : 0, TIP_TIME)
 	tilt_chosen(on)
 
