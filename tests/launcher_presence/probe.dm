@@ -59,7 +59,7 @@ var/presence_good_key = "abcdefghijklmnopqrstuvwxyzABCDEF0123456789_-"
 	presence_check(presence_peer_id(presence_poll_id(good)) != presence_poll_id(good), "peers see another hash")
 
 /proc/presence_link_checks()
-	var/datum/launcher_presence/P = new
+	var/datum/launcher_presence/civ13/P = new
 	var/good = presence_good_key
 	presence_check(P.carry(good, "byond://host:1714", "gaia") == "byond://host:1714?civ13_presence=[good]", "a plain link gets the key as its query")
 	presence_check(P.carry(good, "byond://host:1714?gateway_room=1", "gateway") == "byond://host:1714?gateway_room=1&civ13_presence=[good]", "a link with a query gets it appended")
@@ -69,8 +69,8 @@ var/presence_good_key = "abcdefghijklmnopqrstuvwxyzABCDEF0123456789_-"
 	presence_check(!launcher_presence_link(null, "byond://host:1714", "gaia") || launcher_presence_link(null, "byond://host:1714", "gaia") == "byond://host:1714", "no client, no change")
 
 /proc/presence_answer_checks()
-	var/datum/launcher_presence/P = new
-	launcher_presence = P
+	var/datum/launcher_presence/civ13/P = new
+	launcher_presence_instance = P
 	var/poll = presence_poll_id(presence_good_key)
 	var/list/answer = json_decode(P.handle_topic(list("civ13_presence" = poll)))
 	presence_check(answer["v"] == 1 && answer["found"] == 0, "an unknown player is not found")

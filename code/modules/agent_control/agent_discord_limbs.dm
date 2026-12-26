@@ -12,11 +12,12 @@
 /// Returns everybody a page inside Discord follows now, played there or only watched.
 /proc/discord_watched_bodies()
 	. = list()
-	if (!agent_control || world.time >= agent_control.discord_watched_until)
+	var/list/watches = discord_activity()?.watches
+	if (!agent_control || !watches || world.time >= agent_control.discord_watched_until)
 		return
-	for (var/id in agent_control.discord_watches)
-		var/datum/agent_discord_watch/W = agent_control.discord_watches[id]
-		if (W.watched_body && world.time < W.last_read + DISCORD_LIMB_WATCHED)
+	for (var/id in watches)
+		var/datum/discord_watch/civ13/W = watches[id]
+		if (W?.watched_body && world.time < W.last_seen + DISCORD_LIMB_WATCHED)
 			. += W.watched_body
 
 /// Notes that a page read a frame.
@@ -78,21 +79,21 @@
 	if (mode == LIMBS_GAIT && gait && loop_running)
 		gait_loop(gait_phase(), gait_round, arms_busy())
 
-/datum/agent_discord_watch
+/datum/discord_watch/civ13
 	var/list/limb_tracks // ref of a movement and its joint -> its number
 	var/list/limb_held // those movements, so that no other gets their refs
 	var/list/limb_rows // those the page has not been sent
 	var/list/limbs_told // thing number -> the serial of the last movement sent
 
 /// Starts numbering movements from one again.
-/datum/agent_discord_watch/proc/limbs_over()
+/datum/discord_watch/civ13/proc/limbs_over()
 	limb_tracks = list()
 	limb_held = list()
 	limb_rows = list()
 	limbs_told = list()
 
 /// Returns the number of a movement: a transform, a track of play_track(), or for joint the keys of a gait.
-/datum/agent_discord_watch/proc/limb_track(what, joint = null)
+/datum/discord_watch/civ13/proc/limb_track(what, joint = null)
 	var/key = "[ref(what)][joint]"
 	. = limb_tracks[key]
 	if (.)
@@ -116,7 +117,7 @@
 	return list(round(M.a, 0.001), round(M.b, 0.001), round(M.c, 0.01), round(M.d, 0.001), round(M.e, 0.001), round(M.f, 0.01))
 
 /// Returns what is new about the moving limbs of the people in view, by thing number: 0 for one whose limbs rest again.
-/datum/agent_discord_watch/proc/limb_news(list/rigs)
+/datum/discord_watch/civ13/proc/limb_news(list/rigs)
 	. = list()
 	for (var/id in limbs_told)
 		if (!rigs[id])
@@ -133,7 +134,7 @@
 		.[id] = limb_row(R, since)
 
 /// Returns what changed about one rig after a serial.
-/datum/agent_discord_watch/proc/limb_row(obj/effect/dance_rig/R, since)
+/datum/discord_watch/civ13/proc/limb_row(obj/effect/dance_rig/R, since)
 	. = list("spot" = list(R.pose["x"] || 0, R.pose["y"] || 0, R.pose["hop"] || 0), "layer" = R.layer)
 	var/list/moves = list()
 	for (var/part in R.page_moves)

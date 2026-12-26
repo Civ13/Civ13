@@ -8,17 +8,22 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'code/modules/launcher_presence/launcher_presence.dm'
+CORE = ROOT / 'core/core/modules/host/launcher_presence.dm'
 
 
 class LauncherPresenceSourceTests(unittest.TestCase):
     def setUp(self):
         self.source = SOURCE.read_text(encoding='utf-8')
+        self.core = CORE.read_text(encoding='utf-8')
         self.world = (ROOT / 'code/world.dm').read_text(encoding='utf-8')
         self.client = (ROOT / 'code/modules/client/client_procs.dm').read_text(encoding='utf-8')
 
     def test_included(self):
         dme = (ROOT / 'civ13.dme').read_text(encoding='utf-8').splitlines()
+        self.assertIn('#include "core\\core\\modules\\host\\launcher_presence.dm"', dme)
         self.assertIn('#include "code\\modules\\launcher_presence\\launcher_presence.dm"', dme)
+        hooks = (ROOT / 'code/datums/core_hooks_civ13.dm').read_text(encoding='utf-8')
+        self.assertIn('launcher_presence_type = /datum/launcher_presence/civ13', hooks)
 
     def test_topic_bypasses_the_flood_guard(self):
         topic = self.world[self.world.index('/world/Topic('):]
@@ -31,13 +36,14 @@ class LauncherPresenceSourceTests(unittest.TestCase):
         self.assertIn('launcher_presence().detach(src)', self.client[self.client.index('/client/Del()'):])
 
     def test_key_never_logged_or_saved(self):
-        self.assertIn('/client/var/tmp/presence_key', self.source)
-        for line in self.source.splitlines():
+        self.assertIn('/client/var/tmp/presence_key', self.core)
+        for line in (self.source + self.core).splitlines():
             if 'log_' in line or 'world.log' in line or 'message_admins' in line:
                 self.fail('presence code must not log: ' + line.strip())
 
     def test_global_is_made_on_first_use(self):
-        self.assertIn('var/global/datum/launcher_presence/launcher_presence = null', self.source)
+        self.assertIn('var/global/datum/launcher_presence/launcher_presence_instance = null', self.core)
+        self.assertIn('if (!launcher_presence_instance)', self.core)
 
     def test_every_region_link_carries_the_key(self):
         # Each world-to-world link a player follows keeps the launcher's key.
@@ -52,9 +58,12 @@ class LauncherPresenceSourceTests(unittest.TestCase):
 
     def test_peers_see_only_hashed_ids(self):
         group = (ROOT / 'code/modules/persistence/shard_group.dm').read_text(encoding='utf-8')
-        self.assertIn('answer["presence"] = launcher_presence.peer_ids()', group)
+        self.assertIn('answer["presence"] = launcher_presence_instance.peer_ids()', group)
         self.assertIn('peer["presence"] = launcher_presence_clean_ids(reply["presence"])', group)
-        self.assertIn('. += presence_peer_id(poll_id)', self.source)
+        self.assertIn('. += presence_peer_id(poll_id)', self.core)
+        self.assertIn('display_region()', self.source)
+        self.assertIn('display_map()', self.source)
+        self.assertIn('resolve_peer_where(poll_id, shard_group.region, shard_group.peers)', self.source)
 
 
 if __name__ == '__main__':

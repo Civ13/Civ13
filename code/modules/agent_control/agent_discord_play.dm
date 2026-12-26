@@ -1,19 +1,14 @@
 // Playing a character from the page inside Discord (tools/discord_activity; docs/agent-control.md,
 // "Discord Activity"). A player starts it for one of their own characters that nobody is playing in
 // the game. Their clicks, steps, words and menu choices then go through the same procs their own
-// game client would reach, so range, cooldowns and every other rule stay the game's. The page is
-// shown what that client would have shown: the HUD, the chat, questions and windows
-// (agent_discord_watch.dm sends them). It ends when they stop, close the page, die or join the
-// game; the character is then an ordinary one whose player logged off.
+// game client would reach, so range, cooldowns and every other rule stay the game's. Prompt queues,
+// virtual window registries, chat/sound buffering, and action dispatch live on the shared core's
+// /datum/discord_activity and /datum/discord_watch (core/core/modules/discord/discord_activity.dm);
+// this file keeps Civ13's character play session, HUD, hotkeys, right-click menus, and actions.
 
 #define DISCORD_PLAY_GONE 300 // deciseconds the page may be silent before the play ends
 #define DISCORD_PLAY_CHECK 50
-#define DISCORD_PLAY_HOLD 12 // how long one report of a held direction lasts
-#define DISCORD_PLAY_ANSWER 1200 // how long the game waits for an answer
 #define DISCORD_PLAY_INPUTS 12 // in one request
-#define DISCORD_PLAY_LINES 120 // chat lines kept for a page that opens again
-#define DISCORD_PLAY_LINE 6000
-#define DISCORD_PLAY_WINDOWS 6
 #define DISCORD_PLAY_HTML 1000000
 #define DISCORD_PLAY_MENU 40 // things in one right-click menu
 #define DISCORD_PLAY_HUD "ConsoleStyle"
@@ -25,18 +20,10 @@
 	var/tmp/next_recheck = 0
 	var/datum/preferences/setup_choices // what a character born from the page was made with (agent_discord_lobby.dm)
 	var/datum/agent_identity/hands // acts with no rights and writes no log for each step
+	var/tmp/datum/discord_watch/civ13/watch
 	var/tmp/page_seen = 0
-	var/walk_dir = 0
-	var/walk_until = 0
-	var/walking = FALSE
 	var/waking_until = 0
 	var/busy = FALSE // the player did something since the last frame
-	var/serial = 0 // counts everything the page is told
-	var/list/lines = list() // list(serial, html)
-	var/list/asks = list() // "serial" -> what is asked
-	var/list/answers = list() // "serial" -> the answer, while its asker waits
-	var/list/pages = list() // window -> list(serial, title, width, height, html, modern, latest data, its serial, owner ref)
-	var/list/pictures = list() // file name a window uses -> list(serial, icon file, state)
 	var/tmp/list/saved_keybindings // cached hotkeymode overrides from saved preferences
 
 /// Returns the play session of M when a player drives it from Discord, or null.
@@ -106,7 +93,6 @@
 /datum/agent_character/discord/proc/finish(reason)
 	if (!still_registered())
 		return
-	walk_dir = 0
 	var/mob/living/human/H = body
 	if (!QDELETED(H))
 		if (!H.client)
@@ -118,67 +104,49 @@
 				H.destroy_HUD()
 			H.note_played_now()
 	agent_characters -= body
-	asks.Cut()
-	pages.Cut()
-	var/datum/agent_discord_watch/W = agent_control.discord_watches?[discord]
-	W?.ended = reason
+	var/datum/discord_watch/civ13/W = watch || discord_activity().watches?[discord]
+	if (W)
+		discord_activity().close_watch(W, reason)
+		W.asks?.Cut()
 	game_log("AGENT", "[discord] stopped playing [body] from Discord: [reason]")
 
 // --- What the page is told -----------------------------------------------------
 
 /datum/agent_character/discord/capture(message)
 	..()
-	if (!istext(message))
-		message = "[message]"
-	if (!length(trim(message)))
-		return
-	if (length(message) > DISCORD_PLAY_LINE)
-		message = copytext_char(message, 1, DISCORD_PLAY_LINE)
-	lines += list(list(++serial, message))
-	if (lines.len > DISCORD_PLAY_LINES)
-		lines.Cut(1, 2)
+	watch?.push_line(message)
 
 /datum/agent_character/discord/note_window(html, options)
-	var/window = agent_window_name(options)
-	if (isnull(html))
-		pages -= window
+	if (!watch)
 		return
-	html = "[html]"
-	if (length(html) > DISCORD_PLAY_HTML)
+	if (!isnull(html) && length("[html]") > DISCORD_PLAY_HTML)
 		to_chat(body, SPAN_WARNING("That window is too large to show here."))
 		return
-	var/list/size = splittext("[params2list("[options]")["size"]]", "x")
-	var/static/regex/title_rx = regex(@"<title>([\s\S]*?)</title>", "i")
-	show_page(window, title_rx.Find(html) ? trim(agent_plain_text(title_rx.group[1])) : null, text2num(size[1]), size.len > 1 ? text2num(size[2]) : null, html, FALSE)
+	discord_activity().open_classic_window(watch, html, options)
 
 /datum/agent_character/discord/proc/show_page(window, title, width, height, html, modern, owner_ref = null)
-	pages -= window
-	pages[window] = list(++serial, title, width, height, html, modern, null, 0, istext(owner_ref) && length(owner_ref) ? owner_ref : null)
-	while (pages.len > DISCORD_PLAY_WINDOWS)
-		close_page(pages[1])
+	if (!watch)
+		return
+	var/evict = (!(window in watch.pages) && watch.pages.len >= watch.max_windows) ? watch.pages[1] : null
+	watch.open_page(window, title, width, height, html, modern, null, owner_ref)
+	if (evict && !(evict in watch.pages))
+		for (var/datum/nanoui/ui in agent_open_screens(body))
+			if (ui.window_id == evict)
+				ui.close()
 
 /// Sends a modern window its new data.
 /datum/agent_character/discord/proc/page_data(window, json)
-	var/list/page = pages[window]
-	if (page)
-		page[7] = json
-		page[8] = ++serial
+	watch?.update_page_data(window, json)
 
 /// Names the picture a window uses under a file name. Returns FALSE when the icon isn't one of the game's files.
 /datum/agent_character/discord/proc/show_picture(name, icon, state)
-	if (pictures[name])
-		return TRUE
-	var/file = "[icon]"
-	if (!length(file) || !istext(state) || !length(state))
-		return FALSE
-	pictures[name] = list(++serial, file, state)
-	return TRUE
+	return watch ? watch.show_picture(name, icon, state) : FALSE
 
 /// Closes one of the windows on the page, and the game window behind it.
 /datum/agent_character/discord/proc/close_page(window)
-	if (!pages[window])
+	if (!watch || !(window in watch.pages))
 		return
-	pages -= window
+	watch.close_page(window)
 	for (var/datum/nanoui/ui in agent_open_screens(body))
 		if (ui.window_id == window)
 			ui.close()
@@ -272,46 +240,8 @@
 	return saved_keybindings
 
 /// Returns what W's page has not been told yet, or null.
-/datum/agent_character/discord/proc/news(datum/agent_discord_watch/W)
-	var/list/state = list("stat" = body.stat, "waking" = waking_until > world.time ? round((waking_until - world.time) / 10) : 0,
-		"throwing" = body.in_throw_mode ? 1 : 0, "on" = switched_on(), "status" = status_snapshot(), "keybindings" = ishuman(body) ? keybindings_snapshot() : list(), "loops" = loops, "asks" = asks, "open" = list())
-	for (var/window in pages)
-		state["open"] += window
-	var/now = json_encode(state)
-	if (W.told == serial && W.told_state == now)
-		return null
-	W.told_state = now
-	if (W.told < serial)
-		var/list/new_lines = list()
-		for (var/list/line in lines)
-			if (line[1] > W.told)
-				new_lines += list(line[2])
-		if (new_lines.len)
-			state["lines"] = new_lines
-		var/list/new_sounds = sounds_since(W.told)
-		if (new_sounds.len)
-			state["sounds"] = new_sounds
-		var/list/new_pages = list()
-		var/list/new_data = list()
-		for (var/window in pages)
-			var/list/page = pages[window]
-			if (page[1] > W.told)
-				new_pages[window] = list("title" = page[2], "width" = page[3], "height" = page[4], "html" = page[5], "modern" = page[6])
-			if (page[8] > W.told)
-				new_data[window] = page[7]
-		if (new_pages.len)
-			state["pages"] = new_pages
-		if (new_data.len)
-			state["data"] = new_data
-		var/list/new_pictures = list()
-		for (var/name in pictures)
-			var/list/picture = pictures[name]
-			if (picture[1] > W.told)
-				new_pictures[name] = list(picture[2], picture[3])
-		if (new_pictures.len)
-			state["pictures"] = new_pictures
-		W.told = serial
-	return state
+/datum/agent_character/discord/proc/news(datum/discord_watch/civ13/W)
+	return discord_activity().build_play_news(W, body)
 
 // --- Questions the game asks ---------------------------------------------------
 
@@ -323,45 +253,13 @@
 	return TRUE
 
 /datum/agent_character/discord/answer_prompt(message, title, default, kind, list/choices, can_cancel)
-	if (!still_playing() || (kind == "anything" && !length(choices)))
+	if (!still_playing() || !watch)
 		return null
-	var/key = "[++serial]"
-	var/list/ask = list("title" = "[title]", "text" = "[message]", "kind" = kind, "cancel" = can_cancel ? 1 : 0)
-	if (kind == "anything")
-		var/list/names = list()
-		for (var/choice in choices)
-			names += "[choice]"
-		ask["choices"] = names
-		ask["default"] = isnull(default) ? null : "[default]"
-	else if (!isnull(default))
-		ask["default"] = default
-	asks[key] = ask
-	var/until = world.time + DISCORD_PLAY_ANSWER
-	while (asks[key] && !answers[key] && world.time < until && still_playing())
-		sleep(1)
-	asks -= key
-	var/list/said = answers[key]
-	answers -= key
-	if (!said)
-		return null
-	var/answer = said[1]
-	if (isnull(answer))
-		return null
-	switch (kind)
-		if ("num")
-			return isnum(answer) ? answer : text2num("[answer]")
-		if ("color")
-			var/static/regex/hex = regex(@"^#[0-9a-fA-F]{6}$")
-			return hex.Find("[answer]") ? answer : null
-		if ("anything")
-			return isnum(answer) && answer >= 1 && answer <= choices.len && answer == round(answer) ? choices[answer] : null
-	return copytext_char("[answer]", 1, kind == "message" ? 4000 : 400)
+	return watch.answer_prompt(message, title, default, kind, choices, can_cancel)
 
 /// Files the answer to question key. A null answer cancels it where the game allows that.
 /datum/agent_character/discord/proc/answer(key, value)
-	key = "[key]"
-	if (asks[key] && !answers[key])
-		answers[key] = list(value)
+	watch?.submit_answer(key, value)
 
 // --- The HUD -------------------------------------------------------------------
 
@@ -425,47 +323,15 @@
 			return "Your level is being saved. You can look around and chat, but not act, until it finishes in a moment."
 	return null
 
-/datum/agent_character/discord/proc/steer(d)
-	walk_dir = (d in alldirs) ? d : 0
-	walk_until = world.time + DISCORD_PLAY_HOLD
-	if (walk_dir)
+/datum/agent_character/discord/proc/steer(datum/discord_watch/civ13/W, d)
+	if (d)
 		body.click_route_cancel()
-		keep_walking()
-
-/datum/agent_character/discord/proc/keep_walking()
-	set waitfor = FALSE
-	if (walking)
-		return
-	walking = TRUE
-	while (walk_dir && world.time <= walk_until && still_playing())
-		if (world.time < next_action)
-			sleep(world.tick_lag)
-			continue
-		var/mob/living/human/H = body
-		var/d = walk_dir
-		usr = H
-		if (travel_hold_input(H))
-			break
-		next_action = world.time + 1
-		try
-			if (H.driver && H.driver_vehicle)
-				if (d in cornerdirs)
-					d &= NORTH|SOUTH
-				agent_control.agent_drive_step(hands, src, H.driver_vehicle, d)
-			else
-				agent_control.agent_walk_step(hands, src, d, TRUE)
-		catch (var/exception/E)
-			if (E.name != "agent_control_error")
-				walking = FALSE
-				throw E
-			next_action = world.time + 3
-		sleep(world.tick_lag)
-	walking = FALSE
+	return W?.steer(d, discord_activity())
 
 /// The thing or tile an input names, if the page was shown it.
-/datum/agent_character/discord/proc/target(datum/agent_discord_watch/W, number, x, y)
+/datum/agent_character/discord/proc/target(datum/discord_watch/civ13/W, number, x, y)
 	if (number)
-		return W.thing(number)
+		return W.resolve_thing(number)
 	if (!isnum(x) || !isnum(y))
 		return null
 	var/turf/T = locate(round(x), round(y), body.z)
@@ -473,28 +339,17 @@
 
 /// The parameters a game client's click carries.
 /proc/discord_click_params(list/row)
-	var/button = row["button"]
-	if (!(button in list("left", "right", "middle")))
-		button = "left"
-	var/list/params = list("icon-x=[clamp(round(text2num("[row["ix"]]") || 16), 1, 960)]", "icon-y=[clamp(round(text2num("[row["iy"]]") || 16), 1, 960)]", "[button]=1", "button=[button]")
-	for (var/key in list("shift", "ctrl", "alt"))
-		if (row[key])
-			params += "[key]=1"
-	if (isnum(row["sx"]) && isnum(row["sy"]))
-		var/sx = clamp(round(row["sx"]), 0, 479)
-		var/sy = clamp(round(row["sy"]), 0, 479)
-		params += "screen-loc=[round(sx / 32) + 1]:[sx % 32 + 1],[round(sy / 32) + 1]:[sy % 32 + 1]"
-	return jointext(params, ";")
+	return discord_activity_click_params(row)
 
 /// Carries out one thing the player did.
-/datum/agent_character/discord/proc/act(datum/agent_discord_watch/W, list/row)
+/datum/agent_character/discord/proc/act(datum/discord_watch/civ13/W, list/row)
 	set waitfor = FALSE
 	var/mob/living/human/H = body
 	usr = H
 	var/what = row["do"]
 	switch (what)
 		if ("walk")
-			return steer(text2num("[row["dir"]]"))
+			return steer(W, text2num("[row["dir"]]"))
 		if ("answer")
 			return answer(row["ask"], row["value"])
 		if ("close")
@@ -626,7 +481,7 @@
 
 /// Follows a link of a window, or with no window one of a chat line, that the player was shown.
 /datum/agent_character/discord/proc/follow(window, href)
-	var/list/page = istext(window) ? pages[window] : null
+	var/list/page = istext(window) ? watch?.pages?[window] : null
 	href = istext(href) && length(href) <= 20000 ? agent_window_href_query(href) : null
 	if (!href || (window && !page))
 		return
@@ -640,8 +495,8 @@
 	if (page)
 		var/owner_ref = page.len >= 9 ? page[9] : null
 		shown = shown || (src_ref && owner_ref && src_ref == owner_ref) || (src_ref && findtextEx(page[5], src_ref))
-	else if (src_ref)
-		for (var/list/line in lines)
+	else if (src_ref && watch)
+		for (var/list/line in watch.lines)
 			if (findtextEx(line[2], src_ref))
 				shown = TRUE
 				break
@@ -653,8 +508,7 @@
 
 /// Returns the last part of a verb's path.
 /proc/discord_verb_id(procpath/P)
-	var/path = "[P]"
-	return copytext(path, findlasttext(path, "/") + 1)
+	return discord_activity_verb_id(P)
 
 /// Returns TRUE when the game's own menu would offer verb P of A to someone near it who isn't holding it.
 /proc/discord_loose_verb(atom/A, procpath/P)
@@ -686,7 +540,7 @@
 		.[id] = P.name
 
 /// Returns the right-click menu for a tile or one thing: what is there, and each thing's commands.
-/datum/agent_character/discord/proc/menu(datum/agent_discord_watch/W, list/req)
+/datum/agent_character/discord/proc/menu(datum/discord_watch/civ13/W, list/req)
 	var/mob/living/human/H = body
 	var/atom/at = target(W, req["id"], req["x"], req["y"])
 	. = list()
@@ -754,7 +608,7 @@
 	)
 
 /// Returns commands offered by items the character holds or wears, each carrying its watch menu_id.
-/datum/agent_character/discord/proc/carried_commands(datum/agent_discord_watch/W)
+/datum/agent_character/discord/proc/carried_commands(datum/discord_watch/civ13/W)
 	. = list()
 	var/mob/living/human/H = body
 	if (!W || !ishuman(H))
@@ -1003,7 +857,7 @@
 	return by_label[picked]
 
 /// Runs a command the player chose from a menu.
-/datum/agent_character/discord/proc/choose_verb(datum/agent_discord_watch/W, list/row)
+/datum/agent_character/discord/proc/choose_verb(datum/discord_watch/civ13/W, list/row)
 	var/mob/living/human/H = body
 	var/id = row["verb"]
 	var/atom/A = row["own"] ? H : target(W, row["id"], row["x"], row["y"])
@@ -1168,6 +1022,9 @@
 	play.hands.name = "discord"
 	play.hands.scripted = TRUE
 	play.page_seen = world.time
+	play.watch = discord_activity().watches?[id]
+	if (play.watch)
+		play.watch.playing = TRUE
 	agent_characters[M] = play
 	if (device)
 		shared_records.note_connection("d:[id]", "", device)
@@ -1187,55 +1044,133 @@
 	play.hear_area(get_area(H))
 	return play
 
-/// Agent action: starts, feeds and ends a player's control of their own character from the page.
-/datum/agent_control/proc/act_discord_play(datum/agent_identity/A, list/req)
-	var/id = agent_discord_request_id(req)
+// --- /datum/discord_activity/civ13 play hooks ------------------------------------------
+
+/datum/discord_activity/civ13
+	max_inputs = DISCORD_PLAY_INPUTS
+
+/datum/discord_activity/civ13/mob_stat_value(mob/M)
+	return M.stat
+
+/datum/discord_activity/civ13/waking_seconds(datum/discord_watch/civ13/W, mob/M)
+	var/datum/agent_character/discord/play = discord_play_session(M)
+	return (play && play.waking_until > world.time) ? round((play.waking_until - world.time) / 10) : 0
+
+/datum/discord_activity/civ13/is_mob_throwing(mob/M)
+	return M.in_throw_mode ? 1 : 0
+
+/datum/discord_activity/civ13/switched_on_keys(datum/discord_watch/civ13/W, mob/M)
+	var/datum/agent_character/discord/play = discord_play_session(M)
+	return play ? play.switched_on() : list()
+
+/datum/discord_activity/civ13/status_snapshot(datum/discord_watch/civ13/W, mob/M)
+	var/datum/agent_character/discord/play = discord_play_session(M)
+	return ishuman(M) && play ? play.status_snapshot() : ..()
+
+/datum/discord_activity/civ13/keybindings_for(datum/discord_watch/civ13/W, mob/M)
+	var/datum/agent_character/discord/play = discord_play_session(M)
+	return (ishuman(M) && play) ? play.keybindings_snapshot() : list()
+
+/datum/discord_activity/civ13/can_walk(datum/discord_watch/civ13/W, mob/M, d)
+	var/datum/agent_character/discord/play = discord_play_session(M)
+	return play && play.still_playing() && !travel_hold_input(M)
+
+/datum/discord_activity/civ13/walk_step(datum/discord_watch/civ13/W, mob/M, d)
+	var/datum/agent_character/discord/play = discord_play_session(M)
+	var/mob/living/human/H = M
+	if (!play || !ishuman(H))
+		return FALSE
+	W.next_move = world.time + 1
+	try
+		if (H.driver && H.driver_vehicle)
+			if (d in cornerdirs)
+				d &= NORTH|SOUTH
+			agent_control.agent_drive_step(play.hands, play, H.driver_vehicle, d)
+		else
+			agent_control.agent_walk_step(play.hands, play, d, TRUE)
+		return TRUE
+	catch (var/exception/E)
+		if (E.name != "agent_control_error")
+			W.walk_dir = 0
+			throw E
+		W.next_move = world.time + 3
+	return FALSE
+
+/datum/discord_activity/civ13/handle_play_pre_op(datum/A, list/req)
 	if (req["op"] == "verify")
-		return discord_account_link(id, req)
-	var/datum/agent_discord_watch/W = discord_watches?[id]
-	if (!W || text2num("[req["watch"]]") != W.id)
-		agent_fail("watch_gone", "That watch has ended.")
+		var/id = extract_discord_id(req)
+		return agent_control.discord_account_link(id, req)
+	return null
+
+/datum/discord_activity/civ13/check_play_access(datum/A, datum/discord_watch/civ13/W, mob/M, list/req)
+	var/op = req["op"]
+	var/id = W.discord_id
 	var/mob/living/human/H = W.watched_body
 	var/datum/agent_character/discord/play = discord_play_session(H) || discord_lobby_of(id)
 	if (play && (play.discord != id || !play.still_playing()))
 		play = null
-	switch (req["op"])
-		if ("start")
-			if (play)
-				return list("playing" = 1)
-			if (QDELETED(H) || H.stat == DEAD)
-				agent_fail("absent", "That character is not living in this land.")
-			var/why = discord_entry_refusal(id, H.persistence_owner_ckey, W.device) || discord_play_refusal(id, H, W.device)
-			if (why)
-				agent_fail("refused", why)
-			if (discord_watches?[id] != W)
-				agent_fail("watch_gone", "That watch has ended.")
-			if (QDELETED(H) || H.stat == DEAD || W.watched_body != H || discord_play_session(H)) // the check above may have taken a while
-				agent_fail("absent", "That character is not living in this land.")
-			// Whatever kept the character busy or safe while its player was away ends, as on joining.
-			reclaim_inactive_slot(H.persistence_owner_ckey)
-			revoke_disconnect_protection(owner_key_account(H.persistence_owner_ckey), disconnect_character(H))
-			H.away_worker?.player_back(H)
-			play = discord_play_begin(id, H, H.persistence_owner_ckey, W.device)
-			play.build_hud()
-			W.told = 0
-			W.ended = null
-			audit(A, "discord_play", "[id] is playing [H.real_name] ([H.persistence_owner_ckey]) from Discord", FALSE)
-			return list("playing" = 1)
-		if ("stop")
-			play?.finish("You stopped playing.")
-			return list("playing" = 0)
+	if (op == "start")
+		if (play)
+			return null
+		if (QDELETED(H) || H.stat == DEAD)
+			fail("absent", "That character is not living in this land.")
+		var/why = agent_control.discord_entry_refusal(id, H.persistence_owner_ckey, W.device) || agent_control.discord_play_refusal(id, H, W.device)
+		if (why)
+			fail("refused", why)
+		if (watches?[id] != W)
+			fail("watch_gone", "That watch has ended.")
+		if (QDELETED(H) || H.stat == DEAD || W.watched_body != H || discord_play_session(H))
+			fail("absent", "That character is not living in this land.")
+		return null
+	if (op == "stop")
+		return null
 	if (!play)
-		agent_fail("not_playing", W.ended || "You are not playing this character.")
+		fail("not_playing", W.ended || "You are not playing this character.")
 	play.page_seen = world.time
-	switch (req["op"])
+	return null
+
+/datum/discord_activity/civ13/on_play_start(datum/A, datum/discord_watch/civ13/W, mob/M, list/req)
+	var/id = W.discord_id
+	var/mob/living/human/H = W.watched_body
+	var/datum/agent_character/discord/play = discord_play_session(H) || discord_lobby_of(id)
+	if (play && play.discord == id && play.still_playing())
+		play.watch = W
+		return
+	agent_control.reclaim_inactive_slot(H.persistence_owner_ckey)
+	agent_control.revoke_disconnect_protection(owner_key_account(H.persistence_owner_ckey), agent_control.disconnect_character(H))
+	H.away_worker?.player_back(H)
+	play = agent_control.discord_play_begin(id, H, H.persistence_owner_ckey, W.device)
+	play.watch = W
+	play.build_hud()
+	agent_control.audit(A, "discord_play", "[id] is playing [H.real_name] ([H.persistence_owner_ckey]) from Discord", FALSE)
+
+/datum/discord_activity/civ13/on_play_stop(datum/A, datum/discord_watch/civ13/W, mob/M, list/req)
+	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
+	play?.finish("You stopped playing.")
+
+/datum/discord_activity/civ13/build_commands(datum/discord_watch/civ13/W, mob/M)
+	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
+	return list("tabs" = play.own_commands(), "items" = play.carried_commands(W))
+
+/datum/discord_activity/civ13/build_menu_things(datum/discord_watch/civ13/W, mob/M, list/req)
+	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
+	return play.menu(W, req)
+
+/datum/discord_activity/civ13/apply_play_input(datum/discord_watch/civ13/W, mob/M, list/row)
+	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
+	play.act(W, row)
+	return TRUE
+
+/datum/discord_activity/civ13/on_play_op(datum/A, datum/discord_watch/civ13/W, mob/M, op, list/req)
+	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
+	switch (op)
 		if ("join")
 			var/datum/agent_character/discord/lobby/L = play
 			if (!istype(L))
-				agent_fail("invalid_args", "This character is already in the game.")
+				fail("invalid_args", "This character is already in the game.")
 			var/why = L.join()
 			if (why)
-				agent_fail("refused", why)
+				fail("refused", why)
 			return list("playing" = 1)
 		if ("setup")
 			var/datum/agent_character/discord/lobby/L = play
@@ -1243,28 +1178,15 @@
 				usr = L.body
 				L.setup.ui_interact(L.body)
 			return list("playing" = 1)
-		if ("input")
-			var/list/inputs = req["inputs"]
-			if (!islist(inputs) || inputs.len > DISCORD_PLAY_INPUTS)
-				agent_fail("invalid_args", "inputs must be a list of at most [DISCORD_PLAY_INPUTS]")
-			for (var/list/row in inputs)
-				play.act(W, row)
-			play.busy = TRUE
-			return list("done" = inputs.len)
-		if ("menu")
-			return list("things" = play.menu(W, req))
-		if ("commands")
-			return list("tabs" = play.own_commands(), "items" = play.carried_commands(W))
-	agent_fail("invalid_args", "op must be start, stop, join, setup, input, menu, commands or verify")
+	fail("invalid_args", "op must be start, stop, join, setup, input, menu, commands or verify")
+
+/// Agent action: starts, feeds and ends a player's control of their own character from the page.
+/datum/agent_control/proc/act_discord_play(datum/agent_identity/A, list/req)
+	return discord_activity().handle_play(A, req)
 
 #undef DISCORD_PLAY_GONE
 #undef DISCORD_PLAY_CHECK
-#undef DISCORD_PLAY_HOLD
-#undef DISCORD_PLAY_ANSWER
 #undef DISCORD_PLAY_INPUTS
-#undef DISCORD_PLAY_LINES
-#undef DISCORD_PLAY_LINE
-#undef DISCORD_PLAY_WINDOWS
 #undef DISCORD_PLAY_HTML
 #undef DISCORD_PLAY_MENU
 #undef DISCORD_PLAY_HUD

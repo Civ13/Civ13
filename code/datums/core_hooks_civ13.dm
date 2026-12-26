@@ -15,6 +15,8 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	discord_link_type = /datum/discord_link/civ13
 	discord_tickets_type = /datum/discord_tickets/civ13
 	discord_voice_type = /datum/discord_voice/civ13
+	discord_activity_type = /datum/discord_activity/civ13
+	launcher_presence_type = /datum/launcher_presence/civ13
 	player_help_type = /datum/player_help/civ13
 	region_directory_type = /datum/shard_group
 	return TRUE

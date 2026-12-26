@@ -44,7 +44,7 @@
 		qdel(lobby)
 
 // The lobby has no body: only its windows and questions answer.
-/datum/agent_character/discord/lobby/act(datum/agent_discord_watch/W, list/row)
+/datum/agent_character/discord/lobby/act(datum/discord_watch/civ13/W, list/row)
 	set waitfor = FALSE
 	usr = body
 	switch (row["do"])
@@ -53,7 +53,7 @@
 		if ("link")
 			follow(row["window"], row["href"])
 
-/datum/agent_character/discord/lobby/menu(datum/agent_discord_watch/W, list/req)
+/datum/agent_character/discord/lobby/menu(datum/discord_watch/civ13/W, list/req)
 	return list()
 
 /datum/agent_character/discord/lobby/own_commands()
@@ -93,12 +93,13 @@
 
 /// Hands the page over to the new character, so that the questions of its birth reach the player.
 /datum/agent_character/discord/lobby/proc/play_body(mob/living/human/H)
-	var/datum/agent_discord_watch/W = agent_control.discord_watches?[discord]
+	var/datum/discord_watch/civ13/W = watch || discord_activity().watches?[discord]
 	var/datum/agent_character/discord/play = agent_control.discord_play_begin(discord, H, owner, device)
 	play.setup_choices = setup
 	play.page_seen = world.time
 	if (W)
-		SET_WEAK_ON(W, watched_body, H)
+		W.set_target(H)
+		W.playing = TRUE
 		W.start_over()
 
 /// Returns why this new character can't start here now, or null.
@@ -162,7 +163,7 @@
 	game_log("AGENT", "[discord] made [H.real_name] ([owner]) from Discord")
 	discord_play_session(H)?.build_hud()
 	finish("Your character is ready.")
-	var/datum/agent_discord_watch/W = agent_control.discord_watches?[discord]
+	var/datum/discord_watch/civ13/W = watch || discord_activity().watches?[discord]
 	W?.ended = null
 	return null
 
@@ -223,7 +224,7 @@
 	agent_fail("wait", "This land can't reach its world directory right now.")
 
 /// Opens character setup for Discord user id on watch W, or fails the request.
-/datum/agent_control/proc/discord_lobby_open(id, datum/agent_discord_watch/W, ask = FALSE)
+/datum/agent_control/proc/discord_lobby_open(id, datum/discord_watch/civ13/W, ask = FALSE)
 	if (!agent_player_links_current())
 		agent_fail("wait", "Linked accounts can't be checked right now. Try again in a minute.")
 	var/owner = discord_new_owner(id)
@@ -251,6 +252,8 @@
 	L.setup = discord_setup(owner)
 	L.colony_grant = grant
 	discord_play_register(L, id, M, owner, W.device)
+	W.set_target(M)
+	W.playing = TRUE
 	W.ended = null
 	usr = M
 	L.setup.ui_interact(M)
@@ -273,7 +276,7 @@
 // --- The page -------------------------------------------------------------------------
 
 /// Builds what is new on the setup page since the last frame as JSON text, or returns null when nothing is.
-/datum/agent_discord_watch/proc/lobby_frame(datum/agent_character/discord/lobby/L)
+/datum/discord_watch/civ13/proc/lobby_frame(datum/agent_character/discord/lobby/L)
 	var/first = !lobby_shown
 	var/list/news = L.news(src)
 	if (!first && !news)

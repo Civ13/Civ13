@@ -140,8 +140,8 @@ var/global/datum/shard_group/shard_group = new
 	// Decoder capability, independent of whether this world records new births.
 	answer["birth_chart_records"] = TRUE
 	// Launcher presence (launcher_presence.dm): hashed ids of the players here.
-	if(launcher_presence)
-		answer["presence"] = launcher_presence.peer_ids()
+	if(launcher_presence_instance)
+		answer["presence"] = launcher_presence_instance.peer_ids()
 	answer["immunization_records"] = TRUE
 	answer["skill_mastery_records"] = TRUE
 	answer["stamina_effort_records"] = TRUE
