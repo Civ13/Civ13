@@ -45,7 +45,7 @@ class StoreySightFilterSources(unittest.TestCase):
 
     def test_a_tilted_look_settles_what_is_cut_away_first(self):
         # What stands on a gallery is shown or hidden with it, so the look goes over the things only after that.
-        look = read('code/modules/free_view/free_view.dm').split('/datum/free_view/proc/look_over(')[1].split('\n/')[0]
+        look = read('core/core/modules/free_view/free_view.dm').split('/datum/free_view/proc/look_over(')[1].split('\n/')[0]
         self.assertLess(look.index('look_cut(tiles, bearing)'), look.index('others = other_pictures()'))
         self.assertLess(look.index('others = other_pictures()'), look.index('for (var/atom/A as anything in here)'))
 

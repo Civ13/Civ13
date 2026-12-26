@@ -558,7 +558,7 @@ var/global/datum/ground_probe/ground_probe = new
 	var/was_day = time_of_day2luminosity[time_of_day]
 	time_of_day2luminosity[time_of_day] = 0.1
 	daylight_level_key = null
-	var/datum/free_view/view = new(null)
+	var/datum/free_view/civ13/view = new(null)
 	var/walls = 0
 	var/white = 0
 	for (var/turf/R in range(12, lamp))

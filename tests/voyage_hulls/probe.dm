@@ -140,7 +140,7 @@ var/hull_runtime_errors = 0
 	hull_check(!running, "they stop with her")
 
 	// In a turned view (free_view/) her hull and masts lie as they do on the map.
-	var/datum/free_view/V = new(null)
+	var/datum/free_view/civ13/V = new(null)
 	var/obj/effect/ship_hull/piece = locate() in world
 	var/obj/effect/mast/sails = locate() in world
 	for (var/quarter in list(0, 90, 180, 270))

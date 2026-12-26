@@ -5,14 +5,7 @@
 /client/proc/default_view()
 	return is_preference_enabled(/datum/client_preference/square_view) ? SQUARE_VIEW : WORLD_VIEW
 
-// The part of client.view the player sees, while the view is larger than
-// that: the map control is zoomed so that it cuts the rest off (the orbit
-// map turn prototype sends extra tiles this way, orbit_map_turn.dm). Null
-// when the player sees all of client.view, which is nearly always.
-/client/var/tmp/view_shown = null
-// TRUE while the map control's zoom is fixed for view_shown and is not the
-// player's own icon size.
-/client/var/tmp/view_zoom_held = FALSE
+// client.view_shown and client.view_zoom_held are declared in core/core/modules/free_view/map_turn.dm.
 
 /// Returns the view the player sees: client.view, or the part of it the map control shows.
 /client/proc/shown_view()

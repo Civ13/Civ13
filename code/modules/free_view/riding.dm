@@ -44,7 +44,7 @@
 			continue
 		if (creatures[A])
 			if (!straight) // else straight_step() does it at the end of this tick
-				run_upright(creatures[A], angles, each, 0, stood_person(A), list(), lift_of(A))
+				run_upright(creatures[A], angles, each, 0, fv_stood_person(A), list(), lift_of(A))
 			continue
 		var/list/had = solids[A]
 		climb_along(A, angles, each)

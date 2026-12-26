@@ -132,6 +132,5 @@
 /datum/free_view
 	var/list/badge_copies = list() // a faction badge = this player's own copy of it
 	var/list/badge_looks = list() // and the appearance that was made from
-	var/reach = 0 // how far from the middle this view looks
 
 #undef PASS_HEIGHT
