@@ -474,6 +474,7 @@
 #include "code\game\mob\living\carbon\human\human_organs.dm"
 #include "code\game\mob\living\carbon\human\human_species.dm"
 #include "code\game\mob\living\carbon\human\human_stats.dm"
+#include "code\game\mob\living\carbon\human\intent_body.dm"
 #include "code\game\mob\living\carbon\human\inventory.dm"
 #include "code\game\mob\living\carbon\human\limb_acts.dm"
 #include "code\game\mob\living\carbon\human\limb_climbs.dm"
