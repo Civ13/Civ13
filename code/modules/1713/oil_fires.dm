@@ -1,4 +1,5 @@
 /obj/structure/oil_spring
+	needs_world_init = TRUE
 	name = "petroleum spring"
 	desc = "A hole on the ground where petroleum reaches the surface. Sticky!"
 	icon = 'icons/obj/watercloset.dmi'

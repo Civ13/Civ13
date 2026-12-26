@@ -221,6 +221,8 @@
 	var/mob/living/human/H = user
 	if (!istype(C) || !C.item_window || C.opened || !istype(H) || !H.client)
 		return TRUE
+	if (C.ground_unstocked)
+		C.ground_ensure_stocked()
 	var/wait = storage_strip_closet_search_time(C, H)
 	if (wait <= 0)
 		return TRUE

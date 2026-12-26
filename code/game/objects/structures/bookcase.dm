@@ -1,4 +1,5 @@
 /obj/structure/bookcase
+	needs_world_init = TRUE
 	name = "bookcase"
 	icon = 'icons/obj/library.dmi'
 	icon_state = "book-0"

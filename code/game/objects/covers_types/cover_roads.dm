@@ -75,7 +75,7 @@
 	if (QDELETED(src) || !istype(ground) || loc != ground || !istype(user) || user.incapacitated() || user.restrained() || user.a_intent != I_HELP || !user.Adjacent(src) || QDELETED(tool) || tool.loc != user || user.get_active_hand() != tool)
 		return "Stay beside the road with the plough in your active hand and use Help intent."
 	// Do not broaden the farmable terrain roster (sand, jungle, wetlands, caves, ship decks).
-	if (ground.density || !(ground.type in list(/turf/floor/grass, /turf/floor/dirt, /turf/floor/dirt/fertile, /turf/floor/dirt/medium_fertile, /turf/floor/dirt/infertile)) || (ground.flooring && ground.flooring.type != ground.initial_flooring))
+	if (ground.density || !(ground.type in list(/turf/floor/grass, /turf/floor/dirt, /turf/floor/dirt/fertile, /turf/floor/dirt/medium_fertile, /turf/floor/dirt/infertile)) || (ground.flooring && ground.flooring.type != ground.initial_flooring) || ground.flooring_stripped)
 		return "You can only reclaim a road laid over ordinary grass or bare soil."
 	if (ground.weather_snow > 0 || ground.water_level > 0 || origin_water_level > 0 || flood_depth_at(ground) > 0)
 		return "Clear the snow or water before reclaiming this road."

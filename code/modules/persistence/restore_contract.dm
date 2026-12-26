@@ -20,11 +20,18 @@
 // on a scalar field the constructor moved off its default.
 
 /atom/var/tmp/restoring = FALSE
+/atom/var/tmp/skip_runtime_spawn = FALSE
+/turf/skip_runtime_spawn = TRUE
+/area/skip_runtime_spawn = TRUE
+/atom/movable/lighting_overlay/skip_runtime_spawn = TRUE
+/atom/movable/lighting_fullbright/skip_runtime_spawn = TRUE
 
 /atom/New()
 	if (persistence_saved_atom_construction)
 		restoring = TRUE
 	. = ..()
+	if (skip_runtime_spawn)
+		return
 	if (!restoring)
 		on_runtime_spawn()
 

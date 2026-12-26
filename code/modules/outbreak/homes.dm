@@ -84,7 +84,9 @@ var/global/list/outbreak_wall_looks = null // lazy
 
 /// Locks the outer doors of buildings people locked when they left, and boards up those they held.
 /datum/ground_source/outbreak/proc/close_up(turf/T, obj/structure/simple_door/door = null)
-	var/list/found = building_at(T.x, T.y)
+	if (!here || !here.door_buildings.len)
+		return
+	var/list/found = here.door_buildings["[(T.y - bottom - 1) * GROUND_SQUARE + T.x - left]"]
 	if (!found)
 		return
 	var/datum/zombie_city_building/D = found[1]

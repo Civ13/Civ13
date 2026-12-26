@@ -20,6 +20,8 @@
 	var/flooring_override
 	var/initial_flooring
 	var/decl/flooring/flooring
+	/// TRUE when a floor's initial_flooring was stripped off (kept separate so streamed ground leaves flooring null until mutated).
+	var/flooring_stripped = FALSE
 	var/set_update_icon
 	heat_capacity = 10000
 //	var/lava = FALSE
@@ -33,11 +35,26 @@
 	var/watertile = FALSE
 	plane = FLOOR_PLANE
 
+/// Returns the active flooring datum, resolving initial_flooring lazily when streamed ground left the tile unmodified.
+/turf/floor/proc/effective_flooring()
+	if (flooring)
+		return flooring
+	if (initial_flooring && !flooring_stripped)
+		return get_flooring_data(initial_flooring)
+	return null
+
 /turf/floor/is_plating()
-	return !flooring
+	return !effective_flooring()
 
 /turf/floor/New(var/newloc, var/floortype)
 	..(newloc)
+	if (ground_placing && !floortype && initial_flooring)
+		return // Leave instance vars unmodified; effective_flooring() resolves initial_flooring lazily (streamed_ground.dm).
+	if (floor_icon_updates_deferred && !floortype && initial_flooring)
+		// Brand-new map turf: floor_icon.dm's New() immediately sets name/desc/icon/icon_state,
+		// and /turf/New() already ran levelupdate() if contents were present.
+		flooring = get_flooring_data(initial_flooring)
+		return
 	if (!floortype && initial_flooring)
 		floortype = initial_flooring
 	if (floortype)
@@ -65,23 +82,87 @@ var/global/floor_icon_updates_deferred = TRUE
 /// Updates the icons of floors on level z, or all levels if z is 0, optionally yielding to the server.
 /proc/refresh_deferred_floor_icons(z = 0, yield = FALSE)
 	var/count = 0
-	for (var/level = (z ? z : 1), level <= (z ? z : world.maxz), level++)
-		for (var/turf/floor/F in block(locate(1, 1, level), locate(world.maxx, world.maxy, level)))
-			if (F.floor_icon_settled && !F.decals && !F.overlays.len && F.icon_state == F.base_icon_state)
-				continue
-			F.update_icon()
-			count++
-			if (yield && (count % 4096 == 0) && world.tick_usage > 80)
-				sleep(world.tick_lag)
+	var/mx = world.maxx
+	var/my = world.maxy
+	var/z_start = z ? z : 1
+	var/z_end = z ? z : world.maxz
+	for (var/level = z_start, level <= z_end, level++)
+		for (var/y0 = 1, y0 <= my, y0 += 64)
+			var/y1 = min(my, y0 + 63)
+			var/by0 = max(1, y0 - 1)
+			var/by1 = min(my, y1 + 1)
+			var/list/slab = block(1, by0, level, mx, by1, level)
+			var/slab_len = slab.len
+			var/list/kinds = new /list(slab_len)
+			for (var/i = 1 to slab_len)
+				var/turf/T = slab[i]
+				if (istype(T, /turf/floor))
+					var/turf/floor/FT = T
+					kinds[i] = FT.flooring
+			for (var/y = y0 to y1)
+				var/row_base = (y - by0) * mx
+				var/y_inner = (y > 1 && y < my)
+				for (var/x = 1 to mx)
+					var/idx = row_base + x
+					var/turf/T = slab[idx]
+					if (!istype(T, /turf/floor))
+						continue
+					var/turf/floor/F = T
+					if (F.floor_icon_settled && !F.decals && !F.overlays.len && F.icon_state == F.base_icon_state)
+						continue
+					if (!istype(F, /turf/floor/broken_floor) && !istype(F, /turf/floor/dirt/dust/regolith/asteroid) \
+						&& !(F.decals && F.decals.len) && !F.overlays.len \
+						&& !F.weather_snow && !F.weather_snow_overlay && !F.snowfall_snowy_index \
+						&& isnull(F.broken) && isnull(F.burnt) && F.radiation <= 15 \
+						&& !F.terrain_shade_overlay && !F.terrain_terrace_overlay \
+						&& !(F.irrigation && F.irrigation_overlay))
+						var/decl/flooring/FL = F.flooring
+						if (!FL)
+							if (!F.initial_flooring)
+								continue
+						else if (F.icon == FL.icon && F.name == FL.name && (isnull(F.set_update_icon) || F.icon_state == F.set_update_icon))
+							if (!(FL.flags & TURF_HAS_EDGES))
+								continue
+							if (y_inner && x > 1 && x < mx)
+								var/decl/flooring/k_w = kinds[idx - 1]
+								var/decl/flooring/k_e = kinds[idx + 1]
+								var/decl/flooring/k_s = kinds[idx - mx]
+								var/decl/flooring/k_n = kinds[idx + mx]
+								if (k_w == FL && k_e == FL && k_s == FL && k_n == FL \
+									&& kinds[idx - mx - 1] == FL && kinds[idx - mx + 1] == FL \
+									&& kinds[idx + mx - 1] == FL && kinds[idx + mx + 1] == FL)
+									continue
+								if (!(FL.flags & SMOOTH_ONLY_WITH_ITSELF) && isnull(F.set_update_icon) && FL.tier > 0 && k_w && k_e && k_s && k_n)
+									var/ft = FL.tier
+									if (k_w.tier > 0 && k_e.tier > 0 && k_s.tier > 0 && k_n.tier > 0 \
+										&& k_w.tier <= ft && k_e.tier <= ft && k_s.tier <= ft && k_n.tier <= ft \
+										&& (ft != 3 || (k_w.tier != 2 && k_e.tier != 2 && k_s.tier != 2 && k_n.tier != 2)) \
+										&& (FL.liquid || !((k_n.liquid || k_s.liquid) && (k_e.liquid || k_w.liquid))))
+										continue
+					F.update_icon()
+					count++
+					if (yield && (count % 4096 == 0) && world.tick_usage > 80)
+						sleep(world.tick_lag)
 	return count
 
 /// Replaces this floor's flooring with newflooring and updates its look.
 /turf/floor/proc/set_flooring(var/decl/flooring/newflooring)
 	if (ground_placing)
-		flooring = newflooring // new ground has nothing to clear; it is drawn a square at a time (streamed_ground.dm)
+		if (!newflooring)
+			flooring = null
+			if (initial_flooring)
+				flooring_stripped = TRUE
+		else
+			if (flooring_stripped)
+				flooring_stripped = FALSE
+			if (newflooring.type != initial_flooring)
+				flooring = newflooring
+			else if (flooring)
+				flooring = null
 		return
 	make_plating(defer_icon_update = TRUE)
 	flooring = newflooring
+	flooring_stripped = (!newflooring && initial_flooring) ? TRUE : FALSE
 	if (!floor_icon_updates_deferred && !ground_placing)
 		update_icon(1)
 	levelupdate()
@@ -100,10 +181,13 @@ var/global/floor_icon_updates_deferred = TRUE
 	icon = base_icon
 	icon_state = base_icon_state
 
-	if (flooring)
-		if (flooring.build_type && place_product)
-			new flooring.build_type(src)
+	var/decl/flooring/current_flooring = effective_flooring()
+	if (current_flooring)
+		if (current_flooring.build_type && place_product)
+			new current_flooring.build_type(src)
 		flooring = null
+	if (initial_flooring)
+		flooring_stripped = TRUE
 
 	set_light(0)
 	broken = null
@@ -128,6 +212,7 @@ var/global/floor_icon_updates_deferred = TRUE
 	become_destroyed_turf()
 
 /turf/floor/levelupdate()
+	var/has_flooring = effective_flooring()
 	for (var/obj/O in src)
-		O.hide(O.hides_under_flooring() && flooring)
+		O.hide(O.hides_under_flooring() && has_flooring)
 

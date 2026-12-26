@@ -10,6 +10,7 @@
  * Filing Cabinets
  */
 /obj/structure/filingcabinet
+	needs_world_init = TRUE
 	name = "filing cabinet"
 	desc = "A large cabinet with drawers."
 	icon = 'icons/obj/bureaucracy.dmi'

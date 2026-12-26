@@ -1,8 +1,8 @@
 # Outbreak
 
-A persistent survival mode after an outbreak: one shared county of towns, villages, farms and woods, 16,320 x 16,320
-tiles on one z level. Everybody plays in the same world, and it goes on over restarts. The
-map is not in the vote: it runs on a [server of its own](#a-server-of-its-own).
+A persistent survival mode after an outbreak: one shared county of towns, villages, farms and woods, 19,968 x 16,128
+tiles on one z level (Project Zomboid's full map size). Everybody plays in the same world, and it goes on over
+restarts. The map is not in the vote: it runs on a [server of its own](#a-server-of-its-own).
 
 The code is in `code/modules/outbreak/`, its settings in `code/__defines/outbreak.dm`, its map marker in
 `maps/outbreak/outbreak.dmm`, its probe in `tests/outbreak/`. The ground is [streamed](streamed-ground.md): it exists
@@ -10,13 +10,13 @@ only around players.
 
 ## The county
 
-Everything comes from the world's seed (`county.dm`). The map is cut into cells of 960 x 960 tiles. Each has a
+Everything comes from the world's seed (`county.dm`). The map is cut into 26 x 21 cells of 768 x 768 tiles. Each has a
 crossroads that two-lane roads join to its neighbours', and is one of:
 
 | Kind | What stands there |
 | --- | --- |
-| town | 340 to 580 tiles across: streets, a centre of shops, a hospital, a police station, a hardware store and a garage, homes around it, works on one side |
-| village | 140 to 250 tiles across, homes and a few shops |
+| town | 380 to 520 tiles across: streets, a centre of shops, a hospital, a police station, a hardware store and a garage, homes around it, works on one side |
+| village | 130 to 220 tiles across, homes and a few shops |
 | country | woods, fields, lakes, and farms, lone houses and petrol stations along the roads |
 
 The middle cell is always a town. `cell_at()` gives a cell's plan and `place_name(x, y)` its name.
@@ -24,10 +24,11 @@ The middle cell is always a town. `cell_at()` gives a cell's plan and `place_nam
 A block between streets is planned as a whole by `/datum/zombie_city_generator/block` (`block_plan.dm`), a child of the
 [zombie city](zombie-city-generator.md)'s generator, the first time one of its squares loads, and kept for the last 160
 blocks. Rooms always get the furniture they are for (`room_needs()`), homes have a lawn, a drive and a back door, and
-seats never face a wall up close. A town square takes about 15 ms to work out.
+seats never face a wall up close. A town square takes about 7 ms on Windows (9.5 ms on Linux) to work out.
 
-Cupboards are stocked from the zombie city's loot tables by the kind of building, and fill again as streamed ground
-does. Loot lying loose is the same each time the ground loads until somebody takes it.
+Cupboards are stocked from the zombie city's loot tables by the kind of building when someone first opens or examines
+them, and fill again as streamed ground does. Loot lying loose is the same each time the ground loads until somebody
+takes it.
 
 ## Farms and wild animals
 
@@ -86,7 +87,8 @@ where nobody can see and are a number again once nobody is within 44 tiles.
 The host changes speed, strength, toughness, memory, sight, hearing, what infects, how long it takes and how many there
 are with Admin > Outbreak Settings (`settings.dm`). The world's record keeps them.
 
-Measured on a Linux cloud machine with 20 people in a town: 60 on their feet took 6% of a tick, 200 took 19%.
+Measured on Windows x64 (`dd.exe` 516.1694) at full 19,968 x 16,128 with 20 people in a town: 60 on their feet took
+3.6% of a tick (max 19%), 200 took 10.0% (earlier Linux cloud machine: 6% and 19%).
 
 ## Buildings, loot and homes
 
@@ -234,7 +236,9 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
   up. Then it copies `map_saves` to its backups.
 - An update waits until the county has been empty for `update_quiet_minutes`, and restarts it in place. There is no
   standby world: two worlds must never write the same records.
-- It needs about 2.5 GB of memory. On Linux it was ready within three minutes of the start command, compile included.
+- It needs about 2.5 GB of memory (leaving about 1.5 GB of free 32-bit address space). It runs on both Windows and
+  Linux, and can optionally pair with the 64-bit Sapphire sidecar in `tools/outbreak_world/` to keep compressed square
+  records, virtual dead counts and Project Zomboid-layout SPK packs outside BYOND's 32-bit heap.
 
 A map that writes its own records in the same way answers `keeps_own_records()` and `write_own_records()`
 (`code/modules/persistence/own_records.dm`).
@@ -244,9 +248,25 @@ A map that writes its own records in the same way answers `keeps_own_records()` 
 `lessons.dm` adds three steps to the [player tutorial](player-tutorial.md#lessons-of-a-map): get into a house, put down
 one of the dead that comes alone, and make a noise and see what it brings. Scenarios have none.
 
+## Measured (`19,968 x 16,128`, BYOND 516.1694)
+
+Full county (26 x 21 cells of 768 x 768 tiles = 322,043,904 tiles), 2026-12-26 (Windows x64 `dd.exe` 516.1694,
+`--workers 1`; see [Streamed ground](streamed-ground.md#measured) for `weigh`/`soak`/`travel`/`sidecar` and startup
+details):
+
+| Probe (`19,968 x 16,128`) | Before | After | Checks |
+| --- | --- | --- | --- |
+| `county` (Win) | 8.9 ms/sq plan (max 36.8), 50.9 ms load / 78.6 ms unload (max 206) | 7.2 ms/sq plan (max 29), 40.4 ms load / 64.6 ms unload (max 160) | 1,667 PASS |
+| `county` (Linux WSL2) | — | 9.5 ms/sq plan, 48.2 ms load / 83.0 ms unload | 1,667 PASS |
+| `home` (Win) | 49.6 ms load / 66.0 ms unload (max 200) | 32.4 ms load / 63.6 ms unload (max 165) | 489 PASS |
+| `crowd` (Win) | 68.8 ms load; 60 dead 3.8% (max 29%), 200 dead 11.0% | 46.7 ms load; 60 dead 3.6% (max 19%), 200 dead 10.0% | 3 PASS |
+| `dead` (Win) | 30.5 ms load / 34.7 ms unload | 29.0 ms load / 42.6 ms unload (25/25 PASS pure-DM & with 64-bit sidecar) | 25 PASS |
+| `cars` (Win) | 32.5 ms load / 30.9 ms unload (max 278) | 38.3 ms load / 36.1 ms unload (max 266) | 148 PASS |
+| Startup (`outbreak.dmm` `19,968 x 16,128`, Win) | 67.48 s DM boot (0.50 s pre-resize + 66.99 s resize) | 63.94 s DM boot (0.42 s pre-resize + 63.52 s resize) | PASS |
+
 ## Tests
 
-    python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    python3 tests/outbreak/run.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
 returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `lessons` checks the tutorial's lessons, `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_boarding` (people getting in, all four headings), `look_doors`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county

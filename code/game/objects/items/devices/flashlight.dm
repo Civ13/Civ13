@@ -1,4 +1,5 @@
 /obj/item/flashlight
+	needs_world_init = TRUE
 	name = "flashlight"
 	desc = "A hand-held emergency light."
 	icon = 'icons/obj/lighting.dmi'

@@ -8,6 +8,7 @@ FLOOR SAFES
 
 //SAFES
 /obj/structure/safe
+	needs_world_init = TRUE
 	name = "safe"
 	desc = "A huge chunk of metal with a dial embedded in it. Fine print on the dial reads \"Scarborough Arms - 2 tumbler safe, guaranteed thermite resistant, explosion resistant, and assistant resistant.\""
 	icon = 'icons/obj/structures.dmi'
@@ -27,6 +28,7 @@ FLOOR SAFES
 	not_disassemblable = TRUE
 
 /obj/structure/safe/New()
+	..()
 	tumbler_1_pos = rand(0, 71)
 	tumbler_1_open = rand(0, 71)
 

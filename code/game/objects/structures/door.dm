@@ -9,6 +9,7 @@
 
 	var/override_material = FALSE
 	var/override_opacity = FALSE
+	var/tmp/door_list_index = 0
 
 	icon = 'icons/obj/doors/material_doors.dmi'
 	icon_state = "metal"
@@ -71,6 +72,7 @@
 		opacity = TRUE
 	update_material(material_name)
 	door_list += src
+	door_list_index = door_list.len
 	if (mapped_lock)
 		host_apply_mapped_lock(src)
 	if (length(req_access) && !QDELETED(src)) // access.dm: a mapped door shows its card reader at once
@@ -79,18 +81,10 @@
 	if (material)
 		if (get_material_name() in list("wood", "bamboo"))
 			flammable = TRUE
-	for(var/obj/roof/R in range(1,src))
-		R.update_transparency(0)
-
-/obj/structure/simple_door/Destroy()
-	door_list -= src
-	escape_dock_forget() // station_shift.dm
-	..()
-	spawn(1)
-		for(var/obj/roof/R in loc)
-			R.collapse_check()
+	if (!ground_placing)
 		for(var/obj/roof/R in range(1,src))
 			R.update_transparency(0)
+
 /// Sets the door's material by name (default wall material), updating its hardness, icon and name. Deletes the door if the material is unknown.
 /obj/structure/simple_door/proc/update_material(var/material_name)
 	if (!material_name)
@@ -114,12 +108,8 @@
 			opacity = TRUE
 	if (istype(src,/obj/structure/simple_door/key_door/anyone/doubledoor/steel/store_door))
 		opacity = FALSE
-	if (isturf(loc))
+	if (!ground_placing && isturf(loc))
 		sun_wall_geometry_changed(loc)
-
-/obj/structure/simple_door/Destroy()
-	processing_objects -= src
-	..()
 
 /obj/structure/simple_door/get_material()
 	return material
@@ -416,14 +406,32 @@
 			door_close_sound()
 			door_announce_auto_closed(automatic_closer)
 /obj/structure/simple_door/Destroy()
+	var/turf/site = loc
 	door_fittings_destroyed()
-	door_list -= src
-	processing_objects -= src
-	for (var/obj/roof/R in loc)
-		R.collapse_check()
-	building_recheck_storeys_above(src)
-	for (var/atom/movable/lighting_overlay/L in view(7*3, src))
-		L.update_overlay()
+	if (door_list_index)
+		var/last_idx = door_list.len
+		if (door_list_index <= last_idx && door_list[door_list_index] == src)
+			var/obj/structure/simple_door/last_door = door_list[last_idx]
+			door_list[door_list_index] = last_door
+			last_door.door_list_index = door_list_index
+			door_list.len = last_idx - 1
+		else
+			door_list -= src
+		door_list_index = 0
+	else
+		door_list -= src
+	escape_dock_forget() // station_shift.dm
+	if (!ground_placing && isturf(site))
+		for (var/obj/roof/R in site)
+			R.collapse_check()
+		building_recheck_storeys_above(src)
+		for (var/atom/movable/lighting_overlay/L in view(7*3, src))
+			L.update_overlay()
+		spawn(1)
+			for (var/obj/roof/R in site)
+				R.collapse_check()
+			for (var/obj/roof/R in range(1, site))
+				R.update_transparency(0)
 	..()
 
 // A door in its swing already shows the still it will come to rest on.

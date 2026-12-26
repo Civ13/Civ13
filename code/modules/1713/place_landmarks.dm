@@ -34,6 +34,7 @@ var/global/list/place_landmark_reach = null
 
 // Its name is set at creation, not declared, so the Crafting Atlas never offers it.
 /obj/structure/place_landmark
+	needs_world_init = TRUE
 	desc = "The name of a place."
 	icon = null
 	icon_state = null

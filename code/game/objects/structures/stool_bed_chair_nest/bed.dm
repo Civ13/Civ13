@@ -78,9 +78,12 @@
 		pixel_y = 0
 		swing_direction = 1
 
+/obj/structure/bed/var/tmp/all_beds_index = 0
+
 /obj/structure/bed/New(var/newloc, var/new_material, var/new_padding_material)
 	..(newloc)
 	all_beds += src
+	all_beds_index = all_beds.len
 	if (!istype(src, /obj/structure/bed/bunk) && !istype(src, /obj/structure/bed/bedroll) && !istype(src, /obj/structure/bed/custsofa))
 		color = null
 		if (!new_material)
@@ -99,7 +102,18 @@
 			flammable = TRUE
 
 /obj/structure/bed/Destroy()
-	all_beds -= src
+	if (all_beds_index)
+		var/last_idx = all_beds.len
+		if (all_beds_index <= last_idx && all_beds[all_beds_index] == src)
+			var/obj/structure/bed/last_bed = all_beds[last_idx]
+			all_beds[all_beds_index] = last_bed
+			last_bed.all_beds_index = all_beds_index
+			all_beds.len = last_idx - 1
+		else
+			all_beds -= src
+		all_beds_index = 0
+	else
+		all_beds -= src
 	return ..()
 
 /obj/structure/bed/get_material()

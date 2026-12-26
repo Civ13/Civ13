@@ -56,18 +56,19 @@ var/global/list/GlobalPool = list()
 
 /// Returns a pooled instance of get_type if one exists, otherwise creates a new one with second_arg.
 /proc/PoolOrNew(var/get_type,var/second_arg)
-	var/datum/D
-	D = GetFromPool(get_type,second_arg)
+	var/list/pool = GlobalPool[get_type]
+	if (pool && pool.len)
+		var/datum/D = GetFromPool(get_type,second_arg)
+		if (D)
+			return D
 
-	if (!D)
-		// So the GC knows we're pooling this type.
-		if (pool_type_allowed(get_type) && !GlobalPool[get_type])
-			GlobalPool[get_type] = list()
-		if (islist(second_arg))
-			return new get_type (arglist(second_arg))
-		else
-			return new get_type (second_arg)
-	return D
+	// So the GC knows we're pooling this type.
+	if (!pool && pool_type_allowed(get_type))
+		GlobalPool[get_type] = list()
+	if (islist(second_arg))
+		return new get_type (arglist(second_arg))
+	else
+		return new get_type (second_arg)
 
 /// Takes a pooled instance of get_type and resets it. Returns FALSE when none is available.
 /proc/GetFromPool(var/get_type,var/second_arg)

@@ -47,10 +47,12 @@
 			if (T != src && T.storey_fitting == storey_fitting)
 				qdel(T)
 		update_icon()
-		update_neighbor_table_icons()
+		if (!ground_placing)
+			update_neighbor_table_icons()
 
 /obj/structure/table/Destroy()
-	update_neighbor_table_icons()
+	if (!ground_placing && isturf(loc))
+		update_neighbor_table_icons()
 	..()
 
 /// Updates the icons of all neighbouring tables.

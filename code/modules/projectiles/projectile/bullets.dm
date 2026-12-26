@@ -52,7 +52,8 @@
 			return FALSE
 		else
 			// 3% chance for rifles to penetrate a brick wall, 30% for a wood wall
-			chance = round((damage/(W.material ? W.material.integrity : 175)) * 15)
+			var/material/WM = W.effective_material()
+			chance = round((damage/(WM ? WM.integrity : 175)) * 15)
 			// Half of that for MGs, buffed since their accuracy was allegedly fixed
 			if (istype(firedfrom, /obj/item/weapon/gun/projectile/automatic/stationary))
 				chance /= 2

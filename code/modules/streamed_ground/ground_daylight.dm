@@ -132,13 +132,35 @@
 	var/y0 = S.bottom()
 	var/x1 = x0 + GROUND_SQUARE - 1
 	var/y1 = y0 + GROUND_SQUARE - 1
+	var/rx0 = max(1, x0 - 1)
+	var/rx1 = min(width, x1 + 1)
 	var/list/lamps = S.lamps
 	S.lamps = null
-	for (var/turf/T as anything in block(max(1, x0 - 1), max(1, y0 - 1), z, min(width, x1 + 1), min(height, y1 + 1), z))
-		if (T.affecting_lights && (T.x < x0 || T.x > x1 || T.y < y0 || T.y > y1))
-			if (!lamps)
-				lamps = list()
-			lamps |= T.affecting_lights
+	// Scan only the 1-tile perimeter rim (<= 132 tiles) instead of the full 34x34 block.
+	if (y0 > 1)
+		for (var/turf/T as anything in block(rx0, y0 - 1, z, rx1, y0 - 1, z))
+			if (T.affecting_lights)
+				if (!lamps)
+					lamps = list()
+				lamps |= T.affecting_lights
+	if (y1 < height)
+		for (var/turf/T as anything in block(rx0, y1 + 1, z, rx1, y1 + 1, z))
+			if (T.affecting_lights)
+				if (!lamps)
+					lamps = list()
+				lamps |= T.affecting_lights
+	if (x0 > 1)
+		for (var/turf/T as anything in block(x0 - 1, y0, z, x0 - 1, y1, z))
+			if (T.affecting_lights)
+				if (!lamps)
+					lamps = list()
+				lamps |= T.affecting_lights
+	if (x1 < width)
+		for (var/turf/T as anything in block(x1 + 1, y0, z, x1 + 1, y1, z))
+			if (T.affecting_lights)
+				if (!lamps)
+					lamps = list()
+				lamps |= T.affecting_lights
 	for (var/datum/light_source/L as anything in lamps)
 		L.force_update()
 
@@ -159,6 +181,8 @@
 
 /// Takes T out of the light: its overlay, and every lamp's memory of it and of the corners only it still has.
 /datum/streamed_ground/proc/strip_lighting(turf/T)
+	if (!T.lighting_overlay && !T.affecting_lights && !T.corner_ne && !T.corner_se && !T.corner_sw && !T.corner_nw)
+		return
 	if (T.lighting_overlay)
 		var/atom/movable/lighting_overlay/O = T.lighting_overlay
 		O.loc = null

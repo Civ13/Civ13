@@ -1,4 +1,5 @@
 /obj/structure/closet
+	needs_world_init = TRUE
 	name = "closet"
 	desc = "It's a basic storage unit."
 	icon = 'icons/obj/closet.dmi'
@@ -57,6 +58,8 @@
 /obj/structure/closet/examine(mob/user)
 	lock_examine(src, user)
 	if (..(user, TRUE) && !opened)
+		if (ground_unstocked)
+			ground_ensure_stocked()
 		if(istype(src, /obj/structure/closet/crate/wall_mailbox))
 			var/obj/structure/closet/crate/wall_mailbox/WM = src
 			var/item_count = closet_item_count(WM)
@@ -217,18 +220,24 @@
 /obj/structure/closet/ex_act(severity)
 	switch(severity)
 		if (1)
+			if (ground_unstocked)
+				ground_ensure_stocked()
 			for (var/atom/movable/A as mob|obj in src)//pulls everything out of the locker and hits it with an explosion
 				A.forceMove(loc)
 				A.ex_act(severity + 1)
 			qdel(src)
 		if (2)
 			if (prob(50))
+				if (ground_unstocked)
+					ground_ensure_stocked()
 				for (var/atom/movable/A as mob|obj in src)
 					A.forceMove(loc)
 					A.ex_act(severity + 1)
 				qdel(src)
 		if (3)
 			if (prob(5))
+				if (ground_unstocked)
+					ground_ensure_stocked()
 				for (var/atom/movable/A as mob|obj in src)
 					A.forceMove(loc)
 				qdel(src)
@@ -237,9 +246,21 @@
 /obj/structure/closet/proc/damage(var/damage)
 	health -= damage
 	if (health <= 0)
+		if (ground_unstocked)
+			ground_ensure_stocked()
 		for (var/atom/movable/A in src)
 			A.forceMove(loc)
 		qdel(src)
+
+/obj/structure/closet/Move()
+	if (ground_unstocked && !ground_placing)
+		ground_ensure_stocked()
+	return ..()
+
+/obj/structure/closet/forceMove(atom/destination)
+	if (ground_unstocked && !ground_placing)
+		ground_ensure_stocked()
+	return ..()
 
 /obj/structure/closet/bullet_act(var/obj/item/projectile/Proj)
 	var/proj_damage = Proj.get_structure_damage()
@@ -418,6 +439,8 @@
 		return
 	attack_animation(user)
 	visible_message("<span class='danger'>[user] [attack_message] the [src]!</span>")
+	if (ground_unstocked)
+		ground_ensure_stocked()
 	dump_contents()
 	spawn(1) qdel(src)
 	return TRUE

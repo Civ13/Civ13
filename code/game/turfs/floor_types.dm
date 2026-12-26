@@ -4,7 +4,9 @@
 #define WEST_EDGING		"west"
 
 /turf/floor/wood
-	name = "floor"
+	name = "wooden floor"
+	desc = "Polished redwood planks."
+	icon = 'icons/turf/flooring/wood.dmi'
 	icon_state = "wood"
 	stepsound = "wood"
 
@@ -42,6 +44,8 @@
 	icon_state = "gravel"
 
 /turf/floor/gravel/New()
+	if (ground_placing)
+		return ..()
 	dir = pick(SOUTH, NORTH, EAST, WEST)
 
 /turf/floor/gravel/alt
@@ -86,25 +90,28 @@
 	return
 
 /turf/floor/grass
-	name = "Grass patch"
+	name = "grass patch"
+	desc = "Simple grass."
 	icon = 'icons/turf/floors.dmi'
 	icon_state = "grass0"
 	var/deadicon = 'icons/turf/floors.dmi'//Rad stuff what to turn into
-	var/deadicon_state = "ndead_grass1"//Rad stuff what to turn into
+	var/deadicon_state = "dead_grass0"//Rad stuff what to turn into
 	var/grassamt = 1
 	New()
+		if (ground_placing)
+			..()
+			return // drawn a square at a time (streamed_ground.dm)
 		icon_state = "grass[pick("0","1","2","3")]"
 		deadicon_state = "dead_grass[pick("0","1","2","3")]"//Rad stuff what to turn into
 		..()
-		if (ground_placing)
-			return // drawn a square at a time (streamed_ground.dm)
-		spawn(4)
-			if (src)
-				update_icon()
-				for (var/direction in cardinal)
-					if (istype(get_step(src,direction),/turf/floor))
-						var/turf/floor/FF = get_step(src,direction)
-						FF.update_icon() //so siding get updated properly
+		if (!floor_icon_updates_deferred)
+			spawn(4)
+				if (src)
+					update_icon()
+					for (var/direction in cardinal)
+						if (istype(get_step(src,direction),/turf/floor))
+							var/turf/floor/FF = get_step(src,direction)
+							FF.update_icon() //so siding get updated properly
 
 /turf/floor/carpet
 	name = "Carpet"
@@ -114,8 +121,8 @@
 	initial_flooring = /decl/flooring/carpet
 	New()
 		..()
-		if (ground_placing)
-			return // drawn a square at a time (streamed_ground.dm)
+		if (ground_placing || floor_icon_updates_deferred)
+			return // drawn in batch (streamed_ground.dm / refresh_deferred_floor_icons)
 		spawn(4)
 			if (src)
 				update_icon()
@@ -291,6 +298,8 @@
 
 /turf/floor/beach/water/New()
 	..()
+	if (ground_placing)
+		return
 	water_turf_list += src
 	water_registry_index = water_turf_list.len
 
@@ -557,6 +566,8 @@
 	icon_state = "raw_marble0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "raw_marble[rand(0,2)]"
 
 /turf/floor/plating/marble/pink
@@ -564,6 +575,8 @@
 	icon_state = "pink_marble0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "pink_marble[rand(0,2)]"
 
 /turf/floor/plating/marble/black
@@ -571,6 +584,8 @@
 	icon_state = "black_marble0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "black_marble[rand(0,3)]"
 
 /turf/floor/plating/marble/tile
@@ -578,6 +593,8 @@
 	icon_state = "marble_tile0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "marble_tile[rand(0,2)]"
 
 /turf/floor/plating/marble/decorative_tile
@@ -585,6 +602,8 @@
 	icon_state = "decorative_marble_tile0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "decorative_marble_tile[rand(0,2)]"
 
 /turf/floor/plating/metro
@@ -633,10 +652,14 @@
 
 /turf/floor/plating/concrete/New()
 	..()
+	if (ground_placing)
+		return
 	icon_state = pick("road_1","road_2","road_3")
 
 /turf/floor/plating/concrete/New()
 	..()
+	if (ground_placing)
+		return
 	if (icon_state == "concrete2")
 		icon_state = pick("concrete2", "concrete3")
 		return

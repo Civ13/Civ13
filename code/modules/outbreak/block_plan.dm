@@ -341,6 +341,11 @@
 			// Doors are planned after the trees of a park.
 			else if (tree_clearance_type(path) && no_tree_at(x, y))
 				props[i] = null
+	// Free planning-only grids once the cached block plan is finalized (blocked stays for probe ways_out).
+	owner = null
+	loot_cells = null
+	door_cells = null
+	stairs_cells = null
 
 /// Takes away the fuel tanks and wrecks in building D that lie over a wall or something else, and notes the tiles of the others in covered. With gone, takes all of them away again.
 /datum/zombie_city_generator/block/proc/fit_wide(datum/zombie_city_building/D, list/covered, gone = FALSE)

@@ -57,6 +57,8 @@ var/global/datum/controller/occupations/job_master
 	var/list/occupations = list()
 		//List of all jobs ordered by faction
 	var/list/faction_organized_occupations = list()
+		//TRUE right after boot's initial SetupOccupations() until first ResetOccupations().
+	var/occupations_fresh = FALSE
 		//Players who need jobs
 
 /// Chooses the available tribe factions for the map. autobalance_nr is the number of players.
@@ -416,9 +418,10 @@ var/global/datum/controller/occupations/job_master
 		to_chat(world, SPAN_DANGER("Error setting up jobs, no job datums found."))
 		return FALSE
 	for (var/J in all_jobs)
+		var/datum/job/JT = J
+		if (initial(JT.faction) != faction)	continue
 		var/datum/job/job = new J()
 		if (!job)	continue
-		if (job.faction != faction)	continue
 		occupations += job
 	return TRUE
 
@@ -468,6 +471,15 @@ var/global/datum/controller/occupations/job_master
 		if ((player) && (player.mind))
 			player.mind.assigned_role = null
 			player.mind.special_role = null
+	if (occupations_fresh && occupations.len)
+		var/clean = TRUE
+		for (var/datum/job/J in occupations)
+			if (J.current_positions || J.total_positions != initial(J.total_positions))
+				clean = FALSE
+				break
+		occupations_fresh = FALSE
+		if (clean)
+			return
 	SetupOccupations()
 	return
 

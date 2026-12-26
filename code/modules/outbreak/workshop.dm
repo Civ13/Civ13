@@ -89,9 +89,12 @@
 
 /// Lets H take pieces off O until it is gone, they stop or something stops them.
 /proc/outbreak_take_pieces(obj/O, list/entry, obj/item/tool, mob/living/human/H)
-	if (istype(O, /obj/structure/closet) && length(O.contents))
-		to_chat(H, SPAN_WARNING("Empty [O] first."))
-		return
+	if (istype(O, /obj/structure/closet))
+		if (O.ground_unstocked)
+			O.ground_ensure_stocked()
+		if (length(O.contents))
+			to_chat(H, SPAN_WARNING("Empty [O] first."))
+			return
 	var/torch = is_tool(tool, TOOL_WELDER)
 	var/skill = entry[2]
 	H.visible_message(SPAN_NOTICE("[H] starts taking [O] to pieces."), SPAN_NOTICE("You start taking [O] to pieces. It is a noisy job."))

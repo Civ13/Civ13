@@ -12,6 +12,8 @@
 	if(startup) startup.require_owner()
 	else require_persistence_area_snapshot(registry_epoch)
 #endif
+	if (!turf_initializer)
+		return
 	for (var/turf/T in src)
 #ifdef CIV13_ZONE_PERSISTENCE
 		if(startup) startup.require_owner()

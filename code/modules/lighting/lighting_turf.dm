@@ -68,7 +68,7 @@
 /turf/New()
 	. = ..()
 
-	if (opacity)
+	if (opacity && !has_opaque_atom)
 		has_opaque_atom = TRUE
 	if (ground_placing)
 		return // lit a square at a time (streamed_ground.dm)
@@ -265,10 +265,14 @@
 	else
 		window_coeff = 0.5
 
-	for (var/i = 1 to 4)
-		var/datum/lighting_corner/C = get_corner(i)
-		if (C)
-			C.window_coeff = window_coeff
+	if (corner_ne)
+		corner_ne.window_coeff = window_coeff
+	if (corner_se)
+		corner_se.window_coeff = window_coeff
+	if (corner_sw)
+		corner_sw.window_coeff = window_coeff
+	if (corner_nw)
+		corner_nw.window_coeff = window_coeff
 
 	window_coeff_dirty = FALSE
 
@@ -276,19 +280,16 @@
 // don't put this proc anywhere other than where it already is, because it checks for the lack of lighting overlays - Kachnov
 /// Returns TRUE when this turf can hold a lighting overlay.
 /turf/proc/supports_lighting_overlays()
-	if (lighting_never)
+	if (lighting_never || lighting_overlay)
 		return FALSE
-	. = TRUE
-	if (locate(/atom/movable/lighting_overlay) in src)
-		. = FALSE
-	if (map && map.zlevels_without_lighting.Find(z))
-		. = FALSE
+	if (map && map.zlevels_without_lighting.len && map.zlevels_without_lighting.Find(z))
+		return FALSE
 
-	var/area/src_area = get_area(src)
-	if (!src_area.dynamic_lighting)
-		. = FALSE
+	var/area/src_area = loc
+	if (!src_area || !src_area.dynamic_lighting)
+		return FALSE
 
-	return .
+	return TRUE
 
 // Keep the ordinary corner graph and a visible one-tile halo. No shared corner
 // is removed. Map authors may opt in only unreachable, not-yet-built interiors.

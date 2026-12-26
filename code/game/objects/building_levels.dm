@@ -62,7 +62,9 @@ var/building_compiled_maxz = 0
 /// keeps its compiled defaults (so the level saves sparsely) and runs the full
 /// constructor only when something replaces it.
 /turf/sky/building/New()
-	if (ground_placing || (building_allocating_z && z == building_allocating_z))
+	if (ground_placing)
+		return
+	if (building_allocating_z && z == building_allocating_z)
 		return
 	..()
 

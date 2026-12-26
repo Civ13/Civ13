@@ -2,7 +2,7 @@
 // villages, farms, woods and roads that is worked out from the seed a piece at
 // a time and never as a whole.
 //
-//   county    17 x 17 cells, one place in each (outbreak_cell)
+//   county    cells_x x cells_y cells (26 x 21 at 19,968 x 16,128), one place in each (outbreak_cell)
 //   cell      its roads, and in a town its street lines
 //   plan      what one block or one farm looks like (block_plan.dm), kept while
 //             ground near it is being made
@@ -19,7 +19,8 @@
 	location = AREA_INSIDE
 
 #define COUNTY_HIGHWAY 5
-#define COUNTY_PLANS_KEPT 160
+#define COUNTY_PLANS_KEPT 64
+#define COUNTY_CELLS_KEPT 96
 #define COUNTY_SQUARES_KEPT 6
 /// Woods and lakes come in patches about this large. A whole number of squares.
 #define COUNTY_PATCH 64
@@ -72,6 +73,8 @@
 	var/list/cars = list()
 	/// Tile of the square as text -> TRUE where a canopy stands.
 	var/list/tents = list()
+	/// Tile of the square as text -> list(building, plan_x0, plan_y0) for marked buildings' outer openings.
+	var/list/door_buildings = list()
 
 /datum/outbreak_square/New()
 	codes = new /list(GROUND_SQUARE * GROUND_SQUARE)
@@ -85,7 +88,10 @@
 	var/list/dead_counts = list()
 	var/area/outdoors
 	var/area/indoors
-	/// Cells along one side of the county: an odd number, so that one is the middle.
+	/// Cells along the west-east and south-north sides of the county.
+	var/cells_x
+	var/cells_y
+	/// Smaller side of the county in cells (kept for legacy callers).
 	var/across
 	/// "i,j" -> the cell, for every cell asked about so far.
 	var/list/cells = list()
@@ -102,7 +108,9 @@
 
 /datum/ground_source/outbreak/New()
 	..()
-	across = round(min(width, height) / OUTBREAK_CELL)
+	cells_x = round(width / OUTBREAK_CELL)
+	cells_y = round(height / OUTBREAK_CELL)
+	across = min(cells_x, cells_y)
 	outdoors = locate(/area/caribbean/outbreak)
 	if (!outdoors || outdoors.type != /area/caribbean/outbreak)
 		outdoors = new /area/caribbean/outbreak
@@ -120,21 +128,25 @@
 
 /// Returns the cell in column i and row j, or null off the map.
 /datum/ground_source/outbreak/proc/cell_at(i, j)
-	if (i < 0 || j < 0 || i >= across || j >= across)
+	if (i < 0 || j < 0 || i >= cells_x || j >= cells_y)
 		return null
-	var/datum/outbreak_cell/C = cells["[i],[j]"]
+	var/key = "[i],[j]"
+	var/datum/outbreak_cell/C = cells[key]
 	if (!C)
 		C = new
 		C.i = i
 		C.j = j
-		cells["[i],[j]"] = C
+		cells[key] = C
 		lay_out(C)
+		while (cells.len > COUNTY_CELLS_KEPT)
+			cells.Cut(1, 2)
 	return C
 
 /// Returns the kind of place cell i, j holds. The middle of the county is a town.
 /datum/ground_source/outbreak/proc/cell_kind(i, j)
-	var/middle = (across - 1) / 2
-	if (i == middle && j == middle)
+	var/mid_x = round((cells_x - 1) / 2)
+	var/mid_y = round((cells_y - 1) / 2)
+	if (i == mid_x && j == mid_y)
 		return "town"
 	var/roll = ground_hash(seed, i, j, 10) % 100
 	return roll < 24 ? "town" : (roll < 58 ? "village" : "country")
@@ -143,9 +155,9 @@
 /datum/ground_source/outbreak/proc/cell_reach(i, j)
 	switch (cell_kind(i, j))
 		if ("town")
-			return pick_between(170, 290, i, j, 11)
+			return pick_between(190, 260, i, j, 11)
 		if ("village")
-			return pick_between(70, 125, i, j, 11)
+			return pick_between(65, 110, i, j, 11)
 	return 0
 
 /// Returns where the crossroads of cell i, j are, as list(x, y).
@@ -174,11 +186,11 @@
 		C.y1 = C.rows[1][1]
 		C.y2 = last[1] + last[2] - 1
 	// The road to the next cell each way, worked out alike from both ends.
-	if (i < across - 1)
+	if (i < cells_x - 1)
 		add_road(C, i, j, TRUE)
 	if (i > 0)
 		add_road(C, i - 1, j, TRUE)
-	if (j < across - 1)
+	if (j < cells_y - 1)
 		add_road(C, i, j, FALSE)
 	if (j > 0)
 		add_road(C, i, j - 1, FALSE)
@@ -225,10 +237,15 @@
 
 /// Returns the made-up name of cell i, j's place.
 /datum/ground_source/outbreak/proc/cell_name(i, j)
-	var/list/first = list("Alder", "Briar", "Cutler", "Dunmore", "Elk", "Foster", "Garnet", "Holloway", "Ironwood", "Juniper", "Kettle", "Larkin", "Marsh", "Nolan", "Otter", "Piney", "Quarry", "Redbud", "Sutter", "Tanner", "Walnut", "Yarrow", "Copper", "Dogwood")
-	var/list/second = list(" Creek", " Falls", " Ridge", " Hollow", " Station", " Grove", " Crossing", " Landing", " Springs", " Bend", " Junction", " Gap")
+	var/list/first = list(
+		"Alder", "Briar", "Cutler", "Dunmore", "Elk", "Foster", "Garnet", "Holloway", "Ironwood", "Juniper", "Kettle", "Larkin",
+		"Marsh", "Nolan", "Otter", "Piney", "Quarry", "Redbud", "Sutter", "Tanner", "Walnut", "Yarrow", "Copper", "Dogwood",
+		"Ashby", "Benton", "Cedar", "Dover", "Flint", "Grayson", "Harlan", "Laurel", "Mercer", "Rowan", "Shelby", "Vernon")
+	var/list/second = list(
+		" Creek", " Falls", " Ridge", " Hollow", " Station", " Grove", " Crossing", " Landing", " Springs",
+		" Bend", " Junction", " Gap", " Ford", " Mill", " Bluff", " Run", " Meadows", " Corners")
 	// Every name is used once before any comes again.
-	var/number = (i * across + j + ground_hash(seed, 1, 1, 16)) % (first.len * second.len)
+	var/number = (i * cells_y + j + ground_hash(seed, 1, 1, 16)) % (first.len * second.len)
 	return first[number % first.len + 1] + second[round(number / first.len) % second.len + 1]
 
 /// Returns "country" for a block at the edge of town nobody built on, or its district.
@@ -369,16 +386,17 @@
 	here = new
 	var/datum/outbreak_cell/C = cell_at(round(left / OUTBREAK_CELL), round(bottom / OUTBREAK_CELL))
 	draw_country(S)
-	for (var/number in 1 to C.lots.len)
-		var/list/lot = C.lots[number]
-		if (lot[1] <= left + GROUND_SQUARE && lot[3] > left && lot[2] <= bottom + GROUND_SQUARE && lot[4] > bottom)
-			draw_plan(lot_plan(C, number), lot[1], lot[2])
-	for (var/list/road in C.roads)
-		draw_road(road)
-	for (var/list/road in C.roads)
-		leave_cars(C, road)
-	if (C.x1 && C.x1 <= left + GROUND_SQUARE && C.x2 > left && C.y1 <= bottom + GROUND_SQUARE && C.y2 > bottom)
-		draw_town(C)
+	if (C)
+		for (var/number in 1 to C.lots.len)
+			var/list/lot = C.lots[number]
+			if (lot[1] <= left + GROUND_SQUARE && lot[3] > left && lot[2] <= bottom + GROUND_SQUARE && lot[4] > bottom)
+				draw_plan(lot_plan(C, number), lot[1], lot[2])
+		for (var/list/road in C.roads)
+			draw_road(road)
+		for (var/list/road in C.roads)
+			leave_cars(C, road)
+		if (C.x1 && C.x1 <= left + GROUND_SQUARE && C.x2 > left && C.y1 <= bottom + GROUND_SQUARE && C.y2 > bottom)
+			draw_town(C)
 	drawn["[S.cx],[S.cy]"] = here
 	while (drawn.len > COUNTY_SQUARES_KEPT)
 		drawn.Cut(1, 2)
@@ -641,32 +659,74 @@
 	var/last_x = min(x0 + G.w - 1, left + GROUND_SQUARE)
 	var/first_y = max(y0, bottom + 1)
 	var/last_y = min(y0 + G.h - 1, bottom + GROUND_SQUARE)
-	if (first_x > last_x)
+	if (first_x > last_x || first_y > last_y)
 		return
 	var/list/codes = here.codes
 	var/list/props = here.props
+	var/list/h_roofs = here.roofs
+	var/list/h_tables = here.tables
+	var/list/h_tiers = here.tiers
+	var/list/g_cells = G.cells
+	var/list/g_props = G.props
+	var/list/g_roofs = G.roofs
+	var/list/g_tables = G.tables
+	var/list/g_tiers = G.tiers
+	var/list/g_loose = G.loose
+	var/list/g_facing = G.facing
 	for (var/y in first_y to last_y)
 		var/from = (y - y0) * G.w - x0 + 1
 		var/onto = (y - bottom - 1) * GROUND_SQUARE - left
 		for (var/x in first_x to last_x)
 			var/i = from + x
 			var/index = onto + x
-			codes[index] = G.cells[i]
-			props[index] = G.props[i]
-			here.roofs[index] = G.roofs[i]
-			here.tables[index] = G.tables[i]
-			here.tiers[index] = G.tiers[i]
-			if (G.loose[i])
-				here.loose["[index]"] = G.loose[i]
-			if (G.facing[i])
-				here.facing["[index]"] = G.facing[i]
-			if (G.lights["[i]"])
-				here.lights["[index]"] = G.lights["[i]"]
-			if (G.tents["[i]"])
-				here.tents["[index]"] = TRUE
-			var/list/part = G.cars["[i]"]
-			if (part)
-				here.cars["[index]"] = list(part[1], part[2], part[3], part[4], part[5] + x0 - 1, part[6] + y0 - 1)
+			codes[index] = g_cells[i]
+			props[index] = g_props[i]
+			h_roofs[index] = g_roofs[i]
+			h_tables[index] = g_tables[i]
+			h_tiers[index] = g_tiers[i]
+			if (g_loose[i])
+				here.loose["[index]"] = g_loose[i]
+			if (g_facing[i])
+				here.facing["[index]"] = g_facing[i]
+	if (G.lights.len)
+		for (var/key in G.lights)
+			var/i = text2num(key) - 1
+			var/mx = x0 + (i % G.w)
+			var/my = y0 + round(i / G.w)
+			if (mx >= first_x && mx <= last_x && my >= first_y && my <= last_y)
+				here.lights["[(my - bottom - 1) * GROUND_SQUARE + mx - left]"] = G.lights[key]
+	if (G.tents.len)
+		for (var/key in G.tents)
+			var/i = text2num(key) - 1
+			var/mx = x0 + (i % G.w)
+			var/my = y0 + round(i / G.w)
+			if (mx >= first_x && mx <= last_x && my >= first_y && my <= last_y)
+				here.tents["[(my - bottom - 1) * GROUND_SQUARE + mx - left]"] = TRUE
+	if (G.cars.len)
+		for (var/key in G.cars)
+			var/i = text2num(key) - 1
+			var/mx = x0 + (i % G.w)
+			var/my = y0 + round(i / G.w)
+			if (mx >= first_x && mx <= last_x && my >= first_y && my <= last_y)
+				var/list/part = G.cars[key]
+				here.cars["[(my - bottom - 1) * GROUND_SQUARE + mx - left]"] = list(part[1], part[2], part[3], part[4], part[5] + x0 - 1, part[6] + y0 - 1)
+	for (var/datum/zombie_city_building/D in G.layout.buildings)
+		if (!D.marks)
+			continue
+		var/cx1 = max(x0 + D.x1 - 1, first_x)
+		var/cx2 = min(x0 + D.x2 - 1, last_x)
+		var/cy1 = max(y0 + D.y1 - 1, first_y)
+		var/cy2 = min(y0 + D.y2 - 1, last_y)
+		if (cx1 > cx2 || cy1 > cy2)
+			continue
+		var/list/entry = list(D, x0, y0)
+		for (var/y in cy1 to cy2)
+			var/onto = (y - bottom - 1) * GROUND_SQUARE - left
+			for (var/x in cx1 to cx2)
+				var/index = onto + x
+				switch (codes[index])
+					if (ZC_DOOR_HOUSE, ZC_DOOR_STORE, ZC_WINDOW, ZC_WINDOW_BROKEN)
+						here.door_buildings["[index]"] = entry
 
 // ---------------------------------------------------------------- what the loader asks
 
@@ -697,13 +757,15 @@
 			close_up(T)
 	switch (here.roofs[index])
 		if (OUTBREAK_WOOD_ROOF)
-			new /obj/roof/wood/zombie_city(T)
+			streamed_ground.spawn_roof(/obj/roof/wood/zombie_city, T)
 		if (OUTBREAK_CONCRETE_ROOF)
-			new /obj/roof/concrete/zombie_city(T)
-	var/light = here.lights["[index]"]
+			streamed_ground.spawn_roof(/obj/roof/concrete/zombie_city, T)
+	var/key = null
+	var/light = here.lights.len ? here.lights[(key = "[index]")] : null
 	if (light)
 		hang_light(T, light)
 	var/path = here.props[index]
+	var/list/part = here.cars.len ? here.cars[(key || (key = "[index]"))] : null
 	if (path == /obj/structure/props/stove)
 		// One that cooks, with no wood in it.
 		var/obj/structure/oven/stove/S = new(T)
@@ -713,11 +775,11 @@
 		if (animal_left(T))
 			new path(T)
 		path = null
-	else if (!path && !here.roofs[index] && !light && !here.cars["[index]"])
+	else if (!path && !here.roofs[index] && !light && !part)
 		overgrow(T, here.codes[index])
 	if (path)
-		var/atom/movable/AM = new path(T)
-		var/way = here.facing["[index]"]
+		var/atom/movable/AM = (path == /obj/structure/wild/tree/live_tree && streamed_ground) ? streamed_ground.spawn_live_tree(T) : new path(T)
+		var/way = here.facing.len ? here.facing[(key || (key = "[index]"))] : null
 		if (way)
 			AM.set_dir(way)
 		if (istype(AM, /obj/structure/outbreak_body))
@@ -729,18 +791,20 @@
 			outbreak_ripen(AM, ground_hash(seed, T.x, T.y, 135))
 		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
 			stock_first(AM)
-	if (here.tents["[index]"])
+	if (here.tents.len && here.tents[(key || (key = "[index]"))])
 		new /obj/structure/tent(T)
-	var/list/part = here.cars["[index]"]
 	if (part)
 		new /obj/structure/outbreak_car(T, part)
-	var/list/lying = here.loose["[index]"]
+	var/list/lying = here.loose.len ? here.loose[(key || (key = "[index]"))] : null
 	if (lying)
 		outbreak_roll_loot(T, lying[1], lying[2])
 
 /// Fills O by what kind of building it stands in, when it was placed and when it fills again.
 /datum/ground_source/outbreak/stock(obj/O)
-	turn_to(streamed_ground.square_at(O.x, O.y))
+	var/datum/ground_square/S = streamed_ground.square_at(O.x, O.y)
+	if (!S)
+		return
+	turn_to(S)
 	var/index = (O.y - bottom - 1) * GROUND_SQUARE + O.x - left
 	var/table = here.tables[index]
 	if (!table)
@@ -770,11 +834,13 @@
 /// Returns the towns nearest the middle of the county, at most count.
 /datum/ground_source/outbreak/proc/middle_towns(count)
 	. = list()
-	var/middle = (across - 1) / 2
-	for (var/ring in 0 to middle)
-		for (var/i in middle - ring to middle + ring)
-			for (var/j in middle - ring to middle + ring)
-				if (max(abs(i - middle), abs(j - middle)) != ring || cell_kind(i, j) != "town")
+	var/mid_x = round((cells_x - 1) / 2)
+	var/mid_y = round((cells_y - 1) / 2)
+	var/max_ring = max(mid_x, cells_x - 1 - mid_x, mid_y, cells_y - 1 - mid_y)
+	for (var/ring in 0 to max_ring)
+		for (var/i in max(0, mid_x - ring) to min(cells_x - 1, mid_x + ring))
+			for (var/j in max(0, mid_y - ring) to min(cells_y - 1, mid_y + ring))
+				if (max(abs(i - mid_x), abs(j - mid_y)) != ring || cell_kind(i, j) != "town")
 					continue
 				. += cell_at(i, j)
 				if (length(.) >= count)
@@ -858,6 +924,7 @@
 
 #undef COUNTY_HIGHWAY
 #undef COUNTY_PLANS_KEPT
+#undef COUNTY_CELLS_KEPT
 #undef COUNTY_SQUARES_KEPT
 #undef COUNTY_PATCH
 #undef COUNTY_SLOT

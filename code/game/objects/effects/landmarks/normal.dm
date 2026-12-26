@@ -1,5 +1,6 @@
 
 /obj/effect/landmark
+	needs_world_init = TRUE
 	name = "landmark"
 	icon = 'icons/mob/screen/effects.dmi'
 	icon_state = "x2"

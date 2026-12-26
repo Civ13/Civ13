@@ -230,13 +230,6 @@ var/list/reverse_dir = reverse_dir_table()
 		surgery_steps += S
 	sort_surgeries()
 
-	//List of job. I can't believe this was calculated multiple times per tick!
-	paths = typesof(/datum/job)-/datum/job
-	paths -= exclude_jobs
-	for (var/T in paths)
-		var/datum/job/J = new T
-		joblist[J.title] = J
-
 	//Magic spells - instance one of each spell type, indexed by name.
 	paths = typesof(/datum/spell) - /datum/spell
 	for (var/T in paths)
@@ -275,6 +268,17 @@ var/list/reverse_dir = reverse_dir_table()
 		global.HUDdatums[C.name] = C
 
 	return TRUE
+
+/// Populates joblist lazily on first admin role-edit use instead of allocating all /datum/job subtypes at boot.
+/proc/ensure_joblist()
+	if (joblist.len)
+		return joblist
+	var/list/paths = typesof(/datum/job) - /datum/job
+	paths -= exclude_jobs
+	for (var/T in paths)
+		var/datum/job/J = new T
+		joblist[J.title] = J
+	return joblist
 
 /* // Uncomment to debug chemical reaction list.
 /// Debug verb that prints the chemical reactions list to everyone.

@@ -519,6 +519,7 @@ obj/structure/religious/monument
 	flammable = TRUE
 
 /obj/structure/religious/grave
+	needs_world_init = TRUE
 	name = "open grave"
 	desc = "An opened grave."
 	icon = 'icons/obj/cross.dmi'

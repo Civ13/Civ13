@@ -9,6 +9,13 @@
 /var/lighting_corners_initialised = FALSE
 // Transient startup barrier; initial map turfs are owned by the bulk sweeps.
 /var/lighting_startup_in_progress = FALSE
+// TRUE during create_all_lighting_overlays() inside create_lighting().
+/var/lighting_bulk_overlay_pass = FALSE
+// TRUE only during boot's /hook/startup/proc/setup_lighting() so bulk pregame overlays
+// skip redundant matrix renders that apply_daylight() immediately overwrites at roundstart.
+/var/lighting_defer_initial_render = FALSE
+// Set by world/New() on streamed-ground maps so boot skips lighting the 32x32 compiled corner.
+/var/lighting_skip_streamed_boot = FALSE
 
 /// Creates lighting overlays on every lit z-level.
 /proc/create_all_lighting_overlays()
@@ -18,24 +25,31 @@
 /// Creates lighting overlays for the turfs of z-level zlevel.
 /proc/create_lighting_overlays_zlevel(var/zlevel)
 	ASSERT(zlevel)
+	if (map && map.zlevels_without_lighting.len && map.zlevels_without_lighting.Find(zlevel))
+		return
 	var/work = 0
 
 	for (var/turf/T in block(locate(1, 1, zlevel), locate(world.maxx, world.maxy, zlevel)))
 		if (environment_sweep_pause(++work))
 			work = 0
-		if (T.supports_lighting_overlays() && !T.omit_reserved_lighting_overlay())
+		if (T.lighting_never || T.lighting_overlay)
+			continue
+		var/area/T_area = T.loc
+		if (!T_area || !T_area.dynamic_lighting)
+			continue
+		if (T.lighting_reserved && T.omit_reserved_lighting_overlay())
+			continue
 
-			var/area/T_area = get_area(T)
-			if (T_area.is_void_area)
-				if (istype(T, /turf/wall/indestructable))
-					var/turf/wall/W = T
-					W.icon = 'icons/turf/walls.dmi'
-					W.icon_state = "black"
-					qdel_list(W.overlays)
-					qdel_list(W.damage_overlays)
-					continue
+		if (T_area.is_void_area)
+			if (istype(T, /turf/wall/indestructable))
+				var/turf/wall/W = T
+				W.icon = 'icons/turf/walls.dmi'
+				W.icon_state = "black"
+				qdel_list(W.overlays)
+				qdel_list(W.damage_overlays)
+				continue
 
-			PoolOrNew(/atom/movable/lighting_overlay, T, TRUE)
+		PoolOrNew(/atom/movable/lighting_overlay, T, TRUE)
 
 // Initial turf New historically filled sites excluded by the bulk overlay sweep.
 // Preserve its dynamic-area/default-constructor behavior without per-turf waits.
@@ -43,8 +57,8 @@
 /proc/create_startup_compatibility_overlays()
 	var/work = 0
 	for (var/turf/T in world)
-		if (!T.lighting_overlay && !T.lighting_never && !T.omit_reserved_lighting_overlay())
-			var/area/A = get_area(T)
+		if (!T.lighting_overlay && !T.lighting_never && (!T.lighting_reserved || !T.omit_reserved_lighting_overlay()))
+			var/area/A = T.loc
 			if (A && A.dynamic_lighting)
 				PoolOrNew(/atom/movable/lighting_overlay, T)
 		if (environment_sweep_pause(++work))
@@ -72,10 +86,14 @@
 	var/work = 0
 	for (var/turf/T in world)
 		if (T.lighting_overlay)
-			for (var/i = 1 to 4)
-				var/datum/lighting_corner/C = T.get_corner(i)
-				if (C && !C.active)
-					C.update_active(TRUE)
+			if (T.corner_ne && !T.corner_ne.active)
+				T.corner_ne.update_active(TRUE)
+			if (T.corner_se && !T.corner_se.active)
+				T.corner_se.update_active(TRUE)
+			if (T.corner_sw && !T.corner_sw.active)
+				T.corner_sw.update_active(TRUE)
+			if (T.corner_nw && !T.corner_nw.active)
+				T.corner_nw.update_active(TRUE)
 		if (environment_sweep_pause(++work))
 			work = 0
 
@@ -84,29 +102,56 @@
 /proc/create_lighting_corners_zlevel(var/zlevel, var/defer_activity = FALSE, var/list/fresh_corners = null)
 	if (isnull(fresh_corners))
 		fresh_corners = list()
+	if (map && map.zlevels_without_lighting.len && map.zlevels_without_lighting.Find(zlevel))
+		return fresh_corners
 	var/work = 0
 	for (var/turf/T in block(locate(1, 1, zlevel), locate(world.maxx, world.maxy, zlevel)))
 
 		if (environment_sweep_pause(++work))
 			work = 0
-		if (!T.supports_lighting_overlays())
+		if (T.corner_ne && T.corner_se && T.corner_sw && T.corner_nw)
+			continue
+		if (T.lighting_never || T.lighting_overlay)
+			continue
+		var/area/T_area = T.loc
+		if (!T_area || !T_area.dynamic_lighting)
 			continue
 
 		if (istype(T, /turf/wall/rockwall) || istype(T, /turf/wall/indestructable))
 			continue
 
-		for (var/i = 1 to 4)
-			if (T.get_corner(i)) // Already have a corner on this direction.
-				continue
-
-			var/datum/lighting_corner/C = new(T, LIGHTING_CORNER_DIAGONAL[i], defer_activity)
-			T.set_corner(i, C)
+		if (!T.corner_ne)
+			var/datum/lighting_corner/C = new(T, NORTHEAST, defer_activity)
+			T.corner_ne = C
+			fresh_corners += C
+		if (!T.corner_se)
+			var/datum/lighting_corner/C = new(T, SOUTHEAST, defer_activity)
+			T.corner_se = C
+			fresh_corners += C
+		if (!T.corner_sw)
+			var/datum/lighting_corner/C = new(T, SOUTHWEST, defer_activity)
+			T.corner_sw = C
+			fresh_corners += C
+		if (!T.corner_nw)
+			var/datum/lighting_corner/C = new(T, NORTHWEST, defer_activity)
+			T.corner_nw = C
 			fresh_corners += C
 	return fresh_corners
 
 /// Startup hook that builds the lighting system.
 /hook/startup/proc/setup_lighting()
-	create_lighting()
+	if (lighting_skip_streamed_boot)
+		time_of_day = pick_TOD()
+		lighting_corners_initialised = TRUE
+		created_lighting_corners_and_overlays = TRUE
+		return TRUE
+	lighting_defer_initial_render = TRUE
+	try
+		create_lighting()
+	catch (var/exception/E)
+		lighting_defer_initial_render = FALSE
+		throw E
+	lighting_defer_initial_render = FALSE
 	return TRUE
 
 var/created_lighting_corners_and_overlays = FALSE
@@ -123,7 +168,9 @@ var/created_lighting_corners_and_overlays = FALSE
 	lighting_startup_in_progress = TRUE
 	try
 		var/list/fresh_corners = create_all_lighting_corners(TRUE)
+		lighting_bulk_overlay_pass = TRUE
 		create_all_lighting_overlays()
+		lighting_bulk_overlay_pass = FALSE
 		create_startup_compatibility_overlays()
 		// Yielding corner creation must not run activity callbacks before overlays.
 		// Release consumed temporary references without retaining a startup registry.
@@ -139,10 +186,12 @@ var/created_lighting_corners_and_overlays = FALSE
 		lighting_corners_initialised = TRUE
 		created_lighting_corners_and_overlays = TRUE
 	catch (var/exception/E)
+		lighting_bulk_overlay_pass = FALSE
 		lighting_startup_in_progress = FALSE
 		lighting_corners_initialised = FALSE
 		created_lighting_corners_and_overlays = FALSE
 		throw E
+	lighting_bulk_overlay_pass = FALSE
 	lighting_startup_in_progress = FALSE
 
 // A restored round skips ticker.setup() and its roundstart hook, which is what

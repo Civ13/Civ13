@@ -1,4 +1,4 @@
-// Maps of the Outbreak county. A sheet shows one cell of it, 960 tiles a side,
+// Maps of the Outbreak county. A sheet shows one cell of it (OUTBREAK_CELL tiles a side),
 // and fills in as its owner sketches (game/objects/items/cartography.dm). A
 // printed town map comes with the streets on it, and somebody may have marked
 // a place where supplies are.
@@ -34,7 +34,7 @@
 	var/j = round((T.y - 1) / OUTBREAK_CELL)
 	for (var/over in -1 to 1)
 		for (var/up in -1 to 1)
-			if (i + over < 0 || j + up < 0 || i + over >= county.across || j + up >= county.across)
+			if (i + over < 0 || j + up < 0 || i + over >= county.cells_x || j + up >= county.cells_y)
 				continue
 			if (county.cell_kind(i + over, j + up) != "country")
 				near["[i + over],[j + up]"] = over || up ? 1 : 8

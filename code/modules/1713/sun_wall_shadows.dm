@@ -129,6 +129,13 @@ var/global/datum/sun_wall_shadows/wall_sun
 					show(target, null)
 	schedule()
 
+/// Drops all wall-shadow tracking for T when streamed ground unloads it.
+/datum/sun_wall_shadows/proc/forget_turf(turf/T)
+	sources -= T
+	dirty -= T
+	if (shown[T])
+		show(T, null)
+
 /datum/sun_wall_shadows/proc/schedule()
 	if (!scheduled && !busy && dirty.len)
 		scheduled = TRUE

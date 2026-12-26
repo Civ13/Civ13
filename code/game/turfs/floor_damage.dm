@@ -10,22 +10,24 @@
 
 /// Breaks this floor tile if its flooring can break. Rust makes it fully damaged.
 /turf/floor/proc/break_tile(rust)
-	if (!flooring || !(flooring.flags & TURF_CAN_BREAK) || !isnull(broken))
+	var/decl/flooring/F = effective_flooring()
+	if (!F || !(F.flags & TURF_CAN_BREAK) || !isnull(broken))
 		return
 	if (rust)
-		broken = flooring.has_damage_range + 1
-	else if (flooring.has_damage_range)
-		broken = rand(0,flooring.has_damage_range)
+		broken = F.has_damage_range + 1
+	else if (F.has_damage_range)
+		broken = rand(0,F.has_damage_range)
 	else
 		broken = FALSE
 	update_icon()
 
 /// Burns this floor tile if its flooring can burn.
 /turf/floor/proc/burn_tile()
-	if (!flooring || !(flooring.flags & TURF_CAN_BURN) || !isnull(burnt))
+	var/decl/flooring/F = effective_flooring()
+	if (!F || !(F.flags & TURF_CAN_BURN) || !isnull(burnt))
 		return
-	if (flooring.has_burn_range)
-		burnt = rand(0,flooring.has_burn_range)
+	if (F.has_burn_range)
+		burnt = rand(0,F.has_burn_range)
 	else
 		burnt = FALSE
 	update_icon()

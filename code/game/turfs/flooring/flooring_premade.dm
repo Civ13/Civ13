@@ -6,12 +6,14 @@
 
 /turf/floor/wood
 	name = "wooden floor"
-	icon = 'icons/turf/floors.dmi'
+	desc = "Polished redwood planks."
+	icon = 'icons/turf/flooring/wood.dmi'
 	icon_state = "wood"
 	initial_flooring = /decl/flooring/wood
 
 /turf/floor/grass
-	name = "wild grass"
+	name = "grass patch"
+	desc = "Simple grass."
 	icon = 'icons/turf/floors.dmi'
 	icon_state = "grass0"
 	initial_flooring = /decl/flooring/grass
@@ -26,6 +28,8 @@
 
 /turf/floor/grass/New()
 	..()
+	if (ground_placing)
+		return
 	grass_turf_list += src
 	grass_registry_index = grass_turf_list.len
 	icon_state = "grass[rand(0,3)]"
@@ -279,7 +283,7 @@
 /turf/floor/dirt/var/tmp/soil_recovery_deadline = null
 
 /turf/floor/dirt/New()
-	if (building_allocating_z && z == building_allocating_z)
+	if (ground_placing || (building_allocating_z && z == building_allocating_z))
 		return ..()
 	soil_recovery_schedule() // Starts soil nutrition recovery for depleted soil
 	return ..()

@@ -49,6 +49,9 @@ var/global/datum/persistence_area_startup/persistence_area_startup_token
 
 /proc/initialize_persistence_zones()
 	if(persistence_zones_initialized) return
+	if(map && map.streamed_width > 0)
+		persistence_zones_initialized = TRUE
+		return
 	for(var/area/A in area_list)
 		if(A.persistence_zone_id) continue
 		// world iteration is coordinate ordered; choose the minimum explicitly.

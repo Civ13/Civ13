@@ -37,6 +37,21 @@
 	var/list/home_squares = list()
 	var/homes_until = 0
 
+/// Refreshes the cached set of squares covered by claimed homes.
+/datum/outbreak_dead/proc/refresh_home_squares()
+	if (!streamed_ground.homes.len)
+		home_squares = list()
+		return
+	if (world.time < homes_until)
+		return
+	homes_until = world.time + 100
+	home_squares = list()
+	for (var/name in streamed_ground.homes)
+		var/datum/ground_home/H = streamed_ground.homes[name]
+		for (var/cx in round((H.x1 - 1) / GROUND_SQUARE) to round((H.x2 - 1) / GROUND_SQUARE))
+			for (var/cy in round((H.y1 - 1) / GROUND_SQUARE) to round((H.y2 - 1) / GROUND_SQUARE))
+				home_squares["[cx],[cy]"] = TRUE
+
 /// Lets a tenth of the missing dead wander back to squares nobody has been near, never into a home.
 /datum/outbreak_dead/proc/come_back()
 	if (world.time < next_return)
@@ -47,6 +62,11 @@
 	next_return = world.time + DECLINE_RETURN
 	if (!world_state.settings.returning)
 		return
+	if (streamed_ground?.sidecar_open)
+		refresh_home_squares()
+		var/home_csv = home_squares.len ? jointext(home_squares, ";") : ""
+		var/ret_milli = clamp(round(world_state.settings.returning * 250), 0, 1000)
+		streamed_ground.sidecar_dead_come_back(ret_milli, rand(1, 16777215), home_csv)
 	for (var/key in moved)
 		var/missing = -moved[key]
 		if (missing <= 0 || streamed_ground.heat_of(key) >= 1 || home_on(key))
@@ -58,14 +78,7 @@
 /datum/outbreak_dead/proc/home_on(key)
 	if (!streamed_ground.homes.len)
 		return FALSE
-	if (world.time >= homes_until)
-		homes_until = world.time + 100
-		home_squares = list()
-		for (var/name in streamed_ground.homes)
-			var/datum/ground_home/H = streamed_ground.homes[name]
-			for (var/cx in round((H.x1 - 1) / GROUND_SQUARE) to round((H.x2 - 1) / GROUND_SQUARE))
-				for (var/cy in round((H.y1 - 1) / GROUND_SQUARE) to round((H.y2 - 1) / GROUND_SQUARE))
-					home_squares["[cx],[cy]"] = TRUE
+	refresh_home_squares()
 	return home_squares[key]
 
 // ---------------------------------------------------------------- grass

@@ -59,17 +59,19 @@
 
 /atom/movable/lighting_overlay/New(var/atom/loc, var/no_update = FALSE)
 	var/turf/reserved_turf = loc
-	if (isturf(reserved_turf) && reserved_turf.omit_reserved_lighting_overlay())
-		// Deferred cleanup must never clear an overlay activated after refusal.
-		src.loc = null
-		qdel(src)
-		return
+	if (isturf(reserved_turf) && reserved_turf.lighting_reserved)
+		if (isturf(reserved_turf) && reserved_turf.omit_reserved_lighting_overlay())
+			// Deferred cleanup must never clear an overlay activated after refusal.
+			src.loc = null
+			qdel(src)
+			return
 	. = ..()
 	#if LIGHTING_COMPOSITION_V2
 	plane = LIGHTING_MASK_PLANE
 	blend_mode = BLEND_OVERLAY
 	#endif
-	verbs.Cut()
+	if (verbs.len)
+		verbs.Cut()
 
 	layer			  = 13 // The lighting overlay should appear above everything including weather effects
 	var/turf/T		 = loc // If this runtimes at least we'll know what's creating overlays in things that aren't turfs.
@@ -81,7 +83,8 @@
 	if (no_update)
 		return
 
-	update_overlay()
+	if (!(lighting_defer_initial_render && lighting_bulk_overlay_pass))
+		update_overlay()
 
 	// so observers can actually see things
 	if (!ticker || ticker.current_state == GAME_STATE_PREGAME)
@@ -184,28 +187,27 @@
 	var/anylums = FALSE
 
 	for (var/ci = 1 to 4)
-		var/datum/lighting_corner/C = T.get_corner(ci)
+		var/datum/lighting_corner/C
+		var/i = 0
+		switch (ci)
+			if (1)
+				C = T.corner_ne
+				i = AR
+			if (2)
+				C = T.corner_se
+				i = GR
+			if (3)
+				C = T.corner_sw
+				i = RR
+			if (4)
+				C = T.corner_nw
+				i = BR
 		if (!C)
 			continue
-		var/i = 0
 
 		var/adjusted_r = C.lum_r + TOD_r
 		var/adjusted_g = C.lum_g + TOD_g
 		var/adjusted_b = C.lum_b + TOD_b
-
-		// The master direction points toward the turf. Use the slot for the opposite corner.
-		switch(C.master_direction(T))
-			if (SOUTHWEST)
-				i = AR
-
-			if (NORTHWEST)
-				i = GR
-
-			if (NORTHEAST)
-				i = RR
-
-			if (SOUTHEAST)
-				i = BR
 
 		var/mx = max(adjusted_r, adjusted_g, adjusted_b) // Scale it so 1 is the strongest lum, if it is above 1.
 		anylums += mx

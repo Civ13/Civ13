@@ -73,6 +73,7 @@ var/global/list/region_look_around_cache = null
 // Its name is set at creation, not declared, so the Crafting Atlas (which
 // lists types by their declared names) never offers this hidden marker.
 /obj/structure/room_description
+	needs_world_init = TRUE
 	desc = "The written description of a room."
 	icon = null
 	icon_state = null

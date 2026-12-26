@@ -25,6 +25,7 @@
 	return TRUE
 
 /obj/structure/multiz
+	needs_world_init = TRUE
 	name = "ladder"
 	density = FALSE
 	opacity = FALSE

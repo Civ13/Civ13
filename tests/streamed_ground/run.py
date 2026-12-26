@@ -24,6 +24,20 @@ GUARDS = ("streamed_ground", "ground_")
 BEGIN, END = "// BEGIN_SELECTED_MAP", "// END_SELECTED_MAP"
 
 
+def byond_tool(byond_bin: Path, kind: str) -> list[str]:
+    if kind == "compiler":
+        for name, extra in (("dm.exe", []), ("DreamMaker", ["-max_errors", "0"])):
+            candidate = byond_bin / name
+            if candidate.exists():
+                return [str(candidate), *extra]
+        raise SystemExit(f"No BYOND compiler found in {byond_bin}")
+    for name in ("dd.exe", "dreamdaemon.exe", "DreamDaemon"):
+        candidate = byond_bin / name
+        if candidate.exists():
+            return [str(candidate)]
+    raise SystemExit(f"No BYOND daemon found in {byond_bin}")
+
+
 def build(byond_bin: Path, output: Path, map_file: str = r"tests\streamed_ground\open_country.dmm",
           probe: str = r"tests\streamed_ground\probe.dm") -> Path:
     prefix = ".streamed_ground_" + uuid.uuid4().hex
@@ -34,8 +48,8 @@ def build(byond_bin: Path, output: Path, map_file: str = r"tests\streamed_ground
     path = ROOT / (prefix + ".dme")
     path.write_text(dme, encoding="utf-8")
     try:
-        result = subprocess.run([str(byond_bin / "DreamMaker"), "-max_errors", "0", path.name], cwd=ROOT,
-                                capture_output=True, text=True, timeout=900)
+        cmd = [*byond_tool(byond_bin, "compiler"), path.name]
+        result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=900)
         (output / "compile.log").write_text(result.stdout + result.stderr, encoding="utf-8")
         if result.returncode or "0 errors, 0 warnings" not in result.stdout:
             raise SystemExit("Compile failed:\n" + "\n".join(
@@ -48,21 +62,41 @@ def build(byond_bin: Path, output: Path, map_file: str = r"tests\streamed_ground
     return output / "probe.dmb"
 
 
+def config_files() -> list[str]:
+    try:
+        out = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "--", "config"], text=True, stderr=subprocess.DEVNULL)
+        files = [line for line in out.splitlines() if line]
+        if files:
+            return files
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "config").rglob("*")) if p.is_file()]
+
+
 def run(byond_bin: Path, dmb: Path, work: Path, part: str, args: argparse.Namespace) -> tuple[bool, str]:
     """Runs one part in its own folder. Returns whether it passed and what to print."""
     work.mkdir()
     for suffix in (".dmb", ".rsc"):
         shutil.copy2(dmb.with_suffix(suffix), work / ("probe" + suffix))
-    for name in subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "--", "config"], text=True).splitlines():
+    for name in config_files():
         (work / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, work / name)
     params = f"skip_persistence=1&part={part}&width={args.width}&height={args.height}"
     if args.params:
         params += "&" + args.params
+    if part == "sidecar" and "outbreak_shim=" not in params:
+        if sys.platform == "win32":
+            shim_path = ROOT / "tools/outbreak_world/bin/windows/outbreak_shim.dll"
+            world_path = ROOT / "tools/outbreak_world/bin/windows/outbreak_world.exe"
+        else:
+            shim_path = ROOT / "tools/outbreak_world/bin/linux/liboutbreak_shim.so"
+            world_path = ROOT / "tools/outbreak_world/bin/linux/outbreak_world"
+        if shim_path.exists() and world_path.exists():
+            params += f"&outbreak_shim={shim_path}&outbreak_world={world_path}"
     told = [f"== {part}"]
     with (work / "stdout.log").open("w") as out:
         try:
-            subprocess.run([str(byond_bin / "DreamDaemon"), "probe.dmb", "-trusted", "-invisible", "-close", "-ip", "127.0.0.1",
+            subprocess.run([*byond_tool(byond_bin, "daemon"), "probe.dmb", "-trusted", "-invisible", "-close", "-ip", "127.0.0.1",
                             "-params", params, "-log", "startup.log"], cwd=work, stdout=out, stderr=out, timeout=args.deadline)
         except subprocess.TimeoutExpired:
             told.append(f"Stopped after {args.deadline} s")
@@ -91,6 +125,7 @@ def main(about: str = __doc__, parts: list[str] = PARTS, size: int = 2048, build
     parser.add_argument("--height", type=int, default=size)
     parser.add_argument("--params", default="", help="more world.params, as a=b&c=d")
     parser.add_argument("--deadline", type=int, default=600)
+    parser.add_argument("--workers", type=int, default=0, help="parallel parts (default: 1 for >=16000 grids, else 4)")
     args = parser.parse_args()
     args.guards = guards
     args.output.mkdir(parents=True, exist_ok=True)
@@ -98,7 +133,8 @@ def main(about: str = __doc__, parts: list[str] = PARTS, size: int = 2048, build
         parser.error("Use an empty output directory")
     byond_bin = args.byond_bin.expanduser().resolve()
     dmb = args.dmb or build_it(byond_bin, args.output)
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    workers = args.workers or (1 if max(args.width, args.height) >= 16000 or args.width == 0 else 4)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         runs = [pool.submit(run, byond_bin, dmb, args.output / part, part, args) for part in args.part]
         passed = True
         for done in runs:

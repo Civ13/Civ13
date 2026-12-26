@@ -52,7 +52,13 @@
 
 /// Returns what the world's record keeps of the dead. Those standing for real count for the square they are on.
 /datum/outbreak_dead/proc/record()
-	var/list/now = moved.Copy()
+	var/list/now
+	if (streamed_ground?.sidecar_open)
+		now = streamed_ground.sidecar_dead_deltas_dump()
+		for (var/key in moved)
+			add_to(now, key, moved[key])
+	else
+		now = moved.Copy()
 	var/list/names = risen.Copy()
 	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in walkers)
 		if (QDELETED(Z) || Z.stat == DEAD || !isturf(Z.loc))
@@ -66,7 +72,11 @@
 /// Takes the dead of a world's record.
 /datum/outbreak_dead/proc/read(list/record)
 	if (islist(record?["moved"]))
-		moved = record["moved"]
+		if (streamed_ground?.sidecar_open)
+			streamed_ground.sidecar_dead_deltas_load(record["moved"])
+			moved = list()
+		else
+			moved = record["moved"]
 	if (islist(record?["risen"]))
 		risen = record["risen"]
 	killed = record?["killed"] || 0
@@ -79,12 +89,30 @@
 	if (!counts[key])
 		counts -= key
 
+/// Returns the signed dead-count delta for square cx, cy from the 64-bit sidecar or pure-DM moved list.
+/datum/outbreak_dead/proc/delta_at(cx, cy)
+	if (streamed_ground?.sidecar_open)
+		var/d = streamed_ground.sidecar_get_dead_delta(cx, cy)
+		if (moved.len)
+			d += moved["[cx],[cy]"]
+		return d
+	return moved["[cx],[cy]"] || 0
+
+/// Adds signed amount to the dead-count delta of square cx, cy (offloaded to 64-bit sidecar when open).
+/datum/outbreak_dead/proc/add_delta(cx, cy, amount)
+	if (!amount)
+		return
+	if (streamed_ground?.sidecar_open)
+		streamed_ground.sidecar_add_dead_delta(cx, cy, amount)
+		return
+	add_to(moved, "[cx],[cy]", amount)
+
 /// Returns how many of the dead are on square cx, cy, not counting those who stand there for real.
 /datum/outbreak_dead/proc/count(cx, cy)
 	// Round a home the dead do not grow in number.
 	var/key = "[cx],[cy]"
 	var/share = home_on(key) ? world_state.settings.numbers : world_state.dead_share()
-	return max(0, round(county.dead_in(cx, cy) * share + 0.5) + moved[key])
+	return max(0, round(county.dead_in(cx, cy) * share + 0.5) + delta_at(cx, cy))
 
 /// One pass: who is there to notice, who appears and who goes.
 /datum/outbreak_dead/proc/work()
@@ -154,7 +182,7 @@
 	if (Z.once)
 		risen += list(risen_record(Z))
 	else
-		add_to(moved, square_key(Z.x, Z.y), 1)
+		add_delta(round((Z.x - 1) / GROUND_SQUARE), round((Z.y - 1) / GROUND_SQUARE), 1)
 	walkers -= Z
 	qdel(Z)
 
@@ -185,7 +213,8 @@
 			if (!spot)
 				continue
 			squares -= key
-			add_to(moved, key, -1)
+			var/comma = findtext(key, ",")
+			add_delta(text2num(copytext(key, 1, comma)), text2num(copytext(key, comma + 1)), -1)
 			make(spot)
 			made++
 	bring_risen()
@@ -225,7 +254,7 @@
 	var/cy = round((T.y - 1) / GROUND_SQUARE)
 	if (count(cx, cy) < 1)
 		return
-	add_to(moved, "[cx],[cy]", -1)
+	add_delta(cx, cy, -1)
 	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = make(T)
 	Z.set_pose(WALKER_DOWN, 15)
 	Z.visible_message(SPAN_DANGER("[Z] falls out of \the [O]!"))
@@ -241,7 +270,7 @@
 	for (var/attempt in 1 to 60)
 		var/turf/spot = locate(T.x + rand(-DEAD_UNSEEN - 5, DEAD_UNSEEN + 5), T.y + rand(-DEAD_UNSEEN - 5, DEAD_UNSEEN + 5), T.z)
 		// In the open: one shut in a room would never get here.
-		if (!spot || istype(spot.loc, /area/caribbean/outbreak/indoors) || !unseen(spot) || world_state.turf_blocked(spot))
+		if (!spot || streamed_ground.is_filler(spot) || istype(spot.loc, /area/caribbean/outbreak/indoors) || !unseen(spot) || world_state.turf_blocked(spot))
 			continue
 		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = make(spot)
 		Z.pose = WALKER_STANDING
@@ -278,6 +307,30 @@
 	var/x = round((T.x - 1) / GROUND_SQUARE)
 	var/y = round((T.y - 1) / GROUND_SQUARE)
 	var/rings = min(12, round(reach / GROUND_SQUARE) + 1)
+	if (streamed_ground?.sidecar_open && outbreak_shim_has_batch && !moved.len)
+		var/max_cx = streamed_ground.width / GROUND_SQUARE
+		var/max_cy = streamed_ground.height / GROUND_SQUARE
+		var/base_share = world_state.dead_share()
+		var/home_share = world_state.settings.numbers
+		var/list/triples = list()
+		// Nearest ring first so nobody is moved twice; sidecar updates dead_moved in 1 RPC.
+		for (var/ring in 1 to rings)
+			for (var/cx in max(0, x - ring) to min(max_cx - 1, x + ring))
+				for (var/cy in max(0, y - ring) to min(max_cy - 1, y + ring))
+					if (max(abs(cx - x), abs(cy - y)) != ring)
+						continue
+					var/nx = cx + sign(x - cx)
+					var/ny = cy + sign(y - cy)
+					if (nx < 0 || ny < 0 || nx >= max_cx || ny >= max_cy)
+						continue
+					var/share = home_on("[cx],[cy]") ? home_share : base_share
+					var/base_cnt = max(0, round(county.dead_in(cx, cy) * share + 0.5))
+					triples += cx
+					triples += cy
+					triples += base_cnt
+		if (triples.len)
+			streamed_ground.sidecar_horde_pull_deltas(x, y, rings, 300, rand(1, 16777215), triples)
+		return
 	// The nearest first, so that nobody is moved twice.
 	for (var/ring in 1 to rings)
 		for (var/cx in x - ring to x + ring)
@@ -294,8 +347,8 @@
 	var/many = count(cx, cy) * share
 	many = round(many) + prob((many - round(many)) * 100)
 	if (many)
-		add_to(moved, "[cx],[cy]", -many)
-		add_to(moved, "[cx + dx],[cy + dy]", many)
+		add_delta(cx, cy, -many)
+		add_delta(cx + dx, cy + dy, many)
 	return many
 
 /// Lets a horde near each person drift a square, mostly to where people have been.

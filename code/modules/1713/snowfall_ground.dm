@@ -112,7 +112,7 @@ var/global/snowfall_snowy_cursor = 1
 
 /// Keeps this turf in the snowy list exactly while it holds generated snow.
 /turf/proc/snowfall_snowy_update()
-	if (weather_snow > 0 && snowfall_ground_index)
+	if (weather_snow > 0 && (snowfall_ground_index || streamed_ground))
 		if (!snowfall_snowy_index)
 			if (!snowfall_snowy)
 				snowfall_snowy = list()
@@ -196,7 +196,7 @@ var/global/snowfall_near_at = 1
 		return
 	while (snowfall_near_at <= snowfall_near_queue.len)
 		var/turf/T = snowfall_near_queue[snowfall_near_at++]
-		if (T && T.snowfall_ground_index)
+		if (T && (T.snowfall_ground_index || (streamed_ground && T.snowfall_ground_eligible())))
 			T.snowfall_ground_check()
 		if (world.tick_usage >= 20)
 			return
@@ -228,15 +228,20 @@ var/global/snowfall_near_at = 1
 
 /// Removes this turf from the list of turfs tracked for snowfall.
 /turf/proc/snowfall_ground_unregister()
-	if (!snowfall_ground_index)
-		return
-	var/last_index = snowfall_ground.len
-	var/turf/last_ground = snowfall_ground[last_index]
-	snowfall_ground[snowfall_ground_index] = last_ground
-	last_ground.snowfall_ground_index = snowfall_ground_index
-	snowfall_ground.Cut(last_index, last_index + 1)
-	snowfall_ground_index = 0
-	snowfall_snowy_update()
+	if (snowfall_ground_index)
+		var/last_index = snowfall_ground.len
+		var/turf/last_ground = snowfall_ground[last_index]
+		snowfall_ground[snowfall_ground_index] = last_ground
+		last_ground.snowfall_ground_index = snowfall_ground_index
+		snowfall_ground.Cut(last_index, last_index + 1)
+		snowfall_ground_index = 0
+	if (snowfall_snowy_index)
+		var/last_snowy_index = snowfall_snowy.len
+		var/turf/last_snowy = snowfall_snowy[last_snowy_index]
+		snowfall_snowy[snowfall_snowy_index] = last_snowy
+		last_snowy.snowfall_snowy_index = snowfall_snowy_index
+		snowfall_snowy.Cut(last_snowy_index, last_snowy_index + 1)
+		snowfall_snowy_index = 0
 
 // Native turf replacement calls Del; qdel cleanup may also pass Destroy.
 /turf/floor/Del()
