@@ -110,14 +110,15 @@ def run_one(runner, byond_bin, settings, scratch):
             'tail': output[-TAIL:]}
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--byond-bin', type=Path, required=True)
     parser.add_argument('--jobs', type=int, default=1)
     parser.add_argument('--only', action='extend', nargs='+', help='run only runners whose path contains one of these')
     parser.add_argument('--output', type=Path, help='write the full JSON report here')
     parser.add_argument('--list', action='store_true', help='list runners and their settings, run nothing')
-    args = parser.parse_args()
+    parser.add_argument('--warn-only', action='store_true', help='emit GitHub Actions warnings instead of exiting 1 on new failures')
+    args = parser.parse_args(argv)
     manifest = load_manifest()
     runners = discover()
     stale = sorted(set(manifest['runners']).union(manifest['skip'], manifest['known_failing']) - set(runners))
@@ -177,6 +178,10 @@ def main():
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as handle:
             handle.write(summary + '\n')
+    if new and args.warn_only:
+        failed_names = ', '.join(r['runner'] for r in new)
+        print(f'::warning title=Native runner sweep::{len(new)} runner(s) failed: {failed_names}')
+        return 0
     return 1 if new else 0
 
 
