@@ -30,7 +30,10 @@ jobs:
           path: trusted
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
           sparse-checkout: |
+            .gitmodules
+            core
             scripts/local_ci.py
             tools/ci/local_attesters.json
           sparse-checkout-cone-mode: false

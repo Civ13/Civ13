@@ -1722,6 +1722,7 @@
 "/datum/core_hooks:log_core": ["message", "Writes a line to the game's log."],
 "/datum/core_hooks:maps_turned": ["", "TRUE while any player's map is drawn turned from north."],
 "/datum/core_hooks:open_to_level_above": ["turf/T", "TRUE when nothing stops things passing from the top storey of T to the turf above it on the level above (open space, a hole, a shaft)."],
+"/datum/core_hooks:persistence_scratch_dir": ["", "Configured root directory for stream-save scratch files, or null to use the default (\"data/scratch-saves/\")."],
 "/datum/core_hooks:qdel_destroy": ["datum/D, force", "Runs D's Destroy() for qdel() and returns its hint. A game that measures clean-up times it here."],
 "/datum/core_hooks:qdel_finish": ["datum/D, hint", "Finishes qdel(): the base drops the datum from the map so BYOND can free it, and deletes natively what never goes away by itself: a turf stays on the map and an image on its viewers' screens. hint is what Destroy() returned (QDEL_HINT_*). A game with its own collector overrides it and does the same for those."],
 "/datum/core_hooks:region_of_world_id": ["world_id", "The region id of the world that made persistent ids starting with world_id."],

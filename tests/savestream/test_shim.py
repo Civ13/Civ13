@@ -15,7 +15,7 @@ import time
 import unittest
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE.parents[1] / "tools/savestream/src/savestream_shim.c"
+SOURCE = HERE.parents[1] / "core/tools/savestream/src/savestream_shim.c"
 PROMPT = 0.2  # seconds a call may take and still not hold up the world
 
 
