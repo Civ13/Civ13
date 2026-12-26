@@ -31,7 +31,10 @@ jobs:
           path: trusted
           fetch-depth: 1
           persist-credentials: false
+          submodules: true
           sparse-checkout: |
+            .gitmodules
+            core
             scripts/local_ci.py
             tools/ci/local_attesters.json
           sparse-checkout-cone-mode: false
@@ -58,7 +61,9 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           TRUSTED_OK: ${{ steps.trusted.outcome == 'success' && steps.head.outcome == 'success' }}
         run: |
-          if [ "$TRUSTED_OK" = true ] && grep -q "add_parser('ready'" trusted/scripts/local_ci.py; then
+          if [ "$TRUSTED_OK" != true ]; then
+            echo '::warning title=Ready gate::Could not check out the trusted gate or PR head (including core submodule); verify scripts/local_ci.py run --all before review.'
+          elif grep -q "add_parser('ready'" trusted/scripts/local_ci.py; then
             if grep -q -- "'--pr'" trusted/scripts/local_ci.py; then
               python3 -I -B trusted/scripts/local_ci.py ready --head "$HEAD_SHA" --checkout head --attesters trusted/tools/ci/local_attesters.json --pr "$PR_NUMBER"
             else

@@ -131,7 +131,7 @@ class DiscordWatchSource(unittest.TestCase):
 
     def test_the_page_stands_up_what_the_game_does(self):
         # The page knows the shapes by their numbers (code/__defines/free_view.dm).
-        page = (ROOT / "tools/discord_activity/public/tilt.js").read_text(encoding="utf-8")
+        page = (ROOT / "core/tools/discord_activity/public/tilt.js").read_text(encoding="utf-8")
         shapes = dict(re.findall(r"#define TILT_SHAPE_(\w+) (\d+)", (ROOT / "code/__defines/free_view.dm").read_text(encoding="utf-8")))
         stands = set(re.search(r"STANDS = new Set\(\[([\d, ]+)\]\)", page).group(1).split(", "))
         self.assertEqual(stands, {shapes[name] for name in ("BOX", "FACE", "SOFA", "CHAIR", "STOOL", "DOOR")} | {re.search(r"DISCORD_TILT_STANDS (\d+)", TILT).group(1)})

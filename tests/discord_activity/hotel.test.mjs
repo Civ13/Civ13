@@ -1,7 +1,9 @@
 // Hotel Delphine's side of the service, against a pretend game. No BYOND, no Discord.
 import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -103,6 +105,63 @@ test('the hotel has its own address beside the game, with a way there and back, 
 test('the config names the land the hotel is in, and none by default', () => {
   const raw = { application_id: '1111111111111111111', public_key: 'a'.repeat(64), group_root: '/x', devtools: '/y' };
   assert.equal(checkConfig(raw).hotel, null);
+  assert.equal(checkConfig(raw).hotel_root, null);
   assert.equal(checkConfig({ ...raw, hotel: 'delphine' }).hotel, 'delphine');
+  assert.equal(checkConfig({ ...raw, hotel: 'hotel', hotel_root: '/z' }).hotel_root, '/z');
   for (const hotel of ['../x', 5, '']) assert.throws(() => checkConfig({ ...raw, hotel }));
+  for (const hotel_root of [5, '']) assert.throws(() => checkConfig({ ...raw, hotel_root }));
+});
+
+test('a separate hotel_root supplies the hotel world status, token and icons', async () => {
+  const mainRoot = await mkdtemp(path.join(os.tmpdir(), 'civ13-hotel-main-'));
+  const hotelRoot = await mkdtemp(path.join(os.tmpdir(), 'civ13-hotel-own-'));
+  const keys = generateKeyPairSync('ed25519');
+  const pubHex = keys.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex');
+  const seen = [], sockets = new Set();
+  const topic = net.createServer(socket => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    socket.on('data', data => {
+      const query = data.subarray(9, data.length - 1).toString('latin1');
+      seen.push(new URLSearchParams(query).get('token'));
+      const text = Buffer.from(JSON.stringify({ ok: 1, result: { rooms: [{ id: 'lobby', name: 'Lobby', guests: 0 }], dances: [], gestures: [], kinds: {} } }));
+      const out = Buffer.alloc(text.length + 6);
+      out.writeUInt16BE(0x83, 0);
+      out.writeUInt16BE(text.length + 2, 2);
+      out[4] = 6;
+      text.copy(out, 5);
+      socket.write(out);
+    });
+  });
+  await new Promise(r => topic.listen(0, '127.0.0.1', r));
+  const hotelPort = topic.address().port;
+  try {
+    await mkdir(path.join(mainRoot, 'src'));
+    await writeFile(path.join(mainRoot, 'package.json'), '{"type":"module"}');
+    await writeFile(path.join(mainRoot, 'src', 'dmi.js'), 'export const decodeDmi = () => null;');
+    await writeFile(path.join(mainRoot, 'src', 'ingame-render.js'), 'export {};');
+    await writeFile(path.join(mainRoot, 'discordplay-token.txt'), 'm'.repeat(32));
+    await writeFile(path.join(mainRoot, 'launcher-host-status.json'), JSON.stringify({ schema: 1, sampled_at: Date.now() / 1000, status: { regions: { gaia: { state: 'awake', port: 1 } } } }));
+    await writeFile(path.join(hotelRoot, 'discordplay-token.txt'), 'h'.repeat(32));
+    await writeFile(path.join(hotelRoot, 'launcher-host-status.json'), JSON.stringify({ schema: 1, sampled_at: Date.now() / 1000, status: { regions: { hotel: { state: 'awake', port: hotelPort } } } }));
+    const { server } = await createApp({ port: 0, application_id: '1111111111111111111', public_key: pubHex, group_root: mainRoot, hotel: 'hotel', hotel_root: hotelRoot, devtools: mainRoot, everyone: true });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      const who = Buffer.from(JSON.stringify({ application_id: '1111111111111111111', user_id: '222222222222222222', guild_id: null, created_at: now, expires_at: now + 3600 }));
+      const headers = { 'X-Signature-Ed25519': sign(null, who, keys.privateKey).toString('base64'), 'X-Signature-Timestamp': String(now), 'X-Discord-Proxy-Payload': who.toString('base64') };
+      const r = await fetch(`http://127.0.0.1:${server.address().port}/api/hotel/rooms`, { headers });
+      assert.equal(r.status, 200);
+      assert.deepEqual(await r.json(), { rooms: [{ id: 'lobby', name: 'Lobby', guests: 0 }] });
+      assert.deepEqual(seen, ['h'.repeat(32)]);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    topic.close();
+    await rm(mainRoot, { recursive: true, force: true });
+    await rm(hotelRoot, { recursive: true, force: true });
+  }
 });

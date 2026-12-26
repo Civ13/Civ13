@@ -128,7 +128,7 @@
 // its characters (the same test as bed return).
 /// Returns TRUE when accolades can be earned in this world rather than in barracks, battle, event, tutorial or raid worlds.
 /proc/accolades_earned_here()
-	if(shard_group && shard_group.enabled && (shard_group.kind in list("BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "RAID", "ROUNDS")))
+	if(shard_group && shard_group.enabled && (shard_group.kind in list("BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "RAID", "ROUNDS", "HOTEL")))
 		return FALSE
 	return persistence_bed_return_enabled()
 

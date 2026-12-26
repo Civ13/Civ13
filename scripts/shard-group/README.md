@@ -622,13 +622,15 @@ daily maintenance leave them alone and its ports count as free. Both print the p
 [`host_games.py`](host_games.py) what a host reads about it, and [docs/hosting](../../docs/hosting/README.md) has the
 guide for each.
 
-Two kinds of region run a round-based game on a server of its own, alone in a `persistent: false` group:
+Three kinds of region run a standalone game on a server of its own, alone in a `persistent: false` group:
 
 - `ROUNDS`: a Civ13 map played round after round (`deep-crew.json`). When a round ends it restarts onto the same map,
   with no map vote.
+- `HOTEL`: Hotel Delphine (`hotel.json`), played on the Civ13 page inside Discord (`docs/hotel.md`). It stays off the
+  BYOND hub (`public: false`) and never touches the tutorial region.
 - `PS13_ROUND`: Pocket Stronghold's classic rounds, one fortress for everybody (`"game": "ps13"`).
 
-Both are always up, save nothing, stop at once, and restart onto an update by themselves while they are empty.
+All three are always up, save nothing, stop at once, and restart onto an update by themselves while they are empty.
 
 ## Travel between regions
 
@@ -1169,7 +1171,9 @@ Translator tab.
 
 With `"discord_activity": {"config": "<private config>"}` in the group config (optional `"node"`), the host
 service keeps the page behind Civ13 inside Discord running for the whole group and gives the worlds its token.
-An optional `"hotel": "<region id>"` there also opens Hotel Delphine in that region (`docs/hotel.md`).
+When a standalone Hotel Delphine server (`hotel.json`, kind `HOTEL`) is enabled beside the group, the host service
+passes `--hotel` and `--hotel-root` so the page serves it at `/hotel/` (`docs/hotel.md`). Legacy `discord_activity.hotel`
+keys are ignored.
 `discord-app-status`, `discord-app-start` and `discord-app-stop` (kept stopped until start) control it. See
 `tools/discord_activity/README.md`.
 

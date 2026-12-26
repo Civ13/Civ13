@@ -1,0 +1,15 @@
+"a" = (/turf/floor/plating/concrete,/area/caribbean/hotel_delphine)
+"b" = (/obj/map_metadata/hotel_delphine,/turf/floor/plating/concrete,/area/caribbean/hotel_delphine)
+
+(1,1,1) = {"
+baaaaaaaaa
+aaaaaaaaaa
+aaaaaaaaaa
+aaaaaaaaaa
+aaaaaaaaaa
+aaaaaaaaaa
+aaaaaaaaaa
+aaaaaaaaaa
+aaaaaaaaaa
+aaaaaaaaaa
+"}

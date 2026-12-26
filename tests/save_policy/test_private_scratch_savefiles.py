@@ -13,7 +13,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 PERSISTENCE = ROOT / 'code/modules/persistence'
-HELPER = PERSISTENCE / 'stream/save_stream.dm'
+LEGACY_HELPER = PERSISTENCE / 'stream/save_stream.dm'
+HELPER = ROOT / 'core/core/modules/persistence/save_stream.dm'
 ANONYMOUS = re.compile(r'new\s*/savefile\s*(\(\s*\))?\s*$|savefile/\w+\s*=\s*new\s*(\(\s*\))?\s*$', re.M)
 
 
@@ -26,9 +27,9 @@ def helper_body(text):
 class PrivateScratchSavefileTest(unittest.TestCase):
     def test_persistence_makes_no_anonymous_savefiles(self):
         found = []
-        for path in sorted(PERSISTENCE.rglob('*.dm')):
+        for path in sorted(PERSISTENCE.rglob('*.dm')) + [HELPER]:
             text = path.read_text(encoding='utf-8')
-            if path == HELPER:
+            if path in (HELPER, LEGACY_HELPER):
                 text = text.replace(helper_body(text), '')
             for match in ANONYMOUS.finditer(text):
                 line = text.count('\n', 0, match.start()) + 1
@@ -37,7 +38,7 @@ class PrivateScratchSavefileTest(unittest.TestCase):
 
     def test_windows_files_are_private_to_the_world(self):
         body = helper_body(HELPER.read_text(encoding='utf-8'))
-        self.assertIn('if(world.system_type != MS_WINDOWS) return new /savefile', body)
+        self.assertIn('if (world.system_type != MS_WINDOWS)\n\t\treturn new /savefile', body)
         self.assertIn('persistence_scratch_dir()', body)
         text = HELPER.read_text(encoding='utf-8')
         start = text.index('/proc/persistence_scratch_dir()')
@@ -50,10 +51,10 @@ class PrivateScratchSavefileTest(unittest.TestCase):
         text = HELPER.read_text(encoding='utf-8')
         body = helper_body(text)
         self.assertIn('#define PERSISTENCE_SCRATCH_OPEN_ATTEMPTS 8', text)
-        loop = body.index('for(var/attempt = 1, attempt <= PERSISTENCE_SCRATCH_OPEN_ATTEMPTS, attempt++)')
+        loop = body.index('for (var/attempt = 1, attempt <= PERSISTENCE_SCRATCH_OPEN_ATTEMPTS, attempt++)')
         self.assertLess(loop, body.index('[++persistence_scratch_serial].sav'))
-        self.assertLess(body.index('try\n\t\t\tvar/savefile/S = new(path)'), body.index('catch(var/exception/error)'))
-        self.assertLess(body.index('catch(var/exception/error)'), body.rindex('return new /savefile'))
+        self.assertLess(body.index('try\n\t\t\tvar/savefile/S = new(path)'), body.index('catch (var/exception/error)'))
+        self.assertLess(body.index('catch (var/exception/error)'), body.rindex('return new /savefile'))
 
     def test_sweep_only_deletes_unreferenced_files(self):
         text = HELPER.read_text(encoding='utf-8')
@@ -73,7 +74,7 @@ class PrivateScratchSavefileTest(unittest.TestCase):
         soon = text[start:text.index('\n/proc/', start + 1)]
         self.assertIn('set waitfor = FALSE', soon)
         self.assertLess(soon.index('sleep('), soon.index('sweep_released_scratch_savefiles()'))
-        self.assertIn('var/global/persistence_scratch_sweep_pending\n', text)
+        self.assertIn('var/global/persistence_scratch_sweep_pending = FALSE\n', text)
 
     def test_a_finished_load_lets_go_of_its_reader(self):
         text = (PERSISTENCE / 'loading.dm').read_text(encoding='utf-8')

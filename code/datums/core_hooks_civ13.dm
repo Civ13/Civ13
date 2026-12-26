@@ -51,6 +51,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 /datum/core_hooks/civ13/save_in_progress()
 	return persistence_save_active()
 
+/datum/core_hooks/civ13/persistence_scratch_dir()
+	return config ? config.persistence_scratch_dir : null
+
 // ---------------------------------------------------------------- HTTP to host helpers
 
 /datum/core_hooks/civ13/http_post(url, body, list/headers)

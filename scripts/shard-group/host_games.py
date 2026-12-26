@@ -4,10 +4,8 @@
     python shard_group.py --config group.json game-on --game ID [--port N] [--apply]
     python shard_group.py --config group.json game-off --game ID [--apply]
 
-`games` lists every game this checkout can host: the main world, each server of its own
-(shard_group.BESIDE: its group file is <id>.json beside the main group's), and Hotel
-Delphine, which has no server but opens inside the tutorial region for the page in Discord.
-It changes nothing.
+`games` lists every game this checkout can host: the main world and each server of its own
+(shard_group.BESIDE: its group file is <id>.json beside the main group's). It changes nothing.
 
 `game-on` sets a game up when it is not yet (add_beside, after fetching Pocket Stronghold's
 own repository when it needs that), clears keep_down on its worlds and starts its front ones.
@@ -21,7 +19,6 @@ is playing, and every problem that stops it. The guides for each game are in doc
 import concurrent.futures
 import json
 from pathlib import Path
-import shutil
 
 from gaia_host import Refused
 
@@ -37,7 +34,7 @@ GAMES = {
                  'stop': 'Each fortress gives its players the usual countdown, saves and stops. The lobby ends at once.',
                  'memory': 'Each running fortress needs about 700 MB of memory, besides the lobby.'},
     'hotel': {'name': 'Hotel Delphine', 'about': 'A hotel to meet and dance in, on the Civ13 page inside Discord.',
-              'stop': 'Guests are sent out within a minute. Nothing in the hotel is saved. The tutorial and the game\'s own page keep running.'},
+              'stop': 'Guests are sent out at once, without a countdown. Nothing in the hotel is saved. The main world and the game\'s own page keep running.'},
     'deep-crew': {'name': 'Deep Crew', 'about': 'A crew takes a submarine out on jobs, round after round.',
                   'stop': 'Its rounds are not saved: this one ends and everyone is disconnected at once, without a countdown.'},
     'outbreak': {'name': 'Outbreak', 'about': 'Survival among the dead, in a county that remembers what happened in it.',
@@ -45,7 +42,6 @@ GAMES = {
     'station': {'name': 'Extended Station', 'about': 'The space station, kept for good.',
                 'stop': 'Players get the usual countdown, and the station saves before it stops.'},
 }
-HOTEL_KIND = 'TUTORIAL'  # always up and never saves, which is what the hotel asks of its region
 RUNNING = ('awake', 'asleep')
 
 
@@ -142,64 +138,20 @@ def server_entry(sg, group, game, platform=None):
             problem = 'It is set up, but the host service does not run it. Switch it on to add it.'
         elif enabled and state in ('running', 'asleep') and not problem and not watched(sg, other, platform):
             problem = 'It runs, but the host service does not watch it. Use Restart host service on the Host server tab.'
+        elif game == 'hotel' and enabled and state in ('running', 'asleep') and not problem:
+            if not group.get('discord_activity'):
+                problem = 'It runs, but this host has not set up the Discord page (discord_activity).'
+            else:
+                app = sg.discord_app_status(group)
+                if app['stopped']:
+                    problem = 'The Discord page was stopped by hand (discord-app-start starts it).'
+                elif not app['running']:
+                    problem = 'The Discord page is not running yet; the host service starts it.'
         front = next(w for w in worlds if w['front'])
         entry.update(enabled=enabled, set_up=True, state=state, problem=problem, worlds=worlds, config=other['_path'],
                      port=other.get('relay_port') or front['port'], players=head_count(worlds))
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         entry.update(set_up=True, state='unknown', problem=str(error)[:300])
-    return entry
-
-
-def hotel_region(group):
-    return (group.get('discord_activity') or {}).get('hotel')
-
-
-def hotel_doors(sg, group):
-    """The regions whose own settings let the page's token into the hotel (write_agent_control). The group
-    file and these are written one after the other, so one that failed is found here and tried again."""
-    def open_in(region):
-        try:
-            lines = (sg.region_dir(group, region['id']) / sg.AGENT_CONTROL).read_text(encoding='utf-8-sig').splitlines()
-        except OSError:
-            return False
-        return any(line.split()[:2] == ['agent', sg.DISCORD_PLAY_AGENT] and 'hotel' in line.split()[-1].split(',') for line in lines)
-    return [region['id'] for region in group['regions'] if open_in(region)]
-
-
-def page_config(group):
-    """The Discord page's private config, or {}. Only who may come in is read from it."""
-    try:
-        value = json.loads(Path(group['discord_activity']['config']).read_text(encoding='utf-8-sig'))
-    except (OSError, ValueError, KeyError, TypeError):
-        return {}
-    return value if isinstance(value, dict) else {}
-
-
-def hotel_entry(sg, group, platform=None):
-    entry = {'id': 'hotel', 'name': GAMES['hotel']['name'], 'about': GAMES['hotel']['about'], 'kind': 'page', 'enabled': False,
-             'set_up': bool(hotel_region(group)), 'state': 'off', 'port': None, 'players': None, 'problem': None, 'worlds': []}
-    try:
-        if not group.get('discord_activity'):
-            return dict(entry, state='not_set_up')
-        chosen = hotel_region(group)
-        doors = hotel_doors(sg, group)
-        if not chosen:
-            return dict(entry, state='running', problem='It is closed on the page, but %s still lets the page in. Switch it off again.'
-                        % ' and '.join(doors)) if doors else entry
-        app = sg.discord_app_status(group)
-        (region, host), = sg.hosts(group, chosen, platform)
-        up = host.platform.listening(region['port'])
-        entry.update(enabled=True, state='running' if app['running'] and up and chosen in doors else 'stopped', region=chosen, worlds=[])
-        if app['stopped']:
-            entry['problem'] = 'The Discord page was stopped by hand (discord-app-start starts it).'
-        elif not up:
-            entry['problem'] = 'It opens in %s, which is not running.' % region['name']
-        elif chosen not in doors:
-            entry['problem'] = '%s does not let the page in yet. Switch it on again.' % region['name']
-        elif not app['running']:
-            entry['problem'] = 'The Discord page is not running yet; the host service starts it.'
-    except (OSError, RuntimeError, ValueError, KeyError) as error:
-        entry.update(state='unknown', problem=str(error)[:300])
     return entry
 
 
@@ -218,7 +170,7 @@ def report(sg, group, platform=None):
         raise Refused('this group is itself a game beside a main group; ask the main group')
     first = main_entry(sg, group)
     wanted = [game for game in GAMES if game != first['id']]
-    one = lambda game: hotel_entry(sg, group, platform) if game == 'hotel' else server_entry(sg, group, game, platform)
+    one = lambda game: server_entry(sg, group, game, platform)
     if platform is None:
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(wanted)) as pool:
             return {'games': [first] + list(pool.map(one, wanted))}
@@ -260,10 +212,6 @@ def clash(sg, group, other):
 
 def turn_on(sg, group, game, port=None, apply=False, platform=None):
     check_game(sg, group, game)
-    if game == 'hotel':
-        if port is not None:
-            raise Refused('the hotel has no port of its own')
-        return hotel_on(sg, group, apply, platform)
     platform = platform or sg.Platform()
     plan, spec = new_plan(game), sg.BESIDE[game]
     ps13 = spec.get('game') == 'ps13'
@@ -313,6 +261,11 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
     plan['steps'].append('Start %s. A new build is compiled first, which can take several minutes.' % names)
     if owed:
         plan['steps'].append(restart)
+    if game == 'hotel':
+        if not group.get('discord_activity'):
+            plan['problems'].append('it is played on the Civ13 page inside Discord, which this host has not set up (discord_activity)')
+        plan['steps'].append('The host service starts the Discord page again within a minute with the Hotel link.')
+        plan['warnings'].append('Its chat has no moderation yet.')
     if GAMES[game].get('memory'):
         plan['warnings'].append(GAMES[game]['memory'])
     if not apply:
@@ -343,8 +296,6 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
 
 def turn_off(sg, group, game, apply=False, platform=None):
     check_game(sg, group, game)
-    if game == 'hotel':
-        return hotel_off(sg, group, apply, platform)
     plan = new_plan(game)
     try:
         other, _served = game_group(sg, group, game)
@@ -378,66 +329,3 @@ def turn_off(sg, group, game, apply=False, platform=None):
     sg.set_keep_down(other['_path'], True)
     stopping, refused = sg.stop_worlds(sg.load_group(other['_path']), platform)
     return answer(game, plan, True, stopping=stopping, refused=refused)
-
-
-# -- Hotel Delphine --------------------------------------------------------------------
-
-def write_hotel(sg, group, region):
-    """Set or clear discord_activity.hotel in the main group's file, backed up first. The host service
-    reads the file again and starts the page afresh by itself (ensure_discord_app)."""
-    path = Path(group['_path'])
-    raw = json.loads(path.read_text(encoding='utf-8-sig'))
-    if region:
-        raw['discord_activity']['hotel'] = region
-    else:
-        raw['discord_activity'].pop('hotel', None)
-    sg.check_group(json.loads(json.dumps(raw)), path)
-    shutil.copy2(path, sg.unused_backup_path(path))
-    sg.write_json_atomic(path, raw)
-    return sg.load_group(path)
-
-
-def give_scope(sg, group, regions, platform):
-    """Give the page's token its scope for the hotel in the region the group file names, or take it away in the others."""
-    done, refused = {}, {}
-    for region in regions:
-        for total, part in zip((done, refused), sg.apply_config(group, region, platform)):
-            total.update(part)
-    return {'done': sorted(done), 'refused': refused}
-
-
-def hotel_on(sg, group, apply, platform):
-    plan, chosen = new_plan('hotel'), hotel_region(group)
-    if chosen and chosen in hotel_doors(sg, group):
-        plan.update(already=True, steps=['%s is already on, in %s.' % (plan['name'], hotel_region(group))])
-        return answer('hotel', plan, False)
-    home = next((r for r in group['regions'] if (r['id'] == chosen if chosen else r['kind'] == HOTEL_KIND and len(r['id']) <= 24)), None)
-    if not group.get('discord_activity'):
-        plan['problems'].append('it is played on the Civ13 page inside Discord, which this host has not set up (discord_activity)')
-    elif not group.get('discord_play_agent'):
-        plan['problems'].append('discord_play_agent is off in the group file, so the page has no way in')
-    elif page_config(group).get('everyone'):
-        plan['problems'].append('the Discord page is open to everyone, and the hotel\'s chat has no moderation yet; list who may come in instead')
-    if not home:
-        plan['problems'].append('it opens inside a tutorial region, and this host has none')
-    else:
-        plan['steps'].append('Open it in %s, for the people the Discord page already lets in.' % home['name'])
-        plan['steps'].append('The host service starts the page again within a minute. No world restarts.')
-    plan['warnings'].append('Its chat has no moderation yet: let in only people you know.')
-    if not apply:
-        return answer('hotel', plan, False)
-    if plan['problems']:
-        raise Refused(plan['problems'][0])
-    return answer('hotel', plan, True, config_apply=give_scope(sg, group if chosen else write_hotel(sg, group, home['id']), [home['id']], platform))
-
-
-def hotel_off(sg, group, apply, platform):
-    plan, old = new_plan('hotel'), hotel_region(group)
-    doors = sorted({*hotel_doors(sg, group), *([old] if old else [])})
-    if not doors:
-        plan.update(already=True, steps=['%s is already off.' % plan['name']])
-        return answer('hotel', plan, False)
-    plan['steps'] += ['Close it. ' + GAMES['hotel']['stop'], 'Keep it off until it is switched on again.']
-    if not apply:
-        return answer('hotel', plan, False)
-    return answer('hotel', plan, True, config_apply=give_scope(sg, write_hotel(sg, group, None) if old else group, doors, platform))

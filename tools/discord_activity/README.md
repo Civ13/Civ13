@@ -153,8 +153,9 @@ node tools/discord_activity/server.mjs --config D:/private/discord-activity.json
   They are public GET/HEAD pages and do not use Discord's signature; the Activity's cookies are not sent upstream.
 
 - Hotel Delphine ([docs/hotel.md](../../docs/hotel.md)) is a page of its own at `/hotel/`, with a link on the game's
-  page. It is a prototype and off by default. On a host, `"hotel": "<region id>"` inside `discord_activity` in the
-  group file opens it in that region at the next `config-apply`; by hand, use `--hotel <land id>`.
+  page. It is a prototype and off by default. On a host, `game-on --game hotel --apply` runs it as its own standalone
+  `HOTEL` server (`hotel.json`) and starts the page service with `--hotel <region id> --hotel-root <group root>`; by
+  hand, pass `--hotel <land id>` (and `--hotel-root <folder>` if it lives in another group root).
 
 ## Browser sign-in
 
