@@ -45,6 +45,9 @@
 		SET_WEAK(descent, new /obj/structure/descent_craft(T))
 	return descent
 
+/obj/map_metadata/nomads/barren/landing_party/nomad_role()
+	return "Lander crew"
+
 /obj/map_metadata/nomads/barren/landing_party/late_spawn_refusal(mob/new_player/P, rank)
 	. = ..()
 	if (. || lander)

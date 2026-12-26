@@ -243,9 +243,17 @@ var/landing_runtimes = 0
 	for (var/mob/living/human/H in people)
 		on_deck += get_dist(H, K) <= 1 && isturf(H.loc) && !H.getBruteLoss() && los_sight_body(H)
 	landing_check(on_deck == 3, "its crew stand on the deck, unhurt, and see as people do ([on_deck])")
-	var/turf/by = locate(K.x, K.y - 3, 1)
-	landing_check((locate(/obj/structure/print_loom) in by) && (locate(/obj/item/weapon/material/shovel) in by) && (locate(/obj/item/transfer_hose) in by), "the Loom, a shovel and the hose are at the hatch")
-	landing_check(!(locate(/obj/item/habitat_sealant) in by), "and no hull patch kits")
+	var/list/by = block(locate(K.x - 2, K.y - 3, 1), locate(K.x + 2, K.y - 3, 1))
+	var/list/kept = list()
+	for (var/turf/T in by)
+		for (var/obj/O in T)
+			kept |= O.type
+	landing_check((/obj/structure/print_loom in kept) && (/obj/item/weapon/material/shovel/steel in kept) && (/obj/item/transfer_hose in kept) && (/obj/item/stack/ore/glass in kept), "the Loom, its feed, a shovel and the hose are at the hatch")
+	landing_check(!(/obj/item/habitat_sealant in kept), "and no hull patch kits")
+	var/obj/structure/lander_hull/hatch/door = locate() in range(2, K)
+	var/mob/living/human/leaver = people[1]
+	leaver.forceMove(locate(K.x, K.y - 1, 1))
+	landing_check(door && door.way_clear(door.far_side(leaver)), "nothing stands in the way out of the hatch")
 	var/obj/map_metadata/nomads/barren/landing_party/M = map
 	var/mob/living/human/late = landing_person("Late")
 	landing_check(!M.craft() && M.join_spot(late) == get_turf(K) && !M.late_spawn_refusal(null, "Lander crew"), "late joiners start at the lander")
@@ -305,6 +313,8 @@ var/landing_runtimes = 0
 	for (var/mob/living/human/H in people)
 		dressed += H.w_uniform && H.wear_suit && H.head && H.back && H.pressure_suit_sealed()
 	landing_check(dressed == 6, "each in a sealed suit with a tank ([dressed])")
+	var/datum/job/civilian/civnomad/lander_crew/J = new
+	landing_check(M.nomad_role() == J.title && (M.ID in J.allowed_maps) && (J.title in M.availablefactions), "the lobby's Join button makes them [J.title]")
 	landing_check(findtext(M.late_spawn_refusal(null, "Lander crew"), "full"), "a seventh is told to wait")
 	for (var/mob/living/human/H in people)
 		qdel(H)

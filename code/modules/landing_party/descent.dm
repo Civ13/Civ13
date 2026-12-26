@@ -353,14 +353,21 @@
 			qdel(W)
 	return middle
 
-/// Puts what the lander carried beside its hatch, or strews it about after a hard landing.
+/// Puts what the lander carried beside its hatch, or strews it about after a hard landing. The tile before the hatch stays free: the hatch opens on nothing else.
 /proc/descent_cargo(obj/structure/landed_lander/kettle/K, grade)
-	var/turf/by = locate(K.x, max(1, K.y - DESCENT_REACH - 1), K.z)
-	var/list/cargo = list(new /obj/structure/print_loom(by), new /obj/item/weapon/material/shovel/steel(by), new /obj/item/weapon/wrench(by), new /obj/item/weapon/crowbar(by), new /obj/item/transfer_hose(by))
-	cargo += loom_starting_stock(by)
+	var/south = max(1, K.y - DESCENT_REACH - 1)
+	var/turf/tools = locate(max(1, K.x - 2), south, K.z)
+	var/turf/feed = locate(min(world.maxx, K.x + 2), south, K.z)
+	var/list/cargo = list(new /obj/item/weapon/material/shovel/steel(tools), new /obj/item/weapon/wrench(tools), new /obj/item/weapon/crowbar(tools), new /obj/item/transfer_hose(tools))
+	for (var/i in 1 to length(cargo))
+		var/obj/item/I = cargo[i]
+		I.pixel_x = i % 2 ? -8 : 8
+		I.pixel_y = i > 2 ? -6 : 6
+	cargo += new /obj/structure/print_loom(locate(K.x + 1, south, K.z))
+	cargo += loom_starting_stock(feed)
 	if (grade == DESCENT_WRECK)
 		for (var/i in 1 to DESCENT_HOLES)
-			cargo += new /obj/item/habitat_sealant(by)
+			cargo += new /obj/item/habitat_sealant(tools)
 	if (grade < DESCENT_HARD)
 		return
 	var/reach = grade == DESCENT_WRECK ? 9 : 5
