@@ -18471,6 +18471,7 @@
 "/obj/structure/vehicleparts/frame:has_belly_hatch": ["", "Returns TRUE when the vehicle has a belly escape hatch."],
 "/obj/structure/vehicleparts/frame:has_door_lock": ["", "Returns the door code or vehicle key id when the doors can be locked."],
 "/obj/structure/vehicleparts/frame:has_hand_door": ["", "Returns TRUE when this frame, not a ship, has a hand-operated door."],
+"/obj/structure/vehicleparts/frame:has_painted_door": ["", "Returns TRUE when a side of this car frame is a door drawn as part of the car's own picture."],
 "/obj/structure/vehicleparts/frame:hull_floor": ["hull", "Hides the frame's own floor picture while its hull draws one, or puts it back."],
 "/obj/structure/vehicleparts/frame:hull_gear": ["", "Returns \"track\", \"wheel\" or null, from what is mounted on this frame."],
 "/obj/structure/vehicleparts/frame:initialize_walls": ["f_type=\"\", b_type=\"\", l_type=\"\", r_type=\"\"", "Sets the wall types on each side of the frame and syncs the legacy wall lists."],

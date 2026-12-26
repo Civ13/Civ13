@@ -1721,6 +1721,9 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				D = D || (locate(/obj/structure/bed/chair/drivers) in F.loc)
 			var/what = "[A.name] facing [dir2text(way)]"
 			check(A.dir == way && A.wheels.len == 4 && A.engine?.fueltank && D?.wheel?.control?.axis == A, "[what] is a whole car ([A.wheels.len] wheels, engine [!!A.engine], tank [!!A.engine?.fueltank], wheel [!!D?.wheel])")
+			// Somebody at the wheel gets out with an empty hand.
+			var/obj/structure/vehicleparts/frame/cab = D && (locate(/obj/structure/vehicleparts/frame) in D.loc)
+			check(cab?.has_hand_door(), "[what] has a door by the wheel that a hand opens")
 			streamed_ground.note_car(A)
 			check(length(streamed_ground.cars[A]), "[what] can be written down")
 			streamed_ground.take_car(A)
@@ -1843,13 +1846,26 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(Z.car_between(H), "the doors of a car keep the dead from who sits in it")
 	var/hurt = H.getBruteLoss()
 	var/smashed = 0
-	for (var/n in 1 to 300)
-		var/obj/structure/vehicleparts/frame/between = Z.car_between(H)
-		if (!between)
-			break
-		smashed++
-		Z.beat_car(between, get_dir(between, Z))
-	check(!Z.car_between(H) && smashed > 1 && H.getBruteLoss() == hurt, "until they break the glass ([smashed] blows)")
+	// Any one blow can break in, so three goes at the same car are counted together.
+	var/obj/structure/vehicleparts/frame/cabin = Z.car_between(H)
+	var/list/whole = list()
+	for (var/side in list("front", "back", "left", "right"))
+		var/list/wall = cabin?.wall_list(side)
+		whole[side] = wall?.Copy()
+	for (var/go in 1 to 3)
+		if (go > 1)
+			for (var/side in whole)
+				var/list/wall = whole[side]
+				cabin.set_wall_list(side, wall?.Copy())
+			check(Z.car_between(H), "whole again, the car keeps the dead out again")
+		for (var/n in 1 to 300)
+			var/obj/structure/vehicleparts/frame/between = Z.car_between(H)
+			if (!between)
+				break
+			smashed++
+			Z.beat_car(between, get_dir(between, Z))
+		check(!Z.car_between(H), "until they break the glass")
+	check(smashed > 3 && H.getBruteLoss() == hurt, "which takes more than a blow a time ([smashed] blows for 3)")
 	qdel(Z)
 	A.alarmed = TRUE
 	A.ignition = IGNITION_KEY
