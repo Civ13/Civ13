@@ -1,7 +1,7 @@
 # Graded test of Ada's decisions
 
 `run.py` measures how well the language model behind an agent character decides
-and speaks. It sends 46 written situations through the real prompt builders in
+and speaks. It sends 62 written situations through the real prompt builders in
 `tools/agent-control`, reads each reply with the real parsers, and grades it
 with plain checks. It never contacts a game server.
 
@@ -30,16 +30,31 @@ py -3 tests/agent_control/decision_eval/run.py --variant baseline --reps 3
 py -3 tests/agent_control/decision_eval/run.py --show --only thirsty-river
 ```
 
-Results stay in `.claude/hillclimb/agent-decisions/<variant>/results.jsonl`,
-which git ignores. The same command resumes a stopped run. After changing a
-prompt, a case or the model, use a new `--variant`; the runner refuses to mix.
+Results stay in `.claude/hillclimb/agent-decisions/<variant>/`, which git ignores:
+
+- `results.jsonl`: one row per `(case, rep)`, written as each finishes.
+- `traces/<id>_rep<k>.json`: the messages sent, raw reply, grade and metadata.
+- `errors.jsonl`: failed attempts (`timeout`, `serving_error`,
+  `served_model_mismatch`, `harness_error`).
+- `_state.json` (in the flow root): records the harness hash (runner and
+  `cases.json`). Pass `--approve-harness` to record a reviewed hash and
+  `--require-approved-harness` to refuse unapproved runs.
+
+The same command resumes a stopped run. After changing a prompt, a case or the
+model, use a new `--variant`; the runner refuses to mix. Each summary reports
+Wilson 95% confidence intervals, headroom, and plumbing counters (ok,
+truncated/cut-off replies, timeouts, errors, served-model mismatches and judge
+spend). `--check-consistency` re-grades stored rows offline to verify grader
+consistency, and `--json` outputs the summary as JSON.
 
 To improve a prompt, tune on `--split train` and confirm on `--split test`, so
 the prompt does not just learn the cases.
 
 `--judge --max-usd N` also asks Claude whether each reply is sensible and in
-character. It costs money, so agree the cap with the maintainer first. Check
-`--judge-price` against the current price page: the cap relies on it.
+character. `--judge-reruns K` repeats the judge K times per row to measure
+judge agreement and Cohen's kappa (all calls count against `--max-usd`). It
+costs money, so agree the cap with the maintainer first. Check `--judge-price`
+against the current price page: the cap relies on it.
 
 ## Adding a case
 

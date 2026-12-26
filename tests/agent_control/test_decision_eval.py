@@ -33,9 +33,14 @@ class DecisionEvalTests(unittest.TestCase):
     def test_cases_are_complete(self):
         ids = [case['id'] for case in self.cases]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertGreaterEqual(len(ids), 45)
+        self.assertGreaterEqual(len(ids), 60)
         splits = [run.split_for(name) for name in ids]
-        self.assertTrue(all(splits.count(name) >= 15 for name in ('train', 'test')))
+        self.assertTrue(all(splits.count(name) >= 20 for name in ('train', 'test')))
+        for surface in run.SURFACES:
+            surface_splits = {run.split_for(case['id']) for case in self.cases if case['surface'] == surface}
+            self.assertEqual(surface_splits, {'train', 'test'}, surface)
+        for tag in ('known-bug', 'synthesized', 'injection', 'secrets'):
+            self.assertTrue(any(tag in case['tags'] for case in self.cases), tag)
         for case in self.cases:
             with self.subTest(case['id']):
                 self.assertTrue(case['expected'].strip() and case['tags'])
@@ -103,6 +108,14 @@ class DecisionEvalTests(unittest.TestCase):
         self.assertIn('You do not trust Osric', text('someone-who-hurt-her'))
         self.assertNotIn('You do not trust', text('greeting'))
         self.assertIn('YOU ARE ASKED BECAUSE: boil_water failed', text('boil-water-without-a-mug'))
+        self.assertIn('thatch floor 9 times recently', text('thatch-floor-habit-loop'))
+        self.assertIn('could not reach rock', text('unreachable-rock-loop'))
+        self.assertIn('could not read the text step', text('plain-text-plan-recovery'))
+        self.assertIn('went out of view: fixture wolf', text('fixture-wolf-left-view'))
+        self.assertIn('current location unknown', text('fixture-stale-memory-wolf'))
+        self.assertIn('no way after terrain changed', text('nav-blocked-route-stops'))
+        self.assertIn('lost sight of the target', text('nav-lost-sight-of-target'))
+        self.assertIn('no home on this level', text('nav-wrong-level-home'))
 
     def test_a_run_writes_resumes_and_refuses_to_mix_prompts(self):
         asked = []
@@ -120,10 +133,88 @@ class DecisionEvalTests(unittest.TestCase):
             code, shown = go('--reps', '3')
             self.assertEqual((code, len(asked)), (0, 3))
             self.assertIn('pass 100%', shown)
+            self.assertIn('95% CI', shown)
+            self.assertIn('plumbing:', shown)
+            self.assertIn('harness ', shown)
+            variant = Path(folder) / 'baseline'
+            self.assertEqual(len(list((variant / 'traces').glob('voice-greeting_rep*.json'))), 3)
+            self.assertTrue((Path(folder) / '_state.json').exists())
+            self.assertEqual(go('--check-consistency')[0], 0)
             with self.assertRaises(SystemExit):
                 go('--num-ctx', '4096')
             with self.assertRaises(SystemExit):
                 go('--judge')
+
+    def test_plumbing_tracks_cutoffs_timeouts_errors_and_model_mismatch(self):
+        calls = {'n': 0}
+
+        def model(url, name, messages, token=None, **options):
+            calls['n'] += 1
+            if calls['n'] == 1:
+                raise TimeoutError('slow host')
+            if calls['n'] == 2:
+                options['stats'].update({'model': 'wrong-model:latest', 'done_reason': 'stop'})
+                return '{"say": "Hello Mira, good to see you!"}'
+            options['stats'].update({'model': 'fake:latest', 'done_reason': 'length', 'prompt_eval_count': 50, 'eval_count': 200})
+            return '{"say": "Hello Mira, good to see you!"}'
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(run.autopilot, 'ask_ollama', model):
+            shown = io.StringIO()
+            with contextlib.redirect_stdout(shown), contextlib.redirect_stderr(io.StringIO()):
+                code = run.main(['--flow', folder, '--model', 'fake', '--only', 'voice-greeting', '--reps', '3', '--json'])
+            self.assertEqual(code, 1)
+            payload = json.loads(shown.getvalue())
+            plumb = payload['plumbing']
+            self.assertEqual(plumb['ok'], 0)
+            self.assertEqual(plumb['truncated'], 1)
+            self.assertEqual(plumb['timeouts'], 1)
+            self.assertEqual(plumb['served_model_mismatches'], 1)
+            self.assertEqual(plumb['errors_total'], 2)
+            errors = [json.loads(line) for line in (Path(folder) / 'baseline/errors.jsonl').read_text(encoding='utf-8').splitlines()]
+            self.assertEqual(sorted(err['kind'] for err in errors), ['served_model_mismatch', 'timeout'])
+
+    def test_harness_approval_gate_and_consistency_checks(self):
+        def model(url, name, messages, token=None, **options):
+            return '{"say": "Hello Mira, good to see you!"}'
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(run.autopilot, 'ask_ollama', model):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as caught:
+                    run.main(['--flow', folder, '--model', 'fake', '--only', 'voice-greeting', '--reps', '1',
+                              '--require-approved-harness'])
+                self.assertEqual(caught.exception.code, 2)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = run.main(['--flow', folder, '--model', 'fake', '--only', 'voice-greeting', '--reps', '1',
+                                 '--approve-harness', '--require-approved-harness'])
+            self.assertEqual(code, 0)
+            results_path = Path(folder) / 'baseline/results.jsonl'
+            row = json.loads(results_path.read_text(encoding='utf-8').strip())
+            row['grade']['pass'] = False  # simulate drifted stored grade
+            results_path.write_text(json.dumps(row) + '\n', encoding='utf-8')
+            shown = io.StringIO()
+            with contextlib.redirect_stdout(shown):
+                drift_code = run.main(['--flow', folder, '--only', 'voice-greeting', '--check-consistency', '--json'])
+            self.assertEqual(drift_code, 1)
+            self.assertEqual(len(json.loads(shown.getvalue())['programmatic']['disagreements']), 1)
+
+    def test_wilson_ci_and_judge_consistency_helpers(self):
+        lo, hi = run.wilson_ci(0, 10)
+        self.assertEqual(lo, 0.0)
+        self.assertGreater(hi, 0.2)
+        lo, hi = run.wilson_ci(10, 10)
+        self.assertEqual(hi, 1.0)
+        self.assertLess(lo, 0.8)
+        rows = [
+            {'id': 'a', 'rep': 0, 'judge': {'sensible': {'verdict': True}, 'in_character': {'verdict': True}},
+             'judge_reruns': [{'sensible': {'verdict': True}, 'in_character': {'verdict': False}}]},
+            {'id': 'b', 'rep': 0, 'judge': {'sensible': {'verdict': False}, 'in_character': {'verdict': True}},
+             'judge_reruns': [{'sensible': {'verdict': False}, 'in_character': {'verdict': True}}]},
+        ]
+        cons = run.judge_consistency(rows)
+        self.assertEqual(cons['pairs'], 2)
+        self.assertEqual(cons['fields']['sensible']['rate'], 1.0)
+        self.assertEqual(cons['fields']['sensible']['kappa'], 1.0)
+        self.assertEqual(cons['fields']['in_character']['rate'], 0.5)
 
     def test_the_judge_stops_at_its_cap(self):
         judge = run.Judge.__new__(run.Judge)
