@@ -22462,6 +22462,7 @@
 ":free_view_turf_shows": ["turf/T", "Returns TRUE for a floor or wall whose picture shows which way it lies; earth, grass, sand, snow and water look the same every way."],
 ":free_view_upright": ["off, rise = 0, matrix/own = null, squash = 1, lift = 0", "Returns the matrix that keeps a standing picture upright on a map drawn turned off its quarter by off degrees and then squashed to squash of its height: turned back by the same, about its foot, which is rise pixels under its middle. lift is how far up the screen it is raised. own is the thing's own transform."],
 ":free_view_world_dir": ["key, bearing", "Returns the world direction, of eight, nearest to screen direction key on a view with bearing at its top."],
+":free_views_show": ["atom/A", "Draws A, which has just been made on the map, at once in every turned or tilted view near it: until their next look it would lie flat on the ground."],
 ":freight_abroad_here": ["", "Returns this land's region id, or an empty text outside a group."],
 ":freight_abroad_lands": ["", "Returns the lands of the group a bale can be addressed to, as region ids."],
 ":freight_address_key": ["text", "Reduces a name to what two spellings of it share, so an address matches however it was typed."],

@@ -410,6 +410,15 @@ var/tilt_runtime_error = FALSE
 		qdel(E)
 	var/image/dulled = glowing.standing_picture(puff)[FREE_PIC_IMAGE]
 	tilt_check(dulled.color == "#202020", "and gunsmoke there is as dark as the floor")
+	// ---- One of the dead has just fallen ----
+	var/obj/structure/outbreak_body/fallen = new(here)
+	glowing.owner.mob = new /mob/living/human/tilt_probe(here)
+	glowing.show_thing(fallen)
+	var/list/fallen_pic = glowing.shown[fallen]
+	tilt_check(fallen_pic && (fallen_pic[FREE_PIC_IMAGE] in glowing.owner.images) && fallen_pic[FREE_PIC_IMAGE].plane == TILT_PLANE, "a new body is drawn over the ground at once, not at the next look")
+	qdel(fallen)
+	qdel(glowing.owner.mob)
+	glowing.owner.mob = null
 	glowing.owner = null
 	qdel(glowing)
 	qdel(flash)

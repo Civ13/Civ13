@@ -1148,6 +1148,14 @@ var/global/list/free_view_never_tilted = null // lazy: and a tilted one, which r
 	beams_update()
 	take_tree(A)
 
+/// Draws A, which has just been made on the map, at once in every turned or tilted view near it: until their next look it would lie flat on the ground.
+/proc/free_views_show(atom/A)
+	var/turf/T = get_turf(A)
+	for (var/client/C in clients)
+		var/turf/centre = C.free_view ? C.creature_depth_centre() : null
+		if (T && centre && centre.z == T.z && get_dist(centre, T) <= C.creature_depth_radius())
+			C.free_view.show_thing(A)
+
 /// Stands another system's picture I of A up in place of this view's own.
 /datum/free_view/proc/stand_for(atom/A, image/I)
 	hide_thing(A)
