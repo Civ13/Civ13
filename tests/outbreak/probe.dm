@@ -1846,22 +1846,26 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(Z.car_between(H), "the doors of a car keep the dead from who sits in it")
 	var/hurt = H.getBruteLoss()
 	var/smashed = 0
-	// Any one blow can break it, so three windows are counted together.
-	var/obj/structure/vehicleparts/frame/window = null
-	for (var/pane in 1 to 3)
-		if (window)
-			for (var/side in window.breach_sides())
-				window.mend_breach(side)
-			check(Z.car_between(H), "mended, the window keeps the dead out again")
+	// Any one blow can break in, so three goes at the same car are counted together.
+	var/obj/structure/vehicleparts/frame/cabin = Z.car_between(H)
+	var/list/whole = list()
+	for (var/side in list("front", "back", "left", "right"))
+		var/list/wall = cabin?.wall_list(side)
+		whole[side] = wall?.Copy()
+	for (var/go in 1 to 3)
+		if (go > 1)
+			for (var/side in whole)
+				var/list/wall = whole[side]
+				cabin.set_wall_list(side, wall?.Copy())
+			check(Z.car_between(H), "whole again, the car keeps the dead out again")
 		for (var/n in 1 to 300)
 			var/obj/structure/vehicleparts/frame/between = Z.car_between(H)
 			if (!between)
 				break
-			window = between
 			smashed++
 			Z.beat_car(between, get_dir(between, Z))
 		check(!Z.car_between(H), "until they break the glass")
-	check(smashed > 3 && H.getBruteLoss() == hurt, "which takes more than a blow a window ([smashed] blows for 3)")
+	check(smashed > 3 && H.getBruteLoss() == hurt, "which takes more than a blow a time ([smashed] blows for 3)")
 	qdel(Z)
 	A.alarmed = TRUE
 	A.ignition = IGNITION_KEY
