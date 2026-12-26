@@ -56,6 +56,13 @@ var/tilt_runtime_error = FALSE
 /datum/tilt_probe_owner/proc/is_preference_enabled(preference)
 	return preference == /datum/client_preference/turned_view_hard && hard
 
+// Counts how often it is to be told again what is hidden upstairs.
+/mob/living/human/tilt_probe/guest
+	var/told_again = 0
+
+/mob/living/human/tilt_probe/guest/loft_under_sight_resend_soon()
+	told_again++
+
 /proc/tilt_checks()
 	// ---- Joined to the ground ----
 	for (var/off in list(-40, 0, 25, 45))
@@ -1103,6 +1110,19 @@ var/tilt_runtime_error = FALSE
 	new_pieces = V.raised_pieces(locate(24, 24, 1), 0)
 	kept_pieces = V.raised_keep(had_pieces, new_pieces)
 	tilt_check(kept_pieces.len < new_pieces.len, "and those of a wall that is cut away now are not")
+	// The galleries come into sight: what is hidden up there is told to the client again once it has them.
+	var/mob/viewer_mob = viewer.mob
+	var/mob/living/human/tilt_probe/guest/guest = new(locate(24, 18, 1))
+	var/top_before = V.hall_top
+	viewer.mob = guest
+	V.hall_top = 0
+	V.hall_look(2)
+	tilt_check(guest.told_again == 1 && guest.see_invisible >= storey_hide_level(2), "what is hidden on the galleries' storeys is told again after they come into sight")
+	V.hall_look(2)
+	tilt_check(guest.told_again == 1, "but not while they stay in sight")
+	V.hall_top = top_before
+	viewer.mob = viewer_mob
+	qdel(guest)
 	V.owner = null
 	V.view_storey = 0
 	V.in_hall = FALSE

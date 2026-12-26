@@ -7397,6 +7397,7 @@
 "/mob/living/human:loft_step_paced": ["delay, direct = 0", "Returns delay, the bare time of a loft step in direct, with the floor, what is dragged, pace traits and a diagonal's length counted (as /client/Move does on the ground)."],
 "/mob/living/human:loft_under_sight_clear": ["", "Shows the loft storey to this human again."],
 "/mob/living/human:loft_under_sight_resend": ["", "Sends this human's client anew what it hides of the other storeys."],
+"/mob/living/human:loft_under_sight_resend_soon": ["", "Has what this human's client hides of the other storeys sent again soon. The client sees a new storey a tick or more after it is told to hide things there, and forgets what it was told of things it didn't see yet."],
 "/mob/living/human:loft_under_sight_update": ["", "Hides from this human what they should not see from their storey: the other storeys, and the ground under their floor or over their cellar (storey_sight_filter.dm)."],
 "/mob/living/human:loft_wake_on": ["storey", "Puts this human on storey (0: the ground) on their own tile at once, with no climb; clears stale loft state left by a save. Returns TRUE when they are up there."],
 "/mob/living/human:loft_wall_sight_clear": ["", "Takes away this human's loft wall blanks."],
