@@ -70,9 +70,13 @@ var/tilt_runtime_error = FALSE
 	var/datum/los_presenter/los_presenter = null
 	var/list/creature_depth_shown = null
 	var/list/item_pile_images = null
+	var/ckey = "probe"
 
 /datum/tilt_probe_owner/proc/is_preference_enabled(preference)
 	return preference == /datum/client_preference/turned_view_hard && hard
+
+/datum/tilt_probe_owner/proc/creature_depth_top()
+	return NORTH
 
 // Counts how often it is to be told again what is hidden upstairs.
 /mob/living/human/tilt_probe/guest
@@ -140,6 +144,8 @@ var/tilt_runtime_error = FALSE
 	var/obj/structure/toilet/seen_round = new(here)
 	tilt_check(tilt_model(seen_round) && !tilt_solid(seen_round), "a toilet is drawn from every side")
 	qdel(seen_round)
+	for (var/car_seat in list("car_seat", "driver_seat")) // where a car stands over them (tests/outbreak)
+		tilt_check("[car_seat]-0" in named, "a [car_seat] has pictures")
 	// Chairs name theirs by how they look now.
 	var/list/chairs = list(
 		/obj/structure/bed/chair = "chair",
@@ -712,6 +718,46 @@ var/tilt_runtime_error = FALSE
 	free_view_moved[thing] = list(1, 1)
 	free_view_straight_gone(flat_plane)
 	tilt_check(!free_view_straights && !free_view_moved, "with the last such view gone, nothing that moved is kept for later")
+	// Somebody who takes a step, looked at before the picture has been moved for it.
+	flat_plane.quarter = 0
+	flat_plane.depth_bearing = 0
+	flat_plane.straight_angles = null
+	var/mob/living/human/tilt_probe/goer = new(locate(15, 13, 1))
+	var/image/going = flat_plane.creature_picture(goer)
+	var/was_at = json_encode(flat_plane.straight_at[goer])
+	goer.loc = locate(15, 14, 1)
+	goer.pixel_z = -32
+	goer.human_tile_slide_pending_time = 3
+	goer.straight_slide = list(0, -32, world.time, 3)
+	flat_plane.creature_picture(goer)
+	tilt_check(json_encode(flat_plane.straight_at[goer]) == was_at, "a step the picture has not been moved for stays to be made ([was_at], [json_encode(flat_plane.straight_at[goer])])")
+	var/list/now_grounds = flat_plane.straight_grounds(list(0))
+	var/list/sliding = flat_plane.straight_matrices(going, list(matrix()), now_grounds, 0, goer.straight_slide)
+	goer.pixel_z = 0
+	var/list/alone = flat_plane.straight_matrices(going, list(matrix()), now_grounds, 0, goer.straight_slide)
+	tilt_check(json_encode(tilt_point(sliding[1], 0, 0)) == json_encode(tilt_point(alone[1], 0, 0)), "and the start of its slide counts once ([json_encode(tilt_point(sliding[1], 0, 0))], [json_encode(tilt_point(alone[1], 0, 0))])")
+	goer.human_tile_slide_pending_time = 0
+	goer.straight_slide = null
+	going.plane = goer.plane
+	going.transform = matrix()
+	flat_plane.creature_picture(goer)
+	var/matrix/up_again = going.transform
+	tilt_check(going.plane == TILT_PLANE && (up_again.c || up_again.f), "who comes out from under a vehicle's roof is drawn in place at once ([up_again.c], [up_again.f])")
+	// Two on one tile, seen from all four sides: the nearer one is on top.
+	var/mob/living/human/tilt_probe/other = new(goer.loc)
+	for (var/top in list(0, 90, 180, 270))
+		flat_plane.depth_bearing = top
+		var/list/away = list(sin(top), cos(top))
+		goer.step_x = 14 * away[1]
+		goer.step_y = 14 * away[2]
+		var/far_one = flat_plane.tilt_layer(goer, 0, TILT_CREATURES)
+		var/near_one = flat_plane.tilt_layer(other, 0, TILT_CREATURES)
+		tilt_check(far_one < near_one && near_one - far_one < TILT_PART / 2, "with [top] at the top, the nearer of two on one tile is on top ([near_one - far_one])")
+		var/d = angle2dir(top)
+		tilt_check(creature_depth_layer(goer, d) < creature_depth_layer(other, d), "in the flat view too ([creature_depth_layer(goer, d)], [creature_depth_layer(other, d)])")
+	flat_plane.depth_bearing = 0
+	qdel(goer)
+	qdel(other)
 	flat_plane.straight = FALSE
 	flat_plane.owner = null
 	qdel(flat_plane)
@@ -1274,6 +1320,15 @@ var/tilt_runtime_error = FALSE
 		if (piece[2] == "front" && piece[3] == TILT_DOOR && piece[4] == TILT_STOREY - TILT_DOOR)
 			lintel++
 	tilt_check(lintel == 1, "and the wall goes on over it ([lintel])")
+	// A wall without a roof of its own, round a room that has one.
+	tilt_check(D.roof_piece(doorway), "in a wall that is roofed, so is the tile of an open door")
+	for (var/turf/T in list(locate(3, 27, 1), window_at))
+		for (var/obj/roof/R in T)
+			qdel(R)
+	new /obj/covers/brick_wall(window_at)
+	D.sites = list()
+	D.read_site(doorway)
+	tilt_check(!D.roof_piece(doorway), "in one that has no roof the wall's top goes on over the open door")
 
 	// ---- Backs to the wall ----
 	// What is drawn from the front only stands with its back to its wall, here the one from 2,27 to 6,27, and shows a plain back from behind.

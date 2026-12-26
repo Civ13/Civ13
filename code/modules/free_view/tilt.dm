@@ -122,6 +122,7 @@
 			var/mob/M = A
 			if (M.creature_depth_hidden && own_layer == FLOAT_LAYER)
 				own_layer = M.creature_depth_layer_kept
+			. += order_inside(M, depth_sin, depth_cos)
 		. += clamp(own_layer - TURF_LAYER, 0, 5) * TILT_PART * 0.15
 		if (ismovable(A))
 			var/atom/movable/AM = A
@@ -1165,11 +1166,13 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 	var/obj/deck = parts[3]["[top]"]
 	return istype(deck, /obj/structure/loft/upper_deck) ? floor_piece(T, deck, top * TILT_STOREY, top) : null
 
-/// Returns whether the roof of T is over a door or window in a wall that has none over it: the top of the wall runs on there.
+/// Returns whether the roof of T is over a door, shut or open, or a window in a wall that has none over it: the top of the wall runs on there.
 /datum/free_view/proc/roof_in_wall(turf/T, list/parts)
-	if (!parts[2]["[parts[4]]"])
+	var/top = parts[4]
+	var/ajar = parts[TILT_AJAR]["[top]"]
+	if (!parts[2]["[top]"] && !ajar)
 		return FALSE
-	var/atom/wall = parts[1]["[parts[4]]"]
+	var/atom/wall = ajar ? reader.wall_beside(T, top) : parts[1]["[top]"]
 	var/turf/N = get_turf(wall)
 	return N && N != T && !(locate(/obj/roof) in N)
 
@@ -1539,7 +1542,7 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 			var/area/outer = get_area(faced)
 			var/inside = style && outer && outer.location == AREA_INSIDE
 			. += list(raised_piece(hung, stub ? null : opening, tilt_darken(inside ? style[4] : colour, side == "front" ? 0.1 : 0.3), side, up, tall, TILT_FACE, s, FALSE, faced, inside ? style[3] : texture))
-		. += list(raised_piece(hung, null, tilt_darken(colour, 0.4), "top", up + tall, 0, TILT_TOP, s, !s && !lintel, opening ? get_turf(wall) : null)) // over a window the top is as light as the wall beside it, not as the room
+		. += list(raised_piece(hung, null, tilt_darken(colour, 0.4), "top", up + tall, 0, TILT_TOP, s, !s && !lintel, opening || lintel ? get_turf(wall) : null)) // over a window or an open door the top is as light as the wall beside it, not as the room
 	var/obj/structure/loft/lift_car/car = T == centre ? ride_floor() : null
 	if (car && car.storey > round(cut))
 		. += lift_pieces(car, NORTH | SOUTH | EAST | WEST, car.storey * TILT_STOREY, car.storey) // the player is on it, under the floor it has left

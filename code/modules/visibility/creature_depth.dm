@@ -41,6 +41,7 @@
 
 #define CREATURE_DEPTH_STEP 0.0002
 #define CREATURE_DEPTH_SUBLAYER 0.004
+#define CREATURE_DEPTH_INSIDE 0.2 // of a row, for where in its tile a creature stands
 #define CREATURE_DEPTH_WRAP 64
 /// Tiles past the edge of the view that are already covered, so a creature walking in has its image before it shows.
 #define CREATURE_DEPTH_MARGIN 3
@@ -71,6 +72,19 @@
 			return A.x
 	return -A.y
 
+/// Returns how much of a tile nearer the bottom of a screen turned to d creature A stands than the middle of its own, small enough to stay in its row.
+/proc/creature_depth_inside(atom/movable/A, d)
+	switch (d)
+		if (SOUTH)
+			. = A.step_y
+		if (EAST)
+			. = -A.step_x
+		if (WEST)
+			. = A.step_x
+		else
+			. = -A.step_y
+	return clamp(. / 32, -1, 1) * CREATURE_DEPTH_INSIDE
+
 /// Returns A's layer, the real one for a creature drawn through depth images.
 /proc/creature_depth_true_layer(atom/A)
 	if (!A)
@@ -83,7 +97,7 @@
 
 /// Returns the layer A's depth image takes on a screen turned to d.
 /proc/creature_depth_layer(atom/A, d)
-	return creature_depth_layer_at(A, creature_depth_key(A, d))
+	return creature_depth_layer_at(A, creature_depth_key(A, d)) + creature_depth_inside(A, d) * CREATURE_DEPTH_STEP
 
 /// Returns the layer A's depth image takes for a depth of depth tiles down the screen, whole or not.
 /proc/creature_depth_layer_at(atom/A, depth)
@@ -344,5 +358,6 @@ var/global/list/creature_depth_hidden_list = null // lazy: mob = TRUE for every 
 #undef CREATURE_DEPTH_STEP
 #undef CREATURE_DEPTH_SUBLAYER
 #undef CREATURE_DEPTH_WRAP
+#undef CREATURE_DEPTH_INSIDE
 #undef CREATURE_DEPTH_MARGIN
 #undef CREATURE_DEPTH_BAND
