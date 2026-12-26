@@ -199,7 +199,7 @@ test('the page knows what lies under a pointer, and walks slide', async () => {
   await mkdir(path.join(root, 'page'));
   await writeFile(path.join(root, 'page', 'package.json'), '{"type":"module"}');
   await writeFile(path.join(root, 'page', 'ingame-render.js'), RENDER);
-  for (const name of ['scene.js', 'limbs.js', 'tilt.js']) await copyFile(new URL(`../../tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
+  for (const name of ['scene.js', 'limbs.js', 'tilt.js']) await copyFile(new URL(`../../core/tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
   const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
   const solid = (icon, alpha = 255) => ({ icon, state: '', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(alpha)] });
   const look = (icon, layer, extra = {}) => ({ icon, icon_state: '', dir: 2, layer, plane: 0, alpha: 255, overlays: [], underlays: [], mouse_opacity: 1, ...extra });
@@ -393,7 +393,7 @@ test("a planner page keeps no script that Discord's page rules would block", () 
 });
 
 test('every key means one thing, the game knows it, and other keyboards reach it too', async () => {
-  const { ACTIONS, PAGE, meaning, shown } = await import('../../tools/discord_activity/public/keys.js');
+  const { ACTIONS, PAGE, meaning, shown } = await import('../../core/tools/discord_activity/public/keys.js');
   const game = await readFile(new URL('../../code/modules/agent_control/agent_discord_play.dm', import.meta.url), 'utf8'), press = game.split('/proc/press(key)')[1].split('\n/')[0];
   const keys = [...ACTIONS, ...PAGE].map(a => a.key);
   assert.equal(new Set(keys).size, keys.length);
@@ -412,7 +412,7 @@ test('every key means one thing, the game knows it, and other keyboards reach it
 });
 
 test('a phone hides only the overlay buttons it has itself, and only for a land that takes them', async () => {
-  const { ACTIONS, covering, PHONE, saying, spare } = await import('../../tools/discord_activity/public/keys.js');
+  const { ACTIONS, covering, PHONE, saying, spare } = await import('../../core/tools/discord_activity/public/keys.js');
   const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href);
   const names = ['Back', 'Right Hand', 'toggle inventory', 'health', 'needs', 'damage zone', 'random damage zone', 'Climb up the ladder', 'swap hand', 'm_intent', 'stance: standing', 'combat stance: Low line', 'Go up (no way up here)', 'tap step', 'constructor'];
   const ids = ['use', ...PHONE.flat()], hud = names.map((name, i) => [1, '1,1', i + 1, name]);
@@ -428,7 +428,7 @@ test('a phone hides only the overlay buttons it has itself, and only for a land 
 });
 
 test('commands are sorted by what they are for, and none is lost', async () => {
-  const { topics } = await import('../../tools/discord_activity/public/commands.js');
+  const { topics } = await import('../../core/tools/discord_activity/public/commands.js');
   const sorted = topics({ IC: { whisper: 'Whisper', pray: 'Pray', brand_new: 'Brand New' }, Rocketry: { launch: 'Launch' } });
   assert.deepEqual(sorted.map(([topic, rows]) => [topic, rows.map(row => row.name)]), [['Talk and people', ['Pray', 'Whisper']], ['Other', ['Brand New']], ['Rocketry', ['Launch']]]);
   const withItems = topics({ Session: { discord_who: 'Who', discord_ooc: 'OOC' } }, [{ id: 42, item: 'Rifle', verb: 'unload', name: 'Unload', label: 'Rifle: Unload' }]);
@@ -439,7 +439,7 @@ test('commands are sorted by what they are for, and none is lost', async () => {
 });
 
 test('playRequest forwards verb onto target id and fitting searches carried items', async () => {
-  const { fitting } = await import('../../tools/discord_activity/public/commands.js');
+  const { fitting } = await import('../../core/tools/discord_activity/public/commands.js');
   assert.deepEqual(playRequest({ op: 'input', inputs: [{ do: 'verb', verb: 'give', id: 5, onto: 9 }] }), {
     op: 'input', inputs: [{ do: 'verb', verb: 'give', id: 5, onto: 9 }],
   });
@@ -455,7 +455,7 @@ test('a sound file is served only from the sound folder, and fades with distance
   assert.equal(good.headers.get('content-type'), 'audio/ogg');
   assert.match(good.headers.get('cache-control'), /max-age/);
   for (const bad of ['gaia/..%2Fciv13.dme', 'gaia/..%2F..%2Fpackage.json', 'gaia/instruments-credits.txt', 'gaia/%2Fetc%2Fpasswd.ogg', 'gaia/none.ogg', 'gaia/%zz.ogg']) assert.equal((await fetch(`${base}/sound/${bad}`)).status, 404, bad);
-  const { heard } = await import('../../tools/discord_activity/public/sound.js');
+  const { heard } = await import('../../core/tools/discord_activity/public/sound.js');
   assert.deepEqual(heard(40, 0, 0, 0), { gain: 0.4, pan: 0 }); // from nowhere: the game's own pings
   assert.equal(heard(50, 0, 0, 0.5).gain, 0.5);
   assert.ok(heard(50, 10, 0, 0.5).gain < heard(50, 3, 0, 0.5).gain);
@@ -531,7 +531,7 @@ test('Sounds wakes on mobile click/touchend/pointerup, resumes suspended play, a
       if (fetchCalls === 1) return Promise.resolve({ ok: false, arrayBuffer: async () => new ArrayBuffer(0) });
       return Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
     };
-    const { Sounds } = await import(`../../tools/discord_activity/public/sound.js?t=${Date.now()}`);
+    const { Sounds } = await import(`../../core/tools/discord_activity/public/sound.js?t=${Date.now()}`);
     const s = new Sounds();
     for (const evt of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) assert.ok(listeners.has(evt), `missing ${evt} wake listener`);
     listeners.get('touchend')();
@@ -549,7 +549,7 @@ test('Sounds wakes on mobile click/touchend/pointerup, resumes suspended play, a
 });
 
 test('a typed command finds the one meant, and say and me speak as in the game', async () => {
-  const { fitting, spoken } = await import('../../tools/discord_activity/public/commands.js');
+  const { fitting, spoken } = await import('../../core/tools/discord_activity/public/commands.js');
   const tabs = { IC: { lay_down: 'Rest', restrain: 'Restrain Self', forest: 'Forest Lore', look_up: 'Look Up' }, Object: { arrest: 'Quick Rest' } };
   const names = typed => fitting(tabs, typed).map(fit => fit.name);
   assert.deepEqual(names('rest'), ['Rest', 'Restrain Self', 'Quick Rest', 'Forest Lore']);
@@ -563,7 +563,7 @@ test('a typed command finds the one meant, and say and me speak as in the game',
 });
 
 test('limbs go where the land sends them, and an outfit is cut along the masks', async () => {
-  const { cut, Limbs } = await import('../../tools/discord_activity/public/limbs.js');
+  const { cut, Limbs } = await import('../../core/tools/discord_activity/public/limbs.js');
   const at = (x, y) => [1, 0, x, 0, 1, y], one = new Limbs();
   const row = moves => ({ layer: 4, spot: [0, 0, 0], moves, facing: 2, pieces: [['head', 9, null], ['r_shin', 3, null]] });
   // Straight there in 2 tenths, told 1 tenth late; through two stretches; round a gait of two keys.
@@ -726,7 +726,7 @@ test('inspector helpers: recent commands, menu filtering, keyboard nav, drawer s
     selectDrawerTab,
     shouldShowMenuFilter,
     toggleDrawer,
-  } = await import('../../tools/discord_activity/public/inspector.js');
+  } = await import('../../core/tools/discord_activity/public/inspector.js');
 
   // Recent commands tracking: dedupe, newest first, cap at 6
   let recent = [];
@@ -823,14 +823,14 @@ test('inspector helpers: recent commands, menu filtering, keyboard nav, drawer s
 });
 
 test('dialog bridge validates requests, replays one-shot confirm/prompt grants, and shares one host per dialog', async () => {
-  const { createDialogState, createFrameDialogHost, parseDialogRequest } = await import('../../tools/discord_activity/public/dialog-bridge.js');
-  const shim = await readFile(new URL('../../tools/discord_activity/public/page-shim.js', import.meta.url), 'utf8');
+  const { createDialogState, createFrameDialogHost, parseDialogRequest } = await import('../../core/tools/discord_activity/public/dialog-bridge.js');
+  const shim = await readFile(new URL('../../core/tools/discord_activity/public/page-shim.js', import.meta.url), 'utf8');
   assert.ok(!shim.includes('Press again for yes.'));
   assert.ok(shim.includes("op: 'dialog'"));
   assert.ok(shim.includes("data.op === 'dialog_reply'"));
   assert.ok(shim.includes('if (event.defaultPrevented) return;'));
   assert.ok(!shim.includes('innerHTML =') || shim.includes('DOMParser'));
-  const gamePage = await readFile(new URL('../../tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
+  const gamePage = await readFile(new URL('../../core/tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
   assert.ok(gamePage.includes('if (event.defaultPrevented) return;'));
 
   assert.equal(parseDialogRequest(null), null);
@@ -896,7 +896,7 @@ test('dialog bridge validates requests, replays one-shot confirm/prompt grants, 
 });
 
 test('keys.js supports Space sights, saved action_keybindings overrides, and mobile modifier toggles', async () => {
-  const { consumeModifiers, createModifierState, cycleModifier, meaning, normalizeBindingKey, resolveBindings, shown } = await import('../../tools/discord_activity/public/keys.js');
+  const { consumeModifiers, createModifierState, cycleModifier, meaning, normalizeBindingKey, resolveBindings, shown } = await import('../../core/tools/discord_activity/public/keys.js');
   assert.deepEqual(meaning({ key: ' ', code: 'Space' }), { press: 'sights' });
   assert.equal(shown('space'), 'Space');
   assert.equal(normalizeBindingKey('CTRL+SHIFT+C'), 'ctrl+shift+c');
@@ -1195,7 +1195,7 @@ test('single_world resolves icons and PNGs directly from group_root when no land
 
 test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', async () => {
   const vm = await import('node:vm');
-  const src = await readFile(new URL('../../tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../../core/tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
   const sent = [], listeners = {};
   const parent = { postMessage: () => {} };
   const sandbox = {
@@ -1238,7 +1238,7 @@ test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', asy
 
 test('game-page.js ignores is-visible=false/0 for TGUI 5 windows while honoring windowclose and legacy close', async () => {
   const vm = await import('node:vm');
-  const src = await readFile(new URL('../../tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../../core/tools/discord_activity/public/game-page.js', import.meta.url), 'utf8');
   const makeSandbox = (getElementById, initialByond) => {
     const sent = [];
     const sandbox = {
@@ -1284,7 +1284,7 @@ test('game-page.js ignores is-visible=false/0 for TGUI 5 windows while honoring 
 });
 
 test('zoom.js handles pinch-to-zoom, two-finger pan, snapping, Ctrl+wheel, and mobile viewport markup', async () => {
-  const { DEFAULT_VIEW, formatZoom, pinchMetrics, pinchView, settleView, wheelView } = await import('../../tools/discord_activity/public/zoom.js');
+  const { DEFAULT_VIEW, formatZoom, pinchMetrics, pinchView, settleView, wheelView } = await import('../../core/tools/discord_activity/public/zoom.js');
   const bounds = { centerX: 200, centerY: 200, stageW: 400, stageH: 400, canvasW: 400, canvasH: 400 };
 
   // Pinch zoom 2x around off-center focal point (300, 150) keeps focal point fixed
@@ -1330,8 +1330,8 @@ test('zoom.js handles pinch-to-zoom, two-finger pan, snapping, Ctrl+wheel, and m
   assert.equal(formatZoom(2.5), '2.5x');
 
   // Markup keeps viewport zoomable and includes reset pill + crisp pixelated canvas
-  const html = await readFile(new URL('../../tools/discord_activity/public/index.html', import.meta.url), 'utf8');
-  const css = await readFile(new URL('../../tools/discord_activity/public/style.css', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../../core/tools/discord_activity/public/index.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../../core/tools/discord_activity/public/style.css', import.meta.url), 'utf8');
   const metaMatch = html.match(/<meta\s+name="viewport"\s+content="([^"]+)"/i);
   assert.ok(metaMatch);
   assert.doesNotMatch(metaMatch[1], /user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0+)?(?:\D|$)/i);

@@ -8,7 +8,7 @@
 # gcc-multilib for -m32; Windows cross builds need mingw-w64.
 set -eo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-src="$here/src"
+src="$here/../../core/tools/savestream/src"
 target="${1:-linux}"
 out="$here/bin/$target"
 mkdir -p "$out"

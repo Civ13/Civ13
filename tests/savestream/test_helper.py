@@ -545,7 +545,7 @@ class ShippedBinariesTest(unittest.TestCase):
         import hashlib
         for name, digest in self.manifest()["sources"].items():
             # Sources are text: a Windows CRLF checkout hashes as LF.
-            data = (self.ROOT / "tools/savestream/src" / name).read_bytes().replace(b"\r\n", b"\n")
+            data = (self.ROOT / "core/tools/savestream/src" / name).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(hashlib.sha256(data).hexdigest(), digest,
                              f"{name} changed: rebuild with build.sh windows, re-ship the root binaries and update shipped.json")
 

@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "tools" / "savestream" / "src"
+SRC = ROOT / "core" / "tools" / "savestream" / "src"
 
 
 def build_helper(out_dir: Path | None = None) -> Path:
