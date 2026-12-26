@@ -25,7 +25,7 @@
 	value = 0
 	/// How long setting one down takes.
 	var/set_time = 15
-	/// What setting one down is called: "You start [set_words]."
+	/// What setting one down is called: "You start ...."
 	var/set_words = "laying a floor panel"
 
 /obj/item/stack/printed/examine(mob/user)
