@@ -372,7 +372,8 @@ class OwnershipAndComposition(unittest.TestCase):
             __hash__=object.__hash__
         game=Plane(render_target='game',filters=[],deleted=False,color=None,alpha=255,transform=identity())
         roof=Plane(render_target='roof',deleted=False)
-        r=N(retired=False,owner=N(screen=Items(['HUD',game,roof]),images=Items(['foreign','own']),root_tree_presenter=None),
+        weather_syncs=[]
+        r=N(retired=False,owner=N(screen=Items(['HUD',game,roof]),images=Items(['foreign','own']),root_tree_presenter=None,weather_syncs=weather_syncs,sync_weather_planes=lambda force_attach=False:weather_syncs.append(force_attach)),
             images={},owned_images=Items(['own']),work_images={},frames={},published_frames={},frame_keys={},frame_appearances={},frame_lights={},frame_dirs={},source_appearances={},light_keys={},light_values={},screens=Items([roof]),
             leased_planes=Items([game,roof]),lease_targets={game:'game',roof:'roof'},game_plane=game,
             original_filters=['shadow'],scene_plane=None,scene_active=True,context=N(clear_audit_scene=lambda:None),foreground_verdicts=Values())
@@ -391,11 +392,12 @@ class OwnershipAndComposition(unittest.TestCase):
             self.assertEqual(game.render_target,'foreign' if foreign else None)
             self.assertEqual(game.filters,['replacement'] if foreign else ['shadow'])
             self.assertEqual(len(env['root_tree_presenters']),0);self.assertIsNone(r.context)
-            r.retire();self.assertEqual(owner.images,['foreign'])
+            self.assertEqual(owner.weather_syncs,[False])
+            r.retire();self.assertEqual(owner.images,['foreign']);self.assertEqual(owner.weather_syncs,[False])
     def test_one_client_cleanup_does_not_touch_another(self):
         a,_,_,_=self.model();b,_,game,_=self.model();owner=b.owner
         a.retire();self.assertIs(b.owner,owner);self.assertEqual(game.render_target,'game')
-        self.assertEqual(owner.images,['foreign','own']);self.assertFalse(b.retired)
+        self.assertEqual(owner.images,['foreign','own']);self.assertFalse(b.retired);self.assertEqual(owner.weather_syncs,[])
     def test_plane_lease_rejects_replacement_or_removed_screen(self):
         r,env,game,roof=self.model();r.owner.mob=N(hud_used=N(plane_masters={'[GAME_PLANE]':game}))
         f=compile_proc(TREE,'/datum/root_tree_presenter/proc/planes_admitted(','self',env,True)
@@ -720,13 +722,13 @@ class SceneFallback(unittest.TestCase):
         self.assertIs(r.owner,owner);self.assertIs(owner.root_tree_presenter,r)
         self.assertEqual(owner.images,['foreign']);self.assertEqual(game.filters,['shadow'])
         self.assertEqual(r.fallback_reason,'client-owned foreground image')
-        self.assertEqual(r.fallback_count,1);self.assertFalse(activated)
+        self.assertEqual(r.fallback_count,1);self.assertFalse(activated);self.assertEqual(owner.weather_syncs,[False])
         self.assertTrue(f(r,N(radius_x=7,radius_y=7)));self.assertEqual(r.fallback_count,1)
         reason[0]=None;self.assertTrue(f(r,N(radius_x=7,radius_y=7)));self.assertTrue(r.scene_active)
         self.assertIsNone(r.fallback_reason);self.assertEqual(activated,[True])
         scene_roots.clear()
         self.assertTrue(f(r,N(radius_x=7,radius_y=7)))
         self.assertFalse(r.scene_active);self.assertEqual(r.fallback_reason,'no root trees')
-        self.assertEqual(activated,[True])
+        self.assertEqual(activated,[True]);self.assertEqual(len(owner.weather_syncs),3)
 
 if __name__=='__main__':unittest.main()
