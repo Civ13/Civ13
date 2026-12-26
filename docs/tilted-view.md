@@ -152,6 +152,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 - The client leaves out a hidden thing together with its images, but still draws what hangs in the `vis_contents` of such an image. Limbs
   can hang there, so a player's picture of somebody on a storey or behind a wall they don't see is empty (`person_out()`) and is filled
   again when that person comes into sight (`person_back()`).
+- The places of a group routine (`dance_crews.dm`) are offsets across the screen in each dancer's pose. They show in the flat view only: in a
+  turned or tilted view everybody in the group dances on their own tile, so `limbs_can_direct()` says no to them.
 
 ## What is cut away
 
