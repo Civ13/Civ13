@@ -396,8 +396,10 @@
 			up += hung[2]
 		x += M.pixel_x
 		y += M.pixel_y
-		right += M.pixel_w
-		up += M.pixel_z
+		var/mob/living/walker = isliving(M) ? M : null
+		if (!walker?.step_slide_pending()) // else these are where its slide starts, which slide has already
+			right += M.pixel_w
+			up += M.pixel_z
 	if (I.icon && I.icon != 'icons/effects/tilt_ground.dmi' && I.icon != 'icons/effects/effects.dmi')
 		var/list/size = free_view_icon_size(I.icon)
 		right += (size[1] - 32) / 2

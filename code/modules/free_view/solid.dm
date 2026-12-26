@@ -151,7 +151,7 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 	if (!ismob(A))
 		return 0
 	var/mob/M = A
-	if (!M.buckled)
+	if (!M.buckled || tilt_car_over(M.buckled.loc)) // a car's seat is as low as its roof asks for
 		return 0
 	if (istype(M.buckled, /obj/item/weapon/barstool))
 		return 11

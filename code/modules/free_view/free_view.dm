@@ -1450,12 +1450,14 @@ var/global/list/free_view_icon_sizes = null // lazy: icon = list(width, height)
 		I.pixel_y = want_py
 		run = TRUE
 	lifts[L] = lift_of(L)
-	straight_at[L] = free_view_place(L)
+	if (!straight_at[L])
+		straight_at[L] = free_view_place(L) // else a step it has not been moved for yet stays noted for straight_step()
 	var/raised = owner.view_squash != 1 && !under_vehicle_roof(L)
 	var/on = raised ? TILT_PLANE : L.plane
 	if (I.plane != on)
 		I.plane = on
-	var/want = raised ? tilt_layer(L, civ_storey_fast(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1))
+		run = TRUE // under a vehicle's roof it lay flat, and no step moved it
+	var/want = raised ? tilt_layer(L, civ_storey_fast(L), TILT_CREATURES) : creature_depth_layer_at(L, depth_of(L) * (FREE_VIEW_DEPTH_TILES - 1)) + order_inside(L, sin(depth_bearing), cos(depth_bearing))
 	if (raised ? abs(I.layer - want) > TILT_PART / 10 && !climb_ends?[I] : I.layer != want)
 		I.layer = want
 		if (raised && order_leg && world.time < turn_start + turn_time)

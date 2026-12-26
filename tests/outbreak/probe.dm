@@ -1789,6 +1789,90 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/who in list("probehit", "probedriver"))
 		outbreak().present -= who
 
+/// How a car at T that faces way looks in the tilted view, shut and open, with somebody in it (vehicles_raised.dm).
+/datum/outbreak_probe/proc/tilted_car(turf/T, way)
+	var/obj/structure/vehicleparts/axis/A = outbreak_car_build(2, T.x, T.y, T.z, way, "#446688")
+	var/what = "a car facing [dir2text(way)]"
+	var/datum/free_view/V = new(null)
+	var/list/seats = list()
+	var/list/looks = list()
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		V.roofed[F.loc] = F.roof?.layer
+		if (F.tilt_car_low())
+			check(!tilt_car_over(F.loc), "[what] has no roof over its bonnet")
+			continue
+		check(tilt_car_over(F.loc) == F, "[what] has a roof over its seats")
+		var/list/look = F.tilt_car_look()
+		looks["\ref[look[2]]"] = TRUE
+		check(!look[6], "nobody sees into [what] while it is shut")
+		var/obj/structure/bed/chair/S = locate() in F.loc // any storey
+		if (S)
+			seats[S] = F
+	check(looks.len == 1, "the roof of [what] is one colour ([looks.len])")
+	check(seats.len == 4, "[what] has four seats ([seats.len])")
+	for (var/obj/structure/bed/chair/S in seats)
+		var/obj/structure/vehicleparts/frame/F = seats[S]
+		check(tilt_model(S), "[S] of [what] stands up")
+		F.set_doors_open(TRUE)
+	sleep(world.tick_lag)
+	var/mob/living/human/H = new(T)
+	for (var/obj/structure/bed/chair/S in seats)
+		var/obj/structure/vehicleparts/frame/F = seats[S]
+		var/list/look = F.tilt_car_look()
+		var/doors = 0
+		for (var/side in look[1])
+			doors += look[1][side][1] == "doorway"
+		check(look[6] && doors == 1, "one sees into [what] through its open doors ([doors])")
+		for (var/bearing in list(0, 90, 180, 270))
+			V.quarter = bearing
+			V.depth_bearing = bearing
+			V.depth_trig_for = null
+			var/facing = turn(SOUTH, -bearing)
+			var/list/covers = list() // the roof and the near side
+			var/floor = 0
+			for (var/list/piece in V.car_pieces(F, facing, 0, 0))
+				var/image/I = piece[1]
+				if (I.override || (look[1]["[facing]"] && I.layer > V.tilt_layer(F, 0, TILT_CREATURES)))
+					covers += I.layer
+				else if (I.icon == 'icons/effects/effects.dmi')
+					floor = I.layer
+			check(covers.len >= 1 + !!look[1]["[facing]"], "from [bearing], [what] has a roof and its near side ([covers.len])")
+			var/seat = V.standing_layer(S)
+			check(floor && floor < seat && seat < min(covers), "from [bearing], a seat of [what] is over its floor and under its roof ([floor], [seat], [min(covers)])")
+			// Standing on its tile and sitting in it, anywhere in the tile.
+			H.forceMove(F.loc)
+			for (var/offset in list(-14, 0, 14))
+				H.step_x = offset
+				H.step_y = offset
+				var/person = V.tilt_layer(H, 0, TILT_CREATURES)
+				check(person > floor && person < min(covers), "from [bearing], the roof of [what] covers who steps in at [offset] ([person], [min(covers)])")
+			H.step_x = 0
+			H.step_y = 0
+			S.buckle_mob(H)
+			var/sits = V.tilt_layer(H, 0, TILT_CREATURES)
+			check(sits > floor && sits < min(covers), "from [bearing], and who sits there ([sits], [min(covers)])")
+			var/turned = orbit_heading_normal(bearing + tilt_model_turned(S))
+			check((turned > 101 && turned < 259) ? seat > sits : seat < sits, "from [bearing], the back of the seat is on the right side of them ([seat], [sits])")
+			H.buckled?.unbuckle_mob()
+	// Getting in and out they go by the car, so that no tile beside it covers them, and the car's own do.
+	var/obj/structure/vehicleparts/frame/cab = seats[seats[1]]
+	H.forceMove(cab.loc)
+	H.straight_slide = list(0, -32, world.time, 10)
+	check(!order_slide_rows(H, 0, 1), "who steps into [what] is under its roof at once")
+	var/turf/beside = null
+	for (var/d in cardinal)
+		if (!(locate(/obj/structure/vehicleparts/frame) in get_step(cab, d)))
+			beside = get_step(cab, d)
+			H.forceMove(beside)
+			H.straight_slide = list((cab.x - beside.x) * 32, (cab.y - beside.y) * 32, world.time, 10)
+			var/list/toward = list(beside.x - cab.x, beside.y - cab.y)
+			check(abs(order_slide_rows(H, -toward[1], -toward[2]) + 1) < 0.01, "who steps out of [what] toward the viewer stays under it until they are out ([order_slide_rows(H, -toward[1], -toward[2])])")
+	check(beside, "[what] has a tile beside it")
+	qdel(H)
+	streamed_ground.note_car(A)
+	streamed_ground.take_car(A)
+	clear_around(T, 8)
+
 /// Counts the cars on loaded ground, and those of them that are not whole.
 /datum/outbreak_probe/proc/cars_left()
 	var/list/parts = list()
@@ -1822,6 +1906,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	streamed_ground.extra_visitors = list(open)
 	settle()
 	clear_around(open, 10)
+	for (var/way in cardinal)
+		tilted_car(open, way)
 	var/built = 0
 	for (var/kind in 1 to outbreak_car_kinds().len)
 		for (var/way in list(NORTH, SOUTH, EAST, WEST))
@@ -2148,6 +2234,84 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	turn_view(H, 40)
 	picture("seated40")
 
+/// For a real client to look at (docs/outbreak.md): cars facing all four ways with people getting in, tilted, from four sides; then doors that shut.
+/datum/outbreak_probe/proc/look_boarding()
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 14)
+	var/mob/living/human/H = survivor("probelook", open)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	var/list/doors = list()
+	var/n = 0
+	for (var/way in list(NORTH, EAST, SOUTH, WEST))
+		n++
+		var/turf/T = locate(open.x + (n == 1 || n == 4 ? -5 : 4), open.y + (n < 3 ? 4 : -4), 1)
+		var/obj/structure/outbreak_car/P = left_car(n == 2 ? 1 : 2, T, way)
+		var/obj/structure/vehicleparts/axis/A = P.wake()
+		var/in_it = 0
+		for (var/obj/structure/vehicleparts/frame/F in A.components)
+			if (F.opening_walls().len)
+				doors += F
+				F.door_unlocked = TRUE
+				F.set_doors_open(TRUE)
+			var/obj/structure/bed/chair/S = locate() in F.loc // any storey
+			if (!S)
+				continue
+			in_it++
+			if (in_it > 3)
+				continue
+			var/mob/living/human/M = survivor("probe[n][in_it]", F.loc)
+			if (in_it == 1)
+				S.buckle_mob(M)
+			else if (in_it == 2)
+				M.set_dir(turn(way, 90)) // who has just stepped in
+	// Two on one tile: the one farther north inside it is behind.
+	var/mob/living/human/first = survivor("probeback", locate(open.x + 1, open.y - 1, 1))
+	var/mob/living/human/second = survivor("probefront", first.loc)
+	second.step_y = 0
+	first.step_y = 14
+	first.set_dir(NORTH)
+	sleep(20)
+	picture("flat")
+	H.client.tilt_view(TRUE)
+	for (var/bearing in list(0, 45, 90, 180, 270, 320))
+		turn_view(H, bearing)
+		picture("b[bearing]")
+	turn_view(H, 0)
+	for (var/obj/structure/vehicleparts/frame/F in doors)
+		F.set_doors_open(FALSE)
+	picture("shut")
+	// To film: people step in on both sides of each car, and its doors shut behind them.
+	for (var/round in 1 to 4)
+		for (var/obj/structure/vehicleparts/frame/F in doors)
+			var/obj/structure/bed/chair/S = locate() in F.loc // any storey
+			if (!S)
+				continue
+			for (var/side in list("left", "right"))
+				var/list/wall = F.wall_list(side)
+				var/way = turn(F.dir, side == "left" ? 90 : -90)
+				if (!wall || wall[1] != "none" && !(wall in F.opening_walls()))
+					continue
+				for (var/mob/living/human/M in F.loc) // any storey
+					M.buckled?.unbuckle_mob()
+					M.forceMove(get_step(F, way))
+			F.set_doors_open(TRUE)
+		sleep(15)
+		for (var/obj/structure/vehicleparts/frame/F in doors)
+			for (var/way in cardinal)
+				for (var/mob/living/human/M in get_step(F, way)) // any storey
+					if (findtext(M.persistence_owner_ckey, "probe") == 1 && M != H && M != first && M != second && !M.buckled)
+						step(M, turn(way, 180))
+		sleep(10)
+		for (var/obj/structure/vehicleparts/frame/F in doors)
+			F.set_doors_open(FALSE)
+		sleep(15)
+
 /// For a real client to look at (docs/outbreak.md): a street, a house, a highway and the dead, tilted.
 /datum/outbreak_probe/proc/look()
 	var/datum/outbreak/O = outbreak()
@@ -2210,6 +2374,46 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		for (var/row in 2 to C.rows.len - 2)
 			if (district_at(C, column, row) == "residential" && !C.specials["[column],[row]"])
 				return list(round((C.columns[column][1] + C.columns[column + 1][1]) / 2), C.rows[row][1] + 1)
+
+/// For a real client to look at (docs/outbreak.md): the front of a house, tilted, with its door shut and open.
+/datum/outbreak_probe/proc/look_doors()
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	var/client/player = viewer()
+	if (!player)
+		return
+	var/list/homes = county.homes_near(county.middle_towns(1)[1])
+	var/turf/street = locate(homes[1], homes[2], 1)
+	streamed_ground.extra_visitors = list(street)
+	settle(3000)
+	var/obj/structure/simple_door/door = null
+	var/way = 0
+	for (var/obj/structure/simple_door/D in range(24, street))
+		for (var/d in cardinal)
+			var/turf/S = get_step(D, d)
+			if (!istype(get_area(S), /area/caribbean/outbreak/indoors) && istype(get_area(get_step(D, turn(d, 180))), /area/caribbean/outbreak/indoors) && !outbreak().turf_blocked(S))
+				door = D
+				way = d
+		if (door && way == SOUTH)
+			break
+	check(door, "there is a front door")
+	if (!door)
+		return
+	var/turf/stand = door.loc
+	for (var/n in 1 to 3)
+		if (!outbreak().turf_blocked(get_step(stand, way)))
+			stand = get_step(stand, way)
+	var/mob/living/human/H = survivor("probelook", stand)
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	H.client.tilt_view(TRUE)
+	var/list/bearings = list("ahead" = dir2angle(turn(way, 180)), "aslant" = dir2angle(turn(way, 180)) + 40)
+	for (var/name in bearings)
+		turn_view(H, bearings[name])
+		picture("[name]_shut")
+		door.Open()
+		picture("[name]_open")
+		door.Close()
 
 /// For a real client to look at (docs/outbreak.md): houses, tilted, from outside and inside, and car wrecks.
 /datum/outbreak_probe/proc/look_walls()
