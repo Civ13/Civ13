@@ -4628,6 +4628,100 @@ def ps13_config(group, region, path):
         site.unlink(missing_ok=True)
 
 
+def _extract_bot_query_lines(text):
+    """Derive non-broadcast DISCORD_BOT_ADDRESS / DISCORD_BOT_KEY lines from config.local.txt text, or None."""
+    values = {}
+    can_fire = True
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith('#'):
+            off = commented_key(line)
+            if off == 'WEBHOOK_CAN_FIRE' and ' ' not in line:
+                can_fire = False
+            elif off in ('WEBHOOK_ADDRESS', 'WEBHOOK_KEY') and ' ' not in line:
+                values.pop(off, None)
+            continue
+        key = config_key(line)
+        if key == 'WEBHOOK_CAN_FIRE':
+            can_fire = True
+        elif key in ('WEBHOOK_ADDRESS', 'WEBHOOK_KEY'):
+            parts = line.split(None, 1)
+            if len(parts) == 2 and parts[1].strip():
+                values[key] = parts[1].strip()
+            else:
+                values.pop(key, None)
+    if not can_fire or not values.get('WEBHOOK_ADDRESS') or not values.get('WEBHOOK_KEY'):
+        return None
+    return 'DISCORD_BOT_ADDRESS %s\nDISCORD_BOT_KEY %s\n' % (values['WEBHOOK_ADDRESS'], values['WEBHOOK_KEY'])
+
+
+def _local_blocks_bot_query(local_texts):
+    """Return True when the receiving world's config.local.txt overlays opt out of webhooks
+    (#WEBHOOK_CAN_FIRE) or directly configure/disable DISCORD_BOT_ADDRESS or DISCORD_BOT_KEY,
+    so the derived front-door address and key are treated as a single atomic grant."""
+    webhooks_disabled = False
+    for text in local_texts:
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            if line.startswith('#'):
+                off = commented_key(line)
+                if off == 'WEBHOOK_CAN_FIRE' and ' ' not in line:
+                    webhooks_disabled = True
+                elif off in ('DISCORD_BOT_ADDRESS', 'DISCORD_BOT_KEY') and ' ' not in line:
+                    return True
+                continue
+            key = config_key(line)
+            if key == 'WEBHOOK_CAN_FIRE':
+                webhooks_disabled = False
+            elif key in ('DISCORD_BOT_ADDRESS', 'DISCORD_BOT_KEY'):
+                return True
+    return webhooks_disabled
+
+
+def _bot_query_lines_for_group(group):
+    """Non-broadcast bot query settings derived from one group's front-door or overlay bot link, or None."""
+    texts = []
+    try:
+        if group.get('overlay'):
+            shared = Path(group['overlay']) / LOCAL_CONFIG
+            if shared.is_file():
+                texts.append(shared.read_text(encoding='utf-8-sig'))
+        link = front_link_file(group)
+        if link and link.is_file():
+            texts.append(link.read_text(encoding='utf-8-sig'))
+        front = front_dir(group) / 'config.local.txt'
+        if front.is_file():
+            texts.append(front.read_text(encoding='utf-8-sig'))
+    except OSError:
+        pass
+    return _extract_bot_query_lines('\n'.join(texts)) if texts else None
+
+
+def bot_query_config_lines(group, region):
+    """Non-broadcast DISCORD_BOT_ADDRESS / DISCORD_BOT_KEY lines for Civ13 worlds that do not
+    receive the front door's broadcast webhooks (non-front-door regions behind a gateway, and
+    beside servers served by a main group), so Discord play entry, account linking and in-game
+    verification still reach the bot without duplicating chat or save webhooks."""
+    if group.get('game', 'civ13') != 'civ13':
+        return None
+    if not group.get('served_by') and region['id'] == front_region(group):
+        return None
+    if region['id'] != front_region(group):
+        lines = _bot_query_lines_for_group(group)
+        if lines:
+            return lines
+    if group.get('served_by'):
+        try:
+            return _bot_query_lines_for_group(load_group(group['served_by']))
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+    return None
+
+
 def apply_overlays(group, region, path):
     """Copy the group's overlay folder, then the region's, over the region's worktree.
 
@@ -4675,15 +4769,21 @@ def apply_overlays(group, region, path):
         local.append(front)
     # The chat translator is Civ13's; PS13 has no such setting.
     translator = translator_config_line(group) if group.get('game', 'civ13') == 'civ13' else None
-    if local or translator:
+    bot_query = bot_query_config_lines(group, region)
+    local_texts = [(item, item.read_text(encoding='utf-8-sig')) for item in local]
+    if bot_query and _local_blocks_bot_query([body for _, body in local_texts]):
+        bot_query = '#DISCORD_BOT_ADDRESS\n#DISCORD_BOT_KEY\n'
+    if local_texts or translator or bot_query:
         config = path / game_profile(group)['config_dir'] / 'config.txt'
         text = config.read_text(encoding='utf-8') if config.exists() else ''
-        # The group's translator first, so a host's own CHAT_TRANSLATE_URL line (or #CHAT_TRANSLATE_URL) wins.
+        # The group's translator and derived bot query link first, so a host's own config.local.txt line wins.
         if translator:
             text = merge_config(text, translator)
-        for item in local:
+        if bot_query:
+            text = merge_config(text, bot_query)
+        for item, body in local_texts:
             try:
-                text = merge_config(text, item.read_text(encoding='utf-8-sig'))
+                text = merge_config(text, body)
             except ValueError as error:
                 raise RuntimeError('%s: %s' % (item, error))
         config.parent.mkdir(parents=True, exist_ok=True)
