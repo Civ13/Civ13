@@ -373,10 +373,10 @@
 		known[key] = .
 
 /// Returns the average colour of A's icon, worked out once for each icon state.
-/proc/side_view_colour(atom/A)
+/proc/side_view_colour(atom/A, state = A.icon_state)
 	var/static/list/colours
 	LAZYINITLIST(colours)
-	var/key = "[A.icon]|[A.icon_state]"
+	var/key = "[A.icon]|[state]"
 	. = colours[key]
 	if (.)
 		return
@@ -385,7 +385,7 @@
 	var/blue = 0
 	var/n = 0
 	if (A.icon)
-		var/icon/I = icon(A.icon, A.icon_state, SOUTH, 1)
+		var/icon/I = icon(A.icon, state, SOUTH, 1)
 		for (var/px = 3 to 31 step 4)
 			for (var/py = 3 to 31 step 4)
 				var/c = I.GetPixel(px, py)

@@ -26228,7 +26228,7 @@
 ":sickle_reach": ["material_name", "Returns the reach of a sickle made of material_name."],
 ":sickroom_filth_near": ["turf/T, reach = SICKROOM_REACH, storey = 0", "Returns filth within reach of turf T, or null if it is clean."],
 ":side_view_blend": ["one, two, amount", "BlendRGB(), remembering its answers: the same few colours are asked for again and again."],
-":side_view_colour": ["atom/A", "Returns the average colour of A's icon, worked out once for each icon state."],
+":side_view_colour": ["atom/A, state = A.icon_state", "Returns the average colour of A's icon, worked out once for each icon state."],
 ":siege_can_fight": ["", "Returns TRUE when the current map lets a faction cross blocks, so siege fighting is possible."],
 ":siege_hit": ["atom/A, damage", "Applies siege damage to atom A. Returns TRUE when A is gone or cannot be hit."],
 ":siege_tower_deck_at": ["turf/T, storey", "Returns the siege tower deck on T on storey, or null."],

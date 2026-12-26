@@ -84,7 +84,9 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 - From an upper storey the middle of the screen shows ground farther back: `TILT_STOREY` pixels a storey (`tilt_behind()`).
   `tiles_round()` goes that much farther back, or lights there would still be drawn flat, over every floor.
 - Stairs, ramps and ladders climb the way their `dir` points (`climb.dm`). Stairs that lead to no floor are drawn as low steps.
-  A floor with `deck_height` set, such as a stage, stands that many pixels up. Who and what is on any of these is lifted with it
+  A floor with `deck_height` set, such as a stage, stands that many pixels up. If its picture
+  shows its front, too, `deck_top` names the state of its boards alone and `deck_front` the front's highest row: that part hangs
+  down the south side, and its line of trim runs along the edge at every angle. Who and what is on any of these is lifted with it
   (`on_climb()`).
 - Somebody who goes from one storey to another is on the other one at once on the server. What players see is a `/datum/storey_climb`
   (`multiz/storey_climbing.dm`; by hand, `multiz/hand_climbs.dm`): where along the way the body is at each moment. The tilted view
