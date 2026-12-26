@@ -1320,6 +1320,25 @@ var/tilt_runtime_error = FALSE
 		if (piece[2] == "front" && piece[3] == TILT_DOOR && piece[4] == TILT_STOREY - TILT_DOOR)
 			lintel++
 	tilt_check(lintel == 1, "and the wall goes on over it ([lintel])")
+	// Swinging shut it is drawn shut already, though one can't yet count on it.
+	door.state = TRUE
+	door.isSwitchingStates = TRUE
+	door.update_icon()
+	D.read_site(doorway)
+	var/list/shutting = D.door_pieces(door, SOUTH, 0, 0)
+	var/list/shutting_in = D.sites[doorway]
+	tilt_check(!door.density && !shutting[1][8] && shutting_in[2]["0"] == door && !length(shutting_in[7]), "a door that swings shut is drawn shut in its wall")
+	door.isSwitchingStates = FALSE
+	door.update_icon()
+	D.read_site(doorway)
+	shutting_in = D.sites[doorway]
+	tilt_check(!shutting_in[2]["0"] && shutting_in[7]["0"] == door && D.door_pieces(door, SOUTH, 0, 0)[1][8], "and open again when it is thrown back")
+	var/obj/structure/simple_door/key_door/anyone/blast_door/heavy = new(locate(4, 24, 1))
+	heavy.density = FALSE
+	heavy.state = TRUE
+	heavy.isSwitchingStates = TRUE
+	tilt_check(!heavy.door_looks_shut(), "a blast door is drawn open until it has moved")
+	qdel(heavy)
 	// A wall without a roof of its own, round a room that has one.
 	tilt_check(D.roof_piece(doorway), "in a wall that is roofed, so is the tile of an open door")
 	for (var/turf/T in list(locate(3, 27, 1), window_at))

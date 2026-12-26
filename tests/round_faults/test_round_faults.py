@@ -69,7 +69,7 @@ class RoundFaultsTest(unittest.TestCase):
         door = (ROOT / 'code/game/objects/structures/door.dm').read_text(encoding='utf-8')
         for proc, density in (('Open', 'FALSE'), ('Close', 'TRUE')):
             body = door.split(f'/obj/structure/simple_door/proc/{proc}(')[1].split('\n/')[0]
-            self.assertLess(body.index(f'density = {density}'), body.index('free_views_door_moved(src)'))
+            self.assertLess(body.index(f'density = {density}'), body.rindex('free_views_door_moved(src)'))
 
     def test_job_outfits_need_no_client(self):
         wrong = []
