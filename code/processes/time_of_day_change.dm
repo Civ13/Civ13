@@ -101,6 +101,10 @@
 	// only update_overlay gives it its cell's window coefficient.
 
 	var/m_lighting_z = max_lighting_z()
+	var/list/no_light_areas = map ? map.areas_without_lighting : null
+	var/has_no_light_areas = no_light_areas && no_light_areas.len
+	var/list/no_light_z = map ? map.zlevels_without_lighting : null
+	var/has_no_light_z = no_light_z && no_light_z.len
 	var/list/sweep_turfs = turfs.Copy()
 	for (var/turf_index = 1, turf_index <= sweep_turfs.len, turf_index++)
 		var/turf/T = sweep_turfs[turf_index]
@@ -109,17 +113,19 @@
 		if (T.z <= m_lighting_z)
 			var/area/a = T.loc
 			var/areacheck = TRUE
-			if (map)
-				for (var/area_type in map.areas_without_lighting)
+			if (has_no_light_areas)
+				for (var/area_type in no_light_areas)
 					if (istype(a, area_type))
 						areacheck = FALSE
 						break
-			if (a && a.dynamic_lighting && areacheck && (!map || !map.zlevels_without_lighting.Find(T.z)))
+			if (a && a.dynamic_lighting && areacheck && (!has_no_light_z || !no_light_z.Find(T.z)))
 				T.adjust_lighting_overlay_to_daylight()
 		// All overlays carry TOD, including excluded areas/z levels for vampires.
-		if (T.contents.len)
-			for (var/atom/movable/lighting_overlay/LO in T.contents)
-				LO.TOD = target
+		var/atom/movable/lighting_overlay/LO = T.lighting_overlay
+		if (LO)
+			if (!LO.color_committed)
+				LO.update_overlay()
+			LO.TOD = target
 		if (environment_sweep_pause(++work))
 			work = 0
 			if (revision != lighting_revision)

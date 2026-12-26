@@ -91,12 +91,14 @@ var/list/seed_list_jungle
 		return TRUE
 	return ..()
 
+/obj/structure/wild/var/tmp/sun_shadow_caster_index = 0
+
 /obj/structure/wild/New()
 	..()
 	//ridiculous hack to make sure we don't get artifacts on empty tiles
 	//please dont get mad at me -Taislin
-	spawn(15)
-		if (map && map.ID == MAP_LIGHTS_OUT)
+	if (map && map.ID == MAP_LIGHTS_OUT)
+		spawn(15)
 			opacity = FALSE
 	// Trees cast a ground shadow away from the sun (sun_shadows.dm).
 	sun_shadow_register()
@@ -194,14 +196,25 @@ var/list/seed_list_jungle
 		return pick_seed_by_biome(A.climate)
 
 /obj/structure/wild/Destroy()
-	if (sun_shadow_shape)
+	if (sun_shadow_caster_index)
+		var/last_idx = sun_shadow_casters.len
+		if (sun_shadow_caster_index <= last_idx && sun_shadow_casters[sun_shadow_caster_index] == src)
+			var/obj/structure/wild/last_caster = sun_shadow_casters[last_idx]
+			sun_shadow_casters[sun_shadow_caster_index] = last_caster
+			last_caster.sun_shadow_caster_index = sun_shadow_caster_index
+			sun_shadow_casters.len = last_idx - 1
+		else
+			sun_shadow_casters -= src
+		sun_shadow_caster_index = 0
+	else if (sun_shadow_shape)
 		sun_shadow_casters -= src
 	#if CIV13_ROOT_TREE_PRESENTATION
 	root_tree_invalidate(src)
 	#endif
-	for (var/obj/o in storey_contents(get_turf(src), src))
-		if (o.special_id == "seasons")
-			qdel(o)
+	if (isturf(loc))
+		for (var/obj/o in storey_contents(get_turf(src), src))
+			if (o.special_id == "seasons")
+				qdel(o)
 	..()
 
 /obj/structure/wild/fire_act(temperature)

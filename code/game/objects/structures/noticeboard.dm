@@ -1,6 +1,7 @@
 #define NOTICEBOARD_MAX_POSTS 5
 
 /obj/structure/noticeboard
+	needs_world_init = TRUE
 	name = "notice board"
 	desc = "A board for pinning important notices upon."
 	icon = 'icons/obj/structures.dmi'

@@ -7,6 +7,7 @@ var/list/floor_decals = list()
 /turf/var/list/floor_decal_cache_keys
 
 /obj/effect/floor_decal
+	needs_world_init = TRUE
 	name = "floor decal"
 	icon = 'icons/turf/flooring/decals.dmi'
 	layer = TURF_LAYER + 0.2

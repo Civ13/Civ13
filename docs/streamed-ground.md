@@ -57,9 +57,10 @@ List such a field in `ground_settled()`.
 
 Set no variables on ground the source makes: a tile that ever had one changed keeps its per-instance var table until
 the server restarts, and slows down later loading. Pick a turf type instead. Streamed floor and wall types guard their
-`New()` work on `ground_placing`, keep default `flooring` implicit via `effective_flooring()`, and stay out of map-wide
-registries while clean, bringing long-run soak retention down to 0 B/tile on Windows and 5.4 B/tile on Linux across
-307,200 unique tiles.
+`New()` work on `ground_placing`, keep default `flooring` implicit via `effective_flooring()`, skip perimeter filler
+edges in `draw_floors()`, and stay out of map-wide registries while clean, bringing long-run soak retention down to
+0.0 B/tile on Windows and 1.3 B/tile on Linux across 307,200 unique tiles (and loaded-tile weight down to 19 B/tile on
+Windows / 35 B/tile on Linux).
 
 ## Loot
 
@@ -113,47 +114,54 @@ Someone who outruns the loader is held at the edge of the loaded ground until th
 
 ## 64-bit Sapphire sidecar and SPK tile packs
 
-An optional split-process 64-bit sidecar (`tools/outbreak_world/`, wired in `ground_sidecar.dm` and
-`ground_spk_source.dm`) keeps compressed square records, virtual dead/heat grids and pre-packed tile archives outside
-Dream Daemon's 32-bit address space:
+An optional split-process 64-bit sidecar (`tools/outbreak_world/`, wired in `ground_sidecar.dm`, `ground_heat.dm`,
+`ground_spk_source.dm`, `the_dead.dm`, and `decline.dm`) keeps compressed square records, virtual dead/heat grids,
+and pre-packed tile archives outside Dream Daemon's 32-bit address space:
 
-- **32-bit `byondapi.h` shim** (`outbreak_shim.dll` on Windows, `liboutbreak_shim.so` on Linux) reports live 32-bit
-  virtual address pressure (`byond:va_pressure()`) via `VirtualQuery` (Windows) or `/proc/self/maps` (Linux) and talks
-  to the 64-bit sidecar over local pipes.
-- **64-bit Sapphire sidecar** (`outbreak_world.exe` / `outbreak_world`, linking Sapphire `std/ds/hashmap.asm`,
-  `std/compress/lz4.asm`, `std/hash/crc32c.asm`, `std/crypto/blake3.asm` and `std/storage/spk.asm`) stores modified
-  squares in an LZ4-compressed, CRC32C-checked write-ahead log (`squares.kkv`) and falls back seamlessly to plain
-  `map_saves/ground/` JSON files whenever the shim is not present.
-- **Project Zomboid-layout SPK source** (`/datum/ground_source/spk_pack`) streams fixed-grid tile packs such as a
-  78 x 63 grid of 256 x 256 cells (19,968 x 16,128 tiles) directly from a Sapphire `.spk` archive mounted in the
-  64-bit sidecar, alongside the procedural Outbreak county source.
+- **32-bit `byondapi.h` shim** (`outbreak_shim.dll` on Windows, `liboutbreak_shim.so` on Linux; `shim_proc.asm` 3 proven
+  Sapphire contracts) reports live 32-bit virtual address pressure (`byond:va_pressure()`) with hysteresis via
+  `VirtualQuery` (Windows) or `/proc/self/maps` (Linux) and streams up to 4 MiB square payloads zero-copy over local
+  pipes (with `SIGPIPE` ignore, `FD_CLOEXEC`, and single-retry reopen failover without loose-JSON split-brain).
+- **64-bit Sapphire sidecar** (`outbreak_world.exe` / `outbreak_world`; `world_store.asm` 260 proven Sapphire contracts
+  linking `std/ds/hashmap.asm`, `std/compress/lz4.asm`, `std/hash/crc32c.asm`, `std/crypto/blake3.asm`, and
+  `std/storage/spk.asm`) stores modified squares in an LZ4-compressed, CRC32C-checked write-ahead log (`squares.kkv`)
+  with torn-tail recovery on open and atomic WAL compaction (`byond:compact_world()`, triggered automatically at
+  `>= 16 MiB` with `>= 50%` dead bytes). It falls back seamlessly to pure-DM JSON persistence whenever the shim is
+  absent.
+- **64-bit spatial simulation offload** routes `ground_heat` (`warm()`, `heat_at()`, `hottest_near()`, fixed-point LUT
+  half-life `heat_decay`) and Outbreak `the_dead` (`moved` signed deltas, `come_back()` sweep, rect dead sum, ring
+  horde pull) into 64-bit Sapphire kernels while keeping 100% pure-DM fallback.
+- **Project Zomboid-layout `PZMC` SPK source** (`/datum/ground_source/spk_pack`) memory-maps (`MapViewOfFile` / `mmap`)
+  fixed-grid tile packs such as a 78 x 63 grid of 256 x 256 cells (19,968 x 16,128 tiles) in `< 2.1 ms` with a 1-cell
+  LZ4 cache, streaming multi-layer terrain, roofs/indoors, doors/windows/props, and deferred-loot containers behind
+  `/datum/ground_source` (`byond:spk_square_meta()`, with legacy 1024-char strip fallback).
 
 ## Measured
 
 Full game, 19,968 x 16,128 tiles (322,043,904 tiles on one z level), BYOND 516.1694, 2026-12-26. BYOND can address
 4 GiB (4,096 MiB) of 32-bit virtual address space.
 
-| Metric | Windows x64 (`dd.exe` 516.1694) | Linux x64 WSL2 (`DreamDaemon` 516.1694) |
+| Metric (`19,968 x 16,128`) | Windows x64 (`dd.exe` 516.1694) | Linux x64 WSL2 (`DreamDaemon` 516.1694) |
 | --- | --- | --- |
-| Full `19,968 x 16,128` 32-bit VA used / free | 2,552 MiB used / 1,544 MiB free | 2,473 MiB used / 1,624 MiB free |
-| Committed / private memory at `19,968 x 16,128` | 2,496 MiB committed (`PrivateMB=2454`) | 2,438 MiB committed (`VmRSS=1,990 MiB`) |
-| Largest contiguous free VA block | 816 MiB above 2G, 265 MiB below 2G | 1,344 MiB below 2G, 124 MiB above 2G |
-| `soak` permanent retention (307,200 unique tiles) | 0 KB (0.0 B/tile), 0 registry growth | 536 KB (5.4 B/tile), 0 registry growth |
-| `soak` load / unload speed (300 squares) | 11.2 ms / 6.3 ms (max 17 ms) | 13.9 ms / 8.0 ms (max 35 ms) |
-| `sidecar` + 78 x 63 Knox `.spk` (`4,914` cells) | 11.5 ms load / 13.0 ms unload (19/19 PASS) | 14.6 ms load / 16.1 ms unload (19/19 PASS) |
+| Full `19,968 x 16,128` 32-bit VA used / free | 2,552 MiB used / 1,544 MiB free | 2,472 MiB used / 1,624 MiB free |
+| Committed / private memory at `19,968 x 16,128` | 2,496 MiB committed (`PrivateMB=2454`) | 2,438 MiB committed (`VmRSS=1,989 MiB`) |
+| Largest contiguous free VA block | 812 MiB above 2G, 265 MiB below 2G | 1,338 MiB below 2G, 125 MiB above 2G |
+| One loaded tile (`weigh`, 210 squares) | 19 B/tile at 10.8 ms/load (was 69 B/tile at 15.5 ms) | 35 B/tile at 13.7 ms/load (was 212 B/tile on Dec 22) |
+| `soak` permanent retention (307,200 unique tiles) | 0 KB (0.0 B/tile), 0 registry growth | 132 KB (1.3 B/tile; was 536 KB / 5.4 B/tile), 0 registry growth |
+| `soak` load / unload speed (300 squares) | 8.2 ms / 5.8 ms (max 14 ms; was 11.3 / 6.4 ms) | 10.2 ms / 7.4 ms (max 15 ms; was 13.9 / 8.0 ms) |
+| `sidecar` + 78 x 63 Knox `PZMC` `.spk` (`4,914` cells, 58/58 PASS) | 9.6 ms load / 10.3 ms unload (compact 5.9 ms, `open_world` 2.08 ms) | 12.0 ms load / 13.1 ms unload (compact 6.1 ms, `open_world` 1.33 ms) |
+| 20 players travelling alone, 5 at 15 tiles/s (`travel`, 30 s) | ready 7.5 s, 98.8% speed, 38% CPU, 11.9 ms/load, 0/1,200 late (`PrivateMB=2485`) | ready 9.1 s, 98.1% speed, 47% CPU, 14.6 ms/load, 0/1,220 late (`VmRSS=2,022 MiB`) |
+| 100 players travelling alone, 25 at 15 tiles/s (`travel`, 30 s) | ready 44.1 s (1,221 sq, `PrivateMB=2510`), 79.2% speed, 95% CPU, 11.9 ms/load, 4/4,800 (0.08%) late (`PrivateMB=2541` at 1,855 sq) | — |
 
-Earlier Linux cloud benchmark (BYOND 516.1693, 2026-12-22, 19,968 x 16,128 tiles):
+The `travel` rows are a worst case: nobody shares ground, and every player crosses new ground all the time.
 
-| | |
-| --- | --- |
-| Growing the map at startup | 108 s, once |
-| One loaded tile | 212 bytes (1,029 before areas drew the daylight) |
-| 100 players far apart, 1,233 squares | 2.25 GB used, 2.8 GB of address space |
-| 30 players standing still | full speed, 4% of a tick |
-| 20 players travelling alone, 5 of them at 15 tiles a second | 89% of full speed, nobody ahead of the ground |
-| 100 players travelling alone, 25 of them at 15 tiles a second | game at about 40% speed, 0.6% of steps ahead of the ground |
+Startup-to-round-ready (Windows x64, `dd.exe` 516.1694, 2026-12-26):
 
-The last rows are a worst case: nobody shares ground, and every player crosses new ground all the time.
+| Map | DM boot -> lobby (Before -> After) | Breakdown & Notes |
+| --- | --- | --- |
+| `maps/nomads/nomads_gaia.dmm` (`500 x 350`, default `civ13.dme`) | `13.97 s` -> `5.58 s` (-60.1%, 2.50x faster; external wall `18.96 s` -> `11.25 s`) | `.dmm` load `2.89 s -> 1.51 s`, `refresh_deferred_floor_icons` `2.29 s` (`172,254` floors) -> `1.32 s` (`33,255` floors), `callHook("startup")` `7.86 s -> 2.19 s`, `ticker.setup()` `0.01 s` |
+| `maps/outbreak/outbreak_scenario.dmm` (`2,304 x 2,304`) | `1.53 s` -> `1.45 s` (external wall `6.51 s`) | Pre-resize `0.41 s`, grid grow `1.04 s`, `ticker.setup()` `0.01 s` |
+| `maps/outbreak/outbreak.dmm` (`19,968 x 16,128`) | `67.48 s` -> `63.94 s` | Pre-resize `0.42 s`, runtime grid grow `63.52 s` (empirical BYOND 516.1694 floor is ~53–61 s across 322M runtime `world.turf` `New()` dispatches while `/atom/New()` and `/turf/New()` exist; a dedicated sparse 2-corner `.dmm` preallocates `W x H` ~39% faster if a dedicated Outbreak-only build is ever desired, whereas keeping `outbreak.dmm` `32 x 32` preserves dynamic-size tests and mapswap compatibility) |
 
 ## Limits
 

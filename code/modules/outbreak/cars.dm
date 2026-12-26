@@ -98,27 +98,31 @@
 		var/list/look = list()
 		var/was = ground_placing
 		ground_placing = FALSE
-		var/obj/structure/vehicleparts/axis/A = outbreak_car_build(number, 6, 6, streamed_ground.z, way, paint)
-		for (var/over in 0 to 1)
-			for (var/back in 0 to outbreak_car_kinds()[number][2] - 1)
-				var/turf/T = outbreak_car_tile(6, 6, way, over, back, streamed_ground.z)
-				var/list/pictures = list()
+		try
+			var/obj/structure/vehicleparts/axis/A = outbreak_car_build(number, 6, 6, streamed_ground.z, way, paint)
+			for (var/over in 0 to 1)
+				for (var/back in 0 to outbreak_car_kinds()[number][2] - 1)
+					var/turf/T = outbreak_car_tile(6, 6, way, over, back, streamed_ground.z)
+					var/list/pictures = list()
+					for (var/obj/O in T) // any storey: only the car stands there
+						if (O.invisibility || !O.icon)
+							continue
+						pictures += new /mutable_appearance(O)
+						if (istype(O, /obj/structure/vehicleparts/frame))
+							var/obj/structure/vehicleparts/frame/F = O
+							if (F.roof)
+								pictures += new /mutable_appearance(F.roof)
+					var/obj/structure/vehicleparts/frame/part = outbreak_car_frame(T)
+					look["[over],[back]"] = list(pictures, part?.tilt_car_look())
+			var/list/parts = list(A)
+			for (var/turf/T in block(1, 1, streamed_ground.z, 12, 12, streamed_ground.z))
 				for (var/obj/O in T) // any storey: only the car stands there
-					if (O.invisibility || !O.icon)
-						continue
-					pictures += new /mutable_appearance(O)
-					if (istype(O, /obj/structure/vehicleparts/frame))
-						var/obj/structure/vehicleparts/frame/F = O
-						if (F.roof)
-							pictures += new /mutable_appearance(F.roof)
-				var/obj/structure/vehicleparts/frame/part = outbreak_car_frame(T)
-				look["[over],[back]"] = list(pictures, part?.tilt_car_look())
-		var/list/parts = list(A)
-		for (var/turf/T in block(1, 1, streamed_ground.z, 12, 12, streamed_ground.z))
-			for (var/obj/O in T) // any storey: only the car stands there
-				if (ground_vehicle_bound(O) || istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/engine) || istype(O, /obj/structure/bed/chair) || istype(O, /obj/structure/table/carboot) || istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || istype(O, /obj/effect/pseudovehicle))
-					parts |= O
-		vehicle_put_away(parts)
+					if (ground_vehicle_bound(O) || istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/engine) || istype(O, /obj/structure/bed/chair) || istype(O, /obj/structure/table/carboot) || istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || istype(O, /obj/effect/pseudovehicle))
+						parts |= O
+			vehicle_put_away(parts)
+		catch (var/exception/E)
+			ground_placing = was
+			throw E
 		ground_placing = was
 		looks[key] = look
 	return looks[key]["[a],[b]"]

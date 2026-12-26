@@ -66,7 +66,7 @@ $WslOut = To-WslPath $OutDir
 Write-Host "=== 1. Sapphire contract verification & COFF emission (win64_x64 + win32_x86) ==="
 $wslCmd = "$WslSap/bootstrap/sapphire-sysv_x64 check --emit obj --target win64_x64 --contracts --lint --fmt --pin-safe --std $WslSap/std $WslHere/sapphire/world_store.asm" +
     " && $WslSap/bootstrap/sapphire-sysv_x64 build --emit obj --target win64_x64 --std $WslSap/std $WslHere/sapphire/world_store.asm -o $WslOut/world_store_x64.obj" +
-    " && $WslSap/bootstrap/sapphire-sysv_x64 check --emit obj --target win32_x86 --contracts --std $WslSap/std $WslHere/sapphire/shim_proc.asm" +
+    " && $WslSap/bootstrap/sapphire-sysv_x64 check --emit obj --target win32_x86 --contracts --lint --fmt --pin-safe --std $WslSap/std $WslHere/sapphire/shim_proc.asm" +
     " && $WslSap/bootstrap/sapphire-sysv_x64 build --emit obj --target win32_x86 --std $WslSap/std $WslHere/sapphire/shim_proc.asm -o $WslOut/shim_proc_x86.obj"
 
 & wsl -d $WslDistro -- bash -c $wslCmd

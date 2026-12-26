@@ -11,6 +11,7 @@
 	not_disassemblable = FALSE
 
 /obj/machinery/slotmachine
+	needs_world_init = TRUE
 	name = "slot machine"
 	desc = "Wasting your money with style."
 	icon = 'icons/obj/machines/slotmachine.dmi'

@@ -25,6 +25,7 @@
 	to_chat(user, "Has a value of <b>[value]</b>.")
 
 /obj/structure/roulette
+	needs_world_init = TRUE
 	name = "roulette table"
 	desc = "A large green table that has a spinner on it. If you pick a number and it lands on that, you will win chips. Or something."
 	icon = 'icons/obj/decals_wide.dmi'

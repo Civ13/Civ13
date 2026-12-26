@@ -16,7 +16,7 @@ BYOND_BIN_DIR="${BYOND_BIN_DIR:-/root/byond-516.1694/byond/bin}"
 echo "=== 1. Sapphire contract verification & ELF object emission (sysv_x64 + sysv_x86) ==="
 "$SAPPHIRE" check --emit obj --target sysv_x64 --contracts --lint --fmt --pin-safe --std "$SAPPHIRE_STD" "$SAP_DIR/world_store.asm"
 "$SAPPHIRE" build --emit obj --target sysv_x64 --std "$SAPPHIRE_STD" "$SAP_DIR/world_store.asm" -o "$OUT/world_store_x64.o"
-"$SAPPHIRE" check --emit obj --target sysv_x86 --contracts --std "$SAPPHIRE_STD" "$SAP_DIR/shim_proc.asm"
+"$SAPPHIRE" check --emit obj --target sysv_x86 --contracts --lint --fmt --pin-safe --std "$SAPPHIRE_STD" "$SAP_DIR/shim_proc.asm"
 "$SAPPHIRE" build --emit obj --target sysv_x86 --std "$SAPPHIRE_STD" "$SAP_DIR/shim_proc.asm" -o "$OUT/shim_proc_x86.o"
 
 echo "=== 2. Building 64-bit outbreak_world (gcc x86_64 + Sapphire ELF64) ==="

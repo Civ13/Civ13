@@ -242,7 +242,7 @@ proc
 /// running, and a pause every 512 steps kept a 952,200-cell world asleep for
 /// three quarters of a ten-minute boot. The start-up sweeps work this many
 /// percent of a tick between pauses instead; the lobby still gets every pause.
-#define ENVIRONMENT_SWEEP_STARTUP_TICK_LIMIT 500
+#define ENVIRONMENT_SWEEP_STARTUP_TICK_LIMIT 1000
 /// Sleeps for one tick when a sweep has done enough work or the tick is busy. Returns TRUE if it slept.
 /proc/environment_sweep_pause(work)
 	if (lighting_startup_in_progress)

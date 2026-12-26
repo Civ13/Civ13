@@ -466,6 +466,8 @@
 			G["locked"] = 1
 			G["items"] = list()
 		else
+			if (S.ground_unstocked)
+				S.ground_ensure_stocked()
 			var/list/items = list()
 			var/list/unseen = list()
 			var/used = 0

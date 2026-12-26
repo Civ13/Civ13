@@ -93,6 +93,9 @@ var/GRACE_PERIOD_LENGTH = 7
 	else
 		season = "SPRING"
 
+	if (season == SEASON_SPRING)
+		return TRUE
+
 	//return TRUE
 
 	for (var/grass in grass_turf_list)

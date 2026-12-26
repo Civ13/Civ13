@@ -19,6 +19,8 @@
 		target_ckey = selected
 	if (!target_ckey)
 		return
+	if(!length(GLOB.sticker_registry))
+		init_sticker_registry()
 	var/list/player_stickers = get_player_stickers(target_ckey)
 	var/dat = "<html><head>[common_browser_style]</head><body>"
 	dat += "<h2>Sticker Collection: [target_ckey]</h2>"
@@ -89,6 +91,8 @@
 	if (!selected)
 		return
 	if(!length(GLOB.sticker_registry))
+		init_sticker_registry()
+	if(!length(GLOB.sticker_registry))
 		to_chat(usr, "<span class='warning'>The sticker registry is empty!</span>")
 		return
 	var/list/sticker_names = list()
@@ -135,6 +139,8 @@
 		target_ckey = selected
 	if (!target_ckey)
 		return
+	if(!length(GLOB.sticker_registry))
+		init_sticker_registry()
 	if(!length(GLOB.sticker_registry))
 		to_chat(usr, "<span class='warning'>The sticker registry is empty!</span>")
 		return

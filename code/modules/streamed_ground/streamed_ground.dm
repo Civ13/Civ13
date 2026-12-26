@@ -58,6 +58,8 @@ var/global/ground_placing = FALSE
 	var/mark = 0
 	/// Lamps on it, while it is being made.
 	var/list/lamps
+	/// TRUE when any /obj/roof was placed while making this square.
+	var/has_roofs = FALSE
 	/// Tile number as text -> the record that stands for it on disk.
 	var/list/saved
 	/// The vehicles written down for it, as list(x, y, record), counted from its first tile (ground_vehicles.dm).
@@ -158,10 +160,16 @@ var/global/ground_placing = FALSE
 		for (var/turf/T as anything in block(1, 1, z, world.maxx, world.maxy, z))
 			strip_lighting(T)
 			new filler(T)
-		if (world.maxx != width)
-			world.maxx = width
-		if (world.maxy != height)
-			world.maxy = height
+		if (height < width)
+			if (world.maxy != height)
+				world.maxy = height
+			if (world.maxx != width)
+				world.maxx = width
+		else
+			if (world.maxx != width)
+				world.maxx = width
+			if (world.maxy != height)
+				world.maxy = height
 	catch (var/exception/E)
 		ground_placing = FALSE
 		throw E
@@ -257,6 +265,7 @@ var/global/ground_placing = FALSE
 	try
 		follow_daylight()
 		check_va_pressure()
+		sidecar_maybe_compact()
 		if (homes_retry_at && world.time > homes_retry_at)
 			write_homes()
 		var/until = world.time + 1 SECOND
@@ -418,6 +427,9 @@ var/global/ground_placing = FALSE
 		breathe(S)
 		if (S.ready)
 			return FALSE
+	finish_square_roofs(S)
+	if (S.ready)
+		return FALSE
 	draw_floors(S)
 	if (S.ready)
 		return FALSE
@@ -434,6 +446,24 @@ var/global/ground_placing = FALSE
 			return FALSE
 	return TRUE
 
+/// Finishes roof border states and initial transparency for square S and its 1-tile rim in one pass.
+/datum/streamed_ground/proc/finish_square_roofs(datum/ground_square/S)
+	if (!S.has_roofs)
+		return
+	var/x0 = S.left()
+	var/y0 = S.bottom()
+	var/x1 = x0 + GROUND_SQUARE - 1
+	var/y1 = y0 + GROUND_SQUARE - 1
+	for (var/turf/T as anything in block(max(1, x0 - 1), max(1, y0 - 1), z, min(width, x1 + 1), min(height, y1 + 1), z))
+		if (!T.contents.len)
+			continue
+		var/obj/roof/R = locate(/obj/roof) in T
+		if (!R)
+			continue
+		R.recalculate_borders(FALSE)
+		if (T.x >= x0 && T.x <= x1 && T.y >= y0 && T.y <= y1)
+			R.sync_initial_transparency()
+
 /// Makes the tile at x, y, number index of S, with its area and what the seed puts on it. A tile with a record gets its things later.
 /datum/streamed_ground/proc/place_tile(datum/ground_square/S, x, y, index)
 	var/turf/T = locate(x, y, z)
@@ -443,28 +473,32 @@ var/global/ground_placing = FALSE
 	if (!path)
 		path = source.turf_path(x, y)
 	// Something put here before its ground was is not the seed's doing: it counts as a change.
-	if (locate(/atom/movable) in T) // any storey
+	if (T.contents.len && (locate(/atom/movable) in T)) // any storey
 		early = tile_things(T)
 	T = new path(T)
 	var/area/A = source.area_at(x, y)
 	if (T.loc != A)
 		A.contents += T
-	light_area(A)
+	if (!daylit[A])
+		light_area(A)
 	if (record)
 		restore_turf(T, record)
 	else
 		source.furnish(T)
 	var/things = 0
-	for (var/atom/movable/AM as anything in T) // any storey
-		if (AM.loc != T)
-			continue // a wide thing that stands on the next tile
-		if (!ground_ignores(AM))
-			things++
-			AM.ground_mark = S.mark + index
-		if (AM.light_sources)
-			if (!S.lamps)
-				S.lamps = list()
-			S.lamps |= AM.light_sources
+	if (T.contents.len)
+		for (var/atom/movable/AM as anything in T.contents) // any storey
+			if (AM.loc != T)
+				continue // a wide thing that stands on the next tile
+			if (!ground_ignores(AM))
+				things++
+				AM.ground_mark = S.mark + index
+			if (istype(AM, /obj/roof))
+				S.has_roofs = TRUE
+			if (AM.light_sources)
+				if (!S.lamps)
+					S.lamps = list()
+				S.lamps |= AM.light_sources
 	if (things || early)
 		S.things += things - early
 		// With something there already the tile counts as changed.
@@ -476,28 +510,51 @@ var/global/ground_placing = FALSE
 	var/across = GROUND_SQUARE + 4
 	var/x0 = S.left() - 2
 	var/y0 = S.bottom() - 2
-	var/list/kinds = list()
-	for (var/y = y0 to y0 + across - 1)
-		for (var/x = x0 to x0 + across - 1)
-			var/turf/T = locate(x, y, z)
-			kinds += T ? T.type : world.turf
+	var/filler = world.turf
+	var/list/grid
+	var/list/kinds = new /list(across * across)
+	if (x0 >= 1 && y0 >= 1 && x0 + across - 1 <= width && y0 + across - 1 <= height)
+		grid = block(x0, y0, z, x0 + across - 1, y0 + across - 1, z)
+		for (var/i = 1 to grid.len)
+			var/turf/T = grid[i]
+			kinds[i] = T.type
+	else
+		grid = new /list(across * across)
+		var/idx = 0
+		for (var/y = y0 to y0 + across - 1)
+			for (var/x = x0 to x0 + across - 1)
+				idx++
+				var/turf/T = locate(x, y, z)
+				grid[idx] = T
+				kinds[idx] = T ? T.type : filler
 	for (var/y = 1 to across - 2)
 		breathe(S)
 		if (S.ready)
 			return
+		var/row_base = y * across + 1
 		for (var/x = 1 to across - 2)
-			var/turf/floor/F = locate(x0 + x, y0 + y, z)
+			var/at = row_base + x
+			var/turf/floor/F = grid[at]
 			if (!istype(F))
 				continue
 			var/decl/flooring/FL = F.effective_flooring()
 			if (!FL)
 				continue
-			// Among its own kind a floor has no edges, and its constructor drew all there is to it.
-			var/at = y * across + x + 1
-			var/kind = F.type
-			if (FL.type != F.initial_flooring || F.decals || F.weather_snow || !isnull(F.broken) || !isnull(F.burnt) || F.radiation > 15 \
-				|| kinds[at - 1] != kind || kinds[at + 1] != kind || kinds[at - across] != kind || kinds[at + across] != kind \
-				|| kinds[at - across - 1] != kind || kinds[at - across + 1] != kind || kinds[at + across - 1] != kind || kinds[at + across + 1] != kind)
+			var/kind = kinds[at]
+			var/needs_draw = FL.type != F.initial_flooring || F.decals || F.weather_snow || !isnull(F.broken) || !isnull(F.burnt) || F.radiation > 15
+			if (!needs_draw && (FL.flags & TURF_HAS_EDGES))
+				// Unloaded filler around the square's perimeter is not a real floor border.
+				var/k
+				if (((k = kinds[at - 1]) != kind && k != filler) \
+					|| ((k = kinds[at + 1]) != kind && k != filler) \
+					|| ((k = kinds[at - across]) != kind && k != filler) \
+					|| ((k = kinds[at + across]) != kind && k != filler) \
+					|| ((k = kinds[at - across - 1]) != kind && k != filler) \
+					|| ((k = kinds[at - across + 1]) != kind && k != filler) \
+					|| ((k = kinds[at + across - 1]) != kind && k != filler) \
+					|| ((k = kinds[at + across + 1]) != kind && k != filler))
+					needs_draw = TRUE
+			if (needs_draw)
 				var/edge_rng = rand(1, 16777215)
 				rand_seed(ground_hash(seed, F.x, F.y, 2))
 				F.update_icon()
@@ -541,6 +598,8 @@ var/global/ground_placing = FALSE
 		ground_placing = TRUE
 		wall_bulk_placement = TRUE
 		for (var/turf/T as anything in block(x0, y, z, x0 + GROUND_SQUARE - 1, y, z))
+			if (wall_sun)
+				wall_sun.forget_turf(T)
 			strip_lighting(T)
 			if (T.overlays.len)
 				T.overlays.Cut()

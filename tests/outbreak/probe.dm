@@ -407,6 +407,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 /datum/outbreak_probe/proc/number_of_dead()
 	var/datum/outbreak_dead/D = outbreak().dead
 	. = D.walkers.len + D.risen.len
+	if (streamed_ground?.sidecar_open)
+		var/list/dumped = streamed_ground.sidecar_dead_deltas_dump()
+		for (var/key in dumped)
+			. += dumped[key]
 	for (var/key in D.moved)
 		. += D.moved[key]
 

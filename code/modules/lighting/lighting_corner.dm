@@ -72,36 +72,60 @@
 /datum/lighting_corner/New(var/turf/new_turf, var/diagonal, var/defer_activity = FALSE)
 	. = ..()
 
-	var/vertical   = diagonal & ~(diagonal - 1) // The horizontal directions (4 and 8) are bigger than the vertical ones (1 and 2), so we can reliably say the lsb is the horizontal direction.
-	var/horizontal = diagonal & ~vertical	   // Now that we know the horizontal one we can get the vertical one.
-
-	x = new_turf.x + (horizontal == EAST  ? 0.5 : -0.5)
-	y = new_turf.y + (vertical   == NORTH ? 0.5 : -0.5)
-	z = new_turf.z
-
-	// My initial plan was to make this loop through a list of all the dirs (horizontal, vertical, diagonal).
-	// Issue being that the only way I could think of doing it was very messy, slow and honestly overengineered.
-	// So we'll have this hardcode instead.
+	var/tx = new_turf.x
+	var/ty = new_turf.y
+	var/tz = new_turf.z
+	z = tz
 	var/turf/T
-	var/i
-
-	// Diagonal one is easy.
-	T = get_step(new_turf, diagonal)
-	if (T) // In case we're on the map's border.
-		i			= LIGHTING_CORNER_DIAGONAL.Find(turn(diagonal, 180))
-		T.set_corner(i, src)
-
-	// Now the horizontal one.
-	T = get_step(new_turf, horizontal)
-	if (T) // Ditto.
-		i			= LIGHTING_CORNER_DIAGONAL.Find(turn(master_direction(T), 180))
-		T.set_corner(i, src)
-
-	// And finally the vertical one.
-	T = get_step(new_turf, vertical)
-	if (T)
-		i			= LIGHTING_CORNER_DIAGONAL.Find(turn(master_direction(T), 180))
-		T.set_corner(i, src)
+	switch (diagonal)
+		if (NORTHEAST)
+			x = tx + 0.5
+			y = ty + 0.5
+			T = locate(tx + 1, ty + 1, tz)
+			if (T)
+				T.corner_sw = src
+			T = locate(tx + 1, ty, tz)
+			if (T)
+				T.corner_nw = src
+			T = locate(tx, ty + 1, tz)
+			if (T)
+				T.corner_se = src
+		if (SOUTHEAST)
+			x = tx + 0.5
+			y = ty - 0.5
+			T = locate(tx + 1, ty - 1, tz)
+			if (T)
+				T.corner_nw = src
+			T = locate(tx + 1, ty, tz)
+			if (T)
+				T.corner_sw = src
+			T = locate(tx, ty - 1, tz)
+			if (T)
+				T.corner_ne = src
+		if (SOUTHWEST)
+			x = tx - 0.5
+			y = ty - 0.5
+			T = locate(tx - 1, ty - 1, tz)
+			if (T)
+				T.corner_ne = src
+			T = locate(tx - 1, ty, tz)
+			if (T)
+				T.corner_se = src
+			T = locate(tx, ty - 1, tz)
+			if (T)
+				T.corner_nw = src
+		if (NORTHWEST)
+			x = tx - 0.5
+			y = ty + 0.5
+			T = locate(tx - 1, ty + 1, tz)
+			if (T)
+				T.corner_se = src
+			T = locate(tx - 1, ty, tz)
+			if (T)
+				T.corner_ne = src
+			T = locate(tx, ty + 1, tz)
+			if (T)
+				T.corner_sw = src
 
 	// Ordinary runtime construction keeps its deferred callback. Startup owns
 	// activation explicitly after the overlay barrier, because discovery yields.
@@ -124,13 +148,20 @@
 	if (startup_request && !created_lighting_corners_and_overlays)
 		return
 	active = FALSE
-	for (var/i in 1 to 4)
-		var/turf/T = master_turf(i)
-		if (!T)
-			continue
-		if (T.lighting_overlay || T.omit_reserved_lighting_overlay())
+	for (var/i = 1, i <= 4, i++)
+		var/turf/T
+		switch (i)
+			if (1)
+				T = locate(x + 0.5, y + 0.5, z)
+			if (2)
+				T = locate(x + 0.5, y - 0.5, z)
+			if (3)
+				T = locate(x - 0.5, y - 0.5, z)
+			if (4)
+				T = locate(x - 0.5, y + 0.5, z)
+		if (T && (T.lighting_overlay || T.omit_reserved_lighting_overlay()))
 			active = TRUE
-			break
+			return
 
 // God that was a mess, now to do the rest of the corner code! Hooray!
 /// Adds the red, green and blue deltas to this corner's light and queues it for update.

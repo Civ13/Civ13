@@ -28,13 +28,16 @@
 		return null
 	S.radius_x = rand(STORM_LEAST, STORM_MOST)
 	S.radius_y = rand(STORM_LEAST, STORM_MOST)
-	// Back up the wind until its edge is a few minutes away.
+	// Back up the wind until its directional edge is a few minutes away.
 	var/list/wind = weather_wind_unit()
 	var/speed = weather_wind_speed()
-	var/back = max(S.radius_x, S.radius_y) + speed * rand(3, 8) * 600
+	var/wx = wind[1] / S.radius_x
+	var/wy = wind[2] / S.radius_y
+	var/edge = (wx || wy) ? 1 / sqrt(wx * wx + wy * wy) : max(S.radius_x, S.radius_y)
+	var/back = edge + speed * rand(3, 8) * 600
 	S.origin_x = T.x - wind[1] * back
 	S.origin_y = T.y - wind[2] * back
-	S.lifetime = round((back + max(S.radius_x, S.radius_y)) / speed) + 1200
+	S.lifetime = round((back + edge) / speed) + 1200
 	weather_sample_time = -1
 	return S
 

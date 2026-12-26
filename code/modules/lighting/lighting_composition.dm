@@ -1,5 +1,7 @@
 // Presentation-only coverage. This is not a light source and cannot reveal a
 // hidden turf: normal native turf-root visibility still owns its appearance.
+var/global/lighting_fullbright_count = 0
+
 /atom/movable/lighting_fullbright
 	name = ""
 	icon = 'icons/effects/icon.png'
@@ -13,6 +15,17 @@
 	simulated = FALSE
 	luminosity = 0
 	should_save = FALSE
+	var/tmp/counted = TRUE
+
+/atom/movable/lighting_fullbright/New()
+	..()
+	lighting_fullbright_count++
+
+/atom/movable/lighting_fullbright/Del()
+	if(counted)
+		counted = FALSE
+		lighting_fullbright_count = max(0, lighting_fullbright_count - 1)
+	..()
 
 // Missing masks alone are not evidence of fullbright policy. Failed or pending
 // dynamic lighting startup must remain dark rather than silently become white.
@@ -27,12 +40,17 @@
 /turf/proc/sync_fullbright_coverage()
 	#if LIGHTING_COMPOSITION_V2
 	var/needed = needs_fullbright_coverage()
+	if(!needed && !lighting_fullbright_count)
+		return
 	var/atom/movable/lighting_fullbright/retained
 	for(var/atom/movable/lighting_fullbright/F in src)
 		if(needed && !retained)
 			retained = F
 		else
 			// Detach synchronously, so repeated refreshes cannot see stale owners.
+			if(F.counted)
+				F.counted = FALSE
+				lighting_fullbright_count = max(0, lighting_fullbright_count - 1)
 			F.loc = null
 			qdel(F)
 	if(needed && !retained)
@@ -44,7 +62,8 @@
 	#if LIGHTING_COMPOSITION_V2
 	var/work = 0
 	for(var/turf/T in world)
-		T.sync_fullbright_coverage()
+		if(!T.lighting_overlay || lighting_fullbright_count)
+			T.sync_fullbright_coverage()
 		if(environment_sweep_pause(++work))
 			work = 0
 	#endif

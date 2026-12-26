@@ -55,7 +55,7 @@
 		leaves[i] = copytext(path_text, findlasttext(path_text, "/") + 1)
 		lower_names[i] = lowertext(name)
 		keys[i] = "[path_text] [lower_names[i]]"
-		kinds[i] = spawn_catalog_kind(path)
+		kinds[i] = ispath(path, /obj) ? "obj" : (ispath(path, /mob) ? "mob" : (ispath(path, /turf) ? "turf" : (ispath(path, /area) ? "area" : "other")))
 		index[path] = i
 	spawn_catalog_texts = texts
 	spawn_catalog_leaves = leaves

@@ -75,8 +75,19 @@
 
 	var/load_datums = 1
 	
+// Lazy queue of /atom/movable instances whose type overrides initialize(), collected before
+// setup_everything() so boot skips scanning hundreds of thousands of lighting overlays.
+var/global/list/world_init_movables
+var/global/world_init_movables_done = FALSE
+
+/atom/movable/var/tmp/needs_world_init = FALSE
+
 /atom/movable/New()
 	..()
+	if (needs_world_init && !world_init_movables_done)
+		if (!world_init_movables)
+			world_init_movables = list()
+		world_init_movables += src
 	if (auto_init && ticker && ticker.current_state == GAME_STATE_PLAYING)
 		initialize()
 

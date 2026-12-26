@@ -47,7 +47,12 @@ var/global/turf_registry_width = 0
 	// One bit per tile of a streamed map would cost more than its loaded ground.
 	if (!T || T.z < 1 || streamed_ground)
 		return FALSE
-	var/list/plane = turf_registry_plane(T.z)
+	var/tz = T.z
+	var/list/plane
+	if (turf_registry_width == world.maxx && tz <= turf_registry_planes.len)
+		plane = turf_registry_planes[tz]
+	if (!plane)
+		plane = turf_registry_plane(tz)
 	var/cell = (T.y - 1) * turf_registry_width + T.x - 1
 	var/word = round(cell / TURF_REGISTRY_WORD_BITS) + 1
 	if (word > plane.len)

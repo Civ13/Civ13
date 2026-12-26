@@ -525,6 +525,7 @@ var/global/list/sun_silhouette_fits = null
 /obj/structure/wild/proc/sun_shadow_register()
 	if (sun_shadow_shape)
 		sun_shadow_casters += src
+		sun_shadow_caster_index = sun_shadow_casters.len
 		if (sun_tree_angles)
 			sun_shadow_update()
 			// These pick their sprite after registering: fit the outline again.

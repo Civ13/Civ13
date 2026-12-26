@@ -141,6 +141,7 @@ steam.start() -- spawns the effect
 /////////////////////////////////////////////
 
 /obj/effect/sparks
+	needs_world_init = TRUE
 	name = "sparks"
 	icon_state = "sparks"
 	var/amount = 6.0

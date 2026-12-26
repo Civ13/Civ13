@@ -320,13 +320,14 @@
 	next_act = world.time + delay
 	move_to_delay = delay
 	var/turf/was = loc
+	var/way = get_dir(src, T)
 	var/turf/next = get_dist(src, T) <= 14 ? get_step_to(src, T, 0) : null
-	if (next && step(src, get_dir(src, next)) && loc != was)
+	var/step_dir = next ? get_dir(src, next) : way
+	if (step_dir && step(src, step_dir) && loc != was)
 		stuck = 0
 		trample_plants()
 		return
 	// No open way: straight on, through whatever is there.
-	var/way = get_dir(src, T)
 	if (!next && force_way(way))
 		return
 	for (var/turning in shuffle(list(45, -45)))

@@ -23,6 +23,7 @@
 	var/current_area_type = /area/caribbean
 	var/switch_area = TRUE
 	var/image/roof_overlay
+	var/tmp/roofs_list_index = 0
 
 /obj/roof/examine(mob/user)
 	..()
@@ -181,6 +182,8 @@
 /obj/roof/proc/update_transparency(var/on = TRUE, var/recheck_openings = FALSE) //to see through windows and stuff
 	if (!recheck_openings)
 		roof_overlay.alpha = 255
+		if (!on)
+			return
 	spawn(1)
 		if (on)
 			var/turf/T = get_turf(src)
@@ -207,120 +210,160 @@
 		return TRUE
 		*/
 
+/// Computes this roof's initial overlay alpha synchronously after streamed ground finishes a square.
+/obj/roof/proc/sync_initial_transparency()
+	var/turf/T = loc
+	if (!isturf(T))
+		return
+	T.recalc_atom_opacity()
+	if (T.has_opaque_atom)
+		roof_overlay.alpha = 255
+		return
+	var/want_alpha = 255
+	for (var/obj/structure/S in range(1, src))
+		var/turf/TT = get_turf(S)
+		TT.recalc_atom_opacity()
+		if (TT.has_opaque_atom)
+			want_alpha = 255
+		else if (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/curtain))
+			want_alpha = S.opacity ? 255 : 127
+		else if (is_window_opening(S))
+			var/found = FALSE
+			for (var/obj/structure/SS in storey_contents(S.loc, S))
+				if (istype(SS, /obj/structure/simple_door) || istype(SS, /obj/structure/curtain))
+					want_alpha = SS.opacity ? 255 : 127
+					found = TRUE
+			if (!found)
+				want_alpha = 127
+	roof_overlay.alpha = want_alpha
+
 /// Recalculates which edges of this roof border other roof tiles, optionally updating neighbours too.
 /obj/roof/proc/recalculate_borders(var/recalculate_others = FALSE)
 	var/founddir = 0
-	for (var/drr in list(NORTH,SOUTH,EAST,WEST))
-		for (var/obj/roof/RF in get_step(src, drr))
-			founddir+=drr
+	for (var/drr in cardinal)
+		if (locate(/obj/roof) in get_step(src, drr))
+			founddir |= drr
 	roof_overlay.icon_state = "[overlay_state]_[founddir]"
 	if (recalculate_others)
-		for (var/obj/roof/R in range(1,src))
-			R.recalculate_borders(FALSE)
+		for (var/drr in cardinal)
+			for (var/obj/roof/R in get_step(src, drr))
+				R.recalculate_borders(FALSE)
 
 /obj/roof/New()
 	..()
 	register_seasonal_construction()
 	icon_state = "roof"
 	roof_overlay = image(icon='icons/turf/roofs.dmi', loc = src, icon_state=overlay_state,layer=11.1)
-	recalculate_borders(TRUE)
-	var/area/caribbean/CURRENTAREA = get_area(src)
-	var/oldclimate = CURRENTAREA.climate
 
 	// Import has already reconstructed and validated this roof's area before
 	// graph fields decode. Do not replace that shared area during construction.
-	var/restored_area = map_storage && map_storage.restore_validated_roof(src)
-	if (!restored_area && CURRENTAREA.type && src.switch_area)
-		current_area_type = CURRENTAREA.type
-		switch(oldclimate)
-			if ("tundra")
-				area_take_turf(/area/caribbean/roofed/tundra, get_turf(src))
-			if ("taiga")
-				area_take_turf(/area/caribbean/roofed/taiga, get_turf(src))
-			if ("temperate")
-				area_take_turf(/area/caribbean/roofed/temperate, get_turf(src))
-			if ("sea")
-				area_take_turf(/area/caribbean/roofed/sea, get_turf(src))
-			if ("semiarid")
-				area_take_turf(/area/caribbean/roofed/semiarid, get_turf(src))
-			if ("desert")
-				area_take_turf(/area/caribbean/roofed/desert, get_turf(src))
-			if ("savanna")
-				area_take_turf(/area/caribbean/roofed/savanna, get_turf(src))
-			if ("jungle")
-				area_take_turf(/area/caribbean/roofed/jungle, get_turf(src))
+	if (src.switch_area)
+		var/area/caribbean/CURRENTAREA = get_area(src)
+		var/oldclimate = CURRENTAREA.climate
+		var/restored_area = map_storage && map_storage.restore_validated_roof(src)
+		if (!restored_area && CURRENTAREA.type)
+			current_area_type = CURRENTAREA.type
+			switch(oldclimate)
+				if ("tundra")
+					area_take_turf(/area/caribbean/roofed/tundra, get_turf(src))
+				if ("taiga")
+					area_take_turf(/area/caribbean/roofed/taiga, get_turf(src))
+				if ("temperate")
+					area_take_turf(/area/caribbean/roofed/temperate, get_turf(src))
+				if ("sea")
+					area_take_turf(/area/caribbean/roofed/sea, get_turf(src))
+				if ("semiarid")
+					area_take_turf(/area/caribbean/roofed/semiarid, get_turf(src))
+				if ("desert")
+					area_take_turf(/area/caribbean/roofed/desert, get_turf(src))
+				if ("savanna")
+					area_take_turf(/area/caribbean/roofed/savanna, get_turf(src))
+				if ("jungle")
+					area_take_turf(/area/caribbean/roofed/jungle, get_turf(src))
 
-	for (var/atom/movable/lighting_overlay/LO in get_turf(src))
-		LO.update_overlay()
-	collapse_check()
-	/*
-	for(var/obj/covers/CV in loc)
-		CV.opacity = FALSE
-	*/
 	var/turf/T = loc
-	T.recalc_atom_opacity()
-	if (T.has_opaque_atom)
-		update_transparency(0)
-	else
-		for(var/obj/structure/S in range(1,src))
-			var/turf/TT = get_turf(S)
-			TT.recalc_atom_opacity()
-			if (TT.has_opaque_atom)
-				update_transparency(0)
-			else if (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/curtain))
-				if (S.opacity)
+	if (!ground_placing)
+		recalculate_borders(TRUE)
+		for (var/atom/movable/lighting_overlay/LO in get_turf(src))
+			LO.update_overlay()
+		collapse_check()
+		T.recalc_atom_opacity()
+		if (T.has_opaque_atom)
+			update_transparency(0)
+		else
+			for(var/obj/structure/S in range(1,src))
+				var/turf/TT = get_turf(S)
+				TT.recalc_atom_opacity()
+				if (TT.has_opaque_atom)
 					update_transparency(0)
-				else
-					update_transparency(1)
-			else if (is_window_opening(S))
-				var/found = FALSE
-				for(var/obj/structure/SS in storey_contents(S.loc, S))
-					if (istype(SS, /obj/structure/simple_door) || istype(SS, /obj/structure/curtain))
-						if (SS.opacity)
-							update_transparency(0)
-						else
-							update_transparency(1)
-						found = TRUE
-				if (!found)
-					update_transparency(1)
-
+				else if (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/curtain))
+					if (S.opacity)
+						update_transparency(0)
+					else
+						update_transparency(1)
+				else if (is_window_opening(S))
+					var/found = FALSE
+					for(var/obj/structure/SS in storey_contents(S.loc, S))
+						if (istype(SS, /obj/structure/simple_door) || istype(SS, /obj/structure/curtain))
+							if (SS.opacity)
+								update_transparency(0)
+							else
+								update_transparency(1)
+							found = TRUE
+					if (!found)
+						update_transparency(1)
 
 	roofs_list += roof_overlay
+	roofs_list_index = roofs_list.len
 	// Viewers already holding roof images get this one too, unless it joins
 	// the building they stand in, whose roof they have hidden.
-	for (var/mob/living/human/H in human_mob_list)
-		if (!H.client || H.client != H.roofs_client || H.roofs_removed)
+	for (var/client/C as anything in clients)
+		var/mob/living/human/H = C.mob
+		if (!istype(H) || C != H.roofs_client || H.roofs_removed)
 			continue
 		if ((H.roofs_hidden || H.roofs_hidden_cover) && roof_joins_hidden(src, H.roofs_hidden, H.roofs_hidden_cover))
 			if (!H.roofs_hidden)
 				H.roofs_hidden = list()
 			H.roofs_hidden[roof_overlay] = TRUE
 		else
-			H.client.images += roof_overlay
-	sun_wall_geometry_changed(T)
-	storey_shadow_refresh_around(T) // multiz/storey_exterior.dm: a house of storeys shades the ground south of it
+			C.images += roof_overlay
+	if (!ground_placing)
+		sun_wall_geometry_changed(T)
+		storey_shadow_refresh_around(T) // multiz/storey_exterior.dm: a house of storeys shades the ground south of it
 
 /obj/roof/Destroy()
 	var/turf/site = loc
 	unregister_seasonal_construction()
-	building_remove_floor()
-	area_take_turf(current_area_type, get_turf(src))
-	for (var/atom/movable/lighting_overlay/LO in get_turf(src))
-		LO.update_overlay()
-	for (var/obj/roof/R in range(1,src))
-		R.recalculate_borders(FALSE)
-	/*
-	for(var/obj/covers/CV in loc)
-		CV.opacity = CV.initial_opacity
-	*/
-	roofs_list -= roof_overlay
-	for (var/mob/living/human/H in human_mob_list)
+	if (!ground_placing && isturf(site))
+		building_remove_floor()
+		if (switch_area)
+			area_take_turf(current_area_type, get_turf(src))
+		for (var/atom/movable/lighting_overlay/LO in site)
+			LO.update_overlay()
+		for (var/drr in cardinal)
+			for (var/obj/roof/R in get_step(site, drr))
+				R.recalculate_borders(FALSE)
+	if (roofs_list_index)
+		var/last_idx = roofs_list.len
+		if (roofs_list_index <= last_idx && roofs_list[roofs_list_index] == roof_overlay)
+			var/image/last_img = roofs_list[last_idx]
+			roofs_list[roofs_list_index] = last_img
+			if (istype(last_img?.loc, /obj/roof))
+				var/obj/roof/last_roof = last_img.loc
+				last_roof.roofs_list_index = roofs_list_index
+			roofs_list.len = last_idx - 1
+		else
+			roofs_list -= roof_overlay
+		roofs_list_index = 0
+	else if (roof_overlay)
+		roofs_list -= roof_overlay
+	for (var/mob/living/human/H as anything in human_mob_list)
 		if (H.roofs_hidden)
 			H.roofs_hidden -= roof_overlay
 		if (H.client && H.client == H.roofs_client)
 			H.client.images -= roof_overlay
 	..()
-	if (isturf(site))
+	if (!ground_placing && isturf(site))
 		if (!(locate(/obj/roof) in site))
 			storey_roof_top_drop(site) // multiz/storey_levels_retired.dm: its rooftop comes down with it
 		sun_wall_geometry_changed(site)

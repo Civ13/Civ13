@@ -285,6 +285,8 @@
 		return FALSE
 	if (!can_open())
 		return FALSE
+	if (ground_stock)
+		ground_open()
 
 	playsound(loc, 'sound/machines/click.ogg', 15, TRUE, -3)
 	opened = TRUE

@@ -110,6 +110,8 @@ var/global/outbreak_shim_ok = FALSE
 /datum/streamed_ground
 	/// TRUE when the 64-bit Sapphire sidecar is open for square KKV storage and spatial simulation.
 	var/sidecar_open = FALSE
+	/// TRUE once the sidecar opened in this session (preserved across crash/reopen retries to prevent loose-JSON split-brain).
+	var/sidecar_was_open = FALSE
 	/// Optional path to a mounted Sapphire SPK tile pack archive (e.g. converted Knox County 78 x 63 cells).
 	var/sidecar_spk = null
 	/// world.time when 32-bit VA pressure was last sampled.
@@ -118,6 +120,12 @@ var/global/outbreak_shim_ok = FALSE
 	var/va_tight = FALSE
 	var/last_va_free_mb = 0
 	var/last_va_below2g_mb = 0
+	/// world.time when periodic WAL compaction was last checked.
+	var/sidecar_compact_at = 0
+	/// world.time when a sidecar reopen retry was last attempted.
+	var/sidecar_reopened_at = 0
+	/// TRUE once a persistent sidecar transport error has been logged.
+	var/sidecar_fail_logged = FALSE
 
 /// Starts the 64-bit Sapphire sidecar if both outbreak_shim and outbreak_world are available.
 /datum/streamed_ground/proc/open_sidecar()
@@ -133,7 +141,9 @@ var/global/outbreak_shim_ok = FALSE
 			var/list/info = json_decode(raw)
 			if (islist(info) && info["ok"])
 				sidecar_open = TRUE
+				sidecar_was_open = TRUE
 				sidecar_spk = spk
+				sidecar_fail_logged = FALSE
 				world.log << "Streamed ground sidecar: opened 64-bit Sapphire KKV ([info["live"]] live squares, spk=[info["spk"]], entries=[info["spk_entries"]])."
 				return TRUE
 			world.log << "Streamed ground sidecar: open refused ([raw]); continuing in pure-DM mode."
@@ -142,18 +152,31 @@ var/global/outbreak_shim_ok = FALSE
 	sidecar_open = FALSE
 	return FALSE
 
-/// Closes the 64-bit sidecar cleanly.
-/datum/streamed_ground/proc/close_sidecar()
-	if (!sidecar_open || !outbreak_shim_available())
-		sidecar_open = FALSE
+/// Attempts one throttled clean reopen after a sidecar RPC transport failure.
+/datum/streamed_ground/proc/reopen_sidecar()
+	if (!outbreak_shim_available())
+		return FALSE
+	if (sidecar_reopened_at && world.time - sidecar_reopened_at < 5 SECONDS)
+		return FALSE
+	sidecar_reopened_at = world.time
+	close_sidecar(FALSE)
+	return open_sidecar()
+
+/// Closes the 64-bit sidecar cleanly. Intentional closes also clear sidecar_was_open.
+/datum/streamed_ground/proc/close_sidecar(intentional = TRUE)
+	if (intentional)
+		sidecar_was_open = FALSE
+	if (!sidecar_open)
+		return
+	sidecar_open = FALSE
+	if (!outbreak_shim_available())
 		return
 	try
 		call_ext(outbreak_shim_dll(), "byond:close_world")()
 	catch
 		return
-	sidecar_open = FALSE
 
-/// Polls 32-bit VA pressure periodically and sets va_tight when headroom drops below safe bounds.
+/// Polls 32-bit VA pressure periodically and updates va_tight with hysteresis to avoid thrashing.
 /datum/streamed_ground/proc/check_va_pressure()
 	if (!outbreak_shim_available())
 		va_tight = FALSE
@@ -164,9 +187,18 @@ var/global/outbreak_shim_ok = FALSE
 	var/list/vp = outbreak_va_pressure()
 	if (!islist(vp))
 		return
-	last_va_free_mb = vp["free_mb"]
-	last_va_below2g_mb = vp["largest_free_below_2g_mb"]
-	va_tight = (last_va_free_mb > 0 && last_va_free_mb < GROUND_VA_LOW_MB) || (last_va_below2g_mb > 0 && last_va_below2g_mb < GROUND_VA_BELOW2G_MIN_MB)
+	var/free_mb = vp["free_mb"]
+	var/below2g_mb = vp["largest_free_below_2g_mb"]
+	if (!isnum(free_mb) || !isnum(below2g_mb))
+		return
+	last_va_free_mb = free_mb
+	last_va_below2g_mb = below2g_mb
+	if (va_tight)
+		if (last_va_free_mb >= GROUND_VA_RECOVER_MB && last_va_below2g_mb >= GROUND_VA_BELOW2G_RECOVER_MB)
+			va_tight = FALSE
+	else
+		if (last_va_free_mb < GROUND_VA_LOW_MB || last_va_below2g_mb < GROUND_VA_BELOW2G_MIN_MB)
+			va_tight = TRUE
 
 /// Returns TRUE when loaded squares should evict aggressively due to count or 32-bit VA pressure.
 /datum/streamed_ground/proc/memory_tight()
@@ -174,17 +206,32 @@ var/global/outbreak_shim_ok = FALSE
 
 /// Stores square cx, cy JSON record in the 64-bit Sapphire LZ4+CRC32C KKV WAL. Returns TRUE on success.
 /datum/streamed_ground/proc/sidecar_write_square(cx, cy, text)
-	if (!sidecar_open)
+	if (!sidecar_open && (!sidecar_was_open || !reopen_sidecar()))
 		return FALSE
+	var/res = null
 	try
-		var/res = call_ext(outbreak_shim_dll(), "byond:put_square")(cx, cy, text)
-		return res == "OK"
+		res = call_ext(outbreak_shim_dll(), "byond:put_square")(cx, cy, text)
 	catch
-		return FALSE
+		res = "ERR:rpc"
+	if (res == "OK")
+		sidecar_fail_logged = FALSE
+		return TRUE
+	if ((res == "ERR:rpc" || res == "ERR:not open") && reopen_sidecar())
+		try
+			res = call_ext(outbreak_shim_dll(), "byond:put_square")(cx, cy, text)
+		catch
+			res = "ERR:rpc"
+		if (res == "OK")
+			sidecar_fail_logged = FALSE
+			return TRUE
+	if (!sidecar_fail_logged)
+		sidecar_fail_logged = TRUE
+		log_game("Streamed ground sidecar: put_square([cx],[cy]) failed ([res || "null"]); keeping squares in memory.")
+	return FALSE
 
 /// Reads square cx, cy JSON record from the 64-bit Sapphire KKV WAL, or null if absent.
 /datum/streamed_ground/proc/sidecar_read_square(cx, cy)
-	if (!sidecar_open)
+	if (!sidecar_open && (!sidecar_was_open || !reopen_sidecar()))
 		return null
 	try
 		var/raw = call_ext(outbreak_shim_dll(), "byond:get_square")(cx, cy)
@@ -194,12 +241,55 @@ var/global/outbreak_shim_ok = FALSE
 
 /// Flushes the 64-bit Sapphire WAL to durable storage. Returns TRUE on success.
 /datum/streamed_ground/proc/sidecar_flush()
+	if (!sidecar_open && (!sidecar_was_open || !reopen_sidecar()))
+		return FALSE
+	var/res = null
+	try
+		res = call_ext(outbreak_shim_dll(), "byond:flush_world")()
+	catch
+		res = "ERR:rpc"
+	if (res == "OK")
+		return TRUE
+	if ((res == "ERR:rpc" || res == "ERR:not open") && reopen_sidecar())
+		try
+			return call_ext(outbreak_shim_dll(), "byond:flush_world")() == "OK"
+		catch
+			return FALSE
+	return FALSE
+
+/// Runs atomic WAL compaction on the 64-bit Sapphire sidecar. Returns decoded stats list, or null.
+/datum/streamed_ground/proc/sidecar_compact()
+	if (!sidecar_open)
+		return null
+	try
+		var/raw = call_ext(outbreak_shim_dll(), "byond:compact_world")()
+		if (istext(raw) && length(raw))
+			var/list/info = json_decode(raw)
+			if (islist(info) && info["ok"])
+				return info
+	catch
+		return null
+	return null
+
+/// Checks WAL bloat periodically (or on shutdown when force=TRUE) and compacts when >= 16 MiB and >= 50% dead.
+/datum/streamed_ground/proc/sidecar_maybe_compact(force = FALSE)
 	if (!sidecar_open)
 		return FALSE
-	try
-		return call_ext(outbreak_shim_dll(), "byond:flush_world")() == "OK"
-	catch
+	if (!force && sidecar_compact_at && world.time - sidecar_compact_at < GROUND_SIDECAR_COMPACT_EVERY)
 		return FALSE
+	sidecar_compact_at = world.time
+	var/list/st = sidecar_stats()
+	if (!islist(st) || !st["opened"])
+		return FALSE
+	var/wal_bytes = st["wal_bytes"] || 0
+	var/dead_bytes = st["dead_bytes"] || 0
+	if (wal_bytes < GROUND_SIDECAR_COMPACT_MIN_BYTES || dead_bytes * 2 < wal_bytes)
+		return FALSE
+	var/list/res = sidecar_compact()
+	if (islist(res) && res["ok"])
+		log_game("Streamed ground sidecar: compacted WAL ([res["before_bytes"]] -> [res["after_bytes"]] B, reclaimed [res["reclaimed_bytes"]] B, cleared [res["tombstones_cleared"]] tombstones).")
+		return TRUE
+	return FALSE
 
 /// Returns a 1024-character encoded tile strip from the mounted Sapphire SPK archive, or null.
 /datum/streamed_ground/proc/sidecar_spk_square(cx, cy)
@@ -208,6 +298,16 @@ var/global/outbreak_shim_ok = FALSE
 	try
 		var/raw = call_ext(outbreak_shim_dll(), "byond:spk_square")(cx, cy)
 		return istext(raw) && length(raw) ? raw : null
+	catch
+		return null
+
+/// Returns decoded PZMC multi-layer metadata list {"t", "r"?, "p"} for square cx, cy from SPK, or null.
+/datum/streamed_ground/proc/sidecar_spk_square_meta(cx, cy)
+	if (!sidecar_open)
+		return null
+	try
+		var/raw = call_ext(outbreak_shim_dll(), "byond:spk_square_meta")(cx, cy)
+		return istext(raw) && length(raw) ? json_decode(raw) : null
 	catch
 		return null
 
@@ -229,12 +329,108 @@ var/global/outbreak_shim_ok = FALSE
 	catch
 		return 0
 
+/// Adds a signed delta to square cx, cy in the 64-bit dead-moved grid and returns the new delta.
+/datum/streamed_ground/proc/sidecar_add_dead_delta(cx, cy, delta)
+	if (!sidecar_open)
+		return 0
+	try
+		return call_ext(outbreak_shim_dll(), "byond:sim_add_dead_delta")(cx, cy, delta)
+	catch
+		return 0
+
+/// Reads the signed dead-moved delta for square cx, cy from the 64-bit sidecar grid.
+/datum/streamed_ground/proc/sidecar_get_dead_delta(cx, cy)
+	if (!sidecar_open)
+		return 0
+	try
+		return call_ext(outbreak_shim_dll(), "byond:sim_get_dead_delta")(cx, cy)
+	catch
+		return 0
+
+/// Returns all non-zero 64-bit dead-moved deltas as an associative list ("cx,cy" -> delta).
+/datum/streamed_ground/proc/sidecar_dead_deltas_dump()
+	if (!sidecar_open)
+		return list()
+	try
+		var/raw = call_ext(outbreak_shim_dll(), "byond:sim_dead_deltas_dump")()
+		if (istext(raw) && length(raw))
+			var/list/parsed = json_decode(raw)
+			if (islist(parsed))
+				return parsed
+	catch
+		return list()
+	return list()
+
+/// Loads an associative list ("cx,cy" -> delta) into the 64-bit dead-moved grid.
+/datum/streamed_ground/proc/sidecar_dead_deltas_load(list/deltas)
+	if (!sidecar_open)
+		return FALSE
+	try
+		var/payload = islist(deltas) && deltas.len ? json_encode(deltas) : "{}"
+		return call_ext(outbreak_shim_dll(), "byond:sim_dead_deltas_load")(payload) == "OK"
+	catch
+		return FALSE
+
+/// Runs the 64-bit Sapphire dead return sweep over all squares, skipping warm squares and home_csv.
+/datum/streamed_ground/proc/sidecar_dead_come_back(return_milli, seed_v, home_csv = "")
+	if (!sidecar_open)
+		return 0
+	try
+		return call_ext(outbreak_shim_dll(), "byond:sim_dead_come_back")(world.time, GROUND_HEAT_HALF, return_milli, seed_v, home_csv || "")
+	catch
+		return 0
+
+/// Sums virtual dead counts across rectangle [x0..x1] x [y0..y1] in the 64-bit grid.
+/datum/streamed_ground/proc/sidecar_dead_sum_rect(x0, y0, x1, y1)
+	if (!sidecar_open)
+		return 0
+	try
+		return call_ext(outbreak_shim_dll(), "byond:sim_dead_sum_rect")(x0, y0, x1, y1)
+	catch
+		return 0
+
+/// Runs the 64-bit Sapphire ring horde pull toward cx, cy across rings with share_milli (0..1000).
+/datum/streamed_ground/proc/sidecar_horde_pull(cx, cy, rings, share_milli)
+	if (!sidecar_open)
+		return 0
+	try
+		return call_ext(outbreak_shim_dll(), "byond:sim_horde_pull")(cx, cy, rings, share_milli)
+	catch
+		return 0
+
 /// Adds heat (in thousandths of a unit) to square cx, cy in the 64-bit sidecar grid.
 /datum/streamed_ground/proc/sidecar_warm(cx, cy, amount)
 	if (!sidecar_open)
 		return 0
 	try
 		return call_ext(outbreak_shim_dll(), "byond:sim_warm")(cx, cy, round(amount * 1000), world.time, GROUND_HEAT_HALF)
+	catch
+		return 0
+
+/// Reads decayed heat (in thousandths of a unit) for square cx, cy from the 64-bit sidecar grid.
+/datum/streamed_ground/proc/sidecar_heat_get(cx, cy)
+	if (!sidecar_open)
+		return 0
+	try
+		return call_ext(outbreak_shim_dll(), "byond:sim_heat_get")(cx, cy, world.time, GROUND_HEAT_HALF)
+	catch
+		return 0
+
+/// Sets heat (in thousandths of a unit) and timestamp for square cx, cy in the 64-bit sidecar grid.
+/datum/streamed_ground/proc/sidecar_heat_set(cx, cy, amount, ts = world.time)
+	if (!sidecar_open)
+		return FALSE
+	try
+		return call_ext(outbreak_shim_dll(), "byond:sim_heat_set")(cx, cy, round(amount * 1000), ts) ? TRUE : FALSE
+	catch
+		return FALSE
+
+/// Batch-decays all 64-bit heat cells, zeroing those below min_milli, returning active hot cell count.
+/datum/streamed_ground/proc/sidecar_heat_decay(min_milli = 1000)
+	if (!sidecar_open)
+		return 0
+	try
+		return call_ext(outbreak_shim_dll(), "byond:sim_heat_decay")(world.time, GROUND_HEAT_HALF, min_milli)
 	catch
 		return 0
 

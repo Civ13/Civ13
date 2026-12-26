@@ -87,6 +87,7 @@
 
 /// tilt_icon has the gear drawn from every side for the 2.5D view (tests/sprites/create_concert_solids.py). What is wider than a tile is in a sheet with larger pictures.
 /obj/structure/concert
+	needs_world_init = TRUE
 	name = "stage gear"
 	icon = 'icons/obj/concert.dmi'
 	anchored = TRUE

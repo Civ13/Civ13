@@ -242,7 +242,7 @@
 	if (!check_rights(R_ADMIN))	return
 
 	else if (href_list["role_edit"])
-		var/new_role = WWinput(usr, "Select new role", "Assigned role", assigned_role, WWinput_list_or_null(joblist))
+		var/new_role = WWinput(usr, "Select new role", "Assigned role", assigned_role, WWinput_list_or_null(ensure_joblist()))
 		if (!new_role) return
 		assigned_role = new_role
 

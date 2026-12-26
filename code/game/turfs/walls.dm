@@ -203,7 +203,7 @@ var/global/wall_bulk_placement = FALSE
 			L.queue_update()
 
 /turf/wall/Del()
-	if (ground_placing)
+	if (wall_bulk_placement)
 		return ..()
 	for (var/obj/roof/R in range(2, src))
 		R.collapse_check()

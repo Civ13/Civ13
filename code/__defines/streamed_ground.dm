@@ -46,7 +46,15 @@
 #define GROUND_LOOT_LEFT 5
 /// Free 32-bit VA threshold (MiB) below which streamed ground evicts squares immediately.
 #define GROUND_VA_LOW_MB 350
+/// Free 32-bit VA threshold (MiB) above which eviction pressure relaxes (hysteresis).
+#define GROUND_VA_RECOVER_MB 450
 /// Largest contiguous free VA block below 2 GiB (MiB) below which eviction tightens.
 #define GROUND_VA_BELOW2G_MIN_MB 80
+/// Largest contiguous free VA block below 2 GiB (MiB) above which eviction relaxes (hysteresis).
+#define GROUND_VA_BELOW2G_RECOVER_MB 110
 /// How often live 32-bit VA pressure is polled from outbreak_shim when loaded.
 #define GROUND_VA_CHECK_EVERY (2 SECONDS)
+/// How often the 64-bit Sapphire WAL is checked for compaction eligibility.
+#define GROUND_SIDECAR_COMPACT_EVERY (30 MINUTES)
+/// Minimum WAL size (bytes) before automatic compaction runs when dead bytes >= 50%.
+#define GROUND_SIDECAR_COMPACT_MIN_BYTES (16 * 1024 * 1024)

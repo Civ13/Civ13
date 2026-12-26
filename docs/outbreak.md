@@ -24,7 +24,7 @@ The middle cell is always a town. `cell_at()` gives a cell's plan and `place_nam
 A block between streets is planned as a whole by `/datum/zombie_city_generator/block` (`block_plan.dm`), a child of the
 [zombie city](zombie-city-generator.md)'s generator, the first time one of its squares loads, and kept for the last 160
 blocks. Rooms always get the furniture they are for (`room_needs()`), homes have a lawn, a drive and a back door, and
-seats never face a wall up close. A town square takes about 15 ms to work out.
+seats never face a wall up close. A town square takes about 7 ms on Windows (9.5 ms on Linux) to work out.
 
 Cupboards are stocked from the zombie city's loot tables by the kind of building when someone first opens or examines
 them, and fill again as streamed ground does. Loot lying loose is the same each time the ground loads until somebody
@@ -87,7 +87,8 @@ where nobody can see and are a number again once nobody is within 44 tiles.
 The host changes speed, strength, toughness, memory, sight, hearing, what infects, how long it takes and how many there
 are with Admin > Outbreak Settings (`settings.dm`). The world's record keeps them.
 
-Measured on a Linux cloud machine with 20 people in a town: 60 on their feet took 6% of a tick, 200 took 19%.
+Measured on Windows x64 (`dd.exe` 516.1694) at full 19,968 x 16,128 with 20 people in a town: 60 on their feet took
+3.6% of a tick (max 19%), 200 took 10.0% (earlier Linux cloud machine: 6% and 19%).
 
 ## Buildings, loot and homes
 
@@ -247,9 +248,25 @@ A map that writes its own records in the same way answers `keeps_own_records()` 
 `lessons.dm` adds three steps to the [player tutorial](player-tutorial.md#lessons-of-a-map): get into a house, put down
 one of the dead that comes alone, and make a noise and see what it brings. Scenarios have none.
 
+## Measured (`19,968 x 16,128`, BYOND 516.1694)
+
+Full county (26 x 21 cells of 768 x 768 tiles = 322,043,904 tiles), 2026-12-26 (Windows x64 `dd.exe` 516.1694,
+`--workers 1`; see [Streamed ground](streamed-ground.md#measured) for `weigh`/`soak`/`travel`/`sidecar` and startup
+details):
+
+| Probe (`19,968 x 16,128`) | Before | After | Checks |
+| --- | --- | --- | --- |
+| `county` (Win) | 8.9 ms/sq plan (max 36.8), 50.9 ms load / 78.6 ms unload (max 206) | 7.2 ms/sq plan (max 29), 40.4 ms load / 64.6 ms unload (max 160) | 1,667 PASS |
+| `county` (Linux WSL2) | — | 9.5 ms/sq plan, 48.2 ms load / 83.0 ms unload | 1,667 PASS |
+| `home` (Win) | 49.6 ms load / 66.0 ms unload (max 200) | 32.4 ms load / 63.6 ms unload (max 165) | 489 PASS |
+| `crowd` (Win) | 68.8 ms load; 60 dead 3.8% (max 29%), 200 dead 11.0% | 46.7 ms load; 60 dead 3.6% (max 19%), 200 dead 10.0% | 3 PASS |
+| `dead` (Win) | 30.5 ms load / 34.7 ms unload | 29.0 ms load / 42.6 ms unload (25/25 PASS pure-DM & with 64-bit sidecar) | 25 PASS |
+| `cars` (Win) | 32.5 ms load / 30.9 ms unload (max 278) | 38.3 ms load / 36.1 ms unload (max 266) | 148 PASS |
+| Startup (`outbreak.dmm` `19,968 x 16,128`, Win) | 67.48 s DM boot (0.50 s pre-resize + 66.99 s resize) | 63.94 s DM boot (0.42 s pre-resize + 63.52 s resize) | PASS |
+
 ## Tests
 
-    python3 tests/outbreak/run.py --byond-bin ~/byond-516.1693/byond/bin --output /fresh/dir
+    python3 tests/outbreak/run.py --byond-bin ~/byond-516.1694/byond/bin --output /fresh/dir
 
 `county` checks the towns, roads and starting places and that untouched ground writes nothing; `people` checks leaving,
 returning, death and the world's record; `dead` checks what the dead do; `home` checks buildings, loot, locks, boards, alarms, maps and bodies; `lessons` checks the tutorial's lessons, `survivors` checks trades, condition, sleep, books, clothes and salvage; `ways_out` checks that furniture shuts off no part of a building (`open_ways()`); `pumps` checks petrol pumps; `making` checks that common crafts are open to anybody; `decline` checks power, water, generators, growth, fire, weather and events; `cars` checks the county's cars, keys, driving, alarms and that they come back; `hits` checks what a vehicle does to who it hits; `country` checks farms, wild animals, tracks and foraging; `camping` checks trailers and tents; `yard` checks alarms, planter boxes, weeds and slugs, a fish on the line, mannequins and bodies that age; `rules` checks engines, exhausts, manuals, presets, music and fights over a safehouse; `seasons` checks the year; `scenarios` checks all eight scenarios and `one_day` plays one as a round on its own map (run it alone); `highway` drives along the longest stretch of highway and measures the speed. `look`, `look_cars`, `look_walls`, `look_country`, `look_yard`, `look_scenarios` and `look_trades` are for a real client: they wait for a player and turn the tilted view. `--part crowd` measures them. `--width 2880 --height 2880` is quicker and needs less memory. `--part county

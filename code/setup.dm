@@ -7,6 +7,7 @@
 	if (!job_master)
 		job_master = new /datum/controller/occupations()
 		job_master.SetupOccupations()
+		job_master.occupations_fresh = TRUE
 	//	job_master.LoadJobs("config/jobs.txt")
 		admin_notice("<span class='danger'>Job setup complete.</span>", R_DEBUG)
 
@@ -14,20 +15,19 @@
 
 	world.tick_lag = config.Ticklag
 
-	// objects
-
-	admin_notice("<span class='danger'>Initializing sticker registry...</span>", R_DEBUG)
-	sleep(-1)
-	init_sticker_registry()
+	// objects (sticker registry initializes lazily on first sticker access)
 
 	admin_notice("<span class='danger'>Initializing objects...</span>", R_DEBUG)
-	sleep(-1)
-	for (var/atom/movable/object in world)
-		if (!object.gcDestroyed)
-			object.initialize()
+	if (world_init_movables)
+		var/init_idx = 1
+		while (init_idx <= world_init_movables.len)
+			var/atom/movable/object = world_init_movables[init_idx++]
+			if (object && !object.gcDestroyed)
+				object.initialize()
+		world_init_movables = null
+	world_init_movables_done = TRUE
 
 	admin_notice("<span class='danger'>Initializing areas...</span>", R_DEBUG)
-	sleep(-1)
 #ifdef CIV13_ZONE_PERSISTENCE
 	if(!startup) throw EXCEPTION("Initial area pass capability missing")
 	startup.initialize_areas()
@@ -38,23 +38,19 @@
 
 	if (gateway_access_enabled())
 		admin_notice("<span class='danger'>Initializing gateway verified-access snapshot...</span>", R_DEBUG)
-		sleep(-1)
 		if (!reload_gateway_verified_access(TRUE))
 			admin_notice("<span class='danger'>Gateway verified-access snapshot unavailable; protected grants are disabled.</span>", R_DEBUG)
 	else
 		admin_notice("<span class='danger'>Initializing approved list...</span>", R_DEBUG)
-		sleep(-1)
 		if (!reload_verified_access_list("approved"))
 			admin_notice("<span class='danger'>Failed to load approved list; prior membership and readiness retained.</span>", R_DEBUG)
 
 		admin_notice("<span class='danger'>Initializing whitelist...</span>", R_DEBUG)
-		sleep(-1)
 		if (!reload_verified_access_list("whitelist"))
 			admin_notice("<span class='danger'>Failed to load whitelist; prior membership and readiness retained.</span>", R_DEBUG)
 	watch_verified_access_lists() // picks up verifications made while the world runs
 
 	admin_notice("<span class='danger'>Initializing factionlist...</span>", R_DEBUG)
-	sleep(-1)
 	var/F6 = file("SQL/factionlist.txt")
 	if (fexists(F6))
 		var/list/flist_temp = file2list(F6,"\n")
@@ -72,7 +68,6 @@
 		admin_notice("<span class='danger'>Failed to load factionlist!</span>", R_DEBUG)
 	
 	admin_notice("<span class='danger'>Initializing ban list...</span>", R_DEBUG)
-	sleep(-1)
 	if (load_bans())
 	else
 		admin_notice("<span class='danger'>Failed to load ban list!</span>", R_DEBUG)
@@ -104,19 +99,24 @@
 			continue
 		var/list/craftlist_temp = splittext(craftlist_text, "\n")
 		var/craft_line = 0
+		var/list/target_rows = null
 		for (var/j in craftlist_temp)
 			craft_line++
 			if (findtext(j, "RECIPE: ") && !(findtext(j, "//")))
 				var/tmpj = replacetext(j, "RECIPE: ", "")
 				var/list/current = splittext(tmpj, ",")
 				// Preserve registration/order, including legacy malformed comma rows.
-				if (findtext(j, ","))
-					craftlist_lists[current_list] += list(current)
+				if (current.len > 1)
+					if (!target_rows)
+						target_rows = craftlist_lists[current_list]
+						if (!target_rows)
+							target_rows = list()
+							craftlist_lists[current_list] = target_rows
+					target_rows += list(current)
 				if (current.len != 13)
 					world.log << "Error! Crafting recipe file [safe_craft_filename], row [craft_line]: expected 13 fields, got [current.len]."
 
 	admin_notice("<span class='danger'>Initializing dictionary...</span>", R_DEBUG)
-	sleep(-1)
 	var/F4 = file("config/dictionary.txt")
 	if (fexists(F4))
 		var/list/dictionary_temp = file2list(F4,"\n")

@@ -25,11 +25,12 @@ var/global/list/flooring_non_grass_cache
 					icon_state = "[icon_state][rand(0,flooring.has_base_range)]"
 					flooring_override = icon_state
 
-	snowfall_ground_register()
+	if (type == /turf/floor/dirt || type == /turf/floor/dirt/cut_grass || type == /turf/floor/grass)
+		snowfall_ground_register()
 
 /turf/floor/update_icon(var/update_neighbors)
 	if (!flooring && initial_flooring && !flooring_stripped)
-		flooring = get_flooring_data(initial_flooring)
+		update_lazy_floor_icon(get_flooring_data(initial_flooring))
 	if (flooring)
 		// Clear all overlays and rebuild from scratch
 		if (overlays.len)
@@ -359,6 +360,228 @@ var/global/list/flooring_non_grass_cache
 	if (terrain_shade_overlay || terrain_terrace_overlay)
 		terrain_shade_icon()
 
+/// Updates a clean streamed floor's icon without allocating a per-turf flooring/name/desc/icon var table.
+/turf/floor/proc/update_lazy_floor_icon(var/decl/flooring/FL)
+	if (FL)
+		if (overlays.len)
+			overlays.Cut()
+
+		if (name != FL.name)
+			name = FL.name
+		if (desc != FL.desc)
+			desc = FL.desc
+		if (icon != FL.icon)
+			icon = FL.icon
+		var/want_state
+		if (!isnull(set_update_icon) && istext(set_update_icon))
+			want_state = set_update_icon
+		else if (flooring_override)
+			want_state = flooring_override
+		else if (overrided_icon_state)
+			want_state = overrided_icon_state
+		else
+			want_state = FL.icon_base
+			if (FL.has_base_range)
+				want_state = "[want_state][rand(0, FL.has_base_range)]"
+				if (want_state != icon_state)
+					flooring_override = want_state
+		if (icon_state != want_state)
+			icon_state = want_state
+
+		var/has_border = FALSE
+		if (FL.flags & SMOOTH_ONLY_WITH_ITSELF)
+			if (isnull(set_update_icon) && (FL.flags & TURF_HAS_EDGES))
+				for (var/step_dir in cardinal)
+					var/turf/floor/T = get_step(src, step_dir)
+					var/decl/flooring/TF_same = istype(T) ? T.effective_flooring() : null
+					if (!TF_same || TF_same.name != FL.name)
+						has_border |= step_dir
+						overlays |= get_flooring_overlay("[FL.icon_base]-edge-[step_dir]", "[FL.icon_base]_edges", step_dir, FL.icon)
+
+				if ((has_border & NORTH) && (has_border & EAST))
+					overlays |= get_flooring_overlay("[FL.icon_base]-edge-[NORTHEAST]", "[FL.icon_base]_edges", NORTHEAST, FL.icon)
+				if ((has_border & NORTH) && (has_border & WEST))
+					overlays |= get_flooring_overlay("[FL.icon_base]-edge-[NORTHWEST]", "[FL.icon_base]_edges", NORTHWEST, FL.icon)
+				if ((has_border & SOUTH) && (has_border & EAST))
+					overlays |= get_flooring_overlay("[FL.icon_base]-edge-[SOUTHEAST]", "[FL.icon_base]_edges", SOUTHEAST, FL.icon)
+				if ((has_border & SOUTH) && (has_border & WEST))
+					overlays |= get_flooring_overlay("[FL.icon_base]-edge-[SOUTHWEST]", "[FL.icon_base]_edges", SOUTHWEST, FL.icon)
+
+				if (FL.flags & TURF_HAS_CORNERS)
+					if (!(has_border & NORTH))
+						if (!(has_border & EAST))
+							var/turf/floor/T = get_step(src, NORTHEAST)
+							var/decl/flooring/TC = istype(T) ? T.effective_flooring() : null
+							if (!TC || TC.name != FL.name)
+								overlays |= get_flooring_overlay("[FL.icon_base]-corner-[NORTHEAST]", "[FL.icon_base]_corners", NORTHEAST, FL.icon)
+						if (!(has_border & WEST))
+							var/turf/floor/T = get_step(src, NORTHWEST)
+							var/decl/flooring/TC = istype(T) ? T.effective_flooring() : null
+							if (!TC || TC.name != FL.name)
+								overlays |= get_flooring_overlay("[FL.icon_base]-corner-[NORTHWEST]", "[FL.icon_base]_corners", NORTHWEST, FL.icon)
+					if (!(has_border & SOUTH))
+						if (!(has_border & EAST))
+							var/turf/floor/T = get_step(src, SOUTHEAST)
+							var/decl/flooring/TC = istype(T) ? T.effective_flooring() : null
+							if (!TC || TC.name != FL.name)
+								overlays |= get_flooring_overlay("[FL.icon_base]-corner-[SOUTHEAST]", "[FL.icon_base]_corners", SOUTHEAST, FL.icon)
+						if (!(has_border & WEST))
+							var/turf/floor/T = get_step(src, SOUTHWEST)
+							var/decl/flooring/TC = istype(T) ? T.effective_flooring() : null
+							if (!TC || TC.name != FL.name)
+								overlays |= get_flooring_overlay("[FL.icon_base]-corner-[SOUTHWEST]", "[FL.icon_base]_corners", SOUTHWEST, FL.icon)
+
+		else if (FL.flags & TURF_HAS_EDGES)
+			if (isnull(set_update_icon))
+				var/list/lazy_TFs
+				var/decl/flooring/cardinal_tf_n
+				var/decl/flooring/cardinal_tf_s
+				var/decl/flooring/cardinal_tf_e
+				var/decl/flooring/cardinal_tf_w
+
+				for (var/step_dir in cardinal)
+					var/turf/T = get_step(src, step_dir)
+					var/decl/flooring/TF = null
+
+					if (!T)
+						TF = FL
+					else if (!istype(T, /turf/floor))
+						TF = FL
+					else
+						var/turf/floor/FT = T
+						var/decl/flooring/FTF = FT.effective_flooring()
+						if (!FTF)
+							TF = FL
+						else if (FTF.tier == 0)
+							TF = FL
+						else if (FL.tier == 2 && FTF.tier == 3)
+							TF = FL
+						else if (FL.tier == 3 && FTF.tier == 2)
+							TF = FTF
+						else if (FTF.tier > FL.tier)
+							TF = FTF
+
+					if (TF)
+						switch (step_dir)
+							if (NORTH)
+								cardinal_tf_n = TF
+							if (SOUTH)
+								cardinal_tf_s = TF
+							if (EAST)
+								cardinal_tf_e = TF
+							if (WEST)
+								cardinal_tf_w = TF
+						if (!lazy_TFs)
+							lazy_TFs = list(TF)
+						else
+							lazy_TFs |= TF
+
+				if (lazy_TFs)
+					for (var/decl/flooring/TF in lazy_TFs)
+						has_border = FALSE
+						var/use_reverse = FALSE
+						if (TF != FL)
+							var/base = TF.icon_base
+							if (base)
+								var/non_grass = flooring_non_grass_cache?[base]
+								if (isnull(non_grass))
+									if (!flooring_non_grass_cache)
+										flooring_non_grass_cache = list()
+									non_grass = !findtext(base, "grass")
+									flooring_non_grass_cache[base] = non_grass
+								use_reverse = non_grass
+							else
+								use_reverse = TRUE
+
+						if (cardinal_tf_n == TF)
+							has_border |= NORTH
+							overlays |= get_flooring_overlay("[TF.icon_base]-edge-[SOUTH]", "[TF.icon_base]_edges", SOUTH, TF.icon)
+						if (cardinal_tf_s == TF)
+							has_border |= SOUTH
+							overlays |= get_flooring_overlay("[TF.icon_base]-edge-[NORTH]", "[TF.icon_base]_edges", NORTH, TF.icon)
+						if (cardinal_tf_e == TF)
+							has_border |= EAST
+							var/rdir = use_reverse ? WEST : EAST
+							overlays |= get_flooring_overlay("[TF.icon_base]-edge-[rdir]", "[TF.icon_base]_edges", rdir, TF.icon)
+						if (cardinal_tf_w == TF)
+							has_border |= WEST
+							var/rdir = use_reverse ? EAST : WEST
+							overlays |= get_flooring_overlay("[TF.icon_base]-edge-[rdir]", "[TF.icon_base]_edges", rdir, TF.icon)
+
+						if ((has_border & NORTH) && (has_border & EAST))
+							var/rdir = use_reverse ? SOUTHWEST : SOUTHEAST
+							overlays |= get_flooring_overlay("[TF.icon_base]-edge-[rdir]", "[TF.icon_base]_edges", rdir, TF.icon)
+						if ((has_border & NORTH) && (has_border & WEST))
+							var/rdir = use_reverse ? SOUTHEAST : SOUTHWEST
+							overlays |= get_flooring_overlay("[TF.icon_base]-edge-[rdir]", "[TF.icon_base]_edges", rdir, TF.icon)
+						if ((has_border & SOUTH) && (has_border & EAST))
+							var/rdir = use_reverse ? NORTHWEST : NORTHEAST
+							overlays |= get_flooring_overlay("[TF.icon_base]-edge-[rdir]", "[TF.icon_base]_edges", rdir, TF.icon)
+						if ((has_border & SOUTH) && (has_border & WEST))
+							var/rdir = use_reverse ? NORTHEAST : NORTHWEST
+							overlays |= get_flooring_overlay("[TF.icon_base]-edge-[rdir]", "[TF.icon_base]_edges", rdir, TF.icon)
+
+						if (TF.flags & TURF_HAS_CORNERS)
+							if (!(has_border & NORTH))
+								if (!(has_border & EAST))
+									var/turf/T = get_step(src, NORTHEAST)
+									var/is_corner = FALSE
+									if (!T || !istype(T, /turf/floor))
+										is_corner = (TF == FL)
+									else
+										var/turf/floor/FT = T
+										var/decl/flooring/FTF = FT.effective_flooring()
+										is_corner = (TF == FL) ? (!FTF || FTF.tier == 0) : (FTF && FTF.name == TF.name)
+									if (is_corner)
+										var/rdir = use_reverse ? SOUTHWEST : SOUTHEAST
+										overlays |= get_flooring_overlay("[TF.icon_base]-corner-[rdir]", "[TF.icon_base]_corners", rdir, TF.icon)
+								if (!(has_border & WEST))
+									var/turf/T = get_step(src, NORTHWEST)
+									var/is_corner = FALSE
+									if (!T || !istype(T, /turf/floor))
+										is_corner = (TF == FL)
+									else
+										var/turf/floor/FT = T
+										var/decl/flooring/FTF = FT.effective_flooring()
+										is_corner = (TF == FL) ? (!FTF || FTF.tier == 0) : (FTF && FTF.name == TF.name)
+									if (is_corner)
+										var/rdir = use_reverse ? SOUTHEAST : SOUTHWEST
+										overlays |= get_flooring_overlay("[TF.icon_base]-corner-[rdir]", "[TF.icon_base]_corners", rdir, TF.icon)
+							if (!(has_border & SOUTH))
+								if (!(has_border & EAST))
+									var/turf/T = get_step(src, SOUTHEAST)
+									var/is_corner = FALSE
+									if (!T || !istype(T, /turf/floor))
+										is_corner = (TF == FL)
+									else
+										var/turf/floor/FT = T
+										var/decl/flooring/FTF = FT.effective_flooring()
+										is_corner = (TF == FL) ? (!FTF || FTF.tier == 0) : (FTF && FTF.name == TF.name)
+									if (is_corner)
+										var/rdir = use_reverse ? NORTHWEST : NORTHEAST
+										overlays |= get_flooring_overlay("[TF.icon_base]-corner-[rdir]", "[TF.icon_base]_corners", rdir, TF.icon)
+								if (!(has_border & WEST))
+									var/turf/T = get_step(src, SOUTHWEST)
+									var/is_corner = FALSE
+									if (!T || !istype(T, /turf/floor))
+										is_corner = (TF == FL)
+									else
+										var/turf/floor/FT = T
+										var/decl/flooring/FTF = FT.effective_flooring()
+										is_corner = (TF == FL) ? (!FTF || FTF.tier == 0) : (FTF && FTF.name == TF.name)
+									if (is_corner)
+										var/rdir = use_reverse ? NORTHEAST : NORTHWEST
+										overlays |= get_flooring_overlay("[TF.icon_base]-corner-[rdir]", "[TF.icon_base]_corners", rdir, TF.icon)
+
+	if (FL && (FL.flags & TURF_HAS_EDGES) && !(FL.flags & SMOOTH_ONLY_WITH_ITSELF) && isnull(set_update_icon))
+		water_diagonal_joins()
+
+	if (FL)
+		if (!isnull(broken) && (FL.flags & TURF_CAN_BREAK))
+			overlays |= get_flooring_overlay("[FL.icon_base]-broken-[broken]", "broken[broken]", FALSE, FL.icon)
+		if (!isnull(burnt) && (FL.flags & TURF_CAN_BURN))
+			overlays |= get_flooring_overlay("[FL.icon_base]-burned-[burnt]", "burned[burnt]", FALSE, FL.icon)
+
 /// Returns the cached flooring overlay image for cache_key, creating it if needed.
 /turf/floor/proc/get_flooring_overlay(var/cache_key, var/icon_base, var/icon_dir = FALSE, var/edge_icon)
 	var/cached_overlay = flooring_cache[cache_key]
@@ -395,12 +618,15 @@ var/global/list/flooring_non_grass_cache
 /// tile beside the pinch gets the matching water tip ("nub"), so the four masks
 /// in icons/turf/water_diagonal_join.dmi form one continuous diagonal river.
 /turf/floor/proc/water_diagonal_joins()
+	var/decl/flooring/FL = effective_flooring()
+	if (!FL)
+		return
 	var/static/list/corner_dirs = list(NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST)
-	if (flooring.liquid)
+	if (FL.liquid)
 		for (var/d in corner_dirs)
 			if (!water_join_liquid(get_step(src, d)))
 				continue
-			if (!water_join_bank(get_step(src, d & (NORTH|SOUTH)), flooring) || !water_join_bank(get_step(src, d & (EAST|WEST)), flooring))
+			if (!water_join_bank(get_step(src, d & (NORTH|SOUTH)), FL) || !water_join_bank(get_step(src, d & (EAST|WEST)), FL))
 				continue
 			var/mask
 			switch (d)

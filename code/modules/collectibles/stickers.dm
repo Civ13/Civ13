@@ -1109,6 +1109,8 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 /// Returns this sticker's registry datum, or null if it has no sticker id.
 /obj/item/sticker/proc/get_sticker_datum()
 	if(sticker_id)
+		if(!length(GLOB.sticker_registry))
+			init_sticker_registry()
 		return GLOB.sticker_registry[sticker_id]
 
 /// Updates the sticker's name, description and icon from its registry datum, or marks it blank if unknown.
@@ -1204,6 +1206,8 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 /// Asks user which sticker to pull out of the pile and removes it.
 /obj/item/sticker_pile/proc/remove_sticker_prompt(mob/user)
 	if(!length(stickers)) return
+	if(!length(GLOB.sticker_registry))
+		init_sticker_registry()
 	
 	var/list/options = list()
 	var/list/option_to_index = list()
@@ -1237,6 +1241,8 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 	var/pack_size = 5
 
 /obj/item/sticker_pack/attack_self(mob/user)
+	if(!length(GLOB.sticker_registry))
+		init_sticker_registry()
 	if(!length(GLOB.sticker_registry))
 		to_chat(user, "<span class='warning'>The sticker registry is empty! Something is wrong.</span>")
 		return
@@ -1294,6 +1300,8 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 
 /obj/item/sticker_pack/special/attack_self(mob/user)
 	if(!length(GLOB.sticker_registry))
+		init_sticker_registry()
+	if(!length(GLOB.sticker_registry))
 		to_chat(user, "<span class='warning'>The sticker registry is empty! Something is wrong.</span>")
 		return
 	user.visible_message("<span class='notice'>[user] carefully opens \the [src]!</span>")
@@ -1345,6 +1353,8 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 
 /obj/effect/spawner/sticker_single/New()
 	..()
+	if(!length(GLOB.sticker_registry))
+		init_sticker_registry()
 	if(!length(GLOB.sticker_registry))
 		qdel(src)
 		return

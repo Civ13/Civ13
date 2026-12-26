@@ -59,6 +59,8 @@
 	if(H.ckey in round_sticker_packs_given)
 		return
 	if(!length(GLOB.sticker_registry))
+		init_sticker_registry()
+	if(!length(GLOB.sticker_registry))
 		return
 	round_sticker_packs_given += H.ckey
 	var/obj/item/sticker_pack/special/SP = new /obj/item/sticker_pack/special(get_turf(H))

@@ -1,4 +1,5 @@
 /obj/item/weapon/cell
+	needs_world_init = TRUE
 	name = "power cell"
 	desc = "A rechargeable electrochemical power cell."
 	icon = 'icons/obj/machines/power.dmi'

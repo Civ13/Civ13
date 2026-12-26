@@ -63,17 +63,27 @@
 	power_was = power
 	var/water = mains_water()
 	if (water_was && !water)
-		for (var/obj/structure/sink/S in world)
-			S.outbreak_tap()
+		for (var/key in streamed_ground.squares)
+			var/datum/ground_square/SQ = streamed_ground.squares[key]
+			if (!SQ.ready)
+				continue
+			for (var/turf/T as anything in block(SQ.left(), SQ.bottom(), streamed_ground.z, SQ.left() + GROUND_SQUARE - 1, SQ.bottom() + GROUND_SQUARE - 1, streamed_ground.z))
+				for (var/obj/structure/sink/S in T)
+					S.outbreak_tap()
 	water_was = water
 	work_generators()
 
 /// The lights of the county go out.
 /datum/outbreak/proc/blackout()
 	log_game("Outbreak: the mains power stopped on day [round(days())].")
-	for (var/obj/structure/light_fixture/electric/L in world)
-		if (L.switched_on)
-			L.burn_tick()
+	for (var/key in streamed_ground.squares)
+		var/datum/ground_square/SQ = streamed_ground.squares[key]
+		if (!SQ.ready)
+			continue
+		for (var/turf/T as anything in block(SQ.left(), SQ.bottom(), streamed_ground.z, SQ.left() + GROUND_SQUARE - 1, SQ.bottom() + GROUND_SQUARE - 1, streamed_ground.z))
+			for (var/obj/structure/light_fixture/electric/L in T)
+				if (L.switched_on)
+					L.burn_tick()
 	for (var/mob/living/human/H as anything in dead.people)
 		if (H.stat != CONSCIOUS)
 			continue

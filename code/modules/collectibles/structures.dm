@@ -26,6 +26,8 @@
 /obj/item/sticker_album/attackby(obj/item/W, mob/user)
 	if(istype(W, /obj/item/sticker))
 		var/obj/item/sticker/S = W
+		if(!length(GLOB.sticker_registry))
+			init_sticker_registry()
 		if(!S.sticker_id || !GLOB.sticker_registry[S.sticker_id])
 			to_chat(user, "<span class='warning'>This sticker seems blank!</span>")
 			return
@@ -47,6 +49,8 @@
 	ui_interact(user)
 
 /obj/item/sticker_album/ui_interact(mob/user)
+	if(!length(GLOB.sticker_registry))
+		init_sticker_registry()
 	var/list/player_stickers = get_player_stickers(user.ckey)
 	var/list/stickers_by_rarity = new/list(4)
 	stickers_by_rarity[STICKER_COMMON]    = list()
@@ -210,6 +214,8 @@ GLOBAL_LIST_EMPTY(sticker_collections)
 		if(!M.ckey)
 			to_chat(user, "<span class='notice'>You flip through \the [src] but find no collection linked to [M].</span>")
 			return
+		if(!length(GLOB.sticker_registry))
+			init_sticker_registry()
 		var/list/owner_stickers = get_player_stickers(M.ckey)
 		var/dat = "<html><head>[common_browser_style]</head><body>"
 		dat += "<h2>[M]'s Sticker Album</h2>"

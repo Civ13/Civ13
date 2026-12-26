@@ -293,17 +293,19 @@ var/const/enterloopsanity = 100
 		if (contents.len)
 			levelupdate()
 		return
-	for (var/atom/movable/AM as mob|obj in src)
-		spawn( FALSE )
-			Entered(AM)
-			return
+	if (contents.len)
+		for (var/atom/movable/AM as mob|obj in src)
+			spawn( FALSE )
+				Entered(AM)
+				return
 	if (ticker && ticker.current_state == GAME_STATE_PLAYING)
 		new_turfs |= src
 	// Preserve distinct registration without scanning the entire map per tile.
 	if (turf_registry_add(src))
 		turfs += src
 
-	levelupdate()
+	if (contents.len)
+		levelupdate()
 	calculate_window_coeff()
 
 /// Initialisation hook for turfs. Does nothing by default.

@@ -274,11 +274,15 @@ var/global/list/ground_turf_defaults = list()
 	return T.type == source.turf_path(T.x, T.y) && (ground_turf_compared(T) || ground_turf_fresh(record["v"], T)) && S.prints && tile_print(T, record) == S.prints["[index]"]
 
 /// Returns TRUE when nobody and nothing on S has to stay in memory; otherwise sets S.held.
-/datum/streamed_ground/proc/can_leave(datum/ground_square/S)
+/datum/streamed_ground/proc/can_leave(datum/ground_square/S, list/square_turfs = null)
 	S.held = null
-	var/x0 = S.left()
-	var/y0 = S.bottom()
-	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
+	if (!square_turfs)
+		var/x0 = S.left()
+		var/y0 = S.bottom()
+		square_turfs = block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z)
+	for (var/turf/T as anything in square_turfs)
+		if (!T.contents.len)
+			continue
 		for (var/atom/movable/AM as anything in T.contents) // any storey
 			if (AM.loc != T || ground_ignores(AM))
 				continue
@@ -347,17 +351,18 @@ var/global/list/ground_turf_defaults = list()
 		S.held = null
 		return TRUE
 	S.held = null
-	if (leaving && !can_leave(S))
-		return FALSE
 	var/x0 = S.left()
 	var/y0 = S.bottom()
+	var/list/square_turfs = block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z)
+	if (leaving && !can_leave(S, square_turfs))
+		return FALSE
 	var/list/tiles = list()
 	// Thing, or thing inside another -> the number of the tile it was read on.
 	var/list/seen = list()
 	// The numbers of tiles to read again, because something moved while it was read.
 	var/list/moved = list()
 	var/index = 0
-	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
+	for (var/turf/T as anything in square_turfs)
 		if (T.x == x0)
 			breathe(S)
 			if (leaving && S.wanted_at > began_at)
@@ -365,7 +370,21 @@ var/global/list/ground_turf_defaults = list()
 			source.turn_to(S)
 		if (T.lighting_overlay)
 			unlight_tile(T)
-		if (!read_tile(S, T, ++index, tiles, seen, leaving, moved))
+		index++
+		// Fast-path clean empty tiles with no saved record and no print.
+		if (!T.contents.len && S.prints && !S.saved.len)
+			var/key = "[index]"
+			if (!S.prints[key] && T.type == source.turf_path(T.x, T.y) && !ground_turf_compared(T) && isnull(ground_turf_laid(T)))
+				var/list/changes = ground_turf_changes(T)
+				if (!changes || ground_turf_fresh(changes, T))
+					continue
+		else if (!T.contents.len && S.prints)
+			var/key = "[index]"
+			if (!S.saved[key] && !S.prints[key] && T.type == source.turf_path(T.x, T.y) && !ground_turf_compared(T) && isnull(ground_turf_laid(T)))
+				var/list/changes = ground_turf_changes(T)
+				if (!changes || ground_turf_fresh(changes, T))
+					continue
+		if (!read_tile(S, T, index, tiles, seen, leaving, moved))
 			return FALSE
 	// Those tiles are read again, all in one go, and the vehicles are read now.
 	source.turn_to(S)
@@ -374,7 +393,7 @@ var/global/list/ground_turf_defaults = list()
 	if (!parked)
 		return FALSE
 	index = 0
-	for (var/turf/T as anything in block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z))
+	for (var/turf/T as anything in square_turfs)
 		index++
 		if (T.contents.len > (T.lighting_overlay ? 1 : 0))
 			for (var/atom/movable/AM as anything in T.contents) // any storey
@@ -402,7 +421,7 @@ var/global/list/ground_turf_defaults = list()
 	if (parked.len)
 		file["cars"] = parked
 	var/text = json_encode(file)
-	if (sidecar_open)
+	if (sidecar_open || sidecar_was_open)
 		if (!sidecar_write_square(S.cx, S.cy, text))
 			S.held = "disk"
 			log_game("Streamed ground: square [S.cx],[S.cy] could not be written to the sidecar; it stays in memory.")
@@ -436,8 +455,10 @@ var/global/list/ground_turf_defaults = list()
 		if (!write_square(S))
 			.++
 		S.hurry = FALSE
-	if (sidecar_open && !sidecar_flush())
-		.++
+	if (sidecar_open || sidecar_was_open)
+		if (!sidecar_flush())
+			.++
+		sidecar_maybe_compact(TRUE)
 	if ((homes.len || homes_retry_at) && !write_homes())
 		.++
 
@@ -446,7 +467,7 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns the tiles written down for S as number -> record. A file cut short by a crash has its copy beside it.
 /datum/streamed_ground/proc/read_square(datum/ground_square/S)
-	if (sidecar_open)
+	if (sidecar_open || sidecar_was_open)
 		var/raw = sidecar_read_square(S.cx, S.cy)
 		if (raw)
 			var/list/sdata = null
@@ -484,7 +505,9 @@ var/global/list/ground_turf_defaults = list()
 		var/turf/floor/F = T
 		var/laid = text2path(record["f"])
 		F.flooring = laid ? get_flooring_data(laid) : null
-		F.flooring_stripped = !laid && F.initial_flooring
+		F.flooring_stripped = (!laid && F.initial_flooring) ? TRUE : FALSE
+		if (!laid && F.initial_flooring && F.icon != F.base_icon)
+			F.icon = F.base_icon
 	var/list/fields = record["v"]
 	for (var/key in fields)
 		region_travel_generic_set(T, key, fields[key])
@@ -500,6 +523,10 @@ var/global/list/ground_turf_defaults = list()
 			restore_plain(AM, thing)
 			if (isobj(AM))
 				var/obj/O = AM
+				if (istype(O, /obj/structure/tent) && !(locate(/obj/roof/canopy) in T))
+					var/area/A = get_area(T)
+					if (A && A.location == AREA_OUTSIDE)
+						new /obj/roof/canopy(T)
 				if (O.ground_stock)
 					// Making it again may have moved things in and out of it.
 					O.ground_opened = ground_opened_in(thing)

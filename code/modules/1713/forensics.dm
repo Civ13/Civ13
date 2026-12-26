@@ -158,6 +158,7 @@ proc/is_complete_print(var/print)
 //Scene cards
 
 /obj/item/weapon/csi_marker
+	needs_world_init = TRUE
 	name = "crime scene marker"
 	desc = "A small numbered card stood up to mark a point of interest at a scene. Use it in hand to change its number."
 	icon = 'icons/obj/forensics.dmi'

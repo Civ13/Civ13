@@ -193,6 +193,7 @@
 //  Loom  //////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////
 /obj/structure/loom
+	needs_world_init = TRUE
 	name = "loom"
 	desc = "Use cotton or retted fabric on the anchored loom to weave cloth. The loom also handles wool, yarn and other prepared fibres."
 	icon = 'icons/obj/structures.dmi'
@@ -380,6 +381,7 @@
 //  Mills  /////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////
 /obj/structure/mill
+	needs_world_init = TRUE
 	name = "mill"
 	desc = "A small mill, used to grind cereals into flour."
 	icon = 'icons/obj/structures.dmi'
@@ -675,6 +677,7 @@
 // ====================================================================
 // TO DO: Add dry_transform() procedure, which will replace the old mechanics of items with the mechanics of changing reagents in dried items.
 /obj/structure/dehydrator
+	needs_world_init = TRUE
 	name = "dehydrator"
 	desc = "A wood structure used to dry meat, fish, tobacco, and so on."
 	icon = 'icons/obj/food/dryer.dmi'
@@ -1358,6 +1361,7 @@
 // TO DO TODO: Rework this vague mechanism into a chemical reaction, and remake the jar itself into reagents_container like a large beaker, but with much less accurate transfer amounts
 // At this time it's infinity yeast generator... o_O ... yes.
 /obj/item/weapon/starterjar
+	needs_world_init = TRUE
 	name = "fermentation starter jar"
 	icon = 'icons/obj/drinks.dmi'
 	desc = "A glass jar, used to multiply yeast."
@@ -1774,6 +1778,7 @@
 //TO DO TODO: Make different types of blood/oil (look at glass.dm)
 //TO DO TODO: Clean fuckups with item/flashlight
 /obj/structure/oilwell
+	needs_world_init = TRUE
 	name = "wooden oil well"
 	desc = "An oil well, extracting petroleum to a barrel."
 	icon = 'icons/obj/obj32x64.dmi'
@@ -2492,6 +2497,7 @@
 // TO DO TODO: Think about what if game continues after saving??? Yes, think it in details.
 // TO DO TODO: Maybe a rough estimate of the quantity from the whole like in examine() make more global procedure?
 /obj/structure/compost
+	needs_world_init = TRUE
 	name = "compost bin"
 	desc = "A wood box, used to turn trash and scraps into fertilizer."
 	icon = 'icons/obj/structures.dmi'
@@ -2657,6 +2663,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /obj/structure/sawmill
+	needs_world_init = TRUE
 	name = "Primitive Saw Mill"
 	desc = "A small saw mill. Insert sharpened flint as a blade, then use a log stack on it to keep cutting one plank per log until the stack runs out or you stop. The blade wears out."
 	icon = 'icons/obj/plankage.dmi'

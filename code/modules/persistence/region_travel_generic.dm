@@ -243,54 +243,71 @@ var/global/list/region_travel_generic_other = list()
 		return null
 	var/list/R = list("t" = "[I.type]")
 	// What it holds first, so fields that point at those things can name them.
-	var/list/children = list()
-	var/list/index = list()
-	for(var/atom/movable/A in I.contents)
-		if(region_travel_ignorable(A)) continue
-		var/beast = root >= REGION_TRAVEL_ROOT_GROUND && ispath(I.type, /obj/structure/closet/crate/rover_trailer) && istype(A, /mob/living/simple_animal)
-		if(ismob(A) && !beast && root == REGION_TRAVEL_ROOT_GROUND_LEFT) continue
-		if(ismob(A) && !beast) return null
-		var/list/child = region_travel_generic_capture(A, depth + 1, I, count, beast ? root : root && region_travel_generic_part_root(I.type, A.type))
-		if(!child) return null
-		children += list(child)
-		index[A] = children.len
-	if(children.len > REGION_TRAVEL_GENERIC_CHILDREN) return null
-	if(children.len) R["c"] = children
-	var/list/fields = list()
-	var/list/nums = list()
-	var/list/paths = list()
-	var/list/mats = list()
-	var/list/links = list()
-	var/list/back = list()
+	var/list/children = null
+	var/list/index = null
+	if(I.contents.len)
+		for(var/atom/movable/A in I.contents)
+			if(region_travel_ignorable(A)) continue
+			var/beast = root >= REGION_TRAVEL_ROOT_GROUND && ispath(I.type, /obj/structure/closet/crate/rover_trailer) && istype(A, /mob/living/simple_animal)
+			if(ismob(A) && !beast && root == REGION_TRAVEL_ROOT_GROUND_LEFT) continue
+			if(ismob(A) && !beast) return null
+			var/list/child = region_travel_generic_capture(A, depth + 1, I, count, beast ? root : root && region_travel_generic_part_root(I.type, A.type))
+			if(!child) return null
+			if(!children)
+				children = list()
+				index = list()
+			children += list(child)
+			index[A] = children.len
+		if(children)
+			if(children.len > REGION_TRAVEL_GENERIC_CHILDREN) return null
+			R["c"] = children
+	var/list/fields = null
+	var/list/nums = null
+	var/list/paths = null
+	var/list/mats = null
+	var/list/links = null
+	var/list/back = null
 	if(!region_travel_generic_plain[I.type]) region_travel_generic_sort_fields(I)
 	var/list/plain = region_travel_generic_plain[I.type]
 	var/list/other = region_travel_generic_other[I.type]
 	var/list/held_vars = I.vars
-	for(var/key in region_travel_generic_fields_of(I))
+	// Tight scan over plain fields skips unchanged ones without touching other/runtime tables.
+	var/list/check_keys = null
+	for(var/key in plain)
+		if(held_vars[key] != plain[key])
+			if(!check_keys) check_keys = list()
+			check_keys += key
+	if(check_keys && other.len)
+		check_keys += other
+	else if(!check_keys)
+		check_keys = other
+	for(var/key in check_keys)
 		var/value = held_vars[key]
-		// Unchanged plain fields are nearly all of them.
-		if(!other[key] && value == plain[key]) continue
 		if(persistence_runtime_var_instance_keys[key] && I.persistence_runtime_var(key)) continue
 		if(key == "drawings" && length(drawing_list(I)))
 			if(!region_travel_drawings_valid(I.type, value)) return null
+			if(!fields) fields = list()
 			fields[key] = value
 			continue
 		if(isnull(value) || isnum(value) || istext(value))
 			// Cheap first test: unchanged plain fields are most of them.
 			if(value == initial(I.vars[key]) && region_travel_generic_default(I, key) == region_travel_generic_wire(value)) continue
 		else if(parent && value == parent)
+			if(!back) back = list()
 			back += key
 			continue
-		else if(istype(value, /atom) && index[value])
+		else if(index && istype(value, /atom) && index[value])
+			if(!links) links = list()
 			links[key] = index[value]
 			continue
-		else if(islist(value) && length(value))
+		else if(index && islist(value) && length(value))
 			var/list/L = value
 			var/list/at = list()
 			for(var/item in L)
 				if(!istype(item, /atom) || !index[item] || !isnull(L[item])) break
 				at += index[item]
 			if(at.len == L.len)
+				if(!links) links = list()
 				links[key] = at
 				continue
 		var/wire = region_travel_generic_wire(value)
@@ -303,31 +320,41 @@ var/global/list/region_travel_generic_other = list()
 		if(wire == default && (islist(value) || istype(value, /material) || wire == region_travel_generic_wire(initial(I.vars[key])))) continue
 		if(istype(value, /material))
 			var/material/M = value
+			if(!mats) mats = list()
 			mats[key] = M.name
 		else if(copytext(wire, 1, 5) == "num:")
+			if(!nums) nums = list()
 			nums[key] = copytext(wire, 5)
 		else if(copytext(wire, 1, 6) == "path:")
+			if(!paths) paths = list()
 			paths[key] = copytext(wire, 6)
 		else
+			if(!fields) fields = list()
 			fields[key] = value
 	// A lazy field is not saved itself and its reference names an id: what it
 	// points at inside this record travels as a link, like any other field's.
-	for(var/key in lazy_fields_of(I))
-		var/atom/movable/target = held_vars[key]
-		if(!istype(target) || !region_travel_generic_field_ok(key)) continue
-		if(parent && target == parent)
-			back += key
-		else if(index[target])
-			links[key] = index[target]
+	var/list/lazy_keys = lazy_fields_of(I)
+	if(length(lazy_keys) && (parent || index))
+		for(var/key in lazy_keys)
+			var/atom/movable/target = held_vars[key]
+			if(!istype(target) || !region_travel_generic_field_ok(key)) continue
+			if(parent && target == parent)
+				if(!back) back = list()
+				back += key
+			else if(index && index[target])
+				if(!links) links = list()
+				links[key] = index[target]
 	var/datum/lock/hung = host_lock(I)
-	if(hung) fields["lock_carried"] = hung.carried()
-	if(fields.len + nums.len + paths.len > REGION_TRAVEL_GENERIC_FIELDS) return null
-	if(fields.len) R["v"] = fields
-	if(nums.len) R["n"] = nums
-	if(paths.len) R["y"] = paths
-	if(mats.len) R["m"] = mats
-	if(links.len) R["l"] = links
-	if(back.len) R["p"] = back
+	if(hung)
+		if(!fields) fields = list()
+		fields["lock_carried"] = hung.carried()
+	if((fields ? fields.len : 0) + (nums ? nums.len : 0) + (paths ? paths.len : 0) > REGION_TRAVEL_GENERIC_FIELDS) return null
+	if(fields) R["v"] = fields
+	if(nums) R["n"] = nums
+	if(paths) R["y"] = paths
+	if(mats) R["m"] = mats
+	if(links) R["l"] = links
+	if(back) R["p"] = back
 	if(I.reagents && length(I.reagents.reagent_list))
 		var/list/held = list()
 		for(var/datum/reagent/A in I.reagents.reagent_list)

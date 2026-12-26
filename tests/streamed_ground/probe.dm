@@ -290,7 +290,7 @@ var/global/datum/ground_probe/ground_probe = new
 	F = locate(F.x, F.y, 1)
 	taken_up = locate(taken_up.x, taken_up.y, 1)
 	check(istype(F.flooring, /decl/flooring/wood) && F.icon == F.flooring.icon, "and comes back ([F.flooring?.type], [F.icon])")
-	check(!taken_up.flooring, "and one taken up stays up ([taken_up.flooring?.type])")
+	check(!taken_up.flooring && !taken_up.effective_flooring() && taken_up.flooring_stripped && taken_up.icon == taken_up.base_icon, "and one taken up stays up ([taken_up.flooring?.type], stripped=[taken_up.flooring_stripped], icon=[taken_up.icon])")
 
 	// A thing whose list grows after it was written down.
 	var/obj/item/weapon/paper/P = new(bare[3])
@@ -569,7 +569,7 @@ var/global/datum/ground_probe/ground_probe = new
 	check(G.set_home("test", 300, 300, 330, 310, list("someone")), "a home can be set")
 	check(settle() && !G.squares.len, "nobody online: nothing loads")
 	G.extra_online = list("someone" = TRUE)
-	check(!settle(1), "its owner comes online: it is wanted")
+	check(length(G.wanted()) > 0, "its owner comes online: it is wanted")
 	settle()
 	while (G.busy)
 		sleep(1)
@@ -672,6 +672,43 @@ var/global/datum/ground_probe/ground_probe = new
 	check(!G.refill(C), "nor any on a map without refilling")
 	map.streamed_loot_days = wait
 	check(G.refill(C) && C.contents.len > GROUND_LOOT_LEFT, "with little left in it, it fills up and keeps that")
+
+	// Deferred stocking still fires if an unopened container is moved or destroyed before opening.
+	var/tx = T.x
+	var/ty = T.y
+	var/tcx = round((tx - 1) / GROUND_SQUARE)
+	var/tcy = round((ty - 1) / GROUND_SQUARE)
+	G.unload_now(tx, ty)
+	fdel(G.square_file(tcx, tcy))
+	G.require(tx, ty)
+	T = locate(tx, ty, 1)
+	C = locate(/obj/structure/closet/cabinet) in T
+	check(C && C.ground_unstocked && !C.contents.len, "reloaded fresh cabinet is unstocked")
+	if (C)
+		C.forceMove(get_step(T, EAST))
+		check(!C.ground_unstocked && C.contents.len > 0, "moving an unstocked cabinet stocks it first ([C.contents.len])")
+	G.unload_now(tx, ty)
+	fdel(G.square_file(tcx, tcy))
+	G.require(tx, ty)
+	T = locate(tx, ty, 1)
+	C = locate(/obj/structure/closet/cabinet) in T
+	for (var/obj/item/loose in T)
+		qdel(loose)
+	if (C)
+		C.damage(1000)
+		var/spilled = 0
+		for (var/obj/item/I in T)
+			spilled++
+		check(QDELETED(C) && spilled > 0, "destroying an unstocked cabinet spills its loot ([spilled])")
+	G.unload_now(tx, ty)
+	fdel(G.square_file(tcx, tcy))
+	G.require(tx, ty)
+	T = locate(tx, ty, 1)
+	C = locate(/obj/structure/closet/cabinet) in T
+	if (C)
+		C.ex_act(1)
+		check(QDELETED(C) && !C.ground_unstocked, "exploding an unstocked cabinet stocks before spilling")
+
 	world_calendar_test_now = null
 
 /// Makes a person a client could be behind.
@@ -854,13 +891,15 @@ var/global/datum/ground_probe/ground_probe = new
 		say("soak retention wave3-wave2: [retained_w3_vs_w2_kb] KB ([bytes_per_tile] B/tile across [per_wave * GROUND_SQUARE * GROUND_SQUARE] unique tiles)")
 		check(bytes_per_tile < 8, "permanent per-tile retention stays near zero ([bytes_per_tile] B/tile)")
 
-/// Verifies live 32-bit outbreak_shim <-> 64-bit Sapphire outbreak_world IPC, VA telemetry, KKV WAL persistence, and SPK Knox County streaming.
+/// Verifies live 32-bit outbreak_shim <-> 64-bit Sapphire outbreak_world IPC, VA telemetry, KKV WAL persistence, compaction, sim_v2 offload, and PZMC SPK Knox County streaming.
 /datum/ground_probe/proc/sidecar()
 	var/datum/streamed_ground/G = streamed_ground
 	check(outbreak_shim_available(), "outbreak_shim native library loads via byondapi")
 	var/list/info = outbreak_shim_info()
 	say("shim_info: [json_encode(info)]")
 	check(islist(info) && info["abi"] == "civ13-outbreak-world-v1" && info["byond_major"] == 516, "shim reports BYOND 516 ABI")
+	check(islist(info) && info["protocol_rev"] >= 2 && info["max_payload_bytes"] >= 4194304, "shim reports protocol_rev >= 2 and 4 MiB payload limit")
+	check(islist(info?["features"]) && ("compact" in info["features"]) && ("sim_v2" in info["features"]) && ("pzmc" in info["features"]), "shim advertises compact, sim_v2, and pzmc features")
 	var/list/vp = outbreak_va_pressure()
 	say("va_pressure: [json_encode(vp)]")
 	check(islist(vp) && vp["free_mb"] > 400 && vp["used_mb"] > 1000, "live 32-bit VA pressure telemetry is sane ([vp?["free_mb"]] MB free)")
@@ -886,28 +925,100 @@ var/global/datum/ground_probe/ground_probe = new
 	var/obj/item/weapon/paper/back = locate(/obj/item/weapon/paper) in locate(T.x, T.y, 1)
 	check(back && back.name == "sapphire wal note", "reloaded tile matches 64-bit KKV WAL state ([back?.name])")
 
-	// 2. 64-bit Sapphire dead + heat spatial scan round-trip
+	// 2. Large >256 KB square payload round-trip through 32-bit shim <-> 64-bit Sapphire WAL
+	var/chunk = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	while (length(chunk) < 262144)
+		chunk += chunk
+	var/big_payload = "{\"tiles\":{\"1\":{\"blob\":\"[chunk]\"}}}"
+	check(length(big_payload) > 262144, "large square payload exceeds 256 KB ([length(big_payload)] B)")
+	check(G.sidecar_write_square(510, 410, big_payload), "sidecar writes >256 KB square payload")
+	check(G.sidecar_flush(), "sidecar flushes large payload")
+	var/big_back = G.sidecar_read_square(510, 410)
+	check(istext(big_back) && length(big_back) == length(big_payload) && big_back == big_payload, "large >256 KB payload round-trips byte-exact ([length(big_back)] B)")
+
+	// 3. Live WAL compaction (byond:compact_world) + post-compaction read integrity
+	var/churn_pad = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6"
+	for (var/ci in 1 to 10)
+		churn_pad += "[ci]x[md5("[ci][churn_pad]")]"
+	var/last_churn = null
+	for (var/iter in 1 to 10)
+		last_churn = "{\"iter\":[iter],\"pad\":\"[churn_pad][md5("iter-[iter]")]\"}"
+		check(G.sidecar_write_square(511, 411, last_churn), "sidecar churn overwrite #[iter]")
+	var/list/st_pre = G.sidecar_stats()
+	check(islist(st_pre) && st_pre["dead_bytes"] > 0, "overwrites accumulate dead WAL bytes before compaction ([st_pre?["dead_bytes"]] B)")
+	var/list/comp = G.sidecar_compact()
+	say("compact_world: [json_encode(comp)]")
+	check(islist(comp) && comp["ok"] == 1 && comp["reclaimed_bytes"] > 0 && comp["after_bytes"] < comp["before_bytes"], "live WAL compaction reclaims dead bytes ([comp?["before_bytes"]] -> [comp?["after_bytes"]] B)")
+	var/big_after = G.sidecar_read_square(510, 410)
+	var/churn_after = G.sidecar_read_square(511, 411)
+	check(big_after == big_payload && churn_after == last_churn, "post-compaction reads preserve >256 KB and latest churned squares")
+
+	// 4. Offloaded ground_heat (warm, heat_at, hottest_near, half-life decay, batch prune)
+	G.heat = list()
+	var/hx = 300 * GROUND_SQUARE + 16
+	var/hy = 250 * GROUND_SQUARE + 16
+	G.warm(hx, hy, 120)
+	check(!G.heat.len, "warm() keeps 32-bit DM heat list empty when sidecar is open")
+	check(G.heat_at(hx, hy) >= 115, "heat_at() reads offloaded 64-bit heat ([G.heat_at(hx, hy)])")
+	var/list/hottest = G.hottest_near(hx + 40, hy, 200)
+	check(islist(hottest) && hottest.len == 2 && hottest[1] == 300.5 * GROUND_SQUARE && hottest[2] == 250.5 * GROUND_SQUARE, "hottest_near() routes through Sapphire 64-bit scan ([json_encode(hottest)])")
+	check(G.sidecar_heat_set(298, 248, 80, 0), "sidecar sets aged heat square")
+	var/halved = call_ext(outbreak_shim_dll(), "byond:sim_heat_get")(298, 248, GROUND_HEAT_HALF, GROUND_HEAT_HALF) / 1000
+	check(abs(halved - 40) < 1, "64-bit LUT heat half-life matches pure-DM ([halved])")
+	check(G.sidecar_heat_set(297, 247, 0.4, world.time), "sidecar sets sub-threshold cold heat square")
+	var/active_hot = G.sidecar_heat_decay(1000)
+	check(active_hot >= 2 && G.sidecar_heat_get(297, 247) == 0, "sidecar batch heat decay prunes cold cells (active=[active_hot])")
+
+	// 5. Offloaded dead counts, rect sum, horde pull, signed deltas, dump/load, and come_back
 	check(G.sidecar_set_dead(600, 480, 42), "sidecar sets virtual dead count at far square")
 	check(G.sidecar_get_dead(600, 480) == 42, "sidecar reads virtual dead count back")
-	check(G.sidecar_warm(300, 250, 75) >= 75000, "sidecar warms square heat in 64-bit array")
-	var/list/hot = G.sidecar_hottest(300, 250, 10)
-	check(islist(hot) && hot.len == 3 && hot[1] == 300 && hot[2] == 250 && hot[3] >= 75000, "Sapphire hottest scan finds heated square ([json_encode(hot)])")
+	check(G.sidecar_set_dead(601, 480, 18), "sidecar sets adjacent virtual dead count")
+	check(G.sidecar_dead_sum_rect(600, 480, 601, 480) == 60, "Sapphire rect dead sum matches ([G.sidecar_dead_sum_rect(600, 480, 601, 480)])")
+	var/pulled = G.sidecar_horde_pull(600, 480, 2, 500)
+	check(pulled >= 1 && G.sidecar_dead_sum_rect(600, 480, 601, 480) == 60, "Sapphire horde pull moves dead inward preserving count (pulled=[pulled])")
+	check(G.sidecar_add_dead_delta(400, 300, -40) == -40 && G.sidecar_add_dead_delta(400, 300, 12) == -28, "signed dead delta accumulates cleanly")
+	check(G.sidecar_get_dead_delta(400, 300) == -28, "signed dead delta reads back")
+	var/list/dumped = G.sidecar_dead_deltas_dump()
+	check(islist(dumped) && dumped["400,300"] == -28, "dead deltas dump includes signed entries ([json_encode(dumped)])")
+	check(G.sidecar_dead_deltas_load(list("401,301" = -40, "402,302" = -40)), "dead deltas load replaces table cleanly")
+	check(G.sidecar_get_dead_delta(400, 300) == 0 && G.sidecar_get_dead_delta(401, 301) == -40, "loaded dead deltas match")
+	var/returned = G.sidecar_dead_come_back(250, 12345, "402,302")
+	var/d401 = G.sidecar_get_dead_delta(401, 301)
+	var/d402 = G.sidecar_get_dead_delta(402, 302)
+	check(returned > 0 && d401 > -40 && d401 <= -25 && d402 == -40, "Sapphire dead_come_back restores cold squares and skips safehouses (ret=[returned], 401=[d401], 402=[d402])")
 
-	// 3. Project Zomboid 78 x 63 Knox County SPK streaming (when --params spk=... is passed)
+	// 6. Project Zomboid 78 x 63 Knox County PZMC SPK multi-layer streaming (when --params spk=... is passed)
 	if (G.sidecar_spk && length(G.sidecar_spk))
 		var/strip = G.sidecar_spk_square(35 * 8 + 1, 31 * 8 + 1)
 		check(istext(strip) && length(strip) == GROUND_SQUARE * GROUND_SQUARE, "Knox County SPK streams 1024-tile Muldraugh square ([length(strip)])")
+		var/list/meta = G.sidecar_spk_square_meta(35 * 8 + 1, 31 * 8 + 1)
+		check(islist(meta) && length(meta["t"]) == GROUND_SQUARE * GROUND_SQUARE && length(meta["r"]) == GROUND_SQUARE * GROUND_SQUARE && islist(meta["p"]) && length(meta["p"]) > 0, "PZMC SPK meta returns terrain + roofs + props ([length(meta?["p"])] props)")
 		if (istype(G.source, /datum/ground_source/spk_pack))
 			var/mx = (35 * 8 + 1) * GROUND_SQUARE + 9
 			var/my = (31 * 8 + 1) * GROUND_SQUARE + 9
 			G.require(mx, my)
 			var/turf/wall_t = locate(mx, my, 1)
 			var/turf/floor_t = locate(mx + 1, my + 1, 1)
+			var/turf/win_t = locate(mx + 2, my, 1)
+			var/turf/cab_t = locate(mx + 2, my + 2, 1)
 			check(istype(wall_t, /turf/wall/wood) && istype(floor_t, /turf/floor/wood), "SPK ground source materializes Muldraugh building ([wall_t?.type], [floor_t?.type])")
+			check(istype(get_area(floor_t), /area/caribbean/spk_pack/indoors) && (locate(/obj/roof/wood/zombie_city) in floor_t), "PZMC building has indoor area and wood roof")
+			check(locate(/obj/structure/window/classic/metal) in win_t, "PZMC building materializes front metal window")
+			var/obj/structure/closet/cabinet/cab = locate() in cab_t
+			check(cab && cab.ground_unstocked && !cab.contents.len, "PZMC cabinet defers loot stocking until opened")
+			if (cab)
+				var/got_loot = loot_it(cab, TRUE)
+				check(got_loot > 0 && !cab.ground_unstocked, "PZMC cabinet stocks loot on open ([got_loot] items)")
+			var/cx_m = 35 * 256 + 149
+			var/cy_m = 31 * 256 + 41
+			G.require(cx_m, cy_m)
+			var/turf/cwall = locate(cx_m, cy_m, 1)
+			var/turf/cfloor = locate(cx_m + 1, cy_m + 1, 1)
+			check(istype(cwall, /turf/wall/cement) && istype(cfloor, /turf/floor/plating/marble/tile) && (locate(/obj/roof/concrete/zombie_city) in cfloor), "PZMC commercial strip materializes cement/marble/concrete roof ([cwall?.type], [cfloor?.type])")
 
 	var/list/st = G.sidecar_stats()
 	say("sidecar_stats: [json_encode(st)]")
-	check(islist(st) && st["opened"] == 1 && st["live_squares"] >= 1 && st["dead_total"] >= 42, "sidecar stats report live KKV + dead sum")
+	check(islist(st) && st["opened"] == 1 && st["live_squares"] >= 3 && st["dead_total"] >= 60 && st["compactions"] >= 1, "sidecar stats report live KKV, dead sum, and compaction")
 	G.close_sidecar()
 
 /// Asks whoever runs the client for a picture and waits for it (tests/streamed_ground/README.md).

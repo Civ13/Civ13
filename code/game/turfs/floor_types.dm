@@ -104,13 +104,14 @@
 		icon_state = "grass[pick("0","1","2","3")]"
 		deadicon_state = "dead_grass[pick("0","1","2","3")]"//Rad stuff what to turn into
 		..()
-		spawn(4)
-			if (src)
-				update_icon()
-				for (var/direction in cardinal)
-					if (istype(get_step(src,direction),/turf/floor))
-						var/turf/floor/FF = get_step(src,direction)
-						FF.update_icon() //so siding get updated properly
+		if (!floor_icon_updates_deferred)
+			spawn(4)
+				if (src)
+					update_icon()
+					for (var/direction in cardinal)
+						if (istype(get_step(src,direction),/turf/floor))
+							var/turf/floor/FF = get_step(src,direction)
+							FF.update_icon() //so siding get updated properly
 
 /turf/floor/carpet
 	name = "Carpet"
@@ -120,8 +121,8 @@
 	initial_flooring = /decl/flooring/carpet
 	New()
 		..()
-		if (ground_placing)
-			return // drawn a square at a time (streamed_ground.dm)
+		if (ground_placing || floor_icon_updates_deferred)
+			return // drawn in batch (streamed_ground.dm / refresh_deferred_floor_icons)
 		spawn(4)
 			if (src)
 				update_icon()
@@ -565,6 +566,8 @@
 	icon_state = "raw_marble0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "raw_marble[rand(0,2)]"
 
 /turf/floor/plating/marble/pink
@@ -572,6 +575,8 @@
 	icon_state = "pink_marble0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "pink_marble[rand(0,2)]"
 
 /turf/floor/plating/marble/black
@@ -579,6 +584,8 @@
 	icon_state = "black_marble0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "black_marble[rand(0,3)]"
 
 /turf/floor/plating/marble/tile
@@ -586,6 +593,8 @@
 	icon_state = "marble_tile0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "marble_tile[rand(0,2)]"
 
 /turf/floor/plating/marble/decorative_tile
@@ -593,6 +602,8 @@
 	icon_state = "decorative_marble_tile0"
 	New()
 		..()
+		if (ground_placing)
+			return
 		icon_state = "decorative_marble_tile[rand(0,2)]"
 
 /turf/floor/plating/metro

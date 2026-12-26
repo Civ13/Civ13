@@ -38,6 +38,9 @@ var/global/list/dictionary_list = list()
 	initialize_chemical_reagents()
 	initialize_chemical_reactions()
 
+	// Suppress per-wall lighting view() scans while the compiled map loads (cleared in world/New()).
+	wall_bulk_placement = TRUE
+
 	qdel(src) //we're done
 
 /datum/global_init/Destroy()
@@ -78,6 +81,7 @@ var/world_is_open = TRUE
 
 #define RECOMMENDED_VERSION 516
 /world/New()
+	wall_bulk_placement = FALSE
 	// The old world of a handover, rebooted in place (restart_transaction.dm): end
 	// before anything opens map_saves, so the standby can take the region's port.
 	if (persistence_handover_exit_pending())
@@ -114,9 +118,12 @@ var/world_is_open = TRUE
 
 	// The compiled map's floors were placed with icon updates deferred (floor.dm).
 	floor_icon_updates_deferred = FALSE
-	var/floor_icons_started = world.timeofday
-	var/floor_icons = refresh_deferred_floor_icons()
-	world.log << "Floor icons: [floor_icons] floors refreshed once in [round((world.timeofday - floor_icons_started) / 10, 0.1)] s."
+	if (!(map && map.streamed_width > 0))
+		var/floor_icons_started = world.timeofday
+		var/floor_icons = refresh_deferred_floor_icons()
+		world.log << "Floor icons: [floor_icons] floors refreshed once in [round((world.timeofday - floor_icons_started) / 10, 0.1)] s."
+	else
+		lighting_skip_streamed_boot = TRUE
 	// Cables placed in the compiled map join their neighbours and machines once.
 	var/mapped_cables = release_cable_autolink()
 	if (mapped_cables)
@@ -136,11 +143,7 @@ var/world_is_open = TRUE
 	populate_material_list()
 	// Build the shared research-tree node registry (faction-agnostic).
 	build_research_tree()
-	// The admin Spawn picker's type list, built here so its first opening does not stall.
-	// The gateway hosts no play and starts as fast as it can: there it is built on first use.
-	// Streamed ground maps also defer it to keep 32-bit VA free and contiguous for large grids.
-	if (!region_gateway_here() && !(map && map.streamed_width > 0))
-		build_spawn_catalog()
+	// The admin Spawn picker's type list builds lazily on first use (spawn_menu.dm).
 	processScheduler = new
 	// addtimer() callbacks such as full-auto fire.
 	start_timers()

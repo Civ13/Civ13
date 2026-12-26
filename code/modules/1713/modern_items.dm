@@ -1,6 +1,7 @@
 ///Mostly electrically powered stuff
 
 /obj/structure/lamp
+	needs_world_init = TRUE
 	name = "small lamp post"
 	desc = "A small lamp post, good for outdoor illumination."
 	icon = 'icons/obj/lighting.dmi'

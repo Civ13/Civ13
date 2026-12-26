@@ -11,24 +11,43 @@
 extern "C" {
 #endif
 
-#define OW_ABI_TAG "civ13-outbreak-world-v1"
-#define OW_SIDECAR_IDENTITY "outbreak-world-sapphire-v1"
+#define OW_ABI_TAG            "civ13-outbreak-world-v1"
+#define OW_PROTOCOL_REV       2u
+#define OW_SIDECAR_IDENTITY   "outbreak-world-sapphire-v1"
+
+/* Dynamic large-payload framing limits: dense town square JSON up to 4 MiB. */
+#define OW_MAX_SQUARE_BYTES   (4u * 1024u * 1024u)
+#define OW_MAX_FRAME_BYTES    (OW_MAX_SQUARE_BYTES + 64u * 1024u)
+#define OW_MAX_RECORD_PAYLOAD (OW_MAX_SQUARE_BYTES + (OW_MAX_SQUARE_BYTES >> 8) + 128u)
 
 /* Binary IPC opcodes: [u8 op][u32 len][payload...] -> [u8 status][u32 len][payload...] */
 enum {
-	OW_OP_PING         = 1,
-	OW_OP_OPEN         = 2,
-	OW_OP_PUT_SQUARE   = 3,
-	OW_OP_GET_SQUARE   = 4,
-	OW_OP_DEL_SQUARE   = 5,
-	OW_OP_FLUSH        = 6,
-	OW_OP_SIM_SET_DEAD = 7,
-	OW_OP_SIM_GET_DEAD = 8,
-	OW_OP_SIM_WARM     = 9,
-	OW_OP_SIM_HOTTEST  = 10,
-	OW_OP_SPK_SQUARE   = 11,
-	OW_OP_STATS        = 12,
-	OW_OP_QUIT         = 13
+	OW_OP_PING                 = 1,
+	OW_OP_OPEN                 = 2,
+	OW_OP_PUT_SQUARE           = 3,
+	OW_OP_GET_SQUARE           = 4,
+	OW_OP_DEL_SQUARE           = 5,
+	OW_OP_FLUSH                = 6,
+	OW_OP_SIM_SET_DEAD         = 7,
+	OW_OP_SIM_GET_DEAD         = 8,
+	OW_OP_SIM_WARM             = 9,
+	OW_OP_SIM_HOTTEST          = 10,
+	OW_OP_SPK_SQUARE           = 11,
+	OW_OP_STATS                = 12,
+	OW_OP_QUIT                 = 13,
+	/* Protocol rev 2 extensions (100% v1 backward compatible) */
+	OW_OP_COMPACT              = 14,
+	OW_OP_SIM_ADD_DEAD_DELTA   = 15,
+	OW_OP_SIM_GET_DEAD_DELTA   = 16,
+	OW_OP_SIM_DEAD_DELTAS_DUMP = 17,
+	OW_OP_SIM_DEAD_DELTAS_LOAD = 18,
+	OW_OP_SIM_HEAT_GET         = 19,
+	OW_OP_SIM_HEAT_DECAY_ALL   = 20,
+	OW_OP_SIM_DEAD_COME_BACK   = 21,
+	OW_OP_SPK_SQUARE_META      = 22,
+	OW_OP_SIM_HEAT_SET         = 23,
+	OW_OP_SIM_DEAD_SUM_RECT    = 24,
+	OW_OP_SIM_HORDE_PULL       = 25
 };
 
 enum {
@@ -50,6 +69,45 @@ enum {
 #define OW_SPK_F_CONTENT_DEDUP 1u
 #define OW_SPK_LZ4_SCRATCH     4096u
 #define OW_SPK_BLAKE3_CTX      1872u
+
+/* Real Project Zomboid 256 x 256 multi-layer binary cell ("PZMC") stored inside .spk */
+#define OW_PZMC_MAGIC          0x434D5A50u /* "PZMC" */
+#define OW_PZMC_VERSION        1u
+#define OW_PZMC_CELL_SIDE      256u
+#define OW_PZMC_PLANE_BYTES    (OW_PZMC_CELL_SIDE * OW_PZMC_CELL_SIDE) /* 65,536 */
+#define OW_PZMC_L_TERRAIN      (1u << 0)
+#define OW_PZMC_L_ROOF_FLAGS   (1u << 1)
+#define OW_PZMC_L_PROPS        (1u << 2)
+#define OW_PZMC_L_STOREYS      (1u << 3)
+
+typedef struct {
+	uint32_t magic;
+	uint16_t version;
+	uint16_t cell_size;
+	uint32_t layer_mask;
+	uint32_t terrain_off;
+	uint32_t roof_flags_off;
+	uint32_t props_off;
+	uint32_t props_count;
+	uint32_t storeys_off;
+	uint32_t storeys_count;
+	uint32_t reserved;
+} OwPzmcHeader;
+
+typedef struct {
+	uint8_t  local_x;
+	uint8_t  local_y;
+	uint16_t prop_id;
+	uint8_t  dir_flags;
+	uint8_t  loot_table;
+	uint8_t  loot_tier;
+	uint8_t  storey;
+} OwPzmcPropRec;
+
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+_Static_assert(sizeof(OwPzmcHeader) == 40, "PzmcHeader size mismatch");
+_Static_assert(sizeof(OwPzmcPropRec) == 8, "PzmcPropRec size mismatch");
+#endif
 
 #if defined(__x86_64__) || defined(_M_X64)
 
@@ -91,6 +149,40 @@ typedef struct {
 	uint32_t y1;
 	uint32_t _pad0;
 } OwHotScanReq;
+
+typedef struct {
+	uint64_t heat;
+	uint64_t ts;
+	uint64_t inv_half_q32;
+	uint32_t max_dt;
+	uint32_t now_ds;
+	uint32_t min_keep;
+	uint32_t width_sq;
+	uint32_t x0;
+	uint32_t y0;
+	uint32_t x1;
+	uint32_t y1;
+	uint64_t _pad0;
+} OwHeatDecayReq;
+
+typedef struct {
+	uint64_t dead;
+	uint32_t width_sq;
+	uint32_t height_sq;
+	uint32_t center_x;
+	uint32_t center_y;
+	uint32_t rings;
+	uint32_t share_q16;
+} OwHordePullReq;
+
+typedef struct {
+	uint64_t dead_moved;
+	uint64_t heat_milli;
+	uint64_t home_mask;
+	uint64_t total_sq;
+	uint32_t return_q16;
+	uint32_t rng_state;
+} OwDeadReturnReq;
 
 typedef struct {
 	uint32_t magic;
@@ -244,6 +336,9 @@ _Static_assert(sizeof(OwHashMap) == 32, "HashMap size mismatch");
 _Static_assert(sizeof(OwLz4CompressConfig) == 40, "Lz4CompressConfig size mismatch");
 _Static_assert(sizeof(OwLz4DecompressReq) == 40, "Lz4DecompressReq size mismatch");
 _Static_assert(sizeof(OwHotScanReq) == 32, "HotScanReq size mismatch");
+_Static_assert(sizeof(OwHeatDecayReq) == 64, "HeatDecayReq size mismatch");
+_Static_assert(sizeof(OwHordePullReq) == 32, "HordePullReq size mismatch");
+_Static_assert(sizeof(OwDeadReturnReq) == 40, "DeadReturnReq size mismatch");
 _Static_assert(sizeof(OwSpkHeader) == 64, "SpkHeader size mismatch");
 _Static_assert(sizeof(OwSpkMetaHeader) == 64, "SpkMetaHeader size mismatch");
 _Static_assert(sizeof(OwSpkDirEntry) == 24, "SpkDirEntry size mismatch");
@@ -262,6 +357,9 @@ uint64_t ow_hm_init(OwHashMap *hm, OwHmEntry *entries, uint64_t cap_pow2);
 uint64_t ow_hm_get(const OwHashMap *hm, uint64_t key, uint64_t *out_val);
 uint64_t ow_hm_put(OwHashMap *hm, uint64_t key, uint64_t val);
 uint64_t ow_hm_remove(OwHashMap *hm, uint64_t key);
+void     ow_hm_clear(OwHashMap *hm);
+uint64_t ow_hm_next_entry(const OwHashMap *hm, uint64_t *cursor, uint64_t *out_key, uint64_t *out_val);
+uint64_t ow_hm_rehash(OwHashMap *hm, OwHmEntry *new_entries, uint64_t new_cap);
 uint64_t ow_lz4_compress_bound(uint64_t src_len);
 uint64_t ow_lz4_compress(const OwLz4CompressConfig *cfg, uint64_t *out_len);
 uint64_t ow_lz4_decompress(const OwLz4DecompressReq *req);
@@ -277,7 +375,14 @@ int32_t  ow_spk_build_init(OwSpkBuilder *b, const OwSpkBuildConfig *cfg);
 int32_t  ow_spk_build_add(OwSpkBuilder *b, const OwSpkBuildAddReq *req);
 int32_t  ow_spk_build_finish(OwSpkBuilder *b, uint64_t *out_file_bytes);
 uint64_t ow_dead_sum(const uint32_t *counts, uint64_t len);
+uint64_t ow_dead_range_sum(const OwHotScanReq *req);
+uint64_t ow_dead_sum_rect(const OwHotScanReq *req);
+int64_t  ow_dead_delta_sum(const int32_t *deltas, uint64_t len);
+uint64_t ow_dead_come_back(const OwDeadReturnReq *req);
 uint64_t ow_hottest_scan(const OwHotScanReq *req);
+uint64_t ow_heat_decay_rect(const OwHeatDecayReq *req);
+uint64_t ow_heat_decay_batch(const OwHeatDecayReq *req);
+uint64_t ow_horde_pull_ring(const OwHordePullReq *req);
 
 #else /* 32-bit x86 shim declarations matching std/i386/proc.asm */
 

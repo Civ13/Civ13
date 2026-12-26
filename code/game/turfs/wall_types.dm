@@ -40,12 +40,12 @@ turf/wall/generic_wall/New(var/newloc)
 /turf/wall/concrete_blocks
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "horizontal_concrete_blocks0"
-/turf/wall/cement/New(var/newloc)
+/turf/wall/concrete_blocks/New(var/newloc)
 	..(newloc,"concrete")
 /turf/wall/concrete_blocks/vertical
 	icon = 'icons/turf/walls.dmi'
 	icon_state = "vertical_concrete_blocks0"
-/turf/wall/cement/New(var/newloc)
+/turf/wall/concrete_blocks/vertical/New(var/newloc)
 	..(newloc,"concrete")
 
 /* Wood Walls*/

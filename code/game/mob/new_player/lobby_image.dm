@@ -3,6 +3,7 @@
 /var/obj/screen/lobby_image/wide/lobby_image_wide = new/obj/screen/lobby_image/wide()
 
 /obj/screen/lobby_image
+	needs_world_init = TRUE
 	name = "Lobby"
 	desc = ""
 	icon = 'icons/lobby/civ13.dmi'
@@ -14,6 +15,10 @@
 
 /obj/screen/lobby_image/New()
 	..() // Call parent New() to ensure proper initialization of /obj/screen
+	if (!world_init_movables_done)
+		if (!world_init_movables)
+			world_init_movables = list()
+		world_init_movables += src
 	spawn(600) // Delay for Battle Royale specific updates
 		if (map && map.ID == MAP_BATTLEROYALE_MODERN)
 			update_icon_proc()

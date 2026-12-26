@@ -15,16 +15,32 @@
 
 /// Returns the heat of the square with this key now.
 /datum/streamed_ground/proc/heat_of(key)
-	var/list/entry = heat[key]
-	return entry ? entry[1] * 2 ** (-(world.time - entry[2]) / GROUND_HEAT_HALF) : 0
+	if (heat.len)
+		var/list/entry = heat[key]
+		if (entry)
+			return entry[1] * 2 ** (-(world.time - entry[2]) / GROUND_HEAT_HALF)
+	if (sidecar_open)
+		var/comma = findtext(key, ",")
+		if (comma)
+			return sidecar_heat_get(text2num(copytext(key, 1, comma)), text2num(copytext(key, comma + 1))) / 1000
+	return 0
 
 /// Returns the heat of the square tile x, y lies in.
 /datum/streamed_ground/proc/heat_at(x, y)
-	return heat_of("[round((x - 1) / GROUND_SQUARE)],[round((y - 1) / GROUND_SQUARE)]")
+	var/cx = round((x - 1) / GROUND_SQUARE)
+	var/cy = round((y - 1) / GROUND_SQUARE)
+	if (sidecar_open && !heat.len)
+		return sidecar_heat_get(cx, cy) / 1000
+	return heat_of("[cx],[cy]")
 
 /// Adds heat to the square tile x, y lies in: 1 is one person there for a second.
 /datum/streamed_ground/proc/warm(x, y, amount = 1)
-	var/key = "[round((x - 1) / GROUND_SQUARE)],[round((y - 1) / GROUND_SQUARE)]"
+	var/cx = round((x - 1) / GROUND_SQUARE)
+	var/cy = round((y - 1) / GROUND_SQUARE)
+	if (sidecar_open)
+		sidecar_warm(cx, cy, amount)
+		return
+	var/key = "[cx],[cy]"
 	heat[key] = list(heat_of(key) + amount, world.time)
 
 /// Lets visitors warm the ground they are on, and forgets places gone cold.
@@ -40,12 +56,23 @@
 	if (world.time - heat_pruned < GROUND_HEAT_HALF)
 		return
 	heat_pruned = world.time
-	for (var/key in heat)
-		if (heat_of(key) < 1)
-			heat -= key
+	if (sidecar_open)
+		sidecar_heat_decay(1000)
+	if (heat.len)
+		for (var/key in heat)
+			if (heat_of(key) < 1)
+				heat -= key
 
 /// Returns the middle tile, as list(x, y), of the warmest square within reach tiles of x, y, or null when all of it is cold.
 /datum/streamed_ground/proc/hottest_near(x, y, reach = 200)
+	if (sidecar_open && !heat.len)
+		var/cx = round((x - 1) / GROUND_SQUARE)
+		var/cy = round((y - 1) / GROUND_SQUARE)
+		var/rad = round((reach + GROUND_SQUARE - 1) / GROUND_SQUARE)
+		var/list/hot = sidecar_hottest(cx, cy, rad)
+		if (islist(hot) && hot.len == 3 && hot[3] >= 1000)
+			return list((hot[1] + 0.5) * GROUND_SQUARE, (hot[2] + 0.5) * GROUND_SQUARE)
+		return null
 	var/best = 1
 	for (var/cx = max(0, round((x - 1 - reach) / GROUND_SQUARE)) to min(width / GROUND_SQUARE - 1, round((x - 1 + reach) / GROUND_SQUARE)))
 		for (var/cy = max(0, round((y - 1 - reach) / GROUND_SQUARE)) to min(height / GROUND_SQUARE - 1, round((y - 1 + reach) / GROUND_SQUARE)))

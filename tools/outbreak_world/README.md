@@ -1,29 +1,50 @@
 # Outbreak World Sidecar (`outbreak_world` + `outbreak_shim`)
 
-Split-process 64-bit persistence, tile-pack streaming, and spatial-simulation
-sidecar for Civ13's `19,968 x 16,128` streamed ground, keeping all world state
-out of 32-bit BYOND DreamDaemon's 4 GiB virtual address space.
+Split-process 64-bit persistence, Project Zomboid `PZMC` tile-pack streaming,
+and spatial-simulation sidecar for Civ13's `19,968 x 16,128` (`322,043,904` tile)
+streamed ground, keeping all world state out of 32-bit BYOND DreamDaemon's 4 GiB
+virtual address space.
 
 ## Architecture
 
-- **`sapphire/world_store.asm`** (64-bit `win64_x64` / `sysv_x64` Sapphire):
-  Contract-verified C-ABI object library providing Sapphire `std/ds/hashmap.asm`,
-  `std/compress/lz4.asm`, `std/hash/crc32c.asm`, `std/crypto/blake3.asm`,
-  `std/storage/spk.asm` (Project Zomboid `78 x 63` Knox County tile-pack archive
-  reader/builder), and 64-bit `ow_dead_sum` / `ow_hottest_scan` kernels.
-- **`sapphire/shim_proc.asm`** (32-bit `win32_x86` / `sysv_x86` Sapphire):
+- **`sapphire/world_store.asm`** (64-bit `win64_x64` / `sysv_x64` Sapphire — **260 proven, 0 violated, 0 unproven, 0 findings**):
+  Contract-verified C-ABI object library providing Sapphire `std/ds/hashmap.asm`
+  (`init`, `get`, `put`, `remove`, `clear`, `next_entry`, `rehash`), `std/compress/lz4.asm`,
+  `std/hash/crc32c.asm`, `std/crypto/blake3.asm`, `std/storage/spk.asm`, and 64-bit
+  spatial simulation kernels (`ow_dead_sum`, `ow_dead_sum_rect`, `ow_dead_delta_sum`,
+  `ow_dead_come_back`, `ow_hottest_scan`, `ow_heat_decay_batch`, `ow_horde_pull_ring`).
+- **`sapphire/shim_proc.asm`** (32-bit `win32_x86` / `sysv_x86` Sapphire — **3 proven, 0 violated, 0 unproven, 0 findings**):
   Contract-verified `std/i386/proc.asm` detached process/job query wrapper.
 - **`src/outbreak_world_main.c`** (`outbreak_world.exe` / `outbreak_world`):
-  64-bit sidecar holding crash-safe LZ4+CRC32C WAL square storage (`squares.kkv`),
-  optional mounted Knox County `.spk` archive, and all `624 x 504` (`314,496`)
-  virtual dead and heat simulation cells in 64-bit RAM.
+  64-bit sidecar holding crash-safe LZ4+CRC32C WAL square storage (`squares.kkv`) with
+  atomic WAL compaction (`squares.kkv.compact` + fsync + atomic replace + tombstone-free
+  HashMap rebuild), torn-tail truncation recovery, 1-cell cached `PZMC` / raw `.spk`
+  Knox County tile-pack streaming, and full `624 x 504` (`314,496` square) virtual
+  dead, signed `dead_moved`, and fixed-point heat arrays in 64-bit RAM.
 - **`src/outbreak_shim.c`** (`outbreak_shim.dll` / `liboutbreak_shim.so`):
-  32-bit BYOND `516.1694` `byondapi.h` shim exposing `byond:world_info`,
-  `byond:va_pressure`, `byond:open_world`, `byond:put_square`, `byond:get_square`,
-  `byond:del_square`, `byond:flush_world`, `byond:sim_*`, `byond:spk_square`,
-  `byond:world_stats`, and `byond:close_world`.
+  32-bit BYOND `516.1694` `byondapi.h` shim with 256 KiB OS pipe buffers, zero-copy
+  scatter framing up to 4 MiB per square, pre-send cap deadlock prevention, Linux
+  `SIGPIPE` + `FD_CLOEXEC` protection, live 32-bit VA pressure telemetry (`byond:va_pressure`),
+  and v1-compatible (`civ13-outbreak-world-v1`, `protocol_rev: 2`, features `compact`,
+  `sim_v2`, `pzmc`) exports.
 
-## Build
+## Exported `byond:*` ABI (`civ13-outbreak-world-v1`, rev 2)
+
+- **Lifecycle & telemetry**: `world_info`, `va_pressure`, `open_world`, `world_stats`, `close_world`
+- **Square KKV WAL**: `put_square`, `get_square`, `del_square`, `flush_world`, `compact_world`
+- **64-bit Spatial Sim**: `sim_set_dead`, `sim_get_dead`, `sim_add_dead_delta`, `sim_get_dead_delta`,
+  `sim_dead_deltas_dump`, `sim_dead_deltas_load`, `sim_dead_come_back`, `sim_dead_sum_rect`,
+  `sim_horde_pull`, `sim_warm`, `sim_heat_get`, `sim_heat_set`, `sim_heat_decay`, `sim_hottest`
+- **SPK / `PZMC` Tile Packs**: `spk_square` (1024-char terrain), `spk_square_meta` (`{"t","r","p"}`)
+
+## CLI Tooling (`outbreak_world`)
+
+- `outbreak_world --pack-knox-demo <out.spk>` — packs a `78 x 63` Knox County `PZMC` multi-layer `.spk`
+- `outbreak_world --pack-pz-grid <src_dir> <out.spk> [cells_x] [cells_y]` — packs external `cell_<ci>_<cj>.pzmc/.txt/.bin` exports
+- `outbreak_world --inspect-spk <in.spk>` — validates CRC32C/BLAKE3 archive integrity and prints dedup/manifest stats
+- `outbreak_world --self-test <tmp_dir>` — runs 4 MiB LZ4, 1,200-square churn, WAL compaction, torn-tail, `PZMC`, and Sapphire sim benchmarks
+
+## Build & Verify
 
 Windows (priority):
 

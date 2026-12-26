@@ -60,6 +60,8 @@
 
 /// Refreshes the lighting overlays near the curtain.
 /obj/structure/curtain/proc/refresh_nearby_lighting_overlays()
+	if (!loc)
+		return
 	for (var/atom/movable/lighting_overlay/L in view(7*3, src))
 		L.update_overlay()
 

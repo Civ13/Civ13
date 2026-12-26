@@ -6,6 +6,7 @@
 
 
 /obj/item/weapon/storage
+	needs_world_init = TRUE
 	name = "storage"
 	icon = 'icons/obj/storage.dmi'
 	w_class = ITEM_SIZE_NORMAL
@@ -89,6 +90,8 @@
 /obj/item/weapon/storage/MouseDrop(obj/over_object as obj)
 	if (!canremove)
 		return
+	if (ground_unstocked && !ground_placing)
+		ground_ensure_stocked()
 
 	if ((ishuman(usr) || issmall(usr)) && !ismouse(usr)) //so monkeys can take off their backpacks -- Urist
 
@@ -156,6 +159,8 @@
 /obj/item/weapon/storage/proc/show_to(mob/user as mob)
 	if (!storage_contents_accessible())
 		return
+	if (!closer || !boxes || !storage_start)
+		ensure_storage_controls()
 	if (user.s_active != src)
 		for (var/obj/item/I in src)
 			if (I.on_found(user))
@@ -379,6 +384,8 @@
 //This proc determines the size of the inventory to be displayed. Please touch it only if you know what you're doing.
 /// Arranges the storage's HUD for user.
 /obj/item/weapon/storage/proc/orient2hud(mob/user as mob)
+	if (!closer)
+		return
 
 	var/adjusted_contents = shown_contents_count()
 
@@ -588,6 +595,8 @@
 
 //This proc is called when you want to place an item into the storage item.
 /obj/item/weapon/storage/attackby(obj/item/W as obj, mob/user as mob)
+	if (ground_unstocked && !ground_placing)
+		ground_ensure_stocked()
 	if (medical_manifest_click(W, user, src)) // supply_manifests.dm
 		return TRUE
 	..()
@@ -751,8 +760,19 @@
 			total_storage_space += I.get_storage_cost()
 		max_storage_space = max(total_storage_space,max_storage_space) //prevents spawned containers from being too small for their contents
 
-	ensure_storage_controls()
-	orient2hud()
+	if (!ground_placing)
+		ensure_storage_controls()
+		orient2hud()
+
+/obj/item/weapon/storage/Move()
+	if (ground_unstocked && !ground_placing)
+		ground_ensure_stocked()
+	return ..()
+
+/obj/item/weapon/storage/forceMove(atom/destination)
+	if (ground_unstocked && !ground_placing)
+		ground_ensure_stocked()
+	return ..()
 
 /obj/item/weapon/storage/emp_act(severity)
 	if (!istype(loc, /mob/living))
