@@ -667,8 +667,8 @@ var/global/list/habitat_cores = list()
 /obj/item/habitat_sealant
 	name = "hull patch kit"
 	desc = "Quick-setting panels and foam for patching a breach in a habitat module's hull. Use it on the hole."
-	icon = 'icons/obj/storage.dmi'
-	icon_state = "firstaid"
+	icon = 'icons/obj/patch_kits.dmi'
+	icon_state = "hull"
 	w_class = ITEM_SIZE_NORMAL
 
 // The core whose hull ring T is part of, or null.

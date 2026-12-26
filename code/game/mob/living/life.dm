@@ -230,6 +230,9 @@
 		sight &= ~(SEE_TURFS|SEE_MOBS|SEE_OBJS)
 		see_in_dark = initial(see_in_dark)
 		see_invisible = initial(see_invisible)
+		// From a lander on its way down nothing is hidden behind anything (landing_party/descent.dm).
+		if (istype(loc, /obj/structure/descent_craft))
+			sight |= SEE_TURFS|SEE_OBJS|SEE_MOBS
 		// Watching through a camera, a drone or someone else: their storey, not this one's (storey_remote_sight.dm).
 		var/atom/movable/watched = storey_remote_eye()
 		if (watched)

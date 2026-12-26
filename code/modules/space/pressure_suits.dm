@@ -118,8 +118,8 @@
 /obj/item/pressure_suit_patch
 	name = "suit patch kit"
 	desc = "Adhesive patches and sealant for a torn pressure suit. Use it on the suit, or on someone wearing one."
-	icon = 'icons/obj/storage.dmi'
-	icon_state = "firstaid"
+	icon = 'icons/obj/patch_kits.dmi'
+	icon_state = "suit"
 	w_class = ITEM_SIZE_SMALL
 
 /obj/item/pressure_suit_patch/attack(mob/living/M as mob, mob/living/user as mob)

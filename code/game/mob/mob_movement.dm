@@ -145,6 +145,10 @@
 /// Handles a diagonal key press by swapping hands, using the held item, toggling throw mode or dropping the item.
 /client/proc/diagonal_action(direction)
 	agent_human_input()
+	if (istype(mob?.loc, /obj/structure/descent_craft)) // landing_party/descent_stations.dm
+		var/obj/structure/descent_craft/lander = mob.loc
+		lander.corner_key(mob, direction)
+		return
 	switch(client_dir(direction, TRUE))
 		if (NORTHEAST)
 			swap_hand()
@@ -473,6 +477,9 @@
 		var/obj/structure/submersible/sub = mob.loc
 		move_delay = world.time + 1
 		sub.relaymove(mob, direct)
+		return
+	// In a lander on its way down the keys that are held lean it (landing_party/descent.dm).
+	if (istype(mob.loc, /obj/structure/descent_craft))
 		return
 	// Crawling in an air duct, the keys crawl along it (hvac_ducts.dm).
 	if (istype(mob.loc, /obj/structure/hvac_duct))
