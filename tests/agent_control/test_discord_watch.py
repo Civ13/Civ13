@@ -309,6 +309,21 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertIn('play.show_picture("shop_item1.png"', magic)
         self.assertIn("!window_viewer(usr)", magic.split("/mob/living/simple_animal/wizard/big_brenda/Topic(", 1)[1].split("\n/", 1)[0])
 
+    def test_non_persistence_modes_and_job_selection(self):
+        self.assertIn("discord_persistence_nomads()", LOBBY)
+        self.assertIn("available_jobs()", LOBBY)
+        self.assertIn("MAP_TDM_BARRACKS", LOBBY)
+        self.assertIn("MAP_OUTBREAK", LOBBY)
+        self.assertIn("MAP_HOTEL_DELPHINE", LOBBY)
+        self.assertIn('"jobs" = jobs', LOBBY)
+        self.assertIn('"job" = L.chosen_job', LOBBY)
+        self.assertIn('L.chosen_job = copytext(req["job"], 1, 65)', PLAY)
+        view = (AGENT / "agent_discord_view.dm").read_text(encoding="utf-8")
+        self.assertIn("owner_key_account(H.persistence_owner_ckey) in accounts", view)
+        survivors = (ROOT / "code/modules/outbreak/survivors.dm").read_text(encoding="utf-8")
+        self.assertIn("(!H.client && !discord_play_session(H))", survivors)
+        self.assertIn("!H.client && !discord_play_session(H) && world.time - last_there[key] > OUTBREAK_LEAVE_AFTER", survivors)
+
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_web_service(self):
         run = subprocess.run(["node", "--test", "tests/discord_activity/activity.test.mjs", "tests/discord_activity/browser_login.test.mjs"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)

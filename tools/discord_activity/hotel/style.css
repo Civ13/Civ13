@@ -29,7 +29,9 @@ h3 { font-size: 14px; color: var(--muted); font-weight: 600; margin: 14px 0 8px;
 #signin a { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 10px; background: var(--ink); color: var(--paper); text-decoration: none; }
 .said { color: #a1321f; min-height: 1.4em; }
 
-#top { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; padding: 8px 14px; background: var(--shell); border-radius: 12px; display: flex; gap: 10px; align-items: baseline; }
+#top { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; padding: 6px 14px 6px 8px; background: var(--shell); border-radius: 12px; display: flex; gap: 10px; align-items: center; }
+#top .top-back { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 8px; background: #e4d8c6; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+#top .top-back:hover { background: #d9cab3; }
 #top strong { font: 600 18px "Iowan Old Style", "Palatino Linotype", Georgia, serif; }
 #top span { color: var(--muted); font-size: 14px; }
 #toast { position: fixed; top: calc(68px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 8px 16px; border-radius: 10px; background: var(--ink); color: var(--paper); opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 4; }

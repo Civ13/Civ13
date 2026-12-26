@@ -31,7 +31,7 @@
 /// Looks after everybody's records: notes who is here, puts away who has left, forgets the dead.
 /datum/outbreak/proc/watch_people()
 	for (var/mob/living/human/H in human_mob_list)
-		if (H.stat == DEAD || !H.client || QDELETED(H))
+		if (H.stat == DEAD || (!H.client && !discord_play_session(H)) || QDELETED(H))
 			continue
 		var/key = station_owner_key(H)
 		if (!key)
@@ -45,7 +45,7 @@
 		var/mob/living/human/H = present[key]
 		if (QDELETED(H) || H.stat == DEAD)
 			bury(key)
-		else if (!H.client && world.time - last_there[key] > OUTBREAK_LEAVE_AFTER)
+		else if (!H.client && !discord_play_session(H) && world.time - last_there[key] > OUTBREAK_LEAVE_AFTER)
 			put_away(key)
 		else if (world.time - last_written[key] > OUTBREAK_PERSON_EVERY)
 			write_person(key)

@@ -14,7 +14,16 @@ if (inDiscord) {
   (window.parent.opener ?? window.parent).postMessage([0, hello], document.referrer || '*');
 }
 
-for (const link of document.querySelectorAll('a[href]')) link.href += location.search; // Discord's own parameters go along, for the next page's handshake
+for (const link of document.querySelectorAll('a[href]')) {
+  const raw = link.getAttribute('href');
+  if (raw === '../') {
+    const next = new URLSearchParams(location.search);
+    next.set('view', 'hub');
+    link.href = `../?${next.toString()}`;
+  } else {
+    link.href += location.search; // Discord's own parameters go along, for the next page's handshake
+  }
+}
 
 // ---- The service ----
 
