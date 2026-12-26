@@ -119,7 +119,6 @@
 	name = "stage monitor"
 	desc = "A wedge-shaped speaker that lets the people on stage hear themselves."
 	icon_state = "wedge"
-	density = FALSE
 	tilt_state = "wedge"
 
 /obj/structure/concert/tower

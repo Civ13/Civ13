@@ -18,6 +18,7 @@
 #define SOLID_REC_LOOK 1
 #define SOLID_REC_KEY 2
 #define SOLID_REC_PIECES 3
+#define SOLID_REC_DENSE 4
 
 /obj/structure/var/tilt_shape = null // Its shape on a tilted screen (TILT_SHAPE_...), over what tilt_solid_types() says; 0 for none.
 
@@ -766,7 +767,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	if (shape == TILT_SHAPE_CAR)
 		key += car_key(A)
 	if (shape == TILT_SHAPE_DOOR)
-		key += ",[door_in_wall(A)],[door_way(A)],[reader ? civ_storey_fast(A) > round(tilt_cut(get_turf(A))) : 0]"
+		key += ",[A.density],[door_in_wall(A)],[door_way(A)],[reader ? civ_storey_fast(A) > round(tilt_cut(get_turf(A))) : 0]"
 	if (istype(A, /obj/structure/closet/crate/dumbwaiter))
 		key += shaft_key(A)
 	if (shape == TILT_SHAPE_LIFT)
@@ -798,14 +799,16 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/list/pieces = solid_pieces(A, shape, seen)
 	var/list/reused = null
 	if (had)
-		if (had[SOLID_REC_LOOK] == A.appearance)
+		// The blank of a door that is drawn with its wall stays through a new look: a newer one would hide the top of that wall, which takes the door's place too.
+		if (had[SOLID_REC_LOOK] == A.appearance || (shape == TILT_SHAPE_DOOR && !pieces[1][8]))
 			reused = solid_keep(had[SOLID_REC_PIECES], pieces)
 		for (var/list/piece as anything in had[SOLID_REC_PIECES])
 			if (!reused?[piece[1]])
 				gone += piece[1]
-		if (shape == TILT_SHAPE_DOOR && had[SOLID_REC_LOOK] != A.appearance)
+		// Its picture changes as the swing starts, and it opens or shuts as the swing ends.
+		if (shape == TILT_SHAPE_DOOR && (had[SOLID_REC_LOOK] != A.appearance || had[SOLID_REC_DENSE] != A.density))
 			door_moved(A.loc)
-	kept[A] = list(A.appearance, key, pieces)
+	kept[A] = list(A.appearance, key, pieces, A.density)
 	var/comes = !had && moves_with_storey(A, A.loc, 1)
 	for (var/list/piece as anything in pieces)
 		if (comes && piece[8] && !reused?[piece[1]])
@@ -843,3 +846,4 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 #undef SOLID_REC_LOOK
 #undef SOLID_REC_KEY
 #undef SOLID_REC_PIECES
+#undef SOLID_REC_DENSE

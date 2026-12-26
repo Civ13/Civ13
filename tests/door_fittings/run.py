@@ -56,7 +56,7 @@ def main():
         if compiled.returncode != 0 or not re.search(r'\b0 errors, 0 warnings', compiled.stdout + compiled.stderr):
             print(compiled.stdout[-4000:], compiled.stderr[-4000:])
             return 1
-        return run_door_probe(args.byond_bin / 'DreamDaemon', work, expected_checks=46)
+        return run_door_probe(args.byond_bin / 'DreamDaemon', work, expected_checks=48)
     finally:
         if args.keep:
             print(f'Kept {work}')

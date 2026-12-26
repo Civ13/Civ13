@@ -299,6 +299,7 @@
 		playsound(loc, 'sound/machines/shoji_door_open.ogg', 100, TRUE)
 	else
 		playsound(loc, 'sound/machines/door_open.ogg', 100, TRUE)
+	update_icon() // the still under the swing, so a swing shorter than the wait ends on the right picture
 	flick("[basic_icon]opening",src)
 	spawn (10)
 		los_invalidate(src, TRUE)
@@ -307,8 +308,8 @@
 		opacity = FALSE
 		refresh_door_lighting(old_opacity)
 		state = TRUE
-		update_icon()
 		isSwitchingStates = FALSE
+		update_icon()
 		for (var/atom/movable/lighting_overlay/L in view(7*3, src))
 			L.update_overlay()
 		for(var/obj/roof/R in range(1,src))
@@ -329,12 +330,14 @@
 	close_token++
 	if (!automatic_closer)
 		door_close_sound()
+	update_icon() // the still under the swing, as in Open()
 	flick("[basic_icon]closing",src)
 	spawn (10)
 		if (automatic_closer && door_doorway_blocked())
 			// The open door was still passable during the closing animation.
 			isSwitchingStates = FALSE
 			update_icon()
+			flick("[basic_icon]opening", src) // it swings back open
 			door_retry_close()
 			return
 		los_invalidate(src, TRUE)
@@ -346,8 +349,8 @@
 			opacity = TRUE
 		refresh_door_lighting(old_opacity)
 		state = FALSE
-		update_icon()
 		isSwitchingStates = FALSE
+		update_icon()
 		for (var/atom/movable/lighting_overlay/L in view(7*3, src))
 			L.update_overlay()
 		for(var/obj/roof/R in range(1,src))
@@ -368,8 +371,9 @@
 		L.update_overlay()
 	..()
 
+// A door in its swing already shows the still it will come to rest on.
 /obj/structure/simple_door/update_icon()
-	if (state)
+	if (!state != !isSwitchingStates)
 		icon_state = "[basic_icon]open"
 	else
 		icon_state = basic_icon
