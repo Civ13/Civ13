@@ -162,7 +162,12 @@ class DiscordWatchSource(unittest.TestCase):
         # The page moves a body between its tiles; the server's pixel_w/pixel_z step
         # slide (made for Dream Seeker spectators) would shift it a tile ahead too.
         view = (AGENT / "agent_view.dm").read_text(encoding="utf-8")
-        self.assertIn("human_tile_slide_pending_time > 0", WATCH)
+        self.assertIn("stepper.step_slide_pending()", WATCH)
+        # People and animals both queue that slide until the end of the tick.
+        humans = (ROOT / "code/game/mob/living/carbon/human/subtile_movement.dm").read_text(encoding="utf-8")
+        animals = (ROOT / "code/game/mob/living/simple_animal/smooth_draw.dm").read_text(encoding="utf-8")
+        self.assertIn("/mob/living/human/step_slide_pending()\n\treturn !client && human_tile_slide_pending_time > 0", humans)
+        self.assertIn("/mob/living/simple_animal/step_slide_pending()\n\treturn !client && npc_smooth_pending_time > 0", animals)
         self.assertIn("dump.app_index(A, key, TRUE)", WATCH)
         self.assertIn("slide_free_apps", view)
         self.assertIn('"pixel_w" = no_step_slide ? 0 : M.pixel_w', view)

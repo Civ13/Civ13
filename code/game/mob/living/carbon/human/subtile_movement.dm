@@ -379,6 +379,13 @@ var/global/list/human_tile_slides_pending = null
 	LAZYINITLIST(human_tile_slides_pending)
 	human_tile_slides_pending[src] = TRUE
 
+/// Returns TRUE while this body's pixel_w/pixel_z hold the start of a step slide that is drawn at the end of the tick.
+/mob/living/proc/step_slide_pending()
+	return FALSE
+
+/mob/living/human/step_slide_pending()
+	return !client && human_tile_slide_pending_time > 0
+
 /// Runs the slides queued this tick (human_tile_slide_queue).
 /proc/human_tile_slides_flush()
 	if (!length(human_tile_slides_pending))
