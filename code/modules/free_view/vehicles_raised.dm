@@ -133,6 +133,43 @@
 			tilt_roof_icon = made[1]
 	return tilt_roof_icon
 
+/// Draws this car anew at once in every tilted view near it: a door of it has just opened or shut.
+/obj/structure/vehicleparts/axis/proc/tilt_show()
+	tilt_into_at = -1
+	tilt_roof_at = -1
+	var/turf/T = get_turf(src)
+	if (!T || !tilt_stands())
+		return
+	for (var/client/C in clients)
+		var/datum/free_view/V = C.view_squash == 1 ? null : C.free_view
+		var/turf/centre = V ? C.creature_depth_centre() : null
+		if (centre && centre.z == T.z && get_dist(centre, T) <= C.creature_depth_radius() + 4)
+			V.car_show(src)
+
+/// Draws car A, which this view shows already, as it is now, with the seats and things in it.
+/datum/free_view/proc/car_show(obj/structure/vehicleparts/axis/A)
+	var/list/fresh = list()
+	var/list/gone = list()
+	var/list/angles = leg_angles()
+	var/each = leg_each(angles)
+	var/seen = sides_seen()
+	var/list/hidden = owner.los_presenter?.images
+	var/list/inside = list()
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (!solids[F] || !isturf(F.loc))
+			continue
+		solid_look(F, TILT_SHAPE_CAR, seen, solids, angles, each, list(), fresh, gone, FALSE)
+		for (var/obj/O in F.loc) // any storey: the car stands on the ground
+			if (!hidden?[O] && (isitem(O) || istype(O, /obj/structure/bed/chair)))
+				inside += O
+	owner.images -= gone
+	owner.images += fresh
+	for (var/obj/O as anything in inside)
+		var/list/pic = shown[O]
+		if (!(pic && pic[FREE_PIC_STANDS]) == !under_vehicle_roof(O)) // it lies flat only while the roof hides it
+			hide_thing(O)
+			show_thing(O)
+
 /// Returns the frame of a standing car whose roof is over T, or null.
 /proc/tilt_car_over(turf/T)
 	if (!isturf(T))

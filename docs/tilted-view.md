@@ -128,6 +128,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   side go over them by `CAR_PART_ROOF` and `CAR_PART_SIDE`. While one can see in (`tilt_seen_into()`) there are a floor and the
   insides of the far sides too, and the seats are models (`car_seat`, `driver_seat`). All of a car's roof has one colour
   (`tilt_roof()`).
+  Whoever gets in or out goes by the tile that their feet are over (`order_sill()`), so they change places with the car's side
+  at the sill. A door that opens or shuts draws its car anew at once (`tilt_show()`), and not with the view's next look.
 - On one tile the creature nearer to the viewer is on top (`order_inside()`, in the flat view `creature_depth_inside()`).
 - Car wrecks are pictures from every side (`models.dm`) made
   from their own by `tests/sprites/create_car_wrecks.py`.
