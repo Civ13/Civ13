@@ -396,6 +396,53 @@ class HelperTest(unittest.TestCase):
         finally:
             r.close()
 
+    def test_preflight_allows_null_entry_ref_and_rejects_invalid_refs(self):
+        good_batch = "".join([
+            record("/generation", "gen-null-entry"),
+            record("/map/1/1/1", 1),
+            record("/entries/0/1/type", Path_("/turf/floor")),
+            record("/entries/0/1/dropped", {"kind": "entry", "ref": 0}),
+            record("/entries/0/1/vis_contents", {"kind": "list", "ref": 1}),
+            record("/lists/1/length", 1),
+            record("/lists/1/1/key", {"kind": "entry", "ref": 0}),
+            record("/lists/1/1/value", {"kind": "value", "value": None}),
+        ])
+        good_out, summary = self.write("preflight_null_entry.stream", [good_batch])
+        self.assertTrue(summary["published"])
+        r = Helper(self.exe, "read", good_out)
+        try:
+            pf = json.loads(r.request("P", "generation=gen-null-entry\ndeep=1"))
+            self.assertTrue(pf["ok"], pf)
+            self.assertTrue(pf["valid"], pf)
+            self.assertEqual(pf["bad_values"], 0, pf)
+            self.assertEqual(pf["missing_entry_refs"], 0, pf)
+            self.assertEqual(pf["first_error"], "", pf)
+        finally:
+            r.close()
+
+        for label, bad_node in [
+            ("list_zero", {"kind": "list", "ref": 0}),
+            ("entry_negative", {"kind": "entry", "ref": -1}),
+            ("entry_fractional", {"kind": "entry", "ref": 1.5}),
+            ("entry_over_max", {"kind": "entry", "ref": float(1 << 27)}),
+        ]:
+            batch = "".join([
+                record("/generation", f"gen-{label}"),
+                record("/entries/0/1/type", Path_("/obj")),
+                record("/entries/0/1/bad", bad_node),
+            ])
+            bad_out, summary = self.write(f"preflight_{label}.stream", [batch], force=True)
+            self.assertTrue(summary["published"])
+            r = Helper(self.exe, "read", bad_out)
+            try:
+                pf = json.loads(r.request("P", "deep=1"))
+                self.assertTrue(pf["ok"], (label, pf))
+                self.assertFalse(pf["valid"], (label, pf))
+                self.assertGreaterEqual(pf["bad_values"], 1, (label, pf))
+                self.assertIn("invalid ref value", pf["first_error"], (label, pf))
+            finally:
+                r.close()
+
     def test_blobs_distinguish_params_with_identical_bytes(self):
         icon_b = (
             'filedata("name=other.dmi;length=4;crc32=0x0;encoding=base64",{"\n'
