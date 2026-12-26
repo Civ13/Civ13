@@ -127,6 +127,8 @@ avoid code duplication. This includes items that may sometimes act as a standard
 		return FALSE
 	if (M == user && user.a_intent != I_HARM)
 		return FALSE
+	if (user.holds_back_weapon(M, src)) // intent_body.dm
+		return FALSE
 	if (outbreak_truce(user, M))
 		return FALSE
 	if (user.pacifist)

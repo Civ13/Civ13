@@ -151,7 +151,7 @@
 	sprint_collision_cost()
 	// Weight and drive knock a body down; balance keeps it up.
 	var/ratio = physical_contest_ratio(src, target, 2, 1)
-	var/knocked = prob(physical_contest_chance(SPRINT_KNOCKDOWN_CHANCE, ratio))
+	var/knocked = prob(physical_contest_chance(SPRINT_KNOCKDOWN_CHANCE * target.sprint_knockdown_share(), ratio))
 	// The sprinter keeps their own feet with dexterity, and against someone lighter.
 	var/self_fall = prob(physical_contest_chance(SPRINT_SELF_FALL_CHANCE, physical_contest_ratio(target, src, 1, 2)))
 	playsound(get_turf(target), "swing_hit", 50, TRUE)

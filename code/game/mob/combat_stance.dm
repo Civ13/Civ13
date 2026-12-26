@@ -72,6 +72,13 @@ var/global/list/combat_random_zones = list("l_foot","r_foot","l_leg","r_leg","ch
 // before; any other stance scores the zones and picks one.
 /// Returns the body zone an attack on target will hit, using the aimed zone or the combat stance choice.
 /mob/proc/resolve_attack_zone(mob/living/target, obj/item/weapon, kind = COMBAT_ATTACK_WEAPON)
+	. = resolve_aimed_zone(target, weapon, kind)
+	// A weapon on disarm intent goes for a takedown, never a kill (intent_body.dm).
+	if (kind == COMBAT_ATTACK_WEAPON && !forced_attack_zone)
+		. = takedown_zone(target, .)
+
+/// The zone from the doll, the random toggle or the stance, before intent has its say.
+/mob/proc/resolve_aimed_zone(mob/living/target, obj/item/weapon, kind = COMBAT_ATTACK_WEAPON)
 	if (forced_attack_zone)
 		return forced_attack_zone // a reaction's aimed strike (combat_reactions.dm)
 	if (targeted_organ == "random")

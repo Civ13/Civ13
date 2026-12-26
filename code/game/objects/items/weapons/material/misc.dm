@@ -182,6 +182,8 @@
 	name = "iron spear"
 	default_material = "iron"
 /obj/item/weapon/material/spear/attack(atom/A, mob/living/user, def_zone)
+	if (user.holds_back_weapon(A, src))
+		return FALSE
 	..()
 	if (isliving(A) && prob(33))
 		var/mob/living/TARGETMOB = A
