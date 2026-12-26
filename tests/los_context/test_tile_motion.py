@@ -884,17 +884,19 @@ class DistanceCamera(unittest.TestCase):
         w=self.wall_world(walls=[(x,102) for x in range(90,111)]+[(100,105)])
         self.assertEqual(w.both(w.wall(100,105)),[0,0])
 
-    def test_open_doorway_is_seen_along_the_wall_but_not_who_stands_in_it(self):
+    def test_open_doorway_is_seen_along_the_wall_with_who_stands_in_it(self):
         # A wall along y = 103 with an open doorway at x = 97, seen from (100, 100).
         w=self.wall_world(walls=[(x,103) for x in range(90,111) if x!=97])
         door=w.m.target(97,103);door.doorway=True
-        someone=w.m.target(97,103)
+        someone=w.m.target(97,103);someone.doorway=True
+        upstairs=w.m.target(97,103)
         beyond=w.m.target(97,104)
         self.assertEqual(w.both(door),[2,2])
-        # One look at both, in either order: they share a place in the look's cache.
-        for order in ((door,someone,door),(someone,door,someone)):
+        self.assertEqual(w.both(someone),[2,2])
+        # One look at both, in either order: things on the storeys over it share a place in the look's cache.
+        for order in ((door,upstairs,someone),(upstairs,door,upstairs)):
             S=w.m.capture(True)
-            for thing in order:self.assertEqual(w.m.decision(thing,S),2 if thing is door else 0)
+            for thing in order:self.assertEqual(w.m.decision(thing,S),0 if thing is upstairs else 2)
         self.assertEqual(w.both(beyond),[0,0])
         # Behind another wall it stays hidden, like the wall round it.
         w=self.wall_world(walls=[(x,102) for x in range(90,111)]+[(x,105) for x in range(90,111) if x!=97])
