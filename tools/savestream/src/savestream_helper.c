@@ -57,8 +57,22 @@ static void buf_fmt(buf_t *b, const char *fmt, ...) {
 static void buf_varint(buf_t *b, uint64_t v) { do { unsigned char c = v & 0x7f; v >>= 7; if (v) c |= 0x80; buf_byte(b, c); } while (v); }
 static void buf_u32(buf_t *b, uint32_t v) { unsigned char c[4] = { v, v >> 8, v >> 16, v >> 24 }; buf_put(b, c, 4); }
 static void buf_u64(buf_t *b, uint64_t v) { for (int i = 0; i < 8; i++) buf_byte(b, (int)(v >> (8 * i))); }
+static void buf_json_str(buf_t *b, const char *s, size_t n) {
+	buf_byte(b, '"');
+	for (size_t i = 0; i < n; i++) {
+		unsigned char c = (unsigned char)s[i];
+		if (c == '"' || c == '\\') { buf_byte(b, '\\'); buf_byte(b, c); }
+		else if (c == '\n') buf_str(b, "\\n");
+		else if (c == '\r') buf_str(b, "\\r");
+		else if (c == '\t') buf_str(b, "\\t");
+		else if (c < 0x20) buf_fmt(b, "\\u%04x", (unsigned)c);
+		else buf_byte(b, c);
+	}
+	buf_byte(b, '"');
+}
 
 static uint64_t fnv1a(const unsigned char *d, size_t n, uint64_t h) { for (size_t i = 0; i < n; i++) { h ^= d[i]; h *= 1099511628211ULL; } return h; }
+static uint64_t fnv1a_u64(uint64_t v, uint64_t h) { unsigned char c[8]; for (int i = 0; i < 8; i++) c[i] = (unsigned char)(v >> (8 * i)); return fnv1a(c, 8, h); }
 
 static long peak_rss_kb(void) {
 #ifdef _WIN32
@@ -101,10 +115,15 @@ static void value_free(value_t *v) {
 
 /* ---------- blobs (file data) ---------- */
 
-typedef struct { uint64_t h1, h2, size, offset; char *params; } blob_t;
+typedef struct { uint64_t h1, h2, size, offset; size_t plen; char *params; } blob_t;
+typedef struct { uint64_t h1, h2, size, offset, src_id; size_t plen; char *params; } seed_blob_t;
 static blob_t *blobs; static size_t blob_count, blob_cap;
 static size_t *blob_table; static size_t blob_table_cap; /* open addressing, holds id+1 */
+static FILE *seed_file;
+static seed_blob_t *seed_blobs; static size_t seed_count;
+static size_t *seed_table; static size_t seed_table_cap; /* open addressing, holds idx+1 */
 static uint64_t blob_bytes_unique, blob_bytes_total, blob_refs;
+static uint64_t blob_seeded, blob_reused, blob_reused_bytes, blob_collisions;
 
 static int b64val(int c) {
 	if (c >= 'A' && c <= 'Z') return c - 'A';
@@ -165,9 +184,75 @@ static void out_write(const void *d, size_t n) {
 	out_pos += n;
 }
 
+static void close_seed_blobs(void) {
+	if (seed_file) { fclose(seed_file); seed_file = NULL; }
+	for (size_t i = 0; i < seed_count; i++) free(seed_blobs[i].params);
+	free(seed_blobs); seed_blobs = NULL; seed_count = 0;
+	free(seed_table); seed_table = NULL; seed_table_cap = 0;
+}
+
+static void blob_hash_pair(const char *params, size_t plen, const unsigned char *data, size_t size, uint64_t *h1_out, uint64_t *h2_out) {
+	uint64_t h1 = fnv1a_u64((uint64_t)plen, 14695981039346656037ULL);
+	uint64_t h2 = fnv1a_u64((uint64_t)plen, 0x9e3779b97f4a7c15ULL);
+	if (plen) {
+		h1 = fnv1a((const unsigned char *)params, plen, h1);
+		h2 = fnv1a((const unsigned char *)params, plen, h2);
+	}
+	h1 = fnv1a_u64((uint64_t)size, h1);
+	h2 = fnv1a_u64((uint64_t)size, h2);
+	if (size) {
+		h1 = fnv1a(data, size, h1);
+		h2 = fnv1a(data, size, h2);
+	}
+	*h1_out = h1;
+	*h2_out = h2;
+}
+
+static int rd_byte(FILE *f);
+static int rd_varint(FILE *f, uint64_t *v);
+static int rd_u64(FILE *f, uint64_t *v);
+static FILE *write_reader;
+static void close_write_reader(void);
+
+static int blob_record_equals(FILE *f, uint64_t off, uint64_t expected_id, const char *params, size_t plen, const unsigned char *data, size_t size) {
+	if (!f) return 0;
+	if (fseeko(f, (int64_t)off, SEEK_SET) != 0) return 0;
+	uint64_t bid = 0, rplen = 0, rsize = 0;
+	if (rd_byte(f) != 'B' || !rd_varint(f, &bid) || bid != expected_id || !rd_varint(f, &rplen) || rplen != plen) return 0;
+	unsigned char chunk[4096];
+	size_t left = plen, at = 0;
+	while (left) {
+		size_t take = left < sizeof chunk ? left : sizeof chunk;
+		if (fread(chunk, 1, take, f) != take || memcmp(chunk, params + at, take) != 0) return 0;
+		at += take; left -= take;
+	}
+	if (!rd_varint(f, &rsize) || rsize != size) return 0;
+	left = size; at = 0;
+	while (left) {
+		size_t take = left < sizeof chunk ? left : sizeof chunk;
+		if (fread(chunk, 1, take, f) != take || memcmp(chunk, data + at, take) != 0) return 0;
+		at += take; left -= take;
+	}
+	return 1;
+}
+
+static int seed_blob_matches(uint64_t h1, uint64_t h2, const char *params, size_t plen, const unsigned char *data, size_t size) {
+	if (!seed_file || !seed_table_cap) return 0;
+	size_t j = h1 & (seed_table_cap - 1);
+	while (seed_table[j]) {
+		seed_blob_t *s = &seed_blobs[seed_table[j] - 1];
+		if (s->h1 == h1 && s->h2 == h2 && s->size == size && s->plen == plen && (!plen || memcmp(s->params, params, plen) == 0)) {
+			if (blob_record_equals(seed_file, s->offset, s->src_id, params, plen, data, size)) return 1;
+			blob_collisions++;
+		}
+		j = (j + 1) & (seed_table_cap - 1);
+	}
+	return 0;
+}
+
 static uint64_t blob_intern(const char *params, size_t plen, const unsigned char *data, size_t size) {
-	uint64_t h1 = fnv1a(data, size, 14695981039346656037ULL);
-	uint64_t h2 = fnv1a(data, size, 0x9e3779b97f4a7c15ULL) ^ (uint64_t)size;
+	uint64_t h1, h2;
+	blob_hash_pair(params, plen, data, size, &h1, &h2);
 	blob_refs++; blob_bytes_total += size;
 	if (blob_table_cap == 0 || (blob_count + 1) * 2 > blob_table_cap) {
 		size_t cap = blob_table_cap ? blob_table_cap * 2 : 1024;
@@ -177,20 +262,136 @@ static uint64_t blob_intern(const char *params, size_t plen, const unsigned char
 	}
 	size_t j = h1 & (blob_table_cap - 1);
 	while (blob_table[j]) {
-		blob_t *b = &blobs[blob_table[j] - 1];
-		if (b->h1 == h1 && b->h2 == h2 && b->size == size) return blob_table[j] - 1;
+		uint64_t existing_id = blob_table[j] - 1;
+		blob_t *b = &blobs[existing_id];
+		if (b->h1 == h1 && b->h2 == h2 && b->size == size && b->plen == plen && (!plen || memcmp(b->params, params, plen) == 0)) {
+			if (!out_file || !tmp_path) return existing_id;
+			if (fflush(out_file) == 0 && (write_reader || (write_reader = fopen(tmp_path, "rb")) != NULL) &&
+				blob_record_equals(write_reader, b->offset, existing_id, params, plen, data, size)) {
+				return existing_id;
+			}
+			blob_collisions++;
+		}
 		j = (j + 1) & (blob_table_cap - 1);
+	}
+	if (seed_blob_matches(h1, h2, params, plen, data, size)) {
+		blob_reused++;
+		blob_reused_bytes += size;
 	}
 	if (blob_count == blob_cap) { blob_cap = blob_cap ? blob_cap * 2 : 64; blobs = xrealloc(blobs, blob_cap * sizeof *blobs); }
 	uint64_t id = blob_count++;
 	blobs[id].h1 = h1; blobs[id].h2 = h2; blobs[id].size = size; blobs[id].offset = out_pos;
-	blobs[id].params = xstrndup(params, plen);
+	blobs[id].plen = plen; blobs[id].params = xstrndup(params, plen);
 	blob_table[j] = id + 1;
 	blob_bytes_unique += size;
 	buf_t b = {0};
 	buf_byte(&b, 'B'); buf_varint(&b, id); buf_varint(&b, plen); buf_put(&b, params, plen); buf_varint(&b, size); buf_put(&b, data, size);
 	out_write(b.p, b.n); free(b.p);
 	return id;
+}
+
+/* Seed cross-save blob dedup metadata from a previous format-1 stream file
+ * without loading any blob payloads into RAM. */
+static int seed_blobs_from_stream(const char *path, buf_t *reply) {
+	if (seed_file) { buf_str(reply, "ERR:blobs already seeded"); return 0; }
+	if (blob_count > 0) { buf_str(reply, "ERR:seed_blobs must run before writing blobs"); return 0; }
+	FILE *f = fopen(path, "rb");
+	if (!f) { buf_fmt(reply, "ERR:cannot open seed stream: %s", strerror(errno)); return 0; }
+	char magic[8]; uint32_t version = 0, flags = 0;
+	unsigned char hdr[8];
+	if (fread(magic, 1, 8, f) != 8 || memcmp(magic, SAVESTREAM_MAGIC, 8) != 0 || fread(hdr, 1, 8, f) != 8) {
+		fclose(f); buf_str(reply, "ERR:not a stream save"); return 0;
+	}
+	version = (uint32_t)hdr[0] | (uint32_t)hdr[1] << 8 | (uint32_t)hdr[2] << 16 | (uint32_t)hdr[3] << 24;
+	flags = (uint32_t)hdr[4] | (uint32_t)hdr[5] << 8 | (uint32_t)hdr[6] << 16 | (uint32_t)hdr[7] << 24;
+	if (version != SAVESTREAM_VERSION || flags != 0) {
+		fclose(f); buf_str(reply, "ERR:unsupported seed stream version"); return 0;
+	}
+	if (fseeko(f, 0, SEEK_END) != 0) { fclose(f); buf_str(reply, "ERR:cannot seek seed stream"); return 0; }
+	int64_t fsz = ftello(f);
+	if (fsz < 40 || fseeko(f, -24, SEEK_END) != 0) { fclose(f); buf_str(reply, "ERR:short seed stream"); return 0; }
+	uint64_t index_off = 0, count = 0; char imagic[8];
+	if (!rd_u64(f, &index_off) || !rd_u64(f, &count) || fread(imagic, 1, 8, f) != 8 || memcmp(imagic, SAVESTREAM_INDEX_MAGIC, 8) != 0 ||
+		index_off < 16 || index_off > (uint64_t)fsz - 24) {
+		fclose(f); buf_str(reply, "ERR:invalid seed stream index trailer"); return 0;
+	}
+	if (fseeko(f, (int64_t)index_off, SEEK_SET) != 0) { fclose(f); buf_str(reply, "ERR:cannot seek seed index"); return 0; }
+	uint64_t n = 0;
+	if (!rd_varint(f, &n) || n != count || n > index_off) { fclose(f); buf_str(reply, "ERR:seed index count mismatch"); return 0; }
+	for (uint64_t i = 0; i < n; i++) {
+		uint64_t shared = 0, rest = 0, off = 0;
+		if (!rd_varint(f, &shared) || !rd_varint(f, &rest) || rest > SAVESTREAM_MAX_PATH_BYTES ||
+			fseeko(f, (int64_t)rest, SEEK_CUR) != 0 || !rd_varint(f, &off) || off < 16 || off >= index_off) {
+			fclose(f); buf_str(reply, "ERR:corrupt seed index entry"); return 0;
+		}
+	}
+	uint64_t bcount = 0;
+	if (!rd_varint(f, &bcount) || bcount > (((uint64_t)fsz - 24) - index_off) / 8) {
+		fclose(f); buf_str(reply, "ERR:invalid seed blob table"); return 0;
+	}
+	uint64_t *boffs = bcount ? xmalloc((size_t)bcount * sizeof *boffs) : NULL;
+	for (uint64_t i = 0; i < bcount; i++) {
+		if (!rd_u64(f, &boffs[i]) || boffs[i] < 16 || boffs[i] >= index_off) {
+			free(boffs); fclose(f); buf_str(reply, "ERR:invalid seed blob offset"); return 0;
+		}
+	}
+	seed_blob_t *loaded = bcount ? xmalloc((size_t)bcount * sizeof *loaded) : NULL;
+	if (loaded) memset(loaded, 0, (size_t)bcount * sizeof *loaded);
+	size_t loaded_n = 0; uint64_t seeded_bytes = 0, skipped = 0;
+	unsigned char chunk[65536];
+	for (uint64_t i = 0; i < bcount; i++) {
+		if (fseeko(f, (int64_t)boffs[i], SEEK_SET) != 0) { skipped++; continue; }
+		uint64_t bid = 0, plen = 0, size = 0;
+		if (rd_byte(f) != 'B' || !rd_varint(f, &bid) || bid != i || !rd_varint(f, &plen) || plen > SAVESTREAM_MAX_BLOB_PARAMS) {
+			skipped++; continue;
+		}
+		char *params = xmalloc((size_t)plen + 1);
+		if (plen && fread(params, 1, (size_t)plen, f) != plen) { free(params); skipped++; continue; }
+		params[plen] = 0;
+		if (!rd_varint(f, &size) || size > SAVESTREAM_MAX_BLOB_BYTES || boffs[i] > index_off || size > index_off - boffs[i]) {
+			free(params); skipped++; continue;
+		}
+		uint64_t h1 = fnv1a_u64(plen, 14695981039346656037ULL);
+		uint64_t h2 = fnv1a_u64(plen, 0x9e3779b97f4a7c15ULL);
+		if (plen) {
+			h1 = fnv1a((const unsigned char *)params, (size_t)plen, h1);
+			h2 = fnv1a((const unsigned char *)params, (size_t)plen, h2);
+		}
+		h1 = fnv1a_u64(size, h1);
+		h2 = fnv1a_u64(size, h2);
+		uint64_t left = size; int ok = 1;
+		while (left) {
+			size_t take = left < sizeof chunk ? (size_t)left : sizeof chunk;
+			if (fread(chunk, 1, take, f) != take) { ok = 0; break; }
+			h1 = fnv1a(chunk, take, h1);
+			h2 = fnv1a(chunk, take, h2);
+			left -= take;
+		}
+		if (!ok) { free(params); skipped++; continue; }
+		seed_blob_t *s = &loaded[loaded_n++];
+		s->h1 = h1; s->h2 = h2; s->size = size; s->offset = boffs[i]; s->src_id = i;
+		s->plen = (size_t)plen; s->params = params;
+		seeded_bytes += size;
+	}
+	free(boffs);
+	size_t cap = 0;
+	size_t *table = NULL;
+	if (loaded_n) {
+		cap = 16;
+		while (cap < loaded_n * 2) cap *= 2;
+		table = xmalloc(cap * sizeof *table); memset(table, 0, cap * sizeof *table);
+		for (size_t i = 0; i < loaded_n; i++) {
+			size_t j = loaded[i].h1 & (cap - 1);
+			while (table[j]) j = (j + 1) & (cap - 1);
+			table[j] = i + 1;
+		}
+	}
+	seed_file = f; seed_blobs = loaded; seed_count = loaded_n;
+	seed_table = table; seed_table_cap = cap;
+	blob_seeded = loaded_n;
+	buf_fmt(reply, "{\"ok\":true,\"seeded\":%llu,\"bytes\":%llu,\"skipped\":%llu}",
+		(unsigned long long)loaded_n, (unsigned long long)seeded_bytes, (unsigned long long)skipped);
+	return 1;
 }
 
 /* ---------- savefile text parser ---------- */
@@ -434,7 +635,8 @@ static const value_t *assoc_of(const value_t *list, const char *key) {
 static void scan_refs(const value_t *v) {
 	if (v->kind != 'l') return;
 	const value_t *kind = assoc_of(v, "kind"), *ref = assoc_of(v, "ref");
-	if (kind && ref && kind->kind == 's' && ref->kind == 'f' && ref->f > 0) {
+	if (kind && ref && kind->kind == 's' && ref->kind == 'f' &&
+		!isnan(ref->f) && !isinf(ref->f) && ref->f >= 1.0f && ref->f <= (float)SAVESTREAM_MAX_ID && floorf(ref->f) == ref->f) {
 		if (kind->slen == 5 && memcmp(kind->s, "entry", 5) == 0) vec_push(&entry_refs, (uint64_t)ref->f);
 		else if (kind->slen == 4 && memcmp(kind->s, "list", 4) == 0) vec_push(&list_refs, (uint64_t)ref->f);
 	}
@@ -450,11 +652,25 @@ static int part_is(const char *s, size_t n, const char *lit) { return n == strle
 static void track(const char *path, const value_t *v) {
 	const char *parts[6]; size_t lens[6];
 	int n = path_parts(path, parts, lens, 5);
-	if (n == 4 && part_is(parts[0], lens[0], "entries") && part_is(parts[3], lens[3], "type")) bit_set(&entries_defined, strtoull(parts[2], NULL, 10));
-	else if (n == 3 && part_is(parts[0], lens[0], "lists") && part_is(parts[2], lens[2], "length")) bit_set(&lists_defined, strtoull(parts[1], NULL, 10));
+	if (n == 4 && part_is(parts[0], lens[0], "entries") && part_is(parts[3], lens[3], "type")) {
+		uint64_t id = strtoull(parts[2], NULL, 10);
+		if (id >= 1 && id <= SAVESTREAM_MAX_ID) bit_set(&entries_defined, id);
+	}
+	else if (n == 3 && part_is(parts[0], lens[0], "lists") && part_is(parts[2], lens[2], "length")) {
+		uint64_t id = strtoull(parts[1], NULL, 10);
+		if (id >= 1 && id <= SAVESTREAM_MAX_ID) bit_set(&lists_defined, id);
+	}
 	/* Value format 2: an all-scalar list is the single node /lists/<id>. */
-	else if (n == 2 && part_is(parts[0], lens[0], "lists")) bit_set(&lists_defined, strtoull(parts[1], NULL, 10));
-	else if (n == 4 && part_is(parts[0], lens[0], "map")) { map_cells++; if (v->kind == 'f' && v->f > 0) vec_push(&entry_refs, (uint64_t)v->f); }
+	else if (n == 2 && part_is(parts[0], lens[0], "lists")) {
+		uint64_t id = strtoull(parts[1], NULL, 10);
+		if (id >= 1 && id <= SAVESTREAM_MAX_ID) bit_set(&lists_defined, id);
+	}
+	else if (n == 4 && part_is(parts[0], lens[0], "map")) {
+		map_cells++;
+		if (v->kind == 'f' && !isnan(v->f) && !isinf(v->f) && v->f >= 1.0f && v->f <= (float)SAVESTREAM_MAX_ID && floorf(v->f) == v->f) {
+			vec_push(&entry_refs, (uint64_t)v->f);
+		}
+	}
 	scan_refs(v);
 }
 
@@ -608,6 +824,7 @@ static void finish_write(int force, buf_t *reply) {
 	buf_u64(&b, index_off); buf_u64(&b, node_count); buf_put(&b, SAVESTREAM_INDEX_MAGIC, 8);
 	out_write(b.p, b.n); free(b.p);
 	close_write_reader();
+	close_seed_blobs();
 	int valid = missing_entries == 0 && missing_lists == 0 && write_errors == 0;
 	int io_ok = fflush(out_file) == 0 && write_errors == 0;
 	io_ok = (fclose(out_file) == 0) && io_ok;
@@ -624,8 +841,9 @@ static void finish_write(int force, buf_t *reply) {
 	buf_fmt(reply, "{\"ok\":%s,\"published\":%s,\"valid\":%s,\"nodes\":%llu,\"records\":%llu,\"bytes\":%llu,",
 		published ? "true" : "false", published ? "true" : "false", valid ? "true" : "false",
 		(unsigned long long)node_count, (unsigned long long)record_count, (unsigned long long)out_pos);
-	buf_fmt(reply, "\"blobs\":%llu,\"blob_refs\":%llu,\"blob_bytes_unique\":%llu,\"blob_bytes_total\":%llu,\"raw_values\":%llu,",
-		(unsigned long long)blob_count, (unsigned long long)blob_refs, (unsigned long long)blob_bytes_unique, (unsigned long long)blob_bytes_total, (unsigned long long)raw_values);
+	buf_fmt(reply, "\"blobs\":%llu,\"blob_refs\":%llu,\"blob_bytes_unique\":%llu,\"blob_bytes_total\":%llu,\"blob_seeded\":%llu,\"blob_reused\":%llu,\"blob_reused_bytes\":%llu,\"blob_collisions\":%llu,\"raw_values\":%llu,",
+		(unsigned long long)blob_count, (unsigned long long)blob_refs, (unsigned long long)blob_bytes_unique, (unsigned long long)blob_bytes_total,
+		(unsigned long long)blob_seeded, (unsigned long long)blob_reused, (unsigned long long)blob_reused_bytes, (unsigned long long)blob_collisions, (unsigned long long)raw_values);
 	buf_fmt(reply, "\"map_cells\":%llu,\"entry_refs\":%llu,\"missing_entry_refs\":%llu,\"first_missing_entry\":%llu,\"list_refs\":%llu,\"missing_lists\":%llu,\"first_missing_list\":%llu,\"helper_peak_rss_kb\":%ld}",
 		(unsigned long long)map_cells, (unsigned long long)entry_refs.n, (unsigned long long)missing_entries, (unsigned long long)first_missing_entry,
 		(unsigned long long)list_refs.n, (unsigned long long)missing_lists, (unsigned long long)first_missing_list, peak_rss_kb());
@@ -638,6 +856,7 @@ static const char *in_path;
 static uint64_t value_files;
 static char **rpaths; static uint64_t *roffs; static uint64_t rcount;
 static uint64_t *rblob_offs; static uint64_t rblob_count;
+static uint64_t rindex_off, rfile_size;
 
 static int rd_byte(FILE *f) { return fgetc(f); }
 static int rd_varint(FILE *f, uint64_t *v) { uint64_t r = 0; int shift = 0, c; do { c = fgetc(f); if (c == EOF || shift > 63) return 0; r |= (uint64_t)(c & 0x7f) << shift; shift += 7; } while (c & 0x80); *v = r; return 1; }
@@ -646,26 +865,34 @@ static int rd_u64(FILE *f, uint64_t *v) { unsigned char c[8]; if (fread(c, 1, 8,
 static int open_reader(const char *path, char *err, size_t errlen) {
 	in_file = fopen(path, "rb");
 	if (!in_file) { snprintf(err, errlen, "cannot open %s: %s", path, strerror(errno)); return 0; }
-	char magic[8];
-	if (fread(magic, 1, 8, in_file) != 8 || memcmp(magic, SAVESTREAM_MAGIC, 8) != 0) { snprintf(err, errlen, "not a stream save"); return 0; }
-	if (fseeko(in_file, -24, SEEK_END) != 0) { snprintf(err, errlen, "short file"); return 0; }
+	char magic[8]; unsigned char hdr[8];
+	if (fread(magic, 1, 8, in_file) != 8 || memcmp(magic, SAVESTREAM_MAGIC, 8) != 0 || fread(hdr, 1, 8, in_file) != 8) { snprintf(err, errlen, "not a stream save"); return 0; }
+	uint32_t version = (uint32_t)hdr[0] | (uint32_t)hdr[1] << 8 | (uint32_t)hdr[2] << 16 | (uint32_t)hdr[3] << 24;
+	uint32_t flags = (uint32_t)hdr[4] | (uint32_t)hdr[5] << 8 | (uint32_t)hdr[6] << 16 | (uint32_t)hdr[7] << 24;
+	if (version != SAVESTREAM_VERSION || flags != 0) { snprintf(err, errlen, "unsupported stream version"); return 0; }
+	if (fseeko(in_file, 0, SEEK_END) != 0) { snprintf(err, errlen, "short file"); return 0; }
+	int64_t fsz = ftello(in_file);
+	if (fsz < 40 || fseeko(in_file, -24, SEEK_END) != 0) { snprintf(err, errlen, "short file"); return 0; }
+	rfile_size = (uint64_t)fsz;
 	uint64_t index_off, count; char imagic[8];
 	if (!rd_u64(in_file, &index_off) || !rd_u64(in_file, &count) || fread(imagic, 1, 8, in_file) != 8 || memcmp(imagic, SAVESTREAM_INDEX_MAGIC, 8) != 0) { snprintf(err, errlen, "missing index (incomplete file)"); return 0; }
+	if (index_off < 16 || index_off > rfile_size - 24) { snprintf(err, errlen, "bad index offset"); return 0; }
+	rindex_off = index_off;
 	fseeko(in_file, (int64_t)index_off, SEEK_SET);
 	uint64_t n;
-	if (!rd_varint(in_file, &n) || n != count) { snprintf(err, errlen, "index count mismatch"); return 0; }
-	rpaths = xmalloc((size_t)n * sizeof *rpaths); roffs = xmalloc((size_t)n * sizeof *roffs);
+	if (!rd_varint(in_file, &n) || n != count || n > rindex_off) { snprintf(err, errlen, "index count mismatch"); return 0; }
+	rpaths = n ? xmalloc((size_t)n * sizeof *rpaths) : NULL; roffs = n ? xmalloc((size_t)n * sizeof *roffs) : NULL;
 	for (uint64_t i = 0; i < n; i++) {
 		uint64_t shared, rest;
-		if (!rd_varint(in_file, &shared) || !rd_varint(in_file, &rest) || rest > (1u << 20) || (shared && (i == 0 || shared > strlen(rpaths[i - 1])))) { snprintf(err, errlen, "bad index entry"); return 0; }
+		if (!rd_varint(in_file, &shared) || !rd_varint(in_file, &rest) || rest > SAVESTREAM_MAX_PATH_BYTES || (shared && (i == 0 || shared > strlen(rpaths[i - 1])))) { snprintf(err, errlen, "bad index entry"); return 0; }
 		rpaths[i] = xmalloc((size_t)(shared + rest) + 1);
 		if (shared) memcpy(rpaths[i], rpaths[i - 1], (size_t)shared);
 		if (fread(rpaths[i] + shared, 1, (size_t)rest, in_file) != rest || !rd_varint(in_file, &roffs[i])) { snprintf(err, errlen, "truncated index"); return 0; }
 		rpaths[i][shared + rest] = 0;
 	}
 	rcount = n;
-	if (!rd_varint(in_file, &rblob_count)) { snprintf(err, errlen, "truncated blob table"); return 0; }
-	rblob_offs = xmalloc((size_t)rblob_count * sizeof *rblob_offs);
+	if (!rd_varint(in_file, &rblob_count) || rblob_count > ((rfile_size - 24) - rindex_off) / 8) { snprintf(err, errlen, "truncated blob table"); return 0; }
+	rblob_offs = rblob_count ? xmalloc((size_t)rblob_count * sizeof *rblob_offs) : NULL;
 	for (uint64_t i = 0; i < rblob_count; i++) if (!rd_u64(in_file, &rblob_offs[i])) { snprintf(err, errlen, "truncated blob table"); return 0; }
 	return 1;
 }
@@ -985,10 +1212,371 @@ static void text_value(const char *payload, buf_t *reply) {
 	free(t.text.p); free(t.missing.p); free(t.open); free(base);
 }
 
+/* ---------- structural preflight (OP_PREFLIGHT) ---------- */
+
+typedef struct {
+	bitset_t entries_defined, null_type_entries, lists_defined, turf_refs;
+	u64vec_t entry_refs, content_refs, list_refs;
+	uint64_t entries, lists, map_cells, removed_types;
+	uint64_t pf_blob_refs, pf_raw_values;
+	uint64_t duplicate_turf_refs, null_type_turfs, bad_shard_entries;
+	uint64_t bad_values, bad_blob_refs, bad_offsets, unsorted_index;
+	char first_error[200];
+} preflight_t;
+
+static void pf_err(preflight_t *pf, const char *fmt, ...) {
+	if (pf->first_error[0]) return;
+	va_list ap; va_start(ap, fmt);
+	vsnprintf(pf->first_error, sizeof pf->first_error, fmt, ap);
+	va_end(ap);
+}
+
+static int parse_u64_strict(const char *s, size_t n, uint64_t *out) {
+	if (!n) return 0;
+	uint64_t v = 0;
+	for (size_t i = 0; i < n; i++) {
+		unsigned char ch = (unsigned char)s[i];
+		if (ch < '0' || ch > '9') return 0;
+		uint64_t d = (uint64_t)(ch - '0');
+		if (v > (UINT64_MAX - d) / 10) return 0;
+		v = v * 10 + d;
+	}
+	*out = v;
+	return 1;
+}
+
+static int pf_parse_content_chunk(preflight_t *pf, const char *s, size_t n, const char *path) {
+	size_t i = 0;
+	while (i < n) {
+		while (i < n && (s[i] == ';' || s[i] == '&')) i++;
+		if (i >= n) break;
+		size_t start = i;
+		while (i < n && s[i] != ';' && s[i] != '&') i++;
+		uint64_t ref = 0;
+		if (!parse_u64_strict(s + start, i - start, &ref) || ref < 1) {
+			pf->bad_values++;
+			pf_err(pf, "bad content ref in %s", path);
+			return 0;
+		}
+		vec_push(&pf->content_refs, ref);
+		vec_push(&pf->entry_refs, ref);
+	}
+	return 1;
+}
+
+static int pf_read_str_checked(FILE *f, uint64_t len, uint64_t limit, char **out, int keep) {
+	int64_t pos = ftello(f);
+	if (pos < 0 || (uint64_t)pos > limit || len > limit - (uint64_t)pos) return 0;
+	if (!keep) return fseeko(f, (int64_t)len, SEEK_CUR) == 0;
+	char *s = xmalloc((size_t)len + 1);
+	if (len && fread(s, 1, (size_t)len, f) != len) { free(s); return 0; }
+	s[len] = 0;
+	*out = s;
+	return 1;
+}
+
+/* Validates one binary value at the current file offset, collecting entry/list
+ * refs from {kind, ref} assoc lists and verifying blob IDs and bounds. */
+static int pf_validate_value(preflight_t *pf, FILE *f, int depth, int is_content, const char *path,
+	int *out_kind, float *out_float, int *out_ref_kind, uint64_t *out_ref_val) {
+	if (out_kind) *out_kind = 0;
+	if (out_float) *out_float = 0;
+	if (out_ref_kind) *out_ref_kind = 0;
+	if (out_ref_val) *out_ref_val = 0;
+	if (depth > SAVESTREAM_MAX_VALUE_DEPTH) { pf->bad_values++; pf_err(pf, "value too deep at %s", path); return 0; }
+	int k = rd_byte(f);
+	if (k == EOF) { pf->bad_values++; pf_err(pf, "truncated value at %s", path); return 0; }
+	if (out_kind) *out_kind = k;
+	uint64_t n = 0;
+	switch (k) {
+	case 'n': return 1;
+	case 'f': {
+		unsigned char c[4];
+		if (fread(c, 1, 4, f) != 4) { pf->bad_values++; pf_err(pf, "truncated float at %s", path); return 0; }
+		if (out_float) {
+			uint32_t u = c[0] | (uint32_t)c[1] << 8 | (uint32_t)c[2] << 16 | (uint32_t)c[3] << 24;
+			memcpy(out_float, &u, 4);
+		}
+		return 1;
+	}
+	case 's': case 'p': case 'x': {
+		if (!rd_varint(f, &n)) { pf->bad_values++; pf_err(pf, "bad string length at %s", path); return 0; }
+		if (k == 'x') pf->pf_raw_values++;
+		int want_str = (k == 's') && (is_content || out_ref_kind != NULL);
+		char *s = NULL;
+		if (!pf_read_str_checked(f, n, rindex_off, &s, want_str)) {
+			pf->bad_values++; pf_err(pf, "truncated string at %s", path); return 0;
+		}
+		if (s) {
+			if (is_content) pf_parse_content_chunk(pf, s, (size_t)n, path);
+			if (out_ref_kind) {
+				if (n == 4 && memcmp(s, "kind", 4) == 0) *out_ref_kind = 1;
+				else if (n == 3 && memcmp(s, "ref", 3) == 0) *out_ref_kind = 2;
+				else if (n == 5 && memcmp(s, "entry", 5) == 0) *out_ref_kind = 3;
+				else if (n == 4 && memcmp(s, "list", 4) == 0) *out_ref_kind = 4;
+			}
+			free(s);
+		}
+		return 1;
+	}
+	case 'd': case 'y':
+		if (!rd_varint(f, &n)) { pf->bad_values++; pf_err(pf, "bad blob id at %s", path); return 0; }
+		pf->pf_blob_refs++;
+		if (n >= rblob_count) { pf->bad_blob_refs++; pf_err(pf, "blob id %llu out of range at %s", (unsigned long long)n, path); }
+		return 1;
+	case 'l': {
+		if (!rd_varint(f, &n) || n > rindex_off) { pf->bad_values++; pf_err(pf, "bad list count at %s", path); return 0; }
+		int saw_kind = 0; uint64_t ref_val = 0; int saw_ref = 0; int bad_ref = 0;
+		for (uint64_t i = 0; i < n; i++) {
+			int ktag = 0; int key_role = 0;
+			if (!pf_validate_value(pf, f, depth + 1, is_content, path, &ktag, NULL, &key_role, NULL)) return 0;
+			int has = rd_byte(f);
+			if (has == 1) {
+				int vtag = 0; float vf = 0; int val_role = 0;
+				if (!pf_validate_value(pf, f, depth + 1, is_content, path, &vtag, &vf, &val_role, NULL)) return 0;
+				if (ktag == 's' && key_role == 1 && vtag == 's' && (val_role == 3 || val_role == 4)) saw_kind = val_role;
+				else if (ktag == 's' && key_role == 2 && vtag == 'f') {
+					if (!isnan(vf) && !isinf(vf) && vf >= 1.0f && vf <= (float)SAVESTREAM_MAX_ID && floorf(vf) == vf) {
+						ref_val = (uint64_t)vf; saw_ref = 1;
+					} else {
+						bad_ref = 1;
+					}
+				}
+			} else if (has != 0) {
+				pf->bad_values++; pf_err(pf, "bad list assoc marker at %s", path); return 0;
+			}
+		}
+		if (saw_kind && bad_ref) {
+			pf->bad_values++;
+			pf_err(pf, "invalid ref value at %s", path);
+		} else if (saw_kind && saw_ref) {
+			if (saw_kind == 3) vec_push(&pf->entry_refs, ref_val);
+			else if (saw_kind == 4) vec_push(&pf->list_refs, ref_val);
+		}
+		return 1;
+	}
+	default:
+		pf->bad_values++;
+		pf_err(pf, "unknown value kind 0x%02x at %s", (unsigned)k, path);
+		return 0;
+	}
+}
+
+static void pf_free(preflight_t *pf) {
+	free(pf->entries_defined.bits);
+	free(pf->null_type_entries.bits);
+	free(pf->lists_defined.bits);
+	free(pf->turf_refs.bits);
+	free(pf->entry_refs.v);
+	free(pf->content_refs.v);
+	free(pf->list_refs.v);
+}
+
+static void preflight_stream(const char *payload, buf_t *reply) {
+	char *expected_gen = NULL;
+	int deep = 1;
+	if (payload && payload[0]) {
+		const char *p = payload;
+		while (*p) {
+			const char *nl = strchr(p, '\n');
+			size_t len = nl ? (size_t)(nl - p) : strlen(p);
+			if (len > 0) {
+				if (len >= 11 && memcmp(p, "generation=", 11) == 0) {
+					free(expected_gen);
+					expected_gen = xstrndup(p + 11, len - 11);
+				} else if (len == 6 && memcmp(p, "deep=0", 6) == 0) {
+					deep = 0;
+				} else if (len == 6 && memcmp(p, "deep=1", 6) == 0) {
+					deep = 1;
+				} else {
+					free(expected_gen);
+					buf_str(reply, "ERR:usage [generation=<text>][\\ndeep=<0|1>]");
+					return;
+				}
+			}
+			if (!nl) break;
+			p = nl + 1;
+		}
+	}
+	preflight_t pf; memset(&pf, 0, sizeof pf);
+	char *actual_gen = NULL;
+	int generation_ok = 1;
+
+	for (uint64_t i = 0; i < rblob_count; i++) {
+		if (rblob_offs[i] < 16 || rblob_offs[i] >= rindex_off) {
+			pf.bad_offsets++;
+			pf_err(&pf, "blob %llu offset out of bounds", (unsigned long long)i);
+		}
+	}
+	for (uint64_t i = 0; i < rcount; i++) {
+		const char *path = rpaths[i];
+		if (!path[0] || path[0] != '/') {
+			pf.unsorted_index++;
+			pf_err(&pf, "non-absolute path at index %llu", (unsigned long long)i);
+		}
+		if (i > 0 && strcmp(rpaths[i - 1], path) >= 0) {
+			pf.unsorted_index++;
+			pf_err(&pf, "unsorted or duplicate index path %s", path);
+		}
+		if (roffs[i] < 16 || roffs[i] >= rindex_off) {
+			pf.bad_offsets++;
+			pf_err(&pf, "node offset out of bounds at %s", path);
+			continue;
+		}
+		const char *parts[6]; size_t lens[6];
+		int nparts = path_parts(path, parts, lens, 5);
+		int is_gen = (nparts == 1 && part_is(parts[0], lens[0], "generation"));
+		int is_entry_field = (nparts == 4 && part_is(parts[0], lens[0], "entries"));
+		int is_entry_type = (is_entry_field && part_is(parts[3], lens[3], "type"));
+		int is_entry_content = (is_entry_field && part_is(parts[3], lens[3], "content"));
+		int is_list_def = ((nparts == 3 && part_is(parts[0], lens[0], "lists") && part_is(parts[2], lens[2], "length")) ||
+			(nparts == 2 && part_is(parts[0], lens[0], "lists")));
+		int is_map_cell = (nparts == 4 && part_is(parts[0], lens[0], "map"));
+		uint64_t entry_ref = 0, list_id = 0;
+
+		if (is_entry_field) {
+			uint64_t shard = 0;
+			if (!parse_u64_strict(parts[1], lens[1], &shard) || !parse_u64_strict(parts[2], lens[2], &entry_ref) ||
+				entry_ref < 1 || entry_ref > SAVESTREAM_MAX_ID || (entry_ref - 1) / 512 != shard) {
+				pf.bad_shard_entries++;
+				pf_err(&pf, "bad entry shard placement at %s", path);
+				entry_ref = 0;
+			}
+		}
+		if (is_list_def) {
+			if (!parse_u64_strict(parts[1], lens[1], &list_id) || list_id < 1 || list_id > SAVESTREAM_MAX_ID) {
+				pf.bad_values++;
+				pf_err(&pf, "bad list id at %s", path);
+			} else if (!bit_get(&pf.lists_defined, list_id)) {
+				bit_set(&pf.lists_defined, list_id);
+				pf.lists++;
+			}
+		}
+		if (is_map_cell) {
+			uint64_t mz = 0, my = 0, mx = 0;
+			if (!parse_u64_strict(parts[1], lens[1], &mz) || !parse_u64_strict(parts[2], lens[2], &my) ||
+				!parse_u64_strict(parts[3], lens[3], &mx) || mz < 1 || my < 1 || mx < 1) {
+				pf.bad_values++;
+				pf_err(&pf, "bad map coordinate at %s", path);
+			} else {
+				pf.map_cells++;
+			}
+		}
+
+		if (is_gen) {
+			if (fseeko(in_file, (int64_t)roffs[i], SEEK_SET) == 0 && rd_byte(in_file) == 's') {
+				uint64_t glen = 0;
+				if (rd_varint(in_file, &glen) && pf_read_str_checked(in_file, glen, rindex_off, &actual_gen, 1)) {
+					/* ok */
+				} else {
+					pf.bad_values++; pf_err(&pf, "bad /generation value");
+				}
+			} else {
+				pf.bad_values++; pf_err(&pf, "/generation is not text");
+			}
+			continue;
+		}
+
+		if (deep || is_entry_type || is_entry_content || is_map_cell) {
+			if (fseeko(in_file, (int64_t)roffs[i], SEEK_SET) != 0) {
+				pf.bad_offsets++; pf_err(&pf, "seek failed at %s", path); continue;
+			}
+			int vkind = 0; float vf = 0;
+			if (!pf_validate_value(&pf, in_file, 0, is_entry_content, path, &vkind, &vf, NULL, NULL)) continue;
+			if (is_entry_type && entry_ref >= 1) {
+				if (vkind == 'p') {
+					if (!bit_get(&pf.entries_defined, entry_ref)) { bit_set(&pf.entries_defined, entry_ref); pf.entries++; }
+				} else if (vkind == 'n') {
+					if (!bit_get(&pf.entries_defined, entry_ref)) { bit_set(&pf.entries_defined, entry_ref); pf.entries++; }
+					bit_set(&pf.null_type_entries, entry_ref);
+					pf.removed_types++;
+				} else {
+					pf.bad_values++; pf_err(&pf, "invalid entry type at %s", path);
+				}
+			}
+			if (is_map_cell) {
+				if (vkind != 'f' || isnan(vf) || isinf(vf) || vf < 1.0f || vf > (float)SAVESTREAM_MAX_ID || floorf(vf) != vf) {
+					pf.bad_values++; pf_err(&pf, "invalid turf ref at %s", path);
+				} else {
+					uint64_t tref = (uint64_t)vf;
+					if (bit_get(&pf.turf_refs, tref)) {
+						pf.duplicate_turf_refs++;
+						pf_err(&pf, "duplicate turf ref %llu at %s", (unsigned long long)tref, path);
+					} else {
+						bit_set(&pf.turf_refs, tref);
+					}
+					vec_push(&pf.entry_refs, tref);
+				}
+			}
+		}
+	}
+
+	if (expected_gen) {
+		if (!actual_gen || strcmp(actual_gen, expected_gen) != 0) {
+			generation_ok = 0;
+			pf_err(&pf, "generation mismatch");
+		}
+	}
+
+	uint64_t missing_entries = 0, first_missing_entry = 0;
+	bitset_t null_turfs_seen; memset(&null_turfs_seen, 0, sizeof null_turfs_seen);
+	for (size_t i = 0; i < pf.entry_refs.n; i++) {
+		uint64_t ref = pf.entry_refs.v[i];
+		if (!bit_get(&pf.entries_defined, ref)) {
+			if (!missing_entries++) { first_missing_entry = ref; pf_err(&pf, "missing entry ref %llu", (unsigned long long)ref); }
+		} else if (bit_get(&pf.turf_refs, ref) && bit_get(&pf.null_type_entries, ref) && !bit_get(&null_turfs_seen, ref)) {
+			bit_set(&null_turfs_seen, ref);
+			pf.null_type_turfs++;
+			pf_err(&pf, "turf entry %llu has removed/null type", (unsigned long long)ref);
+		}
+	}
+	free(null_turfs_seen.bits);
+	uint64_t missing_content = 0, first_missing_content = 0;
+	for (size_t i = 0; i < pf.content_refs.n; i++) {
+		uint64_t ref = pf.content_refs.v[i];
+		if (!bit_get(&pf.entries_defined, ref)) {
+			if (!missing_content++) { first_missing_content = ref; pf_err(&pf, "missing content ref %llu", (unsigned long long)ref); }
+		}
+	}
+	uint64_t missing_lists = 0, first_missing_list = 0;
+	for (size_t i = 0; i < pf.list_refs.n; i++) {
+		uint64_t id = pf.list_refs.v[i];
+		if (!bit_get(&pf.lists_defined, id)) {
+			if (!missing_lists++) { first_missing_list = id; pf_err(&pf, "missing list ref %llu", (unsigned long long)id); }
+		}
+	}
+
+	int valid = generation_ok && !missing_entries && !missing_content && !missing_lists &&
+		!pf.duplicate_turf_refs && !pf.null_type_turfs && !pf.bad_shard_entries &&
+		!pf.bad_values && !pf.bad_blob_refs && !pf.bad_offsets && !pf.unsorted_index;
+
+	buf_fmt(reply, "{\"ok\":true,\"valid\":%s,\"generation_ok\":%s,\"generation\":",
+		valid ? "true" : "false", generation_ok ? "true" : "false");
+	buf_json_str(reply, actual_gen ? actual_gen : "", actual_gen ? strlen(actual_gen) : 0);
+	buf_fmt(reply, ",\"nodes\":%llu,\"entries\":%llu,\"lists\":%llu,\"map_cells\":%llu,\"blobs\":%llu,\"blob_refs\":%llu,\"raw_values\":%llu,\"removed_types\":%llu,",
+		(unsigned long long)rcount, (unsigned long long)pf.entries, (unsigned long long)pf.lists,
+		(unsigned long long)pf.map_cells, (unsigned long long)rblob_count, (unsigned long long)pf.pf_blob_refs,
+		(unsigned long long)pf.pf_raw_values, (unsigned long long)pf.removed_types);
+	buf_fmt(reply, "\"entry_refs\":%llu,\"missing_entry_refs\":%llu,\"first_missing_entry\":%llu,\"list_refs\":%llu,\"missing_lists\":%llu,\"first_missing_list\":%llu,",
+		(unsigned long long)pf.entry_refs.n, (unsigned long long)missing_entries, (unsigned long long)first_missing_entry,
+		(unsigned long long)pf.list_refs.n, (unsigned long long)missing_lists, (unsigned long long)first_missing_list);
+	buf_fmt(reply, "\"content_refs\":%llu,\"missing_content_refs\":%llu,\"first_missing_content\":%llu,",
+		(unsigned long long)pf.content_refs.n, (unsigned long long)missing_content, (unsigned long long)first_missing_content);
+	buf_fmt(reply, "\"duplicate_turf_refs\":%llu,\"null_type_turfs\":%llu,\"bad_shard_entries\":%llu,\"bad_values\":%llu,\"bad_blob_refs\":%llu,\"bad_offsets\":%llu,\"unsorted_index\":%llu,\"first_error\":",
+		(unsigned long long)pf.duplicate_turf_refs, (unsigned long long)pf.null_type_turfs,
+		(unsigned long long)pf.bad_shard_entries, (unsigned long long)pf.bad_values,
+		(unsigned long long)pf.bad_blob_refs, (unsigned long long)pf.bad_offsets, (unsigned long long)pf.unsorted_index);
+	buf_json_str(reply, pf.first_error, strlen(pf.first_error));
+	buf_fmt(reply, ",\"helper_peak_rss_kb\":%ld}", peak_rss_kb());
+
+	free(actual_gen);
+	free(expected_gen);
+	pf_free(&pf);
+}
+
 /* Write mode: read back the last value written to path, from the partial
  * file. The game uses it for the few late appends to an entry whose segment
  * was already handed over (roster drain, animal sweep). */
-static FILE *write_reader;
 static void close_write_reader(void) { if (write_reader) { fclose(write_reader); write_reader = NULL; } }
 static int write_get(const char *path, buf_t *reply) {
 	size_t i = node_count;
@@ -1039,8 +1627,19 @@ static int serve(int write_mode) {
 			break;
 		case OP_ABORT:
 			close_write_reader();
+			close_seed_blobs();
 			if (out_file) { fclose(out_file); out_file = NULL; remove(tmp_path); }
 			reply_str("OK");
+			break;
+		case OP_SEED_BLOBS:
+			if (!write_mode || !out_file) { reply_str("ERR:not writing"); break; }
+			seed_blobs_from_stream(payload.p, &reply);
+			reply_buf(reply.p, reply.n);
+			break;
+		case OP_PREFLIGHT:
+			if (write_mode) { reply_str("ERR:not reading"); break; }
+			preflight_stream(payload.p, &reply);
+			reply_buf(reply.p, reply.n);
 			break;
 		case OP_GET:
 			if (write_mode && !out_file) { reply_str("ERR:not writing"); break; }
@@ -1082,9 +1681,10 @@ static int serve(int write_mode) {
 			reply_buf(reply.p, reply.n);
 			break;
 		case OP_STATS:
-			buf_fmt(&reply, "{\"mode\":\"%s\",\"nodes\":%llu,\"records\":%llu,\"bytes\":%llu,\"blobs\":%llu,\"helper_peak_rss_kb\":%ld}",
+			buf_fmt(&reply, "{\"mode\":\"%s\",\"nodes\":%llu,\"records\":%llu,\"bytes\":%llu,\"blobs\":%llu,\"blob_seeded\":%llu,\"blob_reused\":%llu,\"blob_reused_bytes\":%llu,\"blob_collisions\":%llu,\"helper_peak_rss_kb\":%ld}",
 				write_mode ? "write" : "read", (unsigned long long)(write_mode ? node_count : rcount), (unsigned long long)record_count,
-				(unsigned long long)out_pos, (unsigned long long)(write_mode ? blob_count : rblob_count), peak_rss_kb());
+				(unsigned long long)out_pos, (unsigned long long)(write_mode ? blob_count : rblob_count),
+				(unsigned long long)blob_seeded, (unsigned long long)blob_reused, (unsigned long long)blob_reused_bytes, (unsigned long long)blob_collisions, peak_rss_kb());
 			reply_buf(reply.p, reply.n);
 			break;
 		case OP_QUIT:
@@ -1096,6 +1696,7 @@ static int serve(int write_mode) {
 	}
 done:
 	close_write_reader();
+	close_seed_blobs();
 	if (out_file) { fclose(out_file); out_file = NULL; remove(tmp_path); }
 	free(payload.p); free(reply.p);
 	return 0;

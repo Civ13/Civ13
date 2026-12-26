@@ -64,6 +64,20 @@
                        * of base); reply "<n>;", n x W<len>:<path> for nodes with no exact
                        * text form, then the rest as BYOND savefile text relative to base */
 #define OP_STATS 'S'  /* reply: JSON */
+#define OP_PREFLIGHT 'P' /* read: payload optional "generation=<expected>\ndeep=<0|1>";
+                          * validates index order, value offsets, blob bounds, shard placement,
+                          * /entries & /lists definitions, /map turf refs, entry/list/content
+                          * reference closure, and optional generation match; reply: JSON */
+#define OP_SEED_BLOBS 'B' /* write: payload "<prev_stream_path>"; seeds cross-save blob dedup
+                           * table from a validated format-1 stream file so unchanged blobs
+                           * are byte-verified and counted as reused; reply: JSON */
 #define OP_QUIT 'Q'
+
+/* Safety bounds shared by reader, preflight validator, and blob seeder. */
+#define SAVESTREAM_MAX_PATH_BYTES (1u << 20)
+#define SAVESTREAM_MAX_BLOB_PARAMS 65536u
+#define SAVESTREAM_MAX_BLOB_BYTES (128u << 20)
+#define SAVESTREAM_MAX_VALUE_DEPTH 128
+#define SAVESTREAM_MAX_ID (1ULL << 26)
 
 #endif

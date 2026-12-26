@@ -15,6 +15,8 @@
  *   savestream_dir(id, path)             -> L token of child names
  *   savestream_iter(id, "start;max")     -> "<next>;" then W records in path order
  *   savestream_text(id, base[\nfirst\nlast]) -> subtree as savefile text (see OP_TEXT)
+ *   savestream_preflight(id, [opts])     -> JSON structural preflight summary (see OP_PREFLIGHT)
+ *   savestream_seed_blobs(id, prev_file) -> JSON cross-save blob seed summary (see OP_SEED_BLOBS)
  *   savestream_stats(id)                 -> JSON
  *   savestream_close(id)                 -> "OK"
  *   savestream_version()                 -> identity string
@@ -53,7 +55,7 @@
 #endif
 #include "savestream_format.h"
 
-#define SHIM_IDENTITY "civ13-savestream-shim;format=1;protocol=2;files=1"
+#define SHIM_IDENTITY "civ13-savestream-shim;format=1;protocol=3;files=1;preflight=1;blobseed=1"
 #define MAX_SESSIONS 8
 
 typedef struct {
@@ -378,6 +380,27 @@ EXPORT char *savestream_dir(int argc, char **argv) { return query(argc, argv, OP
 EXPORT char *savestream_iter(int argc, char **argv) { return query(argc, argv, OP_ITER); }
 EXPORT char *savestream_seek(int argc, char **argv) { return query(argc, argv, OP_SEEK); }
 EXPORT char *savestream_text(int argc, char **argv) { return query(argc, argv, OP_TEXT); }
+
+EXPORT char *savestream_preflight(int argc, char **argv) {
+	session_t *s = session_arg(argc, argv);
+	if (!s) return ret_str("ERR:bad session");
+	if (!drain_pending(s)) return ret_str(s->pending_error);
+	const char *opts = argc > 1 ? argv[1] : "";
+	if (!send_request(s, OP_PREFLIGHT, opts, strlen(opts))) return helper_gone(s);
+	char *r = read_reply(s);
+	return r ? r : helper_gone(s);
+}
+
+EXPORT char *savestream_seed_blobs(int argc, char **argv) {
+	session_t *s = session_arg(argc, argv);
+	if (!s || argc < 2 || !argv[1][0]) return ret_str("ERR:usage seed_blobs(id, prev_file)");
+	if (!drain_pending(s)) return ret_str(s->pending_error);
+	char file[1200];
+	resolve_path(argv[1], file, sizeof file);
+	if (!send_request(s, OP_SEED_BLOBS, file, strlen(file))) return helper_gone(s);
+	char *r = read_reply(s);
+	return r ? r : helper_gone(s);
+}
 
 EXPORT char *savestream_stats(int argc, char **argv) {
 	session_t *s = session_arg(argc, argv);

@@ -57,6 +57,13 @@
 	var/datum/level_segment_reader/stream/S = R
 	return S.entry_refs()
 
+/map_storage/stream_level_preflight(savefile/F, expected_generation = null)
+	if(F["/format_version"] != 5) return null
+	var/datum/level_segment_reader/R = level_segments(F)
+	if(!istype(R, /datum/level_segment_reader/stream)) return null
+	var/datum/level_segment_reader/stream/S = R
+	return S.preflight(expected_generation)
+
 // map_saves/2.sav -> map_saves/2.stream.sav, beside its index like segments.
 /proc/level_stream_path(index_path)
 	index_path = "[index_path]"
@@ -104,6 +111,10 @@
 	stream = new
 	stream.storage = storage
 	if(!stream.open_write(stream_path)) throw EXCEPTION("Could not start level stream [stream_path]: [stream.last_error]")
+	if(copytext(path, 1, 11) == "map_saves/")
+		var/backup_stream = "map_backups/[level_stream_name(path)]"
+		if(fexists(backup_stream) && stream.helper_can_seed_blobs())
+			stream.seed_blobs(backup_stream)
 	stream.put("/generation", generation_id)
 	stream.put("/level", level)
 	..()
@@ -221,7 +232,10 @@
 	index["/stream/file"] << level_stream_name(index_path)
 	index["/stream/nodes"] << summary["nodes"]
 	index["/stream/bytes"] << summary["bytes"]
-	var/report = "Stream level [z]: [number] segments, largest [largest_nodes] entries and lists (budget [budget]) starting with [largest_start ? largest_start : "nothing"]; [summary["nodes"]] nodes, [summary["bytes"]] bytes."
+	var/blob_note = ""
+	if(isnum(summary["blob_reused"]) && summary["blob_reused"] > 0)
+		blob_note = ", [summary["blob_reused"]] blobs reused ([summary["blob_reused_bytes"]] bytes)"
+	var/report = "Stream level [z]: [number] segments, largest [largest_nodes] entries and lists (budget [budget]) starting with [largest_start ? largest_start : "nothing"]; [summary["nodes"]] nodes, [summary["bytes"]] bytes[blob_note]."
 	world.log << report
 	persistence_game_log(report)
 
@@ -367,6 +381,10 @@
 		list_filled[filled_key] = "[S.name]"
 		fill(S, "/lists/[id]", 8)
 	return S
+
+/datum/level_segment_reader/stream/proc/preflight(expected_generation = null, deep = TRUE)
+	if(!stream) return null
+	return stream.preflight(expected_generation, deep)
 
 /datum/level_segment_reader/stream/proc/entry_refs()
 	if(!stream) throw EXCEPTION("Level stream [base_path] is closed")
