@@ -262,6 +262,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 					protec = TRUE
 				if (!protec)
 					hit_body(L, FR)
+			clear_bodies(FR)
 
 			// Walls, pillars and doors in the way take a ram (vehicle_ram.dm).
 			if (!vehicle_ram(FR, T))
@@ -883,6 +884,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	var/list/turn_destroy = list()
 	var/list/turn_turfs = list()
 	var/list/turn_exterior_grenades = list()
+	var/list/turn_bodies = list()
 	for (var/locx=1; locx<=maxdist; locx++)
 		for (var/locy=1; locy<=maxdist; locy++)
 			var/loc2textv = "[locx],[locy]"
@@ -924,6 +926,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 						continue
 					if (istype(O, /obj/item/weapon/grenade))
 						turn_exterior_grenades[O] = T
+						continue
+					if (istype(O, /obj/structure/outbreak_body))
+						turn_bodies |= O
 						continue
 					if (istype(O, /obj/structure/vehicleparts/frame/ship))
 						var/obj/structure/vehicleparts/frame/ship/FRM = O
@@ -988,6 +993,8 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			G.mark_vehicle_exterior(src, turn_exterior_grenades[G])
 		for (var/obj/OM in turn_destroy)
 			qdel(OM)
+		for (var/obj/structure/outbreak_body/B in turn_bodies)
+			clear_body(B)
 		dir = newdir
 		for (var/obj/structure/vehicleparts/movement/OBB in wheels)
 			if (OBB.reversed)
@@ -1015,6 +1022,10 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 								hit_body(ML)
 								if (!QDELETED(ML) && ML.loc == toget)
 									clear_body(ML)
+						// Whoever that killed lies here now.
+						for (var/obj/structure/outbreak_body/B in toget) // any storey: the storey is checked below
+							if (!(B in transporting) && !vehicle_ground_leaves(B, toget, src))
+								clear_body(B)
 						for (var/obj/structure/ST in toget) // any storey: the storey is checked below
 							// A building's storey floors, stairs and what stands on them stay (vehicle_ground.dm).
 							if (!ST.density && !istype(ST, /obj/structure/cable) && !(ST in transporting) && !(ST in components) && !vehicle_ground_leaves(ST, toget, src))
