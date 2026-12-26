@@ -321,6 +321,7 @@
 "/client:creature_depth_radius": ["", "Returns how many tiles around its eye this client must cover."],
 "/client:creature_depth_refresh": ["list/near_mobs = null", "Gives this client the depth image of every hidden creature around its eye, for its turn, and drops the rest."],
 "/client:creature_depth_sees_any": ["list/hidden", "Returns TRUE when a hidden creature is within this client's reach."],
+"/client:creature_depth_sight": ["atom/A, seen", "Gives this client the picture it has of creature A as A comes into sight, or takes it away: moving limbs draw apart from the body that line of sight blanks, and would show through walls."],
 "/client:creature_depth_top": ["", "Returns the direction at the top of this client's screen, to the nearest quarter."],
 "/client:crossroads_loot_report": ["", "Admin verb that reports the state of the loot pads on this map.", "Loot Pad Report"],
 "/client:crossroads_reroll_loot_pads": ["", "Admin verb that rerolls the loot on every loot pad of this map.", "Reroll Loot Pads"],

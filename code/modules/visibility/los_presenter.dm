@@ -98,6 +98,7 @@
 			images[A] = I
 			owned_images[I] = TRUE
 			owner.images |= I
+			owner.creature_depth_sight(A, FALSE)
 
 /// Returns whether A, seen until now at (tx, ty) from the viewer's tile, stays in sight with cell blocking it, by the rules of decision_snapshot().
 /datum/los_presenter/proc/still_seen_past(atom/A, tx, ty, turf/cell)
@@ -342,8 +343,13 @@
 	last_policy = S.policy
 	last_refresh = world.time
 	dirty = FALSE
+	for(var/image/I in new_images)
+		if(images[I.loc] == I)
+			owner.creature_depth_sight(I.loc, FALSE)
 	// What just came into sight is drawn turned from its first frame.
 	for(var/image/I in stale_images)
+		if(!images[I.loc])
+			owner.creature_depth_sight(I.loc, TRUE)
 		if(ishuman(I.loc))
 			var/mob/living/human/H = I.loc
 			if(!images[H])
@@ -377,12 +383,14 @@
 			images[A] = mask
 			owned_images[mask] = TRUE
 			owner.images |= mask
+			owner.creature_depth_sight(A, FALSE)
 			visible_targets -= A
 			continue
 		if(old)
 			owner.images -= old
 			owned_images -= old
 			images -= A
+			owner.creature_depth_sight(A, TRUE)
 			if(ishuman(A))
 				var/mob/living/human/H = A
 				H.limbs_revealed()
@@ -402,6 +410,8 @@
 /datum/los_presenter/proc/clear_images()
 	if(owner)
 		owner.images -= owned_images
+		for(var/atom/A in images)
+			owner.creature_depth_sight(A, TRUE)
 	images.Cut()
 	tree_images.Cut()
 	tree_appearances.Cut()
