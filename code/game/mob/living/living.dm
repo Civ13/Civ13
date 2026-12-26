@@ -157,6 +157,9 @@ default behaviour is:
 			if (!(tmob.status_flags & CANPUSH))
 				now_pushing = FALSE
 				return
+			if (intent_bump(tmob)) // carbon/human/intent_body.dm
+				now_pushing = FALSE
+				return
 
 			tmob.LAssailant = src
 
@@ -278,6 +281,11 @@ default behaviour is:
 	for (var/mob/living/M in range(tmob, TRUE))
 		if (M.pulling == tmob && tmob.restrained() && !storey_out_of_reach(M, tmob) && !M.restrained() && M.stat == FALSE)
 			return FALSE
+	if (ishuman(src) && ishuman(tmob))
+		var/mob/living/human/H = src
+		var/mob/living/human/other = tmob
+		if (H.slipping_past(other) || other.slipping_past(H))
+			return TRUE
 	return can_swap_consent(tmob)
 
 /mob/living/Cross(atom/movable/O)
@@ -907,24 +915,31 @@ default behaviour is:
 		resisting++
 	for (var/obj/item/weapon/grab/G in grabbed_by)
 		resisting++
+		// Intent decides how: harm strikes, disarm twists, grab grabs back (intent_body.dm).
+		if (resist_grab_back(G))
+			continue
 		switch(G.state)
 			if (GRAB_PASSIVE)
 				qdel(G)
 			if (GRAB_AGGRESSIVE)
 				// 19% between equals; strength and dexterity shift it (physical_contest.dm).
 				// Grappling schools slip holds more easily (martial_moves.dm).
-				if (prob(physical_contest_chance(19, physical_contest_ratio(src, G.assailant, 0.6, 0.4) * martial_grapple_edge(src, G.assailant))))
+				if (prob(physical_contest_chance(19, physical_contest_ratio(src, G.assailant, 0.6, 0.4) * martial_grapple_edge(src, G.assailant) * resist_intent_share())))
 					if (G.hand_partner)
 						visible_message("<span class='warning'>[src] has pulled their hand free of [G.assailant]'s grip!</span>", "<span class='warning'>You have pulled your hand free of [G.assailant]'s grip!</span>")
 					else
 						visible_message("<span class='warning'>[src] has broken free of [G.assailant]'s grip!</span>", "<span class='warning'>You have broken free of [G.assailant]'s grip!</span>")
 					qdel(G)
+				else
+					resist_strike(G)
 			if (GRAB_NECK)
 				//If you move when grabbing someone then it's easier for them to break free. Same if the affected mob is immune to stun.
-				var/neck_ratio = physical_contest_ratio(src, G.assailant, 0.7, 0.3) * martial_grapple_edge(src, G.assailant)
+				var/neck_ratio = physical_contest_ratio(src, G.assailant, 0.7, 0.3) * martial_grapple_edge(src, G.assailant) * resist_intent_share()
 				if (((world.time - G.assailant.l_move_time < 30 || !stunned) && prob(physical_contest_chance(15, neck_ratio))) || prob(physical_contest_chance(3, neck_ratio)))
 					visible_message("<span class='warning'>[src] has broken free of [G.assailant]'s headlock!</span>", "<span class='warning'>You have broken free of [G.assailant]'s headlock!</span>")
 					qdel(G)
+				else
+					resist_strike(G)
 	if (resisting)
 		visible_message("<span class='danger'>[src] resists!</span>", "<span class ='warning'>You resist!</span>")
 

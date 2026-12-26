@@ -631,7 +631,7 @@ bullet_act
 				else
 					user.visible_message("<span class = 'danger'>[user] has tried to strike \his [affecting.name] with \the [I.name] but missed!</span>", "<span class = 'danger'>You tried to strike yourself with \the [I.name] but missed!</span>")
 					return
-			else
+			else if (user == src || user.a_intent != I_DISARM) // a takedown never strays to the body
 				affecting = get_organ("chest")
 	else if (hit_zone == "head")
 		if (prob(18))
@@ -709,6 +709,11 @@ bullet_act
 
 	if(effective_force > 10 || effective_force >= 5 && prob(33))
 		forcesay(hit_appends)	//forcesay checks stat already
+
+	// A takedown holds back from killing: no cut arteries, no lost limbs (intent_body.dm).
+	if (user != src && user.a_intent == I_DISARM)
+		takedown_hit(user, I, hit_zone, blocked)
+		return TRUE
 
 	//Ok this block of text handles cutting arteries, and limbs off.
 	//First we cut an artery, the reason for that, is that arteries are funnily enough, not that lethal, and don't have the biggest impact. They'll still make you bleed out, but they're less immediately lethal (lie).

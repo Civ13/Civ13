@@ -274,7 +274,7 @@ class DoorRoofLightingTests(unittest.TestCase):
                 door = SimpleNamespace(
                     kind='/obj/structure/simple_door', state=True, density=False,
                     opacity=False, override_opacity=False, judas_open=judas_open,
-                    isSwitchingStates=False, close_token=0, storey_fitting=0,
+                    isSwitchingStates=False, close_token=0, swing_token=0, storey_fitting=0,
                 )
                 door.loc = Turf(door)
                 window_turf = SimpleNamespace(has_opaque_atom=not clear_window, recalc_atom_opacity=lambda: None)
@@ -300,7 +300,7 @@ class DoorRoofLightingTests(unittest.TestCase):
                 try:
                     source_adapter.FIELDS += (
                         'state', 'density', 'opacity', 'override_opacity', 'judas_open',
-                        'isSwitchingStates', 'close_token', 'storey_fitting',
+                        'isSwitchingStates', 'close_token', 'swing_token', 'storey_fitting',
                     )
                     close_door = source_adapter.project(
                         source, '/obj/structure/simple_door/proc/Close',
