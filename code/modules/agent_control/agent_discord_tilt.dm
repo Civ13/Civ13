@@ -6,7 +6,7 @@
 #define DISCORD_TILT_ROWS 11
 #define DISCORD_TILT_STANDS 100 // a thing without a shape of its own that stands up
 
-/datum/agent_discord_watch
+/datum/discord_watch/civ13
 	var/tilted = FALSE
 	var/rows = 7 // how many rows it shows up and down from the character
 	var/sight = 7 // what view() takes for that
@@ -17,7 +17,7 @@
 	var/static/datum/side_view/reader // reads what is built on a tile
 
 /// Goes over to the tilted view or back.
-/datum/agent_discord_watch/proc/tilt(on)
+/datum/discord_watch/civ13/proc/tilt(on)
 	if (tilted == on)
 		return
 	tilted = on
@@ -30,7 +30,7 @@
 	return tilt_solid(A) || (A.view_stands() || tilt_model(A) ? DISCORD_TILT_STANDS : 0)
 
 /// Returns what is raised on T at the storey they look at, as list(x, y, material, colour, the number of the door or window in it, whether that is a door), or null.
-/datum/agent_discord_watch/proc/raised(turf/T)
+/datum/discord_watch/civ13/proc/raised(turf/T)
 	if (!reader)
 		reader = new /datum/side_view(null, null)
 	var/list/built = reader.tile_parts(T, level)
@@ -45,13 +45,13 @@
 				wall = reader.wall_beside(T, level)
 		if (!wall)
 			return null
-	if (opening && !things[ref(opening)])
+	if (opening && !atom_to_id[REF(opening)])
 		opening = null // out of their sight
 	var/list/style = tilt_wall_style(T, wall)
-	return list(T.x, T.y, style ? style[1] : wall.tilt_texture(), style ? style[2] : side_view_colour(wall), opening ? things[ref(opening)] : 0, istype(opening, /obj/structure/simple_door) ? 1 : 0)
+	return list(T.x, T.y, style ? style[1] : wall.tilt_texture(), style ? style[2] : side_view_colour(wall), opening ? atom_to_id[REF(opening)] : 0, istype(opening, /obj/structure/simple_door) ? 1 : 0)
 
 /// Adds to a frame what is new about what stands: changed are the rows of the tiles that look different now, gone those out of sight.
-/datum/agent_discord_watch/proc/tilt_news(list/out, list/changed)
+/datum/discord_watch/civ13/proc/tilt_news(list/out, list/changed)
 	if (new_kinds.len)
 		out["kinds"] = new_kinds
 		new_kinds = list()

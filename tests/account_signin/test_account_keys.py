@@ -15,7 +15,13 @@ spec.loader.exec_module(adapter)
 SOURCE = (ROOT / 'code/modules/accounts/discord_accounts.dm').read_text(encoding='utf-8-sig')
 PROJECTED = SOURCE.replace('regex(@"', 'regex(r"').replace('var/static/regex/', 'var/regex/')
 RECLAIM = (ROOT / 'code/modules/persistence/player_reclaim.dm').read_text(encoding='utf-8-sig')
-RECLAIM_PROJECTED = RECLAIM.replace('owner_keys_adopted?[key]', 'owner_keys_adopted.get(key)').replace('regex(@"', 'regex(r"').replace('var/static/regex/', 'var/regex/')
+RECLAIM_PROJECTED = re.sub(
+    r'(?ms)^#ifndef CORE_HAS_DISCORD_LINK\r?\n(.*?)\r?\n#endif\r?\n',
+    r'\1\n',
+    RECLAIM,
+).replace('owner_keys_adopted?[key]', 'owner_keys_adopted.get(key)').replace('regex(@"', 'regex(r"').replace('var/static/regex/', 'var/regex/')
+CORE_LINK = (ROOT / 'core/core/modules/discord/discord_link.dm').read_text(encoding='utf-8-sig')
+CORE_LINK_PROJECTED = CORE_LINK.replace('regex(@"', 'regex(r"').replace('var/static/regex/', 'var/regex/').replace('snowflake.Find(id) ? TRUE : FALSE', 'bool(snowflake.Find(id))')
 
 DISCORD = '123456789012345678'
 
@@ -54,17 +60,22 @@ class AccountKeys(unittest.TestCase):
             env[name] = adapter.project(RECLAIM_PROJECTED, '/proc/' + name, args, env)
         for name, args in (('account_discord_id', 'C'), ('account_key', 'C'), ('account_ticket_from_topic', 'topic')):
             env[name] = adapter.project(PROJECTED, '/proc/' + name, args, env)
+        env['core_is_discord_id'] = adapter.project(CORE_LINK_PROJECTED, '/proc/is_discord_id', 'id', env)
         self.env = env
 
     def client(self, key, discord_id=None):
         return SimpleNamespace(key=key, ckey=re.sub('[^a-z0-9]', '', key.lower()), discord_id=discord_id)
 
     def test_account_keys_never_look_like_ckeys(self):
+        self.assertIn('#ifndef CORE_HAS_DISCORD_LINK', RECLAIM)
         valid = self.env['is_account_key']
+        core_id = self.env['core_is_discord_id']
         self.assertTrue(valid('d:' + DISCORD))
+        self.assertTrue(core_id(DISCORD))
         for bad in ('d' + DISCORD, 'd:', 'd:0' + DISCORD[1:], 'd:1234', 'D:' + DISCORD, 'd:' + DISCORD + 'x', None):
             with self.subTest(bad=bad):
                 self.assertFalse(valid(bad))
+                self.assertFalse(core_id(bad))
 
     def test_save_owner_accepts_only_canonical_account_and_slot_keys(self):
         owner = self.env['persistence_owner_valid']

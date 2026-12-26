@@ -18,6 +18,7 @@ LINK = (AGENT / "agent_discord_link.dm").read_text(encoding="utf-8")
 LOBBY = (AGENT / "agent_discord_lobby.dm").read_text(encoding="utf-8")
 ADOPTION = (ROOT / "code/modules/accounts/discord_adoption.dm").read_text(encoding="utf-8")
 CONTROL = (AGENT / "agent_control.dm").read_text(encoding="utf-8")
+CORE_ACTIVITY = (ROOT / "core/core/modules/discord/discord_activity.dm").read_text(encoding="utf-8")
 
 
 class DiscordWatchSource(unittest.TestCase):
@@ -36,15 +37,29 @@ class DiscordWatchSource(unittest.TestCase):
 
     def test_every_new_frame_checks_who_may_see_whom(self):
         act = WATCH.split("act_discord_watch(datum/agent_identity/A, list/req)\n", 1)[1]
-        self.assertLess(act.index("agent_discord_view_subject(id, req)"), act.index("W.next_frame(H, play)"))
-        self.assertLess(act.index("play.discord != id"), act.index("W.next_frame(H, play)"))  # the HUD and chat are the player's own
+        self.assertIn("discord_activity().handle_watch(A, req)", act)
+        core_watch = CORE_ACTIVITY.split("/datum/discord_activity/proc/handle_watch(datum/A, list/req)\n", 1)[1].split("\n/datum/discord_activity/proc/", 1)[0]
+        self.assertLess(core_watch.index("validate_watch_target(W, req)"), core_watch.index("build_watch_frame(W)"))
+        self.assertLess(core_watch.index("resolve_watch_mob(A, discord_id, req)"), core_watch.index("build_watch_frame(W)"))
+        validate = WATCH.split("/datum/discord_activity/civ13/validate_watch_target(", 1)[1].split("\n/datum/", 1)[0]
+        resolve = WATCH.split("/datum/discord_activity/civ13/resolve_watch_mob(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("agent_discord_view_subject(", validate)
+        self.assertIn("agent_discord_view_subject(", resolve)
+        frame = WATCH.split("/datum/discord_activity/civ13/build_watch_frame(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertLess(frame.index("play.discord != W.discord_id"), frame.index("play.screen_objects()"))  # the HUD and chat are the player's own
+        self.assertLess(frame.index("play.discord != W.discord_id"), frame.index("play.news(W)"))
 
     def test_only_an_owner_plays_and_never_beside_the_game(self):
         refusal = PLAY.split("/proc/discord_play_refusal(id, mob/living/human/H, device)", 1)[1].split("\n/", 1)[0]
         for check in ("if (H.client)", "discord_play_owned(id, H, H.persistence_owner_ckey)", "discord_ban(id, device)", "if (world_moving)", "persistence_sleep_transfer_blocked()", "H.travel_held()", "agent_character_for(H)"):
             self.assertIn(check, refusal)
-        start = PLAY.split('if ("start")', 1)[1].split('if ("stop")', 1)[0]
-        self.assertLess(start.index("discord_play_refusal(id, H, W.device)"), start.index("play = discord_play_begin("))
+        self.assertIn("discord_activity().handle_play(A, req)", PLAY.split("act_discord_play(datum/agent_identity/A, list/req)\n", 1)[1])
+        core_play = CORE_ACTIVITY.split("/datum/discord_activity/proc/handle_play(datum/A, list/req)\n", 1)[1].split("\n#ifdef CORE_HAS_AGENT_API", 1)[0]
+        self.assertLess(core_play.index("check_play_access(A, W, M, req)"), core_play.index("on_play_start(A, W, M, req)"))
+        access = PLAY.split("/datum/discord_activity/civ13/check_play_access(", 1)[1].split("\n/datum/", 1)[0]
+        start = PLAY.split("/datum/discord_activity/civ13/on_play_start(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("discord_play_refusal(id, H, W.device)", access)
+        self.assertIn("play = agent_control.discord_play_begin(", start)
         self.assertRegex(LOGIN, r"(?s)finish\(.*\n\t\.\.\(\)")
         self.assertNotIn(".rights", PLAY)
 
@@ -53,8 +68,12 @@ class DiscordWatchSource(unittest.TestCase):
         ban = ENTRY.split("/proc/discord_ban(", 1)[1].split("\n/", 1)[0]
         self.assertIn('list("d:[id]") | shared_records.accounts_with(device)', ban)
         self.assertIn("quickBan_find_ban(account, device, null, type, any_info = TRUE)", ban)
-        start = PLAY.split('if ("start")', 1)[1].split('if ("stop")', 1)[0]
-        self.assertLess(start.index("discord_entry_refusal("), start.index("play = discord_play_begin("))
+        core_play = CORE_ACTIVITY.split("/datum/discord_activity/proc/handle_play(datum/A, list/req)\n", 1)[1].split("\n#ifdef CORE_HAS_AGENT_API", 1)[0]
+        self.assertLess(core_play.index("check_play_access(A, W, M, req)"), core_play.index("on_play_start(A, W, M, req)"))
+        access = PLAY.split("/datum/discord_activity/civ13/check_play_access(", 1)[1].split("\n/datum/", 1)[0]
+        start = PLAY.split("/datum/discord_activity/civ13/on_play_start(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("discord_entry_refusal(", access)
+        self.assertIn("discord_play_begin(", start)
         opened = LOBBY.split("/proc/discord_lobby_open(", 1)[1].split("\n/", 1)[0]
         for check in ("agent_player_links_current()", "discord_character_settled(owner)", "discord_entry(id, W.device)", "discord_new_land(owner)", "discord_new_refusal(id, owner, W.device)"):
             self.assertLess(opened.index(check), opened.index("L = new"), check)
@@ -120,11 +139,14 @@ class DiscordWatchSource(unittest.TestCase):
 
     def test_what_a_page_stopped_reading_is_let_go(self):
         # The things of the last frame are held by reference, which would keep a deleted one from going.
-        sweep = WATCH.split("/proc/discord_watch_sweep()", 1)[1].split("\n/", 1)[0]
-        for name in re.findall(r"var/tmp/list/(near\w*)", WATCH):
-            self.assertIn("W.%s = null" % name, sweep)
-        self.assertIn("addtimer(CALLBACK(src, PROC_REF(discord_watch_sweep))", sweep)
-        self.assertEqual(WATCH.count("discord_sweeping = TRUE"), 1)
+        sweep = WATCH.split("/datum/discord_activity/civ13/proc/sweep_tick()", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("reap_idle_watches()", sweep)
+        self.assertIn("addtimer(CALLBACK(src, PROC_REF(sweep_tick)), DISCORD_WATCH_SWEEP)", sweep)
+        self.assertEqual(WATCH.count("sweeping = TRUE"), 1)
+        reap = CORE_ACTIVITY.split("/datum/discord_activity/proc/reap_idle_watches()\n", 1)[1].split("\n/", 1)[0]
+        for name in re.findall(r"var/tmp/list/(near\w*)", CORE_ACTIVITY):
+            self.assertIn("W.%s = null" % name, reap)
+        self.assertIn("watches -= did", reap)
 
     def test_limbs_are_noted_only_while_a_page_is_read(self):
         note = LIMBS.split("/proc/page_note()", 1)[1].split("\n/", 1)[0]
@@ -132,7 +154,7 @@ class DiscordWatchSource(unittest.TestCase):
         act = WATCH.split("act_discord_watch(datum/agent_identity/A, list/req)\n", 1)[1]
         self.assertIn("discord_watched()", act)
         # A rig that goes must not be held by a watch, and a page's own viewer counts as someone who sees.
-        self.assertRegex(WATCH, r"limb_news\(rigs\)\n\trigs = null")
+        self.assertRegex(WATCH, r"limb_news\(W\.rigs\)\n\tW\.rigs = null")
         motion = (ROOT / "code/game/mob/living/carbon/human/body_motion.dm").read_text(encoding="utf-8")
         self.assertEqual(motion.count("discord_watcher_near(here)"), 2)
 
@@ -240,16 +262,21 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertNotIn(".client", snap)
         self.assertNotIn(".rights", PLAY)
         news = PLAY.split("/datum/agent_character/discord/proc/news(", 1)[1].split("\n/", 1)[0]
-        self.assertIn('"status" = status_snapshot()', news)
+        self.assertIn("discord_activity().build_play_news(W, body)", news)
+        core_news = CORE_ACTIVITY.split("/datum/discord_activity/proc/build_play_news(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('"status" = status_snapshot(W, M)', core_news)
+        self.assertIn("play.status_snapshot()", PLAY.split("/datum/discord_activity/civ13/status_snapshot(", 1)[1].split("\n/", 1)[0])
         for name in re.findall(r"(?m)^#define (\w+)", PLAY):
             self.assertIn(f"#undef {name}", PLAY)
-        self.assertIn('out["names"] = new_names', WATCH)
-        self.assertIn('out["turf_names"] = new_turf_names', WATCH)
+        self.assertIn('out["names"] = W.new_names', WATCH)
+        self.assertIn('out["turf_names"] = W.new_turf_names', WATCH)
 
     def test_follow_owner_hardening_keybindings_and_window_routing(self):
         show_page = PLAY.split("/datum/agent_character/discord/proc/show_page(", 1)[1].split("\n/", 1)[0]
         self.assertIn("owner_ref = null", show_page)
-        self.assertIn("istext(owner_ref) && length(owner_ref) ? owner_ref : null", show_page)
+        self.assertIn("watch.open_page(window, title, width, height, html, modern, null, owner_ref)", show_page)
+        open_page = CORE_ACTIVITY.split("/datum/discord_watch/proc/open_page(", 1)[1].split("\n/", 1)[0]
+        self.assertIn("istext(owner_ref) && length(owner_ref) ? owner_ref : null", open_page)
         follow = PLAY.split("/datum/agent_character/discord/proc/follow(", 1)[1].split("\n/", 1)[0]
         self.assertIn('var/src_ref = istext(fields["src"]) && length(fields["src"]) ? fields["src"] : null', follow)
         self.assertIn("page.len >= 9 ? page[9] : null", follow)
@@ -260,8 +287,9 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertNotRegex(kb, r"\.client\b")
         self.assertIn("sanitize_action_keybindings()", kb)
         self.assertIn('parts[1] == "hotkeymode"', kb)
-        news = PLAY.split("/datum/agent_character/discord/proc/news(", 1)[1].split("\n/", 1)[0]
-        self.assertIn('"keybindings" = ishuman(body) ? keybindings_snapshot() : list()', news)
+        core_news = CORE_ACTIVITY.split("/datum/discord_activity/proc/build_play_news(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('"keybindings" = keybindings_for(W, M)', core_news)
+        self.assertIn("play.keybindings_snapshot()", PLAY.split("/datum/discord_activity/civ13/keybindings_for(", 1)[1].split("\n/", 1)[0])
         press = PLAY.split("/datum/agent_character/discord/proc/press(key)", 1)[1].split("\n/", 1)[0]
         self.assertIn('if ("sights")', press)
         self.assertIn("H.on_press_spacebar()", press)

@@ -25,11 +25,13 @@ var/global/list/persistence_player_claims = list()
 
 // Discord account keys (code/modules/accounts/discord_accounts.dm): "d:" and a
 // Discord user ID. A ckey holds only a-z and 0-9, so the two never collide.
+#ifndef CORE_HAS_DISCORD_LINK
 /proc/is_discord_id(id)
 	if(!istext(id)) return FALSE
 	var/static/regex/snowflake = regex(@"^[1-9][0-9]{16,19}$")
 	if(!snowflake.Find(id)) return FALSE
 	return TRUE
+#endif
 
 /proc/is_account_key(account)
 	return istext(account) && copytext(account, 1, 3) == "d:" && is_discord_id(copytext(account, 3))
