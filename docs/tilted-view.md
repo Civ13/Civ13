@@ -20,6 +20,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   its light on a face of its own (`tilt_cover()`) and is drawn as one picture while it fades (`tilt_gather()`).
 - A door that is open, or in a wall that is cut away for the player, stands by itself in the middle of its wall
   (`door_pieces()`). Over an open one the wall goes on.
+  A door that swings shut is drawn shut from the start (`door_looks_shut()`), and one that opens is drawn open in the tick that
+  one can pass it (`door_show()`), not with the view's next look.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
   roofs blend the light of their tile's corners (`piece_shade()`), so it runs on from tile to tile without a step. Furniture takes
   the mean light of its tile. What lies on a raised piece resets its colour, but BYOND still hands it the opacity row of the

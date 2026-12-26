@@ -645,7 +645,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 /datum/free_view/proc/door_in_wall(atom/A)
 	var/turf/T = get_turf(A)
 	var/s = max(0, civ_storey_fast(A))
-	if (!A.density || !reader || tilt_cut(T) <= s)
+	var/obj/structure/simple_door/D = A
+	if (!(istype(D) ? D.door_looks_shut() : A.density) || !reader || tilt_cut(T) <= s)
 		return FALSE
 	for (var/way in cardinal)
 		var/list/parts = site_parts(get_step(T, way))

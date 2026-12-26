@@ -2457,7 +2457,49 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		picture("[name]_shut")
 		door.Open()
 		picture("[name]_open")
+		var/datum/free_view/V = H.client.free_view_get()
+		check(door_in_view(V, door) == "open", "the client sees the door open ([door_in_view(V, door)])")
 		door.Close()
+		check(!door.density && door_in_view(V, door) == "shut", "and shut as soon as it swings shut ([door_in_view(V, door)])")
+		check(door.door_fling_open() && door_in_view(V, door) == "open", "and open when it is thrown back ([door_in_view(V, door)])")
+		door.Close()
+		for (var/n in 1 to 40)
+			if (door.density)
+				break
+			sleep(world.tick_lag)
+		check(door.density && door_in_view(V, door) == "shut", "it stays so once it is shut ([door_in_view(V, door)])")
+		sleep(10)
+		door.Open()
+		check(door_in_view(V, door) == "shut", "an opening one is shut until one can pass ([door_in_view(V, door)])")
+		for (var/n in 1 to 40)
+			if (!door.density)
+				break
+			sleep(world.tick_lag)
+		check(!door.density && door_in_view(V, door) == "open", "and open in that tick ([door_in_view(V, door)])")
+		sleep(10)
+		door.Close()
+
+/// Returns how view V shows a door in a wall just now: "shut" in the wall, "open" by itself with the wall going on over it, or what doesn't fit.
+/datum/outbreak_probe/proc/door_in_view(datum/free_view/V, obj/structure/simple_door/door)
+	var/list/had = V.solids[door]
+	var/list/wall = V.raised[door.loc]
+	if (!had || !wall)
+		return "nothing"
+	var/alone = !!had[3][1][8]
+	var/low = 0 // sides of the wall that go down to the ground, and those that only go on over the door
+	var/high = 0
+	for (var/list/piece in wall[2])
+		if (!(piece[1] in V.owner.images))
+			return "a wall that isn't sent"
+		if (piece[2] in list("front", "left", "right", "back"))
+			if (piece[3] < TILT_DOOR)
+				low++
+			else
+				high++
+	for (var/list/piece in had[3])
+		if (!(piece[1] in V.owner.images))
+			return "a door that isn't sent"
+	return alone && !low && high ? "open" : !alone && low ? "shut" : "alone [alone], low [low], high [high]"
 
 /// For a real client to look at (docs/outbreak.md): houses, tilted, from outside and inside, and car wrecks.
 /datum/outbreak_probe/proc/look_walls()
