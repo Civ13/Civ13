@@ -750,12 +750,12 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/key = "[seen_key],[quarter],[A.dir],[A.x],[A.y],[ground_of(A)]"
 	if (shape == TILT_SHAPE_CLIMB)
 		climbs[A.loc] = A
-		var/list/cached_climb = looks % 3 ? solid_adj[A] : null
-		if (cached_climb && cached_climb[1] == A.loc && cached_climb[2] == A.dir)
+		var/list/cached_climb = solid_adj[A]
+		if (cached_climb && cached_climb[1] == A.loc && cached_climb[2] == A.dir && looks - cached_climb[4] < 3)
 			key += cached_climb[3]
 		else
 			var/ck = climb_key(A)
-			solid_adj[A] = list(A.loc, A.dir, ck)
+			solid_adj[A] = list(A.loc, A.dir, ck, looks)
 			key += ck
 	else if (climbs.len)
 		key += ",[on_climb(A)]"
@@ -772,13 +772,13 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	if (shape == TILT_SHAPE_LIFT)
 		key += ",[civ_storey_fast(A)],[!!lift_ride_of(A)]"
 	if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE || shape == TILT_SHAPE_BOX || shape == TILT_SHAPE_SOFA)
-		var/list/cached_adj = looks % 3 ? solid_adj[A] : null
-		if (cached_adj && cached_adj[1] == A.loc && cached_adj[2] == A.dir)
+		var/list/cached_adj = solid_adj[A]
+		if (cached_adj && cached_adj[1] == A.loc && cached_adj[2] == A.dir && looks - cached_adj[4] < 3)
 			key += cached_adj[3]
 		else
 			var/adj
 			if (shape == TILT_SHAPE_TABLE || shape == TILT_SHAPE_FACE)
-				// Its neighbours decide where it ends. They are asked every third look.
+				// Its neighbours decide where it ends. Recomputed after three looks.
 				adj = ","
 				for (var/way in cardinal)
 					adj += tilt_joined(A, way, shape == TILT_SHAPE_TABLE ? /obj/structure/table : A.type) ? "1" : "0"
@@ -786,7 +786,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 				adj = ",[tilt_sofa_beside(A, turn(A.dir, 90))][tilt_sofa_beside(A, turn(A.dir, -90))]"
 			else
 				adj = ",[stand_way(A)]"
-			solid_adj[A] = list(A.loc, A.dir, adj)
+			solid_adj[A] = list(A.loc, A.dir, adj, looks)
 			key += adj
 	if (had && had[SOLID_REC_LOOK] == A.appearance && had[SOLID_REC_KEY] == key)
 		kept[A] = had

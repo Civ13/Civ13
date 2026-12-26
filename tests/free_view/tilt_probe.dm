@@ -1218,6 +1218,22 @@ var/tilt_runtime_error = FALSE
 	seen_through = through[2][1]
 	tilt_check(through.len == 2 && seen_through.icon == chest.icon, "a crate is the same from behind")
 	qdel(chest)
+	// Adjacency cache expires by look count even when settled rows audit on looks not divisible by 3.
+	D.run_later = TRUE
+	var/obj/structure/table/tbl_a = new(locate(8, 30, 1))
+	var/obj/structure/table/tbl_b = new(locate(9, 30, 1))
+	var/list/adj_kept = list()
+	var/list/adj_fresh = list()
+	var/list/adj_gone = list()
+	D.looks = 1
+	D.solid_look(tbl_a, TILT_SHAPE_TABLE, SOUTH, adj_kept, list(0), 0, list(), adj_fresh, adj_gone, FALSE)
+	var/adj_with = D.solid_adj[tbl_a]?[3]
+	qdel(tbl_b)
+	D.looks = 7
+	D.solid_look(tbl_a, TILT_SHAPE_TABLE, SOUTH, adj_kept, list(0), 0, list(), adj_fresh, adj_gone, FALSE)
+	var/adj_without = D.solid_adj[tbl_a]?[3]
+	tilt_check(adj_with && adj_without && adj_with != adj_without && D.solid_adj[tbl_a]?[4] == 7, "table adjacency cache expires on non-multiple-of-3 looks ([adj_with] -> [adj_without])")
+	qdel(tbl_a)
 	qdel(D)
 
 	// ---- A lamp that goes out ----

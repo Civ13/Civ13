@@ -47,13 +47,11 @@ var/global/dance_viewed_at = -1
 
 /obj/effect/dance_rig/put_on(datum/limb_state/state, list/over_hands, new_hem)
 	..()
-	if (core_hooks().limb_tracks_watched())
-		page_look()
+	page_look()
 
 /obj/effect/dance_rig/note_holds()
 	..()
-	if (core_hooks().limb_tracks_watched())
-		page_look()
+	page_look()
 
 /obj/effect/dance_rig/follow(obj/effect/dance_rig/main)
 	..()

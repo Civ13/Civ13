@@ -58,6 +58,19 @@
 /datum/free_view/proc/aim_person(mob/living/L, image/I)
 	var/bearing = person_bearing()
 	var/want_direct = !fades[I] && L.limbs_can_direct()
+	if (want_direct && clients.len > 1)
+		for (var/client/C as anything in clients)
+			if (C == owner)
+				continue
+			if (C.free_view)
+				if (C.free_view.fades.len)
+					var/image/CI = C.free_view.creatures[L]
+					if (CI && C.free_view.fades[CI])
+						want_direct = FALSE
+						break
+			else if (C.creature_depth_shown && C.creature_depth_shown[L])
+				want_direct = FALSE
+				break
 	var/atom/movable/view = null
 	if (bearing %% 90)
 		view = L.creature_depth_between_view(bearing, quarter, owner.ckey, want_direct)
@@ -81,6 +94,12 @@
 		person_sources[L] = view
 		I.overlays = null
 		I.vis_contents = list(view)
+		if (clients.len > 1)
+			for (var/client/C as anything in clients)
+				if (C != owner && C.free_view)
+					var/image/CI = C.free_view.creatures[L]
+					if (CI && istext(C.free_view.person_sources[L]))
+						C.free_view.aim_person(L, CI)
 		return
 	var/source = view ? view.render_target : null
 	if (!source)

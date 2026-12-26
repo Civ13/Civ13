@@ -1504,7 +1504,7 @@ var/global/list/loft_treads = null
 
 // The core's storey_of() (core/datums/places.dm) asks this through core_hooks(), about whatever
 // stands on the tile: a held or stored thing is on its holder's storey.
-/// Fast direct storey lookup for atoms on a turf (or held/contained), bypassing core_hooks() dispatch in hot rendering loops.
+/// Fast direct storey lookup bypassing core_hooks() dispatch for movables located on a turf (held or contained atoms fall through to storey_of()).
 /proc/civ_storey_fast(atom/A)
 	if (!A || isturf(A))
 		return 0
