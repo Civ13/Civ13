@@ -24,9 +24,8 @@ the first request. To close it, run `game-off --game hotel --apply`.
 - A page stopped by hand stays stopped: `discord-app-status` tells, `discord-app-start` starts it.
 - By hand against a standalone folder, start the page service with `--hotel <region id> --hotel-root <group root>`.
 
-Only let in people you know, as chat has no moderation yet: `servers` and `players` in the page's private config say
-who that is, for the game and the hotel alike, and `everyone` must stay off. After a change there run `discord-app-stop`
-and `discord-app-start`.
+Access follows the page's private config (`servers`, `players`, and `everyone`) for the game and the hotel alike. The
+hotel's chat does not have moderation wired yet. After a change there run `discord-app-stop` and `discord-app-start`.
 
 ## How it works
 
@@ -73,6 +72,7 @@ and start it with `--hotel gaia`; the hotel is then at `/hotel/`.
 
 ## Not in the prototype
 
-- **Chat has no moderation**, only a length and a rate limit. It must not open to players before messages are checked.
+- **Chat has no moderation**, only a length and a rate limit. Moderation is not wired yet (switching the hotel on warns
+  about this rather than refusing an open Discord page).
 - Nothing is saved: a new visit gets new clothes, and rooms go back to their plan with the world.
 - No friends, catalogue, own rooms, sound or games.

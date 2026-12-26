@@ -453,15 +453,22 @@ class HostGamesTests(unittest.TestCase):
         self.assertTrue(shard_group.ensure_discord_app(group, lambda argv, cwd, log: started.append(argv) or 901))
         self.assertNotIn('--hotel', started[-1])
 
-    def test_the_hotel_stays_shut_without_a_page_or_with_one_open_to_everyone(self):
+    def test_the_hotel_requires_a_page_but_allows_one_open_to_everyone(self):
         self.live()
         self.assertEqual('not_set_up', self.games()['hotel']['state'])
         problems = self.on('hotel', apply=False)['plan']['problems']
         self.assertIn('has not set up', problems[0])
-        self.page(everyone=True)
-        with self.assertRaisesRegex(Refused, 'open to everyone'):
+        with self.assertRaisesRegex(Refused, 'has not set up'):
             self.on('hotel')
         self.assertFalse((self.base / 'hotel.json').exists())
+
+        self.page(everyone=True)
+        plan = self.on('hotel', apply=False)['plan']
+        self.assertEqual([], plan['problems'])
+        self.assertIn('no moderation', ' '.join(plan['warnings']))
+        answer = self.on('hotel')
+        self.assertEqual((True, True, ['hotel']), (answer['accepted'], answer['restart_host'], list(answer['starting'])))
+        self.assertTrue((self.base / 'hotel.json').exists())
 
     def test_the_command_line(self):
         self.live()
