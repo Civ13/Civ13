@@ -253,16 +253,7 @@
 
 /// Returns the share of full sun (0 to 1) that reaches the solar leaves now.
 /obj/structure/landed_lander/kettle/proc/sun_share()
-	if (!storey_open_sky(src))
-		return 0
-	var/share = 0
-	switch (time_of_day)
-		if ("Early Morning") share = 0.25
-		if ("Morning") share = 0.65
-		if ("Midday") share = 1
-		if ("Afternoon") share = 0.8
-		if ("Evening") share = 0.15
-	return share * barren_solar_factor(get_area(src))
+	return sun_share_at(src) // landing_party/loom.dm
 
 /// Returns its unfolded solar leaves.
 /obj/structure/landed_lander/kettle/proc/leaves()

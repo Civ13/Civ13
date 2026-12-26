@@ -372,8 +372,15 @@
 		. = BlendRGB(one, two, amount)
 		known[key] = .
 
-/// Returns the average colour of A's icon, worked out once for each icon state.
+/// Returns the one colour this is drawn in from the side, or null to go by its icon.
+/atom/proc/side_colour()
+	return null
+
+/// Returns the colour A is drawn in from the side: its own (side_colour()), or the average of its icon, worked out once for each icon state.
 /proc/side_view_colour(atom/A, state = A.icon_state)
+	. = A.side_colour()
+	if (.)
+		return
 	var/static/list/colours
 	LAZYINITLIST(colours)
 	var/key = "[A.icon]|[state]"
