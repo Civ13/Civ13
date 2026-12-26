@@ -236,6 +236,10 @@
 /obj/structure/simple_door/proc/door_swinging_shut()
 	return state && isSwitchingStates && !is_trapdoor()
 
+/// Whether the door fills the opening in its wall in the views that show height: it is shut, or on its way shut and drawn so already.
+/obj/structure/simple_door/proc/door_looks_shut()
+	return density || door_swinging_shut()
+
 /// Whether a person's weight can throw the door back open as it shuts. Machinery and guards that shut a door keep it going.
 /obj/structure/simple_door/proc/door_can_be_flung()
 	return door_swinging_shut() && !density && !brig_held && !escape_dock && !airlock_id
@@ -263,6 +267,7 @@
 	isSwitchingStates = FALSE
 	update_icon()
 	flick("[basic_icon]opening", src)
+	free_views_door_moved(src)
 	door_hit_sound()
 	door_schedule_close()
 	return TRUE
@@ -375,6 +380,7 @@
 		door_close_sound()
 	update_icon() // the still under the swing, as in Open()
 	flick("[basic_icon]closing",src)
+	free_views_door_moved(src)
 	swing_token++
 	var/swing = swing_token
 	spawn (10)
@@ -385,6 +391,7 @@
 			isSwitchingStates = FALSE
 			update_icon()
 			flick("[basic_icon]opening", src) // it swings back open
+			free_views_door_moved(src)
 			door_retry_close()
 			return
 		los_invalidate(src, TRUE)

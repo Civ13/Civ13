@@ -1290,7 +1290,7 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 	var/list/ajar = list()
 	for (var/obj/structure/simple_door/D in T) // any storey
 		var/ds = civ_storey_fast(D)
-		if (D.loc == T && !D.density && reader.wall_beside(T, ds))
+		if (D.loc == T && !D.door_looks_shut() && reader.wall_beside(T, ds))
 			ajar["[ds]"] = D
 	parts += list(ajar)
 	return walls.len || openings.len || ajar.len || parts[4] || parts[5] ? parts : null
@@ -1322,11 +1322,36 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 			scanned[N] = 1
 	raised_from = null
 
-/// Tells every tilted view near it that door A has just opened or shut. One seen from the side is out of sight while it is open, so the look over what the player sees passes it by.
+/// Draws door A, which has just opened or shut, and the wall round it anew at once in every tilted view near it. One seen from the side is out of sight while it is open, so the look over what the player sees passes it by.
 /proc/free_views_door_moved(atom/A)
 	for (var/client/C in clients)
 		if (C.view_squash != 1)
-			C.free_view?.door_moved(get_turf(A))
+			C.free_view?.door_show(A)
+
+/// Draws door A and the wall round it as they are now, not at the next look, when somebody may be walking through it already.
+/datum/free_view/proc/door_show(atom/A)
+	var/turf/T = get_turf(A)
+	if (!T || !scanned[T])
+		return
+	door_moved(T)
+	if (!owner || !centre || T.z != centre.z || !solids[A] || raised_for != order_key())
+		return // the next look does
+	var/list/angles = leg_angles()
+	var/each = leg_each(angles)
+	var/list/fresh = list()
+	var/list/gone = list()
+	// The door first: its blank has to be older than the wall that takes its place (door_wall_anew()).
+	solid_look(A, TILT_SHAPE_DOOR, sides_seen(), solids, angles, each, raised_sets_for(angles), fresh, gone, FALSE)
+	owner.images -= gone
+	owner.images += fresh
+	var/list/hidden = owner.los_presenter?.images
+	var/list/round_it = list()
+	for (var/turf/N in list(T, get_step(T, NORTH), get_step(T, SOUTH), get_step(T, EAST), get_step(T, WEST)))
+		var/list/had = raised[N]
+		if (had && had[TILT_REC_KEY] != TILT_UNSEEN && (!hidden || tilt_sight(N, hidden) != TILT_UNSEEN))
+			round_it += N
+	if (round_it.len)
+		look_raised(round_it, reach, angles, each)
 
 /// Has the wall round shut door A drawn anew at this look, after the door's blank: of the pictures on one thing, a newer blank hides the top of the wall.
 /datum/free_view/proc/door_wall_anew(atom/A, list/gone)
@@ -2037,7 +2062,7 @@ var/global/list/tilt_darken_cache = null // lazy: "colour|share" = darkened hex
 	var/obj/structure/simple_door/door = opening
 	var/pane = !istype(door)
 	shows.icon = pane ? tilt_wall_cut(istype(opening, /obj/structure/window_frame) ? "broken" : "window", 1, TILT_PANE) : opening.icon
-	shows.icon_state = pane ? "" : (door.density ? door.basic_icon : door.icon_state) // a door that starts to open is still shut in its wall
+	shows.icon_state = pane ? "" : (door.door_looks_shut() ? door.basic_icon : door.icon_state) // a door that starts to open is still shut in its wall
 	shows.color = pane ? null : opening.color
 	shows.plane = FLOAT_PLANE
 	shows.layer = FLOAT_LAYER

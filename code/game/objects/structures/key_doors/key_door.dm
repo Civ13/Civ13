@@ -295,6 +295,7 @@ var/list/nonbreaking_types = list(
 				L.update_overlay()
 			for(var/obj/roof/R in range(1,src))
 				R.update_transparency(1)
+			free_views_door_moved(src)
 			new/obj/effect/sparks(src.loc)
 			return
 	else
