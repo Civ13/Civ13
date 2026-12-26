@@ -55,6 +55,7 @@
 
 	environment_weather_revision++
 	weather_sample_time = -1 // the per-tile answer may be a tick old (weather_systems.dm)
+	sync_all_weather_planes()
 	if (environment_weather_running)
 		return
 	environment_weather_running = TRUE
@@ -394,6 +395,8 @@
 	*/
 	if (global_radiation >= 300)
 		A.icon_state = "rad_[A.icon_state]"
+	if (A.icon_state)
+		sync_all_weather_planes(TRUE)
 /*
 	if (old_weather != weather)
 		announce_weather_change(old_weather, weather)

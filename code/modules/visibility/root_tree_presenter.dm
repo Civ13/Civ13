@@ -88,6 +88,7 @@ var/global/list/root_tree_presenters
 /datum/root_tree_presenter/proc/setup_scene()
 	if(scene_active)
 		return TRUE
+	owner.sync_weather_planes(TRUE)
 	var/obj/screen/plane_master/G = owner.mob.hud_used.plane_masters["[GAME_PLANE]"]
 	var/obj/screen/plane_master/L = owner.mob.hud_used.plane_masters["[LIGHTING_MASK_PLANE]"]
 	var/obj/screen/plane_master/W = owner.mob.hud_used.plane_masters["[LIGHTING_PLANE]"]
@@ -502,6 +503,8 @@ var/global/list/root_tree_presenters
 	scene_plane = null
 	original_filters = null
 	scene_active = FALSE
+	if(owner)
+		owner.sync_weather_planes()
 
 /datum/root_tree_presenter/proc/retire()
 	if(retired)
