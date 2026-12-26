@@ -823,6 +823,8 @@ var/global/list/loft_treads = null
 #define LOFT_UNDER_SIGHT_REFRESH 15
 /// Tenths of a second before a new storey's hidden things are sent once more.
 #define LOFT_UNDER_RESEND 3
+/// And once again: a busy server takes longer to hand a full storey over.
+#define LOFT_UNDER_RESEND_BUSY 20
 
 // Storey levels. The living see up to 25 and observers up to 60, so every
 // storey is drawn from 30 up, never at 60 (observers' own level) and never past
@@ -866,6 +868,11 @@ var/global/list/loft_treads = null
 	if ((level - 37) % 2 == 0)
 		return 6 + (level - 37) / 2
 	return -(3 + (level - 38) / 2)
+
+/// Has what this human's client hides of the other storeys sent again soon. The client sees a new storey a tick or more after it is told to hide things there, and forgets what it was told of things it didn't see yet.
+/mob/living/human/proc/loft_under_sight_resend_soon()
+	addtimer(CALLBACK(src, PROC_REF(loft_under_sight_resend)), LOFT_UNDER_RESEND)
+	addtimer(CALLBACK(src, PROC_REF(loft_under_sight_resend)), LOFT_UNDER_RESEND_BUSY)
 
 /// Sends this human's client anew what it hides of the other storeys.
 /mob/living/human/proc/loft_under_sight_resend()
@@ -943,10 +950,9 @@ var/global/list/loft_treads = null
 			if (A.storey_climb && lift_ride_of(A))
 				hidden -= A
 	loft_under_blanks = storey_sight_blanks_apply(client, loft_under_blanks, hidden)
-	// The client sees a new storey a tick after it is told to hide things there, and forgets what it was told of things it didn't see yet.
 	if (loft_under_seen != storey)
 		loft_under_seen = storey
-		addtimer(CALLBACK(src, PROC_REF(loft_under_sight_resend)), LOFT_UNDER_RESEND)
+		loft_under_sight_resend_soon()
 	// A ladder on the one tile, under their own floor (storey_sight_filter.dm).
 	storey_ladder_images = storey_ladder_images_apply(client, storey_ladder_images, storey_view_far_ladders(here, storey, reach))
 
@@ -2495,3 +2501,4 @@ var/global/list/loft_treads = null
 #undef LOFT_WALL_SIGHT_REFRESH
 #undef LOFT_UNDER_SIGHT_REFRESH
 #undef LOFT_UNDER_RESEND
+#undef LOFT_UNDER_RESEND_BUSY

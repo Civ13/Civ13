@@ -785,6 +785,7 @@
 	var/mob/living/human/H = owner.mob
 	if (top)
 		H.see_invisible = max(H.see_invisible, storey_hide_level(top))
+		H.loft_under_sight_resend_soon() // what hall_hide() keeps out of sight there
 	else
 		H.update_sight()
 		H.loft_under_sight_clear()
