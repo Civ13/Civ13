@@ -547,8 +547,8 @@
 	M.key = key
 
 	if (map && istype(map, /obj/map_metadata/wizard_boy))
-		for (var/mob/living/human/O in world)
-			if (O.stat == DEAD && ckey(O.lastKnownCkey) == ckey(M.ckey))
+		for (var/mob/living/human/O in human_mob_list)
+			if (O && !QDELETED(O) && ishuman(O) && O.stat == DEAD && ckey(O.lastKnownCkey) == ckey(M.ckey))
 				var/turf/O_turf = get_turf(O)
 				if (O_turf)
 					for (var/obj/item/weapon/material/magic/wand/W in storey_contents(O_turf, src))

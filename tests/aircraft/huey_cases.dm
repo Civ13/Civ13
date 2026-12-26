@@ -184,39 +184,110 @@
 	var/obj/item/weapon/wrench/lashed = new /obj/item/weapon/wrench(ground)
 	var/obj/structure/cargo_hold/hold = new /obj/structure/cargo_hold(ground)
 	var/obj/item/weapon/wrench/kit = new /obj/item/weapon/wrench(hold.storage)
+	var/mob/living/aircraft_probe/casualty = new(ground)
+	casualty.stat = DEAD
 	aircraft_check(huey_lift(A, M) && A.airborne() && A.clearance() <= AIRCRAFT_LANDING_CLEARANCE, "it lifts off again from where it landed")
-	aircraft_check(lashed.aloft_in == A && hold.aloft_in == A, "her loose cargo and cargo hold lift off aboard her")
-	var/turf/floor/beach/water/deep/wet = locate(mast.x, mast.y, 1)
-	new /turf/floor/beach/water/deep(wet)
+	aircraft_check(lashed.aloft_in == A && hold.aloft_in == A && casualty.aloft_in == A, "her loose cargo, cargo hold and dead passenger lift off aboard her")
+	var/list/wet_turfs = list()
+	var/turf/floor/beach/water/deep/wet = new /turf/floor/beach/water/deep(locate(mast.x, mast.y, 1))
+	wet_turfs |= wet
 	aircraft_check(!A.descend(M) && A.airborne(), "over water it won't set down")
 	A.set_collective(-1)
 	A.flight_watch_tick()
 	A.flight_watch_tick()
 	aircraft_check(A.airborne() && A.clearance() == 1 && A.settle_warned, "with the collective down over water she hangs just off it and the pilot is told why")
-	var/turf/floor/beach/water/deep/lone = locate(19, 55, 1)
-	new /turf/floor/beach/water/deep(lone)
+	var/turf/floor/beach/water/deep/lone = new /turf/floor/beach/water/deep(locate(19, 55, 1))
+	wet_turfs |= lone
+	var/obj/effect/pseudovehicle/pv = locate() in A.components
+	var/turf/pv_dest = pv ? get_step(pv.loc, A.dir) : null
+	var/turf/floor/beach/water/deep/pv_wet = pv_dest ? new /turf/floor/beach/water/deep(pv_dest) : null
+	if (pv_wet)
+		wet_turfs |= pv_wet
+	var/turf/floor/beach/water/deep/step_wet = new /turf/floor/beach/water/deep(get_step(mast.loc, A.dir))
+	wet_turfs |= step_wet
+	var/stepped_wet = A.do_move()
+	if (stepped_wet)
+		A.after_aircraft_move()
+	aircraft_check(stepped_wet && mast.loc == step_wet && E.loc == step_wet && lashed.loc == step_wet && hold.loc == step_wet && casualty.loc == step_wet && (!pv_wet || pv.loc == pv_wet), "stepping onto deep water moves her frames, placeholders, engine, cargo and dead passenger across")
 	var/obj/item/weapon/wrench/sinker = new /obj/item/weapon/wrench(lone)
+	var/obj/structure/vehicleparts/frame/loose_frame = new /obj/structure/vehicleparts/frame(lone)
+	var/obj/item/weapon/wrench/under_sinker = new /obj/item/weapon/wrench(step_wet)
+	var/mob/living/aircraft_probe/drowned = new(step_wet)
+	drowned.stat = DEAD
+	// Mid-step vehicle_transforming skips sinking for transforming cargo while still sinking unrelated loose objects on the tile.
+	var/obj/item/weapon/wrench/midstep_cargo = new /obj/item/weapon/wrench(lone)
+	A.transporting |= midstep_cargo
+	lone.vehicle_transforming = A
+	var/midstep_guard_ok = !obj_sinks_in_deep_water(midstep_cargo) && obj_sinks_in_deep_water(sinker)
+	lone.vehicle_transforming = null
+	A.transporting -= midstep_cargo
+	qdel(midstep_cargo)
+	aircraft_check(midstep_guard_ok, "a deep-water tile's vehicle_transforming guard protects moving cargo without exempting loose objects")
 	lone.check_sinking(sinker)
+	lone.check_sinking(loose_frame)
+	step_wet.check_sinking(under_sinker)
+	step_wet.check_sinking(drowned)
 	for (var/obj/structure/vehicleparts/frame/F in A.frames())
-		wet.check_sinking(F)
-	wet.check_sinking(E)
-	wet.check_sinking(lashed)
-	wet.check_sinking(hold)
-	for (var/i = 1, i <= 70 && !QDELETED(sinker) && !sinker.loft_item, i++)
+		step_wet.check_sinking(F)
+	step_wet.check_sinking(E)
+	step_wet.check_sinking(lashed)
+	step_wet.check_sinking(hold)
+	step_wet.check_sinking(casualty)
+	if (pv_wet)
+		pv_wet.check_sinking(pv)
+	for (var/i = 1, i <= 70 && (!(QDELETED(sinker) || sinker.loft_item) || !(QDELETED(loose_frame) || loose_frame.storey_fitting < 0) || !(QDELETED(under_sinker) || under_sinker.loft_item) || !QDELETED(drowned)), i++)
 		sleep(1)
-	var/sinker_sank = QDELETED(sinker) || sinker.loft_item
-	var/aloft_dry = sinker_sank && A.airborne() && !QDELETED(E) && E.storey_fitting == 0 && !QDELETED(lashed) && lashed.aloft_in == A && lashed.loc == wet && !lashed.loft_item && !QDELETED(hold) && hold.aloft_in == A && hold.storey_fitting == 0 && !QDELETED(kit) && kit.loc == hold.storage
+	sleep(2)
+	var/loose_sank = (QDELETED(sinker) || sinker.loft_item) && (QDELETED(loose_frame) || loose_frame.storey_fitting < 0) && (QDELETED(under_sinker) || under_sinker.loft_item) && QDELETED(drowned)
+	aircraft_check(loose_sank, "loose objects, a loose frame and a corpse under or away from a hovering Huey sink in deep water")
+	var/aloft_dry = A.airborne() && !QDELETED(E) && E.storey_fitting == 0 && !QDELETED(lashed) && lashed.aloft_in == A && lashed.loc == step_wet && !lashed.loft_item && !QDELETED(hold) && hold.aloft_in == A && hold.storey_fitting == 0 && !QDELETED(kit) && kit.loc == hold.storage && !QDELETED(casualty) && casualty.aloft_in == A && casualty.loc == step_wet && pv && !QDELETED(pv)
 	for (var/obj/structure/vehicleparts/frame/F in A.frames())
 		if (QDELETED(F) || F.storey_fitting != 0)
 			aloft_dry = FALSE
-	aircraft_check(aloft_dry, "a Huey hovering over deep water keeps her frames, engine, cargo and cargo hold's kit aloft while a loose wrench sinks")
+	aircraft_check(aloft_dry, "a Huey hovering and stepping over deep water keeps her frames, placeholders, engine, cargo, hold kit and dead passenger aloft")
 	qdel(hold)
 	qdel(lashed)
-	qdel(sinker)
-	new /turf(lone)
-	new /turf(wet)
+	qdel(casualty)
+	if (!QDELETED(sinker))
+		qdel(sinker)
+	if (!QDELETED(loose_frame))
+		qdel(loose_frame)
+	if (!QDELETED(under_sinker))
+		qdel(under_sinker)
+	if (!QDELETED(drowned))
+		qdel(drowned)
+	for (var/turf/T in wet_turfs)
+		new /turf(T)
+	A.reverse = TRUE
+	if (A.do_move())
+		A.after_aircraft_move()
+	A.reverse = FALSE
 	A.flight_watch_tick()
 	aircraft_check(!A.airborne() && huey_frames_z(A, 1) && A.airframe_damage == 0 && A.collective == 0, "over dry ground the lowered collective settles her gently onto her skids")
+	var/obj/structure/vehicleparts/frame/edge_frame = null
+	var/turf/adj_tile = null
+	for (var/obj/structure/vehicleparts/frame/F in A.frames())
+		var/turf/east_t = locate(F.x + 1, F.y, 1)
+		if (east_t && !(locate(/obj/structure/vehicleparts/frame) in east_t))
+			edge_frame = F
+			adj_tile = east_t
+			break
+	if (edge_frame && adj_tile)
+		var/turf/floor/beach/water/deep/adj_wet = new /turf/floor/beach/water/deep(adj_tile)
+		var/obj/item/weapon/wrench/adj_wrench = new /obj/item/weapon/wrench(adj_wet)
+		edge_frame.step_x = 16
+		var/overlaps = FALSE
+		for (var/obj/structure/vehicleparts/frame/F in adj_wet)
+			if (F == edge_frame)
+				overlaps = TRUE
+				break
+		var/adj_sinks = overlaps && obj_sinks_in_deep_water(adj_wrench)
+		edge_frame.step_x = 0
+		qdel(adj_wrench)
+		new /turf(adj_wet)
+		aircraft_check(adj_sinks, "a pixel-offset frame overlapping adjacent deep water does not exempt a loose wrench there")
+	else
+		aircraft_check(FALSE, "a pixel-offset frame overlapping adjacent deep water does not exempt a loose wrench there")
 
 	// Packed for a crossing or waiting for her pilot after one, she holds steady with the engine off.
 	aircraft_check(huey_lift(A, M) && huey_climb_to(A, 6), "she lifts off and climbs to six")

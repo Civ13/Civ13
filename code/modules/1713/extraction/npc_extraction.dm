@@ -158,7 +158,7 @@
 			return FALSE
 		if (world.time >= next_step)
 			next_step = world.time + 1 SECOND
-			route = cirrAstar(get_turf(src), get_turf(extraction_target), 5, 64)
+			route = fastAstar(get_turf(src), get_turf(extraction_target), 5, 64)
 			while (route.len && route[1] == get_turf(src)) route.Cut(1, 2)
 			if (route.len) step_towards(src, route[1])
 		return TRUE

@@ -36,6 +36,10 @@
 	for (var/mob/living/human/H in human_mob_list)
 		if (!QDELETED(H) && H.stat != DEAD && isturf(H.loc) && H.ckey && (H.ckey in accounts))
 			return H
+	if (!map?.persistence || !map.civilizations)
+		for (var/mob/living/human/H in human_mob_list)
+			if (!QDELETED(H) && H.stat != DEAD && isturf(H.loc) && istext(H.persistence_owner_ckey) && (owner_key_account(H.persistence_owner_ckey) in accounts))
+				return H
 	return null
 
 /// Returns the character Discord user id may view for this request (their own, or anyone's for staff), or fails.

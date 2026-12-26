@@ -69,4 +69,5 @@ showcase.dme
 config/agent-control.txt
 config/regions-admin-wake.txt
 tools/savestream/bin/
+tools/native_runtime/bin/
 scripts/windows/host/settings.bat

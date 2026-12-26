@@ -30,6 +30,11 @@ const REPO_ROOT = path.join(HERE, '..', '..');
 const CIV13_DEFAULTS = {
   defaultGameId: 'civ13',
   defaultGameName: 'Civ13',
+  defaultGameDescription: 'Persistent nations and towns where your characters live between visits.',
+  defaultGameCategory: 'Persistent',
+  hotelName: 'Hotel Delphine',
+  hotelDescription: 'Walk around, chat, dance, and arrange rooms together.',
+  hotelCategory: 'Social',
   defaultTguiDir: 'UI/tgui',
   defaultTguiRegex: '^(civ13-tgui(?:-bootstrap)?)(?:\\.[0-9a-f]{1,32})?\\.(js|css)$',
   profileOrigin: 'https://civ13.com',
@@ -71,7 +76,7 @@ export function createApp(raw, options = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const { configPath, overrides } = parseCliArgs(process.argv.slice(2));
   if (!configPath) {
-    console.error('Usage: node server.mjs --config <file> [--hotel <land id>] [--hotel-root <folder>]');
+    console.error('Usage: node server.mjs --config <file> [--modes-file <file>] [--hotel <land id>] [--hotel-root <folder>]');
     process.exit(2);
   }
   const rawConfig = JSON.parse((await readFile(configPath, 'utf8')).replace(/^\ufeff/, ''));

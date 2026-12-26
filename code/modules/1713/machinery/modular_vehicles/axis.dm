@@ -1100,6 +1100,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	anchored = TRUE
 	density = FALSE
 	opacity = FALSE
+	sinkable = FALSE
 	LAZY_VAR(/obj/structure/vehicleparts/axis, link)
 	get_saved_vars()
 		. = ..()

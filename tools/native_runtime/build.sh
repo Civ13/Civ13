@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Build the portable 32-bit x86 BYOND C ABI runtime inspector for Linux.
+set -euo pipefail
+
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+src="$here/src"
+tests="$here/tests"
+out="$here/bin/linux"
+mkdir -p "$out"
+
+resolve_byondapi() {
+	local cand
+	for cand in "${BYOND_API_DIR:-}" "${BYOND_ROOT:-}/byondapi" "${BYOND_BIN:-}/../byondapi" "$HOME/byond/byondapi" "/usr/local/byond/byondapi"; do
+		if [[ -n "$cand" && -f "$cand/byondapi.h" ]]; then
+			echo "$cand"
+			return 0
+		fi
+	done
+	return 1
+}
+
+resolve_byond_bin() {
+	local cand
+	for cand in "${BYOND_BIN:-}" "${BYOND_ROOT:-}/bin" "$HOME/byond/bin" "/usr/local/byond/bin"; do
+		if [[ -n "$cand" && -f "$cand/libbyond.so" ]]; then
+			echo "$cand"
+			return 0
+		fi
+	done
+	return 1
+}
+
+cxxflags=(-std=c++17 -O2 -Wall -Wextra -m32)
+
+g++ "${cxxflags[@]}" -DCIV13_NATIVE_OFFLINE_TEST -I"$src" \
+	"$src/civ13_runtime.cpp" "$tests/test_native_runtime_offline.cpp" \
+	-o "$out/test_native_runtime_offline"
+"$out/test_native_runtime_offline"
+
+if api_dir="$(resolve_byondapi)" && bin_dir="$(resolve_byond_bin)"; then
+	g++ "${cxxflags[@]}" -shared -fPIC -fvisibility=hidden -I"$api_dir" -I"$src" \
+		"$src/civ13_runtime.cpp" -L"$bin_dir" -lbyond -Wl,-rpath,'$ORIGIN' \
+		-o "$out/libciv13_runtime.so"
+	ls -l "$out/libciv13_runtime.so"
+else
+	echo "Note: byondapi.h / libbyond.so not found; built and ran offline test only." >&2
+fi

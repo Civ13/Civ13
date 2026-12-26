@@ -1403,3 +1403,66 @@ test('window bundles allow CORS for sandboxed iframes and Scene restarts loop:1 
   const secondOpen = scene.list(1000).find(i => i.thing?.id === 10);
   assert.equal(pictureAt(secondOpen.draw.sprite, 2, 1000, secondOpen.since), 0);
 });
+
+test('serves /api/modes with Civ13 defaults, companion modes_file entries, and join job validation', async () => {
+  assert.deepEqual(playRequest({ op: 'join', job: 'Engineer' }), { op: 'join', job: 'Engineer' });
+  const modesRoot = await mkdtemp(path.join(os.tmpdir(), 'civ13-modes-'));
+  const modesFile = path.join(modesRoot, 'modes.json');
+  let modesApp;
+  try {
+    const now = Date.now() / 1000;
+    await writeFile(path.join(modesRoot, 'launcher-host-status.json'), JSON.stringify({
+      schema: 1,
+      sampled_at: now,
+      status: { regions: { barracks: { state: 'awake', port: 1961, region_view: { players: 8 } } } },
+    }));
+    await writeFile(modesFile, JSON.stringify({
+      modes: {
+        tdm: {
+          name: 'TDM Barracks',
+          description: 'Team deathmatch staging barracks.',
+          category: 'Matches',
+          kind: 'live',
+          group_root: modesRoot,
+          slots: [],
+          planners: false,
+          join_url: 'byond://play.example.test:1961',
+        },
+        'pocket-stronghold': {
+          name: 'Pocket Stronghold 13',
+          description: 'Round-based fortress siege.',
+          category: 'Stronghold',
+          kind: 'external',
+          group_root: modesRoot,
+          join_url: 'byond://play.example.test:1981',
+        },
+      },
+    }));
+    modesApp = await createApp({
+      port: 0,
+      application_id: APP,
+      public_key: PUBLIC,
+      group_root: root,
+      devtools: path.join(root, 'devtools'),
+      servers: [SERVER],
+      modes_file: modesFile,
+    });
+    await new Promise(resolve => modesApp.server.listen(0, '127.0.0.1', resolve));
+    const mbase = `http://127.0.0.1:${modesApp.server.address().port}`;
+    assert.equal((await fetch(`${mbase}/api/modes`)).status, 401);
+    const res = await fetch(`${mbase}/api/modes`, { headers: signed() });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    const byId = Object.fromEntries(body.modes.map(m => [m.id, m]));
+    assert.equal(byId.civ13.primary, true);
+    assert.equal(byId.civ13.category, 'Persistent');
+    assert.equal(byId.tdm.kind, 'live');
+    assert.equal(byId.tdm.status, 'awake');
+    assert.equal(byId.tdm.players, 8);
+    assert.equal(byId['pocket-stronghold'].kind, 'external');
+    assert.equal(byId['pocket-stronghold'].join_url, 'byond://play.example.test:1981');
+  } finally {
+    if (modesApp) { modesApp.server.closeAllConnections(); await new Promise(resolve => modesApp.server.close(resolve)); }
+    await rm(modesRoot, { recursive: true, force: true });
+  }
+});
