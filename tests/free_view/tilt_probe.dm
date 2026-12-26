@@ -743,6 +743,32 @@ var/tilt_runtime_error = FALSE
 	flat_plane.creature_picture(goer)
 	var/matrix/up_again = going.transform
 	tilt_check(going.plane == TILT_PLANE && (up_again.c || up_again.f), "who comes out from under a vehicle's roof is drawn in place at once ([up_again.c], [up_again.f])")
+	// Somebody this player doesn't see has an empty picture: the client would still draw limbs that hang in it.
+	var/datum/tilt_probe_owner/seer = flat_plane.owner
+	var/was_seer = seer.mob
+	var/mob/living/human/tilt_probe/onlooker = new(locate(15, 12, 1))
+	seer.mob = onlooker
+	flat_plane.creature_picture(goer)
+	tilt_check(going.overlays.len + going.vis_contents.len, "somebody in sight has a picture")
+	goer.invisibility = onlooker.see_invisible + 1
+	flat_plane.creature_picture(goer)
+	tilt_check(!going.overlays.len && !going.vis_contents.len, "on a storey that is cut away it is empty")
+	goer.invisibility = 0
+	flat_plane.creature_picture(goer)
+	tilt_check(going.overlays.len + going.vis_contents.len, "and back when the storey is")
+	flat_plane.hide_thing(goer)
+	tilt_check(!going.overlays.len && !going.vis_contents.len, "behind a wall it is emptied at once")
+	flat_plane.show_thing(goer)
+	tilt_check(going.overlays.len + going.vis_contents.len, "and back as soon as they come out")
+	onlooker.loft_under_blanks = list()
+	onlooker.loft_under_blanks[goer] = image(null, goer)
+	flat_plane.creature_picture(goer)
+	tilt_check(!going.overlays.len && !going.vis_contents.len, "with a storey this player has hidden too")
+	onlooker.loft_under_blanks = null
+	flat_plane.fade_creatures(null)
+	tilt_check(going.overlays.len + going.vis_contents.len, "and back with that storey")
+	seer.mob = was_seer
+	qdel(onlooker)
 	// Two on one tile, seen from all four sides: the nearer one is on top.
 	var/mob/living/human/tilt_probe/other = new(goer.loc)
 	for (var/top in list(0, 90, 180, 270))
@@ -1381,6 +1407,19 @@ var/tilt_runtime_error = FALSE
 	var/list/door_site = D.sites[doorway]
 	var/list/door_ajar = door_site[7] // TILT_AJAR
 	tilt_check(door_ajar["0"] == door && D.marks[doorway] != swing_mark, "and its wall is drawn anew once it has opened ([swing_mark], [D.marks[doorway]])")
+	// One that comes into sight shut, in a wall drawn before it.
+	door.density = TRUE
+	D.read_site(doorway)
+	var/list/wall_then = D.raised_pieces(doorway, 99)
+	D.raised[doorway] = list("", wall_then, null, 0, 99, 0, 0)
+	D.raised_from = D.centre
+	var/list/wall_gone = list()
+	D.solids = list()
+	D.solid_look(door, TILT_SHAPE_DOOR, SOUTH, list(), list(0), 0, list(), list(), wall_gone, FALSE)
+	tilt_check(!D.raised[doorway] && isnull(D.raised_from) && length(wall_gone) == wall_then.len, "a shut door that comes into sight has its wall drawn after its blank ([length(wall_gone)] of [wall_then.len])")
+	door.density = FALSE
+	D.read_site(doorway)
+	D.solids = door_kept
 	D.owner = null
 	var/list/open = D.door_pieces(door, SOUTH, 0, 0)
 	tilt_check(open.len == 1 && open[1][4] == TILT_DOOR && open[1][8], "an open one stands in its doorway")
@@ -1391,6 +1430,25 @@ var/tilt_runtime_error = FALSE
 		if (piece[2] == "front" && piece[3] == TILT_DOOR && piece[4] == TILT_STOREY - TILT_DOOR)
 			lintel++
 	tilt_check(lintel == 1, "and the wall goes on over it ([lintel])")
+	// Swinging shut it is drawn shut already, though one can't yet count on it.
+	door.state = TRUE
+	door.isSwitchingStates = TRUE
+	door.update_icon()
+	D.read_site(doorway)
+	var/list/shutting = D.door_pieces(door, SOUTH, 0, 0)
+	var/list/shutting_in = D.sites[doorway]
+	tilt_check(!door.density && !shutting[1][8] && shutting_in[2]["0"] == door && !length(shutting_in[7]), "a door that swings shut is drawn shut in its wall")
+	door.isSwitchingStates = FALSE
+	door.update_icon()
+	D.read_site(doorway)
+	shutting_in = D.sites[doorway]
+	tilt_check(!shutting_in[2]["0"] && shutting_in[7]["0"] == door && D.door_pieces(door, SOUTH, 0, 0)[1][8], "and open again when it is thrown back")
+	var/obj/structure/simple_door/key_door/anyone/blast_door/heavy = new(locate(4, 24, 1))
+	heavy.density = FALSE
+	heavy.state = TRUE
+	heavy.isSwitchingStates = TRUE
+	tilt_check(!heavy.door_looks_shut(), "a blast door is drawn open until it has moved")
+	qdel(heavy)
 	// A wall without a roof of its own, round a room that has one.
 	tilt_check(D.roof_piece(doorway), "in a wall that is roofed, so is the tile of an open door")
 	for (var/turf/T in list(locate(3, 27, 1), window_at))

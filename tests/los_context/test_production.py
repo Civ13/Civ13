@@ -1551,7 +1551,7 @@ def model(source=None):
     owner.los_presenter=presenter;owner.los_context=context
     outcomes={};grid={};allocations=[]
     def image(appearance,A):
-        I=Identity(**vars(appearance)) if appearance else Identity(appearance_flags=0)
+        I=Identity(**vars(appearance)) if appearance else Identity(appearance_flags=0,overlays=List())
         I.loc=A;allocations.append(I);return I
     env=geometry.projected_geometry()
     env.update(list=List,image=image,typed_iter=lambda x,t:getattr(x,'contents',x) if x is not None else [],
@@ -1561,8 +1561,12 @@ def model(source=None):
         isturf=lambda a:a.type.startswith('/turf/'),istype=lambda a,t:a.type.startswith(t),
         TILE_BOUND=16,RESET_COLOR=1,RESET_ALPHA=2,RESET_TRANSFORM=4,LOS_DENY=0,
         world=N(maxx=25,maxy=25,time=1),locate=lambda x,y,z:grid.get((x,y,z)),
-        inclusive_range=lambda lo,hi:range(int(lo),int(hi)+1))
-    fields=list(vars(presenter))+['owns_atom','hidden_image','native_tree_image','withdraw_tree_image','clear_images','invalidate']
+        inclusive_range=lambda lo,hi:range(int(lo),int(hi)+1),
+        los_weather_cut=lambda:None,los_eye_x=lambda m:0,los_eye_y=lambda m:0,
+        alldirs=[(x,y) for x in (-1,0,1) for y in (-1,0,1) if x or y],
+        get_step=lambda a,way:grid.get((a.x+way[0],a.y+way[1],a.z)),
+        los_turf_blocks_sight=lambda t:t.opacity or any(a.opacity for a in t.contents))
+    fields=list(vars(presenter))+['owns_atom','hidden_image','native_tree_image','withdraw_tree_image','clear_images','invalidate','still_seen_past']
     def project(name,args):
         declaration='/datum/los_presenter/proc/'+name
         text=declaration+'('+args+')\n'+adapter.extract(source,declaration)+'\n'
@@ -1580,7 +1584,7 @@ def model(source=None):
         return adapter.project(text,declaration,'self'+(', '+args if args else ''),env)
     for name,args in [('withdraw_tree_image','A'),('hidden_image','A'),('native_tree_image','A'),
                       ('owns_atom','A'),('invalidate','changed=None, possible_opacity=False, viewer_refresh=False'),
-                      ('refresh','S=None'),('clear_images',''),('retire','')]:
+                      ('still_seen_past','A, tx, ty, cell'),('refresh','S=None'),('clear_images',''),('retire','')]:
         f=project(name,args);setattr(presenter,name,lambda *a,_f=f:_f(presenter,*a))
     core=(ROOT/'code/modules/visibility/los_context.dm').read_text()
     for name,args in [('begin_snapshot_pass','S'),('end_snapshot_pass','')]:
@@ -1665,6 +1669,42 @@ class FallbackTreeSource(unittest.TestCase):
             m.P.invalidate(door, True)
             self.assertTrue(m.P.dirty and m.C.los_dirty)
             self.assertEqual(len(list(m.C.images)), 0 if held else 1)
+
+    def test_shutting_door_leaves_its_own_wall_and_the_floor_before_it_alone(self):
+        # A wall along y = 13 with a door at x = 7, seen from (10, 10), and a room behind it.
+        m = model()
+        walls, floors, behind = {}, {}, {}
+        for x in range(4, 15):
+            floors[x] = atom(x, 12, turf=True)
+            m.grid[(x, 12, 1)] = floors[x]
+            behind[x] = atom(x, 14)
+            walls[x] = atom(x, 13, opaque=True)
+            m.include(walls[x])
+        door = walls.pop(7)
+        door.opacity = False
+        m.P.visible_targets = List()
+        for target in [door, *walls.values(), *floors.values(), *behind.values()]:
+            m.P.visible_targets[target] = True
+        m.P.invalidate(door, True)
+        for x, target in [*walls.items(), *floors.items()]:
+            self.assertNotIn(target, m.P.images, f'{target.type} at x = {x} went black')
+        self.assertIn(behind[6], m.P.images, 'the room behind a shutting door goes at once')
+        self.assertTrue(m.C.los_dirty)
+
+    def test_wall_seen_only_through_the_door_goes_with_the_room(self):
+        m = model()
+        door = atom(12, 10)
+        floor = atom(14, 10, turf=True)
+        thing = atom(14, 10)
+        wall = atom(15, 10, opaque=True)
+        m.grid[(14, 10, 1)] = floor
+        m.include(door)
+        m.include(wall)
+        for target in (floor, thing, wall):
+            m.P.visible_targets[target] = True
+        m.P.invalidate(door, True)
+        self.assertIn(thing, m.P.images)
+        self.assertIn(wall, m.P.images)
 
     def test_hull_move_decides_her_crews_sight_once_at_the_end(self):
         source = (ROOT / 'code/modules/craft/vehicle_offset_hull.dm').read_text()
@@ -1874,7 +1914,7 @@ class FallbackTreeSource(unittest.TestCase):
         m.C.images = ClientImages([foreign])
         tree = atom(13, 13, tree=True, opaque=True)
         ordinary = atom(13, 12)
-        ordinary.step_y = -16  # The blocker clips this mover but misses its turf.
+        ordinary.step_y = -24  # The blocker clips this mover but misses its turf.
         stale = atom(15, 15)
         newly_denied = atom(14, 14)
         for target in (tree, ordinary, stale, newly_denied):

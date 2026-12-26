@@ -6,7 +6,7 @@
                                              lies under the picture when it fades out
     icons/landing/landing_party_slopes.dmi   one pixel a tile: how good a lander's landing would be with its middle there
 
-Both are read from maps/space/landing_party.dmm and its heights file. Run it again after the map changes.
+Both are read from maps/landing_party/landing_party.dmm and its heights file. Run it again after the map changes.
 
     python3 tests/sprites/create_descent_ground.py                     write both
     python3 tests/sprites/create_descent_ground.py --check             exit 1 if one is stale
@@ -28,7 +28,7 @@ from scripts.terrain_heights import LEVEL_OF  # noqa: E402
 from tools.procedural_maps.source_audit import parse_classic  # noqa: E402
 
 OUT = ROOT / "icons" / "landing"
-MAP = ROOT / "maps" / "space" / "landing_party.dmm"
+MAP = ROOT / "maps" / "landing_party" / "landing_party.dmm"
 SIZE = 320
 TILE = 4            # DESCENT_TILE in descent_view.dm
 PAD = 48            # DESCENT_PAD: tiles of made-up ground round the map

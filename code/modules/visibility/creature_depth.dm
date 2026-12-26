@@ -282,6 +282,11 @@
 			candidates += L
 	for (var/mob/living/L as anything in candidates)
 		if (L.creature_depth_hidden && (!(blanked && blanked[L]) || free_view?.creature_leaves(L)))
+			if (free_view && free_view.frustum_active && L != mob && !free_view.creature_leaves(L))
+				var/extra_bot = max(0, civ_storey_fast(L)) * TILT_STOREY / (32 * view_squash) + 2
+				if (!free_view.frustum_in(L.x, L.y, extra_bot))
+					L.limbs_left_between(ckey)
+					continue
 			want[L] = free_view ? free_view.creature_picture(L) : L.creature_depth_image(d)
 	var/list/gone = null
 	if (creature_depth_shown)

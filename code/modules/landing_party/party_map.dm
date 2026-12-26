@@ -1,5 +1,5 @@
 // The landing party prototype: one crew comes down on Mars together in one lander and prints a room to live in
-// (docs/landing-party.md). maps/space/landing_party.dmm, made by tools/procedural_maps like Mars and the Moon. It is in no vote list.
+// (docs/landing-party.md). maps/landing_party/landing_party.dmm, made by tools/procedural_maps like Mars and the Moon. It is in no vote list.
 
 /obj/map_metadata/nomads/barren/landing_party
 	ID = MAP_LANDING_PARTY
@@ -25,9 +25,9 @@
 	tilted_view = TRUE
 	respawn_delay = 600
 	/// The lander on its way down, until it has landed.
-	var/obj/structure/descent_craft/descent = null
+	var/tmp/obj/structure/descent_craft/descent = null
 	/// The landed Kettle.
-	var/obj/structure/landed_lander/kettle/lander = null
+	var/tmp/obj/structure/landed_lander/kettle/lander = null
 
 /obj/map_metadata/nomads/barren/landing_party/room_compartments()
 	return TRUE

@@ -500,6 +500,11 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		key = "[place[1]],[place[2]],[place[3]],[place[4]],[place[5]],[place[6]],[up],[tall]"
 	else
 		key = "[place[1]],[place[2]],[place[3]],[place[4]],[place[5]],[place[6]],[place[7]],[up],[tall]"
+	if (istype(I, /image/free_view_picture))
+		var/image/free_view_picture/FPI = I
+		FPI.tilt_key = key
+		if (!FPI.pixel_x && !FPI.pixel_y && !FPI.pixel_w && !FPI.pixel_z && FPI.icon_dx == 0 && FPI.icon_dy == 0)
+			FPI.plain_pos = TRUE
 	return list(I, key, up, tall, part, storey, istext(colour) ? colour : null, T, light, place, lean, base_place)
 
 /// Returns whether the tile to one side of A has another of its shape on A's storey.
@@ -640,7 +645,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 /datum/free_view/proc/door_in_wall(atom/A)
 	var/turf/T = get_turf(A)
 	var/s = max(0, civ_storey_fast(A))
-	if (!A.density || !reader || tilt_cut(T) <= s)
+	var/obj/structure/simple_door/D = A
+	if (!(istype(D) ? D.door_looks_shut() : A.density) || !reader || tilt_cut(T) <= s)
 		return FALSE
 	for (var/way in cardinal)
 		var/list/parts = site_parts(get_step(T, way))
@@ -802,7 +808,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		seen_key = door_way(A) == SOUTH ? !!(seen & SOUTH) : !!(seen & EAST)
 	// While a car's turn is drawn she goes on over the tile lines and may get another look. Her pieces hang on her and go along: made anew they came round a little after the rest of her.
 	var/swung = shape == TILT_SHAPE_CAR && swings[A]
-	var/key = "[seen_key],[quarter],[A.dir],[swung ? "swings" : "[A.x],[A.y],[ground_of(A)]"]"
+	var/key = "[seen_key],[quarter],[A.dir],[swung ? "swings" : "[A.x],[A.y],[A.z],[ground_of(A)]"]"
 	if (shape == TILT_SHAPE_CLIMB)
 		climbs[A.loc] = A
 		var/list/cached_climb = solid_adj[A]
@@ -862,6 +868,8 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 		// Its picture changes as the swing starts, and it opens or shuts as the swing ends.
 		if (shape == TILT_SHAPE_DOOR && (had[SOLID_REC_LOOK] != A.appearance || had[SOLID_REC_DENSE] != A.density))
 			door_moved(A.loc)
+	else if (shape == TILT_SHAPE_DOOR && !pieces[1][8])
+		door_wall_anew(A, gone) // out of sight until now, so its blank is newer than that wall
 	kept[A] = list(A.appearance, key, pieces, A.density)
 	var/comes = !had && moves_with_storey(A, A.loc, 1)
 	for (var/list/piece as anything in pieces)
@@ -889,6 +897,9 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 				was.color = I.color
 			if (abs(was.layer - I.layer) > TILT_PART / 10)
 				was.layer = I.layer
+			if (istype(was, /image/free_view_picture))
+				var/image/free_view_picture/FW = was
+				FW.tilt_key = piece[2]
 			piece[1] = was
 			.[was] = TRUE
 			break

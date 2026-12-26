@@ -1,7 +1,7 @@
 // The flown landing on its own map: how the lander flies, how a landing is judged, who may do what aboard, and what stands on
 // the ground afterwards (code/modules/landing_party/descent*.dm, party_map.dm). Run by hand:
 //   python3 tests/ecology_spawning/run_linux.py . tests/landing_party/probe.dm 400
-#include "../../maps/space/landing_party.dmm"
+#include "../../maps/landing_party/landing_party.dmm"
 /world
 	hub = ""
 	hub_password = ""

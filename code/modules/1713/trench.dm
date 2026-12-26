@@ -26,6 +26,7 @@
 		icon_state = "trench"
 
 	..()
+	free_view_plane_used(UNDERFLOOR_PLANE)
 	if (restoring || (persistence_active_operation && persistence_active_operation.kind == "load"))
 		return
 	var/datum/admission = persistence_admission_identity
@@ -39,6 +40,7 @@
 
 /turf/floor/trench/after_load()
 	..()
+	free_view_plane_used(UNDERFLOOR_PLANE)
 	// Rebuild only appearance/movement after the complete level is loaded.
 	// A restored cut must not look for a new inlet or change its saved surface.
 	update_icon()

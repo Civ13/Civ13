@@ -768,7 +768,8 @@
 /// Returns TRUE when A fills an opening in a wall: a shut door, a window or an empty window frame.
 /datum/side_view/proc/is_opening(atom/A)
 	if (istype(A, /obj/structure/simple_door))
-		return A.density
+		var/obj/structure/simple_door/D = A
+		return D.door_looks_shut()
 	return istype(A, /obj/structure/window_frame) || (istype(A, /obj/structure/window) && !istype(A, /obj/structure/window/barrier))
 
 /// Returns the people and things the viewer can see on the tiles of the picture.

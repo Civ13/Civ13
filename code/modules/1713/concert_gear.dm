@@ -60,6 +60,7 @@
 
 /obj/effect/concert_beam/New(loc, state, list/lens)
 	..(null)
+	free_view_plane_used(CONCERT_LIGHT_PLANE)
 	glow = new(null)
 	glow.icon_state = state
 	vis_contents += glow
@@ -804,6 +805,10 @@
 	tilt_shape = TILT_SHAPE_OWN
 	plane = CONCERT_LIGHT_PLANE
 	lit_range = 0
+
+/obj/structure/concert/light/panel/strip/New()
+	..()
+	free_view_plane_used(CONCERT_LIGHT_PLANE)
 
 /obj/structure/concert/light/panel/strip/tilt_faces()
 	var/static/list/faces = null

@@ -114,6 +114,7 @@ var/global/list/train_lamps = list()
 
 /obj/effect/effect/train_whistle_steam/New(loc, heading, px, py)
 	..()
+	free_view_plane_used(ROOF_PLANE)
 	dir = heading
 	pixel_x = px
 	pixel_y = py

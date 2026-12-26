@@ -1,6 +1,6 @@
 # The landing party prototype
 
-One crew of two to six comes down on Mars in one lander and prints a room to live in. The map is `maps/space/landing_party.dmm`
+One crew of two to six comes down on Mars in one lander and prints a room to live in. The map is `maps/landing_party/landing_party.dmm`
 ("Far Footing"). It is in no vote list: a host starts it by name. Everything is Civ13's own design.
 
 | Part | Where |

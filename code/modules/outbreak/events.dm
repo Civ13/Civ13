@@ -96,6 +96,7 @@
 
 /obj/effect/outbreak_copter/New()
 	..()
+	free_view_plane_used(ROOF_PLANE)
 	overlays += image(icon, "uh1_tailrotor")
 	overlays += image(icon, "uh1_rotor")
 	shadow = new(loc)

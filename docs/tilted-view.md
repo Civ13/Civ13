@@ -20,6 +20,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   its light on a face of its own (`tilt_cover()`) and is drawn as one picture while it fades (`tilt_gather()`).
 - A door that is open, or in a wall that is cut away for the player, stands by itself in the middle of its wall
   (`door_pieces()`). Over an open one the wall goes on.
+  A door that swings shut is drawn shut from the start (`door_looks_shut()`), and one that opens is drawn open in the tick that
+  one can pass it (`door_show()`), not with the view's next look.
 - Everything with a height is on `TILT_PLANE`, over the light and in order of depth (`tilt_layer()`). Walls, upper floors and
   roofs blend the light of their tile's corners (`piece_shade()`), so it runs on from tile to tile without a step. Furniture takes
   the mean light of its tile. What lies on a raised piece resets its colour, but BYOND still hands it the opacity row of the
@@ -129,6 +131,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   side go over them by `CAR_PART_ROOF` and `CAR_PART_SIDE`. While one can see in (`tilt_seen_into()`) there are a floor and the
   insides of the far sides too, and the seats are models (`car_seat`, `driver_seat`). All of a car's roof has one colour
   (`tilt_roof()`).
+  Whoever gets in or out goes by the tile that their feet are over (`order_sill()`), so they change places with the car's side
+  at the sill. A door that opens or shuts draws its car anew at once (`tilt_show()`), and not with the view's next look.
 - On one tile the creature nearer to the viewer is on top (`order_inside()`, in the flat view `creature_depth_inside()`).
 - Car wrecks are pictures from every side (`models.dm`) made
   from their own by `tests/sprites/create_car_wrecks.py`.
@@ -150,6 +154,9 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   each player's picture of a person at the one the shared core puts together for that bearing (`limb_between.dm`). Until those
   pictures are made, two or three seconds after such clothes are first seen at that angle, and for animals, people lying down and clothes
   that can't be cut into limbs, the nearest quarter shows. A crowd changes over in several ticks.
+- The client leaves out a hidden thing together with its images, but still draws what hangs in the `vis_contents` of such an image. Limbs
+  can hang there, so a player's picture of somebody on a storey or behind a wall they don't see is empty (`person_out()`) and is filled
+  again when that person comes into sight (`person_back()`).
 
 ## What is cut away
 

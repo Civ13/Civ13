@@ -69,7 +69,7 @@
 	/// The tile a caller marked, as list(x, y), or null.
 	var/list/marked = null
 	var/call_text = null
-	var/call_until = 0
+	var/tmp/call_until = 0
 	/// How the landing went, once it is down.
 	var/landed_as = 0
 	var/tmp/mob/living/human/pilot = null // carried
