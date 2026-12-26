@@ -62,13 +62,13 @@
 				city_route.Cut()
 				AttackingTarget()
 				return
-			city_route = cirrAstar(get_turf(src), get_turf(chosen), 1, 32)
+			city_route = fastAstar(get_turf(src), get_turf(chosen), 1, 32)
 		else
 			if (world.time >= next_city_wander)
 				next_city_wander = world.time + 10 SECONDS
 				// Defend the current neighborhood, then occasionally move locally.
 				wander_goal = locate(clamp(x + rand(-3,3), 1, world.maxx), clamp(y + rand(-3,3), 1, world.maxy), z)
-				city_route = wander_goal && !wander_goal.density ? cirrAstar(get_turf(src), wander_goal, 1, 32) : list()
+				city_route = wander_goal && !wander_goal.density ? fastAstar(get_turf(src), wander_goal, 1, 32) : list()
 		// Native paths include their starting turf; discard it before stepping.
 		while (city_route.len && city_route[1] == get_turf(src)) city_route.Cut(1,2)
 		if (city_route.len)

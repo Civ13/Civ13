@@ -141,7 +141,7 @@
 		var/turf/place = post()
 		if (!place || place.z != z || get_dist(src, place) <= 3 || world.time < next_step) return
 		next_step = world.time + 1 SECOND
-		route = cirrAstar(get_turf(src), place, 5, 64)
+		route = fastAstar(get_turf(src), place, 5, 64)
 		while (route.len && route[1] == get_turf(src)) route.Cut(1, 2)
 		if (route.len) step_towards(src, route[1])
 

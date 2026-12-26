@@ -180,6 +180,204 @@
 			return FALSE
 	return TRUE
 
+/proc/fast_octile_heuristic(turf/a, turf/b)
+	if(!a || !b)
+		return null
+	var/dx = abs(a.x - b.x)
+	var/dy = abs(a.y - b.y)
+	return (dx > dy) ? (dx + 0.414 * dy) : (dy + 0.414 * dx)
+
+/proc/fastAstar(var/turf/start, var/turf/goal, var/min_dist = 1, var/maxtraverse = 500)
+	if(!start || !goal || start.z != goal.z)
+		return list()
+	if(get_dist(start, goal) <= min_dist)
+		return list(start)
+
+	var/list/closedSet = list()
+	var/list/cameFrom = list()
+	var/list/gScore = list()
+	var/list/passableCache = list()
+	var/list/open_turfs = list(start)
+	var/list/open_f = list(fast_octile_heuristic(start, goal))
+	var/list/open_pos = list()
+	var/list/neighbors = list()
+
+	gScore[start] = 0
+	open_pos[start] = 1
+
+	var/traverse = 0
+	var/goal_x = goal.x
+	var/goal_y = goal.y
+
+	while(open_turfs.len > 0)
+		var/turf/current = open_turfs[1]
+		var/n = open_turfs.len
+		if(n > 1)
+			var/turf/last_t = open_turfs[n]
+			var/last_f = open_f[n]
+			open_turfs.len = n - 1
+			open_f.len = n - 1
+			var/hole = 1
+			var/half = (n - 1) >> 1
+			while(hole <= half)
+				var/child = hole << 1
+				var/right = child + 1
+				if(right < n && open_f[right] < open_f[child])
+					child = right
+				if(last_f <= open_f[child])
+					break
+				var/turf/ct = open_turfs[child]
+				open_turfs[hole] = ct
+				open_f[hole] = open_f[child]
+				open_pos[ct] = hole
+				hole = child
+			open_turfs[hole] = last_t
+			open_f[hole] = last_f
+			open_pos[last_t] = hole
+		else
+			open_turfs.len = 0
+			open_f.len = 0
+
+		if(get_dist(current, goal) <= min_dist)
+			return reconstructPath(cameFrom, current)
+
+		closedSet[current] = TRUE
+
+		neighbors.Cut()
+		var/cardinal_bits = 0
+		var/turf/T
+		var/passable
+
+		T = get_step(current, NORTH)
+		if(T)
+			passable = passableCache[T]
+			if(isnull(passable))
+				passable = checkTurfPassable(T)
+				passableCache[T] = passable
+			if(passable)
+				cardinal_bits |= NORTH
+				if(!closedSet[T])
+					neighbors += T
+
+		T = get_step(current, SOUTH)
+		if(T)
+			passable = passableCache[T]
+			if(isnull(passable))
+				passable = checkTurfPassable(T)
+				passableCache[T] = passable
+			if(passable)
+				cardinal_bits |= SOUTH
+				if(!closedSet[T])
+					neighbors += T
+
+		T = get_step(current, EAST)
+		if(T)
+			passable = passableCache[T]
+			if(isnull(passable))
+				passable = checkTurfPassable(T)
+				passableCache[T] = passable
+			if(passable)
+				cardinal_bits |= EAST
+				if(!closedSet[T])
+					neighbors += T
+
+		T = get_step(current, WEST)
+		if(T)
+			passable = passableCache[T]
+			if(isnull(passable))
+				passable = checkTurfPassable(T)
+				passableCache[T] = passable
+			if(passable)
+				cardinal_bits |= WEST
+				if(!closedSet[T])
+					neighbors += T
+
+		if((cardinal_bits & (NORTH | EAST)) == (NORTH | EAST))
+			T = get_step(current, NORTHEAST)
+			if(T && !closedSet[T])
+				passable = passableCache[T]
+				if(isnull(passable))
+					passable = checkTurfPassable(T)
+					passableCache[T] = passable
+				if(passable)
+					neighbors += T
+
+		if((cardinal_bits & (NORTH | WEST)) == (NORTH | WEST))
+			T = get_step(current, NORTHWEST)
+			if(T && !closedSet[T])
+				passable = passableCache[T]
+				if(isnull(passable))
+					passable = checkTurfPassable(T)
+					passableCache[T] = passable
+				if(passable)
+					neighbors += T
+
+		if((cardinal_bits & (SOUTH | EAST)) == (SOUTH | EAST))
+			T = get_step(current, SOUTHEAST)
+			if(T && !closedSet[T])
+				passable = passableCache[T]
+				if(isnull(passable))
+					passable = checkTurfPassable(T)
+					passableCache[T] = passable
+				if(passable)
+					neighbors += T
+
+		if((cardinal_bits & (SOUTH | WEST)) == (SOUTH | WEST))
+			T = get_step(current, SOUTHWEST)
+			if(T && !closedSet[T])
+				passable = passableCache[T]
+				if(isnull(passable))
+					passable = checkTurfPassable(T)
+					passableCache[T] = passable
+				if(passable)
+					neighbors += T
+
+		var/current_score = gScore[current]
+		var/cur_x = current.x
+		var/cur_y = current.y
+		for(var/turf/neighbor in neighbors)
+			var/terrain_cost = 1 + (neighbor.move_delay ? neighbor.move_delay / 10 : 0)
+			var/tentativeGScore
+			if(kestrel_gaia && kestrel_gaia.enabled)
+				var/step_scale = ((cur_x == neighbor.x || cur_y == neighbor.y) ? 1 : 1.414)
+				tentativeGScore = kestrel_gaia.path_score(current_score, step_scale, terrain_cost)
+			else
+				var/dist = ((cur_x == neighbor.x || cur_y == neighbor.y) ? 1 : 1.414) * terrain_cost
+				tentativeGScore = current_score + dist
+
+			var/hole = open_pos[neighbor]
+			if(hole && tentativeGScore >= gScore[neighbor])
+				continue
+
+			cameFrom[neighbor] = current
+			gScore[neighbor] = tentativeGScore
+			var/dx = abs(neighbor.x - goal_x)
+			var/dy = abs(neighbor.y - goal_y)
+			var/new_f = tentativeGScore + ((dx > dy) ? (dx + 0.414 * dy) : (dy + 0.414 * dx))
+
+			if(!hole)
+				open_turfs += neighbor
+				open_f += new_f
+				hole = open_turfs.len
+			while(hole > 1)
+				var/parent = hole >> 1
+				var/pf = open_f[parent]
+				if(new_f >= pf)
+					break
+				var/turf/pt = open_turfs[parent]
+				open_turfs[hole] = pt
+				open_f[hole] = pf
+				open_pos[pt] = hole
+				hole = parent
+			open_turfs[hole] = neighbor
+			open_f[hole] = new_f
+			open_pos[neighbor] = hole
+
+		traverse++
+		if(traverse > maxtraverse)
+			return list()
+	return list()
+
 /mob/living/simple_animal/proc/do_movement(var/atom/tgt = null)
 	if (stat == 2 || stat == 1) // DEAD or UNCONSCIOUS
 		moving = FALSE
@@ -297,7 +495,7 @@
 	var/direct_dist = get_dist(ta, tb)
 	if(direct_dist < 15)
 		max_nodes = 100
-	found_path = cirrAstar(ta, tb, 1, max_nodes)
+	found_path = fastAstar(ta, tb, 1, max_nodes)
 	if(!found_path || !found_path.len) // no path
 		return FALSE
 	return found_path.len

@@ -2150,6 +2150,7 @@
 #include "code\modules\diet\calories.dm"
 #include "code\modules\diet\body_status_window.dm"
 #include "code\modules\diet\diet.dm"
+#include "code\modules\diagnostics\native_runtime.dm"
 #include "code\modules\divine\divine_alliances.dm"
 #include "code\modules\divine\divine_avatar.dm"
 #include "code\modules\divine\divine_avatar_look.dm"
