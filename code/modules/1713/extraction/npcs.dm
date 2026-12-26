@@ -83,7 +83,7 @@
 			SET_WEAK(loot_target, null)
 			route.Cut()
 			return TRUE
-		route = cirrAstar(get_turf(src), get_turf(loot_target), 5, 64)
+		route = fastAstar(get_turf(src), get_turf(loot_target), 5, 64)
 		if (route.len) step_towards(src, route[1])
 		return FALSE
 	Shoot(atom/target)
@@ -150,7 +150,7 @@
 			target_mob = chosen
 			// Out of ammunition, it closes in to fight by hand instead of standing off.
 			var/keep = shots > 0 ? 5 : 1
-			if (chosen && chosen.z == z && (chosen in view(12, src)) && get_dist(src, chosen) > (shots > 0 ? 6 : 1)) route = cirrAstar(get_turf(src), get_turf(chosen), keep, 64)
+			if (chosen && chosen.z == z && (chosen in view(12, src)) && get_dist(src, chosen) > (shots > 0 ? 6 : 1)) route = fastAstar(get_turf(src), get_turf(chosen), keep, 64)
 			// The route starts with the tile it stands on.
 			if (route?.len && route[1] == get_turf(src)) route.Cut(1, 2)
 		if (!target_mob)
