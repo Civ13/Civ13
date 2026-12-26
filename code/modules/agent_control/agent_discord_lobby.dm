@@ -325,14 +325,20 @@
 			return "Because you died, you must wait [ceil(wait / 600)] more minute\s to start again."
 	return null
 
+/// Returns TRUE when new characters may start in this land at all (local check only, no world-directory write).
+/datum/agent_control/proc/discord_can_start_here()
+	if (!map || region_gateway_here() || map.ID == MAP_HOTEL_DELPHINE)
+		return FALSE
+	if (discord_persistence_nomads() && shard_group.enabled && !region_home_enabled())
+		return FALSE
+	return TRUE
+
 /// Fails the request unless a new character of owner starts in this land. Returns the colony that asked for them, if any.
 /datum/agent_control/proc/discord_new_land(owner)
-	if (!map || region_gateway_here() || map.ID == MAP_HOTEL_DELPHINE)
+	if (!discord_can_start_here())
 		agent_fail("absent", "No new character starts in this land.")
 	if (!discord_persistence_nomads())
 		return null
-	if (shard_group.enabled && !region_home_enabled())
-		agent_fail("absent", "No new character starts in this land.")
 	if (!region_home_enabled())
 		return null
 	if (train_escrow_account_held(owner))
@@ -361,6 +367,8 @@
 	var/owner = discord_new_owner(id)
 	if (owner == "d:[id]" && discord_character_settled(owner))
 		agent_fail("refused", "The character you made here belongs to your BYOND account now. Link that account to Discord again to play from here.")
+	if (!discord_can_start_here())
+		agent_fail("absent", "No new character starts in this land.")
 	if (ask)
 		var/list/entry = discord_entry(id, W.device, TRUE)
 		if (entry[1] != "yes")

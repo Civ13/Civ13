@@ -14,9 +14,31 @@
 /datum/discord_link/civ13
 
 // Config is read on every call, so a reloaded or withdrawn address holds at once.
+/// Bot webhook base address for authenticated bot queries (entry, link, verify), or null.
+/// Returns null when WEBHOOK_CAN_FIRE is disabled. Uses WEBHOOK_ADDRESS when webhooks are enabled, else DISCORD_BOT_ADDRESS when paired with DISCORD_BOT_KEY.
+/proc/discord_bot_address()
+	if (!config || !config.webhook_can_fire)
+		return null
+	if (webhook_enabled())
+		return config.webhook_address
+	return config.discord_bot_address && config.discord_bot_key ? config.discord_bot_address : null
+
+/// Bot webhook secret key matching discord_bot_address(), or null.
+/proc/discord_bot_key()
+	if (!config || !config.webhook_can_fire)
+		return null
+	if (webhook_enabled())
+		return config.webhook_key
+	return config.discord_bot_address && config.discord_bot_key ? config.discord_bot_key : null
+
+/// Returns <bot address>/<path> after the loopback/https safety check, or null.
+/proc/discord_bot_endpoint(path = "discord_verify")
+	var/address = discord_bot_address()
+	return address && discord_bot_key() ? discord_link().endpoint_for(address, path) : null
+
 /datum/discord_link/civ13/enabled()
-	endpoint = webhook_enabled() ? endpoint_for(config.webhook_address) : null
-	key = endpoint ? config.webhook_key : null
+	endpoint = discord_bot_endpoint()
+	key = endpoint ? discord_bot_key() : null
 	return ..()
 
 /datum/discord_link/civ13/linked_id(account)
@@ -30,9 +52,12 @@
 // address comes from endpoint_for(): https, or http on this machine only.
 /// Posts body (JSON text, or a list to encode) to the bot with the webhook key in a header. Waits up to wait deciseconds and returns the reply body, or null.
 /proc/discord_bot_post(url, body, wait = DISCORD_BOT_WAIT)
+	var/bot_key = discord_bot_key()
+	if (!bot_key)
+		return null
 	if (islist(body))
 		body = json_encode(body)
-	return core_http_request(RUSTG_HTTP_METHOD_POST, url, body, list("Content-Type" = "application/json", "X-Webhook-Key" = config.webhook_key), wait, "discord")
+	return core_http_request(RUSTG_HTTP_METHOD_POST, url, body, list("Content-Type" = "application/json", "X-Webhook-Key" = bot_key), wait, "discord")
 
 /// Player verb: links this BYOND account to a Discord account using a code from the Discord bot.
 /client/verb/verify_discord()
