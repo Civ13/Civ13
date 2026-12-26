@@ -823,6 +823,90 @@ var/tilt_runtime_error = FALSE
 	var/list/null_loc_seen = list()
 	tilt_check(!lean.straight_raised_moved(list(null_loc_pic), null_loc_seen), "straight_raised_moved ignores a raised image whose carrier is null")
 	qdel(null_loc_pic)
+	// A load on a vehicle stands in a picture of its own, which goes along with it and takes its new place in the order.
+	var/list/load_pic = lean.standing_picture(lean_crate)
+	var/image/load_image = load_pic[FREE_PIC_IMAGE]
+	lean.solids -= lean_crate
+	lean.shown[lean_crate] = load_pic
+	vehicle_offset_riders[lean_crate] = lean
+	lean.straight_raised(list(0), 0)
+	var/list/load_at = list(load_image.transform.c, load_image.transform.f)
+	lean_crate.step_y = 16
+	lean.straight_raised(list(0), 0)
+	var/list/load_by = list(load_image.transform.c - load_at[1], load_image.transform.f - load_at[2])
+	tilt_check(abs(load_by[1]) < 0.01 && abs(load_by[2] - 16 * (viewer.view_squash - 1)) < 0.01, "a load rolls up the screen with its bed ([json_encode(load_by)])")
+	var/load_layer = load_image.layer
+	lean_crate.step_y = 0
+	lean_crate.loc = get_step(lane_b, NORTH)
+	lean.rows_look(list(lean_crate))
+	tilt_check(abs(load_layer - load_image.layer - TILT_ROW) < 0.0001, "and a tile on it is a row farther back")
+	vehicle_offset_riders -= lean_crate
+	lean.shown -= lean_crate
+	tilt_check(lean.sides_seen() == SOUTH && lean.sides_seen(-12) == (SOUTH | WEST) && lean.sides_seen(12) == (SOUTH | EAST), "what leans on its course shows one of its long sides as well")
+	// What it does before or behind the middle of its tile goes round with the view.
+	var/obj/structure/lander_leg/kettle_leg = new(lane_b)
+	var/leg_near = lean.order_in_tile(kettle_leg, 0)
+	tilt_check(abs(leg_near) > 0.2 && abs(leg_near + lean.order_in_tile(kettle_leg, 180)) < 0.001, "a lander's leg on the near side comes before its tank, and on the far side goes behind")
+	var/image/leg_image = new /image/free_view_picture(kettle_leg.icon, kettle_leg, kettle_leg.icon_state)
+	leg_image.plane = TILT_PLANE
+	leg_image.layer = lean.standing_layer(kettle_leg)
+	var/leg_layer = leg_image.layer
+	var/bearing_was = lean.depth_bearing
+	var/zero_was = lean.depth_zero
+	lean.depth_bearing = 180
+	lean.depth_zero = view_depth_key(lean.centre, 180)
+	lean.order_shift = list(sin(180) - sin(bearing_was), cos(180) - cos(bearing_was), lean.depth_zero - zero_was, bearing_was)
+	lean.order_bring(leg_image)
+	lean.order_shift = null
+	tilt_check(abs(leg_image.layer - lean.standing_layer(kettle_leg)) < 0.0001, "also when the view turns after it was drawn ([leg_image.layer], [lean.standing_layer(kettle_leg)])")
+	leg_image.layer = leg_layer
+	lean.order_shift = list(sin(180) - sin(bearing_was), cos(180) - cos(bearing_was), lean.depth_zero - zero_was, bearing_was)
+	lean.run_shown(leg_image, list(matrix()), list(0), 0, null, list(leg_image.icon_state))
+	lean.order_shift = null
+	tilt_check(abs(leg_image.layer - lean.standing_layer(kettle_leg)) < 0.0001, "and on the straight plane, where a picture from every side is run on its own ([leg_image.layer], [lean.standing_layer(kettle_leg)])")
+	lean.depth_bearing = bearing_was
+	lean.depth_zero = zero_was
+	qdel(kettle_leg)
+	// While a car's turn is drawn, what is on it goes by where it is drawn in the order, and a side by the way it faces then.
+	lean_crate.loc = lane_b
+	var/crate_layer = lean.tilt_layer(lean_crate, 0, TILT_THINGS)
+	var/obj/structure/vehicleparts/frame/swung_frame = new(lane_b)
+	lean.swung_at = world.time
+	lean.swung_rows = list()
+	lean.swung_rows[lean_crate] = list(world.time, 10, 3, 90, 2, 0)
+	lean.swung_rows[swung_frame] = list(world.time, 10, 2, 180, 0, 0)
+	var/crate_nearer = (lean.tilt_layer(lean_crate, 0, TILT_THINGS) - crate_layer) / TILT_ROW
+	var/list/south_side = list(0, -16, 1, 0)
+	var/side_first = lean.car_side_part(swung_frame, south_side, 1.5)
+	lean.swung_at = world.time + 10
+	tilt_check(abs(crate_nearer - 2) < 0.01 && abs(lean.tilt_layer(lean_crate, 0, TILT_THINGS) - crate_layer) < 0.0001, "two rows nearer at the start of the turn, and in its own row at the end ([crate_nearer])")
+	tilt_check(side_first < 0 && lean.car_side_part(swung_frame, south_side, 1.5) == 1.5, "a side that comes round to the viewer starts behind who sits there")
+	lean.swung_at = world.time
+	tilt_check(lean.car_side_part(swung_frame, south_side, 0.45 * TILT_ROW_PARTS) == 0.45 * TILT_ROW_PARTS, "and an open door goes on by where it hangs")
+	lean.swung_rows = null
+	// Its pieces are kept till then, whatever tile and look it gets meanwhile.
+	lean.swings[swung_frame] = list(world.time, 10, 2, 180)
+	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), list(), FALSE)
+	var/list/swung_record = lean.solids[swung_frame]
+	swung_frame.loc = get_step(lane_b, NORTH)
+	swung_frame.color = "#ff0000"
+	var/list/swung_gone = list()
+	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), swung_gone, FALSE)
+	tilt_check(!swung_gone.len && lean.solids[swung_frame] == swung_record, "a car's pieces are not made anew in the middle of its turn")
+	lean.swings -= swung_frame
+	lean.solid_look(swung_frame, TILT_SHAPE_CAR, SOUTH, lean.solids, list(0), 0, list(), list(), swung_gone, FALSE)
+	tilt_check(swung_gone.len && lean.solids[swung_frame] != swung_record, "and are once it is over")
+	// A frame drawn by nothing but a piece that hides it has none to put in the order.
+	lean.solids[swung_frame] = list(null, null, list(lean.blank_piece(swung_frame)))
+	var/rows_gone_over = FALSE
+	try
+		lean.rows_look(list(swung_frame))
+		rows_gone_over = lean.owner.view_squash != 1
+	catch (var/exception/rows_failed)
+		world.log << "[rows_failed]"
+	tilt_check(rows_gone_over, "a frame that is only hidden is passed over when the rows are laid anew")
+	lean.solids -= swung_frame
+	qdel(swung_frame)
 	qdel(lean_crate)
 	qdel(lean_wall)
 	qdel(lean_deck)

@@ -19,7 +19,8 @@
 	roofed = list()
 	for (var/image/R as anything in owner.vehicle_roof_images_shown)
 		var/turf/T = R.icon_state ? get_turf(R.loc) : null
-		if (T)
+		var/obj/structure/vehicleparts/frame/F = R.loc
+		if (T && !(istype(F) && F.tilt_car_look() && F.tilt_car_open())) // the rails of an open bed are no roof over its load
 			roofed[T] = max(roofed[T], R.layer)
 
 /// Returns TRUE when A is in a vehicle under a roof this player sees: a flat picture of it, which the roof covers, will do.
@@ -27,6 +28,44 @@
 	var/turf/T = get_turf(A)
 	var/over = roofed[T]
 	return over && creature_depth_true_layer(A) < over && !stands_in_car(A, T)
+
+/// Puts people whom a vehicle has carried on into another row of a tilted screen in their new place in its order. Their seats are drawn anew at
+/// every look, and hid them until the next pass over everybody (creature_depth_update()). turned: what a vehicle has just turned with it, if it has.
+/datum/free_view/proc/riders_look(list/turned = vehicle_offset_riders)
+	if (!owner || owner.view_squash == 1)
+		return
+	for (var/mob/living/L in creatures)
+		var/image/I = creatures[L]
+		if (turned[L] && I.plane == TILT_PLANE && abs(I.layer - tilt_layer(L, storey_of(L), TILT_CREATURES)) > TILT_PART)
+			creature_picture(L)
+
+/// Gives the picture of A, if it stands on a tilted screen, its place in the order there.
+/datum/free_view/proc/row_look(atom/A)
+	var/list/pic = shown[A]
+	if (!pic || !pic[FREE_PIC_STANDS] || pic[FREE_PIC_LOOK] == FREE_PIC_NONE)
+		return
+	var/image/I = pic[FREE_PIC_IMAGE]
+	if (I.plane == TILT_PLANE)
+		I.layer = standing_layer(A)
+
+/// Does that for things, which a vehicle has just carried on or turned with it, and for the people among them: seats hid who sat in them until the next look.
+/datum/free_view/proc/rows_look(list/things)
+	if (!owner || owner.view_squash == 1)
+		return
+	for (var/atom/movable/A as anything in things)
+		if (QDELETED(A))
+			continue
+		row_look(A)
+		if (world.time < turn_start + turn_time) // the order is part of the movement then (order.dm)
+			continue
+		for (var/list/piece in solids[A]?[3])
+			if (piece.len < 12) // one that only hides the thing (blank_piece())
+				continue
+			var/image/I = piece[1]
+			var/layer = tilt_layer(A, piece[6], TILT_THINGS + car_side_part(A, piece[10], piece[5] - TILT_THINGS))
+			if (abs(I.layer - layer) > TILT_PART / 10)
+				I.layer = layer
+	riders_look(things)
 
 /// Returns a copy of R, a picture lying on a vehicle, turned as the vehicle lies in the world.
 /datum/free_view/proc/lying_top(image/R)

@@ -24,7 +24,7 @@
 	var/list/order_angles = null // the angles order_steps is for
 	var/list/order_steps = null // for each of them list(sine, cosine) of its bearing less those of depth_bearing, or null when they are all the same
 	var/list/order_steps_row = null // the same pre-multiplied by TILT_ROW
-	var/list/order_shift = null // while draw() goes over the pictures: what to take from their layers, in rows, as list(for each tile east, for each tile north, for all)
+	var/list/order_shift = null // while draw() goes over the pictures: what to take from their layers, in rows, as list(for each tile east, for each tile north, for all, the bearing they were for)
 
 /// Returns the rest of leg_nodes, from now on. What is made in the middle of a leg goes through the same steps as the rest: other ones would put it a little beside that, and a floor over what stands on it.
 /datum/free_view/proc/leg_rest()
@@ -98,7 +98,7 @@
 	if (angles.len > 1 && !swing)
 		order_leg = angles
 	if (was != depth_bearing || was_zero != depth_zero)
-		order_shift = list(depth_sin - sin(was), depth_cos - cos(was), depth_zero - was_zero)
+		order_shift = list(depth_sin - sin(was), depth_cos - cos(was), depth_zero - was_zero, was)
 	if (ordered)
 		raised_for = order_key()
 
@@ -162,6 +162,8 @@
 	I.layer -= (A.x * order_shift[1] + A.y * order_shift[2] + order_shift[3]) * TILT_ROW
 	if (order_is_wide(A))
 		I.layer += (order_wide_rows(A, depth_sin, depth_cos) - order_wide_rows(A, depth_sin - order_shift[1], depth_cos - order_shift[2])) * TILT_ROW
+	if (order_turns_in_tile(A))
+		I.layer += (order_in_tile(A, depth_bearing) - order_in_tile(A, order_shift[4])) * TILT_ROW
 	I.layer += order_inside(A, order_shift[1], order_shift[2])
 
 /// Returns how much A's picture is over that of somebody in the middle of the same tile, in layers, for standing nearer to the viewer inside it. s and c are the sine and cosine of the bearing.
@@ -170,6 +172,11 @@
 		return 0
 	var/mob/living/M = A
 	return -clamp((M.step_x * s + M.step_y * c) / 32, -1, 1) * TILT_PART * 0.1
+
+/// Returns how many layers nearer than at the end of the leg in hand A, whose place inside its tile's order turns (order_turns_in_tile()), goes at step k of order_steps.
+/datum/free_view/proc/order_in_tile_step(atom/A, k)
+	var/list/step = order_steps[k]
+	return (order_in_tile(A, arctan(depth_cos + step[2], depth_sin + step[1])) - order_in_tile(A, depth_bearing)) * TILT_ROW
 
 /// Returns whether A covers more than the tile it is on.
 /proc/order_is_wide(atom/A)
@@ -214,12 +221,15 @@
 		return null
 	var/list/slide = isliving(A) ? straight_slide_of(A) : null
 	var/wide = order_is_wide(A)
+	var/in_tile = order_turns_in_tile(A) // a leg or a seat, which comes before or goes behind what it shares its tile with
 	. = list()
 	for (var/k = 1 to steps.len)
 		var/list/step = steps[k]
 		var/layer = I.layer - ((A.x - order_x) * step[1] + (A.y - order_y) * step[2]) * TILT_ROW
 		if (wide)
 			layer += (order_wide_rows(A, depth_sin + step[1], depth_cos + step[2]) - order_wide_rows(A, depth_sin, depth_cos)) * TILT_ROW
+		if (in_tile)
+			layer += order_in_tile_step(A, k)
 		if (slide && free_view_step_at(each, k - 2) < slide[3] + slide[4] - world.time) // up to the first step after it has arrived
 			layer += order_slide_rows(A, depth_sin + step[1], depth_cos + step[2]) * TILT_ROW
 		layer += order_inside(A, step[1], step[2])

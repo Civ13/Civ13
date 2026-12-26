@@ -47,6 +47,9 @@
 		for (var/turf/S in onto)
 			goes += onto[S]
 		free_view_carried(onto, goes)
+		for (var/client/V in clients)
+			if (V.free_view && !V.free_view.straight) // else its own tick does it (free_view_straight_tick())
+				V.free_view.rows_look(moved)
 		return
 
 /// Returns L's entries for the tiles in to, with the tiles they go to as keys, having taken them out of L.
