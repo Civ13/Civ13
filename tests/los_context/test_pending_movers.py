@@ -123,7 +123,7 @@ class RefreshTargets(unittest.TestCase):
         context = N(body=body, revision=3, eligible=lambda: True, policy_key=lambda: 'p',
                     begin_snapshot_pass=lambda S: None, end_snapshot_pass=lambda: None)
         context.decision_snapshot = lambda A, S, op: 0 if A in deny else 1
-        owner = N(images=Images(), los_context=context, free_view=None)
+        owner = N(images=Images(), los_context=context, creature_depth_sight=lambda A, seen: None, free_view=None)
         P = N(retired=False, dirty=False, last_policy='p', owner=owner, context=context,
               images=Keyed(), owned_images=Keyed(), visible_targets=Keyed(), invalidated=0)
         owner.los_presenter = P

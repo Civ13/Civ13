@@ -163,6 +163,28 @@ var/global/list/tilt_wall_cuts = null // lazy: state and rows = that part of the
 var/global/list/tilt_wall_overlays = null // lazy: "state first-last" = shared mutable_appearance for tilt_wall_cover()
 var/global/list/tilt_wall_direct_overlays = null // lazy: "state first-last" = shared BLEND_DEFAULT mutable_appearance inheriting parent I.color
 
+/// Puts rows first to last of picture state on M, laid over a face of 32 by 32 pixels: in pieces of one tile each, since the client turns and stretches every picture round its own middle, which for a taller one is not that of the face.
+/proc/tilt_wall_fit(mutable_appearance/M, state, first, last)
+	var/share = 32 / (last - first + 1) // pixels of the face a row takes
+	var/list/parts = list()
+	for (var/low = first, low <= last, low += 32)
+		var/icon/cut = tilt_wall_cut(state, low, min(low + 31, last))
+		if (last < low + 31)
+			cut = icon(cut)
+			cut.Crop(1, 1, 32, 32) // nothing over the last row
+		var/mutable_appearance/part = new
+		part.icon = cut
+		part.appearance_flags = M.appearance_flags
+		part.blend_mode = M.blend_mode
+		part.plane = FLOAT_PLANE
+		part.layer = FLOAT_LAYER
+		var/matrix/fit = matrix()
+		fit.Scale(1, share)
+		fit.Translate(0, 16 * share - 16 + (low - first) * share)
+		part.transform = fit
+		parts += part
+	M.overlays = parts
+
 /// Returns the cached material overlay for a raised face from up to up + tall, or flat when tall is 0.
 /proc/tilt_wall_overlay(state, up, tall)
 	var/first = 1
@@ -175,17 +197,11 @@ var/global/list/tilt_wall_direct_overlays = null // lazy: "state first-last" = s
 	var/mutable_appearance/M = tilt_wall_overlays[key]
 	if (!M)
 		M = new
-		M.icon = tilt_wall_cut(state, first, last)
 		M.appearance_flags = RESET_COLOR
 		M.blend_mode = BLEND_MULTIPLY // on the light, which is the piece itself
 		M.plane = FLOAT_PLANE
 		M.layer = FLOAT_LAYER
-		var/rows = last - first + 1
-		if (rows != 32)
-			var/matrix/fit = matrix()
-			fit.Scale(1, 32 / rows)
-			fit.Translate(0, 16 - rows / 2)
-			M.transform = fit
+		tilt_wall_fit(M, state, first, last)
 		tilt_wall_overlays[key] = M
 	return M
 
@@ -201,17 +217,11 @@ var/global/list/tilt_wall_direct_overlays = null // lazy: "state first-last" = s
 	var/mutable_appearance/M = tilt_wall_direct_overlays[key]
 	if (!M)
 		M = new
-		M.icon = tilt_wall_cut(state, first, last)
 		M.appearance_flags = 0
 		M.blend_mode = BLEND_DEFAULT
 		M.plane = FLOAT_PLANE
 		M.layer = FLOAT_LAYER
-		var/rows = last - first + 1
-		if (rows != 32)
-			var/matrix/fit = matrix()
-			fit.Scale(1, 32 / rows)
-			fit.Translate(0, 16 - rows / 2)
-			M.transform = fit
+		tilt_wall_fit(M, state, first, last)
 		tilt_wall_direct_overlays[key] = M
 	return M
 
