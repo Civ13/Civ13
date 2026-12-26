@@ -103,7 +103,7 @@ class Car:
         k = self.k
         L, B = len(rows) * T, cols * T
         # The far side of the picture leaves room for its own height.
-        room = ({S: 'back', N: 'front', E: 'left', W: 'right'}[facing], k.get('room', NORTH_ROOM))
+        room = ({S: 'back', N: 'front', E: 'left', W: 'right'}[facing], k.get('nose_room' if facing == N else 'room', k.get('room', NORTH_ROOM)))
         m = dict(front=0, back=0, left=0, right=0)
         m[room[0]] = room[1]
         self.m = m
@@ -397,10 +397,15 @@ class Car:
         sweep = np.clip(1 - yy / 28, 0, 1) + np.clip(1 - xx / 28, 0, 1) - np.clip(1 - (H - yy) / 28, 0, 1) - np.clip(1 - (Wd - xx) / 28, 0, 1)
         light = light * (1 + .05 * turn(self.top)) * (1 + .035 * sweep)
         glassy = turn(self.up) if hasattr(self, 'up') else np.zeros_like(h)
+        # what stands across the bed from the viewer: its rim there and the inside of that wall (create_special_bodies.py)
+        hole = mat == HOLE
+        beyond = (turn(self.role) == 'd') & ~hole & (np.cumsum(hole[::-1], axis=0)[::-1] > 0)
+        self.beyond = np.zeros((H, Wd), bool)
 
-        def put(y, x, m, shade, face, a, bb):
+        def put(y, x, m, shade, face, a, bb, far=False):
             if not (0 <= y < H) or m == NONE:
                 return
+            self.beyond[y, x] = far
             paint[y, x] = over[y, x] = 0
             depth[y, x] = 2 if face else 1
             if m in (PAINT, SEAM):
@@ -444,8 +449,8 @@ class Car:
                         else:
                             fm = self.face(z, vi[y, x], ui[y, x], near)
                             sh = .70 + .10 * (z / 14)
-                        put(yy, x, fm, sh, True, x, yy)
-                put(top, x, m, light[y, x], False, x, top)
+                        put(yy, x, fm, sh, True, x, yy, beyond[y, x])
+                put(top, x, m, light[y, x], False, x, top, beyond[y, x])
         # close pinholes the projection leaves on rising slopes
         for x in range(Wd):
             for y in range(1, H - 1):

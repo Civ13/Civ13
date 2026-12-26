@@ -195,6 +195,8 @@
 					I.alpha = fade_now(fade)
 				if (!placed && order_shift)
 					I.layer -= (A.x * order_shift[1] + A.y * order_shift[2] + order_shift[3]) * TILT_ROW
+					if (states && order_turns_in_tile(A))
+						I.layer += (order_in_tile(A, depth_bearing) - order_in_tile(A, order_shift[4])) * TILT_ROW
 				var/ax
 				var/ay
 				if (isturf(A))
@@ -270,9 +272,10 @@
 						var/dx = A.x - order_x
 						var/dy = A.y - order_y
 						var/layer = base_layer
+						var/in_tile = steps && order_turns_in_tile(A)
 						if (steps)
 							var/list/S1 = steps[1]
-							layer = base_layer - (dx * S1[1] + dy * S1[2])
+							layer = base_layer - (dx * S1[1] + dy * S1[2]) + (in_tile ? order_in_tile_step(A, 1) : 0)
 							I.layer = layer
 						var/matrix/begin = m1
 						var/sn = 1
@@ -283,7 +286,7 @@
 							var/layer_to = layer
 							if (steps)
 								var/list/Sk = steps[k]
-								layer_to = base_layer - (dx * Sk[1] + dy * Sk[2])
+								layer_to = base_layer - (dx * Sk[1] + dy * Sk[2]) + (in_tile ? order_in_tile_step(A, k) : 0)
 							var/step_t = (const_each ? each : free_view_step_time(each, k - 1)) / parts
 							for (var/part = 1 to parts)
 								var/done = part / parts
@@ -526,9 +529,19 @@ var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writ
 		for (var/list/piece as anything in solids[A][3])
 			if (straight_raised_moved(piece, seen))
 				moved += list(piece)
+	straight_loads(seen, angles, each)
 	straight_raised_at = seen
 	for (var/list/piece as anything in moved)
 		run_raised(piece, angles, each, list())
+
+/// Does that for the seats and loads of vehicles, which stand here in pictures of their own. A vehicle rolls by pixels between her tile steps: without this her load ran ahead of her bed, by a third of a tile for each one she went up the screen.
+/datum/free_view/proc/straight_loads(list/seen, list/angles, each)
+	for (var/atom/movable/A as anything in vehicle_offset_riders)
+		var/list/pic = shown[A]
+		if (pic && pic[FREE_PIC_STANDS] && !straight_at[A] && straight_raised_moved(pic, seen))
+			run_picture(A, pic, angles, each, list())
+		if (beams[A] && straight_raised_moved(beams[A], seen))
+			beam_run(A, beams[A][1], angles, each)
 
 /// Does that for this view.
 /datum/free_view/proc/straight_step(list/moved, raised_dirty = TRUE)
@@ -595,6 +608,7 @@ var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writ
 		if (ax != was[1] || ay != was[2] || (slide && slide[3] == world.time))
 			straight_at[A] = list(ax, ay)
 			straight_shift(I, ax - was[1], ay - was[2], slide, angles, each)
+	var/still = angles.len == 1 // while the view turns the order is part of the movement (order.dm)
 	for (var/atom/movable/A as anything in moved)
 		if (straight_at[A] || QDELETED(A))
 			continue
@@ -606,16 +620,24 @@ var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writ
 		if (now[1] == was[1] && now[2] == was[2])
 			continue
 		var/list/pic = shown[A]
+		var/list/pictures = list() // of A, moved along with it
 		if (pic)
-			straight_shift(pic[FREE_PIC_IMAGE], now[1] - was[1], now[2] - was[2], null, angles, each)
+			pictures += pic[FREE_PIC_IMAGE]
 		if (beams[A])
-			straight_shift(beams[A][1], now[1] - was[1], now[2] - was[2], null, angles, each)
+			pictures += beams[A][1]
 		if (solids[A])
 			for (var/list/piece as anything in solids[A][3])
-				straight_shift(piece[1], now[1] - was[1], now[2] - was[2], null, angles, each)
-				if (straight_raised_at)
-					straight_raised_at[piece[1]] = now
-	if (raised_dirty && (raised.len || solids.len))
+				var/image/P = piece[1]
+				pictures += P
+				if (still) // at the next look the walls of a car would have been over the people in it until then
+					P.layer = tilt_layer(A, piece[6], piece[5])
+		if (still)
+			row_look(A)
+		for (var/image/I as anything in pictures)
+			straight_shift(I, now[1] - was[1], now[2] - was[2], null, angles, each)
+			if (straight_raised_at)
+				straight_raised_at[I] = now
+	if (raised_dirty && (raised.len || solids.len || vehicle_offset_riders.len))
 		straight_raised(angles, each)
 
 /// Moves picture I, whose thing went x, y pixels across the map and is drawn in slide.

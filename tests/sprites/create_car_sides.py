@@ -8,7 +8,12 @@ side as seen from outside, 32 pixels long with the ground in its lowest row: the
 
 Names that end in _paint are grey and take the car's paint; the one without goes over it.
 
-  python3 tests/sprites/create_car_sides.py icons/effects/tilt_cars.dmi
+A car with a body of its own (body_make, vehicle_body_art.dm) can have sides of its own too: a name with that make in front
+takes the place of the plain one. The Lodge has them, and the parts of its roof from above: lodge_roof_, the row (f ahead,
+b behind, m between), the side (l or r) and the way it heads as a direction number.
+
+  python3 tests/sprites/create_car_sides.py icons/effects/tilt_cars.dmi          write it
+  python3 tests/sprites/create_car_sides.py icons/effects/tilt_cars.dmi --check  exit 1 if it is stale
 """
 from __future__ import annotations
 
@@ -25,6 +30,8 @@ UNDER = (14, 14, 16)
 GLASS, SHINE = (52, 66, 78), (92, 112, 126)
 PILLAR = 150
 LINING, ARMREST = (44, 44, 48), (60, 60, 65)
+OCHRE, TEAL, STEEL, CANVAS, PATCH = (198, 132, 48), (52, 134, 130), (142, 145, 148), (150, 138, 104), (156, 140, 108)  # the Lodge's, as in create_special_bodies.py
+SEAM, TRIM = (0, 0, 0, 80), (40, 41, 45)
 
 
 def grey(v):
@@ -101,6 +108,10 @@ class Side:
     def solid(self):
         return self.box(0, BODY, 31, TOP - 1, grey(186), False).box(0, TOP - 2, 31, TOP - 1, grey(222), False)
 
+    def dash(self):
+        """The inside of the wall under a windshield, for whoever sees into the car."""
+        return self.box(0, 0, 31, BODY - 1, (44, 45, 50)).box(0, BODY - 2, 31, BODY - 1, (84, 86, 92)).box(0, 0, 31, 1, (28, 28, 32))
+
     def roof(self):
         return self.box(0, 0, 31, 31, grey(255), False)
 
@@ -122,6 +133,88 @@ class Side:
         return self
 
 
+class LodgeSide(Side):
+    """The Lodge: steel under an ochre band, plates with a patch or two, a teal line under the roof."""
+
+    def body(self, top=BODY):
+        super().body(top)
+        return self.box(0, SILL, 31, SILL + 1, STEEL).box(0, SILL + 2, 31, SILL + 3, OCHRE).box(0, SILL + 4, 31, SILL + 4, (0, 0, 0, 0))
+
+    def patch(self):
+        self.box(6, 8, 15, 11, PATCH)
+        for x, y in ((6, 8), (15, 8), (6, 11), (15, 11)):
+            self.box(x, y, x, y, TRIM)
+        return self.box(21, SILL + 4, 21, BODY - 2, SEAM)
+
+    def glass(self, pillars=(0, 1, 30, 31), top=TOP):
+        return super().glass(pillars, top).box(0, top - 3, 31, top - 2, TEAL)
+
+    def front(self, outer):
+        """Lamps in dark rings at the corners and the winch between them."""
+        lamp, winch = (3 if not outer else 22), ((15, 31) if not outer else (0, 16))
+        self.box(0, SILL, 31, SILL + 1, TRIM).box(lamp, 6, lamp + 6, 11, TRIM).box(lamp + 1, 7, lamp + 5, 10, (246, 236, 196))
+        self.box(winch[0], 6, winch[1], 10, STEEL)
+        for x in range(winch[0], winch[1] + 1):
+            if x % 3 == 0:
+                self.box(x, 6, x, 10, TRIM)
+        return self
+
+    def back(self, outer):
+        lamp, strap = (2 if not outer else 26), (18 if not outer else 11)
+        return self.box(0, SILL, 31, SILL + 1, TRIM).box(lamp, 7, lamp + 3, 10, (176, 30, 26)).box(strap, SILL + 4, strap + 2, BODY - 1, OCHRE)
+
+
+def lodge_roof():
+    """The roof of the cabin from above, nose up, three rows of two tiles, as a picture pair: a hatch, a rolled mat behind it,
+    teal along both sides and plates between."""
+    paint, over = Image.new("RGBA", (64, 96), grey(240)), Image.new("RGBA", (64, 96))
+    p, o = ImageDraw.Draw(paint), ImageDraw.Draw(over)
+    p.rectangle((0, 0, 63, 1), fill=grey(255))
+    p.rectangle((0, 94, 63, 95), fill=grey(206))
+    p.rectangle((0, 0, 0, 95), fill=grey(255))
+    p.rectangle((63, 0, 63, 95), fill=grey(214))
+    for x in (4, 58):
+        o.rectangle((x, 0, x + 1, 95), fill=TEAL + (255,))
+    for y in (31, 63):
+        o.rectangle((7, y, 56, y), fill=SEAM)
+    o.ellipse((23, 14, 40, 31), fill=STEEL + (255,), outline=TRIM + (255,))
+    o.ellipse((25, 16, 38, 29), fill=(0, 0, 0, 0))
+    p.ellipse((25, 16, 38, 29), fill=grey(252))
+    o.ellipse((30, 21, 33, 24), fill=OCHRE + (255,))
+    o.rectangle((12, 76, 51, 85), fill=CANVAS + (255,))
+    o.rectangle((12, 76, 51, 77), fill=(178, 166, 130, 255))
+    o.rectangle((12, 84, 51, 85), fill=(108, 98, 72, 255))
+    for x in (17, 45):
+        o.rectangle((x, 75, x + 1, 86), fill=TRIM + (255,))
+    for x, y, wide, high in ((10, 6, 9, 7), (43, 40, 12, 9)):
+        o.rectangle((x, y, x + wide, y + high), fill=PATCH + (255,), outline=(122, 108, 82, 255))
+    o.rectangle((11, 24, 12, 25), fill=TRIM + (255,))
+    return paint, over
+
+
+def lodge():
+    """The pictures only the Lodge has."""
+    out = {
+        "lodge_body": LodgeSide().body().patch(),
+        "lodge_wheel": LodgeSide().body().wheel(),
+        "lodge_door": LodgeSide().body().door(),
+        "lodge_front_l": LodgeSide().body().front(0),
+        "lodge_front_r": LodgeSide().body().front(1),
+        "lodge_back_l": LodgeSide().body().back(0),
+        "lodge_back_r": LodgeSide().body().back(1),
+        "lodge_glass": LodgeSide().glass(),
+        "lodge_windshield": LodgeSide().glass(pillars=()),
+    }
+    whole = lodge_roof()
+    for i, row in enumerate("fmb"):
+        for j, column in enumerate("lr"):
+            for way, turns in ((1, 0), (2, 180), (4, 270), (8, 90)):  # a picture turns anticlockwise
+                tile = Side()
+                tile.paint, tile.over = (part.crop((32 * j, 32 * i, 32 * j + 32, 32 * i + 32)).rotate(turns) for part in whole)
+                out[f"lodge_roof_{row}{column}_{way}"] = tile
+    return out
+
+
 def sides():
     """Name -> its Side. Body and what is over it are put together by the game, so each is drawn alone."""
     out = {
@@ -134,6 +227,7 @@ def sides():
         "back_r": Side().body().back(1),
         "glass": Side().glass(),
         "windshield": Side().glass(pillars=()),
+        "dash": Side().dash(),
         "solid": Side().solid(),
         "roof": Side().roof(),
         "doorway": Side().doorway(),
@@ -142,12 +236,12 @@ def sides():
         "leaf_in": Side().leaf(True),
         "inner": Side().inner(),
     }
-    return out
+    return out | lodge()
 
 
 def dmi_bytes(pictures):
     names = [name + end for name in pictures for end in ("", "_paint")]
-    across = 5
+    across = 12
     sheet = Image.new("RGBA", (SIZE * across, SIZE * -(-len(names) // across)))
     lines = ["# BEGIN DMI", "version = 4.0", f"\twidth = {SIZE}", f"\theight = {SIZE}"]
     for i, name in enumerate(names):
@@ -161,7 +255,18 @@ def dmi_bytes(pictures):
     return out.getvalue()
 
 
+def same(path, data):
+    old, new = Image.open(path), Image.open(io.BytesIO(data))
+    return old.text.get("Description") == new.text.get("Description") and old.convert("RGBA").tobytes() == new.convert("RGBA").tobytes()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("icon", type=Path)
-    parser.parse_args().icon.write_bytes(dmi_bytes(sides()))
+    parser.add_argument("--check", action="store_true")
+    options = parser.parse_args()
+    data = dmi_bytes(sides())
+    if not options.check:
+        options.icon.write_bytes(data)
+    elif not same(options.icon, data):
+        raise SystemExit(f"stale: {options.icon}")

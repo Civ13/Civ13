@@ -228,6 +228,7 @@ var/global/camera_align_held_at = -1 // world.time the hold was taken: a turn is
 	I.overlays = laid
 	I.transform = T
 	I.override = TRUE
+	I.appearance_flags |= RESET_COLOR | RESET_ALPHA // it hangs on the floor, whose own colour would come over it again
 	I.loc = F
 	return I
 

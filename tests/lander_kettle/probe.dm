@@ -58,7 +58,7 @@ var/body_runtime_error = FALSE
 	// The hose.
 	var/obj/item/transfer_hose/H = new(locate(5, 3, 1))
 	SET_WEAK_ON(H, source, A)
-	body_check(!H.refusal(A, B) && H.start(B) && H.running && H.anchored && H.overlays.len == 1, "the hose runs between two tanks in reach")
+	body_check(!H.refusal(A, B) && H.start(B) && H.running && H.anchored && H.line, "the hose runs between two tanks in reach")
 	H.pump()
 	H.pump()
 	body_check(body_near(A.level(), 580) && body_near(B.level(), 20) && B.holds == "water", "it moves ten units a second and loses none ([A.level()], [B.level()])")
@@ -78,7 +78,7 @@ var/body_runtime_error = FALSE
 	H.start(near)
 	near.loc = locate(14, 5, 1)
 	H.pump()
-	body_check(!H.running && !near.level(), "the hose pulls loose when what it fills moves off")
+	body_check(!H.running && !H.line && !near.level(), "the hose pulls loose when what it fills moves off")
 
 	// Damage and patches.
 	O.take_hit(60)

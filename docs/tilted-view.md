@@ -122,7 +122,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 - Cars and trucks stand up (`vehicles_raised.dm`): a frame's lid is lifted to the height of the hood or the roof, and its outer
   walls are faces from `icons/effects/tilt_cars.dmi`, which `tests/sprites/create_car_sides.py` draws and the car's paint
   colours. A side without a wall is a gap, and an open door leaves its sill and posts and hangs out at its front edge
-  (`car_door()`). Whoever sits in one sees it without roof and glass. A car that isn't a vehicle yet
+  (`car_door()`). Whoever sits in one sees it without roof and glass. A make that has pictures of its own there, named after
+  its `body_make` (`lodge_glass`), is drawn with those. A car that isn't a vehicle yet
   (`outbreak/cars.dm`) answers `tilt_car_look()` with the same list.
 - Under a standing car's roof (`tilt_car_over()`) people stand on `TILT_PLANE` like everywhere else, and the roof and the near
   side go over them by `CAR_PART_ROOF` and `CAR_PART_SIDE`. While one can see in (`tilt_seen_into()`) there are a floor and the
@@ -133,10 +134,14 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
   from their own by `tests/sprites/create_car_wrecks.py`.
 - Any other vehicle lies on the ground like the pictures there, and so do its roof and turret (`vehicles.dm`). Seats, fuel tanks and
   crew under such a vehicle's roof lie with it, since `TILT_PLANE` would show them through the roof.
+- A vehicle rolls by pixels between its tile steps. What it carries follows it every tick (`straight_loads()`), and takes its new
+  place in the order as it comes to another tile (`rows_look()`).
 - While a vehicle's turn is drawn (`craft/turn_swing.dm`), the solid things that turn with it are turned about their tile's
   middle by their foot only (`swinging.dm`), and so are those on a ship that leans on her course. The walls, upper decks
   and roofs of a ship's cabins hang on her deck and not on the tile, are kept with her from tile to tile, and turn and lean the
   same way (`carried.dm`).
+- What a car's turn carries round goes by where it is drawn in the order, not by its tile, and her pieces are not made anew until it is
+  over (`swing_rows()`). The client starts a new picture's `animate()` when it comes, so one made in mid-turn runs behind the rest.
 - People whose limbs move (walking, dancing, work, blows) are drawn from a rig for each quarter some player near has turned to
   (`limb_views.dm` in the [shared core](../core/docs/limbs.md); Civ13's part is `code/game/mob/living/carbon/human/dance_views.dm`), so everybody sees the right side of the body. A side nobody has looked at
   for ten seconds goes. When the whole body is pushed, kicked back or leans a way on the map (`body_motion.dm`), `lean_views()` makes each
@@ -148,6 +153,8 @@ the round who turned it off. The small 2.5D window of the side view ([side-view.
 
 ## What is cut away
 
+- A hull made of structures (the Kettle lander) is cut down to its foot on the player's side for whoever is inside
+  (`lowered.dm`): its floor names the pieces round it with `tilt_walls()`, and each has pictures for that in `tilt_low`.
 - `tilt_cut()` decides for whole straight walls, not tile by tile, so nothing ends in steps. In a building, a wall goes down when
   a room lies behind it. Outside, the building or wall that would hide the player goes down. What hangs on such a wall goes
   with it (`wall_gone()`).

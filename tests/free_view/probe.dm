@@ -117,6 +117,8 @@ var/free_view_runtime_error = FALSE
 	walker.carried_round(-90)
 	free_view_check(walker.dir == SOUTH && walker.facing_dir == SOUTH, "a deck that comes round turns who stands on it, and the way they hold themselves to")
 	free_view_check(rig.facing == SOUTH && rig.home == SOUTH && turned_side.facing == turn(SOUTH, 90) && turned_side.home == turn(SOUTH, 90), "their moving limbs turn with them at once, from every side they are seen from ([rig.facing], [turned_side.facing])")
+	var/obj/effect/limb_piece/turned_head = rig.pieces["head"]
+	free_view_check(rig.hung && !rig.face_dirty && turned_head.dir == SOUTH, "and so do the pieces they are drawn from ([rig.hung], [turned_head.dir])")
 	walker.facing_dir = null
 	qdel(rig)
 	shown = walker.creature_depth_image(NORTH)
