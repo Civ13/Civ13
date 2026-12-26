@@ -594,6 +594,15 @@ var/body_motion_probe_checks = 0
 	V.buckled = null
 	qdel(probe_bed)
 	qdel(probe_chair)
+	// Who dances in a group routine is drawn on their own tile in a turned view: their place in the group would not turn with the floor.
+	var/could = V.limbs_can_direct()
+	var/obj/effect/dance_rig/group_rig = V.limbs()
+	group_rig.crew = new /datum/dance_crew
+	group_rig.mode = LIMBS_DANCE
+	body_motion_probe_assert(could && !V.limbs_can_direct(), "group_dancer_is_not_drawn_directly")
+	group_rig.leave_group()
+	body_motion_probe_assert(V.limbs_can_direct(), "and_is_again_after_leaving_the_group")
+	qdel(group_rig)
 	// tune-bearing rig stays direct_vis eligible with insert_before anchor on music pieces.
 	var/obj/item/shamisen/era/guitar/electric/probe_guitar = new(V)
 	V.put_in_hands(probe_guitar)
