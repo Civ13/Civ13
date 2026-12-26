@@ -77,6 +77,7 @@ class DiscordWatchSource(unittest.TestCase):
         opened = LOBBY.split("/proc/discord_lobby_open(", 1)[1].split("\n/", 1)[0]
         for check in ("agent_player_links_current()", "discord_character_settled(owner)", "discord_entry(id, W.device)", "discord_new_land(owner)", "discord_new_refusal(id, owner, W.device)"):
             self.assertLess(opened.index(check), opened.index("L = new"), check)
+        self.assertLess(opened.index("discord_new_land(owner)"), opened.index("discord_entry(id, W.device)"), "gateways and non-start lands redirect before calling the bot")
         self.assertIn("agent_control.discord_new_refusal(discord, owner, device)", LOBBY.split("/proc/join_refusal()", 1)[1].split("\n/", 1)[0])
         self.assertIn("recheck_entry()", PLAY.split("/proc/watch_page()", 1)[1].split("\n/", 1)[0])
         # The slot must still be theirs when the character is made, and a ban ends a view that is open.
@@ -84,6 +85,8 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertIn("world.time >= W.next_bans", WATCH)
         # An answer that never came, or makes no sense, is never a yes.
         asked = ENTRY.split("/datum/agent_control/proc/discord_entry(", 1)[1].split("\n/", 1)[0]
+        self.assertIn('discord_bot_endpoint("discord_entry")', asked)
+        self.assertIn('game_log("AGENT", "discord_entry unavailable', asked)
         self.assertIn('return list("no", ', asked)
 
     def test_a_character_made_in_discord_takes_a_slot_or_waits_for_a_choice(self):

@@ -126,7 +126,7 @@
 
 // Config is read before each roster, so a reloaded or withdrawn address holds at once.
 /datum/discord_voice/civ13/proc/read_config()
-	return configure(webhook_enabled() ? config.webhook_address : null, config?.webhook_key, config?.voice_token_url)
+	return configure(discord_bot_address(), discord_bot_key(), config?.voice_token_url)
 
 /datum/discord_voice/civ13/attach(client/C, key, age_confirmed = FALSE)
 	. = ..()

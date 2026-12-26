@@ -39,20 +39,28 @@
 	var/list/held = discord_entries[id]
 	if (held && !ask && world.time - held[3] < (held[1] == "yes" ? DISCORD_ENTRY_KEEP : DISCORD_ENTRY_RETRY))
 		return held
-	var/url = webhook_enabled() ? discord_link().endpoint_for(config.webhook_address, "discord_entry") : null
+	var/url = discord_bot_endpoint("discord_entry")
 	var/list/answer
-	if (url)
+	var/fail_reason = null
+	if (!url)
+		fail_reason = discord_bot_address() && discord_bot_key() ? "unsafe_bot_url" : "no_bot_config"
+	else
 		var/list/known = list()
 		for (var/account in shared_records.accounts_with(device))
 			if (account != "d:[id]")
 				known += account
 		var/body = discord_bot_post(url, list("discord" = id, "ask" = ask ? 1 : 0, "same_device" = known))
-		if (istext(body) && length(body) <= 4096)
+		if (!istext(body))
+			fail_reason = "http_[core_http_client().last_error || "no_reply"]"
+		else if (length(body) > 4096)
+			fail_reason = "reply_too_large"
+		else
 			try
 				answer = json_decode(body)
 			catch
 				answer = null
 	if (!islist(answer) || !(answer["state"] in list("yes", "review", "asked", "no")) || !istext(answer["message"]))
+		game_log("AGENT", "discord_entry unavailable for [id]: [fail_reason || "invalid_reply"]")
 		held = discord_entries[id]
 		if (held && held[1] == "yes" && world.time - held[3] < DISCORD_ENTRY_GRACE)
 			return held

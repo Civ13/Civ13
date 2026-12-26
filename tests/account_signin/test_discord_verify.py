@@ -25,14 +25,24 @@ class DiscordVerify(unittest.TestCase):
         self.assertNotIn('?key=', send)
         self.assertNotIn('world.Export', send)
         self.assertIn('RUSTG_HTTP_METHOD_POST', send)
-        self.assertIn('"X-Webhook-Key" = config.webhook_key', send)
+        self.assertIn('var/bot_key = discord_bot_key()', send)
+        self.assertIn('"X-Webhook-Key" = bot_key', send)
 
     def test_every_address_goes_through_the_loopback_or_https_check(self):
-        self.assertIn('endpoint = webhook_enabled() ? endpoint_for(config.webhook_address) : null', GAME)
+        helper = proc(GAME, '/proc/discord_bot_endpoint(')
+        self.assertIn('discord_link().endpoint_for(address, path)', helper)
+        self.assertIn('endpoint = discord_bot_endpoint()', GAME)
         self.assertIn('return discord_bot_post(endpoint, body)', GAME)
-        for name in ('agent_discord_link', 'agent_discord_entry'):
+        for name, route in (('agent_discord_link', 'discord_link'), ('agent_discord_entry', 'discord_entry')):
             source = (ROOT / f'code/modules/agent_control/{name}.dm').read_text(encoding='utf-8')
-            self.assertIn('discord_link().endpoint_for(config.webhook_address, "', source)
+            self.assertIn(f'discord_bot_endpoint("{route}")', source)
+
+    def test_non_front_door_bot_query_fallback_respects_webhook_can_fire(self):
+        for name, field in (('/proc/discord_bot_address(', 'config.discord_bot_address'), ('/proc/discord_bot_key(', 'config.discord_bot_key')):
+            body = proc(GAME, name)
+            self.assertIn('!config.webhook_can_fire', body)
+            self.assertIn('if (webhook_enabled())', body)
+            self.assertIn(field, body)
 
     def test_no_type_shadows_the_link_service(self):
         # Inside a type that has its own discord_link(), a bare discord_link() calls that one.
