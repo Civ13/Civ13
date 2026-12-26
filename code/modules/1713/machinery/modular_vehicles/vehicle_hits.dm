@@ -66,16 +66,14 @@
 	var/turf/ahead = get_step(L, heading)
 	return vehicle_hit_room(ahead) && L.forceMove(ahead)
 
-/// Moves bodies lying on the next two tiles ahead of frame FR out of this vehicle's way, those it has just killed among them.
+/// Moves bodies lying on the tile that frame FR comes onto out of this vehicle's way, those it has just killed among them.
 /obj/structure/vehicleparts/axis/proc/clear_bodies(obj/structure/vehicleparts/frame/FR)
-	var/turf/T = FR.loc
-	for (var/n in 1 to 2)
-		T = get_step(T, ram_dir())
-		if (!T || (locate(/obj/structure/vehicleparts/frame) in T)) // any storey: vehicles stand on the ground
-			return
-		for (var/obj/structure/outbreak_body/B in T) // any storey: vehicle_ground_leaves() checks the storey
-			if (!vehicle_ground_leaves(B, T, src) && !clear_way(B))
-				clear_body(B)
+	var/turf/T = get_step(FR, ram_dir())
+	if (!T || (locate(/obj/structure/vehicleparts/frame) in T)) // any storey: vehicles stand on the ground
+		return
+	for (var/obj/structure/outbreak_body/B in T) // any storey: vehicle_ground_leaves() checks the storey
+		if (!vehicle_ground_leaves(B, T, src) && !clear_way(B))
+			clear_body(B)
 
 /// Returns whether this vehicle comes over T if it goes straight on.
 /obj/structure/vehicleparts/axis/proc/in_way(turf/T)

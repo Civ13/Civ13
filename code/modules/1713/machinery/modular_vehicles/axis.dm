@@ -253,15 +253,20 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			for (var/obj/item/weapon/grenade/GG in storey_contents(T, src))
 				if (GG.active)
 					GG.prime()
-			for(var/mob/living/L in TT) // any storey: the storey is checked below
+			// Whoever stands on the tile it comes onto now, so that it is seen to touch them.
+			var/turf/onto = get_step(FR, ram_dir())
+			for(var/mob/living/L in onto) // any storey: the storey is checked below
 				// Nobody up on a building's storey or down in its cellar is hit (vehicle_ground.dm).
-				if (vehicle_ground_leaves(L, TT, src))
+				if (vehicle_ground_leaves(L, onto, src))
 					continue
 				var/protec = FALSE
 				for (var/obj/structure/vehicleparts/frame/FRR in L.loc)
 					protec = TRUE
 				if (!protec)
 					hit_body(L, FR)
+					// No room beside it or ahead: whoever stays would ride along.
+					if (!QDELETED(L) && L.loc == onto && !L.buckled)
+						clear_body(L)
 			clear_bodies(FR)
 
 			// Walls, pillars and doors in the way take a ram (vehicle_ram.dm).

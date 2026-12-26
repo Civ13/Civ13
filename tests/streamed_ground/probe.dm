@@ -512,6 +512,22 @@ var/global/datum/ground_probe/ground_probe = new
 	var/turf/E = locate(S.left(), S.bottom() + 1, 1)
 	var/obj/lamp = new /obj/item/weapon/paper(locate(S.left() - 2, S.bottom() + 1, 1))
 	lamp.set_light(6, 5, "#ffffff")
+	// The light has reached the corners, and no tile is drawn yet: none may show a part of it.
+	for (var/i in 1 to 40)
+		processes.lighting_sources.fire()
+		if (E.lighting_overlay)
+			break
+		sleep(world.tick_lag)
+	var/waiting = 0
+	var/patches = 0
+	for (var/turf/R in range(12, lamp))
+		var/atom/movable/lighting_overlay/O = R.lighting_overlay
+		if (O?.needs_update)
+			waiting++
+			var/image/day = G.daylit[R.loc]
+			if (json_encode(O.color) != json_encode(day?.color) || !O.luminosity)
+				patches++
+	check(waiting > 20 && !patches, "tiles the lamp has just reached wait to change together ([waiting] wait, [patches] drawn half way)")
 	shine()
 	E = locate(S.left(), S.bottom() + 1, 1)
 	var/lum = E.corner_ne?.lum_r

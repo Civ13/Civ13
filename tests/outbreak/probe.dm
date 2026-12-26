@@ -1684,6 +1684,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	D.wheel.attack_self(driver)
 	var/until = world.time + 150
 	while (world.time < until && A.x < open.x + 12 && !QDELETED(H))
+		if (H.vehicle_hit_at > 0 && !seen["gap"])
+			seen["gap"] = 100
+			for (var/obj/structure/vehicleparts/frame/one in A.components)
+				seen["gap"] = min(seen["gap"], open.x + 6 - one.x)
 		if (H.weakened)
 			seen["down"] = TRUE
 		else if (H.vehicle_stagger_until > world.time)
@@ -1691,6 +1695,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		if (locate(/obj/structure/vehicleparts/frame) in H.loc)
 			seen["aboard"] = TRUE
 		sleep(1)
+	check(seen["gap"] <= 1, "it touches them when it hits them ([seen["gap"]] tiles off)")
 	check(seen["stagger"] && !seen["aboard"] && !QDELETED(H), "driven into at a crawl they stagger, and are never taken aboard ([json_encode(seen)], gear [A.currentspeed], car at [A.x - open.x], hurt [H.getBruteLoss()])")
 
 	// The dead leave a body beside the road, whether the car kills them or they lay there.
