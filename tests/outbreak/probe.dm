@@ -1587,6 +1587,27 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	H.forceMove(T)
 	H.update_canmove()
 
+/// Stops a car where it is.
+/datum/outbreak_probe/proc/halt(obj/structure/vehicleparts/axis/A)
+	A.currentspeed = 0
+	A.moving = FALSE
+	sleep(20)
+
+/// Checks that none of the bodies known, nor any other near where car A went from from, is gone or under the car.
+/datum/outbreak_probe/proc/bodies_beside(obj/structure/vehicleparts/axis/A, list/known, wanted, from, what)
+	var/found = 0
+	var/under = 0
+	for (var/turf/T in block(min(A.x, from) - 14, A.y - 14, 1, A.x + 14, A.y + 14, 1))
+		for (var/obj/structure/outbreak_body/B in T) // any storey
+			found++
+			if (locate(/obj/structure/vehicleparts/frame) in T)
+				under++
+	var/gone = 0
+	for (var/obj/B in known)
+		if (QDELETED(B))
+			gone++
+	check(found >= wanted && !under && !gone, "bodies [what] stay on the ground beside the car ([found] of [wanted], [under] under it, [gone] gone)")
+
 /// People and the dead hit by vehicles.
 /datum/outbreak_probe/proc/hits()
 	var/turf/open = open_ground()
@@ -1671,6 +1692,69 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			seen["aboard"] = TRUE
 		sleep(1)
 	check(seen["stagger"] && !seen["aboard"] && !QDELETED(H), "driven into at a crawl they stagger, and are never taken aboard ([json_encode(seen)], gear [A.currentspeed], car at [A.x - open.x], hurt [H.getBruteLoss()])")
+
+	// The dead leave a body beside the road, whether the car kills them or they lay there.
+	halt(A)
+	outbreak().dead.still = TRUE
+	H.forceMove(locate(open.x, open.y + 6, 1))
+	var/list/lying = list()
+	var/list/standing = list()
+	for (var/turf/T in block(A.x - 10, open.y - 5, 1, A.x + 24, open.y + 6, 1))
+		streamed_ground.require(T.x, T.y)
+		for (var/obj/structure/S in T) // any storey
+			if (!istype(S, /obj/structure/vehicleparts) && S.density && !(locate(/obj/structure/vehicleparts/frame) in T))
+				qdel(S)
+		if (istype(T, /turf/floor/beach/water))
+			new /turf/floor/grass(T)
+	var/list/fronts = A.ram_leading_frames()
+	for (var/obj/structure/vehicleparts/frame/one in fronts)
+		var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(one.x + 5, one.y, 1), WEST)
+		Z.maxHealth = 1
+		Z.health = 1
+		standing += Z
+		lying += new /obj/structure/outbreak_body(locate(one.x + 8, one.y, 1))
+		lying += new /obj/structure/outbreak_body(locate(one.x + 1, one.y, 1))
+	var/from = A.x
+	D.wheel.attack_self(driver)
+	D.wheel.attack_self(driver)
+	until = world.time + 150
+	while (world.time < until && A.x < from + 14)
+		sleep(1)
+	halt(A)
+	check(A.x >= from + 12, "it drives on over them ([A.x - from] tiles)")
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z in standing)
+		check(QDELETED(Z), "it kills who stood in its way ([Z.x - from],[Z.y - open.y], health [Z.health], state [Z.stat], hit at [Z.vehicle_hit_at] of [world.time])")
+	bodies_beside(A, lying, 6, from, "driven into")
+
+	// Turning over them.
+	var/obj/structure/vehicleparts/frame/corner = fronts[1]
+	lying.Cut()
+	for (var/turf/T in block(A.x - 5, A.y - 5, 1, A.x + 5, A.y + 5, 1))
+		for (var/obj/structure/outbreak_body/B in T) // any storey
+			qdel(B)
+		if (!(locate(/obj/structure/vehicleparts/frame) in T) && !T.density)
+			lying += new /obj/structure/outbreak_body(T)
+	var/mob/living/simple_animal/hostile/human/zombie/walker/turned = null
+	var/due = lying.len
+	check(A.do_matrix(A.dir, turn(A.dir, 90), "left"), "the car turns ([corner.x],[corner.y])")
+	bodies_beside(A, lying, due, A.x, "turned over")
+	for (var/obj/B in lying)
+		qdel(B)
+	lying.Cut()
+	due = 0
+	for (var/turf/T in block(A.x - 5, A.y - 5, 1, A.x + 5, A.y + 5, 1))
+		if (!(locate(/obj/structure/vehicleparts/frame) in T) && !T.density)
+			turned = walker(T)
+			turned.maxHealth = 1
+			turned.health = 1
+	check(A.do_matrix(A.dir, turn(A.dir, -90), "right"), "and back")
+	for (var/turf/T in block(A.x - 14, A.y - 14, 1, A.x + 14, A.y + 14, 1))
+		for (var/obj/structure/outbreak_body/B in T) // any storey
+			lying += B
+		for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z in T)
+			qdel(Z)
+	check(lying.len >= 2, "its turn kills who stands there ([lying.len])")
+	bodies_beside(A, lying, lying.len, A.x, "killed by its turn")
 
 	// A motorcycle.
 	var/mob/living/simple_animal/cow = new /mob/living/simple_animal/cattle/cow(locate(open.x + 20, open.y + 3, 1))
