@@ -181,6 +181,7 @@ var/global/weather_chunks_fading = FALSE // some client still holds a faded imag
 /proc/weather_chunks_step()
 	if (!weather_storm_count && !weather_chunk_images.len && !weather_chunks_fading)
 		return
+	sync_all_weather_planes(TRUE)
 	weather_chunks_fading = FALSE
 	var/list/live = list() // image key = image, drawn for somebody this step
 	var/list/known = list() // chunk key = its state, or FALSE for clear sky
@@ -246,6 +247,8 @@ var/global/weather_chunks_fading = FALSE // some client still holds a faded imag
 			animate(gone, alpha = 0, time = 20)
 			weather_chunk_images -= key
 	weather_lightning_step()
+	if (!weather_storm_count && !weather_chunk_images.len && !weather_chunks_fading)
+		sync_all_weather_planes()
 
 #undef WEATHER_EDGE_LEVELS
 #undef WEATHER_CHUNK

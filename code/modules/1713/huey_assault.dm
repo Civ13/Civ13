@@ -238,6 +238,7 @@ var/global/list/hueys = list()
 /obj/structure/huey/proc/take_air()
 	update_icon()
 	plane = ROOF_PLANE
+	free_view_plane_used(ROOF_PLANE)
 	layer = 21
 	// Clickable and dense in the air, so enemies can aim at her; CanPass lets
 	// everything but those shots through.
