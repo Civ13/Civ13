@@ -678,7 +678,7 @@ class DistanceCamera(unittest.TestCase):
             S.index_blockers=lambda:None  # Derived acceleration; flat cells remain authoritative.
             S.blocks_target=lambda tx,ty,tile_x,tile_y,opacity:any(env['los_target_blocked'](tx,ty,b.cell_x,b.cell_y,tile_x,tile_y,b.tile_x,b.tile_y,opacity) for b in S.blockers)
             return S
-        env.update(locate=locate,new_snapshot=snapshot,new_cell=lambda:N())
+        env.update(locate=locate,new_snapshot=snapshot,new_cell=lambda:N(),los_open_doorway=lambda A:getattr(A,'doorway',False))
         capture=method('capture','presentation=False, focus=None',['body','revision','policy_key','viewport_radii'])
         decision=method('decision_snapshot','target, S, operation="visual"',['body','revision','policy_key','verified_snapshot_time','verified_snapshot'])
         def target(x,y):
@@ -883,6 +883,25 @@ class DistanceCamera(unittest.TestCase):
         # A wall whose open neighbours are all behind other walls stays hidden.
         w=self.wall_world(walls=[(x,102) for x in range(90,111)]+[(100,105)])
         self.assertEqual(w.both(w.wall(100,105)),[0,0])
+
+    def test_open_doorway_is_seen_along_the_wall_with_who_stands_in_it(self):
+        # A wall along y = 103 with an open doorway at x = 97, seen from (100, 100).
+        w=self.wall_world(walls=[(x,103) for x in range(90,111) if x!=97])
+        door=w.m.target(97,103);door.doorway=True
+        someone=w.m.target(97,103);someone.doorway=True
+        upstairs=w.m.target(97,103)
+        beyond=w.m.target(97,104)
+        self.assertEqual(w.both(door),[2,2])
+        self.assertEqual(w.both(someone),[2,2])
+        # One look at both, in either order: things on the storeys over it share a place in the look's cache.
+        for order in ((door,upstairs,someone),(upstairs,door,upstairs)):
+            S=w.m.capture(True)
+            for thing in order:self.assertEqual(w.m.decision(thing,S),0 if thing is upstairs else 2)
+        self.assertEqual(w.both(beyond),[0,0])
+        # Behind another wall it stays hidden, like the wall round it.
+        w=self.wall_world(walls=[(x,102) for x in range(90,111)]+[(x,105) for x in range(90,111) if x!=97])
+        door=w.m.target(97,105);door.doorway=True
+        self.assertEqual(w.both(door),[0,0])
 
     def test_reachable_diagonal_beside_a_wall_stays_rendered(self):
         legacy=CORE.replace('if (abs(target_tile_x) < 2 && abs(target_tile_y) < 2 && los_reach_admits(body, target))','if (FALSE)')

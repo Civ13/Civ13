@@ -294,9 +294,10 @@
 			if (want[M] != creature_depth_shown[M])
 				LAZYADD(gone, creature_depth_shown[M])
 	var/list/fresh = null
+	var/list/unseen = los_presenter?.images
 	for (var/mob/M in want)
-		if (!creature_depth_shown || creature_depth_shown[M] != want[M])
-			LAZYADD(fresh, want[M])
+		if ((!creature_depth_shown || creature_depth_shown[M] != want[M]) && !unseen?[M])
+			LAZYADD(fresh, want[M]) // else it comes when they do (creature_depth_sight())
 	if (gone)
 		images -= gone
 	if (fresh)
@@ -306,6 +307,16 @@
 			if (!want[M])
 				free_view.creatures -= M
 	creature_depth_shown = want.len ? want : null
+
+/// Gives this client the picture it has of creature A as A comes into sight, or takes it away: moving limbs draw apart from the body that line of sight blanks, and would show through walls.
+/client/proc/creature_depth_sight(atom/A, seen)
+	var/image/I = creature_depth_shown?[A]
+	if (!I)
+		return
+	if (seen)
+		images |= I
+	else
+		images -= I
 
 var/global/list/creature_depth_hidden_list = null // lazy: mob = TRUE for every creature drawn only through depth images now
 

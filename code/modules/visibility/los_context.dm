@@ -1019,6 +1019,8 @@ var/global/list/los_active_contexts
 		footprint_key += "|tree-surface-\ref[target]"
 	var/cached = S.clear_footprints[footprint_key]
 	if (!isnull(cached))
+		if (!cached && !target.opacity && !outside_view && los_open_doorway(target) && S.opaque_borders_visible(target_tile_x, target_tile_y))
+			return LOS_SURFACE
 		return cached
 	S.query_top = query_top
 	var/blocked = outside_view || S.blocks_target(tx, ty, target_tile_x, target_tile_y, target.opacity)
@@ -1038,9 +1040,24 @@ var/global/list/los_active_contexts
 			S.clear_footprints[footprint_key] = LOS_SURFACE
 			return LOS_SURFACE
 		S.clear_footprints[footprint_key] = LOS_DENY
+		// Seen along the wall, a door that opens stays as much in sight as it was
+		// shut, and so does whoever stands in it. The answer is not kept: things
+		// on the storeys over the doorway share the key.
+		if (!target.opacity && !outside_view && los_open_doorway(target) && S.opaque_borders_visible(target_tile_x, target_tile_y))
+			return LOS_SURFACE
 		return LOS_DENY
 	S.clear_footprints[footprint_key] = result
 	return result
+
+/// Returns whether target is the ground of an open doorway, or stands on it: the door, someone walking through, a thing left there. A glazed door counts as open.
+/proc/los_open_doorway(atom/target)
+	var/turf/T = isturf(target) ? target : target.loc
+	if (!isturf(T) || (T != target && storey_of(target)))
+		return FALSE
+	for (var/obj/structure/simple_door/D in T) // any storey: the next line asks for the ground's own
+		if (!D.opacity && !storey_of(D))
+			return TRUE
+	return FALSE
 
 // Touch reach is the click system's own Adjacent() rule (border objects,
 // passable diagonal corner). It never grants a new action; it only stops the
