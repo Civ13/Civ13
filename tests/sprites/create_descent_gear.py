@@ -2,6 +2,7 @@
 """What a crew sees round the ground on the way down (code/modules/landing_party/descent_view.dm).
 
     icons/landing/descent_fx.dmi      the engine's flame, the lander's shadow, a landing mark, a dust cloud and plain haze
+    icons/landing/descent_craft.dmi   the lander in the air, its legs up or down
     icons/landing/descent_panel.dmi   the callers' panel and the pilot's
     icons/landing/descent_button.dmi  buttons and tabs, plain and lit, and the cross in the middle of the ground chart
     icons/landing/descent_window.dmi  a plain tile: the part of the ground chart that is shown
@@ -22,7 +23,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from create_descent_ground import noise, smooth  # noqa: E402
-from create_lander_gear import BONE, DARK, INK, OCHRE, STEEL, TEAL, dmi, same  # noqa: E402
+from create_lander_gear import BONE, CRAFT, CRAFT_FOOT, DARK, INK, OCHRE, STEEL, TEAL, dmi, kettle, same  # noqa: E402
 from create_solid_models import SQUASH, mix as blend  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "icons" / "landing"
@@ -182,6 +183,7 @@ def sheets():
             ("cross", [cross()]), ("spot", [spot()]), ("bar", [Image.new("RGBA", BUTTON, (*BONE, 255))])]),
         ("descent_window.dmi", (32, 32), [("", [Image.new("RGBA", (32, 32), (255, 255, 255, 255))])]),
         ("../obj/patch_kits.dmi", (32, 32), [("hull", [kit(5, 11, 26, 24, BONE, OCHRE)]), ("suit", [kit(8, 12, 23, 22, TEAL, BONE)])]),
+        ("descent_craft.dmi", CRAFT, [(name, [kettle(False, legs).views(CRAFT, CRAFT_FOOT)[0]]) for name, legs in (("up", False), ("down", True))]),
     ]
 
 

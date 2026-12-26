@@ -316,6 +316,8 @@ var/landing_runtimes = 0
 	var/datum/job/civilian/civnomad/lander_crew/J = new
 	landing_check(M.nomad_role() == J.title && (M.ID in J.allowed_maps) && (J.title in M.availablefactions), "the lobby's Join button makes them [J.title]")
 	landing_check(findtext(M.late_spawn_refusal(null, "Lander crew"), "full"), "a seventh is told to wait")
+	var/list/drawn = icon_states('icons/landing/descent_craft.dmi')
+	landing_check(("up" in drawn) && ("down" in drawn), "the lander is drawn with its legs up and with them down")
 	for (var/mob/living/human/H in people)
 		qdel(H)
 	landing_check(!M.late_spawn_refusal(null, "Lander crew"), "with room again they may join")

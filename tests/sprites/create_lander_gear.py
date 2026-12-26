@@ -209,13 +209,18 @@ def rover_kit(flat):
     return body
 
 
-def kettle(flat):
-    """The whole craft folded for flight: a round-shouldered hull on four short legs, a tank at each corner."""
+def kettle(flat, legs=True):
+    """The whole craft folded for flight: a round-shouldered hull on four short legs, a tank at each corner. legs: down, or drawn up under it."""
     k = FLAT_RISE if flat else 1
     body = Solid(80, 80, round(70 * k) + 4, x=-24, y=-24)
     c = 40
     for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
         x, y = c + sx * 30, c + sy * 30
+        if not legs:
+            x, y = c + sx * 17, c + sy * 17
+            body.line((c + sx * 21, c + sy * 21, round(24 * k)), (x, y, round(12 * k)), STEEL, 2)
+            body.drum(x, y, 5, 5, round(9 * k), round(12 * k), DARK)
+            continue
         body.line((c + sx * 17, c + sy * 17, round(18 * k)), (x - 1, y - 1, 2), STEEL, 3)
         body.line((c + sx * 20, c + sy * 20, round(26 * k)), (x - 1, y - 1, 3), BONE, 2)
         body.drum(x, y, 6, 6, 0, max(1, round(3 * k)), DARK)
@@ -247,7 +252,7 @@ def kettle(flat):
     front = c - 26                                                                # the hatch and its ladder
     for z in range(round(18 * k), round(40 * k)):
         body.box(c - 6, front, z, c + 6, front + 4, z + 1, lambda x, y, zz: DARK if x in (c - 6, c + 5) else GLASS if 30 < zz / k < 36 and abs(x + .5 - c) < 3 else OCHRE)
-    for z in range(0, round(18 * k)):
+    for z in range(0, round(18 * k)) if legs else ():
         body.set(c - 4, front + 1, z, STEEL)
         body.set(c + 3, front + 1, z, STEEL)
         if z % 4 == 1:

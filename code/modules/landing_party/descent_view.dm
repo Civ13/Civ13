@@ -120,7 +120,7 @@
 	shadow = part("shadow", 4)
 	dust = part("dust", 5)
 	plume = part("plume", 6)
-	lander = part("kettle-0", 7, 'icons/obj/lander_craft_tilt.dmi')
+	lander = part(craft.legs ? "down" : "up", 7, 'icons/landing/descent_craft.dmi')
 	make_panels()
 	show(0)
 
@@ -212,6 +212,7 @@
 	else
 		ring.alpha = 0
 	// The lander: its feet are the point it is placed by, and it leans about its middle.
+	lander.icon_state = craft.legs ? "down" : "up"
 	var/size = descent_craft_size(height)
 	var/up = low + gap
 	var/matrix/M = matrix(size, 0, 0, 0, size, 0)
