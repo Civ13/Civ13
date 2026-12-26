@@ -1768,3 +1768,19 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 /// Hook to show the map report at round end. Does nothing by default.
 /obj/map_metadata/proc/show_map_report()
 	return
+
+/// Returns TRUE when the unified environmental simulation (atmos, radiation, gravity) is enabled on level z.
+/obj/map_metadata/proc/env_sim_enabled(z = 0)
+	return FALSE
+
+/// Returns the default ambient profile id for turf T on storey when no area override is set.
+/obj/map_metadata/proc/env_ambient_profile_at(turf/T, storey = 0)
+	return ENV_AMBIENT_EARTH
+
+/// Returns the radiation profile datum for level z, or null to use the default for its ambient profile.
+/obj/map_metadata/proc/env_rad_profile_at(z = 0)
+	return null
+
+/// Returns the base gravity in Earth Gs at turf T on storey, or null to fall back to the ambient profile.
+/obj/map_metadata/proc/env_gravity_at(turf/T, storey = 0)
+	return null
