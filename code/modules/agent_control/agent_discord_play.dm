@@ -1170,6 +1170,8 @@
 			var/datum/agent_character/discord/lobby/L = play
 			if (!istype(L))
 				fail("invalid_args", "This character is already in the game.")
+			if (istext(req["job"]) && length(req["job"]))
+				L.chosen_job = copytext(req["job"], 1, 65)
 			var/why = L.join()
 			if (why)
 				fail("refused", why)
