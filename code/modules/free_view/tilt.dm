@@ -267,7 +267,9 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 	var/green = norm[2]
 	var/blue = norm[3]
 	var/plain = lit_by && lit_by.plain_daylight()
-	if (!T || !lit_by || (!plain && (!lit_by.lighting_overlay || !T.corner_ne)))
+	// On streamed ground a wall may have no light of its own beside a room tile that a lamp has reached: what it lacks is daylight.
+	var/bare = plain || (T && T.plain_daylight())
+	if (!T || !lit_by || (!plain && (!lit_by.lighting_overlay || (!bare && !T.corner_ne))))
 		return list(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1, red,green,blue,0)
 	var/key = "[quarter][piece[2]]"
 	var/list/at = shade_corners[key]
@@ -293,9 +295,9 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 				C = T.corner_sw
 			if (4)
 				C = T.corner_nw
-		var/r = C ? C.lum_r + dr : (plain ? dr : 1)
-		var/g = C ? C.lum_g + dg : (plain ? dg : 1)
-		var/b = C ? C.lum_b + db : (plain ? db : 1)
+		var/r = C ? C.lum_r + dr : (bare ? dr : 1)
+		var/g = C ? C.lum_g + dg : (bare ? dg : 1)
+		var/b = C ? C.lum_b + db : (bare ? db : 1)
 		var/share = 1 / max(1, r, g, b)
 		L += list(max(0, r) * share * red, max(0, g) * share * green, max(0, b) * share * blue)
 	// The picture's red grows to the right, its green upward, and its blue is the two multiplied. What lies on the piece resets the colours but takes on whatever this does with opacity, so that row stays plain.

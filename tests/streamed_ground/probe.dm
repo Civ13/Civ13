@@ -554,6 +554,26 @@ var/global/datum/ground_probe/ground_probe = new
 			stale++
 	check(!stale, "every tile is drawn in the light of its corners ([stale] are not)")
 	check(!rim, "every tile the lamp reaches has its own light ([rim] corners bright without)")
+	// In the Tilted View, a wall just outside the lamp's reach that faces a lit tile, by night.
+	var/was_day = time_of_day2luminosity[time_of_day]
+	time_of_day2luminosity[time_of_day] = 0.1
+	daylight_level_key = null
+	var/datum/free_view/view = new(null)
+	var/walls = 0
+	var/white = 0
+	for (var/turf/R in range(12, lamp))
+		var/turf/N = get_step(R, NORTH)
+		if (!R.lighting_overlay || !N || !N.plain_daylight() || N.corner_ne)
+			continue
+		walls++
+		var/image/face = image(null, N)
+		var/list/shade = view.piece_shade(list(face, "front", 0, 0, 0, 0, "#ffffff", R, null))
+		if (shade[17] > 0.6 || shade[17] < 0.04)
+			white++
+	qdel(view)
+	time_of_day2luminosity[time_of_day] = was_day
+	daylight_level_key = null
+	check(walls && !white, "a wall without a light of its own beside a lit tile is as dark as the evening ([white] of [walls] are not)")
 	// Take the lit square away under the lamp and bring it back.
 	G.busy = TRUE
 	S.wanted_at = -10000
