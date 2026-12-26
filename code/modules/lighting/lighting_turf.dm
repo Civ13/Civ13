@@ -68,7 +68,7 @@
 /turf/New()
 	. = ..()
 
-	if (opacity)
+	if (opacity && !has_opaque_atom)
 		has_opaque_atom = TRUE
 	if (ground_placing)
 		return // lit a square at a time (streamed_ground.dm)

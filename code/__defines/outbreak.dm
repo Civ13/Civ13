@@ -1,8 +1,11 @@
 // The Outbreak mode (docs/outbreak.md).
-/// Tiles along one side of a county cell: one town, village or stretch of country. A whole number of streamed squares.
-#define OUTBREAK_CELL 960
-/// Cells along one side of the county.
-#define OUTBREAK_CELLS 17
+/// Tiles along one side of a county cell: one town, village or stretch of country. A whole number of streamed squares (24 x 32).
+#define OUTBREAK_CELL 768
+/// Cells along the west-east and south-north sides of the county (26 x 21 x 768 = 19,968 x 16,128 tiles).
+#define OUTBREAK_CELLS_X 26
+#define OUTBREAK_CELLS_Y 21
+/// Legacy alias for the county's west-east cell count.
+#define OUTBREAK_CELLS OUTBREAK_CELLS_X
 
 // Cell codes the county adds to the building planner's (__defines/zombie_city.dm).
 #define ZC_COUNTRY 26

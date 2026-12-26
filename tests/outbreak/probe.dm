@@ -136,13 +136,15 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 /datum/outbreak_probe/proc/county()
 	var/datum/ground_source/outbreak/county = streamed_ground.source
 	check(istype(county), "the county makes the ground")
-	var/middle = (county.across - 1) / 2
-	var/datum/outbreak_cell/C = county.cell_at(middle, middle)
+	check(streamed_ground.width == OUTBREAK_CELL * OUTBREAK_CELLS_X && streamed_ground.height == OUTBREAK_CELL * OUTBREAK_CELLS_Y, "county matches configured rectangular dimensions ([streamed_ground.width]x[streamed_ground.height])")
+	var/mid_x = round((county.cells_x - 1) / 2)
+	var/mid_y = round((county.cells_y - 1) / 2)
+	var/datum/outbreak_cell/C = county.cell_at(mid_x, mid_y)
 	check(C.kind == "town" && C.columns.len > 6 && C.rows.len > 6, "the middle of the county is a town")
 	var/list/kinds = list()
 	var/list/names = list()
-	for (var/i in 0 to county.across - 1)
-		for (var/j in 0 to county.across - 1)
+	for (var/i in 0 to county.cells_x - 1)
+		for (var/j in 0 to county.cells_y - 1)
 			var/datum/outbreak_cell/place = county.cell_at(i, j)
 			kinds[place.kind] = (kinds[place.kind] || 0) + 1
 			check(!names[place.name], "no two places are called [place.name]")
@@ -194,7 +196,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(!different, "the town comes out the same in another order ([different] squares differ)")
 	if (world.params["draw"])
 		draw(county, first_cx, first_cy, across, up, "town.txt")
-		draw(county, middle * OUTBREAK_CELL / GROUND_SQUARE, middle * OUTBREAK_CELL / GROUND_SQUARE, OUTBREAK_CELL / GROUND_SQUARE, OUTBREAK_CELL / GROUND_SQUARE, "cell.txt")
+		draw(county, mid_x * OUTBREAK_CELL / GROUND_SQUARE, mid_y * OUTBREAK_CELL / GROUND_SQUARE, OUTBREAK_CELL / GROUND_SQUARE, OUTBREAK_CELL / GROUND_SQUARE, "cell.txt")
 
 	// A person can be put into it.
 	var/list/kinds_seen = list()
@@ -252,10 +254,13 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 		for (var/obj/structure/closet/K in range(12, T))
 			if (K.ground_stock)
 				kinds_seen["stocked"] = (kinds_seen["stocked"] || 0) + 1
+			if (K.ground_unstocked)
+				kinds_seen["deferred"] = (kinds_seen["deferred"] || 0) + 1
 			if (K.contents.len)
 				kinds_seen["full"] = (kinds_seen["full"] || 0) + 1
-	say("containers near the six starts: [json_encode(kinds_seen)]")
-	check(kinds_seen["stocked"] + kinds_seen["full"] > 5, "houses have things in their cupboards")
+	say("containers near the starts: [json_encode(kinds_seen)]")
+	check(kinds_seen["stocked"] + kinds_seen["full"] > 5, "houses have stocked cupboards")
+	check(kinds_seen["deferred"] > 0, "cupboards defer item creation until interacted with")
 
 	check(!print_changed(), "ground people only walked by stays as it was made")
 	// Untouched ground writes nothing.

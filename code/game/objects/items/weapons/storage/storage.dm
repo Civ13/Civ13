@@ -620,6 +620,8 @@
 	return ..()*/
 
 /obj/item/weapon/storage/attack_hand(mob/user as mob)
+	if (ground_unstocked)
+		ground_ensure_stocked()
 	if (ishuman(user))
 		var/mob/living/human/H = user
 		if (H.l_store == src && !H.get_active_hand())	//Prevents opening if it's in a pocket.
@@ -658,6 +660,8 @@
 	set category = null
 	if (!storage_contents_accessible())
 		return
+	if (ground_unstocked)
+		ground_ensure_stocked()
 
 	if ((!ishuman(usr) && (loc != usr)) || usr.stat || usr.restrained())
 		return

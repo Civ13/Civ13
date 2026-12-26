@@ -17,7 +17,10 @@ This compiles the game with `open_country.dmm` and `probe.dm` and runs these par
 | `loot` | an emptied container fills again after the map's number of days, and what stops it |
 | `safehouse` | the Safehouse display: claiming, asking in, leaving, giving up, and what outsiders read |
 
-By name, with `--part`: `weigh` (bytes per tile), `profile`, `travel` (simulated players, `--params "people=100&seconds=60"`)
+By name, with `--part`: `weigh` (bytes per tile), `soak` (3 waves x 100 fresh squares verifying 0 B/tile permanent retention),
+`sidecar` (32-bit `byondapi.h` shim, live 32-bit VA pressure telemetry, 64-bit Sapphire sidecar WAL persistence, and
+optional Project Zomboid Knox County `.spk` streaming via `--params "source=spk&spk=...&outbreak_shim=...&outbreak_world=..."`),
+`profile`, `travel` (simulated players, `--params "people=100&seconds=60"`)
 and `client_view` (needs a Dream Seeker client; stops at each `want_<name>` file until there is a `got_<name>` file).
-`--width 19968 --height 16128` runs any part at full size, which takes 2 GB of memory and about 80 seconds to start.
-`--dmb` reuses an earlier build.
+`--width 19968 --height 16128` runs any part at full size, which takes 2 to 2.5 GB of memory and about 60 to 80 seconds to start.
+`--dmb` reuses an earlier build. Works on both Windows (`dm.exe` / `dd.exe`) and Linux (`DreamMaker` / `DreamDaemon`).

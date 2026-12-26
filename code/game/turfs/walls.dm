@@ -9,6 +9,7 @@ var/list/global/wall_cache = list()
 	icon = 'icons/turf/wall_masks.dmi'
 	icon_state = "generic"
 	opacity = TRUE
+	has_opaque_atom = TRUE
 	density = TRUE
 	heat_capacity = 312500 //a little over 5 cm thick , 312500 for TRUE m by 2.5 m by 0.25 m plasteel wall
 	plane = GAME_PLANE
@@ -202,6 +203,8 @@ var/global/wall_bulk_placement = FALSE
 			L.queue_update()
 
 /turf/wall/Del()
+	if (ground_placing)
+		return ..()
 	for (var/obj/roof/R in range(2, src))
 		R.collapse_check()
 	building_recheck_storeys_above(src)

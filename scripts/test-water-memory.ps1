@@ -9,6 +9,7 @@ function Read-Proc([string]$name) {
 }
 $procs = (Read-Proc '/turf/floor/beach/water/New') + "`n" + (Read-Proc '/turf/floor/beach/water/Del')
 $harness = @"
+var/global/ground_placing = FALSE
 var/list/water_turf_list = list()
 /turf/floor/beach/water
     var/water_registry_index = 0

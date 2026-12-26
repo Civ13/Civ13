@@ -30,7 +30,7 @@ var/global/list/ground_turf_defaults = list()
 			"grass_registry_index", "water_registry_index", "calcborders", "last_state", "opacity", "density", "level", "icon_old",
 			// The same on every turf of a type: nothing in play sets them.
 			"load_contents", "should_save", "map_storage_saved_vars", "safe_list_vars", "irrigation_save_version", "dmm_preloader",
-			"base_name", "base_desc", "base_icon", "base_icon_state", "initial_flooring", "initial_opacity", "floor_icon_settled",
+			"base_name", "base_desc", "base_icon", "base_icon_state", "initial_flooring", "flooring_stripped", "initial_opacity", "floor_icon_settled",
 			"busy", "cooldowns", "extensions", "move_delay", "heat_capacity", "pathweight", "simulated", "allow_spin", "mergewith",
 			"interior", "stepsound", "mouse_drop_zone", "deadicon", "uses_winter_overlay", "gender", "suffix", "text", "infra_luminosity",
 			"pixel_z", "pixel_w", "icon_w", "icon_z", "maptext", "maptext_x", "maptext_y", "maptext_width", "maptext_height",
@@ -38,7 +38,7 @@ var/global/list/ground_turf_defaults = list()
 			ground_turf_skip[key] = TRUE
 	. = list()
 	// update_icon() works these out from the flooring.
-	var/floor = istype(T, /turf/floor) && T:flooring
+	var/floor = istype(T, /turf/floor) && T:effective_flooring()
 	for (var/key in region_travel_generic_fields_of(T))
 		if (ground_turf_skip[key] || (floor && (key in list("name", "desc", "icon", "icon_state"))))
 			continue
@@ -47,7 +47,7 @@ var/global/list/ground_turf_defaults = list()
 /// Returns turf T's changed fields as key -> plain value, or null.
 /proc/ground_turf_changes(turf/T)
 	. = null
-	var/kind = (istype(T, /turf/floor) && T:flooring) ? "[T.type]+" : T.type
+	var/kind = (istype(T, /turf/floor) && T:effective_flooring()) ? "[T.type]+" : T.type
 	var/list/defaults = ground_turf_defaults[kind]
 	if (!defaults)
 		defaults = ground_turf_fields(T)
@@ -68,7 +68,8 @@ var/global/list/ground_turf_defaults = list()
 	if (!istype(T, /turf/floor))
 		return null
 	var/turf/floor/F = T
-	return F.flooring?.type == F.initial_flooring ? null : "[F.flooring?.type]"
+	var/decl/flooring/FL = F.effective_flooring()
+	return FL?.type == F.initial_flooring ? null : "[FL?.type]"
 
 /// Returns TRUE when turf T, of the type the seed makes there, has nothing worth writing down: only the pattern its making picked.
 /proc/ground_turf_fresh(list/changes, turf/T)
@@ -131,7 +132,7 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns TRUE when turf T's own fields are compared with what they were when it was made. A laid floor's never change but by hand.
 /proc/ground_turf_compared(turf/T)
-	return !istype(T, /turf/floor) || !T:flooring
+	return !istype(T, /turf/floor) || !T:effective_flooring()
 
 /// Returns the record of a thing without what it works out by itself a moment after it is made, which is no change either.
 /proc/ground_settled(list/thing)
@@ -187,9 +188,16 @@ var/global/list/ground_turf_defaults = list()
 	for (var/list/thing in record["m"])
 		var/list/fields = thing["v"]
 		if (fields?["ground_stock"] && !ground_opened_in(thing))
-			// Nobody has opened it, so what its stock does by itself in there (food ages) is no change.
+			// Nobody has opened it, so what its stock does by itself in there (food ages) or deferred stocking is no change.
 			thing = thing.Copy()
 			thing -= "c"
+			if (fields["ground_unstocked"])
+				var/list/clean_fields = fields.Copy()
+				clean_fields -= "ground_unstocked"
+				if (clean_fields.len)
+					thing["v"] = clean_fields
+				else
+					thing -= "v"
 		text += json_encode(ground_settled(thing))
 	if (!isnull(record["f"]))
 		text += "f[record["f"]]"
@@ -390,18 +398,24 @@ var/global/list/ground_turf_defaults = list()
 				break
 	if (!changed)
 		return TRUE
-	var/path = square_file(S.cx, S.cy)
 	var/list/file = list("v" = GROUND_RECORD_VERSION, "tiles" = tiles)
 	if (parked.len)
 		file["cars"] = parked
 	var/text = json_encode(file)
-	// The new file is whole before the old one is touched.
-	fdel("[path].new")
-	if (!text2file(text, "[path].new") || !fcopy("[path].new", path))
-		S.held = "disk"
-		log_game("Streamed ground: square [S.cx],[S.cy] could not be written; it stays in memory.")
-		return FALSE
-	fdel("[path].new")
+	if (sidecar_open)
+		if (!sidecar_write_square(S.cx, S.cy, text))
+			S.held = "disk"
+			log_game("Streamed ground: square [S.cx],[S.cy] could not be written to the sidecar; it stays in memory.")
+			return FALSE
+	else
+		var/path = square_file(S.cx, S.cy)
+		// The new file is whole before the old one is touched.
+		fdel("[path].new")
+		if (!text2file(text, "[path].new") || !fcopy("[path].new", path))
+			S.held = "disk"
+			log_game("Streamed ground: square [S.cx],[S.cy] could not be written; it stays in memory.")
+			return FALSE
+		fdel("[path].new")
 	// Read back from the text: the records share lists with the things they were taken from, which go on changing.
 	file = json_decode(text)
 	S.saved = file["tiles"]
@@ -422,6 +436,8 @@ var/global/list/ground_turf_defaults = list()
 		if (!write_square(S))
 			.++
 		S.hurry = FALSE
+	if (sidecar_open && !sidecar_flush())
+		.++
 	if ((homes.len || homes_retry_at) && !write_homes())
 		.++
 
@@ -430,6 +446,18 @@ var/global/list/ground_turf_defaults = list()
 
 /// Returns the tiles written down for S as number -> record. A file cut short by a crash has its copy beside it.
 /datum/streamed_ground/proc/read_square(datum/ground_square/S)
+	if (sidecar_open)
+		var/raw = sidecar_read_square(S.cx, S.cy)
+		if (raw)
+			var/list/sdata = null
+			try
+				sdata = json_decode(raw)
+			catch
+				sdata = null
+			if (islist(sdata) && sdata["v"] == GROUND_RECORD_VERSION && islist(sdata["tiles"]))
+				if (islist(sdata["cars"]))
+					S.parked = sdata["cars"]
+				return sdata["tiles"]
 	var/path = square_file(S.cx, S.cy)
 	var/found = FALSE
 	for (var/name in list(path, "[path].new"))
@@ -456,6 +484,7 @@ var/global/list/ground_turf_defaults = list()
 		var/turf/floor/F = T
 		var/laid = text2path(record["f"])
 		F.flooring = laid ? get_flooring_data(laid) : null
+		F.flooring_stripped = !laid && F.initial_flooring
 	var/list/fields = record["v"]
 	for (var/key in fields)
 		region_travel_generic_set(T, key, fields[key])
@@ -474,6 +503,8 @@ var/global/list/ground_turf_defaults = list()
 				if (O.ground_stock)
 					// Making it again may have moved things in and out of it.
 					O.ground_opened = ground_opened_in(thing)
+					if (!isnull(O.ground_opened))
+						O.ground_unstocked = FALSE
 					refill(O)
 		else
 			log_game("Streamed ground: [thing["t"]] at [T.x],[T.y] could not be made again.")

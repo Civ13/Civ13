@@ -9,6 +9,10 @@
 	..()
 	streamed_width = text2num(world.params["width"]) || 2048
 	streamed_height = text2num(world.params["height"]) || 2048
+	if (world.params["source"] == "spk")
+		streamed_source = /datum/ground_source/spk_pack
+	if (world.params["spk"])
+		streamed_spk = world.params["spk"]
 
 var/global/datum/ground_probe/ground_probe = new
 
@@ -39,6 +43,8 @@ var/global/datum/ground_probe/ground_probe = new
 	text2file("[text]", "report.txt")
 
 /datum/ground_probe/proc/memory()
+	if (world.system_type == MS_WINDOWS)
+		return "PrivateMB=[round(kilobytes() / 1024, 0.1)]"
 	shell("grep -E 'VmSize|VmRSS' /proc/[world.process]/status | tr -s '\\t\\n ' ' ' > mem.txt")
 	return trim(file2text("mem.txt"))
 
@@ -630,9 +636,9 @@ var/global/datum/ground_probe/ground_probe = new
 	var/wait = map.streamed_loot_days
 	var/turf/T = house_tile(1, 3)
 	var/obj/structure/closet/cabinet/C = locate() in T
-	check(C && C.contents.len && C.ground_stock == "[T.x],[T.y]" && isnull(C.ground_opened), "a cabinet comes stocked ([C?.contents.len])")
+	check(C && !C.contents.len && C.ground_unstocked && C.ground_stock == "[T.x],[T.y]" && isnull(C.ground_opened), "a cabinet defers stocking until opened ([C?.contents.len])")
 	G.print_square(G.square_at(T.x, T.y))
-	check(loot_it(C, FALSE) && C.ground_opened == day, "someone empties it and leaves it open")
+	check(loot_it(C, FALSE) && !C.ground_unstocked && C.ground_opened == day, "someone empties it and leaves it open")
 	clock[1] += (wait - 1) / 12
 	C = cabinet_again(T)
 	check(C && C.opened && !C.contents.len && C.ground_opened == day, "a day early it is as they left it ([C?.ground_opened])")
@@ -796,8 +802,113 @@ var/global/datum/ground_probe/ground_probe = new
 	say("without [without || "nothing"]: [round((kilobytes() - before) * 1024 / (200 * GROUND_SQUARE * GROUND_SQUARE))] bytes a tile, [G.status()]")
 
 /datum/ground_probe/proc/kilobytes()
+	if (world.system_type == MS_WINDOWS)
+		shell("powershell -NoProfile -Command \"\[IO.File\]::WriteAllText((Join-Path (Get-Location).Path 'mem.txt'), \[string\]\[math\]::Round((Get-Process -Id [world.process]).PrivateMemorySize64 / 1KB))\"")
+		return text2num(trim(file2text("mem.txt")))
 	shell("grep VmData /proc/[world.process]/status | tr -dc 0-9 > mem.txt")
 	return text2num(file2text("mem.txt"))
+
+/// Loads and unloads multiple fresh waves of squares across the map to verify zero permanent per-tile leak.
+/datum/ground_probe/proc/soak()
+	var/datum/streamed_ground/G = streamed_ground
+	var/datum/ground_source/open_country/country = G.source
+	var/waves = text2num(world.params["waves"]) || 3
+	var/per_wave = text2num(world.params["squares"]) || 100
+	var/bare_only = world.params["bare"] != "0"
+	G.busy = TRUE
+	country.bare = bare_only
+	var/base_grass = grass_turf_list.len
+	var/base_water = water_turf_list.len
+	var/base_snow = snowfall_ground.len
+	var/list/after_kb = list()
+	var/baseline_kb = kilobytes()
+	say("soak start ([world.maxx]x[world.maxy], waves=[waves], squares=[per_wave], bare=[bare_only]): kb=[baseline_kb] grass=[base_grass] water=[base_water] snow=[base_snow]")
+	for (var/wave in 1 to waves)
+		var/list/loaded = list()
+		var/cy_base = 10 + (wave - 1) * 15
+		for (var/i in 0 to per_wave - 1)
+			var/cx = 10 + (i % 25)
+			var/cy = cy_base + round(i / 25)
+			G.load_square(cx, cy, TRUE)
+			var/datum/ground_square/S = G.squares["[cx],[cy]"]
+			if (S)
+				loaded += S
+			if (i % 10 == 9)
+				sleep(world.tick_lag)
+		var/peak_kb = kilobytes()
+		var/peak_grass = grass_turf_list.len - base_grass
+		var/peak_water = water_turf_list.len - base_water
+		var/peak_snow = snowfall_ground.len - base_snow
+		for (var/datum/ground_square/S in loaded)
+			S.wanted_at = -10000
+			G.unload_square(S)
+		sleep(world.tick_lag * 2)
+		var/end_kb = kilobytes()
+		after_kb += end_kb
+		say("wave [wave]: peak_delta_kb=[peak_kb - baseline_kb] end_delta_kb=[end_kb - baseline_kb] squares=[G.squares.len] grass_delta=[peak_grass] water_delta=[peak_water] snow_delta=[peak_snow]")
+		check(!G.squares.len, "wave [wave] unloaded all squares ([G.squares.len] left)")
+		check(!peak_grass && !peak_water && !peak_snow, "wave [wave] added zero global turf registry entries (g=[peak_grass] w=[peak_water] s=[peak_snow])")
+	if (waves >= 3)
+		var/retained_w3_vs_w2_kb = after_kb[3] - after_kb[2]
+		var/bytes_per_tile = round(retained_w3_vs_w2_kb * 1024 / (per_wave * GROUND_SQUARE * GROUND_SQUARE), 0.1)
+		say("soak retention wave3-wave2: [retained_w3_vs_w2_kb] KB ([bytes_per_tile] B/tile across [per_wave * GROUND_SQUARE * GROUND_SQUARE] unique tiles)")
+		check(bytes_per_tile < 8, "permanent per-tile retention stays near zero ([bytes_per_tile] B/tile)")
+
+/// Verifies live 32-bit outbreak_shim <-> 64-bit Sapphire outbreak_world IPC, VA telemetry, KKV WAL persistence, and SPK Knox County streaming.
+/datum/ground_probe/proc/sidecar()
+	var/datum/streamed_ground/G = streamed_ground
+	check(outbreak_shim_available(), "outbreak_shim native library loads via byondapi")
+	var/list/info = outbreak_shim_info()
+	say("shim_info: [json_encode(info)]")
+	check(islist(info) && info["abi"] == "civ13-outbreak-world-v1" && info["byond_major"] == 516, "shim reports BYOND 516 ABI")
+	var/list/vp = outbreak_va_pressure()
+	say("va_pressure: [json_encode(vp)]")
+	check(islist(vp) && vp["free_mb"] > 400 && vp["used_mb"] > 1000, "live 32-bit VA pressure telemetry is sane ([vp?["free_mb"]] MB free)")
+	check(G.sidecar_open, "64-bit Sapphire sidecar opened automatically")
+	if (!G.sidecar_open)
+		return
+
+	// 1. Modify a tile on 19,968x16,128 ground, unload through 64-bit KKV WAL (no loose JSON file), reload and verify.
+	var/turf/T = locate(world.maxx - 120, world.maxy - 120, 1)
+	G.extra_visitors = list(T)
+	check(settle(), "far corner loads for sidecar round-trip")
+	var/datum/ground_square/S = G.square_at(T.x, T.y)
+	check(S && S.ready, "target square is ready")
+	G.print_square(S)
+	var/obj/item/weapon/paper/note = new(T)
+	note.name = "sapphire wal note"
+	check(empty(), "modified square unloads into 64-bit KKV WAL")
+	check(G.written >= 1, "sidecar recorded modified square (written=[G.written])")
+	check(!fexists(G.square_file(S.cx, S.cy)), "no loose per-square JSON file written when sidecar KKV is active")
+	check(G.sidecar_flush(), "sidecar WAL fsyncs cleanly")
+	G.extra_visitors = list(T)
+	check(settle(), "modified square reloads from 64-bit KKV WAL")
+	var/obj/item/weapon/paper/back = locate(/obj/item/weapon/paper) in locate(T.x, T.y, 1)
+	check(back && back.name == "sapphire wal note", "reloaded tile matches 64-bit KKV WAL state ([back?.name])")
+
+	// 2. 64-bit Sapphire dead + heat spatial scan round-trip
+	check(G.sidecar_set_dead(600, 480, 42), "sidecar sets virtual dead count at far square")
+	check(G.sidecar_get_dead(600, 480) == 42, "sidecar reads virtual dead count back")
+	check(G.sidecar_warm(300, 250, 75) >= 75000, "sidecar warms square heat in 64-bit array")
+	var/list/hot = G.sidecar_hottest(300, 250, 10)
+	check(islist(hot) && hot.len == 3 && hot[1] == 300 && hot[2] == 250 && hot[3] >= 75000, "Sapphire hottest scan finds heated square ([json_encode(hot)])")
+
+	// 3. Project Zomboid 78 x 63 Knox County SPK streaming (when --params spk=... is passed)
+	if (G.sidecar_spk && length(G.sidecar_spk))
+		var/strip = G.sidecar_spk_square(35 * 8 + 1, 31 * 8 + 1)
+		check(istext(strip) && length(strip) == GROUND_SQUARE * GROUND_SQUARE, "Knox County SPK streams 1024-tile Muldraugh square ([length(strip)])")
+		if (istype(G.source, /datum/ground_source/spk_pack))
+			var/mx = (35 * 8 + 1) * GROUND_SQUARE + 9
+			var/my = (31 * 8 + 1) * GROUND_SQUARE + 9
+			G.require(mx, my)
+			var/turf/wall_t = locate(mx, my, 1)
+			var/turf/floor_t = locate(mx + 1, my + 1, 1)
+			check(istype(wall_t, /turf/wall/wood) && istype(floor_t, /turf/floor/wood), "SPK ground source materializes Muldraugh building ([wall_t?.type], [floor_t?.type])")
+
+	var/list/st = G.sidecar_stats()
+	say("sidecar_stats: [json_encode(st)]")
+	check(islist(st) && st["opened"] == 1 && st["live_squares"] >= 1 && st["dead_total"] >= 42, "sidecar stats report live KKV + dead sum")
+	G.close_sidecar()
 
 /// Asks whoever runs the client for a picture and waits for it (tests/streamed_ground/README.md).
 /datum/ground_probe/proc/picture(name)

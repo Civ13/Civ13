@@ -26,6 +26,7 @@ $procs = @(
 ) -join "`n`n"
 $harness = @"
 var/global/building_allocating_z = 0
+var/global/ground_placing = FALSE
 var/list/grass_turf_list = list()
 /datum/soil_recovery_token
     var/started = FALSE

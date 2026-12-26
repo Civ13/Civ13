@@ -14,6 +14,8 @@
 /obj
 	/// "x,y" of the tile the ground source stocked it on. Null for everything else.
 	var/ground_stock = null
+	/// TRUE while stock_first() deferred creating items until someone opens, examines or breaks it.
+	var/ground_unstocked = FALSE
 	/// Game day it was last opened, or null while it holds just what it was stocked with.
 	var/ground_opened = null
 
@@ -34,13 +36,31 @@
 /datum/ground_source/proc/stock(obj/O)
 	return
 
-/// Stocks O, which furnish() has just placed, and lets it fill again later.
+/// Marks O, which furnish() has just placed, to stock lazily on first interaction and refill later.
 /datum/ground_source/proc/stock_first(obj/O)
-	stock(O)
 	O.ground_stock = "[O.x],[O.y]"
+	O.ground_unstocked = TRUE
+
+/// Stocks this container on first interaction when streamed ground deferred its contents.
+/obj/proc/ground_ensure_stocked()
+	if (!ground_unstocked)
+		return FALSE
+	ground_unstocked = FALSE
+	if (!streamed_ground || !streamed_ground.source || !isturf(loc) || ground_stock != "[x],[y]")
+		return FALSE
+	var/rng = rand(1, 16777215)
+	rand_seed(ground_hash(streamed_ground.seed, x, y, 173))
+	try
+		streamed_ground.source.stock(src)
+	catch (var/exception/E)
+		rand_seed(rng)
+		throw E
+	rand_seed(rng)
+	return TRUE
 
 /// Called as someone opens it.
 /obj/proc/ground_open()
+	ground_ensure_stocked()
 	streamed_ground?.refill(src)
 	if (isnull(ground_opened))
 		outbreak()?.dead.shut_in(src)
@@ -67,6 +87,7 @@
 		C.icon_state = C.icon_closed
 		C.density = initial(C.density)
 		C.update_icon()
+	O.ground_unstocked = FALSE
 	source.stock(O)
 	O.ground_opened = null
 	refills++

@@ -138,7 +138,8 @@ var/world_is_open = TRUE
 	build_research_tree()
 	// The admin Spawn picker's type list, built here so its first opening does not stall.
 	// The gateway hosts no play and starts as fast as it can: there it is built on first use.
-	if (!region_gateway_here())
+	// Streamed ground maps also defer it to keep 32-bit VA free and contiguous for large grids.
+	if (!region_gateway_here() && !(map && map.streamed_width > 0))
 		build_spawn_catalog()
 	processScheduler = new
 	// addtimer() callbacks such as full-auto fire.

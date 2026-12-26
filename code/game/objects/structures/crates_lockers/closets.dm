@@ -57,6 +57,8 @@
 /obj/structure/closet/examine(mob/user)
 	lock_examine(src, user)
 	if (..(user, TRUE) && !opened)
+		if (ground_unstocked)
+			ground_ensure_stocked()
 		if(istype(src, /obj/structure/closet/crate/wall_mailbox))
 			var/obj/structure/closet/crate/wall_mailbox/WM = src
 			var/item_count = closet_item_count(WM)
@@ -418,6 +420,8 @@
 		return
 	attack_animation(user)
 	visible_message("<span class='danger'>[user] [attack_message] the [src]!</span>")
+	if (ground_unstocked)
+		ground_ensure_stocked()
 	dump_contents()
 	spawn(1) qdel(src)
 	return TRUE

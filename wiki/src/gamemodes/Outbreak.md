@@ -1,6 +1,6 @@
 # Outbreak
 
-Outbreak is a survival mode in a modern county overrun by the dead. Everyone shares one world: one county of towns, villages, farms and woods, about 16 kilometres across. It goes on while you are away, and what you build, take and break stays that way.
+Outbreak is a survival mode in a modern county overrun by the dead. Everyone shares one world: one county of towns, villages, farms and woods, about 20 by 16 kilometres across. It goes on while you are away, and what you build, take and break stays that way.
 
 Outbreak runs on a server of its own. While it is up, BYOND and the [launcher](../New_Player_Guide.md#joining-a-server) list it as **Civilization 13 - Outbreak**.
 

@@ -20,6 +20,8 @@
 	var/flooring_override
 	var/initial_flooring
 	var/decl/flooring/flooring
+	/// TRUE when a floor's initial_flooring was stripped off (kept separate so streamed ground leaves flooring null until mutated).
+	var/flooring_stripped = FALSE
 	var/set_update_icon
 	heat_capacity = 10000
 //	var/lava = FALSE
@@ -33,11 +35,21 @@
 	var/watertile = FALSE
 	plane = FLOOR_PLANE
 
+/// Returns the active flooring datum, resolving initial_flooring lazily when streamed ground left the tile unmodified.
+/turf/floor/proc/effective_flooring()
+	if (flooring)
+		return flooring
+	if (initial_flooring && !flooring_stripped)
+		return get_flooring_data(initial_flooring)
+	return null
+
 /turf/floor/is_plating()
-	return !flooring
+	return !effective_flooring()
 
 /turf/floor/New(var/newloc, var/floortype)
 	..(newloc)
+	if (ground_placing && !floortype && initial_flooring)
+		return // Leave instance vars unmodified; effective_flooring() resolves initial_flooring lazily (streamed_ground.dm).
 	if (!floortype && initial_flooring)
 		floortype = initial_flooring
 	if (floortype)
@@ -78,10 +90,19 @@ var/global/floor_icon_updates_deferred = TRUE
 /// Replaces this floor's flooring with newflooring and updates its look.
 /turf/floor/proc/set_flooring(var/decl/flooring/newflooring)
 	if (ground_placing)
-		flooring = newflooring // new ground has nothing to clear; it is drawn a square at a time (streamed_ground.dm)
+		if (!newflooring)
+			flooring = null
+			if (initial_flooring)
+				flooring_stripped = TRUE
+		else
+			if (flooring_stripped)
+				flooring_stripped = FALSE
+			if (newflooring.type != initial_flooring)
+				flooring = newflooring
 		return
 	make_plating(defer_icon_update = TRUE)
 	flooring = newflooring
+	flooring_stripped = !newflooring && initial_flooring
 	if (!floor_icon_updates_deferred && !ground_placing)
 		update_icon(1)
 	levelupdate()
@@ -100,10 +121,13 @@ var/global/floor_icon_updates_deferred = TRUE
 	icon = base_icon
 	icon_state = base_icon_state
 
-	if (flooring)
-		if (flooring.build_type && place_product)
-			new flooring.build_type(src)
+	var/decl/flooring/current_flooring = effective_flooring()
+	if (current_flooring)
+		if (current_flooring.build_type && place_product)
+			new current_flooring.build_type(src)
 		flooring = null
+	if (initial_flooring)
+		flooring_stripped = TRUE
 
 	set_light(0)
 	broken = null
@@ -128,6 +152,7 @@ var/global/floor_icon_updates_deferred = TRUE
 	become_destroyed_turf()
 
 /turf/floor/levelupdate()
+	var/has_flooring = effective_flooring()
 	for (var/obj/O in src)
-		O.hide(O.hides_under_flooring() && flooring)
+		O.hide(O.hides_under_flooring() && has_flooring)
 

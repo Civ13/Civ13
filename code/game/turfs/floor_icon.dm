@@ -4,6 +4,8 @@ var/global/list/flooring_non_grass_cache
 
 /turf/floor/New()
 	..()
+	if (ground_placing)
+		return // Streamed ground leaves default floor vars unmodified until drawn or changed (streamed_ground.dm).
 	if (flooring)
 		// Set initial icon and strings.
 		name = flooring.name
@@ -26,6 +28,8 @@ var/global/list/flooring_non_grass_cache
 	snowfall_ground_register()
 
 /turf/floor/update_icon(var/update_neighbors)
+	if (!flooring && initial_flooring && !flooring_stripped)
+		flooring = get_flooring_data(initial_flooring)
 	if (flooring)
 		// Clear all overlays and rebuild from scratch
 		if (overlays.len)
@@ -55,7 +59,8 @@ var/global/list/flooring_non_grass_cache
 			if (isnull(set_update_icon) && (flooring.flags & TURF_HAS_EDGES))
 				for (var/step_dir in cardinal)
 					var/turf/floor/T = get_step(src, step_dir)
-					if (!istype(T) || !T.flooring || T.flooring.name != flooring.name)
+					var/decl/flooring/TF_same = istype(T) ? T.effective_flooring() : null
+					if (!TF_same || TF_same.name != flooring.name)
 						has_border |= step_dir
 						overlays |= get_flooring_overlay("[flooring.icon_base]-edge-[step_dir]", "[flooring.icon_base]_edges", step_dir)
 
@@ -72,20 +77,24 @@ var/global/list/flooring_non_grass_cache
 					if (!(has_border & NORTH))
 						if (!(has_border & EAST))
 							var/turf/floor/T = get_step(src, NORTHEAST)
-							if (!istype(T) || !T.flooring || T.flooring.name != flooring.name)
+							var/decl/flooring/TC = istype(T) ? T.effective_flooring() : null
+							if (!TC || TC.name != flooring.name)
 								overlays |= get_flooring_overlay("[flooring.icon_base]-corner-[NORTHEAST]", "[flooring.icon_base]_corners", NORTHEAST)
 						if (!(has_border & WEST))
 							var/turf/floor/T = get_step(src, NORTHWEST)
-							if (!istype(T) || !T.flooring || T.flooring.name != flooring.name)
+							var/decl/flooring/TC = istype(T) ? T.effective_flooring() : null
+							if (!TC || TC.name != flooring.name)
 								overlays |= get_flooring_overlay("[flooring.icon_base]-corner-[NORTHWEST]", "[flooring.icon_base]_corners", NORTHWEST)
 					if (!(has_border & SOUTH))
 						if (!(has_border & EAST))
 							var/turf/floor/T = get_step(src, SOUTHEAST)
-							if (!istype(T) || !T.flooring || T.flooring.name != flooring.name)
+							var/decl/flooring/TC = istype(T) ? T.effective_flooring() : null
+							if (!TC || TC.name != flooring.name)
 								overlays |= get_flooring_overlay("[flooring.icon_base]-corner-[SOUTHEAST]", "[flooring.icon_base]_corners", SOUTHEAST)
 						if (!(has_border & WEST))
 							var/turf/floor/T = get_step(src, SOUTHWEST)
-							if (!istype(T) || !T.flooring || T.flooring.name != flooring.name)
+							var/decl/flooring/TC = istype(T) ? T.effective_flooring() : null
+							if (!TC || TC.name != flooring.name)
 								overlays |= get_flooring_overlay("[flooring.icon_base]-corner-[SOUTHWEST]", "[flooring.icon_base]_corners", SOUTHWEST)
 
 		else if (flooring.flags & TURF_HAS_EDGES) // Natural floor edges: higher tier bleeds onto lower
@@ -106,18 +115,19 @@ var/global/list/flooring_non_grass_cache
 						TF = flooring
 					else
 						var/turf/floor/FT = T
-						if (!FT.flooring)
+						var/decl/flooring/FTF = FT.effective_flooring()
+						if (!FTF)
 							TF = flooring
-						else if (FT.flooring.tier == 0)
+						else if (FTF.tier == 0)
 							TF = flooring
 						// Special water (tier 2) vs sand (tier 3) rules
-						else if (flooring.tier == 2 && FT.flooring.tier == 3)
+						else if (flooring.tier == 2 && FTF.tier == 3)
 							TF = flooring
-						else if (flooring.tier == 3 && FT.flooring.tier == 2)
-							TF = FT.flooring
+						else if (flooring.tier == 3 && FTF.tier == 2)
+							TF = FTF
 						// General tier-based bleeding (excluding water/sand special case)
-						else if (FT.flooring.tier > flooring.tier)
-							TF = FT.flooring
+						else if (FTF.tier > flooring.tier)
+							TF = FTF
 
 					if (TF)
 						switch (step_dir)
@@ -195,10 +205,11 @@ var/global/list/flooring_non_grass_cache
 										is_corner = (TF == flooring)
 									else
 										var/turf/floor/FT = T
+										var/decl/flooring/FTF = FT.effective_flooring()
 										if (TF == flooring)
-											is_corner = (!FT.flooring || FT.flooring.tier == 0)
+											is_corner = (!FTF || FTF.tier == 0)
 										else
-											is_corner = (FT.flooring && FT.flooring.name == TF.name)
+											is_corner = (FTF && FTF.name == TF.name)
 
 									if (is_corner)
 										var/render_dir = use_reverse ? SOUTHWEST : SOUTHEAST
@@ -212,10 +223,11 @@ var/global/list/flooring_non_grass_cache
 										is_corner = (TF == flooring)
 									else
 										var/turf/floor/FT = T
+										var/decl/flooring/FTF = FT.effective_flooring()
 										if (TF == flooring)
-											is_corner = (!FT.flooring || FT.flooring.tier == 0)
+											is_corner = (!FTF || FTF.tier == 0)
 										else
-											is_corner = (FT.flooring && FT.flooring.name == TF.name)
+											is_corner = (FTF && FTF.name == TF.name)
 
 									if (is_corner)
 										var/render_dir = use_reverse ? SOUTHEAST : SOUTHWEST
@@ -229,10 +241,11 @@ var/global/list/flooring_non_grass_cache
 										is_corner = (TF == flooring)
 									else
 										var/turf/floor/FT = T
+										var/decl/flooring/FTF = FT.effective_flooring()
 										if (TF == flooring)
-											is_corner = (!FT.flooring || FT.flooring.tier == 0)
+											is_corner = (!FTF || FTF.tier == 0)
 										else
-											is_corner = (FT.flooring && FT.flooring.name == TF.name)
+											is_corner = (FTF && FTF.name == TF.name)
 
 									if (is_corner)
 										var/render_dir = use_reverse ? NORTHWEST : NORTHEAST
@@ -246,10 +259,11 @@ var/global/list/flooring_non_grass_cache
 										is_corner = (TF == flooring)
 									else
 										var/turf/floor/FT = T
+										var/decl/flooring/FTF = FT.effective_flooring()
 										if (TF == flooring)
-											is_corner = (!FT.flooring || FT.flooring.tier == 0)
+											is_corner = (!FTF || FTF.tier == 0)
 										else
-											is_corner = (FT.flooring && FT.flooring.name == TF.name)
+											is_corner = (FTF && FTF.name == TF.name)
 
 									if (is_corner)
 										var/render_dir = use_reverse ? NORTHEAST : NORTHWEST
@@ -361,18 +375,20 @@ var/global/list/flooring_non_grass_cache
 	if (!istype(T, /turf/floor))
 		return FALSE
 	var/turf/floor/F = T
-	return F.flooring && F.flooring.liquid
+	var/decl/flooring/FL = F.effective_flooring()
+	return FL && FL.liquid
 
 /// TRUE when floor T is ground whose edge bleeds onto the water flooring W (same rule as the natural edges above).
 /proc/water_join_bank(var/turf/T, var/decl/flooring/W)
 	if (!istype(T, /turf/floor))
 		return FALSE
 	var/turf/floor/F = T
-	if (!F.flooring || F.flooring.liquid || !(F.flooring.flags & TURF_HAS_EDGES))
+	var/decl/flooring/FL = F.effective_flooring()
+	if (!FL || FL.liquid || !(FL.flags & TURF_HAS_EDGES))
 		return FALSE
-	if (W.tier == 2 && F.flooring.tier == 3) // water bleeds onto sand, not the other way
+	if (W.tier == 2 && FL.tier == 3) // water bleeds onto sand, not the other way
 		return FALSE
-	return F.flooring.tier > W.tier
+	return FL.tier > W.tier
 
 /// Water meeting water only across a corner draws a channel through the pinch:
 /// each water tile clears the ground edges in that corner ("join") and each bank
@@ -405,10 +421,12 @@ var/global/list/flooring_non_grass_cache
 		var/turf/floor/H = get_step(src, d & (EAST|WEST))
 		if (!water_join_liquid(V) || !water_join_liquid(H) || water_join_liquid(get_step(src, d)))
 			continue
-		if (!water_join_bank(src, V.flooring) || !water_join_bank(src, H.flooring))
+		var/decl/flooring/VF = V.effective_flooring()
+		var/decl/flooring/HF = H.effective_flooring()
+		if (!water_join_bank(src, VF) || !water_join_bank(src, HF))
 			continue
 		// Two different waters: the shallower one (higher tier) paints the tip.
-		var/turf/floor/W = H.flooring.tier > V.flooring.tier ? H : V
+		var/turf/floor/W = HF.tier > VF.tier ? H : V
 		var/mask
 		switch (d)
 			if (NORTHEAST)
@@ -435,8 +453,9 @@ var/global/list/flooring_non_grass_cache
 		if (I)
 			return I
 	if (!water_icon || !(water_state in icon_states(water_icon)))
-		water_icon = W.flooring.icon
-		water_state = W.flooring.icon_base
+		var/decl/flooring/WF = W.effective_flooring()
+		water_icon = WF.icon
+		water_state = WF.icon_base
 		cache_key = "water-join-[water_icon]-[water_state]-[mask]"
 		I = flooring_cache[cache_key]
 		if (I)

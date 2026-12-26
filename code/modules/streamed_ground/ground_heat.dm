@@ -56,6 +56,6 @@
 
 /// Returns how long square key stays once nobody is near: longer where people keep coming, not at all when memory is short.
 /datum/streamed_ground/proc/linger(key)
-	if (squares.len > GROUND_PLENTY)
+	if (memory_tight())
 		return 0
 	return GROUND_LINGER + (GROUND_LINGER_WARM - GROUND_LINGER) * min(1, heat_of(key) / GROUND_HEAT_WARM)

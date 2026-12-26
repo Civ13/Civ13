@@ -2,7 +2,7 @@
 // villages, farms, woods and roads that is worked out from the seed a piece at
 // a time and never as a whole.
 //
-//   county    17 x 17 cells, one place in each (outbreak_cell)
+//   county    cells_x x cells_y cells (26 x 21 at 19,968 x 16,128), one place in each (outbreak_cell)
 //   cell      its roads, and in a town its street lines
 //   plan      what one block or one farm looks like (block_plan.dm), kept while
 //             ground near it is being made
@@ -85,7 +85,10 @@
 	var/list/dead_counts = list()
 	var/area/outdoors
 	var/area/indoors
-	/// Cells along one side of the county: an odd number, so that one is the middle.
+	/// Cells along the west-east and south-north sides of the county.
+	var/cells_x
+	var/cells_y
+	/// Smaller side of the county in cells (kept for legacy callers).
 	var/across
 	/// "i,j" -> the cell, for every cell asked about so far.
 	var/list/cells = list()
@@ -102,7 +105,9 @@
 
 /datum/ground_source/outbreak/New()
 	..()
-	across = round(min(width, height) / OUTBREAK_CELL)
+	cells_x = round(width / OUTBREAK_CELL)
+	cells_y = round(height / OUTBREAK_CELL)
+	across = min(cells_x, cells_y)
 	outdoors = locate(/area/caribbean/outbreak)
 	if (!outdoors || outdoors.type != /area/caribbean/outbreak)
 		outdoors = new /area/caribbean/outbreak
@@ -120,7 +125,7 @@
 
 /// Returns the cell in column i and row j, or null off the map.
 /datum/ground_source/outbreak/proc/cell_at(i, j)
-	if (i < 0 || j < 0 || i >= across || j >= across)
+	if (i < 0 || j < 0 || i >= cells_x || j >= cells_y)
 		return null
 	var/datum/outbreak_cell/C = cells["[i],[j]"]
 	if (!C)
@@ -133,8 +138,9 @@
 
 /// Returns the kind of place cell i, j holds. The middle of the county is a town.
 /datum/ground_source/outbreak/proc/cell_kind(i, j)
-	var/middle = (across - 1) / 2
-	if (i == middle && j == middle)
+	var/mid_x = round((cells_x - 1) / 2)
+	var/mid_y = round((cells_y - 1) / 2)
+	if (i == mid_x && j == mid_y)
 		return "town"
 	var/roll = ground_hash(seed, i, j, 10) % 100
 	return roll < 24 ? "town" : (roll < 58 ? "village" : "country")
@@ -143,9 +149,9 @@
 /datum/ground_source/outbreak/proc/cell_reach(i, j)
 	switch (cell_kind(i, j))
 		if ("town")
-			return pick_between(170, 290, i, j, 11)
+			return pick_between(190, 260, i, j, 11)
 		if ("village")
-			return pick_between(70, 125, i, j, 11)
+			return pick_between(65, 110, i, j, 11)
 	return 0
 
 /// Returns where the crossroads of cell i, j are, as list(x, y).
@@ -174,11 +180,11 @@
 		C.y1 = C.rows[1][1]
 		C.y2 = last[1] + last[2] - 1
 	// The road to the next cell each way, worked out alike from both ends.
-	if (i < across - 1)
+	if (i < cells_x - 1)
 		add_road(C, i, j, TRUE)
 	if (i > 0)
 		add_road(C, i - 1, j, TRUE)
-	if (j < across - 1)
+	if (j < cells_y - 1)
 		add_road(C, i, j, FALSE)
 	if (j > 0)
 		add_road(C, i, j - 1, FALSE)
@@ -225,10 +231,15 @@
 
 /// Returns the made-up name of cell i, j's place.
 /datum/ground_source/outbreak/proc/cell_name(i, j)
-	var/list/first = list("Alder", "Briar", "Cutler", "Dunmore", "Elk", "Foster", "Garnet", "Holloway", "Ironwood", "Juniper", "Kettle", "Larkin", "Marsh", "Nolan", "Otter", "Piney", "Quarry", "Redbud", "Sutter", "Tanner", "Walnut", "Yarrow", "Copper", "Dogwood")
-	var/list/second = list(" Creek", " Falls", " Ridge", " Hollow", " Station", " Grove", " Crossing", " Landing", " Springs", " Bend", " Junction", " Gap")
+	var/list/first = list(
+		"Alder", "Briar", "Cutler", "Dunmore", "Elk", "Foster", "Garnet", "Holloway", "Ironwood", "Juniper", "Kettle", "Larkin",
+		"Marsh", "Nolan", "Otter", "Piney", "Quarry", "Redbud", "Sutter", "Tanner", "Walnut", "Yarrow", "Copper", "Dogwood",
+		"Ashby", "Benton", "Cedar", "Dover", "Flint", "Grayson", "Harlan", "Laurel", "Mercer", "Rowan", "Shelby", "Vernon")
+	var/list/second = list(
+		" Creek", " Falls", " Ridge", " Hollow", " Station", " Grove", " Crossing", " Landing", " Springs",
+		" Bend", " Junction", " Gap", " Ford", " Mill", " Bluff", " Run", " Meadows", " Corners")
 	// Every name is used once before any comes again.
-	var/number = (i * across + j + ground_hash(seed, 1, 1, 16)) % (first.len * second.len)
+	var/number = (i * cells_y + j + ground_hash(seed, 1, 1, 16)) % (first.len * second.len)
 	return first[number % first.len + 1] + second[round(number / first.len) % second.len + 1]
 
 /// Returns "country" for a block at the edge of town nobody built on, or its district.
@@ -770,11 +781,13 @@
 /// Returns the towns nearest the middle of the county, at most count.
 /datum/ground_source/outbreak/proc/middle_towns(count)
 	. = list()
-	var/middle = (across - 1) / 2
-	for (var/ring in 0 to middle)
-		for (var/i in middle - ring to middle + ring)
-			for (var/j in middle - ring to middle + ring)
-				if (max(abs(i - middle), abs(j - middle)) != ring || cell_kind(i, j) != "town")
+	var/mid_x = round((cells_x - 1) / 2)
+	var/mid_y = round((cells_y - 1) / 2)
+	var/max_ring = max(mid_x, cells_x - 1 - mid_x, mid_y, cells_y - 1 - mid_y)
+	for (var/ring in 0 to max_ring)
+		for (var/i in max(0, mid_x - ring) to min(cells_x - 1, mid_x + ring))
+			for (var/j in max(0, mid_y - ring) to min(cells_y - 1, mid_y + ring))
+				if (max(abs(i - mid_x), abs(j - mid_y)) != ring || cell_kind(i, j) != "town")
 					continue
 				. += cell_at(i, j)
 				if (length(.) >= count)

@@ -224,7 +224,7 @@
 					H.adaptStat("farming", 1)
 				return
 
-	if ((flooring && istype(C, /obj/item/stack/rods)))
+	if ((effective_flooring() && istype(C, /obj/item/stack/rods)))
 		return ..(C, user)
 
 	else if (istype(C, /obj/item/weapon/reagent_containers/food/drinks))
@@ -642,37 +642,38 @@
 		return
 
 
-	if (flooring)
+	var/decl/flooring/current_flooring = effective_flooring()
+	if (current_flooring)
 		if (istype(C, /obj/item/weapon/crowbar))
 			if (broken || burnt)
-				to_chat(user, SPAN_NOTICE("You remove the broken [flooring.descriptor]."))
+				to_chat(user, SPAN_NOTICE("You remove the broken [current_flooring.descriptor]."))
 				make_grass()
-			else if (flooring.flags & TURF_IS_FRAGILE)
-				to_chat(user, SPAN_NOTICE("You forcefully pry off the [flooring.descriptor], destroying them in the process."))
+			else if (current_flooring.flags & TURF_IS_FRAGILE)
+				to_chat(user, SPAN_NOTICE("You forcefully pry off the [current_flooring.descriptor], destroying them in the process."))
 				make_grass()
-			else if (flooring.flags & TURF_REMOVE_CROWBAR)
-				to_chat(user, SPAN_NOTICE("You lever off the [flooring.descriptor]."))
+			else if (current_flooring.flags & TURF_REMOVE_CROWBAR)
+				to_chat(user, SPAN_NOTICE("You lever off the [current_flooring.descriptor]."))
 				make_grass()
 			else
 				return
 			playsound(src, 'sound/items/Crowbar.ogg', 80, TRUE)
 			return
-		else if (istype(C, /obj/item/weapon/hammer) && (flooring.flags & TURF_REMOVE_SCREWDRIVER))
+		else if (istype(C, /obj/item/weapon/hammer) && (current_flooring.flags & TURF_REMOVE_SCREWDRIVER))
 			if (broken || burnt || src.z > 1)
 				return
-			to_chat(user, SPAN_NOTICE("You unscrew and remove the [flooring.descriptor]."))
+			to_chat(user, SPAN_NOTICE("You unscrew and remove the [current_flooring.descriptor]."))
 			make_grass()
 			playsound(src, 'sound/items/Screwdriver.ogg', 80, TRUE)
 			return
-		else if (istype(C, /obj/item/weapon/wrench) && (flooring.flags & TURF_REMOVE_WRENCH))
+		else if (istype(C, /obj/item/weapon/wrench) && (current_flooring.flags & TURF_REMOVE_WRENCH))
 			if (src.z > 1)
 				return
-			to_chat(user, SPAN_NOTICE("You unwrench and remove the [flooring.descriptor]."))
+			to_chat(user, SPAN_NOTICE("You unwrench and remove the [current_flooring.descriptor]."))
 			make_grass()
 			playsound(src, 'sound/items/Ratchet.ogg', 80, TRUE)
 			return
-		else if (istype(C, /obj/item/weapon/material/shovel) && (flooring.flags & TURF_REMOVE_SHOVEL))
-			to_chat(user, SPAN_NOTICE("You shovel off the [flooring.descriptor]."))
+		else if (istype(C, /obj/item/weapon/material/shovel) && (current_flooring.flags & TURF_REMOVE_SHOVEL))
+			to_chat(user, SPAN_NOTICE("You shovel off the [current_flooring.descriptor]."))
 			make_grass()
 			playsound(src, 'sound/items/Deconstruct.ogg', 80, TRUE)
 			return
@@ -699,7 +700,7 @@
 			// Stay still and focus...
 			if (use_flooring.build_time && !do_after(user, use_flooring.build_time, src))
 				return
-			if (flooring || !S || !user || !use_flooring)
+			if (effective_flooring() || !S || !user || !use_flooring)
 				return
 			if (S.use(use_flooring.build_cost))
 				set_flooring(use_flooring)

@@ -1,8 +1,8 @@
 # Outbreak
 
-A persistent survival mode after an outbreak: one shared county of towns, villages, farms and woods, 16,320 x 16,320
-tiles on one z level. Everybody plays in the same world, and it goes on over restarts. The
-map is not in the vote: it runs on a [server of its own](#a-server-of-its-own).
+A persistent survival mode after an outbreak: one shared county of towns, villages, farms and woods, 19,968 x 16,128
+tiles on one z level (Project Zomboid's full map size). Everybody plays in the same world, and it goes on over
+restarts. The map is not in the vote: it runs on a [server of its own](#a-server-of-its-own).
 
 The code is in `code/modules/outbreak/`, its settings in `code/__defines/outbreak.dm`, its map marker in
 `maps/outbreak/outbreak.dmm`, its probe in `tests/outbreak/`. The ground is [streamed](streamed-ground.md): it exists
@@ -10,13 +10,13 @@ only around players.
 
 ## The county
 
-Everything comes from the world's seed (`county.dm`). The map is cut into cells of 960 x 960 tiles. Each has a
+Everything comes from the world's seed (`county.dm`). The map is cut into 26 x 21 cells of 768 x 768 tiles. Each has a
 crossroads that two-lane roads join to its neighbours', and is one of:
 
 | Kind | What stands there |
 | --- | --- |
-| town | 340 to 580 tiles across: streets, a centre of shops, a hospital, a police station, a hardware store and a garage, homes around it, works on one side |
-| village | 140 to 250 tiles across, homes and a few shops |
+| town | 380 to 520 tiles across: streets, a centre of shops, a hospital, a police station, a hardware store and a garage, homes around it, works on one side |
+| village | 130 to 220 tiles across, homes and a few shops |
 | country | woods, fields, lakes, and farms, lone houses and petrol stations along the roads |
 
 The middle cell is always a town. `cell_at()` gives a cell's plan and `place_name(x, y)` its name.
@@ -26,8 +26,9 @@ A block between streets is planned as a whole by `/datum/zombie_city_generator/b
 blocks. Rooms always get the furniture they are for (`room_needs()`), homes have a lawn, a drive and a back door, and
 seats never face a wall up close. A town square takes about 15 ms to work out.
 
-Cupboards are stocked from the zombie city's loot tables by the kind of building, and fill again as streamed ground
-does. Loot lying loose is the same each time the ground loads until somebody takes it.
+Cupboards are stocked from the zombie city's loot tables by the kind of building when someone first opens or examines
+them, and fill again as streamed ground does. Loot lying loose is the same each time the ground loads until somebody
+takes it.
 
 ## Farms and wild animals
 
@@ -234,7 +235,9 @@ as `.bad`. A restart writes the ground, the people and the world, and says so wh
   up. Then it copies `map_saves` to its backups.
 - An update waits until the county has been empty for `update_quiet_minutes`, and restarts it in place. There is no
   standby world: two worlds must never write the same records.
-- It needs about 2.5 GB of memory. On Linux it was ready within three minutes of the start command, compile included.
+- It needs about 2.5 GB of memory (leaving about 1.5 GB of free 32-bit address space). It runs on both Windows and
+  Linux, and can optionally pair with the 64-bit Sapphire sidecar in `tools/outbreak_world/` to keep compressed square
+  records, virtual dead counts and Project Zomboid-layout SPK packs outside BYOND's 32-bit heap.
 
 A map that writes its own records in the same way answers `keeps_own_records()` and `write_own_records()`
 (`code/modules/persistence/own_records.dm`).

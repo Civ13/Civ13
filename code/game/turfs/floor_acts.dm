@@ -28,4 +28,5 @@
 
 ///should be a little bit lower than the temperature required to destroy the material
 /turf/floor/proc/get_damage_temperature()
-	return flooring ? flooring.damage_temperature : null
+	var/decl/flooring/F = effective_flooring()
+	return F ? F.damage_temperature : null

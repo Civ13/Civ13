@@ -4,7 +4,9 @@
 #define WEST_EDGING		"west"
 
 /turf/floor/wood
-	name = "floor"
+	name = "wooden floor"
+	desc = "Polished redwood planks."
+	icon = 'icons/turf/flooring/wood.dmi'
 	icon_state = "wood"
 	stepsound = "wood"
 
@@ -42,6 +44,8 @@
 	icon_state = "gravel"
 
 /turf/floor/gravel/New()
+	if (ground_placing)
+		return ..()
 	dir = pick(SOUTH, NORTH, EAST, WEST)
 
 /turf/floor/gravel/alt
@@ -86,18 +90,20 @@
 	return
 
 /turf/floor/grass
-	name = "Grass patch"
+	name = "grass patch"
+	desc = "Simple grass."
 	icon = 'icons/turf/floors.dmi'
 	icon_state = "grass0"
 	var/deadicon = 'icons/turf/floors.dmi'//Rad stuff what to turn into
-	var/deadicon_state = "ndead_grass1"//Rad stuff what to turn into
+	var/deadicon_state = "dead_grass0"//Rad stuff what to turn into
 	var/grassamt = 1
 	New()
+		if (ground_placing)
+			..()
+			return // drawn a square at a time (streamed_ground.dm)
 		icon_state = "grass[pick("0","1","2","3")]"
 		deadicon_state = "dead_grass[pick("0","1","2","3")]"//Rad stuff what to turn into
 		..()
-		if (ground_placing)
-			return // drawn a square at a time (streamed_ground.dm)
 		spawn(4)
 			if (src)
 				update_icon()
@@ -291,6 +297,8 @@
 
 /turf/floor/beach/water/New()
 	..()
+	if (ground_placing)
+		return
 	water_turf_list += src
 	water_registry_index = water_turf_list.len
 
@@ -633,10 +641,14 @@
 
 /turf/floor/plating/concrete/New()
 	..()
+	if (ground_placing)
+		return
 	icon_state = pick("road_1","road_2","road_3")
 
 /turf/floor/plating/concrete/New()
 	..()
+	if (ground_placing)
+		return
 	if (icon_state == "concrete2")
 		icon_state = pick("concrete2", "concrete3")
 		return

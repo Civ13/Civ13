@@ -4,8 +4,8 @@
 /// Returns list(x, y) of a free tile on one of the lots by the roads that are one of kinds, or null. In a building when the lot has one.
 /datum/ground_source/outbreak/proc/lot_spot(list/kinds)
 	var/list/found = list()
-	for (var/i in 0 to across - 1)
-		for (var/j in 0 to across - 1)
+	for (var/i in 0 to cells_x - 1)
+		for (var/j in 0 to cells_y - 1)
 			var/datum/outbreak_cell/C = cell_at(i, j)
 			for (var/number in 1 to C.lots.len)
 				var/list/lot = C.lots[number]

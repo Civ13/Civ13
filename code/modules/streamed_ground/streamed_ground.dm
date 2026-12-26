@@ -20,6 +20,8 @@
 	/// Where what changed on it is written, and TRUE for ground that begins anew every round.
 	var/streamed_folder = "map_saves/ground/"
 	var/streamed_fresh = FALSE
+	/// Optional Sapphire SPK archive path mounted by the 64-bit sidecar (e.g. Knox County tile pack).
+	var/streamed_spk = null
 
 /// The running streamed ground, or null on every other map.
 var/global/datum/streamed_ground/streamed_ground = null
@@ -166,6 +168,7 @@ var/global/ground_placing = FALSE
 	ground_placing = FALSE
 	var/turf/corner = locate(width, height, z)
 	filler_area = corner.loc
+	open_sidecar()
 	follow_daylight()
 	read_homes()
 	world.log << "Streamed ground: [width] x [height] in [wall_clock_elapsed(started, started_realtime, world.timeofday, world.realtime) / 10] s, seed [num2text(seed, 9)]."
@@ -224,7 +227,7 @@ var/global/ground_placing = FALSE
 
 /// Marks the squares around x, y. Adds those to load to missing, no nearer than floor_distance.
 /datum/streamed_ground/proc/mark(x, y, across, up, list/missing, floor_distance)
-	var/keep = squares.len > GROUND_PLENTY ? GROUND_LOAD_RANGE : GROUND_KEEP_RANGE
+	var/keep = memory_tight() ? GROUND_LOAD_RANGE : GROUND_KEEP_RANGE
 	var/first_cy = max(0, round((y - 1 - keep) / GROUND_SQUARE))
 	var/last_cy = min(up, round((y - 1 + keep) / GROUND_SQUARE))
 	for (var/cx = max(0, round((x - 1 - keep) / GROUND_SQUARE)) to min(across, round((x - 1 + keep) / GROUND_SQUARE)))
@@ -253,6 +256,7 @@ var/global/ground_placing = FALSE
 	busy = TRUE
 	try
 		follow_daylight()
+		check_va_pressure()
 		if (homes_retry_at && world.time > homes_retry_at)
 			write_homes()
 		var/until = world.time + 1 SECOND
@@ -261,7 +265,7 @@ var/global/ground_placing = FALSE
 			var/list/missing = wanted()
 			note_unprinted()
 			// Ground is given up between loads too, or people on the move would only ever add to it.
-			if (!missing.len || !(++round % (squares.len > GROUND_PLENTY ? 1 : 3)))
+			if (!missing.len || !(++round % (memory_tight() ? 1 : 3)))
 				give_up_one()
 			if (!missing.len)
 				break
@@ -395,15 +399,19 @@ var/global/ground_placing = FALSE
 		source.turn_to(S)
 		// The same seed gives the same ground, whatever its things pick at random as they are made.
 		rand_seed(ground_hash(seed, x0, y, 1))
+		var/was_wall_bulk = wall_bulk_placement
 		ground_placing = TRUE
+		wall_bulk_placement = TRUE
 		var/index = (y - y0) * GROUND_SQUARE
 		try
 			for (var/x = x0 to x0 + GROUND_SQUARE - 1)
 				place_tile(S, x, y, ++index)
 		catch (var/exception/E)
+			wall_bulk_placement = was_wall_bulk
 			ground_placing = FALSE
 			rand_seed(rng)
 			throw E
+		wall_bulk_placement = was_wall_bulk
 		ground_placing = FALSE
 		rng = (rng * 13 + 7) % 16777213
 		rand_seed(rng)
@@ -479,15 +487,21 @@ var/global/ground_placing = FALSE
 			return
 		for (var/x = 1 to across - 2)
 			var/turf/floor/F = locate(x0 + x, y0 + y, z)
-			if (!istype(F) || !F.flooring)
+			if (!istype(F))
+				continue
+			var/decl/flooring/FL = F.effective_flooring()
+			if (!FL)
 				continue
 			// Among its own kind a floor has no edges, and its constructor drew all there is to it.
 			var/at = y * across + x + 1
 			var/kind = F.type
-			if (F.flooring.type != F.initial_flooring || F.decals || F.weather_snow || !isnull(F.broken) || !isnull(F.burnt) || F.radiation > 15 \
+			if (FL.type != F.initial_flooring || F.decals || F.weather_snow || !isnull(F.broken) || !isnull(F.burnt) || F.radiation > 15 \
 				|| kinds[at - 1] != kind || kinds[at + 1] != kind || kinds[at - across] != kind || kinds[at + across] != kind \
 				|| kinds[at - across - 1] != kind || kinds[at - across + 1] != kind || kinds[at + across - 1] != kind || kinds[at + across + 1] != kind)
+				var/edge_rng = rand(1, 16777215)
+				rand_seed(ground_hash(seed, F.x, F.y, 2))
 				F.update_icon()
+				rand_seed(edge_rng)
 			else if (F.flooring_override && !F.set_update_icon)
 				F.icon_state = F.flooring_override
 
@@ -523,13 +537,17 @@ var/global/ground_placing = FALSE
 	for (var/y = y0 to y0 + GROUND_SQUARE - 1)
 		if (squares["[S.cx],[S.cy]"] != S)
 			return FALSE // needed again: load_square has taken over
+		var/was_wall_bulk = wall_bulk_placement
 		ground_placing = TRUE
+		wall_bulk_placement = TRUE
 		for (var/turf/T as anything in block(x0, y, z, x0 + GROUND_SQUARE - 1, y, z))
 			strip_lighting(T)
-			T.overlays.Cut()
+			if (T.overlays.len)
+				T.overlays.Cut()
 			if (T.loc != filler_area)
 				filler_area.contents += T
 			new filler(T)
+		wall_bulk_placement = was_wall_bulk
 		ground_placing = FALSE
 		breathe(S)
 	if (squares["[S.cx],[S.cy]"] != S)

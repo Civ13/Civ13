@@ -44,3 +44,9 @@
 #define GROUND_DAY_MINUTES 120
 /// A looted container that still holds more things than this does not fill again.
 #define GROUND_LOOT_LEFT 5
+/// Free 32-bit VA threshold (MiB) below which streamed ground evicts squares immediately.
+#define GROUND_VA_LOW_MB 350
+/// Largest contiguous free VA block below 2 GiB (MiB) below which eviction tightens.
+#define GROUND_VA_BELOW2G_MIN_MB 80
+/// How often live 32-bit VA pressure is polled from outbreak_shim when loaded.
+#define GROUND_VA_CHECK_EVERY (2 SECONDS)
