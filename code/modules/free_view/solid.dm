@@ -153,13 +153,65 @@ var/global/list/tilt_solid_cache = null // lazy: type = its shape, or 0
 	var/mob/M = A
 	if (!M.buckled)
 		return 0
+	if (istype(M.buckled, /obj/item/weapon/barstool))
+		return 11
+	if (istype(M.buckled, /obj/structure/bed/chair/office))
+		return 6
 	if (tilt_model(M.buckled))
-		return round(TILT_SEAT_UP / 2)
+		return 6
+	if (is_stool(M.buckled))
+		return 5
 	switch (tilt_solid(M.buckled))
 		if (TILT_SHAPE_SOFA, TILT_SHAPE_CHAIR, TILT_SHAPE_STOOL)
-			return round(TILT_SEAT_UP / 2)
+			return 6
 		if (TILT_SHAPE_TABLE)
 			return SOLID_TABLE_UP
+
+/// Returns the world-pixel horizontal offset list(x, y) placing a buckled sitter forward onto the cushion (and inboard away from a sofa end armrest), or null.
+/proc/tilt_seat_offset(atom/A)
+	if (!ismob(A))
+		return null
+	var/mob/M = A
+	var/atom/seat = M.buckled
+	if (!seat)
+		return null
+	var/way = seat.dir & (seat.dir - 1) ? seat.dir & (NORTH | SOUTH) : seat.dir
+	var/fx = way == EAST ? 1 : way == WEST ? -1 : 0
+	var/fy = way == NORTH ? 1 : way == SOUTH ? -1 : 0
+	var/ahead = 0
+	var/inboard = 0
+	var/shape = tilt_solid(seat)
+	if (shape == TILT_SHAPE_SOFA)
+		ahead = 4
+		var/list/art = tilt_sofa_art(seat)
+		if (art && art["arm"])
+			inboard = -art["arm"] * 3
+	else if (shape == TILT_SHAPE_CHAIR || (istype(seat, /obj/structure/bed/chair) && tilt_model(seat)))
+		ahead = 2
+	if (!ahead && !inboard)
+		return null
+	// Along the sofa's picture (seen from front): (-fy, fx) points right (+1 end); -arm moves away from the arm.
+	return list(fx * ahead - fy * inboard, fy * ahead + fx * inboard)
+
+/// Returns the world pixel_y added by a bar stool or roller bed buckle so free_view cancels it before rotating with the camera.
+/proc/tilt_seat_pixel_y(atom/A)
+	if (!ismob(A))
+		return 0
+	var/mob/M = A
+	if (!M.buckled)
+		return 0
+	if (istype(M.buckled, /obj/item/weapon/barstool) || istype(M.buckled, /obj/structure/bed/roller))
+		return M.pixel_y
+	return 0
+
+/// Returns TRUE when A is a mob lying buckled on a bed or medical bed (not a floor or sofa).
+/proc/tilt_bed_lying(atom/A)
+	if (!ismob(A))
+		return FALSE
+	var/mob/M = A
+	if (!M.lying || !M.buckled)
+		return FALSE
+	return (istype(M.buckled, /obj/structure/bed) || istype(M.buckled, /obj/structure/medicalbed)) && M.buckled.buckle_lying
 
 // ---- What a picture is made of ----
 
@@ -685,7 +737,7 @@ var/global/list/tilt_seat_cache = null // lazy: picture = list(front, seat, back
 	var/my = ay * art[5]
 	var/wide = art[6] / 32
 	var/top = art[7]
-	var/before = seen & way ? 0 : 0.3 // rows nearer than the sitter
+	var/before = seen & way ? 0 : 0.06 // rows nearer than the sitter
 	// Flat pieces: their picture runs along the seat, and up the picture is toward its back.
 	var/list/along = free_view_screen_offset(ax * wide, ay * wide, quarter)
 	var/list/seat_far = free_view_screen_offset(-fx * (fore - back) / 32, -fy * (fore - back) / 32, quarter)

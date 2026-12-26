@@ -99,7 +99,7 @@ avoid code duplication. This includes items that may sometimes act as a standard
 			return FALSE
 	// The zone doll, the random toggle or the combat stance (combat_stance.dm).
 	var/tgt = user.resolve_attack_zone(src, I, COMBAT_ATTACK_WEAPON)
-	if (I.force && !(I.flags & NOBLUDGEON) && user != src)
+	if (I.force && !(I.flags & NOBLUDGEON) && user != src && (user.a_intent != I_HELP || !ishuman(user) || !ishuman(src))) // help holds back
 		note_struck_by(user, tgt, user.attacking_arm())
 	return I.attack(src, user, tgt)
 
@@ -126,6 +126,8 @@ avoid code duplication. This includes items that may sometimes act as a standard
 	if (!force || (flags & NOBLUDGEON))
 		return FALSE
 	if (M == user && user.a_intent != I_HARM)
+		return FALSE
+	if (user.holds_back_weapon(M, src)) // intent_body.dm
 		return FALSE
 	if (outbreak_truce(user, M))
 		return FALSE
