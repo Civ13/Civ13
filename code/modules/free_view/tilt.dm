@@ -929,7 +929,7 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 	hall_look(in_hall && !storey ? min(view_ceiling - 1, TILT_HALL_STOREYS) : 0)
 	var/turning = turn_time > 0 && world.time < turn_start + turn_time
 	if (hall_top && (cuts_moved || hall_top != was_hall_top || !(looks % (turning ? 12 : 6))))
-		hall_hide(tiles)
+		hall_hide(tiles, cuts_moved || hall_top != was_hall_top)
 	if (. && owner.mob.storey_climb)
 		ride_passes()
 
@@ -1480,7 +1480,7 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 	return client && client.free_view ? client.free_view.hall_top : 0
 
 /// Hides what is on upper storeys anywhere but on the galleries shown across the hall.
-/datum/free_view/proc/hall_hide(list/tiles)
+/datum/free_view/proc/hall_hide(list/tiles, cuts_changed = FALSE)
 	if (!ishuman(owner.mob))
 		return
 	var/mob/living/human/H = owner.mob
@@ -1498,8 +1498,10 @@ var/global/list/tilt_rgb_norm = null // lazy: "#rrggbb" = list(r/255, g/255, b/2
 			var/level = A.invisibility ? storey_from_hide_level(A.invisibility) : 0
 			if (level > shown_to || level < 0)
 				kept_out[A] = TRUE
+	var/old_n = length(H.loft_under_blanks)
 	H.loft_under_blanks = storey_sight_blanks_apply(owner, H.loft_under_blanks, kept_out)
-	hall_hide_rev++
+	if (cuts_changed || length(H.loft_under_blanks) != old_n)
+		hall_hide_rev++
 	fade_creatures(H.loft_under_blanks)
 
 /// Returns whether T has a wall, or a door, shut or open, or a window in one, on storey s.

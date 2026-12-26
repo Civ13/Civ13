@@ -752,7 +752,8 @@
 			if (hidden[A] || never[A.type] || kept[A] || solid[A] || (shown_mobs && shown_mobs[A]))
 				continue
 			if (!at_in_frustum)
-				if (!A.view_beam() && !order_is_wide(A) && (!A.opacity || !root_tree_family(A)))
+				var/atom/movable/FAM = ismovable(A) ? A : null
+				if (!A.view_beam() && !(FAM && (FAM.bound_width > 32 || FAM.bound_height > 32)) && (!A.opacity || !root_tree_family(A)))
 					var/a_st = tilted ? civ_storey_fast(A) : 0
 					if (a_st <= 0 || !frustum_in(at.x, at.y, (a_st + 1) * TILT_STOREY / (32 * owner.view_squash)))
 						if (!has_fades_lo || (!shown[A] && !solids[A]))
@@ -964,7 +965,11 @@
 		return
 	var/sq = owner.view_squash
 	var/n = angles.len
-	var/fkey = "[centre.x],[centre.y],[size[1]],[size[2]],[sq],[back],[quarter],[angles[1]],[angles[n]],[held]"
+	// Use constant leg endpoints (turn_from/turn_to) while turning so frustum_tile_in and frustum_culled stay cached across the whole leg with zero mid-leg shrinking.
+	var/leg_turn = !swing && turn_time > 0 && world.time < turn_start + turn_time
+	var/b1 = leg_turn ? turn_from : quarter + angles[1]
+	var/b2 = leg_turn ? turn_to : quarter + angles[n]
+	var/fkey = "[centre.x],[centre.y],[size[1]],[size[2]],[sq],[back],[b1],[b2],[held]"
 	if (frustum_active && frustum_key == fkey)
 		return
 	frustum_key = fkey
@@ -975,12 +980,12 @@
 	frustum_cy = centre.y
 	var/min_r = min(frustum_hw, frustum_ht_top, frustum_ht_bot) - back
 	frustum_inner_r2 = min_r > 0 ? min_r * min_r : -1
-	var/list/bs = list(quarter + angles[1])
-	if (n > 1)
-		bs |= quarter + (angles[1] + angles[n]) * 0.5
-		bs |= quarter + angles[n]
+	var/list/bs = list(b1)
+	if (b1 != b2)
+		bs |= (b1 + b2) * 0.5
+		bs |= b2
 	if (held)
-		bs |= quarter + angles[n] + held * rate * FREE_VIEW_LOOK
+		bs |= b2 + held * rate * FREE_VIEW_LOOK
 	var/list/vecs = list()
 	for (var/b in bs)
 		var/sb = sin(b)

@@ -2871,7 +2871,7 @@
 "/datum/free_view:ground_of": ["atom/A", "Returns how high the ground under A is, in pixels from the base."],
 "/datum/free_view:hall_behind": ["turf/T, way", "Returns whether T, on the side of the player that way is, stands before what they should see of their hall: there is some of its open floor behind it, or, when T is outside the hall, some of its floor under the galleries."],
 "/datum/free_view:hall_ceiling": ["list/edges", "Returns the storey over the highest gallery on these tiles round a hall, which is open right up to the roof."],
-"/datum/free_view:hall_hide": ["list/tiles", "Hides what is on upper storeys anywhere but on the galleries shown across the hall."],
+"/datum/free_view:hall_hide": ["list/tiles, cuts_changed = FALSE", "Hides what is on upper storeys anywhere but on the galleries shown across the hall."],
 "/datum/free_view:hall_look": ["top", "Sets how far up the galleries round the player's hall are in sight of its floor. Upper storeys are kept from people on the ground by their level of invisibility (storey_hide_level())."],
 "/datum/free_view:hall_open": ["turf/T", "Returns whether T is indoors and open to the roof, with no upper floor over it."],
 "/datum/free_view:hall_row": ["along, line", "Returns the first and the last tile of open floor in a row of the player's hall, or zeros. along: whether the row runs west to east, at that y; else it runs south to north, at that x."],
