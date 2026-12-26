@@ -24854,6 +24854,7 @@
 ":orbit_world": ["", "Returns TRUE when the current map is the orbit world."],
 ":order_inside": ["atom/A, s, c", "Returns sub-tile depth layer offset for a mob stepping inside its tile."],
 ":order_is_wide": ["atom/A", "Returns TRUE when A covers more than one 32x32 tile."],
+":order_rows_left": ["list/S, s, c", "Returns how many rows nearer than its own tile the tile is that a mob in slide S has just left, or 0 when it lies farther. s and c are the sine and cosine of the bearing."],
 ":order_sill": ["mob/living/M", "Returns list(tiles east, tiles north, moment) when M crosses a car sill while sliding, else null."],
 ":order_slide_left": ["mob/living/M", "Returns how long from now what order_slide_rows() says of M, who slides, holds."],
 ":order_slide_rows": ["atom/A, s, c, later = 0", "Returns how many rows nearer than its own tile the tile is that A has just left while sliding (straight_slide)."],
