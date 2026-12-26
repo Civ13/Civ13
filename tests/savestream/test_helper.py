@@ -375,6 +375,27 @@ class HelperTest(unittest.TestCase):
             h.request("A")
             h.close()
 
+    def test_preflight_rejects_out_of_range_ids_without_crashing(self):
+        batch = "".join([
+            record("/generation", "gen-oom"),
+            record("/lists/999999999999/length", 1),
+            record("/map/1/1/1", 1e30),
+            record("/entries/1953124999/999999999999/type", Path_("/obj")),
+            record("/entries/0/1/type", Path_("/obj")),
+            record("/entries/0/1/ref_bad", {"kind": "entry", "ref": 1e30}),
+        ])
+        out, summary = self.write("preflight_oom.stream", [batch], force=True)
+        self.assertTrue(summary["published"])
+        r = Helper(self.exe, "read", out)
+        try:
+            pf = json.loads(r.request("P", ""))
+            self.assertTrue(pf["ok"], pf)
+            self.assertFalse(pf["valid"], pf)
+            self.assertGreaterEqual(pf["bad_values"], 3, pf)
+            self.assertGreaterEqual(pf["bad_shard_entries"], 1, pf)
+        finally:
+            r.close()
+
     def test_blobs_distinguish_params_with_identical_bytes(self):
         icon_b = (
             'filedata("name=other.dmi;length=4;crc32=0x0;encoding=base64",{"\n'

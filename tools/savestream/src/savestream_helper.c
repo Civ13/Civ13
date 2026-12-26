@@ -635,7 +635,8 @@ static const value_t *assoc_of(const value_t *list, const char *key) {
 static void scan_refs(const value_t *v) {
 	if (v->kind != 'l') return;
 	const value_t *kind = assoc_of(v, "kind"), *ref = assoc_of(v, "ref");
-	if (kind && ref && kind->kind == 's' && ref->kind == 'f' && ref->f > 0) {
+	if (kind && ref && kind->kind == 's' && ref->kind == 'f' &&
+		!isnan(ref->f) && !isinf(ref->f) && ref->f >= 1.0f && ref->f <= (float)SAVESTREAM_MAX_ID && floorf(ref->f) == ref->f) {
 		if (kind->slen == 5 && memcmp(kind->s, "entry", 5) == 0) vec_push(&entry_refs, (uint64_t)ref->f);
 		else if (kind->slen == 4 && memcmp(kind->s, "list", 4) == 0) vec_push(&list_refs, (uint64_t)ref->f);
 	}
@@ -651,11 +652,25 @@ static int part_is(const char *s, size_t n, const char *lit) { return n == strle
 static void track(const char *path, const value_t *v) {
 	const char *parts[6]; size_t lens[6];
 	int n = path_parts(path, parts, lens, 5);
-	if (n == 4 && part_is(parts[0], lens[0], "entries") && part_is(parts[3], lens[3], "type")) bit_set(&entries_defined, strtoull(parts[2], NULL, 10));
-	else if (n == 3 && part_is(parts[0], lens[0], "lists") && part_is(parts[2], lens[2], "length")) bit_set(&lists_defined, strtoull(parts[1], NULL, 10));
+	if (n == 4 && part_is(parts[0], lens[0], "entries") && part_is(parts[3], lens[3], "type")) {
+		uint64_t id = strtoull(parts[2], NULL, 10);
+		if (id >= 1 && id <= SAVESTREAM_MAX_ID) bit_set(&entries_defined, id);
+	}
+	else if (n == 3 && part_is(parts[0], lens[0], "lists") && part_is(parts[2], lens[2], "length")) {
+		uint64_t id = strtoull(parts[1], NULL, 10);
+		if (id >= 1 && id <= SAVESTREAM_MAX_ID) bit_set(&lists_defined, id);
+	}
 	/* Value format 2: an all-scalar list is the single node /lists/<id>. */
-	else if (n == 2 && part_is(parts[0], lens[0], "lists")) bit_set(&lists_defined, strtoull(parts[1], NULL, 10));
-	else if (n == 4 && part_is(parts[0], lens[0], "map")) { map_cells++; if (v->kind == 'f' && v->f > 0) vec_push(&entry_refs, (uint64_t)v->f); }
+	else if (n == 2 && part_is(parts[0], lens[0], "lists")) {
+		uint64_t id = strtoull(parts[1], NULL, 10);
+		if (id >= 1 && id <= SAVESTREAM_MAX_ID) bit_set(&lists_defined, id);
+	}
+	else if (n == 4 && part_is(parts[0], lens[0], "map")) {
+		map_cells++;
+		if (v->kind == 'f' && !isnan(v->f) && !isinf(v->f) && v->f >= 1.0f && v->f <= (float)SAVESTREAM_MAX_ID && floorf(v->f) == v->f) {
+			vec_push(&entry_refs, (uint64_t)v->f);
+		}
+	}
 	scan_refs(v);
 }
 
@@ -1311,7 +1326,7 @@ static int pf_validate_value(preflight_t *pf, FILE *f, int depth, int is_content
 		return 1;
 	case 'l': {
 		if (!rd_varint(f, &n) || n > rindex_off) { pf->bad_values++; pf_err(pf, "bad list count at %s", path); return 0; }
-		int saw_kind = 0; uint64_t ref_val = 0; int saw_ref = 0;
+		int saw_kind = 0; uint64_t ref_val = 0; int saw_ref = 0; int bad_ref = 0;
 		for (uint64_t i = 0; i < n; i++) {
 			int ktag = 0; int key_role = 0;
 			if (!pf_validate_value(pf, f, depth + 1, is_content, path, &ktag, NULL, &key_role, NULL)) return 0;
@@ -1320,14 +1335,21 @@ static int pf_validate_value(preflight_t *pf, FILE *f, int depth, int is_content
 				int vtag = 0; float vf = 0; int val_role = 0;
 				if (!pf_validate_value(pf, f, depth + 1, is_content, path, &vtag, &vf, &val_role, NULL)) return 0;
 				if (ktag == 's' && key_role == 1 && vtag == 's' && (val_role == 3 || val_role == 4)) saw_kind = val_role;
-				else if (ktag == 's' && key_role == 2 && vtag == 'f' && vf > 0 && !isnan(vf) && !isinf(vf)) {
-					ref_val = (uint64_t)vf; saw_ref = 1;
+				else if (ktag == 's' && key_role == 2 && vtag == 'f') {
+					if (!isnan(vf) && !isinf(vf) && vf >= 1.0f && vf <= (float)SAVESTREAM_MAX_ID && floorf(vf) == vf) {
+						ref_val = (uint64_t)vf; saw_ref = 1;
+					} else {
+						bad_ref = 1;
+					}
 				}
 			} else if (has != 0) {
 				pf->bad_values++; pf_err(pf, "bad list assoc marker at %s", path); return 0;
 			}
 		}
-		if (saw_kind && saw_ref) {
+		if (saw_kind && bad_ref) {
+			pf->bad_values++;
+			pf_err(pf, "invalid ref value at %s", path);
+		} else if (saw_kind && saw_ref) {
 			if (saw_kind == 3) vec_push(&pf->entry_refs, ref_val);
 			else if (saw_kind == 4) vec_push(&pf->list_refs, ref_val);
 		}
@@ -1415,13 +1437,14 @@ static void preflight_stream(const char *payload, buf_t *reply) {
 		if (is_entry_field) {
 			uint64_t shard = 0;
 			if (!parse_u64_strict(parts[1], lens[1], &shard) || !parse_u64_strict(parts[2], lens[2], &entry_ref) ||
-				entry_ref < 1 || (entry_ref - 1) / 512 != shard) {
+				entry_ref < 1 || entry_ref > SAVESTREAM_MAX_ID || (entry_ref - 1) / 512 != shard) {
 				pf.bad_shard_entries++;
 				pf_err(&pf, "bad entry shard placement at %s", path);
+				entry_ref = 0;
 			}
 		}
 		if (is_list_def) {
-			if (!parse_u64_strict(parts[1], lens[1], &list_id) || list_id < 1) {
+			if (!parse_u64_strict(parts[1], lens[1], &list_id) || list_id < 1 || list_id > SAVESTREAM_MAX_ID) {
 				pf.bad_values++;
 				pf_err(&pf, "bad list id at %s", path);
 			} else if (!bit_get(&pf.lists_defined, list_id)) {
@@ -1472,7 +1495,7 @@ static void preflight_stream(const char *payload, buf_t *reply) {
 				}
 			}
 			if (is_map_cell) {
-				if (vkind != 'f' || isnan(vf) || isinf(vf) || vf < 1 || floorf(vf) != vf) {
+				if (vkind != 'f' || isnan(vf) || isinf(vf) || vf < 1.0f || vf > (float)SAVESTREAM_MAX_ID || floorf(vf) != vf) {
 					pf.bad_values++; pf_err(&pf, "invalid turf ref at %s", path);
 				} else {
 					uint64_t tref = (uint64_t)vf;
