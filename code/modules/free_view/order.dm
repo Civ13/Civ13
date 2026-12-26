@@ -185,24 +185,47 @@
 	var/atom/movable/AM = A
 	return max(0, (1 - AM.bound_width / 32) * s) + max(0, (1 - AM.bound_height / 32) * c)
 
-/// Returns how many rows nearer than its own tile the tile is that A has just left, while it is drawn on its way from there (straight_slide), where s and c are the sine and cosine of the bearing; 0 when it comes nearer or stands. Until it arrives it goes by that tile, or the floor of it would be drawn over its legs. Under a car's roof it goes by the car all the time, both getting in and getting out, where it is less than 0.
-/proc/order_slide_rows(atom/A, s, c)
+/// Returns how many rows nearer than its own tile the tile is that A has just left, while it is drawn on its way from there (straight_slide), where s and c are the sine and cosine of the bearing; 0 when it comes nearer or stands. Until it arrives it goes by that tile, or the floor of it would be drawn over its legs. Who gets into a car or out of it goes by the tile their feet are over, which for one who comes nearer out of it is less than 0. later: that many deciseconds from now.
+/proc/order_slide_rows(atom/A, s, c, later = 0)
 	if (!isliving(A))
 		return 0
 	var/mob/living/M = A
 	var/list/S = M.straight_slide
-	if (!S || world.time >= S[3] + S[4])
+	if (!S || world.time + later >= S[3] + S[4])
 		return 0
-	. = -(S[1] * s + S[2] * c) / 32
-	if (. > 0)
-		return tilt_car_over(M.loc) ? 0 : .
-	// Where its step began, which may be on its own tile.
+	var/list/sill = order_sill(M)
+	if (!sill)
+		return tilt_car_over(M.loc) ? 0 : max(0, -(S[1] * s + S[2] * c) / 32)
+	if (world.time + later >= sill[3])
+		return 0
+	. = -(sill[1] * s + sill[2] * c)
+	if (. < 0 && tilt_car_over(M.loc))
+		return 0 // from the far side they are behind the car either way
+
+/// Returns how long from now what order_slide_rows() says of M, who slides, holds.
+/proc/order_slide_left(mob/living/M)
+	var/list/S = M.straight_slide
+	var/list/sill = order_sill(M)
+	return max(0, (sill ? sill[3] : S[3] + S[4]) - world.time)
+
+/// Returns list(tiles east, tiles north, moment) when M, who slides, gets into a car or out of it on the way: up to that moment, when their feet cross the edge, they go by the tile so far from their own, the last one before that edge. Else null.
+/proc/order_sill(mob/living/M)
+	var/list/S = M.straight_slide
 	var/turf/T = M.loc
+	if (!isturf(T))
+		return null
 	var/from_x = round((M.step_x + S[1]) / 32, 1)
 	var/from_y = round((M.step_y + S[2]) / 32, 1)
-	if (!. || !isturf(T) || !(from_x || from_y) || tilt_car_over(T) || !tilt_car_over(locate(T.x + from_x, T.y + from_y, T.z)))
-		return 0
-	return -(from_x * s + from_y * c)
+	var/inside = !!tilt_car_over(T)
+	for (var/n = 1 to max(abs(from_x), abs(from_y))) // more than one while they take the next step before they have arrived
+		var/east = clamp(from_x, -n, n)
+		var/north = clamp(from_y, -n, n)
+		if (!!tilt_car_over(locate(T.x + east, T.y + north, T.z)) == inside)
+			continue
+		var/across = abs(S[1]) > abs(S[2])
+		var/off = abs(across ? M.step_x + S[1] : M.step_y + S[2]) - (n * 32 - 16) // how far from the edge the slide begins
+		return list(east, north, S[3] + S[4] * clamp(off / max(1, abs(across ? S[1] : S[2])), 0, 1))
+	return null
 
 /// Returns picture I's layer at each of angles, or null when it stays the same. each: the time between two.
 /datum/free_view/proc/order_layers(image/I, list/angles, each = 0)
@@ -220,7 +243,7 @@
 		var/layer = I.layer - ((A.x - order_x) * step[1] + (A.y - order_y) * step[2]) * TILT_ROW
 		if (wide)
 			layer += (order_wide_rows(A, depth_sin + step[1], depth_cos + step[2]) - order_wide_rows(A, depth_sin, depth_cos)) * TILT_ROW
-		if (slide && free_view_step_at(each, k - 2) < slide[3] + slide[4] - world.time) // up to the first step after it has arrived
-			layer += order_slide_rows(A, depth_sin + step[1], depth_cos + step[2]) * TILT_ROW
+		if (slide) // up to the first step after it has arrived
+			layer += order_slide_rows(A, depth_sin + step[1], depth_cos + step[2], free_view_step_at(each, k - 2)) * TILT_ROW
 		layer += order_inside(A, step[1], step[2])
 		. += layer

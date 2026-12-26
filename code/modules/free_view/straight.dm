@@ -363,10 +363,14 @@
 		grounds = list(grounds[1], grounds[1])
 		var/nearer = order_slide_rows(A, depth_sin, depth_cos) * TILT_ROW
 		if (nearer)
-			each = list(each, world.tick_lag)
-			matrices += matrices[1]
-			grounds += grounds[1]
+			var/left = order_slide_left(A)
+			each = left + world.tick_lag < each ? list(left, world.tick_lag, each - left - world.tick_lag) : list(each, world.tick_lag)
 			layers = list(I.layer + nearer, I.layer + nearer, I.layer)
+			while (matrices.len <= length(each))
+				matrices += matrices[1]
+				grounds += grounds[1]
+			if (matrices.len > layers.len)
+				layers += I.layer
 	free_view_run(I, straight_matrices(I, matrices, grounds, each, slide), each, alphas, states, layers)
 	if (fade)
 		fade_run(I)
@@ -652,8 +656,22 @@ var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writ
 	if (nearer)
 		nearer = layer + nearer * TILT_ROW
 		I.layer = nearer
-		animate(I, transform = end, layer = nearer, time = slide[3] + slide[4] - world.time)
-		animate(layer = layer, time = world.tick_lag)
+		var/all = slide[3] + slide[4] - world.time
+		var/left = order_slide_left(M)
+		if (left + world.tick_lag < all)
+			// Over the sill of a car, which is drawn over them from there on, or no longer is.
+			var/list/there = list()
+			for (var/later in list(left, left + world.tick_lag))
+				var/list/off = straight_slide_off(slide, later)
+				var/matrix/at = matrix(end)
+				at.Translate((G.a - 1) * off[1] + G.b * off[2], G.d * off[1] + (G.e - 1) * off[2] - up * (1 - later / all))
+				there += at
+			animate(I, transform = there[1], layer = nearer, time = left)
+			animate(transform = there[2], layer = layer, time = world.tick_lag)
+			animate(transform = end, layer = layer, time = all - left - world.tick_lag)
+		else
+			animate(I, transform = end, layer = nearer, time = all)
+			animate(layer = layer, time = world.tick_lag)
 	else
 		animate(I, transform = end, time = slide ? slide[3] + slide[4] - world.time : world.tick_lag)
 	if (fades[I])

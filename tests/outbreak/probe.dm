@@ -1789,6 +1789,20 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	for (var/who in list("probehit", "probedriver"))
 		outbreak().present -= who
 
+/// Returns how high view V draws the roof of car frame F, seen from side way of it.
+/datum/outbreak_probe/proc/car_roof_layer(datum/free_view/V, obj/structure/vehicleparts/frame/F, way)
+	for (var/list/piece in V.car_pieces(F, way, 0, 0))
+		var/image/I = piece[1]
+		if (I.override)
+			return I.layer
+
+/// Returns how high view V draws H, who steps to T from x, y tiles away, when done tenths of the way are behind them.
+/datum/outbreak_probe/proc/way_layer(datum/free_view/V, mob/living/human/H, turf/T, x, y, done)
+	H.forceMove(T)
+	H.straight_slide = list(x * 32, y * 32, world.time, 10)
+	. = V.tilt_layer(H, 0, TILT_CREATURES) + order_slide_rows(H, sin(V.depth_bearing), cos(V.depth_bearing), done) * TILT_ROW
+	H.straight_slide = null
+
 /// How a car at T that faces way looks in the tilted view, shut and open, with somebody in it (vehicles_raised.dm).
 /datum/outbreak_probe/proc/tilted_car(turf/T, way)
 	var/obj/structure/vehicleparts/axis/A = outbreak_car_build(2, T.x, T.y, T.z, way, "#446688")
@@ -1854,19 +1868,28 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 			var/turned = orbit_heading_normal(bearing + tilt_model_turned(S))
 			check((turned > 101 && turned < 259) ? seat > sits : seat < sits, "from [bearing], the back of the seat is on the right side of them ([seat], [sits])")
 			H.buckled?.unbuckle_mob()
-	// Getting in and out they go by the car, so that no tile beside it covers them, and the car's own do.
+	// On the way in and out: before the car while their feet are outside on the viewer's side, under its roof while they are in.
 	var/obj/structure/vehicleparts/frame/cab = seats[seats[1]]
-	H.forceMove(cab.loc)
-	H.straight_slide = list(0, -32, world.time, 10)
-	check(!order_slide_rows(H, 0, 1), "who steps into [what] is under its roof at once")
 	var/turf/beside = null
 	for (var/d in cardinal)
-		if (!(locate(/obj/structure/vehicleparts/frame) in get_step(cab, d)))
-			beside = get_step(cab, d)
-			H.forceMove(beside)
-			H.straight_slide = list((cab.x - beside.x) * 32, (cab.y - beside.y) * 32, world.time, 10)
-			var/list/toward = list(beside.x - cab.x, beside.y - cab.y)
-			check(abs(order_slide_rows(H, -toward[1], -toward[2]) + 1) < 0.01, "who steps out of [what] toward the viewer stays under it until they are out ([order_slide_rows(H, -toward[1], -toward[2])])")
+		var/turf/far_in = get_step(cab, turn(d, 180))
+		if (locate(/obj/structure/vehicleparts/frame) in get_step(cab, d) || !tilt_car_over(far_in) || (locate(/obj/structure/vehicleparts/frame) in get_step(far_in, turn(d, 180))))
+			continue
+		beside = get_step(cab, d)
+		var/x = beside.x - cab.x
+		var/y = beside.y - cab.y
+		V.depth_bearing = dir2angle(turn(d, 180)) // from the side they get in on
+		V.quarter = V.depth_bearing
+		V.depth_trig_for = null
+		V.depth_zero = view_depth_key(cab, V.depth_bearing)
+		var/near_roof = car_roof_layer(V, cab, d)
+		var/far_roof = car_roof_layer(V, tilt_car_over(far_in), d)
+		check(way_layer(V, H, cab.loc, x, y, 1) > near_roof && way_layer(V, H, cab.loc, x, y, 9) < near_roof, "who steps into [what] from the near side is before it until their feet are over the sill")
+		check(way_layer(V, H, far_in, x, y, 1) < far_roof && way_layer(V, H, far_in, x, y, 9) < far_roof, "who goes from one seat of [what] to the other stays under the roof")
+		check(way_layer(V, H, cab.loc, -x, -y, 1) < near_roof && way_layer(V, H, cab.loc, -x, -y, 9) < near_roof, "also the other way")
+		check(way_layer(V, H, beside, -x, -y, 1) < near_roof && way_layer(V, H, beside, -x, -y, 9) > near_roof, "who steps out of [what] on the near side is under its roof until they are over the sill")
+		check(way_layer(V, H, get_step(far_in, turn(d, 180)), x * 1.3, y * 1.3, 1) < far_roof, "who steps out of [what] on the far side before they have arrived there too")
+		check(way_layer(V, H, far_in, -x, -y, 1) < far_roof, "who steps in from there is behind it all the time")
 	check(beside, "[what] has a tile beside it")
 	qdel(H)
 	streamed_ground.note_car(A)
@@ -2234,6 +2257,11 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	turn_view(H, 40)
 	picture("seated40")
 
+/// Returns what view V drew car part A from last, as text.
+/datum/outbreak_probe/proc/car_look_text(datum/free_view/V, obj/structure/A)
+	var/list/had = V.solids[A]
+	return had ? had[2] : null
+
 /// For a real client to look at (docs/outbreak.md): cars facing all four ways with people getting in, tilted, from four sides; then doors that shut.
 /datum/outbreak_probe/proc/look_boarding()
 	var/client/player = viewer()
@@ -2302,12 +2330,28 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 					M.forceMove(get_step(F, way))
 			F.set_doors_open(TRUE)
 		sleep(15)
+		var/list/going = list()
 		for (var/obj/structure/vehicleparts/frame/F in doors)
 			for (var/way in cardinal)
 				for (var/mob/living/human/M in get_step(F, way)) // any storey
-					if (findtext(M.persistence_owner_ckey, "probe") == 1 && M != H && M != first && M != second && !M.buckled)
-						step(M, turn(way, 180))
-		sleep(10)
+					if (findtext(M.persistence_owner_ckey, "probe") == 1 && M != H && M != first && M != second && !M.buckled && !(M in going))
+						going[M] = turn(way, 180)
+		// In, across to the other seat, and out there.
+		for (var/step_no in 1 to 3)
+			for (var/mob/living/human/M in going)
+				step(M, going[M])
+			sleep(8)
+		var/datum/free_view/V = H.client.free_view_get()
+		for (var/obj/structure/vehicleparts/frame/F in doors)
+			if (F.tilt_car_low())
+				continue
+			check(findtext(car_look_text(V, F), "doorway"), "the client sees an open door of [F.axis.name]")
+			F.set_doors_open(FALSE)
+			F.set_doors_open(TRUE)
+			var/obj/structure/bed/chair/S = locate() in F.loc // any storey
+			check(!S || V.shown[S]?[FREE_PIC_STANDS], "with its seat standing behind it in the same tick")
+			F.set_doors_open(FALSE)
+			check(!findtext(car_look_text(V, F), "doorway"), "and sees it shut in the same tick")
 		for (var/obj/structure/vehicleparts/frame/F in doors)
 			F.set_doors_open(FALSE)
 		sleep(15)
