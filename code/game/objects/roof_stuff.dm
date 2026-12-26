@@ -297,6 +297,8 @@
 			H.roofs_hidden[roof_overlay] = TRUE
 		else
 			H.client.images += roof_overlay
+	if (T.compartment_needs_roof())
+		compartment_barrier_changed(T, 0) // compartments.dm: the floor under it holds air now
 	sun_wall_geometry_changed(T)
 	storey_shadow_refresh_around(T) // multiz/storey_exterior.dm: a house of storeys shades the ground south of it
 
@@ -323,6 +325,8 @@
 	if (isturf(site))
 		if (!(locate(/obj/roof) in site))
 			storey_roof_top_drop(site) // multiz/storey_levels_retired.dm: its rooftop comes down with it
+		if (site.compartment_needs_roof())
+			compartment_barrier_changed(site, 0) // compartments.dm: the floor is open to the sky again
 		sun_wall_geometry_changed(site)
 		storey_shadow_refresh_around(site) // multiz/storey_exterior.dm
 

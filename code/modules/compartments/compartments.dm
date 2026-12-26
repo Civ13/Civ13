@@ -233,6 +233,10 @@
 /turf/proc/compartment_vacuum()
 	return barren_open_ground() // barren_world.dm
 
+/// Returns TRUE when a roof coming or going over this turf decides whether it is vacuum (a printed floor, landing_party/loom_room.dm).
+/turf/proc/compartment_needs_roof()
+	return FALSE
+
 /turf/floor/space/orbit/compartment_vacuum()
 	return TRUE
 
