@@ -4,6 +4,7 @@
 // quarter: it leans and swings with it, and is not made anew for every degree she leans.
 
 /image/free_view_picture
+	var/wheels_off = FALSE // whether a car's wheels were left off it (lying_wheels_off())
 	var/core = null // for one that takes its thing's own transform: the thing's appearance, whatever its transform and offsets
 
 /// Returns TRUE when a picture on a thing with transform T can take that transform and add a turn of its own to it: turning and growing evenly come out the same in either order.
@@ -18,21 +19,23 @@
 	M.pixel_y = 0
 	return M.appearance
 
-/// Returns TRUE when lying thing A has only leaned or shifted since picture I of it was made, which the picture does by itself.
+/// Returns TRUE when lying thing A has only leaned or shifted since picture I of it was made, which the picture does by itself. A car that tips over shows its wheels again.
 /datum/free_view/proc/lying_same(atom/A, image/free_view_picture/I)
-	return I.core && free_view_rides(A.transform) && I.core == free_view_core(A)
+	return I.core && free_view_rides(A.transform) && I.wheels_off == lying_wheels_off(A) && I.core == free_view_core(A)
 
 /// Has every turned screen show things in was_at, which a vehicle has just turned with it, as they lie now: at the next look they would be drawn the old way round for a frame or two of its swing. It is drawn turning by angle over time in steps parts about px, py; dirs: thing = the way it faced before.
 /proc/free_view_swung(list/was_at, list/dirs, angle, time, steps, px, py)
 	for (var/client/C in clients)
 		if (C.free_view)
+			C.free_view.swing_rows(was_at, angle, time, steps, px, py)
 			C.free_view.swung(was_at)
 			C.free_view.swing_solids(was_at, dirs, angle, time, steps)
 			C.free_view.swing_raised(was_at, angle, time, steps, px, py)
+			C.free_view.rows_look(was_at)
 
 /// Makes the pictures of those of things that lie and have turned anew.
 /datum/free_view/proc/swung(list/things)
-	if (!quarter || !owner || !shown.len)
+	if (!owner || !shown.len || (!quarter && owner.view_squash == 1))
 		return
 	for (var/atom/movable/A as anything in things)
 		var/list/had = shown[A]
@@ -56,6 +59,7 @@
 	old.dir = I.dir
 	old.override = TRUE
 	old.core = I.core
+	old.wheels_off = I.wheels_off
 	old.turns = I.turns
 	pic[FREE_PIC_IMAGE] = old
 

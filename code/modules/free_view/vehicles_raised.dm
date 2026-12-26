@@ -9,6 +9,8 @@
 // is inside: people are in the order of the rest at once, and while one can see in, through an open door or a side that is
 // gone, there are also a floor, the insides of the far sides and what lies and stands in it. Its seats are models (models.dm).
 //
+// A car whose make (body_make) has pictures of its own in there, with that name in front, gets those: the Lodge rover does.
+//
 // Only cars and trucks are drawn so. What the frames of tanks, ships, trains and aircraft look like from the side isn't known.
 //
 // The county's cars that nobody has touched (outbreak/cars.dm) have no frames. They keep what tilt_car_look() said of
@@ -22,10 +24,12 @@
 #define CAR_FLOOR_COLOUR "#1e1e21"
 #define CAR_DOOR 26 // how long a door is,
 #define CAR_DOOR_WIDE 65 // how many degrees it stands open,
-#define CAR_DOOR_HINGE 14 // and how far its hinges are from the middle of the tile, toward the front
+#define CAR_DOOR_HINGE 14 // how far its hinges are from the middle of the tile, toward the front,
+#define CAR_DOOR_ROWS 0.45 // and how many rows it is nearer or farther than its tile
 // Where the parts over the seats go among those of a tile (TILT_THINGS): over whoever sits or stands inside, whose layer makes that 1.3 and a bit, and under those on the roof.
 #define CAR_PART_SIDE 1.28
 #define CAR_PART_ROOF 1.35
+#define CAR_PART_FAR -0.5 // a side facing away
 // Places in what tilt_car_look() returns.
 #define CAR_LOOK_SIDES 1
 #define CAR_LOOK_LID 2
@@ -56,15 +60,20 @@
 	var/open = tilt_car_open()
 	var/low = open || tilt_car_low()
 	var/wheel = mwheel && !mwheel.broken
+	var/column = w_left[1] != "" ? "l" : "r"
+	var/row = "" // of its roof
 	for (var/side in list("front", "back", "left", "right"))
 		var/way = side == "front" ? dir : side == "back" ? turn(dir, 180) : turn(dir, side == "left" ? 90 : -90)
-		var/obj/structure/vehicleparts/frame/next = locate() in get_step(src, way) // any storey: the car stands on the ground
-		if (next && next.axis != axis)
-			next = null
+		var/obj/structure/vehicleparts/frame/next = tilt_car_next(way)
+		var/ends = !next || next.tilt_car_open() || next.tilt_car_low()
+		if (ends && (side == "front" || side == "back"))
+			row += side == "front" ? "f" : "b"
 		if (next)
-			// Inside the car only the glass over a hood or a boot stands up.
-			if (!low && (next.tilt_car_open() || next.tilt_car_low()))
-				sides["[way]"] = list("windshield")
+			// Inside the car only the glass over a hood or a boot stands up, and the whole back of a cab over an open bed.
+			if (!low && next.tilt_car_open())
+				sides["[way]"] = list(tilt_car_name("body"), tilt_car_name("glass"))
+			else if (!low && ends)
+				sides["[way]"] = list(tilt_car_name("windshield"))
 			continue
 		var/list/wall = wall_list(side)
 		if (!wall || wall[1] == "")
@@ -86,10 +95,13 @@
 			var/name = wall[1]
 			var/glass = name == "none" || findtext(name, "window") || findtext(name, "windshield") || findtext(name, "door") || findtext(name, "glass")
 			pictures += glass && !findtext(name, "armored") ? "glass" : "solid"
+		for (var/i in 1 to pictures.len)
+			pictures[i] = tilt_car_name(pictures[i])
 		sides["[way]"] = pictures
 	var/icon/lid = null
 	if (!open)
-		lid = low ? tilt_car_lid(src, roof) : axis.tilt_roof()
+		var/own = "roof_[row || "m"][column]_[dir]"
+		lid = low ? tilt_car_lid(src, roof) : tilt_car_name(own) == own ? axis.tilt_roof() : tilt_car_side(list(tilt_car_name(own)), istext(axis.color) ? axis.color : "#ffffff")
 	var/paint = istext(axis.color) ? axis.color : "#8a8a8a"
 	var/into = !low && axis.tilt_seen_into()
 	return list(sides, lid, !low, paint, "[json_encode(sides)]\ref[lid][low][paint][into]", into)
@@ -105,9 +117,8 @@
 			continue
 		for (var/side in list("front", "back", "left", "right"))
 			var/way = side == "front" ? F.dir : side == "back" ? turn(F.dir, 180) : turn(F.dir, side == "left" ? 90 : -90)
-			var/obj/structure/vehicleparts/frame/next = locate() in get_step(F, way) // any storey: the car stands on the ground
 			var/list/wall = F.wall_list(side)
-			if ((!next || next.axis != src) && (!wall || wall[1] == "" || wall[7]))
+			if (!F.tilt_car_next(way) && (!wall || wall[1] == "" || wall[7]))
 				tilt_into = TRUE
 				return TRUE
 	return FALSE
@@ -174,9 +185,10 @@
 /proc/tilt_car_over(turf/T)
 	if (!isturf(T))
 		return null
-	var/obj/structure/vehicleparts/frame/F = locate() in T // any storey: cars stand on the ground
-	if (F && F.axis?.tilt_stands() && !storey_of(F) && !istype(F, /obj/structure/vehicleparts/frame/car/aircraft) && !F.tilt_car_open() && !F.tilt_car_low())
-		return F
+	for (var/obj/structure/vehicleparts/frame/F in T) // any storey: cars stand on the ground
+		if (F.loc != T) // a car rolling by pixels reaches over into this tile
+			continue
+		return F.axis?.tilt_stands() && !storey_of(F) && !istype(F, /obj/structure/vehicleparts/frame/car/aircraft) && !F.tilt_car_open() && !F.tilt_car_low() ? F : null
 	return null
 
 /// Returns whether A, on tile T under a vehicle's roof, is drawn as what stands is, for the car to cover: people always, and seats and loose things while one can see in.
@@ -186,14 +198,37 @@
 	var/obj/structure/vehicleparts/frame/F = tilt_car_over(T)
 	return F && (ismob(A) || F.axis.tilt_seen_into())
 
+/// Returns the picture "name" of a car in icons/effects/tilt_cars.dmi, or the one the make of this frame's car has of its own.
+/obj/structure/vehicleparts/frame/proc/tilt_car_name(name)
+	var/make = axis?.body_make
+	if (!make)
+		return name
+	LAZYINITLIST(tilt_car_cache)
+	var/list/known = tilt_car_cache["names"]
+	if (!known)
+		known = list()
+		for (var/state in icon_states('icons/effects/tilt_cars.dmi'))
+			known[state] = TRUE
+		tilt_car_cache["names"] = known
+	return known["[make]_[name]"] ? "[make]_[name]" : name
+
+/// Returns the frame of this car on the next tile that way, or null. A car rolling by pixels reaches over into the tile ahead, which then has this
+/// very frame in its contents too: it would pass for the next one, and the car would lose that side until it has rolled on.
+/obj/structure/vehicleparts/frame/proc/tilt_car_next(way)
+	var/turf/T = get_step(src, way)
+	for (var/obj/structure/vehicleparts/frame/F in T) // any storey: the car stands on the ground
+		if (F.loc == T && F.axis == axis)
+			return F
+	return null
+
 /// Returns whether nothing is over this frame: the bed of a truck.
 /obj/structure/vehicleparts/frame/proc/tilt_car_open()
 	return noroof || findtext(override_roof_icon, "truckback") || !roof || !roof.icon || !roof.icon_state || findtext(roof.icon_state, " ") == 1
 
 /// Returns whether what is over this frame is a hood or the lid of a boot, and no roof.
 /obj/structure/vehicleparts/frame/proc/tilt_car_low()
-	var/obj/structure/vehicleparts/frame/behind = locate() in get_step(src, turn(dir, 180)) // any storey: the car stands on the ground
-	if (behind && behind.axis == axis && findtext(behind.w_front[1], "windshield"))
+	var/obj/structure/vehicleparts/frame/behind = tilt_car_next(turn(dir, 180))
+	if (behind && findtext(behind.w_front[1], "windshield"))
 		return TRUE
 	return (locate(/obj/structure/table/carboot) in loc) && !(locate(/obj/structure/bed/chair) in loc) // any storey: the car stands on the ground
 
@@ -266,6 +301,15 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 		return F.axis?.tilt_stands() && !storey_of(F) && !istype(F, /obj/structure/vehicleparts/frame/car/aircraft)
 	return !!A.tilt_car_look()
 
+/// Returns whether A is the engine or the fuel tank under the hood of a car that stands up on a tilted screen. The hood is lifted there, and they would show below it.
+/proc/tilt_car_covers(atom/A)
+	if (!istype(A, /obj/structure/engine) && !istype(A, /obj/item/weapon/reagent_containers/glass/barrel/fueltank))
+		return FALSE
+	for (var/obj/structure/vehicleparts/frame/F in A.loc) // any storey: the car stands on the ground
+		if (F.loc == A.loc && tilt_car_part(F) && !F.tilt_car_open() && F.tilt_car_low())
+			return TRUE
+	return FALSE
+
 /// Returns whether this player sees into A, a part of a car: they sit in it, or nothing is over it.
 /datum/free_view/proc/car_opened(obj/structure/A)
 	if (!istype(A, /obj/structure/vehicleparts/frame))
@@ -276,7 +320,8 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 /// Returns a text that is another one when A, a part of a car, has to be drawn anew.
 /datum/free_view/proc/car_key(obj/structure/A)
 	var/list/look = A.tilt_car_look()
-	return look ? "[look[CAR_LOOK_KEY]][car_opened(A)]" : "-"
+	var/lean = tilt_lean(A)
+	return look ? "[look[CAR_LOOK_KEY]][car_opened(A)][!!swings[A]][lean ? sides_seen(lean) : ""]" : "-"
 
 /// Returns the pieces of A, a part of a car.
 /datum/free_view/proc/car_pieces(obj/structure/A, seen, lift, storey)
@@ -287,10 +332,14 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 	var/opened = car_opened(A)
 	var/covered = look[CAR_LOOK_COVERED]
 	var/into = look[CAR_LOOK_INTO] && !opened
+	var/lean = tilt_lean(A)
+	if (lean)
+		seen = sides_seen(lean) // turned a little on its course, a car seen from the front shows one of its long sides too
+	var/wide = lean || swings[A] ? VEHICLE_TILT_SEAM_SCALE : 1 // tiles that lie askew would show the ground between them
 	if (!opened && look[CAR_LOOK_LID])
-		. += list(solid_piece(A, look[CAR_LOOK_LID], "", "#ffffff", flat_place(0, 0), lift + (covered ? CAR_ROOF : CAR_BODY), 0, storey, covered ? CAR_PART_ROOF : 0.02, 0, TRUE))
+		. += list(solid_piece(A, look[CAR_LOOK_LID], "", "#ffffff", flat_place(0, 0, wide, wide), lift + (covered ? CAR_ROOF : CAR_BODY), 0, storey, covered ? CAR_PART_ROOF : 0.02, 0, TRUE))
 	if (into)
-		. += list(solid_piece(A, 'icons/effects/effects.dmi', "white", CAR_FLOOR_COLOUR, flat_place(0, 0), lift + CAR_FLOOR, 0, storey, -0.9))
+		. += list(solid_piece(A, 'icons/effects/effects.dmi', "white", CAR_FLOOR_COLOUR, flat_place(0, 0, wide, wide), lift + CAR_FLOOR, 0, storey, -0.9))
 	var/list/sides = look[CAR_LOOK_SIDES]
 	for (var/side in sides)
 		var/way = text2num(side)
@@ -298,7 +347,7 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 		var/doorway = pictures[1] == "doorway"
 		if (doorway)
 			. += list(car_door(A, way, look[CAR_LOOK_PAINT], seen & way, lift, storey))
-		if (!opened && !(seen & way))
+		if (!opened && !(seen & way) && !swings[A]) // a side that ends up facing away starts a turn in sight; what it hides behind covers it then
 			if (!into)
 				continue
 			if (!doorway)
@@ -306,12 +355,12 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 		else if (opened && doorway)
 			pictures = list("sill")
 		else if (opened)
-			if (pictures[1] == "windshield")
-				continue
-			pictures = pictures.Copy(1, 2) // no glass before the faces of who sits there
+			pictures = findtext(pictures[1], "windshield") ? list("dash") : pictures.Copy(1, 2) // no glass before the faces of who sits there
 		var/x = way == EAST ? 1 : way == WEST ? -1 : 0
 		var/y = way == NORTH ? 1 : way == SOUTH ? -1 : 0
-		. += list(solid_piece(A, tilt_car_side(pictures, look[CAR_LOOK_PAINT]), "", x ? CAR_SIDE_SHADE : "#ffffff", upright_place(x * CAR_EDGE, y * CAR_EDGE, -y, x), lift, 32, storey, !(seen & way) ? -0.5 : covered && !opened ? CAR_PART_SIDE : 0.01))
+		var/list/place = upright_place(x * CAR_EDGE, y * CAR_EDGE, -y * wide, x * wide)
+		var/part = car_side_part(A, lean ? tilt_place_turned(place, lean) : place, seen & way ? CAR_PART_SIDE : CAR_PART_FAR)
+		. += list(solid_piece(A, tilt_car_side(pictures, look[CAR_LOOK_PAINT]), "", x ? CAR_SIDE_SHADE : "#ffffff", place, lift, 32, storey, part))
 	if (!length(.))
 		. += list(solid_piece(A, 'icons/effects/tilt_cars.dmi', "none", null, flat_place(0, 0), lift, 0, storey, 0))
 
@@ -326,7 +375,26 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 	var/x = ox * s - fx * c // from its hinges along it,
 	var/y = oy * s - fy * c
 	var/outside = (ox * c + fx * s) * sin(quarter) + (oy * c + fy * s) * cos(quarter) < 0 // and whether its outside faces the viewer
-	return solid_piece(A, tilt_car_side(list(outside ? "leaf" : "leaf_in"), paint), "", outside ? "#ffffff" : CAR_SIDE_SHADE, upright_place(ox * CAR_EDGE + fx * CAR_DOOR_HINGE + x * CAR_DOOR / 2, oy * CAR_EDGE + fy * CAR_DOOR_HINGE + y * CAR_DOOR / 2, x * CAR_DOOR / 32, y * CAR_DOOR / 32), lift, 32, storey, 0, near ? 0.45 : -0.45)
+	return solid_piece(A, tilt_car_side(list(outside ? "leaf" : "leaf_in"), paint), "", outside ? "#ffffff" : CAR_SIDE_SHADE, upright_place(ox * CAR_EDGE + fx * CAR_DOOR_HINGE + x * CAR_DOOR / 2, oy * CAR_EDGE + fy * CAR_DOOR_HINGE + y * CAR_DOOR / 2, x * CAR_DOOR / 32, y * CAR_DOOR / 32), lift, 32, storey, 0, near ? CAR_DOOR_ROWS : -CAR_DOOR_ROWS)
+
+/// Returns the part of its tile's order that the piece of A at place goes by: rest, but for a side while the car is drawn turning the one for the way it is drawn facing now. An open door keeps its own.
+/datum/free_view/proc/car_side_part(atom/A, list/place, rest)
+	var/back = place.len == 4 && abs(rest) < 2 && istype(A, /obj/structure/vehicleparts/frame) ? swung_back(A) : 0
+	return !back ? rest : tilt_faces_viewer(tilt_place_turned(place, back), depth_bearing - quarter) ? CAR_PART_SIDE : CAR_PART_FAR
+
+/// Returns TRUE when A is a part of a car that stands on a tilted screen, whose wheels are left off its floor.
+/datum/free_view/proc/lying_wheels_off(atom/A)
+	var/obj/structure/vehicleparts/frame/F = A
+	return owner && owner.view_squash != 1 && istype(F) && F.mwheel && F.axis?.tilt_stands() ? TRUE : FALSE
+
+/// Returns the pieces drawn on A that lie on the ground with it. On a tilted screen a car's wheels stand in its sides, so they are left off its floor.
+/datum/free_view/proc/lying_pieces(atom/A)
+	if (!lying_wheels_off(A))
+		return A.overlays
+	. = list()
+	for (var/image/piece as anything in A.overlays)
+		if (piece.layer != VEHICLE_WHEEL_LAYER)
+			. += piece
 
 /// Returns how many pixels higher a tilted view shows somebody on top of D, a frame of a vehicle, than the flat map does: a car stands up there.
 /proc/tilt_deck_over(obj/structure/D)
@@ -354,3 +422,5 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 #undef CAR_DOOR_HINGE
 #undef CAR_PART_SIDE
 #undef CAR_PART_ROOF
+#undef CAR_PART_FAR
+#undef CAR_DOOR_ROWS

@@ -18,6 +18,7 @@
 	return
 
 /// Returns list(x, y): how many pixels the middle of this thing's picture lies from the middle of a one-tile picture. Null for one tile.
+/// A thing drawn from the side, which goes round upright, adds how many pixels up its picture the middle lies from the place it stands on.
 /atom/movable/proc/deck_picture_middle()
 	return null
 
@@ -83,26 +84,33 @@
 			deck_wide_swing(M, middle, angle, time, steps, px, py)
 
 /// Draws M where it stood before the turn, turned back by angle, and swings it round (px, py) to where it lies now. It lies with the deck and shows a new side, so it turns the whole way with her.
+/// One that goes round upright (a third number in middle) only leans as the deck does before and after: the place it stands on is what goes round.
 /proc/deck_wide_swing(atom/movable/M, list/middle, angle, time, steps, px, py)
+	// The swing just set for it as a one-tile thing is dropped: a client given both draws this one off by where the first began.
+	animate(M)
 	var/rest_x = M.pixel_x
 	var/rest_y = M.pixel_y
 	var/matrix/rest = matrix(M.transform)
-	var/rx = (M.x * world.icon_size + M.step_x + rest_x + middle[1]) / world.icon_size - px
-	var/ry = (M.y * world.icon_size + M.step_y + rest_y + middle[2]) / world.icon_size - py
+	var/up = middle.len >= 3 ? middle[3] : 0
+	var/own = middle.len >= 3 ? angle - round(angle, 90) : angle // how far its own picture turns: past the quarter turn is the change of her lean
+	var/lean = arctan(rest.a, rest.b) // degrees clockwise it is drawn turned at rest
+	var/rx = (M.x * world.icon_size + M.step_x + rest_x + middle[1] - up * sin(lean)) / world.icon_size - px
+	var/ry = (M.y * world.icon_size + M.step_y + rest_y + middle[2] - up * cos(lean)) / world.icon_size - py
 	for (var/k = 0, k <= steps, k++)
 		var/back = angle * (steps - k) / steps
+		var/leans = own * (steps - k) / steps
 		var/list/at = turn_swing_offset(rx, ry, -back)
-		var/to_x = rest_x + round(at[1] * world.icon_size, 1)
-		var/to_y = rest_y + round(at[2] * world.icon_size, 1)
+		var/to_x = rest_x + round(at[1] * world.icon_size + up * (sin(lean + leans) - sin(lean)), 1)
+		var/to_y = rest_y + round(at[2] * world.icon_size + up * (cos(lean + leans) - cos(lean)), 1)
 		var/matrix/T = matrix(rest)
 		T.Scale(TURN_SWING_SEAM_SCALE)
-		T.Turn(back)
+		T.Turn(leans)
 		if (!k)
 			M.pixel_x = to_x
 			M.pixel_y = to_y
 			M.transform = T
 			if (turn_swing_starts)
-				turn_swing_starts[M] = list(M.x * world.icon_size + M.step_x + to_x, M.y * world.icon_size + M.step_y + to_y, back)
+				turn_swing_starts[M] = list(M.x * world.icon_size + M.step_x + to_x, M.y * world.icon_size + M.step_y + to_y, leans)
 			continue
 		var/list/piece = turn_swing_piece(k, steps, time)
 		if (k == 1)

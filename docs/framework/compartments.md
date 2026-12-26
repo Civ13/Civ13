@@ -59,6 +59,35 @@ storey's cell is the turf; a cell above it is a loft floor piece on that tile.
 
 Not yet: saving room air (the persistent station server).
 
+### Rooms on a barren world
+
+On a map that turns `room_compartments()` on, open barren ground
+(`barren_open_ground()`) is vacuum (`/turf/proc/compartment_vacuum()`), and so
+is a printed floor without a roof (`/turf/floor/printed`, whose
+`compartment_needs_roof()` has a roof coming or going report a barrier change).
+Every floor out in the open on such a map has to answer `barren_open_ground()`.
+
+- `/obj/map_metadata/proc/rooms_outside_c()` is what a room cools towards: the
+  surface (`barren_ambient_c()`) on a barren world and on a map whose rooms
+  start empty, else open space.
+- `/obj/map_metadata/proc/rooms_start_aired()` answers TRUE by default. Where
+  it answers FALSE a room found for the first time holds nothing until a
+  machine fills it, and its alarms stay quiet until it has held good air.
+
+## The Loom and printed rooms (`code/modules/landing_party/`)
+
+`/obj/structure/print_loom` prints floor, wall, window, hatch and roof pieces
+and an air unit out of sand, stone and metal (`loom.dm`); the pieces are carried
+and set down by hand (`loom_pieces.dm`) and become the room (`loom_room.dm`).
+`/obj/structure/life_support/air_unit` (`loom_air.dm`) fills the room it stands
+in. `room_leaks(turf, storey)` lists the open places of a room, nearest first,
+with what is missing at each. `loom_starting_stock(turf)` puts down about half
+of the feed a room of three by three tiles takes.
+
+`python3 tests/ecology_spawning/run_linux.py . tests/loom/probe.dm 400` prints,
+builds, fills, opens and breaks such a room. The pictures come from
+`tests/sprites/create_loom.py`.
+
 ## Life support in rooms
 
 The habitat module machines (`/obj/structure/life_support`: electrolyser,

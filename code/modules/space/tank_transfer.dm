@@ -24,6 +24,9 @@
 #define TRANSFER_HOSE_RATE 10 // units a second
 #define TRANSFER_HOSE_SLACK 2 // how far what it fills may move from the pump
 #define TRANSFER_MODULE_OXYGEN_KPA 21
+#define HOSE_LINE_LENGTH 64 // pixels of hose in its picture, which is 64 by 80
+#define HOSE_LINE_X -16 // from its corner to where its middle is on the tile's
+#define HOSE_LINE_Y -24
 
 // ---------------------------------------------------------------- what takes a hose
 
@@ -95,6 +98,10 @@
 /obj/structure/bulk_tank/Destroy()
 	fluid_mark_dirty()
 	return ..()
+
+// Its picture is 64 by 80 pixels, and it stands on the middle of its tile.
+/obj/structure/bulk_tank/deck_picture_middle()
+	return list(16, 24, 24)
 
 /obj/structure/bulk_tank/after_load()
 	..()
@@ -328,6 +335,7 @@
 	name = "rover haul tank"
 	desc = "A small pressure tank strapped to a rover's bed, for hauling one gas or liquid. Transfer hoses fill and empty it."
 	icon_state = "tank_small"
+	layer = 4.6 // over the back of the cabin it stands behind (vehicle_body_art.dm)
 	capacity = BULK_TANK_ROVER_VOLUME
 
 /obj/structure/bulk_tank/rover/update_icon()
@@ -467,8 +475,29 @@
 	var/tmp/obj/target = null
 	var/tmp/running = FALSE
 	var/tmp/kind = null
+	var/tmp/obj/effect/hose_line/line = null // owned: the hose along the ground while it runs
+
+/// The hose lying between a pump and what it draws from. It lies on the ground and turns with it.
+/obj/effect/hose_line
+	name = "transfer hose"
+	icon = 'icons/obj/lander_gear.dmi'
+	icon_state = "hose_line"
+	layer = TURF_LAYER + 0.4
+	anchored = TRUE
+	density = FALSE
+	mouse_opacity = 0
+	should_save = FALSE
+
+// What it lies on may drive off with it. The far end moves in the same step, so the line is drawn anew once that is done.
+/obj/item/transfer_hose/forceMove(atom/destination, special_event, list/throw_hop_token = null)
+	. = ..()
+	if (. && line && isturf(loc))
+		line.glide_size = glide_size
+		line.forceMove(loc)
+		addtimer(CALLBACK(src, PROC_REF(draw_line)), 1, TIMER_UNIQUE)
 
 /obj/item/transfer_hose/Destroy()
+	QDEL_NULL(line)
 	SET_WEAK(source, null)
 	SET_WEAK(target, null)
 	running = FALSE
@@ -576,6 +605,7 @@
 	if (target.hose_room(kind) <= 0.01)
 		stop("The pump shuts off: \the [target] is full.")
 		return
+	draw_line()
 	addtimer(CALLBACK(src, PROC_REF(pump)), 10)
 
 /// Stops the pump and frees the hose, with a line for those nearby when told is set.
@@ -585,29 +615,42 @@
 	SET_WEAK(source, null)
 	SET_WEAK(target, null)
 	kind = null
-	overlays.Cut()
+	QDEL_NULL(line)
 	if (told)
 		visible_message(SPAN_NOTICE(told))
 
-/// Draws the hose along the ground to its source.
+/// Draws the hose along the floor it lies on to its source, while it runs.
 /obj/item/transfer_hose/proc/draw_line()
-	overlays.Cut()
 	var/turf/A = get_turf(src)
 	var/turf/B = get_turf(source)
+	if (!running || !isturf(loc) || !B)
+		QDEL_NULL(line)
+		return
 	var/dx = (B.x - A.x) * 32
 	var/dy = (B.y - A.y) * 32
 	var/length = sqrt(dx * dx + dy * dy)
 	if (length < 1)
+		QDEL_NULL(line)
 		return
-	var/image/I = image(icon, null, "hose_line")
+	if (QDELETED(line))
+		line = new(A)
+	else if (line.loc != A)
+		line.forceMove(A)
+	var/storey = storey_of(src)
+	line.storey_fitting = storey
+	line.invisibility = invisibility
+	line.layer = storey ? layer - 0.05 : initial(line.layer) // over that storey's floor, under what lies on it
 	var/matrix/M = matrix()
-	M.Scale(length / 64, 1)
+	M.Scale(length / HOSE_LINE_LENGTH, 1)
 	M.Turn(-arctan(dx, dy))
-	I.transform = M
-	I.pixel_x = dx / 2
-	I.pixel_y = dy / 2
-	overlays += I
+	line.transform = M
+	// Its picture is turned about its own middle, which goes half way.
+	line.pixel_x = dx / 2 + HOSE_LINE_X
+	line.pixel_y = dy / 2 + HOSE_LINE_Y
 
+#undef HOSE_LINE_LENGTH
+#undef HOSE_LINE_X
+#undef HOSE_LINE_Y
 #undef TRANSFER_HOSE_REACH
 #undef TRANSFER_HOSE_RATE
 #undef TRANSFER_HOSE_SLACK

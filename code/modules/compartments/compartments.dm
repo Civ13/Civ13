@@ -37,6 +37,10 @@
 // left open) the air drops to the first floor below it, so a room on a deck
 // joins the room under a hole in its floor, and a hole down to open space
 // vents it. A rooftop on a map whose open space is vacuum is vacuum too.
+//
+// Barren worlds: the open ground is vacuum, and so is a printed floor with no
+// roof over it (landing_party/loom_room.dm). A map whose rooms are built there
+// answers FALSE in rooms_start_aired(), so a new room is empty until it is filled.
 // ============================================================
 
 #define COMPARTMENT_MAX_TILES 4096
@@ -124,7 +128,7 @@
 	air.oxygen *= keep
 	air.co2 *= keep
 	air.inert *= keep
-	var/ambient = orbit_ambient_c()
+	var/ambient = compartment_outside_c()
 	air.temperature = ambient + (air.temperature - ambient) * (COMPARTMENT_E ** (-COMPARTMENT_HEAT_RATE * (1 + breaches) * seconds))
 	air.clamp_contents()
 
@@ -193,9 +197,25 @@
 /obj/map_metadata/proc/room_compartments()
 	return FALSE
 
+/// Returns TRUE when a room found for the first time holds fresh air. A map whose rooms are built where there is none answers FALSE.
+/obj/map_metadata/proc/rooms_start_aired()
+	return TRUE
+
+/// Returns the temperature in Celsius outside this map's rooms: the surface of a barren world, else open space.
+/obj/map_metadata/proc/rooms_outside_c()
+	return barren_world() || !rooms_start_aired() ? barren_ambient_c() : orbit_ambient_c()
+
 /// Returns TRUE when the current map seals rooms into compartments.
 /proc/compartments_enabled()
 	return istype(map) && map.room_compartments()
+
+/// Returns TRUE when rooms of the current map start with fresh air in them.
+/proc/compartments_start_aired()
+	return !istype(map) || map.rooms_start_aired()
+
+/// Returns the temperature in Celsius outside the current map's rooms.
+/proc/compartment_outside_c()
+	return istype(map) ? map.rooms_outside_c() : orbit_ambient_c()
 
 /// Returns every live room, created on first use.
 /proc/compartment_rooms()
@@ -211,6 +231,10 @@
 
 /// Returns TRUE when this turf is open vacuum that vents a room beside it.
 /turf/proc/compartment_vacuum()
+	return barren_open_ground() // barren_world.dm
+
+/// Returns TRUE when a roof coming or going over this turf decides whether it is vacuum (a printed floor, landing_party/loom_room.dm).
+/turf/proc/compartment_needs_roof()
 	return FALSE
 
 /turf/floor/space/orbit/compartment_vacuum()
@@ -401,7 +425,7 @@
 				var/datum/compartment/R = compartment_fill(T, storey, S)
 				R?.room_machines()
 
-/// Finds the room around start on storey and gives it fresh air, or vacuum when it is open to space.
+/// Finds the room around start on storey and gives it fresh air, or vacuum when it is open to space or rooms start empty here.
 /// Several rooms found in one go share a search S.
 /// Returns the room, or null when it is too big to be a room.
 /proc/compartment_fill(turf/start, start_storey = 0, datum/compartment_search/S = null)
@@ -419,11 +443,11 @@
 	for (var/datum/compartment/old in side.olds)
 		old.dissolve()
 	var/datum/compartment/R = new(side.turfs, side.storeys, side.vents)
-	if (R.breaches)
+	if (R.breaches || !compartments_start_aired())
 		R.air.oxygen = 0
 		R.air.co2 = 0
 		R.air.inert = 0
-		R.air.temperature = orbit_ambient_c()
+		R.air.temperature = compartment_outside_c()
 	else
 		R.held_air = TRUE
 		R.alarm_ready = TRUE
@@ -437,7 +461,7 @@
 /// Returns TRUE when its air is still what a room like it is found with (compartment_fill), to a hundredth of a kPa and a tenth of a degree.
 /datum/compartment/proc/air_as_found()
 	var/slack = 0.01 * turfs.len
-	if (breaches)
+	if (breaches || !compartments_start_aired())
 		return air.oxygen + air.co2 + air.inert < slack
 	return abs(air.oxygen - COMPARTMENT_FRESH_OXYGEN * turfs.len) < slack && abs(air.inert - COMPARTMENT_FRESH_INERT * turfs.len) < slack && air.co2 < slack && abs(air.temperature - initial(air.temperature)) < 0.1
 
@@ -456,15 +480,16 @@
 	rooms += src
 
 /// Gives a room found again its cells' shares of the air their old rooms held.
-/// A cell that only now holds air (a wall knocked through) brings none, so the air spreads into it; a cell no room was found for yet brings fresh air.
+/// A cell that only now holds air (a wall knocked through) brings none, so the air spreads into it; a cell no room was found for yet brings fresh air, where rooms start with it.
 /datum/compartment/proc/take_air(datum/compartment_side/side)
 	var/held = side.unfound
-	air.oxygen = COMPARTMENT_FRESH_OXYGEN * held
+	var/fresh = compartments_start_aired()
+	air.oxygen = fresh ? COMPARTMENT_FRESH_OXYGEN * held : 0
 	air.co2 = 0
-	air.inert = COMPARTMENT_FRESH_INERT * held
-	var/heat = air.temperature * held
-	held_air = held > 0
-	alarm_ready = held > 0
+	air.inert = fresh ? COMPARTMENT_FRESH_INERT * held : 0
+	var/heat = (fresh ? air.temperature : compartment_outside_c()) * held
+	held_air = fresh && held > 0
+	alarm_ready = fresh && held > 0
 	machines = list()
 	for (var/datum/compartment/old in side.olds)
 		var/cells = side.olds[old]
@@ -487,8 +512,8 @@
 	// A room none of whose tiles held air before (a deck just laid) is found as at the start.
 	if (held)
 		air.temperature = heat / held
-	else if (breaches)
-		air.temperature = orbit_ambient_c()
+	else if (breaches || !fresh)
+		air.temperature = compartment_outside_c()
 	else
 		held_air = TRUE
 		alarm_ready = TRUE
@@ -824,7 +849,7 @@
 		if (landing != storey)
 			return compartment_temperature_c(landing)
 		if (compartment_cell_vacuum(src, storey))
-			return orbit_ambient_c()
+			return compartment_outside_c()
 	return null
 
 /// Takes one breath's oxygen out of this tile's room on storey. Returns FALSE when the tile is in no room.

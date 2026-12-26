@@ -4,7 +4,7 @@
 A wall is seen from above in its own icon and stands up in one plain colour. These
 pictures go over that colour: what a wall is built of, one tile wide and one storey (64
 pixels) high, with the ground in the lowest row. The game multiplies the wall's colour by
-them, so they are light greys without a hue. They stay soft on purpose: a wall fills a lot of the
+them, so they are light greys without a hue, save for the paint on printed walls. They stay soft on purpose: a wall fills a lot of the
 screen, and fine lines of high contrast on it tire the eyes.
 
   python3 tests/sprites/create_wall_sides.py icons/effects/tilt_walls.dmi
@@ -158,6 +158,30 @@ def window(broken=False):
     return img
 
 
+def printed():
+    """The Loom's bone white wall (landing_party/loom_room.dm): a seam, an ochre foot, a teal band and a patch."""
+    img = blank(250)
+    d = ImageDraw.Draw(img)
+    line(d, 0, 0, 0, HIGH - 1, 226)
+    line(d, 0, 0, WIDE - 1, 1, 255)
+    d.rectangle((0, HIGH - 9, WIDE - 1, HIGH - 5), fill=(232, 172, 96, 255))        # over bone these come out as the Kettle's ochre and teal
+    line(d, 0, HIGH - 4, WIDE - 1, HIGH - 1, 110)
+    d.rectangle((0, HIGH - 47, WIDE - 1, HIGH - 45), fill=(104, 176, 186, 255))
+    d.rectangle((19, HIGH - 36, 26, HIGH - 32), fill=(196, 186, 162, 255))
+    for x in (21, 22, 24):
+        line(d, x, HIGH - 34, x, HIGH - 34, 128)
+    return img
+
+
+def printed_roof():
+    """Its roof from above, one tile: a seam to the next panel."""
+    img = blank(250)
+    d = ImageDraw.Draw(img)
+    line(d, 0, HIGH - 1, WIDE - 1, HIGH - 1, 226)
+    line(d, WIDE - 1, HIGH - 32, WIDE - 1, HIGH - 1, 226)
+    return img
+
+
 def pictures():
     return {
         "brick": courses(4, 8, "brick", 9, 222),
@@ -173,6 +197,8 @@ def pictures():
         "shingles": shingles(),
         "window": window(),
         "broken": window(True),
+        "printed": printed(),
+        "printed_roof": printed_roof(),
     }
 
 
