@@ -59,7 +59,7 @@ var/global/datum/shard_group/shard_group = new
 	return TRUE
 
 /datum/shard_group/kind_valid(kind)
-	return kind in list("SURFACE", "OCEANIC", "UNDERGROUND", "RAILYARD", "RAID", "ORBIT", "OTHER", "BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "EXPEDITION", "GATEWAY", "STATION", "OUTBREAK", "ROUNDS")
+	return kind in list("SURFACE", "OCEANIC", "UNDERGROUND", "RAILYARD", "RAID", "ORBIT", "OTHER", "BARRACKS", "BATTLE", "EVENT", "TUTORIAL", "EXPEDITION", "GATEWAY", "STATION", "OUTBREAK", "ROUNDS", "HOTEL")
 
 /datum/shard_group/configure_game(list/settings, list/self)
 	save_minutes = 0
@@ -123,7 +123,7 @@ var/global/datum/shard_group/shard_group = new
 	return gate || mainland
 
 /datum/shard_group/clients_count()
-	return length(clients)
+	return length(clients) + (kind == "HOTEL" && hotel ? hotel.guests.len : 0)
 
 // What a peer, the host tool or a player sees of this region, beside the core's fields.
 /datum/shard_group/describe_game(list/answer)
@@ -243,7 +243,7 @@ var/global/datum/shard_group/shard_group = new
 	// A server of rounds (round_server_active) is its group's mainland and has the ordinary lobby.
 	if(enabled && kind == "BATTLE")
 		return FALSE
-	if(!enabled || !region || (region == mainland && !(kind in list("BARRACKS", "STATION", "OUTBREAK"))))
+	if(!enabled || !region || (region == mainland && !(kind in list("BARRACKS", "STATION", "OUTBREAK", "HOTEL"))))
 		return FALSE
 	if(persistence_restart.startup_hold || map_storage.round_restored)
 		return FALSE
@@ -270,7 +270,7 @@ var/global/datum/shard_group/shard_group = new
 		return FALSE
 	T.admin_started = TRUE
 	// The Barracks is an always-on lobby: no pregame countdown.
-	if(shard_group.kind in list("BARRACKS", "TUTORIAL", "GATEWAY", "STATION", "OUTBREAK"))
+	if(shard_group.kind in list("BARRACKS", "TUTORIAL", "GATEWAY", "STATION", "OUTBREAK", "HOTEL"))
 		T.skip_pregame_countdown = TRUE
 	log_game("Region group: [shard_group.region] starts its round on its own.")
 	return TRUE
@@ -418,6 +418,7 @@ var/global/datum/shard_group/shard_group = new
 		if("STATION") return "station"
 		if("OUTBREAK") return "county"
 		if("ROUNDS") return "rounds"
+		if("HOTEL") return "hotel"
 		if("EXPEDITION") return "land across the sea"
 	// Mars and the Moon are OTHER regions with a surveyed surface (space/survey.dm).
 	if(kind == "OTHER" && survey_region_ok(id) && get_space_survey_map(id))

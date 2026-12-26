@@ -71,7 +71,7 @@ export function createApp(raw, options = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const { configPath, overrides } = parseCliArgs(process.argv.slice(2));
   if (!configPath) {
-    console.error('Usage: node server.mjs --config <file> [--hotel <land id>]');
+    console.error('Usage: node server.mjs --config <file> [--hotel <land id>] [--hotel-root <folder>]');
     process.exit(2);
   }
   const rawConfig = JSON.parse((await readFile(configPath, 'utf8')).replace(/^\ufeff/, ''));

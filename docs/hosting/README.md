@@ -9,7 +9,7 @@ A host runs one main world and can run any of the games below beside it, on the 
 | Civ13 Barracks and Battle | [tdm.md](tdm.md) | A server of its own with two worlds |
 | Pocket Stronghold 13 | [pocket-stronghold.md](pocket-stronghold.md) | A server of its own with one world |
 | Fortress Mode | [fortress.md](fortress.md) | A server of its own: a lobby, and a world for each running fortress |
-| Hotel Delphine | [hotel.md](hotel.md) | Inside the tutorial region, on the page in Discord |
+| Hotel Delphine | [hotel.md](hotel.md) | A server of its own with one world, on the page in Discord |
 | Deep Crew | [deep-crew.md](deep-crew.md) | A server of its own with one world |
 | Outbreak | [outbreak.md](outbreak.md) | A server of its own with one world |
 | Extended Station | [station.md](station.md) | A server of its own with one world |

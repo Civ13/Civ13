@@ -3,24 +3,25 @@
 A hotel to meet, dance and furnish a room in, played on the Civ13 page inside Discord or, after signing in with Discord, in a browser. It is a prototype.
 [How it works](../hotel.md).
 
-It is not a server: it has no port and no world of its own. It opens inside the tutorial region, which is always up and
-never saves, and needs nothing of that world.
+It is a server of its own (`hotel.json`, kind `HOTEL`) with one small world that never saves and stays off the BYOND hub. It runs beside the main world and leaves the tutorial region for practice rooms.
 
 ## Setup
 
 1. Set up [Civ13 inside Discord](../../tools/discord_activity/README.md#run-it) and name its config in the main group
    file (`discord_activity`).
-2. Have a tutorial region (kind `TUTORIAL`) in the main group, and start it.
-3. In the page's private config list who may come in (`servers` and `players`) and leave `everyone` off. The hotel's chat
+2. In the page's private config list who may come in (`servers` and `players`) and leave `everyone` off. The hotel's chat
    has no moderation yet, so let in only people you know.
-4. In the Games tab choose **Hotel Delphine** and press **Switch on…**. The page starts again within a minute and has a
-   **Hotel** link. No world restarts.
+3. In the Games tab choose **Hotel Delphine** and press **Switch on…**. The first time it sets up `hotel.json`, compiles
+   and starts the hotel world, and restarts the host service. The page starts again within a minute and has a **Hotel**
+   link. No port forwarding is needed on the router because players reach it through the Discord page.
 
 ## Management
 
-- **Switch off…** takes the link and the way in away. Guests are sent out, and the tutorial and the game's page keep
-  running.
-- Nothing in the hotel is saved. Rooms go back to their plan when the tutorial restarts.
+- Choose **Hotel Delphine** under **Server** in the Host server tab to start, stop, restart or update it.
+- **Switch off…** stops the hotel world and keeps it off; guests are sent out at once without a countdown. The main
+  world, the tutorial and the game's page keep running, and the **Hotel** link is taken off the page.
+- Nothing in the hotel is saved. Rooms go back to their plan when the hotel restarts.
+- It restarts onto an update by itself while nobody is inside.
 - Who may come in is read when the page starts: after a change run these from the Civ13 checkout, with your main
   group file:
 
@@ -31,17 +32,21 @@ never saves, and needs nothing of that world.
 
 ## Configuration
 
-`"hotel"` under `discord_activity` in the main group file names the region it opens in. The tab writes the tutorial's id.
-Another region that is always up and never saves works too: write its id there and use **Apply host settings** on the
-old and the new region.
+- The hotel runs on port 2021 by default (`hotel.json`), or the next free port if 2021 is taken. Use **Front door and
+  ports…** with **Hotel Delphine** chosen under **Server** (or `game-on --game hotel --port N` before first setup) to
+  choose another port.
+- It stays off the BYOND hub (`"public": false`), and the host service only passes its address to the Discord page while
+  it is switched on.
+- Game settings: **Host settings** with **Hotel Delphine** chosen under **Server**.
 
 ## Troubleshooting
 
-- **"This host has not set up" the page, or "has none" for the tutorial.** Do steps 1 and 2 above.
+- **"This host has not set up" the page.** Do step 1 above.
 - **"The Discord page is open to everyone".** Turn `everyone` off in the page's config, then start the page again.
 - **"The Discord page was stopped by hand".** Run the second command under [Management](#management).
-- **The tab says to switch it on or off again.** The tutorial region's settings could not be written the last time. The
-  answer said why. Put that right and press the button again.
-- **The link is there but the hotel does not open.** The tutorial region is not running, or it runs a build from before
-  the hotel. Update it.
+- **The link is there but the hotel does not open.** The hotel world is still starting or stopped. Choose it under
+  **Server** in the Host server tab to check its state and log (`logs\world.log` in its folder).
+- **The host service does not watch it.** Use **Restart host service** in the Host server tab. Running worlds keep
+  running.
 - The page's own log is `discord-app\service.log` in the main group's root.
+- Ports, stops and starts: [trouble with any game](README.md#trouble-with-any-game).

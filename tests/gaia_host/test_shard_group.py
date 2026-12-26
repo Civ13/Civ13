@@ -6167,7 +6167,7 @@ class DiscordAppTests(unittest.TestCase):
         self.assertTrue(self.load()['discord_play_agent'])
         self.group['discord_play_agent'] = False
         self.assertFalse(self.load()['discord_play_agent'], 'the group file still decides')
-        for bad in ('yes', {}, {'config': ''}, {'config': 'a.json', 'node': ''}, {'config': 'a.json', 'hotel': 'nowhere'}):
+        for bad in ('yes', {}, {'config': ''}, {'config': 'a.json', 'node': ''}):
             self.group['discord_activity'] = bad
             with self.assertRaisesRegex(ValueError, 'discord_activity'):
                 self.load()
@@ -6204,25 +6204,42 @@ class DiscordAppTests(unittest.TestCase):
         self.assertEqual([901], [pid for pid, _ in self.killed])
         self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
 
-    def test_the_hotel_opens_in_the_one_region_named_for_it(self):
-        self.group['regions'].append({'id': 'p' * 25, 'name': 'Long', 'kind': 'SURFACE', 'port': 1724, 'map': 'maps/b.dmm'})
-        self.group['discord_activity']['hotel'] = 'p' * 25
-        with self.assertRaisesRegex(ValueError, 'at most 24'):
-            self.load()  # the page would refuse it, and be gone
-        del self.group['discord_activity']['hotel'], self.group['regions'][-1]
+    def test_the_hotel_runs_as_its_own_group_and_never_opens_in_tutorial(self):
+        # Legacy discord_activity.hotel is ignored so existing configs keep loading without
+        # granting the hotel scope to tutorial or passing --hotel to server.mjs.
         self.group['regions'].append({'id': 'practice', 'name': 'Practice', 'kind': 'TUTORIAL', 'port': 1722, 'map': 'maps/b.dmm'})
-        without = self.load()
-        shard_group.ensure_discord_app(without, self.start)
         self.group['discord_activity']['hotel'] = 'practice'
-        group, scopes = self.load(), {}
-        for region in ('gaia', 'practice'):
-            path = shard_group.region_dir(group, region)
-            shard_group.write_operator_agent(group, path)
-            scopes[region] = (path / 'config' / 'agent-control.txt').read_text().splitlines()[-1].split()[-1]
-        self.assertEqual({'gaia': 'discord_watch,discord_plan,discord_play', 'practice': 'discord_watch,discord_plan,discord_play,hotel'}, scopes)
+        legacy = self.load()
+        shard_group.ensure_discord_app(legacy, self.start)
+        practice_dir = shard_group.region_dir(legacy, 'practice')
+        shard_group.write_operator_agent(legacy, practice_dir)
+        self.assertEqual('discord_watch,discord_plan,discord_play', (practice_dir / 'config' / 'agent-control.txt').read_text().splitlines()[-1].split()[-1])
+        self.assertNotIn('--hotel', self.started[-1][0])
+
+        # A standalone HOTEL group gets only the hotel scope and drives --hotel / --hotel-root.
+        hotel_path = self.base / 'hotel.json'
+        hotel_root = self.base / 'hotel-root'
+        hotel_raw = {'group': 'hotel', 'repository': self.group['repository'], 'root': str(hotel_root),
+                     'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git', 'public_host': '203.0.113.5',
+                     'persistent': False, 'served_by': str(self.base / 'group.json'),
+                     'regions': [{'id': 'hotel', 'name': 'Hotel Delphine', 'kind': 'HOTEL', 'port': 2021, 'map': 'maps/special/hotel_delphine.dmm'}]}
+        hotel_path.write_text(json.dumps(hotel_raw))
+        hotel_group = shard_group.load_group(hotel_path)
+        self.assertTrue(hotel_group['discord_play_agent'])
+        hotel_dir = shard_group.region_dir(hotel_group, 'hotel')
+        shard_group.write_operator_agent(hotel_group, hotel_dir)
+        self.assertEqual('hotel', (hotel_dir / 'config' / 'agent-control.txt').read_text().splitlines()[-1].split()[-1])
+
+        self.group['also_serve'] = [str(hotel_path)]
+        group = self.load()
         self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill), 'the page is started again for it')
-        self.assertEqual(['--hotel', 'practice'], self.started[-1][0][-2:])
+        self.assertEqual(['--hotel', 'hotel', '--hotel-root', str(hotel_root)], self.started[-1][0][-4:])
         self.assertFalse(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+
+        hotel_raw['regions'][0]['keep_down'] = True
+        hotel_path.write_text(json.dumps(hotel_raw))
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill), 'stopping the hotel drops --hotel')
+        self.assertNotIn('--hotel', self.started[-1][0])
 
     def test_a_missing_file_keeps_the_running_page_and_the_other_helpers(self):
         group = self.load()
