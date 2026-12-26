@@ -51,7 +51,9 @@
 		if (creatures[L])
 			aim_person(L, creatures[L])
 			if (is_diag && L.limb_rig)
-				L.limb_rig.sync_viewed_rigs()
+				var/ps = person_sources[L]
+				if (istype(ps, /obj/effect/limb_between) || (istext(ps) && findtext(ps, "*limb-between-") == 1))
+					L.limb_rig.sync_viewed_rigs()
 	person_busy = FALSE
 
 /// Points picture I of creature L at how L looks from here. The picture is in the middle of a movement while the view turns, and the client takes up what it draws then only with its next one, but what lies on it at once.
@@ -71,6 +73,7 @@
 			else if (C.creature_depth_shown && C.creature_depth_shown[L])
 				want_direct = FALSE
 				break
+	var/was_bed_between = owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)
 	var/atom/movable/view = null
 	if (bearing %% 90)
 		view = L.creature_depth_between_view(bearing, quarter, owner.ckey, want_direct)
@@ -100,6 +103,9 @@
 					var/image/CI = C.free_view.creatures[L]
 					if (CI && istext(C.free_view.person_sources[L]))
 						C.free_view.aim_person(L, CI)
+		if ((owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)) != was_bed_between)
+			var/list/angles = leg_angles()
+			run_creature(L, I, angles, leg_each(angles), list())
 		return
 	var/source = view ? view.render_target : null
 	if (!source)
@@ -115,6 +121,9 @@
 	seen.layer = FLOAT_LAYER
 	seen.appearance_flags = PIXEL_SCALE
 	I.overlays = list(seen, creature_depth_after())
+	if ((owner.view_squash != 1 && tilt_bed_lying(L) && creature_is_between_limb(L)) != was_bed_between)
+		var/list/angles = leg_angles()
+		run_creature(L, I, angles, leg_each(angles), list())
 
 /// Returns TRUE when this mob's limb view can render directly via I.vis_contents (no render_target FBO).
 /mob/living/proc/limbs_can_direct()
@@ -133,12 +142,12 @@
 	return null
 
 /mob/living/human/creature_depth_between(bearing, quarter, who)
-	if (lying || (!dance_rig && buckled) || !icon)
+	if ((lying && !tilt_bed_lying(src)) || !icon)
 		return null
 	return limbs_seen_between(bearing, quarter, who)
 
 /mob/living/human/creature_depth_between_view(bearing, quarter, who, direct = FALSE)
-	if (lying || (!dance_rig && buckled) || !icon)
+	if ((lying && !tilt_bed_lying(src)) || !icon)
 		return null
 	return limbs_between_view(bearing, quarter, who, direct)
 

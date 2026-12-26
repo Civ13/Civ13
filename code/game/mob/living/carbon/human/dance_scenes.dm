@@ -105,7 +105,12 @@
 			. += list(list(0.18, "out", 0, dance_pose(ra = 38, re = -85, la = 106, le = -4, rl = 12, ll = 8, hip = -2.5, lean = -5, head = 6, hop = 1)), list(5.82, "line", 0, dance_pose(ra = 38, re = -85, la = 98, rl = 12, ll = 8, hip = -2, lean = -3, head = 5)))
 		if ("seat sway")
 			// Everyone on the bench leans one way, then the other.
-			var/list/A = dance_pose(ra = 14, re = 20, la = 14, le = 20, lean = 10, head = -6)
+			var/side = R.home & (EAST | WEST)
+			var/list/A = dance_pose(ra = 14, re = 20, la = 14, le = 20, rl = side ? 74 : 10, rk = side ? -72 : 0, ll = side ? 74 : 10, lk = side ? -72 : 0, lean = 10, head = -6)
+			if (!side)
+				A["r_short"] = 4
+				A["l_short"] = 4
+			A["steady"] = 2
 			. += list(list(1.6, "ease", 0, A), list(0.4, "line", 0, A), list(1.6, "ease", 0, limb_pose_mirrored(A)), list(0.4, "line", 0, limb_pose_mirrored(A)))
 		if ("saddle bounce")
 			// Up out of the saddle and down again on every beat, the reins held.

@@ -335,34 +335,47 @@
 			P = new(null)
 			P.joint = part
 			pieces[part] = P
-			body.vis_contents += P
 		P.alpha = 0
+		P.insert_before = null
+		P.insert_offset = 0
 	if (!kind)
+		sync_pieces()
 		return
-	if (direct_vis)
-		to_direct(FALSE)
 	var/list/hands = kind == "keys" ? list() : list("r_held", "l_held")
 	for (var/part in hands)
 		var/obj/effect/limb_piece/P = pieces[part]
 		P.alpha = 0
 	// Seen from behind, the player is in front of it all.
+	var/anchor = "FIRST"
 	var/layer_at = base_layer + 0.00005
 	if (facing != NORTH)
-		var/obj/effect/limb_piece/near = pieces[facing == WEST ? "l_upper" : "r_upper"]
-		layer_at = near.layer - 0.00005
+		var/list/order = limb_order(facing)
+		anchor = facing == WEST ? "l_upper" : "r_upper"
+		var/best = order.Find(anchor)
 		if (facing == SOUTH)
 			for (var/part in list("l_upper", "r_fore", "l_fore"))
-				near = pieces[part]
-				layer_at = min(layer_at, near.layer - 0.00005)
+				var/idx = order.Find(part)
+				if (idx && (!best || idx < best))
+					best = idx
+					anchor = part
+		layer_at = best ? (base_layer + best * 0.0001 - 0.00005) : (pieces[anchor].layer - 0.00005)
 	if (limb_music_place(kind, side))
 		var/obj/effect/limb_piece/P = pieces["tune"]
 		P.icon = I.icon
 		P.icon_state = I.icon_state
 		P.color = I.color
 		P.dir = turn(SOUTH, -by)
-		P.layer = layer_at
+		P.insert_before = anchor
+		P.insert_offset = 0
+		if (direct_vis)
+			P.vis_flags = VIS_INHERIT_ID | VIS_INHERIT_PLANE | VIS_INHERIT_LAYER
+			P.layer = FLOAT_LAYER
+		else
+			P.vis_flags = VIS_INHERIT_ID | VIS_INHERIT_PLANE
+			P.layer = layer_at
 		P.alpha = 255
 	var/list/sticks = limb_music_sticks(kind, side)
+	var/stick_off = facing == NORTH ? 0.00001 : 0.00002
 	for (var/s in sticks)
 		var/list/stick = sticks[s]
 		var/obj/effect/limb_piece/P = pieces["[s]_stick"]
@@ -370,8 +383,16 @@
 		P.icon_state = "solid"
 		P.dir = SOUTH
 		P.color = stick[3]
-		P.layer = layer_at + (facing == NORTH ? 0.00001 : 0.00002)
+		P.insert_before = anchor
+		P.insert_offset = stick_off
+		if (direct_vis)
+			P.vis_flags = VIS_INHERIT_ID | VIS_INHERIT_PLANE | VIS_INHERIT_LAYER
+			P.layer = FLOAT_LAYER
+		else
+			P.vis_flags = VIS_INHERIT_ID | VIS_INHERIT_PLANE
+			P.layer = layer_at + stick_off
 		P.alpha = 255
+	sync_pieces()
 
 /// Returns the transform of an instrument that goes with a joint now at at.
 /obj/effect/dance_rig/proc/music_matrix(list/out)

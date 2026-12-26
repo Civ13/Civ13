@@ -584,7 +584,9 @@ var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writ
 			if (creatures[A])
 				lifts[A] = lift_of(A)
 				I.layer = tilt_layer(A, civ_storey_fast(A), TILT_CREATURES)
-			run_upright(I, angles, each, creatures[A] ? 0 : shown[A][FREE_PIC_RISE], creatures[A] ? stood_person(A) : stood(A), list(), lift_of(A))
+				run_creature(A, I, angles, each, list())
+			else
+				run_upright(I, angles, each, shown[A][FREE_PIC_RISE], stood(A), list(), lift_of(A))
 			continue
 		var/mob/living/L = isliving(A) ? A : null
 		slide = L && (L.straight_slide || L.storey_climb) ? straight_slide_of(L) : null
@@ -626,7 +628,7 @@ var/global/free_view_raised_dirty = FALSE // TRUE when direct step_x/step_y writ
 		layer = tilt_layer(M, civ_storey_fast(M), TILT_CREATURES)
 		I.layer = layer
 	if (walks && angles.len > 1)
-		run_upright(I, angles, each, 0, stood_person(M), list(), lift_of(M))
+		run_creature(M, I, angles, each, list())
 		return
 	var/list/grounds = straight_grounds(angles)
 	var/matrix/G = grounds[grounds.len]
