@@ -1070,6 +1070,10 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 
 /// Builds the sticker registry from all sticker subtypes, once.
 /proc/init_sticker_registry()
+	if(!GLOB)
+		return
+	if(!islist(GLOB.sticker_registry))
+		GLOB.sticker_registry = list()
 	if(length(GLOB.sticker_registry))
 		return
 	var/list/paths = subtypesof(/datum/sticker)
@@ -1353,6 +1357,9 @@ GLOBAL_LIST_EMPTY(sticker_registry)
 
 /obj/effect/spawner/sticker_single/New()
 	..()
+	if(persistence_saved_atom_construction)
+		qdel(src)
+		return
 	if(!length(GLOB.sticker_registry))
 		init_sticker_registry()
 	if(!length(GLOB.sticker_registry))
