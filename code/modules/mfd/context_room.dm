@@ -35,10 +35,10 @@
 
 /obj/context_room_survey/New(loc, mob/living/human/H)
 	..()
-	owner = H
+	SET_WEAK(owner, H)
 
 /obj/context_room_survey/Destroy()
-	owner = null
+	SET_WEAK(owner, null)
 	tiles = null
 	tile_set = null
 	taken_on = null
@@ -144,6 +144,11 @@
 		return null
 	return O
 
+/// Returns an order key of at most 60 bytes for a room detail name.
+/proc/context_room_detail_key(name)
+	name = "[name]"
+	return length(name) <= 60 ? name : "[copytext(name, 1, 47)]#[copytext(md5(name), 1, 13)]"
+
 /obj/context_room_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "ROOM" || user != owner)
 		return list()
@@ -153,9 +158,11 @@
 	var/list/markers = room_description_all(T, storey)
 	var/obj/structure/room_description/D = markers.len ? markers[1] : null
 	var/list/details = list()
+	var/list/detail_keys = list()
 	if (D && D.room_details)
 		for (var/name in D.room_details)
 			details += "[name]"
+			detail_keys += context_room_detail_key(name)
 	var/list/exits = list()
 	var/list/found = room_description_exits(T, storey)
 	for (var/key in found)
@@ -181,6 +188,7 @@
 		"text" = D ? D.room_text : "",
 		"more" = max(0, markers.len - 1),
 		"details" = details,
+		"detail_keys" = detail_keys,
 		"storey" = storey,
 		"storey_word" = storey > 0 ? "storey [storey] up" : storey < 0 ? "below the floor" : "ground floor",
 		"size" = T.len,
@@ -209,7 +217,15 @@
 			return null
 		if ("detail")
 			var/obj/structure/room_description/D = description()
-			return D && room_description_show_detail(owner, D, value) ? null : "There is no such detail here."
+			if (!D || !D.room_details || !istext(value))
+				return "There is no such detail here."
+			var/target = (value in D.room_details) ? value : null
+			if (!target)
+				for (var/name in D.room_details)
+					if (context_room_detail_key(name) == value)
+						target = name
+						break
+			return target && room_description_show_detail(owner, D, target) ? null : "There is no such detail here."
 		if ("around")
 			room_view_open(owner, FALSE)
 			return null

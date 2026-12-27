@@ -108,6 +108,11 @@ class DesignTests(unittest.TestCase):
         instance, _ = self.make(dict(HOUSE, storeys=[], cannot=[]))
         barn = self.ask(instance, 'a barn for my cows')['design']
         self.assertEqual(('Store', ['there is no plan for a barn, this is a store']), (barn['title'], barn['left']))
+        # A smithy is a first-class purpose and formats with title 'Smithy', not 'Undefined'.
+        instance, _ = self.make(dict(HOUSE, storeys=['smithy'], cannot=[]))
+        smithy = self.ask(instance, 'a stone smithy')['design']
+        self.assertEqual(('house', 'Smithy'), (smithy['designer'], smithy['title']))
+        self.assertEqual(['smithy'], smithy['pictures'][0]['caption'].lower().split(': ')[-1:])
 
     @unittest.skipUnless(NODE, 'needs Node 22.2 or newer')
     def test_what_is_no_design_says_why_and_a_broken_request_makes_nothing(self):

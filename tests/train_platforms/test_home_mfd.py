@@ -59,6 +59,18 @@ class HomeMfdSources(unittest.TestCase):
         self.assertIn('if (!isturf(next))\n\t\t\t\tcontinue', building)
         self.assertLess(building.index('if (!isturf(next))'), building.index('var/roofed = ground_roofed(next)'))
 
+    def test_order_rejects_incapacitated_or_restrained(self):
+        order = body(HOME, '/obj/home_survey/mfd_order(')
+        self.assertIn('if (owner.incapacitated() || owner.restrained())', order)
+
+    def test_open_validates_free_slot_and_cleans_up_on_close(self):
+        opener = body(HOME, '/proc/safehouse_open(')
+        self.assertIn('if (!free_slot)', opener)
+        self.assertLess(opener.index('if (!free_slot)'), opener.index('new /obj/home_survey(null, H)'))
+        self.assertIn('if (why && made)\n\t\t\t\tqdel(survey)', opener)
+        closed = body(HOME, '/obj/home_survey/mfd_closed(')
+        self.assertIn('if (!mfd_source_still_open(src, view))\n\t\tqdel(src)', closed)
+
 
 if __name__ == '__main__':
     unittest.main()

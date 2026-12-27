@@ -76,10 +76,11 @@
 
 /obj/structure/hull_tiller/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
-	if (!istype(H) || H.incapacitated())
+	if (!istype(H) || H.lying || H.incapacitated() || !H.can_use_hands())
 		return "You cannot work the helm like this."
 	var/laying = page == "CHART" && (order == "lay" || order == "add")
-	if (order != "control" && !laying)
+	var/taking_channel = page == "CHART" && order == "channel"
+	if (order != "control" && !laying && !taking_channel)
 		return "The display makes nothing of that."
 	if (page != "HELM" && page != "CHART")
 		return null
@@ -87,6 +88,14 @@
 		return "She is not commissioned."
 	if (laying)
 		return mfd_chart_lay(value, order == "add")
+	if (taking_channel)
+		var/away = mfd_helm_away()
+		if (away)
+			return away
+		var/target = sea_mfd_channel_match(channel_names(craft.channels()), value)
+		if (!target || (craft.passage && craft.passage.channel == target))
+			return "That order is not to hand at the helm."
+		return follow_channel(H, target)
 	var/list/allowed = page == "HELM" ? mfd_helm_controls() : mfd_chart_controls()
 	if (!istext(value) || !(value in allowed))
 		return "That order is not to hand at the helm."
@@ -511,11 +520,25 @@
 		"channel" = P.channel,
 		"steer" = orbit_heading_normal(round(leg[4] - top, 1)))
 
+/// Returns an order key of at most 60 bytes for a sea channel name.
+/proc/sea_mfd_short_key(name)
+	name = "[name]"
+	return length(name) <= 60 ? name : "[copytext(name, 1, 47)]#[copytext(md5(name), 1, 13)]"
+
+/// Resolves a channel order value (full name or short key) against available channel names.
+/proc/sea_mfd_channel_match(list/names, value)
+	if (!istext(value) || !islist(names))
+		return null
+	for (var/name in names)
+		if (name == value || sea_mfd_short_key(name) == value)
+			return name
+	return null
+
 /// Returns the channels found (channels_for()) as the CHART page draws them, her middle lying on here: each as the way in, from its start to its front mark.
 /proc/sea_chart_channels(list/found, turf/here, bow)
 	. = list()
 	for (var/list/F in found)
-		var/list/C = list("name" = F["name"], "seen" = F["seen"], "why" = F["why"])
+		var/list/C = list("name" = F["name"], "key" = sea_mfd_short_key(F["name"]), "seen" = F["seen"], "why" = F["why"])
 		C["steer"] = orbit_heading_normal(F["way_in"] - (bow || 0))
 		var/turf/start = F["start"]
 		C["tiles"] = get_dist(here, start || F["front"])
@@ -616,7 +639,7 @@
 
 /obj/structure/hull_dive_station/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
-	if (!istype(H) || H.stat != CONSCIOUS || H.incapacitated())
+	if (!istype(H) || H.stat != CONSCIOUS || H.lying || H.incapacitated() || !H.can_use_hands())
 		return "You cannot work the diving board like this."
 	if (order != "control")
 		return "The display makes nothing of that."

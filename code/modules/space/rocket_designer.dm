@@ -254,6 +254,7 @@
 	rocket_designer_stats(H, D)
 	if (save)
 		sheet.take_rocket(D)
+		sheet.on_saved(H)
 		rocket_designer_status(H, "Saved on the sheet.")
 		if (export)
 			sheet.draught_export(H, D.name)
@@ -427,7 +428,7 @@ var GH=640,SH=40,BND=[],armed=false,dragFrom=0,dragY=0,moved=false;
 var XB=142,BW=76,FH=12,PADH=30,TOPGAP=12,BOW=16,SGX=286;
 var LEVEL={error:['Fix','#ff6f3c'],warning:['Warning','#ffd23f'],note:['Note','#fff6dc']};
 // What tells each piece apart, for the palette.
-var HAS={E:'lifts off the pad',V:'for upper stages',T:'feeds its stage',D:'ends a stage',M:'burns last',C:'three seats',K:'hold items',Q:'uncrewed',X:'under the capsule',Y:'for a Moon return',R:'over the capsule',L:'under the shield',G:'to land on the Moon'};
+var HAS={E:'lifts off the pad',V:'for upper stages',N:'nuclear upper stage',T:'feeds its stage',D:'ends a stage',M:'burns last',C:'three seats',K:'hold items',Q:'uncrewed',X:'under the capsule',Y:'for a Moon return',R:'over the capsule',L:'under the shield',G:'to land on the Moon'};
 function $(i){return document.getElementById(i);}
 function esc(s){return (s+'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');}
 function row(list,k){for(var i=0;i<list.length;i++)if(list[i][0]==k)return list[i];return null;}
@@ -449,6 +450,7 @@ switch(k){
 case 'T':return cyl(2,0,68,40,F)+R(2,5,68,1.5,F[2])+R(2,33.5,68,1.5,F[2])+R(33,11,2,18,F[2])+R(30,11,8,2,F[2]);
 case 'E':return cyl(12,0,48,9,D)+P('M27,9 L45,9 L61,37 L11,37 Z','#34383d',INK)+P('M30,9 L35,9 L29,37 L19,37 Z','#5a6068')+R(10,36,52,4,'#b4753f',INK)+R(18,3,6,3,'#b4753f')+R(48,3,6,3,'#b4753f');
 case 'V':return cyl(22,0,28,6,D)+P('M32,6 L40,6 Q44,26 63,37 L9,37 Q28,26 32,6 Z','#6b5645',INK)+P('M33,6 L36,6 Q33,26 22,37 L16,37 Q30,26 33,6 Z','#8d7460')+R(8,36,56,3,'#d08a45',INK);
+case 'N':return cyl(16,0,40,16,D)+hazard(16,2,40,4)+R(29,8,14,5,'#5fa8d3',INK)+P('M28,16 L44,16 Q48,29 61,37 L11,37 Q24,29 28,16 Z','#4c5661',INK)+P('M31,16 L35,16 Q32,29 22,37 L16,37 Q27,29 31,16 Z','#727f8d')+R(10,36,52,3,'#b4753f',INK);
 case 'D':return R(3,8,66,28,'#05080c',' opacity="0.6"')+P('M4,8 L20,36 L36,8 L52,36 L68,8','none',' stroke="'+F[2]+'" stroke-width="2.5"')+P('M4,36 L20,8 L36,36 L52,8 L68,36','none',' stroke="'+F[0]+'" stroke-width="2.5"')+hazard(2,0,68,8)+cyl(2,35,68,5,F);
 case 'M':return cyl(6,0,60,27,W)+R(14,5,10,16,'#2b3036',INK)+R(48,5,10,16,'#2b3036',INK)+R(31,9,10,3,'#b4753f')+P('M30,27 L42,27 L48,38 L24,38 Z','#34383d',INK)+R(23,37,26,3,'#b4753f',INK);
 case 'C':return P('M24,2 L48,2 L68,36 L4,36 Z',W[0],INK)+P('M27,3 L33,3 L22,35 L11,35 Z',W[1])+P('M47,10 L52,10 L67,35.5 L58,35.5 Z',W[2],' opacity="0.6"')+'<rect x="32" y="13" width="9" height="8" rx="2" fill="#16283a" stroke="#14100c"/>'+R(34,14.5,3,2,'#6fa3c7')+R(4,36,64,4,'#7d7667',INK);
