@@ -521,8 +521,10 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	Z.maul(H)
 	check(R.acting, "a blow moves its arms")
 	sleep(20)
+	Z.lose()
 	Z.beat(new /obj/structure/closet(get_step(Z, NORTH)))
-	check(R.acting, "and so does beating on something in its way")
+	R = Z.limb_rig // resting, it may have put its limbs away
+	check(R?.acting, "and so does beating on something in its way")
 	sleep(20)
 
 	// Down and up.
