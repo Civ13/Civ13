@@ -253,3 +253,4 @@ export type WeaponInspectData = {
   view?: string;
 };
 export type { MtgArenaData } from './interfaces/MtgArena/types';
+export type { DesignPlannerData } from './interfaces/DesignPlanner/types.ts';

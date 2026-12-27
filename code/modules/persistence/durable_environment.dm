@@ -91,18 +91,20 @@
 	heat_wave = TRUE
 	change_weather(WEATHER_NONE)
 	to_chat(world, "<big>A heat wave has arrived in this area!</big>")
-	for(var/obj/structure/sink/S)
-		if(istype(S, /obj/structure/sink/well) || istype(S, /obj/structure/sink/puddle))
-			S.dry = TRUE
-			S.update_icon()
+	if(env_sinks)
+		for(var/obj/structure/sink/S in env_sinks)
+			if(!QDELETED(S) && (istype(S, /obj/structure/sink/well) || istype(S, /obj/structure/sink/puddle)))
+				S.dry = TRUE
+				S.update_icon()
 	durable_schedule("heat_end", rand(3000, 3600))
 /obj/map_metadata/proc/durable_heat_end()
 	heat_wave = FALSE
 	to_chat(world, "<big>The heat wave has subsided.</big>")
-	for(var/obj/structure/sink/S)
-		if(istype(S, /obj/structure/sink/well) || istype(S, /obj/structure/sink/puddle))
-			S.dry = FALSE
-			S.update_icon()
+	if(env_sinks)
+		for(var/obj/structure/sink/S in env_sinks)
+			if(!QDELETED(S) && (istype(S, /obj/structure/sink/well) || istype(S, /obj/structure/sink/puddle)))
+				S.dry = FALSE
+				S.update_icon()
 
 /obj/map_metadata/proc/research_time()
 	return world.time + research_clock_offset

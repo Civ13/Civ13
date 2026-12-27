@@ -48,7 +48,7 @@
 		return
 
 	last_state = new_state
-	if (icon_state && icon_state != "blank" && icon == 'icons/turf/wall_masks.dmi')
+	if (icon_state && icon_state != "blank")
 		icon_state = "blank"
 	overlays.Cut()
 	damage_overlay = FALSE

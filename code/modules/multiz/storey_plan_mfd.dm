@@ -71,14 +71,28 @@ var/global/storey_plan_epoch = 0
 	var/why = storey_plan_indoors(H) ? null : "You are not inside a building."
 	if (!why)
 		// Both of a player's displays share one survey; none is kept once they are shut.
+		var/datum/mfd_frame/F = mfd_frame()
 		var/obj/storey_plan_survey/survey = null
-		for (var/i in 1 to 2)
-			var/datum/mfd/V = vehicle_mfd_of(H, i)
-			if (V && istype(V.source, /obj/storey_plan_survey))
-				survey = V.source
-		if (!survey)
-			survey = new /obj/storey_plan_survey(null, H)
-		why = vehicle_mfd_open(H, survey)
+		var/free_slot = 0
+		if (!F.viewer_ok(H))
+			why = "There is nothing to show."
+		else
+			for (var/i in 1 to F.slots)
+				var/datum/mfd/V = vehicle_mfd_of(H, i)
+				if (!V)
+					if (!free_slot)
+						free_slot = i
+				else if (istype(V.source, /obj/storey_plan_survey))
+					survey = V.source
+			if (!free_slot)
+				why = "Every display is open already."
+		if (!why)
+			var/made = !survey
+			if (made)
+				survey = new /obj/storey_plan_survey(null, H)
+			why = vehicle_mfd_open(H, survey, free_slot)
+			if (why && made)
+				qdel(survey)
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 	return why
@@ -126,12 +140,16 @@ var/global/storey_plan_epoch = 0
 
 /obj/storey_plan_survey/New(loc, mob/living/human/H)
 	..()
-	owner = H
+	SET_WEAK(owner, H)
 
 /obj/storey_plan_survey/Destroy()
-	owner = null
+	SET_WEAK(owner, null)
 	snapshot = null
 	return ..()
+
+/obj/storey_plan_survey/mfd_closed(mob/user, datum/mfd/view)
+	if (!mfd_source_still_open(src, view))
+		qdel(src)
 
 /obj/storey_plan_survey/mfd_kind()
 	return "building"
@@ -167,10 +185,13 @@ var/global/storey_plan_epoch = 0
 		"faults" = S["faults"],
 		"faults_by" = S["faults_by"],
 		"sheet" = S["sheet"])
-	// The rows go only when they changed, or the window has not had them yet.
+	// The rows go when they changed, the window has not had them yet, or a repeat resend is due.
 	var/sent = "[rev]/[page]"
-	if (view.setting("sent") != sent)
-		view.set_setting("sent", sent)
+	var/repeat_due = view && view.last_reading_sent && (world.time - view.last_reading_sent >= mfd_frame().repeat)
+	if (!view || view.setting("sent") != sent || repeat_due)
+		if (view)
+			view.set_setting("sent", sent)
+			view.set_setting("steady_reset", TRUE)
 		R["storeys"] = entries
 		if (page == "SUPPORT")
 			R["supports"] = S["supports"]
@@ -201,6 +222,10 @@ var/global/storey_plan_epoch = 0
 			return null
 		if ("here")
 			view.set_setting("storey", S["here"])
+			return null
+		if ("sync")
+			if (view)
+				view.set_setting("sent", null)
 			return null
 		if ("trace")
 			// Tracing draws the storey the viewer stands on, with a sheet and a pen in hand (house_plan_trace.dm).
@@ -283,9 +308,9 @@ var/global/storey_plan_epoch = 0
 
 /// Returns TRUE when two snapshots draw the same plan (only the viewer may have moved).
 /proc/storey_plan_same(list/A, list/B)
-	if (A["ox"] != B["ox"] || A["oy"] != B["oy"] || A["z"] != B["z"] || A["w"] != B["w"] || A["h"] != B["h"])
+	if (A["ox"] != B["ox"] || A["oy"] != B["oy"] || A["z"] != B["z"] || A["w"] != B["w"] || A["h"] != B["h"] || A["sheet"] != B["sheet"])
 		return FALSE
-	return json_encode(A["storeys"]) == json_encode(B["storeys"]) && json_encode(A["names"]) == json_encode(B["names"]) && json_encode(A["supports"]) == json_encode(B["supports"]) && A["sheet"] == B["sheet"]
+	return json_encode(A["storeys"]) == json_encode(B["storeys"]) && json_encode(A["names"]) == json_encode(B["names"]) && json_encode(A["supports"]) == json_encode(B["supports"])
 
 // ---------------------------------------------------------------- the snapshot
 

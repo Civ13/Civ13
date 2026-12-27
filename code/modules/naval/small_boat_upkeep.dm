@@ -90,14 +90,48 @@
 		else if (soak >= BOAT_SOAK_HEAVY)
 			. += 1
 
+/// Scales a small boat's step delay by sea current and swell when sea motion is active on salt water.
+/obj/structure/vehicle/raft/proc/sea_step_delay(delay, m_dir)
+	if (!delay || !m_dir || !sea_motion_on() || !sea_water_at(loc))
+		return delay
+	var/angle = dir2angle(m_dir)
+	if (isnull(angle))
+		return delay
+	var/factor = sea_speed_factor(loc, angle, 10 / max(1, delay))
+	if (!factor || factor == 1)
+		return delay
+	return max(2, round(delay / factor, 0.1))
+
 // Tenths of a second her next tile takes, heading m_dir.
-/// Returns the boat's move delay including wear.
+/// Returns the boat's move delay including wear and sea current/swell.
 /obj/structure/vehicle/raft/proc/step_delay(m_dir)
-	return initial(vehicle_m_delay) + wear_delay()
+	var/delay = initial(vehicle_m_delay) + wear_delay()
+	if (!m_dir || !sea_motion_on() || !sea_water_at(loc))
+		return delay
+	var/angle = dir2angle(m_dir)
+	if (isnull(angle))
+		return delay
+	var/factor = sea_speed_factor(loc, angle, 10 / max(1, delay))
+	if (!factor || factor == 1)
+		return delay
+	return max(2, round(delay / factor, 0.1))
+
+/// Returns the effective move delay heading m_dir, applying sea current/swell once for all raft subtypes.
+/obj/structure/vehicle/raft/proc/effective_step_delay(m_dir)
+	var/delay = step_delay(m_dir)
+	// Plain rafts apply sea_step_delay() in step_delay(); dugout and outrigger overrides
+	// do not call ..(), so scale their delay here without touching those files.
+	if (istype(src, /obj/structure/vehicle/raft/dugout))
+		return sea_step_delay(delay, m_dir)
+	return delay
 
 /obj/structure/vehicle/raft/processmove(m_dir = null)
-	vehicle_m_delay = step_delay(m_dir)
+	vehicle_m_delay = effective_step_delay(m_dir)
 	return ..()
+
+/obj/structure/vehicle/raft/dugout/vehicle_offset_paddle_delay()
+	vehicle_m_delay = effective_step_delay(vehicle_offset_heading())
+	return vehicle_m_delay
 
 /obj/structure/vehicle/raft/leak_chance()
 	. = ..()

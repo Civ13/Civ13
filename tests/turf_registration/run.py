@@ -10,7 +10,7 @@ a = p.parse_args()
 root = pathlib.Path(__file__).resolve().parents[2]
 source = (root / 'code/game/turfs/turf.dm').read_text()
 registry = (root / 'code/game/turfs/turf_registry.dm').read_text()
-body = source.split('/turf/New()\n', 1)[1].split('\n/turf/proc/initialize()', 1)[0]
+body = source.split('/turf/proc/turf_base_new()\n', 1)[1].split('\n/turf/proc/initialize()', 1)[0]
 with tempfile.TemporaryDirectory(prefix='civ13-turf-registration-') as folder:
     work = pathlib.Path(folder)
     dme = work / 'probe.dme'
@@ -22,10 +22,20 @@ var/global/list/new_turfs = list()
 var/global/datum/ticker
 var/global/ground_placing = FALSE // only streamed ground sets these two
 var/global/datum/streamed_ground
+var/global/persistence_saved_atom_construction = FALSE
 /datum/var/current_state = 0
+/turf/var/restoring = FALSE
+/turf/var/light_power = 0
+/turf/var/light_range = 0
+/turf/var/has_opaque_atom = FALSE
+/turf/proc/update_light()
+/turf/proc/lighting_turf_init()
 /turf/proc/levelupdate()
 /turf/proc/calculate_window_coeff()
 /turf/New()
+	..()
+	turf_base_new()
+/turf/proc/turf_base_new()
 ''' + body + registry + '''
 /turf/alternate
 /world/OpenPort(port)

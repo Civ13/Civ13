@@ -65,9 +65,8 @@
 /turf/proc/has_all_corners()
 	return corner_ne && corner_se && corner_sw && corner_nw
 
-/turf/New()
-	. = ..()
-
+/// Lighting constructor work invoked by /turf/proc/turf_base_new() for real turfs.
+/turf/proc/lighting_turf_init()
 	if (opacity && !has_opaque_atom)
 		has_opaque_atom = TRUE
 	if (ground_placing)

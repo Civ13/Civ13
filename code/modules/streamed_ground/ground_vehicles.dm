@@ -26,29 +26,58 @@
 /// Returns the vehicles whose axis stands on S.
 /datum/streamed_ground/proc/cars_on(datum/ground_square/S)
 	. = list()
+	if (!length(vehicle_frames))
+		return
+	var/x0 = S.left()
+	var/y0 = S.bottom()
+	var/x1 = x0 + GROUND_SQUARE
+	var/y1 = y0 + GROUND_SQUARE
 	for (var/obj/structure/vehicleparts/axis/A as anything in cars_over(S))
-		var/turf/T = get_turf(A)
-		if (T.x >= S.left() && T.x < S.left() + GROUND_SQUARE && T.y >= S.bottom() && T.y < S.bottom() + GROUND_SQUARE)
+		var/turf/T = isturf(A.loc) ? A.loc : get_turf(A)
+		if (T && T.x >= x0 && T.x < x1 && T.y >= y0 && T.y < y1)
 			. += A
 
 /// Returns the vehicles that have a frame or their axis on S.
 /datum/streamed_ground/proc/cars_over(datum/ground_square/S)
 	. = list()
+	if (!length(vehicle_frames))
+		return
 	var/x0 = S.left()
 	var/y0 = S.bottom()
+	var/x1 = x0 + GROUND_SQUARE
+	var/y1 = y0 + GROUND_SQUARE
+	var/list/seen_axes = null
 	for (var/obj/structure/vehicleparts/frame/F as anything in vehicle_frames)
-		var/obj/structure/vehicleparts/axis/A = F.axis
-		if (!A || QDELETED(A) || F.z != z || (A in .) || !get_turf(A))
+		if (F.z != z)
 			continue
-		var/turf/at = get_turf(A)
-		if ((F.x >= x0 && F.x < x0 + GROUND_SQUARE && F.y >= y0 && F.y < y0 + GROUND_SQUARE) || (at.x >= x0 && at.x < x0 + GROUND_SQUARE && at.y >= y0 && at.y < y0 + GROUND_SQUARE))
+		var/obj/structure/vehicleparts/axis/A = F.axis
+		if (!A || QDELETED(A) || (seen_axes && seen_axes[A]))
+			continue
+		var/ax
+		var/ay
+		if (isturf(A.loc))
+			ax = A.x
+			ay = A.y
+		else
+			var/turf/at = get_turf(A)
+			if (!at)
+				continue
+			ax = at.x
+			ay = at.y
+		if ((F.x >= x0 && F.x < x1 && F.y >= y0 && F.y < y1) || (ax >= x0 && ax < x1 && ay >= y0 && ay < y1))
+			if (!seen_axes)
+				seen_axes = list()
+			seen_axes[A] = TRUE
 			. += A
 
 /// Works out again what belongs to the vehicles on S.
 /datum/streamed_ground/proc/note_cars(datum/ground_square/S)
-	for (var/obj/structure/vehicleparts/axis/A as anything in cars)
-		if (QDELETED(A) || !A.components.len || !A.loc)
-			forget_car(A)
+	if (cars.len)
+		for (var/obj/structure/vehicleparts/axis/A as anything in cars)
+			if (QDELETED(A) || !A.components.len || !A.loc)
+				forget_car(A)
+	if (!length(vehicle_frames))
+		return
 	for (var/obj/structure/vehicleparts/axis/A as anything in cars_over(S))
 		note_car(A)
 
@@ -78,6 +107,8 @@
 
 /// Returns TRUE when the vehicles on S are the ones its making put there.
 /datum/streamed_ground/proc/cars_as_made(datum/ground_square/S)
+	if (!length(vehicle_frames))
+		return !length(S.cars_made)
 	var/list/now = cars_on(S)
 	return now.len == length(S.cars_made) && length(now & S.cars_made) == now.len
 

@@ -286,10 +286,17 @@ var/const/enterloopsanity = 100
 		B.clean_blood()
 	..()
 
-/turf/New()
-	..()
+/// Shared constructor work for real turfs (/turf/floor, /turf/wall, and runtime ChangeTurf(/turf/sky)).
+/// Kept off /turf/New() so /turf/sky/building cells created by native grid growth run zero DM code.
+/turf/proc/turf_base_new()
+	if (persistence_saved_atom_construction)
+		restoring = TRUE
+	if (light_power && light_range)
+		update_light()
 	// Streamed ground (streamed_ground.dm) keeps its own tiles.
 	if (ground_placing)
+		if (opacity && !has_opaque_atom)
+			has_opaque_atom = TRUE
 		if (contents.len)
 			levelupdate()
 		return
@@ -307,6 +314,7 @@ var/const/enterloopsanity = 100
 	if (contents.len)
 		levelupdate()
 	calculate_window_coeff()
+	lighting_turf_init()
 
 /// Initialisation hook for turfs. Does nothing by default.
 /turf/proc/initialize()

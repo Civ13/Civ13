@@ -2,7 +2,7 @@
 
 Outbreak is a survival mode in a modern county overrun by the dead. Everyone shares one world: one county of towns, villages, farms and woods, about 20 by 16 kilometres across. It goes on while you are away, and what you build, take and break stays that way.
 
-Outbreak runs on a server of its own. While it is up, BYOND and the [launcher](../New_Player_Guide.md#joining-a-server) list it as **Civilization 13 - Outbreak**.
+Outbreak runs on a server of its own. While it is up, BYOND and the [launcher](../New_Player_Guide.md#joining-a-server) list it as **Civilization 13 - Outbreak**, and you can also join it from the [browser and Discord hub](../New_Player_Guide.md#playing-in-a-browser-or-discord).
 
 ## Your survivor
 
@@ -61,8 +61,9 @@ Skills grow with use. A **skill book** at your level makes practice teach more, 
 
 Cars stand on drives, in car parks and along the roads. A car needs its own **key**: look in the car, in the house it belongs to and on bodies nearby. People who know enough about electrics and mechanics can start one without.
 
+- Unlocked car doors, including one-piece cars, open and shut with an empty hand and can be held shut from inside. Locked doors stay shut until unlocked.
 - Engines and horns are loud, and a faster gear is heard further away. A rusted exhaust makes it worse.
-- Hitting the dead wears the car down, and a crowd stops one in first gear.
+- Hitting the dead wears the car down, leaves the body beside the road, and a crowd stops a car in first gear.
 - **Fuel** comes from the pumps at petrol stations while they have power, or out of other cars with [**Siphon Fuel**](../guides/Guide_to_Vehicle_Maintenance.md#siphoning-fuel).
 - [Repairs](../guides/Guide_to_Vehicle_Maintenance.md) work as on other maps. Work on the engine needs the manual for that sort of car, or a mechanic.
 - Car trailers and animal trailers move goods and livestock.
@@ -77,4 +78,4 @@ Streets grow over, others pick the shops clean, and there are more of the dead t
 
 ## The view
 
-Outbreak opens in the [Tilted View](../Hotkeys.md). Turn it off with **OOC > Tilted View**.
+Outbreak opens in the [Tilted View](../Hotkeys.md#turning-your-view). Turn it off with **OOC > Tilted View**.

@@ -2,11 +2,11 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
-  'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
+  'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'design_planner.tmpl': DesignPlannerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
   'farmers_almanac.tmpl': FarmersAlmanacData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
@@ -16,7 +16,7 @@ export const screens: Fixture[] = [];
 // Window sizes as the game opens them (width, height).
 const sizes = {
   'appearance_changer.tmpl': [800, 450], 'body_status.tmpl': [520, 720], 'book_reader.tmpl': [625, 650], 'character_flavor.tmpl': [500, 200], 'character_notes.tmpl': [625, 650], 'character_setup.tmpl': [860, 720],
-  'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520],
+  'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520], 'design_planner.tmpl': [1180, 760],
   'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
   'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680],
@@ -714,3 +714,121 @@ add('mtg-arena-commander-4p', 'mtg_arena.tmpl', {
     ],
   },
 }, 'MTGPocket Arena - Commander 4P');
+
+// Unified DesignPlanner: one fixture per reusable viewport plugin.
+add('design-planner-grid', 'design_planner.tmpl', {
+  revision: 1,
+  catalog: {
+    kind: 'SHIP', title: 'Ship draught', viewport: 'grid', code_prefix: 'C13SHIP/1', code_max: 8000, width: 10, height: 10,
+    decks: [{ id: -1, label: 'Hold' }, { id: 0, label: 'Main deck' }, { id: 1, label: 'Deck above' }],
+    categories: [{ id: 'Floors', label: 'Floors' }, { id: 'Drive', label: 'Drive' }, { id: 'Cabin', label: 'Cabin' }],
+    marks: [{ id: 'blocks', name: 'blocks the way', order: 10 }],
+    skins: [{ id: 'oak', name: 'Oak timber', color: '#8a623c' }, { id: 'steel', name: 'Riveted steel', color: '#6b757d' }],
+    parts: [
+      { key: 'w', name: 'plank floor', category: 'Floors', color: '#8a6b43', cost: { wood: 2 } },
+      { key: 'T', name: 'tiller', category: 'Drive', color: '#c9983f', cost: { wood: 10 }, marks: ['blocks'] },
+      { key: 'M', name: 'ship mast', category: 'Drive', color: '#a87d43', cost: { wood: 15 }, marks: ['blocks'] },
+      { key: 'W', name: 'plank wall', category: 'Cabin', layer: 'edges', color: '#6e5032', cost: { wood: 2, planks: 4 }, marks: ['blocks'] },
+    ],
+    help: {
+      w: { what: 'A plank floor.', use: 'Forms the hull.', how: 'Paint on the main deck.' },
+      T: { what: 'A tiller on its post.', use: 'Steers the ship.', how: 'Place one at the stern.' },
+    },
+    presets: [{ id: 'sloop', name: 'Coastal sloop', code: 'C13SHIP/1/sloop/1,1,w,-,1,0' }],
+    domain_actions: [{ id: 'mfd_preview', label: 'MFD Preview' }],
+  },
+  state: {
+    name: 'Dawnward sloop', code: 'C13SHIP/1/Dawnward_sloop/2,2,w,T,1,0', active_deck: 0, skin: 'oak',
+    grid: { width: 10, height: 10, decks: { '-1': {}, '0': { '2,2': { base: 'w', piece: 'T', dir: 1 }, '2,3': { base: 'w', piece: 'M' } }, '1': {} } },
+  },
+  figures: [{ label: 'Hull tiles', value: 2, unit: 'tiles' }, { label: 'Size class', value: 'Boat', tone: 'info' }],
+  checks: [{ level: 'note', text: 'Ready for the slipway.', cells: ['2,2'], deck: 0, part: 'T' }],
+}, 'Ship draught');
+add('design-planner-consist', 'design_planner.tmpl', {
+  revision: 1,
+  catalog: {
+    kind: 'TRAIN', title: 'Train sheet', viewport: 'consist', code_prefix: 'C13TRAIN/1', code_max: 3600,
+    consist: { max_cars: 16, max_tiles: 120, custom_lengths: [4, 8], stock_cars: [{ key: 'loco_steam', name: 'Steam locomotive', length: 6 }, { key: 'coach', name: 'Coach', length: 4 }] },
+    parts: [{ key: 'w', name: 'plank deck', category: 'Floors', color: '#8a6b43' }, { key: 'S', name: 'seat', category: 'Fittings', layer: 'slots', color: '#4d6b8a' }],
+  },
+  state: {
+    name: 'Valley local', code: 'C13TRAIN/1/Valley_local/loco_steam;coach',
+    consist: { cars: [{ id: 'c1', kind: 'loco_steam', name: 'Steam locomotive', length: 6 }, { id: 'c2', kind: 'custom', name: 'Workshop van', custom: 1, length: 4, grid: { width: 3, height: 4, cells: {} } }], selected_car: 1 },
+  },
+  figures: [{ label: 'Cars', value: 2 }, { label: 'Length', value: 10, unit: 'tiles' }],
+  checks: [],
+}, 'Train sheet');
+add('design-planner-stack', 'design_planner.tmpl', {
+  revision: 1,
+  catalog: {
+    kind: 'ROCKET', title: 'Rocket sheet', viewport: 'stack', code_prefix: 'C13ROCKET/1', code_max: 120,
+    stack: { max_pieces: 20, max_sections: 16, storey_sections: 4, frames: [{ key: 'a', name: 'aluminium' }, { key: 't', name: 'titanium' }], booster_options: [0, 2, 4, 6] },
+    parts: [
+      { key: 'E', name: 'sea-level engine', category: 'Engines', height: 1 },
+      { key: 'N', name: 'nuclear thermal engine', category: 'Engines', height: 1 },
+      { key: 'T', name: 'propellant tank', category: 'Tanks', height: 1 },
+      { key: 'D', name: 'decoupler', category: 'Stages', height: 1 },
+      { key: 'C', name: 'crew capsule', category: 'Payload', height: 1 },
+      { key: 'R', name: 'parachutes', category: 'Fittings', height: 0 },
+    ],
+  },
+  state: {
+    name: 'Dawnstar I', code: 'C13ROCKET/1/Dawnstar_I/a/2/ETTDNTC',
+    stack: { frame: 'a', boosters: 2, pieces: ['E', 'T', 'T', 'D', 'N', 'T', 'C', 'R'], stages: [{ label: 'Stage 1', dv: 4.5, twr: 1.45 }, { label: 'Stage 2', dv: 5.2, twr: 0.65 }], legs: [{ id: 'liftoff', name: 'Liftoff', ok: 1, dv_need: 0, dv_have: 9.7, twr: 1.45 }, { id: 'orbit', name: 'Reach orbit', ok: 1, dv_need: 7.0, dv_have: 9.7 }] },
+  },
+  figures: [{ label: 'Total delta-v', value: '9.7', unit: 'km/s', tone: 'good' }],
+  checks: [],
+}, 'Rocket sheet');
+add('design-planner-graph', 'design_planner.tmpl', {
+  revision: 1,
+  catalog: {
+    kind: 'MECH', title: 'Contraption plan', viewport: 'graph', code_prefix: 'C13MECH/1', code_max: 1024,
+    graph: { mode: 'contraption', max_nodes: 24, max_edges: 32, can_forecast: 1 },
+    parts: [{ key: 'L', name: 'Lever', role: 'trigger' }, { key: 'W', name: 'Gate winch', role: 'actuator' }],
+  },
+  state: {
+    name: 'Gatehouse rig', code: 'C13MECH/1/Gatehouse_rig/1,1,L;4,1,W/1,1,4,1',
+    graph: { nodes: [{ id: '1,1', key: 'L', label: 'Lever', role: 'trigger', x: 40, y: 80 }, { id: '4,1', key: 'W', label: 'Gate winch', role: 'actuator', x: 240, y: 80 }], edges: [{ id: 'e1', from: '1,1', to: '4,1', bus: 'signal' }], active_bus: 'signal' },
+  },
+  figures: [{ label: 'Nodes', value: 2 }, { label: 'Cords', value: 1 }],
+  checks: [],
+}, 'Contraption plan');
+add('design-planner-route', 'design_planner.tmpl', {
+  revision: 1,
+  catalog: {
+    kind: 'WATER', title: 'Waterworks plan', viewport: 'route', code_prefix: 'C13WATER/1', code_max: 600,
+    route: { kind: 'water', side: 5, max_steps: 24, modes: [{ id: 'A', label: 'Aqueduct' }, { id: 'S', label: 'Sewer' }] },
+    parts: [{ key: 'I', name: 'aqueduct intake', role: 'start' }, { key: 'C', name: 'aqueduct channel', role: 'run' }, { key: 'U', name: 'public fountain', role: 'end' }],
+    domain_actions: [{ id: 'survey_site', label: 'Survey Site' }, { id: 'peg_out', label: 'Peg Out' }],
+  },
+  state: {
+    name: 'Mill aqueduct', code: 'C13WATER/1/Mill_aqueduct/A/1,1,I;2,1,C;3,1,U',
+    route: { mode: 'A', steps: [{ x: 1, y: 1, part: 'I' }, { x: 2, y: 1, part: 'C' }, { x: 3, y: 1, part: 'U' }], survey: { site_label: 'Mill bank', tiles: { '1,1': { terrain: 'shallow', elevation: 2, los: 1 }, '2,1': { terrain: 'land', elevation: 1, los: 1 }, '3,1': { terrain: 'land', elevation: 1, los: 1 } } } },
+  },
+  figures: [{ label: 'Stone', value: 12 }],
+  checks: [],
+}, 'Waterworks plan');
+add('design-planner-slots', 'design_planner.tmpl', {
+  revision: 1,
+  catalog: {
+    kind: 'GUN', title: 'Gun blueprint', viewport: 'slots', code_prefix: 'C13GUN/1', code_max: 240,
+    slots: { root_label: 'Custom rifle' },
+    parts: [
+      { key: 'Rifle Wooden Stock', name: 'Rifle Wooden Stock', slot: 'stock', capabilities: ['shoulder_stock'] },
+      { key: 'Bolt-Action', name: 'Bolt-Action', slot: 'receiver', capabilities: ['manual_action'] },
+      { key: 'Long Rifle Barrel', name: 'Long Rifle Barrel', slot: 'barrel', capabilities: ['long_range'] },
+    ],
+  },
+  state: {
+    name: 'Harrow rifle', code: 'C13GUN/1/Harrow_rifle/Rifle_Wooden_Stock/Bolt-Action/Internal_Magazine/Long_Rifle_Barrel/a762x39/-',
+    slots: {
+      root_name: 'Harrow rifle',
+      nodes: [
+        { id: 'stock', label: 'Stock', slot_type: 'stock', required: 1, installed: { key: 'Rifle Wooden Stock', name: 'Rifle Wooden Stock', condition: 100, capabilities: ['shoulder_stock'] } },
+        { id: 'receiver', label: 'Receiver', slot_type: 'receiver', required: 1, installed: { key: 'Bolt-Action', name: 'Bolt-Action', condition: 100, capabilities: ['manual_action'] }, children: [{ id: 'barrel', label: 'Barrel', slot_type: 'barrel', required: 1, installed: { key: 'Long Rifle Barrel', name: 'Long Rifle Barrel', condition: 100, capabilities: ['long_range'] } }] },
+      ],
+    },
+  },
+  figures: [{ label: 'Steel', value: 15 }, { label: 'Wood', value: 10 }],
+  checks: [],
+}, 'Gun blueprint');

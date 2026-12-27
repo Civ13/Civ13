@@ -373,6 +373,17 @@ class DiscordWatchSource(unittest.TestCase):
         status = PLAY.split("/datum/discord_activity/civ13/status_snapshot(", 1)[1].split("\n/datum/", 1)[0]
         self.assertIn('"condition" = "Character setup"', status)
 
+    def test_web_client_voice_attach_and_cleanup_contracts(self):
+        finish = PLAY.split("/datum/agent_character/discord/proc/finish(reason)", 1)[1].split("\n/", 1)[0]
+        self.assertIn("discord_voice().detach_mob(H)", finish)
+        access = PLAY.split("/datum/discord_activity/civ13/check_play_access(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn('op == "voice_detach"', access)
+        stop = PLAY.split("/datum/discord_activity/civ13/on_play_stop(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("discord_voice().detach_mob(M)", stop)
+        ckey_hook = PLAY.split("/datum/discord_activity/civ13/voice_account_ckey(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("owner_key_account(H.persistence_owner_ckey)", ckey_hook)
+        self.assertIn('copytext(account, 1, 3) != "d:"', ckey_hook)
+
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_web_service(self):
         run = subprocess.run(["node", "--test", "tests/discord_activity/activity.test.mjs", "tests/discord_activity/browser_login.test.mjs"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)

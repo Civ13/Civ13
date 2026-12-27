@@ -92,7 +92,7 @@
 /// Returns speaker_id -> 100 for every voice player transmitting over a radio listener can receive.
 /datum/discord_voice/civ13/radio_audible(mob/listener)
 	. = list()
-	if(!can_hear(listener) || !clients_by_key)
+	if(!can_hear(listener) || (!clients_by_key && !virtual_by_key))
 		return
 	var/list/rx_radios = voice_receiving_radios(listener)
 	if(!length(rx_radios))
@@ -112,6 +112,25 @@
 				continue
 			if(dest:check_freq(origin) && !radio_band_blocked(origin, dest))
 				.[sid] = 100
+				break
+	for(var/vkey in virtual_by_key)
+		if(!virtual_eligible(vkey))
+			continue
+		var/list/ventry = virtual_by_key[vkey]
+		var/mob/SM = ventry["mob"]
+		if(!SM || SM == listener || !can_speak(SM))
+			continue
+		var/vsid = virtual_voice_id(vkey)
+		if(!vsid)
+			continue
+		var/obj/vorigin = voice_active_radio(SM, TRUE)
+		if(!vorigin || radio_jammed(vorigin))
+			continue
+		for(var/obj/vdest in rx_radios)
+			if(radio_jammed(vdest))
+				continue
+			if(vdest:check_freq(vorigin) && !radio_band_blocked(vorigin, vdest))
+				.[vsid] = 100
 				break
 
 /datum/discord_voice/civ13/radio_state(mob/M, list/answer)
@@ -133,6 +152,11 @@
 	if (.)
 		read_config()
 		player_activity.feature_used(C, "voice")
+
+/datum/discord_voice/civ13/attach_mob(mob/M, account_ckey, key, age_confirmed = FALSE)
+	. = ..()
+	if (.)
+		read_config()
 
 /datum/discord_voice/civ13/roster_tick()
 	set waitfor = FALSE

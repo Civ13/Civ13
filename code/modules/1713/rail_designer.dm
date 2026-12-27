@@ -240,6 +240,7 @@
 	rail_designer_stats(H, D)
 	if (save)
 		sheet.take_rail(D)
+		sheet.on_saved(H)
 		qdel(D)
 		rail_designer_saved(H)
 		return "Saved on the sheet."

@@ -23,6 +23,11 @@
 // How far a sonar set hears a shoal.
 #define FISH_SHOAL_SONAR 96
 #define FISH_SHOAL_DAY 864000
+// Active ocean current orbit drift and upwelling front bonus (stateless).
+#define FISH_SHOAL_CURRENT_BIAS 60
+#define FISH_SHOAL_CURRENT_CLAMP 12
+#define FISH_SHOAL_UPWELLING_SPEED 0.12
+#define FISH_SHOAL_UPWELLING_BONUS 0.25
 
 // A fixed time of day for the shoals instead of the clock, for tests.
 var/global/fish_shoal_clock = null
@@ -44,7 +49,18 @@ var/global/fish_shoal_clock = null
 	var/angle = 360 * laps * (t / FISH_SHOAL_DAY) + (index * 137 + z * 71) % 360
 	if (index % 2)
 		angle = -angle
-	return list(round(world.maxx / 2 + rx * cos(angle)), round(world.maxy / 2 + ry * sin(angle)))
+	var/sx = round(world.maxx / 2 + rx * cos(angle))
+	var/sy = round(world.maxy / 2 + ry * sin(angle))
+#ifdef CORE_HAS_ENV_OCEAN
+	var/turf/at = locate(clamp(sx, 1, max(1, world.maxx)), clamp(sy, 1, max(1, world.maxy)), z)
+	var/list/oc = at ? env_ocean_current_at(at) : null
+	if (islist(oc))
+		var/dx = clamp(round(oc["x"] * FISH_SHOAL_CURRENT_BIAS), -FISH_SHOAL_CURRENT_CLAMP, FISH_SHOAL_CURRENT_CLAMP)
+		var/dy = clamp(round(oc["y"] * FISH_SHOAL_CURRENT_BIAS), -FISH_SHOAL_CURRENT_CLAMP, FISH_SHOAL_CURRENT_CLAMP)
+		sx = clamp(sx + dx, 1, max(1, world.maxx))
+		sy = clamp(sy + dy, 1, max(1, world.maxy))
+#endif
+	return list(sx, sy)
 
 // The nearest shoal to T on its level: list(x, y, tiles away).
 /// Returns the nearest shoal to turf T at time t with its distance.
@@ -71,10 +87,16 @@ var/global/fish_shoal_clock = null
 	var/list/near = fish_shoal_nearest(T, t)
 	return near[3] <= FISH_SHOAL_RADIUS
 
-// What a passing shoal does to a tool's chance.
-/// Returns the fishing bonus factor at turf T, higher when a shoal is present.
+// What a passing shoal or active ocean current upwelling front does to a tool's chance.
+/// Returns the fishing bonus factor at turf T, higher when a shoal or active current front is present.
 /proc/fish_shoal_factor(turf/T, t)
-	return fish_shoal_at(T, t) ? FISH_SHOAL_FACTOR : 1
+	. = fish_shoal_at(T, t) ? FISH_SHOAL_FACTOR : 1
+#ifdef CORE_HAS_ENV_OCEAN
+	if (T && fish_water_kind(T) == FISH_WATER_SALT)
+		var/list/oc = env_ocean_current_at(T)
+		if (islist(oc) && oc["speed"] >= FISH_SHOAL_UPWELLING_SPEED)
+			. += FISH_SHOAL_UPWELLING_BONUS
+#endif
 
 // What a sonar set makes of the shoals: a line, or null when none is in range.
 /// Returns the text a fish finder shows for turf T about nearby shoals, or null.
@@ -102,3 +124,7 @@ var/global/fish_shoal_clock = null
 #undef FISH_SHOAL_MAX
 #undef FISH_SHOAL_SONAR
 #undef FISH_SHOAL_DAY
+#undef FISH_SHOAL_CURRENT_BIAS
+#undef FISH_SHOAL_CURRENT_CLAMP
+#undef FISH_SHOAL_UPWELLING_SPEED
+#undef FISH_SHOAL_UPWELLING_BONUS
