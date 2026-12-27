@@ -89,7 +89,14 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 // The air temperature on a tile, with hill cooling; null with no air grid.
 /// Returns the air temperature at T for precipitation, adjusted for terrain height.
 /proc/weather_precip_temp(turf/T)
-	if (!T || !weather_air)
+	if (!T)
+		return null
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		return EG.temp_at(T.x, T.y) - elevation_temperature_drop(T)
+#endif
+	if (!weather_air)
 		return null
 	var/datum/weather_air_grid/G = weather_air
 	return G.value_at(G.temp, T.x, T.y) - elevation_temperature_drop(T)
@@ -118,7 +125,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 	if (!state || !T)
 		return state
 	var/look = state[1]
-	if (!look || look == "sandstorm" || !weather_air)
+	if (!look || look == "sandstorm")
 		return state
 	var/temp = weather_precip_temp(T)
 	if (isnull(temp))
@@ -126,7 +133,7 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 	var/intensity = state[3]
 	var/class = state[2]
 	var/warm_aloft = weather_centres_temperature_at(T.x, T.y) >= 1
-	var/humidity = weather_relative_humidity(weather_air.value_at(weather_air.temp, T.x, T.y), weather_air.value_at(weather_air.dew, T.x, T.y))
+	var/humidity = weather_humidity_at(T)
 	var/kind = weather_precip_kind(temp, intensity, warm_aloft, weather_storm_convective, weather_storm_severe, strength, humidity)
 	var/heavy = intensity >= 3 || class == WEATHER_EXTREME
 	switch (kind)
@@ -168,9 +175,32 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 	if (weather_sample_kind)
 		return weather_sample_kind
 	var/look = weather_sample_look
-	if (!look || look == "sandstorm" || weather_sample_class == WEATHER_SMOG)
+	if (look == "sandstorm" || weather_sample_class == WEATHER_SMOG)
 		return ""
-	return findtext(look, "snow") ? "snow" : "rain"
+	if (look)
+		return findtext(look, "snow") ? "snow" : "rain"
+#ifdef CORE_HAS_ENV_WEATHER
+	var/turf/T = get_turf(A)
+	if (T)
+		var/area/place = T.loc
+		if (istype(place) && place.location == AREA_OUTSIDE)
+			var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+			if (EG && EG.survey_done)
+				var/eidx = EG.cell_of(T.x, T.y)
+				if (eidx && EG.precip_rate[eidx] > 0.05)
+					switch (EG.precip_kind[eidx])
+						if (ENV_PRECIP_DRIZZLE)
+							return "drizzle"
+						if (ENV_PRECIP_RAIN)
+							return "rain"
+						if (ENV_PRECIP_SLEET)
+							return "sleet"
+						if (ENV_PRECIP_FREEZING_RAIN)
+							return "freezing_rain"
+						if (ENV_PRECIP_SNOW)
+							return "snow"
+#endif
+	return ""
 
 // ---- hills and glaze, each weather tick ---------------------
 
@@ -234,12 +264,20 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 // TRUE where freezing rain has left the open ground iced over.
 /// Returns TRUE when outdoor ground at T is glazed with freezing rain.
 /proc/weather_glazed_at(turf/T)
-	if (!T || !weather_air || weather_air.glaze_until.len != weather_air.cols * weather_air.rows)
+	if (!T)
 		return FALSE
 	var/area/A = T.loc
 	if (!istype(A) || A.location != AREA_OUTSIDE)
 		return FALSE
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/wall))
+		return FALSE
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		var/eidx = EG.cell_of(T.x, T.y)
+		return eidx && EG.glaze_epoch[eidx] > 0 && EG.temp_c[eidx] <= WEATHER_SNOW_BELOW
+#endif
+	if (!weather_air || weather_air.glaze_until.len != weather_air.cols * weather_air.rows)
 		return FALSE
 	var/datum/weather_air_grid/G = weather_air
 	var/idx = G.cell_of(T)
