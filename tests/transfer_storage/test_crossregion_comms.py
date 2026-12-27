@@ -173,6 +173,44 @@ class CoordinatorOptimizationTests(unittest.TestCase):
         self.assertLessEqual(len(opened), 3)
         self.assertEqual(len(opened), len(closed))
 
+    def test_tagged_relay_envelopes_traverse_asay_ring_between_regions(self):
+        # Simulate gaia (alpha) sending a non-webhook relay-ahelp -> gateway (beta) -> Discord close -> gaia.
+        sent_ahelp = self.post('alpha', '/asay/send', {'envelope': {
+            'name': 'Alice',
+            'ckey': 'alice',
+            'message': 'stuck in cave',
+            'rank': 'relay-ahelp',
+            'posted': False,
+            'discord': False,
+        }})
+        self.assertTrue(sent_ahelp['ok'], sent_ahelp)
+        self.assertEqual(2, self.coordinator.relay_radio_once())
+        beta_in = self.post('beta', '/asay/inbox')['result']['envelopes']
+        self.assertEqual(1, len(beta_in))
+        self.assertEqual('relay-ahelp', beta_in[0]['rank'])
+        self.assertFalse(beta_in[0]['posted'])
+        self.assertEqual('alpha', beta_in[0]['source'])
+        self.assertEqual('alice', beta_in[0]['ckey'])
+
+        # Gateway (beta) closes gateway-1 locally for offline player alice and relays close back to gaia (alpha).
+        sent_close = self.post('beta', '/asay/send', {'envelope': {
+            'name': 'Mod',
+            'ckey': 'alice',
+            'message': 'gateway-1',
+            'rank': 'relay-ticket-resolved',
+            'posted': True,
+            'discord': True,
+        }})
+        self.assertTrue(sent_close['ok'], sent_close)
+        self.assertEqual(2, self.coordinator.relay_radio_once())
+        alpha_in = self.post('alpha', '/asay/inbox')['result']['envelopes']
+        self.assertEqual(1, len(alpha_in))
+        self.assertEqual('relay-ticket-resolved', alpha_in[0]['rank'])
+        self.assertTrue(alpha_in[0]['posted'])
+        self.assertTrue(alpha_in[0]['discord'])
+        self.assertEqual('gateway-1', alpha_in[0]['message'])
+        self.assertEqual('alice', alpha_in[0]['ckey'])
+
 
 class CrossRegionCommsSourceContracts(unittest.TestCase):
     def test_transfer_bridge_handles_midnight_wrap(self):
@@ -246,9 +284,19 @@ class CrossRegionCommsSourceContracts(unittest.TestCase):
         self.assertIn('shard_group.region != shard_group.discord_region()', relay_recv)
 
         tickets = read('code/modules/admin/verbs/ahelp_tickets.dm')
-        self.assertIn('region_staff_relay_ticket_close(', proc(tickets, '/datum/discord_tickets/civ13/close_from_discord'))
+        local_close = proc(tickets, '/datum/discord_tickets/civ13/close_from_discord')
+        self.assertIn('region_staff_relay_ticket_close(', local_close)
+        # Non-webhook region (gaia) -> gateway ticket -> Discord close on gateway must still
+        # relay when the player is not online on gateway, while blocking stale local buttons.
+        self.assertIn('if (region_ooc_linked() && !player_online_here(clean_account))', local_close)
+        self.assertIn('findtext(clean_id, "[round_id()]-") == 1', local_close)
         remote_close = proc(tickets, '/datum/discord_tickets/civ13/proc/close_from_discord_remote')
         self.assertNotIn('region_staff_relay_ticket_close', remote_close)
+        # Non-webhook region closes its local mirror even though gateway assigned gateway-N,
+        # and an online player without a local mirror still receives the close notification.
+        self.assertIn('(T.id == ticket_id || !webhook_enabled())', remote_close)
+        self.assertIn('if (!T && player_online_here(account))', remote_close)
+        self.assertIn('notify_player(account, "[closer] (Discord) marked your admin help as [how].', remote_close)
 
         notices = read('code/modules/webhooks/discord_notices.dm')
         self.assertIn('region_staff_relay_notice(query)', proc(notices, '/proc/discord_notice'))
