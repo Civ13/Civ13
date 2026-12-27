@@ -993,7 +993,9 @@ Each run answers players on two paths. On a normal turn the main loop replies
 itself. When no turn has finished for 20 seconds (a slow model, a long action
 or a hung script), a voice thread reads her messages, asks the model for one
 short line and says it with `character_act`; the main loop then skips what the
-voice answered. `--no-voice` turns the thread off. A `say` does not spend the
+voice answered. The voice is told her wounds, needs, what she holds and carries, who
+is beside her and whom she distrusts, plus a few basics of survival she may pass on.
+`--no-voice` turns the thread off. A `say` does not spend the
 queue guard. A turn that runs past `--stall-limit` seconds (default 600, and
 never less than three model timeouts) writes every thread's stack to the run
 log and exits, so the watcher can play the character again.
@@ -1750,6 +1752,6 @@ security contracts above. `tests/agent_observe/run.py --byond-bin BIN` runs
 change lists, prompts, sounds, queue repeats and `expect_name` in a pinned
 BYOND fixture, and `tests/agent_boats/run.py` covers boats.
 
-`tests/agent_control/decision_eval/run.py` grades the model itself: 62 written
+`tests/agent_control/decision_eval/run.py` grades the model itself: 104 written
 situations sent to the Ollama host, checked for a usable, sensible and safe
 reply. See its README before changing a prompt or the model.

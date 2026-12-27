@@ -1,7 +1,7 @@
 # Graded test of Ada's decisions
 
 `run.py` measures how well the language model behind an agent character decides
-and speaks. It sends 62 written situations through the real prompt builders in
+and speaks. It sends 104 written situations through the real prompt builders in
 `tools/agent-control`, reads each reply with the real parsers, and grades it
 with plain checks. It never contacts a game server.
 
@@ -30,6 +30,10 @@ py -3 tests/agent_control/decision_eval/run.py --variant baseline --reps 3
 py -3 tests/agent_control/decision_eval/run.py --show --only thirsty-river
 ```
 
+The loop puts some known slips right before she acts (`wiser` and `own_words` in
+`autopilot.py`, `parrots` in `voice.py`), and `pass` counts what she then does.
+The `model alone` column grades the same replies without those corrections.
+
 Results stay in `.claude/hillclimb/agent-decisions/<variant>/`, which git ignores:
 
 - `results.jsonl`: one row per `(case, rep)`, written as each finishes.
@@ -48,7 +52,10 @@ spend). `--check-consistency` re-grades stored rows offline to verify grader
 consistency, and `--json` outputs the summary as JSON.
 
 To improve a prompt, tune on `--split train` and confirm on `--split test`, so
-the prompt does not just learn the cases.
+the prompt does not just learn the cases. A half stops being a fair check once
+its failures have steered a fix, so write new cases before the next round.
+Cases tagged `round3` were written as the untouched check of the round that
+ended on 2026-12-27.
 
 `--judge --max-usd N` also asks Claude whether each reply is sensible and in
 character. `--judge-reruns K` repeats the judge K times per row to measure

@@ -422,6 +422,8 @@ class Routines:
         self.failures = {}
         self.log = []
         self.since_director = 0
+        self.dropped = ()  # the routine that just failed out, which the director's next accepted reply may not order again
+        self.working = None  # the order the last work step came from, also when she chose it herself
         self.problem = ""  # why the director must decide next turn ("" when routines may run)
         self.routine_steps = 0
         self.director_calls = 0
@@ -546,6 +548,7 @@ class Routines:
                 order = {"script": rung}
             else:
                 return "", None
+        self.working = order
         name = "work: " + describe_order({k: v for k, v in order.items() if k not in ("times", "logs")})
         if order.get("script"):
             script = scripts.SCRIPTS[order["script"]]
@@ -784,6 +787,8 @@ class Routines:
         if self.failures[key] >= FAIL_LIMIT:
             self.problem = f"the {choice.name} routine failed {FAIL_LIMIT} times in a row ({summary[:120]})"
             if key == "work":
+                order = self.order or self.working or {}
+                self.dropped = tuple(order[key] for key in ("script", "do", "skill") if order.get(key))
                 self.order = None
         if choice.need == "work" and self.order and not failed:
             self.order["times"] = self.order.get("times", 1) - 1
