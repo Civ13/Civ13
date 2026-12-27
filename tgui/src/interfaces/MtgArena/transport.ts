@@ -1,76 +1,59 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Params } from '../../types';
-import type { GameCommand, GameEvent, GameView } from './types';
+import type { GameCommand, GameView } from './types';
 
-export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+export type WsStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting';
 
 export type MtgTransport = {
-  mode: 'tgui' | 'ws';
   wsStatus: WsStatus;
   sendCommand: (command: GameCommand) => void;
-  refresh: () => void;
-  mintTicket: () => void;
-  createMatch: (mode: 'practice' | 'table') => void;
-  joinMatch: () => void;
-  spectateMatch: () => void;
 };
 
 type WsOptions = {
   wsUrl?: string | null;
-  matchId?: string | null;
-  sessionTicket?: string | null;
   onView: (view: GameView) => void;
-  onEvents: (events: GameEvent[]) => void;
-  onError?: (message: string) => void;
+  onError: (message: string) => void;
+  onClosed: () => void;
 };
+
+const PING_EVERY = 25_000;
+const REFRESH_EVERY = 4_000;
+const LONGEST_WAIT = 10_000;
 
 function isSafeWsUrl(url: string): boolean {
   return /^wss?:\/\/[^\s"'<>]+$/i.test(url);
 }
 
 /**
- * Dual transport hook:
- * - Phase 1 (default in BYOND TGUI): sends typed actions through BYOND `act()`.
- * - Phase 2 / Direct Browser: when `wsUrl` + `sessionTicket` + `matchId` are present,
- *   upgrades to a direct WebSocket connection to `mtgpocket-server` (`WS /ws/v1/matches/{id}`).
+ * Sends moves and receives the game. Inside the game everything goes through
+ * act() and the server refreshes the window. In a browser the page names a
+ * WebSocket; until it is connected, act() is used there as well.
  */
 export function useMtgTransport(
   act: (action: string, params?: Params) => void,
   interactive: boolean,
-  wsOptions: WsOptions,
+  { wsUrl, onView, onError, onClosed }: WsOptions,
 ): MtgTransport {
-  const { wsUrl, matchId, sessionTicket, onView, onEvents, onError } = wsOptions;
   const [wsStatus, setWsStatus] = useState<WsStatus>('idle');
   const socketRef = useRef<WebSocket | null>(null);
-  const callbacksRef = useRef({ onView, onEvents, onError });
-  callbacksRef.current = { onView, onEvents, onError };
-
-  const canConnectWs = Boolean(
-    typeof WebSocket !== 'undefined' &&
-    wsUrl &&
-    matchId &&
-    sessionTicket &&
-    isSafeWsUrl(wsUrl),
-  );
+  const latest = useRef({ onView, onError, onClosed, act });
+  latest.current = { onView, onError, onClosed, act };
+  const target = typeof WebSocket !== 'undefined' && wsUrl && isSafeWsUrl(wsUrl) ? wsUrl : null;
 
   useEffect(() => {
-    if (!canConnectWs || !wsUrl || !matchId || !sessionTicket) {
+    if (!target) {
       setWsStatus('idle');
       return;
     }
-
     let cancelled = false;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
 
     const connect = () => {
       if (cancelled) return;
       setWsStatus(attempts === 0 ? 'connecting' : 'reconnecting');
-      const sep = wsUrl.includes('?') ? '&' : '?';
-      const target = `${wsUrl}${sep}ticket=${encodeURIComponent(sessionTicket)}`;
       const ws = new WebSocket(target);
       socketRef.current = ws;
-
       ws.onopen = () => {
         if (cancelled) {
           ws.close();
@@ -79,89 +62,55 @@ export function useMtgTransport(
         attempts = 0;
         setWsStatus('connected');
       };
-
       ws.onmessage = event => {
         if (cancelled || typeof event.data !== 'string') return;
+        let message: { type?: string; view?: GameView; error?: string };
         try {
-          const msg = JSON.parse(event.data) as {
-            type?: string;
-            view?: GameView;
-            events?: GameEvent[];
-            error?: string;
-            message?: string;
-          };
-          if (msg.view) callbacksRef.current.onView(msg.view);
-          if (Array.isArray(msg.events) && msg.events.length) callbacksRef.current.onEvents(msg.events);
-          if (msg.type === 'error' && (msg.message || msg.error)) {
-            callbacksRef.current.onError?.(msg.message ?? msg.error ?? 'Command rejected');
-          }
+          message = JSON.parse(event.data);
         } catch {
-          callbacksRef.current.onError?.('Received malformed update from match server.');
+          return;
         }
+        if (message.type === 'closed') latest.current.onClosed();
+        if (message.view) latest.current.onView(message.view);
+        if (message.type === 'error' && message.error) latest.current.onError(message.error);
       };
-
-      ws.onerror = () => {
-        if (!cancelled) setWsStatus('error');
-      };
-
       ws.onclose = () => {
         if (socketRef.current === ws) socketRef.current = null;
         if (cancelled) return;
         attempts += 1;
-        if (attempts <= 5) {
-          setWsStatus('reconnecting');
-          reconnectTimer = setTimeout(connect, Math.min(5000, 500 * attempts));
-        } else {
-          setWsStatus('error');
-        }
+        setWsStatus('reconnecting');
+        retry = setTimeout(connect, Math.min(LONGEST_WAIT, 500 * attempts));
       };
     };
 
     connect();
+    const ping = setInterval(() => {
+      if (socketRef.current?.readyState === WebSocket.OPEN) socketRef.current.send(JSON.stringify({ type: 'ping' }));
+    }, PING_EVERY);
+    // Without a connection the other player's moves are fetched.
+    const refresh = setInterval(() => {
+      if (socketRef.current?.readyState !== WebSocket.OPEN) latest.current.act('refresh');
+    }, REFRESH_EVERY);
     return () => {
       cancelled = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (socketRef.current) {
-        socketRef.current.close();
-        socketRef.current = null;
-      }
+      clearTimeout(retry);
+      clearInterval(ping);
+      clearInterval(refresh);
+      socketRef.current?.close();
+      socketRef.current = null;
     };
-  }, [canConnectWs, wsUrl, matchId, sessionTicket]);
-
-  const sendCommand = (command: GameCommand) => {
-    if (!interactive) return;
-    const ws = socketRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'command', command }));
-      return;
-    }
-    act('command', { payload: JSON.stringify(command) });
-  };
+  }, [target]);
 
   return {
-    mode: wsStatus === 'connected' ? 'ws' : 'tgui',
     wsStatus,
-    sendCommand,
-    refresh: () => {
+    sendCommand: command => {
       if (!interactive) return;
       const ws = socketRef.current;
       if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'sync' }));
+        ws.send(JSON.stringify({ type: 'command', command }));
         return;
       }
-      act('refresh');
-    },
-    mintTicket: () => {
-      if (interactive) act('mint_ticket');
-    },
-    createMatch: mode => {
-      if (interactive) act('create_match', { value: mode });
-    },
-    joinMatch: () => {
-      if (interactive) act('join_match');
-    },
-    spectateMatch: () => {
-      if (interactive) act('spectate');
+      act('command', { payload: JSON.stringify(command) });
     },
   };
 }

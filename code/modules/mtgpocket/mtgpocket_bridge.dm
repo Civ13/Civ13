@@ -1,5 +1,6 @@
 // Async rust_g HTTP bridge between Civ13 DreamDaemon and the 64-bit PHP 8.6
-// mtgpocket ReactPHP sidecar (default 127.0.0.1:45304).
+// mtgpocket ReactPHP sidecar (default 127.0.0.1:45304). The sidecar keeps the
+// games and knows the rules; the world only passes on who plays and what they click.
 //
 // Guardrails:
 // - Never store card catalogs or match state in DM globals (32-bit dd.exe +
@@ -11,8 +12,8 @@
 
 #define MTGPOCKET_DEFAULT_URL "http://127.0.0.1:45304"
 #define MTGPOCKET_DEFAULT_TOKEN_FILE "config/sidecar-mtgpocket-token.txt"
-#define MTGPOCKET_DEFAULT_ASSET_BASE "/mtg/cards"
 #define MTGPOCKET_HTTP_TIMEOUT_TICKS 60
+#define MTGPOCKET_UNAVAILABLE "The card game is not available on this server right now."
 
 var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 
@@ -47,9 +48,11 @@ var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 		base_url = (istext(env_url) && length(env_url)) ? env_url : MTGPOCKET_DEFAULT_URL
 		var/regex/trailing = regex(@"/+$")
 		base_url = trailing.Replace(base_url, "")
-	if (!asset_base_url)
+	if (isnull(asset_base_url))
+		// A game window has no address of its own, so pictures need a whole one. Without it cards show their text.
 		var/env_assets = world.GetConfig("env", "MTGPOCKET_ASSET_BASE_URL")
-		asset_base_url = (istext(env_assets) && length(env_assets)) ? env_assets : MTGPOCKET_DEFAULT_ASSET_BASE
+		var/static/regex/web_address = regex(@"^https?://[^\s'<>]+$")
+		asset_base_url = (istext(env_assets) && web_address.Find(env_assets)) ? env_assets : ""
 	if (!token)
 		var/env_token = world.GetConfig("env", "MTGPOCKET_SIDECAR_TOKEN")
 		if (istext(env_token) && length(trim(env_token)))
@@ -71,34 +74,28 @@ var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 	var/static/regex/safe_id = regex(@"^[A-Za-z0-9_-]+$")
 	return safe_id.Find(match_id) ? TRUE : FALSE
 
-/// Performs an async rust_g HTTP request against the local mtgpocket sidecar.
+/// Performs an async rust_g HTTP request against the local mtgpocket sidecar. body is a list or JSON text.
+/// Returns the decoded answer with "ok" set, and "message" for the player when it is not.
 /// Never blocks the world tick with world.Export().
-/datum/mtgpocket_bridge/proc/request(method, path, list/payload = null)
-	ensure_config()
-	if (rustg_unavailable)
-		return list("ok" = FALSE, "offline" = TRUE, "error" = "rust_g_unavailable", "message" = "MTGPocket bridge requires rust_g async HTTP.")
-	if (!is_configured())
-		return list("ok" = FALSE, "offline" = TRUE, "error" = "unconfigured", "message" = "MTGPocket sidecar token is not configured.")
-	if (world.time < offline_until)
-		return list("ok" = FALSE, "offline" = TRUE, "error" = "offline", "message" = "MTGPocket sidecar is temporarily offline.")
+/datum/mtgpocket_bridge/proc/request(method, path, body = null)
+	if (rustg_unavailable || !is_configured() || world.time < offline_until)
+		return list("ok" = FALSE, "offline" = TRUE, "message" = MTGPOCKET_UNAVAILABLE)
 
-	var/url = "[base_url][path]"
-	var/body = islist(payload) ? json_encode(payload) : ""
-	var/list/headers = list(
-		"Accept" = "application/json",
-		"X-Sidecar-Token" = token,
-	)
+	if (islist(body))
+		body = json_encode(body)
+	// rust_g drops the body of a refusal, so the sidecar is asked to put the status there as well.
+	var/list/headers = list("Accept" = "application/json", "X-Sidecar-Token" = token, "X-Status-In-Body" = "1")
 	if (length(body))
 		headers["Content-Type"] = "application/json"
 
 	var/datum/http_request/R = new
-	R.prepare(method, url, body, headers)
+	R.prepare(method, "[base_url][path]", body || "", headers)
 	try
 		R.begin_async()
 	catch
 		rustg_unavailable = TRUE
 		world.log << "MTGPocket: rust_g async HTTP unavailable; table service disabled."
-		return list("ok" = FALSE, "offline" = TRUE, "error" = "rust_g_unavailable", "message" = "MTGPocket bridge requires rust_g async HTTP.")
+		return list("ok" = FALSE, "offline" = TRUE, "message" = MTGPOCKET_UNAVAILABLE)
 
 	for (var/i in 1 to MTGPOCKET_HTTP_TIMEOUT_TICKS)
 		if (R.is_complete())
@@ -107,90 +104,61 @@ var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 
 	if (!R.is_complete())
 		offline_until = world.time + 50
-		return list("ok" = FALSE, "offline" = TRUE, "error" = "timeout", "message" = "MTGPocket sidecar did not answer in time.")
+		return list("ok" = FALSE, "offline" = TRUE, "message" = "The card game did not answer in time. Try again in a moment.")
 
 	var/datum/http_response/response = R.into_response()
-	if (response.error)
+	if (response.error && !response.status_code)
 		offline_until = world.time + 50
-		return list("ok" = FALSE, "offline" = TRUE, "error" = "transport_error", "message" = "MTGPocket sidecar is unreachable.")
+		return list("ok" = FALSE, "offline" = TRUE, "message" = MTGPOCKET_UNAVAILABLE)
 
-	offline_until = 0
 	var/list/decoded = null
 	if (istext(response.body) && length(response.body))
 		try
 			decoded = json_decode(response.body)
 		catch
 			decoded = null
-
 	if (!islist(decoded))
-		return list("ok" = FALSE, "offline" = FALSE, "status" = response.status_code, "error" = "bad_json", "message" = "Invalid response from MTGPocket sidecar.")
+		return list("ok" = FALSE, "status" = response.status_code, "message" = "The card game sent an answer that could not be read. Try again.")
 
-	if (response.status_code < 200 || response.status_code >= 300)
-		decoded["ok"] = FALSE
-		decoded["status"] = response.status_code
-		return decoded
-
-	decoded["ok"] = TRUE
-	decoded["status"] = response.status_code
+	var/status = isnum(decoded["status"]) ? decoded["status"] : response.status_code
+	decoded["ok"] = (status >= 200 && status < 300) ? TRUE : FALSE
+	decoded["status"] = status
+	if (!decoded["ok"])
+		decoded["message"] = istext(decoded["error"]) ? decoded["error"] : "That did not work."
 	return decoded
 
-/// Mints a short-lived single-use WebSocket/session ticket for an authenticated BYOND ckey.
-/datum/mtgpocket_bridge/proc/mint_session(ckey_value, match_id = null, role = "player")
-	if (!istext(ckey_value) || !length(ckey_value))
-		return list("ok" = FALSE, "error" = "missing_ckey")
-	var/list/payload = list(
-		"provider" = "byond_ckey",
-		"externalId" = ckey(ckey_value),
-		"isGuest" = mtgpocket_is_guest(ckey_value) ? TRUE : FALSE,
-		"role" = role,
-	)
-	if (is_safe_match_id(match_id))
-		payload["matchId"] = match_id
-	return request(RUSTG_HTTP_METHOD_POST, "/internal/v1/sessions/mint", payload)
+/// Starts a practice game, or opens a table that waits for a second player.
+/datum/mtgpocket_bridge/proc/create_match(player_id, player_name, practice = TRUE)
+	return request(RUSTG_HTTP_METHOD_POST, "/api/v1/matches/create", list(
+		"practice" = practice ? 1 : 0,
+		"rulesStrict" = 1,
+		"seats" = list(list("id" = player_id, "name" = player_name)),
+	))
 
-/// Creates a new match in the sidecar for the given BYOND ckey and mode ("practice" or "table").
-/datum/mtgpocket_bridge/proc/create_match(ckey_value, mode = "practice", table_id = null)
-	if (!istext(ckey_value) || !length(ckey_value))
-		return list("ok" = FALSE, "error" = "missing_ckey")
-	var/safe_mode = (mode == "table" && !mtgpocket_is_guest(ckey_value)) ? "table" : "practice"
-	var/list/payload = list(
-		"mode" = safe_mode,
-		"seats" = list(list("provider" = "byond_ckey", "externalId" = ckey(ckey_value))),
-		"isGuest" = mtgpocket_is_guest(ckey_value) ? TRUE : FALSE,
-	)
-	if (istext(table_id) && length(table_id))
-		payload["tableId"] = table_id
-	return request(RUSTG_HTTP_METHOD_POST, "/internal/v1/matches/create", payload)
+/// Lists the tables that wait for a player and the games that go on.
+/datum/mtgpocket_bridge/proc/list_matches()
+	return request(RUSTG_HTTP_METHOD_GET, "/api/v1/matches")
 
-/// Fetches a lightweight in-world table summary or viewer GameView snapshot.
-/datum/mtgpocket_bridge/proc/get_summary(match_id, ckey_value = null)
+/// Takes the free seat at a table, or returns to one's own.
+/datum/mtgpocket_bridge/proc/join_match(match_id, player_id, player_name)
 	if (!is_safe_match_id(match_id))
-		return list("ok" = FALSE, "error" = "invalid_match_id")
-	var/query = ""
-	if (istext(ckey_value) && length(ckey_value))
-		query = "?ckey=[url_encode(ckey(ckey_value))]"
-	return request(RUSTG_HTTP_METHOD_GET, "/internal/v1/matches/[match_id]/summary[query]")
+		return list("ok" = FALSE, "message" = "That table is no longer there.")
+	return request(RUSTG_HTTP_METHOD_POST, "/internal/v1/matches/[match_id]/join", list("playerId" = player_id, "name" = player_name))
 
-/// Dispatches an atomic GameCommand JSON object on behalf of an authenticated BYOND ckey.
-/datum/mtgpocket_bridge/proc/send_command(match_id, ckey_value, list/command)
+/// Fetches the game as player_id may see it: their own hand, or no hand at all without a seat.
+/datum/mtgpocket_bridge/proc/get_view(match_id, player_id)
 	if (!is_safe_match_id(match_id))
-		return list("ok" = FALSE, "error" = "invalid_match_id")
-	if (!istext(ckey_value) || !length(ckey_value) || !islist(command))
-		return list("ok" = FALSE, "error" = "bad_command")
-	var/list/payload = list(
-		"provider" = "byond_ckey",
-		"externalId" = ckey(ckey_value),
-		"command" = command,
-	)
-	return request(RUSTG_HTTP_METHOD_POST, "/internal/v1/matches/[match_id]/command", payload)
+		return list("ok" = FALSE, "message" = "That table is no longer there.")
+	var/list/answer = request(RUSTG_HTTP_METHOD_GET, "/api/v1/matches/[match_id]/view?playerId=[url_encode(player_id)]")
+	return answer["ok"] ? list("ok" = TRUE, "view" = answer) : answer
 
-/// Fetches match replay data for post-game inspection.
-/datum/mtgpocket_bridge/proc/get_replay(match_id)
+/// Sends one move for player_id. command_json is the JSON text of the window, passed on unchanged.
+/datum/mtgpocket_bridge/proc/send_command(match_id, player_id, command_json)
 	if (!is_safe_match_id(match_id))
-		return list("ok" = FALSE, "error" = "invalid_match_id")
-	return request(RUSTG_HTTP_METHOD_GET, "/internal/v1/matches/[match_id]/replay")
+		return list("ok" = FALSE, "message" = "That table is no longer there.")
+	return request(RUSTG_HTTP_METHOD_POST, "/internal/v1/matches/[match_id]/command", "{\"playerId\":[json_encode(player_id)],\"command\":[command_json]}")
 
 #undef MTGPOCKET_DEFAULT_URL
 #undef MTGPOCKET_DEFAULT_TOKEN_FILE
-#undef MTGPOCKET_DEFAULT_ASSET_BASE
 #undef MTGPOCKET_HTTP_TIMEOUT_TICKS
+#undef MTGPOCKET_UNAVAILABLE

@@ -5,7 +5,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { MtgGateway, ScryfallImageCache, clientBridgeJs, parseCardImageRequest } from './mtg.mjs';
+import vm from 'node:vm';
+import { MtgGateway, ScryfallImageCache, clientBridgeJs, isOwnOrigin, parseCardImageRequest } from './mtg.mjs';
 
 const VALID_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
@@ -88,7 +89,7 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
       sidecarToken: 'test-sidecar-secret-token-32bytes',
       cacheDir: dir,
       tguiDir,
-      authResolver: req => (req.headers['x-test-user'] ? { user: req.headers['x-test-user'], ckey: 'ada' } : null),
+      authResolver: req => (req.headers['x-test-user'] ? { user: req.headers['x-test-user'], ckey: 'ada', name: 'Bräm 智' } : null),
       fetchImpl: (url, opts) => {
         if (String(url).startsWith('https://cards.scryfall.io/')) {
           return Promise.resolve({
@@ -164,6 +165,15 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
       assert.equal(sidecarCalls[0].headers['x-auth-user'], '123456789012345678');
       assert.equal(sidecarCalls[0].headers['x-civ13-user'], '123456789012345678');
       assert.equal(sidecarCalls[0].headers['x-auth-ckey'], 'ada');
+      assert.equal(decodeURIComponent(sidecarCalls[0].headers['x-civ13-name']), 'Bräm 智');
+
+      // 5b. The page cannot ask for another player's hand, and can join a table
+      await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches/match-7/view?seat=1&playerId=someone`, {
+        headers: { 'x-test-user': '123456789012345678' },
+      });
+      assert.equal(sidecarCalls.at(-1).url, '/api/v1/matches/match-7/view');
+      await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches/match-7/join`, { method: 'POST', headers: { 'x-test-user': '123456789012345678' }, body: '{}' });
+      assert.equal(sidecarCalls.at(-1).url, '/api/v1/matches/match-7/join');
 
       const listRes = await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches`, {
         headers: { 'x-test-user': '123456789012345678' },
@@ -198,11 +208,112 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
         sock.on('end', () => resolve(data));
       });
       assert.match(ws101, /^HTTP\/1\.1 101 Switching Protocols/);
+
+      // 8. Another site's page cannot open the socket with the visitor's sign-in
+      const foreign = await new Promise((resolve, reject) => {
+        const request = http.request({
+          host: '127.0.0.1', port: frontPort, path: '/ws/v1/matches/match-7',
+          headers: { Connection: 'Upgrade', Upgrade: 'websocket', Origin: 'https://evil.example', 'x-test-user': '123456789012345678' },
+        }, res => { res.resume(); resolve(res.statusCode); });
+        request.on('error', reject);
+        request.end();
+      });
+      assert.equal(foreign, 403);
     } finally {
       front.close();
       fakeSidecar.close();
       await rm(dir, { recursive: true, force: true });
       await rm(tguiDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('isOwnOrigin', () => {
+  const from = (origin, host, forwarded) => isOwnOrigin({ headers: { origin, host, 'x-forwarded-host': forwarded } });
+
+  it('takes our own page, also behind a proxy and inside Discord, and nothing else', () => {
+    assert.equal(from(undefined, 'play.example'), true);
+    assert.equal(from('https://play.example', 'play.example'), true);
+    assert.equal(from('https://play.example', '127.0.0.1:47302', 'play.example'), true);
+    assert.equal(from('https://1234.discordsays.com', 'play.example'), true);
+    assert.equal(from('https://evil.example', 'play.example'), false);
+    assert.equal(from('https://discordsays.com.evil.example', 'play.example'), false);
+    assert.equal(from('null', 'play.example'), false);
+  });
+});
+
+describe('clientBridgeJs', () => {
+  /** Runs the page's script against made-up answers, and tells what it asked and showed. */
+  function page(answer, search = '') {
+    const asked = [];
+    let shown = null;
+    const location = new URL(`https://play.example/mtg${search}`);
+    const window = { receiveUpdateData: payload => { shown = JSON.parse(payload).data; } };
+    vm.runInNewContext(clientBridgeJs(), {
+      window, location, URL, URLSearchParams,
+      history: { replaceState: (_state, _title, url) => { location.href = url; } },
+      document: { body: { dataset: {} }, getElementById: () => null },
+      fetch: async (url, options) => {
+        const body = options.body && JSON.parse(options.body);
+        asked.push([options.method, url, body]);
+        const [status, data] = await answer(options.method, url, body);
+        return { ok: status < 400, status, json: async () => data };
+      },
+    });
+    const send = async (action, params) => {
+      window.Civ13Tgui.send(`act/${action}`, params);
+      await new Promise(resolve => setTimeout(resolve, 5));
+    };
+    return { asked, send, bridge: window.Civ13Tgui, location, shown: () => shown };
+  }
+  const table = { matchId: 'open1', stage: 'waiting', joinable: true, players: [{ name: 'Bram' }] };
+
+  it('lists the tables, joins the one that was picked and goes back', async () => {
+    const { asked, send, shown, location } = page(async (method, url) => (method === 'GET' ? [200, { ok: true, matches: [table] }]
+      : [200, { ok: true, matchId: 'open1', view: { matchId: 'open1', seq: 1, stage: 'mulligan' } }]));
+    await send('refresh');
+    assert.deepEqual(shown().tables, [table]);
+    await send('join_match', { value: 'open1' });
+    assert.deepEqual(asked.at(-1), ['POST', '/api/v1/matches/open1/join', {}]);
+    assert.equal(shown().view.stage, 'mulligan');
+    assert.equal(shown().wsUrl, 'wss://play.example/ws/v1/matches/open1');
+    assert.equal(location.searchParams.get('match'), 'open1');
+    await send('leave');
+    assert.equal(shown().view, null);
+    assert.equal(location.searchParams.get('match'), null);
+  });
+
+  it('opens a practice game or a table for two, and sends moves as they are', async () => {
+    const { asked, send, shown } = page(async (_method, url) => (url.endsWith('/command')
+      ? [400, { error: 'You cannot play that card now.' }] : [200, { ok: true, matchId: 'm1', view: { matchId: 'm1', seq: 1, stage: 'mulligan' } }]));
+    await send('create_match', { value: 'table' });
+    assert.deepEqual(asked.at(-1)[2], { practice: false, rulesStrict: true });
+    await send('create_match', { value: 'practice' });
+    assert.deepEqual(asked.at(-1)[2], { practice: true, rulesStrict: true });
+    await send('command', { payload: '{"type":"pass","expectedSeq":1}' });
+    assert.deepEqual(asked.find(([, url]) => url.endsWith('/command')), ['POST', '/api/v1/matches/m1/command', { command: { type: 'pass', expectedSeq: 1 } }]);
+    assert.equal(shown().statusMessage, 'You cannot play that card now.');
+    assert.equal(shown().view.matchId, 'm1');
+    assert.equal(shown().offline, 0);
+  });
+
+  it('drops a late answer for a game that was left, and says when nothing answers', async () => {
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    const slow = page(async (_method, url) => {
+      if (!url.includes('/view')) return [200, { ok: true, matches: [] }];
+      await held;
+      return [200, { matchId: 'busy1', seq: 5, stage: 'playing' }];
+    });
+    await slow.send('spectate', { value: 'busy1' });
+    await slow.send('leave');
+    release();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(slow.shown().view, null);
+
+    const down = page(async () => { throw new Error('refused'); });
+    await down.send('refresh');
+    assert.equal(down.shown().offline, 1);
+    assert.match(down.shown().statusMessage, /did not answer/);
   });
 });

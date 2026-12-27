@@ -10,6 +10,7 @@
  * - POST /api/v1/matches/create                      (authenticated proxy to mtgpocket-server)
  * - GET /api/v1/matches/{id}/view                    (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/matches/{id}/command                (authenticated proxy to mtgpocket-server)
+ * - POST /api/v1/matches/{id}/join                   (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/sessions/mint                       (authenticated proxy to mtgpocket-server)
  * - WS  /ws/v1/matches/{id}                          (authenticated WebSocket tunnel to mtgpocket-server)
  *
@@ -35,6 +36,7 @@ const MAX_API_BODY = 64 * 1024;
 const CARD_ROUTE_RE = /^\/mtg\/cards\/([a-z_]{4,12})\/(front|back)\/([0-9a-f-]{36})\.webp$/i;
 const API_VIEW_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/view$/;
 const API_CMD_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/command$/;
+const API_JOIN_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/join$/;
 const WS_MATCH_RE = /^\/ws\/v1\/matches\/([A-Za-z0-9_-]{1,64})$/;
 
 const STATIC_TGUI_FILES = {
@@ -178,6 +180,18 @@ async function readRawBody(req, maxBytes = MAX_API_BODY) {
   return Buffer.concat(chunks);
 }
 
+/** Whether a WebSocket is opened by our own page, also through Discord's proxy; any other page would play with the visitor's sign-in. */
+export function isOwnOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true; // not a browser
+  try {
+    const { hostname, host } = new URL(origin);
+    return host === req.headers.host || host === req.headers['x-forwarded-host'] || hostname.endsWith('.discordsays.com');
+  } catch {
+    return false;
+  }
+}
+
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
@@ -206,193 +220,152 @@ function launcherHtml(appName = 'MTGPocket Arena') {
 
 /**
  * CSP-safe browser bootstrap script served at `GET /mtg/client.js`.
- * Defines `window.Civ13Tgui` before `civ13-tgui.js` executes and bridges TGUI
- * actions (`create_match`, `command`, `refresh`, `join_match`, `spectate`,
- * `mint_ticket`) to `/api/v1/*` and `/ws/v1/matches/*`.
+ * Defines `window.Civ13Tgui` before `civ13-tgui.js` executes and answers the
+ * actions of the MtgArena screen (`create_match`, `join_match`, `spectate`,
+ * `refresh`, `leave`, `command`) from `/api/v1/*`. The screen itself opens
+ * `/ws/v1/matches/{id}` for as long as it shows a game.
  */
 export function clientBridgeJs() {
   return `(function () {
   'use strict';
-  const body = document.body;
-  const assetBaseUrl = (body && body.dataset && body.dataset.mtgAssets) || '/mtg/cards';
-  const apiBase = ((body && body.dataset && body.dataset.mtgApi) || '/api/v1').replace(/\\/+$/, '');
-  const wsBase = ((body && body.dataset && body.dataset.mtgWs) || '/ws/v1').replace(/\\/+$/, '');
-  const title = (body && body.dataset && body.dataset.mtgTitle) || 'MTGPocket Arena';
+  const dataset = (document.body && document.body.dataset) || {};
+  const apiBase = (dataset.mtgApi || '/api/v1').replace(/\\/+$/, '');
+  const wsBase = (dataset.mtgWs || '/ws/v1').replace(/\\/+$/, '');
+  const title = dataset.mtgTitle || 'MTGPocket Arena';
   const authBanner = document.getElementById('mtg-auth-banner');
+  const MATCH = /^[A-Za-z0-9_-]{1,64}$/;
 
+  let matchId = null;
+  // Every change of what is shown has a number; the answer to an older request is thrown away.
+  let shown = 0;
   const arena = {
     tableName: title,
-    assetBaseUrl: assetBaseUrl,
-    matchId: null,
+    assetBaseUrl: dataset.mtgAssets || '/mtg/cards',
     wsUrl: null,
-    sessionTicket: null,
     view: null,
-    events: [],
-    statusMessage: 'Click "Start Practice Match" to play vs Practice Bot, or "Join Match" to load an active table.',
+    tables: [],
+    statusMessage: null,
     offline: 0,
     isGuest: 0,
   };
 
-  function wsUrlFor(matchId) {
-    if (!matchId) return null;
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return proto + '//' + location.host + wsBase + '/matches/' + encodeURIComponent(matchId);
-  }
-
-  function setAuthBanner(show) {
-    if (authBanner) authBanner.hidden = !show;
-  }
-
-  function pushSnapshot() {
+  function push() {
     const payload = JSON.stringify({
-      config: {
-        template: 'mtg_arena.tmpl',
-        title: title,
-        status: 2,
-        title_bar: 0,
-      },
-      data: Object.assign({}, arena),
+      config: { template: 'mtg_arena.tmpl', title: title, status: 2, title_bar: 0 },
+      data: arena,
     });
     if (typeof window.receiveUpdateData === 'function') {
       window.receiveUpdateData(payload);
-    } else if (window.Civ13Tgui && Array.isArray(window.Civ13Tgui.queue)) {
+    } else {
       window.Civ13Tgui.queue.push(payload);
     }
   }
 
-  function applyServerPayload(res) {
-    if (!res || typeof res !== 'object') return;
-    if (res.matchId) {
-      arena.matchId = String(res.matchId);
-      arena.wsUrl = wsUrlFor(arena.matchId);
-      try {
-        const nextUrl = new URL(location.href);
-        nextUrl.searchParams.set('match', arena.matchId);
-        history.replaceState(null, '', nextUrl.toString());
-      } catch (_) {}
-    }
-    if (res.ticket) arena.sessionTicket = String(res.ticket);
-    if (res.view) arena.view = res.view;
-    if (Array.isArray(res.events)) arena.events = res.events.slice(-40);
-    arena.offline = 0;
-    arena.statusMessage = res.message || null;
-    setAuthBanner(false);
-    pushSnapshot();
-  }
-
-  async function apiJson(method, pathname, bodyObj) {
-    const opts = {
-      method: method,
-      credentials: 'same-origin',
-      headers: { 'Accept': 'application/json' },
-    };
-    if (bodyObj !== undefined) {
-      opts.headers['Content-Type'] = 'application/json';
-      opts.body = JSON.stringify(bodyObj);
-    }
-    const resp = await fetch(apiBase + pathname, opts);
-    let data = null;
-    try { data = await resp.json(); } catch (_) {}
-    if (resp.status === 401) {
-      setAuthBanner(true);
-      arena.statusMessage = (data && data.message) || 'Sign in with Discord to play MTGPocket Arena.';
-      pushSnapshot();
-      return null;
-    }
-    if (resp.status === 502 || resp.status === 503) {
-      arena.offline = 1;
-      arena.statusMessage = (data && data.message) || 'MTGPocket sidecar is currently unreachable.';
-      pushSnapshot();
-      return null;
-    }
-    if (!resp.ok) {
-      arena.statusMessage = (data && (data.message || data.error)) || ('Request failed (' + resp.status + ')');
-      pushSnapshot();
-      return null;
-    }
-    return data;
-  }
-
-  async function loadMatchView(matchId) {
-    if (!matchId) return;
-    const data = await apiJson('GET', '/matches/' + encodeURIComponent(matchId) + '/view');
-    if (data) applyServerPayload(Object.assign({ matchId: matchId }, data));
-  }
-
-  async function handleSend(route, params) {
-    const action = String(route || '').replace(/^act\\//, '');
+  function show(id, view) {
+    matchId = id;
+    arena.view = view;
+    arena.wsUrl = id ? (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + wsBase + '/matches/' + encodeURIComponent(id) : null;
     try {
-      if (action === 'create_match') {
-        const mode = (params && params.value) || 'practice';
-        const data = await apiJson('POST', '/matches/create', {
-          mode: mode,
-          practice: mode !== 'table',
-          rulesStrict: true,
-        });
-        if (data) applyServerPayload(data);
-        return;
-      }
-      if (action === 'command') {
-        if (!arena.matchId) return;
-        let command = params && params.payload;
-        if (typeof command === 'string') {
-          try { command = JSON.parse(command); } catch (_) { return; }
-        }
-        const data = await apiJson('POST', '/matches/' + encodeURIComponent(arena.matchId) + '/command', {
-          command: command,
-        });
-        if (data) applyServerPayload(data);
-        return;
-      }
-      if (action === 'mint_ticket') {
-        const data = await apiJson('POST', '/sessions/mint', {
-          matchId: arena.matchId,
-          role: 'player',
-        });
-        if (data && data.ticket) {
-          arena.sessionTicket = String(data.ticket);
-          if (arena.matchId) arena.wsUrl = wsUrlFor(arena.matchId);
-          pushSnapshot();
-        }
-        return;
-      }
-      if (action === 'refresh' || action === 'join_match' || action === 'spectate') {
-        if (arena.matchId) {
-          await loadMatchView(arena.matchId);
-          return;
-        }
-        const listed = await apiJson('GET', '/matches');
-        const matches = listed && Array.isArray(listed.matches) ? listed.matches : [];
-        if (matches.length > 0 && matches[0] && matches[0].matchId) {
-          await loadMatchView(matches[0].matchId);
-        } else {
-          arena.statusMessage = 'No active matches at this table yet. Click "Start Practice Match" to begin.';
-          pushSnapshot();
-        }
-      }
-    } catch (err) {
-      arena.statusMessage = (err && err.message) || 'Action failed.';
-      pushSnapshot();
+      const url = new URL(location.href);
+      if (id) url.searchParams.set('match', id);
+      else url.searchParams.delete('match');
+      history.replaceState(null, '', url.toString());
+    } catch (_) {}
+  }
+
+  // Returns the answer, or null after saying what went wrong.
+  async function ask(method, pathname, body) {
+    const options = { method: method, credentials: 'same-origin', headers: { 'Accept': 'application/json' } };
+    if (body !== undefined) {
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
     }
+    let response = null;
+    let data = null;
+    try {
+      response = await fetch(apiBase + pathname, options);
+      data = await response.json();
+    } catch (_) {}
+    const status = response ? response.status : 0;
+    if (authBanner) authBanner.hidden = status !== 401;
+    arena.offline = status === 0 || status === 502 || status === 503 ? 1 : 0;
+    if (response && response.ok && data) return data;
+    arena.statusMessage = (data && (data.message || data.error)) || 'The card game did not answer. Try again in a moment.';
+    if (status === 404 && matchId) show(null, null);
+    return null;
+  }
+
+  async function refresh() {
+    const at = shown;
+    const id = matchId;
+    if (id) {
+      const view = await ask('GET', '/matches/' + encodeURIComponent(id) + '/view');
+      if (at !== shown) return;
+      if (view && view.stage === 'closed') show(null, null);
+      else if (view) arena.view = view;
+      if (matchId) return;
+    }
+    const listed = await ask('GET', '/matches');
+    if (at === shown && listed && Array.isArray(listed.matches)) arena.tables = listed.matches;
+  }
+
+  async function handle(action, params) {
+    if (action !== 'refresh') {
+      shown += 1;
+      arena.statusMessage = null;
+    }
+    const at = shown;
+    const id = params && String(params.value || '');
+    if (action === 'create_match' || action === 'join_match') {
+      if (action === 'join_match' && !MATCH.test(id)) return;
+      const opened = action === 'create_match'
+        ? await ask('POST', '/matches/create', { practice: id !== 'table', rulesStrict: true })
+        : await ask('POST', '/matches/' + encodeURIComponent(id) + '/join', {});
+      if (at !== shown) return;
+      if (opened && opened.view) show(String(opened.matchId), opened.view);
+      else await refresh();
+    } else if (action === 'spectate') {
+      if (!MATCH.test(id)) return;
+      show(id, null);
+      await refresh();
+    } else if (action === 'leave') {
+      show(null, null);
+      await refresh();
+    } else if (action === 'command') {
+      if (!matchId || !params || typeof params.payload !== 'string') return;
+      const answer = await ask('POST', '/matches/' + encodeURIComponent(matchId) + '/command', { command: JSON.parse(params.payload) });
+      if (at !== shown) return;
+      if (answer && answer.view && answer.view.stage !== 'closed') {
+        arena.view = answer.view;
+      } else {
+        const told = arena.statusMessage;
+        if (answer) show(null, null);
+        await refresh();
+        arena.statusMessage = told;
+      }
+    } else {
+      await refresh();
+    }
+  }
+
+  function act(action, params) {
+    handle(action, params).catch(function () {
+      arena.statusMessage = 'That did not work. Try again.';
+    }).then(push);
   }
 
   window.Civ13Tgui = {
     queue: [],
     acceptSnapshot: function () { return true; },
     ready: function () {
-      pushSnapshot();
-      try {
-        const q = new URLSearchParams(location.search);
-        const initialMatch = q.get('match');
-        if (initialMatch && /^[A-Za-z0-9_-]{1,64}$/.test(initialMatch)) {
-          arena.matchId = initialMatch;
-          loadMatchView(initialMatch);
-        }
-      } catch (_) {}
+      push();
+      const linked = new URLSearchParams(location.search).get('match');
+      if (linked && MATCH.test(linked)) act('spectate', { value: linked });
+      else act('refresh');
     },
     fallback: function () {},
     send: function (route, params) {
-      handleSend(route, params || {});
+      act(String(route || '').replace(/^act\\//, ''), params || {});
     },
   };
 })();
@@ -505,8 +478,8 @@ export class MtgGateway {
     const isCreate = req.method === 'POST' && pathname === '/api/v1/matches/create';
     const isMint = req.method === 'POST' && pathname === '/api/v1/sessions/mint';
     const viewMatch = req.method === 'GET' ? API_VIEW_RE.exec(pathname) : null;
-    const cmdMatch = req.method === 'POST' ? API_CMD_RE.exec(pathname) : null;
-    if (!isList && !isCreate && !isMint && !viewMatch && !cmdMatch) return false;
+    const moveMatch = req.method === 'POST' ? API_CMD_RE.exec(pathname) ?? API_JOIN_RE.exec(pathname) : null;
+    if (!isList && !isCreate && !isMint && !viewMatch && !moveMatch) return false;
 
     const identity = await this.authResolver(req);
     if (!identity || !identity.user) {
@@ -524,9 +497,11 @@ export class MtgGateway {
       }
     }
 
-    const targetUrl = new URL(pathname + url.search, this.sidecar);
+    // Who asks and what they may see is said by the headers below, never by the page.
+    const targetUrl = new URL(pathname, this.sidecar);
     const userStr = String(identity.user).replace(/[\r\n]/g, '');
-    const nameStr = String(identity.name || identity.ckey || identity.user).replace(/[\r\n]/g, '');
+    // A header holds Latin letters only, and a Discord name can be anything.
+    const nameStr = encodeURIComponent(String(identity.name || identity.ckey || '').toWellFormed());
     const headers = {
       'Accept': 'application/json',
       'X-Sidecar-Token': this.sidecarToken,
@@ -553,7 +528,7 @@ export class MtgGateway {
       });
       res.end(out);
     } catch {
-      sendJson(res, 502, { error: 'sidecar_offline', message: 'MTGPocket server is unreachable.' });
+      sendJson(res, 502, { error: 'sidecar_offline', message: 'The card game is not available right now. Try again in a moment.' });
     }
     return true;
   }
@@ -567,6 +542,12 @@ export class MtgGateway {
     const url = new URL(req.url, 'http://localhost');
     const wsMatch = WS_MATCH_RE.exec(url.pathname);
     if (!wsMatch) return false;
+
+    if (!isOwnOrigin(req)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return true;
+    }
 
     const ticket = url.searchParams.get('ticket');
     const validTicket = typeof ticket === 'string' && TICKET_RE.test(ticket);
@@ -582,7 +563,7 @@ export class MtgGateway {
     const host = this.sidecar.hostname || '127.0.0.1';
     const upstream = net.connect({ host, port }, () => {
       const lines = [
-        `GET ${url.pathname}${url.search} HTTP/1.1`,
+        `GET ${url.pathname}${validTicket ? `?ticket=${ticket}` : ''} HTTP/1.1`,
         `Host: ${host}:${port}`,
         'Connection: Upgrade',
         'Upgrade: websocket',

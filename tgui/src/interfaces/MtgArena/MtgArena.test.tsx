@@ -1,288 +1,227 @@
+import { act as settle, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { screens } from '../../fixtures.mjs';
 import { render } from '../../testing';
-import { MtgArena, cardImageUrl } from './index';
-import type { MtgArenaData } from './types';
+import { cardImageUrl } from './cards';
+import { MtgArena } from './index';
+import type { GameView, MtgArenaData } from './types';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
-function sampleMatchData(): MtgArenaData {
-  return {
-    assetBaseUrl: '/mtg/cards',
-    matchId: 'match-42',
-    tableName: 'Tavern MTG Table',
-    view: {
-      protocolVersion: 1,
-      matchId: 'match-42',
-      seq: 12,
-      stage: 'playing',
-      winner: null,
-      turn: 4,
-      activeSeat: 0,
-      step: 'main1',
-      prioritySeat: 0,
-      viewerSeat: 0,
-      waitingOn: [0],
-      decision: 'priority',
-      players: [
-        {
-          seat: 0,
-          id: 'alice',
-          name: 'Alice',
-          life: 18,
-          poison: 0,
-          energy: 2,
-          landsPlayed: 0,
-          autoPass: true,
-          manaPool: { R: 1, G: 2 },
-          counts: { library: 48, hand: 2, graveyard: 1, exile: 0, outside: 15 },
-          hand: [
-            {
-              id: 21,
-              name: 'Mountain',
-              scryfallId: '11111111-2222-3333-4444-555555555555',
-              types: ['Land'],
-              subtypes: ['Mountain'],
-            },
-            {
-              id: 22,
-              name: 'Lightning Bolt',
-              scryfallId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-              manaCost: '{R}',
-              types: ['Instant'],
-              oracleText: 'Lightning Bolt deals 3 damage to any target.',
-            },
-          ],
-          graveyard: [
-            { id: 10, name: 'Llanowar Elves', types: ['Creature'], power: 1, toughness: 1 },
-          ],
-        },
-        {
-          seat: 1,
-          id: 'bob',
-          name: 'Bob',
-          life: 15,
-          poison: 1,
-          counts: { library: 49, hand: 4, graveyard: 0, exile: 1, outside: 0 },
-        },
-      ],
-      battlefield: [
-        {
-          id: 17,
-          owner: 0,
-          controller: 0,
-          name: 'Grizzly Bears',
-          types: ['Creature'],
-          power: 2,
-          toughness: 2,
-          counters: { '+1/+1': 1 },
-          keywords: ['trample'],
-          tapped: false,
-          sick: false,
-        },
-        {
-          id: 18,
-          owner: 0,
-          controller: 0,
-          name: 'Forest',
-          types: ['Land'],
-          tapped: true,
-        },
-        {
-          id: 31,
-          owner: 1,
-          controller: 1,
-          name: 'Air Elemental',
-          types: ['Creature'],
-          power: 4,
-          toughness: 4,
-          keywords: ['flying'],
-          tapped: false,
-          sick: true,
-        },
-      ],
-      stack: [
-        {
-          stackId: 9,
-          objectId: 90,
-          controller: 1,
-          kind: 'spell',
-          label: 'Opt',
-          targets: [],
-          text: 'Scry 1. Draw a card.',
-        },
-      ],
-      combat: { attackers: [], blockers: [] },
-      pendingChoice: null,
-      legalActions: {
-        canPass: true,
-        plays: [
-          { id: 21, how: 'land' },
-          { id: 22, how: 'cast', castCost: '{R}' },
-        ],
-        abilities: [
-          { id: 18, index: 0, label: 'Tap: Add {G}', isMana: true },
-        ],
-      },
-      recentLog: ['Turn 4: Alice drew a card.'],
-    },
-    events: [
-      { seq: 12, turn: 4, step: 'main1', type: 'spell_cast', visibility: 'public', summary: 'Bob cast Opt.' },
-    ],
-  };
+function fixture(name: string): MtgArenaData {
+  const found = screens.find(one => one.name === name);
+  if (!found) throw new Error(`No fixture ${name}`);
+  return structuredClone(found.data) as MtgArenaData;
 }
 
-describe('MtgArena TGUI interface', () => {
-  it('validates Scryfall UUIDs for same-origin card image URLs', () => {
-    expect(cardImageUrl('/mtg/cards', 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', 'normal', 'front'))
-      .toBe('/mtg/cards/normal/front/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.webp');
+function show(data: MtgArenaData, interactive = true) {
+  const act = vi.fn();
+  const element = (next: MtgArenaData) => <MtgArena template="mtg_arena.tmpl" data={next} act={act} interactive={interactive} />;
+  const { rerender } = render(element(data));
+  return {
+    act,
+    update: (next: MtgArenaData) => rerender(element(next)),
+    sent: () => act.mock.calls.filter(([action]) => action === 'command').map(([, params]) => JSON.parse(params.payload)),
+  };
+}
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const text = (label: string | RegExp) => fireEvent.click(screen.getByText(label));
+
+describe('MtgArena', () => {
+  it('shows a picture only for a real card id at a real address', () => {
+    expect(cardImageUrl('/mtg/cards/', 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', 'normal')).toBe('/mtg/cards/normal/front/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.webp');
     expect(cardImageUrl('/mtg/cards', '../../../etc/passwd')).toBeNull();
-    expect(cardImageUrl('/mtg/cards', 'https://evil.example/x')).toBeNull();
+    expect(cardImageUrl('', 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')).toBeNull();
   });
 
-  it('renders HUD, battlefield, stack, hand, and dispatches GameCommands via TGUI act()', () => {
-    const act = vi.fn();
-    render(<MtgArena template="mtg_arena.tmpl" data={sampleMatchData()} act={act} interactive />);
+  it('plays a card at one click, asks which way when there are several, and passes', () => {
+    const { sent } = show(fixture('mtg-arena'));
+    press('Mountain');
+    expect(sent().at(-1)).toEqual({ type: 'play', cardId: 21, how: '', expectedSeq: 18 });
 
-    expect(screen.getByText('Alice')).toBeTruthy();
-    expect(screen.getByText('Bob')).toBeTruthy();
-    expect(screen.getByText('Opt')).toBeTruthy();
-    expect(screen.getByText('2/2')).toBeTruthy();
+    press('Lightning Bolt');
+    expect(sent()).toHaveLength(1);
+    text('Play Lightning Bolt, kicked for {4}{R}');
+    expect(sent().at(-1)).toEqual({ type: 'play', cardId: 22, how: 'kicked', expectedSeq: 18 });
+
+    press('Craw Wurm'); // cannot be paid
+    expect(sent()).toHaveLength(2);
+    text('Never mind');
+    text('Pass and let the stack resolve');
+    expect(sent().at(-1)).toEqual({ type: 'pass', expectedSeq: 18 });
+  });
+
+  it('offers abilities on the board and of cards that are nowhere to be clicked', () => {
+    const { sent } = show(fixture('mtg-arena'));
+    text('Return Llanowar Elves to your hand');
+    expect(sent().at(-1)).toEqual({ type: 'use', objectId: 10, index: 1, expectedSeq: 18 });
+    press('Prodigal Pyromancer');
+    text('{T}: 1 damage to any target');
+    expect(sent().at(-1)).toEqual({ type: 'use', objectId: 19, index: 0, expectedSeq: 18 });
+  });
+
+  it('answers the opening hand', () => {
+    const { sent } = show(fixture('mtg-arena-choice'));
+    text('Keep this hand');
+    expect(sent()).toEqual([{ type: 'answer', promptId: 'mulligan.0.0.0', values: ['#keep'], expectedSeq: 18 }]);
+  });
+
+  it('chooses a target on the board, from the list or by player, and can call it off', () => {
+    const { sent } = show(fixture('mtg-arena-targets'));
+    press('Air Elemental');
+    text('Choose Bram');
+    text('Cancel');
+    expect(sent()).toEqual([
+      { type: 'answer', promptId: 'priority.0.0.ab', values: ['o:31'], expectedSeq: 18 },
+      { type: 'answer', promptId: 'priority.0.0.ab', values: ['p:1'], expectedSeq: 18 },
+      { type: 'cancel', expectedSeq: 18 },
+    ]);
+  });
+
+  it('collects several picks in order, and forgets them with the next question', () => {
+    const data = fixture('mtg-arena-choice');
+    data.view!.prompt = {
+      id: 'discard.0.1.0', kind: 'choose', text: 'Choose 2 cards to discard.', min: 2, max: 2, ordered: 1,
+      options: [{ value: '21', label: 'Mountain', objectId: 21 }, { value: '22', label: 'Lightning Bolt', objectId: 22 }, { value: '23', label: 'Craw Wurm', objectId: 23 }],
+    };
+    const { sent, update } = show(data);
+    press('Craw Wurm');
+    text(/^Confirm/);
+    expect(sent()).toEqual([]);
+    press('Mountain');
+    press('Lightning Bolt'); // one too many
+    text(/^Confirm/);
+    expect(sent()).toEqual([{ type: 'answer', promptId: 'discard.0.1.0', values: ['23', '21'], expectedSeq: 18 }]);
+
+    const next = structuredClone(data);
+    next.view!.seq = 19;
+    next.view!.prompt!.id = 'discard.0.2.0';
+    update(next);
+    expect(screen.getByText(/^Confirm \(0 of 2\)/)).toBeTruthy();
+  });
+
+  it('shows cards that are not in sight, and lets a name be typed', () => {
+    const data = fixture('mtg-arena-choice');
+    data.view!.prompt = { id: 'pick.0.1.0', kind: 'choose', min: 1, max: 1, options: [{ value: '70', label: 'Swamp', objectId: 70, card: { id: 70, name: 'Swamp', types: ['Land'] } }], freeText: 'Type another card name' };
+    const { sent } = show(data);
+    press('Swamp');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: ' Opt ' } });
+    text('Choose this');
+    expect(sent().map(command => command.values)).toEqual([['70'], ['Opt']]);
+  });
+
+  it('attacks players and planeswalkers', () => {
+    const data = fixture('mtg-arena');
+    data.view!.battlefield!.push({ id: 40, controller: 1, name: 'Garruk', types: ['Planeswalker'], loyalty: 3 });
+    data.view!.prompt = {
+      id: 'attack.0.0.0', kind: 'attack', min: 0, max: 2, attackTargets: [{ value: 'p:1', label: 'Bram' }, { value: 'o:40', label: 'Garruk Wildspeaker' }],
+      options: [{ value: '17', label: 'Grizzly Bears', objectId: 17 }, { value: '19', label: 'Prodigal Pyromancer', objectId: 19 }],
+    };
+    const { sent } = show(data);
+    press('Grizzly Bears');
+    press('Garruk');
+    press('Prodigal Pyromancer');
+    text('Attack with 2');
+    expect(sent()).toEqual([{ type: 'declare_attackers', attackerIds: [17, 19], targets: { 17: 'p:1', 19: 'o:40' }, expectedSeq: 18 }]);
+  });
+
+  it('blocks, asking for the attacker only when there is a choice', () => {
+    const { sent } = show(fixture('mtg-arena-block'));
+    press('Prodigal Pyromancer');
+    press('Grizzly Bears');
+    press('Air Elemental');
+    text('Block with 2');
+    expect(sent()).toEqual([{ type: 'declare_blockers', blocks: { 19: [33], 17: [31] }, expectedSeq: 18 }]);
+  });
+
+  it('starts from damage that destroys the blockers and sends only a full share', () => {
+    const { sent } = show(fixture('mtg-arena-combat-damage'));
+    fireEvent.click(screen.getByLabelText('Less damage to Bram'));
+    text('1 damage left to give');
+    expect(sent()).toEqual([]);
+    fireEvent.click(screen.getByLabelText('More damage to Air Elemental'));
+    text('Deal the damage');
+    expect(sent()).toEqual([{ type: 'answer', promptId: 'combat_damage.0.4.0', values: { 'o:31': 3, 'p:1': 1 }, expectedSeq: 18 }]);
+  });
+
+  it('says who is waited for, and switches between opponents', () => {
+    show(fixture('mtg-arena-commander-4p'));
+    expect(screen.getByText('Waiting for Cleo.')).toBeTruthy();
+    expect(within(screen.getByLabelText('Opponents')).getAllByRole('button')).toHaveLength(3);
+  });
+
+  it('gives a spectator nothing to press', () => {
+    const data = fixture('mtg-arena');
+    data.view!.viewerSeat = null;
+    data.view!.prompt = null;
+    delete data.view!.players![0].hand;
+    show(data);
+    expect(screen.getByText('You are watching')).toBeTruthy();
+    expect(screen.queryByText('Give up')).toBeNull();
+    expect(screen.queryByText(/^Pass/)).toBeNull();
+  });
+
+  it('turns skipping on and off, and gives up only after a second press', () => {
+    const { sent } = show(fixture('mtg-arena'));
+    text('Skip steps with nothing to do: on');
+    text('Give up');
+    text('Yes, give up');
+    expect(sent()).toEqual([{ type: 'set_auto_pass', autoPass: false, expectedSeq: 18 }, { type: 'concede', expectedSeq: 18 }]);
+  });
+
+  it('lists the tables and opens, joins, watches or returns to one', () => {
+    const { act } = show(fixture('mtg-arena-tables'));
+    text('Join');
+    text('Watch');
+    text('Return to your table');
+    text('Start a practice game');
+    text('Open a table for two');
+    expect(act.mock.calls).toEqual([
+      ['join_match', { value: 'open1' }], ['spectate', { value: 'busy1' }], ['join_match', { value: 'mine1' }],
+      ['create_match', { value: 'practice' }], ['create_match', { value: 'table' }],
+    ]);
+  });
+
+  it('shows why there is no game, and an open table that waits', () => {
+    const { act, update, sent } = show(fixture('mtg-arena-offline'));
+    text('Start a practice game');
     expect(act).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Mountain' }));
-    expect(act).toHaveBeenCalledWith('command', {
-      payload: JSON.stringify({ type: 'play_land', expectedSeq: 12, objectId: 21 }),
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Lightning Bolt' }));
-    expect(act).toHaveBeenCalledWith('command', {
-      payload: JSON.stringify({ type: 'cast', expectedSeq: 12, objectId: 22, how: 'cast' }),
-    });
-
-    fireEvent.click(screen.getByText('Pass Priority'));
-    expect(act).toHaveBeenCalledWith('command', {
-      payload: JSON.stringify({ type: 'pass', expectedSeq: 12 }),
-    });
+    expect(screen.getByText('The card game is not available on this server right now.')).toBeTruthy();
+    update({ view: { matchId: 'w1', seq: 0, stage: 'waiting', viewerSeat: 0 } });
+    text('Close the table');
+    expect(sent()).toEqual([{ type: 'concede', expectedSeq: 0 }]);
   });
 
-  it('renders pendingChoice modal when viewer owns the decision and submits choose command', () => {
-    const act = vi.fn();
-    const data = sampleMatchData();
-    data.view!.pendingChoice = {
-      id: 'mull-1',
-      type: 'mulligan',
-      seat: 0,
-      prompt: 'Keep this 7-card hand?',
-      min: 1,
-      max: 1,
-      options: [
-        { id: 'keep', label: 'Keep Hand' },
-        { id: 'mulligan', label: 'Mulligan' },
-      ],
-    };
-
-    render(<MtgArena template="mtg_arena.tmpl" data={data} act={act} interactive />);
-    expect(screen.getByRole('dialog', { name: 'Keep this 7-card hand?' })).toBeTruthy();
-    fireEvent.click(screen.getByText('Keep Hand'));
-    expect(act).toHaveBeenCalledWith('command', {
-      payload: JSON.stringify({ type: 'choose', expectedSeq: 12, choiceId: 'mull-1', selection: 'keep' }),
+  it('keeps the newest state, whichever way it came', () => {
+    const sockets: { onmessage?: (event: { data: string }) => void; onopen?: () => void; readyState: number; sent: string[]; url: string }[] = [];
+    vi.stubGlobal('WebSocket', class {
+      static OPEN = 1;
+      readyState = 1;
+      sent: string[] = [];
+      constructor(public url: string) { sockets.push(this as never); }
+      send(data: string) { this.sent.push(data); }
+      close() { this.readyState = 3; }
     });
-  });
-
-  it('shows graceful offline lobby and sandboxes guest accounts', () => {
-    const act = vi.fn();
-    render(
-      <MtgArena
-        template="mtg_arena.tmpl"
-        data={{ offline: 1, isGuest: 1, statusMessage: 'Sidecar unreachable' }}
-        act={act}
-        interactive
-      />,
-    );
-    expect(screen.getByText('Sidecar unreachable')).toBeTruthy();
-    expect(screen.getByText(/Guest accounts may play practice matches only/i)).toBeTruthy();
+    const data = { ...fixture('mtg-arena'), wsUrl: 'wss://play.example/ws/v1/matches/demo1' };
+    const { act, update } = show(data);
+    expect(sockets[0].url).toBe(data.wsUrl);
+    const say = (change: Partial<GameView>) => settle(() => {
+      sockets[0].onmessage?.({ data: JSON.stringify({ type: 'update', view: { ...data.view, ...change } }) });
+    });
+    say({ seq: 20, turn: 7 });
+    expect(screen.getByText('Turn 7')).toBeTruthy();
+    update({ ...data, statusMessage: 'Something else' }); // the older game again
+    expect(screen.getByText('Turn 7')).toBeTruthy();
+    expect(screen.getByText('Something else')).toBeTruthy();
+    say({ seq: 20, turn: 7 }); // the game went on, so that message is old
+    expect(screen.queryByText('Something else')).toBeNull();
+    press('Mountain');
+    expect(JSON.parse(sockets[0].sent[0])).toEqual({ type: 'command', command: { type: 'play', cardId: 21, how: '', expectedSeq: 20 } });
     expect(act).not.toHaveBeenCalled();
-  });
-
-  it('supports CR 510.1c/d combat damage division and dispatches assign_combat_damage', () => {
-    const act = vi.fn();
-    const data = sampleMatchData();
-    data.view!.step = 'combat_damage';
-    data.view!.pendingChoice = {
-      id: 'dmg-1',
-      type: 'combat_damage',
-      seat: 0,
-      prompt: 'Divide combat damage',
-      attackerId: 17,
-      attackerName: 'Rhino',
-      attackerPower: 3,
-      trample: true,
-      defenderTarget: 'p:1',
-      blockers: [
-        { id: 31, name: 'Bear A', toughness: 2, damage: 0 },
-        { id: 32, name: 'Bear B', toughness: 2, damage: 0 },
-      ],
-    };
-
-    render(<MtgArena template="mtg_arena.tmpl" data={data} act={act} interactive />);
-    const plusButtons = screen.getAllByText('+');
-    fireEvent.click(plusButtons[0]);
-    fireEvent.click(plusButtons[0]);
-    fireEvent.click(plusButtons[1]);
-    fireEvent.click(screen.getByText('Confirm Damage Division'));
-
-    expect(act).toHaveBeenCalledWith('command', {
-      payload: JSON.stringify({
-        type: 'assign_combat_damage',
-        expectedSeq: 12,
-        choiceId: 'dmg-1',
-        assignments: { 'o:31': 2, 'o:32': 1, 'p:1': 0 },
-      }),
-    });
-  });
-
-  it('supports 4-player Commander opponent strip, trigger_order, commander_return, and soulbond_pair', () => {
-    const act = vi.fn();
-    const data = sampleMatchData();
-    data.view!.players!.push(
-      { seat: 2, id: 'carol', name: 'Carol', life: 38, counts: { library: 88, hand: 6, graveyard: 0, exile: 0 } },
-      { seat: 3, id: 'dave', name: 'Dave', life: 35, counts: { library: 87, hand: 5, graveyard: 0, exile: 0 } },
-    );
-    data.view!.pendingChoice = {
-      id: 'trig-1',
-      type: 'trigger_order',
-      seat: 0,
-      prompt: 'Order simultaneous triggers',
-      items: [
-        { id: 't1', label: 'Blood Artist' },
-        { id: 't2', label: 'Zulaport Cutthroat' },
-      ],
-    };
-
-    const { rerender } = render(<MtgArena template="mtg_arena.tmpl" data={data} act={act} interactive />);
-    expect(screen.getByText('Carol')).toBeTruthy();
-    expect(screen.getByText('Dave')).toBeTruthy();
-
-    fireEvent.click(screen.getAllByText('Down')[0]);
-    fireEvent.click(screen.getByText('Confirm Order'));
-    expect(act).toHaveBeenCalledWith('command', {
-      payload: JSON.stringify({ type: 'choose', expectedSeq: 12, choiceId: 'trig-1', selection: ['t2', 't1'] }),
-    });
-
-    const cmdData = sampleMatchData();
-    cmdData.view!.pendingChoice = {
-      id: 'cmd-1',
-      type: 'commander_return',
-      seat: 0,
-      prompt: 'Return commander?',
-      commanderName: 'Atraxa',
-      destination: 'graveyard',
-    };
-    rerender(<MtgArena template="mtg_arena.tmpl" data={cmdData} act={act} interactive />);
-    fireEvent.click(screen.getByText('Return Atraxa to Command Zone'));
-    expect(act).toHaveBeenCalledWith('command', {
-      payload: JSON.stringify({ type: 'choose', expectedSeq: 12, choiceId: 'cmd-1', selection: 'command' }),
-    });
+    settle(() => { sockets[0].onmessage?.({ data: JSON.stringify({ type: 'error', error: 'You cannot play that card now.' }) }); });
+    expect(screen.getByText('You cannot play that card now.')).toBeTruthy();
   });
 });
