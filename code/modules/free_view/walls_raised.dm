@@ -6,6 +6,7 @@
 // is not sent again (raised_keep()).
 
 #define WALL_PICTURE 64 // pixels a picture is high
+#define RUST_ROCK "#b4663f" // rock on Mars, before its picture and the light on it
 
 /// Returns the picture of what this is built of, as a state of tilt_walls.dmi, or null for one plain colour.
 /atom/proc/tilt_texture()
@@ -144,6 +145,13 @@
 
 /// Returns what the walls and roof on T look like when the ground they came with says so (wall_style()), or null.
 /proc/tilt_wall_style(turf/T, atom/wall)
+	if (istype(wall, /turf/floor/dirt/underground/rust))
+		return list("rock", RUST_ROCK, "rock", RUST_ROCK, RUST_ROCK)
 	return streamed_ground?.source && istype(wall, /turf/wall) ? streamed_ground.source.wall_style(T.x, T.y) : null
 
+/// Returns list(material, colour) for the top of wall, or null for a building's plain dark one: rock out in the open has daylight on it.
+/proc/tilt_wall_top(atom/wall)
+	return istype(wall, /turf/floor/dirt/underground/rust) ? list("rock", RUST_ROCK) : null
+
+#undef RUST_ROCK
 #undef WALL_PICTURE

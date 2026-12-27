@@ -498,13 +498,29 @@
 
 /// Returns the wall next to T on the given storey, for the wall that a door or window in T is set in.
 /datum/side_view/proc/wall_beside(turf/T, storey)
+	. = null
 	for (var/d in cardinal)
 		var/turf/N = get_step(T, d)
 		if (!N)
 			continue
 		var/atom/found = wall_at(N, storey)
-		if (found)
+		if (!found)
+			continue
+		if (wall_goes_on(get_step(T, turn(d, 180)), storey))
 			return found
+		if (!.)
+			. = found
+
+/// Returns whether a wall, or a door or window in one, stands on T on the given storey.
+/datum/side_view/proc/wall_goes_on(turf/T, storey)
+	if (!T)
+		return FALSE
+	if (wall_at(T, storey))
+		return TRUE
+	for (var/obj/O in T) // any storey: the next line asks for the given one
+		if (O.loc == T && is_opening(O) && storey_of(O) == storey)
+			return TRUE
+	return FALSE
 
 /// Returns the wall that stands on T on the given storey, or null.
 /datum/side_view/proc/wall_at(turf/T, storey)
