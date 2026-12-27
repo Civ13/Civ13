@@ -182,7 +182,7 @@ var/list/room_fixture_failures = list()
 // the reader; nothing outside the room, no walls or doors as fixtures; the
 // display follows the reader in and out.
 /proc/room_fixture_context_room(mob/living/human/owner)
-	var/obj/context_room_survey/survey = new(null, owner)
+	var/datum/context_room_survey/survey = new(owner)
 	var/list/pages = survey.mfd_pages(owner)
 	var/list/first_tiles = survey.room()
 	owner.forceMove(locate(7, 5, 1))
@@ -272,7 +272,7 @@ var/list/room_fixture_failures = list()
 /proc/room_fixture_context_travel(mob/living/human/owner)
 	owner.forceMove(locate(6, 1, 1))
 	owner.dir = WEST
-	var/obj/context_travel_survey/survey = new(null, owner)
+	var/datum/context_travel_survey/survey = new(owner)
 	var/list/pages = survey.mfd_pages(owner)
 	var/list/R = survey.mfd_reading("TRAVEL", owner, null)
 	var/list/ground = R["ground"]
@@ -346,7 +346,7 @@ var/list/room_fixture_failures = list()
 /proc/room_fixture_saved_storeys(mob/living/human/arrival)
 	var/turf/T = locate(12, 1, 1)
 	var/mob/living/human/room_place_walker/H = new(T)
-	var/obj/context_travel_survey/S = new(null, H)
+	var/datum/context_travel_survey/S = new(H)
 	var/obj/structure/loft/boards = new(T)
 	S.mfd_order("TRAVEL", "remember", "Ground camp", H, null)
 	H.loft_floor = boards
@@ -386,7 +386,7 @@ var/list/room_fixture_failures = list()
 	qdel(H)
 
 // Read the Travel page before the first step of a real planned walk.
-/proc/room_fixture_active_route(mob/living/human/H, obj/context_travel_survey/S, obj/structure/loft/boards, obj/structure/loft_stairs/stair)
+/proc/room_fixture_active_route(mob/living/human/H, datum/context_travel_survey/S, obj/structure/loft/boards, obj/structure/loft_stairs/stair)
 	var/turf/start = get_turf(H)
 	var/list/levels = list()
 	var/list/stairs = list()

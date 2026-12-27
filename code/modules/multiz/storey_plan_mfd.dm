@@ -72,7 +72,7 @@ var/global/storey_plan_epoch = 0
 	if (!why)
 		// Both of a player's displays share one survey; none is kept once they are shut.
 		var/datum/mfd_frame/F = mfd_frame()
-		var/obj/storey_plan_survey/survey = null
+		var/datum/storey_plan_survey/survey = null
 		var/free_slot = 0
 		if (!F.viewer_ok(H))
 			why = "There is nothing to show."
@@ -82,14 +82,14 @@ var/global/storey_plan_epoch = 0
 				if (!V)
 					if (!free_slot)
 						free_slot = i
-				else if (istype(V.source, /obj/storey_plan_survey))
+				else if (istype(V.source, /datum/storey_plan_survey))
 					survey = V.source
 			if (!free_slot)
 				why = "Every display is open already."
 		if (!why)
 			var/made = !survey
 			if (made)
-				survey = new /obj/storey_plan_survey(null, H)
+				survey = new /datum/storey_plan_survey(H)
 			why = vehicle_mfd_open(H, survey, free_slot)
 			if (why && made)
 				qdel(survey)
@@ -121,11 +121,7 @@ var/global/storey_plan_epoch = 0
 // What the frame shows: one for each player with a plan open, kept out of the
 // world (loc null) and held only by their displays, so it goes when they are
 // shut. The character itself already shows the personal display.
-/obj/storey_plan_survey
-	name = "building plan"
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
+/datum/storey_plan_survey
 	var/mob/living/human/owner = null
 	// The last snapshot: see storey_plan_take().
 	var/list/snapshot = null
@@ -138,34 +134,34 @@ var/global/storey_plan_epoch = 0
 	// Counts up with each snapshot, so the window knows when the rows changed.
 	var/rev = 0
 
-/obj/storey_plan_survey/New(loc, mob/living/human/H)
+/datum/storey_plan_survey/New(mob/living/human/H)
 	..()
 	SET_WEAK(owner, H)
 
-/obj/storey_plan_survey/Destroy()
+/datum/storey_plan_survey/Destroy()
 	SET_WEAK(owner, null)
 	snapshot = null
 	return ..()
 
-/obj/storey_plan_survey/mfd_closed(mob/user, datum/mfd/view)
+/datum/storey_plan_survey/mfd_closed(mob/user, datum/mfd/view)
 	if (!mfd_source_still_open(src, view))
 		qdel(src)
 
-/obj/storey_plan_survey/mfd_kind()
+/datum/storey_plan_survey/mfd_kind()
 	return "building"
 
-/obj/storey_plan_survey/mfd_pages(mob/user)
+/datum/storey_plan_survey/mfd_pages(mob/user)
 	if (user != owner)
 		return null
 	return list("PLAN", "SUPPORT", "SERVICES", "WATER", "EXITS", "SHEET")
 
-/obj/storey_plan_survey/mfd_usable(mob/user)
+/datum/storey_plan_survey/mfd_usable(mob/user)
 	return user == owner && !QDELETED(owner) && owner.stat != DEAD && storey_plan_indoors(owner)
 
-/obj/storey_plan_survey/mfd_title(mob/user)
+/datum/storey_plan_survey/mfd_title(mob/user)
 	return "BUILDING PLAN"
 
-/obj/storey_plan_survey/mfd_reading(page, mob/user, datum/mfd/view)
+/datum/storey_plan_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	var/list/S = storey_plan_current()
 	if (!S)
 		return list("none" = "There is nothing built here to draw.")
@@ -197,7 +193,7 @@ var/global/storey_plan_epoch = 0
 			R["supports"] = S["supports"]
 	return R
 
-/obj/storey_plan_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
+/datum/storey_plan_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/list/S = storey_plan_current()
 	if (!S)
 		return "There is nothing built here to draw."
@@ -278,7 +274,7 @@ var/global/storey_plan_epoch = 0
 	return locate(S["ox"] + col, S["oy"] - row, E["z"])
 
 /// Returns the snapshot for the owner as they stand now, taking a new one when it is out of date.
-/obj/storey_plan_survey/proc/storey_plan_current()
+/datum/storey_plan_survey/proc/storey_plan_current()
 	var/turf/T = get_turf(owner)
 	if (!T)
 		return null

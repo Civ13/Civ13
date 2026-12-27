@@ -28,20 +28,20 @@ class EvidenceMfdSources(unittest.TestCase):
         self.assertIn('#include "code\\modules\\recognition\\person_records.dm"', dme)
 
     def test_only_the_owner(self):
-        self.assertIn('user == owner()', body(EVIDENCE, '/obj/evidence_board/mfd_pages('))
-        self.assertIn('user == H', body(EVIDENCE, '/obj/evidence_board/mfd_usable('))
-        self.assertIn('user != H', body(EVIDENCE, '/obj/evidence_board/mfd_order('))
+        self.assertIn('user == owner()', body(EVIDENCE, '/datum/evidence_board/mfd_pages('))
+        self.assertIn('user == H', body(EVIDENCE, '/datum/evidence_board/mfd_usable('))
+        self.assertIn('user != H', body(EVIDENCE, '/datum/evidence_board/mfd_order('))
 
     def test_board_holds_its_owner_weakly(self):
         self.assertIn('var/datum/weakref/owner_ref', EVIDENCE)
-        self.assertIn('should_save = FALSE', EVIDENCE)
+        self.assertIn('var/tmp/datum/evidence_board/evidence_board = null', EVIDENCE)
 
     def test_never_shows_real_names(self):
         for secret in ('real_name', 'ckey', 'get_visible_name'):
             self.assertNotIn(secret, EVIDENCE)
 
     def test_orders(self):
-        order = body(EVIDENCE, '/obj/evidence_board/mfd_order(')
+        order = body(EVIDENCE, '/datum/evidence_board/mfd_order(')
         for name in ('forget', 'pin', 'record', 'read', 'copy', 'unpin', 'note', 'link', 'unlink', 'clear'):
             self.assertIn('"%s"' % name, order)
 
@@ -62,7 +62,7 @@ class EvidenceMfdSources(unittest.TestCase):
         self.assertIn('if (!card.subject_token)', body(RECORDS, '/obj/item/weapon/person_record/proc/clip_card('))
 
     def test_case_orders_require_case_page_capacitation_and_prompt_guard(self):
-        order = body(EVIDENCE, '/obj/evidence_board/mfd_order(')
+        order = body(EVIDENCE, '/datum/evidence_board/mfd_order(')
         self.assertIn('if (H.incapacitated() || H.restrained())', order)
         for name in ('unpin', 'note', 'link', 'unlink', 'clear'):
             branch = order.split('if ("%s")' % name, 1)[1][:120]

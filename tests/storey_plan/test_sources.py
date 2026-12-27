@@ -93,10 +93,10 @@ class StoreyPlanSources(unittest.TestCase):
 
     def test_survey_lifecycle_and_weak_owner(self):
         self.assertIn('if (!free_slot)', PLAN)
-        self.assertLess(PLAN.index('if (!free_slot)'), PLAN.index('new /obj/storey_plan_survey(null, H)'))
+        self.assertLess(PLAN.index('if (!free_slot)'), PLAN.index('new /datum/storey_plan_survey(H)'))
         self.assertIn('SET_WEAK(owner, H)', PLAN)
         self.assertIn('SET_WEAK(owner, null)', PLAN)
-        self.assertIn('/obj/storey_plan_survey/mfd_closed(', PLAN)
+        self.assertIn('/datum/storey_plan_survey/mfd_closed(', PLAN)
         self.assertIn('if (!mfd_source_still_open(src, view))\n\t\tqdel(src)', PLAN)
 
     def test_static_layers_repeat_resend_and_sync_recovery(self):
