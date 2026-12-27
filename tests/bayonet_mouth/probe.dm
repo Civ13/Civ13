@@ -1,4 +1,4 @@
-// Native probe: mounted bayonet mouth guard (#6742).
+// Native probe: what turns a mounted bayonet (#6742) and how often it misses.
 // Run: python3 tests/ecology_spawning/run_linux.py . tests/bayonet_mouth/probe.dm
 /world
 	hub = ""
@@ -58,3 +58,17 @@ var/bm_runtime_error = FALSE
 	stoned.equip_to_slot_or_del(S, slot_wear_mask)
 	bm_check(stoned.wear_mask == S, "the stone mask is worn")
 	bm_check(G.bayonet_mouth_guard(stoned) == S, "a hard mask turns the bayonet")
+	bm_check(G.bayonet_guard(stoned, "mouth") == S, "a hard mask guards the mouth")
+	bm_check(isnull(G.bayonet_guard(stoned, "chest")), "a mask doesn't guard the chest")
+	bm_check(isnull(G.bayonet_guard(bare, "chest")) && isnull(G.bayonet_guard(bare, "head")), "bare skin turns no bayonet")
+	var/mob/living/human/armoured = new(locate(5, 2, 1))
+	var/obj/item/clothing/suit/armor/A = new(armoured)
+	armoured.wear_suit = A
+	var/obj/item/clothing/head/helmet/helmet = new(armoured)
+	armoured.head = helmet
+	bm_check(G.bayonet_guard(armoured, "chest") == A, "body armour turns a thrust at the chest")
+	bm_check(G.bayonet_guard(armoured, "head") == helmet, "a helmet turns a thrust at the head")
+	bm_check(isnull(G.bayonet_guard(armoured, "l_leg")), "a leg stays open")
+	bm_check(G.bayonet_miss_chance("chest") == 0, "a thrust at the chest is sure")
+	bm_check(G.bayonet_miss_chance("head") == 90 && G.bayonet_miss_chance("mouth") == 95, "a head is hard to hit")
+	bm_check(G.bayonet_miss_chance("r_arm") == 75 && G.bayonet_miss_chance("groin") == 75, "a limb is hit one time in four")
