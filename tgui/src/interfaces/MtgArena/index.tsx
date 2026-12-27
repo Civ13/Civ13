@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, NoticeBox } from 'tgui-core/components';
 import type { ScreenProps } from '../../types';
-import { CardTile, PlayerHud, cardImageUrl, cardName, isLand } from './cards';
+import { cardImageUrl } from './art';
+import { CardTile, PlayerHud, cardName, isLand } from './cards';
 import { MtgLobby } from './lobby';
 import { type Draft, PromptBar, draftKey, newDraft, pick, toggleBlock } from './prompt';
 import { useMtgTransport } from './transport';
@@ -161,7 +162,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
     return Boolean(current.menu !== null && current.menu === card.id)
       || Boolean(option && (current.picks.includes(option.value) || current.attacks[option.value] !== undefined || current.blocks[option.value] || current.blocker === card.id));
   };
-  const tile = (card: BattlefieldCardView, extra: { className?: string; style?: React.CSSProperties } = {}) => (
+  const tile = (card: BattlefieldCardView, extra: { onTable?: boolean; className?: string; style?: React.CSSProperties } = {}) => (
     <CardTile
       key={card.id}
       card={card}
@@ -179,7 +180,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   const board = (seat: number | undefined, landsFirst: boolean) => {
     const cards = battlefield.filter(card => card.controller === seat);
     const rows = [cards.filter(card => !isLand(card)), cards.filter(isLand)];
-    return (landsFirst ? rows.reverse() : rows).map((row, at) => <div key={at} className="mtg-board-row">{row.map(card => tile(card))}</div>);
+    return (landsFirst ? rows.reverse() : rows).map((row, at) => <div key={at} className="mtg-board-row">{row.map(card => tile(card, { onTable: true }))}</div>);
   };
   const hud = (player: typeof self) => {
     if (!player) return null;

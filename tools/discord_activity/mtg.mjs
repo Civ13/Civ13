@@ -5,7 +5,7 @@
  * - GET /mtg                                         (browser + Discord Activity launcher shell)
  * - GET /mtg/client.js                               (CSP-safe browser window.Civ13Tgui bridge)
  * - GET /mtg/civ13-tgui.js, /mtg/civ13-tgui.css      (React 19 TGUI bundle served directly)
- * - GET /mtg/cards/{size}/{face}/{scryfallId}.webp   (same-origin disk-caching Scryfall WebP proxy)
+ * - GET /mtg/cards/{size}/{face}/{scryfallId}.webp   (same-origin card pictures, fetched when first asked for)
  * - GET /api/v1/matches                              (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/matches/create                      (authenticated proxy to mtgpocket-server)
  * - GET /api/v1/matches/{id}/view                    (authenticated proxy to mtgpocket-server)
@@ -17,7 +17,7 @@
  * Standard library only (node:fs, node:http, node:net, node:path, node:crypto, node:url).
  */
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
@@ -32,6 +32,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MATCH_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const TICKET_RE = /^[A-Za-z0-9._-]{16,256}$/;
 const MAX_CARD_BYTES = 5 * 1024 * 1024;
+const MAX_CACHE_BYTES = 256 * 1024 * 1024;
 const MAX_API_BODY = 64 * 1024;
 const CARD_ROUTE_RE = /^\/mtg\/cards\/([a-z_]{4,12})\/(front|back)\/([0-9a-f-]{36})\.webp$/i;
 const API_VIEW_RE = /^\/api\/v1\/matches\/([A-Za-z0-9_-]{1,64})\/view$/;
@@ -67,16 +68,23 @@ export function isValidMatchId(id) {
 }
 
 /**
- * Same-origin Scryfall WebP disk-caching proxy.
+ * Card pictures from Scryfall, for pages that may only load from their own address. Each is fetched
+ * when a page first asks for it and kept on disk; past maxCacheBytes the ones unused the longest go.
  * Uses strict allowlists + resolved-path containment to prevent SSRF and path traversal.
  */
 export class ScryfallImageCache {
-  constructor({ cacheDir, fetchImpl = globalThis.fetch, upstreamBaseUrl = 'https://cards.scryfall.io', userAgent = 'Civ13-MTGPocket-Proxy/1.0' } = {}) {
+  constructor({ cacheDir, fetchImpl = globalThis.fetch, upstreamBaseUrl = 'https://cards.scryfall.io', userAgent = 'Civ13-MTGPocket-Proxy/1.0', maxCacheBytes = MAX_CACHE_BYTES } = {}) {
     if (!cacheDir || typeof cacheDir !== 'string') throw new Error('cacheDir is required');
     this.cacheDir = path.resolve(cacheDir);
     this.fetchImpl = fetchImpl;
     this.upstreamBaseUrl = upstreamBaseUrl.replace(/\/+$/, '');
     this.userAgent = userAgent;
+    this.maxCacheBytes = maxCacheBytes;
+    /** Path = the fetch that is under way for it, so that a picture two pages want is fetched once. */
+    this.pending = new Map();
+    /** Path = size, the longest unused first; read from disk before the first write. */
+    this.kept = null;
+    this.keptBytes = 0;
   }
 
   diskPath({ size, face, id }) {
@@ -89,33 +97,38 @@ export class ScryfallImageCache {
     return target;
   }
 
-  upstreamUrl({ size, face, id }, ext = 'webp') {
-    return `${this.upstreamBaseUrl}/${size}/${face}/${id[0]}/${id[1]}/${id}.${ext}`;
+  upstreamUrl({ size, face, id }) {
+    return `${this.upstreamBaseUrl}/${size}/${face}/${id[0]}/${id[1]}/${id}.jpg`;
   }
 
   async get(spec) {
     const target = this.diskPath(spec);
     try {
       const body = await readFile(target);
+      this.touch(target);
       const isJpeg = body.length >= 2 && body[0] === 0xff && body[1] === 0xd8;
       return { body, contentType: isJpeg ? 'image/jpeg' : 'image/webp', cacheHit: true };
     } catch (err) {
       if (err?.code !== 'ENOENT') throw err;
     }
 
-    const fetchSpec = async ext => this.fetchImpl(this.upstreamUrl(spec, ext), {
+    let fetching = this.pending.get(target);
+    if (!fetching) {
+      fetching = this.fetchCard(spec, target).finally(() => this.pending.delete(target));
+      this.pending.set(target, fetching);
+    }
+    return fetching;
+  }
+
+  async fetchCard(spec, target) {
+    const upstream = await this.fetchImpl(this.upstreamUrl(spec), {
       method: 'GET',
       headers: {
-        'Accept': 'image/webp,image/jpeg,image/*;q=0.8',
+        'Accept': 'image/jpeg,image/*;q=0.8',
         'User-Agent': this.userAgent,
       },
       redirect: 'follow',
     });
-
-    let upstream = await fetchSpec('webp');
-    if (upstream && upstream.status === 404) {
-      upstream = await fetchSpec('jpg');
-    }
 
     if (!upstream || !upstream.ok) {
       const status = upstream?.status ?? 502;
@@ -148,8 +161,49 @@ export class ScryfallImageCache {
       await unlink(tmp).catch(() => {});
       throw err;
     }
+    await this.keep(target, body.length);
 
     return { body, contentType, cacheHit: false };
+  }
+
+  /** Marks a kept picture as just used, on disk as well so that a restart remembers it. */
+  touch(target) {
+    const now = new Date();
+    utimes(target, now, now).catch(() => {});
+    const entry = this.kept?.get(target);
+    if (!entry) return;
+    this.kept.delete(target);
+    this.kept.set(target, entry);
+  }
+
+  /** Adds a picture to what is kept, and removes the ones unused the longest while that is too much. */
+  async keep(target, size) {
+    if (!this.kept) {
+      this.reading ??= this.readKept();
+      await this.reading;
+    }
+    this.keptBytes += size - (this.kept.get(target) ?? 0);
+    this.kept.delete(target);
+    this.kept.set(target, size);
+    for (const [oldest, bytes] of this.kept) {
+      if (this.keptBytes <= this.maxCacheBytes || oldest === target) break;
+      this.kept.delete(oldest);
+      this.keptBytes -= bytes;
+      await unlink(oldest).catch(() => {});
+    }
+  }
+
+  async readKept() {
+    const found = [];
+    for (const entry of await readdir(this.cacheDir, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.webp')) continue;
+      const file = path.join(entry.parentPath, entry.name);
+      const info = await stat(file).catch(() => null);
+      if (info) found.push([file, info.size, info.mtimeMs]);
+    }
+    found.sort((a, b) => a[2] - b[2]);
+    this.kept = new Map(found.map(([file, size]) => [file, size]));
+    this.keptBytes = found.reduce((sum, one) => sum + one[1], 0);
   }
 }
 

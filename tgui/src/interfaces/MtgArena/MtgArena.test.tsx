@@ -2,7 +2,7 @@ import { act as settle, cleanup, fireEvent, screen, within } from '@testing-libr
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screens } from '../../fixtures.mjs';
 import { render } from '../../testing';
-import { cardImageUrl } from './cards';
+import { ART_KEEP, cardImageUrl } from './art';
 import { MtgArena } from './index';
 import type { GameView, MtgArenaData } from './types';
 
@@ -35,6 +35,41 @@ describe('MtgArena', () => {
     expect(cardImageUrl('/mtg/cards/', 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', 'normal')).toBe('/mtg/cards/normal/front/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.webp');
     expect(cardImageUrl('/mtg/cards', '../../../etc/passwd')).toBeNull();
     expect(cardImageUrl('', 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')).toBeNull();
+    expect(cardImageUrl('https://cards.scryfall.io', 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', 'small', 'back')).toBe('https://cards.scryfall.io/small/back/a/a/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.jpg');
+  });
+
+  it('fetches a picture when its card comes into sight and lets go of it some time after', () => {
+    vi.useFakeTimers();
+    const looks: ((seen: boolean) => void)[] = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(tell: (entries: { isIntersecting: boolean }[]) => void) {
+        looks.push(seen => tell([{ isIntersecting: seen }]));
+      }
+      observe() {}
+      disconnect() {}
+    });
+    const data = fixture('mtg-arena');
+    data.assetBaseUrl = 'https://cards.scryfall.io';
+    for (const card of data.view?.battlefield ?? []) card.scryfallId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    for (const player of data.view?.players ?? []) for (const card of player.hand ?? []) card.scryfallId = null;
+    show(data);
+    const pictures = () => document.querySelectorAll('.mtg-card-art').length;
+    expect(looks.length).toBe(data.view?.battlefield?.length);
+    expect(pictures()).toBe(0);
+    settle(() => looks[0](true));
+    expect(pictures()).toBe(1);
+    // Its text stays until the picture is there.
+    expect(document.querySelectorAll('.mtg-card-pictured').length).toBe(0);
+    fireEvent.load(document.querySelector('.mtg-card-art') as Element);
+    expect(document.querySelectorAll('.mtg-card-pictured').length).toBe(1);
+
+    settle(() => { looks[0](false); vi.advanceTimersByTime(ART_KEEP - 1); });
+    expect(pictures()).toBe(1);
+    settle(() => { looks[0](true); vi.advanceTimersByTime(ART_KEEP); });
+    expect(pictures()).toBe(1);
+    settle(() => { looks[0](false); vi.advanceTimersByTime(ART_KEEP); });
+    expect(pictures()).toBe(0);
+    vi.useRealTimers();
   });
 
   it('plays a card at one click, asks which way when there are several, and passes', () => {

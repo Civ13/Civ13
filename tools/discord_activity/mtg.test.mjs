@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, rm, writeFile, utimes } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
@@ -37,7 +37,7 @@ describe('ScryfallImageCache (disk caching & upstream validation)', () => {
         cacheDir: dir,
         fetchImpl: async (url, opts) => {
           fetchCalls += 1;
-          assert.equal(url, `https://cards.scryfall.io/small/front/a/a/${VALID_ID}.webp`);
+          assert.equal(url, `https://cards.scryfall.io/small/front/a/a/${VALID_ID}.jpg`);
           assert.match(opts.headers['User-Agent'], /Civ13-MTGPocket-Proxy/);
           return {
             ok: true,
@@ -57,6 +57,50 @@ describe('ScryfallImageCache (disk caching & upstream validation)', () => {
       assert.equal(second.cacheHit, true);
       assert.deepEqual(second.body, fakeWebp);
       assert.equal(fetchCalls, 1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('ScryfallImageCache (what is kept)', () => {
+  const ids = [1, 2, 3, 4].map(n => `${n}aaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee`);
+  const upstream = calls => async url => {
+    calls.push(url);
+    return { ok: true, status: 200, headers: new Headers({ 'content-type': 'image/jpeg' }), arrayBuffer: async () => Buffer.alloc(100, 1) };
+  };
+  const spec = id => ({ size: 'small', face: 'front', id });
+
+  it('fetches a picture once for two pages that want it together', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-'));
+    try {
+      const calls = [];
+      const cache = new ScryfallImageCache({ cacheDir: dir, fetchImpl: upstream(calls) });
+      await Promise.all([cache.get(spec(ids[0])), cache.get(spec(ids[0]))]);
+      assert.equal(calls.length, 1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('removes the pictures unused the longest once there are too many, also after a restart', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-'));
+    try {
+      const calls = [];
+      const options = { cacheDir: dir, fetchImpl: upstream(calls), maxCacheBytes: 300 };
+      const cache = new ScryfallImageCache(options);
+      for (const id of ids.slice(0, 3)) await cache.get(spec(id));
+      assert.equal((await cache.get(spec(ids[0]))).cacheHit, true); // now the second is unused the longest
+      await cache.get(spec(ids[3]));
+      const kept = await Promise.all(ids.map(id => access(cache.diskPath(spec(id))).then(() => true, () => false)));
+      assert.deepEqual(kept, [true, false, true, true]);
+
+      const past = new Date(Date.now() - 60_000);
+      await utimes(cache.diskPath(spec(ids[3])), past, past);
+      const restarted = new ScryfallImageCache(options);
+      await restarted.get(spec(ids[1]));
+      assert.equal(await access(restarted.diskPath(spec(ids[3]))).then(() => true, () => false), false);
+      assert.equal(restarted.keptBytes, 300);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
