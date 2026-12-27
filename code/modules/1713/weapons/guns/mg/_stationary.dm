@@ -22,7 +22,7 @@
 
 	fire_sound = 'sound/weapons/guns/fire/Maxim.ogg'
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy_add=2)
 		)
 	slot_flags = FALSE
 	full_auto = TRUE

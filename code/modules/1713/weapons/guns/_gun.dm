@@ -10,19 +10,6 @@
 	contents = null
 	..()
 
-/obj/item/weapon/gun/attackby(obj/item/I, mob/user)
-	if (istype(I, /obj/item/weapon/gun_mount))
-		try_attach(I, user)
-		return
-	if (istype(I, /obj/item/weapon/attachment))
-		var/obj/item/weapon/attachment/A = I
-		if (A.attachable)
-			try_attach(A, user)
-	if (istype(I, /obj/item/weapon/gun/launcher/grenade/underslung))
-		var/obj/item/weapon/gun/launcher/grenade/underslung/G = I
-		try_attach(G, user)
-	..()
-
 /obj/item/weapon/gun/projectile
 	var/KD_chance = 5
 	var/load_delay = 0

@@ -596,6 +596,7 @@ var/global/list/rock_faces_loaded = null
 	var/held = vein
 	var/was_rubble = rubble
 	H.adaptStat("strength", 1)
+	tool_apply_work_wear(P, 1, H)
 	resource_work_finished(H)
 	rock_cavern_opened = 0
 	rock_storey_open(T, storey)

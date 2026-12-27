@@ -717,6 +717,7 @@
 			var/timera = resource_power_delay(H, work_delay(H, 320, WORK_MINE, C), 6)
 			if (do_after(user, timera))
 				mining_proc(H, 0, C)
+				tool_apply_work_wear(C, 1, H)
 				resource_work_finished(H) // weighted_stamina.dm
 				src.mining_in_progress = FALSE // Reset the variable to FALSE after finishing the breaking process.
 			else
@@ -856,6 +857,7 @@
 				work_animation = null
 			if (completed && valid(actor, wall))
 				committed = TRUE // Before mining_proc/collapse yields or replaces turf.
+				tool_apply_work_wear(tool, 1, actor)
 				resource_work_finished(actor) // weighted_stamina.dm
 				wall.collapse_check()
 				if (wall && locate(wall.x, wall.y, wall.z) == wall)

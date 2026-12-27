@@ -16,11 +16,7 @@ MANIFEST = ROOT / 'docs/firearm-coverage.json'
 
 # Calibers that are deliberately not hand-loadable, with the reason.
 EXCLUDED = {
-    'a127': 'heavy machine-gun round; big brass, factory or loadout supply only',
-    'a145': 'heavy machine-gun round; big brass, factory or loadout supply only',
-    'a15115': 'heavy machine-gun round; big brass, factory or loadout supply only',
-    'a50cal': 'heavy machine-gun round; big brass, factory or loadout supply only',
-    'a792x94': 'anti-tank rifle round; big brass, factory or loadout supply only',
+    'a15115': 'heavy anti-tank round; big brass, factory or loadout supply only',
     'a20': 'autocannon shell, not a small-arms cartridge',
     'a25': 'autocannon shell, not a small-arms cartridge',
     'a30': 'autocannon shell, not a small-arms cartridge',

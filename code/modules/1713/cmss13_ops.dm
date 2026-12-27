@@ -84,12 +84,6 @@
 	ghillie_reveal()
 	return ..()
 
-/obj/item/weapon/gun/handle_post_fire(mob/user, atom/target, var/pointblank=0, var/reflex=0)
-	if (ishuman(user))
-		var/mob/living/human/H = user
-		H.ghillie_reveal()
-	return ..()
-
 /obj/item/clothing/suit/storage/ghillie/desc = "A camo ghillie suit. Lie still in it on grass, dirt or brush and you blend into the ground until you move or fire."
 
 /obj/item/clothing/suit/storage/ghillie/winter/desc = "A camo winter ghillie suit. Lie still in it on snow and you blend into the ground until you move or fire."
