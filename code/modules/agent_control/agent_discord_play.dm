@@ -107,9 +107,11 @@
 			H.note_played_now()
 	agent_characters -= body
 	var/datum/discord_watch/civ13/W = watch || discord_activity().watches?[discord]
-	if (W)
+	var/mob/watched = W?.target_mob()
+	if (W && (!watched || watched == body))
 		discord_activity().close_watch(W, reason)
 		W.asks?.Cut()
+	watch = null
 	game_log("AGENT", "[discord] stopped playing [body] from Discord: [reason]")
 
 // --- What the page is told -----------------------------------------------------
@@ -1067,7 +1069,18 @@
 
 /datum/discord_activity/civ13/status_snapshot(datum/discord_watch/civ13/W, mob/M)
 	var/datum/agent_character/discord/play = discord_play_session(M)
-	return ishuman(M) && play ? play.status_snapshot() : ..()
+	if (ishuman(M) && play)
+		return play.status_snapshot()
+	var/datum/agent_character/discord/lobby/L = discord_lobby(M)
+	if (L)
+		return list(
+			"name" = L.setup?.real_name || M.name || "New character",
+			"stat" = CONSCIOUS,
+			"condition" = "Character setup",
+			"area" = "",
+			"asleep" = 0,
+		)
+	return ..()
 
 /datum/discord_activity/civ13/keybindings_for(datum/discord_watch/civ13/W, mob/M)
 	var/datum/agent_character/discord/play = discord_play_session(M)
@@ -1108,7 +1121,7 @@
 	var/op = req["op"]
 	var/id = W.discord_id
 	var/mob/living/human/H = W.watched_body
-	var/datum/agent_character/discord/play = discord_play_session(H) || discord_lobby_of(id)
+	var/datum/agent_character/discord/play = ishuman(H) ? discord_play_session(H) : discord_lobby_of(id)
 	if (play && (play.discord != id || !play.still_playing()))
 		play = null
 	if (op == "start")
@@ -1129,14 +1142,23 @@
 	if (!play)
 		fail("not_playing", W.ended || "You are not playing this character.")
 	play.page_seen = world.time
+	if (play.watch != W)
+		play.watch = W
+		W.told = 0
+		W.told_state = null
+		W.last_screen = null
+		W.busy = TRUE
+		play.busy = TRUE
+	W.playing = TRUE
 	return null
 
 /datum/discord_activity/civ13/on_play_start(datum/A, datum/discord_watch/civ13/W, mob/M, list/req)
 	var/id = W.discord_id
 	var/mob/living/human/H = W.watched_body
-	var/datum/agent_character/discord/play = discord_play_session(H) || discord_lobby_of(id)
+	var/datum/agent_character/discord/play = ishuman(H) ? discord_play_session(H) : discord_lobby_of(id)
 	if (play && play.discord == id && play.still_playing())
 		play.watch = W
+		W.playing = TRUE
 		return
 	agent_control.reclaim_inactive_slot(H.persistence_owner_ckey)
 	agent_control.revoke_disconnect_protection(owner_key_account(H.persistence_owner_ckey), agent_control.disconnect_character(H))
@@ -1161,6 +1183,7 @@
 /datum/discord_activity/civ13/apply_play_input(datum/discord_watch/civ13/W, mob/M, list/row)
 	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
 	play.act(W, row)
+	play.busy = TRUE
 	return TRUE
 
 /datum/discord_activity/civ13/on_play_op(datum/A, datum/discord_watch/civ13/W, mob/M, op, list/req)

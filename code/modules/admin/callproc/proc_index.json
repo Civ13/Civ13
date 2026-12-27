@@ -2389,6 +2389,7 @@
 "/datum/design_sketchbook:save": ["", "Writes the notes when they have changed since they were last written."],
 "/datum/design_sketchbook:watch": ["", "Looks for changes every few seconds while the owner is online; a sketch is saved from its designer window, which does not tell the notes."],
 "/datum/dictionary_table:token": ["var/index", "Returns the placeholder token text for the dictionary entry at index."],
+"/datum/discord_activity/civ13:sync_play_watch": ["datum/discord_watch/civ13/W, mob/M", "Keeps W.playing and the active Civ13 play or lobby session bound to the same watch."],
 "/datum/discord_activity:atom_glide_ds": ["datum/discord_watch/W, atom/movable/AM, mob/M", "Glide duration in deciseconds for movable atom AM, or 0 for instant placement."],
 "/datum/discord_activity:atom_step_slide": ["datum/discord_watch/W, atom/movable/AM", "TRUE when AM's DreamSeeker walk slide (pixel_w/pixel_z) should be stripped for the web gliders."],
 "/datum/discord_activity:build_lobby_frame": ["datum/discord_watch/W", "Optional lobby frame JSON text when W is in character setup without a world mob."],
