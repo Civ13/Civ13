@@ -230,7 +230,7 @@
 		var/turf/T = get_turf(src)
 		var/obj/item/weapon/reagent_containers/offhand = null
 		var/offhand_fuel = null
-		var/has_fuel = fuel_doused || (T && (locate(/obj/effect/decal/cleanable/blood/oil) in T))
+		var/has_fuel = fuel_doused || (T && storey_locate(/obj/effect/decal/cleanable/blood/oil, T, src))
 		if (!has_fuel)
 			var/obj/item/other = user.get_inactive_hand()
 			if (istype(other, /obj/item/weapon/reagent_containers))
