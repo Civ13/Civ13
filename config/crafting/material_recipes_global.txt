@@ -4209,6 +4209,10 @@ RECIPE: /material/iron/,kitchen timer,/obj/item/alarm_device,2,80,0,1,tools,90,0
 RECIPE: /material/copper/,shore power outlet,/obj/structure/civ_generator/shore_port/outlet,4,65,1,1,electrical,105,0,0,8,null
 RECIPE: /material/copper/,vehicle power inlet,/obj/structure/civ_generator/shore_port/inlet,4,65,1,1,electrical,105,0,0,8,null
 
+RECIPE: /material/wood/,crude wooden handle,/obj/item/weapon/material/handle/crude,1,25,0,0,basic_tools,0,0,0,0,wood
+RECIPE: /material/wood/,seasoned hardwood,/obj/item/stack/material/hardwood,2,90,0,1,woodworking,20,0,0,1,wood
+RECIPE: /material/steel/,operating table,/obj/structure/optable,8,140,1,1,furniture,40,0,0,8,steel
+
 //**| GENERATED TOOL MATERIAL VARIANTS: edit config/recipe_variants.json, then run scripts/recipe_variants.py --write |**
 RECIPE: /material/copper/,copper hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,copper
 RECIPE: /material/bronze/,bronze hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,bronze
@@ -4235,7 +4239,3 @@ RECIPE: /material/bronze/,bronze hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,
 RECIPE: /material/iron/,iron hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,iron
 RECIPE: /material/steel/,steel hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,steel
 //**| END GENERATED TOOL MATERIAL VARIANTS |**
-
-RECIPE: /material/wood/,crude wooden handle,/obj/item/weapon/material/handle/crude,1,25,0,0,basic_tools,0,0,0,0,wood
-RECIPE: /material/wood/,seasoned hardwood,/obj/item/stack/material/hardwood,2,90,0,1,woodworking,20,0,0,1,wood
-RECIPE: /material/steel/,operating table,/obj/structure/optable,8,140,1,1,furniture,40,0,0,8,steel
