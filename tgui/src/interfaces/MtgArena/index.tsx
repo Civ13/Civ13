@@ -5,6 +5,7 @@ import { cardImageUrl } from './art';
 import { CardTile, PlayerHud, cardName, isLand } from './cards';
 import { MtgLobby } from './lobby';
 import { type Draft, PromptBar, draftKey, newDraft, pick, toggleBlock } from './prompt';
+import { DoneList, prize } from './parts';
 import { useMtgTransport } from './transport';
 import type { BattlefieldCardView, CardView, GameMove, GameView, MtgArenaData, PromptOption } from './types';
 import './MtgArena.scss';
@@ -105,6 +106,7 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   const battlefield = view.battlefield ?? [];
   const hand = self?.hand ?? [];
   const over = view.stage === 'over';
+  const result = over ? view.result : null;
   const prompt = over ? null : view.prompt ?? null;
   const current = draft?.key === draftKey(view) ? draft : newDraft(view);
   const options = prompt?.options ?? [];
@@ -211,10 +213,15 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
         {message ? <NoticeBox>{message}</NoticeBox> : null}
         {transport.wsStatus === 'reconnecting' && <NoticeBox>The connection was lost. Trying to get back to the game.</NoticeBox>}
         {over && (
-          <NoticeBox>
-            {typeof view.winner !== 'number' ? 'The game is a draw.' : !watching && view.winner === view.viewerSeat ? 'You won the game.' : `${seatName(view.winner)} won the game.`}{' '}
-            <Button onClick={() => act('leave')}>Back to the tables</Button>
-          </NoticeBox>
+          <div className="mtg-panel mtg-result" role="status">
+            <strong>{typeof view.winner !== 'number' ? 'The game is a draw.' : !watching && view.winner === view.viewerSeat ? 'You won the game.' : `${seatName(view.winner)} won the game.`}</strong>
+            {result && prize(result) && <span>{result.first ? `You beat ${view.battle?.name ?? 'your opponent'} for the first time and get` : 'You get'} {prize(result)}.</span>}
+            <DoneList done={result?.done} />
+            <div className="mtg-controls">
+              <Button color="good" onClick={() => act('leave')}>{view.battle ? 'Back to the battles' : 'Back to the tables'}</Button>
+              {!watching && view.practice ? <Button disabled={!interactive} onClick={() => act('create_match', { value: view.battle?.id ? `battle:${view.battle.id}` : 'practice' })}>Play it again</Button> : null}
+            </div>
+          </div>
         )}
 
         {opponents.length > 1 && (

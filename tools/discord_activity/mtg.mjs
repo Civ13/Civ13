@@ -8,6 +8,7 @@
  * - GET /mtg/cards/{size}/{face}/{scryfallId}.webp   (same-origin card pictures, fetched when first asked for)
  * - GET /api/v1/matches                              (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/matches/create                      (authenticated proxy to mtgpocket-server)
+ * - POST /api/v1/pocket                             (authenticated proxy: packs, cards, decks, shop, missions)
  * - GET /api/v1/matches/{id}/view                    (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/matches/{id}/command                (authenticated proxy to mtgpocket-server)
  * - POST /api/v1/matches/{id}/join                   (authenticated proxy to mtgpocket-server)
@@ -294,7 +295,7 @@ function launcherHtml(appName = 'MTGPocket Arena') {
  * CSP-safe browser bootstrap script served at `GET /mtg/client.js`.
  * Defines `window.Civ13Tgui` before `civ13-tgui.js` executes and answers the
  * actions of the MtgArena screen (`create_match`, `join_match`, `spectate`,
- * `refresh`, `leave`, `command`) from `/api/v1/*`. The screen itself opens
+ * `refresh`, `leave`, `command`, `pocket`) from `/api/v1/*`. The screen itself opens
  * `/ws/v1/matches/{id}` for as long as it shows a game.
  */
 export function clientBridgeJs() {
@@ -310,12 +311,14 @@ export function clientBridgeJs() {
   let matchId = null;
   // Every change of what is shown has a number; the answer to an older request is thrown away.
   let shown = 0;
+  let asked = 0;
   const arena = {
     tableName: title,
     assetBaseUrl: dataset.mtgAssets || '/mtg/cards',
     wsUrl: null,
     view: null,
     tables: [],
+    pocket: null,
     statusMessage: null,
     offline: 0,
     isGuest: 0,
@@ -362,6 +365,7 @@ export function clientBridgeJs() {
     if (authBanner) authBanner.hidden = status !== 401;
     arena.offline = status === 0 || status === 502 || status === 503 ? 1 : 0;
     if (response && response.ok && data) return data;
+    if (status === 404 && pathname === '/pocket') return null; // an older card game server has none of this
     arena.statusMessage = (data && (data.message || data.error)) || 'The card game did not answer. Try again in a moment.';
     if (status === 404 && matchId) show(null, null);
     return null;
@@ -379,9 +383,22 @@ export function clientBridgeJs() {
     }
     const listed = await ask('GET', '/matches');
     if (at === shown && listed && Array.isArray(listed.matches)) arena.tables = listed.matches;
+    if (at === shown && listed) await pocket('{"do":"home"}');
+  }
+
+  // Cards, decks and rewards. They have a number of their own, so that a game that opens meanwhile stays.
+  async function pocket(payload) {
+    const nr = ++asked;
+    const answer = await ask('POST', '/pocket', { request: JSON.parse(payload) });
+    if (nr === asked && answer && answer.home) arena.pocket = Object.assign(answer, { nr: nr });
   }
 
   async function handle(action, params) {
+    if (action === 'pocket') {
+      arena.statusMessage = null;
+      if (params && typeof params.payload === 'string') await pocket(params.payload);
+      return;
+    }
     if (action !== 'refresh') {
       shown += 1;
       arena.statusMessage = null;
@@ -391,7 +408,7 @@ export function clientBridgeJs() {
     if (action === 'create_match' || action === 'join_match') {
       if (action === 'join_match' && !MATCH.test(id)) return;
       const opened = action === 'create_match'
-        ? await ask('POST', '/matches/create', { practice: id !== 'table', rulesStrict: true })
+        ? await ask('POST', '/matches/create', Object.assign({ practice: id !== 'table', rulesStrict: true }, id.startsWith('battle:') ? { battle: id.slice(7) } : {}))
         : await ask('POST', '/matches/' + encodeURIComponent(id) + '/join', {});
       if (at !== shown) return;
       if (opened && opened.view) show(String(opened.matchId), opened.view);
@@ -548,10 +565,11 @@ export class MtgGateway {
 
     const isList = req.method === 'GET' && pathname === '/api/v1/matches';
     const isCreate = req.method === 'POST' && pathname === '/api/v1/matches/create';
+    const isPocket = req.method === 'POST' && pathname === '/api/v1/pocket';
     const isMint = req.method === 'POST' && pathname === '/api/v1/sessions/mint';
     const viewMatch = req.method === 'GET' ? API_VIEW_RE.exec(pathname) : null;
     const moveMatch = req.method === 'POST' ? API_CMD_RE.exec(pathname) ?? API_JOIN_RE.exec(pathname) : null;
-    if (!isList && !isCreate && !isMint && !viewMatch && !moveMatch) return false;
+    if (!isList && !isCreate && !isPocket && !isMint && !viewMatch && !moveMatch) return false;
 
     const identity = await this.authResolver(req);
     if (!identity || !identity.user) {

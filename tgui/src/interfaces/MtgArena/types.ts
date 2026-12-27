@@ -98,6 +98,8 @@ export type PromptView = {
   cancel?: Flag;
   attackTargets?: { value: string; label: string }[];
   total?: number;
+  /** Advice for a beginner, in games against the computer. */
+  tip?: string | null;
 };
 
 export type LegalPlayAction = { id?: number; how?: string; label?: string; castCost?: string | null };
@@ -124,6 +126,84 @@ export type GameView = {
   legalActions?: { canPass?: Flag; plays?: LegalPlayAction[]; abilities?: LegalAbilityAction[] };
   prompt?: PromptView | null;
   recentLog?: string[];
+  /** The solo battle this is. */
+  battle?: { id?: string; name?: string } | null;
+  /** What the game brought this player, once it is over. */
+  result?: { points?: number; packs?: number; first?: Flag; done?: DoneView[] } | null;
+};
+
+/** A mission or goal that was just reached. */
+export type DoneView = { label?: string; points?: number; packs?: number };
+
+/** A card outside a game: in a pack, the collection or a deck. */
+export type OwnedCardView = CardView & {
+  key?: string;
+  rarity?: string;
+  colors?: string[];
+  manaValue?: number;
+  /** How many the player owns; null for basic lands, which are free. */
+  count?: number | null;
+  /** How many of them are in decks. */
+  used?: number;
+  buy?: number;
+  sell?: number;
+  /** How many are in the deck that is looked at. */
+  copies?: number;
+  isNew?: Flag;
+};
+
+export type StageView = {
+  id?: string;
+  name?: string;
+  life?: number;
+  colors?: string[];
+  points?: number;
+  packs?: number;
+  card?: OwnedCardView | null;
+  cleared?: Flag;
+  open?: Flag;
+};
+export type ChapterView = { name?: string; text?: string; stages?: StageView[] };
+export type MissionView = { label?: string; progress?: number; goal?: number; points?: number; packs?: number };
+export type StarterView = { id?: string; name?: string; text?: string; colors?: string[]; card?: OwnedCardView | null };
+export type DeckSummary = { id?: string; name?: string; size?: number; colors?: string[]; active?: Flag; problem?: string | null; card?: OwnedCardView | null };
+
+/** How things stand for a player between games. */
+export type HomeView = {
+  name?: string;
+  points?: number;
+  wins?: number;
+  losses?: number;
+  draws?: number;
+  cards?: number;
+  kinds?: number;
+  /** What the spare copies would sell for. */
+  extras?: number;
+  packs?: number;
+  /** Seconds until the next free pack; 0 when it can be opened. */
+  freePackIn?: number;
+  sets?: { code?: string; name?: string; price?: number; colors?: string[] }[];
+  starter?: string | null;
+  starters?: StarterView[];
+  decks?: DeckSummary[];
+  missions?: { daily?: MissionView[]; weekly?: MissionView[]; dailyEndsIn?: number; weeklyEndsIn?: number };
+  goals?: MissionView[];
+  chapters?: ChapterView[];
+};
+export type PackView = { set?: string; color?: string; cards?: OwnedCardView[]; done?: DoneView[] };
+export type CardPageView = { page?: number; pages?: number; found?: number; have?: number; cards?: OwnedCardView[] };
+export type DeckDetailView = { id?: string; name?: string; cards?: OwnedCardView[]; problem?: string | null };
+export type ReceiptView = { points?: number; cards?: number; names?: string[] };
+
+/** The last answer to a request between games. `nr` tells a new answer from one that is only shown again. */
+export type PocketView = {
+  nr?: number;
+  home?: HomeView;
+  pack?: PackView;
+  cards?: CardPageView;
+  deck?: DeckDetailView;
+  bought?: ReceiptView;
+  sold?: ReceiptView;
 };
 
 /** The moves the server understands; see PlayerMoves in DiscordPHP-MTGPocket. */
@@ -152,6 +232,7 @@ export type TableView = {
 export type MtgArenaData = {
   view?: GameView | null;
   tables?: TableView[];
+  pocket?: PocketView | null;
   assetBaseUrl?: string | null;
   wsUrl?: string | null;
   tableName?: string;

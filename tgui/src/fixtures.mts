@@ -3,6 +3,8 @@
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
 import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, SpellworkComposerData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
+import { mtgPocket } from './interfaces/MtgArena/fixture.mts';
+import type { HomeView } from './interfaces/MtgArena/types.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
@@ -651,6 +653,12 @@ const mtgSample: MtgArenaData = {
     recentLog: ['Turn 4: Ada.', 'Bram casts Opt.'],
   },
 };
+// What the game server answers between games, for a player with a starter deck and two battles won.
+const mtgHome = (change: Partial<HomeView> = {}): MtgArenaData => ({ tableName: 'MTGPocket Arena', assetBaseUrl: '', tables: [{ matchId: 'open1', stage: 'waiting', joinable: 1, players: [{ name: 'Bram' }] }], pocket: { nr: 1, home: { ...mtgPocket.home, ...change } } });
+add('mtg-arena-home', 'mtg_arena.tmpl', mtgHome(), 'MTGPocket Arena - Home');
+add('mtg-arena-new-player', 'mtg_arena.tmpl', mtgHome({ starter: null, starters: mtgPocket.starters, decks: [], points: 0, wins: 0 }), 'MTGPocket Arena - New player');
+add('mtg-arena-won', 'mtg_arena.tmpl', { ...mtgSample, view: { ...mtgSample.view, stage: 'over', winner: 0, practice: 1, prompt: null, battle: { id: 'graves', name: 'The Restless Graves' },
+  result: { points: 100, packs: 1, first: 1, done: [{ label: 'Win a game', points: 40 }] } } }, 'MTGPocket Arena - Battle won');
 const mtgAsked = (prompt: NonNullable<NonNullable<MtgArenaData['view']>['prompt']>, change: MtgArenaData['view'] = {}): MtgArenaData => ({ ...mtgSample, view: { ...mtgSample.view, ...change, prompt } });
 add('mtg-arena', 'mtg_arena.tmpl', mtgSample, 'MTGPocket Arena');
 add('mtg-arena-choice', 'mtg_arena.tmpl', mtgAsked({

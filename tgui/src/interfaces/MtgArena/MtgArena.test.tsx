@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screens } from '../../fixtures.mjs';
 import { render } from '../../testing';
 import { ART_KEEP, cardImageUrl } from './art';
+import { mtgPocket } from './fixture.mts';
 import { MtgArena } from './index';
-import type { GameView, MtgArenaData } from './types';
+import type { GameView, MtgArenaData, PocketView } from './types';
 
 afterEach(() => {
   cleanup();
@@ -268,5 +269,113 @@ describe('MtgArena', () => {
     expect(act).not.toHaveBeenCalled();
     settle(() => { sockets[0].onmessage?.({ data: JSON.stringify({ type: 'error', error: 'You cannot play that card now.' }) }); });
     expect(screen.getByText('You cannot play that card now.')).toBeTruthy();
+  });
+});
+
+describe('MtgArena between games', () => {
+  const asked = (act: ReturnType<typeof vi.fn>) => act.mock.calls.filter(([action]) => action === 'pocket').map(([, params]) => JSON.parse(params.payload));
+  let nr = 1;
+  const answer = (data: MtgArenaData, extra: Partial<PocketView>): MtgArenaData => ({ ...data, pocket: { ...data.pocket, ...extra, nr: ++nr } });
+  const tab = (name: string) => text(new RegExp(`^\\d\\. ${name}`));
+
+  it('shows a guest only the tables', () => {
+    show({ ...fixture('mtg-arena-home'), isGuest: 1 });
+    expect(screen.queryByText('First Steps')).toBeNull();
+    expect(screen.getByText('Start a practice game')).toBeTruthy();
+  });
+
+  it('shows the plain list of tables while the game server says nothing of cards', () => {
+    show({ ...fixture('mtg-arena-home'), pocket: null });
+    expect(screen.getByText('Start a practice game')).toBeTruthy();
+    expect(screen.getByText('Bram waits for another player')).toBeTruthy();
+  });
+
+  it('teaches a new player, who then picks one starter deck', () => {
+    const { act } = show(fixture('mtg-arena-new-player'));
+    expect(screen.getByText('How to win')).toBeTruthy();
+    for (let page = 0; page < 5; page++) fireEvent.keyDown(document, { key: 'Enter' });
+    expect(screen.getByText('Pick your first deck')).toBeTruthy();
+    fireEvent.keyDown(document, { key: '2' }); // nothing else yet
+    fireEvent.click(screen.getAllByText('Take this deck')[2]);
+    expect(asked(act).at(-1)).toEqual({ do: 'starter', starter: 'raid' });
+  });
+
+  it('starts the next solo battle and keeps the ones after it closed', () => {
+    const { act } = show(fixture('mtg-arena-home'));
+    expect(screen.getAllByText('Fight again')).toHaveLength(2);
+    text('Fight');
+    expect(act.mock.calls.at(-1)).toEqual(['create_match', { value: 'battle:graves' }]);
+    const calls = act.mock.calls.length;
+    fireEvent.click(screen.getAllByText('Win the one before')[0]);
+    expect(act.mock.calls).toHaveLength(calls);
+  });
+
+  it('opens a pack card by card, once', () => {
+    const data = fixture('mtg-arena-home');
+    const { act, update } = show(data);
+    fireEvent.keyDown(document, { key: '2' });
+    press('Green');
+    text('Open one');
+    expect(asked(act).at(-1)).toEqual({ do: 'open_pack', with: 'won', set: 'FDN', color: 'G' });
+    const opened = answer(data, { pack: mtgPocket.pack });
+    update(opened);
+    expect(screen.getAllByRole('button', { name: /Turn over card/ })).toHaveLength(4);
+    fireEvent.keyDown(document, { key: ' ' });
+    expect(screen.getAllByRole('button', { name: /Turn over card/ })).toHaveLength(3);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    text('Done');
+    // The same answer again, with other news, is not another pack.
+    update({ ...opened, tables: [], pocket: { ...opened.pocket } });
+    expect(screen.getByText('Open a pack')).toBeTruthy();
+  });
+
+  it('looks through the cards, and sells one with the page as it is afterwards', () => {
+    vi.useFakeTimers();
+    const data = fixture('mtg-arena-home');
+    const { act, update } = show(data);
+    tab('Cards');
+    expect(asked(act).at(-1)).toMatchObject({ do: 'cards', page: 0, size: 40, all: false });
+    fireEvent.change(screen.getByLabelText('Name of a card'), { target: { value: '3' } });
+    settle(() => { vi.advanceTimersByTime(400); });
+    expect(asked(act).at(-1)).toMatchObject({ name: '3' });
+    const cards = structuredClone(mtgPocket.cards);
+    Object.assign(cards.cards?.[0] ?? {}, { count: 3, used: 1 });
+    update(answer(data, { cards }));
+    press(cards.cards?.[0].name ?? '');
+    text(/^Sell one for/);
+    expect(asked(act).at(-1)).toMatchObject({ do: 'sell', card: cards.cards?.[0].key, show: { do: 'cards', name: '3' } });
+    vi.useRealTimers();
+  });
+
+  it('changes a deck within what is owned, fills it with lands and saves it', () => {
+    const data = fixture('mtg-arena-home');
+    const { act, update } = show(data);
+    tab('Decks');
+    text('Change');
+    expect(asked(act).at(-1)).toEqual({ do: 'deck', deck: mtgPocket.home.decks?.[0].id });
+    update(answer(data, { deck: mtgPocket.deck, cards: mtgPocket.cards }));
+    const hawk = mtgPocket.deck.cards?.find(card => card.name === "Healer's Hawk");
+    fireEvent.click(screen.getByLabelText("One Healer's Hawk less"));
+    expect(screen.getByText(/^39 cards, 1 to go/)).toBeTruthy();
+    text('Fill up with lands');
+    text('Save the deck');
+    const saved = asked(act).at(-1);
+    expect(saved.do).toBe('save_deck');
+    expect(saved.cards[hawk?.key ?? '']).toBe((hawk?.copies ?? 0) - 1);
+    expect(Object.values(saved.cards as Record<string, number>).reduce((sum, count) => sum + count, 0)).toBe(40);
+    expect(Object.keys(saved.cards).filter(key => key.startsWith('basic:')).sort()).toEqual(['basic:Island', 'basic:Plains']);
+    // A refusal leaves the deck as it was made.
+    update({ ...data, statusMessage: 'You own 1 of that.' });
+    expect(screen.getByText('Save the deck')).toBeTruthy();
+    update(answer(data, { deck: mtgPocket.deck }));
+    expect(screen.getByText('Clear Skies is saved.')).toBeTruthy();
+  });
+
+  it('says what a won battle brought', () => {
+    const { act } = show(fixture('mtg-arena-won'));
+    expect(screen.getByText('You beat The Restless Graves for the first time and get 100 points and 1 pack.')).toBeTruthy();
+    expect(screen.getByText('Win a game')).toBeTruthy();
+    text('Play it again');
+    expect(act.mock.calls.at(-1)).toEqual(['create_match', { value: 'battle:graves' }]);
   });
 });

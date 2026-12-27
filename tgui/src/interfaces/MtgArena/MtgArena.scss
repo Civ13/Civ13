@@ -607,3 +607,309 @@
     grid-template-columns: 1fr;
   }
 }
+
+// Between games.
+.mtg-home .Button {
+  margin: 0;
+}
+
+// Plain, since stripes are hard on some eyes.
+.mtg-arena .NoticeBox,
+.mtg-home .NoticeBox,
+.mtg-lobby .NoticeBox {
+  margin: 0;
+  padding: 6px 10px;
+  color: #f3e4c3;
+  font-style: normal;
+  background: #4a3820;
+  border: 1px solid #8a6432;
+  border-radius: 4px;
+}
+
+.mtg-home {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  color: #efe7d6;
+  background: radial-gradient(circle at 35% 20%, #26211c 0%, #171411 72%);
+  border: 1px solid #44392b;
+  border-radius: 6px;
+}
+
+.mtg-home h2,
+.mtg-home h3,
+.mtg-home p {
+  margin: 0;
+}
+
+.mtg-home > section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mtg-home input,
+.mtg-home select {
+  padding: 3px 6px;
+  color: #efe7d6;
+  background: #15120f;
+  border: 1px solid #594b39;
+  border-radius: 3px;
+}
+
+.mtg-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.mtg-dim {
+  color: #b5a88e;
+  font-size: 11px;
+}
+
+.mtg-short {
+  color: #f2b38a;
+}
+
+.mtg-dots {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.mtg-color {
+  width: 26px;
+  height: 22px;
+  font-weight: 700;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mtg-color-picked {
+  border-color: #f4ce63;
+}
+
+.mtg-split {
+  display: grid;
+  grid-template-columns: 1fr 236px;
+  gap: 12px;
+}
+
+.mtg-editor {
+  display: grid;
+  grid-template-columns: 1fr 270px 210px;
+  gap: 12px;
+}
+
+.mtg-split > section,
+.mtg-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mtg-details {
+  align-self: start;
+}
+
+.mtg-details .mtg-controls {
+  margin-top: 6px;
+}
+
+.mtg-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 208px));
+  gap: 10px;
+}
+
+.mtg-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px;
+  text-align: center;
+  background: rgba(20, 17, 14, 0.9);
+  border: 1px solid #423628;
+  border-radius: 5px;
+}
+
+.mtg-stage-next {
+  border-color: #d6a244;
+}
+
+.mtg-stage-locked > .mtg-card {
+  opacity: 0.45;
+}
+
+.mtg-stage-text {
+  flex: 1;
+  font-size: 11px;
+  color: #cbbd9f;
+}
+
+.mtg-card.mtg-card-large {
+  width: 146px;
+  height: 204px;
+}
+
+.mtg-pack .mtg-card.mtg-card-large {
+  width: 122px;
+  height: 170px;
+}
+
+// Below the line with the name.
+.mtg-card-large.mtg-card-pictured .mtg-card-chips {
+  top: 28px;
+}
+
+.mtg-card-large .mtg-card-fallback {
+  font-size: 12px;
+}
+
+.mtg-card-large .mtg-card-type,
+.mtg-card-large .mtg-card-text {
+  font-size: 11px;
+}
+
+.mtg-card-missing {
+  opacity: 0.4;
+}
+
+.mtg-rarity-uncommon { border-color: #9fb4c0; }
+.mtg-rarity-rare { border-color: #d6a244; }
+.mtg-rarity-mythic { border-color: #e0703a; }
+
+.mtg-card-back {
+  color: #d7b97e;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  background: radial-gradient(circle, #5c3f24 0%, #2c1d11 75%);
+  border-color: #8a6432;
+}
+
+.mtg-pack,
+.mtg-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mtg-grid {
+  align-content: flex-start;
+  min-height: 494px;
+}
+
+.mtg-offers,
+.mtg-missions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.mtg-offer,
+.mtg-missions > section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.mtg-missions > section > * {
+  width: 100%;
+}
+
+.mtg-bar {
+  height: 6px;
+  margin: 4px 0 2px;
+  background: #3a3126;
+  border-radius: 3px;
+}
+
+.mtg-bar > div {
+  height: 100%;
+  background: #d6a244;
+  border-radius: 3px;
+}
+
+.mtg-mission-done .mtg-bar > div {
+  background: #4aa568;
+}
+
+.mtg-decklist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mtg-decklist input {
+  width: 190px;
+}
+
+.mtg-deck-rows {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.mtg-deck-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 0;
+  font-size: 12px;
+}
+
+.mtg-deck-row > span:first-child {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mtg-intro {
+  align-items: flex-start;
+  width: 100%;
+  max-width: 640px;
+  margin: 24px auto;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mtg-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-color: #d6a244;
+}
+
+.mtg-result > strong {
+  font-size: 15px;
+}
+
+.mtg-done {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.mtg-tip {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #cbdcc3;
+}
+
+@media (max-width: 860px) {
+  .mtg-split,
+  .mtg-editor,
+  .mtg-offers,
+  .mtg-missions {
+    grid-template-columns: 1fr;
+  }
+}
