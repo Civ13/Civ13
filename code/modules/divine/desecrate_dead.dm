@@ -45,6 +45,7 @@
 	var/list/record = burial_account ? death_legacies[burial_account] : null
 	if (islist(record) && islist(record["rites"]))
 		record["rites"]["desecrated"] = 1 // no burial improvement
+	death_legacy_upgrade(src, 4, "desecrated")
 	P.visible_message(SPAN_DANGER("[P] desecrates [src]'s body."), SPAN_DANGER("You desecrate [src]'s body."))
 	burial_tell(account, "Your last character's body has been desecrated. It can never be revived or buried.")
 	if (revival_ckey && revival_ckey != account)

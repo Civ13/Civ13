@@ -24,7 +24,8 @@ class CapstoneDeadlockAndImportLoophole(unittest.TestCase):
     def test_inventor_auto_learns_on_discovery_and_non_discovery_waits(self):
         research = read('code/modules/research_tree/book_research.dm')
         add = proc_body(research, '/obj/item/weapon/book/proc/add_research_chapter')
-        self.assertIn('if (discovered && ishuman(writer) && map?.book_research_enabled() && !writer.knows_recipe_node(node_id))', add)
+        self.assertIn('if (discovered && ishuman(writer) && map?.book_research_enabled())', add)
+        self.assertIn('if (!writer.knows_recipe_node(node_id) && writer.learn_recipe_node(node_id))', add)
         self.assertLess(add.index('writer.learn_recipe_node(node_id)'), add.index('map?.book_research_node_finished(N, !discovered)'))
         self.assertIn('!(N.id in era_local_capstone_subjects())', add)
 

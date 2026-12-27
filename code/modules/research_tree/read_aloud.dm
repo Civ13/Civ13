@@ -105,6 +105,8 @@
 		return speaker_problem
 	if (H.reading_aloud)
 		return "You are already reading aloud."
+	if (H.has_amnesia_fog())
+		return "Your head is too fogged to read aloud clearly right now."
 	return H.reading_light_problem()
 
 // Reads node_id aloud until the reader stops, the light fails or nobody
@@ -138,6 +140,7 @@
 			idle++
 			continue
 		idle = 0
+		note_research_access()
 		for (var/mob/living/human/L in audience)
 			if (L.hear_chapter_read(node_id, READ_ALOUD_STEP, H))
 				finished++

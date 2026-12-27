@@ -86,9 +86,18 @@ var/global/list/controlled_reactions_by_id = null
 	return null
 
 // Pure check shared by the picker snapshot and the actual transaction.
-/obj/structure/reaction_bench/proc/reaction_refusal(datum/chemical_reaction/R, datum/reagents/holder)
+// Whether a controlled reaction is allowed for the chemistry user on this map.
+/// Returns TRUE when user meets the personal knowledge requirement for controlled reaction R on persistent worlds (or when no user/node check applies).
+/proc/controlled_reaction_user_allowed(datum/chemical_reaction/R, mob/user)
+	if (!R || !R.required_node || !persistence_era_gate_waived())
+		return TRUE
+	return ishuman(user) && crafting_node_allowed(user, R.required_node)
+
+/obj/structure/reaction_bench/proc/reaction_refusal(datum/chemical_reaction/R, datum/reagents/holder, mob/user = null)
 	if(!holder || !R || !R.result || !chemical_reagents_list[R.result] || !R.required_reagents.len)
 		return "Product unavailable"
+	if(user && !controlled_reaction_user_allowed(R, user))
+		return "Requires knowledge of [R.required_node]"
 	if(!holder.has_all_reagents(R.required_reagents))
 		return "Missing inputs"
 	if(!holder.has_all_reagents(R.catalysts))
@@ -111,12 +120,12 @@ var/global/list/controlled_reactions_by_id = null
 	return null
 
 /// Runs the reaction with the given id on the collector's contents. Returns TRUE when the product was made.
-/obj/structure/reaction_bench/proc/synthesize(id)
+/obj/structure/reaction_bench/proc/synthesize(id, mob/user = null)
 	if(!collector || collector.loc != src || !(collector.flags & NOREACT))
 		return FALSE
 	var/datum/reagents/holder = collector.reagents
 	var/datum/chemical_reaction/R = find_reaction(id)
-	if(reaction_refusal(R, holder))
+	if(reaction_refusal(R, holder, user))
 		return FALSE
 	return R.process(holder) > 0
 
@@ -128,7 +137,7 @@ var/global/list/controlled_reactions_by_id = null
 		names += "[reagents[id]] u [label]"
 	return jointext(names, ", ")
 
-/obj/structure/reaction_bench/proc/reaction_picker_option(datum/chemical_reaction/R, datum/reagents/holder)
+/obj/structure/reaction_bench/proc/reaction_picker_option(datum/chemical_reaction/R, datum/reagents/holder, mob/user = null)
 	var/list/details = list("Inputs: [reaction_material_summary(R.required_reagents)]")
 	if(length(R.catalysts))
 		details += "Catalysts: [reaction_material_summary(R.catalysts)]"
@@ -137,7 +146,7 @@ var/global/list/controlled_reactions_by_id = null
 	var/datum/reagent/product = chemical_reagents_list[R.result]
 	var/product_name = product ? product.name : R.result
 	var/description = "Produces [R.result_amount] u [product_name] per game batch."
-	return picker_option(R.name, description, /obj/item/weapon/reagent_containers/glass/beaker, details, reaction_refusal(R, holder), R.id)
+	return picker_option(R.name, description, /obj/item/weapon/reagent_containers/glass/beaker, details, reaction_refusal(R, holder, user), R.id)
 
 /obj/structure/reaction_bench/attackby(obj/item/W, mob/user)
 	if(istype(W, /obj/item/weapon/reagent_containers/gas_vessel))
@@ -175,7 +184,7 @@ var/global/list/controlled_reactions_by_id = null
 		if(R.known_by(user))
 			options[R.name] = R.id
 			if(user.client)
-				rows += list(reaction_picker_option(R, holder))
+				rows += list(reaction_picker_option(R, holder, user))
 	var/list/recipes = laboratory_product_recipes()
 	for(var/id in recipes)
 		if((id == "polyethylene_pellets" || id == "polypropylene_pellets") && !can_granulate(user))
@@ -214,7 +223,7 @@ var/global/list/controlled_reactions_by_id = null
 		succeeded = finish_polymer_product(selected)
 	else
 		var/datum/chemical_reaction/R = find_reaction(selected)
-		succeeded = R && R.known_by(user) && synthesize(selected)
+		succeeded = R && R.known_by(user) && synthesize(selected, user)
 	if(succeeded)
 		note_field_work(user, "reactions")
 		to_chat(user, SPAN_NOTICE("The selected game reaction completes."))
@@ -257,7 +266,7 @@ var/global/list/controlled_reactions_by_id = null
 	return recipes
 
 /obj/structure/reaction_bench/proc/can_granulate(mob/user)
-	return ishuman(user) && map && (map.persistence || map.ordinal_age >= 6) && crafting_node_allowed(user, "industrial_plastics")
+	return ishuman(user) && map && (persistence_era_gate_waived() || map.persistence || map.ordinal_age >= 6) && crafting_node_allowed(user, "industrial_plastics")
 
 // Four units of either fibre produce one ordinary cloth sheet.
 /// Turns the collector's fibre solution id into cloth. Returns TRUE on success.

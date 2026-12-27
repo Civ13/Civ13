@@ -81,7 +81,7 @@ var/migration_checks = 0
 		for(var/key in frozen_mid)
 			migration_assert(current[key] == frozen_mid[key] && key != "faction_recruitment" && key != "river_flood_state", "v2 frozen schema differs: [key]")
 		var/list/new_state = migration_capture()
-		migration_assert(new_state["map_fields_version"] == 9, "new writer declares field schema version")
+		migration_assert(new_state["map_fields_version"] == 10, "new writer declares field schema version")
 		// Frozen pre-moving-weather timer names: real validation/restore, no live save.
 		var/list/legacy_weather = list("blizzard_start", "blizzard_end", "heat_start", "heat_end", "sandstorm_start", "sandstorm_end")
 		var/list/weather_state = migration_copy(new_state)
@@ -198,7 +198,7 @@ var/migration_checks = 0
 		map_storage.restore_durable_world()
 		migration_assert(!map.faction_renames.len && map.faction_renames != first_default, "explicit old version restores a fresh default")
 		var/list/roundtrip = migration_capture()
-		migration_assert(roundtrip["map_fields_version"] == 9 && length(roundtrip["fields"]) == 140, "legacy roundtrip writes current inventory")
+		migration_assert(roundtrip["map_fields_version"] == 10 && length(roundtrip["fields"]) == 141, "legacy roundtrip writes current inventory")
 		text2file(json_encode(roundtrip), "roundtrip.json")
 		migration_assert(map_storage.validate_durable_world(json_decode(file2text("roundtrip.json")), "round-v2:fixture"), "current disk metadata roundtrip validates")
 		map_storage.restore_durable_world()
