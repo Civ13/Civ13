@@ -154,8 +154,51 @@ var/global/npc_lod_save_paused = FALSE
 /// Tier 0. Never fold offline player /mob/living/human bodies, vendors, traders,
 /// pets, complex_animals, mounts/hitched carts, storey mobs, pregnant/cub
 /// animals, books, relics, guns, paper, containers, or mobs linked to spawners.
+/// A folded animal is made anew from its type, so one with anything of its own
+/// to keep (its age, line, trust, home or load) stays in the world.
 /mob/living/simple_animal/proc/can_fold_to_tier0()
-	return TRUE
+	if (domesticable || livestock_kind(src) || livestock_juvenile() || length(friends) || npc_is_pilgrim)
+		return FALSE
+	return !on_demand_transient // land_wildlife.dm takes these away itself
+
+/mob/living/simple_animal/deer/can_fold_to_tier0()
+	return ..() && !babydeer
+
+/mob/living/simple_animal/deer/reindeer/male/can_fold_to_tier0()
+	return ..() && !babyreindeer
+
+/mob/living/simple_animal/deer/dikdik/male/can_fold_to_tier0()
+	return ..() && !babydikdikdeer
+
+/mob/living/simple_animal/boar_boar/can_fold_to_tier0()
+	return ..() && !piglet
+
+/mob/living/simple_animal/boar_gilt/can_fold_to_tier0()
+	return ..() && !piglet
+
+/mob/living/simple_animal/bison/can_fold_to_tier0()
+	return ..() && !calf
+
+/mob/living/simple_animal/bisonbull/can_fold_to_tier0()
+	return ..() && !calf
+
+/mob/living/simple_animal/camel/can_fold_to_tier0()
+	return FALSE // may carry packs
+
+/mob/living/simple_animal/pigeon/can_fold_to_tier0()
+	return ..() && !pigeon_home_id
+
+/mob/living/simple_animal/civilian/can_fold_to_tier0()
+	return FALSE // people, some of them held hostage
+
+/mob/living/simple_animal/hostage/can_fold_to_tier0()
+	return FALSE
+
+/mob/living/simple_animal/hostile/poison/snake/can_fold_to_tier0()
+	return ..() && !venom_milked
+
+/mob/living/simple_animal/sea/can_fold_to_tier0()
+	return ..() && !sea_keep
 
 /proc/npc_can_fold_to_tier0(mob/living/simple_animal/A)
 	if (!istype(A) || QDELETED(A))

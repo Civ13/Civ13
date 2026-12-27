@@ -3198,7 +3198,8 @@ SUITES = {
     # test_wiki_answers reads the wiki guides under wiki/src and the question
     # set; both belong to this suite alone (wiki.yml also runs it).
     'help_wiki_guides': {'files': ('tests/player_help/test_wiki_guides.py', 'tests/player_help/test_wiki_answers.py',
-                                   'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py'),
+                                   'tests/player_help/test_hillclimb_eval.py', 'tests/player_help/test_reviewed_notes.py',
+                                   'tests/player_help/test_game_wikis.py'),
         'paths': ('wiki/src/', 'tests/player_help/wiki_eval/'), 'shared_paths': (
             'code/game/mob/living/carbon/human/shit_piss.dm',
             'code/game/mob/living/carbon/human/emotes/emote.dm',
@@ -4869,6 +4870,23 @@ SUITES = {
             'code/modules/1713/pepelsibirsk_traders.dm',
             'code/modules/persistence/world_time_stamps.dm',
         )},
+    'people_playing': {'files': ('tests/agent_control/test_people_playing.py',),
+        'paths': ('tests/agent_control/test_people_playing.py', 'code/modules/agent_control/agent_discord_play.dm'),
+        'shared_paths': (
+            'code/game/mob/living/simple_animal/simple_ai.dm',
+            'code/game/mob/living/simple_animal/hostile/humans/human.dm',
+            'code/game/objects/map_metadata/nomads/newcomer_start.dm',
+            'code/modules/1713/immigration_fires.dm',
+            'code/modules/1713/radio_relay.dm',
+            'code/modules/1713/weather_systems.dm',
+            'code/modules/compartments/air_alarms.dm',
+            'code/modules/ecology/on_demand_spawning.dm',
+            'code/modules/multiz/storey_cave_fauna.dm',
+            'code/modules/multiz/storey_sea_life.dm',
+            'code/modules/space/',
+            'code/modules/streamed_ground/streamed_ground.dm',
+            'code/modules/submarine/flooding_controller.dm',
+        )},
     'npc_lod_phase1': {'files': ('tests/npc_lod_phase1/test_phase1.py',),
         'paths': (
             'tests/npc_lod_phase1/',
@@ -4878,6 +4896,9 @@ SUITES = {
         ),
         'shared_paths': (
             'civ13.dme',
+            'code/game/mob/living/simple_animal/friendly/',
+            'code/game/mob/living/simple_animal/hostile/',
+            'code/modules/1713/livestock_genetics.dm',
             'code/game/objects/map_metadata/nomads/nomads.dm',
             'code/modules/persistence/functions.dm',
             'code/game/mob/living/living.dm',

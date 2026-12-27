@@ -318,16 +318,17 @@ var/global/weather_tornado_cooldown_until = 0
 		var/look = at < landfall ? "forming" : "touchdown"
 		if (funnel.icon_state != look)
 			funnel.icon_state = look
-	for (var/client/C in clients)
-		var/mob/M = C.mob
+	for (var/mob/living/M in people_mobs())
 		var/turf/T = get_turf(M)
-		if (isliving(M) && M.stat != DEAD && threatens(T, at) && C.ckey && !(C.ckey in warned))
-			warned += C.ckey
+		var/who = M.ckey || "\ref[M]"
+		if (M.stat != DEAD && threatens(T, at) && !(who in warned))
+			warned += who
 			var/dx = x_at(max(at, landfall)) - T.x
 			var/dy = y_at(max(at, landfall)) - T.y
 			var/where = abs(dx) + abs(dy) < 1 ? "nearby" : "to the [weather_bearing(dx, dy)]"
 			to_chat(M, SPAN_DANGER("A funnel [at < landfall ? "is forming" : "is on the ground"] [where]. Its track may pass here shortly! Seek an enclosed room or go below ground."))
-		var/turf/eye = get_turf(C.eye) || T
+	for (var/client/C in clients)
+		var/turf/eye = get_turf(C.eye) || get_turf(C.mob)
 		var/image/show = centre && eye && eye.z == z && get_dist(eye, centre) <= 18 ? funnel : null
 		if (C.weather_tornado_shown == show)
 			continue

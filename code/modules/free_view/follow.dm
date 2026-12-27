@@ -19,7 +19,7 @@
 	var/on = !follow_vehicle
 	if (!set_preference(/datum/client_preference/follow_vehicle, on))
 		return
-	to_chat(src, SPAN_NOTICE(on ? "Your view now turns with the ship or vehicle you're on." : "Your view no longer turns with what you're on."))
+	to_chat(src, SPAN_NOTICE(on ? "Your view now turns with the ship or vehicle you're on, and back when you get off. [view_turn_keys()]" : "Your view no longer turns with what you're on."))
 
 /// Takes up the player's choice, at login too. On a map that hides north at sea every living body's view goes round with what they are on.
 /client/proc/follow_vehicle_update()
@@ -52,6 +52,31 @@
 	var/V = camera_vehicle_at(where)
 	var/facing = V ? sea_vessel_facing(V) : 0
 	return facing ? dir2angle(facing) + sea_vessel_tilt(V) : null
+
+/datum/free_view/civ13
+	var/ashore = 0 // the bearing at the top of the screen when the player got on
+
+/// Gives the player who gets off the view they got on with. On a map that hides north at sea the view stays as it lay, since turning back would show where north is.
+/datum/free_view/civ13/fv_follow_update()
+	var/was_aboard = aboard
+	var/before = orbit_heading_normal(turn_to)
+	// Turning the view on land says nothing about which side of the next vehicle to look over.
+	if (!was_aboard && !held && !sea_bow_up_rule())
+		own_turn = FALSE
+	..()
+	if (aboard == was_aboard)
+		return
+	if (aboard)
+		ashore = before
+	else if (!sea_bow_up_rule())
+		turn_to(ashore)
+
+/// Gives the view back too when a player aboard chooses to stop following.
+/datum/free_view/civ13/set_follow(on)
+	var/back = follow && !on && aboard && !sea_bow_up_rule()
+	..()
+	if (back && owner)
+		turn_to(ashore)
 
 /datum/free_view/civ13/fv_follow_vehicle()
 	return owner ? camera_vehicle_at(owner.mob) : null

@@ -228,6 +228,26 @@ not cancel a pending model call; the game retains its account lock until a
 response or timeout. After changing worker configuration, restart the worker
 through the normal authorized service procedure.
 
+## The new modes and the other games
+
+Every mode's guide under `wiki/src` that `WIKI_GUIDES` lists is searched for every question. When a question names a
+mode (`MODE_GUIDES`: Sol Zero, Outbreak, Deep Crew, Station Crew and others), or is asked in a world that runs it, that
+mode's guide leads the evidence. Add a new mode's page to both.
+
+Pocket Stronghold 13 with its Fortress Mode, and Kepler Station, are games of their own with wikis in their own
+repositories (`OTHER_GAMES`). The worker reads every page of `wiki/src` from the checkout on this host. A question that
+names such a game, or follows up on one that did, is answered from its wiki alone. Words that could mean either game
+("dwarf", "stockpile") search both. Any other question never sees the other game's pages.
+
+`scripts/shard-group` writes where those checkouts are to `games.json` beside `regions.json`: the front world's folder
+when this host runs the game, else its checkout beside Civ13's, which is only as new as its last pull. To name one, put
+`"games": {"ps13": "<absolute path>"}` in the group's `player_help`. A game with no checkout on the host is left out, and
+Civ13's own page about it answers. The wikis are read when the worker starts, so restart Help after updating one; a
+game switched on later reaches Discord at once and the worlds at the next restart.
+
+The shared worker also answers in the Civ13 servers beside the group (Sol Zero, Outbreak, Deep Crew, Station Crew),
+which have no worker of their own.
+
 ## Asking from Discord
 
 The shared group worker (`--group-manifest`) also serves one spool for the
@@ -252,7 +272,9 @@ Ollama tool calling. The tools are read-only and run inside the worker:
 `search_recipes` (Crafting Atlas recipes and where materials come from). A
 request with `"staff": true` (the bot's `/civstaff code`, Admin rank and up)
 also gets `search_source`, which reads lines of the region's deployed master
-checkout under `code/` (`.dm`) or `wiki/src` (`.md`) only, and lifts the
+checkout under `code/` (`.dm`) or `wiki/src` (`.md`) only, or with `game`
+the same of another game on this host (Pocket Stronghold's `dwarfs/code` too).
+A question that names that game searches it from the start. The tool lifts the
 hidden-systems rule for that answer. The source search drops general code words
 ("file", "proc", "handle"), also tries each word without a trailing "s" or
 "ing" at half weight, and weights each

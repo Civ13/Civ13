@@ -38,12 +38,11 @@ var/global/list/immigration_fires = list()
 /proc/immigration_land()
 	return !shard_group.enabled || !shard_group.mainland || shard_group.region == shard_group.mainland
 
-// Someone awake and connected close to the fire, to meet whoever arrives.
+// Someone awake and playing close to the fire, to meet whoever arrives.
 /// Returns TRUE when a conscious player is near enough to host the fire.
 /obj/structure/oven/fireplace/proc/immigration_host_near()
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (istype(H) && H.stat == CONSCIOUS && H.z == z && storey_connected(H, src) && get_dist(H, src) <= IMMIGRATION_HOST_RANGE)
+	for (var/mob/living/human/H in people_mobs())
+		if (H.stat == CONSCIOUS && H.z == z && storey_connected(H, src) && get_dist(H, src) <= IMMIGRATION_HOST_RANGE)
 			return TRUE
 	return FALSE
 
@@ -162,9 +161,8 @@ var/global/list/immigration_fires = list()
 		return null
 	var/turf/fire_turf = get_turf(F)
 	to_chat(lobby, SPAN_NOTICE("You start a short walk from [F.immigration_host]'s signal fire. It is [signal_fire_bearing(T, fire_turf)]."))
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (istype(H) && H.stat == CONSCIOUS && H.z == F.z && storey_connected(H, F) && get_dist(H, F) <= IMMIGRATION_HOST_RANGE)
+	for (var/mob/living/human/H in people_mobs())
+		if (H.stat == CONSCIOUS && H.z == F.z && storey_connected(H, F) && get_dist(H, F) <= IMMIGRATION_HOST_RANGE)
 			to_chat(H, SPAN_NOTICE("<b>A newcomer has answered the smoke signal and is arriving [signal_fire_bearing(get_turf(H), T)].</b>"))
 	log_game("[key_name(lobby)] starts near [F.immigration_host]'s signal fire at ([T.x],[T.y],[T.z]).")
 	return T

@@ -378,6 +378,8 @@
 	var/on = !tilt_on()
 	tilt_tip(on ? 1 : 0, TIP_TIME)
 	tilt_chosen(on)
+	if (on && tilt_on())
+		to_chat(src, SPAN_NOTICE(view_turn_keys()))
 
 #undef TILT_UNSEEN
 #undef TILT_SEEN

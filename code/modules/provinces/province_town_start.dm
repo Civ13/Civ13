@@ -130,9 +130,8 @@
 	var/label = town_start_label(c)
 	var/turf/hall_turf = get_turf(seat)
 	to_chat(lobby, SPAN_NOTICE("You start a short walk from the [copytext(label, length("Near the ") + 1)]. Its hall is [signal_fire_bearing(T, hall_turf)]."))
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (istype(H) && H.stat == CONSCIOUS && H.z == seat.z && get_dist(H, seat) <= TOWN_START_GREET_RANGE)
+	for (var/mob/living/human/H in people_mobs())
+		if (H.stat == CONSCIOUS && H.z == seat.z && get_dist(H, seat) <= TOWN_START_GREET_RANGE)
 			to_chat(H, SPAN_NOTICE("<b>A newcomer is on the way to your settlement, arriving [signal_fire_bearing(get_turf(H), T)].</b>"))
 	log_game("[key_name(lobby)] starts near the settlement in province [c] at ([T.x],[T.y],[T.z]).")
 	return T

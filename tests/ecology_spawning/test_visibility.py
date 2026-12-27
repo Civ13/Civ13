@@ -12,12 +12,12 @@ SPEC.loader.exec_module(ADAPTER)
 OLD = 'if (body && body.z == T.z && get_dist(body, T) <= margin)'
 NEW = 'if (body && body != eye && body.z == T.z && get_dist(body, T) <= margin)'
 
-def run(source, clients, target, margin=7):
+def run(source, clients, target, margin=7, agents=()):
     calls = []
     def distance(a, b):
         calls.append(a)
         return max(abs(a.x - b.x), abs(a.y - b.y))
-    env = {'clients': clients, 'typed_iter': lambda values, kind: values,
+    env = {'clients': clients, 'agent_characters': list(agents), 'typed_iter': lambda values, kind: values,
            'get_turf': lambda value: value, 'get_dist': distance}
     proc = ADAPTER.project(source, '/proc/ecology_visible_to_players', 'T, margin', env)
     return proc(target, margin), calls
@@ -57,6 +57,12 @@ class VisibilityTests(unittest.TestCase):
         clients = [SimpleNamespace(eye=eye, mob=body)]
         self.assertTrue(run(SOURCE, clients, target)[0])
         self.assertFalse(run(SOURCE.replace(NEW, 'if (FALSE)'), clients, target)[0])
+
+    def test_someone_playing_from_discord_sees_without_a_client(self):
+        target = turf(0, 0)
+        self.assertTrue(run(SOURCE, [], target, agents=[turf(7, 0)])[0])
+        self.assertFalse(run(SOURCE, [], target, agents=[turf(8, 0)])[0])
+        self.assertFalse(run(SOURCE, [], target, agents=[turf(0, 0, 2)])[0])
 
 if __name__ == '__main__':
     unittest.main()

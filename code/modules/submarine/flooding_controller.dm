@@ -257,11 +257,11 @@ var/global/list/sub_blast_doors = list()
 	if(anyone)
 		apply_air_effects()
 
-// Air runs only while someone is connected to the world; an empty world
+// Air runs only while someone plays in the world, in the game or from Discord; an empty world
 // never catches up on the time it spent idle.
-/// Returns TRUE when the air simulation should run, which is when any clients are connected.
+/// Returns TRUE when the air simulation should run, which is when anyone plays here.
 /datum/flooding_controller/proc/air_may_tick()
-	return clients.len > 0
+	return people_playing() > 0
 
 // Whether an open hull lets air out: TRUE on the surface, FALSE submerged.
 // With no submarine datum (fixtures, a bare map) the hull is treated as

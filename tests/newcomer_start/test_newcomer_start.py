@@ -33,7 +33,7 @@ class NewcomerStart(unittest.TestCase):
 
     def test_hosts_are_awake_connected_and_outdoors(self):
         hosts = SOURCE[SOURCE.index('/obj/map_metadata/nomads/proc/newcomer_hosts()'):SOURCE.index('/obj/map_metadata/nomads/proc/newcomer_gathering(')]
-        for guard in ('for (var/client/C in clients)', 'H.stat != CONSCIOUS', 'T.z != new_player_start_z', 'A.location != AREA_OUTSIDE', '/mob/living/human/practice'):
+        for guard in ('in people_mobs())', 'H.stat != CONSCIOUS', 'T.z != new_player_start_z', 'A.location != AREA_OUTSIDE', '/mob/living/human/practice'):
             self.assertIn(guard, hosts)
 
     def test_nobody_is_put_into_a_faction(self):

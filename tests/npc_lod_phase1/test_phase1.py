@@ -155,6 +155,48 @@ class NpcLodPhase1Tests(unittest.TestCase):
         for cond in ('A.health < A.maxHealth', 'A.on_fire', 'A.radiation > 0', 'weather_hail_about', 'A.simplehunger < 200'):
             self.assertIn(cond, fast)
 
+    def test_animals_with_something_to_keep_are_never_folded(self):
+        lod = read('code/modules/npc_lod/npc_lod.dm')
+        base = proc_body(lod, '/mob/living/simple_animal/proc/can_fold_to_tier0()')
+        for own in ('domesticable', 'livestock_kind(src)', 'livestock_juvenile()', 'length(friends)', 'npc_is_pilgrim', 'on_demand_transient'):
+            self.assertIn(own, base)
+        for path, keeps in {
+            'deer': '!babydeer',
+            'deer/reindeer/male': '!babyreindeer',
+            'deer/dikdik/male': '!babydikdikdeer',
+            'boar_boar': '!piglet',
+            'boar_gilt': '!piglet',
+            'bison': '!calf',
+            'bisonbull': '!calf',
+            'camel': 'return FALSE',
+            'pigeon': '!pigeon_home_id',
+            'civilian': 'return FALSE',
+            'hostage': 'return FALSE',
+            'hostile/poison/snake': '!venom_milked',
+            'sea': '!sea_keep',
+        }.items():
+            with self.subTest(animal=path):
+                self.assertIn(keeps, proc_body(lod, f'/mob/living/simple_animal/{path}/can_fold_to_tier0()'))
+
+    def test_every_young_animal_flag_is_covered(self):
+        # A type with its own "still young" flag loses it when folded, so it needs a refusal.
+        lod = read('code/modules/npc_lod/npc_lod.dm')
+        genetics = read('code/modules/1713/livestock_genetics.dm')
+        flags = set()
+        for path in (ROOT / 'code/game/mob/living/simple_animal').rglob('*.dm'):
+            text = path.read_text(encoding='utf-8', errors='replace')
+            flags |= set(re.findall(r'(?m)^\tvar/(baby\w+|piglet|calf|lamb|cub)\b', text))
+        self.assertGreaterEqual(len(flags), 6)
+        for flag in flags:
+            with self.subTest(flag=flag):
+                self.assertRegex(lod + genetics, rf'\b{flag}\b')
+
+    def test_folded_animals_still_count_in_the_wildlife_census(self):
+        census = proc_body(read('code/modules/ecology/ecology_spawning.dm'), '/datum/ecology_spawner/proc/census()')
+        self.assertIn('npc_lod_actors', census)
+        self.assertIn('species_for_type(text2path(actor.actor_type))', census)
+        self.assertLess(census.index('npc_lod_actors'), census.index('last_census = counts'))
+
     def test_save_freeze_dedup_and_map_record_persistence(self):
         lod = read('code/modules/npc_lod/npc_lod.dm')
         self.assertIn('return persistence_save_in_progress || npc_lod_save_paused', proc_body(lod, '/proc/npc_lod_transitions_blocked('))
