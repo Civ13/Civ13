@@ -498,6 +498,8 @@ BESIDE = {
                  'save_minutes': None, 'hub_name': 'Civilization 13 - Outbreak', 'noun': 'the Outbreak server', 'beside_saving': True},
     'deep-crew': {'kind': 'ROUNDS', 'name': 'Deep Crew', 'map': 'maps/EFT/deep_crew.dmm', 'port': 1941,
                   'save_minutes': None, 'hub_name': 'Civilization 13 - Deep Crew', 'noun': 'the Deep Crew server'},
+    'sol-zero': {'kind': 'ROUNDS', 'name': 'Sol Zero', 'map': 'maps/landing_party/landing_party.dmm', 'port': 2041,
+                 'save_minutes': None, 'hub_name': 'Civilization 13 - Sol Zero', 'noun': 'the Sol Zero server'},
     'tdm': {'kind': 'BARRACKS', 'region': 'barracks', 'name': 'Barracks', 'map': 'maps/special/tdm_barracks.dmm', 'port': 1961,
             'save_minutes': None, 'hub_name': 'Civilization 13 - TDM Barracks', 'noun': 'the Barracks and battle worlds',
             'more': ({'id': 'battle', 'name': 'Battle', 'kind': 'BATTLE', 'map': 'maps/1013/karak.dmm'},),
@@ -5782,10 +5784,25 @@ def add_regions(group, apply=False, platform=None):
     return {'plan': plan, 'accepted': True, 'setup': done}
 
 
+def matches_beside(other, beside):
+    """Whether loaded group `other` belongs to BESIDE entry `beside`."""
+    spec = BESIDE[beside]
+    kind = spec['kind']
+    if not any(r['kind'] == kind for r in other['regions']):
+        return False
+    if sum(1 for s in BESIDE.values() if s['kind'] == kind) <= 1:
+        return True
+    region_id = spec.get('region', beside)
+    if other.get('group') == beside or any(r['id'] == region_id for r in other['regions']):
+        return True
+    if spec.get('map') and any(r.get('map') == spec['map'] for r in other['regions']):
+        return True
+    return False
+
+
 def beside_group(group, beside):
     """The group in also_serve that is that server of BESIDE, or None."""
-    kind = BESIDE[beside]['kind']
-    return next((other for other in companions(group) if any(r['kind'] == kind for r in other['regions'])), None)
+    return next((other for other in companions(group) if matches_beside(other, beside)), None)
 
 
 def ps13_checkout(group):
@@ -7571,6 +7588,14 @@ DISCORD_MODE_META = {
     'deep-crew': {
         'name': 'Deep Crew',
         'description': 'Round-based expedition dives with salvage and hazards.',
+        'category': 'Rounds',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+    },
+    'sol-zero': {
+        'name': 'Sol Zero',
+        'description': 'A landing party settles Mars from orbit, builds a printed habitat, and survives to launch home or build a colony.',
         'category': 'Rounds',
         'kind': 'live',
         'slots': [],
