@@ -128,6 +128,7 @@ class GameWikiTests(unittest.TestCase):
         page = lambda name, text: {'topic': name + ' First night', 'aliases': 'survive', 'headings': 'First night', 'source': 'wiki', 'wiki_page': name,
                                    'text': 'PLAYER WIKI u:\n"%s"' % text}
         corpus = [page('Starter_Guide.md', 'Survive the first night: knap a flint axe.'), page('guides/Guide_to_Your_First_Day.md', 'Survive: read a book.'),
+                  page('New_Player_Guide.md', 'Your first night: fire, shelter, water, in that order.'), page('New_Player_Guide.md', 'Survive: get the launcher.'),
                   page('gamemodes/Outbreak.md', 'Search houses.'), page('guides/Guide_to_Survival.md', 'Survive the cold night.')]
         instance, sent = self.worker(corpus=corpus, discord=False)
         asked = self.ask(instance, sent, 'How do I survive the first night in Outbreak?')
@@ -136,6 +137,8 @@ class GameWikiTests(unittest.TestCase):
             self.assertLess(system.index('Search houses'), system.index('Survive the cold'))
             self.assertNotIn('flint axe', system)
             self.assertNotIn('read a book', system)
+            self.assertNotIn('in that order', system)
+            self.assertIn('get the launcher', system)
             self.assertIn('its own guide (Outbreak)', system)
         nomads = self.ask(instance, sent, 'How do I survive the first night?', game_context={'map': 'Gaia', 'gamemode': 'Nomads'})
         self.assertIn('flint axe', nomads)
