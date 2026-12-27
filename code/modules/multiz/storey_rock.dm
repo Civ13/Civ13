@@ -648,7 +648,7 @@ var/global/list/rock_faces_loaded = null
 		T.mining_gem_pocket(H)
 		T.mining_alloy_ores(H)
 		T.mining_feedstock_ores(H)
-	for (var/obj/item/side_item in T.contents)
+	for (var/obj/item/side_item in T.contents) // any storey: move newly spawned side-roll items onto miner storey
 		if (!(side_item in before_side))
 			side_item.loft_item_put_up(storey)
 	return TRUE
