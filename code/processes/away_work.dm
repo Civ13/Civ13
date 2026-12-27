@@ -31,7 +31,8 @@
 		var/mob/living/human/H = current
 		if (istype(H) && !QDELETED(H))
 			if (H.away_worker)
-				H.away_worker.think()
+				if (npc_lod_away_worker_tick_allowed(H))
+					H.away_worker.think()
 			else if (pass_scan && pass_starts > 0 && !H.client && H.persistence_owner_ckey && away_work_start(H))
 				pass_starts--
 		PROCESS_LIST_CHECK

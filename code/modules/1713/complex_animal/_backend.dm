@@ -7,6 +7,8 @@
 
 /mob/living/simple_animal/complex_animal/Life()
 	..()
+	if (QDELETED(src) || npc_lod_tier != NPC_LOD_TIER2)
+		return
 	onEveryLifeTick()
 
 /mob/living/simple_animal/complex_animal/death(gibbed, deathmessage = "dies!")

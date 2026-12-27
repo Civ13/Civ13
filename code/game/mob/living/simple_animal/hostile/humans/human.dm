@@ -250,7 +250,7 @@ var/global/list/npc_appearance_cache = list()
 	return T
 /mob/living/simple_animal/hostile/human/Life()
 	. = ..()
-	if (stat != CONSCIOUS || client || clients.len <= 0)
+	if (QDELETED(src) || stat != CONSCIOUS || client || clients.len <= 0 || npc_lod_tier != NPC_LOD_TIER2)
 		return .
 	do_human_behaviour()
 	if (role == "medic" && !action_running)
