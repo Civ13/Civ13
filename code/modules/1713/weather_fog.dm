@@ -97,14 +97,54 @@
 
 // ---- per-tile readers ----------------------------------------
 
+#ifdef CORE_HAS_ENV_WEATHER
+/// Computes outdoor fog density from 0 to 1 from an active core weather field grid at T.
+/proc/weather_env_fog_at(datum/env_field_grid/EG, turf/T)
+	var/called = divine_fog_at(T.x, T.y)
+	if (called)
+		return clamp(called, 0, 1)
+	var/t = EG.temp_at(T.x, T.y)
+	var/d = EG.bilinear(EG.dew_c, T.x, T.y)
+	var/c = clamp(EG.bilinear(EG.cloud, T.x, T.y), 0, 1)
+	var/wx = EG.bilinear(EG.wind_x, T.x, T.y)
+	var/wy = EG.bilinear(EG.wind_y, T.x, T.y)
+	var/wind = sqrt(wx * wx + wy * wy)
+	if (wind >= WEATHER_FOG_WIND_CLEAR || c >= 0.8)
+		return 0
+	var/spread = t - d
+	var/midday = time_of_day == "Midday" || time_of_day == "Afternoon"
+	. = 0
+	var/sun = weather_fog_night() ? 1 : (time_of_day == "Morning" ? 0.7 : 0)
+	if (sun && c < 0.4 && wind < WEATHER_FOG_WIND_LIGHT && spread <= 2)
+		var/calm = clamp((WEATHER_FOG_WIND_LIGHT - wind) / (WEATHER_FOG_WIND_LIGHT - WEATHER_FOG_WIND_CALM), 0, 1)
+		. = clamp((1 - spread / 2) * calm, 0, 1) * sun
+	var/wf = clamp(EG.bilinear(EG.water_frac, T.x, T.y), 0, 1)
+	if (wf > 0.2 && spread <= 1)
+		var/sea = clamp(1 - spread, 0, 1) * clamp((WEATHER_FOG_WIND_CLEAR - wind) / 3, 0, 1)
+		if (wf < 0.5)
+			sea *= 0.6
+		if (midday)
+			sea *= 0.5
+		. = max(., sea)
+	. *= 1 - clamp(c - 0.4, 0, 0.4) / 0.4
+	return clamp(., 0, 1)
+#endif
+
 // Fog density 0 to 1 over A, outdoors; 0 under a roof or with no air grid.
 /// Returns the fog amount from 0 to 1 at A, or 0 indoors.
 /proc/weather_fog_at(atom/A)
 	var/turf/T = get_turf(A)
-	if (!T || !weather_air || weather_air.fog.len != weather_air.cols * weather_air.rows)
+	if (!T)
 		return 0
 	var/area/place = T.loc
 	if (!istype(place) || place.location != AREA_OUTSIDE)
+		return 0
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		return weather_env_fog_at(EG, T)
+#endif
+	if (!weather_air || weather_air.fog.len != weather_air.cols * weather_air.rows)
 		return 0
 	return clamp(weather_air.value_at(weather_air.fog, T.x, T.y), 0, 1)
 
@@ -122,7 +162,7 @@
 // the time dew or frost forms.
 /// Returns TRUE when T is outdoors on a clear, calm cold night or morning, so the ground can chill.
 /proc/weather_ground_chill(turf/T)
-	if (!T || !weather_air)
+	if (!T)
 		return FALSE
 	var/area/place = T.loc
 	if (!istype(place) || place.location != AREA_OUTSIDE)
@@ -131,8 +171,18 @@
 		return FALSE
 	if (weather_storm_count && weather_storm_strength(T.x, T.y) >= WEATHER_BAND_LIGHT)
 		return FALSE
-	var/datum/weather_air_grid/G = weather_air
-	if (G.value_at(G.cloud, T.x, T.y) >= 0.5)
+	var/cloud_val = null
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		cloud_val = clamp(EG.bilinear(EG.cloud, T.x, T.y), 0, 1)
+#endif
+	if (isnull(cloud_val))
+		if (!weather_air)
+			return FALSE
+		var/datum/weather_air_grid/G = weather_air
+		cloud_val = G.value_at(G.cloud, T.x, T.y)
+	if (cloud_val >= 0.5)
 		return FALSE
 	var/list/v = weather_wind_vector_at(T)
 	return v[1] * v[1] + v[2] * v[2] < WEATHER_FOG_WIND_LIGHT * WEATHER_FOG_WIND_LIGHT
@@ -147,6 +197,11 @@
 	var/temp = weather_precip_temp(T)
 	if (isnull(temp) || temp <= 1)
 		return FALSE
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		return temp - EG.bilinear(EG.dew_c, T.x, T.y) <= 3
+#endif
 	var/datum/weather_air_grid/G = weather_air
 	return temp - G.value_at(G.dew, T.x, T.y) <= 3
 
