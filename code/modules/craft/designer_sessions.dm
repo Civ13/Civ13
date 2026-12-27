@@ -1,18 +1,18 @@
-// Design sheet editor sessions (ship, vehicle, rail, house, harbor and the
-// others) are kept in per-kind registries keyed by the drawing body. The
-// window's close callback is the only thing that used to end one, so a
-// player who disconnected, changed bodies or left the region kept their old
+// Design sheet editor sessions (ship, vehicle, rail, house, harbor, train and
+// the others) are kept in per-kind lazy static registries keyed by the drawing
+// body. The window's close callback is the only thing that used to end one, so
+// a player who disconnected, changed bodies or left the region kept their old
 // body and sheet alive. These hooks retire every session when the body loses
-// its player or the sheet is destroyed. The train designer keeps its own
-// per-body session (retire_train_designer()).
+// its player or the sheet is destroyed.
 
 /// Returns the registries of open design sheet editors, each keyed by drawing body.
 /proc/designer_session_registries()
 	return list(
-		ship_designers,
-		sub_designers,
-		vehicle_designers,
+		ship_designers(),
+		sub_designers(),
+		vehicle_designers(),
 		air_designers(),
+		train_designers(),
 		harbor_designers(),
 		rail_designers(),
 		house_designers(),
@@ -41,6 +41,18 @@
 	for (var/list/open in designer_session_registries())
 		if (open[src])
 			designer_session_end(open, src)
+
+/// Returns TRUE when any open design sheet editor is currently editing sheet S.
+/proc/designer_session_open_for_sheet(obj/item/ship_draught/S)
+	for (var/list/open in designer_session_registries())
+		for (var/key in open)
+			var/value = open[key]
+			if (value == S)
+				return TRUE
+			var/datum/D = value
+			if (istype(D) && !isatom(D) && ("sheet" in D.vars) && D.vars["sheet"] == S)
+				return TRUE
+	return FALSE
 
 /// Ends every design sheet editor drawing on sheet S.
 /proc/retire_designer_sessions_for_sheet(obj/item/ship_draught/S)

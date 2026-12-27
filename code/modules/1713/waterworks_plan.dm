@@ -256,6 +256,7 @@
 /obj/item/ship_draught/proc/take_waterworks(datum/waterworks_plan/D)
 	draught_code = D.to_code()
 	name = "waterworks plan ([D.name])"
+	on_saved()
 
 /// Shows H the menu for the waterworks sheet with plan D: edit, peg out, export and import.
 /obj/item/ship_draught/proc/waterworks_sheet_menu(mob/living/human/H, datum/waterworks_plan/D)
@@ -359,6 +360,27 @@
 /// Returns the designer grid side length and the maximum number of route cells.
 /proc/waterworks_dimensions()
 	return list(WATERWORKS_SIDE, WATERWORKS_LIMIT)
+
+/datum/design_part_book/waterworks
+	kind = "waterworks"
+
+/datum/design_part_book/waterworks/entries()
+	. = list(
+		"x" = list(
+			"what" = "Clears a drawn route tile from the sheet.",
+			"use" = "Removes a piece from the route without affecting anything built on the ground.",
+			"how" = "Pick Undo or Clear in the waterworks planner.",
+		),
+	)
+	var/list/parts = waterworks_parts()
+	for (var/key in parts)
+		var/list/P = parts[key]
+		var/network = P["mode"] == "A" ? "aqueduct" : "sewer"
+		.[key] = list(
+			"what" = "[capitalize(P["name"])] ([network]).",
+			"use" = P["use"],
+			"how" = "Built for [P["units"]] [P["stock"]] ([P["research"]]).",
+		)
 
 #undef WATERWORKS_SIDE
 #undef WATERWORKS_LIMIT
