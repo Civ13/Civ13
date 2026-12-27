@@ -1258,7 +1258,7 @@ RECIPE: /material/barbedwire/,barbwire,/obj/structure/barbwire,1,20,0,1,none,0,0
 
 RECIPE: /material/lead/,lead safe,/obj/structure/closet/crate/lead,3,100,1,1,none,0,0,65,8,null
 
-RECIPE: /material/lead/,large lead double doors,/obj/structure/simple_door/key_door/anyone/doubledoor/lead,5,100,1,1,none,18,0,0,1,null
+RECIPE: /material/lead/,large lead double doors,/obj/structure/simple_door/key_door/anyone/doubledoor/lead,5,100,1,1,none,18,0,0,8,null
 
 //**************************************************************
 //*********************| PLASTIC |******************************
@@ -1959,12 +1959,12 @@ RECIPE: /material/marble/,marble figurine,/obj/item/statue_figurine,2,60,0,0,rel
 
 //*************| MARBLE WALL & DOORWAY CONSTRUCTIONS |***************
 
-RECIPE: /material/marble/,marble wall,/obj/covers/marble_wall,8,140,1,1,construction,0,0,0,2,null
-RECIPE: /material/marble/,marble block wall,/obj/covers/marble_wall/classic,8,140,1,1,construction,0,0,0,2,null
-RECIPE: /material/marble/,grecian marble wall,/obj/covers/marble_wall/grecian,6,70,1,1,construction,22,0,0,2,null
+RECIPE: /material/marble/,marble wall,/obj/covers/marble_wall,8,140,1,1,construction,0,0,0,8,null
+RECIPE: /material/marble/,marble block wall,/obj/covers/marble_wall/classic,8,140,1,1,construction,0,0,0,8,null
+RECIPE: /material/marble/,grecian marble wall,/obj/covers/marble_wall/grecian,6,70,1,1,construction,22,0,0,8,null
 
 RECIPE: /material/marble/,marble block archway,/obj/covers/stone_wall/classic/archway,8,140,1,1,construction,0,0,0,2,null
-RECIPE: /material/marble/,grecian archway,/obj/covers/marble_wall/grecian/archway,8,140,1,1,construction,0,0,0,1,null
+RECIPE: /material/marble/,grecian archway,/obj/covers/marble_wall/grecian/archway,8,140,1,1,construction,0,0,0,8,null
 RECIPE: /material/marble/,grand marble archway,/obj/covers/marble_wall/grecian/archway/modern,8,140,1,1,construction,65,0,0,8,null
 
 RECIPE: /material/marble/,large marble double doors,/obj/structure/simple_door/key_door/anyone/doubledoor/marble,10,100,1,1,none,18,0,0,8,null
@@ -2140,8 +2140,8 @@ RECIPE: /material/copper/,resource forge,/obj/structure/research_forge,40,240,1,
 //**************************************************************
 
 //  STONE AGE //
-RECIPE: /material/wood/soft/,bathtub,/obj/structure/shower/bathtub/wooden,50,190,1,1,hygiene,10,0,5,0,null
-RECIPE: /material/wood/soft/,washstand,/obj/structure/washbasin/washstand,6,120,1,1,hygiene,10,0,5,0,null
+RECIPE: /material/wood/soft/,bathtub,/obj/structure/shower/bathtub/wooden,50,190,1,1,hygiene,10,0,5,8,null
+RECIPE: /material/wood/soft/,washstand,/obj/structure/washbasin/washstand,6,120,1,1,hygiene,10,0,5,8,null
 //STONE AGE //
 
 // EARLY COPPER AGE //
@@ -2165,11 +2165,11 @@ RECIPE: /material/steel/,steel bathtub,/obj/structure/shower/bathtub/steel,50,42
 //**************************************************************
 
 //DARK AGES//
-RECIPE: /material/wood/soft/,wooden public bathtub,/obj/structure/shower/bathtub/big/wooden,100,440,1,1,hygiene,45,0,30,1,null
+RECIPE: /material/wood/soft/,wooden public bathtub,/obj/structure/shower/bathtub/big/wooden,100,440,1,1,hygiene,45,0,30,8,null
 //DARK AGES//
 
 //MIDDLE AGES//
-RECIPE: /material/stone/,stone public bathtub,/obj/structure/shower/bathtub/big/stone,50,450,1,1,hygiene,55,0,40,2,null
+RECIPE: /material/stone/,stone public bathtub,/obj/structure/shower/bathtub/big/stone,50,450,1,1,hygiene,55,0,40,8,null
 //MIDDLE AGES//
 
 //RENAISSANCE AGES//
@@ -4238,3 +4238,4 @@ RECIPE: /material/steel/,steel hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,
 
 RECIPE: /material/wood/,crude wooden handle,/obj/item/weapon/material/handle/crude,1,25,0,0,basic_tools,0,0,0,0,wood
 RECIPE: /material/wood/,seasoned hardwood,/obj/item/stack/material/hardwood,2,90,0,1,woodworking,20,0,0,1,wood
+RECIPE: /material/steel/,operating table,/obj/structure/optable,8,140,1,1,furniture,40,0,0,8,steel

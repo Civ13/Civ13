@@ -336,6 +336,8 @@ var/global/offering_switch = null            // staff kill switch: null follows 
 		H.offered_to_god = FALSE
 		H.offering_memorial = null
 		return FALSE
+	H.spellwork_wipe_drafts() // spellwork_engine.dm
+	SEND_SIGNAL(divine_signal_bus_get(), COMSIG_OFFERING_OF_SELF, H, faith_god_of(H.religion))
 	return TRUE
 
 #undef OFFERING_DAY

@@ -28,6 +28,8 @@
 	..()
 	if (inducedSSD)
 		return
+	if (map && map.ID == MAP_LANDING_PARTY)
+		return
 	if(radiation >= 300 && checkrace()) //If you are super irradiated, and somehow still alive.
 		if (prob(15))
 			if (prob(15))

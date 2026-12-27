@@ -54,6 +54,7 @@ var/body_runtime_error = FALSE
 	body_check(rows.len == 5 && rows[1][3] == "bad" && rows[1][4] == "legs" && rows[2][4] == "bell", "the window shows legs and bell with mend buttons")
 	var/list/sec = L.lander_sections(null)
 	body_check(sec.len == 2, "the lander window has Condition and Parts")
+	body_check(site_inspect_topic_state() == site_inspect_topic_state(), "site_inspect_topic_state reuses a single shared datum")
 	var/mob/living/human/upkeep_probe/H = new(locate(10, 11, 1))
 	var/datum/vehicle_jobs/lander/Q = new(H, null, L)
 	body_check(Q.missing(list("legs", L, null)) == "2 steel sheets", "bracing wants steel ([Q.missing(list("legs", L, null))])")

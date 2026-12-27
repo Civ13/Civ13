@@ -484,6 +484,10 @@ var/global/list/fishing_grounds_published = null
 	if (ishuman(user) && ice_hole_tool_delay(C))
 		ice_hole_cut(src, C, user)
 		return
+	if (barren_world())
+		if (ishuman(user) && barren_ice_harvest(C, user))
+			return
+		return ..()
 	// A crowbar cannot cut a hole, but it breaks the ice (ice_breaking.dm).
 	if (ishuman(user) && ice_break_tool_delay(C))
 		ice_break(src, C, user)
@@ -505,6 +509,9 @@ var/global/list/fishing_grounds_published = null
 		return
 	if (H.ocean_fishing)
 		to_chat(H, SPAN_WARNING("You are already fishing."))
+		return
+	if (barren_world())
+		to_chat(H, SPAN_WARNING("There is nothing to catch here."))
 		return
 	if (istype(src, /turf/floor/beach/water/ice))
 		to_chat(H, SPAN_WARNING("The water is frozen over. Cut a hole with an axe, a pick or a chisel and fish through that."))

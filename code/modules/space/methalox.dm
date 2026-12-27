@@ -19,6 +19,8 @@
 
 // CO2 (ledger units) one batch of methalox takes from a module's air.
 #define METHALOX_CO2_PER_BATCH 1
+#define PROPELLANT_HOSE_WATER_PER_ICE 20
+#define PROPELLANT_HOSE_ICE_MAX 100
 
 /datum/reagent/methane
 	name = "Methane"
@@ -79,9 +81,9 @@
 	else
 		to_chat(user, SPAN_WARNING("There is no carbon dioxide here. Set it up inside a crewed habitat module, or outside on Mars."))
 
-// Where the CO2 comes from: "air" on open Martian ground, the module's ledger
-// inside a habitat module, or null.
-/// Returns the carbon dioxide source for the plant: a module's air ledger, the barren air, or null.
+// Where the CO2 comes from: "air" on open Martian ground, the module's or
+// sealed printed room's ledger indoors, or null.
+/// Returns the carbon dioxide source for the plant: a module or compartment air ledger, the barren air, or null.
 /obj/structure/reagent_dispensers/propellant_plant/methalox/proc/co2_source()
 	var/turf/T = get_turf(src)
 	if (!T)
@@ -89,7 +91,11 @@
 	var/obj/structure/habitat_core/C = habitat_core_of(src)
 	if (C)
 		return C.air()
-	if (istype(T, /turf/floor/habitat))
+	if (compartments_enabled())
+		var/datum/compartment/R = compartment_of(src)
+		if (R && !R.breaches)
+			return R.air()
+	if (istype(T, /turf/floor/habitat) || istype(T, /turf/floor/printed))
 		return null
 	if (barren_world() && !moon_world() && !orbit_world())
 		return "air"
@@ -107,4 +113,35 @@
 	if (istype(L))
 		L.scrub_co2(METHALOX_CO2_PER_BATCH)
 
+// ---------------------------------------------------------------- hoses (tank_transfer.dm)
+
+/obj/structure/reagent_dispensers/propellant_plant/var/water_buffer = 0
+
+/obj/structure/reagent_dispensers/propellant_plant/hose_fits()
+	return TRUE
+
+/obj/structure/reagent_dispensers/propellant_plant/hose_kind()
+	return product
+
+/obj/structure/reagent_dispensers/propellant_plant/hose_level(id)
+	return id == product && reagents ? reagents.get_reagent_amount(product) : 0
+
+/obj/structure/reagent_dispensers/propellant_plant/hose_room(id)
+	if (id != "water")
+		return 0
+	return max(0, (PROPELLANT_HOSE_ICE_MAX - ice) * PROPELLANT_HOSE_WATER_PER_ICE - water_buffer)
+
+/obj/structure/reagent_dispensers/propellant_plant/hose_move(id, amount)
+	if (id == product && amount < 0 && reagents)
+		reagents.remove_reagent(product, -amount)
+		return
+	if (id == "water" && amount > 0)
+		water_buffer += amount
+		var/added = min(PROPELLANT_HOSE_ICE_MAX - ice, round(water_buffer / PROPELLANT_HOSE_WATER_PER_ICE))
+		if (added > 0)
+			ice += added
+			water_buffer = max(0, water_buffer - added * PROPELLANT_HOSE_WATER_PER_ICE)
+
 #undef METHALOX_CO2_PER_BATCH
+#undef PROPELLANT_HOSE_WATER_PER_ICE
+#undef PROPELLANT_HOSE_ICE_MAX

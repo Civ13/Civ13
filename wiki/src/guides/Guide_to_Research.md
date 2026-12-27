@@ -53,7 +53,7 @@ Factionless players receive Main-tree baseline nodes up to the current era. A ne
 
 **Specialist trees**, including Agriculture and Tailoring, do not receive era-based automatic completion. For example, Modern does not grant Irrigation. Unlock its gateway, meet the bench tier and complete the node.
 
-**Persistent worlds** don't use faction research. Knowledge lives in books there, the world starts in 5000 B.C. and moves on only when someone finishes a capstone. See [Books and Scholars](Guide_to_Books_and_Scholars.md).
+**Persistent worlds** don't use faction research or passive bench timers. Knowledge lives in books there, advances through active discovery points, starts in 5000 B.C., and moves on only when someone finishes a capstone. See [Books and Scholars](Guide_to_Books_and_Scholars.md).
 
 Raised baselines and research tables are saved with the world, so they survive a restart.
 

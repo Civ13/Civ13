@@ -25,7 +25,7 @@ Each age below has three parts: **what changes** when the world enters it, what 
 
 ### What every age has in common
 
-- **An age lives in writing.** A land stays in its age only while a book, manual or torn chapter somewhere in that land still holds the capstone that opened it (or a later one). If the last copy is destroyed or carried to another land, the land keeps its age for two hours. Bring a copy back in that time and nothing is lost; otherwise the land falls back one age, then one more each hour while the copies stay missing. Characters keep what they studied, and anyone who still knows the capstone can write it down again to bring the age straight back, with no bill to pay a second time.
+- **An age lives in active writing.** A land stays in its age only while a written capstone that saw substantive use within **14 days** (or **30 days** shelved within 3 tiles of an active bench) and an active living local scholar (within **7 days** on Gaia, or **15m awake play in 48h** for protected sleepers) both remain. If either is lost for **2 hours**, the land falls back one age, then one more each hour while missing. Writing a lost capstone from memory creates a **rough draft** (75% study cap, no instant era advance or mass printing) that needs a **35% Re-Proof bill** and verification at a bench to restore the age.
 - **Books carry ages between lands.** A capstone book carried into a land that has not reached its age yet does nothing at first. If it stays there for two hours, that land moves forward one age, then one more each hour until it reaches the book's age. Take it away before then and the wait starts again. So a book that leaves home for good slowly takes its age with it, while one brought back within two hours changes nothing.
 - **Keep spare copies.** Store copies of each capstone in more than one place, with more than one group and in every land you want to keep in that age, so one fire, raid, lost bag or journey cannot cost a land its age.
 - **Late capstones need materials.** From Steam Power on, each capstone also needs a bill of materials delivered to the bench while its book is on it. Anyone may deliver, from any faction. Deliveries are written into that book, so they travel with it, but a copied or printed book starts its bill again.
@@ -71,19 +71,19 @@ Each age below has three parts: **what changes** when the world enters it, what 
 
 - **What changes:** **Aviation & Rocketry** or **Mechanized Warfare** opens this age. Aluminium [aircraft](Guide_to_Aircraft.md), armour and heavier industry have their own downstream chapters; the two capstones do not grant each other's knowledge.
 - **Focus:** Secure steel, rubber, fuel and spare parts before relying on aircraft or industrial machinery. Research **Alloys**, which much of the later tree builds on, and keep experienced crews and working infrastructure supplied.
-- **Prepare for 1969:** **Nuclear Power** needs **Electricity**, **Alloys** and **Atomic Piles**. Its bill is 30 uranium ore, 120 lead ingots, 150 steel sheets and 100 concrete, and the demonstration is a reactor core kept making heat, below its scram temperature, for three minutes. A [graphite pile](Guide_to_Steam_and_Nuclear_Power.md#nuclear-reactors) from Atomic Piles will do; practise running it safely before you record it.
+- **Prepare for 1969:** **Nuclear Power** needs **Electricity**, **Alloys** and **Atomic Piles**. Its bill is 15 uranium ore, 50 lead ingots, 60 steel sheets and 40 concrete, and the demonstration is a reactor core kept making heat, below its scram temperature, for three minutes. A [graphite pile](Guide_to_Steam_and_Nuclear_Power.md#nuclear-reactors) from Atomic Piles will do; practise running it safely before you record it.
 
 ## Cold War (1969)
 
 - **What changes:** **Nuclear Power** opens this age. With more research, settlements can pursue automation and [electronic computing](Guide_to_Computers.md). The Moon comes within reach for groups that follow the rocketry and spaceflight chapters.
 - **Focus:** Learn to run and maintain your power and production systems before expanding them. If you pursue spaceflight, follow the [space station guide](Guide_to_Space_Stations.md) and [The Moon & Mars](Guide_to_the_Moon.md).
-- **Prepare for 2013:** **Digital Computing** needs **Automation**, **Electricity** and **Electronic Computing**. Its bill is 250 copper, 100 aluminium, 60 gold and 60 silver ingots, 60 electronics and 15 gems, and the demonstration is a computerized fabricator kept running for one minute.
+- **Prepare for 2013:** **Digital Computing** needs **Automation**, **Electricity** and **Electronic Computing**. Its bill is 80 copper, 40 aluminium, 25 gold and 25 silver ingots, 30 electronics and 8 gems, and the demonstration is a computerized fabricator kept running for one minute.
 
 ## Modern Age (2013)
 
 - **What changes:** **Digital Computing** opens this age. It lays the groundwork for advanced electronics and 3D printing; it is not a shortcut to Digital Age networks or consumer devices.
 - **Focus:** Make electronics production reliable. Train enough specialists to keep power and computing working without relying on one person.
-- **Prepare for 2026:** **Digital Networks** builds on **Digital Computing**. Its bill is 350 copper, 150 aluminium, 80 gold and 80 silver ingots, 100 electronics and 25 gems, and the demonstration is a mobile phone call kept connected through a cell tower for one minute. Arrange suppliers early and keep spare copies of the chapters.
+- **Prepare for 2026:** **Digital Networks** builds on **Digital Computing**. Its bill is 100 copper, 50 aluminium, 30 gold and 30 silver ingots, 40 electronics and 10 gems, and the demonstration is a mobile phone call kept connected through a cell tower for one minute. Arrange suppliers early and keep spare copies of the chapters.
 
 ## Digital Age (2026)
 

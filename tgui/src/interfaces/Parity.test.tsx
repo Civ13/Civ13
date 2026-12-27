@@ -136,6 +136,7 @@ describe('standard screen parity', () => {
       'research_book.tmpl',
       'ship_stocks.tmpl',
       'spawn_menu.tmpl',
+      'spellwork_composer.tmpl',
       'storage_window.tmpl',
       'tech_tree.tmpl',
       'tool_workbench.tmpl',

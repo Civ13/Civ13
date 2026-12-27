@@ -187,7 +187,10 @@ var/landing_runtimes = 0
 	landing_check(C.press(pilot, "fly") && C.pilot == pilot, "one of the crew takes them")
 	landing_check(!C.press(helper, "fly") && C.pilot == pilot, "nobody else can while they have them")
 	landing_check(C.press(pilot, "fly") && !C.pilot && C.press(pilot, "fly"), "in orbit they can let go again")
-	landing_check(C.press(pilot, "start") && C.phase == DESCENT_FLYING, "the pilot starts the descent")
+	landing_check(C.press(pilot, "start") && C.countdown_timer && C.phase == DESCENT_ORBIT, "Go down starts a launch countdown in orbit")
+	landing_check(C.press(pilot, "abort") && !C.countdown_timer && C.phase == DESCENT_ORBIT, "the pilot can abort the countdown")
+	landing_check(C.press(helper, "ready") && (helper in C.ready_crew), "crewmates can mark themselves ready")
+	landing_check(C.start_descent() && C.phase == DESCENT_FLYING, "the pilot starts the descent")
 	landing_check(!C.press(pilot, "fly") && C.pilot == pilot, "and has the controls until it is down")
 	var/step = C.sink_step
 	landing_check(C.press(pilot, "slower") && C.sink_step == step + 1 && !C.press(helper, "slower"), "only the pilot sets the sink rate")
@@ -199,8 +202,14 @@ var/landing_runtimes = 0
 	landing_check(C.sink_rates()[C.sink_step] == 0, "it ends at hover")
 	landing_check(!C.press(pilot, "legs") && !C.legs && C.press(helper, "legs") && C.legs, "a caller lowers the legs, not the pilot")
 	landing_check(C.press(helper, "call_height") && findtext(C.call_text, "metres, sinking") && C.call_until > world.time, "a call shows on every screen ([C.call_text])")
+	var/prev_call = C.call_text
+	C.press(helper, "call_fuel")
+	landing_check(C.call_text == prev_call, "callout buttons enforce a cooldown per caller")
 	landing_check(!C.mark_place(level, pilot) && C.mark_place(level, helper) && C.marked[1] == level.x && findtext(C.call_text, "level ground"), "a caller marks the place to land ([C.call_text])")
 	landing_check(C.press(helper, "clear") && !C.marked, "and takes the mark away")
+	C.height = DESCENT_BOARD_MIN_HEIGHT - 10
+	landing_check(!C.has_room(), "boarding locks below [DESCENT_BOARD_MIN_HEIGHT] metres")
+	C.height = DESCENT_START
 	pilot.stat = UNCONSCIOUS
 	landing_check(!C.flown() && !C.press(pilot, "slower") && C.press(helper, "fly") && C.pilot == helper, "someone else takes over from a pilot who passed out")
 	pilot.stat = CONSCIOUS
@@ -212,6 +221,14 @@ var/landing_runtimes = 0
 	landing_check(C.board(outside) && C.press(outside, "fly") && C.press(outside, "legs"), "someone alone has everything")
 	qdel(C)
 	landing_check(isturf(outside.loc), "nobody is lost with the lander")
+	// Solo launch keeps caller panel for the pilot even if another player joins mid-descent.
+	var/obj/structure/descent_craft/solo = landing_craft(150, 130)
+	solo.board(pilot)
+	solo.press(pilot, "fly")
+	solo.start_descent()
+	solo.board(helper)
+	landing_check(solo.solo_started && solo.calls_out(pilot) && solo.calls_out(helper), "solo launch does not rip caller controls off the pilot if someone joins mid-descent")
+	qdel(solo)
 	for (var/mob/living/human/H in people)
 		qdel(H)
 	landing_check(descent_heading(0, 3) == "north" && descent_heading(2, -2) == "south-east" && descent_heading(-1, 0) == "west", "a drift is named by the compass")
@@ -251,7 +268,9 @@ var/landing_runtimes = 0
 		for (var/obj/O in T)
 			kept |= O.type
 	landing_check((/obj/structure/print_loom in kept) && (/obj/item/weapon/material/shovel/steel in kept) && (/obj/item/transfer_hose in kept) && (/obj/item/stack/ore/glass in kept), "the Loom, its feed, a shovel and the hose are at the hatch")
+	landing_check((/obj/structure/closet/crate in kept) && (/obj/structure/battery/lithium_ion in kept), "starter supply crate and lithium-ion battery are beside the hatch")
 	landing_check(!(/obj/item/habitat_sealant in kept), "and no hull patch kits")
+	landing_check(K.tank_level("methalox") >= 40 && K.tank_level("methalox") <= 180, "remaining descent fuel carries over into the Kettle methalox tanks ([K.tank_level("methalox")])")
 	var/obj/structure/lander_hull/hatch/door = locate() in range(2, K)
 	var/mob/living/human/leaver = people[1]
 	leaver.forceMove(locate(K.x, K.y - 1, 1))
@@ -327,19 +346,23 @@ var/landing_runtimes = 0
 	sleep(5)
 	landing_check(!length(M.boarding) && isturf(extra.loc), "a seventh who got in finds no room")
 	var/obj/structure/landed_lander/kettle/K = new(locate(200, 200, 1))
-	SET_WEAK_ON(M, lander, K)
-	sleep(15)
-	landing_check(extra.loc == K.loc, "and is brought to the lander once it is down")
+	M.register_lander(K)
+	landing_check(extra.loc == K.loc && !length(M.waiting_for_landing), "and is brought immediately to the lander once it is down")
+	qdel(K)
+	landing_check(!M.craft(), "after landing, losing the Kettle never spawns a second orbital lander")
+	M.landed_once = FALSE
+	M.landing_turf = null
+	M.milestones = list()
 	SET_WEAK_ON(M, lander, null)
 	qdel(extra)
-	qdel(K)
 	landing_check(length(C.crew()) == 6, "six join and start aboard ([length(C.crew())])")
 	var/dressed = 0
 	for (var/mob/living/human/H in people)
-		dressed += H.w_uniform && H.wear_suit && H.head && H.back && H.pressure_suit_sealed()
-	landing_check(dressed == 6, "each in a sealed suit with a tank ([dressed])")
+		dressed += H.w_uniform && H.wear_suit && H.head && H.back && H.l_ear && H.pressure_suit_sealed()
+	landing_check(dressed == 6, "each in a sealed suit with a tank and radio headset ([dressed])")
 	var/datum/job/civilian/civnomad/lander_crew/J = new
 	landing_check(M.nomad_role() == J.title && (M.ID in J.allowed_maps) && (J.title in M.availablefactions), "the lobby's Join button makes them [J.title]")
+	landing_check(M.ordinal_age == 9 && M.default_research >= 240 && M.starting_time_of_day() == "Morning" && !M.seeds_plants(), "Sol Zero unlocks era-9 tech, starts at Morning and skips Earth plant seeding")
 	landing_check(findtext(M.late_spawn_refusal(null, "Lander crew"), "full"), "a seventh is told to wait")
 	var/list/drawn = icon_states('icons/landing/descent_craft.dmi')
 	landing_check(("up" in drawn) && ("down" in drawn), "the lander is drawn with its legs up and with them down")
@@ -347,8 +370,54 @@ var/landing_runtimes = 0
 		qdel(H)
 	landing_check(!M.late_spawn_refusal(null, "Lander crew"), "with room again they may join")
 	qdel(C)
-	landing_check(!M.descent && M.craft() != C, "a lander that is gone is made anew")
+	landing_check(!M.descent && M.craft() != C, "a lander that is gone before landing is made anew")
 	qdel(M.descent)
+
+/proc/landing_terrain_and_lifecycle_checks()
+	var/obj/map_metadata/nomads/barren/landing_party/M = map
+	// Mars polar ice and basalt underground must be airless, cold and barren open ground.
+	var/turf/ice_turf = null
+	var/turf/ug_turf = null
+	for (var/turf/T in block(locate(1, 257, 1), locate(60, 320, 1)))
+		if (istype(T, /turf/floor/beach/water/ice))
+			ice_turf = T
+			break
+	for (var/turf/T in block(locate(40, 40, 1), locate(280, 240, 1)))
+		if (istype(T, /turf/floor/dirt/underground))
+			ug_turf = T
+			break
+	landing_check(ice_turf && !ice_turf.outside_air_breathable() && ice_turf.outside_ambient_c() == BARREN_AMBIENT_C && ice_turf.barren_open_ground(), "Mars polar ice is airless, cold and open barren ground")
+	landing_check(ice_turf && !ice_is_thin(ice_turf) && !ice_dynamics_on() && findtext(ice_break_refusal(ice_turf, null), "frozen solid"), "Mars polar ice is never thin, never melts and cannot be broken into open water")
+	landing_check(ug_turf && !ug_turf.outside_air_breathable() && ug_turf.outside_ambient_c() == BARREN_AMBIENT_C && ug_turf.barren_open_ground(), "Mars basalt bedrock turf is airless, cold and open barren ground")
+	if (ug_turf)
+		var/turf/dug = ug_turf
+		dug.change_the_turf()
+		var/turf/after = locate(dug.x, dug.y, dug.z)
+		landing_check(istype(after, /turf/floor/dirt/dust/regolith) && !after.outside_air_breathable(), "excavating Mars underground yields airless Martian regolith, never Earth dirt")
+
+	// Anti-exploit death/respawn, lives, milestones and ascent victory.
+	var/mob/living/human/crew = landing_person("Astronaut")
+	crew.ckey = "probeastro"
+	crew.original_job_title = M.nomad_role()
+	var/datum/job/civilian/civnomad/lander_crew/J = new
+	J.equip(crew, "probeastro")
+	var/obj/item/clothing/suit/pressure_suit/S = crew.wear_suit
+	var/obj/item/pressure_tank/A = crew.back
+	landing_check(crew.getStat("crafting") >= 110 && istype(S) && istype(A) && A.air_seconds == SUIT_TANK_SECONDS && istype(crew.l_store, /obj/item/pressure_suit_patch), "first spawn gives high crafting skill, full tank and suit patch")
+	M.crew_died(crew)
+	landing_check(S.integrity == 0 && A.air_seconds == 0 && M.lives_of("probeastro") == M.lives_per_crew - 1, "death tears corpse suit, vents tank and consumes one life")
+	var/mob/living/human/respawned = landing_person("Astronaut 2")
+	respawned.ckey = "probeastro"
+	respawned.original_job_title = M.nomad_role()
+	J.equip(respawned, "probeastro")
+	var/obj/item/pressure_tank/spare_tank = respawned.back
+	landing_check(istype(spare_tank) && spare_tank.air_seconds == 600 && !istype(respawned.l_store, /obj/item/pressure_suit_patch), "respawn gives emergency spare tank (10m) and no duplicate patch kit")
+	M.lives["probeastro"] = 0
+	landing_check(findtext(M.lives_refusal("probeastro"), "out of lives"), "exhausting lives blocks further respawns")
+	landing_check(M.sol_zero_milestone("first_breath") && !M.sol_zero_milestone("first_breath") && length(M.sol_zero_status_lines()) >= 3, "milestones record once and feed status lines")
+	landing_check(M.sol_zero_ascent_victory(M.lander, list(respawned)) && M.game_over && M.round_finished, "standalone Sol Zero orbital ascent completes the mission cleanly")
+	qdel(crew)
+	qdel(respawned)
 
 /proc/landing_picture_checks()
 	var/list/missing = list()
@@ -378,6 +447,7 @@ var/landing_runtimes = 0
 		landing_crew_checks()
 		landing_join_checks()
 		landing_ground_checks()
+		landing_terrain_and_lifecycle_checks()
 	catch(var/exception/e)
 		landing_check(FALSE, "exception [e] [e.file]:[e.line]")
 	text2file(json_encode(list("commit" = world.params["tested_commit"], "failures" = landing_failures, "runtime_error" = landing_runtimes > 0, "byond_version" = world.byond_version, "byond_build" = world.byond_build)), "result.json")

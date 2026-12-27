@@ -204,11 +204,12 @@ def restore_crafting_projection(path, source):
         # deeper underground levels reading the surface area (tests/building_levels --cave)
         # zero-chance guards on fuel ore rolls, the finite blast quarry ore split and
         # the firedamp and blackdamp roll (tests/mine_damp) and the buried ruin map
-        # found in plain stone (tests/ruin_maps), and stone drops as the one stone block.
+        # found in plain stone (tests/ruin_maps), stone drops as the one stone block,
+        # and the barren-world bedrock ore roll (tests/landing_party).
         mining_start = source.index('/turf/proc/mining_proc(')
         mining_end = source.index('/turf/floor/dirt/underground/attack_hand(', mining_start)
         mining = source[mining_start:mining_end]
-        if hashlib.sha256(mining.encode()).hexdigest() != '7bc7371432ba2422a5b1ac8ae9c50dc89bc717d8342fb9d021ed5bab4294d145':
+        if hashlib.sha256(mining.encode()).hexdigest() != '12274f40e78445086b5ca54552f395ae4d9244ec5ec3761d8c2d21ee63cf66a4':
             raise AssertionError('unreviewed mining yield projection drift')
         previous = read('tests/human_subtile/fixtures/mining_before_multi_drop.dm.txt').rstrip('\n') + '\n' * 2
         source = source[:mining_start] + previous + source[mining_end:]
@@ -506,6 +507,23 @@ def restore_crafting_projection(path, source):
              '\t\t\treturn\n'),
             ('\t\t\tif (effective_flooring() || !S || !user || !use_flooring)\n',
              '\t\t\tif (flooring || !S || !user || !use_flooring)\n'),
+            # Unified tool work wear (PR #10649) applied on pickaxe mining completions.
+            ('\t\t\t\ttool_apply_work_wear(C, 1, H)\n', ''),
+            ('\t\t\t\ttool_apply_work_wear(tool, 1, actor)\n', ''),
+            # Sol Zero / barren worlds (tests/landing_party): excavating barren rock leaves regolith and uses the barren ore table.
+            ('\tif (barren_world())\n\t\tChangeTurf(barren_regolith_turf())\n\t\tis_mineable = FALSE\n\t\treturn\n', ''),
+            ('/proc/barren_mining_ore_table()\n'
+             '\tvar/static/list/table\n'
+             '\tif (!table)\n'
+             '\t\ttable = list(\n'
+             '\t\t\t/obj/item/stack/ore/iron = 7,\n'
+             '\t\t\t/obj/item/stack/material/stone = 5,\n'
+             '\t\t\t/obj/item/stack/ore/glass = 4,\n'
+             '\t\t\t/obj/item/stack/ore/ice = 4,\n'
+             '\t\t\t/obj/item/stack/ore/copper = 3,\n'
+             '\t\t\t/obj/item/stack/ore/sulphur = 1,\n'
+             '\t\t)\n'
+             '\treturn table\n\n', ''),
         )
     else:
         edits = ()

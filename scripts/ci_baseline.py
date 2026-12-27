@@ -4934,6 +4934,21 @@ SUITES = {
             'code/modules/research_tree/team_research.dm',
         ),
     },
+    'reachability': {
+        'files': ('tests/reachability/test_reachability.py',),
+        'paths': (
+            'tests/reachability/',
+            'scripts/check_reachability.py',
+        ),
+        'shared_paths': (
+            'config/crafting/material_recipes_global.txt',
+            'code/modules/research_tree/research_node.dm',
+            'code/modules/reagents/Chemistry-Recipes.dm',
+            'code/modules/reagents/reagent_containers/food/grown.dm',
+            'code/__defines/npc_society.dm',
+            'code/modules/1713/quarry_blasting.dm',
+        ),
+    },
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
