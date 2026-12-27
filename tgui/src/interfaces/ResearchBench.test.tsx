@@ -130,6 +130,8 @@ describe('research bench in book mode', () => {
     expect(screen.getByText('Desk prop +15%')).toBeTruthy();
     expect(document.querySelector('.rs-checks .rs-missing')?.textContent).toContain('Light to work by');
     expect(screen.getByText('Being researched')).toBeTruthy();
+    fireEvent.click(screen.getByText('Run Experiment'));
+    expect(ui.act).toHaveBeenLastCalledWith('run_experiment', { value: 1 });
     fireEvent.click(screen.getByText('Log Findings'));
     expect(ui.act).toHaveBeenLastCalledWith('log_findings', { value: 1 });
     fireEvent.click(screen.getByText('Inspect Nearby Structure (15s)'));

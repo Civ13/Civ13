@@ -155,13 +155,13 @@
 
 // key => amount still to deliver for node_id (empty when paid or no bill).
 /// Returns a list of the materials still owed on node_id's bill and their amounts.
-/obj/item/weapon/book/proc/bill_left(node_id)
+/obj/item/weapon/book/proc/bill_left(node_id, mob/living/human/H = null)
 	var/list/left = list()
 	var/list/bill = node_bill(node_id)
 	if (!bill || has_research_chapter(node_id))
 		return left
 	var/list/got = research_bill_map()[node_id]
-	var/reproof_scale = has_research_recollected(node_id) ? 0.35 : milestone_bill_scale(node_id)
+	var/reproof_scale = has_research_recollected(node_id) ? 0.35 : milestone_bill_scale(node_id, H)
 	if (reproof_scale <= 0)
 		return left
 	for (var/key in bill)
@@ -172,8 +172,8 @@
 	return left
 
 /// Returns TRUE when nothing remains owed on node_id's bill.
-/obj/item/weapon/book/proc/bill_complete(node_id)
-	var/list/left = bill_left(node_id)
+/obj/item/weapon/book/proc/bill_complete(node_id, mob/living/human/H = null)
+	var/list/left = bill_left(node_id, H)
 	return !left.len
 
 /// Removes the recorded bill deliveries for node_id from this book.
@@ -186,8 +186,8 @@
 
 // Puts up to amount of key toward node_id's bill; returns how much it took.
 /// Records amount of material key delivered toward node_id's bill, capped at what is still owed. Returns the amount taken.
-/obj/item/weapon/book/proc/deliver_bill(node_id, key, amount)
-	var/list/left = bill_left(node_id)
+/obj/item/weapon/book/proc/deliver_bill(node_id, key, amount, mob/living/human/H = null)
+	var/list/left = bill_left(node_id, H)
 	var/take = min(max(0, round(amount)), left[key] || 0)
 	if (take <= 0)
 		return 0
@@ -212,18 +212,18 @@
 	var/key = bill_material_key(W, bill)
 	if (!key)
 		return FALSE
-	var/list/left = B.bill_left(N.id)
+	var/list/left = B.bill_left(N.id, user)
 	if (!left[key])
-		if (B.bill_complete(N.id))
+		if (B.bill_complete(N.id, user))
 			return FALSE // nothing left to pay: let the stack feed supplies as usual
 		to_chat(user, SPAN_WARNING("[B] already records all the [bill_material_name(key)] that <b>[N.name]</b> needs."))
 		return TRUE
 	var/obj/item/stack/S = W
-	var/taken = B.deliver_bill(N.id, key, S.amount)
+	var/taken = B.deliver_bill(N.id, key, S.amount, user)
 	if (taken <= 0)
 		return FALSE
 	S.use(taken)
-	var/list/still = B.bill_left(N.id)
+	var/list/still = B.bill_left(N.id, user)
 	if (!still.len)
 		var/done = B.add_research_work(N.id, 0, capstone_bill_replaces_prototype(N.id), user)
 		to_chat(user, SPAN_NOTICE("You deliver [taken] [bill_material_name(key)]. The bill for <b>[N.name]</b> is paid in full[done ? " and the chapter is finished" : ""]."))

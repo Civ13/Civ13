@@ -63,7 +63,7 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         mood = read('code/game/mob/living/carbon/human/mood_living.dm')
         bills = read('code/modules/research_tree/era_bills.dm')
         self.assertIn('gain_inspired_charges(', mood)
-        self.assertIn('milestone_bill_scale(node_id)', bills)
+        self.assertIn('milestone_bill_scale(node_id, H)', bills)
         self.assertIn('"nuclear_power" = list("uranium" = 15, "lead" = 50, "steel" = 60, "concrete" = 40)', bills)
 
     def test_questboard_ui_actions_and_badges(self):
@@ -75,8 +75,32 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         for key in ('"milestone_label"', '"dp_target"', '"trial_odds"', '"prop_bonus"', '"inspired"', '"findings"'):
             self.assertIn(key, iface)
         self.assertIn('Log Findings', tsx)
+        self.assertIn('Run Experiment', tsx)
         self.assertIn('Inspect Nearby Structure (15s)', tsx)
         self.assertIn('Trial odds:', tsx)
+
+    def test_verifier_fixes_no_softlock_event_aliases_storeys_and_guards(self):
+        tasks = read('code/modules/research_tree/research_tasks.dm')
+        trials = read('code/modules/research_tree/research_trials.dm')
+        compare = read('code/modules/research_tree/compare_notes.dm')
+        practice = read('code/modules/research_tree/practice_work.dm')
+        bills = read('code/modules/research_tree/era_bills.dm')
+        bench = read('code/modules/research_tree/research_bench.dm')
+        self.assertIn('/proc/normalize_research_event_id(', tasks)
+        self.assertIn('/proc/research_event_all_nodes(', tasks)
+        self.assertIn('exp_recipes_credited', tasks)
+        self.assertIn('exp_fail_dp', tasks)
+        self.assertIn('PILLAR_B_FAIL_MAX', tasks)
+        self.assertIn('storey_out_of_reach(user, RB)', tasks)
+        self.assertIn('storey_out_of_reach(src, I)', trials)
+        self.assertIn('storey_out_of_reach(src, O)', trials)
+        self.assertIn('storey_out_of_reach(src, target)', trials)
+        self.assertIn('/obj/structure/research_bench/proc/run_experimental_trial(', trials)
+        self.assertIn('book_compare_notes_union(fuller, lesser, node_id, H)', compare)
+        self.assertIn('CH.note_reference_craft(node_id)', practice)
+        self.assertIn('milestone_bill_scale(node_id, H)', bills)
+        self.assertIn('"run_experiment"', bench)
+        self.assertLess(trials.index('if (room <= 0)\n\t\t\tcontinue'), trials.index('H.field_findings -= ev'))
 
 
 if __name__ == '__main__':

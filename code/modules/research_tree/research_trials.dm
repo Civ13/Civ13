@@ -38,6 +38,8 @@
 /obj/structure/research_bench/proc/practice_prop_bonus()
 	var/best = 0
 	for (var/obj/item/I in range(2, src))
+		if (storey_out_of_reach(src, I))
+			continue
 		if (istype(I, /obj/item/weapon/abacus) || istype(I, /obj/item/weapon/drafting_set))
 			best = max(best, 15)
 		else if (istype(I, /obj/item/weapon/scholar_practice))
@@ -102,13 +104,13 @@
 	for (var/ev in H.field_findings.Copy())
 		if (!(ev in events))
 			continue
-		var/amt = H.field_findings[ev]
-		H.field_findings -= ev
 		var/cap = task["pillar_a_cap"]
 		var/target = milestone_dp_target(assigned_node, H)
 		var/room = max(0, min(cap, target) - B.research_ticks(assigned_node))
 		if (room <= 0)
 			continue
+		var/amt = H.field_findings[ev]
+		H.field_findings -= ev
 		var/gain = min(room, max(1, round(amt * 10 * (H.consume_inspired_charge() ? 1.25 : 1))))
 		B.add_research_work(assigned_node, gain, FALSE, H)
 		total += gain
@@ -131,7 +133,7 @@
 	var/list/paths = get_node_recipe_paths(assigned_node)
 	var/obj/target = null
 	for (var/obj/O in range(4, src))
-		if (O == src || QDELETED(O))
+		if (O == src || QDELETED(O) || storey_out_of_reach(src, O))
 			continue
 		for (var/ptype in paths)
 			if (istype(O, ptype))
@@ -142,11 +144,40 @@
 	if (!target)
 		to_chat(H, SPAN_WARNING("No matching built structure or device is within 4 tiles to inspect."))
 		return FALSE
+	var/started_node = assigned_node
 	to_chat(H, SPAN_NOTICE("You begin inspecting \the [target] closely..."))
 	if (!do_after(H, INSPECT_STRUCTURE_TIME, src) || QDELETED(src) || QDELETED(target) || !H.Adjacent(src) || H.incapacitated())
 		return FALSE
-	var/dp = note_physical_contact(H, B, assigned_node, "inspect:[target.type]")
+	if (placed_book() != B || assigned_node != started_node || B.has_research_chapter(started_node) || get_dist(src, target) > 4 || storey_out_of_reach(src, target))
+		return FALSE
+	var/dp = note_physical_contact(H, B, started_node, "inspect:[target.type]")
 	to_chat(H, SPAN_NOTICE("You sketch notes from \the [target][dp > 0 ? ", gaining [dp] discovery point\s" : ""]."))
+	book_refresh_ui()
+	return dp > 0
+
+/// Active Pillar B bench experiment unlocking Discovery Points from 0 DP on any Frontier node.
+/obj/structure/research_bench/proc/run_experimental_trial(mob/living/human/H)
+	if (!istype(H) || !H.Adjacent(src) || H.incapacitated())
+		return FALSE
+	var/obj/item/weapon/book/B = placed_book()
+	if (!B || !assigned_node || B.has_research_chapter(assigned_node))
+		to_chat(H, SPAN_WARNING("Place a book on the bench and choose an unfinished subject to experiment on."))
+		return FALSE
+	var/started_node = assigned_node
+	var/odds = research_trial_odds(H, src, started_node)
+	var/trial_num = islist(H.exp_recipes_credited) ? length(H.exp_recipes_credited[started_node]) + 1 : 1
+	var/rkey = "trial:[started_node]:[trial_num]"
+	to_chat(H, SPAN_NOTICE("You begin an experimental trial for <b>[get_research_node(started_node).name]</b> ([odds]% odds)..."))
+	if (!do_after(H, 60, src) || QDELETED(src) || !H.Adjacent(src) || H.incapacitated())
+		return FALSE
+	if (placed_book() != B || assigned_node != started_node || B.has_research_chapter(started_node))
+		return FALSE
+	var/ok = prob(odds)
+	var/dp = note_experimental_craft(H, B, started_node, rkey, ok)
+	if (ok)
+		to_chat(H, SPAN_NOTICE("Your trial succeeds[dp > 0 ? ", adding [dp] discovery point\s" : ""]."))
+	else
+		to_chat(H, SPAN_WARNING("Your trial falls short[dp > 0 ? ", still teaching [dp] discovery point\s" : ""]."))
 	book_refresh_ui()
 	return dp > 0
 

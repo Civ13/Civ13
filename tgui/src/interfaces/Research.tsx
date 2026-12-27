@@ -94,6 +94,7 @@ function Assigned({ ui, open }: { ui: ScreenProps; open: (id: string) => void })
       <Factors rows={assigned.factors} />
       <FieldWork rows={assigned.field_work} />
       <Button onClick={() => open(String(assigned.id))}>Details</Button>
+      <Action ui={ui} action="run_experiment">Run Experiment</Action>
       <Action ui={ui} action="log_findings">Log Findings</Action>
       <Action ui={ui} action="inspect_structure">Inspect Nearby Structure (15s)</Action>
       <Action ui={ui} action="stop_research">Stop researching</Action>{!!assigned.can_rush && <Action ui={ui} action="toggle_rush">{assigned.rushed ? 'Work carefully' : 'Rush the work'}</Action>}

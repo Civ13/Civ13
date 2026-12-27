@@ -361,7 +361,7 @@ var/global/list/research_benches = list()
 // clickable Assign links wherever the viewer's role + node status allow it.
 // ------------------------------------------------------------
 /obj/structure/research_bench/ui_actions(ui_key)
-	return list("assign", "queue", "clear_queue", "write_book", "write_notes", "claim", "appoint_director", "dismiss_director", "set_director_title", "appoint_researcher", "dismiss_researcher", "take_book", "swap_books", "copy_chapter", "study_shelf", "study", "copy", "copy_all", "write", "unqueue", "stop_research", "toggle_rush", "log_findings", "inspect_structure")
+	return list("assign", "queue", "clear_queue", "write_book", "write_notes", "claim", "appoint_director", "dismiss_director", "set_director_title", "appoint_researcher", "dismiss_researcher", "take_book", "swap_books", "copy_chapter", "study_shelf", "study", "copy", "copy_all", "write", "unqueue", "stop_research", "toggle_rush", "log_findings", "inspect_structure", "run_experiment")
 
 /obj/structure/research_bench/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = TRUE)
 	if (!ishuman(user))
@@ -624,6 +624,8 @@ var/global/list/research_benches = list()
 			log_findings_to_bench(H)
 		else if (href_list["inspect_structure"])
 			inspect_nearby_structure(H)
+		else if (href_list["run_experiment"])
+			run_experimental_trial(H)
 		GLOB.nanomanager.update_uis(src)
 		return
 	if (!H.civilization || H.civilization == "none")

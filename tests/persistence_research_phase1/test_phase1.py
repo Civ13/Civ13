@@ -104,7 +104,7 @@ class PersistenceResearchPhase1Tests(unittest.TestCase):
         self.assertIn('length(original.research_recollected_list())', printing)
         self.assertIn('var/printing_ink = 0', printing)
         self.assertIn('load_printing_ink(W, user)', slots)
-        self.assertIn('has_research_recollected(node_id) ? 0.35 : milestone_bill_scale(node_id)', bills)
+        self.assertIn('has_research_recollected(node_id) ? 0.35 : milestone_bill_scale(node_id, H)', bills)
 
     def test_amnesia_fog_blocks_writing_teaching_and_read_aloud(self):
         self.assertIn('H.has_amnesia_fog()', read('code/modules/research_tree/book_pages.dm'))

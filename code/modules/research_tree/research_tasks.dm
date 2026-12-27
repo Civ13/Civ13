@@ -42,7 +42,54 @@
 /mob/living/human
 	var/list/field_findings = null // bounded <= 64 event_id -> amount for 1-click [Log Findings]
 	var/list/contact_nodes = null // node_id -> list of distinct physical contact kinds
+	var/list/exp_recipes_credited = null // node_id -> list of distinct Pillar B recipe keys credited
+	var/list/exp_fail_dp = null // node_id -> Pillar B failure DP credited (capped at PILLAR_B_FAIL_MAX)
+	var/list/exp_pillar_b_dp = null // node_id -> total Pillar B DP credited (capped at pillar_b_cap)
 	var/inspired_charges = 0 // 1-5 charges from comfortable sleep (+25% DP, +10% trial odds)
+
+/// Normalizes field_work.dm activity IDs onto canonical research_event_nodes() event IDs.
+/proc/normalize_research_event_id(event_id)
+	if (!istext(event_id))
+		return null
+	switch (event_id)
+		if ("forage", "harvests")
+			return "foraging"
+		if ("mining")
+			return "ores"
+		if ("butchering")
+			return "hunt"
+		if ("firing")
+			return "kiln"
+		if ("shots")
+			return "blackpowder"
+		if ("diagnosis")
+			return "clinic"
+		if ("samples", "meteorite_analysis", "winter_over", "ice_core")
+			return "polar_study"
+		if ("deed:municipal_survey", "deed:municipal_filter", "deed:municipal_trial")
+			return "water_treat"
+	return event_id
+
+/// Returns ALL node ids (explicit + fallback) associated with event_id across all 184 nodes.
+/proc/research_event_all_nodes(event_id)
+	var/norm = normalize_research_event_id(event_id)
+	if (!norm)
+		return list()
+	var/static/list/rev_index
+	if (!rev_index)
+		rev_index = list()
+		for (var/nid in research_nodes)
+			var/list/task = research_task_for_node(nid)
+			if (!islist(task) || !islist(task["events"]))
+				continue
+			for (var/ev in task["events"])
+				var/list/bucket = rev_index[ev]
+				if (!islist(bucket))
+					bucket = list()
+					rev_index[ev] = bucket
+				bucket |= nid
+	var/list/found = rev_index[norm]
+	return islist(found) ? found : list()
 
 // Returns the proc-built static mapping of event_id -> list of node_ids.
 // Covers every era 0-9 node through explicit deeds plus discipline/era fallbacks.
@@ -240,6 +287,8 @@
 		if (B && B.can_hold_research() && !B.has_research_chapter(node_id) && (node_id in B.research_progress_map()))
 			return B
 	for (var/obj/structure/research_bench/RB in range(1, user))
+		if (storey_out_of_reach(user, RB))
+			continue
 		var/obj/item/weapon/book/B = RB.placed_book()
 		if (B && RB.assigned_node == node_id && !B.has_research_chapter(node_id))
 			return B
@@ -249,7 +298,8 @@
 /proc/note_research_event(mob/living/human/user, event_id, ctx = null, amt = 1)
 	if (!istype(user) || !map || !map.book_research_enabled() || !istext(event_id) || !length(event_id) || amt <= 0)
 		return 0
-	var/list/nodes = research_event_nodes()[event_id]
+	var/norm_event = normalize_research_event_id(event_id)
+	var/list/nodes = research_event_all_nodes(norm_event)
 	if (!islist(nodes) || !nodes.len)
 		return 0
 	var/credited = 0
@@ -269,13 +319,13 @@
 		var/applied = min(gain, room)
 		B.add_research_work(nid, applied, FALSE, user)
 		B.note_research_access()
-		user.gain_active_scholarship(nid, applied, "event:[event_id]:[ctx || nid]")
+		user.gain_active_scholarship(nid, applied, "event:[norm_event]:[ctx || nid]")
 		credited += applied
 	if (credited <= 0)
 		if (!islist(user.field_findings))
 			user.field_findings = list()
-		if ((event_id in user.field_findings) || user.field_findings.len < FIELD_FINDINGS_MAX_KEYS)
-			user.field_findings[event_id] = min(20, (user.field_findings[event_id] || 0) + amt)
+		if ((norm_event in user.field_findings) || user.field_findings.len < FIELD_FINDINGS_MAX_KEYS)
+			user.field_findings[norm_event] = min(20, (user.field_findings[norm_event] || 0) + amt)
 	return credited
 
 /// Records Pillar B experimental build DP (distinct recipes only, failure-capped).
@@ -285,11 +335,33 @@
 	var/list/task = research_task_for_node(node_id)
 	var/cap = task ? task["pillar_b_cap"] : PILLAR_B_STD_CAP
 	var/target = milestone_dp_target(node_id, user)
+	if (!islist(user.exp_pillar_b_dp))
+		user.exp_pillar_b_dp = list()
+	var/b_used = user.exp_pillar_b_dp[node_id] || 0
+	var/b_room = max(0, cap - b_used)
+	if (b_room <= 0)
+		return 0
 	var/dp = 0
 	if (succeeded)
+		if (!islist(user.exp_recipes_credited))
+			user.exp_recipes_credited = list()
+		var/list/seen = user.exp_recipes_credited[node_id]
+		if (!islist(seen))
+			seen = list()
+			user.exp_recipes_credited[node_id] = seen
+		var/rkey = "[recipe_path]"
+		if (rkey in seen)
+			return 0
+		seen |= rkey
 		dp = trivial ? PILLAR_B_TRIVIAL_DP : PILLAR_B_RECIPE_DP
 	else
-		dp = PILLAR_B_FAIL_DP
+		if (!islist(user.exp_fail_dp))
+			user.exp_fail_dp = list()
+		var/fail_used = user.exp_fail_dp[node_id] || 0
+		var/fail_room = max(0, PILLAR_B_FAIL_MAX - fail_used)
+		if (fail_room <= 0)
+			return 0
+		dp = min(PILLAR_B_FAIL_DP, fail_room)
 		// Recipe-scoped failure lesson (+10% each, max +20% on this recipe only).
 		if (!islist(user.scholar_lessons))
 			user.scholar_lessons = list()
@@ -299,9 +371,12 @@
 		dp = round(dp * 1.25)
 	if (user.has_amnesia_fog())
 		dp = max(1, round(dp * 0.5))
-	var/room = max(0, min(cap, target) - B.research_ticks(node_id))
+	var/room = min(b_room, max(0, target - B.research_ticks(node_id)))
 	var/applied = min(dp, room)
 	if (applied > 0)
+		user.exp_pillar_b_dp[node_id] = b_used + applied
+		if (!succeeded)
+			user.exp_fail_dp[node_id] = (user.exp_fail_dp[node_id] || 0) + applied
 		B.add_research_work(node_id, applied, FALSE, user)
 		B.note_research_access()
 		user.gain_active_scholarship(node_id, applied, "exp:[node_id]:[recipe_path]")
