@@ -1917,7 +1917,7 @@ var DATA=@@DATA@@;var REF=DATA.REF;var R=DATA.FIRST||{};var SAID='',saidAt=0,key
 var C={bg:'#03070a',grid:'#0e2a33',ring:'#1c4a55',mid:'#2a7f8f',dim:'#4f8f9a',fg:'#9fe8f0',hot:'#e6fdff',amber:'#ffb53d',red:'#ff5d4a',green:'#7be495',bed:'#0d2630',stub:'#4d93a1'};
 var FONT='Consolas,\'Lucida Console\',\'Courier New\',monospace';
 function $(i){return document.getElementById(i);}
-function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');}
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function num(n,d){n=Number(n);if(isNaN(n))return '-';return n.toFixed(d||0);}
 function pct(n){return Math.round(Math.max(0,Math.min(1,Number(n)||0))*100);}
 function go(order,v){location.href='byond://?src='+REF+';mfd='+order+';p='+encodeURIComponent(R.page||'')+(R.ctx?';t='+encodeURIComponent(R.ctx.t):'')+(v===undefined||v===null||v===''?'':';v='+encodeURIComponent(v));}
@@ -1930,9 +1930,9 @@ function colour(c,or){return /^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:or;}
 function frame(){
 var ps=R.pages||[],i,h='',other=R.slot==1?2:1,kb=$('keys'),cx=R.ctx,sig=ps.join('|')+'#'+R.page+'#'+R.other+'#'+R.slot+(cx?'#ctx'+(cx.status?1:0)+(cx.pinned?1:0):'')+'#'+kb.clientWidth;
 // the context display names what it follows where the others give their number
-$('slot').innerHTML=cx?'CONTEXT &middot; <i'+(cx.pinned?' class="pin"':'')+'>'+esc(cx.where||'')+'</i>':'MFD '+(R.slot||1)+'/'+(R.slots||2);
-$('title').innerHTML=esc(R.title||'').toUpperCase();
-$('pname').innerHTML=esc(R.page||'');
+put('slot',cx?'CONTEXT &middot; <i'+(cx.pinned?' class="pin"':'')+'>'+esc(cx.where||'')+'</i>':'MFD '+(R.slot||1)+'/'+(R.slots||2))
+put('title',esc(R.title||'').toUpperCase())
+put('pname',esc(R.page||''))
 if(sig==keysSig)return;keysSig=sig;
 for(i=0;i<ps.length;i++)h+='<div class="sk'+(ps[i]==R.page?' cur':'')+'" onclick="turn('+i+')"><small>'+(i+1)+'</small>'+esc(ps[i])+'</div>';
 h+='<div id="kfill"></div><div id="brand">MULTI-FUNCTION DISPLAY</div>';
@@ -1945,7 +1945,7 @@ kb.className='';kb.innerHTML=h;if(kb.scrollWidth>kb.clientWidth)kb.className='ti
 function turn(i){var ps=R.pages||[];if(i>=0&&i<ps.length&&ps[i]!=R.page)go('page',ps[i]);}
 function status(){
 var now=new Date().getTime(),e=$('status');
-if(SAID&&now-saidAt<5000){e.className='say';e.innerHTML=esc(SAID);return;}
+if(SAID&&now-saidAt<5000){e.className='say';put('status',esc(SAID));return;}
 SAID='';e.className='';
 var d=R.d||{},t='',key=(R.kind||'')+'/'+R.page;
 if(key=='train/DRIVE')t=d.summary||'';
@@ -1982,7 +1982,7 @@ else if(key=='spacecraft/TRAFFIC')t='North up, in metres. Diamonds answer her tr
 else if(R.kind=='evidence'&&key.indexOf('evidence/')==0)t=evSay(d);
 else if(key=='grid/GRID')t=gridSay(d);
 else if(R.kind=='personal'&&typeof own(PSTAT,String(R.page))=='function')t=PSTAT[R.page](d);
-e.innerHTML=esc(t);
+put('status',esc(t));
 }
 function render(){
 var key=(R.kind||'')+'/'+R.page,id=!R.page?'NONE':PAGES.hasOwnProperty(key)?key:'GEN',k;
@@ -2010,13 +2010,13 @@ function generic(d){
 var rows=[],i,c,h='',box=$('p_GEN'),per=Math.max(4,Math.floor((box.clientHeight-10)/20)),cols=2;
 flat(d,'',rows);
 if(rows.length>per*2)cols=3;
-if(!rows.length){$('gen').innerHTML='<div class="dim" style="padding:6px">This page reads nothing just now.</div>';return;}
+if(!rows.length){put('gen','<div class="dim" style="padding:6px">This page reads nothing just now.</div>');return;}
 var cap=per*cols,more=rows.length-cap;if(more>0)rows=rows.slice(0,cap-1);
 for(c=0;c<cols;c++){h+='<div class="gcol'+(c==cols-1?' last':'')+'">';
 for(i=c*per;i<Math.min(rows.length,(c+1)*per);i++)h+='<div class="gt"><span class="gk" title="'+esc(rows[i][0])+'">'+esc(rows[i][0].replace(/_/g,' ')).toUpperCase()+'</span><span class="gv" title="'+esc(rows[i][1])+'">'+esc(rows[i][1])+'</span></div>';
 if(c==cols-1&&more>0)h+='<div class="gt"><span class="gk">...</span><span class="gv dim">'+(more+1)+' more not shown</span></div>';
 h+='</div>';}
-$('gen').innerHTML=h;
+put('gen',h)
 }
 
 // ---- DRIVE
@@ -2066,57 +2066,57 @@ g.fillStyle=C.dim;g.font='11px '+FONT;g.fillText('km/h',cx,cy+94);
 function drive(d){
 var i,h='',kind=d.kind||'motor',steam=kind=='steam',n=Number(d.notches)||0,th=Number(d.throttle)||0;
 dial(d);
-$('d_on').innerHTML=d.on?(steam?'IN STEAM':kind=='electric'?'COLLECTOR UP':'ENGINE RUNNING'):(steam?'FIRE OUT':kind=='electric'?'COLLECTOR DOWN':'ENGINE OFF');
-$('d_notch').innerHTML=th?'NOTCH '+th+' OF '+n:'CLOSED';
+put('d_on',d.on?(steam?'IN STEAM':kind=='electric'?'COLLECTOR UP':'ENGINE RUNNING'):(steam?'FIRE OUT':kind=='electric'?'COLLECTOR DOWN':'ENGINE OFF'))
+put('d_notch',th?'NOTCH '+th+' OF '+n:'CLOSED')
 for(i=0;i<=n;i++)h+='<div class="nt'+(i==0?' zero':'')+(i==n?' last':'')+(i<=th&&(i>0||th==0)?' lit':'')+'">'+(i==0?'SHUT':i)+'</div>';
-$('notches').innerHTML=h;
-$('d_rev').innerHTML='<span class="big'+(d.reverser>0?' lit':'')+'">F</span><span class="big'+(d.reverser>0?'':' amber')+'">R</span> <span class="k">'+(d.reverser>0?'FORWARD':'BACKWARD')+'</span>';
-$('d_brake').innerHTML='<span class="k">BRAKE</span> <span class="big'+(d.braking?' red':'')+'" style="margin:0 0 0 4px">'+(d.braking?'ON':'OFF')+'</span>';
-$('d_lamps').innerHTML=lampH('HEADLAMP',d.headlamp?'amber':'')+lampH('SANDING',d.sanding?'amber':'')+lampH('WHEEL SLIP',d.slip?'red':'')+(steam?lampH('INJECTOR',d.injector?'green':''):'')+(kind=='electric'?lampH('LINE LIVE',d.line?'green':''):'');
+put('notches',h)
+put('d_rev','<span class="big'+(d.reverser>0?' lit':'')+'">F</span><span class="big'+(d.reverser>0?'':' amber')+'">R</span> <span class="k">'+(d.reverser>0?'FORWARD':'BACKWARD')+'</span>')
+put('d_brake','<span class="k">BRAKE</span> <span class="big'+(d.braking?' red':'')+'" style="margin:0 0 0 4px">'+(d.braking?'ON':'OFF')+'</span>')
+put('d_lamps',lampH('HEADLAMP',d.headlamp?'amber':'')+lampH('SANDING',d.sanding?'amber':'')+lampH('WHEEL SLIP',d.slip?'red':'')+(steam?lampH('INJECTOR',d.injector?'green':''):'')+(kind=='electric'?lampH('LINE LIVE',d.line?'green':''):''))
 // the gauges for the kind of engine
 h='';var store=d.fuel_store?esc(d.fuel_store).toUpperCase():'FUEL',left=(d.fuel_left!==undefined&&d.fuel_left!==null&&d.fuel_max)?num(d.fuel_left,d.fuel_left<100?1:0)+' <small>/ '+num(d.fuel_max)+'</small>':pct(d.fuel)+' <small>%</small>';
-if(steam){$('d_gh').innerHTML='BOILER';
+if(steam){put('d_gh','BOILER');
 h+=bar('PRESSURE',d.pressure,pct(d.pressure)+' <small>%</small>',[[0.15,0],[0.6,1]],0.15);
 h+=bar('BOILER GLASS',d.glass,pct(d.glass)+' <small>%</small>',[[0.25,0]],0.25);
 h+=bar('TANK',d.tank,pct(d.tank)+' <small>%</small>',null,0.1);
 h+=bar('FIRE &middot; '+store,d.fuel,left,[[0.15,0]],0.15);
 h+='<div class="gr" style="margin-top:-2px"><span class="k">INJECTOR</span><span class="v '+(d.injector?'ok':'amb')+'">'+(d.injector?'FEEDING':'OFF')+'</span></div>';}
-else if(kind=='electric'){$('d_gh').innerHTML='LINE';
+else if(kind=='electric'){put('d_gh','LINE');
 h+='<div class="gr"><span class="k">LINE POWER</span><span class="v '+(d.line?'ok':'bad')+'">'+(d.line?'LIVE':'DEAD')+'</span></div><div class="bar"><i style="width:'+(d.line?100:0)+'%;background:'+C.green+'"></i><b style="left:15%"></b><b class="g2" style="left:70%"></b></div>';
 if(d.fuel_max)h+=bar(store,d.fuel,left,[[0.15,0]],0.15);}
-else{$('d_gh').innerHTML=kind=='diesel'?'DIESEL':'MOTOR';
+else{put('d_gh',kind=='diesel'?'DIESEL':'MOTOR');
 h+=bar(store,d.fuel,left,[[0.15,0]],0.15);
 h+='<div class="gr" style="margin-top:-2px"><span class="k">FUEL LEFT</span><span class="v'+(d.fuel<0.15?' bad':'')+'">'+pct(d.fuel)+' <small>%</small></span></div>';}
-$('d_gauges').innerHTML=h;
+put('d_gauges',h)
 // the train
 var stop=d.stop,pull=d.pull;
 h=cell('SAND',d.sand>0?num(d.sand,d.sand%1?1:0):'NONE',d.sand>0?'':'dim','wide')+cell('HANDBRAKES',d.handbrakes?d.handbrakes+' <small>ON</small>':'OFF',d.handbrakes?'amb':'','wide');
 h+=cell('WEIGHT',num(d.weight),'','wide')+cell('PULL TO LOAD',pull===null||pull===undefined?'<small>- -</small>':'&times;'+num(pull,2),pull!==null&&pull!==undefined&&pull<1?'bad':'','wide');
 h+=cell('STOPS IN',stop===null||stop===undefined?'<small>WILL NOT HOLD</small>':stop>0?num(stop,stop<10?1:0)+' <small>tiles</small>':'<small>'+(d.speed>0?'- -':'STANDING')+'</small>',stop===null||stop===undefined?'bad':'','wide');
-$('d_train').innerHTML=h;
+put('d_train',h)
 // what the cab reads ahead
 h='';var ah=[];
 if(d.signal)ah.push([d.signal.tiles,'SIGNAL '+(d.signal.clear?'CLEAR':'DANGER'),d.signal.clear?'ok':'bad']);
 if(d.station&&typeof d.station=='object')ah.push([d.station.tiles,'STATION '+esc(d.station.name).toUpperCase(),'']);
 if(d['switch'])ah.push([d['switch'].tiles,'SWITCH '+esc(d['switch'].set).toUpperCase(),d['switch'].set=='straight'?'':'amb']);
 if(d.end!==undefined&&d.end!==null)ah.push([d.end,'TRACK ENDS','bad']);
-if(d.border)ah.push([Math.round(d.border.tiles),esc(d.border.place).toUpperCase()+' '+borderWord(d.border),d.border.state=='READY'?'ok':d.border.state=='CLOSED'?'bad':'amb']);
+if(d.border)ah.push([Math.round(d.border.tiles),esc(d.border.place).toUpperCase()+' '+esc(borderWord(d.border)),d.border.state=='READY'?'ok':d.border.state=='CLOSED'?'bad':'amb']);
 ah.sort(function(a,b){return a[0]-b[0];});
 for(i=0;i<ah.length&&i<5;i++)h+='<div class="line '+ah[i][2]+'"><span>'+ah[i][1]+'</span><span>'+ah[i][0]+'</span></div>';
-$('d_ahead').innerHTML=h||'<div class="line dim"><span>Nothing in sight.</span></div>';
+put('d_ahead',h||'<div class="line dim"><span>Nothing in sight.</span></div>')
 // every warning
-var ws=d.warn||[];h='';$('d_wn').innerHTML=ws.length?String(ws.length):'';
+var ws=d.warn||[];h='';put('d_wn',ws.length?String(ws.length):'')
 for(i=0;i<ws.length;i++){var wc=colour(ws[i][1],'#ffc040');h+='<div class="w" style="color:'+wc+';border-left-color:'+wc+'">'+esc(ws[i][0])+'</div>';}
 $('warns').className=ws.length>5?'wg':'';
-$('warns').innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
+vList('warns',h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>')
 // a key for every control at this station
 var cs=d.controls||[],names={all:'ALL TO HAND',driver:'DRIVER\'S STAND',fire:'FIREBOX DOOR',fireman:'FIREMAN\'S SIDE'};
-$('d_st').innerHTML=typeof d.stand=='string'&&cs.length?(names[d.stand]||esc(d.stand).toUpperCase()):'';
+put('d_st',typeof d.stand=='string'&&cs.length?(names[d.stand]||esc(d.stand).toUpperCase()):'')
 h='';var any=false;
 for(i=0;i<cs.length;i++){var key=keyOf(cs[i]),cls=cs[i]=='Brake'?'stop'+(d.braking?' on':''):(cs[i]=='Sand the rails'&&d.sanding)?'on':'';if(key)any=true;
 h+='<button id="cb'+i+'" class="'+cls+'" onclick="ctl('+i+')" title="'+esc(cs[i])+'">'+(key?'<u>'+key+'</u>':'')+esc(cs[i])+'</button>';}
-$('ctl').innerHTML=h||'<div id="watch">Watching only - the controls are at the driver\'s stand</div>';
-$('khelp').innerHTML=any?'Keys work while this window has the focus. W S or up down: regulator.':'';
+put('ctl',h||'<div id="watch">Watching only - the controls are at the driver\'s stand</div>')
+put('khelp',any?'Keys work while this window has the focus. W S or up down: regulator.':'')
 }
 function borderWord(b){return b.state=='WAKING'?'WAKING'+(b.eta>0?' '+Math.round(b.eta)+'S':''):String(b.state||'');}
 
@@ -2124,9 +2124,9 @@ function borderWord(b){return b.state=='WAKING'?'WAKING'+(b.eta>0?' '+Math.round
 function line(d){
 var i,h='',rs=d.ranges||[];
 h=cell('SPEED',num(d.speed)+' <small>km/h</small>','','wide')+cell('REVERSER',d.reverser>0?'FORWARD':'BACKWARD',d.reverser>0?'':'amb','wide');
-$('l_run').innerHTML=h;
+put('l_run',h)
 h='';for(i=0;i<rs.length;i++)h+='<button id="rg'+i+'" class="'+(rs[i]==d.range?'on':'')+(i==rs.length-1?' last':'')+'" onclick="go(\'range\','+Number(rs[i])+')">'+Number(rs[i])+'</button>';
-$('ranges').innerHTML=h;
+put('ranges',h)
 var path=d.path&&d.path.length?d.path:[[0,0]],last=path.length-1,stop=d.stop;
 // what the train must stop short of
 var hazard=null,haz=function(n){if(n!==null&&n!==undefined&&(hazard===null||n<hazard))hazard=n;};
@@ -2145,7 +2145,7 @@ if(d.derailed)h='<div class="it" style="color:'+C.red+'"><span class="t">DERAILE
 else{if(stop===null)h+='<div class="it cut" style="color:'+C.red+'"><span class="t">THE BRAKE WILL NOT HOLD HER</span></div>';
 for(i=0;i<its.length&&i<room;i++)h+='<div class="it'+(its[i][3]?' cut':'')+'" style="color:'+its[i][2]+'"><span class="n"'+(its[i][3]?' style="color:'+its[i][2]+'"':'')+'>'+num(its[i][0])+'</span><span class="t">'+esc(its[i][1])+'</span></div>';
 if(!its.length&&stop!==null)h='<div class="it dim"><span class="t">'+(last>0?'A clear road.':'No track ahead.')+'</span></div>';}
-$('items').innerHTML=h;
+vList('items',h)
 scope(d,path,stop,stopC);
 }
 function scope(d,path,stop,stopC){
@@ -2264,14 +2264,14 @@ var kind=T?T.kind:'',tiles=T?Number(d.tiles)||0:0,sp=Number(d.tps)||0,st=d.stop,
 var noHold=!d.derailed&&moving&&(st===null||st===undefined),over=!!T&&moving&&!noHold&&st>tiles,hand=T&&moving&&!noHold?tiles-st:null;
 // the tiles left, large
 var where=kind=='cars'?'BUFFERS':kind=='station'?'THE BOARD':'THE END';
-$('s_name').innerHTML=T?esc(tname(T)):'';
-$('s_big').innerHTML=d.derailed||!T?'- -':num(tiles);
+put('s_name',T?esc(tname(T)):'')
+put('s_big',d.derailed||!T?'- -':num(tiles))
 $('s_big').className=d.derailed||!T?'none':over||noHold?'bad':!moving&&tiles==0?'ok':'';
-$('s_unit').innerHTML=d.derailed?'OFF THE RAILS':!T?'NOTHING TO STOP AT':(tiles==1?'TILE':'TILES')+' TO '+where;
+put('s_unit',d.derailed?'OFF THE RAILS':!T?'NOTHING TO STOP AT':(tiles==1?'TILE':'TILES')+' TO '+where)
 h=cell('TIME',d.derailed||!T?'<small>- -</small>':!moving?'<small>STANDING</small>':d.eta===null||d.eta===undefined?'<small>- -</small>':secs(d.eta),'','wide');
 h+=cell('STOPS IN',d.derailed?'<small>- -</small>':noHold?'<small>WILL NOT HOLD</small>':st>0?num(st,st<10?1:0)+' <small>tiles</small>':'<small>'+(moving?'- -':'STANDING')+'</small>',noHold||over?'bad':'','wide');
 h+=cell('IN HAND',hand===null?'<small>- -</small>':hand<0?'<small>OVER BY</small> '+num(-hand,1):num(hand,hand<10?1:0)+' <small>tiles</small>',hand===null?'':hand<0?'bad':hand<1?'amb':'ok','wide');
-$('s_side').innerHTML=h;
+put('s_side',h)
 // the band: brake now, or the room there is
 var a=$('s_alert'),ac='',al='',ar='';
 if(d.derailed){ac='red';al='<b>DERAILED</b>';ar='off the rails';}
@@ -2286,7 +2286,7 @@ a.className=ac;a.innerHTML='<span>'+al+'</span><span>'+ar+'</span>';
 // how fast the gap closes, against what the buffers bear
 var buf=Number(d.buffer_tps)||0,cpl=Number(d.couple_tps)||0,auto=kind=='cars'&&d.coupler=='auto',lim=(kind=='cars'||kind=='end')&&buf>0,cl=T?Number(d.closing)||0:sp;
 var full=Math.max(1,buf,cpl)*2,fast=lim&&cl>buf,share=Math.max(0,Math.min(1,cl/full));
-$('s_kmh').innerHTML=num(d.speed)+' km/h';
+put('s_kmh',num(d.speed)+' km/h')
 h='<div class="gr"><span class="k">CLOSING SPEED</span><span class="v'+(fast?' bad':'')+'">'+num(cl,2)+' <small>tiles/s</small></span></div>';
 h+='<div class="bar"><i style="width:'+(share*100)+'%;background:'+(fast?C.red:lim&&cl>0?C.green:C.fg)+'"></i>';
 if(lim)h+='<b style="left:'+(buf/full*100)+'%"></b>';
@@ -2296,37 +2296,37 @@ if(lim)h+='<span class="bad" style="left:'+(buf/full*100)+'%;margin-left:-3px">'
 if(auto&&cpl>0)h+='<span class="ok" style="left:'+(cpl/full*100)+'%;margin-left:-9px">'+num(cpl,cpl%1?1:0)+'</span>';
 h+='<span class="dim" style="right:0">'+num(full,full%1?1:0)+'</span></div>';
 h+='<div id="s_note">'+(d.derailed||!T?'&nbsp;':kind=='station'?'No buffers to meet: bring her to a stand by the board.':kind=='end'?'Come up to the end of the track under '+rate(buf)+'.':auto?'Buffer up under '+rate(buf)+'; the couplers lock up to '+num(cpl,cpl%1?1:0)+'.':'Buffer up under '+rate(buf)+', or the cars are struck.')+'</div>';
-$('s_close').innerHTML=h;
+put('s_close',h)
 // a lamp for each thing the stop asks for
 var ls=d.lamps||[],all=ls.length>0,first=-1;
 for(i=0;i<ls.length;i++)if(!ls[i][1]){all=false;if(first<0)first=i;}
 h='';for(i=0;i<ls.length;i++)h+=lampH(esc(ls[i][0]),ls[i][1]?(all?'green':'lit'):i==first?'next':'');
-$('s_lamps').innerHTML=h||lampH(d.derailed?'DERAILED':'NO STOP',d.derailed?'red':'');
-$('s_ready').innerHTML=all?'READY':'';
+put('s_lamps',h||lampH(d.derailed?'DERAILED':'NO STOP',d.derailed?'red':''))
+put('s_ready',all?'READY':'')
 var ready=kind=='cars'?(d.coupler=='auto'?'Ready: ease her on and the couplers will lock.':'Ready: ease her on to buffer up, then couple by hand.'):kind=='station'?'Standing at the board.':'Ready: slow enough, and the brake will hold her short of the end.';
-$('s_fault').innerHTML=d.derailed?'<span class="bad">She is off the rails.</span>':all?'<span class="ok">'+ready+'</span>':esc(d.fault||'');
+put('s_fault',d.derailed?'<span class="bad">She is off the rails.</span>':all?'<span class="ok">'+ready+'</span>':esc(d.fault||''))
 h='';
 if(kind=='cars'){var hb=Number(d.their_handbrakes)||0;
 h=cell('COUPLER',d.coupler=='auto'?'AUTOMATIC':'BY HAND',d.coupler=='auto'?'ok':'amb','odd')+cell('THEIR BRAKES',hb?hb+' <small>ON</small>':'OFF',hb?'':'amb','even');}
-$('s_cars').innerHTML=h;
+vList('s_cars',h)
 // how she is set
 var th=Number(d.throttle)||0;
-$('s_rev').innerHTML='<span class="big'+(d.reverser>0?' lit':'')+'">F</span><span class="big'+(d.reverser>0?'':' amber')+'">R</span> <span class="k">'+(th?'NOTCH '+th:'SHUT')+'</span>';
-$('s_brake').innerHTML='<span class="k">BRAKE</span> <span class="big'+(d.braking?' red':'')+'" style="margin:0 0 0 4px">'+(d.braking?'ON':'OFF')+'</span>';
+put('s_rev','<span class="big'+(d.reverser>0?' lit':'')+'">F</span><span class="big'+(d.reverser>0?'':' amber')+'">R</span> <span class="k">'+(th?'NOTCH '+th:'SHUT')+'</span>')
+put('s_brake','<span class="k">BRAKE</span> <span class="big'+(d.braking?' red':'')+'" style="margin:0 0 0 4px">'+(d.braking?'ON':'OFF')+'</span>')
 // the same keys as DRIVE
 var cs=d.controls||[],names={all:'ALL TO HAND',driver:'DRIVER\'S STAND',fire:'FIREBOX DOOR',fireman:'FIREMAN\'S SIDE'},any=false;
-$('s_st').innerHTML=typeof d.stand=='string'&&cs.length?(names[d.stand]||esc(d.stand).toUpperCase()):'';
+put('s_st',typeof d.stand=='string'&&cs.length?(names[d.stand]||esc(d.stand).toUpperCase()):'')
 h='';for(i=0;i<cs.length;i++){var key=keyOf(cs[i]),cls=cs[i]=='Brake'?'stop'+(d.braking?' on':(d.brake_now||noHold)?' now':''):(cs[i]=='Sand the rails'&&d.sanding)?'on':'';if(key)any=true;
 h+='<button id="sb'+i+'" class="'+cls+'" onclick="ctl('+i+')" title="'+esc(cs[i])+'">'+(key?'<u>'+key+'</u>':'')+esc(cs[i])+'</button>';}
-$('sctl').innerHTML=h||'<div class="watch">Watching only - the controls are at the driver\'s stand</div>';
-$('skhelp').innerHTML=any?'Keys work while this window has the focus. W S or up down: regulator. Space: brake.':'';
+put('sctl',h||'<div class="watch">Watching only - the controls are at the driver\'s stand</div>')
+put('skhelp',any?'Keys work while this window has the focus. W S or up down: regulator. Space: brake.':'')
 // what there is to stop at
 var room=Math.max(2,Math.floor(($('s_targets').clientHeight-8)/32)),show=[],tag={cars:'CARS',station:'BOARD',end:'END'};
 for(i=0;i<ts.length;i++)show.push(i);
 var more=show.length-room;if(more>0){show=show.slice(0,room-1);if(cur>=room-1){show[room-2]=cur;}}
 h='';for(i=0;i<show.length;i++){var t=ts[show[i]];h+='<div class="tg'+(show[i]==cur?' on':'')+'" onclick="pick('+show[i]+')" title="'+esc(tname(t))+'"><span class="tk">'+(tag[t.kind]||'')+'</span><span class="tn">'+esc(String(t.name||'')).toUpperCase()+'</span><span class="ta">'+num(t.at)+'</span></div>';}
 if(more>0)h+='<div class="tg more"><span class="tn">'+(more+1)+' more beyond</span></div>';
-$('s_targets').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">'+(d.derailed?'She is off the rails.':esc(d.fault||'Nothing to stop at.'))+'</div>';
+vList('s_targets',h||'<div class="dim" style="padding:4px 2px;line-height:16px">'+(d.derailed?'She is off the rails.':esc(d.fault||'Nothing to stop at.'))+'</div>')
 strip(d,T,tiles,st,moving,over,noHold);
 }
 function strip(d,T,tiles,st,moving,over,noHold){
@@ -2335,13 +2335,13 @@ if(W<50||H<50)return;
 if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
 var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
 g.lineJoin='miter';g.lineCap='butt';g.textBaseline='alphabetic';
-if(d.derailed){$('s_scale').innerHTML='';g.fillStyle=C.red;g.textAlign='center';g.font='bold 30px '+FONT;g.fillText('DERAILED',W/2,H/2);
+if(d.derailed){put('s_scale','');g.fillStyle=C.red;g.textAlign='center';g.font='bold 30px '+FONT;g.fillText('DERAILED',W/2,H/2);
 g.font='11px '+FONT;g.fillStyle=C.amber;g.fillText('Nothing ahead is read.',W/2,H/2+24);
 g.strokeStyle=C.red;g.lineWidth=3;g.strokeRect(14,H/2-44,W-28,84);return;}
 var ts=d.targets||[],need=T?tiles:10,sc=[5,10,20,40],scale=40;
 if(T&&moving&&st>0)need=Math.max(need,Math.min(st,tiles*2+2));
 for(i=0;i<sc.length;i++)if(need<=sc[i]){scale=sc[i];break;}
-$('s_scale').innerHTML=scale+' tiles';
+put('s_scale',scale+' tiles')
 var pt=50,pb=62,cx=66,lx=cx+30,S=(H-pt-pb)/scale,y0=H-pb,kind=T?T.kind:'';
 function Y(n){return y0-n*S;}
 function fit(text,max){text=String(text);while(text.length>3&&g.measureText(text).width>max)text=text.slice(0,-3)+'..';return text;}
@@ -2430,7 +2430,7 @@ for(i=0;i<n;i++){c=cars[i];if(c.axle=='seized')seized.push(c.n);else if(c.axle==
 if(c.engine=='wrecked')ewreck.push(c.n);else if(c.wrecked)wreck.push(c.n);if(c.brake)hb.push(c.n);}
 // the train's figures
 var wt=Number(d.weight)||0,pull=Number(d.pull)||0,full=Math.max(wt,pull)*1.15||1,braked=Number(d.braked)||0;
-$('t_tail').innerHTML=n?esc(d.tail||''):'';
+put('t_tail',n?esc(d.tail||''):'')
 h='<div class="ts first"><span class="k">VEHICLES</span><span class="v">'+num(d.vehicles===undefined?n:d.vehicles)+'</span></div>';
 h+='<div class="ts"><span class="k">LENGTH</span><span class="v">'+num(d.tiles)+' <small>tiles</small></span></div>';
 h+='<div class="ts" id="t_load"><div class="gr"><span><span class="k" style="display:inline">WEIGHT</span> <span class="v'+(d.overloaded?' bad':'')+'">'+num(wt,1)+'</span></span>';
@@ -2439,7 +2439,7 @@ h+='<span><span class="k" style="display:inline">ENGINES PULL</span> <span class
 h+='<div class="bar"><i style="width:'+(Math.min(1,wt/full)*100)+'%;background:'+(d.overloaded?C.red:pull>0?C.fg:C.dim)+'"></i>'+(pull>0?'<b'+(d.overloaded?'':' class="g2"')+' style="left:'+(pull/full*100)+'%"></b>':'')+'</div></div>';
 h+='<div class="ts"><span class="k">HANDBRAKES</span><span class="v'+(braked?(drv?' bad':' amb'):'')+'">'+(braked?braked+' <small>ON</small>':'OFF')+'</span></div>';
 h+='<div class="ts last"><span class="k">TAIL LAMP</span><div class="lamp '+(d.tail_lit?'green':'amber')+'" title="'+esc(d.tail||'')+'">'+(d.tail_lit?'SHOWING':'NONE')+'</div></div>';
-$('t_sum').innerHTML=n?h:'<div class="dim" style="padding:4px 2px">No train to list here.</div>';
+put('t_sum',n?h:'<div class="dim" style="padding:4px 2px">No train to list here.</div>')
 // what wants attention, the gravest first
 var is=[];
 function iss(t,a,l){is.push([t,nos(a,Math.floor((258-t.length*8.3)/6.7)),l]);}
@@ -2453,8 +2453,8 @@ if(n&&!d.tail_lit)is.push(['NO TAIL LAMP','last vehicle',1]);
 if(n&&pull<=0)is.push(['NO WORKING ENGINE','',1]);
 if(dry.length)iss('AXLE BOXES DRY',dry,1);
 h='';for(i=0;i<is.length;i++){var ic=is[i][2]==2?'#ff7a66':'#ffc869';h+='<div class="w" style="color:'+ic+';border-left-color:'+ic+'" title="'+esc(is[i][0]+' '+is[i][1])+'">'+is[i][0]+(is[i][1]?'<small>'+esc(is[i][1])+'</small>':'')+'</div>';}
-$('t_in').innerHTML=is.length?String(is.length):'';
-$('t_iss').innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">'+(n?'ALL IN ORDER':'NOTHING TO REPORT')+'</div>';
+put('t_in',is.length?String(is.length):'')
+put('t_iss',h||'<div class="w ok" style="border-left-color:#7be495">'+(n?'ALL IN ORDER':'NOTHING TO REPORT')+'</div>')
 // a row a vehicle: wide rows, then two columns of short ones, then leaves
 var room=$('t_tab').clientHeight-3,per=Math.max(3,Math.floor((room-18)/18)),wide=n<=per,from=0,to=n;
 TPGS=1;TPER=n;
@@ -2466,8 +2466,8 @@ for(i=from;i<to;i++){if(!wide&&i==from+per)h+='</div><div class="tcol tc2">'+hd;
 h+='</div>';if(!wide&&to-from<=per)h+='<div class="tcol tc2"></div>';h+='</div>';
 if(TPGS>1){h+='<div id="t_pgr">';for(i=0;i<TPGS;i++)h+='<button class="'+(i==TPG?'on':'')+'" onclick="tpage('+i+')">No. '+(i*TPER+1)+' - '+Math.min(n,(i+1)*TPER)+'</button>';
 h+='<span class="dim">LEFT AND RIGHT KEYS, OR CLICK THE TRAIN ABOVE</span></div>';}
-$('t_tab').innerHTML=n?h:'<div class="dim" style="padding:4px 2px">Stand aboard or beside a train to list it.</div>';
-$('t_cnt').innerHTML=!n?'':TPGS>1?'No. '+(from+1)+' - '+to+' OF '+n:'from the front';
+put('t_tab',n?h:'<div class="dim" style="padding:4px 2px">Stand aboard or beside a train to list it.</div>')
+put('t_cnt',!n?'':TPGS>1?'No. '+(from+1)+' - '+to+' OF '+n:'from the front')
 consist(d,cars,drv,from,to,TPGS>1);
 }
 function consist(d,cars,drv,from,to,paged){
@@ -2555,7 +2555,7 @@ function up(t){return esc(String(t===null||t===undefined?'':t).toUpperCase());}
 function cap(t){t=String(t===null||t===undefined?'':t).replace(/^\s+/,'');return t.charAt(0).toUpperCase()+t.slice(1);}
 function known(v){return v!==null&&v!==undefined;}
 function hasCtl(name){var cs=(R.d&&R.d.controls)||[],i;for(i=0;i<cs.length;i++)if(cs[i]==name)return i;return -1;}
-function ord(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&(R.page=='HELM'||R.page=='CHART')&&i>=0&&i<cs.length)go('control',cs[i]);}
+function ord(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='hull'&&(R.page=='HELM'||R.page=='CHART')&&i>=0&&i<cs.length){var c=cs[i];if(R.page=='CHART'&&c.indexOf('Come in by ')==0){var nm=c.slice(11),ch=(R.d&&R.d.channels)||[],j;for(j=0;j<ch.length;j++)if(ch[j]&&ch[j].name==nm&&ch[j].key){go('channel',ch[j].key);return;}}go('control',c);}}
 function tel(n){var i=hasCtl(TEL[n]);if(i>=0)ord(i);}
 // the rudder orders of a ship's wheel, port to starboard
 var RUD=['Hard to port','Port rudder','Rudder amidships','Starboard rudder','Hard to starboard'];
@@ -2648,13 +2648,13 @@ for(i=3;i>=0;i--){var can=hasCtl(TEL[i])>=0,lit=i==t,no=i>best,key=helmKeyOf(TEL
 h+='<div id="ht'+i+'" class="tl'+(i==0?' zero last':'')+(lit?' lit':no?' no':can?'':' off')+'"'+(can&&!lit?' onclick="tel('+i+')" title="'+esc(TEL[i])+'"':'')+'><span>'+TELW[i]+'</span><small>'+(lit?'ORDERED':no?'NOT TO BE HAD':key)+'</small></div>';}
 // under sail alone she has no telegraph
 if(d.telegraph===null)h='<div class="txt dim">Under sail she has no telegraph: the sails and the wind drive her.</div>';
-$('h_tel').innerHTML=h;
-$('h_best').innerHTML=d.telegraph===null?'':best>0?'UP TO '+TELW[Math.min(3,best)]:'NO WAY TO BE HAD';
-$('h_lamps').innerHTML=lampH('ANCHOR DOWN',d.anchored?'amber':'')+(d.wheel?lampH('ASTERN',d.astern?'amber':'')+lampH('ON A LINE',d.line?'green':''):lampH('RUNNING DARK',d.dark?'amber':'')+lampH('GRAPPLED',d.grappled?'red':'')+lampH('LOOKOUT',d.lookout?'green':'')+lampH('AT A BERTH',d.berth?'green':''));
+put('h_tel',h)
+put('h_best',d.telegraph===null?'':best>0?'UP TO '+TELW[Math.min(3,best)]:'NO WAY TO BE HAD')
+put('h_lamps',lampH('ANCHOR DOWN',d.anchored?'amber':'')+(d.wheel?lampH('ASTERN',d.astern?'amber':'')+lampH('ON A LINE',d.line?'green':''):lampH('RUNNING DARK',d.dark?'amber':'')+lampH('GRAPPLED',d.grappled?'red':'')+lampH('LOOKOUT',d.lookout?'green':'')+lampH('AT A BERTH',d.berth?'green':'')))
 // her drives
 var ds=d.drives||[],box=$('h_drives'),room=box.clientHeight-12,used=26,shown=0,ready=0;
 for(i=0;i<ds.length;i++)if(ds[i].ready)ready++;
-$('h_dn').innerHTML=ds.length?ready+' OF '+ds.length+' READY':'';
+put('h_dn',ds.length?ready+' OF '+ds.length+' READY':'')
 h=known(d.mass)?'<div class="g">'+cell('THRUST',num(d.thrust),Number(d.thrust)>0?'':'dim','odd')+cell('MASS',num(d.mass),'','even')+'</div>':'';
 for(i=0;i<ds.length;i++){var D=ds[i],eng=known(D.fuel),need=eng?52:40;
 if(used+need>room-(i<ds.length-1?22:0))break;used+=need;shown++;
@@ -2664,25 +2664,25 @@ if(eng)h+='<div class="bar thin"><i style="width:'+pct(D.fuel)+'%;background:'+(
 h+='</div>';}
 if(shown<ds.length)h+='<div class="dv dim">'+(ds.length-shown)+' more not shown</div>';
 if(!ds.length)h+='<div class="dv dim">No sail, oar or engine is rigged.</div>';
-box.innerHTML=h;
+vList(box.id,h);
 // the rose, the wind and her point of sail
 rose(d);
-$('h_gauges').innerHTML=gauges(d);
-$('h_hd').innerHTML=d.relative?'NO COMPASS ABOARD':up(d.heading)+(d.turning&&d.turning!=d.heading?' &rarr; '+up(d.turning):'');
+put('h_gauges',gauges(d))
+put('h_hd',d.relative?'NO COMPASS ABOARD':up(d.heading)+(d.turning&&d.turning!=d.heading?' &rarr; '+up(d.turning):''))
 var blows=d.wind_from&&Number(d.wind)>0;
 h=cell('WIND',d.wind_word?up(d.wind_word):'<small>- -</small>','','wide');
 h+=cell('FROM',blows?up(d.wind_side||d.wind_from)+' <small>FORCE '+num(d.wind)+'</small>':'<small>- -</small>','','wide');
 if(blows&&known(d.wind_off)&&!d.relative){var wo=Math.round(Number(d.wind_off)||0),wa=Math.abs(wo);h+=cell('OFF HER BOW',wa<3?'DEAD AHEAD':wa>177?'DEAD ASTERN':wa+'&deg; <small>TO '+sideW(wo)+'</small>','','wide');}
 h+=cell('SAILS',d.sail_point?up(d.sail_point):'<small>NONE RIGGED</small>',d.luffing||/^luffing/.test(String(d.sail_point))?'bad':'','wide');
-$('h_wind').innerHTML=h;
+put('h_wind',h)
 // the line she follows
 var ln=d.line;$('h_linesec').style.display=ln?'':'none';
-if(ln){var lo=Number(ln.off)||0;$('h_ln').innerHTML=ln.channel?'INTO '+up(ln.channel):num(ln.legs)+(Number(ln.legs)==1?' LEG LEFT':' LEGS LEFT');
-$('h_line').innerHTML=cell('OFF THE LINE',Math.abs(lo)<0.5?'<span class="ok">ON IT</span>':num(Math.abs(lo),1)+' <small>TILES TO '+sideW(lo)+'</small>',Math.abs(lo)>=3?'amb':'','wide')+cell(Number(ln.legs)==1?'THE END IN':'NEXT TURN IN',num(ln.left)+' <small>TILES</small>','','wide');}
+if(ln){var lo=Number(ln.off)||0;put('h_ln',ln.channel?'INTO '+up(ln.channel):num(ln.legs)+(Number(ln.legs)==1?' LEG LEFT':' LEGS LEFT'));
+put('h_line',cell('OFF THE LINE',Math.abs(lo)<0.5?'<span class="ok">ON IT</span>':num(Math.abs(lo),1)+' <small>TILES TO '+sideW(lo)+'</small>',Math.abs(lo)>=3?'amb':'','wide')+cell(Number(ln.legs)==1?'THE END IN':'NEXT TURN IN',num(ln.left)+' <small>TILES</small>','','wide'));}
 // what lies on her course
 $('h_ahead').parentNode.style.display=d.wheel?'none':'';
-$('h_lk').innerHTML=d.lookout?'LOOKOUT POSTED':'NO LOOKOUT';
-$('h_ahead').innerHTML=aheadH(d.ahead,'Nothing called on her course.');
+put('h_lk',d.lookout?'LOOKOUT POSTED':'NO LOOKOUT')
+put('h_ahead',aheadH(d.ahead,'Nothing called on her course.'))
 // what the helm has to say
 var ws=[];
 if(d.away)ws.push([d.away,C.red]);
@@ -2691,15 +2691,15 @@ if(d.grappled)ws.push(['She is grappled.',C.amber]);
 if(best<=0&&!d.away)ws.push(['Nothing is ready to drive her.',C.amber]);
 if(d.berth)ws.push(['At a berth: '+d.berth,C.green]);
 h='';for(i=0;i<ws.length&&i<4;i++)h+='<div class="w wr" style="color:'+ws[i][1]+';border-left-color:'+ws[i][1]+'" title="'+esc(ws[i][0])+'">'+esc(ws[i][0])+'</div>';
-$('h_wn').innerHTML=ws.length?String(ws.length):'';
-$('h_warns').innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
+put('h_wn',ws.length?String(ws.length):'')
+vList('h_warns',h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>')
 // a key for every order of the tiller
 h='';var any=false,hdg=d.turning||d.heading;
 for(i=0;i<cs.length;i++){var k2=helmKeyOf(cs[i]),on=cs[i]==TEL[t]&&d.telegraph!==null||cs[i]=='Head '+hdg||(d.wheel&&cs[i]==RUD[(Number(d.rudder_set)||0)+2]),anc=/anchor/.test(cs[i]);if(k2)any=true;if(d.wheel&&/udder|^Hard to/.test(cs[i]))k2='';
 h+='<button id="hb'+i+'" class="'+(on?'on':anc?'stop':'')+'"'+(cs[i].length>20?' style="width:calc(100% - 4px)"':'')+' onclick="ord('+i+')" title="'+esc(cs[i])+'">'+(k2?'<u>'+k2+'</u>':'')+esc(cs[i])+'</button>';}
-$('h_os').innerHTML=cs.length?(d.wheel?'AT THE WHEEL':'AT THE TILLER'):'';
-$('hctl').innerHTML=h||'<div class="watch">No order can be given from here just now.</div>';
-$('hkhelp').innerHTML=any?'Keys work while this window has the focus. '+(d.telegraph===null?'':'W S or up down: the telegraph, a step at a time. ')+'Q E or left right: '+(d.wheel?'the rudder':'bring her round')+' to port or starboard. A: the anchor.':'';
+put('h_os',cs.length?(d.wheel?'AT THE WHEEL':'AT THE TILLER'):'')
+put('hctl',h||'<div class="watch">No order can be given from here just now.</div>')
+put('hkhelp',any?'Keys work while this window has the focus. '+(d.telegraph===null?'':'W S or up down: the telegraph, a step at a time. ')+'Q E or left right: '+(d.wheel?'the rudder':'bring her round')+' to port or starboard. A: the anchor.':'')
 }
 
 // ---- HULL
@@ -2752,12 +2752,12 @@ else if(wet){ac='red';al='FLOODING';ar=wet+' flooded';}
 else if(holes>0){ac='amber';al='HOLED';ar=holes+(holes==1?' hole open':' holes open');}
 a.className='band '+ac;a.innerHTML='<b>'+al+'</b><span>'+esc(ar)+'</span>';
 // the bilge against what she holds
-$('u_depth').innerHTML=read?up(d.depth):'';
+put('u_depth',read?up(d.depth):'')
 if(!read)h='<div class="txt dim" style="padding:2px">A craft this small keeps no bilge to read.</div>';
 else{var share=capy>0?Math.max(0,Math.min(1,water/capy)):0,mark=capy>0?Math.max(0,Math.min(1,aw/capy)):0,left=aw-water;
 h='<div id="u_tank"><i style="height:'+(share*100)+'%;background:'+(over?C.red:C.fg)+'"></i>'+(mark>0&&mark<1?'<b style="bottom:'+(mark*100)+'%"></b><u style="bottom:'+(mark*100)+'%'+(share>mark+0.1?';color:#04090c':'')+'">AWASH</u>':'')+'</div>';
 h+='<div id="u_figs">'+cell('WATER',num(water,water%1?1:0)+' <small>/ '+num(capy)+'</small>',over?'bad':'','wide')+cell('FULL',pct(d.fill)+' <small>%</small>',over?'bad':'','wide')+cell('AWASH AT',num(aw),'','wide')+cell(left>0?'ROOM LEFT':'OVER BY',num(Math.abs(left),Math.abs(left)%1?1:0),left>0?(left<aw*0.25?'amb':'ok'):'bad','wide')+'</div>';}
-$('u_bilge').innerHTML=h;
+put('u_bilge',h)
 // her planking
 var seam=String(d.seams||''),sc=seam=='open'?'bad':seam=='working loose'?'amb':(seam=='tight'||seam=='sound')?'ok':'',seep=Number(d.seep)||0,foul=d.fouling;
 h=cell('HOLES',read?num(holes):'<small>- -</small>',holes>0?'bad':'','odd')+cell('PATCHES',read?num(d.patches):'<small>- -</small>','','even');
@@ -2765,19 +2765,19 @@ h+=cell('SEAMS',seam?up(seam):'<small>- -</small>',sc,'wide');
 h+=cell('SEEP',read?(seep>0?num(seep,1)+' <small>a minute</small>':'<small>NONE</small>'):'<small>- -</small>','','wide');
 h+=cell('FOULING',foul?up(foul):'<small>'+(read?'CLEAN':'- -')+'</small>',foul=='foul'?'bad':foul?'amb':'','wide');
 h+=cell('PUMPS',read?(Number(d.pumps)>0?num(d.pumps):'<small>NONE</small>'):'<small>- -</small>','','wide');
-$('u_dmg').innerHTML=h;
-$('u_anchor').innerHTML=d.anchor?esc(cap(d.anchor)):'<span class="dim">Nothing is read of her anchor.</span>';
+put('u_dmg',h)
+put('u_anchor',d.anchor?esc(cap(d.anchor)):'<span class="dim">Nothing is read of her anchor.</span>')
 // her compartments, bow to stern
-$('u_bn').innerHTML=bs.length?bs.length+' &middot; BOW TO THE LEFT':'NOT DIVIDED';
+put('u_bn',bs.length?bs.length+' &middot; BOW TO THE LEFT':'NOT DIVIDED')
 bayDraw(d);
 // her build
 h=cell('CLASS',up(d['class']||'-'),'','wide')+cell('HULL',num(d.tiles)+' <small>tiles</small>','','wide')+cell('UPPER DECK',Number(d.upper)>0?num(d.upper)+' <small>tiles</small>':'<small>NONE</small>','','wide')+cell('HOLD',Number(d.hold)>0?num(d.hold)+' <small>tiles</small>':'<small>NONE</small>','','wide');
-$('u_fig').innerHTML=h;
-var arm=cap(d.armour);$('u_arm').innerHTML=arm?esc(arm):'She carries no belt armour.';
+put('u_fig',h)
+var arm=cap(d.armour);put('u_arm',arm?esc(arm):'She carries no belt armour.')
 // the notes of her ledger
 var ns=d.notes||[],nb=$('u_notes');h='';
 for(i=0;i<ns.length;i++)h+='<div class="note">'+esc(cap(ns[i]))+'</div>';
-$('u_nn').innerHTML=ns.length?String(ns.length):'';
+put('u_nn',ns.length?String(ns.length):'')
 nb.innerHTML=h||'<div class="line dim"><span>Nothing more is written of her.</span></div>';
 trimTo(nb,'in her ledger');
 }
@@ -2786,24 +2786,24 @@ trimTo(nb,'in her ledger');
 function watch(d){
 var cr=d.crew||[],i,c,h='',box=$('w_crew'),per=Math.max(3,Math.floor((box.clientHeight-6)/34)),cols=cr.length>per?2:1,room=per*cols,more=cr.length-room,unfit=0,st={},order=[];
 for(i=0;i<cr.length;i++){if(!cr[i].fit)unfit++;var s=String(cr[i].station||'');if(!st.hasOwnProperty(s)){st[s]=0;order.push(s);}st[s]++;}
-$('w_n').innerHTML=cr.length?cr.length+(unfit?' &middot; '+unfit+' UNFIT':' &middot; ALL FIT'):'';
+put('w_n',cr.length?cr.length+(unfit?' &middot; '+unfit+' UNFIT':' &middot; ALL FIT'):'')
 var show=more>0?room-1:cr.length;
 for(c=0;c<cols;c++){h+='<div class="wcol'+(c==cols-1?' last':'')+'">';
 for(i=c*per;i<Math.min(show,(c+1)*per);i++){var m=cr[i],post=/helm|lookout/.test(String(m.station));
 h+='<div class="cw'+(m.fit?'':' unfit')+(post&&m.fit?' key':'')+'" title="'+esc(m.name)+', '+esc(m.station)+'"><span class="cn">'+(i+1)+'</span><span class="cm">'+esc(m.name)+'</span><span class="cs">'+up(m.station)+'</span>'+(m.fit?'':'<span class="cu">UNFIT</span>')+'</div>';}
 if(c==cols-1&&more>0)h+='<div class="cw unfit"><span class="cn"></span><span class="cm">'+(more+1)+' more aboard</span></div>';
 h+='</div>';}
-box.innerHTML=cr.length?h:'<div class="dim" style="padding:4px 2px">Nobody is counted aboard her.</div>';
+vList(box.id,cr.length?h:'<div class="dim" style="padding:4px 2px">Nobody is counted aboard her.</div>');
 // the lookout and what is called
 var keeps=!!d.keeps_lookout;
-$('w_lamps').innerHTML=lampH('POSTED',d.lookout?'green':'')+lampH('BOW EMPTY',keeps&&!d.lookout?'amber':'')+lampH('NONE KEPT',keeps?'':'lit');
-$('w_who').innerHTML=d.lookout?'<span class="v">'+esc(d.lookout)+'</span> keeps the lookout in her bow.':keeps?'<span class="amb">Nobody stands in her bow to call what lies ahead.</span>':'<span class="dim">A craft this small keeps no lookout.</span>';
-$('w_ahead').innerHTML=aheadH(d.ahead,d.lookout?'Clear water is called ahead.':'Nothing is called without a lookout.');
+put('w_lamps',lampH('POSTED',d.lookout?'green':'')+lampH('BOW EMPTY',keeps&&!d.lookout?'amber':'')+lampH('NONE KEPT',keeps?'':'lit'))
+put('w_who',d.lookout?'<span class="v">'+esc(d.lookout)+'</span> keeps the lookout in her bow.':keeps?'<span class="amb">Nobody stands in her bow to call what lies ahead.</span>':'<span class="dim">A craft this small keeps no lookout.</span>')
+put('w_ahead',aheadH(d.ahead,d.lookout?'Clear water is called ahead.':'Nothing is called without a lookout.'))
 h='';for(i=0;i<order.length&&i<6;i++)h+='<div class="line"><span>'+up(order[i])+'</span><span class="v">'+st[order[i]]+'</span></div>';
 if(order.length>6)h+='<div class="line dim"><span>'+(order.length-6)+' more stations</span></div>';
-$('w_st').innerHTML=h||'<div class="line dim"><span>No hands at any station.</span></div>';
+put('w_st',h||'<div class="line dim"><span>No hands at any station.</span></div>')
 var duty=String(d.duties||'').replace(/^\s*The ship's work:\s*/i,'');
-$('w_duty').innerHTML=duty?esc(cap(duty)):'<span class="dim">No work of the ship is read.</span>';
+put('w_duty',duty?esc(cap(duty)):'<span class="dim">No work of the ship is read.</span>')
 }
 
 // ---- CHART
@@ -2821,18 +2821,18 @@ function conCol(m){return m.kind=='unknown'?C.amber:m.kind=='aircraft'?C.hot:m.d
 function chart(d){
 var i,h='',cs=d.contacts||[],hs=d.harbours||[],ct=cs.slice(0),ht=hs.slice(0),byTiles=function(a,b){return (Number(a.tiles)||0)-(Number(b.tiles)||0);};
 ct.sort(byTiles);ht.sort(byTiles);
-$('c_sq').innerHTML=d.square?'SQUARE '+up(d.square):'';
+put('c_sq',d.square?'SQUARE '+up(d.square):'')
 if(!d.afloat)h='<div class="txt dim" style="width:100%">No sea chart is kept of these waters.</div>';
 else{h=cell('AT',num(d.x)+', '+num(d.y),'','wide')+cell('HEADING',up(d.heading),'','wide');
 h+=cell('LOOKOUT SEES',num(d.sees)+' <small>tiles</small>',d.murk?'amb':'','wide');
 if(d.murk)h+='<div class="c wide"><span class="k">MURK</span><span class="v amb ev">'+up(d.murk)+'</span></div>';
 if(d.berth)h+='<div class="c wide"><span class="k">BERTH</span><span class="v ok ev" title="'+esc(d.berth)+'">'+up(d.berth)+'</span></div>';
 if(d.dark)h+=cell('LIGHTS','DOUSED','amb','wide');}
-$('c_pos').innerHTML=h;
+put('c_pos',h)
 lineH(d);
 var os=d.controls||[];h=d.line?'<button class="'+(ADDING?'on wide':'')+'" onclick="adding()" title="The next places pressed carry this line on">'+(ADDING?'Adding places: click the chart':'Add places')+'</button>':'';
 for(i=0;i<os.length;i++)h+='<button id="cb_h'+i+'"'+(/^(Come|Sail) /.test(os[i])?' class="wide"':'')+' onclick="ord('+i+')" title="'+esc(os[i])+'">'+(os[i]=='Make for a berth'?'<u>B</u>':'')+esc(os[i])+'</button>';
-$('cctl').innerHTML=h||'<div class="watch">No order to give from the chart.</div>';
+put('cctl',h||'<div class="watch">No order to give from the chart.</div>')
 var cb=$('c_con'),hb=$('c_har');
 h='';for(i=0;i<ct.length;i++){var m=ct[i],what=m.kind=='ship'?String(m.state||''):m.kind=='unknown'?'':String(m.kind)+(m.state?', '+m.state:'');
 h+='<div class="it" style="color:'+conCol(m)+'" title="'+esc(m.name)+(what?', '+esc(what):'')+(m.heading?', heading '+esc(m.heading):'')+', '+esc(m.bearing)+'"><span class="n">'+num(m.tiles)+'</span><span class="t">'+up(m.name)+(what?'<small>'+up(what)+'</small>':'')+'</span><span class="b">'+(BRGS[m.bearing]||up(m.bearing))+'</span></div>';}
@@ -2869,13 +2869,13 @@ function adding(){ADDING=!ADDING;render();}
 function lineH(d){
 var ln=d.line,i,h;$('c_linesec').style.display=ln?'':'none';if(!ln){ADDING=false;return;}
 var ls=ln.legs||[];
-$('c_ln').innerHTML=ln.channel?'INTO '+up(ln.channel):ln.draft?(d.followed?'NEW, NOT FOLLOWED YET':'NOT FOLLOWED YET'):'SHE FOLLOWS IT';
+put('c_ln',ln.channel?'INTO '+up(ln.channel):ln.draft?(d.followed?'NEW, NOT FOLLOWED YET':'NOT FOLLOWED YET'):'SHE FOLLOWS IT')
 h=cell('TILES',num(ln.tiles),'','odd')+cell('MINUTES',mins(ln.seconds),known(ln.seconds)?'':'bad','even');
 h+=cell('HEADING SURE TO','&plusmn;'+num(ln.doubt,Number(ln.doubt)%1?1:0)+'&deg;'+(ln.by_eye?' <small>BY EYE</small>':''),ln.by_eye?'amb':'','wide');
-$('c_line').innerHTML=h;
+put('c_line',h)
 h='';for(i=0;i<ls.length&&i<4;i++){if(i==3&&ls.length>4){h+='<div class="it dim"><span class="t">'+(ls.length-3)+' more legs</span></div>';break;}
 h+='<div class="it"><span class="n">'+(i+1)+'</span><span class="t">'+(d.relative?'':deg3(ls[i].steer)+'&deg; ')+num(ls[i].tiles)+'<small>'+(ls[i].close?'TACK':'TILES')+'</small>'+(i==ls.length-1?'<small>'+(ln.anchor?'ANCHORS':'STOPS')+'</small>':'')+'</span><span class="b">'+mins(ls[i].seconds)+'</span></div>';}
-$('c_legs').innerHTML=h;
+put('c_legs',h)
 }
 // the line on the plot, under the marks: the fan she may lie in, the legs, her outline at each turn
 function drawLine(g,d,cx,cy,S,label){
@@ -2982,41 +2982,41 @@ function flight(d){
 var h='',i,up=!!d.airborne,heli=!!d.heli,p=!!d.pilot,gear=Number(d.gear)||0,top=Math.max(1,Number(d.top)||0,gear),stall=Number(d.stall)||0,land=Number(d.land)||0;
 var st=String(d.state||''),alt=Number(d.alt)||0,clr=Number(d.clear)||0,ter=d.terrain===undefined||d.terrain===null?null:Number(d.terrain);
 tape(d);
-$('f_clr').innerHTML=up?'CLEAR '+num(clr):'ON THE GROUND';
+put('f_clr',up?'CLEAR '+num(clr):'ON THE GROUND')
 h=cell('HEIGHT',num(alt),'','odd')+cell('TARGET',num(d.target),up&&Number(d.target)!=alt?'amb':'','even');
 h+=cell('GROUND',num(d.ground),'','odd')+cell('CLEAR',up?num(clr):'<small>- -</small>',up&&clr<=1?'bad':up&&clr<=2?'amb':'','even');
 h+=cell('AHEAD',ter===null?'<small>- -</small>':num(ter),ter!==null&&ter>=alt?'bad':'','odd')+cell('CEILING',num(d.ceiling),up&&alt>=Number(d.ceiling)?'amb':'','even');
-$('f_hts').innerHTML=h;
+put('f_hts',h)
 // the state she flies in, and who flies her
 $('f_state').className='an '+(st=='HIGH'||st=='LOW'?'cyan':st=='TAKEOFF'?'amber':st=='TAXI'?'':'off');
-$('f_state').innerHTML='FLIGHT STATE<b>'+(esc(st)||'- -')+'</b>';
+put('f_state','FLIGHT STATE<b>'+(esc(st)||'- -')+'</b>')
 $('f_auto').className='an r '+(d.auto?'green':'off');
-$('f_auto').innerHTML='AUTOPILOT<b>'+(d.auto?esc(d.auto):'OFF')+'</b>';
+put('f_auto','AUTOPILOT<b>'+(d.auto?esc(d.auto):'OFF')+'</b>')
 // heading
 arose(d.heading);
-$('f_rwy').innerHTML='RUNWAY NUMBER '+esc(d.hdg_rwy||'- -');
-$('f_hw').innerHTML=esc(d.heading||'- -');
-$('f_hc').innerHTML=cell('AS A RUNWAY',esc(d.hdg_rwy||'- -'),'','wide')+cell('THRUST',d.reverse?'REVERSE':'FORWARD',d.reverse?'amb':'','wide');
+put('f_rwy','RUNWAY NUMBER '+esc(d.hdg_rwy||'- -'))
+put('f_hw',esc(d.heading||'- -'))
+put('f_hc',cell('AS A RUNWAY',esc(d.hdg_rwy||'- -'),'','wide')+cell('THRUST',d.reverse?'REVERSE':'FORWARD',d.reverse?'amb':'','wide'))
 // throttle against the stall and the landing gears
-$('f_gear').innerHTML=gear?'GEAR '+gear+' OF '+top:'IDLE';
+put('f_gear',gear?'GEAR '+gear+' OF '+top:'IDLE')
 var low=up&&gear<stall;h='';
 for(i=0;i<=top;i++)h+='<div class="nt'+(i==0?' zero':'')+(i==top?' last':'')+(i<stall?' fst':'')+(i>0&&i<=land?' fld':'')+(low?' low':'')+(i<=gear&&(i>0||gear==0)?' lit':'')+'">'+(i==0?'IDLE':i)+'</div>';
-$('f_notches').innerHTML=h;
-$('f_marks').innerHTML='<span class="bad">'+(stall>0?'STALLS UNDER '+stall:'')+'</span><span class="ok">LANDS AT '+land+' OR UNDER</span>';
-$('f_spd').innerHTML='<div class="ft"><span class="k">THROTTLE</span><b'+(low?' class="bad"':up&&gear>land?'':up?' class="ok"':'')+'>'+gear+' <small>OF '+top+(d.reverse?' REVERSE':'')+'</small></b></div><div class="ft r"><span class="k">GROUND SPEED</span><b>'+num(d.tps,1)+' <small>tiles/s</small></b></div>';
+put('f_notches',h)
+put('f_marks','<span class="bad">'+(stall>0?'STALLS UNDER '+stall:'')+'</span><span class="ok">LANDS AT '+land+' OR UNDER</span>')
+put('f_spd','<div class="ft"><span class="k">THROTTLE</span><b'+(low?' class="bad"':up&&gear>land?'':up?' class="ok"':'')+'>'+gear+' <small>OF '+top+(d.reverse?' REVERSE':'')+'</small></b></div><div class="ft r"><span class="k">GROUND SPEED</span><b>'+num(d.tps,1)+' <small>tiles/s</small></b></div>')
 // engine and fuel
 var tank=Number(d.tank)||0,fuel=Number(d.fuel)||0,share=tank>0?fuel/tank:0,en=d.endurance;
-$('f_eng').innerHTML=tank>0?pct(share)+' %':'';
+put('f_eng',tank>0?pct(share)+' %':'')
 h=bar('FUEL',share,num(fuel,fuel<100&&fuel%1?1:0)+' <small>/ '+fig(tank)+' units</small>',[[0.2,0]],0.2);
 h+='<div class="fts" style="margin-top:0"><div class="ft"><span class="k">ENDURANCE</span><b'+(en!==null&&en!==undefined&&en<60?' class="bad"':'')+'>'+(en===null||en===undefined?'<small>'+(up?'ENGINE OFF':'ON THE GROUND')+'</small>':clock(en))+'</b></div>';
 h+='<div class="ft r"><span class="k">ENGINE</span><b class="'+(d.engine?'ok':up?'bad':'dim')+'">'+(d.engine?'RUNNING':'OFF')+'</b></div></div>';
 if(d.aero){var ar=d.aero,wd=Number(ar.wind)||0;
 h+='<div class="fts"><div class="ft"><span class="k">GLIDES</span><b'+(ar.gliding?' class="bad"':'')+'>'+(ar.reach!==null&&ar.reach!==undefined?num(ar.reach)+' <small>tiles</small>':num(ar.glide)+' <small>tiles a level</small>')+'</b></div>';
 h+='<div class="ft r"><span class="k">'+(wd<0?'TAILWIND':'HEADWIND')+'</span><b>'+(wd?num(Math.abs(wd))+' <small>m/s</small>':'<small>NONE</small>')+'</b></div></div>';}
-$('f_fuel').innerHTML=h;
+put('f_fuel',h)
 // every warning
-var ws=d.warn||[];$('f_wn').innerHTML=ws.length?String(ws.length):'';
-$('f_warns').innerHTML=warnsH(ws);
+var ws=d.warn||[];put('f_wn',ws.length?String(ws.length):'')
+vList('f_warns',warnsH(ws))
 // the pilot's keys
 h=key('fk_throttle_up','THROTTLE UP','W','fly(\'throttle_up\')',p,'wide');
 h+=key('fk_left','TURN LEFT','A','fly(\'left\')',p)+key('fk_right','TURN RIGHT','D','fly(\'right\')',p);
@@ -3024,8 +3024,8 @@ h+=key('fk_throttle_down','THROTTLE DOWN','S','fly(\'throttle_down\')',p,'wide')
 h+=key('fk_climb',up||heli?'CLIMB':'TAKEOFF','Q','fly(\'climb\')',p,!up&&st=='TAKEOFF'?'on':'')+key('fk_descend','DESCEND','E','fly(\'descend\')',p);
 var ae=d.aero;if(ae&&ae.flaps!==null&&ae.flaps!==undefined)h+=key('fk_flaps',ae.flaps?'FLAPS DOWN':'FLAPS UP','','fly(\'flaps\')',p,'wide'+(ae.flaps?' on':''));
 if(d.jump)h+=key('fk_jump',(d.jump[1]?'STOP JUMP':'JUMP')+' ('+num(d.jump[0])+')','','fly(\'jump\')',p,'wide'+(d.jump[1]?' on':''));
-$('f_ctl').innerHTML=h;$('f_who').innerHTML=p?'PILOT':'WATCHING';$('f_note').innerHTML=watching(d);
-$('f_help').innerHTML=p?'Keys work while this window has the focus. W S or up down: throttle. A D or left right: turn. Q E or PageUp PageDown: '+(up||heli?'climb':'takeoff')+' and descend.':'';
+put('f_ctl',h);put('f_who',p?'PILOT':'WATCHING');put('f_note',watching(d))
+put('f_help',p?'Keys work while this window has the focus. W S or up down: throttle. A D or left right: turn. Q E or PageUp PageDown: '+(up||heli?'climb':'takeoff')+' and descend.':'')
 }
 function arose(word){
 var cv=$('f_rose'),g=cv.getContext('2d'),W=cv.width,cx=W/2,cy=W/2,r=36,v=dirv(word),i,names=[['N',0,1],['E',1,0],['S',0,-1],['W',-1,0]];
@@ -3079,23 +3079,23 @@ function ils(d){
 var i,h='',p=!!d.pilot,tuned=d.tuned!==undefined&&d.tuned!==null,sig=tuned&&!!d.signal,gs=sig&&!!d.gs,as=d.approaches||[],cs=d.calls||[],cur=-1;
 for(i=0;i<as.length;i++)if(tuned&&as[i].key==d.tuned)cur=i;
 var name=tuned?String(d.name||(cur>=0?as[cur].name:'')||''):'',ld=Number(d.loc_dev)||0,gd=Number(d.gs_dev)||0;
-$('i_sig').innerHTML=!tuned?'RECEIVER OFF':!sig?'NO SIGNAL':gs?'COURSE AND GLIDE PATH':'COURSE ONLY';
+put('i_sig',!tuned?'RECEIVER OFF':!sig?'NO SIGNAL':gs?'COURSE AND GLIDE PATH':'COURSE ONLY')
 xpointer(d,tuned,sig,gs,ld,gd);
 // approach mode's lamps and the markers
-$('i_ga').innerHTML=d.go_arounds?num(d.go_arounds)+(d.go_arounds==1?' GO-AROUND':' GO-AROUNDS'):'';
-$('i_mode').innerHTML=lampH('ARMED',d.coupled?'lit':'')+lampH('LOC',d.captured?'green':'')+lampH('GS',d.gs_captured?'green':'')+lampH('FLARE',d.flare?'amber':'')+lampH('SLOW',d.slow?'green':'');
-$('i_mk').innerHTML=lampH('OM OUTER',d.marker>=1?'lit':'')+lampH('MM MIDDLE',d.marker==2?'amber':'');
+put('i_ga',d.go_arounds?num(d.go_arounds)+(d.go_arounds==1?' GO-AROUND':' GO-AROUNDS'):'')
+put('i_mode',lampH('ARMED',d.coupled?'lit':'')+lampH('LOC',d.captured?'green':'')+lampH('GS',d.gs_captured?'green':'')+lampH('FLARE',d.flare?'amber':'')+lampH('SLOW',d.slow?'green':''))
+put('i_mk',lampH('OM OUTER',d.marker>=1?'lit':'')+lampH('MM MIDDLE',d.marker==2?'amber':''))
 h=cell('GO-AROUNDS',num(d.go_arounds||0),d.go_arounds?'amb':'','wide')+cell('LANDING THROTTLE','GEAR '+num(d.land_gear)+' <small>OR UNDER</small>',d.slow?'ok':'amb','wide');
 h+=cell('FLIGHT PLAN',d.plan?'SET':'<small>NONE</small>',d.plan?'ok':'','wide');
-$('i_slow').innerHTML=h;
+put('i_slow',h)
 // the tuned approach
-$('i_land').innerHTML=tuned?'LAND HEADING '+esc(d.land||'- -'):'';
-$('i_name').innerHTML=tuned?esc(name):'<span class="dim">NONE TUNED</span>';
+put('i_land',tuned?'LAND HEADING '+esc(d.land||'- -'):'')
+put('i_name',tuned?esc(name):'<span class="dim">NONE TUNED</span>')
 h=cell(tuned&&!d.has_gs?'ALONG THE BEAM':'TO TOUCHDOWN',sig?num(d.dist)+' <small>tiles</small>':'<small>- -</small>','','wide');
 h+=cell('GLIDE PATH',gs?num(d.gs_path):'<small>'+(tuned&&!d.has_gs?'NONE HERE':'- -')+'</small>','','wide');
 h+=cell('HEIGHT',d.airborne?num(d.alt):'<small>ON THE GROUND</small>',gs&&gd!=0?'amb':gs?'ok':'','wide');
 h+=cell('HEADING',esc(d.heading||'- -'),sig&&!d.heading_ok?'amb':sig?'ok':'','wide');
-$('i_figs').innerHTML=h;
+put('i_figs',h)
 var b=$('i_band'),bc='off',bt='NOT TUNED',bs=as.length?'Click an approach to tune it.':'No approach to be had here.';
 if(tuned&&!sig){bc='amber';bt='NO SIGNAL';bs=cur>=0&&!as[cur].lit?'Its localizer is dark.':'Fly into the beam over the approach.';}
 else if(sig&&!d.heading_ok){bc='amber';bt='TURN TO RUNWAY';bs='Land heading '+String(d.land||'').toLowerCase()+'.';}
@@ -3107,17 +3107,17 @@ h='';
 if(d.fixed)h+=key('ik_appr',d.coupled?'DISC':'APPR','','go(\'approach\')',p,d.coupled?'on':'');
 h+=key('ik_off','ILS OFF','','go(\'ils_off\')',p&&(tuned||!!d.plan),d.fixed?'':'wide');
 for(i=0;i<cs.length&&i<4;i++)h+='<button id="ic'+i+'" class="wide tall'+(p?'':' dis')+'"'+(p?' onclick="acall('+i+')"':'')+' title="'+esc(cs[i][0])+'">SEND WORD<small>'+esc(cs[i][0])+'</small></button>';
-$('i_ctl').innerHTML=h;$('i_who').innerHTML=p?'PILOT':'WATCHING';$('i_note').innerHTML=watching(d);
+put('i_ctl',h);put('i_who',p?'PILOT':'WATCHING');put('i_note',watching(d))
 var e=d.edge;
 $('i_edge').style.display=e?'block':'none';
-$('i_edge').innerHTML=e?'<span class="k">EDGE AHEAD &middot; '+num(e.tiles)+' TILES</span><span class="v '+(e.state=='READY'?'ok':e.state=='CLOSED'?'bad':'amb')+'" title="'+esc(e.place)+'">'+esc(e.place).toUpperCase()+' &middot; '+esc(borderWord(e))+'</span>':'';
+put('i_edge',e?'<span class="k">EDGE AHEAD &middot; '+num(e.tiles)+' TILES</span><span class="v '+(e.state=='READY'?'ok':e.state=='CLOSED'?'bad':'amb')+'" title="'+esc(e.place)+'">'+esc(e.place).toUpperCase()+' &middot; '+esc(borderWord(e))+'</span>':'')
 // what she can tune, nearest first
 var room=Math.max(2,Math.floor(($('i_list').clientHeight-8)/32)),show=[];
 for(i=0;i<as.length;i++)show.push(i);
 var more=show.length-room;if(more>0){show=show.slice(0,room-1);if(cur>=room-1)show[room-2]=cur;}
 h='';for(i=0;i<show.length;i++){var a=as[show[i]];h+='<div class="tg'+(show[i]==cur?' on':'')+(a.lit?'':' dark')+(p?'':' ro')+'"'+(p?' onclick="atune('+show[i]+')"':'')+' title="'+esc(a.name)+'"><span class="tk">'+esc(a.land||'')+'</span><span class="tn">'+esc(a.name)+'</span><span class="tw">'+(a.lit?(a.gs?'GS':'LOC'):'DARK')+'</span><span class="ta">'+num(a.dist)+'</span></div>';}
 if(more>0)h+='<div class="tg more"><span class="tn">'+(more+1)+' more beyond</span></div>';
-$('i_list').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">No approach is to be had in this land.</div>';
+vList('i_list',h||'<div class="dim" style="padding:4px 2px;line-height:16px">No approach is to be had in this land.</div>')
 }
 function xpointer(d,tuned,sig,gs,ld,gd){
 var box=$('i_xpbox'),cv=$('i_xp'),g=canvasIn(box,cv);if(!g)return;
@@ -3155,41 +3155,41 @@ function auto(d){
 var i,h='',p=!!d.pilot,plan=d.plan||null,pk=d.pick||null,ds=d.dests||[],st=String(d.status||'OFF'),cut=st.indexOf(':');
 var head=cut>0?st.slice(0,cut):st,tail=cut>0?st.slice(cut+1).replace(/^\s+/,''):st=='OFF'?'No flight plan, no approach: flown by hand.':'';
 $('a_stat').className='an '+(st=='OFF'?'off':d.flare?'amber':'green');
-$('a_stat').innerHTML='<b>'+esc(head)+'</b>'+esc(tail);
-$('a_fuel').innerHTML='<b>'+fig(d.fuel)+' <small>units</small></b>FUEL IN THE TANK';
-$('a_size').innerHTML=num(d.w)+' x '+num(d.h)+' tiles &middot; HEADING '+esc(d.heading||'- -');
+put('a_stat','<b>'+esc(head)+'</b>'+esc(tail))
+put('a_fuel','<b>'+fig(d.fuel)+' <small>units</small></b>FUEL IN THE TANK')
+put('a_size',num(d.w)+' x '+num(d.h)+' tiles &middot; HEADING '+esc(d.heading||'- -'))
 aplot(d,plan);
 // the plan's legs, the runway last
 h='';
 if(plan){var legs=plan.legs||[],cur=-1,n=4;for(i=0;i<legs.length;i++)if(legs[i].now)cur=i;
 var from=Math.max(0,Math.min(cur<0?0:cur,legs.length-n)),to=Math.min(legs.length,from+n);
-$('a_pl').innerHTML=legs.length?(cur>=0?'LEG '+(cur+1)+' OF '+legs.length:legs.length+(legs.length==1?' LEG':' LEGS')):'IN THIS LAND';
+put('a_pl',legs.length?(cur>=0?'LEG '+(cur+1)+' OF '+legs.length:legs.length+(legs.length==1?' LEG':' LEGS')):'IN THIS LAND')
 if(from>0)h+='<div class="it dim"><span class="n dim">..</span><span class="t">'+from+(from==1?' leg':' legs')+' before</span></div>';
 for(i=from;i<to;i++)h+='<div class="it'+(i==cur?' now':'')+'"><span class="n">'+(i+1)+'</span><span class="t" title="'+esc(legs[i].place)+'">'+esc(legs[i].place).toUpperCase()+' &middot; '+esc(legs[i].side)+' EDGE</span></div>';
 if(to<legs.length)h+='<div class="it dim"><span class="n dim">..</span><span class="t">'+(legs.length-to)+(legs.length-to==1?' leg':' legs')+' more</span></div>';
 h+='<div class="it'+(cur<0&&plan.here?' now':'')+'" style="border-bottom:0"><span class="n">END</span><span class="t" title="'+esc(plan.runway)+'">'+esc(plan.runway)+' &middot; LAND '+esc(plan.land)+(plan.here?'':' &middot; '+esc(plan.place).toUpperCase())+'</span></div>';}
-else{$('a_pl').innerHTML='';h='<div class="it dim" style="border-bottom:0"><span class="t">'+(d.coupled?'No flight plan: approach mode flies her.':'No flight plan is set.')+'</span></div>';}
+else{put('a_pl','');h='<div class="it dim" style="border-bottom:0"><span class="t">'+(d.coupled?'No flight plan: approach mode flies her.':'No flight plan is set.')+'</span></div>';}
 if(d.coupled)h+='<div class="lamps" style="margin-top:5px;margin-bottom:-4px">'+lampH('ARMED','lit')+lampH('LOC',d.captured?'green':'')+lampH('GS',d.gs_captured?'green':'')+lampH('FLARE',d.flare?'amber':'')+(d.go_arounds?lampH(num(d.go_arounds)+' ROUND','amber'):'')+'</div>';
-$('a_legs').innerHTML=h;
+put('a_legs',h)
 // the trip to the runway picked, before it is set
 if(pk){var need=Number(pk.need)||0,held=Number(pk.held)||0,full=Math.max(need,held,1)*1.08,x=Number(pk.crossings)||0;
-$('a_trip').innerHTML=num(pk.tiles)+' tiles'+(x?' &middot; '+x+(x==1?' crossing':' crossings'):'');
+put('a_trip',num(pk.tiles)+' tiles'+(x?' &middot; '+x+(x==1?' crossing':' crossings'):''))
 h='<div class="gr"><span class="k">FUEL NEEDED</span><span class="v'+(pk.short?' bad':'')+'">'+fig(need)+' <small>/ '+fig(held)+' held'+(pk.short?' - SHORT':'')+'</small></span></div>';
 h+='<div class="bar" style="margin-bottom:6px"><i style="width:'+(need/full*100)+'%;background:'+(pk.short?C.red:C.fg)+'"></i><b class="g2" style="left:'+(held/full*100)+'%"></b></div>';
 h+='<div id="a_sum" title="'+esc(pk.summary||'')+'">'+esc(pk.summary||'')+'</div>';}
-else{$('a_trip').innerHTML='';h='<div class="dim" style="font-size:11px;line-height:14px;padding-bottom:2px">'+(ds.length?'Click a runway above to reckon the trip and its fuel before the plan is set.':'No runway to fly to is known. REFRESH looks again.')+'</div>';}
-$('a_pick').innerHTML=h;
+else{put('a_trip','');h='<div class="dim" style="font-size:11px;line-height:14px;padding-bottom:2px">'+(ds.length?'Click a runway above to reckon the trip and its fuel before the plan is set.':'No runway to fly to is known. REFRESH looks again.')+'</div>';}
+put('a_pick',h)
 // the keys
 h=key('ak_set','SET PLAN','','go(\'set\')',p&&!!pk)+key('ak_force','SET ANYWAY','','go(\'force\')',p&&!!pk&&!!pk.short,'stop');
 h+=key('ak_cancel','CANCEL','','go(\'cancel\')',p&&(!!plan||!!d.coupled))+key('ak_refresh','REFRESH','','go(\'refresh\')',p);
-$('a_ctl').innerHTML=h;$('a_who').innerHTML=p?'PILOT':'WATCHING';$('a_note').innerHTML=watching(d);
+put('a_ctl',h);put('a_who',p?'PILOT':'WATCHING');put('a_note',watching(d))
 // the runways a plan can end on
 var room=Math.max(2,Math.floor(($('a_dests').clientHeight-8)/27)),show=[],sel=-1;
 for(i=0;i<ds.length;i++){show.push(i);if(pk&&ds[i].key==pk.key)sel=i;}
 var more=show.length-room;if(more>0){show=show.slice(0,room-1);if(sel>=room-1)show[room-2]=sel;}
 h='';for(i=0;i<show.length;i++){var t=ds[show[i]],tx=Number(t.crossings)||0;h+='<div class="tg sm'+(show[i]==sel?' on':'')+(p?'':' ro')+'"'+(p?' onclick="apick('+show[i]+')"':'')+' title="'+esc(t.place)+': '+esc(t.runway)+'"><span class="tk">'+(tx?'AWAY':'HERE')+'</span><span class="tn">'+esc(t.runway)+(tx?' &middot; '+esc(t.place).toUpperCase():'')+'</span><span class="ta">'+tx+'</span></div>';}
 if(more>0)h+='<div class="tg sm more"><span class="tn">'+(more+1)+' more beyond</span></div>';
-$('a_dests').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">No runway is known in this land or the lands she can reach.</div>';
+vList('a_dests',h||'<div class="dim" style="padding:4px 2px;line-height:16px">No runway is known in this land or the lands she can reach.</div>')
 }
 function aplot(d,plan){
 var box=$('a_plotbox'),cv=$('a_plot'),g=canvasIn(box,cv);if(!g)return;
@@ -3254,22 +3254,22 @@ else if(al>1){st.className='an red';st.innerHTML='<b>TRAFFIC CLOSE</b>'+esc(line
 else if(al){st.className='an amber';st.innerHTML='<b>TRAFFIC NEAR</b>'+esc(line);}
 else if(cs.length){st.className='an green';st.innerHTML='<b>'+cs.length+' IN RANGE</b>Nearest: '+esc(line);}
 else{st.className='an off';st.innerHTML='<b>CLEAR</b>No aircraft within '+num(d.range)+' tiles.';}
-$('tf_own').innerHTML='<b>'+(d.airborne?fig(d.alt):'<small>GROUND</small>')+'</b>'+(d.airborne?'HER HEIGHT':'NOT FLYING');
-$('tf_rng').innerHTML=num(d.range)+' TILES &middot; '+(!x?'RECEIVER DARK':d.radar?'WITH GROUND RADAR':'TRANSPONDERS ONLY');
+put('tf_own','<b>'+(d.airborne?fig(d.alt):'<small>GROUND</small>')+'</b>'+(d.airborne?'HER HEIGHT':'NOT FLYING'))
+put('tf_rng',num(d.range)+' TILES &middot; '+(!x?'RECEIVER DARK':d.radar?'WITH GROUND RADAR':'TRANSPONDERS ONLY'))
 tfPlot(d,cs);
 // the aircraft near her, nearest first
 var room=Math.max(2,Math.floor(($('tf_list').clientHeight-8)/27)),more=cs.length-room,n=more>0?room-1:cs.length;
 for(i=0;i<n;i++){var c=cs[i],col=tfCol(c);h+='<div class="tg sm ro" style="border-color:'+(c.level?col:'#0e2a33')+'" title="'+esc(c.bare?'Unidentified aircraft':c.name+', '+c.type)+'"><span class="tk" style="color:'+col+'">'+tfRel(c)+'</span><span class="tn">'+(c.bare?'UNIDENTIFIED':up(c.name)+' &middot; '+up(c.type))+'</span><span class="tw">'+up(c.heading||'')+'</span><span class="ta">'+num(c.dist)+'</span></div>';}
 if(more>0)h+='<div class="tg sm more"><span class="tn">'+(more+1)+' more beyond</span></div>';
-$('tf_list').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">'+(x?'No aircraft in range.':'Nothing shows without a transponder.')+'</div>';
+vList('tf_list',h||'<div class="dim" style="padding:4px 2px;line-height:16px">'+(x?'No aircraft in range.':'Nothing shows without a transponder.')+'</div>')
 // the tower's last call and the pilot's answers
 h=d.call?'<div class="lk">THE TOWER CALLED</div><div id="tf_words" title="'+esc(d.call)+'">'+esc(d.call)+'</div>':'<div class="dim" style="font-size:11px;line-height:14px;padding-bottom:4px">'+(d.tower?'A tower has her on its picture. No call yet.':'No tower has her on its picture.')+'</div>';
 if(d.answer)h+='<div class="lk" style="margin-top:4px">ANSWERED: <span style="color:'+C.green+'">'+up(d.answer)+'</span></div>';
-$('tf_call').innerHTML=h;
+put('tf_call',h)
 var on=p&&x&&!!d.tower;
 h=key('tfk_wilco','WILCO','','tfAnswer(\'wilco\')',on&&!!d.call)+key('tfk_unable','UNABLE','','tfAnswer(\'unable\')',on&&!!d.call);
 h+=key('tfk_again','SAY AGAIN','','tfAnswer(\'again\')',on&&!!d.call)+key('tfk_land','REQ LAND','','tfAnswer(\'land\')',on);
-$('tf_ctl').innerHTML=h;$('tf_who').innerHTML=p?'PILOT':'WATCHING';$('tf_note').innerHTML=watching(d);
+put('tf_ctl',h);put('tf_who',p?'PILOT':'WATCHING');put('tf_note',watching(d))
 }
 // ---- WEAPONS
 function wp(order,v){if(R.kind=='aircraft'&&R.page=='WEAPONS'&&R.d&&R.d.pilot)go(order,v);}
@@ -3280,29 +3280,29 @@ function weapons(d){
 var i,j,h='',p=!!d.pilot,air=!!d.airborne,rs=d.racks||[],ks=d.kinds||[],any=!d.choice;
 for(i=0;i<rs.length;i++){var r=rs[i],hs=r.held||[],t='';for(j=0;j<hs.length;j++)t+=(j?', ':'')+(hs[j][1]>1?hs[j][1]+' x ':'')+esc(hs[j][0]);
 h+='<div class="tg sm ro" title="'+t+'"><span class="tk">'+esc(r.side)+'</span><span class="tn"'+(t?'':' style="color:'+C.dim+'"')+'>'+(t||'Empty')+'</span><span class="ta">'+num(r.used)+'<small>/'+num(r.room)+'</small></span></div>';}
-$('wp_racks').innerHTML=h||'<div class="dim" style="padding:4px 2px">She has no racks.</div>';
+vList('wp_racks',h||'<div class="dim" style="padding:4px 2px">She has no racks.</div>')
 h='';
 for(i=-1;i<ks.length;i++){var on=i<0?any:ks[i].key==d.choice;if(i<0&&ks.length<2)continue;
 h+='<div class="tg sm'+(on?' on':'')+(p?'':' ro')+'"'+(p?' onclick="wpKind('+i+')"':'')+'><span class="tn">'+(i<0?'Whatever hangs first':esc(ks[i].name))+'</span>'+(i<0?'':'<span class="ta">'+num(ks[i].count)+'</span>')+'</div>';}
-$('wp_kinds').innerHTML=h||'<div class="dim" style="padding:2px 2px 6px">No bombs aboard.</div>';
-$('wp_next').innerHTML=d.train>0?num(d.train)+' TO GO':'';
+vList('wp_kinds',h||'<div class="dim" style="padding:2px 2px 6px">No bombs aboard.</div>')
+put('wp_next',d.train>0?num(d.train)+' TO GO':'')
 var ms=[['single','ONE'],['pair','TWO'],['train','TRAIN'],['salvo','ALL']];h='';
 for(i=0;i<ms.length;i++)h+=key('wpm_'+ms[i][0],ms[i][1],'','wpMode(\''+ms[i][0]+'\')',p,d.mode==ms[i][0]?'on':'');
-$('wp_modes').innerHTML=h;
-$('wp_sight').innerHTML=d.sight?'BOMBSIGHT':'BY EYE';
+put('wp_modes',h)
+put('wp_sight',d.sight?'BOMBSIGHT':'BY EYE')
 var none='<small>- -</small>',f=d.fall!==undefined&&d.fall!==null;
 h=cell('AHEAD',f?num(d.ahead)+' <small>tiles</small>':none,'','odd')+cell('FALL',f?num(d.fall,1)+' <small>s</small>':none,'','even');
 h+=cell('SCATTER',f?(Number(d.scatter)>0?'+/- '+num(d.scatter):'NONE'):none,f&&Number(d.scatter)>1?'amb':'','odd');
 var m=d.mark,far=m&&m[2]!==null&&m[2]!==undefined;
 h+=cell('MARK',m?(far?num(m[2])+' <small>off</small>':'SET'):none,far?(m[2]<=m[3]?'ok':'amb'):'','even');
-$('wp_aim').innerHTML=h;
+put('wp_aim',h)
 h=cell('GUN',d.guns===null||d.guns===undefined?none:num(d.guns)+' <small>rounds</small>',d.guns===0?'bad':'','odd')+cell('ROCKETS',d.rockets?num(d.rockets):none,'','even');
 h+=cell('MISSILES',d.missiles?num(d.missiles):none,'','odd')+cell('FLARES',d.flares===null||d.flares===undefined?none:num(d.flares),d.flares===0?'bad':'','even');
-$('wp_left_g').innerHTML=h;
+put('wp_left_g',h)
 h=key('wpk_bomb',d.train>0?'STOP THE TRAIN':'DROP BOMBS','','wpDrop(\'bomb\')',p&&air&&ks.length>0,'wide'+(d.train>0?' on':''));
 h+=key('wpk_guns','FIRE GUN','','wpDrop(\'guns\')',p&&d.guns>0&&!d.high)+key('wpk_rockets','ROCKETS','','wpDrop(\'rockets\')',p&&air&&d.rockets>0&&!d.high);
 h+=key('wpk_flares','FLARES','','wpDrop(\'flares\')',p&&air&&d.flares>0)+key('wpk_unmark','CLEAR MARK','','wpDrop(\'unmark\')',p&&!!m);
-$('wp_ctl').innerHTML=h;$('wp_who').innerHTML=p?'PILOT':'WATCHING';$('wp_note').innerHTML=watching(d);
+put('wp_ctl',h);put('wp_who',p?'PILOT':'WATCHING');put('wp_note',watching(d))
 }
 function tfPlot(d,cs){
 var box=$('tf_plotbox'),cv=$('tf_plot'),g=canvasIn(box,cv);if(!g)return;
@@ -3410,21 +3410,21 @@ h='<div class="bar dvb '+(lowAir?'low':'ok')+'"><i style="width:'+ap+'%"></i><b 
 h+='<div class="sx"><span class="'+(lowAir?'bad':'dim')+'" style="'+(mp>50?'right:'+(100-mp)+'%':'left:'+mp+'%')+'">'+(slim?'TO BLOW':'TO BLOW HER TANKS')+'</span></div>';
 var left=cell(lowAir?'SHORT BY':slim?'IN HAND':'SURFACINGS IN HAND',lowAir?dvN(cost-bank)+(slim?'':' <small>air</small>'):String(blows),lowAir?'bad':blows<2?'amb':'ok',slim?'even':'wide');
 h+='<div class="g">'+cell('BANK',dvN(bank)+' <small>/ '+dvN(amax)+'</small>',lowAir?'bad':'',slim?'wide':'odd')+cell(slim?'TO BLOW':'TO SURFACE',dvN(cost),'',slim?'odd':'even')+left+'</div>';
-$('dv_air').innerHTML=h;
-$('dv_an').innerHTML=lowAir?'TOO LOW TO SURFACE':bank>=amax?'FULL':dived?(d.powered?'REFILLING':'NOT REFILLING'):'FILLS AS SHE DIVES';
+put('dv_air',h)
+put('dv_an',lowAir?'TOO LOW TO SURFACE':bank>=amax?'FULL':dived?(d.powered?'REFILLING':'NOT REFILLING'):'FILLS AS SHE DIVES')
 // her ballast tanks against her tiles of hull
 var bal=Number(d.ballast)||0,tiles=Number(d.tiles)||0,trimmed=tiles>0&&bal>=tiles,unit=slim?'':' <small>tiles</small>';
 h='<div class="bar dvb '+(trimmed?'ok':'low')+'"><i style="width:'+(tiles>0?Math.min(100,bal/tiles*100):0)+'%"></i></div>';
 h+='<div class="g" style="margin-top:-5px">'+cell('TANKS',dvN(bal)+unit,trimmed?'':'bad','odd')+cell('HULL',dvN(tiles)+unit,'','even');
 h+=cell(trimmed?'TRIM':'SHORT BY',trimmed?'TRIMMED':dvN(tiles-bal)+' <small>tiles</small>',trimmed?'ok':'bad','wide')+'</div>';
-$('dv_trim').innerHTML=h;$('dv_bn').innerHTML=trimmed?'':'NOT TRIMMED';
+put('dv_trim',h);put('dv_bn',trimmed?'':'NOT TRIMMED')
 // the bilge, with the most she may carry down and the mark where she loses her trim
 var fill=Math.max(0,Math.min(1,Number(d.fill)||0)),df=Number(d.dive_fill)||0,ff=Number(d.founder_fill)||0,holes=Number(d.holes)||0,wet=df>0&&fill>=df,heavy=ff>0&&fill>=ff;
 h='<div class="bar dvb'+(heavy?' low':wet?' amb':'')+'"><i style="width:'+pct(fill)+'%"></i>'+(df>0?'<b class="g2" style="left:'+df*100+'%"></b>':'')+(ff>0?'<b style="left:'+ff*100+'%;background:#ff5d4a"></b>':'')+'</div>';
 h+='<div class="sx">'+(df>0?'<span class="ok" style="left:'+df*100+'%;margin-left:3px">'+(slim?'DIVE':'TO DIVE')+'</span>':'')+(ff>0?'<span class="bad" style="right:'+(100-ff*100)+'%;margin-right:3px">LOSES TRIM</span>':'')+'</div>';
 h+='<div class="g">'+cell('WATER',pct(fill)+' <small>%</small>',heavy?'bad':wet?'amb':'','odd')+cell('HOLES',String(holes),holes?'bad':'ok','even');
 h+=lost?cell('TO RAISE HER','PATCH, PUMP','bad','wide'):dived?cell('HER TRIM',heavy?'LOSING IT':'HOLDING',heavy?'bad':'ok','wide'):cell('TO DIVE',holes?'PATCH HER':wet?'PUMP HER OUT':'DRY ENOUGH',holes||wet?'bad':'ok','wide');
-$('dv_bilge').innerHTML=h+'</div>';$('dv_fn').innerHTML=pct(fill)+' %';
+put('dv_bilge',h+'</div>');put('dv_fn',pct(fill)+' %')
 // the air in her sealed compartments, the lowest first; on the surface whether she is sealed
 var rs=(d.rooms||[]).slice(0),rmax=Math.max(1,Number(d.room_max)||0);h='';
 if(dived){rs.sort(function(p,q){return (Number(p)||0)-(Number(q)||0);});
@@ -3433,22 +3433,22 @@ for(i=0;i<rs.length;i++)if((Number(rs[i])||0)<rmax/3)low++;
 for(i=0;i<show;i++){var v=Number(rs[i])||0;h+='<div class="'+(v<rmax/3?'bad':v<rmax*2/3?'amb':'')+'" title="'+dvN(v)+' of '+dvN(rmax)+' breaths"><i style="width:'+Math.max(0,Math.min(100,v/rmax*100))+'%"></i><span>'+num(v)+'</span></div>';}
 if(show<rs.length)h+='<div class="more"><span>+'+(rs.length-show)+'</span></div>';
 h=rs.length?'<div class="dvrm">'+h+'</div><div class="gr" style="margin-bottom:2px"><span class="k">'+(slim?'BREATHS':'BREATHS, LOWEST FIRST')+'</span><span class="k">FULL AT '+dvN(rmax)+'</span></div>':'<div class="txt bad" style="padding:0 2px 3px 2px">No sealed compartment holds air.</div>';
-$('dv_rn').innerHTML=rs.length?(low?low+' LOW':rs.length+' SEALED'):'NONE';}
+put('dv_rn',rs.length?(low?low+' LOW':rs.length+' SEALED'):'NONE');}
 else{h='<div class="g">'+cell(slim?'HULL':'HER HULL',d.unsealed?'OPEN AT '+esc(d.unsealed):'SEALED',d.unsealed?'bad':'ok','wide')+'</div>'+(slim?'':'<div class="k" style="padding:0 2px 3px 2px">THEIR AIR IS READ WHEN SHE IS DIVED</div>');
-$('dv_rn').innerHTML=d.unsealed?'NOT SEALED':'';}
+put('dv_rn',d.unsealed?'NOT SEALED':'');}
 // the deep plating that rates her for the deep: a section of its own, or a line under the compartments in a narrow window
 var pl=Number(d.plates)||0,pn=Math.max(1,Number(d.plates_needed)||0);
 if(slim)h+='<div class="g">'+cell('DEEP PLATING',d.deep_rated?'FITTED':pl+' <small>/ '+pn+'</small>',d.deep_rated?'ok':'','wide')+'</div>';
-$('dv_rooms').innerHTML=h;$('dv_psec').style.display=slim?'none':'';
+put('dv_rooms',h);$('dv_psec').style.display=slim?'none':''
 if(d.deep_rated)h='<div class="g">'+cell('RATED FOR',up(d.rating),'ok','wide')+'</div>';
 else h='<div class="gr"><span class="k">'+(slim?'PLATING':'DEEP PLATING')+'</span><span class="v">'+pl+' <small>/ '+pn+(pn==1?' sheet':' sheets')+'</small></span></div><div class="bar dvb"><i style="width:'+Math.min(100,pl/pn*100)+'%"></i></div><div class="g" style="margin-top:-5px">'+cell('RATED FOR',up(d.rating),'','wide')+'</div>';
-$('dv_plate').innerHTML=h;$('dv_pn').innerHTML=d.deep_rated?'DEEP RATED':(pn-pl)+' TO THE DEEP';
+put('dv_plate',h);put('dv_pn',d.deep_rated?'DEEP RATED':(pn-pl)+' TO THE DEEP')
 // the station, and the key that dives or surfaces her
-$('dv_lamps').innerHTML=lampH('STATION',d.station?'lit':'red')+lampH(d.powered?'POWERED':'NO POWER',d.powered?'green':d.station?'amber':'')+(slim?'':lampH('AIR REFILL',dived&&d.powered?'green':''));
+put('dv_lamps',lampH('STATION',d.station?'lit':'red')+lampH(d.powered?'POWERED':'NO POWER',d.powered?'green':d.station?'amber':'')+(slim?'':lampH('AIR REFILL',dived&&d.powered?'green':'')))
 h='';
 for(i=0;i<cs.length;i++){var c=String(cs[i]),sub=c=='Dive'?'flood her ballast tanks':c=='Surface'?'blow her tanks: '+dvN(cost)+' air':'';
 h+='<button id="dvk'+i+'" class="wide tall dvkey'+(why?' stop':'')+'" onclick="dvOrd('+i+')" title="'+esc(c)+'">'+up(c)+(sub?'<small>'+sub+'</small>':'')+'</button>';}
-$('dv_ctl').innerHTML=h;$('dv_sn').innerHTML=cs.length?'AT THE BOARD':'READ ONLY';
+put('dv_ctl',h);put('dv_sn',cs.length?'AT THE BOARD':'READ ONLY')
 $('dv_note').innerHTML=cs.length?'':'<div class="watch">READ ONLY - '+(d.station?'dive and surface her at the diving station.':'she has no diving station to dive her from.')+'</div>';
 // what stops her, then whatever else the board has to say
 var rb='',ws=[];
@@ -3462,7 +3462,7 @@ if(dived&&d.station&&!d.powered&&bank<amax)ws.push(['The diving station has no p
 if(!rb&&!ws.length)ws.push([dived?'She can surface: her bank holds the air to blow her tanks.':'She is ready to dive.',C.green,0,dived?'READY TO SURFACE':'READY TO DIVE']);
 dvBoard('dv_',rb,ws,$('dv_osec'));
 // the column last, once its box has its height
-$('dv_rt').innerHTML=d.rating?'RATED: '+up(d.rating):'';
+put('dv_rt',d.rating?'RATED: '+up(d.rating):'')
 dvColumn($('dv_colbox'),$('dv_col'),{zone:zi,rating:ri,at:lost?'bottom':dived?'dived':'surface',bad:!!d.too_deep,boat:'sub',under:'UNDER HER',beyond:'BEYOND HER HULL',none:['NO OPEN WATER UNDER HER','NO SEA BELOW']});
 }
 // ---- DIVE (submersible)
@@ -3517,26 +3517,26 @@ for(i=0;i<seats;i++){var m=cr[i];
 if(!m){h+='<div class="cw vno"><span class="vd"></span><span class="cm dim">EMPTY SEAT</span></div>';continue;}
 if(m.pilot)pilot=true;
 h+='<div class="cw sbc'+(m.awake?(m.pilot?' key':''):' vdn')+'"><span class="vd '+(m.awake?'g':'r')+'"></span><span class="cm" title="'+esc(m.name)+'">'+up(m.name)+'</span><span class="cs '+(m.awake?(m.pilot?'':'dim'):'bad')+'">'+(m.awake?(m.pilot?'PILOT':'ABOARD'):(m.pilot?'PILOT, OUT':'OUT COLD'))+'</span></div>';}
-$('sbm_crew').innerHTML=h;$('sbm_cn').innerHTML=cr.length+' OF '+seats;
+put('sbm_crew',h);put('sbm_cn',cr.length+' OF '+seats)
 // the last ping, in figures under the rose
 h='';
 for(i=0;i<4;i++){var t=sn?sn[i]:0;h+='<div class="ft'+(i?' r':'')+'"><span class="k">'+(slim?CARD[i].charAt(0).toUpperCase():CARD[i].toUpperCase())+'</span>'+(!sn?'<b class="dim sbo">- -</b>':t>0?'<b class="'+(t<=3?'bad':'amb')+'">'+dvN(t)+'</b>':'<b class="ok sbo">OPEN</b>')+'</div>';}
-$('sbm_echo').innerHTML=h;
-$('sbm_sn').innerHTML=!sn?'NO PING YET':(under?'':'LAST PING &middot; ')+'RANGE '+dvN(range)+(slim&&!under?'':' TILES');
+put('sbm_echo',h)
+put('sbm_sn',!sn?'NO PING YET':(under?'':'LAST PING &middot; ')+'RANGE '+dvN(range)+(slim&&!under?'':' TILES'))
 // the cabin air and the lamps
 var o2=Number(d.oxygen)||0,fresh=Math.max(1,Number(d.oxygen_fresh)||0);
 h=bar('OXYGEN',o2/fresh,num(o2,1)+' <small>/ '+dvN(fresh)+' kPa</small>');
 h+='<div class="g" style="margin-top:-5px">'+cell('CO2',num(d.co2,1)+' <small>kPa</small>','','odd')+cell(slim?'TEMP':'CABIN',num(d.cabin_temp,1)+' <small>&deg;C</small>','','even')+'</div>';
-$('sbm_air').innerHTML=h;$('sbm_an').innerHTML=foul?'FOUL':'BREATHABLE';
-$('sbm_lamps').innerHTML=lampH(foul?'AIR FOUL':'AIR GOOD',foul?'red':'green')+lampH(d.lamps?'LAMPS LIT':'LAMPS OUT',d.lamps?'lit':'');
+put('sbm_air',h);put('sbm_an',foul?'FOUL':'BREATHABLE')
+put('sbm_lamps',lampH(foul?'AIR FOUL':'AIR GOOD',foul?'red':'green')+lampH(d.lamps?'LAMPS LIT':'LAMPS OUT',d.lamps?'lit':''))
 // battery, hull and flask: the battery warns under a fifth, the hull is rated a zone shallower under half
-$('sbm_gauges').innerHTML=bar('BATTERY',bat,pct(bat)+' <small>%</small>',[[0.2,0]],0.2)+bar('HULL',hl,pct(hl)+' <small>%</small>',[[0.5,0]],0.5)+bar('OXYGEN FLASK',fl,pct(fl)+' <small>%</small>',null,0.1);
-$('sbm_gn').innerHTML=bat<=0?'BATTERY FLAT':'';
+put('sbm_gauges',bar('BATTERY',bat,pct(bat)+' <small>%</small>',[[0.2,0]],0.2)+bar('HULL',hl,pct(hl)+' <small>%</small>',[[0.5,0]],0.5)+bar('OXYGEN FLASK',fl,pct(fl)+' <small>%</small>',null,0.1))
+put('sbm_gn',bat<=0?'BATTERY FLAT':'')
 // the keys this seat has
 var mine=false;h='';
 for(i=0;i<cs.length;i++){var c=String(cs[i]),big=/^(Dive|Surface|Dock|Launch)$/.test(c);if(big)mine=true;
 h+='<button id="sbmk'+i+'" class="'+(big?'stop':c=='Lamps off'?'on':'')+(cs.length%2&&i==cs.length-1?' wide':'')+'" onclick="sbOrd('+i+')" title="'+esc(c)+'">'+esc(c)+'</button>';}
-$('sbm_ctl').innerHTML=h;$('sbm_who').innerHTML=!cs.length?(d.busy?'BUSY':'WATCHING'):mine?'PILOT':'CREW';
+put('sbm_ctl',h);put('sbm_who',!cs.length?(d.busy?'BUSY':'WATCHING'):mine?'PILOT':'CREW')
 $('sbm_note').innerHTML=cs.length?(mine?'':'<div class="watch">The pilot dives, surfaces, docks and launches her.</div>'):'<div class="watch">'+(d.busy?'She is changing depth: the keys come back when she is there.':'No key is to hand just now.')+'</div>';
 // what stops a dive, then the notices
 var rb='',ws=[];
@@ -3552,7 +3552,7 @@ if(d.bay_near)ws.push(['A docking bay is close: '+d.bay_near+'.',C.green,0,'BAY 
 if(d.busy)ws.push(['She is changing depth.',C.fg,0,'CHANGING DEPTH']);
 dvBoard('sbm_',rb,ws,$('sbm_osec'),'sbm_note');
 // the canvases last, once their boxes have their size
-$('sbm_rt').innerHTML=d.rating?'RATED: '+up(d.rating):'';
+put('sbm_rt',d.rating?'RATED: '+up(d.rating):'')
 dvColumn($('sbm_colbox'),$('sbm_col'),{zone:dvZone(d.zone),rating:dvZone(d.rating),at:dock?'docked':under?'dived':'surface',bad:!!d.too_deep,boat:'pod',under:'UNDER HER',beyond:'BEYOND THE HULL',none:['HER DEPTH READS WHEN SHE IS DOWN','READS WHEN DOWN']});
 sbRose(d,sn);
 }
@@ -3572,14 +3572,14 @@ var h='<div class="bar aslb'+(low?' low':'')+(fall?' fall':'')+'"><i style="widt
 h+='<div class="sx"><span class="dim" style="'+(mp>30?'right:'+(100-mp)+'%;margin-right:-12px':'left:'+mp+'%')+'">LOAD</span></div>';
 h+='<div class="g">'+cell('LIFT',asN(lift),low?'bad':'','odd')+cell('LOAD',asN(load),'','even');
 h+=cell(m<0?'SHORT BY':'TO SPARE',asN(Math.abs(m))+(load>0?' <small>'+Math.round(Math.abs(m)/load*100)+' %</small>':''),m<0?'bad':m<load*0.1?'amb':'ok','wide')+(more||'')+'</div>';
-$(id).innerHTML=h;
-$(cnt).innerHTML=fall?'FALLING':low&&!landed?'SINKING':low?'SHORT':'';
+put(id,h);
+put(cnt,fall?'FALLING':low&&!landed?'SINKING':low?'SHORT':'');
 }
 // the first n of the warnings, the rest counted; a third entry sets one in strong red, tight keeps each to one line, in the short words of a fourth entry when it has them
 function asWarns(id,cnt,ws,n,tight){
 var i,h='',show=ws.length>n?Math.max(1,n-1):ws.length;
 $(cnt).innerHTML=ws.length?String(ws.length):'';
-for(i=0;i<show;i++)h+='<div class="w'+(tight?'':' wr')+(ws[i][2]?' asf':'')+'" style="color:'+ws[i][1]+';border-left-color:'+ws[i][1]+'" title="'+esc(ws[i][0])+'">'+esc(tight&&ws[i][3]?ws[i][3]:ws[i][0])+'</div>';
+for(i=0;i<show;i++){var wc=colour(ws[i][1],'#ffc040');h+='<div class="w'+(tight?'':' wr')+(ws[i][2]?' asf':'')+'" style="color:'+wc+';border-left-color:'+wc+'" title="'+esc(ws[i][0])+'">'+esc(tight&&ws[i][3]?ws[i][3]:ws[i][0])+'</div>';}
 if(show<ws.length)h+='<div class="w dim" style="border-left-color:#1c4a55">+ '+(ws.length-show)+' MORE</div>';
 $(id).innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
 }
@@ -3599,7 +3599,7 @@ if(eng&&tier==0)h+='<div class="bar thin"><i style="width:'+pct(D.fuel)+'%;backg
 h+='</div>';}
 if(shown<ds.length)h+='<div class="vw"><span class="t dim">'+(ds.length-shown)+' more not shown</span></div>';
 if(!ds.length)h='<div class="txt dim" style="padding:2px">No engine is fitted. With none to drive her she drifts at slow ahead.</div>';
-box.innerHTML=h;
+vList(box.id,h);
 return ready;
 }
 // the compass: the airship on her heading, the heading she comes round to and the wind blowing in
@@ -3640,28 +3640,28 @@ var lift=Number(d.lift)||0,load=Number(d.load)||0,sink=!landed&&lift<load,fall=!
 // the telegraph, full ahead at the top
 for(i=3;i>=0;i--){var can=hasCtl(TEL[i])>=0,lit=i==t,no=i>best,key=asKeyOf(TEL[i]);
 h+='<div id="ast'+i+'" class="tl'+(i==0?' zero last':'')+(lit?' lit':no?' no':can?'':' off')+'"'+(can&&!lit?' onclick="asTel('+i+')" title="'+esc(TEL[i])+'"':'')+'><span>'+TELW[i]+'</span><small>'+(lit?'ORDERED':no?(slim?'NONE':'NOT TO BE HAD'):key)+'</small></div>';}
-$('ash_tel').innerHTML=h;
-$('ash_best').innerHTML=best>0?'UP TO '+(slim?['STOP','SLOW','HALF','FULL']:TELW)[Math.min(3,best)]:'NO WAY';
+put('ash_tel',h)
+put('ash_best',best>0?'UP TO '+(slim?['STOP','SLOW','HALF','FULL']:TELW)[Math.min(3,best)]:'NO WAY')
 // aloft or on the ground, and whether she holds her position
 var iu=hasCtl('Lift off'),il=hasCtl('Land'),ih=hasCtl('Hold position'),now=chg?'CHANGING HEIGHT':'NOW';
 h='<div class="tl'+(!landed?' lit'+(fall?' asr asf':sink?' asr':chg?'':' zero'):iu>=0?'':' off')+'"'+(landed&&iu>=0?' onclick="asOrd('+iu+')" title="Lift off"':'')+'><span>ALOFT</span><small>'+(!landed?(fall?'FALLING':sink?'SINKING':now):iu>=0?'LIFT OFF':'')+'</small></div>';
 h+='<div class="tl'+(landed?' lit'+(chg?'':' asc'):il>=0?'':' off')+'"'+(!landed&&il>=0?' onclick="asOrd('+il+')" title="Land"':'')+'><span>LANDED</span><small>'+(landed?now:il>=0?'LAND':'')+'</small></div>';
 h+='<div class="tl last'+(hold?' lit':ih>=0?'':' off')+'"'+(!hold&&ih>=0?' onclick="asOrd('+ih+')" title="Hold position"':'')+'><span>HOLDING</span><small>'+(hold?'POSITION HELD':ih>=0?'HOLD POSITION':'')+'</small></div>';
-$('ash_state').innerHTML=h;
-$('ash_hs').innerHTML=d.voyage?'SETTING OUT':chg?'CHANGING':landed?'ON THE GROUND':hold?'HOLDING':'';
+put('ash_state',h)
+put('ash_hs',d.voyage?'SETTING OUT':chg?'CHANGING':landed?'ON THE GROUND':hold?'HOLDING':'')
 // lift against load, the wind
 asLift('ash_lift','ash_lw',lift,load,landed,'');
-$('ash_hd').innerHTML=up(d.heading)+(d.turning&&d.turning!=d.heading?' &rarr; '+up(d.turning):'');
+put('ash_hd',up(d.heading)+(d.turning&&d.turning!=d.heading?' &rarr; '+up(d.turning):''))
 var blows=d.wind_from&&Number(d.wind)>0;
-$('ash_wind').innerHTML=cell('WIND',d.wind_word?up(d.wind_word):'<small>- -</small>','','wide')+cell('FROM',blows?up(d.wind_from)+' <small>FORCE '+num(d.wind)+'</small>':'<small>- -</small>','','wide');
+put('ash_wind',cell('WIND',d.wind_word?up(d.wind_word):'<small>- -</small>','','wide')+cell('FROM',blows?up(d.wind_from)+' <small>FORCE '+num(d.wind)+'</small>':'<small>- -</small>','','wide'))
 // a key for every order of the helm's menu that the telegraph and the height block do not show as words
 var pad=$('ash_ctl'),one=pad.clientWidth<236,hdg=d.turning||d.heading;h='';
 for(i=0;i<cs.length;i++){var c=String(cs[i]),step=false;for(j=0;j<4;j++)if(TEL[j]==c)step=true;if(step)continue;
 var m=/^Head (north|east|south|west)$/.exec(c),k2=asKeyOf(c),on=c=='Head '+hdg,stop=/^(Cast off|Hold position|Lift off|Land)$/.test(c),q4=m&&one;
 h+='<button id="ask'+i+'" class="'+(on?'on':stop?'stop':'')+(q4?' q4':one||c.length>20?' wide':'')+'" onclick="asOrd('+i+')" title="'+esc(c)+'">'+(k2&&!q4?'<u>'+k2+'</u>':'')+esc(q4?m[1].charAt(0).toUpperCase():c)+'</button>';}
-$('ash_os').innerHTML=cs.length?'AT THE HELM':'';
-pad.innerHTML=h||(cs.length?'':'<div class="watch">No order can be given from here just now.</div>');
-$('ash_khelp').innerHTML=cs.length?(slim?'W S: the telegraph. Q E: port, starboard.':'Keys work while this window has the focus. W S or up down: the telegraph, a step at a time. Q E or left right: bring her round to port or starboard.'):'';
+put('ash_os',cs.length?'AT THE HELM':'')
+put(pad.id,h||(cs.length?'':'<div class="watch">No order can be given from here just now.</div>'));
+put('ash_khelp',cs.length?(slim?'W S: the telegraph. Q E: port, starboard.':'Keys work while this window has the focus. W S or up down: the telegraph, a step at a time. Q E or left right: bring her round to port or starboard.'):'')
 // what the helm has to say, as much of it as leaves the orders in sight
 var ds=d.drives||[],ready=0;for(i=0;i<ds.length;i++)if(ds[i].ready)ready++;
 var ws=[];
@@ -3674,11 +3674,11 @@ if(!ready)ws.push([ds.length?'No engine is ready: she drifts at slow ahead.':'No
 if(chg)ws.push(['She is changing height.',C.fg,0,'CHANGING HEIGHT']);
 var sec=$('ash_osec');
 asWarns('ash_warns','ash_wn',ws,ws.length);
-if(sec.scrollHeight>sec.clientHeight+1)$('ash_khelp').innerHTML='';
+if(sec.scrollHeight>sec.clientHeight+1)put('ash_khelp','')
 asFit('ash_warns','ash_wn',ws,sec);
 // her engines, and the rose once its box has its size
 var box=$('ash_drives');ready=asDrives(ds,box,slim);
-$('ash_dn').innerHTML=ds.length?ready+' OF '+ds.length+' READY':'NONE';
+put('ash_dn',ds.length?ready+' OF '+ds.length+' READY':'NONE')
 asRose(d);
 }
 // ---- GAS
@@ -3730,8 +3730,8 @@ for(i=0;i<show;i++){c=worst[i].c;var f=Number(c.fill)||0,hl=Number(c.holes)||0,g
 var st=c.burnt?'BURNT':hl>0?hl+(hl==1?' HOLE':' HOLES'):!c.gas?'EMPTY':'',fc=c.burnt||f<0.35?'bad':f<0.75?'amb':'ok';
 h+='<div class="vw'+(c.burnt?' asd':'')+'"><span class="q asq">'+worst[i].n+'</span><span class="s asgt '+gt[1]+'">'+gt[0]+'</span><span class="t" title="'+esc(c.name)+', '+asWhere(c).toLowerCase()+(c.gas?', '+esc(c.gas):'')+', lifts '+asN(c.lift)+' of '+asN(c.max_lift)+'">'+(slim&&st?'<span class="'+(st=='EMPTY'?'dim':'bad')+'">'+st+'</span>':asWhere(c)+(slim?'':'<small>'+up(c.name)+'</small>'))+'</span>'+(st&&!slim?'<span class="s '+(st=='EMPTY'?'dim':'bad')+'">'+st+'</span>':'')+'<span class="p '+fc+'">'+pct(f)+' %</span></div>';}
 if(show<worst.length)h+='<div class="vw"><span class="t dim">'+(worst.length-show)+(slim?' more, none worse':' more, none of them worse')+'</span></div>';
-box.innerHTML=h||'<div class="line dim"><span>No gas cell is fitted.</span></div>';
-$('asg_cn').innerHTML=list.length?'WORST FIRST':'';
+vList(box.id,h||'<div class="line dim"><span>No gas cell is fitted.</span></div>');
+put('asg_cn',list.length?'WORST FIRST':'')
 // the worst of it
 var a=$('asg_alert'),ac='green',al2='ALOFT',ar=slim?(lift>=load?'+':'-')+asN(Math.abs(lift-load)):lift>=load?asN(lift-load)+' to spare':'short by '+asN(load-lift);
 if(!read){ac='';al2='NO READING';ar='';}
@@ -3749,7 +3749,7 @@ if(holes)ws.push([holes+(holes==1?' hole':' holes')+' open in '+holed+(holed==1?
 if(hyd)ws.push(['HYDROGEN in '+hyd+(hyd==1?' cell':' cells')+': it can burn.',C.amber,0,'HYDROGEN: '+hyd+(hyd==1?' CELL':' CELLS')]);
 if(read&&!list.length)ws.push(['No gas cell is fitted.',C.amber]);
 asFit('asg_warns','asg_wn',ws,$('asg_wsec'));
-$('asg_leg').innerHTML='<span><i class="he"></i>HELIUM</span><span><i class="h2"></i>HYDROGEN, BURNS</span><span><i class="ho"></i>HOLED</span><span><i class="bu"></i>BURNT</span><span><i class="hm"></i>HELM</span>';
+put('asg_leg','<span><i class="he"></i>HELIUM</span><span><i class="h2"></i>HYDROGEN, BURNS</span><span><i class="ho"></i>HOLED</span><span><i class="bu"></i>BURNT</span><span><i class="hm"></i>HELM</span>')
 asPlan(list);
 }
 // ---- a car, truck, APC or tank (kind vehicle): DRIVE, HULL, GUN and CREW
@@ -3774,17 +3774,17 @@ function vKeys(id,cs,pre){
 var i,h='',n=cs.length,fire=n&&cs[n-1]=='Fire'?1:0,odd=(n-fire)%2==1,one=$(id).clientWidth<236;
 for(i=0;i<n;i++){var wide=one||(fire&&i==n-1)||(odd&&i==n-1-fire),cls=cs[i]=='Fire'?'now':/^(Stop the engine|Shift to )/.test(cs[i])?'stop':'';
 h+='<button id="'+pre+i+'" class="'+cls+(wide?' wide':'')+'" onclick="vCtl('+i+')" title="'+esc(cs[i])+'">'+esc(cs[i])+'</button>';}
-$(id).innerHTML=h;
+put(id,h);
 return one?n:Math.ceil((n-fire)/2)+fire;
 }
 // every warning that fits room pixels: one column, two when it must, then a count of the rest
 function vWarns(id,cnt,ws,room){
 var e=$(id),i,h='',per=Math.max(2,Math.floor(room/27)),two=ws.length>per,most=two?per*2:per,show=ws.length>most?most-1:ws.length;
-$(cnt).innerHTML=ws.length?String(ws.length):'';
+put(cnt,ws.length?String(ws.length):'');
 for(i=0;i<show;i++){var wc=colour(ws[i][1],'#ffc040');h+='<div class="w" style="color:'+wc+';border-left-color:'+wc+'" title="'+esc(ws[i][0])+'">'+esc(ws[i][0])+'</div>';}
 if(show<ws.length)h+='<div class="w dim" style="border-left-color:#1c4a55">+ '+(ws.length-show)+' MORE</div>';
 e.className=two?'wg vt':'';
-e.innerHTML=h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>';
+put(id,h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>');
 }
 // the vehicle from above, nose up: o.sides, o.wheels or o.gear, o.engine, o.leaking, o.bearing
 function vPlan(box,cv,o){
@@ -3888,28 +3888,28 @@ g.fillStyle=C.dim;g.font='11px '+FONT;g.fillText(d.reverse&&sp>0?'km/h IN REVERS
 function vDrive(d){
 var i,h='',st=String(d.engine||'none'),gear=known(d.gear)?Number(d.gear)||0:null,top=Math.max(1,Number(d.top)||0,gear||0),rev=!!d.reverse,cs=d.controls||[],kmh=Number(d.kmh)||0,en=vEngine(st);
 vSlim('DRIVE');
-$('vd_on').innerHTML=d.moving&&kmh>0?(rev?'BACKING':'UNDER WAY'):'STANDING';
-$('vd_gear').innerHTML=gear===null?(st=='on'?'':'ENGINE '+(st=='off'?'OFF':'OUT')):gear>0?'GEAR '+gear+' OF '+top:'NEUTRAL';
+put('vd_on',d.moving&&kmh>0?(rev?'BACKING':'UNDER WAY'):'STANDING')
+put('vd_gear',gear===null?(st=='on'?'':'ENGINE '+(st=='off'?'OFF':'OUT')):gear>0?'GEAR '+gear+' OF '+top:'NEUTRAL')
 for(i=0;i<=top;i++)h+='<div class="nt'+(i==0?' zero':'')+(i==top?' last':'')+(gear!==null&&i<=gear&&(i>0||gear==0)?' lit':'')+'">'+(i==0?'N':i)+'</div>';
-$('vd_notches').innerHTML=h;
-$('vd_way').innerHTML=rev?'REVERSE':'FORWARD';
-$('vd_dir').innerHTML='<div class="gr"><span><span class="big'+(rev?'':' lit')+'">F</span><span class="big'+(rev?' amber':'')+'">R</span></span><span class="k">TOP <span class="v">'+num(d.top_kmh,Number(d.top_kmh)%1?1:0)+' <small>km/h</small></span></span></div>';
+put('vd_notches',h)
+put('vd_way',rev?'REVERSE':'FORWARD')
+put('vd_dir','<div class="gr"><span><span class="big'+(rev?'':' lit')+'">F</span><span class="big'+(rev?' amber':'')+'">R</span></span><span class="k">TOP <span class="v">'+num(d.top_kmh,Number(d.top_kmh)%1?1:0)+' <small>km/h</small></span></span></div>')
 // the engine and what it has to burn
 var e=$('vd_eng');e.className='an '+en[1];
 e.innerHTML=(d.steam?'STEAM ':'')+'ENGINE'+(d.engine_name?' &middot; '+up(d.engine_name):'')+'<b>'+en[0]+'</b>';
 var share=d.fuel,tank=Number(d.fuel_max)||0,left=Number(d.fuel_left)||0,has=known(share)&&tank>0,ls=d.lines||[];
-$('vd_fp').innerHTML=has?pct(share)+' %':'';
+put('vd_fp',has?pct(share)+' %':'')
 if(has){h=bar('IN THE TANK',share,num(left,left<100&&left%1?1:0)+' <small>/ '+fig(tank)+' L</small>',[[0.15,0]],0.15);
 h+='<div class="fts" style="margin-top:0"><div class="ft"><span class="k">RANGE</span><b'+(share<0.15?' class="bad"':'')+'>'+vDist(d.range)+'</b></div><div class="ft r"><span class="k">LEFT</span><b'+(share<0.15?' class="bad"':'')+'>'+num(left,left<100&&left%1?1:0)+' <small>L</small></b></div></div>';}
 else h='<div class="line dim"><span>No fuel tank is connected to the engine.</span></div>';
-$('vd_fuel').innerHTML=h;
+put('vd_fuel',h)
 h='';for(i=has?1:0;i<ls.length;i++)h+='<div class="note">'+esc(ls[i])+'</div>';
-$('vd_lines').innerHTML=h||'<div class="line dim"><span>The gauge reads nothing more.</span></div>';
+put('vd_lines',h||'<div class="line dim"><span>The gauge reads nothing more.</span></div>')
 // every warning, and the driver's keys
 var rows=vKeys('vd_ctl',cs,'vdk');
 vWarns('vd_warns','vd_wn',d.warn||[],vRoom('DRIVE')-(cs.length?rows*42+12:44)-76);
-$('vd_who').innerHTML=cs.length?'DRIVER':'WATCHING';
-$('vd_note').innerHTML=cs.length?'':'<div class="watch">WATCHING - the driver has the wheel and the lever</div>';
+put('vd_who',cs.length?'DRIVER':'WATCHING')
+put('vd_note',cs.length?'':'<div class="watch">WATCHING - the driver has the wheel and the lever</div>')
 // the dial last, once the boxes under it have their height
 vDial(d);
 }
@@ -3918,20 +3918,20 @@ vDial(d);
 function vHull(d){
 var i,h='',sd=d.sides||{},ws=(d.wheels||[]).slice(0),st=String(d.engine||'none'),en=vEngine(st),worst=vWorst(sd),br=[],crit=[],out=0,bad=0;
 vSlim('HULL');
-$('vh_hd').innerHTML=d.heading?'NOSE '+up(d.heading):'';
+put('vh_hd',d.heading?'NOSE '+up(d.heading):'')
 for(i=0;i<4;i++){var s=sd[VSIDE[i]],kn=known(s);s=Math.max(0,Math.min(3,Number(s)||0));if(kn&&s>=3)br.push(VSIDEW[VSIDE[i]]);else if(kn&&s==2)crit.push(VSIDEW[VSIDE[i]]);
 h+=cell(VSIDEW[VSIDE[i]],kn?VARM[s]:'<small>NO PLATE</small>',kn?VARMC[s]:'dim','wide');}
-$('vh_sides').innerHTML=h;
+put('vh_sides',h)
 // the running gear, the worst first
 for(i=0;i<ws.length;i++){if(ws[i].band=='broken')out++;else if(ws[i].band=='failing')bad++;}
 ws.sort(function(a,b){return (Number(a.condition)||0)-(Number(b.condition)||0);});
-$('vh_wn').innerHTML=ws.length?(out?out+'/'+ws.length+' OUT':ws.length+' FITTED'):'';
+put('vh_wn',ws.length?(out?out+'/'+ws.length+' OUT':ws.length+' FITTED'):'')
 var box=$('vh_wheels'),slim=box.clientWidth<230,room=Math.max(2,Math.floor((box.clientHeight-8)/21)),show=ws.length>room?room-1:ws.length;h='';
 for(i=0;i<show;i++){var w=ws[i],b=VBAND[w.band]||['- -','dim'],al=Number(w.along)||0;
 h+='<div class="vw"><span class="q">'+(w.side=='left'?'L':w.side=='right'?'R':'C')+'</span><span class="t" title="'+esc(w.name)+'">'+up(w.name)+'<small>'+(al>0.4?'FRONT':al<-0.4?'REAR':'MID')+'</small></span>'+(slim?'':'<span class="s '+b[1]+'">'+b[0]+'</span>')+'<span class="p '+b[1]+'">'+pct(w.condition)+' %</span></div>';}
 if(show<ws.length)h+='<div class="vw"><span class="t dim">'+(ws.length-show)+' more, none of them worse</span></div>';
-box.innerHTML=h||'<div class="line dim"><span>No wheel or track is fitted.</span></div>';
-$('vh_eng').innerHTML=cell('ENGINE',en[0],en[2],'wide')+cell('FUEL TANK',d.leaking?'LEAKING':'TIGHT',d.leaking?'amb':'ok','wide')+cell('FRAMES',num(d.frames),'','wide');
+vList(box.id,h||'<div class="line dim"><span>No wheel or track is fitted.</span></div>');
+put('vh_eng',cell('ENGINE',en[0],en[2],'wide')+cell('FUEL TANK',d.leaking?'LEAKING':'TIGHT',d.leaking?'amb':'ok','wide')+cell('FRAMES',num(d.frames),'','wide'))
 // the worst of it
 var a=$('vh_alert'),ac='green',al2='SOUND',ar=num(d.frames)+' frames';
 if(br.length){ac='red';al2='BREACHED';ar=br.join(', ');}
@@ -3979,28 +3979,28 @@ var has=!!d.turret&&known(d.bearing);
 $('vg_none').style.display=has?'none':'block';$('vg_main').style.display=has?'flex':'none';if(!has)return;
 var h='',w=d.weapon||{},brg=vTurn(d.bearing),rng=Number(d.range)||0,mx=Number(d.max_range)||0,cs=d.controls||[],st=String(d.engine||'none'),en=vEngine(st),sd=d.hull||{},worst=vWorst(sd),n=Number(d.weapons)||0,sp=Number(d.speed)||0;
 vSlim('GUN');
-$('vg_brg').innerHTML=VARC[Math.round(brg/45)%8]+(d.traversing?' &middot; TRAVERSING':'');
-$('vg_figs').innerHTML='<div class="ft"><span class="k">GUN</span><b'+(d.traversing?' class="amb"':'')+'>'+vDeg(brg)+'</b></div><div class="ft r"><span class="k">TRUE '+vPoint(d.azimuth)+'</span><b>'+vDeg(d.azimuth)+'</b></div><div class="ft r"><span class="k">HULL '+vPoint(d.hull_heading)+'</span><b>'+vDeg(d.hull_heading)+'</b></div>';
+put('vg_brg',VARC[Math.round(brg/45)%8]+(d.traversing?' &middot; TRAVERSING':''))
+put('vg_figs','<div class="ft"><span class="k">GUN</span><b'+(d.traversing?' class="amb"':'')+'>'+vDeg(brg)+'</b></div><div class="ft r"><span class="k">TRUE '+vPoint(d.azimuth)+'</span><b>'+vDeg(d.azimuth)+'</b></div><div class="ft r"><span class="k">HULL '+vPoint(d.hull_heading)+'</span><b>'+vDeg(d.hull_heading)+'</b></div>')
 // the breech and the weapon
 var b=$('vg_breech'),bc='',bt='EMPTY',bs='BREECH',bb=' class="bad"';
 if(!w.name){bc='off';bt='NO WEAPON';bb='';}else if(w.loading){bc='amber';bt='LOADING';bb='';}else if(w.loaded){bc='green';bt=up(w.loaded);bs='BREECH &middot; LOADED';bb='';}
 b.className='an '+bc;b.innerHTML=bs+'<b'+bb+'>'+bt+'</b>';
-$('vg_wn').innerHTML=n>1?n+' FITTED':'';
-$('vg_wname').innerHTML=w.name?up(w.name):'<span class="dim">NONE</span>';
+put('vg_wn',n>1?n+' FITTED':'')
+put('vg_wname',w.name?up(w.name):'<span class="dim">NONE</span>')
 h='';
 if(w.cannon)h+=cell('WITHIN REACH',num(w.reach)+' <small>'+(Number(w.reach)==1?'round':'rounds')+'</small>',Number(w.reach)>0?'':'bad','wide');
-$('vg_weapon').innerHTML=h;
-$('vg_range').innerHTML=bar('SET',mx>0?rng/mx:0,num(rng)+' <small>/ '+num(mx)+' m</small>');
+put('vg_weapon',h)
+put('vg_range',bar('SET',mx>0?rng/mx:0,num(rng)+' <small>/ '+num(mx)+' m</small>'))
 // the vehicle under the gun
-$('vg_lamps').innerHTML=lampH('TRAVERSING',d.traversing?'amber':'')+lampH('FIRING',d.firing?'red':'');
+put('vg_lamps',lampH('TRAVERSING',d.traversing?'amber':'')+lampH('FIRING',d.firing?'red':''))
 h=cell('ENGINE',en[0],en[2],'wide')+cell('UNDER WAY',sp>0?'GEAR '+sp+(d.reverse?' <small>REVERSE</small>':''):'<small>STANDING</small>',sp>0&&d.reverse?'amb':'','wide');
 h+=cell('FUEL',known(d.fuel)?pct(d.fuel)+' <small>%</small>':'<small>- -</small>',known(d.fuel)&&d.fuel<0.15?'bad':'','wide')+cell('ARMOUR',worst<0?'<small>NO PLATE</small>':VARM[worst],worst<0?'dim':VARMC[worst],'wide');
-$('vg_veh').innerHTML=h;
+put('vg_veh',h)
 // the keys of the station
 vKeys('vg_ctl',cs,'vgk');
 var who=String(d.station||'');
-$('vg_who').innerHTML=cs.length?up(who):'WATCHING';
-$('vg_note').innerHTML=cs.length?(who=='loader'?'<div class="watch">The gunner lays and fires the gun.</div>':''):'<div class="watch">WATCHING - the gunner lays and fires the gun</div>';
+put('vg_who',cs.length?up(who):'WATCHING')
+put('vg_note',cs.length?(who=='loader'?'<div class="watch">The gunner lays and fires the gun.</div>':''):'<div class="watch">WATCHING - the gunner lays and fires the gun</div>')
 vBearing(d);
 }
 
@@ -4012,25 +4012,25 @@ for(i=0;i<ws.length;i++)if(/LEAK/.test(String(ws[i][0])))leak=true;
 for(i=0;i<VCREW.length;i++){var s=String(cr[VCREW[i][0]]||'none'),cls=s=='fit'?'ok':s=='down'?'bad':'dim',wd=s=='fit'?'FIT':s=='down'?'DOWN':s=='empty'?'EMPTY':'NO SEAT';
 if(s!='none')seats++;if(s=='fit')fit++;
 h+='<div class="cw'+(s=='fit'?' key':s=='down'?' vdn':s=='none'?' vno':'')+'"><span class="vd'+(s=='fit'?' g':s=='down'?' r':s=='empty'?' e':'')+'"></span><span class="cm'+(s=='fit'||s=='down'?'':' dim')+'">'+VCREW[i][1]+'</span><span class="cs '+cls+'">'+wd+'</span></div>';}
-$('vc_crew').innerHTML=h;$('vc_n').innerHTML=fit+' OF '+seats+' FIT';
+put('vc_crew',h);put('vc_n',fit+' OF '+seats+' FIT')
 // the gun
-$('vc_gh').innerHTML=has?(d.traversing?'TRAVERSING':VARC[Math.round(vTurn(d.bearing)/45)%8]):'';
-$('vc_wname').innerHTML=w.name?up(w.name):'<span class="dim">'+(has?'NO WEAPON':'NO TURRET')+'</span>';
+put('vc_gh',has?(d.traversing?'TRAVERSING':VARC[Math.round(vTurn(d.bearing)/45)%8]):'')
+put('vc_wname',w.name?up(w.name):'<span class="dim">'+(has?'NO WEAPON':'NO TURRET')+'</span>')
 h='';
 if(has){h=cell('OFF NOSE',vDeg(d.bearing),d.traversing?'amb':'','wide')+cell('RANGE',num(d.range)+' <small>/ '+num(d.max_range)+' m</small>','','wide');
 h+=cell('BREECH',!w.name?'<small>- -</small>':w.loading?'LOADING':w.loaded?up(w.loaded):'EMPTY',!w.name?'':w.loading?'amb':w.loaded?'ok':'bad','wide');
 if(w.cannon)h+=cell('WITHIN REACH',num(w.reach)+' <small>'+(Number(w.reach)==1?'round':'rounds')+'</small>',Number(w.reach)>0?'':'bad','wide');}
-$('vc_gun').innerHTML=h;
+put('vc_gun',h)
 // from above
 vPlan($('vc_planbox'),$('vc_plan'),{sides:sd,gear:d.gear||{},engine:st,leaking:leak,bearing:has?d.bearing:null,traversing:!!d.traversing,legend:1});
-$('vc_ph').innerHTML=worst<0?'':VARM[worst];
+put('vc_ph',worst<0?'':VARM[worst])
 // what is left to run on
 var e=$('vc_eng');e.className='an vh '+en[1];e.innerHTML='ENGINE<b>'+(st=='none'?'NONE':en[0])+'</b>';
 e=$('vc_way');e.className='an vh r '+(sp>0?(d.reverse?'amber':'cyan'):'off');e.innerHTML='UNDER WAY<b>'+(sp>0?(d.reverse?'REV ':'GEAR ')+sp:'HALTED')+'</b>';
 var share=d.fuel,fk=known(share);
-$('vc_fp').innerHTML=fk?pct(share)+' %':'';
+put('vc_fp',fk?pct(share)+' %':'')
 h=fk?bar('IN THE TANK',share,pct(share)+' <small>%</small>',[[0.15,0]],0.15)+'<div class="gr" style="margin-top:-2px"><span class="k">RANGE LEFT</span><span class="v'+(share<0.15?' bad':'')+'">'+vDist(d.range_left)+'</span></div>':'<div class="line dim"><span>No fuel tank is connected to the engine.</span></div>';
-$('vc_fuel').innerHTML=h;
+put('vc_fuel',h)
 vWarns('vc_warns','vc_wn',ws,vRoom('CREW')-(fk?192:150));
 }
 // ---- STORES (vehicle): read only, it sends no orders
@@ -4072,7 +4072,7 @@ var PAGES={'home/HOME':home,'train/DRIVE':drive,'train/LINE':line,'train/STOP':s
 // A panel is rewritten only when what it shows changes: the readings come
 // twice a second, and a click or a scrolled list must outlast them.
 var PUT={};
-function put(id,h){if(PUT[id]===h)return;PUT[id]=h;$(id).innerHTML=h;}
+function put(id,h){var e=$(id);if(!e||PUT[id]===h)return;PUT[id]=h;e.innerHTML=h;}
 function up(t){return esc(t===null||t===undefined?'':t).toUpperCase();}
 function has(a,w){for(var i=0;a&&i<a.length;i++)if(a[i]==w)return true;return false;}
 function thou(n){return String(Math.round(Number(n)||0)).replace(/\B(?=(\d{3})+$)/g,' ');}
@@ -4254,7 +4254,7 @@ var PSTAT={HEALTH:healthSay,NEEDS:needsSay,GEAR:gearSay,CONDITIONS:condSay};
 // One body serves the six pages: it is moved into the page that shows. The rows
 // of the storeys come only when they change, so the last ones are kept here.
 // The symbols are the house designer's (house_designer.dm), on dark glass.
-var BLD={storeys:null,supports:null,shown:0,size:'',sel:null,ask:0,askw:4000,said:'',geo:null,E:null,page:'',here:0};
+var BLD={storeys:null,supports:null,rev:0,supRev:0,syncAt:0,shown:0,size:'',sel:null,ask:0,askw:4000,said:'',geo:null,E:null,page:'',here:0};
 var BINK='#04090c',BLIGHT='#e7dcc0';
 var BWALL={T:'#8a5a2b',S:'#77726a',C:'#b5b2a8',X:'#5f5145',N:'#8a5a2b',M:'#77726a',D:'#c98f4e',B:'#77726a',F:'#77726a',K:'#77726a',W:'#8a5a2b'};
 var BFLOOR={n:'#14221b',w:'#4d3b22',s:'#3c4144',c:'#565a5b',e:'#33291f',k:'#261f19'};
@@ -4537,8 +4537,10 @@ function building(d){
 var pg=own(BASK,String(R.page))?String(R.page):'PLAN',sup=pg=='SUPPORT',host=$('p_building_'+pg),body=$('bp_body'),i,h='',fn;
 if(BLD.page!=pg){BLD.page=pg;BLD.said='';BLD.ask=0;}
 if(body.parentNode!=host)host.appendChild(body);
-if(d.storeys instanceof Array){BLD.storeys=d.storeys;}
-if(d.supports instanceof Array)BLD.supports=d.supports;
+var rv=Number(d.rev)||0;
+if(d.storeys instanceof Array){BLD.storeys=d.storeys;BLD.rev=rv;}
+if(d.supports instanceof Array){BLD.supports=d.supports;BLD.supRev=rv;}
+if(!d.none&&rv&&(!BLD.storeys||BLD.rev!=rv||(sup&&(!BLD.supports||BLD.supRev!=rv)))){var snow=new Date().getTime();if(snow-BLD.syncAt>=2000){BLD.syncAt=snow;go('sync',String(rv));}}
 // the faults of the page shown; a reading without them falls back to SUPPORT's
 var fby=d.faults_by&&own(d.faults_by,pg);
 var S=BLD.storeys||[],names=d.names||[],faults=fby instanceof Array?fby:d.faults||[],n=Number(d.storey)||1,here=Number(d.here)||0,E=d.none?null:S[n-1]||null,size=d.w+'x'+d.h;
@@ -4592,7 +4594,7 @@ var RDIR={north:0,northeast:45,east:90,southeast:135,south:180,southwest:225,wes
 function rmDir(w){var t=String(w||'');if(t=='here')return '<i class="ra at"></i><span class="rdw amb">HERE</span>';var a=own(RDIR,t);return (a===undefined?'<i class="ra" style="visibility:hidden"></i>':'<i class="ra" style="-ms-transform:rotate('+a+'deg);transform:rotate('+a+'deg)"></i>')+'<span class="rdw">'+up(t)+'</span>';}
 function rmDist(n,w){n=Math.round(Number(n)||0);return String(w)=='here'||n<=0?'':n+(n==1?' TILE':' TILES');}
 // a row's order carries the row's own key, looked up in the reading the row was drawn from
-function rmGo(o,i){var d=R.d||{},l=o=='exit'?d.exits:o=='detail'?d.details:d.fixtures,x=l?l[i]:null;if(x===undefined||x===null)return;go(o,o=='exit'?x.key:o=='detail'?x:x.id);}
+function rmGo(o,i){var d=R.d||{},l=o=='exit'?d.exits:o=='detail'?d.details:d.fixtures,x=l?l[i]:null;if(x===undefined||x===null)return;var dk=o=='detail'&&d.detail_keys&&d.detail_keys[i]!==undefined?d.detail_keys[i]:x;go(o,o=='exit'?x.key:o=='detail'?dk:x.id);}
 function rmKey(o){go(o);flash('rm_'+o);}
 function room(d){
 var ex=d.exits||[],fx=d.fixtures||[],dt=d.details||[],i,h='',X,in_room=!!(d.size||ex.length||fx.length),named=!!(d.name&&String(d.name).length),txt=String(d.text||''),more=Math.round(Number(d.more)||0),w;
@@ -4668,7 +4670,7 @@ for(i=0;i<ps.length;i++){X=ps[i]||{};var near=tvNear(X),ask=TVPASK&&TVPASK.i==X.
 h+='<div class="tvp"><div class="pm'+(near?' go" onclick="tvPlace('+i+')" title="Walk to this place':'" title="Not in this land')+'"><span class="pn">'+esc(X.name)+'</span><span class="w0">'+tvWhere(X)+'</span></div><button class="rk'+(ask?' ask':'')+'" onclick="tvUnrem('+i+')" title="'+(ask?'Press again to forget this place':'Forget this place: press twice')+'">'+(ask?'SURE?':'FORGET')+'</button></div>';}
 put('tv_pn',ps.length?String(ps.length):'');put('tv_places',h||'<div class="rnone">NO PLACES REMEMBERED<br><span style="font-size:11px">R remembers this spot under a name, to find the way back.</span></div>');}
 function tvPlace(n){var x=((R.d||{}).places||[])[n];if(!x||!tvNear(x))return;go('goplace',x.i);}
-function tvUnrem(n){var x=((R.d||{}).places||[])[n],now=new Date().getTime();if(!x)return;if(TVPASK&&TVPASK.i==x.i&&TVPASK.n==x.name&&now-TVPASK.t<3000){TVPASK=null;go('unremember',x.i);}else{TVPASK={i:x.i,n:x.name,t:now};setTimeout(tvPlaces,3050);}tvPlaces();}
+function tvUnrem(n){var x=((R.d||{}).places||[])[n],now=new Date().getTime();if(!x)return;if(TVPASK&&TVPASK.i==x.i&&TVPASK.n==x.name&&now-TVPASK.t<3000){TVPASK=null;go('unremember',x.i);}else{TVPASK={i:x.i,n:x.name,t:now};setTimeout(function(){if(SHOWN=='travel/TRAVEL')tvPlaces();},3050);}tvPlaces();}
 // REMEMBER sends no name: the game asks for it
 function tvRemember(){go('remember');flash('tv_rem');}
 function tvTime(s){s=Math.max(0,Math.round(Number(s)||0));var m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r;}
@@ -4677,7 +4679,7 @@ function tvGo(i){var ms=(R.d||{}).marks,x=ms?ms[i]:null;if(!x||x.kind!='rally')r
 function tvStop(){if(!(R.d||{}).route)return;go('stop');flash('tv_stop');}
 // FORGET asks first: the order goes only on a second press within three seconds
 function tvAsk(){var b=$('tv_forget'),any=((R.d||{}).finds||[]).length>0,ask=any&&TVASK&&new Date().getTime()-TVASK<3000;if(!ask)TVASK=0;b.className=!any?'dis':ask?'ask':'';put('tv_forget','<small>F</small>'+(ask?'FORGET ALL?':'FORGET'));b.title=!any?'No finds to forget':ask?'Press again to forget every find':'Forget every find: F, then F again';}
-function tvForget(){var now=new Date().getTime();if(!((R.d||{}).finds||[]).length)return;if(TVASK&&now-TVASK<3000){TVASK=0;go('forget');flash('tv_forget');}else{TVASK=now;setTimeout(tvAsk,3050);}tvAsk();}
+function tvForget(){var now=new Date().getTime();if(!((R.d||{}).finds||[]).length)return;if(TVASK&&now-TVASK<3000){TVASK=0;go('forget');flash('tv_forget');}else{TVASK=now;setTimeout(function(){if(SHOWN=='travel/TRAVEL')tvAsk();},3050);}tvAsk();}
 function tvRose(d){
 var cv=$('tv_rose'),g=cv.getContext('2d'),W=248,H=190,dp=Math.max(1,Math.min(3,Math.round(window.devicePixelRatio||1))),cx=W/2,cy=88,r=66,ri=r*0.55,i,p,q,sky=d.sky||{},ms=d.marks||[],rt=d.route;
 function pt(deg,rad){var a=deg*Math.PI/180;return [cx+Math.sin(a)*rad,cy-Math.cos(a)*rad];}
@@ -4832,20 +4834,20 @@ var i,h='',cs=d.contacts||[],al=Number(d.alert)||0,x=d.xpdr=='on',st=$('xt_stat'
 if(al){st.className='an '+(al>1?'red':'amber');st.innerHTML='<b>'+(al>1?'COLLISION':'CONVERGING')+'</b>'+esc(d.alert_words||'');}
 else if(cs.length){st.className='an green';st.innerHTML='<b>'+cs.length+' NEAR</b>Nearest: '+esc(cs[0].name)+', '+num(cs[0].dist)+' m';}
 else{st.className='an off';st.innerHTML='<b>CLEAR</b>No craft within '+num(d.range)+' m.';}
-$('xt_xp').className='an fix r '+(x?'cyan':'amber');$('xt_xp').innerHTML='<b>'+(x?'XPDR ON':d.xpdr=='off'?'XPDR OFF':'NO XPDR')+'</b>'+(x?'SHOWS HER NAME':'A BARE BLIP');
-$('xt_rng').innerHTML=num(d.range)+' M &middot; '+(x?'TRANSPONDERS':'RADAR ALONE '+num(d.near)+' M');
+$('xt_xp').className='an fix r '+(x?'cyan':'amber');put('xt_xp','<b>'+(x?'XPDR ON':d.xpdr=='off'?'XPDR OFF':'NO XPDR')+'</b>'+(x?'SHOWS HER NAME':'A BARE BLIP'))
+put('xt_rng',num(d.range)+' M &middot; '+(x?'TRANSPONDERS':'RADAR ALONE '+num(d.near)+' M'))
 xtPlot(d,cs);
 var room=Math.max(2,Math.floor(($('xt_list').clientHeight-8)/27)),more=cs.length-room,n=more>0?room-1:cs.length;
 for(i=0;i<n;i++){c=cs[i];col=tfCol(c);h+='<div class="tg sm ro" style="border-color:'+(c.level?col:'#0e2a33')+'" title="'+esc((c.bare?'Unidentified craft':c.name+(xtTy(c)?', '+c.type:''))+(c.plan?', bound for '+c.plan:''))+'"><span class="tn" style="color:'+col+'">'+(c.bare?'UNIDENTIFIED':up(c.name)+(xtTy(c)?' &middot; '+up(c.type):''))+'</span><span class="tw">'+xtSp(c.closing)+'</span><span class="ta">'+num(c.dist)+'</span></div>';}
 if(more>0)h+='<div class="tg sm more"><span class="tn">'+(more+1)+' more beyond</span></div>';
-$('xt_list').innerHTML=h||'<div class="dim" style="padding:4px 2px;line-height:16px">No craft in range.</div>';
+vList('xt_list',h||'<div class="dim" style="padding:4px 2px;line-height:16px">No craft in range.</div>')
 h=d.call?'<div class="lk">TRAFFIC CONTROL CALLED</div><div id="xt_words" title="'+esc(d.call)+'">'+esc(d.call)+'</div>':'<div class="dim" style="font-size:11px;line-height:14px;padding-bottom:4px">'+(d.tower?'A traffic console has her on its picture. No call yet.':'No traffic console has her on its picture.')+'</div>';
 if(d.answer)h+='<div class="lk" style="margin-top:4px">ANSWERED: <span style="color:'+C.green+'">'+up(d.answer)+'</span></div>';
 if(d.auto)h+='<div class="lk" style="margin-top:4px">AUTOPILOT: <span style="color:'+C.green+'">'+up(d.auto)+'</span></div>';
-$('xt_call').innerHTML=h;$('xt_who').innerHTML=d.port?'PORT '+up(d.port)+' IS HERS':'';
+put('xt_call',h);put('xt_who',d.port?'PORT '+up(d.port)+' IS HERS':'')
 var on=x&&!!d.tower,cl=on&&!!d.call;
-$('xt_ctl').innerHTML=key('xk_wilco','WILCO','','xtAnswer(\'wilco\')',cl)+key('xk_unable','UNABLE','','xtAnswer(\'unable\')',cl)+key('xk_again','SAY AGAIN','','xtAnswer(\'again\')',cl);
-$('xt_sys').innerHTML=key('xk_dock','REQ DOCK','','xtAnswer(\'dock\')',on)+key('xk_dep','REQ LEAVE','','xtAnswer(\'depart\')',on)+key('xk_xp',x?'XPDR OFF':'XPDR ON','','xtXpdr()',d.xpdr!='none')+key('xk_auto',d.can_auto=='stop'?'TAKE OVER':d.can_auto=='out'?'FLY OUT':'AUTODOCK','A','xtAuto()',!!d.can_auto);
+put('xt_ctl',key('xk_wilco','WILCO','','xtAnswer(\'wilco\')',cl)+key('xk_unable','UNABLE','','xtAnswer(\'unable\')',cl)+key('xk_again','SAY AGAIN','','xtAnswer(\'again\')',cl))
+put('xt_sys',key('xk_dock','REQ DOCK','','xtAnswer(\'dock\')',on)+key('xk_dep','REQ LEAVE','','xtAnswer(\'depart\')',on)+key('xk_xp',x?'XPDR OFF':'XPDR ON','','xtXpdr()',d.xpdr!='none')+key('xk_auto',d.can_auto=='stop'?'TAKE OVER':d.can_auto=='out'?'FLY OUT':'AUTODOCK','A','xtAuto()',!!d.can_auto))
 }
 function xtPlot(d,cs){
 var box=$('xt_plotbox'),cv=$('xt_plot'),g=canvasIn(box,cv);if(!g)return;
@@ -5224,7 +5226,7 @@ var lr=Math.max(1,Number(d.listen_range)||0),pr=Math.max(1,Number(d.ping_range)|
 // the last sweep, large
 var e=$('sn_mode');e.className='an '+(why?'red':live?(ping?'amber':'cyan'):'off');
 e.innerHTML=why?'SONAR<b>CANNOT SWEEP</b>':live?'LAST SWEEP &middot; '+snAgo(d.age)+'<b>'+(ping?'PING':'LISTEN')+'</b>':'LAST SWEEP<b>NONE YET</b>';
-$('sn_sh').innerHTML=why?'':live?'NORTH UP &middot; '+(slim?'':'OUT TO ')+dvN(range)+' TILES':'NORTH UP';
+put('sn_sh',why?'':live?'NORTH UP &middot; '+(slim?'':'OUT TO ')+dvN(range)+' TILES':'NORTH UP')
 // the station's figures and lamps
 put('sn_figs',cell('LISTENS AT',st+(st==1?' STOREY':' STOREYS')+' DOWN','','wide')+(slim?cell('RANGE','<small>LISTEN</small> '+dvN(lr)+' <small>&middot; PING</small> '+dvN(pr),'','wide'):cell('LISTEN RANGE',dvN(lr)+' <small>tiles</small>','','wide')+cell('PING RANGE',dvN(pr)+' <small>tiles</small>','','wide')));
 put('sn_lamps',lampH(d.ping_ready?'PING READY':'PING RINGING',d.ping_ready?'green':'amber')+lampH(trip?'BREAKER TRIPPED':'BREAKER CLOSED',trip?'red':'green'));
@@ -5232,11 +5234,11 @@ put('sn_lamps',lampH(d.ping_ready?'PING READY':'PING RINGING',d.ping_ready?'gree
 for(i=0;i<con.length;i++){var c=con[i]||{},t=Math.max(1,Number(c.tiles)||0),lv=String(c.level||'level'),br=String(c.bearing||'');
 h+='<div class="snr" title="'+esc(cap(c.what||''))+'"><span class="n">'+(i+1)+'</span><span class="sng '+(c.kind=='animal'?'a':'b')+'"></span><span class="t"><b>'+up(c.what||'contact')+'</b><small>'+up(br)+' &middot; '+dvN(t)+(t==1?' TILE':' TILES')+'</small></span><span class="l" title="'+(lv=='above'?'Above her':lv=='below'?'Below her':'At her depth')+'">'+(lv=='above'?'&#9650;'+(slim?'':' ABOVE'):lv=='below'?'&#9660;'+(slim?'':' BELOW'):slim?'=':'LEVEL')+'</span></div>';}
 if(!con.length)h='<div class="snn">'+(why?'The board shows nothing.':!live?'Nothing swept yet.':ping?'The pulse comes back from nothing out to '+dvN(pr)+' tiles.':'Only the sea.')+'</div>';
-vList('sn_list',h);$('sn_cn').innerHTML=con.length?String(con.length):'';
+vList('sn_list',h);put('sn_cn',con.length?String(con.length):'')
 // the rock each way, in figures under the scope
 h='';
 for(i=0;i<8;i++){var v=es?Number(es[SND[i]])||0:0;h+='<div'+(i?'':' class="first"')+'><span class="k">'+SNS[i]+'</span>'+(!es?'<b class="dim sno">- -</b>':v>0?'<b class="'+(v<=3?'bad':'amb')+'">'+dvN(v)+'</b>':'<b class="ok sno">'+(slim?'CLR':'OPEN')+'</b>')+'</div>';}
-put('sn_echo',h);$('sn_en').innerHTML=es?'TILES TO THE ROCK':why?'':'SHOWS ON A PING';
+put('sn_echo',h);put('sn_en',es?'TILES TO THE ROCK':why?'':'SHOWS ON A PING')
 // the keys the board offers
 h='';
 for(i=0;i<cs.length;i++){var n=String(cs[i]);h+='<button id="snk'+i+'" class="'+(n=='Ping'||/^Reset/.test(n)?'stop':'')+(/^Reset/.test(n)||(cs.length%2&&i==cs.length-1)?' wide':'')+'" onclick="snOrd('+i+')" title="'+esc(n)+'">'+esc(n)+'</button>';}
@@ -5292,10 +5294,10 @@ if(rpIsNum(g.value)&&Number(g.max)>0){h+=rpBar(g);bars++;}
 else hc+=cell(up(g.name),rpVal(g),g.warn?'amb':'','wide');
 if(g.warn)ws.push([cap(g.name)+': '+(rpIsNum(g.value)?fig(g.value):String(g.value))+(g.unit?' '+g.unit:'')+'.',C.amber,0,String(g.name).toUpperCase()]);}
 $('rp_tsec').style.display=tg?'':'none';
-if(tg){put('rp_temp',rpTemp(tg));$('rp_tname').innerHTML=up(tg.name);$('rp_tn').innerHTML=Number(tg.max)==100&&rpMarks(tg)[0]!==null?'GREEN MARK: FULL POWER':'';
+if(tg){put('rp_temp',rpTemp(tg));put('rp_tname',up(tg.name));put('rp_tn',Number(tg.max)==100&&rpMarks(tg)[0]!==null?'GREEN MARK: FULL POWER':'');
 var bd=Number(tg.max)==100?rpBand(Number(tg.value)||0,rpMarks(tg)):(tg.warn?1:0);
 if(bd)ws.unshift([cap(tg.name)+': '+fig(tg.value)+(tg.unit?' '+tg.unit:'')+'.',bd>=2?C.red:C.amber,0,String(tg.name).toUpperCase()]);}
-put('rp_gauges',h);put('rp_cells',hc);$('rp_cells').style.display=hc?'':'none';$('rp_gn').innerHTML=gs.length?String(gs.length-(tg?1:0)):'';
+put('rp_gauges',h);put('rp_cells',hc);$('rp_cells').style.display=hc?'':'none';put('rp_gn',gs.length?String(gs.length-(tg?1:0)):'')
 if(st=='scrammed')ws.unshift(['Scrammed: the rods are in.',C.red,0,'SCRAMMED']);
 if(st=='ruined')ws.unshift(['The core is ruined.',C.red,0,'RUINED']);
 $('rp_wsec').style.display=dead?'none':'';
@@ -5306,7 +5308,7 @@ var gsec=$('rp_gsec');gsec.className='sec fill secf';if(gsec.scrollHeight>gsec.c
 h='';
 for(i=0;i<cs.length;i++){var n=String(cs[i]),big=n=='Scram',odd=!big&&((cs.length-(has(cs,'Scram')?1:0))%2)&&i==cs.length-(has(cs,'Scram')?2:1);
 h+='<button id="rpk'+i+'" class="'+(big?'rps':/^Reset/.test(n)?'stop':'')+(odd?' wide':'')+'" onclick="rpOrd('+i+')" title="'+esc(n)+'">'+(big?'SCRAM':esc(n))+'</button>';}
-put('rp_ctl',h);$('rp_kn').innerHTML=cs.length?String(cs.length):'';
+put('rp_ctl',h);put('rp_kn',cs.length?String(cs.length):'')
 put('rp_note',cs.length?'':'<div class="watch">No key is to hand just now.</div>');
 }
 

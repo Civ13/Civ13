@@ -57,6 +57,26 @@ class EvidenceMfdSources(unittest.TestCase):
     def test_lifted_prints_never_clip(self):
         self.assertIn('if (!card.subject_token)', body(RECORDS, '/obj/item/weapon/person_record/proc/clip_card('))
 
+    def test_case_orders_require_case_page_capacitation_and_prompt_guard(self):
+        order = body(EVIDENCE, '/obj/evidence_board/mfd_order(')
+        self.assertIn('if (H.incapacitated() || H.restrained())', order)
+        for name in ('unpin', 'note', 'link', 'unlink', 'clear'):
+            branch = order.split('if ("%s")' % name, 1)[1][:120]
+            self.assertIn('if (page != "CASE")', branch, name)
+        self.assertIn('if (prompting)', order)
+        self.assertIn('QDELETED(H) || H.stat != CONSCIOUS', order)
+        link = body(EVIDENCE, '/mob/living/human/proc/case_link(')
+        self.assertIn('QDELETED(src) || stat != CONSCIOUS', link)
+
+    def test_records_hoists_get_contents(self):
+        recs = body(EVIDENCE, '/mob/living/human/proc/evidence_records(')
+        self.assertIn('get_contents()', recs)
+        self.assertLess(recs.index('get_contents()'), recs.index('for (var/obj/item/weapon/person_record/R in near)'))
+
+    def test_human_destroy_cleans_up_evidence_board(self):
+        human = (ROOT / 'code/game/mob/living/carbon/human/human.dm').read_text(encoding='utf-8')
+        self.assertIn('QDEL_NULL(evidence_board)', body(human, '/mob/living/human/Destroy('))
+
 
 if __name__ == '__main__':
     unittest.main()

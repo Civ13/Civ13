@@ -26,7 +26,7 @@
 
 /obj/structure/airship_helm/mfd_usable(mob/user)
 	var/mob/living/human/H = user
-	return istype(H) && craft && H.z == z && in_range(src, H)
+	return istype(H) && craft && H.z == z && within_reach(H, src)
 
 /obj/structure/airship_helm/mfd_title(mob/user)
 	return craft ? "[craft.name]" : "[name]"
@@ -43,7 +43,7 @@
 
 /obj/structure/airship_helm/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
-	if (!istype(H) || H.incapacitated())
+	if (!istype(H) || H.lying || H.incapacitated() || !H.can_use_hands())
 		return "You cannot work the helm like this."
 	if (order != "control")
 		return "The display makes nothing of that."

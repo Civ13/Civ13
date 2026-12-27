@@ -223,8 +223,10 @@
 
 /// Opens the context display for M, or brings back the one open. Returns null when it opened, or a refusal.
 /proc/mfd_context_open(mob/living/human/M)
-	if (!istype(M) || !M.client)
+	if (!istype(M) || QDELETED(M) || !M.client)
 		return "There is nothing to show."
+	if (M.stat != CONSCIOUS)
+		return "You must be awake to read it."
 	var/datum/mfd/context/old = mfd_context_of(M)
 	if (old)
 		qdel(old)
@@ -258,7 +260,7 @@
 
 /// Opens the context display for H if they are still the one logged in.
 /proc/context_display_login_open(mob/living/human/H)
-	if (!istype(H) || QDELETED(H) || !H.client || H.stat == DEAD || mfd_context_of(H))
+	if (!istype(H) || QDELETED(H) || !H.client || H.stat != CONSCIOUS || mfd_context_of(H))
 		return
 	mfd_context_open(H)
 
