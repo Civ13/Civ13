@@ -16,14 +16,14 @@ const ui = (religions?: any): ScreenProps => ({
 });
 describe('Religion List snapshot', () => {
   it('retains the order sent and shows tradition and members, including 0, without exposing actions', () => {
-    const props = ui([{ name: 'First', tradition: 'Priests', members: 7 }, { name: 'Second', tradition: 'Shamans', members: 2 },
+    const props = ui([{ name: 'First', tradition: 'Priests', members: 7, grade: 2 }, { name: 'Second', tradition: 'Shamans', members: 2, grade: -1 },
       { name: 'Third', tradition: 'Monks', members: 0 }]);
     render(<ReligionList {...props} />);
     const rows = within(screen.getByRole('table', { name: 'Religion list' })).getAllByRole('row');
     expect(rows).toHaveLength(4);
-    expect(within(rows[0]).getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Religion', 'Tradition', 'Members']);
+    expect(within(rows[0]).getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Religion', 'Tradition', 'Sanctuary', 'Members']);
     ['First', 'Second', 'Third'].forEach((name, i) => expect(within(rows[i + 1]).getByRole('rowheader').textContent).toBe(name));
-    [['Priests', '7'], ['Shamans', '2'], ['Monks', '0']].forEach((cells, i) =>
+    [['Priests', 'Church', '7'], ['Shamans', '-', '2'], ['Monks', '-', '0']].forEach((cells, i) =>
       expect(within(rows[i + 1]).getAllByRole('cell').map(item => item.textContent)).toEqual(cells));
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();

@@ -165,7 +165,7 @@ class Ps13SlotTests(unittest.TestCase):
         self.assertTrue(config['public'], 'a private fortress is public while the host allows none')
         self.assertEqual('kept', config['magma'], 'PS13 owns the format: site settings go through as they are')
         self.assertEqual(('a1b2c3d4', 'loading', '1741'), self.machine.reports[-1])
-        self.assertEqual(['2'], self.machine.recommended, 'the lobby hears what fits in free memory')
+        self.assertEqual(['8'], self.machine.recommended, 'the lobby hears what fits in free memory')
         self.host('fort1').status = {'ready': True, 'clients': 2}
         self.serve()
         self.assertEqual(('a1b2c3d4', 'running', '1741'), self.machine.reports[-1])
@@ -270,7 +270,8 @@ class Ps13SlotTests(unittest.TestCase):
         self.assertEqual(('a1b2c3d4', 'parked', None), self.machine.reports[-1])
 
     def test_recommended_counts_running_fortresses_and_free_memory(self):
-        self.assertEqual(3, ps13_slots.recommended(1500, 1))
+        self.assertEqual(9, ps13_slots.recommended(1500, 1))
+        self.assertEqual(1, ps13_slots.recommended(180, 0))
         self.assertEqual(0, ps13_slots.recommended(100, 0))
         self.assertIsNone(ps13_slots.recommended(None, 2))
 

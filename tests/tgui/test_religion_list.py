@@ -26,6 +26,7 @@ class ReligionListContract(unittest.TestCase):
         self.assertIn('"name" = html_encode("[rel]")', OPEN)
         self.assertIn('"tradition" = F["style"]', OPEN)
         self.assertIn('"members" = members', OPEN)
+        self.assertIn('"grade" = max(-1, faith_house_grade(rel))', OPEN)
         self.assertIn('faith_members_here(rel)', OPEN)
         self.assertIn('if (other["members"] < members)', OPEN)
         for private in ('"head"', '"head_name"', '"id"', '"founded"', 'points'):

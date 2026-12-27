@@ -67,7 +67,7 @@
 	return heard.len
 
 /mob/living/human/proc/hear_rusty_bolt(obj/source, line)
-	if (!client)
+	if (!client && !discord_play_session(src))
 		return
 	var/sound_verb = pick("buzzes", "hums", "crackles", "whispers tinnily")
 	on_hear_radio(null, "<span class='notice'><i>\The [source] faintly [sound_verb]: \"[line]\"</i></span>")

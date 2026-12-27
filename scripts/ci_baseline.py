@@ -4730,6 +4730,30 @@ SUITES = {
             'code/modules/1713/pepelsibirsk_traders.dm',
             'code/modules/persistence/world_time_stamps.dm',
         )},
+    'npc_lod_phase1': {'files': ('tests/npc_lod_phase1/test_phase1.py',),
+        'paths': (
+            'tests/npc_lod_phase1/',
+            'code/__defines/npc_lod.dm',
+            'code/modules/npc_lod/',
+            'code/processes/npc_lod.dm',
+        ),
+        'shared_paths': (
+            'civ13.dme',
+            'code/game/objects/map_metadata/nomads/nomads.dm',
+            'code/modules/persistence/functions.dm',
+            'code/game/mob/living/living.dm',
+            'code/modules/projectiles/targeting/targeting_mob.dm',
+            'code/game/mob/living/carbon/human/human.dm',
+            'code/game/mob/living/simple_animal/simple_animal.dm',
+            'code/game/mob/living/simple_animal/hostile/humans/human.dm',
+            'code/modules/1713/complex_animal/_backend.dm',
+            'code/game/mob/living/simple_animal/hostile/tactical_ai.dm',
+            'code/modules/ecology/ecology_spawning.dm',
+            'code/processes/away_work.dm',
+            'code/game/atoms_movable.dm',
+            'code/modules/persistence/derived_assets.dm',
+            'code/modules/multiz/loft_storeys.dm',
+        )},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

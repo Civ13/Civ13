@@ -130,6 +130,28 @@ var/voice_runtime_error = FALSE
 	near.faction_text = null
 	voice_check(voice_team(listener) == "GERMAN" && !voice_team(near), "the team call follows the faction")
 	voice_check(!voice_team(null), "no body, no team")
+	// IC speech/hearing gating: sleeping, silent, mute, SSD, deaf.
+	near.sleeping = 5
+	voice_check(!voice_can_speak(near), "a sleeping human cannot speak over voice")
+	near.sleeping = 0
+	near.inducedSSD = TRUE
+	voice_check(!voice_can_speak(near), "an SSD human cannot speak over voice")
+	near.inducedSSD = FALSE
+	near.silent = 5
+	voice_check(!voice_can_speak(near), "a silenced human cannot speak over voice")
+	near.silent = 0
+	near.sdisabilities |= MUTE
+	voice_check(!voice_can_speak(near), "a mute human cannot speak over voice")
+	near.sdisabilities &= ~MUTE
+	near.ear_deaf = 5
+	voice_check(!voice_can_hear(near), "a deaf human cannot hear voice")
+	near.ear_deaf = 0
+	// Occlusion: single built wall muffles within occluded_range; rockwall blocks completely.
+	var/mob/living/human/behind_wall = voice_tester(10, 13)
+	voice_check(V.wall_muffle(listener, behind_wall) == DISCORD_VOICE_WALL_MUFFLE, "single built wall muffles voice")
+	new /turf/wall/rockwall(locate(10, 11, 1))
+	voice_check(V.wall_muffle(listener, behind_wall) == 0, "rockwall blocks voice completely")
+	qdel(behind_wall)
 	for (var/mob/M in list(listener, near, far, beyond, walled, upstairs, no_voice, knocked_out, corpse))
 		qdel(M)
 

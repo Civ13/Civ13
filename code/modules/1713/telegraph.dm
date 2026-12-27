@@ -138,7 +138,7 @@
 	message = convertmsg(message)
 	if (message && message != "")
 		var/stripmsg = message
-		currmsg = "<b><font size=2 color=#FFAE19>\icon[getFlatIcon(src)] [name]:</b></font> \"...[message]...\""
+		currmsg = "<b><font size=2 color=#FFAE19>\icon[src] [name]:</b></font> \"...[message]...\""
 		transmit(currmsg,stripmsg)
 		nomad_request(user, stripmsg) // CARAVAN, MEDICINE and the like call the nomad clans
 		playsound(loc, 'sound/machines/telegraph.ogg', 65)
@@ -325,7 +325,7 @@
 
 		for (var/obj/item/weapon/telephone/TLG in range(2,src))
 			if (TLG.phonenumber == target && TLG.phonenumber != origin)
-				if (!TLG.ringing)
+				if (!TLG.ringing && !TLG.connected)
 					TLG.ringproc(origin, originphone)
 /obj/structure/phonecable
 	name = "communications cable"
@@ -425,9 +425,9 @@
 			return
 
 	else if (input1 == "Remove")
-		var/list/sp2 = storedphrases
+		var/list/sp2 = storedphrases.Copy()
 		sp2 += "Cancel"
-		var/input2 = WWinput(user, "What phrase to remove?", "Voice Recorder", "Cancel", storedphrases)
+		var/input2 = WWinput(user, "What phrase to remove?", "Voice Recorder", "Cancel", sp2)
 		if (input2 == "Cancel")
 			return
 		else

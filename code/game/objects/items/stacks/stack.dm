@@ -676,7 +676,8 @@
 			return
 
 	else if (findtext(recipe.title, "holy book"))
-		if (H.getStatCoeff("philosophy") < 2.4 || H.religion == "none" || (!H.religious_leader && H.religious_clergy != "Clerics"))
+		var/min_philo = H.religious_clergy == "Clerics" ? 2.0 : 2.4
+		if (H.getStatCoeff("philosophy") < min_philo || H.religion == "none" || (!H.religious_leader && H.religious_clergy != "Clerics"))
 			to_chat(H, "<span class = 'danger'>You can't make a holy book.</span>")
 			return
 		var/list/chosen = craft_product_options(user, recipe, options)
@@ -696,26 +697,11 @@
 			return
 
 	else if (ispath(recipe.result_type, /obj/structure/altar))
-		if (!istext(H.religion) || H.religion == "none")
+		// Lay masons may craft undedicated altars/menhirs for clergy to consecrate.
+		if (!real_life_parity_world() && (!istext(H.religion) || H.religion == "none"))
 			to_chat(H, "<span class = 'danger'>You can't make a [recipe.title] since you have no religion!</span>")
 			secondary_refund(H)
 			return
-		if (!H.religious_leader && !H.religious_clergy)
-			to_chat(H, "<span class = 'danger'>You can't make an altar as you are not part of the clergy.</span>")
-			secondary_refund(H)
-			return
-
-	else if (findtext(recipe.title, "nun hood") || findtext(recipe.title, "nun dress"))
-		if (H.religious_leader == FALSE)
-			if (H.religious_clergy == 0)
-				to_chat(H, "<span class = 'danger'>You can't make nun clothes as you are not part of the clergy.</span>")
-				return
-
-	else if (findtext(recipe.title, "black priest outfit"))
-		if (H.religious_leader == FALSE)
-			if (H.religious_clergy == 0)
-				to_chat(H, "<span class = 'danger'>You can't make priest clothes as you are not part of the clergy.</span>")
-				return
 
 	else if (findtext(recipe.title, "sterile mask"))
 		if (H.getStatCoeff("medical") < 0.5)
@@ -2404,12 +2390,15 @@
 				RBN.faction = owner_faction
 		else if (istype(O, /obj/structure/altar))
 			var/obj/structure/altar/P = O
-			P.religion = H.religion
-			var/list/PF = faith_get(H.religion)
-			if (PF)
-				P.symbol = PF["symbol"]
-				P.color1 = PF["color1"]
-				P.color2 = PF["color2"]
+			if (H.religious_leader || H.religious_clergy)
+				P.religion = H.religion
+				var/list/PF = faith_get(H.religion)
+				if (PF)
+					P.symbol = PF["symbol"]
+					P.color1 = PF["color1"]
+					P.color2 = PF["color2"]
+			else
+				P.religion = "none"
 		else if (istype(O, /obj/structure/religious/torii)) // faith_holy_sites.dm
 			var/obj/structure/religious/torii/G = O
 			G.religion = H.religion
