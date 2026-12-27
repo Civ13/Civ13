@@ -232,7 +232,9 @@ through the normal authorized service procedure.
 
 Every mode's guide under `wiki/src` that `WIKI_GUIDES` lists is searched for every question. When a question names a
 mode (`MODE_GUIDES`: Sol Zero, Outbreak, Deep Crew, Station Crew and others), or is asked in a world that runs it, that
-mode's guide leads the evidence. Add a new mode's page to both.
+mode's guide leads the evidence, the Nomads first-day guides (`NOMADS_START_GUIDES`) are left out, and the model is told
+to answer from the mode's guide. Add a new mode's page to both. A build too old to have a mode's page gets it from the
+worker's own checkout.
 
 Pocket Stronghold 13 with its Fortress Mode, and Kepler Station, are games of their own with wikis in their own
 repositories (`OTHER_GAMES`). The worker reads every page of `wiki/src` from the checkout on this host. A question that

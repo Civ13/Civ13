@@ -124,11 +124,42 @@ class GameWikiTests(unittest.TestCase):
         elsewhere = self.ask(instance, sent, 'How do I get water?', game_context={'map': 'Gaia', 'gamemode': 'Nomads'})
         self.assertLess(elsewhere.index('Water from a well'), elsewhere.index('Melt ice'))
 
+    def test_a_mode_is_not_answered_from_the_nomads_first_day(self):
+        page = lambda name, text: {'topic': name + ' First night', 'aliases': 'survive', 'headings': 'First night', 'source': 'wiki', 'wiki_page': name,
+                                   'text': 'PLAYER WIKI u:\n"%s"' % text}
+        corpus = [page('Starter_Guide.md', 'Survive the first night: knap a flint axe.'), page('guides/Guide_to_Your_First_Day.md', 'Survive: read a book.'),
+                  page('gamemodes/Outbreak.md', 'Search houses.'), page('guides/Guide_to_Survival.md', 'Survive the cold night.')]
+        instance, sent = self.worker(corpus=corpus, discord=False)
+        asked = self.ask(instance, sent, 'How do I survive the first night in Outbreak?')
+        played = self.ask(instance, sent, 'How do I survive the first night?', game_context={'map': 'County', 'gamemode': 'Outbreak'})
+        for system in (asked, played):
+            self.assertLess(system.index('Search houses'), system.index('Survive the cold'))
+            self.assertNotIn('flint axe', system)
+            self.assertNotIn('read a book', system)
+            self.assertIn('its own guide (Outbreak)', system)
+        nomads = self.ask(instance, sent, 'How do I survive the first night?', game_context={'map': 'Gaia', 'gamemode': 'Nomads'})
+        self.assertIn('flint axe', nomads)
+        self.assertNotIn('with its own guide', nomads)
+
+    def test_an_older_build_gets_the_guides_of_newer_modes(self):
+        spare = self.base / 'spare'
+        for name in ('gamemodes/Sol_Zero.md', 'gamemodes/Outbreak.md', 'guides/Guide_to_Survival.md'):
+            self.write(spare, 'src/' + name, '# Page\n\nThe newer page.\n')
+        self.write(self.civ13, 'wiki/src/gamemodes/Outbreak.md', '# Page\n\nThe older page.\n')
+        status = {}
+        pages = {entry['wiki_page']: entry['text'] for entry in bridge.gameplay_knowledge(self.civ13, None, status, spare) if entry.get('source') == 'wiki'}
+        self.assertEqual({'gamemodes/Sol_Zero.md', 'gamemodes/Outbreak.md'}, set(pages))
+        self.assertIn('newer', pages['gamemodes/Sol_Zero.md'])
+        self.assertIn('older', pages['gamemodes/Outbreak.md'])  # its own page stands
+        self.assertEqual(2, status['loaded_guides'])
+
     def test_every_mode_guide_is_a_listed_page(self):
         for _, pages in bridge.MODE_GUIDES:
             for page in pages:
                 self.assertIn(page, bridge.WIKI_GUIDES)
                 self.assertTrue((ROOT / bridge.WIKI_SOURCE / page).is_file(), page)
+        for page in bridge.NOMADS_START_GUIDES:
+            self.assertIn(page, bridge.WIKI_GUIDES)
         for about in bridge.OTHER_GAMES.values():
             self.assertTrue(set(about['civ13_pages']) <= set(bridge.WIKI_GUIDES))
 
