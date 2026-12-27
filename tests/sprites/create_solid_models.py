@@ -434,6 +434,118 @@ def street_light():
 
 # ---------------------------------------------------------------- chairs
 # They face south, so y runs from the front of the seat to the back. A chair's name is the state of its 2D picture.
+# Satellites folded for launch and the survey probes, in the colours the satellites have in orbit (create_orbit_drift_icons.py).
+# create_space_payloads.py draws their flat pictures from the same models.
+BONE, FOIL, FOIL_DARK, FOIL_LIGHT = (206, 205, 193), (206, 154, 50), (146, 100, 30), (240, 204, 104)
+CELL, CELL_LIGHT, CELL_SEAM, LENS, LENS_LIGHT = (32, 60, 126), (62, 104, 180), (52, 90, 162), (28, 70, 108), (150, 214, 240)
+
+
+def foil(x, y, z):
+    return FOIL_LIGHT if (x * 3 + z * 5 + y * 2) % 11 == 0 else FOIL_DARK if (x + z * 2 + y) % 7 == 0 else FOIL
+
+
+def folded(body, tall=13):
+    """A satellite's body on its launch ring, its wings folded flat against its sides."""
+    s = Solid(24, 14, 30, 4, 9).drum(12, 7, 6.5, 6, 0, 2, lambda x, y, z, out: DARK if z else STEEL)
+    s.box(6, 2, 2, 18, 12, 2 + tall, body)
+    for inner, outer in ((5, 3), (18, 20)):
+        s.box(min(inner, outer), 1, 2, max(inner, outer) + 1, 13, 3 + tall, lambda x, y, z: BONE if z in (2, 2 + tall) or (y in (1, 12) and x == outer) else CELL if x != outer else CELL_SEAM if y == 6 or z == 2 + tall // 2 else CELL_LIGHT)
+    return s
+
+
+def dish(s, z, r, x=12, y=7):
+    """A dish that looks up, its feed on three struts."""
+    for i in range(4):
+        s.drum(x, y, r * (0.4 + i * 0.2), r * (0.4 + i * 0.2), z + i, z + i + 1, lambda a, b, c, out: WHITE if out > 0.75 or i == 0 else GREY)
+    s.drum(x, y, r * 0.72, r * 0.72, z + 3, z + 4, None)
+    return s.line((x, y, z), (x, y, z + 6), STEEL).box(x - 1, y - 1, z + 6, x + 1, y + 1, z + 8, DARK)
+
+
+def weather_satellite():
+    s = folded(lambda x, y, z: foil(x, y, z) if 5 < z < 9 else PALE if z % 6 else GREY, 12)
+    s.box(8, 3, 14, 16, 11, 15, STEEL)
+    s.roll(12, 19.5, 5.4, 2, 11, lambda x, y, z, out: GREY if out > 0.78 or y > 3 else INK if out > 0.62 else LENS_LIGHT if x < 12 and z > 20 and out > 0.2 else LENS)
+    return s.box(11, 6, 25, 13, 8, 26, STEEL)
+
+
+def comms_satellite():
+    s = folded(lambda x, y, z: PALE if y == 2 and 8 < x < 15 and 5 < z < 12 else foil(x, y, z), 14)
+    return dish(s, 16, 8).box(11, 6, 24, 13, 8, 25, FOIL)
+
+
+def navigation_satellite():
+    s = folded(lambda x, y, z: (150, 154, 164) if y == 2 and 8 < x < 15 and z % 2 and 4 < z < 13 else GREY if z < 13 else BONE, 13)
+    for x, y, top in ((7, 3, 20), (11, 3, 22), (15, 3, 20), (9, 9, 22), (13, 9, 22)):  # a bed of long aerials
+        s.box(x, y, 15, x + 2, y + 2, top, lambda a, b, z: GREY if z % 3 == 0 else WHITE).box(x, y, top, x + 2, y + 2, top + 1, FOIL)
+    return s
+
+
+def data_satellite():
+    teal = lambda x, y, z: (66, 154, 146) if x in (8, 15) or z == 8 else (76, 172, 162)
+    s = folded(lambda x, y, z: teal(x, y, z) if y == 2 and 7 < x < 17 and 3 < z < 15 else STEEL if z % 13 else DARK, 15)
+    return dish(s.box(10, 5, 17, 14, 9, 19, STEEL), 19, 5)
+
+
+def survey_satellite():
+    s = folded(lambda x, y, z: foil(x, y, z) if z > 10 else INK if y == 2 and (x in (9, 14) or z in (4, 8)) and 8 < x < 15 and 3 < z < 9 else WHITE, 12)
+    for z in range(14, 20):  # its mast, and the two eyes on it
+        s.box(11, 6, z, 13, 8, z + 1, STEEL if z % 2 else GREY)
+    s.box(7, 4, 20, 17, 10, 25, GREY).box(7, 4, 24, 17, 10, 25, BONE)
+    for x in (9.5, 14.5):
+        s.roll(x, 22, 2.2, 3, 5, lambda a, b, c, out: INK if out > 0.7 else LENS_LIGHT if a < x and c > 21 else LENS)
+    return s.line((17, 10, 14), (17, 10, 19), PALE).box(16, 9, 19, 18, 11, 21, FOIL)
+
+
+def spy_satellite():
+    s = folded(lambda x, y, z: (214, 60, 48) if y == 2 and 10 < x < 13 and 5 < z < 8 else DARK if y == 2 and 8 < x < 15 and 3 < z < 10 else foil(x, y, z), 10)
+    s.drum(12, 7, 5.6, 5, 12, 25, lambda x, y, z, out: DARK if z in (12, 18, 24) else BONE)
+    s.drum(12, 7, 4.2, 3.7, 23, 25, None).drum(12, 7, 4.2, 3.7, 22, 23, LENS)
+    return s.box(8, 11, 24, 16, 12, 27, lambda x, y, z: DARK if x in (8, 15) else GREY)  # its lid, open
+
+
+def survey_probe(advanced=False):
+    """A small lander: three legs, a camera on a mast, a drill at its side and the little stage that flies home on top."""
+    c = 14
+    s = Solid(28, 28, 32, 2, 2)
+    for way in (-90, 30, 150):
+        x, y = math.cos(math.radians(way)), math.sin(math.radians(way))
+        s.line((c + x * 5, c + y * 5, 9), (c + x * 11, c + y * 11, 1), STEEL, 2).line((c + x * 5, c + y * 5, 5), (c + x * 9, c + y * 9, 4), GREY)
+        s.drum(c + x * 11 + 1, c + y * 11 + 1, 2.6, 2.6, 0, 1, DARK)
+    s.drum(c, c, 3.4, 3.4, 2, 5, lambda x, y, z, out: (150, 74, 34))
+    s.drum(c, c, 7.5, 7.5, 5, 11, lambda x, y, z, out: STEEL if z in (5, 10) else foil(x, y, z))
+    if advanced:  # its larger battery, in panels round it
+        for way in range(0, 360, 60):
+            x, y = c + 7.4 * math.cos(math.radians(way)), c + 7.4 * math.sin(math.radians(way))
+            s.drum(x, y, 2.4, 2.4, 6, 10, lambda a, b, z, out: CELL if (a + b) % 3 else CELL_LIGHT)
+    s.drum(c, c, 4.6, 4.6, 11, 15, lambda x, y, z, out: GREY if z == 11 else WHITE)
+    for z in range(15, 19):
+        s.drum(c, c, 4.6 - (z - 14) * 0.9, 4.6 - (z - 14) * 0.9, z, z + 1, WHITE if z < 18 else (214, 104, 40))
+    high = 22 if advanced else 19
+    s.box(7, 12, 10, 9, 14, high, lambda x, y, z: STEEL if z % 3 else GREY)  # the mast
+    wide = 3 if advanced else 2
+    s.box(8 - wide - 1, 11, high, 8 + wide + 1, 15, high + 4, BONE)
+    for x in ((8 - wide, 8 + wide - 1) if advanced else (7,)):
+        s.box(x, 10, high + 1, x + 2 - advanced, 11, high + 3, LENS)
+    s.box(20, 10, 3, 23, 13, 14, lambda x, y, z: DARK if z in (3, 13) else STEEL).box(21, 11, 0, 22, 12, 3, GREY)  # the drill
+    return dish(s, 13, 3.6, 19, 18) if advanced else s.line((19, 18, 10), (19, 18, 19), INK)
+
+
+def orbital_shell():
+    """The orbital battery's shell on its four fins: a dark heat shield for a nose, and one band round the body."""
+    c, s = 10, Solid(20, 20, 32, 6, 6)
+    s.drum(c, c, 3.4, 3.4, 1, 4, lambda x, y, z, out: DARK)
+    s.drum(c, c, 4.6, 4.6, 3, 18, lambda x, y, z, out: (206, 160, 58) if z in (14, 15) else STEEL if z in (3, 17) else (122, 128, 116))
+    for z in range(18, 27):
+        r = (4.6, 4.6, 4.6, 4.1, 4.1, 3.4, 3.4, 2.3, 1.2)[z - 18]
+        s.drum(c, c, r, r, z, z + 1, lambda x, y, z, out: (126, 98, 78) if z == 18 else (84, 72, 68))
+    for way in range(0, 360, 90):
+        x, y = round(math.cos(math.radians(way))), round(math.sin(math.radians(way)))
+        for far in range(4, 9):  # a fin, swept back
+            a, b = c + x * far - (x < 0) - (x == 0), c + y * far - (y < 0) - (y == 0)
+            s.box(a, b, 0, a + 1 + (x == 0), b + 1 + (y == 0), 13 - far, BONE)
+    return s
+
+
 CHAIRS = OBJ + "bed_chair.dmi"
 
 
@@ -604,6 +716,15 @@ THINGS = {
     "slot_machine": (slot_machine, "/obj/structure/props/slot_machine", "slotmachine0"),
     "grand_piano": (grand_piano, "/obj/structure/piano", "piano"),
     "street_light": (street_light, "/obj/structure/lamp/streetlight", "streetlight"),
+    "sat_weather": (weather_satellite, "/obj/item/satellite", "sat_weather"),
+    "sat_comms": (comms_satellite, "/obj/item/satellite/comms", "sat_comms"),
+    "sat_nav": (navigation_satellite, "/obj/item/satellite/navigation", "sat_nav"),
+    "sat_data": (data_satellite, "/obj/item/satellite/data_relay", "sat_data"),
+    "sat_survey": (survey_satellite, "/obj/item/satellite/survey", "sat_survey"),
+    "sat_spy": (spy_satellite, "/obj/item/satellite/spy", "sat_spy"),
+    "probe": (survey_probe, "/obj/item/space_probe", "probe"),
+    "probe_advanced": (partial(survey_probe, True), "/obj/item/space_probe/advanced", "probe_advanced"),
+    "orbital_shell": (orbital_shell, "/obj/item/orbital_shell", "orbital_shell"),
     "car_seat": (car_seat, "/obj/structure/bed/chair/carseat", "carseat_middle"),
     "driver_seat": (partial(car_seat, True), "/obj/structure/bed/chair/drivers/car", "carseat_driver_left"),
     **{name: (builder, "/obj/structure/bed/chair", name) for name, builder in SEATS.items()},

@@ -1,13 +1,13 @@
 // Glasses, cups and bottles without an in-hand sprite: the drink's own picture at
-// half size, in the fist. Food, books, papers and small instruments are shown the
-// same way. Worked out once for each look of a thing.
+// half size, in the fist. Food, books, papers, small instruments, satellites,
+// survey probes and orbital shells are shown the same way. Worked out once for each look of a thing.
 
 /// Look of a drink and hand = its in-hand picture.
 var/global/list/held_drink_icons = null
 
 /// Returns TRUE for a thing that shows its own small picture in the hand when it has no in-hand sprite.
 /proc/held_shown_small(obj/item/I)
-	if (istype(I, /obj/item/weapon/reagent_containers/food))
+	if (istype(I, /obj/item/weapon/reagent_containers/food) || istype(I, /obj/item/satellite) || istype(I, /obj/item/space_probe) || istype(I, /obj/item/orbital_shell))
 		return TRUE
 	return I.use_act in list("read", "look down", "look far", "radio", "phone", "cards", "comb")
 
