@@ -66,6 +66,12 @@ class NpcLodPhase1Tests(unittest.TestCase):
         # Unindex cancels Tier-1 queue
         unindex = proc_body(src, '/proc/npc_spatial_unindex_mob(')
         self.assertIn('npc_lod_tier1_queue.cancel(M)', unindex)
+        # No in-place mutation during bucket iteration
+        pois = proc_body(src, '/proc/npc_spatial_pois_near(')
+        self.assertIn('for (var/atom/A in bucket.Copy())', pois)
+        self.assertIn('npc_poi_spatial_cells -= key', pois)
+        self.assertIn('for (var/mob/living/M in bucket.Copy())', perceive)
+        self.assertIn('npc_mob_spatial_cells -= key', perceive)
 
     def test_hysteresis_model_matches_contract(self):
         # Verify no oscillation between 32/40 and 84/104 boundaries
@@ -96,8 +102,12 @@ class NpcLodPhase1Tests(unittest.TestCase):
         self.assertIn('dist <= NPC_LOD_T2_ENTER', upd)
         self.assertIn('dist > NPC_LOD_T1_EXIT', upd)
         proj = proc_body(lod, '/proc/npc_lod_project_spawn_turf(')
-        self.assertIn('rand(NPC_LOD_SPAWN_MIN, NPC_LOD_SPAWN_MAX)', proj)
+        self.assertIn('npc_lod_turf_walkable(cand)', proj)
+        self.assertIn('base_x + rand(-6, 6)', proj)
         self.assertIn('outbreak_sees(O, cand)', proj)
+        walkable = proc_body(lod, '/proc/npc_lod_turf_walkable(')
+        for check in ('/turf/floor/beach/water', '/turf/floor/broken_floor', 'sea_storey_is_water', 'A.density'):
+            self.assertIn(check, walkable)
 
     def test_away_worker_uses_in_place_hibernation_never_qdel(self):
         lod = read('code/modules/npc_lod/npc_lod.dm')
@@ -116,7 +126,11 @@ class NpcLodPhase1Tests(unittest.TestCase):
         for reject in (
             'A.origin',
             'A.rider',
+            'A.buckled',
+            'A.hitched_cart',
+            'storey_of_own(A) != 0',
             'A.following_mob',
+            'A.can_fold_to_tier0()',
             '/obj/item/stack',
             '/obj/item/weapon/book',
             '/obj/item/weapon/paper',
@@ -124,9 +138,15 @@ class NpcLodPhase1Tests(unittest.TestCase):
             '/obj/item/weapon/storage',
             'length(I.contents)',
             '/mob/living/simple_animal/pet',
-            '/mob/living/simple_animal/complex_animal/dog',
-            '/mob/living/simple_animal/hostile/commanded/dog',
+            '/mob/living/simple_animal/complex_animal',
+            '/mob/living/simple_animal/hostile/commanded',
             '/mob/living/simple_animal/hostile/human',
+            '/mob/living/simple_animal/npc_vendor',
+            '/mob/living/simple_animal/pepelsibirsk_trader',
+            '"pregnant" in A.vars',
+            '"cub" in A.vars',
+            'W.btype != initial(W.btype)',
+            'B.btype != initial(B.btype)',
         ):
             self.assertIn(reject, fold)
         dt = proc_body(lod, '/proc/npc_safe_bio_dt(')
@@ -168,8 +188,14 @@ class NpcLodPhase1Tests(unittest.TestCase):
         self.assertIn('npc_perceive_mobs(src, dist, TRUE, TRUE)', read('code/game/mob/living/simple_animal/hostile/tactical_ai.dm'))
         self.assertIn('npc_check_observer_cell_changes()', read('code/modules/ecology/ecology_spawning.dm'))
         self.assertIn('npc_spatial_index_mob(src)', read('code/game/mob/living/living.dm'))
+        self.assertIn('npc_spatial_index_mob(src)', read('code/game/atoms_movable.dm'))
+        self.assertIn('npc_spatial_index_mob(src)', read('code/modules/persistence/derived_assets.dm'))
+        self.assertIn('npc_spatial_index_mob(src)', read('code/modules/multiz/loft_storeys.dm'))
         self.assertIn('npc_spatial_unindex_mob(src)', read('code/modules/projectiles/targeting/targeting_mob.dm'))
-        self.assertIn('npc_lod_should_skip_life(src)', read('code/game/mob/living/simple_animal/simple_animal.dm'))
+        sa = read('code/game/mob/living/simple_animal/simple_animal.dm')
+        self.assertIn('npc_lod_should_skip_life(src)', sa)
+        self.assertIn('npc_spatial_unindex_mob(src)', proc_body(sa, '/mob/living/simple_animal/death('))
+        self.assertIn('npc_spatial_index_mob(src)', proc_body(sa, '/mob/living/simple_animal/Life('))
         self.assertIn('npc_lod_tier != NPC_LOD_TIER2', read('code/game/mob/living/simple_animal/hostile/humans/human.dm'))
         self.assertIn('npc_lod_tier != NPC_LOD_TIER2', read('code/modules/1713/complex_animal/_backend.dm'))
 

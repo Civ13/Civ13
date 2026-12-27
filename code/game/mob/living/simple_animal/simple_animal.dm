@@ -212,6 +212,8 @@
 			register_living_mob(src)
 			stat = CONSCIOUS
 			density = initial(density)
+			if (isturf(loc))
+				npc_spatial_index_mob(src)
 		return FALSE
 
 	if (health > maxHealth)
@@ -790,6 +792,7 @@
 	density = FALSE
 
 	walk(src,0) // stops movement
+	npc_spatial_unindex_mob(src)
 	unregisterSpawner()
 	delayed_decay(src,3000)
 	wildlife_deaths.record(src)

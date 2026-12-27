@@ -115,13 +115,16 @@ var/global/npc_lod_wake_timer_pending = FALSE
 	var/cz = CT.z
 	for (var/cx = min_cx, cx <= max_cx, cx++)
 		for (var/cy = min_cy, cy <= max_cy, cy++)
-			var/list/bucket = npc_poi_spatial_cells["[cz]:[cx]:[cy]"]
+			var/key = "[cz]:[cx]:[cy]"
+			var/list/bucket = npc_poi_spatial_cells[key]
 			if (!bucket)
 				continue
-			for (var/atom/A in bucket)
+			for (var/atom/A in bucket.Copy())
 				if (QDELETED(A))
 					bucket -= A
 					npc_poi_spatial_pos -= A
+					if (!length(bucket))
+						npc_poi_spatial_cells -= key
 					continue
 				if (kind && bucket[A] != kind)
 					continue
@@ -148,15 +151,18 @@ var/global/npc_lod_wake_timer_pending = FALSE
 	var/check_storey = same_storey_only && length(loft_pieces)
 	for (var/cx = min_cx, cx <= max_cx, cx++)
 		for (var/cy = min_cy, cy <= max_cy, cy++)
-			var/list/bucket = npc_mob_spatial_cells["[cz]:[cx]:[cy]"]
+			var/key = "[cz]:[cx]:[cy]"
+			var/list/bucket = npc_mob_spatial_cells[key]
 			if (!bucket)
 				continue
-			for (var/mob/living/M in bucket)
+			for (var/mob/living/M in bucket.Copy())
 				if (M == observer)
 					continue
 				if (QDELETED(M) || M.stat == DEAD)
 					bucket -= M
 					npc_mob_spatial_pos -= M
+					if (!length(bucket))
+						npc_mob_spatial_cells -= key
 					continue
 				var/turf/MT = M.loc
 				if (!isturf(MT) || MT.z != cz)

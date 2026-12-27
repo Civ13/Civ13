@@ -149,23 +149,43 @@ var/global/npc_lod_save_paused = FALSE
 		return TRUE
 	return FALSE
 
-/// Strict whitelist: only plain healthy idle simple_animals carrying nothing
-/// except plain /obj/item/stack catalog stacks may fold to Tier 0.
-/// Never fold offline player /mob/living/human bodies, books, relics, guns,
-/// paper, containers, pets, vendors, riders, or mobs linked to spawners.
+/// Strict whitelist: only plain healthy idle ground-storey simple_animals
+/// carrying nothing except plain /obj/item/stack catalog stacks may fold to
+/// Tier 0. Never fold offline player /mob/living/human bodies, vendors, traders,
+/// pets, complex_animals, mounts/hitched carts, storey mobs, pregnant/cub
+/// animals, books, relics, guns, paper, containers, or mobs linked to spawners.
+/mob/living/simple_animal/proc/can_fold_to_tier0()
+	return TRUE
+
 /proc/npc_can_fold_to_tier0(mob/living/simple_animal/A)
 	if (!istype(A) || QDELETED(A))
 		return FALSE
 	if (A.client || A.stat != CONSCIOUS || !isturf(A.loc))
 		return FALSE
-	if (A.origin || A.rider || A.following_mob || A.target_mob || A.pulling || A.pulledby || A.provoked_by)
+	if (A.origin || A.rider || A.buckled || A.hitched_cart || A.following_mob || A.target_mob || A.pulling || A.pulledby || A.provoked_by)
+		return FALSE
+	if (storey_of_own(A) != 0)
 		return FALSE
 	if (A.stance != HOSTILE_STANCE_IDLE)
 		return FALSE
 	if (npc_bio_needs_fast_tick(A))
 		return FALSE
-	if (istype(A, /mob/living/simple_animal/pet) || istype(A, /mob/living/simple_animal/complex_animal/dog) || istype(A, /mob/living/simple_animal/hostile/commanded/dog) || istype(A, /mob/living/simple_animal/hostile/human))
+	if (!A.can_fold_to_tier0())
 		return FALSE
+	if (istype(A, /mob/living/simple_animal/pet) || istype(A, /mob/living/simple_animal/complex_animal) || istype(A, /mob/living/simple_animal/hostile/commanded) || istype(A, /mob/living/simple_animal/hostile/human) || istype(A, /mob/living/simple_animal/npc_vendor) || istype(A, /mob/living/simple_animal/pepelsibirsk_trader))
+		return FALSE
+	if (("pregnant" in A.vars) && A.vars["pregnant"])
+		return FALSE
+	if (("cub" in A.vars) && A.vars["cub"])
+		return FALSE
+	if (istype(A, /mob/living/simple_animal/hostile/wolf))
+		var/mob/living/simple_animal/hostile/wolf/W = A
+		if (W.cub || W.pregnant || W.btype != initial(W.btype))
+			return FALSE
+	if (istype(A, /mob/living/simple_animal/hostile/bear))
+		var/mob/living/simple_animal/hostile/bear/B = A
+		if (B.cub || B.pregnant || B.btype != initial(B.btype))
+			return FALSE
 	for (var/atom/I in A.contents)
 		if (!istype(I, /obj/item/stack))
 			return FALSE
@@ -217,45 +237,52 @@ var/global/npc_lod_save_paused = FALSE
 	qdel(A)
 	return actor
 
-/// Finds an open non-dense turf 22-32 tiles from the nearest observer on z,
-/// hidden from observer line of sight via outbreak_sees().
+/proc/npc_lod_turf_walkable(turf/T)
+	if (!T || T.density)
+		return FALSE
+	if (istype(T, /turf/floor/beach/water))
+		return FALSE
+	if (istype(T, /turf/floor/broken_floor) && !T.iscovered())
+		return FALSE
+	if (sea_storey_is_water(T, 0))
+		return FALSE
+	for (var/atom/A in T.contents)
+		if (A.density)
+			return FALSE
+	return TRUE
+
+/// Picks a walkable non-water, non-open-space turf near the actor's saved (x, y, z)
+/// that stays out of observer outbreak_sees() LOS when possible, never teleporting
+/// across barriers to an arbitrary tile around an observer.
 /proc/npc_lod_project_spawn_turf(x, y, z, storey = 0)
-	var/turf/fallback = locate(clamp(round(x), 1, world.maxx), clamp(round(y), 1, world.maxy), clamp(round(z), 1, world.maxz))
+	var/base_x = clamp(round(x), 1, world.maxx)
+	var/base_y = clamp(round(y), 1, world.maxy)
+	var/base_z = clamp(round(z), 1, world.maxz)
+	var/turf/fallback = locate(base_x, base_y, base_z)
 	var/list/turfs = npc_observer_macro_turfs
 	if (!length(turfs))
 		turfs = ecology_observer_turfs
 	if (!length(turfs))
 		return fallback
-	var/turf/anchor = null
-	var/best = INFINITY
-	for (var/turf/O in turfs)
-		if (!O || O.z != z)
-			continue
-		var/d = max(abs(O.x - x), abs(O.y - y))
-		if (d < best)
-			best = d
-			anchor = O
-	if (!anchor)
-		return fallback
+	var/turf/best_open = null
 	for (var/attempt = 1, attempt <= 16, attempt++)
-		var/dist = rand(NPC_LOD_SPAWN_MIN, NPC_LOD_SPAWN_MAX)
-		var/dx = pick(-dist, dist, rand(-dist, dist))
-		var/dy = abs(dx) == dist ? rand(-dist, dist) : pick(-dist, dist)
-		var/tx = clamp(anchor.x + dx, 1, world.maxx)
-		var/ty = clamp(anchor.y + dy, 1, world.maxy)
-		var/turf/cand = locate(tx, ty, z)
-		if (!cand || cand.density)
+		var/tx = attempt == 1 ? base_x : clamp(base_x + rand(-6, 6), 1, world.maxx)
+		var/ty = attempt == 1 ? base_y : clamp(base_y + rand(-6, 6), 1, world.maxy)
+		var/turf/cand = locate(tx, ty, base_z)
+		if (!npc_lod_turf_walkable(cand))
 			continue
+		if (!best_open)
+			best_open = cand
 		var/seen = FALSE
 		for (var/turf/O in turfs)
-			if (!O || O.z != z)
+			if (!O || O.z != base_z)
 				continue
 			if (max(abs(O.x - tx), abs(O.y - ty)) <= NPC_LOD_T2_ENTER && outbreak_sees(O, cand))
 				seen = TRUE
 				break
 		if (!seen)
 			return cand
-	return fallback
+	return best_open || fallback
 
 /proc/npc_lod_materialize_actor(datum/npc_actor/actor)
 	if (!istype(actor) || npc_lod_transitions_blocked())

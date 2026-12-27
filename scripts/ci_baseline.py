@@ -4715,6 +4715,9 @@ SUITES = {
             'code/game/mob/living/simple_animal/hostile/tactical_ai.dm',
             'code/modules/ecology/ecology_spawning.dm',
             'code/processes/away_work.dm',
+            'code/game/atoms_movable.dm',
+            'code/modules/persistence/derived_assets.dm',
+            'code/modules/multiz/loft_storeys.dm',
         )},
 }
 BASELINE_SHARDS = 3
