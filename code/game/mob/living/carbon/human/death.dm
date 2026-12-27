@@ -1,4 +1,6 @@
 /mob/living/human/gib()
+	if (divine_avatar_god && divine_avatar_slain())
+		return
 	if (client)
 		client.movement_busy = FALSE
 	ghostize() // preserve our body's icon before it explodes
@@ -24,6 +26,8 @@
 			NB.adjust_mood(-(15), "seeing a death")
 
 /mob/living/human/crush()
+	if (divine_avatar_god && divine_avatar_slain())
+		return
 
 	sleep(1)
 

@@ -182,7 +182,7 @@ var/global/list/divine_blessings_here = null
 	for (var/field in list("x", "y", "z"))
 		if (!isnum(B[field]))
 			return null
-	return list("act" = B["act"], "land" = B["land"], "x" = B["x"], "y" = B["y"], "z" = B["z"], "until" = min(B["until"], world.realtime + DIVINE_GIFT_MAX_HOURS * DIVINE_ACT_HOUR))
+	return list("act" = B["act"], "land" = B["land"], "x" = B["x"], "y" = B["y"], "z" = B["z"], "storey" = isnum(B["storey"]) ? max(0, round(B["storey"])) : 0, "until" = min(B["until"], world.realtime + DIVINE_GIFT_MAX_HOURS * DIVINE_ACT_HOUR))
 
 // The blessings of one pantheon row still running, or null (pantheon_clean_god).
 /proc/divine_blessings_clean(list/L)
@@ -204,18 +204,22 @@ var/global/list/divine_blessings_here = null
 	var/land = faith_temple_land() // faith_temples.dm
 	var/list/gods = pantheon_load()["gods"]
 	for (var/god in gods)
+		if (pantheon_god_fallen(god))
+			continue
 		for (var/list/B in divine_blessings_clean(gods[god]["blessings"]))
 			if (B["land"] == land)
 				B["god"] = god
 				divine_blessings_here += list(B)
 	return divine_blessings_here
 
-// Lays act on the ground at T for as long as the god's might allows.
-/proc/divine_bless_place(god, act, turf/T)
+// Lays act on the ground at where for as long as the god's might allows.
+/proc/divine_bless_place(god, act, atom/where)
 	var/key = divine_book_key(god)
+	var/turf/T = get_turf(where)
 	if (!key || !istype(T))
 		return FALSE
-	var/list/B = list("act" = act, "land" = faith_temple_land(), "x" = T.x, "y" = T.y, "z" = T.z, "until" = world.realtime + divine_act_time(god, act))
+	var/storey = isturf(where) ? 0 : storey_of(where)
+	var/list/B = list("act" = act, "land" = faith_temple_land(), "x" = T.x, "y" = T.y, "z" = T.z, "storey" = storey, "until" = world.realtime + divine_act_time(god, act))
 	var/list/L = pantheon_load(TRUE)
 	var/list/row = L["gods"][key]
 	if (!islist(row))
@@ -237,8 +241,11 @@ var/global/list/divine_blessings_here = null
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+	var/storey = isturf(A) ? 0 : storey_of(A)
 	for (var/list/B in divine_blessings_here)
 		if (B["act"] != act || B["z"] != T.z || abs(B["x"] - T.x) > DIVINE_BLESSING_REACH || abs(B["y"] - T.y) > DIVINE_BLESSING_REACH)
+			continue
+		if ((isnum(B["storey"]) ? B["storey"] : 0) != storey)
 			continue
 		if (B["until"] > world.realtime)
 			return B
@@ -447,7 +454,7 @@ var/global/list/divine_blessings_here = null
 					P.stage++
 			A.visible_message(SPAN_NOTICE("The crops stand taller than they did a moment ago."))
 		else
-			divine_bless_place(god, act, T)
+			divine_bless_place(god, act, A)
 			switch (act)
 				if ("sun")
 					A.visible_message(SPAN_NOTICE("A gentle warmth spreads out from \the [A]."))

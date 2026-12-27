@@ -116,6 +116,14 @@ class RealLifeParity(unittest.TestCase):
         self.assertTrue((ROOT / '.claude/skills/civ13-real-life-parity/SKILL.md').is_file())
         self.assertIn('.agents/skills/civ13-real-life-parity/SKILL.md', read('AGENTS.md'))
 
+    def test_offering_box_and_lock_crafting_respect_parity(self):
+        houses = read('code/game/mob/groups/faith_houses.dm')
+        self.assertIn('/obj/structure/faith_offering_box/proc/offering_box_membership_gate()\n\treturn !real_life_parity_world()', houses)
+        hand = body(houses, '/obj/structure/faith_offering_box/attack_hand(')
+        self.assertLess(hand.index('lock_hand_access(src, user)'), hand.index('offering_box_membership_gate()'))
+        self.assertEqual(STACK.count('!real_life_parity_world() && H.faction_text == INDIANS'), 2)
+        self.assertNotIn('if (H.faction_text == INDIANS)', STACK)
+
 
 if __name__ == '__main__':
     unittest.main()

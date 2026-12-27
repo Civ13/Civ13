@@ -157,10 +157,29 @@
 
 /proc/divine_war_tell_gods(list/W, text)
 	for (var/god in divine_war_gods(W, "a") + divine_war_gods(W, "b"))
-		for (var/who in divine_staff_for(god))
-			var/client/C = directory[who]
-			if (C)
-				to_chat(C, SPAN_WARNING("<b>Holy war:</b> [text]"))
+		for (var/client/C in divine_staff_for(god))
+			to_chat(C, SPAN_WARNING("<b>Holy war:</b> [text]"))
+
+// Removes an allied god from an active war (e.g. when that god falls).
+/proc/divine_war_drop_ally(id, god)
+	god = divine_book_key(god)
+	if (!id || !god)
+		return FALSE
+	var/list/L = pantheon_load(TRUE)
+	for (var/list/W in L["wars"])
+		if (W["id"] != id || W["ended"])
+			continue
+		var/changed = FALSE
+		for (var/field in list("with_a", "with_b"))
+			if (islist(W[field]) && (god in W[field]))
+				W[field] -= god
+				if (!length(W[field]))
+					W -= field
+				changed = TRUE
+		if (changed)
+			pantheon_save()
+		return changed
+	return FALSE
 
 // Counts a site taken by taker's side (or given back, amount -1).
 /proc/divine_war_count(taker, victim, amount = 1)

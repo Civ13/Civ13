@@ -28,9 +28,17 @@ class TravelFaithSources(unittest.TestCase):
     def test_every_religion_field_is_carried(self):
         send = between(FAITH, '/mob/living/human/proc/region_travel_faith()', '/mob/living/human/proc/region_travel_restore_faith')
         restore = between(FAITH, '/mob/living/human/proc/region_travel_restore_faith', '// ---------- what a god gave them')
-        for var in ('religion', 'religion_type', 'religion_style', 'religious_clergy', 'religious_leader', 'religious_title', 'faith_rank', 'faith_uplifted_at'):
+        for var in ('religion', 'religion_type', 'religion_style', 'religious_clergy', 'religious_leader', 'religious_title', 'faith_rank', 'faith_uplifted_at',
+                    'offering_seen_at', 'offering_played', 'burial_faction_seen', 'burial_faction_since', 'faith_points'):
             self.assertIn(var, send, var)
             self.assertIn(var, restore, var)
+        # Timers and frozen faith_points still travel when religion == "none".
+        self.assertNotIn('if (!istext(religion) || religion == "none")\n\t\treturn null', send)
+        divine_send = between(FAITH, '/mob/living/human/proc/region_travel_divine()', '/mob/living/human/proc/region_travel_restore_divine')
+        divine_restore = FAITH[FAITH.index('/mob/living/human/proc/region_travel_restore_divine'):]
+        for var in ('divine_offered_day', 'divine_offered_today'):
+            self.assertIn(var, divine_send, var)
+            self.assertIn(var, divine_restore, var)
 
     def test_every_divine_field_is_carried(self):
         send = between(FAITH, '/mob/living/human/proc/region_travel_divine()', '/mob/living/human/proc/region_travel_restore_divine')

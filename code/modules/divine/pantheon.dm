@@ -306,7 +306,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/ids = divine_identities_load()
 	for (var/who in ids)
 		var/list/entry = ids[who]
-		if (divine_book_key(entry["name"]) == key && divine_identity_is_staff(who))
+		if (divine_book_key(entry["name"]) == key && divine_has_god_access(who))
 			return who
 	return null
 
@@ -440,7 +440,18 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 	var/list/row = L["gods"][key]
 	row["status"] = "fallen"
 	row["fell_at"] = world.realtime
+	row -= "blessings"
 	pantheon_save()
+	divine_blessings_load()
+	var/mob/living/human/V = divine_avatar_of(key)
+	if (V)
+		V.divine_avatar_end("fallen")
+	var/list/W = divine_war_of(key)
+	if (W)
+		if (W["a"] == key || W["b"] == key)
+			divine_war_end(W["id"], key, "god fell", actor)
+		else
+			divine_war_drop_ally(W["id"], key)
 	for (var/who in divine_patron_claims[key])
 		var/client/C = directory[who]
 		if (C)
@@ -469,7 +480,7 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 /proc/pantheon_handover(god, to_ckey, actor)
 	var/key = divine_book_key(god)
 	to_ckey = ckey(to_ckey)
-	if (!key || !to_ckey || !divine_identity_is_staff(to_ckey) || !pantheon_god(key))
+	if (!key || !to_ckey || !divine_has_god_access(to_ckey) || !pantheon_god(key))
 		return FALSE
 	var/list/theirs = divine_identity_of(to_ckey)
 	if (theirs && divine_book_key(theirs["name"]) != key)

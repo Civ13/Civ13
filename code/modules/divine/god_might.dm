@@ -401,14 +401,16 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 					seen_i += row["i"]
 				if (istext(row["faith"]) && isnum(row["worship"]) && row["worship"] > 0)
 					members[row["faith"]] = (members[row["faith"]] || 0) + 1
-	var/faiths = 0
+	var/list/active_faiths = list()
 	for (var/name in members)
 		if (members[name] >= GOD_MIGHT_FAITH_MEMBERS && faith_god_of(name) == god)
-			faiths++
+			active_faiths += name
+	var/faiths = active_faiths.len
 	var/martyrs = islist(G) && islist(G["martyrs"]) ? G["martyrs"].len : 0
-	var/houses = 0 // faith_houses.dm: each grade above Shrine adds 1
-	for (var/name in faith_god_faiths(god))
-		houses += max(0, faith_house_grade(name))
+	var/houses = 0 // faith_houses.dm: active faiths only, capped at 3 per faith and 12 total
+	for (var/name in active_faiths)
+		houses += min(3, max(0, faith_house_grade(name)))
+	houses = min(12, houses)
 	var/score = followers.len + 3 * min(5, faiths) + min(6, 2 * martyrs) + houses + divine_war_might_bonus(god) // divine_holy_war.dm
 	var/might = min(GOD_MIGHT_CAP, 1 + 0.25 * log(2, 1 + score / 4))
 	var/strictness = god_strictness(god, followers)
