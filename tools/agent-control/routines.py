@@ -29,9 +29,10 @@ LOG_KEEP = 8
 WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
 DIRS = ("north", "south", "east", "west")
-READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple")
+READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple", "wild garlic")
 MILESTONES = ("flint", "campfire", "basic_toolmaking", "pickaxe")
 SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth", "energy")
+HUNGRY = 50  # level below which a need is seen to without asking: she looks for food and makes the fire to cook it
 STALL_LIMIT = 3  # attempts without a new milestone checkpoint or effective emergency response
 RETRY_COOLDOWN = 6  # observed turns before trying a stalled routine again
 
@@ -210,9 +211,12 @@ def plan_cook(sit):
     if cooked:
         return [{"skill": "pick_up", "target": cooked["ref"]}]
     fire = sit.nearest(lambda row: _is_fire(sit, row))
-    if not fire:
-        return None
     raw = sit.carrying(lambda n: kit.is_food(n) and not _ready(n))
+    if not fire:
+        if not raw or sit.levels.get("hunger", 100) >= HUNGRY:
+            return None
+        step = scripts.campfire(sit)  # food to cook and nothing to cook it on: that is what the hunt was for
+        return None if step == scripts.DONE else step
     lit = fire.get("lit")
     fuel = fire.get("fuel")
     if raw and not lit and isinstance(fuel, (int, float)) and fuel < 1 and sit.carrying(kit.is_fuel):
@@ -250,7 +254,7 @@ def plan_cure(sit):
 
 
 def plan_hunt(sit):
-    if sit.levels.get("hunger", 100) >= 50 or sit.levels.get("safety", 100) < 100:
+    if sit.levels.get("hunger", 100) >= HUNGRY or sit.levels.get("safety", 100) < 100:
         return None
     step = scripts.hunt(sit)
     return None if step == scripts.DONE else step
@@ -665,8 +669,10 @@ class Routines:
             if self.order:
                 self.problem = f"your routine ({describe_order({'script': self.order['script']})}) is done"
                 self.order = None
-                if best is None or best.score < needs.CRITICAL_URGENCY:
+                # A low need goes on by itself: a hunt that ends with raw meat in hand is followed by the cooking.
+                if best is None or best.score < needs.CRITICAL_URGENCY and sit.levels.get(best.need, 100) >= HUNGRY:
                     return None
+                self.problem = ""
             work_name, work_plan = "", None
         if work_name and self.failures.get("work", 0) < FAIL_LIMIT:
             plan = numbered(work_plan, sit.refs) if work_plan else None

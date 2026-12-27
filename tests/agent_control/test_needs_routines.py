@@ -135,7 +135,13 @@ class RoutineTests(unittest.TestCase):
         roasted = me(nutrition=120, left_hand={"ref": "[0xm]", "name": "roasted meat"})
         self.assertEqual(quiet().choose(situation(observe(roasted))[0]).name, "eat")
         raw = me(nutrition=120, left_hand={"ref": "[0xm]", "name": "raw meat"})
-        self.assertIsNone(quiet().choose(situation(observe(raw))[0]))
+        fire_first = quiet().choose(situation(observe(raw))[0])  # nothing to cook on: she sets about a campfire
+        self.assertEqual((fire_first.name, fire_first.plan), ("cook", [{"do": "explore", "dir": "north"}]))
+        full = me(nutrition=400, left_hand={"ref": "[0xm]", "name": "raw meat"})
+        self.assertIsNone(quiet().choose(situation(observe(full))[0]))
+        ordered = quiet()
+        ordered.order = {"script": "hunt", "times": 30}  # the hunt is done with the meat in hand, and she is still hungry
+        self.assertEqual((ordered.choose(situation(observe(raw))[0]).name, ordered.problem), ("cook", ""))
         starving = me(nutrition=40, left_hand={"ref": "[0xm]", "name": "raw meat"})
         self.assertEqual(quiet().choose(situation(observe(starving))[0]).name, "eat")
 
