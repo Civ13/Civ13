@@ -461,8 +461,9 @@ def sheets():
     layers = [(f"rise_{kind}_{layer}", [rising(kind, layer)], None) for kind in PIECES for layer in range(LAYERS)]
     pace = [3] * len(UNFOLDING)
     machines.append(("unfolding", [flat_view(build, way, GEAR, GEAR_FOOT) for build in UNFOLDING for way in WAYS], pace))
+    machines.append(("folding", [flat_view(build, way, GEAR, GEAR_FOOT) for build in reversed(UNFOLDING) for way in WAYS], pace))
     yield ICONS / "obj" / "loom.dmi", GEAR, machines + layers + [("puff", [puff()], None)]
-    yield ICONS / "obj" / "loom_tilt.dmi", GEAR_TILT, [(*state, None) for name, build in MACHINES.items() for state in all_round(name, build, GEAR_TILT, GEAR_TILT_FOOT)] + moving_round("unfolding", UNFOLDING, pace, GEAR_TILT, GEAR_TILT_FOOT)
+    yield ICONS / "obj" / "loom_tilt.dmi", GEAR_TILT, [(*state, None) for name, build in MACHINES.items() for state in all_round(name, build, GEAR_TILT, GEAR_TILT_FOOT)] + moving_round("unfolding", UNFOLDING, pace, GEAR_TILT, GEAR_TILT_FOOT) + moving_round("folding", UNFOLDING[::-1], pace, GEAR_TILT, GEAR_TILT_FOOT)
     swing = [hatch(share) for share in (.95, .8, .6, .4, .22, .12)]
     pieces = [(name, [carried(name)], None) for name in (*CARRIED, "piece_air")]
     pieces += [(f"window_{run}", [window(run)], None) for run in "hv"] + [(f"frame_{run}", [window(run, True)], None) for run in "hv"]

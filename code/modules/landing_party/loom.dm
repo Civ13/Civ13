@@ -242,6 +242,9 @@
 /obj/structure/print_loom/attack_hand(mob/user)
 	if (!ishuman(user) || user.incapacitated() || !within_reach(user, src))
 		return
+	if (folding)
+		to_chat(user, SPAN_NOTICE("Someone is folding it up already."))
+		return
 	if (unfolded)
 		ui_interact(user)
 		return
@@ -274,11 +277,15 @@
 		to_chat(user, SPAN_WARNING(why))
 		return
 	folding = TRUE
+	icon_state = "folding" // eight pictures over most of that time
 	user.visible_message(SPAN_NOTICE("[user] starts folding \the [src] up."), SPAN_NOTICE("You start folding \the [src] up..."))
 	var/done = do_after(user, LOOM_FOLD_TIME, src)
 	folding = FALSE
-	if (done && !QDELETED(src))
-		fold()
+	if (QDELETED(src))
+		return
+	if (done && fold())
+		return
+	update_icon()
 
 // ---------------------------------------------------------------- the battery
 
@@ -465,7 +472,7 @@
 
 /// Adds one batch of piece or utility id to the queue. Returns FALSE when it cannot.
 /obj/structure/print_loom/proc/order(id)
-	if (!unfolded || queue.len >= LOOM_QUEUE_MAX || !loom_catalog(id))
+	if (!unfolded || folding || queue.len >= LOOM_QUEUE_MAX || !loom_catalog(id))
 		return FALSE
 	queue += id
 	wake()
@@ -474,7 +481,7 @@
 /// Adds every batch of a room of three by three tiles inside to the queue. Returns FALSE when there is no space for them.
 /obj/structure/print_loom/proc/order_room()
 	var/list/batches = loom_room_batches()
-	if (!unfolded || queue.len + batches.len > LOOM_QUEUE_MAX)
+	if (!unfolded || folding || queue.len + batches.len > LOOM_QUEUE_MAX)
 		return FALSE
 	queue += batches
 	wake()

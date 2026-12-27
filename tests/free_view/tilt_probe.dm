@@ -1707,6 +1707,69 @@ var/tilt_runtime_error = FALSE
 	qdel(seat_mob)
 	qdel(SFV)
 
+	// ---- Printed rooms (Sol Zero): window tops, near door cutaway, and out-of-sight roof ----
+	var/datum/free_view/civ13/PR = new(null)
+	PR.reader = new /datum/side_view(null, null)
+	for (var/turf/T in block(locate(14, 24, 1), locate(20, 30, 1)))
+		for (var/atom/movable/A in T)
+			qdel(A)
+		T.ChangeTurf(/turf/floor/dirt/dust/regolith, FALSE, FALSE)
+	for (var/x in 16 to 18)
+		for (var/y in 26 to 28)
+			var/turf/F = locate(x, y, 1)
+			F.ChangeTurf(/turf/floor/printed, FALSE, FALSE)
+			new /obj/roof/printed(F)
+	for (var/x in 15 to 19)
+		locate(x, 25, 1).ChangeTurf(/turf/wall/printed, FALSE, FALSE)
+		locate(x, 29, 1).ChangeTurf(/turf/wall/printed, FALSE, FALSE)
+	for (var/y in 26 to 28)
+		locate(15, y, 1).ChangeTurf(/turf/wall/printed, FALSE, FALSE)
+		locate(19, y, 1).ChangeTurf(/turf/wall/printed, FALSE, FALSE)
+	var/turf/p_win_s = locate(17, 25, 1)
+	p_win_s.ChangeTurf(/turf/floor/printed, FALSE, FALSE)
+	new /obj/structure/window/printed(p_win_s)
+	var/turf/p_win_e = locate(19, 27, 1)
+	p_win_e.ChangeTurf(/turf/floor/printed, FALSE, FALSE)
+	new /obj/structure/window/printed(p_win_e)
+	var/turf/p_hatch_t = locate(17, 29, 1)
+	p_hatch_t.ChangeTurf(/turf/floor/printed, FALSE, FALSE)
+	var/obj/structure/simple_door/habitat_hatch/printed/p_hatch = new(p_hatch_t)
+	// (1) Wall top over both E-W and N-S printed windows is drawn from all four cardinal quarters.
+	for (var/turf/WT in list(p_win_s, p_win_e))
+		var/tops_ok = 0
+		for (var/q in list(0, 90, 180, 270))
+			PR.quarter = q
+			PR.sites = list()
+			PR.scanned = list()
+			var/has_top = FALSE
+			for (var/list/piece in PR.raised_pieces(WT, 99))
+				if (piece[2] == "top" && piece[3] == TILT_STOREY && piece[5] == TILT_TOP)
+					has_top = TRUE
+					break
+			tops_ok += has_top
+		tilt_check(tops_ok == 4, "printed window at [WT.x],[WT.y] draws its wall top from all four cardinal sides ([tops_ok]/4)")
+	// (2) Near printed hatch cuts down cleanly when standing inside the printed room; far hatch stays in its wall.
+	var/turf/p_in = locate(17, 27, 1)
+	var/p_bid = PR.fv_building_id(p_in)
+	tilt_check(!isnull(p_bid) && PR.fv_building_id(p_hatch_t) == p_bid && PR.fv_building_id(locate(16, 25, 1)) == p_bid && PR.fv_building_id(locate(15, 25, 1)) == p_bid, "printed walls, corners and hatches share their roofed room's building id")
+	PR.centre = p_in
+	PR.quarter = 180
+	PR.cut_update(180, list("[p_bid]" = TRUE))
+	PR.cut_own = list()
+	PR.cut_own[p_bid] = TRUE
+	PR.cuts = list()
+	tilt_check(PR.tilt_cut(p_hatch_t) == 0 && !PR.door_in_wall(p_hatch), "a near printed hatch cuts down cleanly from inside its room ([PR.tilt_cut(p_hatch_t)])")
+	PR.quarter = 0
+	PR.cut_update(0, list())
+	PR.cut_own = list()
+	PR.cut_own[p_bid] = TRUE
+	PR.cuts = list()
+	tilt_check(PR.tilt_cut(p_hatch_t) > 0 && PR.door_in_wall(p_hatch), "a far printed hatch stays uncut in its wall ([PR.tilt_cut(p_hatch_t)])")
+	// (3) Standing outside with the interior out of sight, the visible printed wall identifies the building and its unseen roof is drawn.
+	var/list/p_roof = PR.roof_piece(p_in)
+	tilt_check(islist(p_roof) && p_roof[2] == "top" && p_roof[3] == TILT_STOREY && p_roof[5] == TILT_CREATURES, "an out-of-sight printed room roof has a raised roof piece when its outer wall is seen")
+	qdel(PR)
+
 	// ---- A lamp that goes out ----
 	var/obj/structure/concert/light/mover/lamp = new(locate(3, 28, 1))
 	lamp.switch_on()

@@ -45,6 +45,7 @@
 		for (var/obj/structure/S in storey_contents_at(N, 0))
 			if (istype(S, /obj/structure/window/printed) || istype(S, /obj/structure/window_frame/printed))
 				S.update_icon()
+	free_views_tile_changed(T)
 
 /// Has the printed roofs that what stood on turf T may have held looked at in a moment.
 /proc/printed_support_lost(turf/T)
@@ -471,6 +472,12 @@
 /obj/roof/printed/New()
 	..()
 	roof_overlay.icon = PRINTED_ICON
+	free_views_tile_changed(get_turf(src))
+
+/obj/roof/printed/Destroy()
+	var/turf/T = get_turf(src)
+	. = ..()
+	free_views_tile_changed(T)
 
 /obj/roof/printed/side_colour()
 	return PRINTED_BONE
