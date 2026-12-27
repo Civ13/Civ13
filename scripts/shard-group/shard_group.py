@@ -5529,7 +5529,12 @@ def write_operator_agent(group, path):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     if group.get('discord_play_agent', False):
         region = next((r for r in group['regions'] if Path(path) == region_dir(group, r['id'])), None)
-        scopes = 'hotel' if region and region['kind'] == 'HOTEL' else 'discord_watch,discord_plan,discord_play'
+        if region and region['kind'] == 'HOTEL':
+            scopes = 'hotel'
+        elif region and region['kind'] in PS13_KINDS:
+            scopes = 'discord_watch,discord_play'
+        else:
+            scopes = 'discord_watch,discord_plan,discord_play'
         managed[DISCORD_PLAY_AGENT] = 'agent %s %s %s' % (
             DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'), scopes)
     target = Path(path) / AGENT_CONTROL
@@ -7464,26 +7469,34 @@ DISCORD_MODE_META = {
     },
     'fortress': {
         'name': 'Fortress Mode',
-        'description': 'Persistent player-built fortresses. Join via BYOND.',
+        'description': 'Persistent player-built dwarf fortresses with a shared lobby and saved strongholds.',
         'category': 'Stronghold',
-        'kind': 'external',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+        'tgui_dir': 'tgui/public',
+        'tgui_regex': r'^(tgui(?:-common|-panel|-say)?\.bundle|tgui-polyfill\.min)\.(js|css)$',
+        'icon_dirs': ['icons', 'dwarfs/icons'],
+        'sound_dirs': ['sound', 'dwarfs/sounds'],
+        'lobby_land': 'lobby',
     },
 }
 
 
 def _discord_play_agent_default(group, regions):
-    """True when this group runs discord_activity, runs HOTEL, or is a Civ13 companion served by a group with discord_activity."""
+    """True when this group runs discord_activity, runs HOTEL, or is a live companion served by a group with discord_activity."""
     if group.get('discord_activity') is not None or any(r['kind'] == 'HOTEL' for r in regions):
         return True
     served_by = group.get('served_by')
     if type(served_by) is not str:
         return False
-    ps13_kinds = set()
-    for spec in BESIDE.values():
-        if spec.get('game') == 'ps13':
-            ps13_kinds.add(spec['kind'])
-            ps13_kinds.update(more['kind'] for more in spec.get('more', ()))
-    if any(r['kind'] in ps13_kinds for r in regions):
+    external_kinds = set()
+    for beside, spec in BESIDE.items():
+        meta = DISCORD_MODE_META.get(beside)
+        if meta and meta.get('kind') != 'live':
+            external_kinds.add(spec['kind'])
+            external_kinds.update(more['kind'] for more in spec.get('more', ()))
+    if any(r['kind'] in external_kinds for r in regions):
         return False
     try:
         parent = json.loads(Path(served_by).read_text(encoding='utf-8-sig'))
@@ -7529,6 +7542,14 @@ def discord_app_modes(group):
         if meta['kind'] == 'live':
             entry['slots'] = list(meta.get('slots', ()))
             entry['planners'] = bool(meta.get('planners', False))
+            for opt_key in ('tgui_dir', 'tgui_regex'):
+                if meta.get(opt_key):
+                    entry[opt_key] = meta[opt_key]
+            for list_key in ('icon_dirs', 'sound_dirs'):
+                if meta.get(list_key):
+                    entry[list_key] = list(meta[list_key])
+            if meta.get('lobby_land'):
+                entry['lobby_land'] = front['id'] if front else meta['lobby_land']
             if other.get('repository'):
                 entry['repo_root'] = other['repository']
         modes[beside] = entry
@@ -7550,6 +7571,20 @@ def discord_app_join_url(group):
     if front and type(front.get('port')) is int:
         return 'byond://%s:%d' % (pub_host, front['port'])
     return None
+
+
+def sync_companion_play_agents(group):
+    """Provision discordplay-token.txt and config/agent-control.txt on initialized regions of live companion groups."""
+    for beside, meta in DISCORD_MODE_META.items():
+        if beside == 'hotel' or beside not in BESIDE or meta.get('kind') != 'live':
+            continue
+        other = beside_group(group, beside)
+        if not other or dormant(other) or not other.get('discord_play_agent'):
+            continue
+        for region in other['regions']:
+            rdir = region_dir(other, region['id'])
+            if (rdir / '.git').exists() or (rdir / 'config').is_dir():
+                write_operator_agent(other, rdir)
 
 
 def discord_app_version(group):
@@ -7579,6 +7614,7 @@ def ensure_discord_app(group, start=detach, kill=None):
     for item in (source / 'server.mjs', Path(settings['config'])):
         if not item.is_file():
             raise OSError('%s is missing' % item)
+    sync_companion_play_agents(group)
     version, pid_file, noted = discord_app_version(group), folder / 'service.pid', folder / 'version'
     if recorded_pid(pid_file):
         if noted.is_file() and noted.read_text(encoding='utf-8').strip() == version:
