@@ -157,18 +157,31 @@
 	if (folding_stock)
 		icon_state = folded ? "[base_icon]_folded" : "[base_icon]"
 
+/obj/item/weapon/gun/projectile
+	var/tmp/stock_base_recoil = null
+	var/tmp/stock_base_equiptimer = null
+
+/// Purely recomputes recoil and equip time from base values and folding stock state.
+/obj/item/weapon/gun/projectile/proc/recompute_folding_stock_stats()
+	if (isnull(stock_base_recoil))
+		stock_base_recoil = isnum(initial(recoil)) ? initial(recoil) : recoil
+	if (isnull(stock_base_equiptimer))
+		stock_base_equiptimer = isnum(initial(equiptimer)) ? initial(equiptimer) : equiptimer
+	if (folded)
+		recoil = stock_base_recoil * 1.40
+		equiptimer = max(2, stock_base_equiptimer - 4)
+	else
+		recoil = stock_base_recoil * 0.95
+		equiptimer = stock_base_equiptimer + 2
+
 /// Folds or extends the gun's stock for user, adjusting recoil.
 /obj/item/weapon/gun/projectile/proc/toggle_folding_stock(mob/user)
+	folded = !folded
+	recompute_folding_stock_stats()
 	if (folded)
-		folded = FALSE
-		recoil /= stock_recoil_mult
-		to_chat(user, "You extend the stock on \the [src].")
-		equiptimer = 15
-	else
-		recoil *= stock_recoil_mult
-		folded = TRUE
 		to_chat(user, "You collapse the stock on \the [src].")
-		equiptimer = 7
+	else
+		to_chat(user, "You extend the stock on \the [src].")
 	set_stock()
 	update_icon()
 

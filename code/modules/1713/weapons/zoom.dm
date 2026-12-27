@@ -373,6 +373,10 @@ Parts of code courtesy of Super3222
 /obj/item/weapon/attachment/scope/on_enter_storage(S)
 	..(S)
 	if (azoom)
+		if (ishuman(azoom.owner))
+			var/mob/living/human/H = azoom.owner
+			if (H.looking)
+				H.look_into_distance(H, FALSE)
 		azoom.Remove(azoom.owner)
 
 /obj/item/weapon/attachment/scope/on_changed_slot()
@@ -386,6 +390,10 @@ Parts of code courtesy of Super3222
 				azoom.Remove(M)
 				if(loc == M.r_hand || loc == M.l_hand)
 					azoom.Grant(M)
+				else if (ishuman(M))
+					var/mob/living/human/H = M
+					if (H.looking)
+						H.look_into_distance(H, FALSE)
 
 		else if (istype(loc, /mob))
 			var/mob/M = loc
@@ -393,8 +401,16 @@ Parts of code courtesy of Super3222
 				azoom.Remove(M)
 				if (src == M.r_hand || src == M.l_hand)
 					azoom.Grant(M)
+				else if (ishuman(M))
+					var/mob/living/human/H = M
+					if (H.looking)
+						H.look_into_distance(H, FALSE)
 
 /obj/item/weapon/attachment/scope/dropped(mob/user)
 	..()
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		if (H.looking)
+			H.look_into_distance(H, FALSE)
 	if (azoom)
 		azoom.Remove(user)

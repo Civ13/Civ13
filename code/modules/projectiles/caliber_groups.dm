@@ -231,3 +231,26 @@
 		caliber_group = caliber_to_group(caliber)
 	if (!feed_class)
 		feed_class = derive_feed_class_for_gun(src)
+
+/// Returns the lazy registry of 15 consolidated Era 3-7 firearm archetypes mapped to verified research nodes.
+/proc/firearm_archetypes()
+	var/static/list/archetypes
+	if (!archetypes)
+		archetypes = list(
+			"matchlock" = list("node" = "gunsmithing", "era" = 3, "optic_mount" = null, "under_mount" = null),
+			"flintlock" = list("node" = "gunsmithing", "era" = 3, "optic_mount" = null, "under_mount" = null),
+			"caplock" = list("node" = "rifling", "era" = 4, "optic_mount" = null, "under_mount" = null),
+			"singleshot" = list("node" = "rifling", "era" = 4, "optic_mount" = MOUNT_OPTIC_HISTORIC, "under_mount" = MOUNT_UNDER_CLAMP),
+			"lever_rifle" = list("node" = "rifling", "era" = 4, "optic_mount" = MOUNT_OPTIC_HISTORIC, "under_mount" = MOUNT_UNDER_CLAMP),
+			"revolver" = list("node" = "rifling", "era" = 4, "optic_mount" = null, "under_mount" = null),
+			"shotgun" = list("node" = "rifling", "era" = 4, "optic_mount" = MOUNT_OPTIC_HISTORIC, "under_mount" = MOUNT_UNDER_CLAMP),
+			"bolt_rifle" = list("node" = "cartridge_ammo", "era" = 5, "optic_mount" = MOUNT_OPTIC_HISTORIC, "under_mount" = MOUNT_UNDER_CLAMP),
+			"semi_pistol" = list("node" = "cartridge_ammo", "era" = 5, "optic_mount" = null, "under_mount" = null),
+			"emplaced_mg" = list("node" = "cartridge_ammo", "era" = 5, "optic_mount" = MOUNT_OPTIC_HISTORIC, "under_mount" = MOUNT_UNDER_CLAMP),
+			"semi_rifle" = list("node" = "selfloading_firearms", "era" = 6, "optic_mount" = MOUNT_OPTIC_DOVETAIL, "under_mount" = MOUNT_UNDER_CLAMP),
+			"smg" = list("node" = "selfloading_firearms", "era" = 6, "optic_mount" = MOUNT_OPTIC_DOVETAIL, "under_mount" = MOUNT_UNDER_CLAMP),
+			"anti_materiel" = list("node" = "selfloading_firearms", "era" = 6, "optic_mount" = MOUNT_OPTIC_DOVETAIL, "under_mount" = MOUNT_UNDER_CLAMP),
+			"assault_rifle" = list("node" = "automatic_weapons", "era" = 7, "optic_mount" = MOUNT_OPTIC_PICATINNY, "under_mount" = MOUNT_UNDER_PICATINNY),
+			"lmg" = list("node" = "automatic_weapons", "era" = 7, "optic_mount" = MOUNT_OPTIC_PICATINNY, "under_mount" = MOUNT_UNDER_PICATINNY),
+		)
+	return archetypes

@@ -75,7 +75,7 @@ var/global/gun_probe_checks = 0
 	// A ready-made blueprint exports and reads back.
 	var/obj/item/blueprint/gun/arisaka/A = new(locate(1, 1, 1))
 	var/code = gun_blueprint_code(A)
-	gun_assert(code == "C13GUN/1/Arisaka_Type_99/Rifle_Wooden_Stock/Bolt-Action/Internal_Magazine/Long_Rifle_Barrel/a77x58/arisaka99", "the Arisaka blueprint exports [code]")
+	gun_assert(code == "C13GUN/2/Arisaka%20Type%2099/Rifle%20Wooden%20Stock/Bolt-Action/Internal%20Magazine/Long%20Rifle%20Barrel/a77x58/arisaka99", "the Arisaka blueprint exports [code]")
 	var/list/G = gun_design_from_code(code)
 	gun_assert(G && G["stock"] == "Rifle Wooden Stock" && G["receiver"] == "Bolt-Action" && G["caliber"] == "a77x58" && G["look"] == "arisaka99", "its code reads back")
 	gun_assert(!gun_design_from_code("C13GUN/1/a/b/c"), "a short code is refused")

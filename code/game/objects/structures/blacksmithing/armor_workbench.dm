@@ -18,6 +18,7 @@
 	desc = "Select a recipe, insert its listed materials or components, and assemble. Retrieve returns all stored inputs or the finished item."
 	icon_state = "armor_bench"
 	selected_tool = "Armor carrier"
+	bench_domain = "armourer"
 	assembly_time = 100
 
 // Requirements are exact types, except that finished wool sheets can pay cloth

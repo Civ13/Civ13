@@ -107,20 +107,36 @@
 		if (!binding)
 			to_chat(H, SPAN_WARNING("A [material.display_name] head must be lashed on: carry sinew, rope or crude twine, or stand on it."))
 			return
+	var/weak_binding = istype(binding, /obj/item/stack/crude_twine)
+	to_chat(H, SPAN_NOTICE("You start lashing [src] to [HANDLE]..."))
+	if (!do_after(H, 25, src))
+		return
+	if (QDELETED(src) || QDELETED(HANDLE) || QDELETED(H) || HANDLE.loc != H || !within_reach(H, src))
+		return
+	if (loc != H && !isturf(loc))
+		return
+	var/turf/T = get_turf(H)
+	if (!T)
+		return
 	var/tool_type = assembled_tool_type()
-	var/obj/item/M = new tool_type(get_turf(H), material.name)
+	var/obj/item/M = new tool_type(T, material.name)
 	if (QDELETED(M))
 		return
 	if (!tool_took_head_material(M, material.name))
 		qdel(M)
 		to_chat(H, SPAN_WARNING("[material.display_name] is too poor a metal for a working [result_name]."))
 		return
-	var/weak_binding = istype(binding, /obj/item/stack/crude_twine)
 	if (binding && !binding.use(1))
 		qdel(M)
 		return
+	var/floor = storey_of_own(H)
+	if (floor && !QDELETED(M) && M.loc == T)
+		M.loft_item_put_up(floor)
 	fit_tool_components(M, src, HANDLE)
 	apply_tool_binding(M, weak_binding)
+	if (istype(M, /obj/item/weapon/material))
+		var/obj/item/weapon/material/WM = M
+		WM.tool_fit_q = 1.0
 	apply_assembly_quality(H, M, list(src, HANDLE)) // crafting_quality.dm
 	H.need_note_crafting() // needs_focus.dm
 	H.drop_from_inventory(HANDLE)
