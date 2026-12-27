@@ -115,6 +115,7 @@ export function PromptBar({ view, prompt, draft, setDraft, send, act, nameOf, on
     <section className={`mtg-prompt ${prompt.kind === 'wait' ? 'mtg-prompt-wait' : ''}`} aria-label="What you can do now">
       <div className="mtg-prompt-text" role="status">
         {prompt.kind === 'wait' && !prompt.text ? `Waiting for ${waiting.join(' and ') || 'the other player'}.` : prompt.text}
+        {prompt.tip ? <div className="mtg-tip">Tip: {prompt.tip}</div> : null}
       </div>
 
       {prompt.kind === 'priority' && (

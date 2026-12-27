@@ -139,13 +139,19 @@ var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 		decoded["message"] = istext(decoded["error"]) ? decoded["error"] : "That did not work."
 	return decoded
 
-/// Starts a practice game, or opens a table that waits for a second player.
-/datum/mtgpocket_bridge/proc/create_match(player_id, player_name, practice = TRUE)
+/// Starts a practice game or the solo battle battle_id, or opens a table that waits for a second player.
+/datum/mtgpocket_bridge/proc/create_match(player_id, player_name, practice = TRUE, battle_id = null)
 	return request(RUSTG_HTTP_METHOD_POST, "/api/v1/matches/create", list(
+		"battle" = battle_id,
 		"practice" = practice ? 1 : 0,
 		"rulesStrict" = 1,
 		"seats" = list(list("id" = player_id, "name" = player_name)),
 	))
+
+/// Asks for something between games: packs, cards, decks, the shop. request_json is the JSON text of the window, passed on unchanged;
+/// player_id is written after it, so that nothing in that text can name another player.
+/datum/mtgpocket_bridge/proc/pocket(player_id, player_name, request_json)
+	return request(RUSTG_HTTP_METHOD_POST, "/api/v1/pocket", "{\"request\":[request_json],\"name\":[json_encode(player_name)],\"playerId\":[json_encode(player_id)]}")
 
 /// Lists the tables that wait for a player and the games that go on.
 /datum/mtgpocket_bridge/proc/list_matches()
@@ -164,11 +170,12 @@ var/global/datum/mtgpocket_bridge/mtgpocket_bridge_instance = null
 	var/list/answer = request(RUSTG_HTTP_METHOD_GET, "/api/v1/matches/[match_id]/view?playerId=[url_encode(player_id)]")
 	return answer["ok"] ? list("ok" = TRUE, "view" = answer) : answer
 
-/// Sends one move for player_id. command_json is the JSON text of the window, passed on unchanged.
+/// Sends one move for player_id. command_json is the JSON text of the window, passed on unchanged;
+/// player_id is written after it, so that nothing in that text can name another player.
 /datum/mtgpocket_bridge/proc/send_command(match_id, player_id, command_json)
 	if (!is_safe_match_id(match_id))
 		return list("ok" = FALSE, "message" = "That table is no longer there.")
-	return request(RUSTG_HTTP_METHOD_POST, "/internal/v1/matches/[match_id]/command", "{\"playerId\":[json_encode(player_id)],\"command\":[command_json]}")
+	return request(RUSTG_HTTP_METHOD_POST, "/internal/v1/matches/[match_id]/command", "{\"command\":[command_json],\"playerId\":[json_encode(player_id)]}")
 
 #undef MTGPOCKET_DEFAULT_URL
 #undef MTGPOCKET_DEFAULT_TOKEN_FILE

@@ -26,6 +26,12 @@
 	var/tmp/list/message_of = list()
 	/// Player id = how many requests were made for them, so that a late answer never replaces a newer one.
 	var/tmp/list/asked_of = list()
+	/// Player id = the last answer about their cards, decks and rewards.
+	var/tmp/list/pocket_of = list()
+	/// Player id = the name they are shown by.
+	var/tmp/list/name_of = list()
+	/// Player id = how many such requests were made for them.
+	var/tmp/list/pocket_asked_of = list()
 	/// The tables of the last list, for everyone without a game.
 	var/tmp/list/tables = null
 	var/tmp/sidecar_offline = FALSE
@@ -48,15 +54,19 @@
 	var/datum/agent_character/discord/play = discord_play_session(user)
 	return play?.discord ? "d:[play.discord]" : null
 
+/// Returns the name others see this user by at the tables.
+/proc/mtgpocket_player_name(mob/user)
+	return user.client ? user.client.key : user.name
+
 /obj/structure/mtg_table/attack_hand(mob/user)
 	if (window_viewer(user))
 		ui_interact(user)
 
 /obj/structure/mtg_table/ui_actions(ui_key)
-	return list("command", "refresh", "create_match", "join_match", "spectate", "leave")
+	return list("command", "refresh", "create_match", "join_match", "spectate", "leave", "pocket")
 
 /obj/structure/mtg_table/ui_action_fields(ui_key, action)
-	if (action == "command")
+	if (action == "command" || action == "pocket")
 		return list("payload")
 	return null
 
@@ -73,6 +83,7 @@
 		"statusMessage" = message_of[player_id],
 		"view" = view,
 		"tables" = view ? null : tables_for(player_id),
+		"pocket" = view ? null : pocket_of[player_id],
 	)
 
 /// Returns the list of tables with this player's own seats marked.
@@ -93,6 +104,7 @@
 	var/player_id = mtgpocket_player_id(user)
 	if (!player_id)
 		return
+	name_of[player_id] = mtgpocket_player_name(user)
 	open_tgui(user, ui_key, "mtg_arena.tmpl", name, 1120, 780, build_tgui_data(user), ui = ui, force_open = force_open, state = state)
 	if (!ui && force_open) // opened by the player, not refreshed
 		addtimer(CALLBACK(src, PROC_REF(refresh_windows), player_id))
@@ -138,6 +150,22 @@
 	apply_answer(player_id, answer, asked)
 	if (told && answer["ok"] && asked == asked_of[player_id])
 		message_of[player_id] = told
+	if (answer["ok"] && !mtgpocket_is_guest(player_id))
+		ask_pocket(player_id, "{\"do\":\"home\"}")
+
+/// Asks for something between games, and keeps the answer for this player's window. request is JSON text.
+/obj/structure/mtg_table/proc/ask_pocket(player_id, request)
+	var/datum/mtgpocket_bridge/bridge = mtgpocket_bridge()
+	var/asked = ++pocket_asked_of[player_id]
+	var/list/answer = bridge.pocket(player_id, name_of[player_id], request)
+	if (asked != pocket_asked_of[player_id])
+		return
+	sidecar_offline = answer["offline"] ? TRUE : FALSE
+	if (answer["ok"])
+		answer["nr"] = asked // tells the window a new answer from one that is only shown again
+		pocket_of[player_id] = answer
+	else if (answer["status"] != 404) // an older card game server has none of this
+		message_of[player_id] = answer["message"]
 
 /// Shows a changed game to everyone else at it, and goes on looking for moves made outside this world.
 /obj/structure/mtg_table/proc/follow(match_id, except_id)
@@ -180,18 +208,21 @@
 	if (!player_id)
 		return FALSE
 	var/datum/mtgpocket_bridge/bridge = mtgpocket_bridge()
-	var/player_name = user.client ? user.client.key : user.name
+	var/player_name = mtgpocket_player_name(user)
+	name_of[player_id] = player_name
 	var/match_id = match_of[player_id]
 	message_of -= player_id
 
 	switch (action)
 		if ("create_match")
 			var/practice = params["value"] != "table"
-			if (!practice && mtgpocket_is_guest(player_id))
+			var/static/regex/battle = regex(@"^battle:([a-z0-9-]{1,40})$")
+			var/battle_id = battle.Find("[params["value"]]") ? battle.group[1] : null
+			if ((!practice || battle_id) && mtgpocket_is_guest(player_id))
 				message_of[player_id] = "Guest accounts can play practice games only."
 				return TRUE
 			var/asked = ++asked_of[player_id]
-			apply_answer(player_id, bridge.create_match(player_id, player_name, practice), asked)
+			apply_answer(player_id, bridge.create_match(player_id, player_name, practice, battle_id), asked)
 			follow(match_of[player_id], player_id)
 			return TRUE
 
@@ -213,6 +244,18 @@
 			match_of[player_id] = params["value"]
 			refresh(player_id)
 			follow(match_of[player_id], player_id)
+			return TRUE
+
+		if ("pocket")
+			var/payload = params["payload"]
+			var/list/request = null
+			try
+				request = istext(payload) ? json_decode(payload) : null
+			catch
+				request = null
+			if (!islist(request) || !istext(request["do"]) || mtgpocket_is_guest(player_id))
+				return TRUE
+			ask_pocket(player_id, payload)
 			return TRUE
 
 		if ("refresh")

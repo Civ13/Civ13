@@ -218,6 +218,10 @@ describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, 
       assert.equal(sidecarCalls.at(-1).url, '/api/v1/matches/match-7/view');
       await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches/match-7/join`, { method: 'POST', headers: { 'x-test-user': '123456789012345678' }, body: '{}' });
       assert.equal(sidecarCalls.at(-1).url, '/api/v1/matches/match-7/join');
+      await fetch(`http://127.0.0.1:${frontPort}/api/v1/pocket`, { method: 'POST', headers: { 'x-test-user': '123456789012345678' }, body: '{"request":{"do":"home"}}' });
+      assert.equal(sidecarCalls.at(-1).url, '/api/v1/pocket');
+      const pocket401 = await fetch(`http://127.0.0.1:${frontPort}/api/v1/pocket`, { method: 'POST', body: '{"playerId":"someone","request":{"do":"home"}}' });
+      assert.equal(pocket401.status, 401);
 
       const listRes = await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches`, {
         headers: { 'x-test-user': '123456789012345678' },
@@ -339,6 +343,32 @@ describe('clientBridgeJs', () => {
     assert.equal(shown().statusMessage, 'You cannot play that card now.');
     assert.equal(shown().view.matchId, 'm1');
     assert.equal(shown().offline, 0);
+  });
+
+  it('asks for packs, cards and decks, numbers the answers and starts solo battles', async () => {
+    const { asked, send, shown } = page(async (_method, url, body) => {
+      if (url.endsWith('/matches')) return [200, { ok: true, matches: [] }];
+      if (url.endsWith('/create')) return [200, { ok: true, matchId: 'm1', view: { matchId: 'm1', seq: 1, stage: 'mulligan' } }];
+      return body.request.do === 'buy' ? [400, { error: 'You need 90 points.' }] : [200, { ok: true, home: { points: 5 }, ...(body.request.do === 'open_pack' ? { pack: { cards: [] } } : {}) }];
+    });
+    await send('refresh');
+    assert.deepEqual(asked.at(-1), ['POST', '/api/v1/pocket', { request: { do: 'home' } }]);
+    assert.equal(shown().pocket.home.points, 5);
+    const before = shown().pocket.nr;
+    await send('pocket', { payload: '{"do":"open_pack","with":"free"}' });
+    assert.deepEqual(asked.at(-1)[2], { request: { do: 'open_pack', with: 'free' } });
+    assert.ok(shown().pocket.pack && shown().pocket.nr > before);
+    await send('pocket', { payload: '{"do":"buy","card":"x"}' });
+    assert.equal(shown().statusMessage, 'You need 90 points.');
+    assert.equal(shown().pocket.home.points, 5);
+    await send('create_match', { value: 'battle:goblins' });
+    assert.deepEqual(asked.at(-1)[2], { practice: true, rulesStrict: true, battle: 'goblins' });
+  });
+
+  it('shows the tables alone when the game server knows nothing of cards yet', async () => {
+    const { send, shown } = page(async (_method, url) => (url.endsWith('/matches') ? [200, { ok: true, matches: [table] }] : [404, { error: 'Not found' }]));
+    await send('refresh');
+    assert.deepEqual([shown().tables.length, shown().pocket, shown().statusMessage], [1, null, null]);
   });
 
   it('drops a late answer for a game that was left, and says when nothing answers', async () => {
