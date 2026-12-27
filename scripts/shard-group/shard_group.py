@@ -7535,14 +7535,32 @@ def discord_app_modes(group):
     return modes
 
 
+def discord_app_join_url(group):
+    """Public byond:// join address for the primary group served by the Discord Activity."""
+    pub_host = group.get('public_host')
+    regions = group.get('regions') or ()
+    if not pub_host or not regions:
+        return None
+    start_id = group.get('start_region')
+    front = next((r for r in regions if start_id and r.get('id') == start_id and not r.get('keep_down')), None)
+    if not front:
+        front = next((r for r in regions if r.get('kind') == 'SURFACE' and not r.get('keep_down')), None)
+    if not front:
+        front = next((r for r in regions if not r.get('keep_down')), regions[0])
+    if front and type(front.get('port')) is int:
+        return 'byond://%s:%d' % (pub_host, front['port'])
+    return None
+
+
 def discord_app_version(group):
     """A digest of the service's files, core files, hotel target, and companion modes, so a change starts it again."""
     repo = Path(group['repository'])
     source = repo / DISCORD_APP_SOURCE
     core_source = repo / 'core' / DISCORD_APP_SOURCE
     target = hotel_target(group)
+    join_url = discord_app_join_url(group) or ''
     modes_json = json.dumps(discord_app_modes(group), sort_keys=True)
-    digest = hashlib.sha256(('%s\0%s\0%s' % (target[0] if target else '', target[1] if target else '', modes_json)).encode('utf-8'))
+    digest = hashlib.sha256(('%s\0%s\0%s\0%s' % (target[0] if target else '', target[1] if target else '', join_url, modes_json)).encode('utf-8'))
     for label, root in (('wrapper', source), ('core', core_source)):
         if not root.is_dir():
             continue
@@ -7569,6 +7587,8 @@ def ensure_discord_app(group, start=detach, kill=None):
         if refused:
             raise OSError('the older service was not ended: %s' % refused)
     folder.mkdir(parents=True, exist_ok=True)
+    join_url = discord_app_join_url(group)
+    join_args = ['--game-join-url', join_url] if join_url else []
     target = hotel_target(group)
     hotel = ['--hotel', target[0], '--hotel-root', target[1]] if target else []
     modes = discord_app_modes(group)
@@ -7579,7 +7599,7 @@ def ensure_discord_app(group, start=detach, kill=None):
     else:
         modes_file.unlink(missing_ok=True)
         modes_args = []
-    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config'], *hotel, *modes_args], folder, folder / 'service.log')
+    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config'], *join_args, *hotel, *modes_args], folder, folder / 'service.log')
     pid_file.write_text('%d\n' % pid, encoding='utf-8')
     noted.write_text(version + '\n', encoding='utf-8')
     return True

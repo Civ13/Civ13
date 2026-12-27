@@ -99,7 +99,7 @@ It fits bulk tanks, holding tanks, a lander's fuel tank, a landed lander's core,
 
 ## Living there
 
-- **Outside is deadly.** There is nothing to breathe and the cold is extreme. Wear a pressure suit, helmet and an air tank, and patch tears with a suit patch kit.
+- **Outside is deadly.** There is nothing to breathe and the cold is extreme. Wear a pressure suit, helmet and an air tank, and patch tears with a suit patch kit. See [Environments & Life Support](Guide_to_Environments_and_Life_Support.md) for breathing tanks, airlocks, life-support machines and personal dosimeters.
 - **Hazards:** cold snaps, solar flares that irradiate anyone in the open, and meteorites that can hole a module (patch it). Mars also has dust storms; the Moon has none.
 - **Ground:** both worlds have hills. Crater floors lie below the plains behind raised rims, and the Martian canyon is deep. Walk around a slope or climb it slowly; habitat modules and lander decks sit level on any ground.
 - **Sunlight:** solar panels give nothing at night, so bring batteries. On Mars they also give a little less in winter; the Moon has no seasons.
@@ -113,3 +113,11 @@ It fits bulk tanks, holding tanks, a lander's fuel tank, a landed lander's core,
 A lander filled to 450 units keeps enough for one ascent. Otherwise build a launch pad and a new lander on the Moon and fill it there. A flight home from the Moon or Mars sets down beside a launch pad on the mainland, first one pointed at the world you left, then any other. If no pad has a clear tile beside it, you arrive at the mainland's arrival point.
 
 Each landing wears a lander's legs and engine bell, a rough landing much more. Below 25 either keeps it from lifting off, so check **Inspect lander** before you go home. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md#landers).
+
+## Landing party scenario (Sol Zero)
+
+**Sol Zero** is a host-started Mars landing scenario (outside the standard map-vote list) where a crew of two to six flies a Kettle lander down from 600 metres and prints a sealed room on the surface.
+
+- **Descent:** one crew member pilots the lander (setting sink rate with **Q** slower and **R** faster, and leaning with movement keys to steer sideways), while callers read altitude, fuel and terrain charts, mark a landing spot and lower the legs. A solo player gets both panels.
+- **Touchdown:** landings are graded **soft**, **firm**, **hard** (a buckled leg and scattered cargo) or **crash** (three breached hull panels with patch kits nearby); no landing kills the crew. Once down, the real Kettle stands on the rusty Martian ground with the crew inside; cycle its airlock hatch to swing both doors open and walk straight through with pulled cargo.
+- **The Loom:** a folding surface printer carried in the cargo. Unfold it toward you on clear ground; it melts regolith grit and metal into floor, wall, window, hatch, roof and air-unit pieces layer by layer. Set the pieces down by hand to close a room, then run its air unit to fill it with breathable air.

@@ -130,6 +130,10 @@ var/global/sun_terrace_pending = FALSE
 					return "a"
 	var/gx = (sun_corner_at(rows, cy, min(cx + 1, maxx), memo) - sun_corner_at(rows, cy, max(cx - 1, 0), memo)) / 2
 	var/gy = (sun_corner_at(rows, min(cy + 1, maxy), cx, memo) - sun_corner_at(rows, max(cy - 1, 0), cx, memo)) / 2
+	if (!gx && !gy)
+		if (!shade)
+			return "c"
+		return ascii2text(99 + floor(-2 * shade + 0.5))
 	var/nx = -gx * SUN_RELIEF
 	var/ny = -gy * SUN_RELIEF
 	var/light_x = east * cos(el)
@@ -182,54 +186,70 @@ var/global/sun_terrace_pending = FALSE
 	var/side = (x_major ? south : east) * stride
 	var/ahead = (x_major ? east : south) > 0 ? 1 : -1
 	var/rise = tan(el) / SUN_LEVEL_TILES * stride
+	var/inv_rise = 1 / rise
 	var/spread = SUN_PENUMBRA_SPREAD * stride
 	var/steps = ceil(SUN_SHADOW_RANGE / stride)
+	var/list/light_chars = list("a", "b", "c", "d", "e")
 	var/list/out = list()
 	for (var/cy in 0 to maxy)
-		var/list/chars = list()
+		var/list/chars = new /list(width)
+		var/row_base = cy * width + 1
+		var/up_base = max(cy - 1, 0) * width + 1
+		var/dn_base = min(cy + 1, maxy) * width + 1
 		for (var/cx in 0 to maxx)
-			var/h0 = corner[cy * width + cx + 1]
+			var/h0 = corner[row_base + cx]
 			var/shade = 0
-			var/reach = min(steps, ceil((top - h0) / rise))
-			for (var/k in 1 to reach)
-				var/h
+			if (h0 < top)
+				var/reach = min(steps, ceil((top - h0) * inv_rise))
 				if (x_major)
-					var/px = cx + k * ahead
-					var/fy = cy + k * side
-					var/py = floor(fy)
-					if (px < 0 || px > maxx || py < 0 || py > maxy)
-						break
-					h = corner[py * width + px + 1]
-					fy -= py
-					if (fy > 0)
-						h += (corner[min(py + 1, maxy) * width + px + 1] - h) * fy
-				else
-					var/py = cy + k * ahead
-					var/fx = cx + k * side
-					var/px = floor(fx)
-					if (px < 0 || px > maxx || py < 0 || py > maxy)
-						break
-					h = corner[py * width + px + 1]
-					fx -= px
-					if (fx > 0)
-						h += (corner[py * width + min(px + 1, maxx) + 1] - h) * fx
-				var/over = h - h0 - k * rise
-				if (over > 0)
-					over /= SUN_PENUMBRA + k * spread
-					if (over > shade)
-						shade = over
-						if (shade >= 1)
+					for (var/k in 1 to reach)
+						var/px = cx + k * ahead
+						var/fy = cy + k * side
+						var/py = floor(fy)
+						if (px < 0 || px > maxx || py < 0 || py > maxy)
 							break
+						var/h = corner[py * width + px + 1]
+						fy -= py
+						if (fy > 0)
+							h += (corner[min(py + 1, maxy) * width + px + 1] - h) * fy
+						var/over = h - h0 - k * rise
+						if (over > 0)
+							over /= SUN_PENUMBRA + k * spread
+							if (over > shade)
+								shade = over
+								if (shade >= 1)
+									break
+				else
+					for (var/k in 1 to reach)
+						var/py = cy + k * ahead
+						var/fx = cx + k * side
+						var/px = floor(fx)
+						if (px < 0 || px > maxx || py < 0 || py > maxy)
+							break
+						var/h = corner[py * width + px + 1]
+						fx -= px
+						if (fx > 0)
+							h += (corner[py * width + min(px + 1, maxx) + 1] - h) * fx
+						var/over = h - h0 - k * rise
+						if (over > 0)
+							over /= SUN_PENUMBRA + k * spread
+							if (over > shade)
+								shade = over
+								if (shade >= 1)
+									break
 			if (shade >= 1)
-				chars += "a"
+				chars[cx + 1] = "a"
 				continue
-			var/gx = (corner[cy * width + min(cx + 1, maxx) + 1] - corner[cy * width + max(cx - 1, 0) + 1]) / 2
-			var/gy = (corner[min(cy + 1, maxy) * width + cx + 1] - corner[max(cy - 1, 0) * width + cx + 1]) / 2
+			var/gx = (corner[row_base + min(cx + 1, maxx)] - corner[row_base + max(cx - 1, 0)]) / 2
+			var/gy = (corner[dn_base + cx] - corner[up_base + cx]) / 2
+			if (!gx && !gy)
+				chars[cx + 1] = shade ? light_chars[floor(-2 * shade + 0.5) + 3] : "c"
+				continue
 			var/nx = -gx * SUN_RELIEF
 			var/ny = -gy * SUN_RELIEF
 			var/level = clamp(((nx * light_x + ny * light_y + light_z) / sqrt(nx * nx + ny * ny + 1) - light_z) / SUN_LIGHT_STEP, -2, 2)
 			level -= (level + 2) * shade
-			chars += ascii2text(99 + floor(level + 0.5))
+			chars[cx + 1] = light_chars[floor(level + 0.5) + 3]
 		out += jointext(chars, "")
 		CHECK_TICK
 	// Another pass may have finished the same sun while this one yielded.
@@ -302,8 +322,11 @@ var/global/sun_terrace_pending = FALSE
 			sun_hills_reshade_box(z, cx1, maxy - cy2, cx2 + 1, maxy - cy1 + 1)
 
 // Re-shades a box of tiles for the hills' current sun. Returns tiles changed.
+// When done is given, tiles already in done are skipped; when record_done is
+// TRUE, visited tiles are marked in done so overlapping near-player boxes and
+// the full sweep do not re-shade them.
 /// Re-shades the box from x1, y1 to x2, y2 on level z after a terrain change.
-/proc/sun_hills_reshade_box(z, x1, y1, x2, y2, serial = 0)
+/proc/sun_hills_reshade_box(z, x1, y1, x2, y2, serial = 0, list/done = null, record_done = FALSE)
 	var/datum/terrain_heights/H = map ? map.terrain_heights() : null
 	if (!H)
 		return 0
@@ -316,6 +339,11 @@ var/global/sun_terrace_pending = FALSE
 			var/turf/T = locate(x, y, z)
 			if (!T || istype(T, /turf/floor/beach/water) || T.terrain_smoothed())
 				continue
+			if (done)
+				if (done[T])
+					continue
+				if (record_done)
+					done[T] = TRUE
 			var/key = H.shade_key(x, y, z)
 			var/snow = T.terrain_shade_snowy()
 			var/image/shade = (key && key != "cccc") ? terrain_shade_image(key, snow) : null
@@ -354,11 +382,17 @@ var/global/sun_terrace_pending = FALSE
 		sun_terrace_pending = TRUE
 	for (var/zkey in H.rows_by_z)
 		var/z = text2num(zkey)
+		var/list/eyes = list()
 		for (var/client/C in clients)
 			var/turf/eye = get_turf(C.eye || C.mob)
 			if (eye && eye.z == z)
-				sun_hills_reshade_box(z, eye.x - SUN_HILL_NEAR, eye.y - SUN_HILL_NEAR, eye.x + SUN_HILL_NEAR, eye.y + SUN_HILL_NEAR, serial)
-		sun_hills_reshade_box(z, 1, 1, H.maxx, H.maxy, serial)
+				eyes += eye
+		var/list/done = eyes.len ? list() : null
+		for (var/turf/eye in eyes)
+			sun_hills_reshade_box(z, eye.x - SUN_HILL_NEAR, eye.y - SUN_HILL_NEAR, eye.x + SUN_HILL_NEAR, eye.y + SUN_HILL_NEAR, serial, done, TRUE)
+			if (serial != sun_hill_serial)
+				return
+		sun_hills_reshade_box(z, 1, 1, H.maxx, H.maxy, serial, done, FALSE)
 		if (serial != sun_hill_serial)
 			return
 	sun_terrace_pending = FALSE
@@ -367,6 +401,8 @@ var/global/sun_terrace_pending = FALSE
 	var/list/next = next_tod ? sun_angles(next_tod) : null
 	if (next)
 		for (var/zkey in H.rows_by_z)
+			if (serial != sun_hill_serial)
+				return
 			H.sun_light_rows(text2num(zkey), next)
 
 #undef SUN_LEVEL_TILES

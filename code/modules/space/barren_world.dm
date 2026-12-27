@@ -36,10 +36,19 @@
 /proc/barren_ambient_c()
 	return space_world_base_ambient_c() - (barren_cold_seconds > 0 ? BARREN_COLD_SNAP_DROP_C : 0)
 
+// Pale sand under the tints below: the brown dry-dirt picture stays dark whatever colour goes over it.
+/decl/flooring/dust/rust
+	name = "regolith"
+	desc = "Rusty dust and grit."
+	icon_base = "sand"
+
+// Seen from a lander coming down (tests/sprites/create_descent_ground.py) each kind has these colours too.
 /turf/floor/dirt/dust/regolith
 	name = "regolith"
 	desc = "Loose, rusty dust and grit over bare rock. Nothing grows in it."
-	color = "#c98a62"
+	icon_state = "sand"
+	initial_flooring = /decl/flooring/dust/rust
+	color = "#ef9565"
 	uses_winter_overlay = FALSE
 	may_become_muddy = FALSE
 	soil_nutrition = 0
@@ -48,23 +57,23 @@
 /turf/floor/dirt/dust/regolith/crater
 	name = "crater floor"
 	desc = "Dark, packed grit at the bottom of an old impact."
-	color = "#8f5c45"
+	color = "#aa6346"
 
 // Ground the generated worlds are drawn with (tools/procedural_maps/bodies.py).
 /turf/floor/dirt/dust/regolith/crater/channel
 	name = "dry channel floor"
 	desc = "Dark silt and rounded stones where water ran long ago."
-	color = "#805442"
+	color = "#985a43"
 
 /turf/floor/dirt/dust/regolith/dark
 	name = "dark plain"
 	desc = "Dark volcanic sand blown thin over bare rock."
-	color = "#a57054"
+	color = "#c57856"
 
 /turf/floor/dirt/dust/regolith/dune
 	name = "dune sand"
 	desc = "Fine, pale sand heaped up by the wind."
-	color = "#d6a070"
+	color = "#ffac72"
 
 // The map is seeded with the desert climate's plants at round start
 // (roundstart_etc.dm). None of them live here.

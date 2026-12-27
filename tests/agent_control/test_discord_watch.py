@@ -338,6 +338,52 @@ class DiscordWatchSource(unittest.TestCase):
         self.assertIn("(!H.client && !discord_play_session(H))", survivors)
         self.assertIn("!H.client && !discord_play_session(H) && world.time - last_there[key] > OUTBREAK_LEAVE_AFTER", survivors)
 
+    def test_lobby_handoff_and_reconnect_keep_watch_playing(self):
+        finish = PLAY.split("/datum/agent_character/discord/proc/finish(reason)", 1)[1].split("\n/", 1)[0]
+        self.assertIn("var/mob/watched = W?.target_mob()", finish)
+        self.assertIn("if (W && (!watched || watched == body))", finish)
+        self.assertLess(finish.index("if (W && (!watched || watched == body))"), finish.index("discord_activity().close_watch(W, reason)"))
+
+        handoff = LOBBY.split("/datum/agent_character/discord/lobby/proc/play_body(", 1)[1].split("\n/", 1)[0]
+        self.assertLess(handoff.index("watch = null"), handoff.index("agent_control.discord_play_begin("))
+        self.assertLess(handoff.index("discord_activity().close_all_windows(W)"), handoff.index("agent_control.discord_play_begin("))
+        self.assertLess(handoff.index("W.set_target(H)"), handoff.index("agent_control.discord_play_begin("))
+        self.assertIn("W.playing = TRUE", handoff)
+
+        joined = LOBBY.split("/datum/agent_character/discord/lobby/proc/join_now()", 1)[1].split("\n/", 1)[0]
+        self.assertLess(joined.index("lobby.place_late_character(H)"), joined.index("discord_play_session(H)?.hear_area(H.lastarea)"))
+
+        sync = WATCH.split("/datum/discord_activity/civ13/proc/sync_play_watch(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("play.watch = W", sync)
+        self.assertIn("W.playing = TRUE", sync)
+        self.assertIn("W.playing = FALSE", sync)
+        created = WATCH.split("/datum/discord_activity/civ13/on_watch_created(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("sync_play_watch(W, M)", created)
+        before = WATCH.split("/datum/discord_activity/civ13/on_before_frame(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("sync_play_watch(W, M)", before)
+        frame = WATCH.split("/datum/discord_activity/civ13/build_watch_frame(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("if (play?.busy || W.busy)", frame)
+        self.assertIn("W.busy = FALSE", frame)
+
+        access = PLAY.split("/datum/discord_activity/civ13/check_play_access(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("play.watch = W", access)
+        self.assertIn("W.playing = TRUE", access)
+        applied = PLAY.split("/datum/discord_activity/civ13/apply_play_input(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("play.busy = TRUE", applied)
+        status = PLAY.split("/datum/discord_activity/civ13/status_snapshot(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn('"condition" = "Character setup"', status)
+
+    def test_web_client_voice_attach_and_cleanup_contracts(self):
+        finish = PLAY.split("/datum/agent_character/discord/proc/finish(reason)", 1)[1].split("\n/", 1)[0]
+        self.assertIn("discord_voice().detach_mob(H)", finish)
+        access = PLAY.split("/datum/discord_activity/civ13/check_play_access(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn('op == "voice_detach"', access)
+        stop = PLAY.split("/datum/discord_activity/civ13/on_play_stop(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("discord_voice().detach_mob(M)", stop)
+        ckey_hook = PLAY.split("/datum/discord_activity/civ13/voice_account_ckey(", 1)[1].split("\n/datum/", 1)[0]
+        self.assertIn("owner_key_account(H.persistence_owner_ckey)", ckey_hook)
+        self.assertIn('copytext(account, 1, 3) != "d:"', ckey_hook)
+
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_web_service(self):
         run = subprocess.run(["node", "--test", "tests/discord_activity/activity.test.mjs", "tests/discord_activity/browser_login.test.mjs"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)

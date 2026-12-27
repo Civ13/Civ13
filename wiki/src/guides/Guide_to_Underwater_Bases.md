@@ -90,6 +90,7 @@ Bases are kept at one atmosphere inside, so you need no decompression when you c
 - The **CO2 scrubber** removes what the crew breathe out, and greenhouse plants help.
 - The sea is cold, and colder the deeper the base is. The **heater** keeps it warm.
 - All of these need cable power. The command module's fuel cell powers them to begin with.
+- For room air vents, scrubbers, thermal regulators, wet/dry airlock controllers, bilge pumps and breathing tanks, see [Environments & Life Support](Guide_to_Environments_and_Life_Support.md).
 
 ## Power from the shore
 

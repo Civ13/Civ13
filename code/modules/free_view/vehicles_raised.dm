@@ -173,8 +173,10 @@
 		for (var/obj/O in F.loc) // any storey: the car stands on the ground
 			if (!hidden?[O] && (isitem(O) || istype(O, /obj/structure/bed/chair)))
 				inside += O
-	owner.images -= gone
-	owner.images += fresh
+	if (gone.len)
+		owner.images -= gone
+	if (fresh.len)
+		owner.images += fresh
 	for (var/obj/O as anything in inside)
 		var/list/pic = shown[O]
 		if (!(pic && pic[FREE_PIC_STANDS]) == !under_vehicle_roof(O)) // it lies flat only while the roof hides it
@@ -188,7 +190,8 @@
 	for (var/obj/structure/vehicleparts/frame/F in T) // any storey: cars stand on the ground
 		if (F.loc != T) // a car rolling by pixels reaches over into this tile
 			continue
-		return F.axis?.tilt_stands() && !storey_of(F) && !istype(F, /obj/structure/vehicleparts/frame/car/aircraft) && !F.tilt_car_open() && !F.tilt_car_low() ? F : null
+		if (F.axis?.tilt_stands() && !storey_of(F) && !istype(F, /obj/structure/vehicleparts/frame/car/aircraft) && !F.tilt_car_open() && !F.tilt_car_low())
+			return F
 	return null
 
 /// Returns whether A, on tile T under a vehicle's roof, is drawn as what stands is, for the car to cover: people always, and seats and loose things while one can see in.
@@ -379,7 +382,7 @@ var/global/list/tilt_car_cache = null // lazy: what it is made of = the icon
 
 /// Returns the part of its tile's order that the piece of A at place goes by: rest, but for a side while the car is drawn turning the one for the way it is drawn facing now. An open door keeps its own.
 /datum/free_view/proc/car_side_part(atom/A, list/place, rest)
-	var/back = place.len == 4 && abs(rest) < 2 && istype(A, /obj/structure/vehicleparts/frame) ? swung_back(A) : 0
+	var/back = place.len == 4 && rest && abs(rest) < 2 && istype(A, /obj/structure/vehicleparts/frame) ? swung_back(A) : 0
 	return !back ? rest : tilt_faces_viewer(tilt_place_turned(place, back), depth_bearing - quarter) ? CAR_PART_SIDE : CAR_PART_FAR
 
 /// Returns TRUE when A is a part of a car that stands on a tilted screen, whose wheels are left off its floor.

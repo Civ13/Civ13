@@ -233,6 +233,39 @@
 		fail("died", "[H.real_name] has died.")
 	return H
 
+/// Keeps W.playing and the active Civ13 play or lobby session bound to the same watch.
+/datum/discord_activity/civ13/proc/sync_play_watch(datum/discord_watch/civ13/W, mob/M)
+	if (!W)
+		return null
+	var/datum/agent_character/discord/play = M ? discord_play_session(M) : null
+	if (play && play.discord != W.discord_id)
+		play = null
+	if (play)
+		play.page_seen = world.time
+		if (!play.still_playing())
+			play = null
+	if (!play && !ishuman(M))
+		var/datum/agent_character/discord/lobby/L = discord_lobby_of(W.discord_id)
+		if (L)
+			L.page_seen = world.time
+			if (L.still_playing())
+				play = L
+	if (play)
+		var/rebound = play.watch != W
+		if (rebound)
+			play.watch = W
+			W.told = 0
+			W.told_state = null
+			W.last_screen = null
+			W.busy = TRUE
+			play.busy = TRUE
+		W.playing = TRUE
+		if (rebound && ishuman(M))
+			play.hear_area(get_area(M))
+		return play
+	W.playing = FALSE
+	return null
+
 /datum/discord_activity/civ13/on_watch_created(datum/discord_watch/civ13/W, mob/M, list/req)
 	W.device = discord_device(req["device"])
 	W.next_bans = world.time + DISCORD_WATCH_BANS
@@ -245,19 +278,11 @@
 			fail("closed", W.ended || "Character setup was closed.")
 	else
 		W.set_target(M)
+		sync_play_watch(W, M)
 	schedule_sweep()
 
 /datum/discord_activity/civ13/on_before_frame(datum/discord_watch/civ13/W, mob/M, list/req)
-	var/datum/agent_character/discord/play = M ? discord_play_session(M) : null
-	if (play && play.discord != W.discord_id)
-		play = null
-	if (play)
-		play.page_seen = world.time
-		if (!play.still_playing())
-			play = null
-	var/datum/agent_character/discord/lobby/L = ishuman(M) ? null : discord_lobby_of(W.discord_id)
-	if (L)
-		L.page_seen = world.time
+	sync_play_watch(W, M)
 	W.tilt(req["tilt"] ? TRUE : FALSE)
 
 /datum/discord_activity/civ13/build_lobby_frame(datum/discord_watch/civ13/W)
@@ -282,7 +307,11 @@
 		play = null
 	if (play && !play.still_playing())
 		play = null
-	if (play?.busy)
+	if (play)
+		sync_play_watch(W, H)
+	else
+		W.playing = FALSE
+	if (play?.busy || W.busy)
 		W.next_whole = 0 // what they did shows at once
 	var/list/view = W.look(H)
 	var/turf/here = get_turf(H)
@@ -322,13 +351,14 @@
 			old_cells[T] = view[T]
 	if (new_cells.len || gone.len)
 		changed = TRUE
-	if (play && !first && !play.busy && !W.whole)
+	if (play && !first && !play.busy && !W.busy && !W.whole)
 		// These frames keep the last HUD, and the things on it stay usable.
 		for (var/number in W.hud_things)
 			if (number <= W.shown_at.len)
 				W.shown_at[number] = W.frame_seq
 	else if (play)
 		play.busy = FALSE
+		W.busy = FALSE
 		var/list/rows = W.hud_rows(play.screen_objects(), H.see_invisible)
 		now = json_encode(rows)
 		if (now != W.last_screen)
@@ -338,6 +368,7 @@
 	else
 		W.last_screen = null
 		W.near_hud = null
+		W.busy = FALSE
 	var/list/news = play ? play.news(W) : null
 	if (news)
 		changed = TRUE

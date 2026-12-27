@@ -198,7 +198,10 @@
 
 /// Returns the slot a worn or stowed thing is in, or null when it's in a hand or not on this person.
 /mob/living/human/proc/limb_worn_slot(obj/item/thing)
-	for (var/slot in list(slot_belt, slot_back, slot_shoulder, slot_l_store, slot_r_store, slot_head, slot_wear_mask, slot_eyes, slot_shoes, slot_gloves, slot_wear_suit, slot_w_uniform, slot_wear_id))
+	var/static/list/worn_slots = null
+	if (!worn_slots)
+		worn_slots = list(slot_belt, slot_back, slot_shoulder, slot_l_store, slot_r_store, slot_head, slot_wear_mask, slot_eyes, slot_shoes, slot_gloves, slot_wear_suit, slot_w_uniform, slot_wear_id)
+	for (var/slot in worn_slots)
 		if (get_equipped_item(slot) == thing)
 			return slot
 	return null

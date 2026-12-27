@@ -34,7 +34,7 @@ var/global/cloud_shadows_busy = FALSE
 
 /// Returns how far cloud fades the shadows on T, from 0 (crisp) to CLOUD_SHADOW_STEPS.
 /proc/cloud_shadow_step_at(turf/T)
-	if (!T || !weather_air || !weather_air.shadow_cloud || orbit_world())
+	if (!T || !weather_air || !weather_air.shadow_cloud || !map || map.sun_sky == SUN_SKY_NONE || orbit_world())
 		return 0
 	return round(CLOUD_SHADOW_STEPS * cloud_thickness(weather_air.value_at(weather_air.shadow_cloud, T.x, T.y)), 1)
 
@@ -61,7 +61,7 @@ var/global/cloud_shadows_busy = FALSE
 	D.alpha = cloud_shadow_alpha(alpha, step)
 	D.sun_cast_by(list(sun_az, sun_el), list("cloud", src, step))
 	// The overlays keep an alpha of their own. The pool under a crown is shade from the whole sky, so more of it stays.
-	D.overlays.Cut()
+	var/list/soft_overlays = list()
 	for (var/O in overlays)
 		var/image/P = new
 		P.appearance = O
@@ -69,13 +69,14 @@ var/global/cloud_shadows_busy = FALSE
 			P.alpha = round(P.alpha * (1 - CLOUD_POOL_LOSS * step / CLOUD_SHADOW_STEPS))
 		else
 			P.alpha = cloud_shadow_alpha(P.alpha, step)
-		D.overlays += P
+		soft_overlays += P
+	D.overlays = soft_overlays
 	sun_soft_twins[step] = D
 	return D
 
 /// Takes up the cloud cells that have changed. Returns the cells whose shadows may differ, as a list of flags by cell, or null.
 /datum/weather_air_grid/proc/shadow_cloud_take()
-	if (!shadow_cloud)
+	if (!shadow_cloud || shadow_cloud.len != cloud.len)
 		shadow_cloud = new /list(cloud.len)
 		for (var/i in 1 to cloud.len)
 			shadow_cloud[i] = 0
@@ -99,31 +100,45 @@ var/global/cloud_shadows_busy = FALSE
 	if (!weather_air || !sun_enabled() || map.sun_sky == SUN_SKY_NONE || cloud_shadows_busy || sun_shadows_busy || world.time < cloud_shadows_next)
 		return
 	cloud_shadows_next = world.time + CLOUD_SHADOW_INTERVAL
-	var/list/changed = weather_air.shadow_cloud_take()
+	var/datum/weather_air_grid/air = weather_air
+	var/list/changed = air.shadow_cloud_take()
 	if (!sun_tree_angles)
 		return // no sun: the next one casts its shadows under this cloud
 	cloud_shadows_busy = TRUE
-	if (changed)
-		for (var/obj/structure/wild/W in sun_shadow_casters.Copy())
-			if (!QDELETED(W) && isturf(W.loc) && changed[weather_air.cell_of(W.loc)])
-				W.sun_shadow_update()
-			CHECK_TICK
-		if (wall_sun)
+	try
+		if (changed && sun_shadow_casters)
+			for (var/obj/structure/wild/W in sun_shadow_casters.Copy())
+				if (!sun_tree_angles || weather_air != air)
+					break
+				if (!QDELETED(W) && isturf(W.loc) && changed[air.cell_of(W.loc)])
+					W.sun_shadow_update()
+				CHECK_TICK
+		if (changed && wall_sun && sun_tree_angles && weather_air == air)
 			wall_sun.cloud_changed(changed)
-	// Masts sail from one cloud to the next, so each is looked at.
-	if (sun_mast_casters)
-		for (var/obj/structure/vehicleparts/movement/sail/S in sun_mast_casters.Copy())
-			if (!QDELETED(S))
-				S.sun_mast_shadow_update()
-			CHECK_TICK
+		// Masts sail from one cloud to the next, so each is looked at.
+		if (sun_mast_casters && sun_tree_angles)
+			for (var/obj/structure/vehicleparts/movement/sail/S in sun_mast_casters.Copy())
+				if (!sun_tree_angles)
+					break
+				if (!QDELETED(S))
+					S.sun_mast_shadow_update()
+				CHECK_TICK
+	catch (var/exception/e)
+		cloud_shadows_busy = FALSE
+		throw e
 	cloud_shadows_busy = FALSE
 
 /// Shows the wall shadows in the changed cells again under the cloud there now.
 /datum/sun_wall_shadows/proc/cloud_changed(list/changed)
+	var/datum/weather_air_grid/air = weather_air
+	if (!air || !changed || !shown)
+		return
 	for (var/turf/T in shown.Copy())
-		if (changed[weather_air.cell_of(T)])
+		if (weather_air != air || !sun_tree_angles)
+			return
+		if (T && changed[air.cell_of(T)])
 			var/obj/effect/sun_wall_shadow/I = shown[T]
-			if (I)
+			if (I && !QDELETED(I))
 				show(T, I.rows)
 		CHECK_TICK
 

@@ -218,6 +218,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	if (C && ishuman(C.mob))
 		var/mob/living/human/H = C.mob
 		return H.loft_under_blanks
+	if (C && isobserver(C.mob))
+		var/mob/observer/ghost/G = C.mob
+		return G.storey_view_blanks
 	return null
 
 /datum/core_hooks/civ13/creature_depth_unseen(client/C)
@@ -252,3 +255,356 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 /datum/core_hooks/civ13/creature_depth_on_hid(mob/M, is_hidden)
 	if (M)
 		M.creature_depth_hid()
+
+// ---------------------------------------------------------------- environmental simulation (core/modules/env_sim/)
+
+/datum/core_hooks/civ13/env_sim_enabled(z = 0)
+	return istype(map) && map.env_sim_enabled(z)
+
+/datum/core_hooks/civ13/env_ambient_id_at(turf/T, storey = 0)
+	if (!istype(T))
+		return null
+	var/area/A = get_area(T)
+	if (A && A.env_ambient_id)
+		return A.env_ambient_id
+	var/mapped = istype(map) ? map.env_ambient_profile_at(T, storey) : null
+	if (mapped && mapped != ENV_AMBIENT_EARTH)
+		return mapped
+	if (istype(T, /turf/floor/space))
+		return ENV_AMBIENT_ORBIT_VACUUM
+	return mapped || ENV_AMBIENT_EARTH
+
+/datum/core_hooks/civ13/env_cell_sealed(turf/T, storey = 0)
+	if (!istype(T))
+		return TRUE
+	if (storey == 0)
+		if (istype(T, /turf/wall/sub_hull))
+			var/turf/wall/sub_hull/SH = T
+			return !SH.breached
+		if (istype(T, /turf/wall/sub_bulkhead))
+			var/turf/wall/sub_bulkhead/SB = T
+			return SB.watertight ? TRUE : FALSE
+		if (T.density)
+			return TRUE
+	for (var/obj/O in T) // any storey: storey_fitting and loft storey checked below
+		if (QDELETED(O))
+			continue
+		if (storey != 0 && istype(O, /obj/structure/loft))
+			var/obj/structure/loft/L = O
+			if (L.storey == storey && L.blocks)
+				return TRUE
+		if (O.storey_fitting == storey && compartment_seals(O))
+			return TRUE
+	return FALSE
+
+/datum/core_hooks/civ13/env_cell_is_exterior(turf/T, storey = 0)
+	if (!istype(T))
+		return TRUE
+	if (storey != 0)
+		var/obj/structure/loft/L = loft_at(T, storey)
+		if (L)
+			if (L.blocks)
+				return FALSE
+			return L.compartment_vacuum() ? TRUE : FALSE
+		if (istype(T, /turf/floor/space) || T.compartment_vacuum())
+			return TRUE
+		if (storey < 0 && is_liquid_water(T))
+			return TRUE
+		return FALSE
+	if (T.density)
+		return FALSE
+	if (istype(T, /turf/floor/space) || T.compartment_vacuum())
+		return TRUE
+	if (is_liquid_water(T))
+		return TRUE
+	var/has_overhead = storey_floor_between(T, 0)
+	if (!has_overhead)
+		for (var/obj/roof/RF in T)
+			if (!QDELETED(RF) && !istype(RF, /obj/roof/canopy))
+				has_overhead = TRUE
+				break
+	if (T.barren_open_ground())
+		return !has_overhead
+	var/area/A = get_area(T)
+	if (!A)
+		return FALSE
+	if (A.is_void_area)
+		return TRUE
+	if (A.env_ambient_id && A.location == AREA_OUTSIDE && !has_overhead)
+		if (istype(T, /turf/floor/habitat) || istype(T, /turf/floor/sub_deck))
+			return FALSE
+		return TRUE
+	return FALSE
+
+/datum/core_hooks/civ13/env_cell_has_floor(turf/T, storey = 0)
+	if (!istype(T))
+		return FALSE
+	if (storey > 0)
+		return storey_floor_between(T, storey - 1)
+	if (storey < 0)
+		return storey_floor_between(T, storey)
+	if (istype(T, /turf/floor/space) || T.compartment_vacuum())
+		return FALSE
+	if (is_liquid_water(T))
+		return T.iscovered() ? TRUE : FALSE
+	return TRUE
+
+/datum/core_hooks/civ13/env_cell_hull_rating_kpa(turf/T, storey = 0)
+	if (!istype(T))
+		return 1000
+	if (storey == 0 && T.density)
+		if (istype(T, /turf/wall/indestructable))
+			return 10000
+		if (istype(T, /turf/wall/sub_hull) || istype(T, /turf/wall/sub_bulkhead/hull/reinforced) || istype(T, /turf/wall/sub_bulkhead/sub_shielding))
+			return 6500
+		if (istype(T, /turf/wall/sub_bulkhead))
+			return 3500
+		if (istype(T, /turf/wall/habitat_shell))
+			return 1500
+		if (istype(T, /turf/wall/iron) || istype(T, /turf/wall/diamond) || istype(T, /turf/wall/gold) || istype(T, /turf/wall/silver))
+			return 1200
+		if (istype(T, /turf/wall/cement) || istype(T, /turf/wall/concrete_blocks) || istype(T, /turf/wall/stone) || istype(T, /turf/wall/old_stone) || istype(T, /turf/wall/sandstone) || istype(T, /turf/wall/fortress) || istype(T, /turf/wall/brick) || istype(T, /turf/wall/tiles) || istype(T, /turf/wall/generic_wall) || istype(T, /turf/wall/rockwall))
+			return 600
+		if (istype(T, /turf/wall/wood))
+			return 200
+		if (istype(T, /turf/wall))
+			var/turf/wall/W = T
+			var/mname = W.material ? lowertext(W.material.name) : null
+			switch (mname)
+				if ("submarine hull")
+					return 6500
+				if ("steel")
+					return 3500
+				if ("iron")
+					return 1200
+				if ("concrete", "stone", "stonebrick", "marble", "brick", "sandstone")
+					return 600
+				if ("wood", "hardwood", "straw")
+					return 200
+		return 800
+	var/barrier_rating = null
+	for (var/obj/O in T) // any storey: storey_fitting and loft storey checked below
+		if (QDELETED(O))
+			continue
+		if (storey != 0 && istype(O, /obj/structure/loft))
+			var/obj/structure/loft/L = O
+			if (L.storey == storey && L.blocks)
+				var/lr = L.wooden ? 200 : 3500
+				barrier_rating = isnull(barrier_rating) ? lr : min(barrier_rating, lr)
+			continue
+		if (O.storey_fitting != storey || !compartment_seals(O))
+			continue
+		var/r = 800
+		if (istype(O, /obj/structure/simple_door/habitat_hatch) || istype(O, /obj/structure/simple_door/blast))
+			r = 3500
+		else if (istype(O, /obj/structure/simple_door))
+			var/obj/structure/simple_door/D = O
+			var/dmat = D.material ? lowertext(D.material.name) : null
+			if (dmat == "steel" || dmat == "submarine hull")
+				r = 3500
+			else if (dmat == "iron")
+				r = 1200
+			else if (dmat == "wood" || dmat == "hardwood")
+				r = 200
+		else if (istype(O, /obj/covers/metal))
+			r = 1500
+		else if (istype(O, /obj/covers/cement_wall) || istype(O, /obj/covers/stone_wall) || istype(O, /obj/covers/marble_wall))
+			r = 600
+		else if (istype(O, /obj/covers/wood_wall) || istype(O, /obj/covers/straw_wall))
+			r = 200
+		else if (istype(O, /obj/structure/window))
+			var/obj/structure/window/WIN = O
+			r = WIN.reinf ? 1500 : 400
+		barrier_rating = isnull(barrier_rating) ? r : min(barrier_rating, r)
+	if (!isnull(barrier_rating))
+		return barrier_rating
+	if (istype(T, /turf/floor/sub_deck))
+		return 3500
+	if (istype(T, /turf/floor/habitat))
+		return 1500
+	return 1000
+
+/datum/core_hooks/civ13/env_cell_rad_shield(turf/T, storey = 0)
+	if (!istype(T))
+		return 0
+	var/shield = 0
+	var/area/A = get_area(T)
+	if (storey < 0)
+		shield = max(shield, 0.85)
+	if ((A && istype(A, /area/caribbean/void/caves)) || istype(T, /turf/floor/dirt/underground))
+		shield = max(shield, 0.95)
+	if (storey_floor_between(T, storey))
+		var/obj/structure/loft/above = loft_at(T, storey >= 0 ? storey + 1 : storey)
+		shield = max(shield, (above && !above.wooden) ? 0.75 : 0.35)
+	for (var/obj/roof/R in T)
+		if (QDELETED(R))
+			continue
+		if (istype(R, /obj/roof/concrete))
+			shield = max(shield, 0.8)
+		else if (istype(R, /obj/roof/sandstone) || istype(R, /obj/roof/mayan) || istype(R, /obj/roof/clay))
+			shield = max(shield, 0.6)
+		else if (istype(R, /obj/roof/wood))
+			shield = max(shield, 0.35)
+		else if (istype(R, /obj/roof/thatch) || istype(R, /obj/roof/palm))
+			shield = max(shield, 0.2)
+		else if (istype(R, /obj/roof/glass) || istype(R, /obj/roof/canopy))
+			shield = max(shield, 0.1)
+		else
+			shield = max(shield, 0.4)
+	if (locate(/obj/covers/lead_sheet) in T)
+		shield = max(shield, 0.85)
+	if (istype(T, /turf/floor/sub_deck))
+		shield = max(shield, 0.85)
+	else if (istype(T, /turf/floor/habitat))
+		shield = max(shield, 0.7)
+	if (A && A.location == AREA_INSIDE)
+		shield = max(shield, 0.6)
+	return clamp(shield, 0, 1)
+
+/datum/core_hooks/civ13/env_cell_rad_wall_atten(turf/T, storey = 0)
+	if (!istype(T))
+		return 0
+	var/atten = 0
+	if (storey == 0 && T.density)
+		if (istype(T, /turf/wall/sub_bulkhead/sub_shielding) || istype(T, /turf/wall/indestructable))
+			atten = 0.95
+		else if (istype(T, /turf/wall/sub_hull) || istype(T, /turf/wall/sub_bulkhead/hull/reinforced))
+			atten = 0.75
+		else if (istype(T, /turf/wall/rockwall))
+			atten = 0.65
+		else if (istype(T, /turf/wall/iron) || istype(T, /turf/wall/gold) || istype(T, /turf/wall/silver) || istype(T, /turf/wall/diamond))
+			atten = 0.6
+		else if (istype(T, /turf/wall/sub_bulkhead) || istype(T, /turf/wall/habitat_shell))
+			atten = 0.55
+		else if (istype(T, /turf/wall/cement) || istype(T, /turf/wall/concrete_blocks) || istype(T, /turf/wall/fortress) || istype(T, /turf/wall/stone) || istype(T, /turf/wall/old_stone) || istype(T, /turf/wall/sandstone) || istype(T, /turf/wall/brick) || istype(T, /turf/wall/tiles) || istype(T, /turf/wall/generic_wall))
+			atten = 0.5
+		else if (istype(T, /turf/wall/wood))
+			atten = 0.15
+		else if (istype(T, /turf/wall))
+			var/turf/wall/W = T
+			var/mname = W.material ? lowertext(W.material.name) : null
+			switch (mname)
+				if ("lead")
+					atten = 0.9
+				if ("steel", "submarine hull")
+					atten = 0.65
+				if ("iron")
+					atten = 0.55
+				if ("concrete", "stone", "stonebrick", "marble", "brick", "sandstone")
+					atten = 0.5
+				if ("wood", "hardwood", "straw")
+					atten = 0.15
+				else
+					atten = 0.35
+		else
+			atten = 0.35
+	for (var/obj/O in T) // any storey: storey_fitting and loft storey checked below
+		if (QDELETED(O))
+			continue
+		if (istype(O, /obj/covers/lead_sheet))
+			atten = max(atten, 0.4)
+			continue
+		if (storey != 0 && istype(O, /obj/structure/loft))
+			var/obj/structure/loft/L = O
+			if (L.storey == storey && L.blocks)
+				atten = max(atten, L.wooden ? 0.15 : 0.55)
+			continue
+		if (!O.density || O.storey_fitting != storey)
+			continue
+		if (istype(O, /obj/covers/metal))
+			atten = max(atten, 0.55)
+		else if (istype(O, /obj/covers/cement_wall) || istype(O, /obj/covers/stone_wall) || istype(O, /obj/covers/marble_wall))
+			atten = max(atten, 0.45)
+		else if (istype(O, /obj/covers/wood_wall) || istype(O, /obj/covers/straw_wall))
+			atten = max(atten, 0.15)
+		else if (istype(O, /obj/structure/simple_door/blast) || istype(O, /obj/structure/simple_door/habitat_hatch))
+			atten = max(atten, 0.55)
+		else if (istype(O, /obj/structure/simple_door))
+			atten = max(atten, 0.25)
+	return clamp(atten, 0, 0.98)
+
+/datum/core_hooks/civ13/env_atom_breach_pull(atom/movable/AM, turf/toward, delta_kpa)
+	if (!istype(AM) || !istype(toward) || QDELETED(AM) || !isturf(AM.loc))
+		return FALSE
+	if (AM.anchored || AM.invisibility >= 101 || istype(AM, /obj/effect) || istype(AM, /mob/observer))
+		return FALSE
+	if (isliving(AM))
+		var/mob/living/L = AM
+		if (L.buckled)
+			return FALSE
+		if (ishuman(L))
+			var/mob/living/human/H = L
+			if (orbit_magboots_on(H) || H.Check_Shoegrip())
+				return FALSE
+		else if (L.Check_Shoegrip())
+			return FALSE
+	if (AM.loc == toward)
+		return FALSE
+	var/step_dir = get_dir(AM.loc, toward)
+	if (!step_dir)
+		return FALSE
+	var/turf/next = get_step(AM.loc, step_dir)
+	if (!next || next.density)
+		return FALSE
+	return AM.Move(next, step_dir) ? TRUE : FALSE
+
+/datum/core_hooks/civ13/env_rad_profile_at(z = 0)
+	return istype(map) ? map.env_rad_profile_at(z) : null
+
+/datum/core_hooks/civ13/env_gravity_base_at(turf/T, storey = 0)
+	if (!istype(T))
+		return null
+	var/area/A = get_area(T)
+	if (A && !isnull(A.env_gravity))
+		return A.env_gravity
+	if (istype(map))
+		var/g = map.env_gravity_at(T, storey)
+		if (!isnull(g))
+			return g
+	if (A && !A.has_gravity)
+		return 0
+	return null
+
+/datum/core_hooks/civ13/env_movable_has_traction(atom/movable/AM, turf/T)
+	if (!istype(AM) || QDELETED(AM))
+		return FALSE
+	if (!istype(T))
+		T = get_turf(AM)
+	if (!istype(T))
+		return FALSE
+	if (AM.anchored)
+		return TRUE
+	var/storey = storey_of(AM)
+	if (isliving(AM))
+		var/mob/living/L = AM
+		if (L.buckled)
+			return TRUE
+		if (ishuman(L))
+			var/mob/living/human/H = L
+			if ((orbit_magboots_on(H) || H.Check_Shoegrip()) && env_cell_has_floor(T, storey))
+				return TRUE
+		else if (L.Check_Shoegrip() && env_cell_has_floor(T, storey))
+			return TRUE
+	for (var/obj/O in T) // any storey: storey_fitting checked below
+		if (O == AM || QDELETED(O) || O.invisibility >= 101 || istype(O, /obj/effect) || istype(O, /obj/item))
+			continue
+		if (O.storey_fitting != storey)
+			continue
+		if (istype(O, /obj/structure/orbit_truss) || (O.anchored && O.density))
+			return TRUE
+	for (var/d in cardinal)
+		var/turf/N = get_step(T, d)
+		if (!N)
+			continue
+		if (storey == 0 && N.density)
+			return TRUE
+		for (var/obj/O in N) // any storey: storey_fitting and loft storey checked below
+			if (O == AM || QDELETED(O) || O.invisibility >= 101 || istype(O, /obj/effect) || istype(O, /obj/item))
+				continue
+			if (storey != 0 && istype(O, /obj/structure/loft))
+				var/obj/structure/loft/L = O
+				if (L.storey == storey && L.blocks)
+					return TRUE
+			if (O.storey_fitting == storey && (O.density || (O.anchored && istype(O, /obj/structure/orbit_truss))))
+				return TRUE
+	return FALSE

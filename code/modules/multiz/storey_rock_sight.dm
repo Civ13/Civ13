@@ -127,6 +127,10 @@
 /// Returns TRUE when the straight line from from_turf to T is dug on storey all the way (T itself may be a face).
 /// hi and mask (rock_index_hi, rock_index_mask) may be given by a caller that works out many lines.
 /proc/rock_light_reaches(turf/from_turf, turf/T, storey, hi = null, mask = null)
+	if (!from_turf || !T || from_turf.z != T.z)
+		return FALSE
+	if (abs(from_turf.x - T.x) <= 1 && abs(from_turf.y - T.y) <= 1)
+		return TRUE
 	if (isnull(mask))
 		var/bit = rock_index_bit(storey)
 		hi = rock_index_hi(bit)
@@ -135,6 +139,8 @@
 	var/steps = 0
 	while (at && at != T && steps++ < 64)
 		at = get_step_towards(at, T)
+		if (!at)
+			return FALSE
 		// The dug bit of the storey (storey_rock_index.dm), read straight off the turf.
 		if (at != T && !((hi ? at.rock_dug_hi : at.rock_dug_lo) & mask))
 			return FALSE
@@ -158,9 +164,12 @@
 		var/dy = at.y - T.y
 		if (abs(dx) > reach || abs(dy) > reach)
 			continue
-		var/dist = sqrt(dx * dx + dy * dy)
-		if (dist > reach || !rock_light_reaches(at, T, storey, hi, mask))
-			continue
+		var/dist = 0
+		if (dx || dy)
+			var/dist2 = dx * dx + dy * dy
+			if (dist2 > reach * reach || !rock_light_reaches(at, T, storey, hi, mask))
+				continue
+			dist = sqrt(dist2)
 		. += ROCK_LIGHT_GAIN * light[3] * (1 - dist / (reach + 1))
 		if (. >= 1)
 			return 1
@@ -205,9 +214,19 @@
 
 //////// The viewer ////////
 
-/// Returns TRUE when this human is down on a rock storey with a client to show it to.
+/// Returns the human whose rock storey this client sees (someone watched remotely, or src).
+/mob/living/human/proc/rock_storey_sight_seer()
+	var/atom/watched = storey_remote_eye()
+	if (watched)
+		return ishuman(watched) ? watched : null
+	return src
+
+/// Returns TRUE when this human (or the person they watch remotely) is down on a rock storey with a client to show it to.
 /mob/living/human/proc/rock_storey_sight_wanted()
-	return client && loft_floor && !QDELETED(loft_floor) && loft_floor.earth_bound && isturf(loc) && rock_storey(loft_floor.storey)
+	if (!client)
+		return FALSE
+	var/mob/living/human/seer = rock_storey_sight_seer()
+	return seer && seer.loft_floor && !QDELETED(seer.loft_floor) && seer.loft_floor.earth_bound && isturf(seer.loc) && rock_storey(seer.loft_floor.storey)
 
 /// Darkens the rock storey this human is on for their client, by the lights on it; clears it when they are not on one.
 /mob/living/human/proc/rock_storey_sight_update()
@@ -220,8 +239,9 @@
 		rock_storey_sight_clear()
 	rock_dark_client = client
 	rock_weather_hide()
-	var/turf/here = loc
-	var/storey = loft_floor.storey
+	var/mob/living/human/seer = rock_storey_sight_seer()
+	var/turf/here = seer.loc
+	var/storey = seer.loft_floor.storey
 	var/list/half = loft_sight_half(client.view, client.pixel_x, client.pixel_y)
 	var/key = "[here.x],[here.y],[here.z],[storey],[half[1]]x[half[2]]"
 	if (key == rock_dark_key && world.time < rock_dark_keyed_at + ROCK_SIGHT_REFRESH)
@@ -240,7 +260,7 @@
 		rock_roofs_lift(null)
 		return
 	rock_dark_made_from = made_from
-	var/list/alphas = rock_storey_dark_alphas(half_x, half_y, lights)
+	var/list/alphas = seer.rock_storey_dark_alphas(half_x, half_y, lights)
 	if (!rock_dark_images)
 		rock_dark_images = list()
 		var/obj/screen/plane_master/SD = hud_used ? hud_used.plane_masters["[STOREY_DARK_PLANE]"] : null
@@ -248,10 +268,15 @@
 			SD.invisibility = 0
 		if (client.free_view)
 			client.free_view.sync_plane_masters()
-	for (var/turf/T in rock_dark_images)
-		if (isnull(alphas[T]))
-			client.images -= rock_dark_images[T]
+	var/list/gone = null
+	for (var/turf/T as anything in rock_dark_images)
+		if (!T || isnull(alphas[T]))
+			var/image/old_dark = rock_dark_images[T]
+			if (old_dark)
+				LAZYADD(gone, old_dark)
 			rock_dark_images -= T
+	if (gone)
+		client.images -= gone
 	var/list/roofs = list()
 	for (var/turf/T in alphas)
 		var/alpha_wanted = alphas[T]

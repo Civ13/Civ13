@@ -52,7 +52,13 @@
 // how far the sea carries it to the shallows afterwards.
 #define SWIM_GRACE (2 MINUTES)
 #define SWIM_GRACE_EVERY (10 MINUTES)
-#define SWIM_WASH_RANGE 60
+#define SWIM_WASH_RANGE 12
+#define SWIM_WASH_COARSE_MAX 60
+#define SWIM_WASH_COARSE_STEP 4
+#define SWIM_CURRENT_MIN 0.02
+#define SWIM_CURRENT_PULL_MAX 45
+#define SWIM_CURRENT_EFFORT 5
+#define SWIM_CURRENT_EFFORT_MAX 1.5
 
 /mob/living/human
 	var/tmp/swim_tiredness = 0
@@ -96,6 +102,14 @@
 		swim_grace_next = world.time + SWIM_GRACE_EVERY
 	return swim_grace_until && world.time < swim_grace_until
 
+/// Returns TRUE when floor turf F is safe shallow water or shore to wash a disconnected swimmer onto.
+/proc/swim_wash_turf_ok(turf/floor/F)
+	if (!istype(F) || F.density || istype(F, /turf/floor/beach/water/deep))
+		return FALSE
+	if (flood_band_at(F) == FLOOD_BAND_DEEP || is_blocked_turf(F))
+		return FALSE
+	return TRUE
+
 // The grace ran out with the player still away: the sea carries the body to
 // the nearest shallows or shore, spent. Returns TRUE when it found one.
 /mob/living/human/proc/swim_wash_ashore()
@@ -104,15 +118,79 @@
 		return FALSE
 	var/turf/best = null
 	var/best_dist = INFINITY
-	for (var/turf/floor/F in range(SWIM_WASH_RANGE, here))
-		// Straight-line distance: get_dist would call a far corner as near as the beach ahead.
-		var/d = (F.x - here.x) ** 2 + (F.y - here.y) ** 2
-		if (d >= best_dist || F.density || istype(F, /turf/floor/beach/water/deep))
-			continue
-		if (flood_band_at(F) == FLOOD_BAND_DEEP || is_blocked_turf(F))
-			continue
-		best = F
-		best_dist = d
+	var/hx = here.x
+	var/hy = here.y
+	var/hz = here.z
+	// Expanding square rings up to SWIM_WASH_RANGE find the exact nearest shore
+	// without allocating a full 60-tile turf list.
+	for (var/r = 1, r <= SWIM_WASH_RANGE, r++)
+		if (r * r >= best_dist)
+			break
+		var/x0 = max(1, hx - r)
+		var/x1 = min(world.maxx, hx + r)
+		var/ty_start = hy - r >= 1 ? hy - r + 1 : 1
+		var/ty_end = hy + r <= world.maxy ? hy + r - 1 : world.maxy
+		for (var/tx = x0, tx <= x1, tx++)
+			if (hy - r >= 1)
+				var/turf/floor/F = locate(tx, hy - r, hz)
+				var/d = (tx - hx) * (tx - hx) + r * r
+				if (d < best_dist && swim_wash_turf_ok(F))
+					best = F
+					best_dist = d
+			if (hy + r <= world.maxy)
+				var/turf/floor/F = locate(tx, hy + r, hz)
+				var/d = (tx - hx) * (tx - hx) + r * r
+				if (d < best_dist && swim_wash_turf_ok(F))
+					best = F
+					best_dist = d
+		for (var/ty = ty_start, ty <= ty_end, ty++)
+			if (hx - r >= 1)
+				var/turf/floor/F = locate(hx - r, ty, hz)
+				var/d = r * r + (ty - hy) * (ty - hy)
+				if (d < best_dist && swim_wash_turf_ok(F))
+					best = F
+					best_dist = d
+			if (hx + r <= world.maxx)
+				var/turf/floor/F = locate(hx + r, ty, hz)
+				var/d = r * r + (ty - hy) * (ty - hy)
+				if (d < best_dist && swim_wash_turf_ok(F))
+					best = F
+					best_dist = d
+	// Coarse perimeter search out to SWIM_WASH_COARSE_MAX if no shore lies within near range.
+	if (!best)
+		for (var/r = SWIM_WASH_RANGE + SWIM_WASH_COARSE_STEP, r <= SWIM_WASH_COARSE_MAX, r += SWIM_WASH_COARSE_STEP)
+			var/x0 = max(1, hx - r)
+			var/x1 = min(world.maxx, hx + r)
+			var/ty_start = hy - r >= 1 ? hy - r + SWIM_WASH_COARSE_STEP : 1
+			var/ty_end = hy + r <= world.maxy ? hy + r - SWIM_WASH_COARSE_STEP : world.maxy
+			for (var/tx = x0, tx <= x1, tx += SWIM_WASH_COARSE_STEP)
+				if (hy - r >= 1)
+					var/turf/floor/F = locate(tx, hy - r, hz)
+					var/d = (tx - hx) * (tx - hx) + r * r
+					if (d < best_dist && swim_wash_turf_ok(F))
+						best = F
+						best_dist = d
+				if (hy + r <= world.maxy)
+					var/turf/floor/F = locate(tx, hy + r, hz)
+					var/d = (tx - hx) * (tx - hx) + r * r
+					if (d < best_dist && swim_wash_turf_ok(F))
+						best = F
+						best_dist = d
+			for (var/ty = ty_start, ty <= ty_end, ty += SWIM_WASH_COARSE_STEP)
+				if (hx - r >= 1)
+					var/turf/floor/F = locate(hx - r, ty, hz)
+					var/d = r * r + (ty - hy) * (ty - hy)
+					if (d < best_dist && swim_wash_turf_ok(F))
+						best = F
+						best_dist = d
+				if (hx + r <= world.maxx)
+					var/turf/floor/F = locate(hx + r, ty, hz)
+					var/d = r * r + (ty - hy) * (ty - hy)
+					if (d < best_dist && swim_wash_turf_ok(F))
+						best = F
+						best_dist = d
+			if (best)
+				break
 	if (!best)
 		return FALSE
 	if (buckled)
@@ -220,6 +298,37 @@
 	swim_new_tiles = 0
 	adaptStat("swimming", (swim_effort_at(T) > SWIM_EFFORT ? SWIM_TRAIN_GAIN * SWIM_ROUGH_TRAIN : SWIM_TRAIN_GAIN) * mult)
 
+// A second afloat at T: ocean and tidal currents drift the swimmer and add
+// modest effort when swimming against the set.
+/// Applies ocean and tidal current drift to a swimming mob at T. Returns the extra effort it causes.
+/mob/living/human/proc/swim_sea_current_step(turf/T)
+	if (!sea_motion_on())
+		return 0
+	var/list/c = sea_current_at(T)
+	if (!islist(c) || c.len < 2)
+		return 0
+	var/speed = sqrt(c[1] * c[1] + c[2] * c[2])
+	if (speed < SWIM_CURRENT_MIN)
+		return 0
+	. = 0
+	var/fx = (dir & EAST) ? 1 : ((dir & WEST) ? -1 : 0)
+	var/fy = (dir & NORTH) ? 1 : ((dir & SOUTH) ? -1 : 0)
+	if (fx && fy)
+		fx *= 0.70710678
+		fy *= 0.70710678
+	var/against = -(fx * c[1] + fy * c[2])
+	if (against > 0)
+		. = min(SWIM_CURRENT_EFFORT_MAX, against * SWIM_CURRENT_EFFORT) * SWIM_SKILL_MIN / swimming_skill()
+	var/pull = clamp(round(speed * 100), 1, SWIM_CURRENT_PULL_MAX)
+	if (prob(pull) && !buckled && !pulledby)
+		var/drift_dir = water_vector_dir(c[1], c[2])
+		if (drift_dir)
+			var/turf/dest = get_step(T, drift_dir)
+			if (dest && sea_water_at(dest) && is_liquid_water(dest) && !dest.iscovered() && !dest.density)
+				var/facing = dir
+				step(src, drift_dir)
+				dir = facing
+
 // One life tick in open deep water without anything to float on. Returns
 // TRUE while the swimmer is still afloat.
 /mob/living/human/proc/swim_step(turf/T)
@@ -237,8 +346,10 @@
 	if (swim_under)
 		return FALSE // spent: under until out of deep water
 	var/before = swim_tiredness
-	// A rip current drags a swimmer out and tires them faster (rip_currents.dm).
-	swim_tiredness = min(SWIM_LIMIT, swim_tiredness + swim_effort_for(T) + swim_rip_step(T))
+	// Rip currents (rip_currents.dm) and ocean/tidal currents drag swimmers and tire them faster.
+	var/rip_cost = swim_rip_step(T)
+	var/sea_cost = loc == T ? swim_sea_current_step(T) : 0
+	swim_tiredness = min(SWIM_LIMIT, swim_tiredness + swim_effort_for(T) + rip_cost + sea_cost)
 	if (before < 50 && swim_tiredness >= 50)
 		to_chat(src, SPAN_WARNING("Your arms and legs are tiring. You cannot swim much longer."))
 	else if (before < 80 && swim_tiredness >= 80)
@@ -296,3 +407,9 @@
 #undef SWIM_GRACE
 #undef SWIM_GRACE_EVERY
 #undef SWIM_WASH_RANGE
+#undef SWIM_WASH_COARSE_MAX
+#undef SWIM_WASH_COARSE_STEP
+#undef SWIM_CURRENT_MIN
+#undef SWIM_CURRENT_PULL_MAX
+#undef SWIM_CURRENT_EFFORT
+#undef SWIM_CURRENT_EFFORT_MAX

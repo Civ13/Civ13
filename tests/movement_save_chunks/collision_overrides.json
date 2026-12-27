@@ -926,6 +926,16 @@
           "sha256_body": "99815f23a204b2e531dbf28b7b816eb627755244bec49c0fb9fe76124c5347d0"
         }
       ]
+    },
+    {
+      "path": "core/tests/smoke/smoke.dm",
+      "declarations": [
+        {
+          "owner": "/datum/core_hooks/smoke_env_ow",
+          "declaration": "parent_type = /datum/core_hooks/smoke_env",
+          "sha256_body": "208cf08b3a32055665cfa24bc5405b51915f43fb0132b6f65c94d48c47622ccc"
+        }
+      ]
     }
   ]
 }
