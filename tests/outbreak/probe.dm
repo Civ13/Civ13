@@ -695,6 +695,46 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				return thing
 	return null
 
+/// Every door inside building D of plan G stands in its wall, and every room can be walked to from the front door.
+/datum/outbreak_probe/proc/inside_doors(datum/zombie_city_generator/G, datum/zombie_city_building/D)
+	var/list/queue = list()
+	for (var/y in D.y1 to D.y2)
+		for (var/x in D.x1 to D.x2)
+			var/code = G.cell(x, y)
+			if (y == (D.facing == NORTH ? D.y2 : D.y1) && G.is_door(code))
+				queue += G.index(x, y)
+			if (code != ZC_DOOR_INNER)
+				continue
+			var/row = !G.passable(G.cell(x - 1, y)) && !G.passable(G.cell(x + 1, y))
+			var/column = !G.passable(G.cell(x, y - 1)) && !G.passable(G.cell(x, y + 1))
+			if (row == column)
+				check(FALSE, "the door at [x],[y] in a [D.kind] [row ? "is walled in" : "stands on its own"]")
+	var/list/seen = list()
+	for (var/i in queue)
+		seen["[i]"] = TRUE
+	for (var/n = 1, n <= queue.len, n++)
+		var/x = (queue[n] - 1) % G.w + 1
+		var/y = round((queue[n] - 1) / G.w) + 1
+		for (var/list/step in list(list(1, 0), list(-1, 0), list(0, 1), list(0, -1)))
+			var/nx = x + step[1]
+			var/ny = y + step[2]
+			if (nx < D.x1 || nx > D.x2 || ny < D.y1 || ny > D.y2)
+				continue
+			var/i = G.index(nx, ny)
+			if (seen["[i]"] || G.blocked[i] || !G.passable(G.cells[i]))
+				continue
+			seen["[i]"] = TRUE
+			queue += i
+	for (var/datum/zombie_city_room/R in D.rooms)
+		if (R.level != 1)
+			continue
+		var/reached = FALSE
+		for (var/x in R.x1 to R.x2)
+			for (var/y in R.y1 to R.y2)
+				reached ||= seen["[G.index(x, y)]"]
+		check(reached, "one can walk to the [R.kind] of a [D.kind]")
+
+
 /datum/outbreak_probe/proc/home()
 	var/datum/outbreak/O = outbreak()
 	var/datum/ground_source/outbreak/county = streamed_ground.source
@@ -714,6 +754,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 				bodies += prop == /obj/structure/outbreak_body
 			for (var/datum/zombie_city_building/D in G.layout.buildings)
 				kinds[D.kind]++
+				inside_doors(G, D)
 				for (var/list/mark in list(list("locked", OUTBREAK_LOCKED), list("alarmed", OUTBREAK_ALARMED), list("held", OUTBREAK_HELD)))
 					if (D.marks & mark[2])
 						marks[mark[1]]++
