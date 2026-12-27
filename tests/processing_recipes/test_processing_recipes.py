@@ -164,6 +164,7 @@ class MortarGrindContract(unittest.TestCase):
             'isturf': turf, 'Adjacent': adjacent, 'get_turf': lambda person: person.loc,
             'to_chat': lambda user, message: self.messages.append(message),
             'SPAN_WARNING': str, 'SPAN_NOTICE': str, 'do_after': wait,
+            'ishuman': lambda user: False,  # a shaman grinds faster (religious_clergy)
             'mortar_grind_result': lambda item: {'flour': 5} if item.kind == 'wheat' else None,
             'grind_result': lambda item: {'flour': 5} if item.kind == 'wheat' else None,
             'mortar_pigment_result': lambda item: 'ochre' if item.kind == 'clay' else None,

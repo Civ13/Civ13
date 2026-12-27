@@ -256,7 +256,8 @@ class OilWellBarrelRecovery(unittest.TestCase):
         self.assertIn('return FALSE', reserve)
         lookup = vm.extract(source, '/proc/offshore_field_reserve')
         self.assertIn('offshore_field_anchor(T)', lookup)
-        self.assertIn('if (F || !create || persistence_admission_blocked())', lookup)
+        self.assertLess(lookup.index('if (F)'), lookup.index('if (!create || persistence_admission_blocked())'))
+        self.assertLess(lookup.index('if (!create || persistence_admission_blocked())'), lookup.index('F = new(A)'))
 
     def test_offshore_platform_rechecks_the_shelf_and_anchored_boat(self):
         source = vm.read('code/modules/1713/offshore_rig.dm')

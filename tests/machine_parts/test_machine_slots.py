@@ -183,7 +183,7 @@ class MachineSlots(unittest.TestCase):
 
     def test_the_press_is_hooked(self):
         self.assertIn('/obj/structure/printingpress/examine(mob/user, distance = -1)\n\t. = ..(user, distance)\n\tmachine_examine_parts(src, user)', SOURCE)
-        self.assertRegex(SOURCE, r'/obj/structure/printingpress/attackby\([^\n]*\n\tif \(istype\(W, /obj/item/machine_part\) && machine_install_part\(src, W, user\)\)\n\t\treturn\n\treturn \.\.\(W, user\)')
+        self.assertRegex(SOURCE, r'/obj/structure/printingpress/attackby\([^\n]*\n\tif \(istype\(W, /obj/item/machine_part\) && machine_install_part\(src, W, user\)\)\n\t\treturn\n(?:\tif \([^\n]*load_printing_ink\(W, user\)\)\n\t\treturn\n)?\treturn \.\.\(W, user\)')
         hand = proc('/obj/structure/printingpress/attack_hand(')
         # a press already at work is left alone; an idle loaded one may refuse
         self.assertLess(hand.index('if (copying)\n\t\treturn ..(H)'), hand.index('machine_work_refusal(src, H)'))

@@ -175,7 +175,7 @@ class ResearchInterfaceContract(unittest.TestCase):
         self.assertIn("data, ui, force_open, research_book_state, keep_interaction = TRUE)", opened)
         # Characters without a client keep the menu the agent prompts can answer.
         use = proc(self.research, "/obj/item/weapon/book/attack_self")
-        self.assertLess(use.index("if (H.client && (chapters.len || length(research_progress_map())))"), use.index("player_input("))
+        self.assertLess(use.index("if (H.client && (chapters.len || recollected.len || length(research_progress_map())))"), use.index("player_input("))
     def test_reading_and_writing_need_light(self):
         progress = read("code/modules/research_tree/study_progress.dm")
         light = proc(progress, "/mob/living/human/proc/reading_light_problem")

@@ -84,9 +84,12 @@ class PetContracts(unittest.TestCase):
         self.assertIn('walk_to(src, movement_target, near_dist, 4)', cat)
         for path in (CAT, DOG):
             body = path.read_text(encoding='utf-8')
-            scan = body.split('if (turns_since_scan > 5 && (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("pet")))', 1)[1].split('turns_since_scan = FALSE', 1)[0]
+            # The dog barks on every scan and only its movement waits for the switch.
+            ready = '(npc_subtile_enabled || npc_subtile_continuous_legacy_ready("pet"))'
+            self.assertIn('if (turns_since_scan > 5' + (')' if path == DOG else ' && ' + ready + ')'), body)
+            scan = body.split(ready if path == CAT else 'if ' + ready, 1)[1].split('turns_since_scan = FALSE', 1)[0]
             self.assertIn('npc_subtile_stop_pet_walk()', scan)
-            self.assertIn('walk(src,0)', scan)
+            self.assertRegex(scan, r'\bwalk\(src, ?0\)')
 
     def test_one_owner_and_no_extra_paid_interval(self):
         start = section(self.source, '/mob/living/simple_animal/pet/proc/npc_subtile_start_pet_walk(',

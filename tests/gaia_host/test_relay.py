@@ -136,7 +136,7 @@ class RelayedRegionSendsOnTest(unittest.TestCase):
         self.assertIn('var/url = prepare_player_link(C, id, wake, expected_slot)', send)
         self.assertIn('return open_player_link(C, url, id)', send)
         dispatch = self.proc_body('/datum/shard_group/proc/open_player_link(')
-        self.assertLess(dispatch.index('if(!C || !url) return FALSE'), dispatch.index('C << link(launcher_presence_link(C, url, id))'))
+        self.assertLess(dispatch.index('if(!C || !url) return FALSE'), dispatch.index('C << link(civ13_voice_link(C, launcher_presence_link(C, url, id)))'))
 
     def test_send_player_links_the_host_straight_to_loopback(self):
         # The host joining the gateway from 127.0.0.1 is never routed out

@@ -11,11 +11,11 @@ RADIO = ROOT / 'code/modules/1713/radio.dm'
 SPEC = importlib.util.spec_from_file_location('source_adapter', ROOT / 'tests/save_movement/source_adapter.py')
 ADAPTER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ADAPTER)
-ADAPTER.FIELDS += ('freq', 'multifreq', 'multifreqlist')
+ADAPTER.FIELDS += ('freq', 'multifreq', 'multifreqlist', 'crystal_freq')
 
 ITEM = '/obj/item/weapon/radio'
 STRUCTURE = '/obj/structure/radio'
-HELPER = '/proc/radio_transmitter_frequency_matches'
+SENT = '/proc/radio_sent_freq'
 
 
 def istype(obj, path):
@@ -30,18 +30,13 @@ def project(source, declaration, args, *, method=False, env=None):
 
 
 def new_checks(source):
-    helper = project(source, HELPER, 'original, source_freq, source_multifreq, source_multifreqlist')
-    checks = []
-    for path in (ITEM, STRUCTURE):
-        checks.append(project(source, path + '/proc/check_freq', 'src, original', method=True,
-                              env={'radio_transmitter_frequency_matches': helper,
-                                   # No crystal unit (gem_science.dm) in the baseline: the second
-                                   # operand of || only runs after a miss and repeats that miss.
-                                   'radio_crystal_matches': helper,
-                                   # No crew headset (crew_comms.dm) either: a multifrequency
-                                   # check against no channels repeats the miss the same way.
-                                   'radio_crew_channel_matches': lambda original, freq: helper(original, freq, 1, [])}))
-    return checks
+    sent = project(source, SENT, 'original')
+    # No crystal unit (gem_science.dm) and no crew headset (crew_comms.dm) in
+    # the baseline; tests/crew_comms sends on the headset channels natively.
+    return [project(source, path + '/proc/check_freq', 'src, original', method=True,
+                    env={'radio_sent_freq': sent, 'isnull': lambda value: value is None,
+                         'radio_crew_channel_matches': lambda receiver, channel: False})
+            for path in (ITEM, STRUCTURE)]
 
 
 def old_checks():
@@ -51,7 +46,7 @@ def old_checks():
 
 
 def radio(path, freq=150, multifreq=False, channels=()):
-    return SimpleNamespace(path=path, freq=freq, multifreq=multifreq, multifreqlist=list(channels))
+    return SimpleNamespace(path=path, freq=freq, multifreq=multifreq, multifreqlist=list(channels), crystal_freq=0)
 
 
 class FrequencyTests(unittest.TestCase):
@@ -65,38 +60,50 @@ class FrequencyTests(unittest.TestCase):
             for freq, multi, channels, target in product(
                     (150, '150', 0), (False, True), ((), (150,), ('150',), (151, 0)), targets):
                 with self.subTest(source=source_path, freq=freq, multi=multi, channels=channels, target=target):
-                    sender = radio(source_path, freq, multi, channels)
-                    self.assertEqual(new[index](sender, target), old[index](sender, target))
+                    receiver = radio(source_path, freq, multi, channels)
+                    # Without a transmitter the original answered null instead of FALSE. A set with
+                    # several frequencies was deaf to the one it is tuned to when its list lacked it.
+                    tuned = getattr(target, 'freq', None) == freq
+                    self.assertEqual(bool(new[index](receiver, target)), tuned or bool(old[index](receiver, target)))
 
-    def test_null_unknown_and_direction(self):
+    def test_only_what_the_receiver_listens_to_matters(self):
         for check, path in zip(new_checks(RADIO.read_text(encoding='utf-8-sig')), (ITEM, STRUCTURE)):
-            sender = radio(path, 150, True, [151])
-            self.assertIsNone(check(sender, None))
-            self.assertIs(check(sender, SimpleNamespace(path='/obj/item')), False)
-            # Only the transmitter's list determines multi-channel matching.
-            self.assertTrue(check(sender, radio(ITEM, 151, True, [999])))
-            self.assertFalse(check(sender, radio(ITEM, 150, True, [151])))
-            sender.multifreq = False
-            self.assertTrue(check(sender, radio(STRUCTURE, 150, True, [999])))
-            self.assertFalse(check(sender, radio(STRUCTURE, 151, True, [150])))
-            self.assertFalse(check(sender, radio(ITEM, '150')))
+            receiver = radio(path, 150, True, [151])
+            self.assertFalse(check(receiver, None))
+            self.assertIs(check(receiver, SimpleNamespace(path='/obj/item')), False)
+            self.assertTrue(check(receiver, radio(ITEM, 151, True, [999])))
+            # Two sets that share a channel stay apart while one sends on another.
+            self.assertFalse(check(receiver, radio(ITEM, 152, True, [151, 152])))
+            self.assertTrue(check(receiver, radio(ITEM, 150, True, [999])))
+            receiver.multifreq = False
+            self.assertTrue(check(receiver, radio(STRUCTURE, 150, True, [999])))
+            self.assertFalse(check(receiver, radio(STRUCTURE, 151, True, [150])))
+            self.assertFalse(check(receiver, radio(ITEM, '150')))
 
-    def test_negative_controls_detect_reversed_and_wrong_single_comparisons(self):
+    def test_a_crystal_holds_a_second_frequency(self):
+        check = new_checks(RADIO.read_text(encoding='utf-8-sig'))[0]
+        receiver = radio(ITEM, 150)
+        self.assertFalse(check(receiver, radio(ITEM, 170)))
+        receiver.crystal_freq = 170
+        self.assertTrue(check(receiver, radio(ITEM, 170)))
+        self.assertTrue(check(receiver, radio(ITEM, 150)))
+
+    def test_a_message_asks_the_receiver_what_it_hears(self):
         source = RADIO.read_text(encoding='utf-8-sig')
-        mutations = (
-            ('SR.freq in source_multifreqlist', 'source_freq in SR.multifreqlist'),
-            ('if (R.freq == source_freq)', 'if (R.freq != source_freq)'),
-        )
-        for before, after in mutations:
-            self.assertIn(before, source)
+        broadcast = source.split('/proc/radio_broadcast(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('!rec:check_freq(R)', broadcast)
+        self.assertNotIn('R:check_freq(', broadcast)
+
+    def test_negative_controls_detect_reversed_and_wrong_comparisons(self):
+        source = RADIO.read_text(encoding='utf-8-sig')
+        for before, after, sent in (('(sent in multifreqlist)', '(freq in original.multifreqlist)', 151),
+                                    ('sent == freq ||', 'sent != freq ||', 150)):
+            self.assertEqual(source.count(before), 2)
             mutant = new_checks(source.replace(before, after, 1))[0]
-            sender = radio(ITEM, 150, True, [151])
-            if before.startswith('SR'):
-                target = radio(STRUCTURE, 151, True, [999])
-            else:
-                sender.multifreq = False
-                target = radio(ITEM, 150)
-            self.assertNotEqual(mutant(sender, target), old_checks()[0](sender, target))
+            receiver = radio(ITEM, 150, True, [151])
+            target = radio(STRUCTURE, sent, True, [999])
+            self.assertTrue(new_checks(source)[0](receiver, target))
+            self.assertFalse(mutant(receiver, target))
 
 
 if __name__ == '__main__':

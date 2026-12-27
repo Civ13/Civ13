@@ -275,6 +275,7 @@ class CorpseTests(unittest.TestCase):
                    istype=lambda value, kind: False, ishuman=lambda value: False,
                    walk=lambda target, direction: trace.append(('walk', direction)),
                    gait_stop=lambda: None,  # gaits.dm
+                   npc_spatial_unindex_mob=lambda target: False,  # npc_lod/spatial_index.dm
                    delayed_decay=lambda target, timer: trace.append(('decay', timer)),
                    wildlife_deaths=N(record=lambda target: trace.append('tally')),
                    accolade_animal_killed=lambda target: None,  # accolades.dm
