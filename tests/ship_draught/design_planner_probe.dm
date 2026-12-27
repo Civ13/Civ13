@@ -56,13 +56,19 @@ var/dp_runtime_error = FALSE
 	del(world)
 
 /proc/dp_check_state_roundtrips()
-	// SHIP
+	// SHIP (including GridCanvasViewport slots/furniture wire shape)
 	var/datum/ship_draught/ship_base = new
 	var/list/ship_state = design_planner_state("SHIP", ship_base)
 	ship_state["name"] = "Probe Sloop"
-	ship_state["grid"] = list("width" = 11, "height" = 15, "cells" = list("6,6" = list("base" = "w"), "6,7" = list("base" = "w")))
+	ship_state["grid"] = list("width" = 11, "height" = 15, "cells" = list("6,6" = list("base" = "w", "slots" = list("T"), "furniture" = "T"), "6,7" = list("base" = "w")))
 	var/datum/ship_draught/ship_out = design_planner_plan_from_state("SHIP", ship_state, ship_base, "Probe Sloop")
-	dp_check(istype(ship_out) && ship_out.name == "Probe Sloop" && ship_out.cells.len == 2, "SHIP state -> plan roundtrip")
+	var/found_tiller = FALSE
+	if (istype(ship_out))
+		for (var/ck in ship_out.cells)
+			var/list/sc = ship_out.cells[ck]
+			if (islist(sc) && sc[2] == "T")
+				found_tiller = TRUE
+	dp_check(istype(ship_out) && ship_out.name == "Probe Sloop" && ship_out.cells.len == 2 && found_tiller, "SHIP state -> plan roundtrip (incl. slots/furniture)")
 	qdel(ship_base)
 	if (ship_out) qdel(ship_out)
 
@@ -78,17 +84,35 @@ var/dp_runtime_error = FALSE
 	qdel(house_base)
 	if (house_out) qdel(house_out)
 
-	// CAR
+	// CAR (including GridCanvasViewport slots array holding mover + part)
 	var/list/car_exs = vehicle_draught_examples()
 	var/datum/vehicle_draught/car_base = car_exs[1]
 	for (var/i = 2, i <= car_exs.len, i++)
 		qdel(car_exs[i])
 	var/list/car_state = design_planner_state("CAR", car_base)
 	car_state["name"] = "Probe Rover"
+	var/list/car_painted = car_state["grid"]["cells"].Copy()
+	car_painted["1,1"] = list("base" = "s", "slots" = list("W", "D"), "furniture" = "D")
+	car_state["grid"]["cells"] = car_painted
 	var/datum/vehicle_draught/car_out = design_planner_plan_from_state("CAR", car_state, car_base, "Probe Rover")
-	dp_check(istype(car_out) && car_out.name == "Probe Rover" && car_out.axis == car_base.axis && car_out.cells.len == car_base.cells.len, "CAR state -> plan roundtrip")
+	var/list/cc = car_out ? car_out.cells["1,1"] : null
+	dp_check(istype(car_out) && car_out.name == "Probe Rover" && car_out.axis == car_base.axis && islist(cc) && cc[2] == "W" && cc[3] == "D", "CAR state -> plan roundtrip (incl. mover+part slots)")
 	qdel(car_base)
 	if (car_out) qdel(car_out)
+
+	// RAIL (GridCanvasViewport writes piece, not base)
+	var/list/rail_state = list("name" = "Probe Line", "grid" = list("width" = RAIL_PLAN_SIDE, "height" = RAIL_PLAN_SIDE, "cells" = list("3,3" = list("piece" = "track"), "4,3" = list("piece" = "track"))))
+	var/datum/rail_plan/rail_out = design_planner_plan_from_state("RAIL", rail_state, null, "Probe Line")
+	dp_check(istype(rail_out) && rail_out.tile_count() == 2, "RAIL state -> plan roundtrip (piece key)")
+	if (rail_out) qdel(rail_out)
+
+	// STATION (GridCanvasViewport writes piece, not base)
+	var/list/sp_keys = station_plan_pieces()
+	var/first_sp = sp_keys[1]
+	var/list/sta_state = list("name" = "Probe Outpost", "grid" = list("width" = STATION_PLAN_SIDE, "height" = STATION_PLAN_SIDE, "cells" = list("4,4" = list("piece" = first_sp))))
+	var/datum/station_plan/sta_out = design_planner_plan_from_state("STATION", sta_state, null, "Probe Outpost")
+	dp_check(istype(sta_out) && sta_out.module_count() == 1, "STATION state -> plan roundtrip (piece key)")
+	if (sta_out) qdel(sta_out)
 
 	// TRAIN
 	var/list/tr_exs = train_draught_examples()
@@ -189,7 +213,8 @@ var/dp_runtime_error = FALSE
 	S.cached_plan = MP
 	var/fh = S.ui_act("forecast", list("trigger" = "1,1", "back" = 0, "state" = json_encode(design_planner_state("MECH", MP))), H, null)
 	var/list/fc = S.last_forecast
-	dp_check(fh == TRUE && islist(fc) && fc.len > 0, "ui_act(forecast) returns TRUE and records forecast lines")
+	var/list/fc_lines = islist(fc) ? fc["lines"] : null
+	dp_check(fh == TRUE && islist(fc) && fc["trigger_id"] == "1,1" && islist(fc_lines) && fc_lines.len > 0, "ui_act(forecast) returns TRUE and records {trigger_id, lines}")
 	// Verify HARBOR survey_site action returns TRUE and sets site/heading
 	S.kind = "HARBOR"
 	if (S.cached_plan) qdel(S.cached_plan)
@@ -226,4 +251,6 @@ var/dp_runtime_error = FALSE
 	)
 	mech_state["graph"]["edges"] = list(list("from" = "1,1", "to" = "2,1", "bus" = "cord"))
 	var/list/fc_ans = discord_plan_answer(list("op" = "act", "action" = "forecast", "kind" = "MECH", "format" = "json", "trigger" = "1,1", "back" = "0", "payload" = json_encode(mech_state)))
-	dp_check(islist(fc_ans["data"]["state"]["graph"]["forecast"]) && fc_ans["data"]["state"]["graph"]["forecast"].len > 0, "discord act(forecast) returns forecast lines")
+	var/list/dfc = fc_ans["data"]["state"]["graph"]["forecast"]
+	var/list/dfc_lines = islist(dfc) ? dfc["lines"] : null
+	dp_check(islist(dfc) && dfc["trigger_id"] == "1,1" && islist(dfc_lines) && dfc_lines.len > 0, "discord act(forecast) returns {trigger_id, lines}")

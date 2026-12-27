@@ -22076,6 +22076,7 @@
 ":design_part_help_for": ["kind", "Returns the part help table for this kind of design, building the cache on first use."],
 ":design_part_help_text": ["kind, key", "Returns the help text for a part of this kind, or null when there is none."],
 ":design_planner_catalog": ["kind, mob/user = null, obj/item/ship_draught/sheet = null", "Builds the full declarative DesignPlannerCatalog JSON for a planner kind."],
+":design_planner_cell_piece": ["list/c", "Returns the single piece/fitting key painted on a GridCanvasViewport cell."],
 ":design_planner_checks": ["kind, datum/D", "Returns structured DesignPlanner Check finding rows for any plan datum."],
 ":design_planner_clean_plan_name": ["kind, raw_name", "Cleans a raw plan name using the domain's own cleaner, or falls back to the trimmed text."],
 ":design_planner_default_plan": ["kind", "Returns the default blank/starter plan datum for a draught kind."],

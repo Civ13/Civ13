@@ -98,15 +98,16 @@
 			JD:name = call(row["clean"])(req["name"])
 		var/jcode = JD:to_code()
 		var/jname = JD:name
-		var/list/forecast_lines = null
+		var/list/forecast_obj = null
 		var/note = saving ? "Saved in the app." : (op == "check" ? "Checked." : "")
 		if (op == "act" && req["action"] == "forecast" && kind == "MECH" && istype(JD, /datum/contraption_plan))
 			var/datum/contraption_plan/CM = JD
-			forecast_lines = CM.forecast(req["trigger"], !!text2num(req["back"]))
+			var/list/forecast_lines = CM.forecast(req["trigger"], !!text2num(req["back"]))
+			forecast_obj = list("trigger_id" = req["trigger"], "lines" = forecast_lines)
 			note = forecast_lines.len ? jointext(forecast_lines, " ") : "No cords run from that trigger."
 		var/list/snap = design_planner_snapshot(kind, JD, null, 1, note)
-		if (islist(forecast_lines) && islist(snap["state"]) && islist(snap["state"]["graph"]))
-			snap["state"]["graph"]["forecast"] = forecast_lines
+		if (islist(forecast_obj) && islist(snap["state"]) && islist(snap["state"]["graph"]))
+			snap["state"]["graph"]["forecast"] = forecast_obj
 		qdel(JD)
 		return list(
 			"mode" = "json",

@@ -216,6 +216,18 @@
 			return length(cleaned) ? cleaned : "Contraption"
 	return copytext(trim(raw_name), 1, 41)
 
+/// Returns the single piece/fitting key painted on a GridCanvasViewport cell.
+/proc/design_planner_cell_piece(list/c)
+	if (!islist(c))
+		return null
+	if (c["piece"])
+		return c["piece"]
+	if (c["furniture"])
+		return c["furniture"]
+	if (islist(c["slots"]) && length(c["slots"]))
+		return c["slots"][length(c["slots"])]
+	return null
+
 /// Decodes a DesignPlannerState JSON string or passes through a list; returns null on bad input.
 /proc/design_planner_unpack_state(raw_state)
 	if (islist(raw_state))
@@ -255,9 +267,10 @@
 				var/list/c = islist(cells[at]) ? cells[at] : null
 				if (!c || !c["base"])
 					continue
-				if (S.set_floor(x, y, c["base"]) && c["piece"])
+				var/ship_piece = design_planner_cell_piece(c)
+				if (S.set_floor(x, y, c["base"]) && ship_piece)
 					var/pdir = isnum(c["dir"]) && (c["dir"] in cardinal) ? c["dir"] : NORTH
-					S.set_piece(x, y, c["piece"], pdir)
+					S.set_piece(x, y, ship_piece, pdir)
 			if (grid && islist(grid["decks"]))
 				for (var/dkey in grid["decks"])
 					var/lvl = round(text2num(dkey) || 0)
@@ -274,9 +287,10 @@
 						var/x = round(text2num(xy[1]) || 0)
 						var/y = round(text2num(xy[2]) || 0)
 						S.set_deck(lvl, x, y, TRUE)
-						if (c["piece"])
+						var/dpiece = design_planner_cell_piece(c)
+						if (dpiece)
 							var/pdir = isnum(c["dir"]) && (c["dir"] in cardinal) ? c["dir"] : NORTH
-							S.set_deck_piece(lvl, x, y, c["piece"], pdir)
+							S.set_deck_piece(lvl, x, y, dpiece, pdir)
 			D = S
 		if ("SUB")
 			var/sub_len = 5
@@ -297,8 +311,9 @@
 				var/row = round(text2num(xy[2]) || 0)
 				if (c["base"])
 					S.set_frame(col, row, c["base"])
-				if (c["piece"])
-					S.set_fitting(col, row, c["piece"])
+				var/sub_fit = design_planner_cell_piece(c)
+				if (sub_fit)
+					S.set_fitting(col, row, sub_fit)
 				if (islist(c["edges"]) && c["edges"]["N"])
 					S.set_wall(col, row, c["edges"]["N"])
 			D = S
@@ -322,8 +337,16 @@
 				var/row = round(text2num(xy[2]) || 0)
 				if (c["base"])
 					V.set_frame(col, row, c["base"])
-				var/pk = c["piece"]
-				if (pk)
+				var/list/car_keys = list()
+				if (islist(c["slots"]))
+					for (var/sk in c["slots"])
+						if (istext(sk) && length(sk) && !(sk in car_keys))
+							car_keys += sk
+				if (istext(c["furniture"]) && length(c["furniture"]) && !(c["furniture"] in car_keys))
+					car_keys += c["furniture"]
+				if (istext(c["piece"]) && length(c["piece"]) && !(c["piece"] in car_keys))
+					car_keys += c["piece"]
+				for (var/pk in car_keys)
 					if (pk in vehicle_draught_movers)
 						V.set_mover(col, row, pk)
 					else
@@ -351,8 +374,9 @@
 					A.set_deck(col, row, c["base"])
 				if (c["roof"])
 					A.set_gas_cell(col, row, c["roof"])
-				if (c["piece"])
-					A.set_part(col, row, c["piece"])
+				var/air_part = design_planner_cell_piece(c)
+				if (air_part)
+					A.set_part(col, row, air_part)
 			D = A
 		if ("TRAIN")
 			var/datum/train_draught/T = new
@@ -373,14 +397,15 @@
 			for (var/at in cells)
 				var/list/xy = splittext(at, ",")
 				var/list/c = islist(cells[at]) ? cells[at] : null
-				if (xy.len != 2 || !c || !c["base"])
+				var/rk = c ? (c["piece"] || c["base"]) : null
+				if (xy.len != 2 || !rk)
 					continue
 				var/x = round(text2num(xy[1]) || 0)
 				var/y = round(text2num(xy[2]) || 0)
 				if (R.set_track(x, y, TRUE))
-					if (c["base"] == "curve_4")
+					if (rk == "curve_4")
 						R.set_curve(x, y, 4)
-					else if (c["base"] == "curve_8")
+					else if (rk == "curve_8")
 						R.set_curve(x, y, 8)
 			D = R
 		if ("HARBOR")
@@ -496,9 +521,10 @@
 			for (var/at in cells)
 				var/list/xy = splittext(at, ",")
 				var/list/c = islist(cells[at]) ? cells[at] : null
-				if (xy.len != 2 || !c || !c["base"])
+				var/sk = c ? (c["piece"] || c["base"]) : null
+				if (xy.len != 2 || !sk)
 					continue
-				S.set_piece(round(text2num(xy[1]) || 0), round(text2num(xy[2]) || 0), c["base"])
+				S.set_piece(round(text2num(xy[1]) || 0), round(text2num(xy[2]) || 0), sk)
 			D = S
 		if ("CRAFT")
 			var/datum/spacecraft_plan/C = new
@@ -515,9 +541,10 @@
 					for (var/at in dcells)
 						var/list/xy = splittext(at, ",")
 						var/list/c = islist(dcells[at]) ? dcells[at] : null
-						if (xy.len != 2 || !c || !c["base"])
+						var/ck = c ? (c["piece"] || c["base"]) : null
+						if (xy.len != 2 || !ck)
 							continue
-						C.set_piece(dnum, round(text2num(xy[1]) || 0), round(text2num(xy[2]) || 0), c["base"])
+						C.set_piece(dnum, round(text2num(xy[1]) || 0), round(text2num(xy[2]) || 0), ck)
 			D = C
 		if ("SEABASE")
 			var/datum/seabase_plan/B = new
@@ -527,9 +554,10 @@
 			for (var/at in cells)
 				var/list/xy = splittext(at, ",")
 				var/list/c = islist(cells[at]) ? cells[at] : null
-				if (xy.len != 2 || !c || !c["base"])
+				var/bk = c ? (c["piece"] || c["base"]) : null
+				if (xy.len != 2 || !bk)
 					continue
-				B.set_piece(round(text2num(xy[1]) || 0), round(text2num(xy[2]) || 0), c["base"])
+				B.set_piece(round(text2num(xy[1]) || 0), round(text2num(xy[2]) || 0), bk)
 			D = B
 	if (!D)
 		return null
@@ -1506,7 +1534,7 @@
 			var/trig = params["trigger"]
 			var/is_back = !!text2num(params["back"])
 			var/list/lines = CM.forecast(trig, is_back)
-			last_forecast = lines
+			last_forecast = list("trigger_id" = trig, "lines" = lines)
 			status_text = lines.len ? jointext(lines, " ") : "No cords run from that trigger."
 		else
 			status_text = "The drawing could not be read."
