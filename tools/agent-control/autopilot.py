@@ -1669,6 +1669,17 @@ def thirst_plan(observation, explore_dir="north", ignored=(), threshold=200):
     return {"do": "explore", "dir": explore_dir}
 
 
+def thirst_override(observation, explore_dir, ignored, levels, routine):
+    """The water step that replaces a plan which leaves her thirsty, or None. A routine was already weighed against
+    thirst, and somebody starving does not drop a meal to go looking for water."""
+    if routine:
+        return None
+    step = thirst_plan(observation, explore_dir, ignored)
+    if step and step.get("do") == "explore" and levels.get("hunger", 100) < needs.CRITICAL["hunger"] <= levels.get("thirst", 100):
+        return None
+    return step
+
+
 def temperature_need(self_state):
     """A NEEDS phrase when her body is too cold or too hot, else ""."""
     body = self_state.get("bodytemperature")
@@ -2225,6 +2236,8 @@ def explore_route(client, character, queue_since, direction):
         status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "x": x + dx * EXPLORE_TILES, "y": y + dy * EXPLORE_TILES})
         if status == "arrived":
             return True, f"walked about {EXPLORE_TILES} tiles {direction}", queue_since
+        if "no such place" in detail:
+            return False, f"the land ends {direction} of here", queue_since
         if status == "stopped" and "no way" not in detail:
             return False, detail, queue_since  # hurt or a predator close: do not keep walking
     return walk(client, character, queue_since, direction=direction)
@@ -2284,6 +2297,29 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
 
 
 TURN = {"north": "east", "east": "south", "south": "west", "west": "north"}
+
+
+class Search:
+    """Which way to explore next: an outward square spiral, so a long search covers new ground.
+
+    Going on one way until something blocks it led her along the top edge of the map and back.
+    """
+    LEG = 2  # explores before the first turn; every second turn makes the legs this much longer
+
+    def __init__(self):
+        self.dir, self.leg, self.done, self.turns = "north", self.LEG, 0, 0
+
+    def turn(self):
+        self.dir, self.done = TURN[self.dir], 0
+        self.turns += 1
+        if self.turns % 2 == 0:
+            self.leg += self.LEG
+
+    def walked(self, direction):
+        if direction == self.dir:
+            self.done += 1
+            if self.done >= self.leg:
+                self.turn()
 
 
 def pacing(trail, direction, me):
@@ -3180,7 +3216,8 @@ def _play(client, args, character, token, model_pool, voice=None):
     ignored = {}  # target ref -> step until which it is left out
     last_targets = []
     target_turns = []
-    explore_dir = "north"
+    search = Search()
+    explore_dir = search.dir
     trail = []  # where recent explores started, see pacing()
     ears = voice.ears if voice is not None and voice.ears is not None else Ears()
     stalled = {}  # target name -> turns in a row on things of that name without progress
@@ -3569,7 +3606,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 offered[row.get("name")] = time.monotonic()
             print(f"  {row.get('name')} is hurt: giving first aid instead")
         cold = cold_plan(observation, ignored) if not patient and not scripted else None
-        thirsty = thirst_plan(observation, explore_dir, ignored) if not scripted else None
+        thirsty = thirst_override(observation, explore_dir, ignored, situation.levels, choice is not None)
         thirst_note = ""
         if thirsty and thirsty.get("do") == "boil_water":
             thirsty_plan, thirst_note = water_plan([thirsty], observation)
@@ -3664,10 +3701,13 @@ def _play(client, args, character, token, model_pool, voice=None):
             if "failed" not in summary and "not possible" not in summary:
                 made_recent.extend((step, recipe_key(item.get("recipe"))) for item in plan if item.get("do") in ("craft", "build") and item.get("recipe"))
                 del made_recent[:-100]
-            if paced or "explore failed" in summary or "explore ok (walked 0" in summary:
-                explore_dir = TURN[explore_dir]
-                if paced:
-                    feedback_extra = (feedback_extra + "\n" if feedback_extra else "") + f"Exploring {wander} keeps bringing you back to the same place; go {explore_dir} instead."
+            if paced and "explore failed" not in summary:
+                summary += f"; explore failed (going {wander} keeps bringing you back to the same place)"
+            if "explore failed" in summary or "explore ok (walked 0" in summary:
+                search.turn()
+            elif "explore ok" in summary:
+                search.walked(wander)
+            explore_dir = search.dir
             word = next((COLLECT_AFTER[item["skill"]] for item in plan if item.get("skill") in COLLECT_AFTER), None)
             if not word and any(item.get("blueprint") and item.get("do") == "craft" for item in plan):
                 word = blueprints.ROOFING  # crafted roofing drops at her feet; roofing needs it in hand

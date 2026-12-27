@@ -1109,6 +1109,67 @@ class RouteTests(unittest.TestCase):
         self.assertIn("walked about", detail)
 
 
+    def test_the_edge_of_the_map_is_said_plainly(self):
+        ok, detail, _ = autopilot.explore_route(RouteClient((False, "bad_args:walk_to: no such place")), "[0xme]", 0, "north")
+        self.assertFalse(ok)
+        self.assertIn("the land ends north", detail)
+
+    def test_a_long_search_spirals_outward(self):
+        search, x, y, seen = autopilot.Search(), 0, 0, set()
+        for _ in range(24):
+            dx, dy = autopilot.ROUTE_STEPS[search.dir]
+            x, y = x + dx, y + dy
+            self.assertNotIn((x, y), seen)  # never the same ground twice
+            seen.add((x, y))
+            search.walked(search.dir)
+        search = autopilot.Search()
+        search.walked("west")  # her own errand another way does not use up the leg
+        self.assertEqual((search.dir, search.done), ("north", 0))
+        search.turn()
+        self.assertEqual(search.dir, "east")
+
+
+class StarvingTests(unittest.TestCase):
+    def choose(self, row, nearby=(), priorities=None, box=None, unreached=()):
+        scheduler = quiet()
+        scheduler.priorities = priorities or {}
+        scheduler.last = "drink"
+        scheduler.unreached = set(unreached)
+        return scheduler, scheduler.choose(situation(observe(row, nearby=nearby), box=box)[0])
+
+    def test_an_empty_stomach_comes_before_mild_thirst(self):
+        hungry = dict(holding("flint hatchet", "sharpened stick"), nutrition=0, max_nutrition=600, water=265, max_water=500)
+        for nearby in ([DEER], []):
+            _, choice = self.choose(hungry, nearby, {"thirst": 3.0, "safety": 3.0})
+            self.assertEqual(choice.name, "hunt")
+        fed = dict(hungry, nutrition=500)
+        self.assertEqual(self.choose(fed, [DEER], {"thirst": 3.0})[1].name, "drink")
+
+    def test_with_both_bars_empty_prey_in_view_beats_searching_for_water(self):
+        row = dict(holding("flint hatchet", "sharpened stick"), nutrition=0, max_nutrition=600, water=60, max_water=500)
+        self.assertEqual(self.choose(row, [DEER])[1].name, "hunt")
+        self.assertEqual(self.choose(row, [])[1].name, "drink")
+
+    def test_thirst_does_not_replace_a_meal(self):
+        row = dict(holding(), nutrition=0, max_nutrition=600, water=265, max_water=500)
+        sit, _ = situation(observe(row))
+        override = lambda sit, routine: autopilot.thirst_override(sit.observation, "north", (), sit.levels, routine)
+        self.assertIsNone(override(sit, True))  # the hunt routine was chosen over drinking already
+        self.assertIsNone(override(sit, False))
+        self.assertEqual(override(situation(observe(dict(row, nutrition=500)))[0], False), {"do": "explore", "dir": "north"})
+        self.assertIsNotNone(override(situation(observe(dict(row, water=40)))[0], False))
+
+    def test_thirst_goes_back_to_water_she_has_seen(self):
+        row = dict(holding(), nutrition=500, max_nutrition=600, water=150, max_water=500, z=2)
+        x, y, z = row["x"], row["y"], row["z"]
+        box = {"places": {"clean water": [{"name": "sea", "x": x + 9, "y": y, "z": z}, {"name": "river", "x": x - 5, "y": y - 60, "z": z}]}}
+        scheduler, choice = self.choose(row, box=box)
+        self.assertEqual((choice.name, choice.plan), ("drink", [{"do": "explore", "dir": "south"}]))
+        scheduler.record(choice, "explore failed (no way south here)")
+        self.assertEqual(scheduler.unreached, {(x - 5, y - 60, z)})
+        self.assertEqual(self.choose(row, box=box, unreached=scheduler.unreached)[1].plan, [{"do": "explore", "dir": "north"}])
+
+
 class SourceTests(unittest.TestCase):
     def test_character_state_reports_every_need_bar(self):
         source = (ROOT / "code/modules/agent_control/agent_characters.dm").read_text(encoding="utf-8")
