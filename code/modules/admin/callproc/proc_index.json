@@ -20945,6 +20945,7 @@
 ":agent_locked_var": ["name", "Returns TRUE when the variable name may not be changed by agents."],
 ":agent_map_jobs": ["", "Returns the titles of jobs that agent characters can currently take on this map."],
 ":agent_memory_incarnation_valid": ["value", "Checks the format of the optional persisted agent memory incarnation."],
+":agent_nearest_shore": ["turf/here", "Returns the nearest tile within SHORE_SEARCH tiles of here that a swimmer can stand on, or null."],
 ":agent_note_departure": ["mob/living/human/H, destination, destination_name", "Records that H's agent left for destination, keeping a capped list of departures."],
 ":agent_open_screens": ["mob/M", "Returns the list of NanoUI screens open for mob M."],
 ":agent_page_content": ["html", "Returns html without its scripts and styles."],
