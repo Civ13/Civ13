@@ -210,8 +210,8 @@ the left edge of the map.
 
 ## The view
 
-The mode is made to be played in 2.5D: everybody starts in the [Tilted View](tilted-view.md) (`tilted_view` on the map) and can
-turn it off with **OOC > Tilted View**. What a building is built of inside and out comes from its kind (`outbreak_wall_looks()` in
+The mode is made to be played in 2.5D: everybody starts in the [Tilted View](tilted-view.md) (`tilted_view` on the map), turned 45
+degrees (`tilted_bearing`), and can turn it off with **OOC > Tilted View**. What a building is built of inside and out comes from its kind (`outbreak_wall_looks()` in
 `homes.dm`).
 
 ## The world

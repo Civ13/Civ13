@@ -3,6 +3,7 @@
 // player's others, so it goes with them from region to region.
 
 /obj/map_metadata/var/tilted_view = FALSE // Whether players see this map in the Tilted View until they turn it off.
+/obj/map_metadata/var/tilted_bearing = 0 // What such a map starts them with at the top of the screen: 45 is north-east, with streets and walls running to the corners.
 
 /client/var/tmp/tilt_given = FALSE // whether this connection has had it from the map
 
@@ -43,9 +44,18 @@ var/global/list/tilt_declined = null // lazy: the ckeys of those who turned it o
 	if (view_squash != 1)
 		tilt_given = TRUE
 		if (map?.tilted_view)
-			to_chat(src, SPAN_NOTICE("To look straight down instead, use <b>OOC > Tilted View</b>."))
+			tilt_face(TRUE)
+			to_chat(src, SPAN_NOTICE("[view_turn_keys()] To look straight down instead, use <b>OOC > Tilted View</b>."))
 	else if (tries > 1)
 		addtimer(CALLBACK(src, PROC_REF(tilt_first), tries - 1), 3 SECONDS)
+
+/// Turns the view to the map's own bearing with the Tilted View, and back to north without it. One the player has turned elsewhere stays.
+/client/proc/tilt_face(on)
+	var/bearing = map ? map.tilted_bearing : 0
+	if (!bearing || !free_view || free_view.follow)
+		return
+	if (abs(map_turn_fold(free_view.bearing_now() - (on ? 0 : bearing))) < 1)
+		free_view.turn_to(on ? bearing : 0, bearing / (TIP_TIME / 2)) // done before the tip is, which ends a turn
 
 /// Remembers whether this player wants the Tilted View: for the round on a map that gives it to everybody, else as their setting.
 /client/proc/tilt_chosen(on)
@@ -53,6 +63,7 @@ var/global/list/tilt_declined = null // lazy: the ckeys of those who turned it o
 	if (!map?.tilted_view)
 		set_preference(/datum/client_preference/tilted_view, on)
 		return
+	tilt_face(on)
 	if (on)
 		LAZYREMOVE(tilt_declined, ckey)
 	else

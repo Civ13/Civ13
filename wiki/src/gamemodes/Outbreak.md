@@ -78,4 +78,4 @@ Streets grow over, others pick the shops clean, and there are more of the dead t
 
 ## The view
 
-Outbreak opens in the [Tilted View](../Hotkeys.md#turning-your-view). Turn it off with **OOC > Tilted View**.
+Outbreak opens in the [Tilted View](../Hotkeys.md#turning-your-view) with northeast at the top of the screen, so streets run to its corners and the up key walks northeast. Hold **F7** or **F8** to turn the view, or click the needle at the top to put north there. **OOC > Tilted View** looks straight down instead. In Discord the view is tilted too, but always has north at the top, and the **Tilted view** button in the menu turns it off.

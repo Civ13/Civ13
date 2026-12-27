@@ -31,6 +31,7 @@
 	songs = list()
 	respawn_delay = 600
 	tilted_view = TRUE
+	tilted_bearing = 45
 	foraging_enabled = TRUE
 	fish_fights = TRUE
 	streamed_width = OUTBREAK_CELL * OUTBREAK_CELLS_X
