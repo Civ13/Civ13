@@ -109,6 +109,21 @@ class RoomTests(unittest.TestCase):
             for name in bridge.re.findall(r"from '\./([\w-]+\.js)'", script.read_text(encoding='utf-8')):
                 self.assertTrue((folder / name).is_file(), f'{script.name} needs {name}')
 
+    @unittest.skipUnless(NODE, 'needs Node 22.2 or newer')
+    def test_room_planner_encodes_sink_as_i_not_barrel_l(self):
+        import subprocess
+        script = (
+            "import{housePlanFromSet}from'./house-plan.js';"
+            "const set={houses:[{name:'test',box:[0,0,4,4],links:[],levels:[{windows:[],doors:[{x:2,y:4}],items:[{kind:'sink',x:2,y:2}]}]}]};"
+            "const {code}=housePlanFromSet(set,{material:'timber',name:'test'});"
+            "if(!code.includes('w-wi')||code.includes('w-wl'))throw new Error('Bad sink code: '+code);"
+            "console.log(code);"
+        )
+        res = subprocess.run([NODE, '--input-type=module', '-e', script], cwd=ROOT / 'tools/room-planner',
+                             capture_output=True, text=True, timeout=15)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn('w-wi', res.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

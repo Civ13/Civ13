@@ -57,7 +57,7 @@
 
 /// Returns TRUE when H is the drawer who may edit this contraption plan.
 /datum/contraption_designer/proc/can_edit(mob/living/human/H)
-	return H == drawer && connection && H.client == connection && connection.mob == H && contraption_designers()[H] == src && ship_designer_can_draw(H, sheet) && (H.get_active_hand() == sheet || H.get_inactive_hand() == sheet) && sheet.draught_code == paper_code && !persistence_admission_changed(admission)
+	return H == drawer && connection && H.client == connection && connection.mob == H && contraption_designers()[H] == src && ship_designer_can_draw(H, sheet) && sheet.in_hand(H) && sheet.draught_code == paper_code && !persistence_admission_changed(admission)
 
 // All passed action/detail values used by this helper are server-generated.
 /// Returns a link that sends action with detail back to this designer window.
@@ -179,6 +179,7 @@ ul{margin:0;padding-left:18px} li{padding:2px 0} li a{margin:0 0 0 6px;padding:1
 	switch (action)
 		if ("save")
 			sheet.take_contraption(plan)
+			sheet.on_saved(H)
 			paper_code = sheet.draught_code
 			status = "Drawing saved on the sheet. No mechanism was built or operated."
 		if ("export")

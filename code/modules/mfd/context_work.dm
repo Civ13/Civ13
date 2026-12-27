@@ -50,7 +50,7 @@
 	if (!context_work_station)
 		return null
 	var/atom/A = context_work_station.resolve()
-	if (!A || QDELETED(A) || get_turf(A) == null || get_dist(src, A) > 1 || A.z != z || !islist(A.mfd_job(src)))
+	if (!A || QDELETED(A) || get_turf(A) == null || !within_reach(src, A) || A.z != z || !islist(A.mfd_job(src)))
 		context_work_station = null
 		return null
 	return A
@@ -73,10 +73,10 @@
 
 /obj/context_work_survey/New(loc, mob/living/human/H)
 	..()
-	owner = H
+	SET_WEAK(owner, H)
 
 /obj/context_work_survey/Destroy()
-	owner = null
+	SET_WEAK(owner, null)
 	return ..()
 
 /obj/context_work_survey/mfd_kind()

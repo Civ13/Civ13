@@ -30,6 +30,15 @@ class WaterworksSource(unittest.TestCase):
                 self.assertRegex(recipes, rf'(?m)^RECIPE: /material/{material}/,[^,]+,{path},{units},')
                 self.assertIn(f'"{path}" = "{node.lower().replace(" ", "_")}"', research)
 
+    def test_part_book_covers_every_waterworks_part(self):
+        self.assertIn('/datum/design_part_book/waterworks', PLAN)
+        self.assertIn('\tkind = "waterworks"', PLAN)
+        book_block = block(PLAN, '/datum/design_part_book/waterworks/entries()')
+        self.assertIn('waterworks_parts()', book_block)
+        self.assertIn('for (var/key in parts)', book_block)
+        self.assertIn('"x" = list(', book_block)
+        self.assertNotIn('\u2014', book_block)
+
     def test_preview_uses_installed_network_rules(self):
         aqueduct = (ROOT / 'code/modules/1713/aqueducts.dm').read_text()
         sewer = (ROOT / 'code/modules/1713/sewers.dm').read_text()

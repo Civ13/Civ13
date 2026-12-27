@@ -3,6 +3,14 @@ var/list/flooring_cache = list()
 var/global/list/flooring_non_grass_cache
 
 /turf/floor/New()
+	if (ground_placing && !persistence_saved_atom_construction && (args.len < 2 || !args[2]) && initial_flooring)
+		if (light_power && light_range)
+			update_light()
+		if (opacity && !has_opaque_atom)
+			has_opaque_atom = TRUE
+		if (contents.len)
+			levelupdate()
+		return // Streamed ground leaves default floor vars unmodified until drawn or changed (streamed_ground.dm).
 	..()
 	if (ground_placing)
 		return // Streamed ground leaves default floor vars unmodified until drawn or changed (streamed_ground.dm).

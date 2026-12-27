@@ -6,7 +6,7 @@
 "ae" = (/obj/structure/wild/rock,/turf/floor/dirt/dust/regolith,/area/caribbean/nomads/barren)
 "af" = (/obj/structure/wild/rock,/turf/floor/dirt/dust/regolith/crater,/area/caribbean/nomads/barren)
 "ag" = (/obj/structure/wild/rock,/turf/floor/dirt/dust/regolith/dark,/area/caribbean/nomads/barren)
-"ah" = (/obj/structure/wild/rock/basalt,/turf/floor/dirt/underground,/area/caribbean/nomads/barren)
+"ah" = (/obj/structure/wild/rock/basalt,/turf/floor/dirt/underground/rust,/area/caribbean/nomads/barren)
 "ai" = (/turf/floor/beach/water/ice,/area/caribbean/nomads/barren)
 "aj" = (/turf/floor/dirt/dust/regolith,/area/caribbean/nomads/barren)
 "ak" = (/turf/floor/dirt/dust/regolith/crater,/area/caribbean/nomads/barren)

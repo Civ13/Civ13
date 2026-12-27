@@ -102,19 +102,24 @@ var/global/platform_probe_runtime_error = FALSE
 	var/obj/item/ship_draught/first_sheet = new(T)
 	var/obj/item/ship_draught/second_sheet = new(T)
 	var/datum/weakref/observer_handle = WEAKREF(first_sheet)
+	var/list/sessions = train_designers()
 	var/datum/train_designer/A = H.begin_train_designer(first_sheet)
-	platform_check("designer/initial_session", H.train_designer_session == A && A.sheet_ref == observer_handle && A.drawer_ref.resolve() == H)
+	platform_check("designer/initial_session", sessions[H] == A && A.sheet == first_sheet && A.drawer == H)
 	var/datum/train_designer/B = H.begin_train_designer(second_sheet)
-	platform_check("designer/replacement_retires_old", QDELETED(A) && H.train_designer_session == B)
+	platform_check("designer/replacement_retires_old", QDELETED(A) && sessions[H] == B)
 	var/mob/old_usr = usr
 	usr = H
 	A.Topic("", list("close" = "1"))
 	usr = old_usr
-	platform_check("designer/obsolete_close_preserves_replacement", H.train_designer_session == B && !QDELETED(B))
+	platform_check("designer/obsolete_close_preserves_replacement", sessions[H] == B && !QDELETED(B))
 	platform_check("designer/session_not_saved", !("train_designer_session" in H.get_saved_vars()))
 	// Model Logout after BYOND has already detached the client; no close callback.
 	H.Logout()
-	platform_check("designer/logout_retires_replacement", QDELETED(B) && !H.train_designer_session)
+	var/logout_retired = QDELETED(B) && !sessions[H]
+	var/obj/item/ship_draught/third_sheet = new(T)
+	var/datum/train_designer/C = H.begin_train_designer(third_sheet)
+	qdel(third_sheet)
+	platform_check("designer/logout_retires_replacement", logout_retired && QDELETED(C) && !sessions[H])
 	platform_check("designer/retirement_preserves_shared_handle", observer_handle.resolve() == first_sheet)
 	platform_check("designer/retirement_preserves_ground_sheets", !QDELETED(first_sheet) && first_sheet.loc == T && !QDELETED(second_sheet) && second_sheet.loc == T)
 

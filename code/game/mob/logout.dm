@@ -5,6 +5,7 @@
 	client?.clear_hover_name()
 	client?.clear_directional_cover()
 	GLOB.nanomanager.user_logout(src) // this is used to clean up (remove) this user's Nano UIs
+	vehicle_mfd_close_all(src)
 	player_list -= src
 	log_access("Logout: [key_name(src)]")
 

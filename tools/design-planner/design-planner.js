@@ -19,7 +19,7 @@ import { planRoom } from '../room-planner/room-planner.js';
 import { ASK_MAX, DESIGNERS, askForm, choices, namedDesigner, pickDesigner, readForm } from './words.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SIZES = ['small', 'medium', 'large'];
-const PURPOSES = { living: 'living room', bedroom: 'bedroom', kitchen: 'kitchen', workshop: 'workshop', store: 'store', inn: 'tavern', hall: 'meeting hall' };
+const PURPOSES = { living: 'living room', bedroom: 'bedroom', kitchen: 'kitchen', workshop: 'workshop', smithy: 'smithy', store: 'store', inn: 'tavern', hall: 'meeting hall' };
 const DOORS = { N: 'north', S: 'south', E: 'east', W: 'west' }, FLOORS = ['Ground floor', 'Second floor', 'Third floor', 'Fourth floor'];
 // Buildings the room planner has no kind for, by the nearest it has.
 const NEAREST = [[/\b(barn|garage|granary|shed|silo|stables?|warehouse)\b/i, 'store'], [/\b(bakery|bakehouse|brewery)\b/i, 'kitchen'], [/\b(chapel|church|library|school|courtroom)\b/i, 'hall'], [/\b(barracks|dormitory)\b/i, 'bedroom'], [/\b(cabin|cottage|farmhouse|house|hut)\b/i, 'living']];

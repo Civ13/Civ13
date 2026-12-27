@@ -46,6 +46,13 @@ var/global/sea_current_phase = null
 /proc/sea_current_at(turf/T)
 	if (!sea_motion_on() || !sea_water_at(T))
 		return null
+#ifdef CORE_HAS_ENV_OCEAN
+	var/datum/env_ocean_grid/G = env_ocean_grid_for(T.z, FALSE)
+	if (G && G.survey_done && G.active_ocean_cells > 0)
+		var/list/oc = env_ocean_current_at(T)
+		if (oc)
+			return list(oc["x"], oc["y"])
+#endif
 	if (!isnum(sea_current_phase))
 		sea_current_phase = rand(0, 359)
 	var/p = sea_current_phase
@@ -69,12 +76,59 @@ var/global/sea_current_phase = null
 		north += stream[2]
 	return list(east, north)
 
-/// Returns the wind step (0 calm to 4 gale) the swell at T comes from, or 0 where there is no swell.
+/// Returns the significant wave height in meters at turf T, or 0 when inactive or not salt water.
+/proc/sea_wave_height_at(turf/T)
+	if (!sea_motion_on() || !sea_water_at(T))
+		return 0
+#ifdef CORE_HAS_ENV_OCEAN
+	var/datum/env_ocean_grid/G = env_ocean_grid_for(T.z, FALSE)
+	if (G && G.survey_done && G.active_ocean_cells > 0)
+		return max(0, G.wave_height_at(T.x, T.y))
+#endif
+	return 0
+
+/// Returns the interpolated ocean wave and swell state at turf T, or null when inactive or not salt water.
+/proc/sea_wave_state_at(turf/T)
+	if (!sea_motion_on() || !sea_water_at(T))
+		return null
+#ifdef CORE_HAS_ENV_OCEAN
+	var/datum/env_ocean_grid/G = env_ocean_grid_for(T.z, FALSE)
+	if (G && G.survey_done && G.active_ocean_cells > 0)
+		return env_ocean_wave_at(T)
+#endif
+	return null
+
+/// Returns the compass direction (a BYOND dir) the swell at T arrives from, falling back to wind direction.
+/proc/sea_swell_from_dir_at(turf/T)
+	if (sea_motion_on() && sea_water_at(T))
+#ifdef CORE_HAS_ENV_OCEAN
+		var/datum/env_ocean_grid/G = env_ocean_grid_for(T.z, FALSE)
+		if (G && G.survey_done && G.active_ocean_cells > 0)
+			var/wh = G.wave_height_at(T.x, T.y)
+			if (wh >= 0.5)
+				var/sx = G.bilinear(G.swell_x, T.x, T.y)
+				var/sy = G.bilinear(G.swell_y, T.x, T.y)
+				var/smag = sqrt(sx * sx + sy * sy)
+				if (smag > 0.05)
+					return weather_wind_dir_from_vector(sx / smag, sy / smag)
+#endif
+	return weather_wind_dir_at(T)
+
+/// Returns the swell step (0 calm to 4 heavy) at T from wind and stateful wave height, or 0 where there is no swell.
 /proc/sea_swell_at(turf/T)
 	if (!sea_motion_on() || !sea_water_at(T))
 		return 0
 	var/strength = weather_wind_at(T)
-	return strength >= 2 ? strength : 0
+	var/wind_step = strength >= 2 ? strength : 0
+	var/wave_h = sea_wave_height_at(T)
+	var/wave_step = 0
+	if (wave_h >= 3.5)
+		wave_step = 4
+	else if (wave_h >= 1.8)
+		wave_step = 3
+	else if (wave_h >= 0.8)
+		wave_step = 2
+	return max(wind_step, wave_step)
 
 /// Returns how many degrees a second the sea at T swings a heading (clockwise positive), for a ship making water_speed tiles a second, later deciseconds from now.
 /proc/sea_yaw_rate(turf/T, heading, water_speed, later = 0)
@@ -88,7 +142,7 @@ var/global/sea_current_phase = null
 	// The swell on her beam yaws her bow back and forth.
 	var/swell = sea_swell_at(T)
 	if (swell)
-		var/beam = abs(sin(orbit_heading_delta(heading, dir2angle(weather_wind_dir_at(T)))))
+		var/beam = abs(sin(orbit_heading_delta(heading, dir2angle(sea_swell_from_dir_at(T)))))
 		var/amplitude = (swell - 1) * SEA_SWELL_YAW
 		var/phase = (world.time + later) * 360 / SEA_SWELL_PERIOD + (T.x + T.y) * 20
 		// The rate of a yaw of amplitude degrees each way, in degrees a second.
@@ -104,7 +158,7 @@ var/global/sea_current_phase = null
 	. = 1 + along / water_speed
 	var/swell = sea_swell_at(T)
 	if (swell)
-		var/into = cos(orbit_heading_delta(heading, dir2angle(weather_wind_dir_at(T))))
+		var/into = cos(orbit_heading_delta(heading, dir2angle(sea_swell_from_dir_at(T))))
 		if (into > 0)
 			. -= (swell - 1) * SEA_SWELL_HEAD_SLOW * into
 	. = clamp(., 0.5, 1.5)

@@ -93,6 +93,10 @@
 		spare_overlays.len--
 		O.loc = T
 		O.invisibility = initial(O.invisibility) // one made before the round began was hidden
+		O.color_committed = FALSE
+		O.light_lit = FALSE
+		O.TOD = time_of_day
+		T.window_coeff_dirty = TRUE
 		T.lighting_overlay = O
 		T.luminosity = FALSE
 	else
