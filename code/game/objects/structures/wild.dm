@@ -586,22 +586,28 @@ var/global/list/env_live_trees
 	#if CIV13_ROOT_TREE_PRESENTATION
 	root_tree_invalidate(src)
 	#endif
+	lacquer_tapped_at = null
+	pine_stripped_at = null
+	sap_tapped_at = null
 	loc = null
 	ground_mark = 0
 
 /// Re-places a parked live_tree onto turf T with identical RNG call sequence to New().
 /obj/structure/wild/tree/live_tree/proc/ground_unpark(turf/T)
+	icon = initial(icon)
 	loc = T
 	LAZYSET(env_live_trees, src, TRUE)
 	sun_shadow_register()
 	pixel_x = rand(8, 24) - trunk_center_x
 	pixel_y = rand(0, 16)
 	fit_trunk_bounds()
-	icon = initial(icon)
 	icon_state = "tree_[rand(1, 5)]"
 	deadicon = 'icons/obj/flora/deadtrees.dmi'
 	deadicon_state = icon_state
 	current_icon = initial(current_icon)
+	#if CIV13_ROOT_TREE_PRESENTATION
+	root_tree_invalidate(src)
+	#endif
 
 /obj/structure/wild/tree/live_tree/update_icon()
 	#if CIV13_ROOT_TREE_PRESENTATION

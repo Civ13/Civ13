@@ -83,7 +83,19 @@ var/global/world_init_movables_done = FALSE
 /atom/movable/var/tmp/needs_world_init = FALSE
 
 /atom/movable/New()
+	if (persistence_saved_atom_construction)
+		restoring = TRUE
+	if (args.len && isturf(args[1]))
+		var/turf/pre_t = args[1]
+		if (pre_t.dmm_preloader)
+			dmm_preloader_apply(pre_t)
 	..()
+	if (light_power && light_range)
+		update_light()
+	if (opacity && isturf(loc))
+		var/turf/T = loc
+		T.has_opaque_atom = TRUE
+	restore_contract_runtime_spawn()
 	if (needs_world_init && !world_init_movables_done)
 		if (!world_init_movables)
 			world_init_movables = list()

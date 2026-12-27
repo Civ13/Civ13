@@ -420,9 +420,14 @@ var/global/datum/ground_probe/ground_probe = new
 		half = G.square_at(650, 650)
 		var/obj/native = null
 		for (var/turf/ground as anything in block(half.left(), half.bottom(), 1, half.left() + 31, half.bottom() + 31, 1))
+			if (G.tile_things(ground) != 1)
+				continue
 			for (var/obj/O in ground)
 				if (!ground_ignores(O))
 					native = O
+					break
+			if (native)
+				break
 		var/turf/place = native.loc
 		qdel(native)
 		var/spot = "\"[(place.y - half.bottom()) * GROUND_SQUARE + place.x - half.left() + 1]\":"
@@ -483,6 +488,40 @@ var/global/datum/ground_probe/ground_probe = new
 	// Another map does not take over this one's ground.
 	check(G.read_map_record(G.source.type), "the map knows its own record")
 	check(!G.read_map_record(/datum/ground_source), "another source's ground is refused")
+
+	// Wave 2 regressions (#207 Bugs 1-3): streamed walls, live_tree park/unpark, headless roof park.
+	var/turf/reg_t = locate(812, 812, 1)
+	ground_placing = TRUE
+	var/turf/wall/w_cb = new /turf/wall/concrete_blocks(reg_t)
+	check(w_cb.icon_state == "blank" && !w_cb.material, "streamed concrete_blocks wall clears icon_state to blank lazily ([w_cb.icon_state])")
+	var/turf/wall/w_wd = new /turf/wall/wood(reg_t)
+	check(w_wd.name == "hardwood wall" && w_wd.hitsound == 'sound/effects/woodhit.ogg' && !w_wd.material, "streamed wood wall keeps pre-baked name & wood hitsound lazily ([w_wd.name])")
+	var/turf/wall/w_ss = new /turf/wall/sandstone(reg_t)
+	check(w_ss.name == "sandstone wall" && w_ss.explosion_resistance == 5 && w_ss.hitsound == 'sound/weapons/genhit.ogg' && !w_ss.material, "streamed sandstone wall keeps pre-baked name & blast resistance lazily ([w_ss.name], [w_ss.explosion_resistance])")
+	var/turf/wall/w_sb = new /turf/wall/stone(reg_t)
+	check(w_sb.name == "stone wall" && w_sb.explosion_resistance == 5 && w_sb.hitsound == 'sound/weapons/genhit.ogg' && !w_sb.material, "streamed stone wall keeps pre-baked name & blast resistance lazily ([w_sb.name], [w_sb.explosion_resistance])")
+	new /turf/floor/grass(reg_t)
+	ground_placing = FALSE
+	reg_t = locate(812, 812, 1)
+	var/obj/structure/wild/tree/live_tree/tr_p = new(reg_t)
+	tr_p.lacquer_tapped_at = world.time
+	tr_p.pine_stripped_at = world.time
+	tr_p.sap_tapped_at = world.time
+	tr_p.ground_park()
+	check(isnull(tr_p.lacquer_tapped_at) && isnull(tr_p.pine_stripped_at) && isnull(tr_p.sap_tapped_at), "live_tree ground_park clears tap cooldowns")
+	tr_p.ground_unpark(reg_t)
+	check(tr_p.loc == reg_t && tr_p.icon == initial(tr_p.icon), "live_tree ground_unpark restores loc & icon")
+	qdel(tr_p)
+	var/mob/living/human/h_headless = new(reg_t)
+	var/obj/roof/wood/zombie_city/rf_p = new(reg_t)
+	if (!h_headless.roofs_hidden)
+		h_headless.roofs_hidden = list()
+	if (rf_p.roof_overlay)
+		h_headless.roofs_hidden |= rf_p.roof_overlay
+	rf_p.ground_park()
+	check(!rf_p.roof_overlay || !(rf_p.roof_overlay in h_headless.roofs_hidden), "roof ground_park clears roofs_hidden even with zero clients")
+	qdel(rf_p)
+	qdel(h_headless)
 	G.busy = FALSE
 
 /datum/ground_probe/var/obj/structure/closet/cabinet/carried_from
@@ -597,6 +636,16 @@ var/global/datum/ground_probe/ground_probe = new
 	G.print_square(S)
 	G.write_square(S)
 	check(E.plain_daylight() && !E.corner_ne && abs(E.get_lumcount() - daylight_level()) < 0.01, "a tile no lamp reaches is plain daylight again")
+	// Wave 2 regression (#231 #8): recycled spare_overlays resets cached commit/lit/TOD flags and marks window_coeff_dirty.
+	var/atom/movable/lighting_overlay/spare_o = new(null, TRUE)
+	spare_o.color_committed = TRUE
+	spare_o.light_lit = TRUE
+	spare_o.TOD = "StaleTOD"
+	G.spare_overlays += spare_o
+	E.window_coeff_dirty = FALSE
+	G.light_tile(E)
+	check(E.lighting_overlay == spare_o && !spare_o.color_committed && !spare_o.light_lit && spare_o.TOD == time_of_day && E.window_coeff_dirty, "recycled lighting_overlay resets cached state & window_coeff_dirty")
+	G.strip_lighting(E)
 
 /// A home stays while someone who lives there is online; warm ground stays longer than cold.
 /datum/ground_probe/proc/homes()
@@ -672,7 +721,7 @@ var/global/datum/ground_probe/ground_probe = new
 	var/wait = map.streamed_loot_days
 	var/turf/T = house_tile(1, 3)
 	var/obj/structure/closet/cabinet/C = locate() in T
-	check(C && !C.contents.len && C.ground_unstocked && C.ground_stock == "[T.x],[T.y]" && isnull(C.ground_opened), "a cabinet defers stocking until opened ([C?.contents.len])")
+	check(C && !C.contents.len && C.ground_unstocked && ground_stock_matches(C) && isnull(C.ground_opened), "a cabinet defers stocking until opened ([C?.contents.len])")
 	G.print_square(G.square_at(T.x, T.y))
 	check(loot_it(C, FALSE) && !C.ground_unstocked && C.ground_opened == day, "someone empties it and leaves it open")
 	clock[1] += (wait - 1) / 12
@@ -934,8 +983,11 @@ var/global/datum/ground_probe/ground_probe = new
 	var/list/info = outbreak_shim_info()
 	say("shim_info: [json_encode(info)]")
 	check(islist(info) && info["abi"] == "civ13-outbreak-world-v1" && info["byond_major"] == 516, "shim reports BYOND 516 ABI")
-	check(islist(info) && info["protocol_rev"] >= 3 && info["max_payload_bytes"] >= 4194304, "shim reports protocol_rev >= 3 and 4 MiB payload limit")
-	check(islist(info?["features"]) && ("compact" in info["features"]) && ("sim_v2" in info["features"]) && ("pzmc" in info["features"]) && ("batch_sim" in info["features"]) && ("byond_bridge" in info["features"]), "shim advertises compact, sim_v2, pzmc, batch_sim, and byond_bridge features")
+	check(islist(info) && info["protocol_rev"] >= 4 && info["max_payload_bytes"] >= 4194304, "shim reports protocol_rev >= 4 and 4 MiB payload limit")
+	check(islist(info?["features"]) && ("compact" in info["features"]) && ("sim_v2" in info["features"]) && ("pzmc" in info["features"]) && ("batch_sim" in info["features"]) && ("byond_bridge" in info["features"]) && ("bulk_v4" in info["features"]), "shim advertises compact, sim_v2, pzmc, batch_sim, byond_bridge, and bulk_v4 features")
+	check(outbreak_shim_has_v4, "outbreak_shim_has_v4 enabled")
+	check(!outbreak_shim_register_turf_schema(0, list("name" = "x")) && !outbreak_shim_register_turf_schema(254, list("" = 1)), "register_turf_schema fails closed on invalid id or empty field")
+	check(!outbreak_shim_register_obj_schema(0, list("name")) && !outbreak_shim_register_obj_schema(510, list("")), "register_obj_schema fails closed on invalid id or empty field")
 	// 0. Direct byondapi.h bridge (zero-string-table hashing, equality, and batch heat/warm)
 	var/list/v1 = list("t" = "/turf/floor/wood", "v" = list("name" = "plank", "n" = 42), "c" = list(list("t" = "/obj/item/weapon/paper")))
 	var/list/v2 = list("t" = "/turf/floor/wood", "v" = list("name" = "plank", "n" = 42), "c" = list(list("t" = "/obj/item/weapon/paper")))
@@ -980,6 +1032,78 @@ var/global/datum/ground_probe/ground_probe = new
 	check(G.sidecar_flush(), "sidecar flushes large payload")
 	var/big_back = G.sidecar_read_square(510, 410)
 	check(istext(big_back) && length(big_back) == length(big_payload) && big_back == big_payload, "large >256 KB payload round-trips byte-exact ([length(big_back)] B)")
+
+	// 2b. Rev 4 direct C JSON decoder (get_square_list) + bulk C print/dirty/match/untouched/floor_edges
+	var/list/rec_in = list("v" = 1, "tiles" = list("17" = list("t" = "/turf/floor/wood", "v" = list("name" = "oak \"plank\"\nline2", "num" = 12.5), "m" = list(list("t" = "/obj/item/weapon/paper", "c" = list())))), "cars" = list())
+	check(G.sidecar_write_square_list(512, 412, rec_in), "sidecar_write_square_list encodes nested square record")
+	var/list/rec_c = G.sidecar_read_square_list(512, 412)
+	var/list/rec_dm = json_decode(G.sidecar_read_square(512, 412))
+	check(islist(rec_c) && outbreak_shim_values_equal(rec_c, rec_dm) && rec_c["tiles"]["17"]["v"]["name"] == "oak \"plank\"\nline2" && rec_c["tiles"]["17"]["v"]["num"] == 12.5, "byond:get_square_list matches json_decode byte-for-byte with escapes & floats")
+
+	// Bulk Rev 4 C fingerprinting & scans on loaded square S
+	var/datum/ground_square/Sv4 = G.square_at(T.x, T.y)
+	if (Sv4 && Sv4.ready)
+		var/x0 = Sv4.left()
+		var/y0 = Sv4.bottom()
+		var/list/sq_turfs = block(x0, y0, 1, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, 1)
+		G.source.turn_to(Sv4)
+		var/list/exp_types = new /list(sq_turfs.len)
+		var/list/t_fl = list()
+		var/list/t_pl = list()
+		for (var/si = 1 to sq_turfs.len)
+			var/turf/ST = sq_turfs[si]
+			exp_types[si] = G.source.turf_path(ST.x, ST.y)
+			var/hf = ground_turf_has_flooring(ST)
+			if (hf)
+				t_fl[ST.type] = ground_turf_schema_id(ST, TRUE)
+			else
+				t_pl[ST.type] = ground_turf_schema_id(ST, FALSE)
+		var/list/ign_t = list(/atom/movable/lighting_overlay = TRUE, /obj/roof/canopy = TRUE, /obj/map_metadata = TRUE)
+		check(outbreak_shim_register_obj_schema(509, list("name", "icon_state", "dir")), "register_obj_schema succeeds for /obj/item/weapon/paper fields")
+		var/list/obj_m = list(/obj/item/weapon/paper = 509)
+		var/turf/v4_t = null
+		var/v4_idx = 0
+		for (var/si = 1 to sq_turfs.len)
+			var/turf/ST = sq_turfs[si]
+			if (!ST.contents.len && istype(ST, /turf/floor))
+				v4_t = ST
+				v4_idx = si
+				if (istype(ST, /turf/floor/grass))
+					break
+		check(v4_t && v4_idx > 0, "found clean empty floor turf for Rev 4 C fingerprint test")
+		if (v4_t)
+			check(outbreak_shim_register_turf_schema(254, list("__nonexistent_var_xyz_123__" = 1)) && outbreak_shim_turf_dirty(v4_t, 254), "turf_dirty fails closed (dirty) when schema reads a var absent from turf")
+			var/obj/item/weapon/paper/p_v4 = new(v4_t)
+			p_v4.name = "v4 fingerprint test"
+			var/obj/effect/ground_walker/gw_ign = new(v4_t)
+			var/list/pr = outbreak_shim_print_square(sq_turfs, list(), null, 0, t_fl, t_pl, obj_m, ign_t, list())
+			check(islist(pr) && pr.len == 3 && islist(pr[1]) && pr[1].len >= 4, "byond:print_square emits flat 72-bit numeric c_prints ignoring /obj/effect subtypes (len=[pr?[1]?.len])")
+			var/found_h1 = null
+			var/found_h2 = null
+			var/found_h3 = null
+			if (islist(pr))
+				var/list/cp = pr[1]
+				for (var/ci = 1 to cp.len step 4)
+					if (cp[ci] == v4_idx)
+						found_h1 = cp[ci + 1]
+						found_h2 = cp[ci + 2]
+						found_h3 = cp[ci + 3]
+						break
+			check(!isnull(found_h1) && outbreak_shim_tile_c_match(v4_t, found_h1, found_h2, found_h3, t_fl, t_pl, obj_m, ign_t, list()), "byond:tile_c_match verifies unmodified c_prints tile ignoring /obj/effect subtypes")
+			var/list/sd_clean = outbreak_shim_scan_square_dirty(sq_turfs, exp_types, list(), list(), pr ? pr[1] : list(), t_fl, t_pl, obj_m, ign_t, list())
+			check(islist(sd_clean) && !(v4_idx in sd_clean[1]), "byond:scan_square_dirty skips clean C-fingerprinted tile with /obj/effect subtype")
+			if (!isnull(found_h1))
+				p_v4.name = "mutated v4 paper"
+				var/list/sd_mut = outbreak_shim_scan_square_dirty(sq_turfs, exp_types, list(), list(), pr[1], t_fl, t_pl, obj_m, ign_t, list())
+				check(islist(sd_mut) && (v4_idx in sd_mut[1]) && !outbreak_shim_tile_c_match(v4_t, found_h1, found_h2, found_h3, t_fl, t_pl, obj_m, ign_t, list()), "byond:scan_square_dirty and tile_c_match catch mutated obj var immediately")
+			qdel(gw_ign)
+			qdel(p_v4)
+		var/unt_rc = outbreak_shim_scan_square_untouched(sq_turfs, exp_types, null, Sv4.saved, 0, G.count_things(Sv4), ign_t, list())
+		var/unt_bad = outbreak_shim_scan_square_untouched(sq_turfs, exp_types, null, Sv4.saved, 0, G.count_things(Sv4) + 1, ign_t, list())
+		check((unt_rc == 1 || unt_rc == -1) && (unt_bad == 0 || unt_bad == -1), "byond:scan_square_untouched validates square count (rc=[unt_rc], bad=[unt_bad])")
+		var/list/fe_grid = block(x0 - 2, y0 - 2, 1, x0 + GROUND_SQUARE + 1, y0 + GROUND_SQUARE + 1, 1)
+		var/list/fe_res = outbreak_shim_scan_floor_edges(fe_grid, GROUND_SQUARE + 4, world.turf, list(/turf/floor/grass = 3))
+		check(islist(fe_res) && fe_res.len == 3 && islist(fe_res[1]) && islist(fe_res[2]) && islist(fe_res[3]), "byond:scan_floor_edges returns 3 turf buckets (upd=[fe_res?[1]?.len], ovr=[fe_res?[2]?.len], unk=[fe_res?[3]?.len])")
 
 	// 3. Live WAL compaction (byond:compact_world) + post-compaction read integrity
 	var/churn_pad = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6"
@@ -1043,6 +1167,8 @@ var/global/datum/ground_probe/ground_probe = new
 		check(istext(strip) && length(strip) == GROUND_SQUARE * GROUND_SQUARE, "Knox County SPK streams 1024-tile Muldraugh square ([length(strip)])")
 		var/list/meta = G.sidecar_spk_square_meta(35 * 8 + 1, 31 * 8 + 1)
 		check(islist(meta) && length(meta["t"]) == GROUND_SQUARE * GROUND_SQUARE && length(meta["r"]) == GROUND_SQUARE * GROUND_SQUARE && islist(meta["p"]) && length(meta["p"]) > 0, "PZMC SPK meta returns terrain + roofs + props ([length(meta?["p"])] props)")
+		var/list/meta_bin = G.sidecar_spk_square_meta_list(35 * 8 + 1, 31 * 8 + 1)
+		check(islist(meta_bin) && outbreak_shim_values_equal(meta, meta_bin), "byond:spk_square_meta_list binary decoder matches JSON meta 100%")
 		if (istype(G.source, /datum/ground_source/spk_pack))
 			var/mx = (35 * 8 + 1) * GROUND_SQUARE + 9
 			var/my = (31 * 8 + 1) * GROUND_SQUARE + 9

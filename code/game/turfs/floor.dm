@@ -48,6 +48,7 @@
 
 /turf/floor/New(var/newloc, var/floortype)
 	..(newloc)
+	turf_base_new()
 	if (ground_placing && !floortype && initial_flooring)
 		return // Leave instance vars unmodified; effective_flooring() resolves initial_flooring lazily (streamed_ground.dm).
 	if (floor_icon_updates_deferred && !floortype && initial_flooring)
