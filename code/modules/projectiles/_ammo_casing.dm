@@ -276,25 +276,29 @@
 	return TRUE
 
 /obj/item/ammo_casing/arrow/attackby(obj/item/W as obj, mob/user as mob)
-	if (!attach_arrowhead(W, user, "/obj/item/ammo_casing/arrow"))
+	if (!attach_arrowhead(W, user, "/obj/item/ammo_casing/arrow") || QDELETED(src))
 		return
-	if (istype(W, /obj/item/weapon/reagent_containers))
-		return //do nothing if not reagent container
-	else
-		if(volume < src.reagents)
-			to_chat(user, "<span class = 'notice'>You dip the [W] into the [src]</span>")
-			W.reagents.trans_to_obj(src, volume - src.reagents)
+	if (!istype(W, /obj/item/weapon/reagent_containers) || !W.reagents || W.reagents.total_volume <= 0)
+		return ..()
+	if (!reagents)
+		create_reagents(volume)
+	if (reagents.total_volume < volume)
+		to_chat(user, "<span class = 'notice'>You dip \the [src] into \the [W].</span>")
+		W.reagents.trans_to_obj(src, volume - reagents.total_volume)
+		return
 	..()
 
 /obj/item/ammo_casing/bolt/attackby(obj/item/W as obj, mob/user as mob)
-	if (!attach_arrowhead(W, user, "/obj/item/ammo_casing/bolt"))
+	if (!attach_arrowhead(W, user, "/obj/item/ammo_casing/bolt") || QDELETED(src))
 		return
-	if (istype(W, /obj/item/weapon/reagent_containers))
-		return //do nothing if not reagent container
-	else
-		if(volume < src.reagents)
-			to_chat(user, "<span class = 'notice'>You dip the [W] into the [src]</span>")
-			W.reagents.trans_to_obj(src, volume - src.reagents)
+	if (!istype(W, /obj/item/weapon/reagent_containers) || !W.reagents || W.reagents.total_volume <= 0)
+		return ..()
+	if (!reagents)
+		create_reagents(volume)
+	if (reagents.total_volume < volume)
+		to_chat(user, "<span class = 'notice'>You dip \the [src] into \the [W].</span>")
+		W.reagents.trans_to_obj(src, volume - reagents.total_volume)
+		return
 	..()
 
 /obj/item/stack/arrowhead
@@ -350,7 +354,7 @@
 	icon_state = "stoneball"
 	force = WEAPON_FORCE_HARMLESS
 	throwforce = WEAPON_FORCE_WEAK
-	resultpath = null
+	resultpath = /obj/item/ammo_casing/stoneball
 	value = 1
 	weight = 0.15
 	max_amount = 5
@@ -967,16 +971,6 @@
 	weight = 0.05
 	projectile_type = /obj/item/projectile/bullet/pistol/a9x18
 	caliber = "a9x18"
-	value = 2
-
-/obj/item/ammo_casing/a765x25
-	name = "7.65x25 Borchardt cartridge"
-	desc = "A brass casing."
-	icon_state = "pistol-bullet"
-	spent_icon = "pistol-casing"
-	weight = 0.05
-	projectile_type = /obj/item/projectile/bullet/pistol/a765x25
-	caliber = "a765x25"
 	value = 2
 
 /obj/item/ammo_casing/a762x25

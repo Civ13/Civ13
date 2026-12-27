@@ -36,7 +36,7 @@
 	load_delay = 110 //11 seconds for rifles, 8 seconds for pistols & blunderbuss
 
 	var/cocked = FALSE
-	var/check_cocked = FALSE //Keeps the bolt from being interfered with
+	var/tmp/check_cocked = FALSE //Keeps the bolt from being interfered with
 	var/jammed_until = -1
 	var/jamcheck = 0
 	var/last_fire = -1

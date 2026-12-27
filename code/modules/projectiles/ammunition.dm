@@ -206,6 +206,8 @@
 
 	// are we an ammo box
 	var/is_box = FALSE
+	// TRUE on generic empty containers (pouches, clips, belts, blank mags) that clear caliber when emptied.
+	var/generic_caliber = FALSE
 	map_storage_saved_vars = "density;icon_state;dir;name;pixel_x;pixel_y;stored_ammo"
 
 /obj/item/ammo_magazine/secondary_attack_self(mob/living/human/user)
@@ -232,6 +234,7 @@
 	icon_state = "pouch_closed"
 	ammo_type = null
 	caliber = null
+	generic_caliber = TRUE
 	max_ammo = 20
 	weight = 0.70
 	multiple_sprites = TRUE
@@ -244,6 +247,7 @@
 	attached_icon_state = "none"
 	ammo_type = null
 	caliber = null
+	generic_caliber = TRUE
 	max_ammo = 5
 	weight = 0.1
 	multiple_sprites = TRUE
@@ -254,6 +258,7 @@
 	icon_state = "38"
 	ammo_type = null
 	caliber = null
+	generic_caliber = TRUE
 	max_ammo = 6
 	weight = 0.1
 	multiple_sprites = TRUE
@@ -274,6 +279,7 @@
 	icon_state = "ppsh"
 	caliber = null
 	ammo_type = null
+	generic_caliber = TRUE
 	max_ammo = 65
 	weight = 0.8
 	multiple_sprites = TRUE
@@ -340,6 +346,7 @@
 	icon_state = "b762x54"
 	caliber = null
 	ammo_type = null
+	generic_caliber = TRUE
 	max_ammo = 100
 	weight = 1
 	w_class = ITEM_SIZE_LARGE
@@ -365,7 +372,7 @@
 	attached_icon_state = "p90_mag"
 	caliber = null
 	ammo_type = null
-	max_ammo = 15
+	max_ammo = 50
 	weight = 0.2
 	multiple_sprites = TRUE
 
@@ -439,9 +446,10 @@
 					icon_state = "pouch_0"
 				else
 					icon_state = "pouch_empty"
-					name = "bullet pouch ([max_ammo])"
-					desc = "an ammo pouch."
-					caliber = null
+					if (generic_caliber)
+						name = "bullet pouch ([max_ammo])"
+						desc = "an ammo pouch."
+						caliber = null
 	else
 		if (multiple_sprites && icon_keys && icon_keys.len)
 			//find the lowest key greater than or equal to stored_ammo.len
@@ -452,17 +460,15 @@
 					new_state = ammo_states[idx]
 					break
 			icon_state = (new_state)? new_state : initial(icon_state)
-		if (clip)
-			if (stored_ammo.len == FALSE)
-				caliber = null
+		if (generic_caliber && stored_ammo.len == FALSE)
+			caliber = null
+			if (clip)
 				name = "clip ([max_ammo])"
-		else if (belt)
-			if (stored_ammo.len == FALSE)
-				caliber = null
+			else if (belt)
 				name = "belt ([max_ammo])"
-		else
-			if (stored_ammo.len == FALSE)
-				caliber = null
+			else if (mag_type == SPEEDLOADER)
+				name = "speedloader ([max_ammo])"
+			else
 				name = "magazine ([max_ammo])"
 
 /obj/item/ammo_magazine/New()
@@ -501,13 +507,16 @@
 		stored_ammo.Insert(1, C) //add to the head of the list
 		if (caliber == null)
 			caliber = C.caliber
-			name = "[C] magazine ([max_ammo])"
 			if (pouch)
 				name = "[C] ammo pouch"
-			if (clip)
+			else if (clip)
 				name = "[C] clip"
-			if (belt)
+			else if (belt)
 				name = "[C] belt ([max_ammo])"
+			else if (mag_type == SPEEDLOADER)
+				name = "[C] speedloader"
+			else
+				name = "[C] magazine ([max_ammo])"
 		name = replacetext(name, " bullet","")
 		update_icon()
 	else if (istype(W, /obj/item/ammo_magazine))
@@ -532,7 +541,17 @@
 			filled = TRUE
 			if (caliber == null)
 				caliber = C.caliber
-				name = "bullet pouch ([C])"
+				if (pouch)
+					name = "[C] ammo pouch"
+				else if (clip)
+					name = "[C] clip"
+				else if (belt)
+					name = "[C] belt ([max_ammo])"
+				else if (mag_type == SPEEDLOADER)
+					name = "[C] speedloader"
+				else
+					name = "[C] magazine ([max_ammo])"
+				name = replacetext(name, " bullet", "")
 		if (filled)
 			to_chat(user, "<span class = 'notice'>You fill [src] with [M]'s ammo.</span>")
 
@@ -544,7 +563,7 @@
 
 	var/cont = FALSE
 
-	if (stored_ammo.len > 0 && stored_ammo.len < 20 && !istype(src,/obj/item/ammo_magazine/tibannagas))
+	if (stored_ammo.len > 0 && !istype(src,/obj/item/ammo_magazine/tibannagas))
 		if ((player_input(user, "Are you sure you want to empty the [src]?", "[src]", null, "anything", list ("Yes", "No"), FALSE)) == "Yes")
 			cont = TRUE
 
@@ -560,7 +579,8 @@
 			C.loc = user.loc
 			C.set_dir(pick(cardinal))
 		stored_ammo.Cut()
-		caliber = null
+		if (generic_caliber)
+			caliber = null
 		update_icon()
 
 /obj/item/ammo_magazine/examine(mob/user)

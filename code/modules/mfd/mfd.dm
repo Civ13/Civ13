@@ -10,11 +10,11 @@
 // ============================================================
 
 /// Called when a display of this source closes. Ephemeral surveys override it to clean up.
-/atom/proc/mfd_closed(mob/user, datum/mfd/view)
+/datum/proc/mfd_closed(mob/user, datum/mfd/view)
 	return
 
 /// Returns TRUE when any open display other than closing still shows source.
-/proc/mfd_source_still_open(atom/source, datum/mfd/closing = null)
+/proc/mfd_source_still_open(datum/source, datum/mfd/closing = null)
 	var/datum/mfd_frame/F = mfd_frame()
 	if (!F || !F.open)
 		return FALSE
@@ -47,7 +47,7 @@
 			RegisterSignal(D, COMSIG_QDELETING, PROC_REF(on_display_closing))
 		if (D.setting("steady_reset"))
 			D.set_setting("steady_reset", FALSE)
-			D.last_reading_json = json_encode(D.reading())
+			D.last_reading_digest = md5(json_encode(D.reading()))
 			D.last_reading_sent = world.time
 
 /datum/mfd_frame/civ13/push(mob/M, window, fn, text)
@@ -58,19 +58,19 @@
 	var/datum/mfd/D = isnum(slot_num) ? display_of(M, slot_num) : null
 	if (D && D.setting("steady_reset"))
 		D.set_setting("steady_reset", FALSE)
-		D.last_reading_json = json_encode(D.reading())
+		D.last_reading_digest = md5(json_encode(D.reading()))
 
 /// Notifies a display's source when the display closes.
 /datum/mfd_frame/civ13/proc/on_display_closing(datum/mfd/D, force)
 	SIGNAL_HANDLER
 	if (!D)
 		return
-	var/atom/S = D.source
+	var/datum/S = D.source
 	var/mob/M = D.viewer
 	if (S && !QDELETED(S))
 		S.mfd_closed(M, D)
 
-/datum/mfd_frame/civ13/close_all(mob/M, atom/source = null)
+/datum/mfd_frame/civ13/close_all(mob/M, datum/source = null)
 	..()
 	var/datum/mfd/context/C = mfd_context_of(M)
 	if (C && (!source || C.source == source))
@@ -81,9 +81,9 @@
 	return mfd_frame().display_of(M, slot)
 
 /// Opens a display of source for M. Returns null when it opened, or a refusal text.
-/proc/vehicle_mfd_open(mob/living/M, atom/source, slot = 0, page = null)
+/proc/vehicle_mfd_open(mob/living/M, datum/source, slot = 0, page = null)
 	return mfd_frame().open_display(M, source, slot, page)
 
 /// Closes every display M has open of source, or of anything when source is null.
-/proc/vehicle_mfd_close_all(mob/M, atom/source = null)
+/proc/vehicle_mfd_close_all(mob/M, datum/source = null)
 	mfd_frame().close_all(M, source)

@@ -95,11 +95,16 @@
 			open = FALSE
 			to_chat(user, "<span class='notice'>You close \the [src].</span>")
 			icon_state = "doublebarreled"
-			feed_first_loaded_casing()
+			if (chambered && !chambered.BB)
+				eject_chambered_casing()
+			if (!chambered)
+				feed_first_loaded_casing()
 		else
 			open = TRUE
 			to_chat(user, "<span class='notice'>You break open \the [src].</span>")
 			icon_state = "doublebarreled_open"
+			if (chambered && !chambered.BB)
+				eject_chambered_casing()
 		recentpump = world.time
 
 /obj/item/weapon/gun/projectile/shotgun/coachgun/load_ammo(var/obj/item/A, mob/user)
@@ -112,6 +117,14 @@
 	if (!open)
 		to_chat(user, "<span class='notice'>You need to open \the [src] first!</span>")
 		return
+	if (!loaded.len && chambered)
+		var/obj/item/ammo_casing/C = chambered
+		chambered = null
+		user.put_in_hands(C)
+		user.visible_message("[user] removes \a [C] from [src].", "<span class='notice'>You remove \a [C] from [src].</span>")
+		if (bulletinsert_sound) playsound(loc, bulletinsert_sound, 75, TRUE)
+		update_icon()
+		return
 	..()
 
 /obj/item/weapon/gun/projectile/shotgun/coachgun/special_check(mob/user)
@@ -122,7 +135,10 @@
 
 /obj/item/weapon/gun/projectile/shotgun/coachgun/handle_post_fire()
 	..()
-	feed_first_loaded_casing()
+	if (chambered && !chambered.BB)
+		eject_chambered_casing()
+	if (!chambered)
+		feed_first_loaded_casing()
 	if (blackpowder)
 		spawn (1)
 			new/obj/effect/effect/smoke/chem(get_step(src, dir))
@@ -197,11 +213,16 @@
 			open = FALSE
 			to_chat(user, "<span class='notice'>You put the cylinder back into \the [src].</span>")
 			icon_state = "mts225"
-			feed_first_loaded_casing()
+			if (chambered && !chambered.BB)
+				eject_chambered_casing()
+			if (!chambered)
+				feed_first_loaded_casing()
 		else
 			open = TRUE
 			to_chat(user, "<span class='notice'>You release the cylinder of \the [src].</span>")
 			icon_state = "mts225_open"
+			if (chambered && !chambered.BB)
+				eject_chambered_casing()
 		recentpump = world.time
 
 /obj/item/weapon/gun/projectile/shotgun/mts225/load_ammo(var/obj/item/A, mob/user)
@@ -214,6 +235,14 @@
 	if (!open)
 		to_chat(user, "<span class='notice'>You need to release the cylinder of \the [src] first!</span>")
 		return
+	if (!loaded.len && chambered)
+		var/obj/item/ammo_casing/C = chambered
+		chambered = null
+		user.put_in_hands(C)
+		user.visible_message("[user] removes \a [C] from [src].", "<span class='notice'>You remove \a [C] from [src].</span>")
+		if (bulletinsert_sound) playsound(loc, bulletinsert_sound, 75, TRUE)
+		update_icon()
+		return
 	..()
 
 /obj/item/weapon/gun/projectile/shotgun/mts225/special_check(mob/user)
@@ -224,4 +253,7 @@
 
 /obj/item/weapon/gun/projectile/shotgun/mts225/handle_post_fire()
 	..()
-	feed_first_loaded_casing()
+	if (chambered && !chambered.BB)
+		eject_chambered_casing()
+	if (!chambered)
+		feed_first_loaded_casing()
