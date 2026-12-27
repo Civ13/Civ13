@@ -209,6 +209,7 @@
 	var/side = F.side_toward((way & (way - 1)) ? pick(way & (NORTH|SOUTH), way & (EAST|WEST)) : way)
 	var/list/wall = F.wall_list(side)
 	playsound(F, 'sound/effects/grillehit.ogg', 60, TRUE)
+	limb_act("dead pound")
 	visible_message(SPAN_DANGER("[src] beats on \the [F]!"))
 	if (vehicle_wall_glass(wall))
 		if (prob(14 * strength()))

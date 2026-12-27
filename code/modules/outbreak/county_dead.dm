@@ -1,4 +1,4 @@
-// Where the dead of the county are when the world begins, and what they wear.
+// Where the dead of the county are when the world begins.
 
 /// What the dead on a square of ground number, by what stands there; a square varies from a third to more than twice that.
 /proc/outbreak_density(place)
@@ -56,47 +56,3 @@
 	else
 		. *= 0.3 + (roll / 1000) ** 2 * 2.1
 	dead_counts[key] = .
-
-/// Returns the clothes of someone who died at x, y, as a list of types worn from the skin out.
-/datum/ground_source/outbreak/proc/outfit_at(x, y)
-	. = list()
-	var/place = place_at(x, y)
-	var/roll = rand(1, 100)
-	if (roll <= 3)
-		. += /obj/item/clothing/under/police
-		if (prob(50))
-			. += /obj/item/clothing/head/traffic_police
-		return
-	switch (place)
-		if ("hospital")
-			if (roll < 50)
-				return list(pick(/obj/item/clothing/under/scrubs, /obj/item/clothing/under/scrubs/blue, /obj/item/clothing/under/scrubs/navy, /obj/item/clothing/under/paramedic))
-			if (roll < 65)
-				return list(/obj/item/clothing/under/doctor, /obj/item/clothing/suit/storage/jacket/doctor)
-		if ("police")
-			if (roll < 60)
-				. = list(/obj/item/clothing/under/police)
-				if (prob(40))
-					. += /obj/item/clothing/suit/storage/jacket/police
-				return
-			if (roll < 75)
-				return list(/obj/item/clothing/under/prisoner)
-		if ("industrial", "garage", "hardware")
-			if (roll < 65)
-				. = list(pick(/obj/item/clothing/under/industrial1, /obj/item/clothing/under/industrial2, /obj/item/clothing/under/industrial3, /obj/item/clothing/under/mechanic_outfit))
-				if (prob(40))
-					. += pick(/obj/item/clothing/suit/storage/jacket/highvis, /obj/item/clothing/head/helmet/modern/hardhat/yellow, /obj/item/clothing/head/helmet/modern/hardhat/orange)
-				return
-		if ("country", "lot")
-			if (roll < 45)
-				. = list(/obj/item/clothing/under/farmer_outfit)
-				if (prob(30))
-					. += /obj/item/clothing/head/cowboyhat
-				return
-			if (roll < 52)
-				return list(/obj/item/clothing/under/firefighter)
-	. = list(pick(/obj/item/clothing/under/modern1, /obj/item/clothing/under/modern2, /obj/item/clothing/under/modern3, /obj/item/clothing/under/modern4, /obj/item/clothing/under/modern7, /obj/item/clothing/under/modern8, /obj/item/clothing/under/sundress/blue, /obj/item/clothing/under/sundress/red, /obj/item/clothing/under/blue_shorts, /obj/item/clothing/under/red_shorts))
-	if (prob(25))
-		. += pick(/obj/item/clothing/suit/storage/jacket/charcoal_suit, /obj/item/clothing/suit/storage/jacket/navy_suit, /obj/item/clothing/suit/storage/jacket/bluevest, /obj/item/clothing/suit/storage/coat/ww2/bomberjacketbrown)
-	if (prob(8))
-		. += pick(/obj/item/weapon/storage/backpack/satchel, /obj/item/weapon/storage/backpack/duffel, /obj/item/weapon/storage/backpack/civbag)

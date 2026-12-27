@@ -1105,10 +1105,10 @@ var/global/list/los_active_contexts
 /// Returns whether target is someone drawn with moving limbs (dancing.dm): their own picture is see-through, but they are in
 /// plain sight.
 /proc/los_dancing(atom/target)
-	if (!ishuman(target))
+	if (!isliving(target))
 		return FALSE
-	var/mob/living/human/dancer = target
-	return dancer.dance_rig && dancer.dance_rig.kept_alpha > 0
+	var/mob/living/dancer = target
+	return dancer.limb_rig && dancer.limb_rig.kept_alpha > 0
 
 // A tree on the viewer's own tile: since trees block only at their trunk
 // (wild.dm fit_trunk_bounds) a human can stand beside it. BYOND's own view

@@ -25,20 +25,6 @@ var/global/dance_viewed_at = -1
 	dance_viewed_dirs = mask
 	return mask
 
-/// Drops the unused *creature render target on the mob itself while a cut-up depth-hidden rig draws its own *limb-rig target or direct vis_contents.
-/obj/effect/dance_rig/proc/release_mob_target()
-	if (by || !dancer || !cut_up || (!render_target && !direct_vis) || !dancer.creature_depth_hidden)
-		return
-	dancer.render_target = null
-	dancer.appearance_flags &= ~KEEP_TOGETHER
-
-/// Restores the mob's *creature render target if it is still depth-hidden.
-/obj/effect/dance_rig/proc/restore_mob_target()
-	if (by || !dancer || !dancer.creature_depth_hidden || dancer.render_target)
-		return
-	dancer.render_target = "*creature-\ref[dancer]"
-	dancer.appearance_flags |= KEEP_TOGETHER
-
 /obj/effect/dance_rig/on_cut_state_changed(is_cut)
 	if (is_cut)
 		release_mob_target()

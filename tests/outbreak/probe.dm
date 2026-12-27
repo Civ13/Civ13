@@ -456,6 +456,148 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	Z.health = 90
 	return Z
 
+/// Lets Z move its limbs as if a player watched it.
+/datum/outbreak_probe/proc/watch(mob/living/simple_animal/hostile/human/zombie/walker/Z)
+	Z.body_motion_watch_checked = INFINITY
+	Z.body_motion_watch_cached = TRUE
+	Z.limbs_seen_checked = INFINITY
+	Z.limbs_seen_cached = TRUE
+	return Z
+
+/// What the dead look like, how they move, and that they walk together.
+/datum/outbreak_probe/proc/limbs()
+	var/datum/outbreak/O = outbreak()
+	var/datum/outbreak_dead/D = O.dead
+	var/datum/ground_source/outbreak/county = streamed_ground.source
+	D.still = TRUE
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 20)
+
+	// Looks: every picture exists, and the same person looks the same again.
+	var/list/lost = list()
+	var/list/seen = list()
+	for (var/n in 1 to 48)
+		for (var/place in list("residential", "downtown", "country", "hospital", "industrial", "police"))
+			var/list/clothes = county.outfit_for(place, n)
+			if (jointext(clothes, ";") != jointext(county.outfit_for(place, n), ";"))
+				lost += "look [n] changes its clothes in [place]"
+			var/datum/outbreak_look/L = outbreak_look(n)
+			var/list/drawn = outbreak_worn(clothes) + outbreak_skin(L.build, outbreak_body_parts(), L.face, 0.5) + outbreak_head(L.face, 0.5)
+			for (var/image/I as anything in drawn)
+				if (I.icon_state && !(I.icon_state in icon_states(I.icon)))
+					lost |= "[I.icon] has no [I.icon_state]"
+			if (place == "residential")
+				seen |= "[L.build] [L.face] [jointext(clothes, ";")]"
+	check(!lost.len, "every look has its pictures ([jointext(lost, ", ")])")
+	check(seen.len >= 40, "and few on a street look the same ([seen.len] of 48)")
+
+	// Walking.
+	var/mob/living/simple_animal/hostile/human/zombie/walker/Z = watch(walker(open, EAST))
+	step(Z, EAST)
+	var/obj/effect/limb_rig/person/walker/R = Z.limb_rig
+	check(istype(R) && R.gait == Z.limb_gait() && findtext(R.gait, "shamble"), "one that wanders shambles ([R?.gait])")
+	var/mob/living/human/H = survivor("probelimbs", locate(open.x + 6, open.y, 1))
+	Z.notice(H)
+	sleep(2)
+	step(Z, EAST)
+	check(findtext(R?.gait, "stalk"), "one after somebody has its arms out ([R?.gait])")
+	Z.pace = 3
+	step(Z, EAST)
+	check(R?.gait == "dead run", "and a fast one runs ([R?.gait])")
+	Z.pace = 6
+	var/list/acts = list("dead miss", "dead claw", "dead bite", "dead hold", "dead pound", "dead swipe", "dead sway", "dead twitch", "dead sniff")
+	var/list/unmoved = list()
+	for (var/act in acts)
+		for (var/way in cardinal)
+			if (!length(limb_act_moves(act, way, FALSE)))
+				unmoved += "[act] [way]"
+	check(!unmoved.len, "every act has its moves ([jointext(unmoved, ", ")])")
+
+	// Blows.
+	Z.forceMove(get_step(H, WEST))
+	Z.dir = EAST
+	Z.maul(H)
+	check(R.acting, "a blow moves its arms")
+	sleep(20)
+	Z.beat(new /obj/structure/closet(get_step(Z, NORTH)))
+	check(R.acting, "and so does beating on something in its way")
+	sleep(20)
+
+	// Down and up.
+	Z.lose()
+	Z.set_pose(WALKER_DOWN, 10)
+	R = Z.limb_rig
+	check(R?.mode == LIMBS_ONCE && !Z.density, "a fall is shown")
+	sleep(8)
+	var/matrix/lies = Z.transform
+	check(round(abs(lies.b)) == 1, "and ends on the ground")
+	Z.set_pose(WALKER_STANDING)
+	sleep(12)
+	var/matrix/stands = Z.transform
+	check(round(stands.a, 0.01) == 1 && !stands.b && Z.density, "getting up ends on its feet ([stands.a], [stands.b])")
+
+	// A meal.
+	var/mob/living/human/meal = survivor("probemeal", get_step(Z, NORTH))
+	meal.death()
+	Z.feed_on(meal)
+	sleep(5)
+	R = Z.limb_rig
+	check(R?.mode == LIMBS_ONCE, "it kneels over a body")
+	Z.notice(H)
+	sleep(20)
+	check(Z.limb_rig?.mode != LIMBS_ONCE || Z.limb_rig.arms_busy(), "and gets up for the living")
+	Z.lose()
+
+	// One that crawls goes head first.
+	var/mob/living/simple_animal/hostile/human/zombie/walker/crawler = watch(new /mob/living/simple_animal/hostile/human/zombie/walker(locate(open.x - 5, open.y + 5, 1)))
+	crawler.pose = WALKER_CRAWLING
+	crawler.take_look(4)
+	crawler.draw_pose()
+	step(crawler, WEST)
+	var/obj/effect/limb_rig/person/walker/C = crawler.limb_rig
+	var/matrix/along = crawler.transform
+	check(C?.gait == "drag" && along.b < 0, "one that crawls west drags itself with its head to the west ([C?.gait], [along.b])")
+	step(crawler, EAST)
+	along = crawler.transform
+	check(along.b > 0, "and to the east going east")
+	check(!("l_leg_s" in crawler.bodyparts) && ("r_leg_s" in crawler.bodyparts), "and lacks a leg")
+	qdel(crawler)
+
+	// A body keeps the looks of who fell.
+	var/face = Z.face
+	var/clothes = jointext(Z.outfit, ";")
+	var/turf/fell_at = Z.loc
+	Z.death()
+	var/obj/structure/outbreak_body/B = locate() in fell_at
+	check(B && B.face == face && B.outfit == clothes && B.overlays.len, "a body keeps the hair, skin and clothes it had")
+	check(QDELETED(Z) && QDELETED(R), "and nothing is left of the limbs")
+
+	// Hordes.
+	H.forceMove(locate(open.x - 14, open.y - 14, 1))
+	var/list/group = list()
+	for (var/n in 1 to 9)
+		var/mob/living/simple_animal/hostile/human/zombie/walker/one = walker(locate(open.x - 8 + n % 3 * 2, open.y + round(n / 3) * 2 - 3, 1))
+		one.pace = pick(6, 7, 8, 9)
+		one.next_look = INFINITY
+		group += one
+	var/went = D.set_out(open, list(1, 0))
+	check(went >= 8, "the idle dead set out together ([went] of 9)")
+	run_dead(150)
+	var/moved = 0
+	var/list/xs = list()
+	for (var/mob/living/simple_animal/hostile/human/zombie/walker/one as anything in group)
+		if (QDELETED(one))
+			continue
+		moved += one.x - (open.x - 6)
+		xs += one.x
+	check(moved / group.len > 6, "they get somewhere ([round(moved / group.len, 0.1)] tiles in 15 s)")
+	check(max(xs) - min(xs) <= 9, "and stay together ([max(xs) - min(xs)] tiles from first to last)")
+	for (var/one in group)
+		qdel(one)
+	qdel(H)
+
 /datum/outbreak_probe/proc/dead()
 	var/datum/outbreak/O = outbreak()
 	var/datum/outbreak_dead/D = O.dead
@@ -2244,8 +2386,8 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	check(road_tiles > 40 && open_road > road_tiles * 0.93, "one can drive down the middle of a highway")
 
 /// Asks whoever runs this for a picture of the client's window.
-/datum/outbreak_probe/proc/picture(name)
-	sleep(30)
+/datum/outbreak_probe/proc/picture(name, wait = 30)
+	sleep(wait)
 	text2file("now", "want_[name]")
 	var/until = REALTIMEOFDAY + 600
 	while (!fexists("got_[name]") && REALTIMEOFDAY < until)
@@ -2464,6 +2606,65 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	picture("town")
 	daylight(0.25)
 	picture("night")
+
+/// For a real client: the dead walking, at each kind of blow, feeding, crawling and as bodies, flat and in the turned 2.5D view.
+/datum/outbreak_probe/proc/look_dead()
+	var/client/player = viewer()
+	if (!player)
+		return
+	outbreak().dead.still = TRUE
+	var/turf/open = open_ground()
+	streamed_ground.extra_visitors = list(open)
+	settle()
+	clear_around(open, 12)
+	var/mob/living/human/H = survivor("probelook", locate(open.x, open.y - 4, 1))
+	H.key = player.key
+	streamed_ground.extra_visitors = list()
+	sleep(50)
+	for (var/view in 1 to 2)
+		if (view == 2)
+			H.client.tilt_view(TRUE)
+			turn_view(H, 45)
+		var/list/row = list()
+		for (var/n in 1 to 8)
+			var/mob/living/simple_animal/hostile/human/zombie/walker/Z = walker(locate(open.x - 9 + n * 2, open.y, 1), pick(cardinal))
+			Z.next_act = INFINITY
+			row += Z
+		for (var/n in 1 to 6)
+			for (var/mob/living/simple_animal/hostile/human/zombie/walker/Z as anything in row)
+				Z.move_to_delay = 8
+				step(Z, n <= 3 ? NORTH : EAST)
+			sleep(4)
+			if (n == 3 || n == 6)
+				picture("walk[n]_[view]", 1)
+			sleep(4)
+		var/list/acts = list("dead claw", "dead bite", "dead hold", "dead pound", "dead swipe", "dead sway", "dead twitch", "dead sniff")
+		for (var/n in 1 to 8)
+			var/mob/living/simple_animal/hostile/human/zombie/walker/Z = row[n]
+			Z.dir = cardinal[n % 4 + 1]
+			Z.limb_act(acts[n])
+		sleep(3)
+		picture("acts_[view]", 1)
+		sleep(20)
+		for (var/n in 1 to 3)
+			var/mob/living/simple_animal/hostile/human/zombie/walker/Z = row[n]
+			Z.set_pose(WALKER_DOWN, 100)
+		var/mob/living/simple_animal/hostile/human/zombie/walker/eater = row[4]
+		var/mob/living/human/meal = survivor("probemeal[view]", get_step(eater, EAST))
+		meal.death()
+		eater.feed_on(meal)
+		var/mob/living/simple_animal/hostile/human/zombie/walker/crawler = row[6]
+		crawler.pose = WALKER_CRAWLING
+		crawler.draw_pose()
+		step(crawler, EAST)
+		for (var/n in 7 to 8)
+			var/mob/living/simple_animal/hostile/human/zombie/walker/Z = row[n]
+			Z.death()
+		sleep(15)
+		picture("down_[view]", 1)
+		for (var/one in row)
+			qdel(one)
+		qdel(meal)
 
 /// Returns a spot on a street with houses in town C, as list(x, y), or null.
 /datum/ground_source/outbreak/proc/homes_near(datum/outbreak_cell/C)

@@ -37,6 +37,8 @@ The [tutorial](../New_Player_Guide.md#in-game-tutorial) has three short lessons 
 - They **see** you best by day and in front of them. Crouching, darkness and staying behind them help.
 - They **hear** steps, doors, voices, engines, alarms and above all guns. A loud noise draws them from far away, and they go to where they heard it.
 - They **break in.** Doors, windows, fences and boards hold them for a while.
+- They **walk in hordes.** Those who stand about set off together now and then, often to where people have been. Let a horde pass, or get out of its way before it hears you.
+- **Watch how they move.** One that shambles with its arms down has not noticed you. One with its arms out is coming for you. One bent over a body is feeding, and has to get up first.
 - One at a time you can manage: shove it over on **Disarm** (2), then stamp on it on **Harm** (4). A blow from behind before it notices you does far more. Three or more can drag you down.
 - **A bite infects you**, and a cut or a scratch can. There is no cure. Thick and layered clothes stop many of the teeth, so mend holes with a sewing kit.
 - Whoever dies infected gets up again.
