@@ -55,6 +55,7 @@
 	limb_blow_next = null
 	if (!target || target == src)
 		return FALSE
+	rise_from_ground(TRUE)
 	var/left = hand
 	if (blow == "jab")
 		// Fists take turns, unless something is in one of them.
@@ -69,6 +70,7 @@
 
 /// Shows a parry against attacker: the weapon or shield comes up, the body goes back.
 /mob/living/human/proc/limb_guard()
+	rise_from_ground(TRUE)
 	if (istype(l_hand, /obj/item/weapon/shield) || istype(r_hand, /obj/item/weapon/shield))
 		return limb_act("shield up", !istype(r_hand, /obj/item/weapon/shield))
 	if (l_hand || r_hand)
@@ -77,6 +79,7 @@
 
 /// Shows a blow taken from attacker: the head snaps and the arms fly, unless this person is striking a blow of their own.
 /mob/living/human/proc/limb_struck(atom/attacker)
+	rise_from_ground(TRUE)
 	if (dance_rig && dance_rig.acting)
 		return FALSE
 	var/way = limb_facing(dir)

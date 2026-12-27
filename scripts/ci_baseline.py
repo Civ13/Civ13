@@ -1107,6 +1107,7 @@ SUITES = {
         'shared_paths': ('code/_onclick/click.dm',
                          'code/game/mob/living/carbon/human/limb_gestures.dm',
                          'code/game/mob/living/carbon/human/limb_drills.dm',
+                         'code/game/mob/living/carbon/human/limb_floor.dm',
                          'code/game/mob/living/carbon/human/limb_work.dm',
                          'code/game/mob/living/carbon/human/limb_use.dm',
                          'code/game/objects/objs.dm',
@@ -4835,6 +4836,7 @@ SUITES = {
             'tests/assembly_core/',
             'code/modules/assembly/',
             'docs/assembly-core-civ13.md',
+            'wiki/src/guides/Guide_to_Modular_Assemblies.md',
         ),
         'shared_paths': (
             'civ13.dme',

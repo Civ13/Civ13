@@ -166,6 +166,8 @@ var/global/list/limb_work_words = null
 	if (tool && limb_stance == "aim" && limb_stance_item == tool && ismob(target))
 		return 0
 	var/kind = limb_work_kind(target, tool)
+	if (!limb_ground_work(kind))
+		rise_from_ground(TRUE)
 	if (limb_floor_work(kind) && (dir & (NORTH | SOUTH)))
 		set_dir(pick(EAST, WEST))
 	var/obj/effect/dance_rig/R = limbs()
@@ -202,8 +204,8 @@ var/global/list/limb_work_words = null
 
 /obj/effect/dance_rig/proc/work_on(me, kind, atom/target, left_handed)
 	set waitfor = FALSE
-	var/seated = dancer.buckled
 	while (run == me)
+		var/seated = dancer.buckled || low // asked each round: the legs join in once they get up
 		var/way = facing
 		var/list/strokes = limb_work_strokes(kind, way)
 		if (!length(strokes))
