@@ -23,7 +23,7 @@ from PIL import Image, PngImagePlugin
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import create_solid_models as solids  # noqa: E402
 from create_lander_gear import (BONE, BONE_DARK, CELL, CELL_LINE, DARK, GEAR, GEAR_FOOT, GEAR_TILT, GEAR_TILT_FOOT, GLASS, GLINT,  # noqa: E402
-                                INK, LAMP, OCHRE, PALE, PATCH, STEEL, TEAL, WAYS, all_round, flat_view, same, up)
+                                INK, LAMP, OCHRE, PALE, PATCH, STEEL, TEAL, WAYS, all_round, flat_view, moving_round, same, up)
 from create_solid_models import Solid, mix  # noqa: E402
 
 ICONS = solids.ROOT / "icons"
@@ -85,6 +85,44 @@ def folded(flat):
     for x in (9, 22):
         body.line((x, 3, k(7)), (x, 6, k(7)), STEEL)
     return body
+
+
+def unfolding(share):
+    """On its way from folded, 0, to unfolded, 1: the block draws back off the bed, the arch rises out of it and the leaf
+    on its lid swings up over the back."""
+    ease = lambda a, b: (lambda t: t * t * (3 - 2 * t))(max(0, min(1, (share - a) / (b - a))))
+    out, rise, swing = ease(0, .45), ease(.15, .75), ease(.4, 1)
+    between = lambda a, b, t: round(a + (b - a) * t)
+
+    def build(flat):
+        k = lambda z: up(z, flat)
+        body = Solid(32, 34, k(60) + 4)
+        side, front = between(3, 1, out), between(6, 4, out)
+        body.box(side, front, 0, 32 - side, 27, k(3), DARK)
+        body.box(side, front, k(3), 32 - side, 27, k(3) + 1, lambda x, y, z: OCHRE if y < front + 2 or x in (side, 31 - side) else STEEL)
+        if out > .4:
+            body.box(7, 7, k(3) + 1, 25, 17, k(3) + 2, PALE)
+        x0, y0 = between(3, 8, out), between(6, 24, out)                            # the block, which ends as the hoppers
+        body.box(x0, y0, k(3) + 1, 32 - x0, 27, k(22), lambda x, y, z: OCHRE if x in (7, 8, 23, 24) else TEAL if z == k(18) else BONE)
+        lift = k(22 + 23 * rise)                                                    # the top of the arch
+        for x1 in (1, 26):
+            body.box(between(x1, 5 if x1 == 1 else 22, 1 - out), 18, k(3) + 1, between(x1 + 5, 10 if x1 == 1 else 27, 1 - out), 25, max(k(8), lift - k(7)),
+                     lambda x, y, z: OCHRE if z < k(8) else TEAL if lift - k(17) <= z < lift - k(14) else BONE)
+        wide = between(4, 1, out)
+        body.box(wide, 17, max(k(4), lift - k(7)), 32 - wide, 26, lift, lambda x, y, z: TEAL if z == lift - k(7) else BONE)
+        if rise > .3:
+            body.box(12, 13, lift - k(9), 20, 18, lift - k(4), OCHRE)
+            body.box(14, 14, lift - k(11), 18, 17, lift - k(9), DARK)
+        a, tall = math.radians(180 - 111 * swing), 17                               # the leaf turns on the back edge of the arch
+        for i in range(65):
+            t = i / 64
+            y, z = 25 + swing + tall * t * math.cos(a), lift - k(6) * swing + k(100) / 100 * tall * t * math.sin(a)
+            for x in range(4, 28):
+                edge = x in (4, 27) or t < .04 or t > .96
+                body.set(x, y, z + 1, OCHRE if edge else CELL_LINE if x in (11, 15, 16, 20) or i % 32 < 3 else CELL)
+                body.set(x, y + math.sin(a), z, BONE_DARK)
+        return body
+    return build
 
 
 def air_unit(state):
@@ -388,6 +426,7 @@ def puff():
 # ------------------------------------------------------------ the sheets
 
 PIECES = ("floor", "wall", "window", "hatch", "roof", "air_unit")
+UNFOLDING = [unfolding((i + 1) / 9) for i in range(8)]  # with LOOM_FOLD_TIME in loom.dm for all of them
 MACHINES = {"folded": folded, "loom": loom, **{f"air_{state}": air_unit(state) for state in LIGHTS}}
 
 
@@ -398,7 +437,7 @@ def carried(name):
 
 
 def dmi(size, states):
-    """The bytes of an icon file. states: [(name, [pictures], delays or None)]: one picture, four ways, or frames."""
+    """The bytes of an icon file. states: [(name, [pictures], delays or None)]: one picture, four ways, or those for each delay in turn."""
     pictures = [picture for _, group, _ in states for picture in group]
     wide = max(1, math.ceil(math.sqrt(len(pictures) * size[1] / size[0])))
     sheet = Image.new("RGBA", (wide * size[0], math.ceil(len(pictures) / wide) * size[1]))
@@ -406,7 +445,8 @@ def dmi(size, states):
         sheet.paste(picture, (i % wide * size[0], i // wide * size[1]))
     text = ["# BEGIN DMI", "version = 4.0", f"\twidth = {size[0]}", f"\theight = {size[1]}"]
     for name, group, delays in states:
-        text += [f'state = "{name}"', f"\tdirs = {1 if delays else len(group)}", f"\tframes = {len(group) if delays else 1}"]
+        frames = len(delays) if delays else 1
+        text += [f'state = "{name}"', f"\tdirs = {len(group) // frames}", f"\tframes = {frames}"]
         if delays:
             text += ["\tdelay = " + ",".join(f"{d:g}" for d in delays), "\tloop = 1"]
     info = PngImagePlugin.PngInfo()
@@ -419,8 +459,10 @@ def dmi(size, states):
 def sheets():
     machines = [(name, [flat_view(build, way, GEAR, GEAR_FOOT) for way in WAYS], None) for name, build in MACHINES.items()]
     layers = [(f"rise_{kind}_{layer}", [rising(kind, layer)], None) for kind in PIECES for layer in range(LAYERS)]
+    pace = [3] * len(UNFOLDING)
+    machines.append(("unfolding", [flat_view(build, way, GEAR, GEAR_FOOT) for build in UNFOLDING for way in WAYS], pace))
     yield ICONS / "obj" / "loom.dmi", GEAR, machines + layers + [("puff", [puff()], None)]
-    yield ICONS / "obj" / "loom_tilt.dmi", GEAR_TILT, [(*state, None) for name, build in MACHINES.items() for state in all_round(name, build, GEAR_TILT, GEAR_TILT_FOOT)]
+    yield ICONS / "obj" / "loom_tilt.dmi", GEAR_TILT, [(*state, None) for name, build in MACHINES.items() for state in all_round(name, build, GEAR_TILT, GEAR_TILT_FOOT)] + moving_round("unfolding", UNFOLDING, pace, GEAR_TILT, GEAR_TILT_FOOT)
     swing = [hatch(share) for share in (.95, .8, .6, .4, .22, .12)]
     pieces = [(name, [carried(name)], None) for name in (*CARRIED, "piece_air")]
     pieces += [(f"window_{run}", [window(run)], None) for run in "hv"] + [(f"frame_{run}", [window(run, True)], None) for run in "hv"]

@@ -3,7 +3,7 @@
 
 /obj/map_metadata/nomads/barren/landing_party
 	ID = MAP_LANDING_PARTY
-	title = "Far Footing"
+	title = "Sol Zero"
 	description = "One crew, one lander and a long way down. Land on Mars together, then print yourselves a room to live in."
 	battle_name = "landing on Mars"
 	mission_start_message = "<big>Your lander is in orbit over Mars. Pick someone to fly it, and talk them down.</big>"

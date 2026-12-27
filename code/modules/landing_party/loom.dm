@@ -210,13 +210,24 @@
 	if (unfolded)
 		ui_interact(user)
 		return
+	if (icon_state == "unfolding")
+		to_chat(user, SPAN_NOTICE("Someone is unfolding it already."))
+		return
 	var/why = unfold_refusal()
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return
 	user.visible_message(SPAN_NOTICE("[user] starts unfolding \the [src]."), SPAN_NOTICE("You start unfolding \the [src]..."))
-	if (do_after(user, LOOM_FOLD_TIME, src) && !QDELETED(src))
-		unfold(get_turf(user) == loc ? SOUTH : get_carginal_dir(src, user))
+	var/front = get_turf(user) == loc ? SOUTH : get_carginal_dir(src, user)
+	if (user.pulling == src)
+		user.stop_pulling()
+	set_dir((front in cardinal) ? front : SOUTH)
+	icon_state = "unfolding" // eight pictures over most of that time
+	if (do_after(user, LOOM_FOLD_TIME, src) && !QDELETED(src) && unfold(front))
+		return
+	if (!QDELETED(src) && !unfolded)
+		set_dir(SOUTH)
+		update_icon()
 
 /// Has user fold it up after a short wait.
 /obj/structure/print_loom/proc/fold_by(mob/user)

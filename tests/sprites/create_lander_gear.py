@@ -38,6 +38,7 @@ WAYS = (S, N, E, W)
 BONE, BONE_DARK, OCHRE, TEAL = (220, 212, 192), (178, 170, 152), (198, 132, 48), (52, 134, 130)
 INK, DARK, STEEL, PALE = (30, 31, 36), (56, 58, 64), (140, 144, 150), (188, 192, 196)
 GLASS, GLINT, LAMP = (58, 84, 98), (128, 164, 176), (246, 236, 196)
+LEAF = 10                            # how wide each half of the hatch's doors is
 CELL, CELL_LINE, FOIL, PATCH = (40, 58, 100), (84, 106, 150), (196, 156, 72), (156, 140, 108)
 FLUIDS = {"oxygen": TEAL, "water": (62, 108, 176), "methalox": (190, 84, 52), "other": (126, 98, 148), None: PALE}
 
@@ -49,14 +50,40 @@ def up(height, flat):
 
 # ------------------------------------------------------------ the parts
 
-def panel(kind, low=False):
+def panel(kind, low=False, ajar=0):
     """A hull panel, facing the front: bone outside, padded inside, ochre foot, teal band; a port or a hatch in it.
 
     Its back stands on the edge of the deck, so that two of them meet at the corner. A low one is cut down to its foot, for
-    whoever is inside and would see nothing but its back."""
+    whoever is inside and would see nothing but its back. A hatch is ajar from 0, shut, to 1: both its doors are parted
+    down the middle and each half swings back against the frame."""
     def build(flat):
         high = up(8 if low else 46, flat)
         body = Solid(32, 12, high + 2, y=20)
+        if ajar:
+            body = Solid(32, 12 + 2 * LEAF, high + 2, y=20 - LEAF)
+            closed = panel(kind, low)(flat)
+            body.c[:, LEAF:LEAF + 12] = closed.c
+            k = up(46, flat) / 46
+            z0, z1 = round(4 * k), high + 1 if low else round(41 * k)
+            body.c[z0:z1, LEAF:LEAF + 12, 6:26] = 0                              # the way through
+            if not low:
+                body.box(6, LEAF + 3, z1 - 1, 26, LEAF + 9, z1, LAMP)            # lit from above
+            for side in (1, -1):
+                for outer in (True, False):
+                    hinge = 6 if side > 0 else 25
+                    a = math.radians(98 * ajar)
+                    for step in range(LEAF * 2):
+                        out = step / 2
+                        x = hinge + side * out * math.cos(a)
+                        y = LEAF + 1 - out * math.sin(a) if outer else LEAF + 10 + out * math.sin(a)
+                        if flat and y > LEAF + 14:
+                            break  # it would hang out of the flat picture of a hatch that faces away
+                        for z in range(z0, z1 - 1):
+                            t = z / k
+                            edge = step < 2 or step > LEAF * 2 - 3 or z in (z0, z1 - 2)
+                            glass = not low and 27 < t < 36 and out > LEAF * .45
+                            body.set(x, y, z, DARK if edge else GLASS if glass else PALE if 16 <= t < 18 and out > 2 else OCHRE)
+            return body
         k = up(46, flat) / 46
 
         def shade(x, y, z):
@@ -279,11 +306,14 @@ TANKS = {"tank": None, "tank_oxygen": "oxygen", "tank_water": "water", "tank_met
 PARTS = {
     "panel": (panel("panel"), True, GEAR_FOOT), "port": (panel("port"), True, GEAR_FOOT), "hatch": (panel("hatch"), True, GEAR_FOOT),
     "panel_low": (panel("panel", True), True, GEAR_FOOT), "hatch_low": (panel("hatch", True), True, GEAR_FOOT),
+    "hatch_open": (panel("hatch", ajar=1), True, GEAR_FOOT), "hatch_open_low": (panel("hatch", True, 1), True, GEAR_FOOT),
     "core": (core, False, GEAR_FOOT), "leaf": (leaf, True, GEAR_FOOT), "leg": (leg, True, 40),
     "hose": (hose, False, GEAR_FOOT), "rover_kit": (rover_kit, False, GEAR_FOOT),
 }
 PARTS.update({name: (tank(fluid), False, GEAR_FOOT) for name, fluid in TANKS.items()})
 PARTS.update({name.replace("tank", "tank_small"): (tank(fluid, True), False, GEAR_FOOT) for name, fluid in TANKS.items()})
+SWING = (.2, .45, .72, 1)            # how far the hatch is ajar in each picture of its swing, a tenth of a second apart
+MOVES = {"hatch_opening": [panel("hatch", ajar=share) for share in SWING], "hatch_closing": [panel("hatch", ajar=share) for share in (.8, .55, .28, 0)]}
 ITEMS = ("hose", "rover_kit")        # things in the hand and on the floor face the camera, as every item does
 
 
@@ -308,15 +338,20 @@ def hose_line():
 
 
 def dmi(size, states):
-    """The bytes of an icon file. states: [(name, [pictures])], one picture or four ways."""
-    pictures = [picture for _, group in states for picture in group]
+    """The bytes of an icon file. states: [(name, [pictures])], one picture or four ways, or
+    [(name, [pictures], delays)]: those for each delay in turn, played once."""
+    states = [(*state, None)[:3] for state in states]
+    pictures = [picture for _, group, _ in states for picture in group]
     wide = max(1, math.ceil(math.sqrt(len(pictures) * size[1] / size[0])))
     sheet = Image.new("RGBA", (wide * size[0], math.ceil(len(pictures) / wide) * size[1]))
     for i, picture in enumerate(pictures):
         sheet.paste(picture, (i % wide * size[0], i // wide * size[1]))
     text = ["# BEGIN DMI", "version = 4.0", f"\twidth = {size[0]}", f"\theight = {size[1]}"]
-    for name, group in states:
-        text += [f'state = "{name}"', f"\tdirs = {len(group)}", "\tframes = 1"]
+    for name, group, delays in states:
+        frames = len(delays) if delays else 1
+        text += [f'state = "{name}"', f"\tdirs = {len(group) // frames}", f"\tframes = {frames}"]
+        if delays:
+            text += ["\tdelay = " + ",".join(f"{d:g}" for d in delays), "\tloop = 1"]
     info = PngImagePlugin.PngInfo()
     info.add_text("Description", "\n".join(text + ["# END DMI"]) + "\n", zip=True)
     out = io.BytesIO()
@@ -329,6 +364,8 @@ def gear_flat():
     for name, (build, turns, foot) in PARTS.items():
         if name != "leg" and not name.endswith("_low"):  # the leg is too wide for this sheet; low panels are for the 2.5D view alone
             out.append((name, [flat_view(build, way, GEAR, foot) for way in (WAYS if turns else (S,))]))
+    for name, builds in MOVES.items():
+        out.append((name, [flat_view(build, way, GEAR, GEAR_FOOT) for build in builds for way in WAYS], [1] * len(builds)))
     return out + [("hose_line", [hose_line()])]
 
 
@@ -336,9 +373,17 @@ def all_round(name, build, size, foot):
     return [(f"{name}-{i}", [view]) for i, view in enumerate(build(False).views(size, foot))]
 
 
+def moving_round(name, builds, delays, size, foot):
+    """A movement from every side: the pictures of each step in turn, played once."""
+    steps = [[view for _, (view,) in all_round(name, build, size, foot)] for build in builds]
+    assert len({len(views) for views in steps}) == 1, name
+    return [(f"{name}-{i}", list(views), delays) for i, views in enumerate(zip(*steps))]
+
+
 def sheets():
     yield "lander_gear.dmi", GEAR, gear_flat()
-    yield "lander_gear_tilt.dmi", GEAR_TILT, [state for name, (build, *_) in PARTS.items() if name not in ITEMS for state in all_round(name, build, GEAR_TILT, GEAR_TILT_FOOT)]
+    yield "lander_gear_tilt.dmi", GEAR_TILT, [state for name, (build, *_) in PARTS.items() if name not in ITEMS for state in all_round(name, build, GEAR_TILT, GEAR_TILT_FOOT)] + [
+        state for name, builds in MOVES.items() for state in moving_round(name, builds, [1] * len(builds), GEAR_TILT, GEAR_TILT_FOOT)]
     yield "lander_craft.dmi", CRAFT, [("kettle", [flat_view(kettle, S, CRAFT, CRAFT_FOOT)]), ("leg", [flat_view(leg, way, CRAFT, CRAFT_FOOT) for way in WAYS])]
     yield "lander_craft_tilt.dmi", CRAFT, all_round("kettle", kettle, CRAFT, CRAFT_FOOT)
 
