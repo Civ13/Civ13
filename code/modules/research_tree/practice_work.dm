@@ -347,6 +347,14 @@ var/global/list/deed_paths = list()
 	// Otherwise, made early from a part-written chapter: a prototype (subject_prototypes.dm).
 	if (!record_guided_work(user, result_path_string))
 		record_subject_prototype(user, result_path_string)
+	// Reference-to-Mastery: crafting while holding a verified chapter teaches it.
+	if (ishuman(user))
+		var/mob/living/human/CH = user
+		if (!CH.knows_recipe_node(node_id))
+			for (var/obj/item/weapon/book/RB in list(CH.l_hand, CH.r_hand))
+				if (RB && RB.has_research_chapter(node_id))
+					CH.note_reference_craft(node_id)
+					break
 	// People close by who could learn the subject watch how it is done.
 	note_craft_watched(user, result_path_string)
 	return note_field_work(user, practice_activity(node_id)) || deed

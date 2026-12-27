@@ -171,15 +171,16 @@
 	var/list/entry = progress[node_id]
 	if (!entry)
 		entry = list(0, 0)
-	var/total = min(N.cost_ticks, entry[1] + max(0, amount))
-	if (amount > 0 && total < N.cost_ticks && contributor)
-		total += contributor.use_rested_research_bonus(N.cost_ticks - total)
+	var/target_cost = map?.book_research_enabled() ? milestone_dp_target(node_id, contributor) : N.cost_ticks
+	var/total = min(target_cost, entry[1] + max(0, amount))
+	if (amount > 0 && total < target_cost && contributor)
+		total += contributor.use_rested_research_bonus(target_cost - total)
 	entry[1] = total
 	if (prototype)
 		entry[2] = 1
 	progress[node_id] = entry
 	set_research_progress_map(progress)
-	if (entry[1] < N.cost_ticks)
+	if (entry[1] < target_cost)
 		return FALSE
 	if (N.mode == RESEARCH_MODE_PROTOTYPE && !entry[2])
 		return FALSE
@@ -358,6 +359,11 @@
 /obj/structure/research_bench/proc/book_analysis_tick()
 	if (book_advance_queue())
 		book_refresh_ui()
+	// Passive 10-second bench ticker is retired on book-research worlds;
+	// advancement is driven by active deeds, experiments, reverse-engineering,
+	// and physical demonstrations (research_tasks.dm / research_trials.dm).
+	if (book_mode())
+		return
 	var/obj/item/weapon/book/B = placed_book()
 	if (!B || !assigned_node)
 		return

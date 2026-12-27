@@ -126,6 +126,9 @@
 	var/discipline = scholar_practice_discipline(tool)
 	if (!discipline)
 		return FALSE
+	if (map?.book_research_enabled())
+		to_chat(src, SPAN_NOTICE("\The [tool] works as a passive desk prop near a research bench, boosting trial odds and experimental discovery points."))
+		return TRUE
 	if (scholar_practising)
 		cancel_exercise()
 		to_chat(src, SPAN_NOTICE("You finish the thought and put your practice aside."))

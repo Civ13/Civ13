@@ -212,7 +212,9 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"faith_private_pray_next" = list(/mob/living/human),
 	"faith_wheel_mood_next" = list(/mob/living/human),
 	"faith_vigil_feed_next" = list(/mob/living/human),
-	"pray_ping_next" = list(/mob)
+	"pray_ping_next" = list(/mob),
+	"npc_lod_hibernated_until" = list(/mob/living/human),
+	"npc_lod_last_bio" = list(/mob/living/simple_animal)
 )
 
 /proc/persistence_world_time_stamp(datum/D, key)

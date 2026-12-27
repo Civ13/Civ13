@@ -25,8 +25,8 @@ var/global/list/scholar_node_disciplines = scholar_node_disciplines_table()
 	"early_economy" = "mathematics",
 	"papermaking" = "mathematics",
 	"printing_currency" = "mathematics",
-	"digital_computing" = "mathematics",
-	"digital_networks" = "mathematics",
+	"digital_computing" = "engineering",
+	"digital_networks" = "engineering",
 	"planetary_survey" = "mathematics",
 	"orbital_flight" = "mathematics",
 	"alloys" = "natural_science",
@@ -165,6 +165,10 @@ var/global/list/scholar_entry_tiers = null
 
 /// Returns TRUE when this human has the scholarship needed to research node_id.
 /mob/living/human/proc/meets_scholar_requirement(node_id)
+	// Soft competence on book-research worlds never hard-blocks opening or
+	// advancing a draft; the hard Basic Mathematics >= req/2 wall is retired.
+	if (map?.book_research_enabled())
+		return TRUE
 	var/req = node_scholar_requirement(node_id)
 	return scholar_level(node_discipline(node_id)) >= req && scholar_level("mathematics") >= req / 2
 
