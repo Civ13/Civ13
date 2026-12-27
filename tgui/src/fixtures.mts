@@ -654,7 +654,7 @@ const mtgSample: MtgArenaData = {
   },
 };
 // What the game server answers between games, for a player with a starter deck and two battles won.
-const mtgHome = (change: Partial<HomeView> = {}): MtgArenaData => ({ tableName: 'MTGPocket Arena', assetBaseUrl: '', tables: [{ matchId: 'open1', stage: 'waiting', joinable: 1, players: [{ name: 'Bram' }] }], pocket: { nr: 1, home: { ...mtgPocket.home, ...change } } });
+const mtgHome = (change: Partial<HomeView> = {}): MtgArenaData => ({ tableName: 'MTGPocket Arena', assetBaseUrl: '', tables: [{ matchId: 'open1', stage: 'waiting', joinable: 1, players: [{ name: 'Bram' }] }], pocket: { nr: 1, home: { ...mtgPocket.home, deckHelp: true, ...change } } });
 add('mtg-arena-home', 'mtg_arena.tmpl', mtgHome(), 'MTGPocket Arena - Home');
 add('mtg-arena-new-player', 'mtg_arena.tmpl', mtgHome({ starter: null, starters: mtgPocket.starters, decks: [], points: 0, wins: 0 }), 'MTGPocket Arena - New player');
 add('mtg-arena-won', 'mtg_arena.tmpl', { ...mtgSample, view: { ...mtgSample.view, stage: 'over', winner: 0, practice: 1, prompt: null, battle: { id: 'graves', name: 'The Restless Graves' },

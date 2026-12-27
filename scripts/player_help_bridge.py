@@ -27,6 +27,10 @@ SHARED_QUEUE_WAIT_SECONDS = 30  # shed queued work before the fixed BYOND reques
 # The Discord bot asks through this spool beside the manifest (<group root>/player-help/discord),
 # answered from the first region's corpus. The config's "discord": false turns it off.
 DISCORD_SPOOL = '_discord'
+# The Magic card game asks here for help with decks: its server writes the prompts, this worker only
+# runs the model. cards.json beside the manifest says where the spool is.
+CARDS_SPOOL = '_cards'
+CARDS_NUM_PREDICT = 400
 # Discord questions may let the model search before it answers (read-only).
 MAX_TOOL_CALLS = 3
 TOOL_RESULT_CHARS = 3000
@@ -41,6 +45,7 @@ ROOM_PICTURE_BYTES = 1024 * 1024
 ROOM_NUM_PREDICT = 300
 # Another layout needs no model, so rooms have an allowance of their own, apart from questions.
 ROOM_LIMITS = {'cooldown_seconds': 2, 'burst_requests': 12, 'window_requests': 40}
+CARDS_LIMITS = {'cooldown_seconds': 2, 'burst_requests': 12, 'window_requests': 40}
 MAX_REQUEST_ID = 100
 HISTORY_BYTES = 4096
 HISTORY_PAIRS = 3
@@ -554,6 +559,24 @@ def help_limits(config):
     if limits['queue_slots'] > 8 or limits['max_accounts'] > 4096:
         raise ValueError('Help storage limits exceeded')
     return limits
+
+
+def card_help(request):
+    """The card game server's {messages, schema?, num_predict?}, checked. Raises ValueError."""
+    ask = request.get('card_help')
+    if not isinstance(ask, dict) or not set(ask) <= {'messages', 'schema', 'num_predict'}:
+        raise ValueError('Unknown card request')
+    messages, schema, wanted = ask.get('messages'), ask.get('schema'), ask.get('num_predict', CARDS_NUM_PREDICT)
+    if (not isinstance(messages, list) or not 1 <= len(messages) <= 12 or
+            any(not isinstance(message, dict) or set(message) != {'role', 'content'} or
+                message['role'] not in ('system', 'user', 'assistant') or not isinstance(message['content'], str)
+                for message in messages) or messages[-1]['role'] != 'user'):
+        raise ValueError('Unusable messages')
+    if schema is not None and not isinstance(schema, dict):
+        raise ValueError('Unusable schema')
+    if type(wanted) is not int or not 1 <= wanted <= CARDS_NUM_PREDICT:
+        raise ValueError('Unusable length')
+    return messages, schema, wanted
 
 
 class RequestLimiter:
@@ -2205,11 +2228,12 @@ def room_planner_node(planner_root, config):
 
 class Bridge:
     def __init__(self, root, config, corpus, transport=network, wiki_status=None, executor=None, queue_wait=None,
-                 discord=False, game_root=None, games=None):
+                 discord=False, game_root=None, games=None, cards=False):
         self.root, self.config, self.corpus, self.transport = root, config, corpus, transport
         # The Discord spool (written only by the bot) may offer read-only search tools;
         # game_root is the deployed checkout staff searches.
         self.discord, self.game_root = discord, game_root
+        self.cards = cards  # the card game's spool: no guides, and nothing but card_help
         self.games = dict(games or {})  # the other games' checkouts (OTHER_GAMES), for staff searches
         if discord and game_root is not None and config.get('discord_tools', True) is not False:
             # Read the code once in the background, so the first staff search is quick.
@@ -2221,7 +2245,7 @@ class Bridge:
         self.wiki_status = dict(wiki_status) if wiki_status is not None else None
         self._weights = None
         self.active = {}
-        self.limiter = RequestLimiter(config)
+        self.limiter = RequestLimiter(dict(config, limits=CARDS_LIMITS) if cards else config)
         self.running = True
         self.closed = False
         self.heartbeat_at, self.heartbeat_enabled = None, None
@@ -2268,6 +2292,8 @@ class Bridge:
                 not re.fullmatch(r'[a-f0-9]{32}', account) or
                 not isinstance(question, str) or not question.strip() or len(question) > 500):
             return {'id': request.get('id'), 'status': 'unavailable'}
+        if self.cards != ('card_help' in request):
+            return {'id': request.get('id'), 'status': 'unavailable'}
         room = 'room_plan' in request or 'design_plan' in request
         if room and (self.room_node is None or ('design_plan' in request and not self.designs)):
             return {'id': request.get('id'), 'status': 'unavailable'}
@@ -2276,6 +2302,8 @@ class Bridge:
         if status:
             return {'id': request['id'], 'status': status, 'retry_seconds': retry}
         try:
+            if self.cards:
+                return self.help_with_cards(request)
             if 'design_plan' in request:
                 return self.plan_design(request)
             return self.plan_room(request) if room else self._answer(request, selected_format)
@@ -2292,18 +2320,30 @@ class Bridge:
             raise ValueError('Unreadable planner answer')
         return answer
 
-    def fill_form(self, ask):
-        """The model's answer to a planner's form: its own prompt and nothing else, held to its schema."""
+    def fill_form(self, ask, num_predict=ROOM_NUM_PREDICT):
+        """The model's answer to a planner's form: its own prompt and nothing else, held to its schema if it has one."""
         headers = {'Content-Type': 'application/json'}
         token = os.environ.get(self.config.get('auth_token_env', ''))
         if token:
             headers['Authorization'] = 'Bearer ' + token
         reply = self.transport(self.config['endpoint'], {
-            'model': self.config['model'], 'stream': False, 'think': False, 'format': ask['schema'], 'messages': ask['messages'],
+            'model': self.config['model'], 'stream': False, 'think': False, 'messages': ask['messages'],
+            **({'format': ask['schema']} if ask.get('schema') else {}),
             'keep_alive': self.config.get('keep_alive', DEFAULT_KEEP_ALIVE),
-            'options': {'num_predict': ROOM_NUM_PREDICT, 'num_ctx': self.config.get('num_ctx', DEFAULT_NUM_CTX), 'temperature': 0}},
+            'options': {'num_predict': num_predict, 'num_ctx': self.config.get('num_ctx', DEFAULT_NUM_CTX), 'temperature': 0}},
             headers, self.config['timeout_seconds'])
         return reply.get('message', {}).get('content')
+
+    def help_with_cards(self, request):
+        """The model's words for the card game's server, which wrote the prompt and checks what comes back."""
+        try:
+            messages, schema, num_predict = card_help(request)
+            text = self.fill_form({'messages': messages, 'schema': schema}, num_predict)
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError('Empty answer')
+            return {'id': request['id'], 'status': 'ok', 'answer': text.strip()[:4000]}
+        except Exception:
+            return {'id': request['id'], 'status': 'unavailable'}
 
     def plan_design(self, request):
         """A design of any kind for the Discord bot: {design_plan: {seed, designer?}} from the question's words, or
@@ -2822,6 +2862,8 @@ class Bridge:
         budget = timeout * 8 / self.config.get('workers', 1) if self.queue_wait is None else timeout + self.queue_wait
         health = {'enabled': enabled, 'sequence': uuid.uuid4().hex,
                   'conversation_protocol': 1, 'request_timeout_seconds': min(600, max(60, math.ceil(budget) + 15))}
+        if self.cards:
+            health['card_help'] = 1
         if self.room_node is not None:
             health['room_planner'] = 1
         if self.designs:
@@ -2997,7 +3039,18 @@ class GroupBridge:
         return {game: Path(raw[game]) for game in OTHER_GAMES
                 if isinstance(raw.get(game), str) and Path(raw[game]).is_absolute()} if isinstance(raw, dict) else {}
 
+    def read_cards(self):
+        """The card game's spool, which the host scripts name in cards.json beside the manifest; None without one."""
+        try:
+            raw = bounded_json(self.manifest.with_name('cards.json'), 16384)
+        except (OSError, ValueError):
+            return None
+        spool = raw.get('spool') if isinstance(raw, dict) else None
+        return Path(spool) if isinstance(spool, str) and Path(spool).is_absolute() else None
+
     def load_region(self, root):
+        if root is None:
+            return [], {}, b'cards'  # the card game's spool has no guides to read
         corpus, wiki_status = self.corpus_loader(root, self.config)
         for game, checkout in self.games.items():
             corpus = corpus + other_game_knowledge(game, checkout)
@@ -3021,6 +3074,9 @@ class GroupBridge:
                     # The bot has no game world of its own: it shares the first region's corpus.
                     self.regions[DISCORD_SPOOL] = next(iter(self.regions.values()))
                     self.spools[DISCORD_SPOOL] = self.manifest.parent / 'discord'
+                cards = self.read_cards()
+                if self.regions and cards is not None and CARDS_SPOOL not in self.regions:
+                    self.regions[CARDS_SPOOL], self.spools[CARDS_SPOOL] = None, cards
                 self.games = self.read_games()
                 self.retry_at = {region: retry for region, retry in self.retry_at.items() if region in self.regions}
             except (OSError, ValueError):
@@ -3055,7 +3111,7 @@ class GroupBridge:
             region, root, future = self.loading
             if future.done():
                 self.loading = None
-                if desired.get(region) == root:
+                if region in desired and desired[region] == root:
                     try:
                         corpus, wiki_status, fingerprint = future.result()
                         cached = next((current for current in self.bridges.values()
@@ -3064,7 +3120,8 @@ class GroupBridge:
                             corpus = cached.corpus
                         bridge = Bridge(self.spools[region], self.config, corpus, self.transport,
                                         wiki_status, executor=self.executor, queue_wait=SHARED_QUEUE_WAIT_SECONDS,
-                                        discord=region == DISCORD_SPOOL, game_root=self.regions[region], games=self.games)
+                                        discord=region == DISCORD_SPOOL, game_root=self.regions[region], games=self.games,
+                                        cards=region == CARDS_SPOOL)
                         bridge.corpus_fingerprint = fingerprint
                         if cached is not None:
                             bridge._weights = cached.term_weights()

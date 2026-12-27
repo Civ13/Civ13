@@ -186,6 +186,8 @@ export type HomeView = {
   starter?: string | null;
   starters?: StarterView[];
   decks?: DeckSummary[];
+  /** Whether decks can be asked for in the player's own words. */
+  deckHelp?: boolean;
   missions?: { daily?: MissionView[]; weekly?: MissionView[]; dailyEndsIn?: number; weeklyEndsIn?: number };
   goals?: MissionView[];
   chapters?: ChapterView[];
@@ -193,6 +195,9 @@ export type HomeView = {
 export type PackView = { set?: string; color?: string; cards?: OwnedCardView[]; done?: DoneView[] };
 export type CardPageView = { page?: number; pages?: number; found?: number; have?: number; cards?: OwnedCardView[] };
 export type DeckDetailView = { id?: string; name?: string; cards?: OwnedCardView[]; problem?: string | null };
+export type DeckChangeView = { out?: string | null; in?: string | null; count?: number; why?: string };
+/** An answer about decks, or `waiting`: the seconds after which to ask for it again by its id. */
+export type HelpView = { id?: string; waiting?: number; task?: 'build' | 'improve' | 'question'; lines?: string[]; changes?: DeckChangeView[]; deck?: DeckDetailView };
 export type ReceiptView = { points?: number; cards?: number; names?: string[] };
 
 /** The last answer to a request between games. `nr` tells a new answer from one that is only shown again. */
@@ -202,6 +207,7 @@ export type PocketView = {
   pack?: PackView;
   cards?: CardPageView;
   deck?: DeckDetailView;
+  help?: HelpView;
   bought?: ReceiptView;
   sold?: ReceiptView;
 };
