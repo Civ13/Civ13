@@ -15,6 +15,7 @@
 //   "title" what the export pop-up calls the sheet
 //   "open"  the sheet's proc that opens its designer window
 //   "window" that window's id, closed when an import switches kind
+//   "menu"  (optional) the sheet's proc that shows its action menu when drawn
 //   "age"   (optional) the earliest age whose blank sheet offers this kind;
 //           an import before it is refused the same way
 //
@@ -31,19 +32,19 @@ var/global/list/draught_kinds = draught_kinds_list()
 /proc/draught_kinds_list()
 	return list(
 		"SHIP" = list("name" = "ship", "title" = "Ship sheet", "max" = DESIGN_CODE_SHIP_MAX, "read" = /proc/ship_draught_from_code, "take" = "take", "open" = "open_designer", "window" = "ship_designer"),
-		"SUB" = list("name" = "submarine", "title" = "Submarine sheet", "max" = DESIGN_CODE_SUB_MAX, "read" = /proc/sub_draught_from_code, "take" = "take_sub", "open" = "open_sub_designer", "window" = "sub_designer"),
-		"CAR" = list("name" = "vehicle", "title" = "Vehicle sheet", "max" = DESIGN_CODE_CAR_MAX, "read" = /proc/vehicle_draught_from_code, "take" = "take_vehicle", "open" = "open_vehicle_designer", "window" = "vehicle_designer"),
-		"AIR" = list("name" = "airship", "title" = "Airship sheet", "max" = DESIGN_CODE_AIR_MAX, "read" = /proc/air_draught_from_code, "take" = "take_air", "open" = "open_air_designer", "window" = "air_designer"),
-		"WATER" = list("name" = "waterworks", "title" = "Waterworks plan", "max" = DESIGN_CODE_WATER_MAX, "read" = /proc/waterworks_plan_from_code, "take" = "take_waterworks", "open" = "open_waterworks_designer", "window" = "waterworks_designer"),
-		"HOUSE" = list("name" = "house", "title" = "House plan", "max" = DESIGN_CODE_HOUSE_MAX, "read" = /proc/house_plan_from_code, "take" = "take_house", "open" = "open_house_designer", "window" = "house_designer"),
-		"HARBOR" = list("name" = "harbor", "title" = "Harbor plan", "max" = 48, "read" = /proc/harbor_plan_from_code, "take" = "take_harbor", "open" = "open_harbor_designer", "window" = "harbor_designer"),
-		"MECH" = list("name" = "contraption", "title" = "Contraption plan", "max" = DESIGN_CODE_MECH_MAX, "read" = /proc/contraption_plan_from_code, "take" = "take_contraption", "open" = "open_contraption_designer", "window" = "contraption_designer"),
-		"RAIL" = list("name" = "railway", "title" = "Rail plan", "max" = DESIGN_CODE_RAIL_MAX, "read" = /proc/rail_plan_from_code, "take" = "take_rail", "open" = "open_rail_designer", "window" = "rail_designer"),
-		"TRAIN" = list("name" = "train", "title" = "Train sheet", "max" = DESIGN_CODE_TRAIN_MAX, "read" = /proc/train_draught_from_code, "take" = "take_train", "open" = "open_train_designer", "window" = "train_designer"),
-		"STATION" = list("name" = "space station", "title" = "Station plan", "max" = DESIGN_CODE_STATION_MAX, "read" = /proc/station_plan_from_code, "take" = "take_station", "open" = "open_station_designer", "window" = "station_designer", "age" = ORBIT_MIN_AGE),
-		"SEABASE" = list("name" = "underwater base", "title" = "Base plan", "max" = DESIGN_CODE_SEABASE_MAX, "read" = /proc/seabase_plan_from_code, "take" = "take_seabase", "open" = "open_seabase_designer", "window" = "seabase_designer", "age" = ORBIT_MIN_AGE),
-		"CRAFT" = list("name" = "spacecraft", "title" = "Spacecraft plan", "max" = DESIGN_CODE_CRAFT_MAX, "read" = /proc/spacecraft_plan_from_code, "take" = "take_spacecraft", "open" = "open_spacecraft_designer", "window" = "spacecraft_designer", "age" = ORBIT_MIN_AGE),
-		"ROCKET" = list("name" = "rocket", "title" = "Rocket sheet", "max" = DESIGN_CODE_ROCKET_MAX, "read" = /proc/rocket_plan_from_code, "take" = "take_rocket", "open" = "open_rocket_designer", "window" = "rocket_designer", "age" = ORBIT_MIN_AGE),
+		"SUB" = list("name" = "submarine", "title" = "Submarine sheet", "max" = DESIGN_CODE_SUB_MAX, "read" = /proc/sub_draught_from_code, "take" = "take_sub", "open" = "open_sub_designer", "window" = "sub_designer", "menu" = "sub_sheet_menu"),
+		"CAR" = list("name" = "vehicle", "title" = "Vehicle sheet", "max" = DESIGN_CODE_CAR_MAX, "read" = /proc/vehicle_draught_from_code, "take" = "take_vehicle", "open" = "open_vehicle_designer", "window" = "vehicle_designer", "menu" = "vehicle_sheet_menu"),
+		"AIR" = list("name" = "airship", "title" = "Airship sheet", "max" = DESIGN_CODE_AIR_MAX, "read" = /proc/air_draught_from_code, "take" = "take_air", "open" = "open_air_designer", "window" = "air_designer", "menu" = "air_sheet_menu"),
+		"WATER" = list("name" = "waterworks", "title" = "Waterworks plan", "max" = DESIGN_CODE_WATER_MAX, "read" = /proc/waterworks_plan_from_code, "take" = "take_waterworks", "open" = "open_waterworks_designer", "window" = "waterworks_designer", "menu" = "waterworks_sheet_menu"),
+		"HOUSE" = list("name" = "house", "title" = "House plan", "max" = DESIGN_CODE_HOUSE_MAX, "read" = /proc/house_plan_from_code, "take" = "take_house", "open" = "open_house_designer", "window" = "house_designer", "menu" = "house_sheet_menu"),
+		"HARBOR" = list("name" = "harbor", "title" = "Harbor plan", "max" = 48, "read" = /proc/harbor_plan_from_code, "take" = "take_harbor", "open" = "open_harbor_designer", "window" = "harbor_designer", "menu" = "harbor_sheet_menu"),
+		"MECH" = list("name" = "contraption", "title" = "Contraption plan", "max" = DESIGN_CODE_MECH_MAX, "read" = /proc/contraption_plan_from_code, "take" = "take_contraption", "open" = "open_contraption_designer", "window" = "contraption_designer", "menu" = "contraption_sheet_menu"),
+		"RAIL" = list("name" = "railway", "title" = "Rail plan", "max" = DESIGN_CODE_RAIL_MAX, "read" = /proc/rail_plan_from_code, "take" = "take_rail", "open" = "open_rail_designer", "window" = "rail_designer", "menu" = "rail_sheet_menu"),
+		"TRAIN" = list("name" = "train", "title" = "Train sheet", "max" = DESIGN_CODE_TRAIN_MAX, "read" = /proc/train_draught_from_code, "take" = "take_train", "open" = "open_train_designer", "window" = "train_designer", "menu" = "train_sheet_menu"),
+		"STATION" = list("name" = "space station", "title" = "Station plan", "max" = DESIGN_CODE_STATION_MAX, "read" = /proc/station_plan_from_code, "take" = "take_station", "open" = "open_station_designer", "window" = "station_designer", "menu" = "station_sheet_menu", "age" = ORBIT_MIN_AGE),
+		"SEABASE" = list("name" = "underwater base", "title" = "Base plan", "max" = DESIGN_CODE_SEABASE_MAX, "read" = /proc/seabase_plan_from_code, "take" = "take_seabase", "open" = "open_seabase_designer", "window" = "seabase_designer", "menu" = "seabase_sheet_menu", "age" = ORBIT_MIN_AGE),
+		"CRAFT" = list("name" = "spacecraft", "title" = "Spacecraft plan", "max" = DESIGN_CODE_CRAFT_MAX, "read" = /proc/spacecraft_plan_from_code, "take" = "take_spacecraft", "open" = "open_spacecraft_designer", "window" = "spacecraft_designer", "menu" = "spacecraft_sheet_menu", "age" = ORBIT_MIN_AGE),
+		"ROCKET" = list("name" = "rocket", "title" = "Rocket sheet", "max" = DESIGN_CODE_ROCKET_MAX, "read" = /proc/rocket_plan_from_code, "take" = "take_rocket", "open" = "open_rocket_designer", "window" = "rocket_designer", "menu" = "rocket_sheet_menu", "age" = ORBIT_MIN_AGE),
 	)
 
 // The longest code any kind of sheet accepts.
@@ -119,6 +120,7 @@ var/global/design_any_age = FALSE // set only while a page outside the game is a
 		qdel(D)
 		return null
 	call(src, K["take"])(D)
+	on_saved(H)
 	design_code_log(H, K["name"], name, typed)
 	to_chat(H, SPAN_NOTICE("You draw the [D:name] on the sheet."))
 	var/datum/design_report/R = D:check_design()
@@ -142,3 +144,92 @@ var/global/design_any_age = FALSE // set only while a page outside the game is a
 	if (K["window"] != from_window)
 		show_browse(H, null, "window=[from_window]")
 	call(src, K["open"])(H)
+
+// ---- Shared chunked byond:// upload helpers ----
+// Keeps long design codes (train, airship, vehicle, ship, house, rail) safely
+// under IE/Trident's 2,083-character URL cap even when heavily percent-encoded,
+// while matching the begin/part/end protocol read by Discord Activity's
+// plan-page.js (<topic>=begin|part|end -> <topic>Ack).
+
+/// Returns the maximum raw characters sent per chunked designer upload part.
+/proc/designer_upload_part_size()
+	return 650
+
+/// Handles one chunked upload step ("begin", "part", "end") for a designer window.
+/// Returns list("mode", "code", "name") when a complete code arrives, or null while
+/// waiting for more parts or after sending an error status.
+/proc/designer_upload_handle(list/upload_state, list/href_list, action, max_code, list/allowed_modes, user, window, ack_fn, status_fn)
+	var/part_size = designer_upload_part_size()
+	switch (action)
+		if ("begin")
+			upload_state.Cut()
+			var/n = istext(href_list["n"]) ? text2num(href_list["n"]) : null
+			var/max_parts = CEILING(max_code / part_size, 1)
+			var/mode = href_list["mode"]
+			if (!isnum(n) || n < 1 || n > max_parts || n != round(n) || !istext(mode) || !(mode in allowed_modes))
+				design_window_call(user, window, status_fn, "The drawing could not be sent.")
+				design_window_call(user, window, ack_fn, "-1")
+				return null
+			upload_state["parts"] = list()
+			upload_state["count"] = n
+			upload_state["mode"] = mode
+			upload_state["name"] = istext(href_list["name"]) ? href_list["name"] : ""
+			design_window_call(user, window, ack_fn, "0")
+			return null
+		if ("part")
+			var/list/parts = upload_state["parts"]
+			var/i = istext(href_list["i"]) ? text2num(href_list["i"]) : null
+			var/d = href_list["d"]
+			if (!islist(parts) || !isnum(i) || i != parts.len || i >= upload_state["count"] || !istext(d) || length(d) > part_size)
+				upload_state.Cut()
+				design_window_call(user, window, status_fn, "The drawing could not be sent.")
+				design_window_call(user, window, ack_fn, "-1")
+				return null
+			parts += d
+			design_window_call(user, window, ack_fn, "[i + 1]")
+			return null
+		if ("end")
+			var/list/parts = upload_state["parts"]
+			var/count = upload_state["count"]
+			var/mode = upload_state["mode"]
+			var/name = upload_state["name"]
+			upload_state.Cut()
+			if (!islist(parts) || parts.len != count)
+				design_window_call(user, window, status_fn, "The drawing could not be sent.")
+				return null
+			var/code = jointext(parts, "")
+			if (length(code) > max_code)
+				design_window_call(user, window, status_fn, "The drawing could not be read.")
+				return null
+			return list("mode" = mode, "code" = code, "name" = name)
+	return null
+
+/// Returns the shared ES5 chunked upload helper script embedded by designers at @@UPLOAD@@.
+/proc/designer_upload_script()
+	return @{"function designerUploader(ref,topic,partSize,maxLen,onBusy,onOver,onDone){
+var parts=null,busy=0,dirty=false;
+function go(q){window.location='byond://?src='+ref+'&'+q;}
+function waiting(){return parts!==null&&new Date().getTime()-busy<4000;}
+function send(mode,code,name){
+if(waiting()){if(mode!='preview'&&onBusy)onBusy();dirty=true;return false;}
+if(maxLen&&code.length>maxLen){if(onOver)onOver();return false;}
+parts=[];for(var j=0;j<code.length;j+=partSize)parts.push(code.substring(j,j+partSize));
+if(!parts.length)parts.push('');
+busy=new Date().getTime();dirty=false;
+go(topic+'=begin&n='+parts.length+'&mode='+encodeURIComponent(mode)+'&name='+encodeURIComponent(name||''));
+return true;}
+function ack(n){n=parseInt(n,10);if(isNaN(n)||n<0){parts=null;return;}if(!parts)return;if(n<parts.length){go(topic+'=part&i='+n+'&d='+encodeURIComponent(parts[n]));return;}parts=null;go(topic+'=end');}
+function done(){parts=null;if(dirty){dirty=false;if(onDone)onDone();}}
+function cancel(){parts=null;dirty=false;}
+return {send:send,ack:ack,done:done,cancel:cancel};
+}"}
+
+/// Injects JSON data (and optional shared chunked upload script at @@UPLOAD@@) into a designer page template.
+/proc/designer_page_render(page, list/data, with_upload = FALSE)
+	var/rendered = page
+	if (with_upload)
+		var/list/up = splittext(rendered, "@@UPLOAD@@")
+		if (up.len == 2)
+			rendered = up[1] + designer_upload_script() + up[2]
+	var/list/halves = splittext(rendered, "@@DATA@@")
+	return halves[1] + json_encode(data) + halves[2]
