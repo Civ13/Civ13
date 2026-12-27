@@ -16,6 +16,7 @@
 	var/maxspread = 10
 	var/passes_walls = FALSE
 	var/dontmove = FALSE
+	var/tmp/wind_timer = null
 
 /obj/effect/effect/smoke/chem/New(var/newloc, smoke_duration, turf/dest_turf = null, icon/cached_icon = null, var/spread = 7)
 
@@ -72,32 +73,44 @@
 		if (!QDELETED(src) && effect_lifetime == lifetime && destination && !dontmove)
 
 			walk_to(src,destination,0,rand(2,3))
-/*	spawn(30)
-		do_wind()*/
-/*
-/// Drifts the smoke with the wind when it is outdoors.
-/obj/effect/effect/smoke/chem/proc/do_wind()
-	if (!src)
+	if (!dontmove)
+		wind_timer = addtimer(CALLBACK(src, PROC_REF(do_wind), lifetime), 30, TIMER_STOPPABLE)
+
+/// Drifts the smoke downwind when it is outdoors and wind is blowing.
+/obj/effect/effect/smoke/chem/proc/do_wind(list/lifetime = null)
+	wind_timer = null
+	if (QDELETED(src) || (lifetime && effect_lifetime != lifetime) || dontmove || !isturf(loc))
 		return
-	var/area/A = get_area(src)
-	if (src && A && A.location == AREA_OUTSIDE)
-		var/turf/dest = null
-		switch(map.winddirection)
-			if("East")
-				dest = get_turf(locate(x-1,y,z))
-			if("West")
-				dest = get_turf(locate(x+1,y,z))
-			if("North")
-				dest = get_turf(locate(x,y-1,z))
-			if("South")
-				dest = get_turf(locate(x,y+1,z))
-		if(dest)
-			walk_towards(src,dest,0,rand(2,3))
-	spawn(40/map.windspeedvar)
-		if(src)
-			do_wind()
-*/
+	var/list/active_lifetime = lifetime ? lifetime : effect_lifetime
+	var/turf/here = loc
+	var/area/A = here.loc
+	var/next_delay = 40
+	if (istype(A) && A.location == AREA_OUTSIDE && !door_turf_indoors(here))
+		var/list/wind = weather_wind_vector_at(here)
+		if (islist(wind) && wind.len >= 2)
+			var/wx = wind[1]
+			var/wy = wind[2]
+			var/speed = sqrt(wx * wx + wy * wy)
+			if (speed >= 1)
+				var/dx = 0
+				var/dy = 0
+				if (abs(wx) >= speed * 0.38)
+					dx = wx > 0 ? 1 : -1
+				if (abs(wy) >= speed * 0.38)
+					dy = wy > 0 ? 1 : -1
+				var/turf/dest = locate(clamp(here.x + dx, 1, world.maxx), clamp(here.y + dy, 1, world.maxy), here.z)
+				if (dest && dest != here && (passes_walls || !istype(dest, /turf/wall)))
+					var/drift_dir = get_dir(here, dest)
+					if (drift_dir)
+						step(src, drift_dir)
+				next_delay = clamp(round(120 / speed), 15, 40)
+	if (!QDELETED(src) && effect_lifetime == active_lifetime && !dontmove)
+		wind_timer = addtimer(CALLBACK(src, PROC_REF(do_wind), active_lifetime), next_delay, TIMER_STOPPABLE)
+
 /obj/effect/effect/smoke/chem/Destroy()
+	if (wind_timer)
+		deltimer(wind_timer)
+		wind_timer = null
 	opacity = FALSE
 	walk(src, 0)
 	fadeOut()

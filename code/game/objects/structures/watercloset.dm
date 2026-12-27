@@ -762,6 +762,12 @@
 			to_chat(H, SPAN_DANGER("The water is freezing cold!"))
 
 
+var/global/list/env_sinks
+
+/// Returns the live registry of sinks, wells and puddles, or null when empty.
+/proc/env_sinks_registry()
+	return env_sinks
+
 /obj/structure/sink
 	name = "sink"
 	icon = 'icons/obj/watercloset.dmi'
@@ -782,8 +788,14 @@
 
 /obj/structure/sink/New()
 	..()
+	if (!QDELETED(src))
+		LAZYADD(env_sinks, src)
 	wall_mount_verb_check() // wall_mount.dm
 	refill()
+
+/obj/structure/sink/Destroy()
+	LAZYREMOVE(env_sinks, src)
+	return ..()
 
 /// Refills the sink's water volume over time.
 /obj/structure/sink/proc/refill()
