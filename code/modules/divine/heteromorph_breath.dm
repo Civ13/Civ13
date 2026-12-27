@@ -90,7 +90,7 @@
 		var/row = entry[2]
 		if (kind_of_breath == "fire")
 			heteromorph_breath_puff(S, "burning_fire2", null)
-			if (row == length && prob(heteromorph_balance_num(kind, "fire_edge_chance", 50)))
+			if (row == length && prob(heteromorph_balance_num(kind, "fire_edge_chance", 0)))
 				fire_spread_to(S) // oil_fires.dm: only the far edge sets the ground alight
 		else
 			heteromorph_breath_puff(S, "smoke", "#F2C94C")

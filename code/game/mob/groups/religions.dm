@@ -769,6 +769,7 @@ obj/structure/altar
 	user.do_attack_animation(src)
 	if (health <= 0)
 		faith_altar_broken(user) // faith_temples.dm
+		SEND_SIGNAL(divine_signal_bus_get(), COMSIG_ALTAR_BROKEN, src, user)
 	try_destroy()
 	..()
 

@@ -166,6 +166,7 @@
 	log_game("[key_name(src)] held a [lowertext(form)] of [religion] at [A.x],[A.y],[A.z] with [attendees.len - 1] attendee\s (weight [round(weight, 0.1)], fervor [round(fervor, 0.01)]x).")
 	faith_house_after_worship(A, attendees) // faith_houses.dm
 	faith_god_worship(A, attendees, round(weight)) // faith_altars.dm
+	SEND_SIGNAL(divine_signal_bus_get(), COMSIG_FAITH_SERVICE_DONE, src, A, attendees, weight, fervor)
 	return TRUE
 
 /// Private reflection or prayer (10s, +200 NEED_PRAY, 30m cooldown).
@@ -232,6 +233,7 @@
 	put_in_hands(charter)
 	visible_message(SPAN_NOTICE("[src] witnesses a sworn oath between [A] and [B]."))
 	log_game("[key_name(src)] witnessed an oath charter between [key_name(A)] and [key_name(B)] ([religion]).")
+	SEND_SIGNAL(divine_signal_bus_get(), COMSIG_OATH_SWORN, src, A, B, charter)
 	return charter
 
 #undef FAITH_WORSHIP_TIME

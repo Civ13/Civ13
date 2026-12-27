@@ -55,7 +55,12 @@
 
 // Rites the "repository" grant brings, never taught on their own. Their
 // names are in divine_invocation_names (covenant.dm).
-var/global/list/magic_repo_rites = list("repository_strengthen", "repository_attune", "repository_move", "repository_consecrate")
+var/global/list/magic_repo_rites = null
+
+/proc/magic_repo_rites_get()
+	if (!islist(magic_repo_rites))
+		magic_repo_rites = list("repository_strengthen", "repository_attune", "repository_move", "repository_consecrate")
+	return magic_repo_rites
 
 // ---------- balance ----------
 
@@ -148,7 +153,8 @@ var/global/list/magic_balance_cache = null
 	if (!magic_repo_id)
 		return
 	log_game("Repository [magic_repo_id] ([type]) became ordinary again: [reason].")
-	magic_repo_index -= magic_repo_id
+	if (islist(magic_repo_index))
+		magic_repo_index -= magic_repo_id
 	for (var/v in vars)
 		if (findtext(v, "magic_repo_") == 1 && v != "magic_repo_seat_checked")
 			vars[v] = initial(vars[v])
@@ -247,13 +253,13 @@ var/global/list/magic_balance_cache = null
 // ---------- rites ----------
 
 /proc/magic_repo_rite_spell(spell)
-	return istext(spell) && (spell in magic_repo_rites)
+	return istext(spell) && (spell in magic_repo_rites_get())
 
 // Prayers this character may ask for: those taught, plus the rites the grant brings.
 /mob/living/human/proc/divine_spells_allowed()
 	. = islist(divine_known) ? divine_known.Copy() : list()
 	if ("repository" in .)
-		for (var/rite in magic_repo_rites)
+		for (var/rite in magic_repo_rites_get())
 			. |= rite
 
 /mob/living/human/proc/magic_repo_reachable(obj/O)
@@ -452,6 +458,7 @@ var/global/list/magic_balance_cache = null
 				if (findtext(v, "magic_repo_") == 1 && v != "magic_repo_seat_checked")
 					D.vars[v] = O.vars[v]
 					O.vars[v] = initial(O.vars[v])
+			LAZYINITLIST(magic_repo_index)
 			magic_repo_index[D.magic_repo_id] = D
 			D.magic_repo_capacity = magic_repo_capacity_for(D, D.magic_repo_tier, D.magic_repo_skill)
 			D.magic_repo_charge = min(D.magic_repo_charge, D.magic_repo_capacity)

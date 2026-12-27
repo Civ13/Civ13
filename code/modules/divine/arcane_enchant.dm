@@ -21,13 +21,18 @@
 #define ARCANE_ENCHANT_CAP 5
 
 // Enchantment id -> what the god and the magic user see it called.
-var/global/list/arcane_enchant_names = list(
-	"keepsake" = "Keepsake",
-	"cleansing" = "Cleansing",
-	"warding" = "Warding", // arcane_ward.dm
-	"paired" = "Paired stones", // arcane_ward.dm
-	"veil" = "Veil", // arcane_veil.dm
-)
+var/global/list/arcane_enchant_names = null
+
+/proc/arcane_enchant_names_get()
+	if (!islist(arcane_enchant_names))
+		arcane_enchant_names = list(
+			"keepsake" = "Keepsake",
+			"cleansing" = "Cleansing",
+			"warding" = "Warding", // arcane_ward.dm
+			"paired" = "Paired stones", // arcane_ward.dm
+			"veil" = "Veil", // arcane_veil.dm
+		)
+	return arcane_enchant_names
 
 // Enchantment id -> materials and charges by strength 1 / 2 / 3.
 var/global/list/arcane_enchant_recipes = arcane_enchant_recipes_table()
@@ -41,17 +46,22 @@ var/global/list/arcane_enchant_recipes = arcane_enchant_recipes_table()
 )
 
 // Enchantment id -> the one plain line a magic user sees on examine.
-var/global/list/arcane_enchant_lines = list(
-	"keepsake" = "Something about it feels watchful.",
-	"cleansing" = "It seems cleaner than it ought to.",
-	"warding" = "It feels guarded.",
-	"paired" = "It feels as if something is listening.",
-	"veil" = "It is easy to overlook.",
-)
+var/global/list/arcane_enchant_lines = null
+
+/proc/arcane_enchant_lines_get()
+	if (!islist(arcane_enchant_lines))
+		arcane_enchant_lines = list(
+			"keepsake" = "Something about it feels watchful.",
+			"cleansing" = "It seems cleaner than it ought to.",
+			"warding" = "It feels guarded.",
+			"paired" = "It feels as if something is listening.",
+			"veil" = "It is easy to overlook.",
+		)
+	return arcane_enchant_lines
 
 // Enchanted items in this world. Runtime only: rebuilt as items load, and an
 // item leaves it when it is destroyed or its enchantment ends.
-var/global/list/arcane_enchanted = list()
+var/global/list/arcane_enchanted = null
 
 /obj/item
 	var/arcane_enchant = null       // saved: enchantment id, or null
@@ -69,7 +79,7 @@ var/global/list/arcane_enchanted = list()
 /obj/item/proc/arcane_enchant_live()
 	if (!arcane_enchant)
 		return null
-	if (!arcane_enchant_names[arcane_enchant] || arcane_charges < 1)
+	if (!arcane_enchant_names_get()[arcane_enchant] || arcane_charges < 1)
 		arcane_enchant_end()
 		return null
 	return arcane_enchant
@@ -80,16 +90,18 @@ var/global/list/arcane_enchanted = list()
 	arcane_charges = 0
 	arcane_enchanter = null
 	arcane_enchanted_at = 0
-	arcane_enchanted -= src
+	if (islist(arcane_enchanted))
+		arcane_enchanted -= src
 
 // Called from /obj/item/after_load (abandoned_items.dm).
 /obj/item/proc/arcane_enchant_loaded()
 	if (arcane_enchant_live())
+		LAZYINITLIST(arcane_enchanted)
 		arcane_enchanted |= src
 
 // Called from /obj/item/Destroy (items.dm).
 /obj/item/proc/arcane_enchant_forget()
-	if (arcane_enchant)
+	if (arcane_enchant && islist(arcane_enchanted))
 		arcane_enchanted -= src
 
 // Uses one charge; the enchantment ends with the last one.
@@ -265,7 +277,7 @@ var/global/list/arcane_enchanted = list()
 		return "imbue-warding-v1: Warding on [target.name], opening only for [english_list(who)], with [arcane_imbue_charges(kind, materials)] charges; uses up [english_list(names)]; vigil of [vigil]; costs the slot"
 	if (kind == "unweave")
 		return "unweave-v1: end the [I.arcane_enchant] enchantment ([I.arcane_charges] left, made by [I.arcane_enchanter]) on [I.name]; uses up [english_list(names)]; costs the slot"
-	return "imbue-[kind]-v1: [arcane_enchant_names[kind]] on [target.name] with [arcane_imbue_charges(kind, materials)] charges; uses up [english_list(names)]; costs the slot"
+	return "imbue-[kind]-v1: [arcane_enchant_names_get()[kind]] on [target.name] with [arcane_imbue_charges(kind, materials)] charges; uses up [english_list(names)]; costs the slot"
 
 // Asked in Beseech before the prayer goes up: which enchantment, and which
 // old one to let go when this would be a sixth. Returns the scope, or null.
@@ -291,9 +303,9 @@ var/global/list/arcane_enchanted = list()
 		to_chat(src, SPAN_WARNING("Hold the thing in your other hand."))
 		return null
 	var/list/choices = list()
-	for (var/kind in arcane_enchant_names)
+	for (var/kind in arcane_enchant_names_get())
 		if (arcane_enchant_fits(kind, target))
-			choices[arcane_enchant_names[kind]] = kind
+			choices[arcane_enchant_names_get()[kind]] = kind
 	if (I ? I.arcane_enchant_live() : target.arcane_ward_live())
 		choices["Unweave what is in it"] = "unweave"
 	if (I && I.arcane_bless_tier)
@@ -307,7 +319,7 @@ var/global/list/arcane_enchanted = list()
 	var/kind = choices[picked]
 	if (!kind || QDELETED(target) || target != arcane_imbue_target())
 		return null
-	if (arcane_enchant_names[kind])
+	if (arcane_enchant_names_get()[kind])
 		var/list/own = list()
 		var/list/pairs = list()
 		for (var/obj/item/O in arcane_enchantments_of(ckey))
@@ -323,7 +335,7 @@ var/global/list/arcane_enchanted = list()
 			var/list/release = list()
 			for (var/obj/O in own)
 				var/obj/item/OI = O
-				release["[O.name] ([istype(OI) ? arcane_enchant_names[OI.arcane_enchant] : "Warding"], [arcane_enchant_place(O)])"] = O
+				release["[O.name] ([istype(OI) ? arcane_enchant_names_get()[OI.arcane_enchant] : "Warding"], [arcane_enchant_place(O)])"] = O
 			var/gone = player_input(src, "You can't hold more than [ARCANE_ENCHANT_CAP] in the world. Which do you let go?", "Imbue", null, "anything", release, TRUE)
 			var/obj/O = release[gone]
 			if (!O || QDELETED(O))
@@ -382,7 +394,7 @@ var/global/list/arcane_enchanted = list()
 	var/obj/item/partner = kind == "paired" ? arcane_pair_partner(materials) : null
 	if (kind == "paired" && !partner)
 		return FALSE
-	var/charges = arcane_enchant_names[kind] ? arcane_imbue_charges(kind, materials, divine_book_key(divine_patron)) : 0
+	var/charges = arcane_enchant_names_get()[kind] ? arcane_imbue_charges(kind, materials, divine_book_key(divine_patron)) : 0
 	var/obj/unbind_repo = arcane_unbind_repo
 	arcane_unbind_repo = null
 	var/unbind_amount = kind == "unbinding" ? arcane_unbind_amount(materials) : 0 // arcane_unbind.dm
@@ -420,23 +432,24 @@ var/global/list/arcane_enchanted = list()
 		return TRUE
 	if (kind == "paired")
 		arcane_pair_apply(I, partner, charges) // arcane_ward.dm
-		to_chat(src, SPAN_NOTICE("<i>[arcane_enchant_lines[kind]]</i>"))
+		to_chat(src, SPAN_NOTICE("<i>[arcane_enchant_lines_get()[kind]]</i>"))
 		return TRUE
 	I.arcane_enchant_end()
 	I.arcane_enchant = kind
 	I.arcane_charges = charges
 	I.arcane_enchanter = ckey
 	I.arcane_enchanted_at = world.realtime
+	LAZYINITLIST(arcane_enchanted)
 	arcane_enchanted |= I
 	log_admin("Enchantment made: [key_name(src)] wove [kind] ([charges] charges) into [I] ([I.type]).")
-	to_chat(src, SPAN_NOTICE("<i>[arcane_enchant_lines[kind]]</i>"))
+	to_chat(src, SPAN_NOTICE("<i>[arcane_enchant_lines_get()[kind]]</i>"))
 	return TRUE
 
 // One plain line for a magic user; called from arcane_examine().
 /obj/item/proc/arcane_enchant_examine(mob/living/human/H)
 	var/kind = arcane_enchant_live()
-	if (kind && arcane_enchant_lines[kind])
-		to_chat(H, SPAN_NOTICE("<i>[arcane_enchant_lines[kind]]</i>"))
+	if (kind && arcane_enchant_lines_get()[kind])
+		to_chat(H, SPAN_NOTICE("<i>[arcane_enchant_lines_get()[kind]]</i>"))
 
 // ---- What enchantments do -------------------------------------------------
 

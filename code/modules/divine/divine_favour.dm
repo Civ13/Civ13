@@ -89,12 +89,12 @@ var/global/divine_reserve_next_flush = 0
 	for (var/god in raw)
 		var/list/row = raw[god]
 		if (istext(god) && islist(row) && isnum(row["charge"]))
-			divine_reserve_data[god] = list("charge" = max(0, row["charge"]), "day" = isnum(row["day"]) ? row["day"] : 0, "fed" = isnum(row["fed"]) ? max(0, row["fed"]) : 0)
+			divine_reserve_data[god] = list("charge" = max(0, row["charge"]), "day" = isnum(row["day"]) ? row["day"] : 0, "fed" = isnum(row["fed"]) ? max(0, row["fed"]) : 0, "at" = isnum(row["at"]) ? row["at"] : world.realtime)
 	return divine_reserve_data
 
 /proc/divine_reserve_capacity(god)
 	if (divine_minor_patron(god)) // divine_rising.dm
-		return god_balance_num("minor_reserve", 400)
+		return round(800 * magic_god_might(god))
 	return round(god_balance_num("reserve_capacity", 2000) * magic_god_might(god))
 
 // Writes the feeds gathered here into the shared file, under the daily cap.
@@ -107,7 +107,9 @@ var/global/divine_reserve_next_flush = 0
 	var/daily = god_balance_num("reserve_daily", 1000)
 	for (var/god in divine_reserve_pending)
 		var/amount = divine_reserve_pending[god]
-		var/list/row = islist(L[god]) ? L[god] : list("charge" = 0, "day" = today, "fed" = 0)
+		var/list/row = islist(L[god]) ? L[god] : list("charge" = 0, "day" = today, "fed" = 0, "at" = world.realtime)
+		if (isnum(row["at"]) && world.realtime > row["at"])
+			row["charge"] = divine_reserve_soft_decay(row["charge"], divine_reserve_capacity(god), world.realtime - row["at"])
 		if (row["day"] != today)
 			row["day"] = today
 			row["fed"] = 0
@@ -115,6 +117,7 @@ var/global/divine_reserve_next_flush = 0
 		var/added = max(0, min(amount, room))
 		row["charge"] += added
 		row["fed"] += added
+		row["at"] = world.realtime
 		L[god] = row
 	divine_reserve_pending = list()
 	account_whole_file_save(divine_reserve_path(), json_encode(L))
@@ -144,7 +147,10 @@ var/global/divine_reserve_next_flush = 0
 	divine_reserve_flush()
 	var/list/L = divine_reserve_load()
 	var/list/row = L[god]
-	return islist(row) ? row["charge"] : 0
+	if (!islist(row))
+		return 0
+	var/elapsed = isnum(row["at"]) && world.realtime > row["at"] ? world.realtime - row["at"] : 0
+	return divine_reserve_soft_decay(row["charge"], divine_reserve_capacity(god), elapsed)
 
 // Takes amount from the reserve. FALSE (nothing taken) when it is short.
 /proc/divine_reserve_spend(god, amount, actor, act, target)

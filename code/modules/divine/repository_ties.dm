@@ -37,7 +37,7 @@
 	var/tmp/magic_tie_repo = null     // repository id a readied target tie goes to
 
 // tie id -> movable in this world.
-var/global/list/magic_tie_index = list()
+var/global/list/magic_tie_index = null
 
 /proc/magic_tie_key(atom/A)
 	if (isturf(A))
@@ -49,8 +49,9 @@ var/global/list/magic_tie_index = list()
 		var/id
 		do
 			id = "[world.realtime]-[rand(100000, 999999)]"
-		while (magic_tie_index[id])
+		while (islist(magic_tie_index) && magic_tie_index[id])
 		M.magic_tie_id = id
+	LAZYINITLIST(magic_tie_index)
 	magic_tie_index[M.magic_tie_id] = M
 	return "m:[M.magic_tie_id]"
 
@@ -67,7 +68,7 @@ var/global/list/magic_tie_index = list()
 		return locate(text2num(xyz[1]), text2num(xyz[2]), text2num(xyz[3]))
 	if (kind != "m:")
 		return null
-	var/atom/movable/M = magic_tie_index[rest]
+	var/atom/movable/M = islist(magic_tie_index) ? magic_tie_index[rest] : null
 	if (M && !QDELETED(M) && M.magic_tie_id == rest)
 		return M
 	magic_tie_index -= rest

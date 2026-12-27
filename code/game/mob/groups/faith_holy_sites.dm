@@ -86,7 +86,7 @@ var/global/list/faith_site_markers = null
 		return 0
 	if (faith_site_gated())
 		standing = min(3, standing + 1)
-	return arcane_altar_percents[standing + 1]
+	return arcane_altar_percents_get()[standing + 1]
 
 /obj/structure/altar/proc/faith_site_gated()
 	var/turf/here = get_turf(src)

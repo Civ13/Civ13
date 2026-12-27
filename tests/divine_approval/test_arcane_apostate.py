@@ -65,7 +65,8 @@ class ArcaneApostateSource(unittest.TestCase):
         self.assertIn('target.adjustHalLoss(round(20 * bonus))', COVENANT)
 
     def test_only_god_free_invocations_can_be_kept(self):
-        self.assertIn('var/global/list/arcane_apostate_keepable = list("mercy", "affliction")', TEXT)
+        self.assertIn('arcane_apostate_keepable = list("mercy", "affliction")', TEXT)
+        self.assertIn('var/global/list/arcane_apostate_keepable = null', TEXT)
 
     def test_beseech_routes_apostates_and_offers_renounce(self):
         beseech = body(COVENANT, '/mob/living/human/proc/divine_beseech()')

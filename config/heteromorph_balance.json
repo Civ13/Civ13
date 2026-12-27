@@ -21,7 +21,7 @@
     "fire_burn_lower": 20,
     "fire_burn_upper": 35,
     "fire_stacks": 2,
-    "fire_edge_chance": 50,
+    "fire_edge_chance": 0,
     "haze_stamina": 60,
     "haze_weaken": 2
   }

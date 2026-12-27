@@ -24,16 +24,21 @@
 #define ARCANE_STORM_MARKS 64           // strike sites remembered
 
 // Aspect id -> how a magic user feels it on examine. Shown to magic users only.
-var/global/list/arcane_aspect_lines = list(
-	"storm" = "It still smells of the storm.",
-	"mercy" = "It feels gentle in your hands.",
-	"affliction" = "It feels cold and heavy in your hands.",
-	"omen" = "It seems to catch the light oddly.",
-	"ward" = "It feels steady and old in your hands.",
-)
+var/global/list/arcane_aspect_lines = null
+
+/proc/arcane_aspect_lines_get()
+	if (!islist(arcane_aspect_lines))
+		arcane_aspect_lines = list(
+			"storm" = "It still smells of the storm.",
+			"mercy" = "It feels gentle in your hands.",
+			"affliction" = "It feels cold and heavy in your hands.",
+			"omen" = "It seems to catch the light oddly.",
+			"ward" = "It feels steady and old in your hands.",
+		)
+	return arcane_aspect_lines
 
 // Recent lightning strikes: list(x, y, world.realtime). Runtime only.
-var/global/list/arcane_storm_marks = list()
+var/global/list/arcane_storm_marks = null
 
 /obj/item
 	var/arcane_aspect = null      // saved: aspect id, or null for an ordinary item
@@ -90,7 +95,7 @@ var/global/list/arcane_storm_marks = list()
 	var/aspect = arcane_virtue()
 	if (!aspect)
 		return
-	var/line = arcane_aspect_lines[aspect]
+	var/line = arcane_aspect_lines_get()[aspect]
 	if (line)
 		to_chat(H, SPAN_NOTICE("<i>[line]</i>"))
 
@@ -147,7 +152,7 @@ var/global/list/arcane_storm_marks = list()
 	I.arcane_strength = clamp(round(strength), 1, 3)
 	I.arcane_gathered_at = world.realtime
 	I.arcane_gatherer = ckey
-	var/line = arcane_aspect_lines[aspect]
+	var/line = arcane_aspect_lines_get()[aspect]
 	if (line)
 		to_chat(src, SPAN_NOTICE("<i>[line]</i>"))
 	log_admin("Arcane material: [key_name(src)] attuned [I] ([I.type]) as [aspect] [I.arcane_strength] ([why]).")
@@ -157,6 +162,8 @@ var/global/list/arcane_storm_marks = list()
 
 // Called by weather_lightning() for every strike.
 /proc/arcane_note_strike(x, y)
+	if (!islist(arcane_storm_marks))
+		arcane_storm_marks = list()
 	arcane_storm_marks += list(list(x, y, world.realtime))
 	if (arcane_storm_marks.len > ARCANE_STORM_MARKS)
 		arcane_storm_marks.Cut(1, arcane_storm_marks.len - ARCANE_STORM_MARKS + 1)

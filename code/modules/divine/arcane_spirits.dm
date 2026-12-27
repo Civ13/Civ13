@@ -22,8 +22,8 @@
 #define ARCANE_SPIRIT_SIGN_RANGE 3
 
 // ckey -> world.realtime when that ghost last stopped lingering. Runtime only.
-var/global/list/arcane_linger_stopped = list()
-var/global/list/datum/arcane_communion/arcane_communions = list()
+var/global/list/arcane_linger_stopped = null
+var/global/list/datum/arcane_communion/arcane_communions = null
 
 /mob/observer/ghost
 	var/tmp/turf/arcane_anchor = null   // set while lingering
@@ -50,6 +50,7 @@ var/global/list/datum/arcane_communion/arcane_communions = list()
 	H.arcane_communing = src
 	G.arcane_communion = src
 	G.verbs |= list(/mob/observer/ghost/proc/arcane_spirit_whisper, /mob/observer/ghost/proc/arcane_spirit_sign, /mob/observer/ghost/proc/arcane_spirit_end)
+	LAZYINITLIST(arcane_communions)
 	arcane_communions += src
 	log_admin("Communion: [key_name(H)] communes with the spirit [key_name(G)].")
 
@@ -64,7 +65,8 @@ var/global/list/datum/arcane_communion/arcane_communions = list()
 /datum/arcane_communion/proc/finish(why)
 	if (!(src in arcane_communions))
 		return
-	arcane_communions -= src
+	if (islist(arcane_communions))
+		arcane_communions -= src
 	if (living)
 		living.taboo_end_gaze() // taboo_powers.dm: Borrowed eyes
 		if (living.arcane_communing == src)
@@ -79,7 +81,8 @@ var/global/list/datum/arcane_communion/arcane_communions = list()
 	qdel(src)
 
 /datum/arcane_communion/Destroy()
-	arcane_communions -= src
+	if (islist(arcane_communions))
+		arcane_communions -= src
 	living = null
 	spirit = null
 	start = null
@@ -117,12 +120,13 @@ var/global/list/datum/arcane_communion/arcane_communions = list()
 	if (arcane_anchor)
 		arcane_anchor = null
 		spirit_leashed = FALSE
+		LAZYINITLIST(arcane_linger_stopped)
 		arcane_linger_stopped[ckey] = world.realtime
 		if (arcane_communion)
 			arcane_communion.finish("the spirit stopped lingering")
 		to_chat(src, SPAN_NOTICE("You let go and drift free. You can't linger again for an hour."))
 		return
-	var/stopped = arcane_linger_stopped[ckey]
+	var/stopped = islist(arcane_linger_stopped) ? arcane_linger_stopped[ckey] : null
 	if (isnum(stopped) && world.realtime >= stopped && world.realtime < stopped + ARCANE_LINGER_COOLDOWN)
 		to_chat(src, SPAN_WARNING("You can't hold on again yet."))
 		return

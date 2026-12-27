@@ -15,7 +15,7 @@
 // ============================================================
 
 // Every original god's book in this world, so the check never scans the map.
-var/global/list/divine_book_originals = list()
+var/global/list/divine_book_originals = null
 
 /obj/item/weapon/book/divine
 	name = "book"
@@ -29,10 +29,12 @@ var/global/list/divine_book_originals = list()
 
 /obj/item/weapon/book/divine/New()
 	..()
+	LAZYINITLIST(divine_book_originals)
 	divine_book_originals += src
 
 /obj/item/weapon/book/divine/Destroy()
-	divine_book_originals -= src
+	if (islist(divine_book_originals))
+		divine_book_originals -= src
 	if (divine_original && divine_deity && !persistence_active_operation)
 		log_admin("The original book of [divine_deity] ([title]) is gone; [divine_deity] may write a new one.")
 		message_admins("The original book of [divine_deity] ([title]) is gone; [divine_deity] may write a new one.")

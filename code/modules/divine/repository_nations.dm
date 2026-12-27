@@ -91,6 +91,7 @@
 	if (!islist(divine_known))
 		divine_known = list()
 	if (!divine_claim_of(client))
+		LAZYINITLIST(divine_patron_claims)
 		if (!islist(divine_patron_claims[key]))
 			divine_patron_claims[key] = list()
 		divine_patron_claims[key] |= client.ckey
@@ -101,4 +102,4 @@
 	if (!istype(caster) || !C || caster.magic_key() != C.ckey)
 		return
 	log_admin("[key_name(C)] approved their own character's prayer as [R.covenant.deity_id]: [R.spell_id], [R.scope_key].")
-	message_admins("[key_name_admin(C)] approved their own character's prayer as [R.covenant.deity_id]: [divine_invocation_names[R.spell_id]].")
+	message_admins("[key_name_admin(C)] approved their own character's prayer as [R.covenant.deity_id]: [divine_invocation_names_get()[R.spell_id]].")

@@ -41,6 +41,8 @@ var/global/list/faith_registry_cache = null
 		return null
 	var/list/clean = list("name" = name)
 	clean["id"] = istext(F["id"]) && length(F["id"]) <= 32 ? F["id"] : faith_new_id(name)
+	clean["faith_id"] = istext(F["faith_id"]) && length(F["faith_id"]) == 10 && copytext(F["faith_id"], 1, 3) == "f_" ? F["faith_id"] : faith_immutable_id(name)
+	clean["creed"] = (F["creed"] in list("monotheistic", "pantheistic")) ? F["creed"] : "monotheistic"
 	clean["focus"] = (F["focus"] in faith_focuses()) ? F["focus"] : "Knowledge"
 	clean["style"] = (F["style"] in faith_styles()) ? F["style"] : "Priests"
 	clean["symbol"] = (F["symbol"] in faith_symbols()) ? F["symbol"] : "Star"
@@ -77,6 +79,15 @@ var/global/list/faith_registry_cache = null
 
 /proc/faith_new_id(name)
 	return copytext(md5("[name]:[world.realtime]:[rand(1, 1000000)]"), 1, 13)
+
+/proc/faith_immutable_id(name)
+	return "f_[copytext(md5("faith:[name]"), 1, 9)]"
+
+/proc/faith_creed_mult(name)
+	var/list/F = faith_get(name)
+	if (!islist(F))
+		return 1
+	return F["creed"] == "pantheistic" ? 0.85 : 1.15
 
 // The shared file read whole, or null when it is half-written or damaged, so
 // that a torn read is read again later and never saved back over the file.

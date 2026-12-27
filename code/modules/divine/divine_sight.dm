@@ -19,17 +19,22 @@
 	var/tmp/divine_saved_name = null
 	var/tmp/divine_manifest_until = 0
 
-var/global/list/divine_sight_verbs = list(
-	/mob/observer/ghost/proc/divine_sight_panel,
-	/mob/observer/ghost/proc/divine_manifest,
-	/mob/observer/ghost/proc/divine_whisper,
-	/mob/observer/ghost/proc/divine_speak_faithful_verb, // divine_voice.dm
-	/mob/observer/ghost/proc/divine_pantheon_say_verb, // divine_voice.dm
-	/mob/observer/ghost/proc/divine_take_avatar, // divine_avatar.dm
-	/mob/observer/ghost/proc/divine_patron_menu,
-	/mob/observer/ghost/proc/divine_lift_sleep_protection,
-	/mob/observer/ghost/proc/divine_sight_leave,
-)
+var/global/list/divine_sight_verbs = null
+
+/proc/divine_sight_verbs_get()
+	if (!islist(divine_sight_verbs))
+		divine_sight_verbs = list(
+			/mob/observer/ghost/proc/divine_sight_panel,
+			/mob/observer/ghost/proc/divine_manifest,
+			/mob/observer/ghost/proc/divine_whisper,
+			/mob/observer/ghost/proc/divine_speak_faithful_verb, // divine_voice.dm
+			/mob/observer/ghost/proc/divine_pantheon_say_verb, // divine_voice.dm
+			/mob/observer/ghost/proc/divine_take_avatar, // divine_avatar.dm
+			/mob/observer/ghost/proc/divine_patron_menu,
+			/mob/observer/ghost/proc/divine_lift_sleep_protection,
+			/mob/observer/ghost/proc/divine_sight_leave,
+		)
+	return divine_sight_verbs
 
 /client/proc/divine_sight()
 	set category = "Admin"
@@ -71,7 +76,7 @@ var/global/list/divine_sight_verbs = list(
 	pantheon_touch(entry["name"], ckey) // pantheon.dm: watching as the god keeps it awake
 	name = divine_identity_label(entry)
 	real_name = name
-	verbs |= divine_sight_verbs
+	verbs |= divine_sight_verbs_get()
 	if (!divine_staff_client(client))
 		verbs -= /mob/observer/ghost/proc/divine_lift_sleep_protection // staff only (divine_god_role.dm)
 	if (!seedarkness)
@@ -88,7 +93,7 @@ var/global/list/divine_sight_verbs = list(
 	divine_sight = FALSE
 	if (admin_ghosted && !divine_staff_client(client))
 		admin_ghosted = FALSE
-	verbs -= divine_sight_verbs
+	verbs -= divine_sight_verbs_get()
 	if (divine_saved_name)
 		name = divine_saved_name
 		real_name = divine_saved_name
@@ -138,7 +143,7 @@ var/global/list/divine_sight_verbs = list(
 		var/mob/target = R.target
 		requests += list(list(
 			"who" = staff ? "[caster.real_name] ([caster.ckey ? caster.ckey : "no player"])" : caster.real_name,
-			"what" = divine_invocation_names[R.spell_id],
+			"what" = divine_invocation_names_get()[R.spell_id],
 			"detail" = (ismob(target) && target != caster) ? "on [target.real_name]" : "",
 			"state" = R.state,
 			"grant" = R.state == "requested" ? "?src=\ref[R];divine_answer=approve" : null,

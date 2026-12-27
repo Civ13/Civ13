@@ -19,15 +19,25 @@
 #define ARCANE_FOOD_DISHES 5
 
 // Rite kind -> what the god and the magic user see it called.
-var/global/list/arcane_rite_names = list(
-	"animal" = "Animal sacrifice",
-	"food" = "Food offering",
-	"libation" = "Libation",
-	"art" = "Art",
-)
+var/global/list/arcane_rite_names = null
+
+/proc/arcane_rite_names_get()
+	if (!islist(arcane_rite_names))
+		arcane_rite_names = list(
+			"animal" = "Animal sacrifice",
+			"food" = "Food offering",
+			"libation" = "Libation",
+			"art" = "Art",
+		)
+	return arcane_rite_names
 
 // Animals counted as livestock (60); other game 100; anything hostile 200.
-var/global/list/arcane_livestock_words = list("cow", "ox", "bull", "goat", "sheep", "pig", "chicken", "hen", "horse", "camel", "llama", "duck", "turkey", "yak", "donkey", "goose")
+var/global/list/arcane_livestock_words = null
+
+/proc/arcane_livestock_words_get()
+	if (!islist(arcane_livestock_words))
+		arcane_livestock_words = list("cow", "ox", "bull", "goat", "sheep", "pig", "chicken", "hen", "horse", "camel", "llama", "duck", "turkey", "yak", "donkey", "goose")
+	return arcane_livestock_words
 
 // god key -> list of list("kind" = kind, "what" = word). Loaded on first use.
 var/global/list/arcane_rites = null
@@ -58,7 +68,7 @@ var/global/list/arcane_rites = null
 			continue
 		var/list/clean = list()
 		for (var/list/R in written)
-			if (islist(R) && arcane_rite_names[R["kind"]] && istext(R["what"]) && clean.len < ARCANE_RITES_MAX)
+			if (islist(R) && arcane_rite_names_get()[R["kind"]] && istext(R["what"]) && clean.len < ARCANE_RITES_MAX)
 				clean += list(list("kind" = R["kind"], "what" = lowertext(copytext(R["what"], 1, 41))))
 		if (clean.len)
 			arcane_rites[god] = clean
@@ -74,7 +84,7 @@ var/global/list/arcane_rites = null
 	return islist(R) ? R : list()
 
 /proc/arcane_rite_label(list/R)
-	return "[arcane_rite_names[R["kind"]]]: [R["what"]]"
+	return "[arcane_rite_names_get()[R["kind"]]]: [R["what"]]"
 
 /proc/arcane_word_in(word, text)
 	return istext(word) && length(word) && istext(text) && findtext(lowertext(text), word)
@@ -94,7 +104,7 @@ var/global/list/arcane_rites = null
 					if (istype(A, /mob/living/simple_animal/hostile))
 						value = 200
 					else
-						for (var/word in arcane_livestock_words)
+						for (var/word in arcane_livestock_words_get())
 							if (arcane_word_in(word, A.name))
 								value = 60
 								break
@@ -213,8 +223,8 @@ var/global/list/arcane_rites = null
 			current.Cut(choice, choice + 1)
 			continue
 		var/list/kinds = list()
-		for (var/kind in arcane_rite_names)
-			kinds[arcane_rite_names[kind]] = kind
+		for (var/kind in arcane_rite_names_get())
+			kinds[arcane_rite_names_get()[kind]] = kind
 		var/kind = kinds[player_input(src, "What kind of rite?", "Rites", null, "anything", kinds, TRUE)]
 		if (!kind)
 			continue

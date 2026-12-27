@@ -440,6 +440,9 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 	for (var/key in followers)
 		var/list/F = followers[key]
 		if (islist(F) && !F["out"])
+			// 7-day membership floor before broken rules reduce strictness (blocks saboteur infiltration).
+			if (isnum(F["joined_at"]) && world.realtime - F["joined_at"] < 7 * GOD_MIGHT_DAY)
+				continue
 			counted[key] = F
 	followers = counted
 	if (!followers.len)
@@ -462,8 +465,12 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 	return isnum(M["might"]) ? M["might"] : 1
 
 // Strength or duration of something a god gives, in this land.
+// Hard global cap: era_power * might <= 2.0x to prevent Stone Age snowballing.
 /proc/magic_god_power(amount, god)
-	return isnum(amount) ? magic_era_power(amount) * magic_god_might(god) : amount
+	if (!isnum(amount))
+		return amount
+	var/mult = min(2.0, magic_era_mult() * magic_god_might(god))
+	return amount * mult
 
 // Sources of repository charge that are a god's gift (ward_refill, repository.dm).
 /proc/god_might_feeds(source)

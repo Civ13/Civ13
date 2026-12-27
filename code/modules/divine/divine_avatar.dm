@@ -26,6 +26,9 @@
 
 var/global/list/divine_avatars = null // the avatars in this world, null until the first
 
+/obj/item
+	var/tmp/avatar_bound = FALSE          // non-lootable Tier 2 avatar vestment (qdel'd on drop/end)
+
 /mob/living/human
 	var/tmp/divine_avatar_god = null      // the god this body is an avatar of
 	var/tmp/divine_avatar_until = 0       // world.time it ends
@@ -35,6 +38,9 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 	var/tmp/divine_avatar_was_admin_ghost = FALSE
 	var/tmp/divine_avatar_ckey = null
 	var/list/divine_marks = null          // saved: god -> realtime its defiler mark fades
+	var/divine_vessel_cd_until = 0        // saved: 24h cross-god Tier 1 vessel cooldown
+	var/tmp/divine_vessel_god = null      // Tier 1 Inspired/Vessel god (non-combat passive only)
+	var/tmp/divine_vessel_until = 0       // world.time Tier 1 vessel ends
 
 // ---- Holy ground --------------------------------------------------------------------
 
@@ -77,12 +83,43 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 		return "you have walked in a body once today already"
 	if (!divine_holy_ground(god, T))
 		return "you must stand on holy ground of one of your faiths"
-	var/cost = god_balance_num("avatar_cost", 300)
+	var/cost = round(god_balance_num("avatar_cost", 300) * magic_era_cost_mult())
 	if (divine_reserve_of(god) < cost)
 		return "your reserve holds less than [cost]"
 	if (!istype(T) || T.density)
 		return "there is no room to stand here"
 	return null
+
+// Tier 1 Mortal Vessel / Inspired Champion (24h target CD across all gods, non-combat passive only).
+/proc/divine_inspire_vessel(god, mob/living/human/target, duration_ds = 18000)
+	god = divine_book_key(god)
+	if (!god || !istype(target) || QDELETED(target) || target.stat == DEAD)
+		return FALSE
+	if (world.realtime < target.divine_vessel_cd_until)
+		return FALSE
+	var/cost = round(120 * magic_era_cost_mult())
+	if (!divine_reserve_spend(god, cost, "vessel", "inspired vessel", target.real_name))
+		return FALSE
+	target.divine_vessel_god = god
+	target.divine_vessel_until = world.time + clamp(duration_ds, 12000, 18000)
+	target.divine_vessel_cd_until = world.realtime + DIVINE_AVATAR_DAY
+	to_chat(target, SPAN_NOTICE("<i>A quiet certainty settles over you.</i>"))
+	return TRUE
+
+// Auto-eject Tier 1 Vessel cleanly (zero i-frames, zero heal on eject).
+/mob/living/human/proc/divine_vessel_check_eject()
+	if (!divine_vessel_god)
+		return FALSE
+	var/low_hp = maxHealth > 0 && (health <= maxHealth * 0.25)
+	if (world.time >= divine_vessel_until || low_hp || stat == DEAD)
+		var/god = divine_vessel_god
+		divine_vessel_god = null
+		divine_vessel_until = 0
+		if (low_hp || stat == DEAD)
+			pantheon_daily_use(god, "avatar", 1)
+		to_chat(src, SPAN_NOTICE("<i>The quiet certainty fades away.</i>"))
+		return TRUE
+	return FALSE
 
 // ---- Taking one up ------------------------------------------------------------------------
 
@@ -164,7 +201,10 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 	for (var/obj/item/I in list(l_hand, r_hand))
 		held |= I
 	for (var/obj/item/I in held)
-		drop_from_inventory(I, T, TRUE)
+		if (I && I.avatar_bound)
+			qdel(I)
+		else
+			drop_from_inventory(I, T, TRUE)
 	if (buckled)
 		buckled.unbuckle_mob()
 	visible_message(why == "slain" ? SPAN_WARNING("<b>[real_name]</b> breaks apart into fading light.") : SPAN_NOTICE("<b>[real_name]</b> fades into a soft radiance and is gone."))

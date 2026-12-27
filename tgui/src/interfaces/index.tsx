@@ -32,6 +32,7 @@ import { BodyStatus } from './BodyStatus';
 import { WeaponInspect } from './WeaponInspect';
 import { MtgArena } from './MtgArena';
 import { DesignPlanner } from './DesignPlanner';
+import { GodConsole } from './GodConsole';
 // Windows made only for reading: read-only is their normal state, so the app
 // shows no read-only warning above them. Every other window keeps it.
 export const readers: ReadonlySet<string> = new Set(['character_notes.tmpl', 'farmers_almanac.tmpl']);
@@ -76,4 +77,5 @@ export const interfaces: Record<string, ComponentType<ScreenProps>> = {
   'weapon_inspect.tmpl': WeaponInspect,
   'mtg_arena.tmpl': MtgArena,
   'design_planner.tmpl': DesignPlanner,
+  'god_console.tmpl': GodConsole,
 };
