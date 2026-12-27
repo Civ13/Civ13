@@ -123,7 +123,7 @@ function DeckEditor({ start, home, page, ask, help, assetBaseUrl, disabled, onCl
         {(help.offered || help.said) && (
           <section className="mtg-panel mtg-help" aria-label="Help with this deck">
             {help.offered && (
-              <WishField label="Ask about this deck" placeholder="Make it faster, or: what does it lack?" button="Ask for help" disabled={disabled || help.waiting}
+              <WishField label="Ask about this deck" placeholder="Make it faster" button="Ask for help" disabled={disabled || help.waiting}
                 onSend={words => { setBefore(null); help.send(words, cardsOf(draft)); }} />
             )}
             <HelpAnswer help={help} />
