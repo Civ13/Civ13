@@ -365,12 +365,12 @@ var/global/list/faith_god_rules_cache = null
 			continue
 		divine_known |= spell
 		divine_set_mode(spell, divine_default_mode(spell, god))
-		taught += divine_invocation_names[spell]
+		taught += divine_invocation_names_get()[spell]
 	if (!taught.len)
 		return
 	to_chat(src, CHAT_TYPED(CHAT_PRAYER, SPAN_NOTICE("With your new rank you understand new prayers: [english_list(taught)].")))
 	log_game("[key_name(src)] was taught [english_list(taught)] by [god]'s rank policy for [rank].")
-	if (divine_invocation_names["repository"] in taught)
+	if (divine_invocation_names_get()["repository"] in taught)
 		magic_grant_received() // repository.dm: skill floor and withdrawn repositories, as when taught by hand
 	divine_refresh_verbs()
 
@@ -481,10 +481,10 @@ var/global/list/faith_god_rules_cache = null
 	var/list/teach = row && islist(row["teach"]) ? row["teach"].Copy() : list()
 	while (TRUE)
 		var/list/options = list()
-		for (var/spell in divine_invocation_names)
+		for (var/spell in divine_invocation_names_get())
 			if (magic_repo_rite_spell(spell) || spell == "omen")
 				continue
-			options["[divine_invocation_names[spell]]: [modes[spell] == "ask" ? "needs approval" : "free"][spell in teach ? ", taught on reaching the rank" : ""]"] = spell
+			options["[divine_invocation_names_get()[spell]]: [modes[spell] == "ask" ? "needs approval" : "free"][spell in teach ? ", taught on reaching the rank" : ""]"] = spell
 		options["Save"] = "save"
 		var/picked = player_input(src, "Rank [rank]: pick an invocation to change it.", "Rank policy", null, "anything", options, TRUE)
 		var/spell = options[picked]
@@ -492,7 +492,7 @@ var/global/list/faith_god_rules_cache = null
 			return
 		if (spell == "save")
 			break
-		var/how = player_input(src, "[divine_invocation_names[spell]] for [rank]:", "Rank policy", null, "anything", list("Free, not taught", "Free, taught on reaching the rank", "Needs approval, not taught", "Needs approval, taught on reaching the rank"), TRUE)
+		var/how = player_input(src, "[divine_invocation_names_get()[spell]] for [rank]:", "Rank policy", null, "anything", list("Free, not taught", "Free, taught on reaching the rank", "Needs approval, not taught", "Needs approval, taught on reaching the rank"), TRUE)
 		if (!how)
 			continue
 		if (findtext(how, "Needs approval"))

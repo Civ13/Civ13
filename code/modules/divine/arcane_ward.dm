@@ -23,7 +23,7 @@
 
 // Warded chests, crates, closets and doors in this world. Runtime only:
 // rebuilt as they load (repository.dm /obj/after_load).
-var/global/list/arcane_warded = list()
+var/global/list/arcane_warded = null
 
 /obj
 	var/arcane_ward_charges = 0         // saved on structures: refusals left
@@ -60,11 +60,13 @@ var/global/list/arcane_warded = list()
 	arcane_ward_by = null
 	arcane_ward_at = 0
 	arcane_ward_refused = null
-	arcane_warded -= src
+	if (islist(arcane_warded))
+		arcane_warded -= src
 
 // Called from /obj/after_load (repository.dm).
 /obj/proc/arcane_ward_loaded()
 	if (arcane_ward_charges && arcane_ward_live())
+		LAZYINITLIST(arcane_warded)
 		arcane_warded |= src
 
 /proc/arcane_wards_of(ckey)
@@ -155,6 +157,7 @@ var/global/list/arcane_warded = list()
 	O.arcane_ward_owners = owners.Copy()
 	O.arcane_ward_by = ckey
 	O.arcane_ward_at = world.realtime
+	LAZYINITLIST(arcane_warded)
 	arcane_warded |= O
 	var/list/names = list()
 	for (var/key in owners)
@@ -185,6 +188,7 @@ var/global/list/arcane_warded = list()
 		S.arcane_enchanter = ckey
 		S.arcane_enchanted_at = world.realtime
 		S.arcane_pair = id
+		LAZYINITLIST(arcane_enchanted)
 		arcane_enchanted |= S
 	log_admin("Enchantment made: [key_name(src)] paired [I] ([I.type]) with [partner] ([partner.type]), [charges] charges each.")
 

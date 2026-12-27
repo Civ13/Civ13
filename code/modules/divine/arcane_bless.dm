@@ -17,14 +17,24 @@
 #define ARCANE_ARMOR_CAP 90
 
 // Stat id -> what the god and the magic user see it called.
-var/global/list/arcane_bless_names = list(
-	"force" = "damage",
-	"armor" = "protection",
-	"durability" = "durability",
-	"speed" = "work speed",
-)
+var/global/list/arcane_bless_names = null
 // Sacrifice value needed for each tier, on top of the last.
-var/global/list/arcane_bless_costs = list(50, 150, 400)
+var/global/list/arcane_bless_costs = null
+
+/proc/arcane_bless_names_get()
+	if (!islist(arcane_bless_names))
+		arcane_bless_names = list(
+			"force" = "damage",
+			"armor" = "protection",
+			"durability" = "durability",
+			"speed" = "work speed",
+		)
+	return arcane_bless_names
+
+/proc/arcane_bless_costs_get()
+	if (!islist(arcane_bless_costs))
+		arcane_bless_costs = list(50, 150, 400)
+	return arcane_bless_costs
 
 /obj/item
 	var/arcane_bless_stat = null     // saved: the stat a blessing raises, or null
@@ -149,7 +159,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 	var/obj/altar = arcane_bless_altar()
 	if (!altar || !istype(I))
 		return null
-	var/needed = arcane_bless_costs[clamp(I.arcane_bless_tier + 1, 1, ARCANE_BLESS_MAX)]
+	var/needed = arcane_bless_costs_get()[clamp(I.arcane_bless_tier + 1, 1, ARCANE_BLESS_MAX)]
 	var/list/picked = list()
 	for (var/obj/item/S in storey_contents(altar.loc, altar))
 		if (needed <= 0)
@@ -183,7 +193,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 	for (var/obj/item/S in sacrifice)
 		names += S.name
 		worth += arcane_sacrifice_value(S, I, stat)
-	return "bless-v1: raise the [arcane_bless_names[stat]] of [I.name] to tier [I.arcane_bless_tier + 1]; sacrifices [english_list(names)] (worth [worth] of [arcane_bless_costs[I.arcane_bless_tier + 1]]); costs the slot"
+	return "bless-v1: raise the [arcane_bless_names_get()[stat]] of [I.name] to tier [I.arcane_bless_tier + 1]; sacrifices [english_list(names)] (worth [worth] of [arcane_bless_costs_get()[I.arcane_bless_tier + 1]]); costs the slot"
 
 // Asked in Beseech before the prayer goes up. Returns the scope, or null.
 /mob/living/human/proc/arcane_bless_choose()
@@ -195,7 +205,7 @@ var/global/list/arcane_bless_costs = list(50, 150, 400)
 	var/obj/item/I = arcane_imbue_item()
 	var/list/choices = list()
 	for (var/stat in arcane_bless_stats(I))
-		choices[arcane_bless_names[stat]] = stat
+		choices[arcane_bless_names_get()[stat]] = stat
 	if (!choices.len)
 		to_chat(src, SPAN_WARNING("[I] has nothing to favour."))
 		return null

@@ -452,11 +452,13 @@ var/global/list/god_balance_cache = null // config/god_balance.json
 			divine_war_end(W["id"], key, "god fell", actor)
 		else
 			divine_war_drop_ally(W["id"], key)
-	for (var/who in divine_patron_claims[key])
-		var/client/C = directory[who]
-		if (C)
-			to_chat(C, SPAN_WARNING("[row["name"]] has fallen. You no longer speak as it."))
-	divine_patron_claims -= key
+	if (islist(divine_patron_claims))
+		for (var/who in divine_patron_claims[key])
+			var/client/C = directory[who]
+			if (C)
+				to_chat(C, SPAN_WARNING("[row["name"]] has fallen. You no longer speak as it."))
+	if (islist(divine_patron_claims))
+		divine_patron_claims -= key
 	divine_log_add(key, actor, "fell", null, 0, "retired from the pantheon")
 	divine_god_role_refresh_clients() // a minor god's player loses the god verbs
 	return TRUE

@@ -21,16 +21,44 @@ class MagicEraSource(unittest.TestCase):
     def test_table_falls_with_the_era(self):
         table = BALANCE['era_strength']
         self.assertEqual(len(table), 10)
-        self.assertEqual(table[0], 1.5)
+        self.assertEqual(table[0], 1.35)
         self.assertEqual(table[3], 1.0)
-        self.assertEqual(table[-1], 0.35)
+        self.assertEqual(table[-1], 0.42)
         self.assertEqual(table, sorted(table, reverse=True))
-        self.assertIn('list(1.5, 1.4, 1.25, 1.0, 0.85, 0.7, 0.6, 0.5, 0.4, 0.35)', ERA)
+        self.assertIn('list(1.35, 1.28, 1.15, 1.00, 0.86, 0.74, 0.64, 0.56, 0.48, 0.42)', ERA)
+        cost_table = BALANCE['era_cost_mult']
+        self.assertEqual(cost_table[0], 0.90)
+        self.assertEqual(cost_table[3], 1.0)
+        self.assertEqual(cost_table[-1], 2.00)
+        self.assertEqual(cost_table, sorted(cost_table))
 
     def test_reads_the_land_era(self):
         self.assertIn('map.ordinal_age', ERA)
         self.assertIn('amount * magic_era_mult()', ERA)
-        self.assertIn('amount / magic_era_mult()', ERA)
+        self.assertIn('amount * mult', ERA)
+        self.assertIn('faith_house_grade(A.religion) >= 3 && A.arcane_altar_standing() >= 2', ERA)
+
+    def test_phase2_providence_globals_and_avatars(self):
+        signals = read('code/__defines/dcs/signals.dm')
+        for sig in ('COMSIG_FAITH_SERVICE_DONE', 'COMSIG_ALTAR_OFFERED', 'COMSIG_ALTAR_BROKEN', 'COMSIG_OATH_SWORN', 'COMSIG_BURIAL_RITE_DONE'):
+            self.assertIn(sig, signals)
+        prov = read('code/modules/divine/divine_providence.dm')
+        for marker in ('should_save = FALSE', 'PROVIDENCE_DORMANCY_DAYS 30', 'PROVIDENCE_BOONS_DAILY 2', 'PROVIDENCE_CORE_EMBER 0.30', 'pantheon_primordial_spheres()'):
+            self.assertIn(marker, prov)
+        self.assertIn('min(2.0, magic_era_mult() * magic_god_might(god))', read('code/modules/divine/god_might.dm'))
+        self.assertIn('round(800 * magic_god_might(god))', read('code/modules/divine/divine_favour.dm'))
+        self.assertIn('divine_inspire_vessel(', read('code/modules/divine/divine_avatar.dm'))
+        self.assertIn('avatar_bound', read('code/modules/divine/divine_avatar.dm'))
+        self.assertIn('heteromorph_flight_lock_until', read('code/modules/divine/heteromorph_flight.dm'))
+        self.assertIn('divine_god_id_of(', read('code/modules/divine/identity.dm'))
+        self.assertIn('faith_immutable_id(', read('code/game/mob/groups/faith_registry.dm'))
+        # Verifier #171 regression guards:
+        self.assertIn('divine_vessel_check_eject()', read('code/game/mob/living/carbon/human/human_life.dm'))
+        self.assertIn('divine_reserve_soft_decay(row["charge"]', read('code/modules/divine/divine_favour.dm'))
+        self.assertIn('A gentle warmth lingers after the service.', prov)
+        wts = read('code/modules/persistence/world_time_stamps.dm')
+        self.assertIn('"divine_vessel_until"', wts)
+        self.assertIn('"heteromorph_flight_lock_until"', wts)
 
     def test_every_magic_system_scales(self):
         cases = {

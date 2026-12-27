@@ -64,6 +64,7 @@ var/global/list/god_window_prayers = null
 	var/claim = divine_claim_of(src)
 	if (claim)
 		pantheon_touch(claim, ckey) // pantheon.dm: acting as the god keeps it awake
+		divine_providence_of(claim) // ensure event-driven providence provider is active
 	god_window.ui_interact(mob)
 	return TRUE
 
@@ -213,7 +214,7 @@ var/global/list/god_window_prayers = null
 	for (var/datum/divine_use_request/R in god_window_requests(claim, viewer_ckey))
 		var/mob/living/human/caster = R.covenant.caster
 		var/mob/target = R.target
-		var/detail = "Asks for [divine_invocation_names[R.spell_id]]"
+		var/detail = "Asks for [divine_invocation_names_get()[R.spell_id]]"
 		if (ismob(target) && target != caster)
 			detail += " on [who(target)]"
 		if (R.state == "requested")

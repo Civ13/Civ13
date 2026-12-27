@@ -32,13 +32,23 @@
 #define ARCANE_OFFERING_PER_STRENGTH 25
 
 // Standing 0 to 3 -> what a magic user of the altar's god sees on examine.
-var/global/list/arcane_altar_lines = list(
-	"Someone has prayed here.",
-	"Offerings have been left here before.",
-	"Old offerings have worn the wood smooth.",
-	"The place feels hallowed.",
-)
-var/global/list/arcane_altar_percents = list(25, 50, 75, 100)
+var/global/list/arcane_altar_lines = null
+var/global/list/arcane_altar_percents = null
+
+/proc/arcane_altar_lines_get()
+	if (!islist(arcane_altar_lines))
+		arcane_altar_lines = list(
+			"Someone has prayed here.",
+			"Offerings have been left here before.",
+			"Old offerings have worn the wood smooth.",
+			"The place feels hallowed.",
+		)
+	return arcane_altar_lines
+
+/proc/arcane_altar_percents_get()
+	if (!islist(arcane_altar_percents))
+		arcane_altar_percents = list(25, 50, 75, 100)
+	return arcane_altar_percents
 // Standing -> list(days of worship, different worshippers) needed.
 var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 /proc/arcane_altar_thresholds_table()
@@ -103,7 +113,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 
 /obj/proc/arcane_altar_percent()
 	var/standing = arcane_altar_standing()
-	return standing < 0 ? 0 : arcane_altar_percents[standing + 1]
+	return standing < 0 ? 0 : arcane_altar_percents_get()[standing + 1]
 
 // Counts a day of worship by this worshipper. Neglect already suffered is kept:
 // the day count falls back to what the dropped standing needs.
@@ -130,7 +140,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 	var/mob/living/human/H = user
 	if (!istype(H) || !H.arcane_magic_user() || divine_book_key(H.divine_patron) != arcane_altar_live())
 		return
-	to_chat(H, SPAN_NOTICE("<i>[arcane_altar_lines[arcane_altar_standing() + 1]]</i>"))
+	to_chat(H, SPAN_NOTICE("<i>[arcane_altar_lines_get()[arcane_altar_standing() + 1]]</i>"))
 
 // The altars this character dedicated that still stand, pruning the rest.
 /mob/living/human/proc/arcane_my_altars()
@@ -250,7 +260,7 @@ var/global/list/arcane_altar_thresholds = arcane_altar_thresholds_table()
 	if (!islist(arcane_altar_spots))
 		arcane_altar_spots = list()
 	arcane_altar_spots |= O.arcane_altar_spot
-	to_chat(src, SPAN_NOTICE("<i>[arcane_altar_lines[1]]</i>"))
+	to_chat(src, SPAN_NOTICE("<i>[arcane_altar_lines_get()[1]]</i>"))
 	log_game("[key_name(src)] dedicated [O] ([O.type]) at [O.arcane_altar_spot] to [god].")
 	return TRUE
 

@@ -234,6 +234,7 @@
 	if (.)
 		visible_message(SPAN_NOTICE("[user] completes the burial rite over \the [src]."))
 		divine_trial_note(user, "burial", ., src) // divine_trials.dm
+		SEND_SIGNAL(divine_signal_bus_get(), COMSIG_BURIAL_RITE_DONE, user, src, .)
 
 /obj/structure/religious/grave/proc/burial_marked_over()
 	if (mound_raised)

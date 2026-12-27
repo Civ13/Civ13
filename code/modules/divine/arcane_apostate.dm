@@ -21,7 +21,12 @@
 #define ARCANE_APOSTATE_REACH 7          // as far as Affliction reaches (covenant.dm)
 
 // Invocations an apostate can keep: those that need no god to speak or grant.
-var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
+var/global/list/arcane_apostate_keepable = null
+
+/proc/arcane_apostate_keepable_get()
+	if (!islist(arcane_apostate_keepable))
+		arcane_apostate_keepable = list("mercy", "affliction")
+	return arcane_apostate_keepable
 
 /mob/living/human
 	var/arcane_renounced = FALSE         // saved: renounced once this life
@@ -45,9 +50,9 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 	if (player_alert(src, "Are you certain? [god] will know.", "Renounce", list("I am certain", "Cancel")) != "I am certain")
 		return
 	var/list/options = list()
-	for (var/spell in arcane_apostate_keepable)
+	for (var/spell in arcane_apostate_keepable_get())
 		if (islist(divine_known) && (spell in divine_known))
-			options[divine_invocation_names[spell]] = spell
+			options[divine_invocation_names_get()[spell]] = spell
 	var/list/kept = list()
 	while (options.len && kept.len < ARCANE_APOSTATE_KEEP)
 		var/list/menu = options.Copy()
@@ -102,7 +107,7 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 		to_chat(C, CHAT_TYPED(CHAT_PRAYER, SPAN_WARNING("[C.divine_who(src)] has renounced [label].")))
 	var/list/names = list()
 	for (var/spell in kept)
-		names += divine_invocation_names[spell]
+		names += divine_invocation_names_get()[spell]
 	log_admin("Apostasy: [key_name(src)] renounced [former], keeping [names.len ? english_list(names) : "nothing"].")
 
 // ---- What remains ----------------------------------------------------------
@@ -160,7 +165,7 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 		return
 	var/list/choices = list()
 	for (var/spell in arcane_apostate_kept())
-		choices[divine_invocation_names[spell]] = spell
+		choices[divine_invocation_names_get()[spell]] = spell
 	if (!choices.len)
 		divine_refresh_verbs()
 		return
@@ -251,7 +256,7 @@ var/global/list/arcane_apostate_keepable = list("mercy", "affliction")
 			continue
 		var/list/kept = list()
 		for (var/spell in H.arcane_apostate_kept())
-			kept += "[divine_invocation_names[spell]] ([H.arcane_apostate_uses[spell]] left)"
+			kept += "[divine_invocation_names_get()[spell]] ([H.arcane_apostate_uses[spell]] left)"
 		var/turf/T = get_turf(H)
 		var/area/A = T ? T.loc : null
 		var/days = round(max(0, world.realtime - H.arcane_apostate_at) / 864000)

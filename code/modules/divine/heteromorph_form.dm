@@ -38,7 +38,7 @@ var/global/list/heteromorph_balance_cache = null
 	return isnum(v) ? v : fallback
 
 // Every form mob now in the world, so a save can put all bodies back.
-var/global/list/heteromorph_forms_live = list()
+var/global/list/heteromorph_forms_live = null
 
 // ---------- the form mob ----------
 
@@ -62,9 +62,13 @@ var/global/list/heteromorph_forms_live = list()
 	var/tmp/mob/living/human/heteromorph_body = null // carried: held inside src.contents
 	var/tmp/heteromorph_started = 0                   // world.time the form was taken
 	var/tmp/heteromorph_leaving = FALSE               // revert in progress
+	var/tmp/heteromorph_flight_lock_until = 0         // 5s flight lock after taking damage
+	var/tmp/heteromorph_leash_god = null              // non-staff God-rank True Form leash
+	var/tmp/turf/heteromorph_leash_anchor = null      // Temple/Holy War anchor turf
 
 /mob/living/simple_animal/heteromorph_form/New(loc, mob/living/human/H)
 	..()
+	LAZYINITLIST(heteromorph_forms_live)
 	heteromorph_forms_live += src
 	verbs += /mob/living/simple_animal/heteromorph_form/proc/heteromorph_return_verb
 	if (heteromorph_can_fly)
@@ -75,9 +79,26 @@ var/global/list/heteromorph_forms_live = list()
 		return heteromorph_body.heteromorph_id
 	return null
 
+/proc/heteromorph_era_hp(kind = null)
+	var/base = heteromorph_balance_num(kind, "health", 1500)
+	var/age = map ? map.ordinal_age : 3
+	if (age <= 3)
+		return min(base, 650)
+	if (age == 4)
+		return min(base, 1000)
+	return base
+
+/proc/heteromorph_true_form_omen(god, turf/T)
+	if (!istype(T))
+		return
+	var/label = divine_label_for(god)
+	for (var/mob/living/human/H in human_mob_list)
+		if (H.client && H.z == T.z)
+			to_chat(H, SPAN_WARNING("<b>The sky grows heavy as [label] prepares to manifest.</b>"))
+
 /mob/living/simple_animal/heteromorph_form/proc/heteromorph_setup(mob/living/human/H)
 	var/kind = H.heteromorph_id
-	maxHealth = heteromorph_balance_num(kind, "health", maxHealth)
+	maxHealth = heteromorph_era_hp(kind)
 	health = maxHealth
 	melee_damage_lower = heteromorph_balance_num(kind, "melee_lower", melee_damage_lower)
 	melee_damage_upper = heteromorph_balance_num(kind, "melee_upper", melee_damage_upper)
@@ -105,6 +126,9 @@ var/global/list/heteromorph_forms_live = list()
 	var/wear = heteromorph_flying ? heteromorph_balance_num(kind, "fly_nutrition_multiplier", 2) : 1
 	heteromorph_body.nutrition = max(0, heteromorph_body.nutrition - heteromorph_balance_num(kind, "nutrition_per_life", 0.5) * wear)
 	heteromorph_body.water = max(0, heteromorph_body.water - heteromorph_balance_num(kind, "water_per_life", 0.25) * wear)
+	if (heteromorph_leash_god && heteromorph_leash_anchor && get_dist(src, heteromorph_leash_anchor) > 30)
+		forceMove(heteromorph_leash_anchor)
+		to_chat(src, SPAN_WARNING("You cannot stray far from your sacred ground in this form."))
 	if (world.time >= heteromorph_started + heteromorph_balance_num(kind, "max_minutes", 20) * 600)
 		heteromorph_return(FALSE, "You cannot hold your true form any longer.")
 	else if (heteromorph_body.nutrition <= 0 || heteromorph_body.water <= 0)
@@ -114,7 +138,10 @@ var/global/list/heteromorph_forms_live = list()
 /mob/living/simple_animal/heteromorph_form/updatehealth()
 	if (heteromorph_leaving)
 		return
+	var/prev_health = health
 	health = maxHealth - getOxyLoss() - getToxLoss() - getBurnLoss() - getBruteLoss() - getCloneLoss() - halloss
+	if (health < prev_health)
+		heteromorph_flight_lock_until = world.time + 50 // 5s flight lock after taking damage
 	if (health <= maxHealth * heteromorph_balance_num(heteromorph_kind_id(), "revert_fraction", 0.15))
 		heteromorph_return(TRUE, "Your true form breaks and you fall back into your human shape.")
 
@@ -126,7 +153,8 @@ var/global/list/heteromorph_forms_live = list()
 	heteromorph_return(TRUE, "Your true form breaks and you fall back into your human shape.")
 
 /mob/living/simple_animal/heteromorph_form/Destroy()
-	heteromorph_forms_live -= src
+	if (islist(heteromorph_forms_live))
+		heteromorph_forms_live -= src
 	if (heteromorph_body && heteromorph_body.loc == src)
 		heteromorph_body.forceMove(get_turf(src))
 	heteromorph_body = null
@@ -301,6 +329,8 @@ var/global/list/heteromorph_forms_live = list()
 // Before a world save, put every body back (saving.dm calls this). A save
 // must never record the player as a form mob holding a hidden human.
 /proc/heteromorph_return_all(reason)
+	if (!islist(heteromorph_forms_live))
+		return
 	for (var/mob/living/simple_animal/heteromorph_form/F in heteromorph_forms_live.Copy())
 		if (!QDELETED(F))
 			F.heteromorph_return(FALSE, reason)

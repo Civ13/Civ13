@@ -48,7 +48,7 @@ class RepositoryTiers(unittest.TestCase):
     def test_rites_come_with_the_grant_and_need_the_god(self):
         for rite in RITES:
             self.assertIn('"%s" = "' % rite, COVENANT)
-            self.assertIn('"%s"' % rite, body(TIERS, 'var/global/list/magic_repo_rites'))
+            self.assertIn('"%s"' % rite, body(TIERS, '/proc/magic_repo_rites_get()'))
         allowed = body(TIERS, '/mob/living/human/proc/divine_spells_allowed()')
         self.assertIn('if ("repository" in .)', allowed)
         # Beseech offers them, the covenant allows them and dispatch applies them after Grant.

@@ -77,7 +77,7 @@ class Repository(unittest.TestCase):
         refill = body(REPO, '/proc/ward_refill(')
         self.assertLess(refill.index('magic_repo_dormant()'), refill.index('magic_repo_charge +='))
         self.assertIn('repo.magic_repo_capacity - repo.magic_repo_charge', refill)
-        self.assertIn('magic_repo_follower_caps[source]', refill)
+        self.assertIn('magic_repo_follower_caps_get()[source]', refill)
         self.assertIn('"devotion" = list("flat" = 150)', REPO)
         self.assertIn('"rite" = list("flat" = 400)', REPO)
         self.assertIn('"offering" = list("capacity" = 0.05)', REPO)

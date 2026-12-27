@@ -166,11 +166,11 @@
 		return
 	if (region_travel_faith_text(D["patron"]))
 		.["patron"] = D["patron"]
-	var/list/known = region_travel_faith_ids(D["known"], divine_invocation_names)
+	var/list/known = region_travel_faith_ids(D["known"], divine_invocation_names_get())
 	if (known.len || ("patron" in .))
 		.["known"] = known
 	// Uses that need the god's approval, and the policy last applied (divine_permissions.dm).
-	var/list/ask = region_travel_faith_ids(D["ask"], divine_invocation_names)
+	var/list/ask = region_travel_faith_ids(D["ask"], divine_invocation_names_get())
 	if (ask.len)
 		.["ask"] = ask
 	if (isnum(D["joined_at"]) && D["joined_at"] > 0)
@@ -212,10 +212,10 @@
 	if (region_travel_faith_text(D["apostate_of"]))
 		.["apostate_of"] = D["apostate_of"]
 		.["apostate_at"] = region_travel_faith_time(D["apostate_at"])
-		var/list/uses = region_travel_faith_numbers(D["apostate_uses"], arcane_apostate_keepable, 1000)
+		var/list/uses = region_travel_faith_numbers(D["apostate_uses"], arcane_apostate_keepable_get(), 1000)
 		if (uses.len)
 			.["apostate_uses"] = uses
-		var/list/fades = region_travel_faith_numbers(D["apostate_fades"], arcane_apostate_keepable, 1e12)
+		var/list/fades = region_travel_faith_numbers(D["apostate_fades"], arcane_apostate_keepable_get(), 1e12)
 		if (fades.len)
 			.["apostate_fades"] = fades
 	// Attunement and communion rests (arcane_materials.dm, arcane_spirits.dm).

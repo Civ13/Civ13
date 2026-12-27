@@ -36,6 +36,21 @@ export type FarmersAlmanacData = {
   weather?: { label?: string; temperature?: number; wet?: string; storm?: string }[];
 };
 export type ReligionListData = { religions?: { name?: string; tradition?: string; members?: number; grade?: number }[] };
+export type GodConsoleTab = { id?: string; label?: string };
+export type GodConsoleRow = { label?: string; value?: string | number; detail?: string; action?: string; id?: string | number };
+export type GodConsoleData = {
+  god_id?: string;
+  god_name?: string;
+  mode?: string;
+  reserve?: number;
+  reserve_cap?: number;
+  might?: number;
+  tab?: string;
+  tabs?: GodConsoleTab[];
+  rows?: GodConsoleRow[];
+  actions?: { label?: string; action?: string; id?: string | number }[];
+  notes?: string[];
+};
 // The generic panel: sections of notes, labelled rows, item lists and buttons.
 // A button sends its action with id as the value.
 export type PanelButton = { label?: string; action?: string; id?: string | number; disabled?: Flag; selected?: Flag };

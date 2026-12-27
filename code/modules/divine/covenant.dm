@@ -23,26 +23,31 @@
 #define DIVINE_AFFLICTION_RANGE 7
 
 // deity key -> list of staff ckeys currently speaking as that god. Runtime only.
-var/global/list/divine_patron_claims = list()
+var/global/list/divine_patron_claims = null
 // Requests waiting on, or channelling after, a god's answer. Runtime only.
-var/global/list/divine_pending_requests = list()
+var/global/list/divine_pending_requests = null
 
 // Invocation id -> name shown only to followers and staff.
-var/global/list/divine_invocation_names = list(
-	"mercy" = "Mercy",
-	"affliction" = "Affliction",
-	"omen" = "Omen",
-	"vigil" = "Vigil of Recovery",
-	"repository" = "Keep a repository", // repository.dm
-	"imbue" = "Imbue", // arcane_enchant.dm
-	"bless" = "Bless", // arcane_bless.dm
-	"absolve" = "Absolve", // taboo_stain.dm
-	// Rites the repository grant brings (repository_tiers.dm); never taught alone.
-	"repository_strengthen" = "Strengthen a repository",
-	"repository_attune" = "Re-attune a repository",
-	"repository_move" = "Move a repository into something greater",
-	"repository_consecrate" = "Consecrate a fallen repository",
-)
+var/global/list/divine_invocation_names = null
+
+/proc/divine_invocation_names_get()
+	if (!islist(divine_invocation_names))
+		divine_invocation_names = list(
+			"mercy" = "Mercy",
+			"affliction" = "Affliction",
+			"omen" = "Omen",
+			"vigil" = "Vigil of Recovery",
+			"repository" = "Keep a repository", // repository.dm
+			"imbue" = "Imbue", // arcane_enchant.dm
+			"bless" = "Bless", // arcane_bless.dm
+			"absolve" = "Absolve", // taboo_stain.dm
+			// Rites the repository grant brings (repository_tiers.dm); never taught alone.
+			"repository_strengthen" = "Strengthen a repository",
+			"repository_attune" = "Re-attune a repository",
+			"repository_move" = "Move a repository into something greater",
+			"repository_consecrate" = "Consecrate a fallen repository",
+		)
+	return divine_invocation_names
 
 /mob/living/human
 	var/divine_patron = null            // saved: the god this character follows
@@ -61,7 +66,7 @@ var/global/list/divine_invocation_names = list(
 	var/key = divine_book_key(deity)
 	if (!key)
 		return list()
-	var/list/claims = divine_patron_claims[key]
+	var/list/claims = islist(divine_patron_claims) ? divine_patron_claims[key] : null
 	return islist(claims) ? claims : list()
 
 /proc/divine_online_operators(deity)
@@ -75,7 +80,7 @@ var/global/list/divine_invocation_names = list(
 	if (!C)
 		return null
 	for (var/key in divine_patron_claims)
-		var/list/claims = divine_patron_claims[key]
+		var/list/claims = islist(divine_patron_claims) ? divine_patron_claims[key] : null
 		if (islist(claims) && (C.ckey in claims))
 			return key
 	return null
@@ -282,8 +287,8 @@ var/global/list/divine_invocation_names = list(
 		return
 	var/list/choices = list()
 	for (var/spell in divine_spells_allowed())
-		if (divine_invocation_names[spell])
-			choices[divine_invocation_names[spell]] = spell
+		if (divine_invocation_names_get()[spell])
+			choices[divine_invocation_names_get()[spell]] = spell
 	if (arcane_can_renounce()) // arcane_apostate.dm
 		choices["Renounce"] = "renounce"
 	if (taboo_has_record()) // taboo_core.dm
@@ -368,6 +373,7 @@ var/global/list/divine_invocation_names = list(
 		return
 	divine_covenant = covenant
 	divine_request = R
+	LAZYINITLIST(divine_pending_requests)
 	divine_pending_requests += R
 	if (istype(R, /datum/divine_use_request/ritual))
 		var/datum/divine_use_request/ritual/V = R
@@ -443,7 +449,7 @@ var/global/list/divine_invocation_names = list(
 /proc/divine_alert_text(datum/divine_use_request/R, client/C)
 	var/mob/living/human/caster = R.covenant.caster
 	var/mob/target = R.target
-	var/spell_name = divine_invocation_names[R.spell_id]
+	var/spell_name = divine_invocation_names_get()[R.spell_id]
 	var/staff = divine_staff_client(C)
 	var/text = "<b>[caster.divine_patron]: [staff ? "[caster.real_name] ([caster.ckey])" : caster.real_name] beseeches you for [spell_name]</b>[staff ? karma_staff_badge(karma_mob_ckey(caster)) : ""]"
 	if (target != caster && ismob(target))
@@ -602,7 +608,8 @@ var/global/list/divine_invocation_names = list(
 /proc/divine_finish_request(datum/divine_use_request/R)
 	if (!R)
 		return
-	divine_pending_requests -= R
+	if (islist(divine_pending_requests))
+		divine_pending_requests -= R
 	var/datum/divine_covenant_runtime/covenant = R.covenant
 	var/mob/living/human/caster = covenant ? covenant.caster : null
 	if (istype(caster) && caster.divine_request == R)

@@ -76,13 +76,14 @@
 				to_chat(usr, SPAN_WARNING("[deity] has fallen. Restore it in Divine Patron > Pantheon first."))
 				return
 			pantheon_touch(key, ckey)
+			LAZYINITLIST(divine_patron_claims)
 			if (!islist(divine_patron_claims[key]))
 				divine_patron_claims[key] = list()
 			divine_patron_claims[key] |= ckey
 			to_chat(usr, SPAN_NOTICE("You now speak as [divine_identity_label(entry)]. Prayers from its followers come to you."))
 			log_admin("[key_name(usr)] speaks as the god [deity].")
 		if ("Stop speaking as a god")
-			if (claim && islist(divine_patron_claims[claim]))
+			if (claim && islist(divine_patron_claims) && islist(divine_patron_claims[claim]))
 				divine_patron_claims[claim] -= ckey
 				if (!length(divine_patron_claims[claim]))
 					divine_patron_claims -= claim
@@ -118,11 +119,11 @@
 			if (!H || (teaching && !magic_access_admit(H)))
 				return
 			var/list/options = list()
-			for (var/spell in divine_invocation_names)
+			for (var/spell in divine_invocation_names_get())
 				if (magic_repo_rite_spell(spell)) // repository_tiers.dm: they come with the grant
 					continue
 				if (teaching != (spell in H.divine_known))
-					options[divine_invocation_names[spell]] = spell
+					options[divine_invocation_names_get()[spell]] = spell
 			if (!options.len)
 				to_chat(usr, SPAN_WARNING(teaching ? "[H.real_name] already knows every invocation." : "[H.real_name] knows no invocations."))
 				return
@@ -181,7 +182,7 @@
 				if (!QDELETED(H) && divine_book_key(H.divine_patron) == claim)
 					var/list/known = list()
 					for (var/spell in H.divine_known)
-						known += "[divine_invocation_names[spell]][H.divine_ability_mode(spell) == "ask" ? " (asks)" : ""]"
+						known += "[divine_invocation_names_get()[spell]][H.divine_ability_mode(spell) == "ask" ? " (asks)" : ""]"
 					lines += "[divine_who(H)][H.stat == DEAD ? ", dead" : ""][H.magic_allowed() ? "" : ", SUSPENDED (Discord not verified)"]: [known.len ? english_list(known) : "nothing taught"][H.divine_slot_spent ? ", spent until rested" : ""][divine_karma_badge(karma_mob_ckey(H))]"
 			to_chat(usr, "<b>Followers of [claim_label] in this world:</b><br>[lines.len ? jointext(lines, "<br>") : "none"]")
 		if ("Set customs")
@@ -198,7 +199,7 @@
 				return
 			var/list/found = list()
 			for (var/obj/item/I in arcane_enchantments_of(H.ckey))
-				found["[I.name] ([I.type]): [arcane_enchant_names[I.arcane_enchant]], [I.arcane_charges] left, at [arcane_enchant_place(I)]"] = I
+				found["[I.name] ([I.type]): [arcane_enchant_names_get()[I.arcane_enchant]], [I.arcane_charges] left, at [arcane_enchant_place(I)]"] = I
 			for (var/obj/O in arcane_wards_of(H.ckey)) // arcane_ward.dm
 				var/list/owners = list()
 				for (var/key in O.arcane_ward_owners)
@@ -233,7 +234,7 @@
 					if (R.state == "requested")
 						divine_alert_operators(R)
 					else
-						to_chat(usr, SPAN_NOTICE("[R.covenant.caster.real_name]: [divine_invocation_names[R.spell_id]], already granted and under way."))
+						to_chat(usr, SPAN_NOTICE("[R.covenant.caster.real_name]: [divine_invocation_names_get()[R.spell_id]], already granted and under way."))
 			if (!found)
 				to_chat(usr, SPAN_NOTICE("No prayers are waiting for [claim_label]."))
 

@@ -33,7 +33,7 @@
 #define MAGIC_REPO_DAY 864000            // deciseconds of real time in a day
 
 // id -> repository object in this world. Rebuilt as repositories load.
-var/global/list/magic_repo_index = list()
+var/global/list/magic_repo_index = null
 
 // Daily refill caps per source. A number is a flat cap per repository per real
 // day; "capacity" sources take a fraction of the repository's capacity.
@@ -48,7 +48,12 @@ var/global/list/magic_repo_source_caps = magic_repo_source_caps_table()
 	"residents" = list("flat" = 0),
 	"favour" = list("flat" = 0),
 )
-var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
+var/global/list/magic_repo_follower_caps = null
+
+/proc/magic_repo_follower_caps_get()
+	if (!islist(magic_repo_follower_caps))
+		magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
+	return magic_repo_follower_caps
 
 /obj
 	var/magic_repo_id = null             // saved: set once this object is (being made into) a repository
@@ -75,17 +80,20 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 /obj/after_load()
 	. = ..()
 	if (magic_repo_id)
+		LAZYINITLIST(magic_repo_index)
 		magic_repo_index[magic_repo_id] = src
 	if (magic_tie_id)
+		LAZYINITLIST(magic_tie_index)
 		magic_tie_index[magic_tie_id] = src // repository_ties.dm
 	arcane_ward_loaded() // arcane_ward.dm
 
 /proc/magic_repo_find(id)
 	if (!istext(id))
 		return null
-	var/obj/O = magic_repo_index[id]
+	var/obj/O = islist(magic_repo_index) ? magic_repo_index[id] : null
 	if (!O || QDELETED(O) || O.magic_repo_id != id)
-		magic_repo_index -= id
+		if (islist(magic_repo_index))
+			magic_repo_index -= id
 		return null
 	return O
 
@@ -93,7 +101,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 	var/id
 	do
 		id = "[world.realtime]-[rand(100000, 999999)]"
-	while (magic_repo_index[id])
+	while (islist(magic_repo_index) && magic_repo_index[id])
 	return id
 
 // ---------- state ----------
@@ -147,7 +155,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 		var/limit = cap["capacity"] ? round(repo.magic_repo_capacity * cap["capacity"], 1) : cap["flat"]
 		if (limit)
 			room = min(room, limit - (repo.magic_repo_today[source] || 0))
-	var/follower_cap = magic_repo_follower_caps[source]
+	var/follower_cap = magic_repo_follower_caps_get()[source]
 	var/follower_slot = null
 	if (follower_cap && istype(by))
 		follower_slot = "[source]:[by.magic_key()]"
@@ -292,6 +300,7 @@ var/global/list/magic_repo_follower_caps = list("devotion" = 30, "worship" = 40)
 	I.magic_repo_deity = divine_book_key(divine_patron)
 	I.magic_repo_tier = 0
 	I.magic_repo_maker = magic_key()
+	LAZYINITLIST(magic_repo_index)
 	magic_repo_index[I.magic_repo_id] = I
 	if (!islist(magic_kept_repos))
 		magic_kept_repos = list()

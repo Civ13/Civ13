@@ -65,7 +65,7 @@ var/global/list/divine_recent_uses = null
 	var/list/modes = list()
 	if (islist(row["modes"]))
 		for (var/spell in row["modes"])
-			if (divine_invocation_names[spell] && !magic_repo_rite_spell(spell) && row["modes"][spell] == "ask")
+			if (divine_invocation_names_get()[spell] && !magic_repo_rite_spell(spell) && row["modes"][spell] == "ask")
 				modes[spell] = "ask"
 	var/who = row["who"]
 	if (!(who in list("grants", "followers", "existing")))
@@ -77,7 +77,7 @@ var/global/list/divine_recent_uses = null
 	if (islist(row["teach"]))
 		var/list/teach = list()
 		for (var/spell in row["teach"])
-			if (divine_invocation_names[spell] && !magic_repo_rite_spell(spell) && spell != "omen")
+			if (divine_invocation_names_get()[spell] && !magic_repo_rite_spell(spell) && spell != "omen")
 				teach |= spell
 		if (teach.len)
 			.["teach"] = teach
@@ -164,7 +164,7 @@ var/global/list/divine_recent_uses = null
 	var/atom/target = R.target
 	// Two wordings: staff see keys, a God-role player only names (divine_god_role.dm).
 	var/when = time2text(world.realtime, "DD Month hh:mm")
-	var/used = divine_invocation_names[R.spell_id]
+	var/used = divine_invocation_names_get()[R.spell_id]
 	var/staff_line = "[when]: [caster.real_name] ([caster.ckey]) used [used]"
 	var/god_line = "[when]: [caster.real_name] used [used]"
 	if (target != caster)

@@ -15,8 +15,8 @@
 	while (TRUE)
 		var/list/options = list()
 		for (var/spell in H.divine_known)
-			if (divine_invocation_names[spell] && spell != "omen")
-				options["[divine_invocation_names[spell]]: [H.divine_ability_mode(spell) == "ask" ? "needs your approval" : "free to use"]"] = spell
+			if (divine_invocation_names_get()[spell] && spell != "omen")
+				options["[divine_invocation_names_get()[spell]]: [H.divine_ability_mode(spell) == "ask" ? "needs your approval" : "free to use"]"] = spell
 		if (!options.len)
 			to_chat(src, SPAN_WARNING("[H.real_name] knows nothing that can be made free. Omen always needs your words."))
 			return
@@ -26,7 +26,7 @@
 			return
 		var/mode = H.divine_ability_mode(spell) == "ask" ? "free" : "ask"
 		H.divine_set_mode(spell, mode)
-		to_chat(src, SPAN_NOTICE("[divine_invocation_names[spell]] is now [mode == "ask" ? "asked of you each time" : "free"] for [H.real_name]."))
+		to_chat(src, SPAN_NOTICE("[divine_invocation_names_get()[spell]] is now [mode == "ask" ? "asked of you each time" : "free"] for [H.real_name]."))
 		log_admin("[key_name(src)] as [claim] set [spell] to [mode] for [key_name(H)].")
 
 /client/proc/divine_edit_policy(claim)
@@ -35,10 +35,10 @@
 	var/list/modes = islist(old_modes) ? old_modes.Copy() : list()
 	while (TRUE)
 		var/list/options = list()
-		for (var/spell in divine_invocation_names)
+		for (var/spell in divine_invocation_names_get())
 			if (magic_repo_rite_spell(spell) || spell == "omen")
 				continue
-			options["[divine_invocation_names[spell]]: [modes[spell] == "ask" ? "needs approval" : "free"]"] = spell
+			options["[divine_invocation_names_get()[spell]]: [modes[spell] == "ask" ? "needs approval" : "free"]"] = spell
 		options["Save this policy"] = "save"
 		var/picked = input(src, "Your policy: how each invocation starts when you teach it. Pick one to switch it, then save.", "Permission policy") as null|anything in options
 		var/spell = options[picked]

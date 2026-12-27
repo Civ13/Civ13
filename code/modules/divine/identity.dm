@@ -20,6 +20,13 @@
 // ckey -> list("name" = text, "title" = text). Loaded on first use.
 var/global/list/divine_identities = null
 
+// Immutable god id (g_<8hex>) so renames are O(1) display updates.
+/proc/divine_god_id_of(name_or_key)
+	var/key = divine_book_key(name_or_key)
+	if (!key)
+		return null
+	return "g_[copytext(md5("god:[key]"), 1, 9)]"
+
 /proc/divine_identities_load(fresh = FALSE)
 	var/path = account_shared_whole_file("divine_identities.json", DIVINE_IDENTITY_FILE)
 	if (islist(divine_identities) && !account_whole_file_stale(path, fresh))

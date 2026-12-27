@@ -2237,6 +2237,7 @@
 #include "code\modules\divine\heteromorph_form.dm"
 #include "code\modules\divine\identity.dm"
 #include "code\modules\divine\pantheon.dm"
+#include "code\modules\divine\divine_providence.dm"
 #include "code\modules\divine\approval.dm"
 #include "code\modules\divine\arcane_altars.dm"
 #include "code\modules\divine\arcane_apostate.dm"

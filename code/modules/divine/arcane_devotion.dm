@@ -19,15 +19,20 @@
 #define ARCANE_CUSTOMS_FILE "data/divine_customs.json"
 
 // Custom id -> how the god and the magic user see it.
-var/global/list/arcane_custom_names = list(
-	"night" = "at night",
-	"dawn" = "at dawn",
-	"kneeling" = "kneeling or lying down",
-	"barefoot" = "barefoot",
-	"head_covered" = "with the head covered",
-	"fasting" = "while fasting",
-	"company" = "with another of the faithful",
-)
+var/global/list/arcane_custom_names = null
+
+/proc/arcane_custom_names_get()
+	if (!islist(arcane_custom_names))
+		arcane_custom_names = list(
+			"night" = "at night",
+			"dawn" = "at dawn",
+			"kneeling" = "kneeling or lying down",
+			"barefoot" = "barefoot",
+			"head_covered" = "with the head covered",
+			"fasting" = "while fasting",
+			"company" = "with another of the faithful",
+		)
+	return arcane_custom_names
 
 // god key -> list(custom id -> "required" or "favoured"). Loaded on first use.
 var/global/list/arcane_customs = null
@@ -55,7 +60,7 @@ var/global/list/arcane_customs = null
 			continue
 		var/list/clean = list()
 		for (var/custom in set_of)
-			if (arcane_custom_names[custom] && (set_of[custom] == "required" || set_of[custom] == "favoured") && clean.len < ARCANE_CUSTOMS_MAX)
+			if (arcane_custom_names_get()[custom] && (set_of[custom] == "required" || set_of[custom] == "favoured") && clean.len < ARCANE_CUSTOMS_MAX)
 				clean[custom] = set_of[custom]
 		if (clean.len)
 			arcane_customs[god] = clean
@@ -127,7 +132,7 @@ var/global/list/arcane_customs = null
 		return FALSE
 	var/missing = arcane_custom_missing(god)
 	if (missing)
-		to_chat(src, SPAN_WARNING("Your god asks for devotion [arcane_custom_names[missing]]."))
+		to_chat(src, SPAN_WARNING("Your god asks for devotion [arcane_custom_names_get()[missing]]."))
 		return FALSE
 	arcane_devoting = TRUE
 	to_chat(src, SPAN_NOTICE("You settle beside [O] and keep a quiet devotion. Stay still."))
@@ -180,16 +185,16 @@ var/global/list/arcane_customs = null
 	while (TRUE)
 		var/list/lines = list()
 		for (var/custom in current)
-			lines += "[arcane_custom_names[custom]] ([current[custom]])"
+			lines += "[arcane_custom_names_get()[custom]] ([current[custom]])"
 		var/list/menu = list()
-		for (var/custom in arcane_custom_names)
-			menu["[arcane_custom_names[custom]][current[custom] ? " - [current[custom]]" : ""]"] = custom
+		for (var/custom in arcane_custom_names_get())
+			menu["[arcane_custom_names_get()[custom]][current[custom] ? " - [current[custom]]" : ""]"] = custom
 		menu["Done"] = "done"
 		var/pick = player_input(src, "Customs for devotion to [divine_label_for(claim)]: [lines.len ? english_list(lines) : "none"]. Pick one to change (up to [ARCANE_CUSTOMS_MAX]).", "Customs", null, "anything", menu, TRUE)
 		var/custom = menu[pick]
 		if (!custom || custom == "done")
 			break
-		var/how = player_input(src, "Devotion [arcane_custom_names[custom]] is...", "Customs", null, "anything", list("Required", "Favoured", "Not asked"), TRUE)
+		var/how = player_input(src, "Devotion [arcane_custom_names_get()[custom]] is...", "Customs", null, "anything", list("Required", "Favoured", "Not asked"), TRUE)
 		if (!how)
 			continue
 		if (how == "Not asked")

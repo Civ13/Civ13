@@ -129,6 +129,9 @@
 	if (!heteromorph_flight_allowed())
 		to_chat(src, SPAN_WARNING("The sky here will not carry you."))
 		return
+	if (world.time < heteromorph_flight_lock_until)
+		to_chat(src, SPAN_WARNING("You cannot take wing while reeling from a blow."))
+		return
 	heteromorph_busy = TRUE
 	visible_message(SPAN_WARNING("\The [src] spreads its wings."))
 	var/ok = do_after(src, heteromorph_balance_num(kind, "takeoff_seconds", 3) * 10, src, needhand = FALSE)

@@ -444,6 +444,7 @@
 				handle_hygiene()
 			handle_mood()
 			handle_needs()
+			divine_vessel_check_eject()
 		if (!map.civilizations && map.ID != MAP_COLONY && map.ID != MAP_JUNGLE_COLONY)
 			bowels = 0
 			bladder = 0
