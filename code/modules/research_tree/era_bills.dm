@@ -33,9 +33,9 @@
 			"mechanized_war" = list("steel" = 200, "rubber" = 40, "lead" = 40, "sulphur" = 30, "saltpeter" = 30),
 			// No demonstration, so its bill stands in for the prototype.
 			"aviation_rocketry" = list("steel" = 80, "aluminium" = 30, "rubber" = 20),
-			"nuclear_power" = list("uranium" = 30, "lead" = 120, "steel" = 150, "concrete" = 100),
-			"digital_computing" = list("copper" = 250, "aluminium" = 100, "gold" = 60, "silver" = 60, "electronics" = 60, "gems" = 15),
-			"digital_networks" = list("copper" = 350, "aluminium" = 150, "gold" = 80, "silver" = 80, "electronics" = 100, "gems" = 25),
+			"nuclear_power" = list("uranium" = 15, "lead" = 50, "steel" = 60, "concrete" = 40),
+			"digital_computing" = list("copper" = 80, "aluminium" = 40, "gold" = 25, "silver" = 25, "electronics" = 30, "gems" = 8),
+			"digital_networks" = list("copper" = 100, "aluminium" = 50, "gold" = 30, "silver" = 30, "electronics" = 40, "gems" = 10),
 			// Big late subjects
 			"automatic_weapons" = list("steel" = 60, "lead" = 30, "brass" = 20),
 			"missiles" = list("steel" = 60, "sulphur" = 40, "saltpeter" = 40),
@@ -161,7 +161,9 @@
 	if (!bill || has_research_chapter(node_id))
 		return left
 	var/list/got = research_bill_map()[node_id]
-	var/reproof_scale = has_research_recollected(node_id) ? 0.35 : 1
+	var/reproof_scale = has_research_recollected(node_id) ? 0.35 : milestone_bill_scale(node_id)
+	if (reproof_scale <= 0)
+		return left
 	for (var/key in bill)
 		var/target_amt = max(1, round(bill[key] * reproof_scale))
 		var/need = target_amt - (islist(got) ? (got[key] || 0) : 0)

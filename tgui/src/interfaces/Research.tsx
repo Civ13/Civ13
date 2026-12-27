@@ -69,6 +69,8 @@ function BookShelf({ ui, open }: { ui: ScreenProps; open: (id: string) => void }
     <p className="rs-you"><strong>You have:</strong> {viewer.tool ? <span className="tag">{str(viewer.tool)} in hand</span> : <span className="tag rs-warn">no pencil, pen or slate in hand</span>}
       <span className={`tag ${viewer.sheets ? '' : 'rs-warn'}`}>{Number(viewer.sheets) || 0} blank sheet{Number(viewer.sheets) === 1 ? '' : 's'}</span>
       {!!viewer.desk && <span className="tag">writing desk beside you</span>}
+      {Number(viewer.inspired) > 0 && <span className="tag">{Number(viewer.inspired)} inspired charge{Number(viewer.inspired) === 1 ? '' : 's'}</span>}
+      {Number(viewer.findings) > 0 && <span className="tag">{Number(viewer.findings)} unlogged finding{Number(viewer.findings) === 1 ? '' : 's'}</span>}
       {list(viewer.skills).filter(skill => Number(skill.level) > 0).map((skill, i) => <span className="tag" key={i}>{str(skill.name)} {skill.level}</span>)}</p>
   </Section>;
 }
@@ -84,16 +86,17 @@ function Assigned({ ui, open }: { ui: ScreenProps; open: (id: string) => void })
       {!!assigned.can_study && <Action ui={ui} action="study" value={assigned.id}>Study this chapter</Action>}
     </> : <>
       <div className="rs-progress-row"><Bar value={assigned.percent} label="Research progress" /><strong>{assigned.percent}%</strong></div>
-      <p>{assigned.ticks} of {assigned.cost} points written into the book.{' '}
-        {assigned.working ? <span className="rs-good">Work is going on{assigned.eta_minutes ? `: about ${minutes(assigned.eta_minutes)} left at this pace` : ''}.</span> : <span className="rs-bad">Nobody is working on it right now.</span>}</p>
+      <p>{assigned.ticks} of {assigned.dp_target ?? assigned.cost} discovery points in the book.{' '}
+        {!!assigned.milestone_label && <span className="tag">{str(assigned.milestone_label)}</span>}{' '}
+        {Number(assigned.trial_odds) > 0 && <span className="tag">Trial odds: {Number(assigned.trial_odds)}%</span>}{' '}
+        {Number(assigned.prop_bonus) > 0 && <span className="tag">Desk prop +{Number(assigned.prop_bonus)}%</span>}</p>
       <Checks rows={assigned.checks} />
       <Factors rows={assigned.factors} />
       <FieldWork rows={assigned.field_work} />
-      <p className={Number(assigned.supply) >= 1 ? 'rs-dim' : 'rs-bad'}>{str(assigned.supply_text)}: {assigned.supply}/{assigned.supply_cap}. {Number(assigned.supply) >= 1 ? 'Full speed while they last.' : 'Half speed until some are used on the bench. Supplies never add a bonus.'}</p>
-      {!assigned.factors && !!assigned.library_bonus && <p className="rs-dim">Library nearby: research is {assigned.library_bonus}% faster.</p>}
-      <p className="rs-dim">One scholar standing between two benches drives both at once.</p>
-      {!!assigned.can_rush && <p className={assigned.rushed ? 'rs-bad' : 'rs-dim'}>{assigned.rushed ? 'Rushed: half again as fast, but accidents can hurt the researcher and undo work.' : 'Careful work: no accidents.'}</p>}
-      <Button onClick={() => open(String(assigned.id))}>Details</Button><Action ui={ui} action="stop_research">Stop researching</Action>{!!assigned.can_rush && <Action ui={ui} action="toggle_rush">{assigned.rushed ? 'Work carefully' : 'Rush the work'}</Action>}
+      <Button onClick={() => open(String(assigned.id))}>Details</Button>
+      <Action ui={ui} action="log_findings">Log Findings</Action>
+      <Action ui={ui} action="inspect_structure">Inspect Nearby Structure (15s)</Action>
+      <Action ui={ui} action="stop_research">Stop researching</Action>{!!assigned.can_rush && <Action ui={ui} action="toggle_rush">{assigned.rushed ? 'Work carefully' : 'Rush the work'}</Action>}
     </>)}
     {!!queue.length && <div className="rs-queue"><strong>Queued next:</strong> {queue.map((item, i) => <span className="tag" key={item.id}>{i + 1}. <button type="button" className="rs-link" onClick={() => open(String(item.id))}>{str(item.name)}</button> <button type="button" className="rs-link" disabled={!ui.interactive} aria-label={`Remove ${str(item.name)} from the queue`} onClick={() => ui.act('unqueue', { value: item.id })}>x</button></span>)}
       <Action ui={ui} action="clear_queue">Clear queue</Action></div>}

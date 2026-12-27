@@ -146,6 +146,9 @@ var/global/list/research_facilities = research_facilities_table()
 	if (is_big_science(node_id))
 		if (N.era_tier < TEAM_MIN_TIER)
 			return 1
+		// Active book research removes punitive solo and missing-facility penalties.
+		if (map?.book_research_enabled())
+			return round(1 + helper_bonus(node_id, lead), 0.01)
 		var/rate = 1
 		if (!big_science_assistant(node_id, lead))
 			rate *= BIG_SCIENCE_SOLO_RATE

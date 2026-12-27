@@ -90,11 +90,18 @@
 	if (earned <= 0)
 		return FALSE
 	rested_research_points += earned
-	to_chat(src, SPAN_NOTICE("You wake up refreshed. You have [rested_research_points] of [capacity] rested research points banked."))
+	var/gained_charges = gain_inspired_charges(clamp(1 + round(judged_comfort_points(room) / 2), 1, 5))
+	to_chat(src, SPAN_NOTICE("You wake up refreshed. You have [inspired_charges] inspired charge\s ready[gained_charges > 0 ? " (+[gained_charges])" : ""]."))
 	return TRUE
+
+/proc/judged_comfort_points(list/judged)
+	return islist(judged) && isnum(judged["points"]) ? judged["points"] : 0
 
 // Called only after a positive contribution with room left on the chapter.
 /mob/living/human/proc/use_rested_research_bonus(room)
+	// Inspired sleep charges replaced passive rested research ticks on book worlds.
+	if (map?.book_research_enabled())
+		return 0
 	if (rested_research_points <= 0 || room <= 0 || inducedSSD || sleeping || stat != CONSCIOUS || droid || !map?.book_research_enabled())
 		return 0
 	var/points = min(room, rested_research_points)
