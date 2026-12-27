@@ -100,6 +100,9 @@ var/global/weather_lightning_count = 0 // strikes so far, for tests and reports
 				break
 		if (!fuel)
 			return null
+	var/soil_moisture = clamp(weather_soil_moisture_at(T), 0, 1)
+	if (soil_moisture > 0 && !prob(round(100 * (1 - soil_moisture), 0.1)))
+		return null
 	var/obj/effect/fire/F = fire_spread_to(T)
 	if (F)
 		T.visible_message(SPAN_DANGER("Lightning strikes the ground and starts a fire!"))

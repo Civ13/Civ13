@@ -244,7 +244,14 @@
 /// Returns the wind vector at A from the air grid.
 /proc/weather_wind_vector_at(atom/A)
 	var/turf/T = get_turf(A)
-	if (!T || !weather_air || weather_air.wind_x.len != weather_air.cols * weather_air.rows)
+	if (!T)
+		return weather_background_wind()
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		return list(EG.bilinear(EG.wind_x, T.x, T.y), EG.bilinear(EG.wind_y, T.x, T.y))
+#endif
+	if (!weather_air || weather_air.wind_x.len != weather_air.cols * weather_air.rows)
 		return weather_background_wind()
 	var/datum/weather_air_grid/G = weather_air
 	return list(G.value_at(G.wind_x, T.x, T.y), G.value_at(G.wind_y, T.x, T.y))
