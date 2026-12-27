@@ -5,10 +5,13 @@ which storeys are listed, what the footprint leaves blank, the support grades,
 the rows sent only when they change, and the orders. These checks keep the
 hooks that mark a plan out of date, and the page layouts, in place.
 """
+import sys
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 def read(path):
@@ -19,7 +22,9 @@ PLAN = read('code/modules/multiz/storey_plan_mfd.dm')
 LOFT = read('code/modules/multiz/loft_storeys.dm')
 SUPPORT = read('code/modules/multiz/storey_support.dm')
 FITTINGS = read('code/modules/multiz/storey_fittings.dm')
-PAGE = read('code/modules/mfd/mfd_page.dm')
+from tests.train_platforms.mfd_bundle import mfd_assembled_html
+
+PAGE = mfd_assembled_html()
 
 
 class StoreyPlanSources(unittest.TestCase):

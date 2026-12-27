@@ -1,10 +1,15 @@
 """Source contracts for the safehouse display (code/modules/mfd/home_mfd.dm). Never launches BYOND."""
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tests.train_platforms.mfd_bundle import mfd_assembled_html
+
+PAGE = mfd_assembled_html()
 HOME = (ROOT / 'code/modules/mfd/home_mfd.dm').read_text(encoding='utf-8')
 
 

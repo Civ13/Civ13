@@ -1,10 +1,15 @@
 """Source contracts for the evidence display (code/modules/mfd/evidence_mfd.dm). Never launches BYOND."""
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tests.train_platforms.mfd_bundle import mfd_assembled_html
+
+PAGE = mfd_assembled_html()
 EVIDENCE = (ROOT / 'code/modules/mfd/evidence_mfd.dm').read_text(encoding='utf-8')
 RECORDS = (ROOT / 'code/modules/recognition/person_records.dm').read_text(encoding='utf-8')
 PAGES = ('PEOPLE', 'THINGS', 'RECORDS', 'CASE')
@@ -41,8 +46,7 @@ class EvidenceMfdSources(unittest.TestCase):
             self.assertIn('"%s"' % name, order)
 
     def test_page_draws_and_sends_them(self):
-        start = PAGE.index('@{"') + 3
-        html = PAGE[start:PAGE.rindex('"}')]
+        html = PAGE
         for page in PAGES:
             self.assertIn("'evidence/%s':" % page, html)
             self.assertIn("p_evidence_%s" % page, html)
