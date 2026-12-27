@@ -399,6 +399,7 @@
 		if (!input || QDELETED(W) || W.loc != H || !H.Adjacent(src))
 			return
 		crystal_freq = sanitize_integer(input, min = tune_min, max = tune_max, default = tune_min)
+		civ_radio_register(src)
 		H.drop_from_inventory(W)
 		qdel(W)
 		to_chat(H, SPAN_NOTICE("You fit the crystal. \The [src] now also listens on [radio_freq_text(crystal_freq)]."))

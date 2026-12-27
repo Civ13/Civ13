@@ -151,6 +151,7 @@
 	for (var/obj/item/weapon/radio/walkietalkie/headset/crew/H in world_crew_headsets())
 		if (H.owner == M.mind)
 			H.channels = hear.Copy()
+			civ_radio_register(H)
 			.++
 
 /// Gives M's body a crew headset registered to them when they carry none. Returns the headset.
@@ -171,6 +172,7 @@
 	var/obj/item/weapon/radio/walkietalkie/headset/crew/H = new(get_turf(L))
 	H.owner = M.mind
 	H.channels = crew_channels_for(M)
+	civ_radio_register(H)
 	if (ishuman(L))
 		var/mob/living/human/HU = L
 		if (!HU.equip_to_slot_if_possible(H, slot_l_ear, FALSE, TRUE) && !HU.equip_to_slot_if_possible(H, slot_r_ear, FALSE, TRUE))
