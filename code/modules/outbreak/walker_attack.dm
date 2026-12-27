@@ -48,6 +48,7 @@
 	if (H.m_intent == "run")
 		hit -= 10
 	if (!prob(hit))
+		limb_act("dead miss")
 		H.visible_message(SPAN_WARNING("[src] grabs at [H] and misses."), SPAN_DANGER("[src] grabs at you and misses."))
 		return
 	H.outbreak_held_until = world.time + 12
@@ -62,6 +63,8 @@
 	var/kind = roll <= bites ? "bite" : (roll <= bites + 32 ? "cut" : "scratch")
 	if (kind == "scratch" && H.survivor?.has("Thin-skinned") && prob(45))
 		kind = "cut"
+	limb_act(kind == "bite" ? "dead bite" : "dead claw")
+	limb_hold(16)
 	var/zone
 	if (behind || kind == "bite")
 		zone = pick("head", "chest", "l_arm", "r_arm", "l_hand", "r_hand")
@@ -256,11 +259,14 @@
 		if (pose == WALKER_STANDING && prob(O.sharp ? 15 : 30))
 			set_pose(WALKER_DOWN, rand(15, 30))
 		else
+			limb_struck(user)
 			next_act = max(next_act, world.time + 6)
 	notice(user)
 
 /mob/living/simple_animal/hostile/human/zombie/walker/bullet_act(obj/item/projectile/P)
 	. = ..()
+	if (!QDELETED(src) && stat != DEAD)
+		limb_struck(P?.firer)
 	if (!QDELETED(src) && stat != DEAD && ishuman(P?.firer))
 		hear(get_turf(P.firer), 60)
 

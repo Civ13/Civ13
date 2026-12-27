@@ -263,7 +263,7 @@
 // The acts any game's people make are the core's (core/core/modules/limbs/limb_moves*.dm,
 // which also say how a movement is written). These are Civ13's own.
 /datum/core_hooks/civ13/limb_act_moves(act)
-	return limb_drill_moves(act) || limb_struck_moves(act)
+	return limb_drill_moves(act) || limb_struck_moves(act) || limb_dead_moves(act)
 
 /// Plays a named act with the active hand, or the hand asked for. hold is the grip on held things. Returns TRUE when it plays.
 /mob/living/human/proc/limb_act(act, left = hand, hold = 1)

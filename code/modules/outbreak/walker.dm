@@ -16,6 +16,10 @@
 	stop_automated_movement = TRUE
 	speak_chance = FALSE
 	behaviour = "hostile"
+	/// Which of outbreak_look() it is, and what that gave it: its body, hair and skin.
+	var/look = 0
+	var/build = 1
+	var/face = ""
 	/// Clothes it died in, as types from the skin out.
 	var/list/outfit = null
 	/// TRUE for someone who died in this world and rose: it is remembered as itself and holds what they carried.
@@ -50,6 +54,7 @@
 		pose = WALKER_CRAWLING
 	else if (roll <= 14)
 		pose = WALKER_LYING
+	take_look(outbreak_any_look())
 	draw_pose()
 	next_act = world.time + rand(5, 20)
 
@@ -91,6 +96,24 @@
 
 // ---------------------------------------------------------------- looks
 
+/// Gives it the body, hair and skin of look number n. Clothes come with dress().
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/take_look(n)
+	var/datum/outbreak_look/L = outbreak_look(n)
+	look = n
+	build = L.build
+	face = L.face
+	bodyparts = outbreak_body_parts()
+	bodyparts -= L.lacks
+	drags_left = n % 3 == 0
+	// Who only crawls has lost a leg, or the use of both.
+	if (pose == WALKER_CRAWLING)
+		switch (n % 3)
+			if (1)
+				bodyparts -= list("l_leg_s", "l_foot_s")
+			if (2)
+				bodyparts -= list("l_leg_s", "l_foot_s", "r_foot_s")
+	update_icons()
+
 /// Dresses it in types, a list from the skin out.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/dress(list/types)
 	outfit = list()
@@ -122,25 +145,43 @@
 		worn.color = initial(I.color) || dirt // weeks of it
 		. += worn
 
-/mob/living/simple_animal/hostile/human/zombie/walker/update_icons()
-	overlays.Cut()
-	var/rot = outbreak()?.rot() || 0
-	for (var/part in bodyparts)
-		var/image/limb = image(icon, part)
-		limb.color = outbreak_rot_colour(rot)
-		overlays += limb
-	overlays += outbreak_worn(outfit, outbreak_dirt_colour(rot))
-	if (burning_until)
-		overlays += image('icons/mob/OnFire.dmi', "Generic_mob_burning")
+/// Returns the pictures of its body.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/look_body()
+	return outbreak_skin(build, bodyparts, face, outbreak_rot_shown())
 
-/// Draws it standing or lying, by its pose.
-/mob/living/simple_animal/hostile/human/zombie/walker/proc/draw_pose()
+/// Returns the pictures of its clothes but for what is on its head, and of the fire on them.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/look_clothes()
+	. = list()
+	for (var/image/worn as anything in outbreak_worn(outfit, outbreak_dirt_colour(outbreak_rot_shown())))
+		if (worn.icon != 'icons/mob/head.dmi')
+			. += worn
+	if (burning_until)
+		. += image('icons/mob/OnFire.dmi', "Generic_mob_burning")
+
+/// Returns the pictures of its hair, beard and hat.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/look_head()
+	. = list()
+	if (!("head_s" in bodyparts))
+		return
+	. += outbreak_head(face, outbreak_rot_shown())
+	for (var/image/worn as anything in outbreak_worn(outfit, outbreak_dirt_colour(outbreak_rot_shown())))
+		if (worn.icon == 'icons/mob/head.dmi')
+			. += worn
+
+/mob/living/simple_animal/hostile/human/zombie/walker/update_icons()
+	icon = outbreak_body_icon(build)
+	overlays = look_body() + look_clothes() + look_head()
+	limbs_dress()
+
+/// Draws it standing or lying, by its pose. from is its transform before, for a fall or a rise that is shown.
+/mob/living/simple_animal/hostile/human/zombie/walker/proc/draw_pose(matrix/from = null)
 	var/flat = pose != WALKER_STANDING
 	density = !flat
 	// Near enough to the layer of who stands that turned and tilted views go on drawing it as a creature
 	// (visibility/creature_depth.dm). Further down it would lie in the ground until their next look.
 	creature_depth_set_layer(flat ? MOB_LAYER - 0.02 : MOB_LAYER)
-	transform = flat ? turn(matrix(), 90) : null
+	if (!from || !limb_topple(from))
+		transform = pose_transform()
 
 /// Sets its pose. A knock over ends by itself after time.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/set_pose(how, time = 0)
@@ -149,10 +190,14 @@
 	if (pose == WALKER_CRAWLING)
 		next_act = max(next_act, world.time + time)
 		return
+	var/was_flat = pose != WALKER_STANDING
+	var/matrix/from = matrix(transform)
 	pose = how
 	up_at = world.time + time
 	next_act = max(next_act, world.time + 5)
-	draw_pose()
+	if (!was_flat)
+		lies_left = dir == WEST
+	draw_pose(was_flat == (how != WALKER_STANDING) ? null : from)
 
 // ---------------------------------------------------------------- senses
 
@@ -209,6 +254,10 @@
 	goal_until = chase_until
 	if (known)
 		return
+	if (world.time < feeds_until)
+		// Up from its meal first.
+		feeds_until = 0
+		next_act = max(next_act, world.time + 9)
 	if (pose == WALKER_LYING)
 		set_pose(WALKER_DOWN, 12)
 	moan()
@@ -239,6 +288,7 @@
 	goal_until = world.time + 30 SECONDS + far * 10
 	if (pose == WALKER_LYING && far < 8)
 		set_pose(WALKER_DOWN, 12)
+	horde_pace = 0
 	next_act = min(next_act, world.time + rand(3, 12))
 
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/moan()
@@ -276,9 +326,10 @@
 	if (goal_until > world.time)
 		var/turf/T = locate(goal_x, goal_y, z)
 		if (T && get_dist(src, T) > 1)
-			go(T, pace + 3)
+			go(T, horde_pace || pace + 3)
 			return
 		goal_until = 0
+		horde_pace = 0
 	idle()
 
 /// Forgets who it was after.
@@ -361,11 +412,15 @@
 		step(src, pick(cardinal))
 	else if (prob(30))
 		dir = pick(cardinal)
+	else if (pose == WALKER_STANDING && prob(60))
+		limb_act(pick("dead sway", "dead twitch", "dead sniff"))
 
 /// Kneels over the body H for a while.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/feed_on(mob/living/human/H)
 	dir = get_dir(src, H) || dir
 	next_act = world.time + 60
+	feeds_until = next_act
+	limb_feed()
 	playsound(src, 'sound/weapons/bite.ogg', 50, TRUE)
 	if (prob(30))
 		visible_message(SPAN_DANGER("[src] tears at [H]'s body."))
