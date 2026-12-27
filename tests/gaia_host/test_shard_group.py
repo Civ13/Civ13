@@ -2742,6 +2742,55 @@ class PlayerHelpTests(unittest.TestCase):
         self.assertEqual(2, len(workers))
         self.assertTrue(lock.exists())
 
+    def beside(self, name, kind, port, **more):
+        """A server beside the group: its file, its folder, and its name in also_serve."""
+        path = self.base / (name + '.json')
+        other = {key: self.group[key] for key in ('compiler', 'daemon', 'git', 'public_host', 'python', 'repository')}
+        other.update(group=name, persistent=False, root=str(self.base / name), served_by=str(self.base / 'group.json'),
+                     regions=[dict({'id': name, 'name': name, 'kind': kind, 'port': port}, **more.pop('region', {}))])
+        other.update(more)
+        path.write_text(json.dumps(other))
+        (self.base / name / name).mkdir(parents=True)
+        self.group.setdefault('also_serve', []).append(str(path))
+        return other
+
+    def published(self, group):
+        folder = shard_group.help_dir(group)
+        shard_group.ensure_help(group, lambda *_: 1)
+        return json.loads((folder / 'regions.json').read_text()), json.loads((folder / 'games.json').read_text())
+
+    def test_the_servers_beside_the_group_get_help_too(self):
+        # Sol Zero, Outbreak and the others have no player_help of their own, so nothing answered there.
+        self.beside('sol-zero', 'ROUNDS', 2041, region={'map': 'maps/landing_party/landing_party.dmm'})
+        self.beside('deep-crew', 'ROUNDS', 2031, region={'map': 'maps/special/deep_crew.dmm', 'keep_down': True})
+        group = self.load()
+        self.assertEqual(['sol-zero', 'deep-crew'], [other['group'] for other in shard_group.companions(group)])
+        regions, games = self.published(group)
+        self.assertEqual(['gaia', 'deep', 'sol-zero'], list(regions), 'the group first, and no server that is off')
+        self.assertEqual(str(self.base / 'sol-zero' / 'sol-zero'), regions['sol-zero']['game_root'])
+        self.assertEqual({}, games)
+        self.assertEqual(3, shard_group.help_status(group)['service']['regions'])
+
+    def test_the_other_games_wikis_are_found_on_this_host(self):
+        checkout = self.base / 'Pocket-Stronghold-13'
+        (checkout / 'wiki' / 'src').mkdir(parents=True)
+        self.assertEqual({'ps13': str(checkout)}, self.published(self.load())[1])
+        # The front world's folder holds the build people play, so it comes before the checkout.
+        self.beside('stronghold', 'PS13_ROUND', 1981, game='ps13', repository=str(checkout))
+        played = self.base / 'stronghold' / 'stronghold'
+        self.assertEqual({'ps13': str(checkout)}, self.published(self.load())[1])
+        (played / 'wiki' / 'src').mkdir(parents=True)
+        regions, games = self.published(self.load())
+        self.assertEqual({'ps13': str(played)}, games)
+        self.assertNotIn('stronghold', regions, 'it has no Ask for Help of its own')
+        named = self.base / 'elsewhere'
+        (named / 'wiki' / 'src').mkdir(parents=True)
+        self.group['player_help']['games'] = {'ps13': str(named)}
+        self.assertEqual({'ps13': str(named)}, self.published(self.load())[1])
+        self.group['player_help']['games'] = {'ps13': 'elsewhere'}
+        with self.assertRaisesRegex(ValueError, 'player_help games'):
+            self.load()
+
     def test_relative_help_config_is_shared_beside_the_group_file(self):
         self.group['player_help']['config'] = 'private/help.json'
         group = self.load()

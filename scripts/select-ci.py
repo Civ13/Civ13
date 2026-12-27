@@ -34,7 +34,8 @@ AXE_ACTIVE_HAND_OFFLINE_TESTS = frozenset({'tests/axe_active_hand/test_axe_activ
 PLAYER_HELP_OFFLINE_TESTS = frozenset({'tests/player_help/test_help_links.py',
                                       'tests/player_help/test_wiki_guides.py',
                                       'tests/player_help/test_toxin_context.py',
-                                      'tests/player_help/test_reviewed_notes.py'})
+                                      'tests/player_help/test_reviewed_notes.py',
+                                      'tests/player_help/test_game_wikis.py'})
 
 # Exact stdlib-only production projections, registered in the offline baseline.
 RESOURCE_WORK_OFFLINE_TESTS = frozenset({'tests/test_resource_work_animation.py'})
