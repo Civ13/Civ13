@@ -16,6 +16,13 @@ VOICE_POLL = 3.0  # seconds between checks
 VOICE_TIMEOUT = 60.0  # seconds to wait for the model's line
 BUSY_RETRIES = 4  # tries while the main loop holds the client (each waits up to the client lock's timeout)
 
+KNOWN = """- First tools: search a rock for flint and sharpen it on the rock; break a branch off a tree and strip it into a stick.
+- Flint axe: bind sharpened flint to a sharpened stick with sinew, rope or twine twisted from cut grass. An axe fells trees.
+- Water: a clean well is safe. Rivers, lakes and puddles can give cholera, so boil that water first.
+- Food: hunt, butcher and cook the meat on a campfire; raw meat makes you sick. A campfire takes 4 wood logs.
+- Wounds: bandage bleeding first. Cold: stay by a fire and wear furs."""
+ASKS_HOW = re.compile(r"\b(?:how|what|which|where|can|should|is it)\b[^\"]*\?", re.IGNORECASE)
+
 VOICE_SYSTEM = """You are {name}, a character in Civ13, a multiplayer survival game, speaking out loud to other players.
 Your goal: {goal}
 Reply with one JSON object and nothing else: {{"say": "one short, friendly, in-character line, under 120 chars"}}.
@@ -24,11 +31,7 @@ Answer the latest thing they said. Use what YOU ARE and WHAT YOU KNOW say: you h
 You know only what is written here. Asked for a place or fact you were not told, say you do not know; never make up a direction or distance.
 Never mention being an AI or a script.
 WHAT YOU KNOW
-- First tools: search a rock for flint and sharpen it on the rock; break a branch off a tree and strip it into a stick.
-- Flint axe: bind sharpened flint to a sharpened stick with sinew, rope or twine twisted from cut grass. An axe fells trees.
-- Water: a clean well is safe. Rivers, lakes and puddles can give cholera, so boil that water first.
-- Food: hunt, butcher and cook the meat on a campfire; raw meat makes you sick. A campfire takes 4 wood logs.
-- Wounds: bandage bleeding first. Cold: stay by a fire and wear furs."""
+""" + KNOWN
 
 
 COLD, HOT = 290, 316  # body temperature in kelvin, as autopilot.py's COLD_NEED and HOT_NEED
