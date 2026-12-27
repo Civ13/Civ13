@@ -3310,7 +3310,7 @@
 "/datum/free_view:walk_take": ["mob/M", "Takes up what M's held keys are doing when something else set or dropped them: keys pressed before the view turned, or a walk stopped at a tree."],
 "/datum/free_view:walk_turned": ["", "Bends a held walk with the screen once another of the eight ways is nearer. Returns TRUE when the keys walk the player's body."],
 "/datum/free_view:walks": ["", "Returns TRUE when the player's movement keys walk their own body: not steering, flying a drone or on a click-to-move route."],
-"/datum/free_view:wall_along": ["turf/T, s", "Returns the wall flanking a row of openings on storey s of T."],
+"/datum/free_view:wall_along": ["turf/T, s", "Returns the wall nearest to T along its row of openings on storey s, or null."],
 "/datum/free_view:wall_gone": ["atom/A, turf/T", "Returns TRUE when A hangs on a wall that is cut away for the viewer."],
 "/datum/free_view:walled": ["turf/T, s", "Returns TRUE when T has a wall or opening on storey s."],
 "/datum/free_view:way_drawn": ["atom/A, leaning", "Returns FREE_VIEW_LIES, FREE_VIEW_STANDS, or 0 for how A should be drawn on this screen."],
