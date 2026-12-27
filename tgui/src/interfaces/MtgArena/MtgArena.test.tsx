@@ -52,7 +52,7 @@ describe('MtgArena', () => {
     data.assetBaseUrl = 'https://cards.scryfall.io';
     for (const card of data.view?.battlefield ?? []) card.scryfallId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
     for (const player of data.view?.players ?? []) for (const card of player.hand ?? []) card.scryfallId = null;
-    show(data);
+    const { update } = show(data);
     const pictures = () => document.querySelectorAll('.mtg-card-art').length;
     expect(looks.length).toBe(data.view?.battlefield?.length);
     expect(pictures()).toBe(0);
@@ -63,6 +63,16 @@ describe('MtgArena', () => {
     fireEvent.load(document.querySelector('.mtg-card-art') as Element);
     expect(document.querySelectorAll('.mtg-card-pictured').length).toBe(1);
 
+    // Its other side has to arrive first, and doesn't make it stay longer.
+    const turned = structuredClone(data);
+    for (const card of turned.view?.battlefield ?? []) card.transformed = !card.transformed;
+    settle(() => { looks[0](false); vi.advanceTimersByTime(ART_KEEP / 2); });
+    settle(() => update(turned));
+    expect(document.querySelectorAll('.mtg-card-pictured').length).toBe(0);
+    settle(() => { vi.advanceTimersByTime(ART_KEEP / 2); });
+    expect(pictures()).toBe(0);
+
+    settle(() => looks[0](true));
     settle(() => { looks[0](false); vi.advanceTimersByTime(ART_KEEP - 1); });
     expect(pictures()).toBe(1);
     settle(() => { looks[0](true); vi.advanceTimersByTime(ART_KEEP); });

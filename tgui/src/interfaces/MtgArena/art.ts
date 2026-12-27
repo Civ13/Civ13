@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const SAFE_SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The picture host of the card database, which sorts its files by the first letters of their ids. */
@@ -30,9 +30,13 @@ export function useCardArt<T extends Element>(url: string | null) {
   const [arrived, setArrived] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
+  const any = url !== null;
+
+  // Another picture, such as a card's back, has still to arrive.
+  useLayoutEffect(() => setArrived(null), [url]);
   useEffect(() => {
     const element = ref.current;
-    if (!url || !element) return;
+    if (!any || !element) return;
     let inSight = typeof IntersectionObserver === 'undefined';
     let release: ReturnType<typeof setTimeout> | undefined;
     const update = () => {
@@ -57,7 +61,7 @@ export function useCardArt<T extends Element>(url: string | null) {
       observer?.disconnect();
       document.removeEventListener('visibilitychange', update);
     };
-  }, [url]);
+  }, [any]);
 
   const src = wanted && url !== failed ? url : null;
   return {
