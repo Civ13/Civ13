@@ -25,7 +25,11 @@ def main():
         'code/game/mob/groups/faction_creation.dm',
         'code/game/mob/groups/faction_symbol.dm',
         'code/game/mob/groups/faction_recruitment.dm',
-        'code/modules/1713/river_flood.dm')]
+        'code/modules/1713/river_flood.dm',
+        'code/modules/1713/fishing_grounds.dm',
+        'code/game/mob/language/drift.dm',
+        'code/modules/research_tree/era_loss.dm',
+        'code/game/mob/groups/player_houses.dm')]
     declarations = set()
     for path in paths:
         owner = None
