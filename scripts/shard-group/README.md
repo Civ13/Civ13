@@ -629,8 +629,9 @@ Three kinds of region run a standalone game on a server of its own, alone in a `
 - `HOTEL`: Hotel Delphine (`hotel.json`), played on the Civ13 page inside Discord (`docs/hotel.md`). It stays off the
   BYOND hub (`public: false`) and never touches the tutorial region.
 - `PS13_ROUND`: Pocket Stronghold's classic rounds, one fortress for everybody (`"game": "ps13"`).
+- `KEPLER_STATION`: Kepler Station Close Combat 13 rounds (`"game": "kepler"`).
 
-All three are always up, save nothing, stop at once, and restart onto an update by themselves while they are empty.
+All four are always up, save nothing, stop at once, and restart onto an update by themselves while they are empty.
 
 ## Travel between regions
 
