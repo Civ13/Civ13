@@ -199,7 +199,7 @@ test('the page knows what lies under a pointer, and walks slide', async () => {
   await mkdir(path.join(root, 'page'));
   await writeFile(path.join(root, 'page', 'package.json'), '{"type":"module"}');
   await writeFile(path.join(root, 'page', 'ingame-render.js'), RENDER);
-  for (const name of ['scene.js', 'limbs.js', 'tilt.js', 'particles.js']) await copyFile(new URL(`../../core/tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
+  for (const name of ['scene.js', 'limbs.js', 'particles.js', 'tilt.js']) await copyFile(new URL(`../../core/tools/discord_activity/public/${name}`, import.meta.url), path.join(root, 'page', name));
   const { Scene } = await import(pathToFileURL(path.join(root, 'page', 'scene.js')).href), s = new Scene();
   const solid = (icon, alpha = 255) => ({ icon, state: '', width: 32, height: 32, dirs: { 2: [0] }, delays: [100], loop: 0, pixels: [new Uint8Array(4096).fill(alpha)] });
   const look = (icon, layer, extra = {}) => ({ icon, icon_state: '', dir: 2, layer, plane: 0, alpha: 255, overlays: [], underlays: [], mouse_opacity: 1, ...extra });
@@ -1210,9 +1210,9 @@ test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', asy
     civ13: { tell: msg => sent.push(msg), follow() {} },
     parent,
     document: { getElementById: () => null },
-    innerWidth: 300,
-    innerHeight: 200,
     scrollY: 0,
+    innerWidth: 400,
+    innerHeight: 300,
     scrollTo: () => {},
     setTimeout,
     clearTimeout,
@@ -1234,7 +1234,7 @@ test('game-page.js exposes window.Byond bridge shim alongside cef_to_byond', asy
     { op: 'link', href: 'byond://?src=42' },
   ]);
   assert.equal(sandbox.Byond.parseJson('{"n":{"__number__":"3.5"}}').n, 3.5);
-  assert.deepEqual(JSON.parse(JSON.stringify(await sandbox.Byond.winget('w1', '*'))), { pos: { x: 0, y: 0 }, size: { x: 300, y: 200 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(await sandbox.Byond.winget('w1', '*'))), { pos: { x: 0, y: 0 }, size: { x: 400, y: 300 } });
 
   const got = [], gotTyped = [];
   sandbox.Byond.subscribe((type, payload) => got.push([type, payload]));
