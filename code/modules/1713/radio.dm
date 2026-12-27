@@ -147,7 +147,7 @@ var/global/FREQM = rand(101,120)
 	restart:
 	var/mob/current = R:user
 	if (current && current != m)
-		if (current.client)
+		if (window_viewer(current))
 			return
 		else
 			SET_WEAK_ON(R, user, null)
@@ -257,6 +257,8 @@ var/global/FREQM = rand(101,120)
 		if (tried_mobs.Find(hearer))
 			continue
 		tried_mobs += hearer
+		if (!hearer.broadcast_online())
+			continue
 		var/list/used_radios = list()
 		if (hearer.stat == CONSCIOUS)
 			var/list/radios = list()
@@ -304,36 +306,30 @@ var/global/FREQM = rand(101,120)
 	var/list/tried_mobs = list()
 
 	for (var/mob/living/human/hearer in human_mob_list)
-		if (tried_mobs.Find(hearer))
+		if (tried_mobs[hearer])
 			continue
-		tried_mobs += hearer
+		tried_mobs[hearer] = TRUE
+		if (hearer.stat != CONSCIOUS || !hearer.broadcast_online())
+			continue
 		var/list/used_radios = list()
-		if (hearer.stat == CONSCIOUS)
-			var/list/radios = list()
-			for (var/obj/structure/radio/radio in view(7, hearer))
-				if (radio.receiver_on)
-					radios |= radio
-				if (used_radios.Find(radio))
-					continue
-				used_radios += radio
-				if (radio.freq == tfreq && radio.receiver_on && (radio.check_power() || radio.powerneeded == 0))
-					hearer.hear_radio_broadcast(msg, radio)
-			for (var/obj/item/weapon/radio/radio in range(1,get_turf(hearer)))
-				if (radio.receiver_on)
-					radios |= radio
-				if (used_radios.Find(radio))
-					continue
-				used_radios += radio
-				if (radio.freq == tfreq && radio.receiver_on)
-					hearer.hear_radio_broadcast(msg, radio)
-			for (var/obj/item/weapon/radio/radio in hearer.contents)
-				if (radio.receiver_on)
-					radios |= radio
-				if (used_radios.Find(radio))
-					continue
-				used_radios += radio
-				if (radio.freq == tfreq && radio.receiver_on)
-					hearer.hear_radio_broadcast(msg, radio)
+		for (var/obj/structure/radio/radio in view(7, hearer))
+			if (used_radios[radio])
+				continue
+			used_radios[radio] = TRUE
+			if (radio.freq == tfreq && radio.receiver_on && (radio.check_power() || radio.powerneeded == 0))
+				hearer.hear_radio_broadcast(msg, radio)
+		for (var/obj/item/weapon/radio/radio in range(1,get_turf(hearer)))
+			if (used_radios[radio])
+				continue
+			used_radios[radio] = TRUE
+			if (radio.freq == tfreq && radio.receiver_on)
+				hearer.hear_radio_broadcast(msg, radio)
+		for (var/obj/item/weapon/radio/radio in hearer.contents)
+			if (used_radios[radio])
+				continue
+			used_radios[radio] = TRUE
+			if (radio.freq == tfreq && radio.receiver_on)
+				hearer.hear_radio_broadcast(msg, radio)
 	// let observers hear it
 	for (var/mob/observer/O in mob_list)
 		if (O.is_spirit_observer())
@@ -343,7 +339,7 @@ var/global/FREQM = rand(101,120)
 /// Shows a heard radio message to this mob, handling sleep, deafness and language.
 /mob/proc/hear_radio_broadcast(var/message, var/obj/origin = null, var/obj/destination = null)
 
-	if (!client || !message)
+	if ((!client && !discord_play_session(src)) || !message)
 		return
 
 	message = capitalize(message)
@@ -363,11 +359,11 @@ var/global/FREQM = rand(101,120)
 			if (istype(origin, /obj/structure/radio))
 				var/obj/structure/radio/RD = origin
 				if (RD)
-					full_message = "<font size = [fontsize] color=#FFAE19><b>[origin.name], <i>[RD.freq] kHz</i>:</font></b><font size = [fontsize]> <b>Dispatch</b>: \"[message]\"</font>"
+					full_message = "<font size = [fontsize] color=#FFAE19><b>[origin.name], <i>[radio_freq_text(RD.freq)]</i>:</font></b><font size = [fontsize]> <b>Dispatch</b>: \"[message]\"</font>"
 			else
 				var/obj/item/weapon/radio/RD = origin
 				if (RD)
-					full_message = "<font size = [fontsize] color=#FFAE19><b>[origin.name], <i>[RD.freq] kHz</i>:</font></b><font size = [fontsize]> <b>Dispatch</b>: \"[message]\"</font>"
+					full_message = "<font size = [fontsize] color=#FFAE19><b>[origin.name], <i>[radio_freq_text(RD.freq)]</i>:</font></b><font size = [fontsize]> <b>Dispatch</b>: \"[message]\"</font>"
 		else
 			full_message = "<font size = [fontsize] color=#FFAE19><b>Radio:</font></b><font size = [fontsize]>\"[message]\"</font>"
 		on_hear_radio(destination, full_message)

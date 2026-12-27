@@ -31,7 +31,19 @@ var/global/list/civ_tv_receivers = list()
 
 /obj/item/tv_camera/New()
 	..()
-	if (civ_tv_cameras.len < CIV_TV_CAMERA_LIMIT) civ_tv_cameras |= src
+	register_tv_camera()
+
+/obj/item/tv_camera/proc/register_tv_camera()
+	if (src in civ_tv_cameras)
+		return TRUE
+	if (civ_tv_cameras.len >= CIV_TV_CAMERA_LIMIT)
+		for (var/obj/item/tv_camera/stale in civ_tv_cameras.Copy())
+			if (QDELETED(stale))
+				civ_tv_cameras -= stale
+	if (civ_tv_cameras.len < CIV_TV_CAMERA_LIMIT)
+		civ_tv_cameras |= src
+		return TRUE
+	return FALSE
 
 /obj/item/tv_camera/persistence_runtime_var(var_name)
 	return var_name == "retired" || ..()
@@ -39,7 +51,7 @@ var/global/list/civ_tv_receivers = list()
 /obj/item/tv_camera/after_load()
 	. = ..()
 	retired = FALSE
-	if (civ_tv_cameras.len < CIV_TV_CAMERA_LIMIT) civ_tv_cameras |= src
+	register_tv_camera()
 	if (portable && istype(loc, /obj/item/clothing/head))
 		var/obj/item/clothing/head/H = loc
 		H.verbs |= /obj/item/clothing/head/proc/remove_tv_camera
@@ -73,6 +85,8 @@ var/global/list/civ_tv_receivers = list()
 /obj/item/tv_camera/examine(mob/user)
 	. = ..()
 	to_chat(user, SPAN_NOTICE("Visible television camera, frequency [frequency]. [length(network_id) ? "Paired to a station." : "Not paired."] [enabled ? "The red power light is on." : "Switched off."]"))
+	if (!(src in civ_tv_cameras))
+		to_chat(user, SPAN_WARNING("World television camera limit reached; this camera cannot go on air."))
 	if (portable) to_chat(user, "Battery: [round(battery_charge)]/1000.")
 
 /// Returns TRUE when H can reach and configure the camera.
@@ -372,9 +386,9 @@ var/global/list/civ_tv_receivers = list()
 /obj/item/tv_camera/Move()
 	var/atom/previous = loc
 	. = ..()
-	if (loc != previous) civ_tick_tv_views()
+	if (loc != previous && enabled && length(civ_tv_receivers)) civ_tick_tv_views()
 
 /obj/item/tv_camera/forceMove(atom/destination, var/special_event)
 	var/atom/previous = loc
 	. = ..()
-	if (loc != previous) civ_tick_tv_views()
+	if (loc != previous && enabled && length(civ_tv_receivers)) civ_tick_tv_views()

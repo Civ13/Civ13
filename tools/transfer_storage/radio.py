@@ -48,6 +48,7 @@ OOC_STYLES = ('everyone', 'elevated', 'mentor', 'moderator', 'developer', 'admin
 INBOX_LIMITS = {'radio': 50, 'ooc': 50, 'asay': 50, 'announce': 20}
 INBOX_CHANNEL_BYTES = 128 * 1024  # encoded objects and delimiters per channel
 MAX_BATCH = 50             # envelopes per send_batch call (the world queues at most 50)
+MAX_FREQUENCY = 3000000    # kHz ceiling matching radio_bands.dm (VLF through 3 GHz UHF)
 STRIKE_MODES = ('spotter', 'imagery')
 MAX_COORD = 1000           # x, y and z of a strike's aim
 MAX_SHELLS = 6
@@ -69,8 +70,8 @@ def _frequency(value):
     if isinstance(value, bool):
         raise RadioError('frequency must be a number or a channel name')
     if isinstance(value, (int, float)):
-        if not 150 <= value <= 300 or value != int(value):
-            raise RadioError('frequency must be a whole number from 150 to 300')
+        if not 1 <= value <= MAX_FREQUENCY or value != int(value):
+            raise RadioError('frequency must be a whole number from 1 to %d' % MAX_FREQUENCY)
         return int(value)
     return _text(value, MAX_TEXT, 'frequency')
 

@@ -398,9 +398,9 @@ var/global/civ_telecom_cursor = 1
 	values[2] = min(CIV_BROADCAST_SKILL_CAP, max(values[1], values[2]))
 	return TRUE
 
-/// Returns TRUE when this mob has a connected client and can receive broadcasts.
+/// Returns TRUE when this mob has a connected client or Discord play session and can receive broadcasts.
 /mob/living/human/proc/broadcast_online()
-	return !!client
+	return !!(client || discord_play_session(src))
 
 /// Returns the practice level, 0 to 10, of a skill from its trained value.
 /mob/living/human/proc/practice_level(skill)

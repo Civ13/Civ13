@@ -191,7 +191,7 @@ var/global/list/civil_defence_filters
 	for (var/mob/living/human/H in siren_listeners())
 		var/turf/T = get_turf(H)
 		var/turf/source = (T.z == here.z) ? here : locate(here.x, here.y, T.z)
-		if (wail && H.client)
+		if (wail && (H.client || discord_play_session(H)))
 			H.playsound_local(source, 'sound/effects/siren.ogg', 80, FALSE)
 		if (warn)
 			var/bearing = (T.x == here.x && T.y == here.y) ? "right here" : "to the [dir2text(get_dir(T, source))]"

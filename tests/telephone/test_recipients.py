@@ -150,6 +150,7 @@ class Network:
         locals_ = set(re.findall(r'\bvar/(?:\w+/)*(\w+)\b', body))
         locals_.update(arg.split('=')[0] for arg in args.split(','))
         env = dict(CONSCIOUS=0, human_mob_list=self.humans, world=self.phones,
+                   world_telephones=lambda: self.phones,
                    list=self.make_list, view=self.view, range=lambda radius, loc: [],
                    typed_iter=self.typed_iter,
                    dd_hasprefix=lambda text, prefix: text.startswith(prefix),
