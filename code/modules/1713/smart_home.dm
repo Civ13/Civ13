@@ -103,6 +103,7 @@ var/global/list/smart_hubs = list()
 	density = FALSE
 	not_movable = FALSE
 	not_disassemblable = TRUE
+	hears_speech = TRUE
 	powerneeded = 3
 	var/enabled = TRUE
 	var/hub_id = null
@@ -801,6 +802,7 @@ var/global/list/smart_hubs = list()
 	density = FALSE
 	not_movable = FALSE
 	not_disassemblable = TRUE
+	hears_speech = TRUE
 	powerneeded = 0.5
 
 /obj/structure/smart_speaker/MouseDrop_T(atom/movable/O, mob/living/human/H)
