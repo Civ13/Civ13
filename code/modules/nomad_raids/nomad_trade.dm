@@ -116,8 +116,10 @@
 			event("refused", "[who] is wanted; refused [I.name]")
 			cue("I do not deal with thieves. Take that back.", "pushes the offering away with their foot.")
 			continue
-		if (!who || !leader.take_item(I))
+		if (!who || !leader.take_payment(I))
 			payment_ignore[I] = I.loc
+			if (who && leader.carried.len >= 60)
+				cue("My packs are full. Spend your credit first.")
 			continue
 		credit[who] = (credit[who] || 0) + worth
 		if (!islist(payments[who]))
@@ -130,7 +132,7 @@
 		if (QDELETED(I))
 			goods -= I
 			continue
-		if (isturf(I.loc) && (I.loc in stall))
+		if (isturf(I.loc) && (I.loc in stall) && !I.pulledby)
 			for (var/who in thieves.Copy())
 				var/list/T = thieves[who]
 				if (T[2] == I)
@@ -138,7 +140,17 @@
 					event("returned", "[who] put back [I.name]")
 			continue
 		var/mob/holder = nomad_raid_holder(I)
-		var/who = holder ? holder.ckey : (I.fingerprintslast ? ckey(I.fingerprintslast) : null)
+		var/mob/puller = ismob(I.pulledby) ? I.pulledby : null
+		var/mob/suspect = holder ? holder : puller
+		var/who = suspect ? suspect.ckey : null
+		if (!who)
+			who = payer_of(I)
+		if (!who)
+			var/list/by_item = nomad_raid_defenders_near(get_turf(I), 3)
+			if (by_item.len)
+				var/mob/living/human/nearest_suspect = by_item[1]
+				suspect = nearest_suspect
+				who = nearest_suspect.ckey
 		var/price = nomad_rep_price(goods[I], who)
 		if (who && (credit[who] || 0) >= price)
 			credit[who] -= price
@@ -153,13 +165,19 @@
 		else if (who && !thieves[who])
 			thieves[who] = list(world.time, I)
 			event("theft", "[who] took [I.name] without paying [price]")
-			cue("That costs [price]. Pay, or put it back!", "points sharply at [holder ? holder : "the thief"].")
+			cue("That costs [price]. Pay, or put it back!", "points sharply at [suspect ? suspect : "the thief"].")
+		else if (!who && isturf(I.loc) && stall.len)
+			// Return unattributed displaced goods so gloves or shoves cannot spirit them away.
+			I.forceMove(stall[1])
 	// Thieves past their grace time.
 	for (var/who in thieves.Copy())
 		var/list/T = thieves[who]
 		if (world.time - T[1] < NOMAD_TRADE_THEFT_GRACE)
 			continue
-		var/mob/living/thief = nomad_raid_holder(T[2])
+		var/obj/item/stolen = T[2]
+		var/mob/living/thief = nomad_raid_holder(stolen)
+		if (!istype(thief) && stolen && isliving(stolen.pulledby))
+			thief = stolen.pulledby
 		focus = istype(thief, /mob/living) ? thief : null
 		nomad_rep_record(who, "theft")
 		cue("Thief! Guards, take it back!")

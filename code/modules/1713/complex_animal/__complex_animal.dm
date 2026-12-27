@@ -12,7 +12,7 @@
 	var/sightrange = 7
 	var/hearrange = 10
 	var/smellrange = 12
-	var/list/knows_about_mobs = list()
+	var/tmp/list/knows_about_mobs = list() // /datum/weakref entries, capped by remember_mob()
 
 	// who are we going to kill or not kill: by default we do NOT kill anyone
 	var/friendly_to_base_type = TRUE
@@ -96,7 +96,7 @@
 				walk(src, 0)
 			if (prob(wander_probability) && !resting && can_wander_specialcheck())
 				var/list/possible_wander_locations = list()
-				for (var/turf/T in range(1, src))
+				for (var/turf/T in orange(1, src))
 					if (!T.density && !istype(T, /turf/wall))
 						var/blocked = FALSE
 						for (var/atom/movable/AM in storey_contents(T, src))
@@ -131,20 +131,21 @@
 								if (A != get_area(src))
 									forced_wander_area = A
 
+				var/list/wander_candidates = list()
 				for (var/turf/T in possible_wander_locations)
 					if (!forced_wander_area || get_area(T) == forced_wander_area)
-
-						if (forced_wander_area)
-							if (istype(src, /mob/living/simple_animal/complex_animal/dog))
-								var/mob/living/simple_animal/complex_animal/dog/D = src
-								if (D.last_patrol_area == get_area(T))
-									continue
-
-						if (istype(src, /mob/living/simple_animal/complex_animal/dog))
+						if (forced_wander_area && istype(src, /mob/living/simple_animal/complex_animal/dog))
 							var/mob/living/simple_animal/complex_animal/dog/D = src
-							D.last_patrol_area = get_area(get_turf(D))
+							if (D.last_patrol_area == get_area(T))
+								continue
+						wander_candidates += T
 
-						Move(T, get_dir(loc, T))
+				if (wander_candidates.len)
+					var/turf/chosen = pick(wander_candidates)
+					if (istype(src, /mob/living/simple_animal/complex_animal/dog))
+						var/mob/living/simple_animal/complex_animal/dog/D = src
+						D.last_patrol_area = get_area(get_turf(D))
+					Move(chosen, get_dir(loc, chosen))
 
 	return TRUE
 
@@ -260,6 +261,28 @@ called after H added to knows_about_mobs() */
 				if (C.faction == faction && C.type == type)
 					C.enemies |= P.firer
 					C.onHumanMovement(P.firer)
+
+/mob/living/simple_animal/complex_animal/proc/remember_mob(mob/M)
+	if (QDELETED(M))
+		return
+	var/datum/weakref/W = WEAKREF(M)
+	if (!W)
+		return
+	if (!islist(knows_about_mobs))
+		knows_about_mobs = list()
+	// Prune dead or collected weakrefs and keep the list bounded.
+	for (var/datum/weakref/existing in knows_about_mobs.Copy())
+		var/mob/resolved = istype(existing) ? existing.resolve() : null
+		if (!resolved || QDELETED(resolved))
+			knows_about_mobs -= existing
+	knows_about_mobs |= W
+	while (knows_about_mobs.len > 16)
+		knows_about_mobs.Cut(1, 2)
+
+/mob/living/simple_animal/complex_animal/Destroy()
+	if (islist(knows_about_mobs))
+		knows_about_mobs.Cut()
+	return ..()
 
 /mob/living/simple_animal/complex_animal/death(gibbed, deathmessage = "dies!")
 	if (istype(src, /mob/living/simple_animal/complex_animal/dog))

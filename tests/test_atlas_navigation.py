@@ -134,7 +134,7 @@ class AtlasNavigationTests(unittest.TestCase):
         lab = 'code/modules/reagents/laboratory.dm'
         files = {path: (ROOT/path).read_text() for path in (
             lab, 'code/modules/1713/plastic_molding.dm', 'code/modules/1713/modern_items.dm',
-            'code/modules/1713/resin_laminate.dm')}
+            'code/modules/1713/resin_laminate.dm', 'code/modules/1713/synthetic_rubber.dm')}
         for before, after in (
                 ('polymer_pellets, list("polyethylene" = 4)', 'polymer_pellets, list("polyethylene" = 3)'),
                 ('polymer_pellets, list("polypropylene" = 4)', 'polymer_pellets, list("polyethylene" = 4)'),

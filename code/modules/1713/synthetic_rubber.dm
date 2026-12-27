@@ -16,26 +16,36 @@
 
 /obj/structure/bakelizer/var/alcohol = 0 // units of ethanol poured in for Buna rubber
 /obj/structure/bakelizer/var/synthetic_rubber = 0 // sheets made and not yet taken out
+/obj/structure/bakelizer/var/early_rubber = FALSE // saved: Era 4 combustion rate (10 petrol / 20 ethanol), halves with Era 6 industrial_plastics
+
+/// Returns the petroleum units needed for one batch at the current setting.
+/obj/structure/bakelizer/proc/bakelizer_petroleum_cost()
+	return (setting == "synthetic_rubber" && early_rubber) ? 10 : 5
+
+/// Returns the alcohol units needed for one synthetic rubber batch.
+/obj/structure/bakelizer/proc/bakelizer_alcohol_cost()
+	return early_rubber ? (SYNTHETIC_RUBBER_ALCOHOL * 2) : SYNTHETIC_RUBBER_ALCOHOL
 
 // Whether a batch has its feed: petroleum, or alcohol for synthetic rubber.
 /// Returns TRUE when the bakelizer has enough petroleum or alcohol for a batch.
 /obj/structure/bakelizer/proc/bakelizer_batch_ready()
-	if (volume >= 5)
+	if (volume >= bakelizer_petroleum_cost())
 		return TRUE
-	return setting == "synthetic_rubber" && alcohol >= SYNTHETIC_RUBBER_ALCOHOL
+	return setting == "synthetic_rubber" && alcohol >= bakelizer_alcohol_cost()
 
 /// Returns text telling players what the bakelizer needs for one batch.
 /obj/structure/bakelizer/proc/bakelizer_feed_hint()
 	if (setting == "synthetic_rubber")
-		return "The bakelizer needs five units of crude petroleum or [SYNTHETIC_RUBBER_ALCOHOL] units of alcohol for one batch of synthetic rubber."
-	return "The bakelizer needs at least five units of crude petroleum for one batch."
+		return "The bakelizer needs [bakelizer_petroleum_cost()] units of crude petroleum or [bakelizer_alcohol_cost()] units of alcohol for one batch of synthetic rubber."
+	return "The bakelizer needs at least 5 units of crude petroleum for one batch."
 
 // One batch's feed from the alcohol, when it is making rubber. TRUE if used.
 /// Uses up the alcohol for a synthetic rubber batch. Returns FALSE if it is not set for rubber or lacks alcohol.
 /obj/structure/bakelizer/proc/bakelizer_use_alcohol()
-	if (setting != "synthetic_rubber" || alcohol < SYNTHETIC_RUBBER_ALCOHOL)
+	var/cost = bakelizer_alcohol_cost()
+	if (setting != "synthetic_rubber" || alcohol < cost)
 		return FALSE
-	alcohol -= SYNTHETIC_RUBBER_ALCOHOL
+	alcohol -= cost
 	return TRUE
 
 // Ethanol poured into a bakelizer set to make synthetic rubber. TRUE when
