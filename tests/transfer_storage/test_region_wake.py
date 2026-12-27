@@ -278,8 +278,9 @@ class RegionWakeTests(unittest.TestCase):
         self.assertIn('if(!peer_wakeable(id))\n\t\t\trefresh_peer(id)', send)
         self.assertLess(send.index('refresh_peer(id)'), send.index('wake_peer(id, C.mob)'))
         body = proc(CORE, '/datum/region_directory/proc/refresh_peer')
-        self.assertLess(body.index('doorman_entry(peer, id)'), body.index('poll_peer(id)'))
-        self.assertIn('record_sleeping(id, entry, world.time)\n\t\treturn FALSE', body)
+        self.assertLess(body.index('doorman_states()'), body.index('poll_peer(id)'))
+        self.assertIn('if (!hosted)\n\t\t\treturn FALSE', body)
+        self.assertIn('record_sleeping(id, entry, world.time)\n\t\t\treturn FALSE', body)
 
     def test_an_unstaged_land_is_not_shown_as_unexplored(self):
         # 2026-11-23: North America read "unexplored" to a player who lived there.
