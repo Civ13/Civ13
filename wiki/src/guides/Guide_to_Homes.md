@@ -33,7 +33,7 @@ Stand in a room and use **Judge This Room** (IC tab) to see how it would rate an
 
 - **Mood.** A cosy or better home lifts your resting mood more than a plain roof does. It counts all day after you sleep there, like a good bed.
 - **A higher ceiling.** A fine or splendid home lets your mood settle a little higher than living conditions alone otherwise allow.
-- **Rested research.** On worlds with book research, sleeping in a proper bed in a roofed room with a seat and a table banks bonus research points, and a more comfortable room holds more of them; see [Rested research](Guide_to_Books_and_Scholars.md#rested-research).
+- **Inspired research.** On worlds with book research, sleeping at least a minute in a proper bed in a furnished, roofed room gives you up to five Inspired charges, more in a more comfortable home. Each one helps along a piece of research or an experiment; see [Inspired sleep charges](Guide_to_Books_and_Scholars.md#inspired-sleep-charges).
 - **Well rested.** Waking in a comfortable, fine or splendid home leaves you well rested for half an hour, 45 minutes or an hour. You get your breath back faster and grow hungry and thirsty more slowly.
 
 ## Using every storey
