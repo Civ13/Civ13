@@ -745,6 +745,8 @@ var/global/list/machine_key_cache = list()   // part_key -> list(slot = list(mat
 /obj/structure/printingpress/attackby(obj/item/weapon/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/machine_part) && machine_install_part(src, W, user))
 		return
+	if (map && map.book_research_enabled() && load_printing_ink(W, user))
+		return
 	return ..(W, user)
 
 /obj/structure/printingpress/attack_hand(var/mob/living/human/H)

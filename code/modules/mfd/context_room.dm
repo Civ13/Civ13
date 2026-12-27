@@ -9,7 +9,7 @@
 // look at a fixture as examining it would, read a detail. Structure stays on
 // the Building Plan, which has its own key.
 //
-// The source is one /obj/context_room_survey per open context display, kept
+// The source is one /datum/context_room_survey per open context display, kept
 // out of the world. The room is read again only when the character leaves
 // the tiles it covered, changes storey, or CONTEXT_ROOM_REFRESH passes, so a
 // reading costs a lookup while they stand still. It shows only what is in
@@ -20,11 +20,7 @@
 #define CONTEXT_ROOM_REFRESH 50   // deciseconds a room reading is kept while the character stays in it
 #define CONTEXT_ROOM_FIXTURES 20  // fixture rows the page lists, nearest first
 
-/obj/context_room_survey
-	name = "room"
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
+/datum/context_room_survey
 	var/mob/living/human/owner = null
 	// The room as last read: its tiles (and as a set), storey and when.
 	var/list/tiles = null
@@ -33,11 +29,11 @@
 	var/taken_at = -1000
 	var/turf/taken_on = null
 
-/obj/context_room_survey/New(loc, mob/living/human/H)
+/datum/context_room_survey/New(mob/living/human/H)
 	..()
 	SET_WEAK(owner, H)
 
-/obj/context_room_survey/Destroy()
+/datum/context_room_survey/Destroy()
 	SET_WEAK(owner, null)
 	tiles = null
 	tile_set = null
@@ -47,7 +43,7 @@
 // The room around the owner, read again when they left it, changed storey or
 // it is old. Null when they are not in a closed room or cannot look.
 /// Returns the tiles of the room the owner stands in, or null.
-/obj/context_room_survey/proc/room()
+/datum/context_room_survey/proc/room()
 	if (!owner || QDELETED(owner) || !room_description_can_look(owner))
 		return null
 	var/turf/T = get_turf(owner)
@@ -68,21 +64,21 @@
 			tile_set[R] = TRUE
 	return tiles
 
-/obj/context_room_survey/mfd_kind()
+/datum/context_room_survey/mfd_kind()
 	return "room"
 
-/obj/context_room_survey/mfd_pages(mob/user)
+/datum/context_room_survey/mfd_pages(mob/user)
 	return user == owner && room() ? list("ROOM") : null
 
-/obj/context_room_survey/mfd_usable(mob/user)
+/datum/context_room_survey/mfd_usable(mob/user)
 	return user == owner && !!room()
 
-/obj/context_room_survey/mfd_title(mob/user)
+/datum/context_room_survey/mfd_title(mob/user)
 	var/obj/structure/room_description/D = description()
 	return D && length(D.room_name) ? "[D.room_name]" : "Room"
 
 /// Returns the first description of the room, or null when nobody described it.
-/obj/context_room_survey/proc/description()
+/datum/context_room_survey/proc/description()
 	var/list/markers = room_description_all(room(), storey)
 	return markers.len ? markers[1] : null
 
@@ -102,7 +98,7 @@
 // The fixtures of the room, one row per name, nearest first: list(name,
 // count, the nearest one, its distance).
 /// Returns the fixture rows of the room around the owner.
-/obj/context_room_survey/proc/fixtures()
+/datum/context_room_survey/proc/fixtures()
 	. = list()
 	var/list/T = room()
 	if (!islist(T))
@@ -136,7 +132,7 @@
 		rows.Cut(best, best + 1)
 
 /// Returns the fixture with ref id in the owner's room, or null.
-/obj/context_room_survey/proc/fixture(id)
+/datum/context_room_survey/proc/fixture(id)
 	if (!istext(id))
 		return null
 	var/obj/O = locate(id)
@@ -149,7 +145,7 @@
 	name = "[name]"
 	return length(name) <= 60 ? name : "[copytext(name, 1, 47)]#[copytext(md5(name), 1, 13)]"
 
-/obj/context_room_survey/mfd_reading(page, mob/user, datum/mfd/view)
+/datum/context_room_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "ROOM" || user != owner)
 		return list()
 	var/list/T = room()
@@ -197,7 +193,7 @@
 		"plan" = storey_plan_indoors(owner),
 		"home" = !!streamed_ground)
 
-/obj/context_room_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
+/datum/context_room_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "ROOM" || user != owner)
 		return "Nothing answers."
 	switch (order)

@@ -812,6 +812,8 @@ Note that amputating the affected organ does in fact remove the infection from t
 		return
 	if (owner.offline_sleep_protected())
 		return
+	if (istype(src, /obj/item/organ/external/head) && ishuman(owner) && owner.stat == DEAD)
+		death_legacy_upgrade(owner, 3, "decapitated")
 
 	switch(disintegrate)
 		if (DROPLIMB_EDGE)

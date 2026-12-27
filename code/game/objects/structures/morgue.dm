@@ -315,6 +315,8 @@
 					L.emote("scream")
 			if(M.stat == DEAD)
 				admin_attack_log(A, M, "Cremated their victim.", "Was cremated.", "cremated alive")
+				if (ishuman(M))
+					death_legacy_upgrade(M, 4, "cremated")
 				M.audible_message("[M]'s screams cease, as does any movement within the [src]. All that remains is a dull, empty silence.")
 				qdel(M)
 		for (var/obj/O in contents) //obj instead of obj/item so that bodybags and ashes get destroyed. We dont want tons and tons of ash piling up

@@ -133,6 +133,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 - [Underwater Bases](guides/Guide_to_Underwater_Bases.md)
 - [Rockets](guides/Guide_to_Rockets.md)
 - [Vehicle Maintenance](guides/Guide_to_Vehicle_Maintenance.md)
+- [Modular Assemblies](guides/Guide_to_Modular_Assemblies.md)
 
 ## [Combat](topics/Combat.md)
 

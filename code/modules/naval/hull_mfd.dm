@@ -92,9 +92,9 @@
 		var/away = mfd_helm_away()
 		if (away)
 			return away
-		var/target = sea_mfd_channel_match(channel_names(craft.channels()), value)
-		if (!target || (craft.passage && craft.passage.channel == target))
-			return "That order is not to hand at the helm."
+		var/target = sea_mfd_provider_channel_order(src, H, value, channel_names(craft.channels()), craft.passage ? craft.passage.channel : null, "That order is not to hand at the helm.")
+		if (target == "That order is not to hand at the helm.")
+			return target
 		return follow_channel(H, target)
 	var/list/allowed = page == "HELM" ? mfd_helm_controls() : mfd_chart_controls()
 	if (!istext(value) || !(value in allowed))

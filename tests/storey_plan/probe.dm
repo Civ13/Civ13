@@ -175,7 +175,7 @@
 	qdel(R1)
 
 	// The display: rows go once, then only when the plan changes.
-	var/obj/storey_plan_survey/survey = new(null, ann)
+	var/datum/storey_plan_survey/survey = new(ann)
 	var/datum/mfd/V = new
 	SET_WEAK_ON(V, viewer, ann)
 	SET_WEAK_ON(V, source, survey)

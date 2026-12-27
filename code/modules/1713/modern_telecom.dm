@@ -27,6 +27,8 @@ var/global/civ_telecom_cursor = 1
 /proc/civ_telecom_era_allowed(result_type)
 	if (!map)
 		return FALSE
+	if (persistence_era_gate_waived())
+		return TRUE
 	if (map.persistence)
 		switch (result_type)
 			if (/obj/structure/telecom/tv, /obj/structure/telecom/station/tv, /obj/item/tv_camera, /obj/item/tv_camera/street, /obj/item/tv_camera/helmet)
@@ -54,7 +56,7 @@ var/global/civ_telecom_cursor = 1
 // Each course occupies one minute in a repeating ten-minute schedule.
 /// Returns the broadcast lesson slot for a skill at time now, or 0 when no broadcast is on air.
 /proc/civ_broadcast_slot(skill, now)
-	if (!map || map.ordinal_age < CIV_TELECOM_RADIO_AGE || !isnum(now) || now < 0)
+	if (!map || (!persistence_era_gate_waived() && map.ordinal_age < CIV_TELECOM_RADIO_AGE) || !isnum(now) || now < 0)
 		return 0
 	var/start
 	var/list/allowed_seasons

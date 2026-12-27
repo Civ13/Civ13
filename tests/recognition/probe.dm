@@ -276,7 +276,7 @@ var/recognition_probe_runtime_error = FALSE
 	recognition_probe_check(length(ann.evidence_people()["people"]) >= 1 && board_view["pins"][2]["label"] == "Grandpa's rifle", "the people page lists who is remembered; a pinned thing reads by its label")
 	ann.case_unpin(bob.get_identity_token())
 	recognition_probe_check(!ann.case_find_pin(bob.get_identity_token()) && !length(ann.case_board["links"]), "unpinning drops its strings")
-	var/obj/evidence_board/board = new /obj/evidence_board(null, ann)
+	var/datum/evidence_board/board = new /datum/evidence_board(ann)
 	recognition_probe_check(board.mfd_pages(ann) && !board.mfd_pages(bob) && !board.mfd_usable(bob), "only the owner can open their evidence display")
 
 	// Pointing someone out teaches viewers the name.
@@ -292,7 +292,7 @@ var/recognition_probe_runtime_error = FALSE
 	recognition_probe_check(own["n"] == ann.real_name && istext(own["a"]), "your own record holds your real name and looks")
 	var/list/people_rows = ann.evidence_people()["people"]
 	recognition_probe_check(people_rows[1]["self"] && people_rows[1]["name"] == ann.real_name, "you are the first row on the people page")
-	var/obj/evidence_board/self_board = new /obj/evidence_board(null, ann)
+	var/datum/evidence_board/self_board = new /datum/evidence_board(ann)
 	recognition_probe_check(self_board.mfd_order("PEOPLE", "forget", ann.get_identity_token(), ann, null) == "You can't forget yourself.", "you can't forget yourself")
 
 	// Forgetting.

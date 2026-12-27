@@ -64,35 +64,31 @@
 
 // ---------------------------------------------------------------- the source
 
-/obj/context_work_survey
-	name = "work"
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
+/datum/context_work_survey
 	var/mob/living/human/owner = null
 
-/obj/context_work_survey/New(loc, mob/living/human/H)
+/datum/context_work_survey/New(mob/living/human/H)
 	..()
 	SET_WEAK(owner, H)
 
-/obj/context_work_survey/Destroy()
+/datum/context_work_survey/Destroy()
 	SET_WEAK(owner, null)
 	return ..()
 
-/obj/context_work_survey/mfd_kind()
+/datum/context_work_survey/mfd_kind()
 	return "work"
 
-/obj/context_work_survey/mfd_usable(mob/user)
+/datum/context_work_survey/mfd_usable(mob/user)
 	return user == owner && !QDELETED(owner) && (context_work_bar_of(owner) || owner.context_worked_station())
 
-/obj/context_work_survey/mfd_pages(mob/user)
+/datum/context_work_survey/mfd_pages(mob/user)
 	return mfd_usable(user) ? list("WORK") : null
 
-/obj/context_work_survey/mfd_title(mob/user)
+/datum/context_work_survey/mfd_title(mob/user)
 	var/atom/S = owner ? owner.context_worked_station() : null
 	return S ? "[S.name]" : "Work"
 
-/obj/context_work_survey/mfd_reading(page, mob/user, datum/mfd/view)
+/datum/context_work_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "WORK" || user != owner)
 		return list()
 	var/list/R = list()
@@ -119,7 +115,7 @@
 			"dir" = get_turf(S) == get_turf(owner) ? "here" : dir2text(get_dir(owner, S)))
 	return R
 
-/obj/context_work_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
+/datum/context_work_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "WORK" || user != owner)
 		return "Nothing answers."
 	if (order == "open")

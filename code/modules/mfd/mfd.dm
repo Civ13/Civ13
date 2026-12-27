@@ -34,6 +34,7 @@
 	return ..() && isliving(M) && M.stat == CONSCIOUS
 
 /datum/mfd_frame/civ13/show_window(mob/M, html, window)
+	mfd_send_assets(M)
 	show_browse(M, html, "window=[window];size=[size]")
 
 /datum/mfd_frame/civ13/close_window(mob/M, window)

@@ -41,6 +41,12 @@ var/global/assembly_probe_runtime_errors = 0
 	del(src)
 
 /proc/assembly_probe_run_all()
+	if (!islist(GLOB.all_observable_events))
+		GLOB.all_observable_events = list()
+	if (!GLOB.dir_set_event)
+		GLOB.dir_set_event = new /decl/observ/dir_set
+	if (!GLOB.moved_event)
+		GLOB.moved_event = new /decl/observ/moved
 	if (!GLOB.dir_set_event)
 		GLOB.dir_set_event = new /decl/observ/dir_set
 	// ---- 1. piece_projects.dm + core /datum/piece_plan compatibility ----
@@ -116,6 +122,25 @@ var/global/assembly_probe_runtime_errors = 0
 	var/list/lcom = LINE_CAR.center_of_mass()
 	assembly_probe_check(hcom["lx"] == lcom["lx"] && hcom["ly"] == lcom["ly"] && hcom["storey"] == lcom["storey"], "assembly_line_bay output == hand-built 3D CoM")
 	assembly_probe_check(json_encode(HAND_CAR.capabilities()) == json_encode(LINE_CAR.capabilities()), "assembly_line_bay output == hand-built capabilities")
+	// A prefab kit set in the bay is bolted into the next product and consumed.
+	var/datum/assembly_blueprint/KB_BP = assembly_blueprint_new("Bay Kit Chassis", "vehicle", ASSEMBLY_BODY_MOBILE_GRID)
+	KB_BP.set_cell(0, 0, 0, "steel_frame", "steel", null, 40)
+	var/obj/structure/assembly_line_bay/BAY3 = new
+	var/obj/item/prefab_subassembly_kit/KP = new /obj/item/prefab_subassembly_kit/powerpack
+	assembly_probe_check(KP.kit_kind == "powerpack" && islist(KP.cell_patches) && KP.cell_patches.len > 0, "craftable powerpack kit configures itself")
+	assembly_probe_check(!BAY3.queue_kit(KP), "assembly_line_bay refuses a kit before a blueprint is loaded")
+	assembly_probe_check(BAY3.load_blueprint(KB_BP), "assembly_line_bay loads a custom blueprint")
+	assembly_probe_check(BAY3.queue_kit(KP) && KP.loc == BAY3 && BAY3.queued_kits.len == 1, "assembly_line_bay takes a prefab kit")
+	var/list/kb_need = BAY3.required_remaining()
+	for (var/kmat in kb_need)
+		BAY3.load_material(kmat, kb_need[kmat])
+	var/datum/assembly/civ13/KB_OUT = BAY3.run_cycle()
+	assembly_probe_check(istype(KB_OUT) && BAY3.kits_installed == 1 && !BAY3.queued_kits.len && QDELETED(KP), "assembly_line_bay bolts the queued kit into the product and uses it up")
+	assembly_probe_check(istype(KB_OUT) && KB_OUT.capability_total("horsepower") == 160, "kit parts from the bay count as real capabilities")
+	if (KB_OUT)
+		qdel(KB_OUT)
+	qdel(BAY3)
+	qdel(KB_BP)
 	qdel(HAND_SURV)
 	qdel(LINE_SURV)
 	qdel(HAND_CAR)
@@ -193,6 +218,53 @@ var/global/assembly_probe_runtime_errors = 0
 	assembly_probe_check(PLANE.mfd_usable(RIDER), "world-bound assembly mfd_usable allows conscious rider")
 	assembly_probe_check(PLANE.mfd_usable(NEAR_U), "world-bound assembly mfd_usable allows conscious nearby user")
 	assembly_probe_check(!PLANE.mfd_usable(FAR_U), "world-bound assembly mfd_usable blocks out-of-range user")
+	// Test bay mfd_order() controls and hopper refund on qdel/Destroy().
+	var/turf/TBAY = locate(15, 15, 1)
+	var/obj/structure/assembly_line_bay/BAY2 = new(TBAY)
+	var/mob/living/BAY_USER = new(TBAY)
+	BAY2.load_material("steel", 7)
+	assembly_probe_check(BAY2.stock_amount("steel") == 7, "assembly_line_bay hopper holds loaded steel")
+	assembly_probe_check(BAY2.mfd_order("ASSEMBLY_LINE", "load_preset", "car_sedan", BAY_USER) == "Blueprint loaded.", "bay mfd_order load_preset succeeds")
+	assembly_probe_check(BAY2.mfd_order("ASSEMBLY_LINE", "load_preset", "car_sedan", FAR_U) == "Nothing answers.", "bay mfd_order rejects out-of-range user")
+	assembly_probe_check(BAY2.mfd_order("ASSEMBLY_LINE", "bad_order", null, BAY_USER) == "Nothing answers.", "bay mfd_order rejects unknown order")
+	// Partial build progress refunds into stock on clear_job() and drops onto the floor on Destroy().
+	var/datum/assembly_blueprint/PB_BP = assembly_blueprint_new("Partial Chassis", "vehicle", ASSEMBLY_BODY_MOBILE_GRID)
+	PB_BP.set_cell(0, 0, 0, "steel_frame", "steel", null, 40)
+	PB_BP.set_cell(1, 0, 0, "steel_frame", "steel", null, 40)
+	BAY2.load_blueprint(PB_BP)
+	var/list/pb_total = BAY2.required_remaining()
+	var/pb_steel_need = pb_total["steel"] || 0
+	if (pb_steel_need > 0)
+		BAY2.load_material("steel", pb_steel_need)
+	var/steel_before_adv = BAY2.stock_amount("steel")
+	assembly_probe_check(BAY2.advance_piece(BAY_USER) && BAY2.pieces_done == 1, "bay advances one piece from hopper stock")
+	BAY2.clear_job()
+	assembly_probe_check(BAY2.stock_amount("steel") == steel_before_adv, "bay clear_job refunds partial build materials into stock")
+	// Verify mfd_order("run_cycle") spawns real /obj/structure/assembly_cell_proxy atoms on the output turf.
+	var/turf/TOUT = get_step(BAY2, BAY2.output_dir)
+	BAY2.load_blueprint(PB_BP)
+	var/list/rc_need = BAY2.required_remaining()
+	for (var/rmat in rc_need)
+		BAY2.load_material(rmat, rc_need[rmat])
+	var/rc_msg = BAY2.mfd_order("ASSEMBLY_LINE", "run_cycle", null, BAY_USER)
+	var/spawned_proxies = 0
+	for (var/obj/structure/assembly_cell_proxy/ACP in TOUT)
+		spawned_proxies++
+	assembly_probe_check(findtext(rc_msg, "Built ") == 1 && spawned_proxies > 0, "bay mfd_order run_cycle spawns world cell proxies on output turf")
+	// Verify Destroy() drops both hopper stock and any newly spent partial progress onto TBAY.
+	BAY2.load_blueprint(PB_BP)
+	var/list/dest_need = BAY2.required_remaining()
+	for (var/dmat in dest_need)
+		BAY2.load_material(dmat, dest_need[dmat])
+	var/expected_steel = BAY2.stock_amount("steel")
+	BAY2.advance_piece(BAY_USER)
+	qdel(BAY2)
+	var/refunded_steel = 0
+	for (var/obj/item/stack/material/steel/SS in TBAY)
+		refunded_steel += SS.amount
+	assembly_probe_check(refunded_steel == expected_steel, "assembly_line_bay drops hopper and partial-piece stock when destroyed")
+	qdel(PB_BP)
+	qdel(BAY_USER)
 	NEAR_U.stat = UNCONSCIOUS
 	assembly_probe_check(!PLANE.mfd_usable(NEAR_U), "world-bound assembly mfd_usable blocks unconscious user")
 	// Test assembly_line_bay mfd_usable() guards on world turf.
@@ -261,6 +333,37 @@ var/global/assembly_probe_runtime_errors = 0
 	qdel(HP2)
 	qdel(HP)
 
+	// ---- 7b. Cross-domain: staged house costs, one survey code, repair outlines ----
+	var/datum/house_plan/XA = new
+	XA.name = "Stone Watchhouse"
+	XA.set_cell(1, 2, 2, "w", "S", "w", null)
+	XA.set_cell(1, 3, 2, "w", "D", "w", null)
+	var/datum/house_plan/XB = new
+	XB.name = "Stone Watchhouse"
+	XB.set_cell(1, 3, 2, "w", "D", "w", null)
+	XB.set_cell(1, 2, 2, "w", "S", "w", null)
+	var/xcode = XA.survey_code()
+	assembly_probe_check(istext(xcode) && XA.to_code() == XB.to_code() && xcode == XB.survey_code(), "house plans built up in any order give one C13HOUSE code and one survey code")
+	var/datum/piece_plan/XPLAN = XA.staged_piece_plan()
+	var/list/xcost = XPLAN ? XPLAN.total_cost() : list()
+	var/list/xmat = XA.materials()
+	var/xcost_ok = xcost.len && xcost.len == xmat.len
+	for (var/xm in xmat)
+		if (xcost[xm] != xmat[xm])
+			xcost_ok = FALSE
+	assembly_probe_check(xcost_ok, "staged house piece_plan costs match house_plan materials() exactly")
+	var/datum/house_plan/XC = new
+	XC.name = "Stone Watchhouse"
+	XC.set_cell(1, 2, 2, "w", "S", "w", null)
+	assembly_probe_check(!house_plan_repair_outlines(XA, XB).len && house_plan_repair_outlines(XC, XA).len > 0, "house_plan_repair_outlines is empty for identical plans and lists the missing door cell")
+	var/datum/house_plan/XS = house_plan_storey_slice(XA, 1)
+	assembly_probe_check(istype(XS) && XS.to_code() == XA.to_code(), "house_plan_storey_slice keeps a single-storey plan unchanged")
+	qdel(XS)
+	qdel(XC)
+	qdel(XPLAN)
+	qdel(XB)
+	qdel(XA)
+
 	// ---- 8. civ13_single_atom adapter (furniture, modular computer, C13GUN/1) ----
 	var/obj/structure/bed/CHAIR = new
 	CHAIR.name = "Oak Armchair"
@@ -270,6 +373,16 @@ var/global/assembly_probe_runtime_errors = 0
 	CHAIR.furniture_upholstery_b = furniture_upholstery_record("leather")
 	var/datum/assembly/civ13/FURN_ASM = assembly_from_modular_furniture(CHAIR)
 	assembly_probe_check(istype(FURN_ASM) && FURN_ASM.domain == "furniture" && FURN_ASM.capability_total("comfort") == 2, "assembly_from_modular_furniture adapts chair upholstery into slot_host")
+	var/datum/assembly_blueprint/FBP = assembly_survey(FURN_ASM)
+	var/datum/assembly_blueprint/FBP2 = assembly_codec_decode(assembly_codec_encode(FBP))
+	var/datum/assembly/civ13/FURN2 = civ13_assembly_instantiate(FBP2)
+	var/obj/structure/bed/CHAIR2 = new
+	modular_furniture_apply_state(CHAIR2, assembly_furniture_state(FURN2))
+	assembly_probe_check(CHAIR2.modular_furniture_shape == CHAIR.modular_furniture_shape && CHAIR2.furniture_finish == CHAIR.furniture_finish && CHAIR2.furniture_upholstery_a == CHAIR.furniture_upholstery_a && CHAIR2.furniture_upholstery_b == CHAIR.furniture_upholstery_b, "furniture state survives survey, C13ASM/2 codec and apply byte-for-byte")
+	qdel(CHAIR2)
+	qdel(FURN2)
+	qdel(FBP2)
+	qdel(FBP)
 	qdel(FURN_ASM)
 	qdel(CHAIR)
 
@@ -279,10 +392,31 @@ var/global/assembly_probe_runtime_errors = 0
 	qdel(COMP_ASM)
 	qdel(MC)
 
+	var/obj/structure/modular_computer/MC2 = new
+	new /obj/item/computer_module/processor/microprocessor(MC2)
+	var/datum/assembly/civ13/COMP2 = assembly_from_modular_computer(MC2)
+	var/list/man_live = modular_computer_manifest(MC2)
+	var/datum/assembly_blueprint/CBP = assembly_survey(COMP2)
+	var/datum/assembly_blueprint/CBP2 = assembly_codec_decode(assembly_codec_encode(CBP))
+	var/datum/assembly/civ13/COMP3 = civ13_assembly_instantiate(CBP2)
+	assembly_probe_check(man_live.len == 1 && jointext(man_live, "\n") == jointext(assembly_computer_manifest(COMP3), "\n"), "computer module manifest survives survey and C13ASM/2 codec unchanged")
+	qdel(COMP3)
+	qdel(CBP2)
+	qdel(CBP)
+	qdel(COMP2)
+	qdel(MC2)
+
 	var/gun_code = "C13GUN/1/Field_Carbine/wood_stock/bolt_receiver/internal_mag/rifled_barrel/7.62mm/rifle_wood"
 	var/datum/assembly/civ13/GUN_ASM = assembly_from_gun_code(gun_code)
 	var/gun_code2 = gun_code_from_assembly(GUN_ASM)
 	assembly_probe_check(istype(GUN_ASM) && gun_code2 == gun_code, "C13GUN/1 -> assembly -> C13GUN/1 roundtrips losslessly")
+	var/datum/assembly_blueprint/GBP = assembly_survey(GUN_ASM)
+	var/datum/assembly_blueprint/GBP2 = assembly_codec_decode(assembly_codec_encode(GBP))
+	var/datum/assembly/civ13/GUN2 = civ13_assembly_instantiate(GBP2)
+	assembly_probe_check(gun_code_from_assembly(GUN2) == gun_code, "C13GUN/1 survives survey and C13ASM/2 codec byte-for-byte")
+	qdel(GUN2)
+	qdel(GBP2)
+	qdel(GBP)
 	qdel(GUN_ASM)
 
 	// ---- 9. Live MFD v2 providers & Virtual Blueprint Preview adapter ----

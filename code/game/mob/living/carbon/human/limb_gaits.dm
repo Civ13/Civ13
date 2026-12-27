@@ -59,6 +59,7 @@
 		mount.gait_moved(dx, dy, time) // the horse's legs, not the rider's
 	if (dance_rig && dance_rig.striding)
 		return // the dance steps
+	rise_from_ground(TRUE)
 	if (buckled || riding || pulledby || !body_motion_watched() || !limbs_can())
 		if (dance_rig && dance_rig.mode != LIMBS_ONCE && dance_rig.mode != LIMBS_SEAT)
 			qdel(dance_rig)
@@ -128,6 +129,7 @@
 
 /// Moves the limbs as this person falls, lies down, goes prone or gets up.
 /mob/living/human/proc/limb_posture_changed(turned)
+	rise_from_ground(TRUE)
 	if (!isturf(loc) || free_diving || drowning || water_overlay || !stand_icon || body_motion_level() < BODY_MOTION_FULL || !body_motion_watched() || (render_target && !creature_depth_hidden))
 		return
 	var/obj/effect/dance_rig/R = limbs()

@@ -90,6 +90,8 @@
 		if (god && taboo_stance(god, "severed") == "sanctioned")
 			share = OFFERING_UNWILLING_SHARE
 	V.offering_sacrificed = !court
+	if (!court)
+		V.death_method_override = "sacrificed"
 	A.visible_message("<span class='danger'><b>[V.real_name]</b> is offered to [faith] at the altar. Their breath leaves them.</span>")
 	log_game("Offering: [key_name(leader)] offered [key_name(V)] against their will to [faith] at [A.x],[A.y],[A.z][court ? " (a court's death sentence)" : ""].")
 	message_admins("[key_name_admin(leader)] offered [key_name_admin(V)] to [faith] against their will[court ? " (a court's death sentence)" : ""].")

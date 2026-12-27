@@ -1,10 +1,15 @@
 """Source contracts for the safehouse display (code/modules/mfd/home_mfd.dm). Never launches BYOND."""
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tests.train_platforms.mfd_bundle import mfd_assembled_html
+
+PAGE = mfd_assembled_html()
 HOME = (ROOT / 'code/modules/mfd/home_mfd.dm').read_text(encoding='utf-8')
 
 
@@ -22,18 +27,18 @@ class HomeMfdSources(unittest.TestCase):
 
     def test_only_the_owner(self):
         for proc in ('mfd_pages(', 'mfd_usable('):
-            self.assertIn('user == owner', body(HOME, '/obj/home_survey/' + proc))
+            self.assertIn('user == owner', body(HOME, '/datum/home_survey/' + proc))
         for proc in ('mfd_reading(', 'mfd_order('):
-            self.assertIn('user != owner', body(HOME, '/obj/home_survey/' + proc))
+            self.assertIn('user != owner', body(HOME, '/datum/home_survey/' + proc))
 
     def test_reading_sends_no_account_names(self):
-        reading = body(HOME, '/obj/home_survey/mfd_reading(')
+        reading = body(HOME, '/datum/home_survey/mfd_reading(')
         for row in re.findall(r'"(?:id|name|by)" = ([^,\n]+(?:\([^)]*\))?)', reading):
             self.assertNotRegex(row, r'^(person|[\w.]*ckey)\b')
         self.assertIn('home_row_id(person)', reading)
 
     def test_every_order_the_page_sends_is_answered(self):
-        order = body(HOME, '/obj/home_survey/mfd_order(')
+        order = body(HOME, '/datum/home_survey/mfd_order(')
         for name in ('claim', 'ask', 'remove', 'giveup', 'leave', 'accept', 'decline', 'fight'):
             self.assertIn('"%s"' % name, order)
             self.assertIn("'%s" % name, PAGE)
@@ -60,15 +65,15 @@ class HomeMfdSources(unittest.TestCase):
         self.assertLess(building.index('if (!isturf(next))'), building.index('var/roofed = ground_roofed(next)'))
 
     def test_order_rejects_incapacitated_or_restrained(self):
-        order = body(HOME, '/obj/home_survey/mfd_order(')
+        order = body(HOME, '/datum/home_survey/mfd_order(')
         self.assertIn('if (owner.incapacitated() || owner.restrained())', order)
 
     def test_open_validates_free_slot_and_cleans_up_on_close(self):
         opener = body(HOME, '/proc/safehouse_open(')
         self.assertIn('if (!free_slot)', opener)
-        self.assertLess(opener.index('if (!free_slot)'), opener.index('new /obj/home_survey(null, H)'))
+        self.assertLess(opener.index('if (!free_slot)'), opener.index('new /datum/home_survey(H)'))
         self.assertIn('if (why && made)\n\t\t\t\tqdel(survey)', opener)
-        closed = body(HOME, '/obj/home_survey/mfd_closed(')
+        closed = body(HOME, '/datum/home_survey/mfd_closed(')
         self.assertIn('if (!mfd_source_still_open(src, view))\n\t\tqdel(src)', closed)
 
 

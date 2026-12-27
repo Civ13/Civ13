@@ -590,13 +590,19 @@
 	var/list/written_languages = chapter_language_map()
 	var/cipher_blocks_reader = cipher_blocks(H)
 	var/list/names = list()
+	var/list/recollected_ids = research_recollected_list()
 	for (var/node_id in research_chapter_list())
 		names[get_research_node(node_id).name] = node_id
+	for (var/node_id in recollected_ids)
+		var/rname = get_research_node(node_id).name
+		if (!(rname in names))
+			names[rname] = node_id
 	names = sortAssoc(names)
 	var/list/chapters = list()
 	for (var/name in names)
 		var/node_id = names[name]
 		var/datum/research_node/N = get_research_node(node_id)
+		var/is_recollected = (node_id in recollected_ids) && !has_research_chapter(node_id)
 		var/state = chapter_reader_state(H, node_id)
 		var/datum/language/written_in = written_languages[node_id] ? all_languages[written_languages[node_id]] : null
 		var/read_problem
@@ -606,8 +612,9 @@
 				state = "blocked"
 		var/list/row = list(
 			"id" = node_id,
-			"name" = name,
+			"name" = is_recollected ? "[name] (rough draft)" : name,
 			"state" = state,
+			"recollected" = is_recollected ? 1 : 0,
 			"category" = N.category,
 			"era_name" = research_era_label(N),
 			"discipline" = scholar_disciplines[node_discipline(node_id)],

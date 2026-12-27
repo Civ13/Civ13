@@ -33,7 +33,7 @@ class DeathLegacyTests(unittest.TestCase):
     def test_a_bed_start_costs_double(self):
         legacy = read('code/modules/research_tree/death_legacy.dm')
         self.assertIn('#define DEATH_LEGACY_BED_EXTRA 1', legacy)
-        self.assertIn('var/bed_extra = by_station ? 0 : DEATH_LEGACY_BED_EXTRA * province_rank_bed_extra(account, get_turf(H))', legacy)
+        self.assertIn('var/bed_extra = (by_station || tier >= 2) ? 0 : DEATH_LEGACY_BED_EXTRA * province_rank_bed_extra(account, get_turf(H))', legacy)
         self.assertIn('var/charged = record["returns"] + bed_extra', legacy)
         ranks = read('code/modules/provinces/province_ranks.dm')
         # Inside a Town 1.5 times, inside a City 1.25 times, else double.
@@ -76,7 +76,7 @@ class DeathLegacyTests(unittest.TestCase):
         self.assertIn('burial_note_death(H, account, record)', legacy)
         self.assertIn('(burial >= 2 ? 0 : 1)', legacy)
         self.assertIn('burial_rites_clean(one["rites"])', legacy)
-        self.assertIn('one.len > 24', read('code/modules/persistence/functions.dm'))
+        self.assertIn('one.len > 32', read('code/modules/persistence/functions.dm'))
         religious = read('code/game/objects/structures/religious.dm')
         self.assertIn('burial_mark(user)', religious)
         self.assertIn('if (burial_refuses())', religious)
