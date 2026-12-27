@@ -41,8 +41,12 @@ var/global/assembly_probe_runtime_errors = 0
 	del(src)
 
 /proc/assembly_probe_run_all()
+	if (!islist(GLOB.all_observable_events))
+		GLOB.all_observable_events = list()
 	if (!GLOB.dir_set_event)
 		GLOB.dir_set_event = new /decl/observ/dir_set
+	if (!GLOB.moved_event)
+		GLOB.moved_event = new /decl/observ/moved
 	// ---- 1. piece_projects.dm + core /datum/piece_plan compatibility ----
 	var/datum/slipway_design/schooner/SCH = new
 	assembly_probe_check(istype(SCH, /datum/piece_plan), "slipway_design inherits core /datum/piece_plan")
@@ -221,11 +225,43 @@ var/global/assembly_probe_runtime_errors = 0
 	assembly_probe_check(BAY2.mfd_order("ASSEMBLY_LINE", "load_preset", "car_sedan", BAY_USER) == "Blueprint loaded.", "bay mfd_order load_preset succeeds")
 	assembly_probe_check(BAY2.mfd_order("ASSEMBLY_LINE", "load_preset", "car_sedan", FAR_U) == "Nothing answers.", "bay mfd_order rejects out-of-range user")
 	assembly_probe_check(BAY2.mfd_order("ASSEMBLY_LINE", "bad_order", null, BAY_USER) == "Nothing answers.", "bay mfd_order rejects unknown order")
+	// Partial build progress refunds into stock on clear_job() and drops onto the floor on Destroy().
+	var/datum/assembly_blueprint/PB_BP = assembly_blueprint_new("Partial Chassis", "vehicle", ASSEMBLY_BODY_MOBILE_GRID)
+	PB_BP.set_cell(0, 0, 0, "steel_frame", "steel", null, 40)
+	PB_BP.set_cell(1, 0, 0, "steel_frame", "steel", null, 40)
+	BAY2.load_blueprint(PB_BP)
+	var/list/pb_total = BAY2.required_remaining()
+	var/pb_steel_need = pb_total["steel"] || 0
+	if (pb_steel_need > 0)
+		BAY2.load_material("steel", pb_steel_need)
+	var/steel_before_adv = BAY2.stock_amount("steel")
+	assembly_probe_check(BAY2.advance_piece(BAY_USER) && BAY2.pieces_done == 1, "bay advances one piece from hopper stock")
+	BAY2.clear_job()
+	assembly_probe_check(BAY2.stock_amount("steel") == steel_before_adv, "bay clear_job refunds partial build materials into stock")
+	// Verify mfd_order("run_cycle") spawns real /obj/structure/assembly_cell_proxy atoms on the output turf.
+	var/turf/TOUT = get_step(BAY2, BAY2.output_dir)
+	BAY2.load_blueprint(PB_BP)
+	var/list/rc_need = BAY2.required_remaining()
+	for (var/rmat in rc_need)
+		BAY2.load_material(rmat, rc_need[rmat])
+	var/rc_msg = BAY2.mfd_order("ASSEMBLY_LINE", "run_cycle", null, BAY_USER)
+	var/spawned_proxies = 0
+	for (var/obj/structure/assembly_cell_proxy/ACP in TOUT)
+		spawned_proxies++
+	assembly_probe_check(findtext(rc_msg, "Built ") == 1 && spawned_proxies > 0, "bay mfd_order run_cycle spawns world cell proxies on output turf")
+	// Verify Destroy() drops both hopper stock and any newly spent partial progress onto TBAY.
+	BAY2.load_blueprint(PB_BP)
+	var/list/dest_need = BAY2.required_remaining()
+	for (var/dmat in dest_need)
+		BAY2.load_material(dmat, dest_need[dmat])
+	var/expected_steel = BAY2.stock_amount("steel")
+	BAY2.advance_piece(BAY_USER)
 	qdel(BAY2)
 	var/refunded_steel = 0
 	for (var/obj/item/stack/material/steel/SS in TBAY)
 		refunded_steel += SS.amount
-	assembly_probe_check(refunded_steel == 7, "assembly_line_bay drops its hopper stock when destroyed")
+	assembly_probe_check(refunded_steel == expected_steel, "assembly_line_bay drops hopper and partial-piece stock when destroyed")
+	qdel(PB_BP)
 	qdel(BAY_USER)
 	NEAR_U.stat = UNCONSCIOUS
 	assembly_probe_check(!PLANE.mfd_usable(NEAR_U), "world-bound assembly mfd_usable blocks unconscious user")

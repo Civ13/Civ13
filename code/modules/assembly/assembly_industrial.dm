@@ -38,16 +38,21 @@
 	queued_kits = list()
 
 /obj/structure/assembly_line_bay/Destroy(force = FALSE)
+	clear_job()
 	if (islist(stock) && stock.len && isturf(loc))
 		piece_refund(stock, loc)
-	clear_job()
 	stock = null
 	paid = null
 	return ..()
 
-/// Clears the currently loaded blueprint and piece plan, freeing owned datums.
+/// Clears the currently loaded blueprint and piece plan, refunding spent materials into stock.
 /obj/structure/assembly_line_bay/proc/clear_job()
 	eject_kits()
+	if (active_plan && !QDELETED(active_plan) && (pieces_done > 0 || (islist(paid) && paid.len)))
+		var/list/spent = active_plan.spent(pieces_done, paid)
+		if (islist(spent))
+			for (var/mat in spent)
+				load_material(mat, spent[mat])
 	if (active_blueprint && !QDELETED(active_blueprint))
 		qdel(active_blueprint)
 	active_blueprint = null
@@ -152,9 +157,9 @@
 		if (user)
 			to_chat(user, SPAN_WARNING("\The [src] already has four kits waiting."))
 		return FALSE
-	if (user)
-		user.drop_from_inventory(K, src)
-	K.loc = src
+	if (user && !user.drop_from_inventory(K, src))
+		return FALSE
+	K.forceMove(src)
 	queued_kits += K
 	if (user)
 		to_chat(user, SPAN_NOTICE("You set \the [K] in \the [src]. It will be bolted in when the product is built."))
@@ -166,7 +171,10 @@
 		return
 	var/turf/T = get_turf(src)
 	for (var/obj/item/prefab_subassembly_kit/K in queued_kits)
-		K.loc = T
+		if (!K || QDELETED(K))
+			continue
+		if (T)
+			K.forceMove(T)
 	queued_kits = list()
 
 /// Describes the loaded job, what the next piece needs and the stock in the hopper.
@@ -213,13 +221,13 @@
 			for (var/pid in assembly_presets())
 				prows += picker_option(capitalize(replacetext(pid, "_", " ")), null, null, null, null, pid)
 			var/pid_pick = pick_option(H, "Which blueprint should it build?", "Assembly line bay", prows)
-			if (!pid_pick || QDELETED(src) || !Adjacent(H) || H.incapacitated())
+			if (!pid_pick || QDELETED(src) || QDELETED(H) || !Adjacent(H) || H.incapacitated())
 				return
 			if (load_preset(pid_pick))
 				to_chat(H, SPAN_NOTICE("\The [src] is set to build [active_blueprint.name]."))
 		if ("code")
 			var/typed = player_input(H, "Paste a C13ASM/2 blueprint code.", "Assembly line bay", "", "text", null, TRUE)
-			if (!typed || QDELETED(src) || !Adjacent(H) || H.incapacitated())
+			if (!typed || QDELETED(src) || QDELETED(H) || !Adjacent(H) || H.incapacitated())
 				return
 			if (load_blueprint_code(typed))
 				to_chat(H, SPAN_NOTICE("\The [src] is set to build [active_blueprint.name]."))
@@ -229,7 +237,7 @@
 			if (advance_piece(H))
 				to_chat(H, SPAN_NOTICE("\The [src] finishes a piece."))
 		if ("all")
-			var/datum/assembly/civ13/built = run_cycle(get_step(src, output_dir))
+			var/datum/assembly/civ13/built = run_cycle(get_step(src, output_dir), list("spawn_world" = TRUE))
 			if (built)
 				to_chat(H, SPAN_NOTICE("\The [src] turns out [built.name]."))
 			else
@@ -286,6 +294,9 @@
 	if (!built)
 		return null
 	for (var/obj/item/prefab_subassembly_kit/K in queued_kits.Copy())
+		if (!K || QDELETED(K))
+			queued_kits -= K
+			continue
 		if (K.install_into(built, 0, 0, 0))
 			queued_kits -= K
 			kits_installed++
@@ -338,7 +349,7 @@
 				return "Cannot finish the next piece."
 			return "Piece finished."
 		if ("run_cycle")
-			var/datum/assembly/civ13/built = run_cycle(get_step(src, output_dir))
+			var/datum/assembly/civ13/built = run_cycle(get_step(src, output_dir), list("spawn_world" = TRUE))
 			if (!built)
 				return "Not enough stock to finish."
 			return "Built [built.name]."
@@ -382,7 +393,7 @@
 // Craftable kit variants: each one is the same kit as prefab_subassembly_kit_create() makes for its kind.
 /obj/item/prefab_subassembly_kit/examine(mob/user)
 	..(user)
-	to_chat(user, "It is a stamped [kit_kind] of [material]. Set it in an assembly line bay after choosing a blueprint, and it is bolted in when the bay builds.")
+	to_chat(user, "It is a stamped [replacetext(kit_kind, "_", " ")] of [material]. Set it in an assembly line bay after choosing a blueprint, and it is bolted in when the bay builds.")
 
 /obj/item/prefab_subassembly_kit/attack_self(mob/user)
 	to_chat(user, SPAN_NOTICE("Set \the [src] in an assembly line bay to have it bolted into the next product."))
