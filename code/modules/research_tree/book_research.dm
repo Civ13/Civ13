@@ -638,16 +638,17 @@
 	if (!istype(H) || !map || !map.book_research_enabled() || !can_hold_research())
 		return ..()
 	var/list/chapters = research_chapter_list()
+	var/list/recollected = research_recollected_list()
 	// Players get the book window; characters without a client keep the menu.
-	if (H.client && (chapters.len || length(research_progress_map())))
+	if (H.client && (chapters.len || recollected.len || length(research_progress_map())))
 		ui_interact(H)
 		return
-	if (!chapters.len)
+	if (!chapters.len && !recollected.len)
 		return ..()
 	var/list/choices = list()
 	if (dat)
 		choices["Read the book"] = "read"
-	choices += chapter_reading_choices(H, chapters)
+	choices += chapter_reading_choices(H, chapters + recollected)
 	var/pick = player_input(H, "What will you do with [src]?", "Book", null, "anything", choices, TRUE)
 	if (!pick || !(pick in choices))
 		return
@@ -666,7 +667,9 @@
 /// Has H study the chapter node_id from source. Returns FALSE when it cannot be studied.
 /proc/study_research_source(mob/living/human/H, obj/item/source, node_id, datum/callback/permission)
 	var/datum/research_node/N = get_research_node(node_id)
-	if (!N || !source || !source.holds_research_chapter(node_id))
+	var/obj/item/weapon/book/rec_book = istype(source, /obj/item/weapon/book) ? source : null
+	var/is_recollected = rec_book && !rec_book.has_research_chapter(node_id) && rec_book.has_research_recollected(node_id)
+	if (!N || !source || (!source.holds_research_chapter(node_id) && !is_recollected))
 		return FALSE
 	// A book in cipher keeps strangers out (book_cipher.dm).
 	var/obj/item/weapon/book/cipher_book = source
@@ -701,12 +704,11 @@
 	var/atom/start_loc = source.loc
 	// A book on a bench must still be there: taking it away ends the study.
 	// Stopping early keeps the part already read (study_progress.dm).
-	if (!H.timed_study(node_id, time, anchor, permission) || QDELETED(source) || (source.loc != start_loc && source.loc != H) || !source.holds_research_chapter(node_id) || !H.Adjacent(anchor) || H.incapacitated())
+	if (!H.timed_study(node_id, time, anchor, permission) || QDELETED(source) || (source.loc != start_loc && source.loc != H) || (!source.holds_research_chapter(node_id) && !is_recollected) || !H.Adjacent(anchor) || H.incapacitated())
 		return FALSE
 	source.note_research_access()
 	// Recollected drafts cap at 75% study progress and never grant verified mastery.
-	var/obj/item/weapon/book/rec_book = source
-	if (istype(rec_book) && !rec_book.has_research_chapter(node_id) && rec_book.has_research_recollected(node_id))
+	if (is_recollected)
 		H.note_study_progress(node_id, min(0.75, H.study_fraction(node_id)))
 		to_chat(H, SPAN_NOTICE("These recollected notes on <b>[N.name]</b> only go so far. Place the book on a research bench to verify and prove the chapter."))
 		return FALSE

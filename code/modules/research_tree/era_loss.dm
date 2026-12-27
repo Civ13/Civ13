@@ -218,8 +218,14 @@ var/global/era_loss_next_check = 0
 	for (var/obj/item/I in items)
 		if (QDELETED(I) || !get_turf(I))
 			continue
-		// Exclude books carried inside invulnerable protected sleepers.
-		var/mob/living/human/carrier = ishuman(I.loc) ? I.loc : null
+		// Exclude books carried inside invulnerable protected sleepers (at any container depth).
+		var/mob/living/human/carrier = null
+		var/atom/A = I.loc
+		while (A && !isturf(A))
+			if (ishuman(A))
+				carrier = A
+				break
+			A = A.loc
 		if (carrier && carrier.offline_sleep_protected())
 			continue
 		// Exclude stale forgotten archives that saw no substantive use.

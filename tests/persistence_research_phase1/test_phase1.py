@@ -112,6 +112,25 @@ class PersistenceResearchPhase1Tests(unittest.TestCase):
         self.assertIn('!teacher.has_amnesia_fog()', read('code/modules/research_tree/book_distribution.dm'))
         self.assertIn('researcher.has_amnesia_fog() ? 0.5 : 1', read('code/modules/research_tree/book_research.dm'))
 
+    def test_verifier_fixes_recollected_ui_containers_hooks_and_loss_text(self):
+        book_research = read('code/modules/research_tree/book_research.dm')
+        book_interface = read('code/modules/research_tree/book_interface.dm')
+        era_loss = read('code/modules/research_tree/era_loss.dm')
+        morgue = read('code/game/objects/structures/morgue.dm')
+        organs = read('code/modules/organs/organ_external.dm')
+        activity = read('code/modules/player_activity/player_activity.dm')
+        legacy = read('code/modules/research_tree/death_legacy.dm')
+        self.assertIn('!source.holds_research_chapter(node_id) && !is_recollected', book_research)
+        self.assertIn('chapter_reading_choices(H, chapters + recollected)', book_research)
+        self.assertIn('var/list/recollected_ids = research_recollected_list()', book_interface)
+        self.assertIn('while (A && !isturf(A))', era_loss)
+        self.assertIn('death_legacy_upgrade(M, 4, "cremated")', morgue)
+        self.assertIn('death_legacy_upgrade(owner, 3, "decapitated")', organs)
+        self.assertIn('if(!H.get_organ("head")) return "decapitated"', activity)
+        self.assertIn('record["death_id"] != expected_id', legacy)
+        self.assertIn('/proc/death_legacy_tier_loss_text(', legacy)
+        self.assertNotIn('prev_pending["returns"] = clamp', legacy)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -277,7 +277,7 @@ var/global/datum/player_activity/player_activity = new
 	if(H.justice_executed) return "executed"
 	if(H.offered_to_god) return "offered"
 	if(H.died_by_own_hand) return "self"
-	if(!H.get_organ("head")) return "head_destroyed"
+	if(!H.get_organ("head")) return "decapitated"
 	if(H.getBrainLoss() >= 45) return "brain_trauma"
 	if(H.calories <= 0) return "starved"
 	if(H.water <= 0) return "thirst"

@@ -100,9 +100,9 @@ var/global/death_legacy_test_hours = 0
 		return 5
 	if (cause == "sacrificed" || (method in list("cremated", "staked", "sacrificed", "desecrated")))
 		return 4
-	if (method in list("beheaded", "decapitated"))
+	if ((method in list("beheaded", "decapitated")) || (H && !H.get_organ("head")))
 		return 3
-	if ((method in list("hanging", "brain_trauma", "combat_burn", "head_destroyed")) || (H && (H.getBrainLoss() >= 45 || !H.get_organ("head"))) || (cause == "burned" && H && H.getBurnLoss() >= 120))
+	if ((method in list("hanging", "brain_trauma", "combat_burn", "head_destroyed")) || (H && H.getBrainLoss() >= 45) || (cause == "burned" && H && H.getBurnLoss() >= 120))
 		return 2
 	if (cause == "player")
 		return 1
@@ -291,6 +291,23 @@ var/global/death_legacy_test_hours = 0
 		return null
 	return record
 
+/// Returns the player-readable loss description for a Tier 1-5 loss spec.
+/proc/death_legacy_tier_loss_text(list/tloss)
+	var/list/parts = list()
+	if (tloss[1] > 0)
+		parts += "[death_legacy_share_text(tloss[1])] of what their body skills had gained"
+	if (tloss[3] > 0)
+		parts += "[death_legacy_share_text(tloss[3])] of what their crafting and dexterity had gained"
+	if (tloss[4] > 0)
+		parts += "[tloss[4]] subject\s"
+	if (tloss[5] > 0)
+		parts += "up to [tloss[5]] major capstone\s"
+	if (tloss[2] > 0)
+		parts += "[death_legacy_share_text(tloss[2])] of their scholarship"
+	if (tloss[6])
+		parts += "unfinished reading progress"
+	return english_list(parts, "nothing")
+
 // Called by death() before the dead forget what they knew.
 /// Records the death legacy of H, noting its cause and place.
 /proc/death_legacy_note(mob/living/human/H, gibbed)
@@ -305,7 +322,6 @@ var/global/death_legacy_test_hours = 0
 	if (H.pending_legacy_id)
 		var/list/prev_pending = death_legacies[account]
 		if (islist(prev_pending) && prev_pending["death_id"] == H.pending_legacy_id)
-			prev_pending["returns"] = clamp((isnum(prev_pending["returns"]) ? prev_pending["returns"] : 0) + 1, 0, 6)
 			death_legacy_settle_pending(H, TRUE)
 	var/now = death_legacy_now()
 	var/list/before = death_legacies[account]
@@ -440,9 +456,10 @@ var/global/death_legacy_test_hours = 0
 		return FALSE
 	var/account = death_legacy_account(H)
 	var/list/record = account ? death_legacies[account] : null
+	var/expected_id = H.pending_legacy_id
 	H.pending_legacy_id = null
 	H.pending_legacy_at = 0
-	if (!islist(record) || !record["kept"])
+	if (!islist(record) || !record["kept"] || record["death_id"] != expected_id)
 		return FALSE
 	return death_legacy_commit(H, account, record, !!record["pending_by_station"])
 
@@ -484,7 +501,8 @@ var/global/death_legacy_test_hours = 0
 	to_chat(H, "<big><font color='#3d9e3d'><b>You remember what [record["name"]] knew.</b></font></big>")
 	if (burial)
 		to_chat(H, SPAN_NOTICE("[record["name"]] was [burial_level_text(burial)], and less was lost."))
-	to_chat(H, SPAN_NOTICE("Lost with that death: [death_legacy_loss_text(record["cause"], charged, burial)][by_station || tier >= 2 ? "" : ", [round(2 ** bed_extra, 0.01)] times for starting at a bed instead of your faction's station"]. [burial >= 2 ? "This return does not count towards doubling." : "Another return within a day costs double."]"))
+	var/loss_summary = tier >= 1 ? death_legacy_tier_loss_text(tloss) : death_legacy_loss_text(record["cause"], charged, burial)
+	to_chat(H, SPAN_NOTICE("Lost with that death: [loss_summary][by_station || tier >= 2 ? "" : ", [round(2 ** bed_extra, 0.01)] times for starting at a bed instead of your faction's station"]. [burial >= 2 ? "This return does not count towards doubling." : "Another return within a day costs double."]"))
 	death_legacies[account] = list("at" = record["at"], "weak" = 0, "kept" = 0, "returns" = record["returns"] + (burial >= 2 ? 0 : 1), "used" = death_legacy_now())
 	return TRUE
 

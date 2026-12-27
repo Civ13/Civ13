@@ -22046,6 +22046,7 @@
 ":death_legacy_share_text": ["fraction", "Returns a word for a fraction, such as all or a tenth."],
 ":death_legacy_tier_for": ["cause, method = null, mob/living/human/H = null, gibbed = FALSE", "Classifies a death into forgetting tier 0 through 5."],
 ":death_legacy_tier_loss": ["tier, cause, total_nodes, returns = 0, burial = 0", "Returns the Tier 0-5 loss specification for a record, respecting burial caps."],
+":death_legacy_tier_loss_text": ["list/tloss", "Returns the player-readable loss description for a Tier 1-5 loss spec."],
 ":death_legacy_upgrade": ["mob/living/human/corpse, new_tier, new_method = null", "Raises the forgetting tier of corpse's matching death legacy record if new_tier is higher."],
 ":death_notice_text": ["mob/living/human/H, mob/observer/ghost/G", "Returns the death notice text that ghosts see when H dies."],
 ":death_notice_wanted": ["mob/living/human/H", "Returns TRUE when a death notice should be sent for H."],
