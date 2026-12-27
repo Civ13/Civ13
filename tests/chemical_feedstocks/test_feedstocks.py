@@ -68,8 +68,9 @@ class Routes(unittest.TestCase):
         body = proc(bio, '/obj/item/stack/material/bone/attackby(obj/item/W, mob/user)')
         self.assertLess(body.index('bone_ash_attackby(W, user)'), body.index('TOOL_KNIFE'))
         lab = (ROOT / 'code/modules/reagents/laboratory.dm').read_text()
+        controlled = proc(lab, '/proc/controlled_reaction_paths()')
         for path in ('phosphorus_from_bone_ash', 'bromine_from_brine', 'iodine_from_brine'):
-            self.assertIn('/datum/chemical_reaction/' + path + ',' if path != 'iodine_from_brine' else '/datum/chemical_reaction/' + path + ')', lab)
+            self.assertRegex(controlled, r'/datum/chemical_reaction/' + path + r'(?:,|\))')
             self.assertIn('controlled_reaction_site(holder', proc(SRC, '/datum/chemical_reaction/' + path + '/can_happen(datum/reagents/holder)'))
 
     def test_recipe_menus_hide_unknown_recipes(self):
