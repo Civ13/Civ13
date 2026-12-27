@@ -18,6 +18,18 @@ Tests: `tests/fishing_grounds/`.
   and adds 30 percentage points to a line's base chance.
   The chance is scaled by how full the ground is, from a quarter at empty to
   the whole at full, and by 0.6 in the open ocean.
+- **Fishing window** (`code/modules/1713/fishing_window.dm`,
+  `tgui/src/interfaces/Fishing/`): a pole or rod on open water, an ice hole or
+  an underground pool opens a side view of the water, and the player casts,
+  tempts, strikes and reels. The page plays it; the game picks the fish that
+  show and lands the hooked one through `fish_land_one()`. One fish shows for
+  each 15 points of a plain cast's chance (`fish_line_chance()`), 1 to 5 and no
+  more than the ground holds, and they bite more readily at a high chance. The
+  game refuses a fish that was not hooked or did not fight for 1.2 to 3.2 s,
+  and the next one swims up 8 s after a catch. A cast spends one use of the
+  bait, a snapped line all of it. "Sit and wait" is the plain cast, which is
+  also all there is for nets, spears, trolling, server-run characters and
+  clients without modern windows. Nothing of it is saved.
 - **Cast net:** a fishing net takes 15 seconds a throw and has three separate
   25% chances, so one throw can land up to three fish. It takes no bait. It
   feeds more people than a line and empties a ground faster.
