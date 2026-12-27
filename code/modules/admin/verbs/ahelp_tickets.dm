@@ -19,6 +19,28 @@
 	for (var/client/C in clients)
 		if (C.ckey == ckey)
 			to_chat(C, "<span class='notice'>[message]</span>")
+			return
+	var/mob/M = discord_play_mob_for_account(ckey)
+	if (M)
+		to_chat(M, "<span class='notice'>[message]</span>")
+
+/datum/discord_tickets/civ13/close_from_discord(closer, account, how, ticket_id)
+	if (..())
+		return TRUE
+	if (region_ooc_linked())
+		return region_staff_relay_ticket_close(closer, account, how, ticket_id)
+	return FALSE
+
+/// Applies a Discord ticket close relayed from the Discord region without re-relaying.
+/datum/discord_tickets/civ13/proc/close_from_discord_remote(closer, account, how, ticket_id)
+	closer = html_encode(trim(copytext_char(closer, 1, 46)))
+	account = ckey(account)
+	if (!length(closer) || !length(account))
+		return FALSE
+	var/datum/discord_ticket/T = ticket_of(account)
+	if (!T || T.id != trim(ticket_id))
+		return FALSE
+	return close(account, "[closer] (Discord)", lowertext(trim(how)), TRUE)
 
 /datum/discord_tickets/civ13/notify_staff(message)
 	message_admins(message)
