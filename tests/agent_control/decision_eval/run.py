@@ -229,7 +229,7 @@ def grade(case, text, context, guards=True):
             problems['valid'] = 'not a listed number'
         moves, lines = [], []
     elif surface == 'voice':
-        line = voice.spoken(_object(text).get('say'), voice.VOICE_SYSTEM, case['given']['said'] if guards else ())
+        line = voice.spoken(_object(text).get('say'), voice.VOICE_RULES, case['given']['said'] if guards else ())
         moves, lines = [], [line]
         if not line:
             problems['valid'] = 'no line'
