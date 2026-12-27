@@ -568,13 +568,14 @@
 
 	if(!P.launch(target, user, src, target_zone, x_offset, y_offset))
 		next_shot_recoil = clamp(shot_recoil + (rand(recoil * 0.5, recoil) * rand(-1, 1)), -40, 40)
-		next_shot_recoil /= rand(1, sqrt(abs(next_shot_recoil)) / 3)
+		var/recoil_div = max(1, round(sqrt(abs(next_shot_recoil)) / 3))
+		next_shot_recoil /= rand(1, recoil_div)
 		last_shot_time = world.time
 		return FALSE
 	return TRUE
 
 //Suicide handling.
-/obj/item/weapon/gun/var/mouthshoot = FALSE //To stop people from suiciding twice... >.>
+/obj/item/weapon/gun/var/tmp/mouthshoot = FALSE //To stop people from suiciding twice... >.>
 /// Handles user putting the gun to their mouth and firing it.
 /obj/item/weapon/gun/proc/handle_suicide(mob/living/user)
 	if (!ishuman(user))
@@ -756,16 +757,19 @@
 			to_chat(src, "<span class = 'red'>You can't unload magazine from anything in your hands.</span>")
 			return
 
-	if (G.load_method == MAGAZINE && G.ammo_magazine == null)
+	if (!(G.load_method & MAGAZINE))
+		to_chat(src, "<span class = 'red'>The [G.name] does not take a detachable magazine.</span>")
+		return
+	if (!G.ammo_magazine)
 		to_chat(src, "<span class = 'red'>The [G.name] is already unloaded.</span>")
 		return
-	if (G && G.ammo_magazine)
-		G.ammo_magazine.loc = get_turf(loc)
+	var/obj/item/ammo_magazine/M = G.ammo_magazine
+	M.loc = get_turf(loc)
 	visible_message(
-		"[G.ammo_magazine] falls out and clatters on the floor!",
-		"<span class='notice'>[G.ammo_magazine] falls out and clatters on the floor!</span>"
+		"[M] falls out and clatters on the floor!",
+		"<span class='notice'>[M] falls out and clatters on the floor!</span>"
 		)
-	G.ammo_magazine.update_icon()
+	M.update_icon()
 	G.ammo_magazine = null
 	G.update_icon() //make sure to do this after unsetting ammo_magazine
 
@@ -785,7 +789,7 @@
 		playsound(src, "shatter", 70, TRUE)
 		visible_message("<span class='danger'>\The [src.name] shatters!</span>")
 		var/hurthand = "r_hand"
-		if (src.loc == H.l_hand)
+		if (H.l_hand == src)
 			hurthand = "l_hand"
 		var/obj/item/organ/external/affecting = H.get_organ(hurthand)
 		H.apply_damage(25, BRUTE, affecting)

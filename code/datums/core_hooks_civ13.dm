@@ -809,3 +809,81 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 
 /datum/core_hooks/civ13/asset_files_for_pack(pack_id)
 	return civ13_asset_files_for_pack(pack_id)
+
+// ---------------------------------------------------------------- coarse weather field (core/modules/env_sim/ss_env_weather.dm)
+
+/datum/core_hooks/civ13/env_weather_enabled(z = 0)
+	if (!istype(map) || !weather_air)
+		return FALSE
+	if (!isnum(z) || z <= 0)
+		return TRUE
+	return z == map.ocean_surface_z()
+
+/datum/core_hooks/civ13/env_weather_wrap_x(z = 0)
+	return istype(map) ? map.ocean_wraps_x() : FALSE
+
+/datum/core_hooks/civ13/env_weather_cell_target(cx, cy, z, cell_size)
+	if (!weather_air || !isnum(cx) || !isnum(cy))
+		return null
+	var/datum/weather_air_grid/G = weather_air
+	if (G.cols <= 0 || G.rows <= 0)
+		return null
+	var/csize = (isnum(cell_size) && cell_size >= 1) ? round(cell_size) : ENV_WEATHER_CELL_SIZE
+	var/tx = clamp(round((cx - 0.5) * csize + 0.5), 1, max(1, world.maxx))
+	var/ty = clamp(round((cy - 0.5) * csize + 0.5), 1, max(1, world.maxy))
+	var/count = G.cols * G.rows
+	var/gi = G.index(clamp(round((tx - 1) / 16), 0, G.cols - 1), clamp(round((ty - 1) / 16), 0, G.rows - 1))
+	var/temp_c = (islist(G.temp) && G.temp.len == count) ? G.value_at(G.temp, tx, ty) : 20
+	var/dew_c = (islist(G.dew) && G.dew.len == count) ? min(temp_c, G.value_at(G.dew, tx, ty)) : min(temp_c, 10)
+	var/pressure_hpa = (islist(G.pressure) && G.pressure.len == count) ? G.value_at(G.pressure, tx, ty) : ENV_WEATHER_SEA_LEVEL_HPA
+	var/cloud = (islist(G.cloud) && G.cloud.len == count) ? clamp(G.value_at(G.cloud, tx, ty), 0, 1) : 0
+	var/wx = 0
+	var/wy = 0
+	if (islist(G.wind_x) && islist(G.wind_y) && G.wind_x.len == count && G.wind_y.len == count)
+		wx = G.value_at(G.wind_x, tx, ty)
+		wy = G.value_at(G.wind_y, tx, ty)
+	else
+		var/list/bw = weather_background_wind()
+		if (islist(bw) && bw.len >= 2)
+			wx = bw[1]
+			wy = bw[2]
+	var/water_frac = (islist(G.water) && G.water.len == count && G.water[gi]) ? 1 : 0
+	var/elevation = (islist(G.heights) && G.heights.len == count && isnum(G.heights[gi])) ? G.heights[gi] : 0
+	var/precip_rate = 0
+	var/precip_kind = ENV_PRECIP_NONE
+	if (weather_storm_count)
+		var/storm = weather_storm_strength(tx, ty)
+		if (storm >= WEATHER_BAND_LIGHT)
+			precip_rate = clamp(storm, 0, 1)
+			var/climate = (islist(G.climates) && G.climates.len == count) ? G.climates[gi] : null
+			if (climate == "desert" && storm >= WEATHER_BAND_STEADY)
+				precip_kind = ENV_PRECIP_SANDSTORM
+			else
+				var/intensity = storm >= WEATHER_BAND_HEAVY ? 3 : (storm >= WEATHER_BAND_STEADY ? 2 : 1)
+				var/warm_aloft = weather_centres_temperature_at(tx, ty) >= 1
+				var/rh = weather_relative_humidity(temp_c, dew_c)
+				var/p_temp = temp_c - (G.has_heights ? elevation * 0.325 : 0)
+				var/kind_text = weather_precip_kind(p_temp, intensity, warm_aloft, weather_storm_convective, weather_storm_severe, storm, rh)
+				switch (kind_text)
+					if ("drizzle")
+						precip_kind = ENV_PRECIP_DRIZZLE
+					if ("sleet")
+						precip_kind = ENV_PRECIP_SLEET
+					if ("freezing_rain")
+						precip_kind = ENV_PRECIP_FREEZING_RAIN
+					if ("snow")
+						precip_kind = ENV_PRECIP_SNOW
+					else
+						precip_kind = ENV_PRECIP_RAIN
+	return list(
+		"temp_c" = temp_c,
+		"dew_c" = dew_c,
+		"pressure_hpa" = pressure_hpa,
+		"cloud" = cloud,
+		"wind_x" = isnum(wx) ? wx : 0,
+		"wind_y" = isnum(wy) ? wy : 0,
+		"precip_rate" = precip_rate,
+		"precip_kind" = precip_kind,
+		"water_frac" = water_frac,
+		"elevation" = elevation,
+	)

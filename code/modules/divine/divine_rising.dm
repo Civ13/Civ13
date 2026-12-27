@@ -92,7 +92,7 @@
 		return "you have no Champion"
 	if ((C["trials"] || 0) < god_balance_num("rise_trials", 10) || world.realtime - C["since"] < god_balance_num("rise_days", 30) * RISING_DAY)
 		return "your Champion has more to do: [divine_rising_progress(god)]"
-	if (divine_identity_of(C["account"]) || divine_identity_is_staff(C["account"]))
+	if (divine_identity_of(C["account"]) || divine_has_god_access(C["account"]))
 		return "their player plays a god or is staff"
 	if (!magic_key_allowed(C["account"]))
 		return "they are not Discord-verified"

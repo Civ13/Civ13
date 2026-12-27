@@ -3337,17 +3337,47 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	var/datum/firearm_component/feed = firearm_component_def(firearm_part_ids[FIREARM_SLOT_FEED])
 	if (barrel && feed && barrel.caliber == feed.caliber)
 		G.caliber = barrel.caliber
+	else
+		G.caliber = null
 	if (feed)
-		if (feed.good_mags)
+		if (feed.good_mags && feed.good_mags.len)
 			G.good_mags = feed.good_mags.Copy()
+			G.magazine_type = (initial(G.magazine_type) in feed.good_mags) ? initial(G.magazine_type) : feed.good_mags[1]
+		else
+			G.good_mags = list()
+			G.magazine_type = null
 		if (islist(feed.ammo_type))
 			var/list/rounds = feed.ammo_type
 			G.ammo_type = rounds.Copy()
 		else if (feed.ammo_type)
 			G.ammo_type = feed.ammo_type
+		else
+			G.ammo_type = null
 		G.max_shells = isnull(feed.capacity) ? initial(G.max_shells) : feed.capacity
 		G.load_method = isnull(feed.load_method) ? initial(G.load_method) : feed.load_method
 		G.cliploader = isnull(feed.cliploader) ? initial(G.cliploader) : feed.cliploader
+	else
+		// Removing a feed atomically clears stale magazine, chamber and feed configuration.
+		var/turf/T = get_turf(G)
+		if (G.ammo_magazine)
+			if (T)
+				G.ammo_magazine.loc = T
+			G.ammo_magazine = null
+		if (G.chambered)
+			if (T)
+				G.chambered.loc = T
+			G.chambered = null
+		if (G.loaded && G.loaded.len)
+			if (T)
+				for (var/obj/item/ammo_casing/C in G.loaded)
+					C.loc = T
+			G.loaded.Cut()
+		G.good_mags = list()
+		G.magazine_type = null
+		G.ammo_type = null
+		G.max_shells = 0
+		G.load_method = 0
+		G.cliploader = FALSE
 	if (firearm_named_by_parts)
 		name = barrel ? "[firearm_family_labels[firearm_family]] [firearm_kind] ([firearm_caliber_labels[barrel.caliber]])" : initial(name)
 	// No stock at all handles badly but still fires. The base is the type's
@@ -3626,9 +3656,21 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	firearm_panel(H)
 	return TRUE
 
-// Salvage: about half the factory materials back, scaled by the part's
-// condition, rounded to the nearest unit. The part is destroyed.
+// Salvage: at most half the factory materials back, scaled by the part's
+// condition and floored so salvage never returns more than 50% of inputs.
+// Single-sheet metal inputs yield a scrap nugget instead of a full sheet.
 #define FIREARM_SALVAGE_RETURN 0.5
+
+/obj/item/stack/metal_scrap
+	name = "metal scrap"
+	singular_name = "metal scrap nugget"
+	desc = "Small scraps of salvaged metal."
+	icon = 'icons/obj/mining.dmi'
+	icon_state = "ore2"
+	w_class = ITEM_SIZE_SMALL
+	amount = 1
+	max_amount = 50
+	value = 1
 
 /// Returns the factory recipe that makes the gun component with this id, or null.
 /proc/firearm_component_recipe(id)
@@ -3649,9 +3691,12 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	if (!R)
 		return yield
 	for (var/input_type in R.inputs)
-		var/amount = round(R.inputs[input_type] / R.output_amount * P.condition * FIREARM_SALVAGE_RETURN, 1)
+		var/raw = R.inputs[input_type] / R.output_amount * P.condition * FIREARM_SALVAGE_RETURN
+		var/amount = round(raw)
 		if (amount > 0)
 			yield[input_type] = amount
+		else if (raw >= 0.25 && (input_type == /obj/item/stack/material/steel || input_type == /obj/item/stack/material/iron))
+			yield[/obj/item/stack/metal_scrap] += 1
 	return yield
 
 /// Returns text describing what salvaging gun part P would destroy and return.

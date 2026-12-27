@@ -388,6 +388,9 @@
 	result_amount = 2
 	required_node = "genetic_engineering"
 
+/datum/chemical_reaction/glyphosate/can_happen(datum/reagents/holder)
+	return ..() && controlled_reaction_site(holder)
+
 /obj/item/weapon/reagent_containers/glass/farm_chemical/glyphosate
 	name = "broad-spectrum herbicide jug"
 	desc = "A metal can for glyphosate. Fill it from the chemistry bench and use it on a tile to kill everything growing there, except crops engineered to tolerate it."

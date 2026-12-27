@@ -63,18 +63,22 @@
 
 // TRUE for staff with a divine name playing their own follower on a Nomads world.
 /mob/living/human/proc/divine_is_own_god()
+	if (divine_avatar_god)
+		return FALSE
 	if (!map || !map.nomads)
 		return FALSE
 	var/key = magic_key()
 	var/list/entry = divine_identity_of(key)
-	return entry && divine_identity_is_staff(key) && divine_book_key(divine_patron) == divine_book_key(entry["name"])
+	return entry && divine_is_admin_staff(key) && divine_book_key(divine_patron) == divine_book_key(entry["name"])
 
 // Login: a god playing a Nomad follows themself and hears their own prayers.
 /mob/living/human/proc/divine_self_worship()
+	if (divine_avatar_god)
+		return
 	if (!client || !map || !map.nomads)
 		return
 	var/list/entry = divine_identity_of(client.ckey)
-	if (!entry || !divine_identity_is_staff(client.ckey))
+	if (!entry || !divine_is_admin_staff(client.ckey))
 		return
 	var/key = divine_book_key(entry["name"])
 	if (!key)

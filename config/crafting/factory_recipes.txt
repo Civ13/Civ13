@@ -2,6 +2,7 @@
 // These are a curated list for fabricators only; hand crafting is unchanged.
 // FACTORY: name|output path|output amount|input path=amount;input path=amount|time (deciseconds at tier 1)|minimum fabricator tier|research node
 FACTORY: rolled steel|/obj/item/stack/material/steel|4|/obj/item/stack/ore/iron_pig=5|80|1|assembly_line
+FACTORY: reclaimed steel|/obj/item/stack/material/steel|1|/obj/item/stack/metal_scrap=4|60|1|assembly_line
 FACTORY: barbwire|/obj/item/stack/material/barbwire|3|/obj/item/stack/material/iron=2|40|1|assembly_line
 FACTORY: bronze|/obj/item/stack/material/bronze|4|/obj/item/stack/material/copper=3;/obj/item/stack/material/tin=1|60|1|assembly_line
 FACTORY: brass|/obj/item/stack/material/brass|3|/obj/item/stack/material/copper=2;/obj/item/stack/material/zinc=1|60|1|assembly_line
@@ -689,7 +690,7 @@ FACTORY: NSV feed tray 12.7x108mm|/obj/item/weapon/gun_component/nsv_feed_127|1|
 FACTORY: NSV stock|/obj/item/weapon/gun_component/nsv_furniture_stock|1|/obj/item/stack/material/steel=2|40|2|automatic_weapons
 FACTORY: synthetic leather|/obj/item/stack/material/leather/synthetic|2|/obj/item/stack/material/cloth=1;/obj/item/stack/material/plastic=1|40|1|synthetics
 // Tier 4 is the 3D printer (Digital Age), which prints only these rows.
-FACTORY: printed screwdriver|/obj/item/weapon/screwdriver|1|/obj/item/stack/material/plastic=1|30|4|additive_manufacturing
+FACTORY: printed screwdriver|/obj/item/weapon/screwdriver|1|/obj/item/stack/material/steel=1;/obj/item/stack/material/plastic=1|30|4|additive_manufacturing
 FACTORY: printed dice|/obj/item/weapon/dice/d20|2|/obj/item/stack/material/plastic=1|20|4|additive_manufacturing
 FACTORY: printed bug swatter|/obj/item/weapon/swatter/modern|1|/obj/item/stack/material/plastic=1|20|4|additive_manufacturing
 FACTORY: printed bottle|/obj/item/weapon/reagent_containers/food/drinks/plastic/cola|2|/obj/item/stack/material/plastic=1|20|4|additive_manufacturing

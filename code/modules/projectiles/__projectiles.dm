@@ -692,17 +692,19 @@
 // Shotguns
 
 /obj/item/projectile/bullet/pellet/buckshot
-	kill_count = 20
-	agony = 42
+	pellets = 7
+	kill_count = 8
+	agony = 6
 	name = "buckshot pellet"
 	icon_state = "pellets"
-	damage = DAMAGE_VERY_HIGH + 35
+	damage = 22
 	armor_penetration = ARMOR_CLASS*2
 
 /obj/item/projectile/bullet/shotgun/slug
+	kill_count = 22
 	name = "shotgun slug"
-	damage = DAMAGE_MEDIUM_HIGH
-	armor_penetration = ARMOR_CLASS*4
+	damage = 112
+	armor_penetration = 65
 
 /obj/item/projectile/bullet/shotgun/beanbag
 	name = "beanbag"

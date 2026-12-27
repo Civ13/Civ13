@@ -27,6 +27,11 @@ var/global/datum/deadline_queue/soil_recovery_pending
 			continue
 		if (world.time >= D.soil_recovery_deadline)
 			D.soil_nutrition_recover()
+			if (!isnull(D.soil_recovery_deadline) && D.soil_nutrition < D.max_soil_nutrition && weather_soil_moisture_at(D) >= 0.4)
+				var/remaining = D.soil_recovery_deadline - world.time
+				if (remaining > 0)
+					D.soil_recovery_deadline = world.time + round(remaining * 0.75)
+					soil_recovery_queue().schedule(D, D.soil_recovery_deadline)
 		else
 			soil_recovery_pending.schedule(D, D.soil_recovery_deadline)
 

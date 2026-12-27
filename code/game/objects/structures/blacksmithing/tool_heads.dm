@@ -191,7 +191,19 @@
 /obj/item/weapon/material/proc/recover_tool_head(atom/T, part_type)
 	if (!material || !part_type)
 		return null
-	var/condition = wear_fraction()
+	var/condition
+	if (tool_parts_split())
+		sync_tool_parts()
+		condition = tool_head_condition
+	else if (istype(src, /obj/item/weapon/material/hatchet))
+		var/obj/item/weapon/material/hatchet/H = src
+		if (H.component_wear)
+			H.init_hatchet_wear()
+			condition = H.hatchet_head_hp / max(1, H.hatchet_head_max)
+		else
+			condition = wear_fraction()
+	else
+		condition = wear_fraction()
 	if (isnull(condition) || condition <= 0)
 		return null
 	var/obj/item/weapon/material/part/P = new part_type(T, tool_head_material || material.name)
@@ -200,7 +212,7 @@
 	P.crafting_quality = max(0.5, min(2, tool_head_quality || crafting_quality))
 	P.maker_quality = maker_quality
 	P.masterwork = masterwork
-	P.health = P.maxhealth * min(1, condition)
+	P.health = max(1, P.maxhealth * min(1, condition))
 	P.update_force()
 	return P
 

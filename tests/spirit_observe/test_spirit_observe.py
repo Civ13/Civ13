@@ -41,6 +41,8 @@ class SpiritObserveSource(unittest.TestCase):
         spirit = body(TEXT, '/mob/observer/ghost/proc/is_spirit()')
         for cond in ('map.persistence', 'admin_ghosted', 'R_ADMIN|R_MOD'):
             self.assertIn(cond, spirit)
+        self.assertIn('if (admin_ghosted && client && client.holder)', spirit)
+        self.assertNotIn('|| admin_ghosted ||', spirit)
 
     def test_limited_dark_vision(self):
         self.assertIn('#define SPIRIT_SIGHT_RANGE 4', TEXT)

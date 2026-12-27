@@ -161,9 +161,9 @@
 		options += "Appeal to the head"
 	if (rank == "clergy" || rank == "head")
 		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step", "Survey the house")
-		if (faith_head_open(F))
-			options += "Vote for a new head"
 		options += "Dedicate a holy site here"
+	if (faith_may_vote(F, src))
+		options += "Vote for a new head"
 	options += faith_sanctity_options(rank) // faith_sanctity.dm (hidden)
 	if (rank == "head")
 		options += list("Appoint clergy", "Return to member", "Name a successor", "Rename a rank", "Anathema", "Lay an interdict here", "Lift the interdict here", "Lift any step", "Faith record")
@@ -346,7 +346,7 @@
 
 /mob/living/human/proc/faith_vote(mob/living/human/M)
 	var/list/F = faith_get(religion)
-	if (!M || !M.ckey || M.religion != religion || faith_rank_now() != "clergy" || !faith_head_open(F))
+	if (!M || !M.ckey || M.religion != religion || !faith_may_vote(F, src))
 		return FALSE
 	faith_change(religion, /proc/faith_cast_vote, ckey, M.ckey, M.real_name)
 	to_chat(src, "You vote for [M.real_name] to lead the [religion] faith.")
@@ -429,9 +429,6 @@
 	var/religion_type = "none"
 	flammable = TRUE
 	unique = TRUE
-
-/obj/item/weapon/book/holybook/examine(mob/user)
-	return
 
 // The faith's record (symbol, colours, style) once it can be read: see
 // faith_look() in faith_registry.dm, which waits for a world load to finish.
@@ -546,7 +543,7 @@ obj/structure/altar
 	var/color2 = "#FFFFFF"
 	flammable = TRUE
 	health = 70
-	var/session = FALSE
+	var/tmp/session = FALSE
 /obj/structure/altar/New()
 	..()
 	invisibility = 101

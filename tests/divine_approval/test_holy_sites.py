@@ -66,6 +66,31 @@ class HolySiteSources(unittest.TestCase):
     def test_the_torii_takes_the_faith(self):
         self.assertIn('istype(O, /obj/structure/religious/torii)', read('code/game/objects/items/stacks/stack.dm'))
 
+    def test_phase0_clergy_altar_book_nations_monk_and_succession_fixes(self):
+        self.assertIn('var/tmp/session = FALSE', RELIGIONS)
+        self.assertNotIn('var/session = FALSE', RELIGIONS)
+        self.assertNotIn('/obj/item/weapon/book/holybook/examine(mob/user)\n\treturn', RELIGIONS)
+        factions = read('code/game/mob/groups/factions.dm')
+        make_nation = factions.split('/mob/living/human/proc/make_nation()', 1)[1].split('\n/', 1)[0]
+        self.assertIn('verbs += /mob/living/human/proc/clergy', make_nation)
+        stack = read('code/game/objects/items/stacks/stack.dm')
+        self.assertNotIn('H.religious_leader != "Clerics"', stack)
+        self.assertIn('H.religious_clergy != "Clerics"', stack)
+        self.assertIn('ispath(recipe.result_type, /obj/structure/altar)', stack)
+        self.assertIn('ispath(recipe.result_type, /obj/structure/altar/holy_site/shrine)', stack)
+        self.assertNotIn('else if (findtext(recipe.title, "altar"))', stack)
+        research = read('code/modules/1713/research.dm')
+        study = research.split('You begin reading the [name]', 1)[1].split('completed += research_book_reader_id(user)', 1)[0]
+        self.assertNotIn('16*k_level)/modif', study)
+        self.assertNotIn('8*k_level)/modif', study)
+        ranks = read('code/game/mob/groups/faith_ranks.dm')
+        sync = ranks.split('/mob/living/human/proc/faith_sync()', 1)[1].split('\n/', 1)[0]
+        self.assertIn('faith_change(religion, /proc/faith_vote_resolve)', sync)
+        may_vote = ranks.split('/proc/faith_may_vote(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('faith_clergy_count(F) > 0', may_vote)
+        self.assertIn('faith_rank_count(F, "novice") > 0', may_vote)
+        self.assertIn('faith_may_vote(F, src)', RELIGIONS)
+
 
 if __name__ == '__main__':
     unittest.main()

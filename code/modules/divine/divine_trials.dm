@@ -267,10 +267,8 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 	divine_rising_note(god, H) // divine_rising.dm
 	to_chat(H, SPAN_NOTICE("<i>You feel that your god is pleased with you. A trial is fulfilled.</i>"))
 	divine_log_add(god, null, "trial fulfilled", H.magic_key(), 0, "[H.real_name]: [divine_trial_kind_text(T)]; reward [what][paid ? "" : " (could not be given)"]")
-	for (var/who in divine_staff_for(god))
-		var/client/C = directory[who]
-		if (C)
-			to_chat(C, SPAN_NOTICE("[H.real_name] fulfilled your trial ([divine_trial_kind_text(T)]); reward [what][paid ? "" : " could not be given"]."))
+	for (var/client/C in divine_staff_for(god))
+		to_chat(C, SPAN_NOTICE("[H.real_name] fulfilled your trial ([divine_trial_kind_text(T)]); reward [what][paid ? "" : " could not be given"]."))
 	return paid
 
 // ---- What members see ----------------------------------------------------------------------
@@ -343,7 +341,7 @@ var/global/list/divine_voice_last = null // god -> list("msg", "at", "echoed" = 
 	var/key = H.magic_key()
 	if (!key || !magic_key_allowed(key))
 		return "they are not Discord-verified"
-	if (divine_identity_is_staff(key) || admin_datums[key] || H.divine_avatar_god)
+	if (divine_is_admin_staff(key) || admin_datums[key] || H.divine_avatar_god || pantheon_player(god) == key)
 		return "they are staff or a god's own body"
 	if (divine_book_key(H.divine_patron) != god && !(H.religion in faith_god_faiths(god)))
 		return "they neither follow you nor belong to one of your faiths"

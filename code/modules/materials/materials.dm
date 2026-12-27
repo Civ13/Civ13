@@ -223,6 +223,7 @@ var/list/material/name_to_material
 	sheet_singular_name = "cut rock"
 	sheet_plural_name = "cut rocks"
 	stack_type = /obj/item/stack/material/obsidian
+	flags = MATERIAL_BRITTLE
 	integrity = 15000
 
 /material/barbedwire
