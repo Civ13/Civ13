@@ -16,19 +16,21 @@
 /// Plays climb which with the whole body for time deciseconds.
 /obj/effect/dance_rig/proc/climb(which, time)
 	set waitfor = FALSE
+	if (time <= 0)
+		return
 	leave_group()
 	var/me = start(LIMBS_ONCE)
 	var/act = ++act_run
 	acting = TRUE // a stance waits for it
 	act_began = world.time
 	face_all(limb_facing(dancer.dir))
-	var/once = (which in list("over the edge", "off the wall")) // two moves, one after the other, and then they stand
+	var/once = (which == "over the edge" || which == "off the wall") // two moves, one after the other, and then they stand
 	var/beats = once ? 3 : max(2, round(time / CLIMB_BEAT, 1))
 	for (var/i = 1 to beats)
 		for (var/obj/effect/dance_rig/R in rigs())
 			R.strike(once && i == 3 ? limb_climb_stand() : limb_climb_pose(which, R.facing, i % 2), time / beats, once || which == "rungs" ? null : "line")
 		sleep(time / beats)
-		if (me != run || !dancer)
+		if (me != run || act != act_run || !dancer)
 			if (act == act_run)
 				acting = FALSE
 			return

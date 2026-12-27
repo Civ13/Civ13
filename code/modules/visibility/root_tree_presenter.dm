@@ -1,6 +1,8 @@
 // Per-client root lighting. The scheduler owns refresh; no private polling loop.
 /client/var/tmp/datum/root_tree_presenter/root_tree_presenter
 var/global/list/root_tree_presenters
+/// Shared bounded cache of baked root-lit tree icons (frame_key -> /icon), lazy-initialized on first use.
+var/global/list/root_tree_frame_cache
 
 /proc/root_tree_identity_transform(matrix/M)
 	return isnull(M) || (istype(M, /matrix) && M.a == 1 && M.b == 0 && M.c == 0 && M.d == 0 && M.e == 1 && M.f == 0)
@@ -247,16 +249,22 @@ var/global/list/root_tree_presenters
 		var/source_appearance = T.appearance
 		var/icon/frame = frames[T]
 		if(!frame || frame_appearances[T] != source_appearance || frame_lights[T] != rgb || frame_dirs[T] != T.dir)
-			var/frame_key = "[T.icon]|[T.icon_state]|[T.dir]|[json_encode(T.color)]|[rgb]"
+			var/frame_key = "[T.icon]|[T.icon_state]|[T.dir]|[islist(T.color) ? json_encode(T.color) : T.color]|[rgb]"
 			if(!frame || frame_keys[T] != frame_key)
-				// Omit frame=1: preserve every animation frame and native timing.
-				frame = icon(T.icon, T.icon_state, T.dir)
-				if(islist(T.color))
-					var/list/tint = T.color
-					frame.MapColors(arglist(tint))
-				else if(T.color)
-					frame.Blend(T.color, ICON_MULTIPLY)
-				frame.Blend(rgb, ICON_MULTIPLY)
+				LAZYINITLIST(root_tree_frame_cache)
+				frame = root_tree_frame_cache[frame_key]
+				if(!frame)
+					// Omit frame=1: preserve every animation frame and native timing.
+					frame = icon(T.icon, T.icon_state, T.dir)
+					if(islist(T.color))
+						var/list/tint = T.color
+						frame.MapColors(arglist(tint))
+					else if(T.color)
+						frame.Blend(T.color, ICON_MULTIPLY)
+					frame.Blend(rgb, ICON_MULTIPLY)
+					if(root_tree_frame_cache.len >= 512)
+						root_tree_frame_cache.Cut(1, 256)
+					root_tree_frame_cache[frame_key] = frame
 				frames[T] = frame
 				frame_keys[T] = frame_key
 			// Frame inputs are independent of whether this image is currently
@@ -270,13 +278,14 @@ var/global/list/root_tree_presenters
 			published_frames[T] = frame
 			source_appearances[T] = source_appearance
 	context.end_snapshot_pass()
-	for(var/atom/old in images.Copy())
+	var/list/gone_images = null
+	for(var/old in images.Copy())
 		if(current[old])
 			continue
 		clear_work_images(old)
 		var/image/I = images[old]
-		owner.images -= I
-		owned_images -= I
+		if(I)
+			LAZYADD(gone_images, I)
 		images -= old
 		frames -= old
 		published_frames -= old
@@ -287,6 +296,9 @@ var/global/list/root_tree_presenters
 		source_appearances -= old
 		light_keys -= old
 		light_values -= old
+	if(gone_images)
+		owner.images -= gone_images
+		owned_images -= gone_images
 	if(S.policy != context.policy_key() || S.revision != context.revision)
 		invalidate()
 		return FALSE

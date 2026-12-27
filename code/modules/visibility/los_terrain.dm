@@ -154,6 +154,10 @@ var/global/los_eye_offsets_paused = FALSE
 /proc/los_eye_bucket(mob/M)
 	if (!M)
 		return null
+	var/datum/los_context/V = los_eye_context(M)
+	if (V)
+		V.settle_eye()
+		return "[V.eye_qx],[V.eye_qy]"
 	return "[los_eye_x(M)],[los_eye_y(M)]"
 
 /proc/los_eye_level(mob/M)
@@ -175,6 +179,8 @@ var/global/los_eye_offsets_paused = FALSE
 		return A.opacity ? 3 : LOS_GROUND_TOP
 	if (ismob(A))
 		var/mob/M = A
+		if (los_up_tree(M))
+			return LOS_EYE_CLIMBED
 		if (M.resting || M.lying || M.prone)
 			return 0.5
 		if (los_on_vehicle_deck(M) || los_in_roof_hatch(M))
@@ -225,21 +231,31 @@ var/global/los_eye_offsets_paused = FALSE
 	var/base = 0
 	if (x >= 1 && x <= maxx && y >= 1 && y <= maxy)
 		base = terrain_height_levels[text2ascii(rows[maxy - y + 1], x)]
+	var/list/row_strs = new /list(side)
+	for (var/j_idx = 1, j_idx <= side, j_idx++)
+		var/cy = y - radius + j_idx - 1
+		if (cy >= 1 && cy <= maxy)
+			row_strs[j_idx] = rows[maxy - cy + 1]
 	flat = TRUE
 	var/n = 1
 	for (var/i = -radius, i <= radius, i++)
 		var/cx = x + i
-		var/in_bounds_x = cx >= 1 && cx <= maxx
-		for (var/j = -radius, j <= radius, j++)
-			var/cy = y + j
-			var/g = 0
-			if (in_bounds_x && cy >= 1 && cy <= maxy)
-				g = terrain_height_levels[text2ascii(rows[maxy - cy + 1], cx)]
-			if (g != base)
+		if (cx >= 1 && cx <= maxx)
+			for (var/j_idx = 1, j_idx <= side, j_idx++)
+				var/row_str = row_strs[j_idx]
+				var/g = row_str ? terrain_height_levels[text2ascii(row_str, cx)] : 0
+				if (g != base)
+					flat = FALSE
+				ground[n] = g
+				floor_h[n] = g * LOS_TERRAIN_RELIEF
+				n++
+		else
+			if (base)
 				flat = FALSE
-			ground[n] = g
-			floor_h[n] = g * LOS_TERRAIN_RELIEF
-			n++
+			for (var/j_idx = 1, j_idx <= side, j_idx++)
+				ground[n] = 0
+				floor_h[n] = 0
+				n++
 	if (flat)
 		ground = null
 		required = null
@@ -248,68 +264,97 @@ var/global/los_eye_offsets_paused = FALSE
 	eye = base + eye_level
 	// The sweep works in sight units: ground scaled by LOS_TERRAIN_RELIEF.
 	var/sight_eye = base * LOS_TERRAIN_RELIEF + eye_level
-	// One pass over rings 2..radius (rings 0 and 1 are always seen). Inlined:
-	// a proc call per cell doubled the cost of a fresh field.
+	// One pass over rings 2..radius (rings 0 and 1 are always seen), split into
+	// the four sides of each ring so per-side ratios and indices hoist out.
 	var/list/hidden_flag = new /list(side * side)
 	var/list/hidden = list()
+	var/hide_margin = LOS_GROUND_TOP + LOS_TERRAIN_ALLOWANCE
 	for (var/k = 2, k <= radius, k++)
 		var/km = k - 1
-		var/top_row = 2 * k
-		var/left_col = 4 * k + 1
-		var/right_col = 6 * k
-		for (var/c in 0 to 8 * k - 1)
-			// Walk the ring: bottom row, top row, left column, right column.
-			var/i
-			var/j
-			if (c <= top_row)
-				i = c - k
-				j = -k
-			else if (c <= left_col)
-				i = k - (left_col - c)
-				j = k
-			else if (c <= right_col)
-				i = -k
-				j = c - left_col - k
-			else
-				i = k
-				j = c - right_col - k
-			// The ray from the eye to this cell crosses the previous ring's
-			// column (or row) between two cells; their sight-line floor (the
-			// higher of ground and their own floor), interpolated and projected
-			// out from the eye, is this cell's floor.
-			var/d
-			var/dp
-			var/cross
-			var/lo
-			var/a
-			var/b
-			if (abs(i) == k)
-				var/s = i > 0 ? 1 : -1
-				d = i - fx
-				dp = d - s
-				cross = fy + (j - fy) * dp / d
-				lo = round(cross)
-				var/col = (i - s + radius) * side + radius + 1
-				a = floor_h[col + max(lo, -km)]
-				b = floor_h[col + min(lo + 1, km)]
-			else
-				var/s = j > 0 ? 1 : -1
-				d = j - fy
-				dp = d - s
-				cross = fx + (i - fx) * dp / d
-				lo = round(cross)
-				var/row = j - s + radius + 1
-				a = floor_h[(lo + radius) * side + row]
-				b = floor_h[(lo + 1 + radius) * side + row]
-			var/need = sight_eye + (a + (b - a) * (cross - lo) - sight_eye) * d / dp
-			n = (i + radius) * side + j + radius + 1
+		// Left column (i = -k, j = -k..k).
+		var/d = -k - fx
+		var/dp = d + 1
+		var/dp_div_d = dp / d
+		var/d_div_dp = d / dp
+		var/col = (radius - km) * side + radius + 1
+		n = (radius - k) * side + (radius - k) + 1
+		for (var/j = -k, j <= k, j++)
+			var/cross = fy + (j - fy) * dp_div_d
+			var/lo = round(cross)
+			var/a = floor_h[col + max(lo, -km)]
+			var/b = floor_h[col + min(lo + 1, km)]
+			var/need = sight_eye + (a + (b - a) * (cross - lo) - sight_eye) * d_div_dp
 			required[n] = need
 			var/g = floor_h[n]
 			if (need > g)
 				floor_h[n] = need
-				if (g + (LOS_GROUND_TOP + LOS_TERRAIN_ALLOWANCE) < need - LOS_TERRAIN_EPSILON)
+				if (g + hide_margin < need - LOS_TERRAIN_EPSILON)
 					hidden_flag[n] = TRUE
 					hidden += n
+			n++
+		// Right column (i = k, j = -k..k).
+		d = k - fx
+		dp = d - 1
+		dp_div_d = dp / d
+		d_div_dp = d / dp
+		col = (radius + km) * side + radius + 1
+		n = (radius + k) * side + (radius - k) + 1
+		for (var/j = -k, j <= k, j++)
+			var/cross = fy + (j - fy) * dp_div_d
+			var/lo = round(cross)
+			var/a = floor_h[col + max(lo, -km)]
+			var/b = floor_h[col + min(lo + 1, km)]
+			var/need = sight_eye + (a + (b - a) * (cross - lo) - sight_eye) * d_div_dp
+			required[n] = need
+			var/g = floor_h[n]
+			if (need > g)
+				floor_h[n] = need
+				if (g + hide_margin < need - LOS_TERRAIN_EPSILON)
+					hidden_flag[n] = TRUE
+					hidden += n
+			n++
+		// Bottom row (j = -k, i = -km..km).
+		d = -k - fy
+		dp = d + 1
+		dp_div_d = dp / d
+		d_div_dp = d / dp
+		var/row = radius - km + 1
+		n = (radius - km) * side + (radius - k) + 1
+		for (var/i = -km, i <= km, i++)
+			var/cross = fx + (i - fx) * dp_div_d
+			var/lo = round(cross)
+			var/a = floor_h[(lo + radius) * side + row]
+			var/b = floor_h[(lo + 1 + radius) * side + row]
+			var/need = sight_eye + (a + (b - a) * (cross - lo) - sight_eye) * d_div_dp
+			required[n] = need
+			var/g = floor_h[n]
+			if (need > g)
+				floor_h[n] = need
+				if (g + hide_margin < need - LOS_TERRAIN_EPSILON)
+					hidden_flag[n] = TRUE
+					hidden += n
+			n += side
+		// Top row (j = k, i = -km..km).
+		d = k - fy
+		dp = d - 1
+		dp_div_d = dp / d
+		d_div_dp = d / dp
+		row = radius + km + 1
+		n = (radius - km) * side + (radius + k) + 1
+		for (var/i = -km, i <= km, i++)
+			var/cross = fx + (i - fx) * dp_div_d
+			var/lo = round(cross)
+			var/a = floor_h[(lo + radius) * side + row]
+			var/b = floor_h[(lo + 1 + radius) * side + row]
+			var/need = sight_eye + (a + (b - a) * (cross - lo) - sight_eye) * d_div_dp
+			required[n] = need
+			var/g = floor_h[n]
+			if (need > g)
+				floor_h[n] = need
+				if (g + hide_margin < need - LOS_TERRAIN_EPSILON)
+					hidden_flag[n] = TRUE
+					hidden += n
+			n += side
 	// A small dip one level below its rim hides at grazing angles and leaves
 	// scattered black specks across an open slope. Ground hidden with at most
 	// LOS_SPECKLE_NEIGHBOURS hidden neighbours is shown instead; real shadows
@@ -341,8 +386,16 @@ var/global/los_eye_offsets_paused = FALSE
 		los_terrain_cache = list()
 		los_terrain_cache_source = H
 	// The eye tile is the tile centre nearest the eye; the rest is (fx, fy).
-	var/qx = los_eye_x(body)
-	var/qy = los_eye_y(body)
+	var/qx
+	var/qy
+	var/datum/los_context/V = los_eye_context(body)
+	if (V)
+		V.settle_eye()
+		qx = V.eye_qx
+		qy = V.eye_qy
+	else
+		qx = los_eye_x(body)
+		qy = los_eye_y(body)
 	var/tile_x = body.x + round(qx / 32 + 0.5)
 	var/tile_y = body.y + round(qy / 32 + 0.5)
 	var/fx = body.x + qx / 32 - tile_x
@@ -370,7 +423,8 @@ var/global/los_eye_offsets_paused = FALSE
 	var/base = 0
 	if (H && H.rows_by_z["[body.z]"])
 		base = H.at(body.x, body.y, body.z)
-	var/key = "canopy|[base]|[view_radius]|[los_eye_level(body)]"
+	var/eye_level = los_eye_level(body)
+	var/key = "canopy|[base]|[view_radius]|[eye_level]"
 	var/datum/los_terrain_field/F = los_terrain_cache[key]
 	if (!F)
 		F = new
@@ -380,7 +434,7 @@ var/global/los_eye_offsets_paused = FALSE
 		for (var/n in 1 to F.ground.len)
 			F.ground[n] = base
 		F.required = new /list(F.side * F.side)
-		F.eye = base + los_eye_level(body)
+		F.eye = base + eye_level
 		if (los_terrain_cache.len >= LOS_TERRAIN_CACHE_MAX)
 			los_terrain_cache.Cut(1, round(LOS_TERRAIN_CACHE_MAX / 2) + 1)
 		los_terrain_cache[key] = F
@@ -420,13 +474,30 @@ var/global/los_eye_offsets_paused = FALSE
 	if (steps < 3)
 		return FALSE
 	var/datum/terrain_heights/H = map.terrain_heights()
-	if (!H || !H.rows_by_z["[A.z]"])
+	var/list/rows = H ? H.rows_by_z["[A.z]"] : null
+	if (!rows)
 		return FALSE
-	var/eye = H.at(A.x, A.y, A.z) * LOS_TERRAIN_RELIEF + (ismob(viewer) ? los_eye_level(viewer) : LOS_EYE_STANDING)
-	var/rise = H.at(B.x, B.y, B.z) * LOS_TERRAIN_RELIEF + los_target_top(target) + LOS_TERRAIN_ALLOWANCE - eye
+	var/ax = A.x
+	var/ay = A.y
+	var/bx = B.x
+	var/by = B.y
+	var/maxx = H.maxx
+	var/maxy = H.maxy
+	var/inv_steps = 1 / steps
+	if (ax >= 1 && ax <= maxx && bx >= 1 && bx <= maxx && ay >= 1 && ay <= maxy && by >= 1 && by <= maxy)
+		var/eye = terrain_height_levels[text2ascii(rows[maxy - ay + 1], ax)] * LOS_TERRAIN_RELIEF + (ismob(viewer) ? los_eye_level(viewer) : LOS_EYE_STANDING)
+		var/rise = terrain_height_levels[text2ascii(rows[maxy - by + 1], bx)] * LOS_TERRAIN_RELIEF + los_target_top(target) + LOS_TERRAIN_ALLOWANCE - eye
+		var/eye_eps = eye + LOS_TERRAIN_EPSILON
+		for (var/n in 2 to steps - 1)
+			var/t = n * inv_steps
+			if (terrain_height_levels[text2ascii(rows[maxy - (ay + round(dy * t + 0.5)) + 1], ax + round(dx * t + 0.5))] * LOS_TERRAIN_RELIEF > eye_eps + rise * t)
+				return TRUE
+		return FALSE
+	var/eye = H.at(ax, ay, A.z) * LOS_TERRAIN_RELIEF + (ismob(viewer) ? los_eye_level(viewer) : LOS_EYE_STANDING)
+	var/rise = H.at(bx, by, B.z) * LOS_TERRAIN_RELIEF + los_target_top(target) + LOS_TERRAIN_ALLOWANCE - eye
 	for (var/n in 2 to steps - 1)
-		var/t = n / steps
-		if (H.at(A.x + round(dx * t + 0.5), A.y + round(dy * t + 0.5), A.z) * LOS_TERRAIN_RELIEF > eye + rise * t + LOS_TERRAIN_EPSILON)
+		var/t = n * inv_steps
+		if (H.at(ax + round(dx * t + 0.5), ay + round(dy * t + 0.5), A.z) * LOS_TERRAIN_RELIEF > eye + rise * t + LOS_TERRAIN_EPSILON)
 			return TRUE
 	return FALSE
 
@@ -496,12 +567,17 @@ var/global/los_eye_offsets_paused = FALSE
 // The target's absolute top for seeing over blockers, or null when the rule
 // does not apply (flat ground, nothing low enough, or the target is indoors).
 /proc/los_height_query_top(datum/los_snapshot/S, atom/target)
-	if (!S?.see_over || !target)
+	if (!S?.see_over || !S.terrain || !target)
 		return null
-	var/turf/T = get_turf(target)
+	var/turf/T = isturf(target) ? target : (isturf(target.loc) ? target.loc : get_turf(target))
 	if (!T || los_turf_roofed(T))
 		return null
-	return los_blocker_top(S, T, los_target_top(target))
+	var/datum/los_terrain_field/F = S.terrain
+	var/i = T.x - S.terrain_tile_x
+	var/j = T.y - S.terrain_tile_y
+	if (abs(i) > F.radius || abs(j) > F.radius)
+		return null
+	return F.ground[F.index(i, j)] + los_target_top(target)
 
 // TRUE when the sight line from the eye to the query target passes over the
 // blocker B, measured at the blocker's centre.

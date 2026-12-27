@@ -19,13 +19,17 @@ var/global/list/craft_rigid_cargo = null
 // Starts a carry of these things. Returns what to hand craft_rigid_settle().
 /// Starts a rigid craft move over things and returns the carry record to pass to craft_rigid_settle.
 /proc/craft_rigid_begin(list/things)
-	var/list/carry = list("was" = craft_rigid_cargo, "set" = list())
-	var/list/aboard = carry["set"]
+	var/list/aboard = list()
+	var/list/own = list()
 	if (craft_rigid_cargo)
 		for (var/atom/movable/M in craft_rigid_cargo)
-			aboard[M] = TRUE
+			if (!QDELETED(M))
+				aboard[M] = TRUE
 	for (var/atom/movable/M in things)
-		aboard[M] = TRUE
+		if (!QDELETED(M))
+			aboard[M] = TRUE
+			own[M] = TRUE
+	var/list/carry = list("was" = craft_rigid_cargo, "set" = aboard, "own" = own)
 	craft_rigid_cargo = aboard
 	return carry
 
@@ -35,8 +39,9 @@ var/global/list/craft_rigid_cargo = null
 	if (!islist(carry))
 		return
 	var/list/aboard = carry["set"]
+	var/list/own = carry["own"] || aboard
 	craft_rigid_cargo = carry["was"]
-	for (var/atom/movable/M in aboard)
+	for (var/atom/movable/M in own)
 		if (!QDELETED(M))
 			M.craft_carried(aboard)
 
@@ -51,6 +56,8 @@ var/global/list/craft_rigid_cargo = null
 /obj/structure/cable/proc/cut_link(obj/OB)
 	connections -= OB
 	power_consumers -= OB
+	if (QDELETED(OB))
+		return
 	if (istype(OB, /obj/structure/cable))
 		var/obj/structure/cable/CB = OB
 		CB.connections -= src
@@ -69,28 +76,28 @@ var/global/list/craft_rigid_cargo = null
 		EN.connections -= src
 
 /obj/structure/cable/craft_carried(list/aboard)
-	var/list/left = list()
+	var/list/left_conn = null
+	var/list/left_all = null
 	for (var/obj/OB in connections)
 		if (!aboard[OB])
-			left += OB
-	var/cut = left.len
+			LAZYADD(left_conn, OB)
+			LAZYADD(left_all, OB)
 	if (riser_links)
 		for (var/obj/structure/cable/linked in riser_links.Copy())
 			if (aboard[linked])
 				continue
 			riser_links -= linked
-			if (linked.riser_links)
+			if (!QDELETED(linked) && linked.riser_links)
 				linked.riser_links -= src
-			left += linked
-			cut++
-	if (!cut)
+			LAZYADD(left_all, linked)
+	if (!left_all)
 		return
-	for (var/obj/OB in left)
-		if (OB in connections)
-			cut_link(OB)
+	for (var/obj/OB in left_conn)
+		cut_link(OB)
 	rebuild_supply()
-	for (var/obj/structure/cable/CB in left)
-		CB.rebuild_supply()
+	for (var/obj/structure/cable/CB in left_all)
+		if (!QDELETED(CB))
+			CB.rebuild_supply()
 
 // A cable laid east to west lies north to south after a quarter turn, and a
 // corner turns its ends with the craft.
@@ -114,8 +121,9 @@ var/global/list/craft_rigid_cargo = null
 		connections -= OB
 		if (istype(OB, /obj/structure/cable))
 			var/obj/structure/cable/CB = OB
-			CB.connections -= src
-			CB.rebuild_supply()
+			if (!QDELETED(CB))
+				CB.connections -= src
+				CB.rebuild_supply()
 		else if (OB.powersource == src)
 			SET_LAZY_ON(OB, powersource, null)
 			OB.powered = FALSE

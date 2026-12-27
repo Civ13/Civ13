@@ -59,7 +59,7 @@
 
 /// Returns TRUE when M stands where carrier C holds it up: on an aircraft's frames, an airship's deck tiles, or in a pedal airship's gondola.
 /proc/aloft_carrier_holds(C, atom/movable/M)
-	if (!M || !isturf(M.loc))
+	if (QDELETED(M) || !isturf(M.loc))
 		return FALSE
 	if (istype(C, /obj/structure/vehicleparts/axis))
 		return aloft_on_frame(M, C)
@@ -159,7 +159,7 @@
 		if (MF.axis == A)
 			return TRUE
 	for (var/obj/structure/vehicleparts/frame/F in M.loc)
-		if (F.axis == A)
+		if (F.axis == A && F.loc == M.loc)
 			return TRUE
 	return FALSE
 
@@ -175,7 +175,7 @@
 
 /// Marks M as aboard carrier A (an aircraft, airship or pedal airship) in the sky.
 /proc/aloft_mark(atom/movable/M, A)
-	if (!M || !A)
+	if (QDELETED(M) || !A)
 		return
 	if (M.aloft_in && M.aloft_in != A)
 		aloft_unmark(M)
@@ -358,6 +358,8 @@
 /// Returns how far above its terrain the storeys built on turf G reach.
 /proc/aircraft_storey_height(turf/G)
 	. = 0
+	if (!G)
+		return
 	for (var/obj/structure/loft/P in G)
 		if (QDELETED(P) || P.storey <= 0)
 			continue

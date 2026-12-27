@@ -56,18 +56,20 @@ var/global/list/deck_swings = null // lazy: the swings being drawn, as /datum/de
 	if (!deck_swings || !isobj(A) || istype(A, /obj/effect) || QDELETED(A) || !isturf(A.loc))
 		return
 	for (var/datum/deck_swing/S in deck_swings)
+		if (!S.parts || QDELETED(S.anchor))
+			continue
 		if (!set_down && S.parts[A])
 			continue
 		for (var/atom/movable/floor in A.loc) // any storey: every floor on her tile swings alike
 			if (floor != A && S.parts[floor] && deck_swing_floor(floor))
-				S.join(A, floor)
-				return
+				if (S.join(A, floor))
+					return
 
-/// Draws A where the deck has got to over the tile of floor, and from there along with it to the swing's end.
+/// Draws A where the deck has got to over the tile of floor, and from there along with it to the swing's end. Returns TRUE when A joined.
 /datum/deck_swing/proc/join(atom/movable/A, atom/movable/floor)
 	var/list/P = turn_swing_progress(swing_began, time, steps)
-	if (!P || QDELETED(anchor))
-		return
+	if (!P || QDELETED(anchor) || anchor.z != A.z)
+		return FALSE
 	parts[A] = A.loc
 	// Put down square on its tile: square on the deck, which may stand off her tiles.
 	if (!A.step_x && !A.step_y)
@@ -87,17 +89,25 @@ var/global/list/deck_swings = null // lazy: the swings being drawn, as /datum/de
 	var/list/arc = list(swing_began, time, steps, rest_x, rest_y, rx, ry, angle)
 	// It keeps its facing, so it only leans from her old lean to her new one, as what was aboard does.
 	var/spin = vehicle_turns_with_floor(A) ? angle - round(angle, 90) : 0
-	var/matrix/rest = matrix(A.transform)
+	var/matrix/rest = spin ? matrix(A.transform) : null
 	var/list/at = turn_swing_arc_at(arc, P[1])
 	A.pixel_x = at[1]
 	A.pixel_y = at[2]
-	A.transform = matrix(rest).Turn(spin * (steps - P[1]) / steps)
+	if (spin)
+		A.transform = matrix(rest).Turn(spin * (steps - P[1]) / steps)
 	var/first = TRUE
 	for (var/list/part in P[2])
 		at = turn_swing_arc_at(arc, part[1])
-		var/matrix/T = matrix(rest).Turn(spin * (steps - part[1]) / steps)
-		if (first)
-			animate(A, pixel_x = at[1], pixel_y = at[2], transform = T, time = part[2], easing = part[3])
+		if (spin)
+			var/matrix/T = matrix(rest).Turn(spin * (steps - part[1]) / steps)
+			if (first)
+				animate(A, pixel_x = at[1], pixel_y = at[2], transform = T, time = part[2], easing = part[3])
+				first = FALSE
+			else
+				animate(pixel_x = at[1], pixel_y = at[2], transform = T, time = part[2], easing = part[3])
+		else if (first)
+			animate(A, pixel_x = at[1], pixel_y = at[2], time = part[2], easing = part[3])
 			first = FALSE
 		else
-			animate(pixel_x = at[1], pixel_y = at[2], transform = T, time = part[2], easing = part[3])
+			animate(pixel_x = at[1], pixel_y = at[2], time = part[2], easing = part[3])
+	return TRUE

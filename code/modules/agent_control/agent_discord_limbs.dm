@@ -12,8 +12,10 @@
 /// Returns everybody a page inside Discord follows now, played there or only watched.
 /proc/discord_watched_bodies()
 	. = list()
+	if (!agent_control || world.time >= agent_control.discord_watched_until)
+		return
 	var/list/watches = discord_activity()?.watches
-	if (!agent_control || !watches || world.time >= agent_control.discord_watched_until)
+	if (!watches)
 		return
 	for (var/id in watches)
 		var/datum/discord_watch/civ13/W = watches[id]
@@ -89,7 +91,8 @@
 	var/list/row = list()
 	if (joint)
 		for (var/list/at in what)
-			row += list(limb_numbers(at[joint]))
+			if (at[joint])
+				row += list(limb_numbers(at[joint]))
 	else if (islist(what))
 		for (var/list/stretch in what)
 			row += list(limb_numbers(stretch[1]) + round(stretch[2], 0.001))
@@ -107,8 +110,10 @@
 /// Returns what is new about the moving limbs of the people in view, by thing number: 0 for one whose limbs rest again.
 /datum/discord_watch/civ13/proc/limb_news(list/rigs)
 	. = list()
+	if (!limbs_told)
+		limbs_over()
 	for (var/id in limbs_told)
-		if (!rigs[id])
+		if (!rigs || !rigs[id])
 			limbs_told -= id
 			.[id] = 0
 	for (var/id in rigs)
@@ -123,7 +128,7 @@
 
 /// Returns what changed about one rig after a serial.
 /datum/discord_watch/civ13/proc/limb_row(obj/effect/dance_rig/R, since)
-	. = list("spot" = list(R.pose["x"] || 0, R.pose["y"] || 0, R.pose["hop"] || 0), "layer" = R.layer)
+	. = list("spot" = list(R.pose?["x"] || 0, R.pose?["y"] || 0, R.pose?["hop"] || 0), "layer" = R.layer)
 	var/list/moves = list()
 	for (var/part in R.page_moves)
 		var/list/move = R.page_moves[part]

@@ -218,6 +218,9 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 	if (C && ishuman(C.mob))
 		var/mob/living/human/H = C.mob
 		return H.loft_under_blanks
+	if (C && isobserver(C.mob))
+		var/mob/observer/ghost/G = C.mob
+		return G.storey_view_blanks
 	return null
 
 /datum/core_hooks/civ13/creature_depth_unseen(client/C)

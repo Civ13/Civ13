@@ -49,12 +49,15 @@
 	var/tmp/obj/screen/sight_fog/sight_fog = null // owned
 	var/tmp/sight_fog_view = null
 	var/tmp/turf/sight_fog_turf = null
+	var/tmp/sight_fog_storey = 0
 	var/tmp/sight_fog_squinting = FALSE
 	// page ref -> world.time its squint stops covering it
 	var/tmp/list/farsight_focus = null
 
 /// Resizes the nearsighted fog overlay to fit the client's current view.
 /client/proc/fit_sight_fog()
+	if (!sight_fog)
+		return
 	var/list/V = getviewsize(view)
 	var/w = V[1] * world.icon_size
 	var/h = V[2] * world.icon_size
@@ -64,11 +67,16 @@
 
 /// Removes the nearsighted fog overlay from the client's screen.
 /client/proc/clear_sight_fog()
+	if (!sight_fog && !sight_fog_turf && !sight_fog_squinting && !sight_fog_storey)
+		return
 	if (sight_fog)
-		// Back to full strength, so the next showing is not stuck mid-squint.
-		animate(sight_fog, alpha = SIGHT_FOG_ALPHA, time = 0)
-		screen -= sight_fog
+		if (sight_fog_squinting)
+			// Back to full strength, so the next showing is not stuck mid-squint.
+			animate(sight_fog, alpha = SIGHT_FOG_ALPHA, time = 0)
+		if (sight_fog in screen)
+			screen -= sight_fog
 	sight_fog_turf = null
+	sight_fog_storey = 0
 	sight_fog_squinting = FALSE
 
 /// Returns TRUE when this mob wears glasses that correct vision.
@@ -99,8 +107,10 @@
 	if (!(client.sight_fog in client.screen))
 		client.screen += client.sight_fog
 	var/turf/T = get_turf(src)
-	var/squint = (T && T == client.sight_fog_turf)
+	var/storey = loft_floor ? loft_floor.storey : 0
+	var/squint = (T && T == client.sight_fog_turf && storey == client.sight_fog_storey)
 	client.sight_fog_turf = T
+	client.sight_fog_storey = storey
 	if (squint != client.sight_fog_squinting)
 		client.sight_fog_squinting = squint
 		animate(client.sight_fog, alpha = squint ? SIGHT_FOG_SQUINT_ALPHA : SIGHT_FOG_ALPHA, time = squint ? 10 : 3)
@@ -115,7 +125,7 @@
 // good: a short wait, then the page opens as normal.
 /// Makes a farsighted user without corrective glasses squint at target for a short time before they can read it. Returns TRUE when they may read.
 /proc/farsight_can_read(mob/user, atom/target)
-	if (!ishuman(user))
+	if (!target || !ishuman(user))
 		return TRUE
 	var/mob/living/human/H = user
 	if (!H.find_trait("Farsighted") || H.has_corrective_eyewear())
@@ -123,18 +133,24 @@
 	var/client/C = H.client
 	var/focus = "\ref[target]"
 	if (C && C.farsight_focus)
-		for (var/page in C.farsight_focus.Copy())
+		var/list/expired = null
+		for (var/page in C.farsight_focus)
 			if (C.farsight_focus[page] <= world.time)
-				C.farsight_focus -= page
-		if (C.farsight_focus[focus])
+				LAZYADD(expired, page)
+		if (expired)
+			C.farsight_focus -= expired
+			if (!C.farsight_focus.len)
+				C.farsight_focus = null
+		if (C.farsight_focus && C.farsight_focus[focus])
 			return TRUE
 	to_chat(H, SPAN_NOTICE("You hold \the [target] at arm's length and squint at the writing..."))
 	if (!do_after(H, FARSIGHT_SQUINT_TIME, target))
 		return FALSE
-	if (C)
-		if (!C.farsight_focus)
-			C.farsight_focus = list()
-		C.farsight_focus[focus] = world.time + FARSIGHT_FOCUS_TIME
+	var/client/now_client = H.client
+	if (now_client)
+		if (!now_client.farsight_focus)
+			now_client.farsight_focus = list()
+		now_client.farsight_focus[focus] = world.time + FARSIGHT_FOCUS_TIME
 	return TRUE
 
 #undef SIGHT_FOG_ICON
