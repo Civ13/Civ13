@@ -4,7 +4,9 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
+from tests.train_platforms.mfd_bundle import mfd_assembled_html
+
+PAGE = mfd_assembled_html()
 AIR = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_mfd.dm').read_text(encoding='utf-8')
 HUD = (ROOT / 'code/_onclick/hud/hud_aircraft.dm').read_text(encoding='utf-8')
 HUD_BASE = (ROOT / 'code/_onclick/hud/hud.dm').read_text(encoding='utf-8')
@@ -12,7 +14,7 @@ PLAN = (ROOT / 'code/modules/1713/machinery/modular_vehicles/aircraft/aircraft_a
 
 
 def page_html():
-    return PAGE[PAGE.index('@{"') + 3:PAGE.rindex('"}')]
+    return PAGE
 
 
 class AircraftMfdSources(unittest.TestCase):

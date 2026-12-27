@@ -4,6 +4,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+from tests.train_platforms.mfd_bundle import mfd_assembled_html, mfd_shell_html, MFD_DIR, MFD_JS_FILES
+
 FRAME = '\n'.join((ROOT / path).read_text(encoding='utf-8') for path in (
     'core/core/modules/mfd/mfd.dm', 'code/modules/mfd/mfd.dm'))
 PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
@@ -22,9 +24,7 @@ REACTOR_CREWED = (ROOT / 'code/modules/1713/machinery/reactor_crewed.dm').read_t
 
 
 def page_html():
-    start = PAGE.index('@{"') + 3
-    end = PAGE.rindex('"}')
-    return PAGE[start:end]
+    return mfd_assembled_html()
 
 
 class VehicleMfdSources(unittest.TestCase):
@@ -35,10 +35,19 @@ class VehicleMfdSources(unittest.TestCase):
 
     def test_page_is_one_raw_string_the_server_can_fill(self):
         self.assertEqual(PAGE.count('"}'), 1)
+        shell = mfd_shell_html()
+        self.assertLess(len(shell.encode('utf-8')), 2048)
+        self.assertEqual(shell.count('@@DATA@@'), 1)
+        self.assertIn('/datum/asset/simple/civ13_mfd', PAGE)
+        self.assertIn('mfdBoot()', shell)
+        self.assertIn('mfd-core.css', PAGE)
+        for name in MFD_JS_FILES:
+            self.assertIn(name, PAGE)
+            self.assertTrue((MFD_DIR / name).is_file(), name)
         html = page_html()
-        self.assertEqual(html.count('@@DATA@@'), 1)
-        for fn in ('function mfdData(', 'function mfdSay('):
+        for fn in ('function mfdData(', 'function mfdSay(', 'function mfdBoot('):
             self.assertIn(fn, html)
+        self.assertIn("mfd=mfd_ready", html)
         self.assertIn('@@DATA@@', FRAME)
         self.assertIn('"mfdData"', FRAME)
         self.assertIn('"mfdSay"', FRAME)
@@ -220,7 +229,7 @@ class CrewDisplayPages(unittest.TestCase):
         # The page is one script: the vehicle's functions and tables carry a v or V
         # prefix so they cannot replace another kind's, and none is written twice.
         script = page_html().split('<script>')[1]
-        mine = script[script.index('// ---- a car, truck, APC or tank'):script.index('var PAGES=')]
+        mine = (MFD_DIR / 'mfd-vehicles.js').read_text(encoding='utf-8')
         names = re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', script)
         added = [n for n in re.findall(r'(?m)^function ([A-Za-z_$][\w$]*)\(', mine) if re.match(r'v[A-Z]', n)]
         self.assertGreaterEqual(len(added), 10)
@@ -404,7 +413,8 @@ class DivingDisplayPages(unittest.TestCase):
 
     def script(self):
         script = page_html().split('<script>')[1]
-        mine = script[script.index('// ---- diving: the board of a diving hull'):script.index('// ---- an airship (kind airship)')]
+        naval = (MFD_DIR / 'mfd-naval.js').read_text(encoding='utf-8')
+        mine = naval[naval.index('// ---- diving: the board of a diving hull'):naval.index('// ---- the crew stations of a submarine')]
         return script, mine, mine[mine.index('// ---- DIVE (hull)'):mine.index('// ---- DIVE (submersible)')], mine[mine.index('// ---- DIVE (submersible)'):]
 
     def test_both_dive_pages_have_a_layout(self):
@@ -552,7 +562,8 @@ class CrewStationPages(unittest.TestCase):
 
     def script(self):
         script = page_html().split('<script>')[1]
-        return script, script[script.index('// ---- the crew stations of a submarine'):script.index('document.onkeydown=')]
+        naval = (MFD_DIR / 'mfd-naval.js').read_text(encoding='utf-8')
+        return script, naval[naval.index('// ---- the crew stations of a submarine'):naval.index('mfdMountHtml(')]
 
     def test_both_pages_have_a_layout(self):
         html = page_html()

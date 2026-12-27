@@ -4,7 +4,9 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
+from tests.train_platforms.mfd_bundle import mfd_assembled_html
+
+PAGE = mfd_assembled_html()
 HOME = (ROOT / 'code/modules/mfd/home_mfd.dm').read_text(encoding='utf-8')
 
 

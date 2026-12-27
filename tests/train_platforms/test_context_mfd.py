@@ -5,7 +5,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTEXT = (ROOT / 'code/modules/mfd/context_mfd.dm').read_text(encoding='utf-8')
-PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
+from tests.train_platforms.mfd_bundle import mfd_assembled_html
+
+PAGE = mfd_assembled_html()
 CAB_HUD = (ROOT / 'tests/train_platforms/cab_hud.dm').read_text(encoding='utf-8')
 ROOM = (ROOT / 'code/modules/mfd/context_room.dm').read_text(encoding='utf-8')
 TRAVEL = (ROOT / 'code/modules/mfd/context_travel.dm').read_text(encoding='utf-8')

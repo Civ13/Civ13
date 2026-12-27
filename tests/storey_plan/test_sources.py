@@ -19,7 +19,9 @@ PLAN = read('code/modules/multiz/storey_plan_mfd.dm')
 LOFT = read('code/modules/multiz/loft_storeys.dm')
 SUPPORT = read('code/modules/multiz/storey_support.dm')
 FITTINGS = read('code/modules/multiz/storey_fittings.dm')
-PAGE = read('code/modules/mfd/mfd_page.dm')
+from tests.train_platforms.mfd_bundle import mfd_assembled_html
+
+PAGE = mfd_assembled_html()
 
 
 class StoreyPlanSources(unittest.TestCase):
