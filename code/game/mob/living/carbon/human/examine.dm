@@ -407,10 +407,26 @@
 				msg += "<br><i>You recognize [T.him] as an ordained <b>Cultist</b> of your cult, <b>[religion]</b>.</i>"
 			else if (!real_life_parity_world() && H.religion == religion && religion_style == "Cultists" && religious_clergy != "Cultists")
 				msg += "<br><i>You recognize [T.him] as a member of your cult, <b>[religion]</b>.</i>"
-			else if (real_life_parity_world() && H.religion == religion && religion_style == "Cultists")
-				var/obj/item/clothing/accessory/armband/talisman/TAL = locate() in GetAllContents(2)
+			else if (real_life_parity_world() && H.religion != "none" && H.religion_style == "Cultists")
+				var/obj/item/clothing/accessory/armband/talisman/TAL = null
+				for (var/obj/item/W in list(l_hand, r_hand, belt, head))
+					if (istype(W, /obj/item/clothing/accessory/armband/talisman))
+						TAL = W
+						break
+				if (!TAL && istype(w_uniform, /obj/item/clothing/under))
+					var/obj/item/clothing/under/U = w_uniform
+					for (var/obj/item/clothing/accessory/A in U.accessories)
+						if (istype(A, /obj/item/clothing/accessory/armband/talisman))
+							TAL = A
+							break
+				if (!TAL && istype(wear_suit, /obj/item/clothing/suit))
+					var/obj/item/clothing/suit/SU = wear_suit
+					for (var/obj/item/clothing/accessory/A in SU.accessories)
+						if (istype(A, /obj/item/clothing/accessory/armband/talisman))
+							TAL = A
+							break
 				if (TAL && TAL.religion == H.religion)
-					msg += "<br><i>You notice a cult talisman of <b>[religion]</b> on [T.him].</i>"
+					msg += "<br><i>You notice a cult talisman of <b>[TAL.religion]</b> on [T.him].</i>"
 
 			if (H.civilization == civilization && civilization != "none") // when you ghost, mind.assigned_job is set to null
 				msg += "<br><i>You recognize [T.him] as a member of your faction, <b>[civilization]</b>.</i>"

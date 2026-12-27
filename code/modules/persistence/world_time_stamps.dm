@@ -211,6 +211,7 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"faith_counsel_next" = list(/mob/living/human),
 	"faith_private_pray_next" = list(/mob/living/human),
 	"faith_wheel_mood_next" = list(/mob/living/human),
+	"faith_vigil_feed_next" = list(/mob/living/human),
 	"pray_ping_next" = list(/mob)
 )
 

@@ -352,6 +352,8 @@
 		to_chat(src, SPAN_WARNING("A schism needs at least 2 clergy here or a quarter of the faith's local members."))
 		return FALSE
 	var/new_name = sanitize(player_input(src, "Name the new faith breaking from [old_name]:", "Formal schism", null, "text", null, TRUE), 64)
+	if (stat != CONSCIOUS || religion != old_name || !(faith_rank_now() in list("clergy", "head")))
+		return FALSE
 	if (!new_name || new_name == "none" || religion_name_registered(new_name))
 		to_chat(src, SPAN_WARNING("Choose an unused faith name."))
 		return FALSE
@@ -621,20 +623,23 @@
 		return 0
 	var/list/F = faith_get(religion)
 	var/list/canon = F && islist(F["canon"]) ? F["canon"] : null
+	var/verse = (canon && canon.len) ? pick(canon) : null
 	H.visible_message(SPAN_NOTICE("[H] opens [src] and reads aloud from the scriptures of [religion]."), SPAN_NOTICE("You read aloud from [src]."))
-	if (canon && canon.len)
-		to_chat(H, SPAN_NOTICE("\"[html_encode(pick(canon))]\""))
+	if (verse)
+		to_chat(H, SPAN_NOTICE("\"[html_encode(verse)]\""))
 	if (!do_after(H, 100, src) || QDELETED(src) || read_aloud_speaker_problem(H))
 		return 0
 	var/heard = 0
 	for (var/mob/living/human/L in range(5, H))
 		if (!L.can_hear_reading())
 			continue
+		if (L != H && verse)
+			to_chat(L, SPAN_NOTICE("\"[html_encode(verse)]\""))
 		L.need_note_prayer(NEED_VALUE_MAX)
 		if (world.time >= L.faith_canon_mood_next)
 			L.faith_canon_mood_next = world.time + 144000 // 4 hours
 			L.adjust_mood(1, "hearing scripture read aloud")
-		L.adaptStat("philosophy", 0.1)
+			L.adaptStat("philosophy", 0.1)
 		heard++
 	return heard
 
@@ -772,8 +777,10 @@ obj/structure/altar
 obj/structure/altar/attack_hand(mob/living/human/H as mob)
 	if (religion == "none" && istext(H.religion) && H.religion != "none" && (H.faith_rank_now() in list("clergy", "head")) && H.faith_may_worship())
 		if (WWinput(H, "Consecrate this altar to [H.religion]?", "Consecrate", "No", list("Yes", "No")) == "Yes")
+			if (QDELETED(src) || QDELETED(H) || !H.Adjacent(src) || religion != "none" || !istext(H.religion) || H.religion == "none" || !(H.faith_rank_now() in list("clergy", "head")))
+				return
 			H.visible_message(SPAN_NOTICE("[H] begins consecrating \the [src]."), SPAN_NOTICE("You begin consecrating \the [src]."))
-			if (do_after(H, 100, src) && religion == "none")
+			if (do_after(H, 100, src) && !QDELETED(src) && !QDELETED(H) && H.Adjacent(src) && religion == "none" && istext(H.religion) && H.religion != "none" && (H.faith_rank_now() in list("clergy", "head")))
 				religion = H.religion
 				var/list/look = religion_look_data(religion)
 				if (look)

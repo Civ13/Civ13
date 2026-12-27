@@ -96,6 +96,16 @@ class FaithHouseSources(unittest.TestCase):
         self.assertIn('round(MORTAR_GRIND_TIME * 0.8)', read('code/modules/1713/herbalism.dm'))
         burial = read('code/modules/research_tree/death_burial.dm')
         self.assertLess(burial.index('if (!islist(R) || R["level"] != 2'), burial.index('R["burier_style"] == "Priests"'))
+        # Verifier #139 regression guards:
+        self.assertIn('var/is_alms = faith_alms_item_ok(I)', HOUSES)
+        self.assertIn('recipient.offering_played < 7200', HOUSES)
+        self.assertIn('recipient.calories < CALORIE_LOW', HOUSES)
+        self.assertIn('S.escrow_points = 0', HOUSES)
+        self.assertIn('(H.persistence_owner_ckey || H.ckey) == founder_ckey', HOUSES)
+        self.assertIn('faith_vigil_feed_next', read('code/modules/divine/faith_sanctity.dm'))
+        self.assertIn('faith_uplift_fervor', worship)
+        self.assertNotIn('GetAllContents(2)', read('code/game/mob/living/carbon/human/examine.dm'))
+        self.assertIn('if (L != H && verse)', religions)
 
 
 if __name__ == '__main__':

@@ -673,7 +673,8 @@
 		to_chat(user, SPAN_NOTICE("You set the box out for offerings to [religion]."))
 		return TRUE
 	var/value = faith_offering_value(I)
-	if (!religion || value <= 0)
+	var/is_alms = faith_alms_item_ok(I)
+	if (!religion || (value <= 0 && !is_alms))
 		if (religion && istype(I, /obj/item/stack/money))
 			to_chat(user, SPAN_WARNING("Only metal coins or precious metals can be placed in \the [src]."))
 			return TRUE
@@ -736,13 +737,20 @@
 	var/pick_name = WWinput(giver, "Give alms to whom?", "Give Alms", "Cancel", list("Cancel") + targets)
 	if (pick_name == "Cancel" || !(pick_name in targets))
 		return
+	if (QDELETED(src) || QDELETED(giver) || giver.incapacitated() || !giver.Adjacent(src))
+		return
+	if (fitted_lock && !lock_hand_access(src, giver))
+		to_chat(giver, SPAN_WARNING("\The [src] is locked."))
+		return
 	var/mob/living/human/recipient = targets[pick_name]
+	if (QDELETED(recipient) || get_dist(src, recipient) > 3)
+		return
 	var/obj/item/chosen = null
 	for (var/obj/item/I in contents)
 		if (faith_alms_item_ok(I))
 			chosen = I
 			break
-	if (!chosen)
+	if (!chosen || chosen.loc != src)
 		to_chat(giver, SPAN_WARNING("Alms must be food, medicine, or clothing."))
 		return
 	faith_alms_give(src, giver, recipient, chosen)
@@ -763,9 +771,9 @@
 			return FALSE
 		if (giver.client.address && giver.client.address == recipient.client.address)
 			return FALSE
-	var/hungry = recipient.calories < 1500
+	var/hungry = recipient.calories < CALORIE_LOW
 	var/hurt = (recipient.getBruteLoss() + recipient.getBurnLoss()) >= 20
-	var/newcomer = recipient.age <= 20
+	var/newcomer = recipient.offering_played < 7200
 	return hungry || hurt || newcomer
 
 /proc/faith_alms_cd_set(list/F, recipient_ckey)
@@ -849,6 +857,14 @@
 		return null
 	var/escrow = min(10, faith_points_now())
 	var/turf/T = get_turf(src)
+	for (var/obj/structure/altar/OA in range(6, T))
+		if (OA.religion && OA.religion != "none" && OA.religion != religion)
+			to_chat(src, SPAN_WARNING("Another faith's altar stands too close to lay a cornerstone here."))
+			return null
+	for (var/obj/structure/sanctuary_cornerstone/OC in range(6, T))
+		if (OC.religion && OC.religion != religion)
+			to_chat(src, SPAN_WARNING("Another faith's cornerstone stands too close to lay one here."))
+			return null
 	var/list/row = list("x" = T.x, "y" = T.y, "z" = T.z, "by" = ckey, "points" = escrow, "at" = world.realtime)
 	if (!faith_change(religion, /proc/faith_cornerstone_set, land, row))
 		return null
@@ -872,10 +888,15 @@
 		return FALSE
 	var/refund = isnum(C["points"]) ? C["points"] : 0
 	var/by = C["by"]
+	var/turf/ST = locate(C["x"], C["y"], C["z"])
 	if (!faith_change(religion, /proc/faith_cornerstone_set, land, null))
 		return FALSE
+	if (ST)
+		for (var/obj/structure/sanctuary_cornerstone/S in ST)
+			if (S.religion == religion && S.founder_ckey == by)
+				S.escrow_points = 0
 	for (var/mob/living/human/H in human_mob_list)
-		if (H.ckey == by && H.religion == religion)
+		if ((H.persistence_owner_ckey || H.ckey) == by && H.religion == religion)
 			H.faith_points_add(refund + 5, "Your sanctuary cornerstone is consecrated", past_cap = TRUE)
 			break
 	return TRUE
@@ -887,7 +908,7 @@
 		if (islist(C) && C["by"] == founder_ckey)
 			faith_change(religion, /proc/faith_cornerstone_set, land, null)
 	for (var/mob/living/human/H in human_mob_list)
-		if (H.ckey == founder_ckey && islist(H.faith_points) && isnum(H.faith_points["points"]))
+		if ((H.persistence_owner_ckey || H.ckey) == founder_ckey && islist(H.faith_points) && isnum(H.faith_points["points"]))
 			H.faith_points["points"] = max(0, H.faith_points["points"] - min(escrow_points, 5))
 			break
 	return TRUE

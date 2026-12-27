@@ -24,12 +24,14 @@
 
 /mob/living/human
 	var/faith_uplifted_at = 0 // saved: world.realtime this character was last uplifted by worship
+	var/faith_uplift_fervor = 1 // saved: fervor multiplier (1.0-1.5x) from last worship service
 	var/last_rites_until = 0  // saved: world.realtime expiry of active Last Rites window
 	var/last_rites_by_priest = FALSE
 	var/tmp/faith_private_pray_next = 0
 	var/tmp/faith_counsel_next = 0
 	var/tmp/faith_wheel_mood_next = 0
 	var/tmp/faith_canon_mood_next = 0
+	var/tmp/faith_vigil_feed_next = 0
 
 /// Strips active Last Rites (called on Track 1 Tier 3-5 deliberate erasure).
 /mob/living/human/proc/strip_last_rites()
@@ -41,7 +43,8 @@
 	return last_rites_until && world.realtime < last_rites_until
 
 /mob/living/human/proc/faith_uplifted()
-	return faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < faith_uplift_length(FAITH_UPLIFT_LASTS) // faith_houses.dm: longer in a finer house
+	var/mult = isnum(faith_uplift_fervor) ? clamp(faith_uplift_fervor, 1, 1.5) : 1
+	return faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < faith_uplift_length(FAITH_UPLIFT_LASTS) * mult // faith_houses.dm: longer in a finer house
 
 // Called from collect_mood_rest_parts (mood_living.dm).
 /mob/living/human/proc/faith_uplift_mood(list/parts)
@@ -55,6 +58,7 @@
 	if (faith_uplifted_at && world.realtime >= faith_uplifted_at && world.realtime - faith_uplifted_at < FAITH_UPLIFT_EVERY)
 		return FALSE
 	faith_uplifted_at = world.realtime
+	faith_uplift_fervor = clamp(isnum(fervor) ? fervor : 1, 1, 1.5)
 	next_mood_rest_check = 0
 	to_chat(src, SPAN_NOTICE("You leave the worship uplifted."))
 	return TRUE
@@ -172,7 +176,7 @@
 		to_chat(src, SPAN_NOTICE("You have already taken a quiet moment recently."))
 		return FALSE
 	to_chat(src, SPAN_NOTICE("You pause for quiet reflection and prayer..."))
-	if (!do_after(src, 100, focus || src))
+	if (!do_after(src, 100, focus || src) || stat != CONSCIOUS || incapacitated() || world.time < faith_private_pray_next)
 		return FALSE
 	faith_private_pray_next = world.time + FAITH_PRIVATE_PRAY_CD
 	need_note_prayer(200)

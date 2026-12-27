@@ -228,7 +228,9 @@
 	if (faith_rank_now() in list("clergy", "head"))
 		faith_sanct_vigil_at = world.realtime
 	faith_penance_act("vigil")
-	faith_temple_feed(religion, magic_era_power(5), "devotion")
+	if (world.time >= faith_vigil_feed_next)
+		faith_vigil_feed_next = world.time + 6000 // 10-minute cooldown against vigil feed spam
+		faith_temple_feed(religion, magic_era_power(5), "devotion")
 	return TRUE
 
 /mob/living/human/proc/faith_seek_consecration()
