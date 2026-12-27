@@ -30,8 +30,9 @@ class PersonalMfdSources(unittest.TestCase):
 
     def test_frame_takes_any_atom(self):
         for name in ('mfd_pages', 'mfd_title', 'mfd_usable', 'mfd_reading', 'mfd_order'):
-            self.assertIn('/atom/proc/%s(' % name, FRAME)
-        self.assertIn('var/tmp/atom/source = null', FRAME)
+            self.assertIn('/datum/proc/%s(' % name, FRAME)
+        self.assertIn('/atom/mfd_title(', FRAME)
+        self.assertIn('var/tmp/datum/source = null', FRAME)
 
     def test_offered_only_to_the_character_themselves(self):
         pages = body(PERSONAL, '/mob/living/human/mfd_pages(')

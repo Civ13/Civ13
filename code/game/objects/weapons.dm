@@ -10,10 +10,6 @@
 	var/drawsound = null
 	var/warning_played = null
 	var/training = FALSE
-	New()
-		maxhealth = health
-		..()
-		maxhealth = health
 
 /// A plain tool built by a recipe row that names a material takes that material
 /// (code/modules/materials/tool_materials.dm).

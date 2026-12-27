@@ -374,6 +374,9 @@
 	var/list/F = faith_get(religion)
 	if (!F)
 		return TRUE // a faith this land does not know: leave them as they are
+	if (faith_head_open(F) && islist(F["votes"]) && length(F["votes"]))
+		if (faith_change(religion, /proc/faith_vote_resolve))
+			F = faith_get(religion)
 	if (faith_barred(religion, src))
 		var/list/step = faith_step_on(F, ckey)
 		to_chat(src, SPAN_WARNING("You are no longer part of the [religion] faith: [faith_step_name(step["step"])]."))
@@ -464,8 +467,29 @@
 	F -= "head_died"
 	F -= "vacant_at"
 	F -= "votes"
-	faith_log(F, "The clergy choose [names[best]] as head.")
+	faith_log(F, "The [faith_clergy_count(F) ? "clergy" : "faithful"] choose [names[best]] as head.")
 	return TRUE
+
+/proc/faith_rank_count(list/F, rank)
+	. = 0
+	if (!islist(F) || !islist(F["ranks"]))
+		return
+	for (var/account in F["ranks"])
+		if (F["ranks"][account]["rank"] == rank)
+			.++
+
+// Electors cascade when a headless faith has no clergy left: clergy -> novices -> members.
+/proc/faith_may_vote(list/F, mob/living/human/H)
+	if (!islist(F) || !istype(H) || !H.ckey || !istext(H.religion) || H.religion == "none")
+		return FALSE
+	if (!faith_head_open(F) || !H.faith_may_worship())
+		return FALSE
+	var/rank = H.faith_rank_now()
+	if (faith_clergy_count(F) > 0)
+		return rank == "clergy"
+	if (faith_rank_count(F, "novice") > 0)
+		return rank == "novice"
+	return rank == "member"
 
 // ---------- excommunication ----------
 

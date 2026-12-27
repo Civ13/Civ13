@@ -29,10 +29,15 @@ class Identity(unittest.TestCase):
 
     def test_list_only_offers_current_staff(self):
         choices = body(IDENTITY, '/proc/divine_god_choices()')
-        self.assertIn('divine_identity_is_staff(', choices)
+        self.assertIn('divine_has_god_access(', choices)
         # Never filtered by who is online: the list must not reveal that.
         self.assertNotIn('directory[', choices)
-        self.assertIn('R_ADMIN', body(IDENTITY, '/proc/divine_identity_is_staff('))
+        admin = body(IDENTITY, '/proc/divine_is_admin_staff(')
+        self.assertIn('R_ADMIN', admin)
+        self.assertNotIn('divine_god_role_has', admin)
+        access = body(IDENTITY, '/proc/divine_has_god_access(')
+        self.assertIn('divine_is_admin_staff(', access)
+        self.assertIn('divine_god_role_has(', access)
 
     def test_label_is_name_and_title(self):
         label = body(IDENTITY, '/proc/divine_identity_label(')

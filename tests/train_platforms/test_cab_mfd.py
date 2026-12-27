@@ -66,7 +66,10 @@ class VehicleMfdSources(unittest.TestCase):
         self.assertNotRegex(script, r'(src|href)=["\']https?:')
 
     def test_first_reading_cannot_close_the_script_block(self):
-        self.assertIn('replacetext(json_encode(data), "<", "\\\\u003c")', FRAME)
+        self.assertIn('mfd_escape_embedded_json(json_encode(data))', FRAME)
+        self.assertIn('replacetext(json, "<", "\\\\u003c")', FRAME)
+        self.assertIn('\\\\u2028', FRAME)
+        self.assertIn('\\\\u2029', FRAME)
 
     def test_page_sends_the_orders_the_frame_and_train_take(self):
         html = page_html()
