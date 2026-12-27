@@ -44,6 +44,9 @@ var/building_allocating_z = 0
 // No one is shape-changed in a fixture (code/modules/divine/heteromorph_form.dm).
 /proc/heteromorph_return_all(reason)
 	return 0
+// No worship feeds a reserve in a fixture (code/modules/divine/divine_favour.dm).
+/proc/divine_reserve_flush()
+	return
 
 // Old-save refusal of a map that cut its retired levels (retired_level_cut.dm); the fixture maps cut none.
 /proc/retired_level_cut_dimension_check(list/R)

@@ -234,7 +234,7 @@
 		names += resource
 	var/text = "This continent is rich in [english_list(names)]: they are found twice as often here. Other ores are scarcer than elsewhere, except iron."
 	if (map.ID == MAP_NOMADS_GAIA)
-		text += " Tin stays plentiful, but there is no bauxite or uranium. Crops grow about a quarter faster here."
+		text += " Tin stays plentiful, while bauxite and uranium are scarce. Crops grow about a quarter faster here."
 	text += " [continent_land_oil_text()]"
 	text += " [rubber_text()]" // rubber_tapping.dm
 	var/frack = fracking_text() // province_fracking.dm

@@ -112,6 +112,9 @@ class AssemblyCoreContracts(unittest.TestCase):
             self.assertIn(f'if ("{kind}")', INDUSTRIAL)
         self.assertIn('/proc/assembly_salvage_slot_part(', INDUSTRIAL)
 
+    def test_docs_and_guide_present(self):
+        self.assertTrue((ROOT / 'docs/assembly-core-civ13.md').is_file())
+        self.assertTrue((ROOT / 'wiki/src/guides/Guide_to_Modular_Assemblies.md').is_file())
     def test_docs_present(self):
         self.assertTrue((ROOT / 'docs/assembly-core-civ13.md').is_file())
 

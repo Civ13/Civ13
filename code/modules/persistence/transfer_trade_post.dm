@@ -25,7 +25,24 @@ var/global/list/transfer_trade_goods = transfer_trade_goods_table()
 	"iron" = /obj/item/stack/material/iron,
 	"steel" = /obj/item/stack/material/steel,
 	"silver" = /obj/item/stack/material/silver,
-	"gold" = /obj/item/stack/material/gold)
+	"gold" = /obj/item/stack/material/gold,
+	"silk" = /obj/item/stack/material/silk,
+	"rubber" = /obj/item/stack/material/rubber,
+	"aluminium" = /obj/item/stack/material/aluminium,
+	"electronics" = /obj/item/stack/material/electronics,
+	"bauxite" = /obj/item/stack/ore/bauxite,
+	"uranium" = /obj/item/stack/ore/uranium,
+	"gems" = /obj/item/stack/ore/gem,
+	"nickel" = /obj/item/stack/ore/nickel,
+	"cobalt" = /obj/item/stack/ore/cobalt,
+	"chromite" = /obj/item/stack/ore/chromite,
+	"borax" = /obj/item/stack/ore/feedstock/borax,
+	"rutile" = /obj/item/stack/ore/feedstock/rutile,
+	"wolframite" = /obj/item/stack/ore/feedstock/wolframite,
+	"spodumene" = /obj/item/stack/ore/feedstock/spodumene,
+	"fluorite" = /obj/item/stack/ore/feedstock/fluorite,
+	"monazite" = /obj/item/stack/ore/feedstock/monazite,
+	"beryl" = /obj/item/stack/ore/feedstock/beryl)
 
 var/global/list/transfer_trade_posts = list()
 
@@ -103,6 +120,19 @@ var/global/list/transfer_trade_posts = list()
 	..()
 	transfer_trade_posts |= src
 
+/obj/item/weapon/paper/trade_waybill
+	name = "trade post waybill"
+	desc = "A stamped shipping claim stub redeeming goods held at a trade post."
+	var/claim_owner = ""
+	var/claim_kind = ""
+	var/claim_amount = 0
+
+/obj/structure/transfer_trade_post/after_load()
+	. = ..()
+	if (!islist(holdings))
+		holdings = list()
+	transfer_trade_posts |= src
+
 /obj/structure/transfer_trade_post/Destroy()
 	transfer_trade_posts -= src
 	return ..()
@@ -115,6 +145,16 @@ var/global/list/transfer_trade_posts = list()
 		to_chat(user, "<span class='notice'>Hand it a stack of [english_list(transfer_trade_goods)] to ship it. Use it empty-handed to collect what was sent to you.</span>")
 
 /obj/structure/transfer_trade_post/attackby(obj/item/W, mob/user)
+	if(istype(W, /obj/item/weapon/paper/trade_waybill) && ishuman(user))
+		var/obj/item/weapon/paper/trade_waybill/WB = W
+		if(WB.claim_owner && WB.claim_kind && WB.claim_amount > 0)
+			var/got = collect_goods(WB.claim_owner, WB.claim_kind)
+			if(got)
+				to_chat(user, "<span class='notice'>You redeem the waybill for [got] [WB.claim_kind].</span>")
+				qdel(WB)
+			else
+				to_chat(user, "<span class='warning'>Nothing matching that waybill is held here.</span>")
+		return
 	if(!istype(W, /obj/item/stack) || !ishuman(user)) return ..()
 	send_goods(W, user)
 
@@ -184,6 +224,18 @@ var/global/list/transfer_trade_posts = list()
 	var/choice = player_input(user, "Collect which goods?", "Trade post", null, "anything", mine, TRUE)
 	if(!choice || QDELETED(src) || !Adjacent(user)) return
 	var/kind = mine[choice]
+	if(real_life_parity_world())
+		var/key = "[user.ckey]|[kind]"
+		var/have = holdings[key]
+		if(isnum(have) && have >= 1)
+			var/take = min(have, transfer_trade_max(kind))
+			var/obj/item/weapon/paper/trade_waybill/WB = new(get_turf(src))
+			WB.claim_owner = user.ckey
+			WB.claim_kind = kind
+			WB.claim_amount = take
+			WB.name = "waybill: [take] [kind]"
+			to_chat(user, "<span class='notice'>A waybill for [take] [kind] is issued.</span>")
+			return
 	var/take = collect_goods(user.ckey, kind)
 	if(take)
 		to_chat(user, "<span class='notice'>You collect [take] [kind].</span>")

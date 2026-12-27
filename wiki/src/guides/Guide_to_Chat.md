@@ -161,4 +161,5 @@ and emotes near them, whatever these settings say (see
   - Some dances run through a crowd. **bass wave** goes from the front row to the back, **clap pass** goes along a line, and with **call and response** two groups facing each other take turns. Everyone who joins in falls into the right place.
   - **crowd hands** raises your hands. Someone who then stands right in front of the crowd, facing it, and picks **crowd surf** is lifted up by the people closest to them. They are carried from one pair of hands to the next, the way they face, and set down after the last one.
   - **case push** also pushes a loose object in front of you, such as a flight case.
+- **IC > Sit on the Ground** lets you rest anywhere: see [Sitting on the ground](Guide_to_Homes.md#sitting-on-the-ground).
 - See [Hotkeys](../Hotkeys.md) for the keys that open the chat input bar.

@@ -95,6 +95,8 @@ var/global/list/research_facilities = research_facilities_table()
 	for (var/obj/O in range(FACILITY_REACH, src))
 		if (istype(O, F[2]) && research_facility_working(O)) // antarctic_programme.dm
 			return TRUE
+		if (B[2] == "polar_station" && polar_analogue_working(O))
+			return TRUE
 	return FALSE
 
 // Another scholar at the bench who could research this subject alone.

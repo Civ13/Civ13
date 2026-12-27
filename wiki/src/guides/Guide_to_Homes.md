@@ -135,6 +135,25 @@ People turn to the furniture they use, and move the way it asks: they type at a 
 - **Sitting people** keep facing the way their seat faces. Put a chair so that it faces the desk or table, and whoever sits there works at it. Things beside the chair are still within reach.
 - **Stools and bar stools** can be sat on too. Stand on the stool's tile and press **B**, or drag yourself onto it. A stool has no front, so you keep facing the way you did and can still turn with **Ctrl** and a direction. Click the stool or press **B** to get up. Nobody can pick it up or drag it away while you sit on it. A stool gives you your breath back as a chair does, sooner when it is padded.
 
+## Sitting on the ground
+
+You need no seat to rest. Choose **Sit on the Ground** in the **IC** tab and pick how, or type one of these in Say:
+
+| Way | Type |
+| --- | --- |
+| Cross-legged | `*sit` |
+| Legs out, leaning back on your hands | `*sitback` |
+| Knees up | `*kneesup` |
+| Kneeling | `*kneel` |
+| Lounging on one elbow | `*lounge` |
+| On your back, hands under your head | `*lieback` |
+
+Pick another way to change how you sit. Turn with **Ctrl** and a direction.
+
+- You can talk, eat, drink, read, sew and play an instrument there. If you are lying down, you sit up to play.
+- Walking, fighting and heavier work get you up at once, and so does being hit or pulled. **Get up** or `*getup` stands you up slowly.
+- You are as easy to hit as when you stand, and your breath comes back no faster. Go prone for cover, or take a chair to rest.
+
 ## Arranging things
 
 Use **Nudge Object** (IC tab) next to a piece of furniture, a picture, a sign or something lying on the floor to shift it a couple of pixels at a time, up to a quarter of a tile from where it sits. A picture or sign on a wall stays on its wall. **Reset** puts it back on the grid.

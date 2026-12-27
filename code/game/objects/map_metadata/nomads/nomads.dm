@@ -46,10 +46,18 @@
 		if (!islist(record))
 			record = list()
 		record["npc_lod_v1"] = lod
+	var/list/society = npc_society_capture_record()
+	if (society)
+		if (!islist(record))
+			record = list()
+		record["npc_society_v1"] = society
 	return record
 
 /obj/map_metadata/nomads/map_record_loaded(list/record)
 	..()
-	if (islist(record) && islist(record["npc_lod_v1"]))
-		npc_lod_restore_record(record["npc_lod_v1"])
+	if (islist(record))
+		if (islist(record["npc_lod_v1"]))
+			npc_lod_restore_record(record["npc_lod_v1"])
+		if (islist(record["npc_society_v1"]))
+			npc_society_restore_record(record["npc_society_v1"])
 

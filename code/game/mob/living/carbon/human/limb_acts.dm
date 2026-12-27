@@ -24,8 +24,6 @@
 	/// When the last act began, and whether the timed work shown has ended (limb_work.dm).
 	var/act_began = 0
 	var/work_over = FALSE
-	/// How a sitter sits when the arms are doing nothing else.
-	var/list/seat_pose = null
 	/// When the arms are down again after an act or a stance.
 	var/lowered = 0
 
@@ -65,9 +63,9 @@
 		return facing == NORTH || facing == (s == "r" ? EAST : WEST) // the string towards the archer
 	return facing == NORTH || facing == (s == "r" ? WEST : EAST)
 
-/// Returns TRUE while an act or a stance moves what is in a hand, until the arms are down again.
+/// Returns TRUE while an act or a stance moves what is in a hand, until the arms are down again, and for whoever rests on the ground, whose body hides other parts of it.
 /obj/effect/dance_rig/proc/held_moving(s)
-	return dancer && (acting || holding || world.time < lowered || (mode == LIMBS_WORK && dance && findtext(dance, "forms ") == 1)) && !(s in strapped)
+	return dancer && (acting || holding || on_ground || world.time < lowered || (mode == LIMBS_WORK && dance && findtext(dance, "forms ") == 1)) && !(s in strapped)
 
 /// Returns the transform of a held thing pointed at an angle, part of the way from the turn the arm gives it.
 /obj/effect/dance_rig/held_pointed(s, list/hold, list/at, turn, amount, angle, sign)
@@ -179,6 +177,8 @@
 
 /// Remembers how the sitter sits, for when the arms are done with something else.
 /obj/effect/dance_rig/proc/keep_seat()
+	if (low)
+		return // settle_down() has said how they rest, also while they are still on the way there
 	for (var/obj/effect/dance_rig/R in rigs())
 		R.seat_pose = R.pose
 
@@ -235,8 +235,8 @@
 /mob/living/human/proc/limbs_free()
 	if (lying || prone || riding || pulledby || handcuffed || limb_music || !body_motion_watched() || !limbs_can())
 		return FALSE
-	if (buckled)
-		return limb_sits() && (!dance_rig || dance_rig.mode == LIMBS_SEAT)
+	if (buckled || ground_rest)
+		return limb_sits() && (!dance_rig || dance_rig.mode == LIMBS_SEAT || (ground_rest && dance_rig.mode == LIMBS_IDLE))
 	return !dance_rig || (dance_rig.mode == LIMBS_WORK && dance_rig.work_over) || dance_rig.mode == LIMBS_IDLE || dance_rig.mode == LIMBS_GAIT || (dance_rig.mode == LIMBS_ONCE && (dance_rig.acting || dance_rig.holding))
 
 /// Takes up a stance and keeps it for time, or for as long as limb_stance_ok() says when time is 0. Returns TRUE when it can.

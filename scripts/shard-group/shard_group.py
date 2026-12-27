@@ -100,6 +100,7 @@ import daily_maintenance  # noqa: E402
 import verified_admission  # noqa: E402
 import shared_replication  # noqa: E402
 import remote_mesh  # noqa: E402
+import mtgpocket_service  # noqa: E402
 from shard_map_selection import select_map_block  # noqa: E402
 
 GROUP_ACTIONS = ('setup', 'status', 'start', 'stop', 'restart', 'update', 'freeze', 'thaw', 'adopt', 'check-update',
@@ -200,6 +201,7 @@ KINDS = ('SURFACE', 'OCEANIC', 'UNDERGROUND', 'RAILYARD', 'RAID', 'ORBIT', 'OTHE
 # settings the host writes into the slot's cfg/fortress.json (embark_site.dm in PS13). PS13_ROUND
 # is the game without Fortress Mode, alone in its group: everybody in one world, round after round.
 PS13_KINDS = ('PS13_LOBBY', 'PS13_FORT', 'PS13_ROUND')
+MTGPOCKET_KINDS = ('MTGPOCKET',)
 KEPLER_KINDS = ('KEPLER_STATION',)
 # What differs between the games a group can host: the .dme the world compiles from, the
 # folder its config.txt lives in, whether regions pick a map into a selected-map block
@@ -214,6 +216,8 @@ GAME_PROFILES = {
              # Gitignored files the prebuild writes that the world reads at run time. A build made
              # in the staging or shared tree hands them over with the .dmb (copy_prebuilt).
              'prebuilt': ('tgui/public/*.bundle.*', '_maps/**/*.storeys.dmm')},
+    'mtgpocket': {'dme': None, 'config_dir': 'config', 'maps': False, 'kinds': MTGPOCKET_KINDS,
+                  'prebuild': (), 'sidecar': True},
     'kepler': {'dme': 'tgstation.dme', 'config_dir': 'config', 'maps': False, 'kinds': KEPLER_KINDS,
                'prebuild': ('tgui',),
                'prebuilt': ('tgui/public/*.bundle.*',)},
@@ -892,6 +896,8 @@ def check_group(group, path):
         raise ValueError('mainland must be one of the region ids')
     if group['game'] == 'ps13':
         check_ps13_group(group, regions, mainland)
+    elif group['game'] == 'mtgpocket':
+        mtgpocket_service.check_mtgpocket_group(group, regions, mainland)
     elif group['game'] == 'kepler':
         check_kepler_group(group, regions, mainland)
     # Raid worlds reset and send everyone home; nobody can live in one.
@@ -6119,6 +6125,8 @@ def ensure_relay(group, start=detach):
 
 
 def hosts(group, only=None, platform=None):
+    if game_profile(group).get('sidecar'):
+        return []
     if only is not None:
         chosen = [r for r in group['regions'] if r['id'] == only]
         if not chosen:
@@ -7106,6 +7114,8 @@ def group_busy(group):
 def group_check_update(group, only=None, platform=None):
     """One update line for the group (the launcher's server row), with each region's
     own answer under "regions". Fetches at most once; never modifies a world."""
+    if game_profile(group).get('sidecar'):
+        return mtgpocket_service.check_update(group, only)
     selected = hosts(group, only, platform)
     if not selected:
         return {'component': 'server', 'current': None, 'available': None, 'behind': 0,
@@ -8155,6 +8165,8 @@ def supervise(group, start=detach):
     """
     if dormant(group):
         return {}
+    if game_profile(group).get('sidecar'):
+        return mtgpocket_service.supervise(group, start=start)
     started = {}
     owned = local_regions(group)
     # A passed game-mode vote, once its rounds are over (serve_game_switch): a side job too.
@@ -8345,6 +8357,11 @@ def group_status(group, only=None, view=region_view, platform=None, observations
     hung) made the whole status take longer than the launcher waits for it, and the board
     showed "did not answer" for every region. One region whose status cannot be read is
     reported with its error and the rest are still shown."""
+    if game_profile(group).get('sidecar'):
+        try:
+            return mtgpocket_service.group_status(group, only)
+        except KeyError as error:
+            raise Refused(str(error).strip("'"))
     def one(pair):
         region, host = pair
         try:
@@ -8954,6 +8971,14 @@ def main(argv=None):
                 print(json.dumps({'ok': False, 'refused': refused}))
                 return 1
             result = {'done': done, 'refused': refused}
+        elif game_profile(group).get('sidecar') and args.action in mtgpocket_service.HANDLED_ACTIONS:
+            try:
+                result = mtgpocket_service.handle_action(group, args.action, args.region)
+            except KeyError as error:
+                raise Refused(str(error).strip("'"))
+            if result.get('refused') and not (result.get('accepted') or result.get('done')):
+                print(json.dumps({'ok': False, 'refused': result['refused']}))
+                return 1
         elif args.action in ('freeze', 'thaw', 'kill', 'unlock', 'force-unlock'):
             # kill: forced stop without saving; the next start restores the last completed save.
             # unlock: remove stale BYOND lock files from stopped regions; force-unlock from any.

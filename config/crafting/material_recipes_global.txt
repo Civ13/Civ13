@@ -2472,6 +2472,11 @@ RECIPE: /material/steel/,ballast and periscope station,/obj/structure/vehiclepar
 RECIPE: /material/steel/,submarine battery bank,/obj/structure/vehicleparts/sub_fitting/battery/loose,8,60,0,1,vehicle parts,126,0,0,8,null
 RECIPE: /material/steel/,submarine air bank,/obj/structure/vehicleparts/sub_fitting/air/loose,8,60,0,1,vehicle parts,126,0,0,8,null
 RECIPE: /material/steel/,shipyard office,/obj/structure/car_workshop/shipyard,60,260,1,1,production,150,0,0,8,null
+RECIPE: /material/steel/,assembly line bay,/obj/structure/assembly_line_bay,50,300,1,1,production,126,0,0,8,null
+RECIPE: /material/steel/,prefab powerpack kit,/obj/item/prefab_subassembly_kit/powerpack,12,150,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/steel/,prefab skinned body kit,/obj/item/prefab_subassembly_kit/body_kit,5,120,0,1,vehicle parts,126,0,0,8,null
+RECIPE: /material/steel/,precast wall-with-conduit panel,/obj/item/prefab_subassembly_kit/precast_wall_panel,3,120,0,1,construction,126,0,0,8,null
+RECIPE: /material/steel/,prefab turret ring kit,/obj/item/prefab_subassembly_kit/turret_ring,20,180,0,1,vehicle parts,135,0,0,8,null
 RECIPE: /material/wood/soft/,shoring kit,/obj/item/weapon/shoring_kit,6,120,0,1,none,126,0,0,8,null
 RECIPE: /material/cloth/,diving dress,/obj/item/clothing/suit/pressure_suit/diving,12,200,0,1,clothing,126,0,0,8,null
 RECIPE: /material/brass/,fusible link,/obj/item/fusible_link,1,40,0,1,construction,62,0,0,8,null

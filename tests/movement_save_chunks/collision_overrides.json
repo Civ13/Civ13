@@ -628,6 +628,26 @@
       ]
     },
     {
+      "path": "code/modules/assembly/assembly_bodies.dm",
+      "declarations": [
+        {
+          "owner": "/datum/assembly_body/civ13_mobile_grid",
+          "declaration": "parent_type = /datum/assembly_body/mobile_grid",
+          "sha256_body": "2afccd2693f91e296c3b13b2aa6efdebc68c01482d0919fd148de036e440e5ac"
+        },
+        {
+          "owner": "/datum/assembly_body/civ13_static",
+          "declaration": "parent_type = /datum/assembly_body/static_body",
+          "sha256_body": "08b14fce3d4adb8de89ab30699fc1ad2c0453d660930c0326889af24bac65274"
+        },
+        {
+          "owner": "/datum/assembly_body/civ13_single_atom",
+          "declaration": "parent_type = /datum/assembly_body/single_atom",
+          "sha256_body": "fdbc33ebea90a067016b62ac392015d5cbffe364f1c398ea2608ca67cea0d694"
+        }
+      ]
+    },
+    {
       "path": "code/modules/client/client_defines.dm",
       "declarations": [
         {
