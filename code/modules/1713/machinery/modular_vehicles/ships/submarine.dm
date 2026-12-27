@@ -821,6 +821,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 				SET_LAZY_ON(P, link, A)
 				P.dir = SOUTH
 				A.components += P
+	A.core_origin_tag = "submarine"
 	A.vehicle_finalize_assembled(parts, null, TRUE)
 	return A
 
