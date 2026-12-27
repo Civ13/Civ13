@@ -4520,6 +4520,15 @@ SUITES = {
     'admin_hidden_verbs': {'files': ('tests/admin_hidden_verbs/test_removed_verbs.py',),
         'paths': ('tests/admin_hidden_verbs/', 'code/modules/admin/verbs/staffsay.dm'),
         'shared_paths': ('code/modules/client/client_procs.dm',)},
+    # Unified environmental simulation (atmospherics, underwater, solar radiation, gravity).
+    'env_sim': {'files': ('tests/env_sim/test_env_sim_offline.py',),
+        'paths': ('tests/env_sim/', 'code/modules/env_sim/'),
+        'shared_paths': ('civ13.dme', 'code/datums/core_hooks_civ13.dm',
+                         'code/game/objects/map_metadata/_map_metadata.dm',
+                         'code/modules/compartments/compartments.dm',
+                         'code/modules/space/outside_exposure.dm',
+                         'code/game/area/areas.dm',
+                         'tests/probe_support/probe_guard.dm')},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
