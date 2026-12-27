@@ -45,6 +45,8 @@ var/global/list/province_rich_busy = list()
 		"gold" = list(/obj/item/stack/ore/gold, 1, 2),
 		"bauxite" = list(/obj/item/stack/ore/bauxite, 3, 5),
 		"uranium" = list(/obj/item/stack/ore/uranium, 1, 2),
+		"gems" = list(/obj/item/stack/ore/gem, 1, 3),
+		"diamond" = list(/obj/item/stack/ore/diamond, 1, 2),
 	)
 
 // The age each resource opens at, as the rock walls give it (floor_attackby.dm).
@@ -57,6 +59,8 @@ var/global/list/province_rich_busy = list()
 			return 2
 		if ("bauxite")
 			return 4
+		if ("gems", "diamond")
+			return 3
 		if ("uranium")
 			return 6
 	return 0

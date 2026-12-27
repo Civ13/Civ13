@@ -110,8 +110,19 @@
 		var/worth = nomad_raid_worth(I)
 		if (!worth)
 			continue
+		if (npc_item_is_stolen(I))
+			payment_ignore[I] = I.loc
+			cue("Those goods carry a stolen caravan mark. Keep them away from my stall.")
+			continue
 		var/who = payer_of(I)
-		if (who && nomad_rep_score(who) <= NOMAD_REP_WANTED)
+		var/mob/living/human/payer_mob = null
+		if (who)
+			for (var/mob/living/human/CH in nomad_raid_defenders_near(get_turf(leader), 3))
+				if (CH.ckey == who)
+					payer_mob = CH
+					break
+		var/rep_score = payer_mob ? nomad_rep_score_for(payer_mob) : (who ? nomad_rep_score(who) : 0)
+		if (who && rep_score <= NOMAD_REP_WANTED)
 			payment_ignore[I] = I.loc
 			event("refused", "[who] is wanted; refused [I.name]")
 			cue("I do not deal with thieves. Take that back.", "pushes the offering away with their foot.")
