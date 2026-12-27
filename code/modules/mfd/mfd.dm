@@ -9,6 +9,21 @@
 // vehicle_mfd_page() (mfd_page.dm), and the names Civ13 code calls it by.
 // ============================================================
 
+/// Called when a display of this source closes. Ephemeral surveys override it to clean up.
+/atom/proc/mfd_closed(mob/user, datum/mfd/view)
+	return
+
+/// Returns TRUE when any open display other than closing still shows source.
+/proc/mfd_source_still_open(atom/source, datum/mfd/closing = null)
+	var/datum/mfd_frame/F = mfd_frame()
+	if (!F || !F.open)
+		return FALSE
+	for (var/key in F.open)
+		var/datum/mfd/D = F.open[key]
+		if (D && D != closing && !QDELETED(D) && D.source == source)
+			return TRUE
+	return FALSE
+
 /datum/mfd_frame/civ13
 	window_prefix = "vehicle_mfd"
 
@@ -27,6 +42,39 @@
 
 /datum/mfd_frame/civ13/opened(mob/M, datum/mfd/D)
 	onclose(M, D.window(), D)
+	if (D && !QDELETED(D))
+		if (D.source)
+			RegisterSignal(D, COMSIG_QDELETING, PROC_REF(on_display_closing))
+		if (D.setting("steady_reset"))
+			D.set_setting("steady_reset", FALSE)
+			D.last_reading_json = json_encode(D.reading())
+			D.last_reading_sent = world.time
+
+/datum/mfd_frame/civ13/push(mob/M, window, fn, text)
+	..()
+	if (fn != "mfdData" || !M)
+		return
+	var/slot_num = text2num(copytext(window, length(window_prefix) + 1))
+	var/datum/mfd/D = isnum(slot_num) ? display_of(M, slot_num) : null
+	if (D && D.setting("steady_reset"))
+		D.set_setting("steady_reset", FALSE)
+		D.last_reading_json = json_encode(D.reading())
+
+/// Notifies a display's source when the display closes.
+/datum/mfd_frame/civ13/proc/on_display_closing(datum/mfd/D, force)
+	SIGNAL_HANDLER
+	if (!D)
+		return
+	var/atom/S = D.source
+	var/mob/M = D.viewer
+	if (S && !QDELETED(S))
+		S.mfd_closed(M, D)
+
+/datum/mfd_frame/civ13/close_all(mob/M, atom/source = null)
+	..()
+	var/datum/mfd/context/C = mfd_context_of(M)
+	if (C && (!source || C.source == source))
+		C.close()
 
 /// Returns the open display of mob M in slot, or null.
 /proc/vehicle_mfd_of(mob/M, slot)

@@ -437,7 +437,7 @@
 			return TRUE
 		var/atom/near = anchor || pod
 		return !QDELETED(near) && near.z == viewer.z && within_reach(viewer, near) && pod.z == near.z
-	return viewer.z == helm.z && get_dist(viewer, helm) <= 1
+	return viewer.z == helm.z && within_reach(viewer, helm)
 
 /// Returns what the window shows now, with the scope's picture when scan is set.
 /datum/docking_view/proc/reading(scan = FALSE)
@@ -628,6 +628,9 @@
 	return R
 
 /obj/structure/orbit_pod/mfd_order(page, order, value, mob/user, datum/mfd/view)
+	var/mob/living/human/H = user
+	if (!istype(H) || H.incapacitated() || H.restrained())
+		return "You cannot work the controls like this."
 	if (page == "TRAFFIC" && mfd_usable(user))
 		return space_traffic_page_order(order, value, user)
 	if (page != "DOCK" || order != "open")
@@ -639,7 +642,7 @@
 
 // At her helm, as the docking view asks.
 /obj/structure/chart_helm/orbit/mfd_usable(mob/user)
-	return istype(user, /mob/living/human) && user.stat == CONSCIOUS && !QDELETED(src) && isturf(loc) && user.z == z && get_dist(user, src) <= 1
+	return istype(user, /mob/living/human) && user.stat == CONSCIOUS && !QDELETED(src) && isturf(loc) && user.z == z && within_reach(user, src)
 
 /obj/structure/chart_helm/orbit/mfd_pages(mob/user)
 	return mfd_usable(user) ? list("DOCK", "TRAFFIC") : null
@@ -662,6 +665,9 @@
 	return R
 
 /obj/structure/chart_helm/orbit/mfd_order(page, order, value, mob/user, datum/mfd/view)
+	var/mob/living/human/H = user
+	if (!istype(H) || H.incapacitated() || H.restrained())
+		return "You cannot work the helm like this."
 	if (!mfd_usable(user))
 		return "She is flown from her helm."
 	if (page == "TRAFFIC" || (page == "DOCK" && order == "auto"))

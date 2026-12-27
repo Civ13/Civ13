@@ -58,11 +58,9 @@
 		return "That control is not to hand where you sit."
 	switch (value)
 		if ("Dive")
-			spawn(0)
-				dive(user)
+			return begin_dive(user)
 		if ("Surface")
-			spawn(0)
-				surface(user)
+			return begin_surface(user)
 		if ("Deeper")
 			return sea_storey_sub_deeper(user)
 		if ("Rise")
