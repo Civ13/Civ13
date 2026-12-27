@@ -10229,6 +10229,7 @@
 "/obj/effect/limb_rig:catch_up": ["", "Puts pieces that nobody saw where the routine has got to."],
 "/obj/effect/limb_rig:cut": ["", "Sets every piece's masks for the way the body faces."],
 "/obj/effect/limb_rig:cuts_for": ["part, mask", "Returns the filters that cut a piece out of the hidden picture."],
+"/obj/effect/limb_rig:cuts_wait": ["", "TRUE while the pieces move, so that cut pictures have to wait."],
 "/obj/effect/limb_rig:draw_source": ["datum/limb_state/state, list/over_hands", "Draws the hidden pictures the masks cut from."],
 "/obj/effect/limb_rig:dress": ["datum/limb_state/state, obj/effect/limb_rig/one = null", "Draws the hidden picture and the head and hand pieces from how the mob looks, for every side it is seen from or only for the rig of one."],
 "/obj/effect/limb_rig:drop_other_betweens": ["who, obj/effect/limb_between/keep", "Removes player who from every limb_between except keep, pausing any view with no remaining lookers."],

@@ -186,7 +186,7 @@ test("a game window comes ready for its frame, with the pictures it was given an
 
 test('an animated icon state sends each of its frames once, with their times', () => {
   const state = { frames: 3, dirs: 1, delay: [1, 2], rewind: true, loop: 0 };
-  const icon = { width: 1, height: 1, findState: () => state, frameIndex: (_, dir, f) => dir === 2 ? f - 1 : -1, frame: (_, dir, f) => new Uint8Array([f, 0, 0, 255]) };
+  const icon = { width: 1, height: 1, findState: (_, how) => how?.movement ? null : state, frameIndex: (_, dir, f) => dir === 2 ? f - 1 : -1, frame: (_, dir, f) => new Uint8Array([f, 0, 0, 255]) };
   const sprite = spriteOf(icon, 1, 'x');
   assert.deepEqual([sprite.dirs, sprite.delays, sprite.pictures.length], [{ 2: [0, 1, 2, 1] }, [100, 200, 100, 200], 3]);
   assert.equal(pngOf(icon, 'x').readUInt32BE(16), 1);
