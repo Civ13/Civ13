@@ -33,6 +33,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--byond-bin', required=True, help='directory with DreamMaker and DreamDaemon (pinned build)')
     parser.add_argument('--timeout', type=int, default=120)
+    parser.add_argument('--game', default='game.dm', choices=('game.dm', 'field_research_kit.dm'), help='which fixture to run')
     parser.add_argument('--compile-only', action='store_true')
     parser.add_argument('--fixtures', help='directory to copy the screen data the fixture produced into')
     parser.add_argument('--trusted', action='store_true', help='Requires explicit isolated-runtime authorization')
@@ -61,7 +62,7 @@ def main(argv=None):
         dme = dme.replace('code\\world.dm', prefix + '_world.dm').replace('code\\controllers\\mc\\globals.dm', prefix + '_globals.dm')
         dme = re.sub(r'(?m)^#include ".*\.dmm"\s*$', '', dme)
         # Timed actions wait through a fixture stub; everything else is production source.
-        for name in ('book_research', 'book_pages', 'book_interface', 'study_progress'):
+        for name in ('book_research', 'book_pages', 'book_interface', 'study_progress', 'research_trials', 'field_research_kit'):
             source = (ROOT / ('code/modules/research_tree/%s.dm' % name)).read_text()
             if 'do_after(' not in source and 'do_reading(' not in source and name != 'book_interface':
                 print('FAIL: %s.dm has no timed action to adapt' % name)
@@ -72,7 +73,7 @@ def main(argv=None):
             generated.append(adapter)
             dme = dme.replace('code\\modules\\research_tree\\%s.dm' % name, adapter.name)
         for suffix, text in (('_world.dm', world), ('_globals.dm', globals_source),
-                             ('.dme', dme + '\n#include "tests/research_interface/game.dm"\n')):
+                             ('.dme', dme + '\n#include "tests/research_interface/%s"\n' % args.game)):
             path = ROOT / (prefix + suffix)
             path.write_text(text, encoding='utf-8')
             generated.append(path)

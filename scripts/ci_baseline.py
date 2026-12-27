@@ -2188,6 +2188,8 @@ SUITES = {
     # Research bench screen and book window wiring; offline only.
     'research_interface': {'files': ('tests/research_interface/test_contract.py',),
         'paths': ('tests/research_interface/',), 'shared_paths': (
+            'code/modules/research_tree/field_research_kit.dm',
+            'code/modules/research_tree/research_trials.dm',
             'code/modules/research_tree/book_interface.dm',
             'code/modules/research_tree/book_research.dm',
             'code/modules/research_tree/book_pages.dm',
