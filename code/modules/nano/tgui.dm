@@ -281,15 +281,16 @@
 	if (!(action in allowed_actions()))
 		return
 	var/raw_payload = href_list["payload"]
-	var/max_payload = src_object.ui_max_payload_length(ui_key)
-	if (!istext(raw_payload) || length(raw_payload) > max_payload)
+	var/max_payload = clamp(src_object.ui_max_payload_length(ui_key), 1, 65536)
+	if (!istext(raw_payload) || (max_payload == 8192 ? length(raw_payload) > 8192 : length(raw_payload) > max_payload))
 		return
 	var/list/params
 	try
 		params = json_decode(raw_payload)
 	catch
 		return
-	if (!islist(params) || params.len > src_object.ui_max_params(ui_key))
+	var/max_params = clamp(src_object.ui_max_params(ui_key), 1, 32)
+	if (!islist(params) || (max_params == 8 ? params.len > 8 : params.len > max_params))
 		return
 	var/list/keys = list("value")
 	var/list/fields = allowed_fields(action)
