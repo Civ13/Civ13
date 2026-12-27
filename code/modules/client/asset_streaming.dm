@@ -71,7 +71,7 @@
 // ---------------------------------------------------------------------------
 // Streaming context resolvers (region, ruleset, zone, tech_level)
 
-/// Normalizes a game identifier (map ID, gamemode, region) into a lowercase [a-z0-9_] slug.
+/// Normalizes a game identifier (map ID, gamemode, region) into a lowercase ASCII alphanumeric/underscore slug.
 /proc/civ13_asset_slug(raw)
 	if (!istext(raw) || !length(raw))
 		return null
