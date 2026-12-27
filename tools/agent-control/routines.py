@@ -422,6 +422,7 @@ class Routines:
         self.failures = {}
         self.log = []
         self.since_director = 0
+        self.dropped = ()  # the routine that just failed out, which the director's next reply may not order again
         self.problem = ""  # why the director must decide next turn ("" when routines may run)
         self.routine_steps = 0
         self.director_calls = 0
@@ -444,6 +445,7 @@ class Routines:
         self.director_calls += 1
         self.since_director = 0
         self.problem = ""
+        self.dropped = ()
         self.log.clear()
         self.failures.clear()  # the director has seen what failed; dropped routines get another chance
         try:
@@ -784,6 +786,7 @@ class Routines:
         if self.failures[key] >= FAIL_LIMIT:
             self.problem = f"the {choice.name} routine failed {FAIL_LIMIT} times in a row ({summary[:120]})"
             if key == "work":
+                self.dropped = tuple(name for name in (self.order or {}).values() if name in scripts.SCRIPTS or name in WORK_DOS)
                 self.order = None
         if choice.need == "work" and self.order and not failed:
             self.order["times"] = self.order.get("times", 1) - 1

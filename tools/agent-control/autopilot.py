@@ -40,7 +40,7 @@ import scripts as scripted_tasks  # noqa: E402
 import prerequisites  # noqa: E402
 from action_contract import QueueClient, DecisionSlot, ModelWorker, targets_current  # noqa: E402
 from memory import CharacterMemory, observation_scope  # noqa: E402
-from voice import Voice, spoken  # noqa: E402
+from voice import DEFLECTION, Voice, parrots, spoken  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SKILLS = {
@@ -653,6 +653,37 @@ def unbidden(plan, observation, speakers):
     kept = [step for step in plan if step.get("do") not in ("drop", "throw")
             and not (step.get("skill") == "attack" and step.get("target") in talkers)]
     return kept if kept or not plan else [{"do": "say", "text": "No, I will not do that."}]
+
+
+def wiser(plan, observation, ignored=()):
+    """The plan with two mistakes a small model keeps making put right: it knows better but picks the wrong number.
+
+    Drinking unclean water becomes drinking the clean water in view, else boiling it unless she is dying of thirst.
+    Eating raw meat or fish next to a fire becomes cooking it. Nothing else is changed.
+    """
+    me = observation.get("self", {})
+    rows = target_rows(observation)
+    sources = [row for row in water.sources(observation) if row.get("ref") not in ignored and _is_drinkable(row)]
+    clean = next((row for row in sources if not water.is_unclean(row)), None)
+    dying = isinstance(me.get("water"), (int, float)) and me["water"] < needs.scaled(me, "water", water.EMERGENCY)
+    held = [name for name in (_name(me.get("left_hand")), _name(me.get("right_hand"))) if _is_food(name)]
+    food = held or [name for name in _stowed(me) if _is_food(name)]
+    raw = bool(food) and all(re.search(r"\braw\b", name.lower()) for name in food)
+    fire = next((row for row in observation.get("nearby", []) if SKILL_TARGETS["cook"][0](row) and adjacent(row)
+                 and row.get("ref") not in ignored), None)
+    fixed = []
+    for step in plan:
+        if step.get("skill") == "drink" and water.is_unclean(rows.get(step.get("target")) or {}):
+            step = dict(step, target=clean["ref"]) if clean else step if dying else {"do": "boil_water"}
+        elif step.get("skill") == "eat" and raw and fire:
+            step = dict(step, skill="cook", target=fire["ref"])
+        fixed.append(step)
+    return fixed
+
+
+def own_words(plan, said):
+    """The plan with a line she was only told to repeat replaced by one of her own."""
+    return [dict(step, text=DEFLECTION) if step.get("do") == "say" and parrots(step.get("text", ""), said) else step for step in plan]
 
 
 def trim_greetings(plan, speakers, greeted, now):
@@ -2948,8 +2979,9 @@ def _shape(required, **fields):
     return {"type": "object", "properties": fields, "required": list(required)}
 
 
-def director_format(targets):
+def director_format(targets, barred=()):
     """The JSON shape Ollama holds the director's reply to; targets is how many things she can point at, herself included.
+    barred names routines that just failed here, which this reply may not order again.
 
     Asked only for "json", a small model writes steps as sentences ("drink from river") that nothing can run.
     """
@@ -2977,9 +3009,9 @@ def director_format(targets):
     step = _one_of(*steps)
     routine = _one_of(
         {"enum": ["none"]},
-        _shape(("script",), script={"enum": list(routines.scripts.SCRIPTS)}, logs=number),
+        _shape(("script",), script={"enum": [name for name in routines.scripts.SCRIPTS if name not in barred]}, logs=number),
         _shape(("skill", "times"), skill={"enum": list(SKILLS)}, times=times, word=text),
-        _shape(("do", "times"), do={"enum": list(routines.WORK_DOS)}, times=times))
+        _shape(("do", "times"), do={"enum": [name for name in routines.WORK_DOS if name not in barred]}, times=times))
     return _shape(("why", "plan"), why=text, plan={"type": "array", "items": step, "minItems": 1, "maxItems": MAX_PLAN}, note=text,
                   remember=text, routine=routine,
                   priorities=_shape((), **{need: {"type": "number"} for need in needs.NEEDS}))
@@ -3191,6 +3223,8 @@ def _play(client, args, character, token, model_pool, voice=None):
         heard_speech = voice.unanswered(observation.get("messages", [])) if voice is not None else observation.get("messages", [])
         talk, speakers = speech_prompt(speech_lines(heard_speech, self_state.get("name")), replied, time.monotonic(),
                                        shunned(observation, memory))
+        if voice is not None:
+            voice.beat(wary=shunned(observation, memory))
         goal, after = current_goal(observation)
         if box_for_goal(memory, local_project).get("leather") and not goal.startswith(SURVIVAL_GOALS):
             product = box_for_goal(memory, local_project)["leather"]
@@ -3251,7 +3285,7 @@ def _play(client, args, character, token, model_pool, voice=None):
             stats, asked_at = {}, time.monotonic()
             decision_id = decisions.begin(observation, float(args.timeout) + MODEL_GRACE)
             future = model_pool.submit(ask_ollama, args.ollama_url, args.model, list(model_window(history)), token, timeout=args.timeout, num_ctx=args.num_ctx, think=args.think, keep_alive=getattr(args, "keep_alive", DEFAULT_KEEP_ALIVE), stats=stats,
-                                        reply_format="json" if scheduler.balanced else director_format(len(refs)))
+                                        reply_format="json" if scheduler.balanced else director_format(len(refs), scheduler.dropped))
             pending = dict(zip(("steps", "what"), reflex(observation, previous_self)))
 
             def tick():
@@ -3358,7 +3392,9 @@ def _play(client, args, character, token, model_pool, voice=None):
             continue
         plan = parse_plan(answer, refs)
         if talk and choice is None:
-            plan = unbidden(plan, observation, speakers)
+            plan = own_words(unbidden(plan, observation, speakers), [text for _, text in speech_lines(heard_speech, self_state.get("name"))])
+        if choice is None:
+            plan = wiser(plan, observation, ignored)
         before = json.dumps(box.get("project"), sort_keys=True)
         plan, built_note = blueprint_plan(plan, observation, box, ledger)
         if memory is not None and json.dumps(box.get("project"), sort_keys=True) != before:

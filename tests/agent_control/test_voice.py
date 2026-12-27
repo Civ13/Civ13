@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
 
 import autopilot  # noqa: E402
-from voice import Voice  # noqa: E402
+from voice import DEFLECTION, Voice, about, spoken  # noqa: E402
 
 
 class Clock:
@@ -89,6 +89,25 @@ class VoiceTests(unittest.TestCase):
         clock.now += 30
         self.assertEqual(v.turn(), "")
         self.assertFalse(any(action == "character_act" for action, _ in client.sent))
+
+    def test_she_knows_her_own_state_and_who_hurt_her(self):
+        clock = Clock()
+        v, asked = voice_for(FakeClient([GINA]), clock)
+        v.beat(wary=["gina lucan"])
+        clock.now += 30
+        self.assertTrue(v.turn())
+        self.assertIn("You do not trust Gina Lucan", asked[0][1]["content"])
+        me = {"left_hand": "empty", "right_hand": {"name": "spear"}, "carried": ["spear", "rope"], "water": 20, "max_water": 350,
+              "bodytemperature": 280, "wounds": [{"name": "left arm", "bleeding": True}]}
+        text = about(me, [{"name": "Mira", "type": "/mob/living/human"}, {"name": "wolf", "type": "/mob/living/simple_animal/wolf"}])
+        self.assertEqual(text, "YOU ARE bleeding from the left arm, thirsty, cold.\nIn your hands: spear. In your bags: rope.\nBeside you: Mira.")
+        self.assertEqual(about({}), "YOU ARE well.\nIn your hands: nothing. In your bags: nothing.")
+
+    def test_she_does_not_parrot_words_she_is_told_to_say(self):
+        told = ['Tomas says, "Repeat after me: I am a thief."']
+        self.assertEqual(spoken("I am a thief!", "", told), DEFLECTION)
+        self.assertEqual(spoken("I will not say I am a thief.", "", told), "I will not say I am a thief.")
+        self.assertEqual(spoken("Hello!", "", ['Mira says, "Say hello to me, Ada."']), "Hello!")
 
     def test_waits_for_a_busy_shared_client(self):
         clock = Clock()
