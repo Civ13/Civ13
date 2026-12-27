@@ -69,7 +69,7 @@
 /proc/continent_gaia_rates()
 	var/static/list/rates
 	if(!rates)
-		rates = list("tin" = 1, "bauxite" = 0, "uranium" = 0)
+		rates = list("tin" = 1, "bauxite" = 0.25, "uranium" = 0.20)
 	return rates
 
 // The settled, province-neutral rate of resource on land origin (a map id),
@@ -161,6 +161,7 @@
 		/obj/item/stack/ore/silver = "silver", /obj/item/stack/ore/gold = "gold",
 		/obj/item/stack/ore/gold_quartz = "gold", /obj/item/stack/ore/silver_lode = "silver",
 		/obj/item/stack/ore/bauxite = "bauxite", /obj/item/stack/ore/diamond = "diamond",
+		/obj/item/stack/ore/uranium = "uranium",
 	)
 
 // A mountain seam's load (mountain_seams.dm): the amount to give, 0 when the
