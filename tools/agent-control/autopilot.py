@@ -13,6 +13,7 @@ come from the environment exactly as for civ13_agent.py.
 """
 
 import argparse
+import collections
 import concurrent.futures
 import faulthandler
 import json
@@ -54,7 +55,7 @@ SKILLS = {
     "cut_grass": ("sharpened flint", "help", 1),
     "twist_twine": ("grass cuttings", "help", 0),
     "bind_axe": ("sharpened flint", "help", 1),
-    "butcher": ("sharpened flint", "harm", 1),
+    "butcher": ("blade", "harm", 1),
     "eat": ("food", "help", 0),
     "fuel_fire": ("fuel", "help", 1),
     "cook": ("raw food", "help", 1),
@@ -154,7 +155,7 @@ Prefer a skill: {"do": skill, "target": number}. A skill sets the right intent a
  twist_twine (target 0: twist two grass cuttings you carry into crude twine),
  bind_axe (a sharpened stick you hold or stand on: bind your sharpened flint to it with twine or sinew, making a flint axe),
  fit_pickaxe (target 0: fit a held handle to a pickaxe head you carry, with binding),
- butcher (a dead animal: butcher it with sharpened flint for meat and, from goat-sized or bigger animals, sinew),
+ butcher (a dead animal: butcher it with sharpened flint, a knife or an axe for meat and, from goat-sized or bigger animals, sinew),
  chop (a tree: chop it with an axe or hatchet), drink (a water tile: drink), pick_up (a loose item: pick it up),
  attack (a creature or person attacking you, or an animal you hunt: hit it on harm intent with what you hold),
  eat (target 0: eat the food you hold or carry; roasted food is best, raw meat can make you sick),
@@ -601,19 +602,69 @@ def relevant_messages(messages, own_name=None, limit=8, muted=()):
 SPEECH_VERBS = (" says", " asks", " exclaims", " yells", " shouts", " whispers", " screams")
 
 
+SPEECH_LANGUAGE = re.compile(r"\s*\([^()]*\)$")  # 'Ada (Latin) says, "..."': the language is not part of the name
+# People that share the animals' base type: they do talk.
+TALKING_KINDS = tuple("/mob/living/simple_animal/" + kind for kind in ("hostile/human", "civilian", "hostage", "npc_vendor", "pepelsibirsk_trader", "wizard"))
+
+
+def speaker_of(text):
+    """Who says a spoken line ("" when it is not speech)."""
+    if '"' not in text:
+        return ""
+    head = text.split('"', 1)[0].lower()
+    verb = next((v for v in SPEECH_VERBS if v in head), None)
+    if not verb:
+        return ""
+    speaker = text[:head.index(verb)].strip().removeprefix("The ").removeprefix("the ")
+    return SPEECH_LANGUAGE.sub("", speaker)[-40:]
+
+
+def _plain(text):
+    return " ".join(re.findall(r"\w+", str(text).lower()))
+
+
+class Ears:
+    """What she hears but must not answer: her own lines and animal noises.
+
+    The game calls her by her looks ("bald man in a leather loincloth") in her own state but by her name in speech,
+    so her lines are known by their words, not by the speaker. One is shared by the main loop and the voice thread.
+    """
+
+    def __init__(self):
+        self.lines = collections.deque(maxlen=20)  # what she said last
+        self.animals = frozenset()
+
+    def said(self, text):
+        self.lines.append(_plain(text))
+
+    def look(self, observation):
+        """Note the names of the animals in view; a person of the same name is still a person."""
+        rows = [row for row in observation.get("nearby") or [] if row.get("mob")]
+        beasts = {str(row.get("name", "")).lower() for row in rows
+                  if str(row.get("type", "")).startswith("/mob/living/simple_animal") and not str(row.get("type", "")).startswith(TALKING_KINDS)}
+        people = {str(row.get("name", "")).lower() for row in rows if str(row.get("type", "")).startswith(("/mob/living/human",) + TALKING_KINDS)}
+        self.animals = frozenset(((self.animals | beasts) - people) if len(self.animals) < 200 else beasts - people)
+
+    def heard(self, messages):
+        """The messages without her own speech and the animals'."""
+        own = set(self.lines)
+        kept = []
+        for message in messages:
+            text = str(message.get("text", "")) if isinstance(message, dict) else ""
+            speaker = speaker_of(text)
+            if speaker and (speaker.lower() in self.animals or _plain(text.split('"', 1)[1].rsplit('"', 1)[0]) in own):
+                continue
+            kept.append(message)
+        return kept
+
+
 def speech_lines(messages, own_name=None):
     """(speaker, line) for things other people said aloud, oldest first."""
     own = str(own_name or "").lower()
     found = []
     for message in messages:
         text = str(message.get("text", ""))[:300]
-        if '"' not in text:
-            continue
-        head = text.split('"', 1)[0].lower()
-        verb = next((v for v in SPEECH_VERBS if v in head), None)
-        if not verb:
-            continue
-        speaker = text[:head.index(verb)].strip().removeprefix("The ").removeprefix("the ")[-40:]
+        speaker = speaker_of(text)
         if not speaker or (own and speaker.lower() == own):
             continue
         found.append((speaker, text))
@@ -1461,8 +1512,14 @@ def plan_problem(text, refs):
 WINDOW_MAX, WINDOW_MIN = 10, 5  # exchanges (one user turn plus one answer) kept for the model
 
 
-def trim_history(history, most=WINDOW_MAX, least=WINDOW_MIN):
+CHARS_PER_TOKEN = 3  # low for English, right for the coordinates and JSON in an observation
+REPLY_TOKENS = 600  # room for the answer and the chat template
+
+
+def trim_history(history, most=WINDOW_MAX, least=WINDOW_MIN, num_ctx=None):
     """Drop the oldest exchanges in one block once more than `most` are kept, leaving `least`.
+    With num_ctx, also drop a block when the text would fill the model's context: Ollama then cuts the
+    prompt itself, on every turn, and reads all of it anew each time.
 
     Ollama reuses the cached prompt only while a request starts with the exact text of the previous one.
     Trimming one exchange per turn moved the start of the history every turn, so the model re-read the whole
@@ -1471,6 +1528,13 @@ def trim_history(history, most=WINDOW_MAX, least=WINDOW_MIN):
     """
     if len(history) > 1 + 2 * most:
         del history[1:len(history) - 2 * least]
+    if num_ctx:
+        room = (num_ctx - REPLY_TOKENS) * CHARS_PER_TOKEN
+        size = sum(len(str(message.get("content", ""))) for message in history)
+        if size > room:
+            while len(history) > 3 and size > room * 3 // 4:
+                size -= sum(len(str(message.get("content", ""))) for message in history[1:3])
+                del history[1:3]
     return history
 
 
@@ -2170,6 +2234,7 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
     """Explore in a direction, or flee from away_from. Returns (ok, detail, queue_since)."""
     walked = 0
     blocked = set()
+    start, here, visited = None, None, set()
     for _ in range(moves + 3):
         if walked >= moves:
             break
@@ -2180,6 +2245,10 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
         me = observation.get("self", {})
         if me.get("can_move") is False:
             return walked > 0, f"walked {walked} tiles; you cannot move right now", queue_since
+        if isinstance(me.get("x"), int) and isinstance(me.get("y"), int):
+            here = (me["x"], me["y"])
+            start = start or here
+            visited.add(here)
         around = observation.get("surroundings", {})
         stuck = {d for d, v in around.items() if v == "edge" or (isinstance(v, dict) and v.get("blocked"))} | blocked
         if away_from is not None:
@@ -2189,7 +2258,9 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
             choice = choose_step(-row.get("dx", 0) * 10, -row.get("dy", 0) * 10, stuck)
         else:
             sx, sy = DIR_STEPS[direction]
-            choice = direction if direction not in stuck else choose_step(sx * 10, sy * 10, stuck)
+            # Around an obstacle, not back over tiles this walk already used: that only paces up and down in front of it.
+            ahead = here and (here[0] + sx, here[1] + sy) in visited
+            choice = direction if direction not in stuck and not ahead else choose_step(sx * 10, sy * 10, stuck, visited, here or (0, 0))
         if choice is None:
             break
         if not client.request("character_queue", {"character": character, "actions": [{"do": "move", "dir": choice}]}).get("ok"):
@@ -2204,9 +2275,35 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
                 continue
         walked += 1
         blocked.clear()
+    if direction is not None and walked > 2 and start is not None:
+        look = client.request("character_observe", {"character": character, "radius": 1, "queue_since": queue_since})
+        me = look.get("result", {}).get("self", {}) if look.get("ok") else {}
+        if isinstance(me.get("x"), int) and isinstance(me.get("y"), int) and max(abs(me["x"] - start[0]), abs(me["y"] - start[1])) <= 1:
+            return False, f"walked {walked} tiles and ended where you started: there is no way {direction} here", queue_since
     return walked > 0, f"walked {walked} tiles", queue_since
 
 
+TURN = {"north": "east", "east": "south", "south": "west", "west": "north"}
+
+
+def pacing(trail, direction, me):
+    """Note where an explore starts; True when a recent one in the same direction started from the same place.
+
+    Each walk can report some tiles while the next brings her back, so she would explore one spot until she starves.
+    """
+    x, y = me.get("x"), me.get("y")
+    if not isinstance(x, int) or not isinstance(y, int):
+        return False
+    again = any(way == direction and level == me.get("z") and max(abs(x - at_x), abs(y - at_y)) <= 1 for way, at_x, at_y, level in trail)
+    if again:
+        trail.clear()
+    trail.append((direction, x, y, me.get("z")))
+    del trail[:-6]
+    return again
+
+
+# Also picked up after the first item: the meat is why she butchered.
+COLLECT_ALSO = {"butcher": "meat"}
 COLLECT_AFTER = {"pick_leaves": "leaf", "make_stick": "stick", "cut_grass": "grass", "butcher": "sinew", "mine": "stone", "chop": "log"}
 
 
@@ -2982,7 +3079,7 @@ def _run(client, args, character, token, model_pool):
                       lambda messages: ask_ollama(args.ollama_url, args.model, messages, token, timeout=VOICE_TIMEOUT,
                                                   num_ctx=args.num_ctx, think=args.think,
                                                   keep_alive=getattr(args, "keep_alive", DEFAULT_KEEP_ALIVE)),
-                      args.goal, speech_lines, {}, SPEECH_GAP).start()
+                      args.goal, speech_lines, {}, SPEECH_GAP, ears=Ears()).start()
     try:
         return _play(client, args, character, token, model_pool, voice)
     finally:
@@ -3084,6 +3181,8 @@ def _play(client, args, character, token, model_pool, voice=None):
     last_targets = []
     target_turns = []
     explore_dir = "north"
+    trail = []  # where recent explores started, see pacing()
+    ears = voice.ears if voice is not None and voice.ears is not None else Ears()
     stalled = {}  # target name -> turns in a row on things of that name without progress
     last_names = []
     seen_lines = {}  # message text -> steps it showed up in; ones that keep coming back (heat, weather) are muted
@@ -3162,6 +3261,8 @@ def _play(client, args, character, token, model_pool, voice=None):
                 print(f"  memory: {memory.path or 'session only'} ({len(memory.data['people'])} people, {len(memory.data['events'])} events)")
             else:
                 require_memory_scope(observation)
+        ears.look(observation)
+        observation["messages"] = ears.heard(observation.get("messages") or [])
         if pinned_leather:
             box_for_goal(memory, local_project)["leather"] = pinned_leather
             pinned_leather = ""
@@ -3309,7 +3410,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 scheduler.director_calls += 1
             prompt = director_prompt(text, alarm, talk, feedback, routine_report, director_why)
             history.append({"role": "user", "content": prompt})
-            forget_old(history, signatures, target_turns, seen_lines)
+            forget_old(history, signatures, target_turns, seen_lines, getattr(args, "num_ctx", None))
             # Ask the model in the background and keep reflexes running meanwhile: a predator gets 10-15 hits in one model turn.
             reacted = []
             stats, asked_at = {}, time.monotonic()
@@ -3532,6 +3633,11 @@ def _play(client, args, character, token, model_pool, voice=None):
                 continue
             if voice is not None and voice.answered_after(speakers, step_started):
                 steps = [item for item in steps if item.get("do") != "say"]  # the voice already answered them
+            for item in steps:
+                if item.get("do") == "say":
+                    ears.said(item.get("text", ""))
+            wander = next((item.get("dir") for item in steps if item.get("do") == "explore"), None)
+            paced = bool(wander) and pacing(trail, wander, self_state)
             summary, queue_since = execute(client, character, steps, queue_since)
             if "go failed" in summary:
                 # A target she cannot walk to (behind water, walls or cliffs) is hidden for a while instead of retried.
@@ -3558,8 +3664,10 @@ def _play(client, args, character, token, model_pool, voice=None):
             if "failed" not in summary and "not possible" not in summary:
                 made_recent.extend((step, recipe_key(item.get("recipe"))) for item in plan if item.get("do") in ("craft", "build") and item.get("recipe"))
                 del made_recent[:-100]
-            if "explore failed" in summary or "explore ok (walked 0" in summary:
-                explore_dir = {"north": "east", "east": "south", "south": "west", "west": "north"}[explore_dir]
+            if paced or "explore failed" in summary or "explore ok (walked 0" in summary:
+                explore_dir = TURN[explore_dir]
+                if paced:
+                    feedback_extra = (feedback_extra + "\n" if feedback_extra else "") + f"Exploring {wander} keeps bringing you back to the same place; go {explore_dir} instead."
             word = next((COLLECT_AFTER[item["skill"]] for item in plan if item.get("skill") in COLLECT_AFTER), None)
             if not word and any(item.get("blueprint") and item.get("do") == "craft" for item in plan):
                 word = blueprints.ROOFING  # crafted roofing drops at her feet; roofing needs it in hand
@@ -3567,6 +3675,11 @@ def _play(client, args, character, token, model_pool, voice=None):
                 picked, queue_since = collect(client, character, queue_since, word)
                 if picked:
                     summary += f"; {picked}"
+                also = next((COLLECT_ALSO[item["skill"]] for item in plan if item.get("skill") in COLLECT_ALSO), None)
+                if also:
+                    picked, queue_since = collect(client, character, queue_since, also)
+                    if picked:
+                        summary += f"; {picked}"
             if "failed" not in summary and "refused" not in summary:
                 part = next((scripted_tasks.PICKAXE_PART_RECIPES[item["recipe"]] for item in plan
                              if item.get("do") == "craft" and item.get("recipe") in scripted_tasks.PICKAXE_PART_RECIPES), None)
@@ -3615,9 +3728,9 @@ def routine_kit():
 SIGNATURES_KEEP, TURNS_KEEP, LINES_KEEP = 24, 64, 2000
 
 
-def forget_old(history, signatures, target_turns, seen_lines):
+def forget_old(history, signatures, target_turns, seen_lines, num_ctx=None):
     """Trim the loop's bookkeeping so a long run does not grow without bound."""
-    trim_history(history)  # in blocks, so the model's prompt cache keeps matching; history[0] is the system prompt
+    trim_history(history, num_ctx=num_ctx)  # in blocks, so the model's prompt cache keeps matching; history[0] is the system prompt
     del signatures[:-SIGNATURES_KEEP]
     del target_turns[:-TURNS_KEEP]
     if len(seen_lines) > LINES_KEEP:

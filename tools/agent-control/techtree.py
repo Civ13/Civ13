@@ -43,6 +43,7 @@ DISPLAY_NAMES = {"/material/wood": "wood logs", "/material/wood/soft": "finished
                  "/obj/item/weapon/flint/sharpened": "sharpened flint", "/obj/item/weapon/branch": "stick",
                  "/obj/item/weapon/branch/sharpened": "sharpened stick", "/obj/item/weapon/material/hatchet/tribal/flint": "flint hatchet"}
 MAX_DEPTH = 6
+CYCLE_COST = 50  # something only its own product (or nothing reachable) can make
 # Tools that any suitable held item satisfies; they are named, never planned as things to build.
 HAND_TOOLS = {
     "held sharp tool": "a sharpened flint or a knife",
@@ -124,7 +125,8 @@ class TechTree:
         self.routes = {}  # key -> list of {"name", "inputs": [(key, name, qty)], "tools": [...], "how", "era", "research"}
         self.names = {}  # key -> display name
         self.labels = {}  # key -> every name it goes by (recipe names and output names)
-        self._costs = {}
+        self._costs = {}  # max_era -> {key: steps to get it from nothing}
+        self._ranks = {}  # words of a name -> _ranked() for them
         self._found = {}
         for recipe in catalog.get("recipes", []):
             if not _is_global(recipe):
@@ -239,6 +241,12 @@ class TechTree:
         """(score, key) for every output whose name holds all the wanted words, best first."""
         if not want:
             return []
+        want = tuple(want)
+        if want not in self._ranks:
+            self._ranks[want] = self._rank(want)
+        return self._ranks[want]
+
+    def _rank(self, want):
         scores = {}
         # Raw materials nothing crafts (clay, copper ore) are answers too: the plan says how to gather them.
         candidates = dict(self.routes)
@@ -298,20 +306,45 @@ class TechTree:
 
     def _cost(self, key, max_era, visiting):
         """Rough number of steps to get `key` from nothing; gathered materials cost 1, cycles a lot."""
-        cache = self._costs.setdefault(max_era, {})
-        if key in cache:
-            return cache[key]
-        if key in visiting or len(visiting) > MAX_DEPTH:
-            return 50
-        if self.gather_hint(key):
-            return 1
-        routes = self._routes(key, max_era)
-        if not routes:
-            return 3  # find or trade
-        best = min(self._route_cost(route, max_era, visiting | {key}) for route in routes)
-        if not visiting:
-            cache[key] = best
-        return best
+        if key in visiting:
+            return CYCLE_COST
+        if max_era not in self._costs:
+            self._costs[max_era] = self._all_costs(max_era)
+        return self._costs[max_era].get(key, 3)
+
+    def _all_costs(self, max_era):
+        """Every key's cost at once: start from what is gathered, then lower the rest until nothing changes.
+
+        Following each recipe down on its own instead grows with every way to make every part, and one lookup
+        ("campfire") never finished on the full catalog.
+        """
+        costs, ways = {}, {}
+        for key in set(self.names) | set(self.routes):
+            routes = self._routes(key, max_era)
+            if self.gather_hint(key):
+                costs[key] = 1
+            elif not routes:
+                costs[key] = 3  # find or trade
+            else:
+                ways[key] = [(route["kind"] in LAST_RESORT_KINDS, [part for part, _, _ in route["inputs"]],
+                              [[option for _, option in self._ranked(_words(tool))] for tool in route["tools"] if tool.lower() not in HAND_TOOLS])
+                             for route in routes]
+        unknown = float("inf")
+
+        def way_cost(last_resort, parts, tools):
+            if last_resort:
+                return 100
+            return 1 + sum(costs.get(part, unknown if part in ways else 3) for part in parts) + sum(
+                min(costs.get(option, unknown) for option in options) if options else 3 for options in tools)
+
+        changed = True
+        while changed:
+            changed = False
+            for key, routes in ways.items():
+                best = min(way_cost(*way) for way in routes)
+                if best < costs.get(key, unknown):
+                    costs[key], changed = best, True
+        return {**dict.fromkeys(ways, CYCLE_COST), **costs}
 
     def _route_cost(self, route, max_era, visiting):
         if route["kind"] in LAST_RESORT_KINDS:

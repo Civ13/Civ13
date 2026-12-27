@@ -82,6 +82,18 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(v.turn(), "")
         self.assertEqual(asked, [])
 
+    def test_it_does_not_answer_her_own_words(self):
+        clock = Clock()
+        client = FakeClient([GINA])
+        v, asked = voice_for(client, clock)
+        v.ears = autopilot.Ears()
+        clock.now += 30
+        line = v.turn()
+        client.messages.append({"id": 9, "text": f'Ada (Latin)  says, "{line}"'})
+        clock.now += 60
+        self.assertEqual(v.turn(), "")
+        self.assertEqual(len(asked), 1)
+
     def test_a_bad_model_reply_says_nothing(self):
         clock = Clock()
         client = FakeClient([GINA])

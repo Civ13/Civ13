@@ -8,6 +8,7 @@ step ({"do": skill, "target": ref or 0}), so it runs through the same expansion 
 
 import re
 
+import leatherwork
 import water as water_steps
 import prerequisites
 
@@ -101,7 +102,7 @@ def _rock(sit):
 
 
 def _has_blade(sit):
-    return sit.carrying(lambda n: "sharpened flint" in n or "knife" in n or ("axe" in n and "pickaxe" not in n) or "hatchet" in n)
+    return sit.carrying(leatherwork.is_blade)  # the same test the butcher skill uses to pick what she holds
 
 
 def raw_flint(sit):

@@ -108,10 +108,11 @@ class Voice:
     """A daemon thread that keeps answering players while the main loop cannot."""
 
     def __init__(self, client, character, ask, goal, speech_lines, replied, speech_gap,
-                 lag=VOICE_LAG, poll=VOICE_POLL, clock=time.monotonic, sleep=time.sleep, log=print):
+                 lag=VOICE_LAG, poll=VOICE_POLL, clock=time.monotonic, sleep=time.sleep, log=print, ears=None):
         self.client, self.character, self.ask, self.goal = client, character, ask, goal
         self.speech_lines, self.replied, self.speech_gap = speech_lines, replied, speech_gap
         self.lag, self.poll, self.clock, self.sleep, self.log = lag, poll, clock, sleep, log
+        self.ears = ears  # shared with the main loop: her own lines and animal noises, which nobody answers
         self.lock = threading.Lock()
         self.heartbeat = clock()
         self.since = 0  # message id the voice has read up to
@@ -187,6 +188,9 @@ class Voice:
         me = result.get("self") or {}
         name = me.get("name") or self.name
         messages = [m for m in result.get("messages") or [] if isinstance(m, dict)]
+        if self.ears is not None:
+            self.ears.look(result)
+            messages = self.ears.heard(messages)
         with self.lock:
             self.since = max(since, result.get("last_message") or since)
         if me.get("stat") not in (None, 0):
@@ -211,6 +215,8 @@ class Voice:
             return ""
         if not line:
             return ""
+        if self.ears is not None:
+            self.ears.said(line)  # before it is spoken, so the main loop never hears it as somebody else's
         sent = self._request("character_act", {"character": self.character, "do": "say", "text": line})
         if not sent.get("ok"):
             self.log(f"  voice: say failed ({sent.get('error')} {sent.get('detail', '')})".rstrip())
