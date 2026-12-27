@@ -21,7 +21,7 @@
 #define CONTEXT_ROOM_FIXTURES 20  // fixture rows the page lists, nearest first
 
 /datum/context_room_survey
-	var/mob/living/human/owner = null
+	LAZY_VAR(/mob/living/human, owner)
 	// The room as last read: its tiles (and as a set), storey and when.
 	var/list/tiles = null
 	var/list/tile_set = null

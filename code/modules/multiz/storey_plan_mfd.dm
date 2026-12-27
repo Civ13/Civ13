@@ -122,7 +122,7 @@ var/global/storey_plan_epoch = 0
 // world (loc null) and held only by their displays, so it goes when they are
 // shut. The character itself already shows the personal display.
 /datum/storey_plan_survey
-	var/mob/living/human/owner = null
+	LAZY_VAR(/mob/living/human, owner)
 	// The last snapshot: see storey_plan_take().
 	var/list/snapshot = null
 	var/taken_at = -1000
