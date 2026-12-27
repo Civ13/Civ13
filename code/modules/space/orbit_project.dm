@@ -644,14 +644,23 @@ var/global/list/orbit_station_requirements = orbit_station_requirements_table()
 /obj/structure/region_gate/station_hatch
 	name = "return capsule hatch"
 	desc = "The hatch of the capsule docked to this station. Members of its party ride it home to their launch complex."
-	icon = 'icons/obj/decals_wider.dmi'
-	icon_state = "rocket"
+	icon = 'icons/obj/rocket_ships.dmi' // tests/sprites/create_rocket_ships.py
+	icon_state = "return_capsule"
+	pixel_x = -32
+	pixel_y = -26
+	tilt_icon = 'icons/obj/rocket_ships_tilt.dmi'
+	tilt_state = "return_capsule"
+	tilt_foot = 42
 	density = FALSE
 	anchored = TRUE
 	crushable = FALSE
 	map_storage_saved_vars = "icon_state;dir;name;pixel_x;pixel_y;party;home_region"
 	var/party = null
 	var/home_region = null
+
+/obj/structure/region_gate/station_hatch/after_load()
+	..()
+	rocket_ship_look(src)
 
 /obj/structure/region_gate/station_hatch/ex_act(severity)
 	return

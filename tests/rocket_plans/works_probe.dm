@@ -38,6 +38,27 @@ var/rw_runtime_error = FALSE
 	rw_runtime_error = TRUE
 	world.log << "runtime error [e] [e.file]:[e.line]"
 
+/// Returns TRUE when every picture O shows is in its icon sheets and none is the nuclear missile's.
+/proc/rw_drawn(obj/structure/O)
+	if ("[O.icon]" == "icons/obj/decals_wider.dmi" || (O.tilt_icon && O.tilt_icon != 'icons/obj/rocket_stack.dmi' && !("[O.tilt_state]-0" in icon_states(O.tilt_icon))))
+		return FALSE
+	var/list/states = icon_states(O.icon)
+	if (!(O.icon_state in states))
+		return FALSE
+	for (var/A in O.overlays)
+		var/mutable_appearance/I = new(A)
+		if (I.icon && !(I.icon_state in icon_states(I.icon)))
+			return FALSE
+	return TRUE
+
+/// Returns the pictures rocket O is stacked from, from the pad up, as one text.
+/proc/rw_stack(obj/O)
+	var/list/pieces = list()
+	for (var/A in O.overlays)
+		var/mutable_appearance/I = new(A)
+		pieces += "[I.icon_state]@[I.pixel_x],[I.pixel_y]"
+	return jointext(pieces, " ")
+
 /proc/rw_checks()
 	if (!research_nodes.len)
 		build_research_tree()
@@ -126,9 +147,38 @@ var/rw_runtime_error = FALSE
 	rw_check(findtext(R.vehicle_refusal("nowhere"), "flies to orbit"), "it flies only to orbit")
 	rw_check(R.find_pad() == pad, "it stands beside the pad")
 
+	// What it looks like: its own sections one over the other, the same from every storey.
+	var/look = rw_stack(R)
+	rw_check(rw_drawn(R) && findtext(look, "stack_e@0,0 stack_t_a@0,16 ") == 1, "the rocket is drawn from its sections, the engine lowest ([look])")
+	rw_check(R.overlays.len == D.stack.len + 1 && findtext(look, "stack_nose"), "one picture for each, and a nose cap over the service module on top ([R.overlays.len] for [D.stack.len])")
+	for (var/s in 1 to 2)
+		var/obj/structure/rocket_storey/body = rocket_storey_at(get_turf(stand), s)
+		rw_check(body && rw_drawn(body) && body.icon_state == R.icon_state && rw_stack(body) == look, "its body looks the same from storey [s]")
+	R.icon = 'icons/obj/decals_wider.dmi'
+	R.icon_state = "rocket"
+	R.pixel_x = 0
+	R.overlays.Cut()
+	R.after_load()
+	rw_check(rw_drawn(R) && R.pixel_x == -16 && rw_stack(R) == look, "a rocket saved with the missile's picture gets its own back on load ([rw_stack(R)])")
+	for (var/T in list(/obj/structure/crewed_lander, /obj/structure/crewed_lander/orbital_rocket, /obj/structure/crewed_lander/orbital_rocket/reusable, /obj/structure/crewed_lander/freighter, /obj/structure/crewed_lander/satellite_launcher, /obj/structure/crewed_lander/kettle, /obj/structure/orbit_thruster, /obj/structure/region_gate/station_hatch))
+		var/obj/structure/ship = new T(locate(18, 18, 1))
+		var/list/own = list(ship.icon, ship.icon_state, ship.pixel_x, ship.pixel_y)
+		rocket_ship_look(ship)
+		rw_check(rw_drawn(ship) && ship.icon == own[1] && ship.icon_state == own[2] && ship.pixel_x == own[3] && ship.pixel_y == own[4], "[T] has its own picture, flat and tilted ([ship.icon] [ship.icon_state], [ship.tilt_state])")
+		qdel(ship)
+
+	var/obj/structure/crewed_lander/modular_rocket/twin = new(locate(18, 16, 1))
+	twin.plan_code = code
+	for (var/key in list("E", "E", "T", "R", "M"))
+		new /obj/structure/rocket_section(twin, key, key == "T" ? "s" : null)
+	twin.refresh()
+	rw_check(rw_drawn(twin) && rw_stack(twin) == "stack_e2@0,0 stack_t_s@0,16 stack_r2@0,32 stack_m@0,39", "two engines share the foot of a stage, and struts hold what stands over parachutes ([rw_stack(twin)])")
+	qdel(twin)
+
 	// Taking the top section down and putting it back.
 	var/obj/structure/rocket_section/top = stand.take_down(null)
 	rw_check(top && top.loc == beside && storey_of(top) == 2 && !R.complete(), "the top section comes down onto the floor of its storey")
+	rw_check(R.overlays.len == D.stack.len - 1, "and is gone from the picture with its nose cap")
 	rw_check(stand.mount(null, top) && R.complete(), "and goes back up")
 
 	// ---- Boosters and titanium frames ----
@@ -180,11 +230,13 @@ var/rw_runtime_error = FALSE
 	var/obj/structure/crewed_lander/modular_rocket/R2 = stand2.rocket()
 	rw_check(R2.sections().len == B.stack.len && !R2.complete() && findtext(R2.planner_text(), "1 booster still"), "without every booster the rocket is not complete")
 	rw_check(stand2.mount(null, b2) && R2.complete() && R2.boosters_mounted().len == 2, "with both boosters it is")
+	rw_check(findtext(rw_stack(R2), "stack_b@18,0") && findtext(rw_stack(R2), "stack_b@-18,0"), "one stands on each side of it in the picture ([rw_stack(R2)])")
 	var/obj/structure/rocket_section/extra = new(locate(4, 16, 1), "B")
 	rw_check(findtext(stand2.mount_refusal(null, extra), "strapped on"), "a third booster is refused")
 	qdel(extra)
 	var/obj/structure/rocket_section/off = stand2.take_off_booster(null)
 	rw_check(off && off.piece == "B" && isturf(off.loc) && !R2.complete(), "a booster comes off again")
+	rw_check(!findtext(rw_stack(R2), "stack_b@-18,0"), "and leaves the picture")
 	stand2.mount(null, off)
 	qdel(R2)
 	qdel(B)

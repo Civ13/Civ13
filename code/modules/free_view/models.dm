@@ -15,6 +15,7 @@
 /obj/structure/var/icon/tilt_icon = null // The icon with its pictures from every side for a tilted screen (models.dm),
 /obj/structure/var/tilt_state = null // its name there,
 /obj/structure/var/tilt_foot = MODEL_FOOT // and how many pixels up them the middle of its tile is.
+/obj/structure/var/tilt_turns = FALSE // Whether its dir turns them. A 2D picture with four dirs says so by itself, unless its lower left tile is empty.
 /obj/structure/var/tilt_glows = FALSE // Whether it gives its own light there, and keeps its colour in the dark.
 /obj/structure/var/tilt_lower = 0 // How many pixels lower than a ceiling light it hangs there, so that a flat one meets its truss.
 /obj/structure/var/tilt_reaches = null // The way it reaches out of its tile, in degrees anticlockwise from its front, so that it goes before or behind what shares the tile.
@@ -93,7 +94,8 @@ var/global/list/tilt_model_cache = null // lazy: type = list(icon, name, icon_st
 			if (S.tilt_icon && S.tilt_state)
 				. = list(S.tilt_icon, S.tilt_state, null, S.tilt_foot)
 		if (.)
-			. += .[2] == "*" || !!tilt_art(A.icon, A.icon_state, EAST)
+			var/obj/structure/S = A
+			. += .[2] == "*" || (istype(S) && S.tilt_turns) || !!tilt_art(A.icon, A.icon_state, EAST)
 		tilt_model_cache[A.type] = .
 	if (!.)
 		return null
