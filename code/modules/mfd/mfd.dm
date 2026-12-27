@@ -62,6 +62,7 @@
 
 /// Notifies a display's source when the display closes.
 /datum/mfd_frame/civ13/proc/on_display_closing(datum/mfd/D, force)
+	SIGNAL_HANDLER
 	if (!D)
 		return
 	var/atom/S = D.source

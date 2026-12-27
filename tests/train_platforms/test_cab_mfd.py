@@ -177,6 +177,7 @@ class VehicleMfdSources(unittest.TestCase):
         wheels = (ROOT / 'code/modules/1713/machinery/modular_vehicles/ships/wheels.dm').read_text(encoding='utf-8')
         self.assertIn('/datum/mfd_frame/civ13/close_all(', civ_frame)
         self.assertIn('mfd_context_of(M)', civ_frame)
+        self.assertIn('/datum/mfd_frame/civ13/proc/on_display_closing(datum/mfd/D, force)\n\tSIGNAL_HANDLER\n', civ_frame)
         self.assertIn('vehicle_mfd_close_all(src)', logout)
         self.assertIn('mfd_context_station_used(', wheels)
 
