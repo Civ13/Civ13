@@ -49,7 +49,9 @@
 /obj/structure/farming/plant/proc/crop_water_drain(climate)
 	if (max_water <= 0)
 		return 0
-	return max_water * crop_waterings_per_season(climate) / crop_season_minutes()
+	var/base_drain = max_water * crop_waterings_per_season(climate) / crop_season_minutes()
+	var/moisture = clamp(weather_soil_moisture_at(loc), 0, 1)
+	return base_drain * (1 - 0.45 * moisture)
 
 /// Records one growth minute spent wilted for lack of water.
 /obj/structure/farming/plant/proc/crop_thirst_step()

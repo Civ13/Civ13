@@ -24,6 +24,10 @@
 #define LAND_WILD_HUNT_REFUSAL 20 // percent per remembered kill
 #define LAND_WILD_HUNT_MAX_REFUSAL 90
 #define LAND_WILD_QUIET_PRESSURE 0.05
+#define LAND_WILD_COLD_TEMP_C 2
+#define LAND_WILD_WARM_TEMP_C 28
+#define LAND_WILD_MAX_WEIGHT 3
+#define LAND_WILD_STORM_AVOID 85
 
 /obj/map_metadata
 	var/ecology_on_demand = FALSE // wild land animals only around players (land_wildlife.dm)
@@ -155,27 +159,117 @@
 				kind_table += new /datum/on_demand_kind/land(S)
 	return kind_table
 
-// Species whose climate is at the visitor or at the edge of the spawn ring.
+// Returns the seasonal and thermal migration weight (0 to LAND_WILD_MAX_WEIGHT)
+// for species S at ambient temperature temp_c (or null when SSenv_weather is inactive).
+/// Returns the seasonal and thermal migration spawn weight for species S at temperature temp_c.
+/proc/land_wildlife_migration_weight(datum/ecology_species/S, temp_c = null)
+	if (!istype(S))
+		return 1
+	var/cold_adapted = ("tundra" in S.biomes) || ("taiga" in S.biomes)
+	var/warm_adapted = ("desert" in S.biomes) || ("savanna" in S.biomes) || ("jungle" in S.biomes)
+	if (cold_adapted == warm_adapted)
+		return 1
+	var/weight = 1
+	if (season == SEASON_WINTER)
+		if (cold_adapted)
+			weight += 1
+	else if (season == SEASON_SUMMER || season == SEASON_DRY)
+		if (warm_adapted)
+			weight += 1
+	if (!isnull(temp_c))
+		if (temp_c <= LAND_WILD_COLD_TEMP_C)
+			if (cold_adapted)
+				weight += 1
+			else if (warm_adapted)
+				return 0
+		else if (temp_c >= LAND_WILD_WARM_TEMP_C)
+			if (warm_adapted)
+				weight += 1
+			else if (cold_adapted)
+				return 0
+	return clamp(weight, 0, LAND_WILD_MAX_WEIGHT)
+
+// Returns TRUE when turf T has dense walls or structures that act as a windbreak.
+/// Returns TRUE when turf T blocks wind for adjacent wildlife.
+/proc/wildlife_turf_windbreak(turf/T)
+	if (!isturf(T))
+		return FALSE
+	if (T.density)
+		return TRUE
+	for (var/obj/structure/S in T) // any storey: outdoor windbreaks stand on the ground
+		if (S.density)
+			return TRUE
+	return FALSE
+
+// Returns TRUE when turf T is under a tree canopy.
+/// Returns TRUE when turf T is sheltered by an adjacent or overhead tree canopy.
+/proc/wildlife_turf_canopy(turf/T)
+	if (!isturf(T))
+		return FALSE
+	for (var/turf/N in range(1, T))
+		for (var/obj/structure/wild/W in N) // any storey: tree canopies stand on the ground
+			if (tree_clearance_type(W.type))
+				return TRUE
+	return FALSE
+
+// Returns a storm shelter score for turf T: 3 roofed/indoor, 2 tree canopy,
+// 1 leeward of a windbreak, 0 exposed open sky.
+/// Returns the storm shelter score for turf T given wind direction wind_from.
+/proc/wildlife_shelter_score(turf/T, wind_from = 0)
+	if (!isturf(T))
+		return 0
+	var/area/A = get_area(T)
+	if ((A && A.location == AREA_INSIDE) || (locate(/obj/roof) in T)) // any storey: roofs cover the whole tile
+		return 3
+	if (wildlife_turf_canopy(T))
+		return 2
+	if (wind_from)
+		var/turf/upwind = get_step(T, wind_from)
+		if (wildlife_turf_windbreak(upwind))
+			return 1
+	return 0
+
+/// Returns TRUE when turf T is sheltered from open-sky storms by a roof, canopy or windbreak.
+/proc/wildlife_turf_sheltered(turf/T, wind_from = 0)
+	return wildlife_shelter_score(T, wind_from) > 0
+
+// Species whose climate is at the visitor or at the edge of the spawn ring,
+// weighted by seasonal and thermal migration when active.
 /datum/on_demand_population/land_wildlife/kinds_near(turf/V)
 	var/list/climates = list()
 	for (var/turf/T in list(V, locate(V.x + ring_max, V.y, V.z), locate(V.x - ring_max, V.y, V.z), locate(V.x, V.y + ring_max, V.z), locate(V.x, V.y - ring_max, V.z)))
 		var/area/A = get_area(T)
 		if (A && A.climate)
 			climates[A.climate] = TRUE
+	var/temp_c = null
+#ifdef CORE_HAS_ENV_WEATHER
+	if (isturf(V))
+		temp_c = env_weather_temp_c_at(V)
+#endif
 	. = list()
 	for (var/datum/on_demand_kind/land/K in kinds())
 		if (K.species.target <= 0 || !map.wild_here(K.species))
 			continue
+		var/matched = FALSE
 		for (var/climate in K.species.biomes)
 			if (climates[climate])
-				. += K
+				matched = TRUE
 				break
+		if (!matched)
+			continue
+		var/weight = land_wildlife_migration_weight(K.species, temp_c)
+		for (var/i = 1, i <= weight, i++)
+			. += K
 
 /datum/on_demand_population/land_wildlife/site_ok(turf/T, datum/on_demand_kind/land/K)
 	if (!T || ecology_habitat_error(T, K.species.biomes, K.species.grounds))
 		return FALSE
 	if (!map.wild_site(T, K.species))
 		return FALSE
+	// Avoid exposed open-sky turfs during extreme storms, preferring canopy or sheltered ground.
+	if (weather_at(T) == WEATHER_EXTREME && !wildlife_turf_sheltered(T, weather_wind_dir_at(T)))
+		if (prob(LAND_WILD_STORM_AVOID))
+			return FALSE
 	// Settled and busy ground stays clear of wildlife, as before.
 	if (ecology_spawner && ecology_spawner.heatmap)
 		var/datum/ecology_activity_heatmap/H = ecology_spawner.heatmap
@@ -290,3 +384,7 @@ var/global/list/land_wildlife_hunted = null
 #undef LAND_WILD_HUNT_REFUSAL
 #undef LAND_WILD_HUNT_MAX_REFUSAL
 #undef LAND_WILD_QUIET_PRESSURE
+#undef LAND_WILD_COLD_TEMP_C
+#undef LAND_WILD_WARM_TEMP_C
+#undef LAND_WILD_MAX_WEIGHT
+#undef LAND_WILD_STORM_AVOID

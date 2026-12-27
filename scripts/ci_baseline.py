@@ -4602,6 +4602,25 @@ SUITES = {
             'code/game/objects/structures/kitchen/oven.dm',
             'code/game/objects/items/stacks/civ_recipes.dm',
         )},
+    # Phase C core weather grid backing, soil moisture, movement, wildfire, wildlife (Civ13).
+    'weather_phase_c': {'files': ('tests/weather_phase_c/test_weather_phase_c.py',),
+        'paths': ('tests/weather_phase_c/',),
+        'shared_paths': (
+            'code/datums/core_hooks_civ13.dm',
+            'code/modules/1713/weather_air.dm',
+            'code/modules/1713/weather_wind.dm',
+            'code/modules/1713/weather_precip.dm',
+            'code/modules/1713/weather_fog.dm',
+            'code/modules/persistence/durable_world.dm',
+            'code/game/mob/mob_movement.dm',
+            'code/modules/1713/crop_watering.dm',
+            'code/processes/soil_recovery.dm',
+            'code/modules/1713/weather_lightning.dm',
+            'code/modules/1713/oil_fires.dm',
+            'code/modules/ecology/land_wildlife.dm',
+            'code/game/mob/living/simple_animal/simple_ai.dm',
+            'tests/probe_support/probe_guard.dm',
+        )},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.
