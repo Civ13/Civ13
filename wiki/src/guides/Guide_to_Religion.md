@@ -34,11 +34,11 @@ empty to restore the tradition's own).
 
 | Tradition | Head | Clergy | Clergy perk |
 |---|---|---|---|
-| Priests | High Priest / High Priestess | Priest / Priestess | |
-| Shamans | Elder Shaman / Elder Shamaness | Shaman / Shamaness | Learn medicine twice as fast from surgery and fitting prostheses. |
-| Cultists | Cult Leader | Cultist | Members recognize each other and the ordained when examining them. |
-| Monks | Abbot / Abbess | Brother / Sister | Research and study 30% faster, and copy books by hand onto blank books. |
-| Clerics | Prophet | Cleric | |
+| Priests | High Priest / High Priestess | Priest / Priestess | Shorter 30-second services with a stronger Uplifted mood, double Last Rites window and pastoral counsel, and full funerals needing 2 non-clergy mourners. |
+| Shamans | Elder Shaman / Elder Shamaness | Shaman / Shamaness | Learn medicine twice as fast from surgery and fitting prostheses, and grind herbs 25% faster. |
+| Cultists | Cult Leader | Cultist | Recognize each other by worn or held cult talismans, and hold hushed rites at household shrines for up to 8 attendees. |
+| Monks | Abbot / Abbess | Brother / Sister | Study and copy books 30% faster onto blank books. |
+| Clerics | Prophet | Cleric | Write canon holy books from 2.0 philosophy, read scripture aloud, witness sworn oath charters, and convert anyone within reach in 20 seconds without an altar. |
 
 - **Clergy and the head** make novices from members.
 - **The head** appoints clergy. A new clergy member needs **1.5
@@ -46,9 +46,10 @@ empty to restore the tradition's own).
   head waives it.
 - **Return to member** takes a rank back.
 - **Name a successor** chooses who takes over if the head leaves. If
-  there is no successor, or the head has been dead for 7 days, the faith
-  votes for a new head with **Vote for a new head**. A candidate wins with
-  3 votes, or with a clear lead once the place has stood open for a day.
+  there is no successor, the head has been dead for 7 days, or the head
+  has been inactive for 14 days, the faith votes for a new head with
+  **Vote for a new head**. A candidate wins with 3 votes, or with a
+  clear lead once the place has stood open for a day.
 
 Anyone can leave a faith at any time with **Abandon Religion**, the head
 and clergy included.
@@ -56,10 +57,14 @@ and clergy included.
 ## Manage Faith
 
 **Manage Faith** under the **Faction** tab holds everything a faith does.
-Every member can see the **Roster**. Clergy and the head also get:
+Every member can see the **Roster** and take a moment of **Private prayer**.
+Clergy and the head also get:
 
-- **Make a novice**, **Survey the house** and **Dedicate a holy site
-  here** (see below).
+- **Make a novice**, **Survey the house**, **Hold a service** (Liturgy
+  or Procession), **Last rites**, **Pastoral counsel**, **Witness an
+  oath** (creating a signed Oath Charter), **Lay a cornerstone**, **Canon
+  holy book**, **Formal schism**, and **Dedicate a holy site here**.
+- **Clerics** also get **Missionary conversion** anywhere.
 - **Admonish**, **Minor excommunication** and **Major excommunication**.
   The person is told the reason and may **Appeal to the head** once.
 
@@ -71,49 +76,56 @@ Every member can see the **Roster**. Clergy and the head also get:
 | Anathema (head only) | Until lifted | As major, with a notice on the faith's altars and houses. |
 
 The head can also **Lay an interdict here** for 1 to 7 days, during
-which no worship or rite is held at that place, **Lift any step**, and
-read the **Faith record**.
+which no worship or rite is held at that place, **Lift any step**,
+**Charter an order** (for faiths of at least church grade), and read
+the **Faith record**.
 
 These steps are religious and social only. They never touch a
 character's body, freedom or property.
 
 ## Worship
 
-Clergy and the head hold a **Worshipping Session** at one of the faith's
-altars or holy sites. The session lasts one minute. Members within 3
-tiles at the start who are still there at the end take part, and
-novices count double towards its size. Everyone who took part, the
-leader too, is **Uplifted** for 2 hours, which raises where their mood
-settles. You can be uplifted at most once every 6 hours, and a session
-nobody else stayed for uplifts no one.
+Clergy and the head hold a **Liturgy** or **Procession** at one of the
+faith's altars or holy sites. Services last 30 seconds for Priests and
+45 seconds for other traditions, and the leader may move within 3 tiles
+of the altar. Nearby candles, fires, and a larger congregation build
+fervor, extending how long attendees remain **Uplifted**.
+
+Everyone who took part, the leader too, is **Uplifted** for 2 hours or
+longer, which raises where their mood settles (Priests receive a larger
+mood lift). Processions also raise mood with a pilgrim's stride. You can
+be uplifted at most once every 6 hours, and a session nobody else stayed
+for uplifts no one.
 
 ## Houses of Worship
 
 A faith's house is measured from one of its altars. Inside a building,
-the floor under one roof up to the walls and doors counts (up to 400
-tiles). An altar in the open counts the tiles within 3 tiles as its
-precinct. Clergy measure it with **Manage Faith > Survey the house**, and
-worship there measures it again once a day.
+the floor under one roof up to the walls and doors counts (up to 144
+tiles). An altar in the open counts as an open-air sanctuary: untouched
+clearings stop at Chapel, while standing stones and dressed megaliths
+with a ritual focus and no nearby walls or machinery can climb higher.
+Clergy measure it with **Manage Faith > Survey the house**, and worship
+there measures it again once a day.
 
-The score is the square root of the size, times the quality of the walls
-and floors, times how well repaired the house is, times its furnishings
-(benches, banners, holy books, altars, offering boxes and the like, up
-to a cap). The faith's grade is the best of its houses:
+Indoor score multiplies size (on a logarithmic curve), material quality
+plus artistry (stained glass, paintings, mosaics, statues, monuments,
+and bells), distinct liturgical furnishings, and upkeep with weekly
+attendance. The faith's grade is the best of its houses:
 
 | Grade | Score |
 |---|---|
-| Shrine | below 10 |
-| Chapel | 10 |
-| Church | 25 |
-| Great church | 50 |
-| Cathedral | 80 |
+| Shrine | below 12 |
+| Chapel | 12 |
+| Church | 20 |
+| Great church | 30 |
+| Cathedral | 40 |
 
 A higher grade makes worship's Uplifted mood last half an hour longer per
 grade above Shrine, and gives every member a standing **Pride** mood. A
 house nobody of the faith has worshipped in, built, repaired or cleaned
 for 14 days counts one grade lower.
 
-### Faith Points
+### Faith Points & Alms
 
 Faith points are personal. You earn them for the faith's measured houses:
 
@@ -123,17 +135,23 @@ Faith points are personal. You earn them for the faith's measured houses:
 - Furnishing: 2 points.
 - Repairing: 1 point per quarter of a wall restored.
 - Cleaning: half a point per mess.
-- Offerings: money, gold, silver or diamonds put into the faith's
-  **offering box** (a tenth of their value, at least 1 point).
+- Giving alms from an **offering box** (food, medicine, or clothing to a
+  hungry, hurt, or newly arrived player on another account, up to 8
+  points a day).
 
 You can earn at most 20 points a day. Points travel with your character,
 are kept frozen if you leave the faith, and start again from 0 in another
 faith. They give roster titles: **Benefactor** at 50, **Patron** at 200
 and **Pillar of the faith** at 500.
 
-The **offering box** is built from 5 soft wood. Clergy set it out for
-their faith by using any item on it, and only the head can take
-offerings out.
+The **offering box** is built from 5 soft wood. It can be locked with a
+fitted lock, broken open, and moved; depositing bare coins or valuables
+grants no faith points. Clergy can also lay one **sanctuary cornerstone**
+per region, which vests its points once an altar is consecrated and
+surveyed to at least Chapel grade within 14 days.
+
+The **Check Religion List** window shows each founded religion's public
+name, tradition, **Sanctuary** grade, and living member count.
 
 ## Holy Sites
 

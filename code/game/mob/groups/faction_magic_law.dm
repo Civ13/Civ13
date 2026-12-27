@@ -180,14 +180,26 @@
 			return O
 	return null
 
+/mob/living/human/proc/has_oath_charter_for(court)
+	if (!istext(court) || !length(court))
+		return FALSE
+	for (var/obj/item/weapon/paper/P in list(l_hand, r_hand))
+		if (P && P.oath_witnessed && findtext(P.name, "Oath Charter") && findtext("[P.info]", court))
+			return TRUE
+	return FALSE
+
 /proc/justice_magic_binds_on(court, binds, mob/living/human/H)
 	var/account = faction_roster_account(H)
 	switch (binds)
 		if ("everyone")
 			return TRUE
 		if ("everyone but members")
+			if (real_life_parity_world())
+				return (!papers_admit(H, court, PAPERS_ADMIT_PASSES) && !H.has_oath_charter_for(court)) || H.taboo_shunned()
 			return H.civilization != court || H.taboo_shunned() // taboo_stain.dm: wards take the deeply stained for outsiders
 		if ("everyone without its papers")
+			if (real_life_parity_world())
+				return !papers_admit(H, court, PAPERS_ADMIT_PASSES) && !H.has_oath_charter_for(court)
 			return (H.civilization != court || H.taboo_shunned()) && !papers_admit(H, court, PAPERS_ADMIT_PASSES)
 		if ("only its exiles and outlaws")
 			var/list/R = map.justice_record(court)
