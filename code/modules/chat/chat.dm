@@ -75,13 +75,28 @@
 	for (var/line in lines)
 		send_message(line)
 
+/// Sends message to the client's chat window using a pre-encoded payload, queuing it until the page is ready.
+/datum/chat/proc/send_encoded_message(message, encoded_message)
+	if (examine_lines)
+		flush_examine()
+	if (!client)
+		return
+
+	if (!is_ready)
+		if (message_queue.len >= MAX_CHAT_QUEUE)
+			message_queue.Cut(1, 2) // drop oldest
+		message_queue += message
+		return
+
+	client << output(encoded_message, "browser_chat:receiveMessage")
+
 /// Sends message to the client's chat window, queuing it until the page is ready.
 /datum/chat/proc/send_message(message)
 	if (examine_lines)
 		flush_examine()
 	if (!client)
 		return
-	
+
 	if (!is_ready)
 		if (message_queue.len >= MAX_CHAT_QUEUE)
 			message_queue.Cut(1, 2) // drop oldest
@@ -139,9 +154,28 @@
 /**
  * Global chat wrapper to replace the to_chat macro functionality.
  */
-/proc/to_chat_wrapper(target, message, direct = TRUE)
+/proc/to_chat_wrapper(target, message, direct = TRUE, encoded_message = null)
 	if (!target || !message)
 		return
+	// Images, sounds, and resource files belong on BYOND's native output stream, not browser_chat HTML.
+	if (isfile(message) || istype(message, /image) || istype(message, /sound))
+		if (istype(target, /client))
+			target << message
+		else if (istype(target, /mob))
+			var/mob/M = target
+			if (M.client)
+				M.client << message
+			else
+				M << message
+		else if (istype(target, /list))
+			for (var/T in target)
+				to_chat_wrapper(T, message, FALSE)
+		else if (target == world)
+			world << message
+		else
+			target << message
+		return
+
 	if (ishuman(target))
 		var/mob/living/human/worker = target
 		worker.limb_work_said(message, TRUE) // limb_work.dm
@@ -149,7 +183,10 @@
 	if (istype(target, /client))
 		var/client/C = target
 		if (C.chat)
-			C.chat.send_message(message)
+			if (!isnull(encoded_message))
+				C.chat.send_encoded_message(message, encoded_message)
+			else
+				C.chat.send_message(message)
 		else
 			C << message
 			world.log << "to_chat_wrapper: [C.ckey] has no chat datum, message dropped: [message]"
@@ -170,20 +207,25 @@
 			if (direct && C?.examine_lines)
 				C.examine_lines += message
 			else
-				to_chat_wrapper(M.client, message)
+				to_chat_wrapper(M.client, message, FALSE, encoded_message)
 		else
 			// Fallback for mobs without clients (logs or similar)
 			M << message
 		return
 
 	if (istype(target, /list))
-		for (var/T in target)
-			to_chat_wrapper(T, message, FALSE)
+		var/list/targets = target
+		var/pre_encoded = encoded_message
+		if (isnull(pre_encoded) && targets.len > 1)
+			pre_encoded = url_encode(extract_json_message(message))
+		for (var/T in targets)
+			to_chat_wrapper(T, message, FALSE, pre_encoded)
 		return
 
 	if (target == world)
+		var/pre_encoded = isnull(encoded_message) ? url_encode(extract_json_message(message)) : encoded_message
 		for (var/client/C in clients)
-			to_chat_wrapper(C, message)
+			to_chat_wrapper(C, message, FALSE, pre_encoded)
 		if (agent_characters.len)
 			discord_players_hear(message)
 		return
