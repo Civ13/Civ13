@@ -80,6 +80,15 @@ var/world_is_open = TRUE
 	cache_lifespan = FALSE	//stops player uploaded stuff from being kept in the rsc past the current session
 
 #define RECOMMENDED_VERSION 516
+/// Makes one picture, so BYOND opens its file of pictures made at run time before it first calls the hub. On Linux, BYOND 516.1694
+/// closes a failed hub connection twice, the second time 30 to 60 seconds later. By then the number of that connection
+/// can belong to the picture file, and with that file closed every later icon operation fails ("bad icon operation").
+/world/proc/open_runtime_pictures()
+	var/icon/first = icon('icons/misc/pointer.dmi')
+	first.Blend("#010203", ICON_ADD)
+	if (!fcopy_rsc(first))
+		world.log << "BYOND could not open its file of pictures made at run time."
+
 /world/New()
 	wall_bulk_placement = FALSE
 	// The old world of a handover, rebooted in place (restart_transaction.dm): end
@@ -88,6 +97,7 @@ var/world_is_open = TRUE
 		world.log << "Handover complete: the old world rebooted and is closing; the standby is the region now."
 		del(world)
 		return
+	open_runtime_pictures()
 	initialize_persistence_zones()
 	map_storage.record_compiled_dimensions()
 	// Detect before any startup yield, ticker setup or admission can run.

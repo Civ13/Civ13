@@ -526,7 +526,7 @@ var/global/death_legacy_test_hours = 0
 		return
 	if (!client)
 		var/datum/agent_character/C = agent_character_for(src)
-		if (!C?.session_agent || !C.handover_current(C.queue_generation))
+		if (!C || (C.session_agent ? !C.handover_current(C.queue_generation) : !C.owner_agent))
 			return
 	var/played = min(5, (death_weakness_checked - last) / 10) // seconds; a stalled tick counts five at most
 	death_weakness_left = max(0, death_weakness_left - played)

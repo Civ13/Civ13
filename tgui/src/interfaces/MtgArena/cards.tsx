@@ -1,16 +1,9 @@
-import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Button } from 'tgui-core/components';
+import { cardImageUrl, useCardArt } from './art';
 import type { BattlefieldCardView, CardView, PlayerView } from './types';
 
 const MANA_KEYS = ['W', 'U', 'B', 'R', 'G', 'C', 'S'] as const;
-const SAFE_SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The address of a card's picture, or null when there is none to show. */
-export function cardImageUrl(assetBaseUrl: string | null | undefined, scryfallId: string | null | undefined, size: 'small' | 'normal' = 'small', face: 'front' | 'back' = 'front'): string | null {
-  if (!assetBaseUrl || !scryfallId || !SAFE_SCRYFALL_ID.test(scryfallId)) return null;
-  return `${assetBaseUrl.replace(/\/+$/, '')}/${size}/${face}/${scryfallId.toLowerCase()}.webp`;
-}
 
 export function isLand(card: CardView): boolean {
   return Boolean(card.types?.some(type => type.toLowerCase() === 'land'));
@@ -28,6 +21,7 @@ export function CardTile({
   blocking,
   selected,
   badge,
+  onTable,
   className = '',
   style,
   onClick,
@@ -40,19 +34,22 @@ export function CardTile({
   blocking?: boolean;
   selected?: boolean;
   badge?: string;
+  onTable?: boolean;
   className?: string;
   style?: CSSProperties;
   onClick?: () => void;
   onHover: (card: CardView) => void;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const url = cardImageUrl(assetBaseUrl, card.scryfallId, 'small', card.transformed ? 'back' : 'front');
-  const src = url === failed ? null : url;
+  const land = isLand(card) && typeof card.power !== 'number';
+  // A land on the table is too low for a whole card, so it shows its painting; the panel at the side shows the card.
+  const size = land && onTable ? 'art_crop' : 'small';
+  const art = useCardArt<HTMLButtonElement>(cardImageUrl(assetBaseUrl, card.scryfallId, size, card.transformed ? 'back' : 'front'));
   const counters = Object.entries(card.counters ?? {}).filter(([kind, count]) => count && kind !== 'loyalty');
   const classes = [
     'mtg-card',
     card.tapped ? 'mtg-card-tapped' : '',
-    isLand(card) && typeof card.power !== 'number' ? 'mtg-card-land' : '',
+    land ? 'mtg-card-land' : '',
+    art.shown ? 'mtg-card-pictured' : '',
     usable ? 'mtg-card-playable' : '',
     attacking ? 'mtg-card-attacking' : '',
     blocking ? 'mtg-card-blocking' : '',
@@ -62,6 +59,7 @@ export function CardTile({
 
   return (
     <button
+      ref={art.ref}
       type="button"
       className={classes}
       style={style}
@@ -71,9 +69,8 @@ export function CardTile({
       aria-label={cardName(card)}
       aria-pressed={selected || undefined}
     >
-      {src ? (
-        <img className="mtg-card-art" src={src} alt="" draggable={false} onError={() => setFailed(src)} />
-      ) : (
+      {art.src && <img key={art.src} className="mtg-card-art" src={art.src} alt="" decoding="async" draggable={false} onLoad={art.onLoad} onError={art.onError} />}
+      {(!art.shown || size === 'art_crop') && (
         <div className="mtg-card-fallback">
           <div className="mtg-card-name">{cardName(card)}</div>
           <div className="mtg-card-cost">{card.manaCost || ''}</div>

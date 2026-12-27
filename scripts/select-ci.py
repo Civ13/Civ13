@@ -78,6 +78,7 @@ AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_visibility.py',
     'tests/agent_control/test_action_contract.py',
     'tests/agent_control/test_navigation_replay.py',
+    'tests/agent_control/test_lifecycle.py',
     'tests/agent_control/test_needs_routines.py',
     'tests/agent_control/test_voice.py',
     'tests/agent_control/test_inactive_jobs.py',

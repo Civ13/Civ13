@@ -26,12 +26,13 @@ MAX_TIMES = 40  # most repeats a director may order at once
 SCRIPT_BUDGET = 30  # steps a script order may take before the director reviews it
 FAIL_LIMIT = 2  # failed runs in a row before a routine is dropped and the director asked
 LOG_KEEP = 8
-WORK_DOS = ("build_next", "leather_next", "explore", "boil_water")
+WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
 DIRS = ("north", "south", "east", "west")
-READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple")
+READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple", "wild garlic")
 MILESTONES = ("flint", "campfire", "basic_toolmaking", "pickaxe")
 SURVIVAL_NEEDS = ("safety", "health", "thirst", "hunger", "warmth", "energy")
+HUNGRY = 50  # level below which a need is seen to without asking: she looks for food and makes the fire to cook it
 STALL_LIMIT = 3  # attempts without a new milestone checkpoint or effective emergency response
 RETRY_COOLDOWN = 6  # observed turns before trying a stalled routine again
 
@@ -88,6 +89,8 @@ class Situation:
         self.levels = needs.read(self.me, social_age, threatened)
         # Floodwater where she stands (the observation's here.flood_band, 1 ankle to 4 over her head) is a danger too.
         band = flood_band(observation.get("here"))
+        if isinstance((observation.get("here") or {}).get("swimming"), dict):
+            band = 4  # out of her depth in a lake, a river or the sea
         if band >= FLOOD_LEAVE and "safety" in self.levels:
             self.levels["safety"] = min(self.levels["safety"], FLOOD_SAFETY.get(band, 0.0))
 
@@ -115,6 +118,10 @@ def flood_band(row):
         return int((row or {}).get("flood_band") or 0)
     except (TypeError, ValueError, AttributeError):
         return 0
+
+
+def plan_swim_out(sit):
+    return [{"do": "swim_out"}] if isinstance((sit.observation.get("here") or {}).get("swimming"), dict) else None
 
 
 def plan_leave_flood(sit):
@@ -204,9 +211,12 @@ def plan_cook(sit):
     if cooked:
         return [{"skill": "pick_up", "target": cooked["ref"]}]
     fire = sit.nearest(lambda row: _is_fire(sit, row))
-    if not fire:
-        return None
     raw = sit.carrying(lambda n: kit.is_food(n) and not _ready(n))
+    if not fire:
+        if not raw or sit.levels.get("hunger", 100) >= HUNGRY:
+            return None
+        step = scripts.campfire(sit)  # food to cook and nothing to cook it on: that is what the hunt was for
+        return None if step == scripts.DONE else step
     lit = fire.get("lit")
     fuel = fire.get("fuel")
     if raw and not lit and isinstance(fuel, (int, float)) and fuel < 1 and sit.carrying(kit.is_fuel):
@@ -244,7 +254,7 @@ def plan_cure(sit):
 
 
 def plan_hunt(sit):
-    if sit.levels.get("hunger", 100) >= 50 or sit.levels.get("safety", 100) < 100:
+    if sit.levels.get("hunger", 100) >= HUNGRY or sit.levels.get("safety", 100) < 100:
         return None
     step = scripts.hunt(sit)
     return None if step == scripts.DONE else step
@@ -351,6 +361,7 @@ def plan_home_firewood(sit):
 
 
 NEED_ROUTINES = (
+    ("swim out", "safety", 100, plan_swim_out),
     ("leave flood", "safety", 95, plan_leave_flood),
     ("cure", "health", 90, plan_cure),
     ("treat", "health", 60, plan_treat),
@@ -413,6 +424,11 @@ def parse_order(raw):
             order["dir"] = str(raw.get("dir", "")).strip().lower() if str(raw.get("dir", "")).strip().lower() in DIRS else ""
         if action == "leather_next":
             order["make"] = str(raw.get("make", "")).strip().lower()[:24]
+        if action == "journey":
+            order["to"] = str(raw.get("to") or "").strip().lower()[:40]
+            order["times"] = MAX_TIMES  # a land is wide; the walk ends by itself at its edge
+            if not order["to"]:
+                return None
     else:
         return None
     return order
@@ -434,7 +450,7 @@ def describe_order(order):
     if not order:
         return "none"
     what = ("make " + order["script"]) if order.get("script") else order.get("skill") or order.get("do")
-    extra = f" on {order['word']}" if order.get("word") else f" {order['dir']}" if order.get("dir") else ""
+    extra = f" on {order['word']}" if order.get("word") else f" {order['dir']}" if order.get("dir") else f" to {order['to']}" if order.get("to") else ""
     left = order.get("times")
     return f"{what}{extra}" + (f" ({left} more)" if left else "")
 
@@ -610,6 +626,8 @@ class Routines:
             return name, [{"do": "explore", "dir": order.get("dir") or sit.explore_dir}]
         if action == "boil_water":
             return name, [{"do": "boil_water"}]
+        if action == "journey":
+            return name, [{"do": "journey", "to": order["to"]}]
         skill = order.get("skill", "")
         if skill not in sit.kit.skills:
             return name, None
@@ -651,8 +669,10 @@ class Routines:
             if self.order:
                 self.problem = f"your routine ({describe_order({'script': self.order['script']})}) is done"
                 self.order = None
-                if best is None or best.score < needs.CRITICAL_URGENCY:
+                # A low need goes on by itself: a hunt that ends with raw meat in hand is followed by the cooking.
+                if best is None or best.score < needs.CRITICAL_URGENCY and sit.levels.get(best.need, 100) >= HUNGRY:
                     return None
+                self.problem = ""
             work_name, work_plan = "", None
         if work_name and self.failures.get("work", 0) < FAIL_LIMIT:
             plan = numbered(work_plan, sit.refs) if work_plan else None

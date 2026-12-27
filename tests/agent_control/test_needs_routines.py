@@ -135,7 +135,13 @@ class RoutineTests(unittest.TestCase):
         roasted = me(nutrition=120, left_hand={"ref": "[0xm]", "name": "roasted meat"})
         self.assertEqual(quiet().choose(situation(observe(roasted))[0]).name, "eat")
         raw = me(nutrition=120, left_hand={"ref": "[0xm]", "name": "raw meat"})
-        self.assertIsNone(quiet().choose(situation(observe(raw))[0]))
+        fire_first = quiet().choose(situation(observe(raw))[0])  # nothing to cook on: she sets about a campfire
+        self.assertEqual((fire_first.name, fire_first.plan), ("cook", [{"do": "explore", "dir": "north"}]))
+        full = me(nutrition=400, left_hand={"ref": "[0xm]", "name": "raw meat"})
+        self.assertIsNone(quiet().choose(situation(observe(full))[0]))
+        ordered = quiet()
+        ordered.order = {"script": "hunt", "times": 30}  # the hunt is done with the meat in hand, and she is still hungry
+        self.assertEqual((ordered.choose(situation(observe(raw))[0]).name, ordered.problem), ("cook", ""))
         starving = me(nutrition=40, left_hand={"ref": "[0xm]", "name": "raw meat"})
         self.assertEqual(quiet().choose(situation(observe(starving))[0]).name, "eat")
 
@@ -301,6 +307,16 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(next_step(scripts.hunt, armed, [dead]), [{"do": "butcher", "target": "[0xdeer]"}])
         self.assertEqual(next_step(scripts.hunt, holding("flint hatchet"), [dead]), [{"do": "butcher", "target": "[0xdeer]"}])  # binding it used the flint up
         self.assertEqual(next_step(scripts.hunt, holding("raw meat")), scripts.DONE)
+
+    def test_hunger_gathers_wild_food_first(self):
+        garlic = {"ref": "[0xga]", "name": "wild garlic", "type": "/obj/structure/wild/forage/wild_garlic", "dx": 2, "dy": 0, "ripe": True}
+        armed = holding("sharpened stick", "sharpened flint")
+        self.assertEqual(next_step(scripts.hunt, armed, [DEER, garlic]), [{"do": "forage", "target": "[0xga]"}])
+        self.assertEqual(next_step(scripts.hunt, armed, [DEER, dict(garlic, ripe=False)]), [{"do": "attack", "target": "[0xdeer]"}])
+        ground = observe(armed)
+        ground["here"] = {"type": "/turf/floor/grass", "forage": True}
+        self.assertEqual(scripts.hunt(situation(ground)[0]), [{"do": "verb", "name": "Forage For", "text": "food"}])
+        self.assertEqual(next_step(scripts.hunt, holding("wild garlic")), scripts.DONE)
 
     def test_water_fetches_what_boiling_lacks(self):
         unclean = [RIVER]
