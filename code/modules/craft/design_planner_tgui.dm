@@ -1374,11 +1374,11 @@
 		qdel(S)
 
 /datum/design_planner_session
-	var/mob/living/human/drawer = null
-	var/obj/item/ship_draught/sheet = null
-	var/obj/item/blueprint/gun/gun_bp = null
-	var/obj/item/furniture_project/furn_proj = null
-	var/obj/structure/modular_computer/computer_obj = null
+	LAZY_VAR(/mob/living/human, drawer)
+	LAZY_VAR(/obj/item/ship_draught, sheet)
+	LAZY_VAR(/obj/item/blueprint/gun, gun_bp)
+	LAZY_VAR(/obj/item/furniture_project, furn_proj)
+	LAZY_VAR(/obj/structure/modular_computer, computer_obj)
 	var/kind = ""
 	var/revision = 1
 	var/last_preview = null
@@ -1394,11 +1394,11 @@
 	if (cached_plan && !isatom(cached_plan))
 		qdel(cached_plan)
 	cached_plan = null
-	drawer = null
-	sheet = null
-	gun_bp = null
-	furn_proj = null
-	computer_obj = null
+	SET_LAZY(drawer, null)
+	SET_LAZY(sheet, null)
+	SET_LAZY(gun_bp, null)
+	SET_LAZY(furn_proj, null)
+	SET_LAZY(computer_obj, null)
 	last_forecast = null
 	ui = null
 	return ..()
@@ -1640,8 +1640,8 @@
 	H.retire_designer_sessions()
 	var/list/open = design_planner_sessions()
 	var/datum/design_planner_session/S = new
-	S.drawer = H
-	S.sheet = src
+	SET_LAZY_ON(S, drawer, H)
+	SET_LAZY_ON(S, sheet, src)
 	S.kind = kind
 	var/datum/loaded = null
 	if (start_plan)
@@ -1672,8 +1672,8 @@
 	if (old)
 		qdel(old)
 	var/datum/design_planner_session/S = new
-	S.drawer = H
-	S.gun_bp = B
+	SET_LAZY_ON(S, drawer, H)
+	SET_LAZY_ON(S, gun_bp, B)
 	S.kind = "GUN"
 	open[H] = S
 	S.open_window(H, "Gun blueprint", 960, 680, S.build_data(H))
@@ -1688,8 +1688,8 @@
 	if (old)
 		qdel(old)
 	var/datum/design_planner_session/S = new
-	S.drawer = H
-	S.furn_proj = F
+	SET_LAZY_ON(S, drawer, H)
+	SET_LAZY_ON(S, furn_proj, F)
 	S.kind = "FURNITURE"
 	open[H] = S
 	S.open_window(H, "Furniture project", 960, 680, S.build_data(H))
@@ -1704,8 +1704,8 @@
 	if (old)
 		qdel(old)
 	var/datum/design_planner_session/S = new
-	S.drawer = H
-	S.computer_obj = C
+	SET_LAZY_ON(S, drawer, H)
+	SET_LAZY_ON(S, computer_obj, C)
 	S.kind = "COMPUTER"
 	open[H] = S
 	S.open_window(H, C.name, 960, 680, S.build_data(H))
