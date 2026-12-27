@@ -30,7 +30,7 @@ var/global/list/research_benches = list()
 	not_disassemblable = FALSE
 	var/assigned_node = null   // node id this bench researches (persists)
 	var/tier = 0               // floor under the era tier (admin benches); read bench_tier() (persists)
-	var/era_floor = 0          // highest era tier this bench has reached; carried when she changes region (persists)
+	var/era_floor = 0          // imported era tier carried when crossing from a more advanced region (persists)
 	var/faction = null         // owning faction, set on assignment (persists)
 	var/base_tick_rate = 1     // analysis ticks contributed per process fire
 	// Queue of node ids to auto-advance to as the current subject completes,
@@ -882,30 +882,17 @@ var/global/list/research_benches = list()
 /obj/structure/research_bench/proc/bench_tier()
 	return max(tier, era_max_tier())
 
-// Keeps the highest era tier this bench has reached; age beyond the tree's ceiling is capped.
-/obj/structure/research_bench/proc/note_era(age)
-	if (!isnum(age) || age != age)
-		return
-	era_floor = max(era_floor, clamp(round(age), 0, MAX_BENCH_TIER))
-
-// Records the land's current era on every research bench, before or after its era changes.
-/obj/map_metadata/proc/note_research_era()
-	for (var/obj/structure/research_bench/B in research_benches)
-		if (B && !QDELETED(B))
-			B.note_era(ordinal_age)
-
-// Keep the era this bench has reached before a world save or region crossing.
-/obj/structure/research_bench/before_save()
-	era_floor = era_max_tier()
-	return ..()
-
 // Saved fields may come from a crossing record: keep them within the tree.
+// Clear any legacy local floor at or below this land's current era so local
+// benches regress cleanly if the land loses an era.
 /obj/structure/research_bench/after_load()
 	..()
 	if (!isnum(era_floor) || era_floor != era_floor)
 		era_floor = 0
 	else
 		era_floor = clamp(round(era_floor), 0, MAX_BENCH_TIER)
+	if (map && era_floor <= map.ordinal_age)
+		era_floor = 0
 	if (!isnum(tier) || tier != tier)
 		tier = 0
 	else

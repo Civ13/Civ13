@@ -85,12 +85,23 @@
 					NB.title = NC.title
 					NB.name = NC.name
 					NB.desc = NC.desc
-					NB.completed = list()
-					NC.completed = list()
-					NB.k_class = NC.k_class = "none"
-					NB.k_level = NC.k_level = 0
-					NB.styleb = NC.styleb = "scroll"
+					NB.completed = islist(NC.completed) ? NC.completed.Copy() : list()
+					NB.k_class = NC.k_class
+					NB.k_level = NC.k_level
+					NB.styleb = NC.styleb
+					NB.icon_state = NC.icon_state
 					qdel(B)
+	if (flammable && isflamesource(W) && ishuman(user))
+		if (user.stat || user.restrained() || user.incapacitated())
+			return
+		user.visible_message(SPAN_WARNING("[user] holds \the [W] to \the [src] to set it alight."), SPAN_WARNING("You hold \the [W] to \the [src] to set it alight."))
+		if (!do_after(user, 40, src))
+			return
+		if (QDELETED(src) || QDELETED(W) || QDELETED(user) || user.stat || user.restrained() || user.incapacitated() || !flammable || !isflamesource(W) || user.get_active_hand() != W || !within_reach(src, user))
+			return
+		user.visible_message(SPAN_WARNING("[user] burns \the [src] to ash."), SPAN_WARNING("You burn \the [src] to ash."))
+		burn_book(user, "flame", FALSE)
+		return
 	if (istype(W, /obj/item/weapon/paper) && can_hold_notes() && ishuman(user))
 		reinsert_page(user, W)
 		return
@@ -139,6 +150,37 @@
 				return
 	else
 		..()
+
+/// Burns this book to ash, firing taboo hooks and optionally dropping a charred fragment on uncontrolled fire.
+/obj/item/weapon/book/proc/burn_book(mob/burner = null, cause = "fire", uncontrolled = FALSE)
+	if (QDELETED(src))
+		return FALSE
+	var/turf/T = get_turf(src)
+	var/list/chapters = era_record_node_ids()
+	if (ismob(loc))
+		var/mob/M = loc
+		M.drop_from_inventory(src)
+	if (burner)
+		taboo_on_word_burned(burner, src) // taboo_hooks.dm
+	if (uncontrolled && T && islist(chapters) && chapters.len && prob(35))
+		var/obj/item/weapon/paper/charred_fragment/F = new(T)
+		F.node_id = pick(chapters)
+		F.refresh_fragment()
+	if (T && cause != "brazier" && cause != "oven")
+		new /obj/effect/decal/cleanable/ash(T)
+	if (islist(chapters) && chapters.len)
+		log_game("Book burned ([cause]): [name] ([jointext(chapters, ", ")])[burner ? " by [key_name(burner)]" : ""].")
+	qdel(src)
+	return TRUE
+
+/obj/item/weapon/book/fire_act(temperature)
+	if (!flammable || QDELETED(src))
+		return
+	if (prob(27))
+		visible_message("<span class='warning'>\The [src] catches fire and burns to ash.</span>")
+		if (prob(3))
+			new /obj/effect/effect/smoke(loc)
+		burn_book(null, "fire", TRUE)
 
 /obj/item/weapon/book/examine(mob/user)
 	..()

@@ -46,7 +46,8 @@ class KnowledgeSpreadTests(unittest.TestCase):
         self.assertIn('recipe_knowledge_exempt()', grant)
         book = read('code/modules/research_tree/book_research.dm')
         finished = book[book.index('/obj/map_metadata/proc/book_research_node_finished'):]
-        self.assertLess(finished.index('ordinal_age = N.era_tier'), finished.index('knowledge_era_advanced()'))
+        self.assertIn('var/next_era = persistence ? min(N.era_tier, ordinal_age + 1) : N.era_tier', finished)
+        self.assertLess(finished.index('ordinal_age = next_era'), finished.index('knowledge_era_advanced()'))
 
     def test_only_awake_characters_share_an_era_advance(self):
         module = read('code/modules/research_tree/knowledge_spread.dm')
