@@ -5,7 +5,7 @@
 	icon = 'icons/mob/human.dmi'
 	icon_state = "human_m_s"
 	var/can_mutate = FALSE //from high rads, into ant etc
-	var/looking = FALSE
+	var/tmp/looking = FALSE
 	var/look_amount = 3
 	var/can_defib = TRUE //Horrible damage (like beheadings) will prevent defibbing organics.
 	var/spawned_at_fob = FALSE // For spawning in at an FOB or your normal job spawnpoint
@@ -44,6 +44,8 @@
 	human_mob_list |= src
 
 	..()
+	if (isturf(loc))
+		npc_spatial_index_mob(src)
 
 	var/obj/item/organ/external/head/U = locate() in organs
 	if (istype(U))
@@ -125,6 +127,7 @@
 	faction_hud_users -= src
 	for (var/organ in organs)
 		qdel(organ)
+	destroy_carbon_contents()
 	return ..()
 
 // A stat coefficient for the Stat panel with exactly two decimals: 3 reads

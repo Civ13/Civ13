@@ -35,14 +35,14 @@
 
 /obj/item/weapon/gun/projectile/semiautomatic/handle_post_fire()
 	..()
-	var/reverse_health_percentage = (1-(health/maxhealth)+0.25)*100
 	if (world.time - last_fire > 50)
 		jamcheck = 0
 	else
 		jamcheck += 0.4
 
-	if (prob(jamcheck*reverse_health_percentage))
-		jammed_until = world.time + max(jamcheck * 4, 40)
+	var/stoppage = gun_fouling_stoppage(jamcheck, 4, 40)
+	if (stoppage)
+		jammed_until = world.time + stoppage
 		jamcheck = 0
 
 	last_fire = world.time

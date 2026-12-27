@@ -53,15 +53,22 @@
 		Ticker()
 		sleep(50)
 
+/obj/structure/animalspawner/bearcave/after_load()
+	. = ..()
+	if (!ticking)
+		Tick()
+
 /// Updates the cave description and occasionally sends out a wandering bear.
 /obj/structure/animalspawner/bearcave/proc/Ticker()
 	update_population_description("That's a bearcave. You probably want to stay away from it.")
+	if (wanderer_remaining_ds > 0)
+		wanderer_remaining_ds = max(0, wanderer_remaining_ds - 50)
+	wanderer_cooldown = (wanderer_remaining_ds > 0)
 	if(!wanderer_cooldown) //Configurations for wanderer bears
 		if(prob(18))
 			bear_out()
 		wanderer_cooldown = TRUE
-		spawn(wanderer_holder)
-			wanderer_cooldown = FALSE
+		wanderer_remaining_ds = wanderer_holder
 	update_cave_population()
 
 /// Marks bear C as a cub when is_cub is set.
@@ -117,6 +124,8 @@
 
 /// Makes the cave's bears attack nearby targets when the population is large enough.
 /obj/structure/animalspawner/bearcave/proc/aggro()
+	if (aggroed || world.time < aggro_until)
+		return
 	if(src.total_population > 0)
 		if(src.total_population > 5)
 			var/pick = pick(1, 2, 3)
@@ -129,8 +138,8 @@
 		else if(src.total_population == 1)
 			bear_out()
 		aggroed = TRUE
-		spawn(50) //No spamclick
-			aggroed = FALSE
+		aggro_until = world.time + 50
+		addtimer(CALLBACK(src, PROC_REF(clear_aggro)), 50, TIMER_UNIQUE)
 
 /obj/structure/animalspawner/bearcave/attackby(obj/W as obj, mob/user as mob)
 	if(!aggroed)
@@ -138,13 +147,13 @@
 	return ..()
 
 /obj/structure/animalspawner/bearcave/attack_hand(mob/living/human/M as mob)
-	if(!aggroed)
+	if(!aggroed && world.time >= aggro_until)
 		src.aggro()
 	..()
 
 /obj/structure/animalspawner/bearcave/Crossed(mob/living/human/M as mob)
 	if(istype(M, /mob/living/human))
-		if(!aggroed)
+		if(!aggroed && world.time >= aggro_until)
 			src.aggro()
 	..()
 

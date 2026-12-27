@@ -74,7 +74,12 @@
 /obj/item/weapon/reagent_containers/glass/mortar/proc/wait_for_grinding(obj/item/W, mob/user, start_message)
 	grinding = TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts grinding \the [W] in \the [src]."), SPAN_NOTICE(start_message))
-	var/completed = do_after(user, MORTAR_GRIND_TIME, src)
+	var/grind_time = MORTAR_GRIND_TIME
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		if (H.religious_clergy == "Shamans")
+			grind_time = round(MORTAR_GRIND_TIME * 0.8)
+	var/completed = do_after(user, grind_time, src)
 	grinding = FALSE
 	return completed && !QDELETED(src) && !QDELETED(W)
 

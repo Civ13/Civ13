@@ -22,7 +22,7 @@
 	density = TRUE
 	var/list/products = list()
 	var/list/prices = list()
-	var/cooldown_shop = 0
+	var/tmp/cooldown_shop = 0
 
 /mob/living/simple_animal/npc_vendor/bullet_act(var/obj/item/projectile/P)
 	if (P && P.invisibility <= 0)
@@ -142,7 +142,7 @@
 	name = "Omar the Smuggler"
 	desc = "You've got money? I've got goods."
 	icon_state = "afghdrug"
-	var/smuggler_cooldown = 0
+	var/tmp/smuggler_cooldown = 0
 
 /mob/living/simple_animal/npc_vendor/smuggler/New()
 	..()
@@ -238,7 +238,7 @@
 	name = "Bruce the Biker"
 	desc = "You've got drugs? I've got money."
 	icon_state = "bruce"
-	var/biker_cooldown = 0
+	var/tmp/biker_cooldown = 0
 	var/buying_price1 = 50
 	var/buying_price2 = 65
 	var/list/reputation = list(
@@ -440,7 +440,7 @@
 	name = "Diego 'El Diablo' Morales"
 	desc = "Plata or plomo? I've got the product."
 	icon_state = "cartel"
-	var/heat_message_cooldown = list(
+	var/tmp/heat_message_cooldown = list(
 		"Rednikov Industries" = 0,
 		"Giovanni Blu Stocks" = 0,
 		"Kogama Kraftsmen" = 0,
@@ -584,7 +584,7 @@
 	name = "Mr. White"
 	desc = "A respectable chemistry teacher."
 	icon_state = "waltuh"
-	var/walter_cooldown = 0
+	var/tmp/walter_cooldown = 0
 	var/list/reputation = list(
 		"Rednikov Industries" = 0,
 		"Giovanni Blu Stocks" = 0,
@@ -692,8 +692,8 @@
 		"Kogama Kraftsmen" = 0,
 		"Goldstein Solutions" = 0,
 	)
-	var/intel_cooldown = 0
-	var/heat_cooldown = 0
+	var/tmp/intel_cooldown = 0
+	var/tmp/heat_cooldown = 0
 
 /mob/living/simple_animal/npc_vendor/fed/New()
 	..()

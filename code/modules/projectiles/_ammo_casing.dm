@@ -570,6 +570,16 @@
 	caliber = "a50cal"
 	value = 7
 
+/obj/item/ammo_casing/a50ae
+	name = ".50 AE cartridge"
+	desc = "A heavy rimless pistol cartridge designed for magnum semiautomatic handguns."
+	icon_state = "pistol-bullet"
+	spent_icon = "pistol-casing"
+	weight = 0.05
+	projectile_type = /obj/item/projectile/bullet/pistol/a50ae
+	caliber = "a50ae"
+	value = 6
+
 /obj/item/ammo_casing/a145
 	name = "14.5x114 cartridge"
 	desc = "A big heavy brass casing designed to penetrate armor."
@@ -652,7 +662,7 @@
 
 /obj/item/ammo_casing/a65x50/weak
 	projectile_type = /obj/item/projectile/bullet/rifle/a65x50/weak
-	caliber = "a65x50_weak"
+	caliber = "a65x50"
 
 /obj/item/ammo_casing/a65x52
 	name = "6.5x52mm Carcano cartridge"
@@ -686,7 +696,7 @@
 
 /obj/item/ammo_casing/a8x50/weak
 	projectile_type = /obj/item/projectile/bullet/rifle/a8x50/weak
-	caliber = "a8x50_weak"
+	caliber = "a8x50"
 
 /obj/item/ammo_casing/c9mm_jap_revolver
 	name = "9x22mm Type 26 cartridge"
@@ -819,7 +829,7 @@
 
 /obj/item/ammo_casing/a792x57/weak
 	projectile_type = /obj/item/projectile/bullet/rifle/a792x57/weak
-	caliber = "a792x57_weak"
+	caliber = "a792x57"
 
 /obj/item/ammo_casing/a765x53
 	name = "7.65x53mm Mauser cartridge"
@@ -893,7 +903,7 @@
 
 /obj/item/ammo_casing/a762x54/weak
 	projectile_type = /obj/item/projectile/bullet/rifle/a762x54/weak
-	caliber = "a762x54_weak"
+	caliber = "a762x54"
 
 /obj/item/ammo_casing/a303
 	name = ".303 british cartridge"
@@ -907,7 +917,7 @@
 
 /obj/item/ammo_casing/a303/weak
 	projectile_type = /obj/item/projectile/bullet/rifle/a303/weak
-	caliber = "a303_weak"
+	caliber = "a303"
 
 /obj/item/ammo_casing/a3006
 	name = ".30-06 cartridge"
@@ -921,7 +931,7 @@
 
 /obj/item/ammo_casing/a3006/weak
 	projectile_type = /obj/item/projectile/bullet/rifle/a3006/weak
-	caliber = "a3006_weak"
+	caliber = "a3006"
 
 /obj/item/ammo_casing/a762x38
 	name = "7.62x38mmR cartridge"
@@ -1064,7 +1074,7 @@
 
 /obj/item/ammo_casing/a762x51/weak
 	projectile_type = /obj/item/projectile/bullet/rifle/a762x51/weak
-	caliber = "a762x51_weak"
+	caliber = "a762x51"
 
 /obj/item/ammo_casing/a762x39
 	name = "7.62x39mm cartridge"

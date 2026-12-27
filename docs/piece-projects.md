@@ -142,4 +142,11 @@ piece a real thing set in the bay as soon as it is paid.
 - The press saves `sheet_project` (the design code) with `project_done` and
   `project_paid`; the pieces save as ordinary objects.
 
+## Houses
+
+A house plan compiles to the same kind of plan: `plan.staged_piece_plan()`
+(`assembly_cross_domain.dm`) returns a `/datum/piece_plan` whose stages are the
+floors, the walls and pieces, the roofs and the furnishings, with the costs of
+the house part tables. `piece_pay()`, `stage_progress()` and `spent()` work on it
+as on any other plan; nothing builds a house from it in the world yet.
 Test: `tests/vehicle_papers/sheet_projects_probe.dm`.

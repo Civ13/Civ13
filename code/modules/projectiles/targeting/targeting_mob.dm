@@ -41,6 +41,7 @@
 	..()
 
 /mob/living/Destroy()
+	npc_spatial_unindex_mob(src)
 	if (aiming)
 		qdel(aiming)
 		aiming = null

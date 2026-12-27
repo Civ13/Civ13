@@ -13,12 +13,14 @@
 
 		var/mob/M = current
 		if (!isliving(M))
+			PROCESS_LIST_CHECK
 			continue
 
 		if (isDeleted(M))
 			catchBadType(M)
 			mob_list -= M
 			unregister_living_mob(M)
+			PROCESS_LIST_CHECK
 			continue
 
 		try
@@ -30,10 +32,11 @@
 			if (!(M == null))
 				if (world.time - M.last_movement > 7)
 					M.velocity = 0
-			if (ishuman(M) && M.client)
-				zoom_processing_mobs |= M
-			else
-				zoom_processing_mobs -= M
+			if (ishuman(M))
+				if (M.client)
+					zoom_processing_mobs |= M
+				else if (zoom_processing_mobs.len)
+					zoom_processing_mobs -= M
 		catch (var/exception/e)
 			catchException(e)
 

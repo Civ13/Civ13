@@ -115,12 +115,16 @@
 
 // Studying a chapter of era tier, at a desk or not. With node_id, a field of
 // study or the Autistic trait can change it too (study_fields.dm).
+/// Returns the Monk tradition study/transcription speed multiplier.
+/mob/living/human/proc/monk_study_speed_mult()
+	return religious_clergy == "Monks" ? 1.3 : 1
+
 /// Returns the time this human needs to study a book of tier, adjusted by traits, desk and node.
 /mob/living/human/proc/scholar_study_time(tier, node_id = null)
 	var/mult = trait_study_time_mult()
 	if (node_id)
 		mult *= study_field_study_mult(node_discipline(node_id)) * autistic_study_mult(node_id) * knowledge_study_mult(node_id)
-	return round(BOOK_STUDY_TIME(tier) * mult / (scholar_desk_rate() * recluse_rate() * offering_learning_m(TRUE))) // faith_offering.dm: Offering rank and an heir's blessing
+	return round(BOOK_STUDY_TIME(tier) * mult / (scholar_desk_rate() * recluse_rate() * offering_learning_m(TRUE) * monk_study_speed_mult())) // faith_offering.dm: Offering rank and an heir's blessing
 
 // Research speed from a library: distinct chapters on the node's groundwork or
 // in its discipline, in books on bookcases near the bench.

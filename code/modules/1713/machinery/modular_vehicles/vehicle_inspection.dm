@@ -627,8 +627,10 @@
 	if (B)
 		. += B
 	. |= worker.get_contents()
-	if (worker.repair_goods)
-		. |= worker.repair_goods // planning a repair from the stockpiles (faction_away_repairs.dm)
+	if (ishuman(worker))
+		var/mob/living/human/WH = worker
+		if (WH.repair_goods)
+			. |= WH.repair_goods // planning a repair from the stockpiles (faction_away_repairs.dm)
 	if (!axis)
 		return
 	for (var/obj/structure/vehicleparts/frame/F in axis.components)

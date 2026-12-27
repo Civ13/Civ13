@@ -722,6 +722,7 @@ var/global/ecology_world_unwatched = FALSE
 			cell += T
 	ecology_observer_cells = cells
 	ecology_world_unwatched = !length(clients) && !length(agent_characters)
+	npc_check_observer_cell_changes()
 
 /// Returns how many observer grid columns the world has.
 /proc/ecology_cell_columns()
@@ -810,10 +811,14 @@ var/global/ecology_world_unwatched = FALSE
 
 /// Returns TRUE when animal A is calm and unobserved enough to be put to rest.
 /proc/ecology_animal_resting(mob/living/simple_animal/A)
-	if (!istype(A) || A.client || A.stat == DEAD || istype(A, /mob/living/simple_animal/hostile/human))
+	if (!istype(A) || A.client || A.stat == DEAD)
 		return FALSE
-	if (A.pulledby || A.buckled || A.following_mob || A.rider || A.target_mob || A.targeting || A.stance == HOSTILE_STANCE_ATTACK)
+	if (A.pulledby || A.buckled || A.following_mob || A.rider || A.target_mob || A.targeting || A.pathfind_target || A.stance == HOSTILE_STANCE_ATTACK)
 		return FALSE
+	if (istype(A, /mob/living/simple_animal/hostile/human))
+		var/mob/living/simple_animal/hostile/human/HH = A
+		if (HH.action_running)
+			return FALSE
 	var/turf/T = A.loc
 	if (!isturf(T))
 		return FALSE

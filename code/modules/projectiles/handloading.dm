@@ -12,6 +12,8 @@
 // Casing classes.
 #define HANDLOAD_PISTOL "pistol"
 #define HANDLOAD_RIFLE "rifle"
+#define HANDLOAD_SHOTGUN "shotgun"
+#define HANDLOAD_HEAVY "heavy"
 
 /datum/handload_cartridge
 	var/label = ""
@@ -55,8 +57,8 @@
 		new /datum/handload_cartridge("7.65x53mm Mauser", /obj/item/ammo_casing/a765x53, HANDLOAD_RIFLE, "rifling"),
 		new /datum/handload_cartridge("8x53mm Murata", /obj/item/ammo_casing/a8x53, HANDLOAD_RIFLE, "rifling"),
 		new /datum/handload_cartridge("8x50mmR Lebel", /obj/item/ammo_casing/a8x50, HANDLOAD_RIFLE, "rifling"),
-		new /datum/handload_cartridge("12 gauge buckshot", /obj/item/ammo_casing/shotgun/buckshot, HANDLOAD_RIFLE, "rifling", FALSE),
-		new /datum/handload_cartridge("12 gauge slug", /obj/item/ammo_casing/shotgun/slug, HANDLOAD_RIFLE, "rifling", FALSE),
+		new /datum/handload_cartridge("12 gauge buckshot", /obj/item/ammo_casing/shotgun/buckshot, HANDLOAD_SHOTGUN, "rifling", FALSE),
+		new /datum/handload_cartridge("12 gauge slug", /obj/item/ammo_casing/shotgun/slug, HANDLOAD_SHOTGUN, "rifling", FALSE),
 		// WW1: Cartridge Firearms.
 		new /datum/handload_cartridge("7.65x25mm Borchardt", /obj/item/ammo_casing/a765x25, HANDLOAD_PISTOL, "cartridge_ammo"),
 		new /datum/handload_cartridge("7.62x38mmR Nagant", /obj/item/ammo_casing/a762x38, HANDLOAD_PISTOL, "cartridge_ammo"),
@@ -72,15 +74,8 @@
 		new /datum/handload_cartridge("7.62x54mmR", /obj/item/ammo_casing/a762x54, HANDLOAD_RIFLE, "cartridge_ammo"),
 		new /datum/handload_cartridge(".303 British", /obj/item/ammo_casing/a303, HANDLOAD_RIFLE, "cartridge_ammo"),
 		new /datum/handload_cartridge(".30-06 Springfield", /obj/item/ammo_casing/a3006, HANDLOAD_RIFLE, "cartridge_ammo"),
-		// Machine-gun loads: belt and strip guns take only these.
-		new /datum/handload_cartridge("8x50mmR Lebel, machine-gun load", /obj/item/ammo_casing/a8x50/weak, HANDLOAD_RIFLE, "cartridge_ammo"),
-		new /datum/handload_cartridge("6.5x50mm Arisaka, machine-gun load", /obj/item/ammo_casing/a65x50/weak, HANDLOAD_RIFLE, "cartridge_ammo"),
-		new /datum/handload_cartridge("7.92x57mm Mauser, machine-gun load", /obj/item/ammo_casing/a792x57/weak, HANDLOAD_RIFLE, "cartridge_ammo"),
-		new /datum/handload_cartridge("7.62x54mmR, machine-gun load", /obj/item/ammo_casing/a762x54/weak, HANDLOAD_RIFLE, "cartridge_ammo"),
-		new /datum/handload_cartridge(".303 British, machine-gun load", /obj/item/ammo_casing/a303/weak, HANDLOAD_RIFLE, "cartridge_ammo"),
-		new /datum/handload_cartridge(".30-06 Springfield, machine-gun load", /obj/item/ammo_casing/a3006/weak, HANDLOAD_RIFLE, "cartridge_ammo"),
-		new /datum/handload_cartridge("12 gauge beanbag", /obj/item/ammo_casing/shotgun/beanbag, HANDLOAD_RIFLE, "cartridge_ammo", FALSE),
-		new /datum/handload_cartridge("12 gauge rubber shot", /obj/item/ammo_casing/shotgun/rubber, HANDLOAD_RIFLE, "cartridge_ammo", FALSE),
+		new /datum/handload_cartridge("12 gauge beanbag", /obj/item/ammo_casing/shotgun/beanbag, HANDLOAD_SHOTGUN, "cartridge_ammo", FALSE),
+		new /datum/handload_cartridge("12 gauge rubber shot", /obj/item/ammo_casing/shotgun/rubber, HANDLOAD_SHOTGUN, "cartridge_ammo", FALSE),
 		// WW2: Self-Loading Firearms.
 		new /datum/handload_cartridge("7.62x25mm Tokarev", /obj/item/ammo_casing/a762x25, HANDLOAD_PISTOL, "selfloading_firearms"),
 		new /datum/handload_cartridge(".357 Magnum", /obj/item/ammo_casing/a357, HANDLOAD_PISTOL, "selfloading_firearms"),
@@ -91,13 +86,17 @@
 		// Cold War onward: Automatic Weapons.
 		new /datum/handload_cartridge("9x18mm Makarov", /obj/item/ammo_casing/a9x18, HANDLOAD_PISTOL, "automatic_weapons"),
 		new /datum/handload_cartridge(".44 Magnum", /obj/item/ammo_casing/a44magnum, HANDLOAD_PISTOL, "automatic_weapons"),
+		new /datum/handload_cartridge(".50 AE", /obj/item/ammo_casing/a50ae, HANDLOAD_PISTOL, "automatic_weapons"),
 		new /datum/handload_cartridge("5.7x28mm", /obj/item/ammo_casing/a57x28, HANDLOAD_PISTOL, "automatic_weapons"),
 		new /datum/handload_cartridge("5.56x45mm NATO", /obj/item/ammo_casing/a556x45, HANDLOAD_RIFLE, "automatic_weapons"),
 		new /datum/handload_cartridge("5.45x39mm", /obj/item/ammo_casing/a545x39, HANDLOAD_RIFLE, "automatic_weapons"),
 		new /datum/handload_cartridge("5.8x42mm", /obj/item/ammo_casing/a58x42, HANDLOAD_RIFLE, "automatic_weapons"),
 		new /datum/handload_cartridge("9x39mm", /obj/item/ammo_casing/a9x39, HANDLOAD_RIFLE, "automatic_weapons"),
 		new /datum/handload_cartridge("7.62x51mm NATO", /obj/item/ammo_casing/a762x51, HANDLOAD_RIFLE, "automatic_weapons"),
-		new /datum/handload_cartridge("7.62x51mm NATO, machine-gun load", /obj/item/ammo_casing/a762x51/weak, HANDLOAD_RIFLE, "automatic_weapons"))
+		new /datum/handload_cartridge(".50 BMG", /obj/item/ammo_casing/a50cal, HANDLOAD_HEAVY, "selfloading_firearms"),
+		new /datum/handload_cartridge("12.7x108mm", /obj/item/ammo_casing/a127, HANDLOAD_HEAVY, "selfloading_firearms"),
+		new /datum/handload_cartridge("14.5x114mm", /obj/item/ammo_casing/a145, HANDLOAD_HEAVY, "selfloading_firearms"),
+		new /datum/handload_cartridge("7.92x94mm", /obj/item/ammo_casing/a792x94, HANDLOAD_HEAVY, "selfloading_firearms"))
 	return rows
 
 // caliber => casing class, for giving spent brass back.
@@ -110,9 +109,34 @@
 			classes[R.caliber] = R.casing_class
 	return classes
 
-/// Returns the casing item path for a handload casing class, pistol or rifle.
+/// Returns the casing item path for a handload casing class.
 /proc/handload_casing_path(casing_class)
-	return casing_class == HANDLOAD_PISTOL ? /obj/item/stack/ammopart/casing/pistol : /obj/item/stack/ammopart/casing/rifle
+	switch (casing_class)
+		if (HANDLOAD_PISTOL)
+			return /obj/item/stack/ammopart/casing/pistol
+		if (HANDLOAD_SHOTGUN, HANDLOAD_HEAVY, HANDLOAD_RIFLE)
+			return /obj/item/stack/ammopart/casing/rifle
+	return /obj/item/stack/ammopart/casing/rifle
+
+/// Loads freshly handloaded rounds straight into a matching held magazine, clip, box or pouch.
+/proc/handload_direct_load(mob/user, list/rounds)
+	if (!user || !islist(rounds) || !rounds.len)
+		return 0
+	var/loaded = 0
+	for (var/obj/item/ammo_magazine/M in list(user.l_hand, user.r_hand))
+		if (!istype(M) || M.disposable)
+			continue
+		while (rounds.len && M.stored_ammo.len < M.max_ammo)
+			var/obj/item/ammo_casing/C = rounds[1]
+			if (!istype(C) || !ammo_caliber_matches(M.caliber, C.caliber, M.caliber_group, C.caliber_group))
+				break
+			C.loc = M
+			M.stored_ammo += C
+			rounds.Cut(1, 2)
+			loaded++
+		if (loaded)
+			M.update_icon()
+	return loaded
 
 // ------------------------------------------------------------
 // Casing stacks
@@ -186,6 +210,16 @@
 /obj/item/stack/ammopart/casing/pistol/attack_self(mob/user)
 	handload_make_rounds(user)
 
+/// Returns TRUE when this casing stack can load or recycle target_class.
+/obj/item/stack/ammopart/casing/proc/casing_accepts_class(target_class)
+	if (!casing_class || !target_class)
+		return FALSE
+	if (target_class == casing_class)
+		return TRUE
+	if (casing_class == HANDLOAD_RIFLE && (target_class == HANDLOAD_SHOTGUN || target_class == HANDLOAD_HEAVY))
+		return TRUE
+	return FALSE
+
 // TRUE when the click was a handloading step.
 /// Handles user using W on the casings, such as adding gunpowder or bullets. Returns TRUE when handled.
 /obj/item/stack/ammopart/casing/proc/handload_attackby(obj/item/W, mob/user)
@@ -232,7 +266,7 @@
 		return TRUE
 	if (istype(W, /obj/item/ammo_casing))
 		var/obj/item/ammo_casing/C = W
-		if (C.spent_brass_class() == casing_class)
+		if (casing_accepts_class(C.spent_brass_class()))
 			if (C.loc == user)
 				if (amount >= max_amount)
 					to_chat(user, "<span class='notice'>The stack of casings is full.</span>")
@@ -258,7 +292,7 @@
 /obj/item/stack/ammopart/casing/proc/handload_choices(mob/user)
 	. = list()
 	for (var/datum/handload_cartridge/R in handload_cartridges())
-		if (R.casing_class == casing_class && research_node_known(user, R.node))
+		if (casing_accepts_class(R.casing_class) && research_node_known(user, R.node))
 			.[R.label] = R
 
 /obj/item/stack/ammopart/casing/var/tmp/handloading = FALSE
@@ -286,22 +320,29 @@
 	// The menus wait for the player: check everything again before paying.
 	if (QDELETED(src) || QDELETED(user) || !(loc == user || user.Adjacent(src)) || user.incapacitated())
 		return
-	var/sets = handload_produce(R, btype, get_turf(user))
+	var/sets = handload_produce(R, btype, get_turf(user), user)
 	if (sets)
 		to_chat(user, "You load [sets] [R.label] round\s[btype == "normal" ? "" : " ([btype])"].")
 
 // Turns every ready set into a round of R on T and pays for exactly those sets.
+// Wraps >=2 rounds into a disposable paper packet when user has hands free.
 /// Makes cartridges of type R and bullet type btype at turf T. Returns the number made.
-/obj/item/stack/ammopart/casing/proc/handload_produce(datum/handload_cartridge/R, btype, turf/T)
+/obj/item/stack/ammopart/casing/proc/handload_produce(datum/handload_cartridge/R, btype, turf/T, mob/user = null)
 	var/sets = handload_ready()
-	if (sets <= 0 || !R || R.casing_class != casing_class || !T)
+	if (sets <= 0 || !R || !casing_accepts_class(R.casing_class) || !T)
 		return 0
 	gunpowder = max(0, gunpowder - sets * gunpowder_max)
 	bulletn -= sets
+	var/list/made = list()
 	for (var/i = 1, i <= sets, i++)
 		var/obj/item/ammo_casing/NC = new R.path(T)
 		NC.btype = btype
 		NC.checktype()
+		made += NC
+	if (user && made.len)
+		handload_direct_load(user, made)
+		if (made.len >= 2)
+			wrap_paper_ammo_packet(user, made)
 	use(sets)
 	return sets
 
@@ -320,7 +361,7 @@
 	for (var/obj/item/ammo_casing/C in brass)
 		if (amount >= max_amount)
 			break
-		if (C.spent_brass_class() != casing_class)
+		if (!casing_accepts_class(C.spent_brass_class()))
 			continue
 		var/n = min(C.heap_count, max_amount - amount)
 		if (n >= C.heap_count)
@@ -379,3 +420,5 @@
 
 #undef HANDLOAD_PISTOL
 #undef HANDLOAD_RIFLE
+#undef HANDLOAD_SHOTGUN
+#undef HANDLOAD_HEAVY

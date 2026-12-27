@@ -685,6 +685,7 @@
 		return FALSE
 	if (!use(cost))
 		return FALSE
+	tool_apply_work_wear(tool, hatchet ? 0.5 : 0.4, user)
 	// Constructor counts are final before any automatic merge. One bark per log.
 	new /obj/item/stack/material/woodplank(site, planks)
 	new /obj/item/stack/bark(site, cost)

@@ -1014,6 +1014,13 @@
 		playsound(loc, "sound/effects/lever.ogg",100, TRUE)
 		return
 
+/// Returns the lazy registry of voicepipes in the world so broadcasts avoid scanning every human.
+/proc/world_voicepipes()
+	var/static/list/pipes
+	if (!pipes)
+		pipes = list()
+	return pipes
+
 /obj/structure/voyage/voicepipe
 	name = "voicepipe"
 	desc = "A brass tube used to communicate with different areas of the ship."
@@ -1024,6 +1031,21 @@
 	opacity = FALSE
 	var/vp_reference = null
 	var/directional = FALSE //if you need to stand right in front to broadcast
+
+/obj/structure/voyage/voicepipe/New()
+	..()
+	var/list/pipes = world_voicepipes()
+	pipes |= src
+
+/obj/structure/voyage/voicepipe/after_load()
+	..()
+	var/list/pipes = world_voicepipes()
+	pipes |= src
+
+/obj/structure/voyage/voicepipe/Destroy()
+	var/list/pipes = world_voicepipes()
+	pipes -= src
+	return ..()
 
 /obj/structure/voyage/voicepipe/cannons
 	vp_reference = "Gun Deck"
@@ -1049,19 +1071,22 @@
 /obj/structure/voyage/voicepipe/proc/broadcast(var/msg, var/mob/living/human/speaker, var/verbage = "says")
 
 	// ignore emotes.
-	if (dd_hasprefix(msg, "*"))
+	if (dd_hasprefix(msg, "*") || !vp_reference)
 		return
 
 	var/list/tried_mobs = list()
 
-	for (var/mob/living/human/hearer in human_mob_list)
-		if (tried_mobs.Find(hearer))
+	for (var/obj/structure/voyage/voicepipe/phone in world_voicepipes())
+		if (QDELETED(phone) || phone == src || phone.vp_reference != vp_reference)
 			continue
-		tried_mobs += hearer
-		if (hearer.stat == CONSCIOUS)
-			for (var/obj/structure/voyage/voicepipe/phone in view(7, hearer))
-				if (src.vp_reference == phone.vp_reference && src != phone)
-					hearer.hear_voicepipe(msg, verbage, speaker.default_language, speaker, src, phone)
+		var/turf/T = get_turf(phone)
+		if (!T)
+			continue
+		for (var/mob/living/human/hearer in view(7, T))
+			if (tried_mobs[hearer] || hearer.stat != CONSCIOUS || !hearer.broadcast_online())
+				continue
+			tried_mobs[hearer] = TRUE
+			hearer.hear_voicepipe(msg, verbage, speaker.default_language, speaker, src, phone)
 
 /obj/effect/sailing_effect
 	name = "waves"

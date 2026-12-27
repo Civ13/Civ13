@@ -17,6 +17,7 @@
 
 /datum/discord_watch/civ13
 	var/tmp/mob/living/human/watched_body // whom it shows
+	var/tmp/atom/last_eye // active viewport eye (watched_body, TV camera, or overwatch feed)
 	var/list/wet // thing number -> how many of its lowest rows are under water
 	var/list/wet_told // that, as last sent
 	var/tmp/list/rigs // thing number -> the rig of somebody in view whose limbs move (agent_discord_limbs.dm)
@@ -29,6 +30,7 @@
 /datum/discord_watch/civ13/start_over()
 	..()
 	dump.max_runtime_icons = DISCORD_WATCH_MAX_ICONS
+	SET_WEAK(last_eye, null)
 	wet_told = list()
 	limbs_over()
 	new_kinds = list()
@@ -54,24 +56,52 @@
 		if (isturf(OM.loc) && cells[OM.loc])
 			.[OM.loc] = TRUE
 
+/// Returns the atom H is currently viewing through for Discord Activity (a live TV or overwatch camera eye, else H).
+/proc/discord_watch_eye(mob/living/human/H)
+	if (!ishuman(H))
+		return H
+	if (istype(H.using_object, /obj/structure/telecom/tv))
+		var/obj/structure/telecom/tv/TV = H.using_object
+		if (TV.feed_ok(H) && TV.receiver_eye && !QDELETED(TV.receiver_eye))
+			return TV.receiver_eye
+		TV.stop_watching(H)
+	else if (istype(H.using_object, /obj/item/overwatch_laptop))
+		var/obj/item/overwatch_laptop/OL = H.using_object
+		if (OL.watcher == H && OL.feed_ok() && OL.watching && !QDELETED(OL.watching))
+			return OL.watching
+		if (OL.watcher == H)
+			OL.stop_watching()
+	return H
+
 /// Reads the tiles H sees now, or of them only those with people (lively_tiles), as turf -> list(x, y, area, turf, then per thing: appearance, step_x, step_y, number, walk time).
-/datum/discord_watch/civ13/proc/look(mob/living/human/H)
+/datum/discord_watch/civ13/proc/look(mob/living/human/H, atom/eye = null)
 	. = list()
-	var/turf/here = get_turf(H)
+	if (!eye)
+		eye = H
+	var/turf/here = get_turf(eye)
 	if (!here)
 		agent_fail("invalid_state", "the character is not on the map")
+	var/atom/view_source = (eye == H || isturf(eye.loc)) ? eye : here
 	var/see = H.see_invisible
 	var/here_z = here.z
 	if (names_z != here_z || length(turf_names_told) > 2000)
 		turf_names_told = list()
 		new_turf_names = list()
 		names_z = here_z
-	var/list/basis = H.storey_sight_basis()
-	level = basis ? basis[1] : 0
-	var/list/hidden = basis ? storey_view_hidden(H, here, basis[1], basis[2], rows + 1, see) : null
+	var/list/basis = null
+	var/list/hidden = null
+	if (ishuman(eye))
+		var/mob/living/human/EH = eye
+		basis = EH.storey_sight_basis()
+		level = basis ? basis[1] : 0
+		hidden = basis ? storey_view_hidden(EH, here, basis[1], basis[2], rows + 1, see) : null
+	else
+		level = ismovable(eye) ? storey_of(eye) : 0
+		if (level)
+			hidden = storey_view_hidden(null, here, level, storey_eye_earth_bound(eye), rows + 1, see)
 	var/list/apps = dump.app_by_appearance
 	var/list/numbers = near || list()
-	var/list/tiles = basis ? null : lively_tiles(H, here, see, sight)
+	var/list/tiles = (basis || level || eye != H) ? null : lively_tiles(H, here, see, sight)
 	whole = !tiles
 	var/list/next = whole ? list() : numbers
 	mob_tiles = list()
@@ -80,7 +110,7 @@
 	var/now = frame_seq
 	rigs = list()
 	var/list/wading = list()
-	for (var/turf/T in tiles || view(sight, H))
+	for (var/turf/T in tiles || view(sight, view_source))
 		if (T.z != here_z)
 			continue
 		var/area/place = T.loc
@@ -313,8 +343,12 @@
 		W.playing = FALSE
 	if (play?.busy || W.busy)
 		W.next_whole = 0 // what they did shows at once
-	var/list/view = W.look(H)
-	var/turf/here = get_turf(H)
+	var/atom/eye = discord_watch_eye(H)
+	if (eye != W.last_eye)
+		SET_WEAK_ON(W, last_eye, eye)
+		W.next_whole = 0
+	var/list/view = W.look(H, eye)
+	var/turf/here = get_turf(eye)
 	var/list/planes = list()
 	for (var/obj/screen/plane_master/P in agent_view_masters_for(H))
 		planes += list(list("type" = "[P.type]", "appearance" = D.app_index(P, P.appearance)))

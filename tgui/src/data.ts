@@ -35,7 +35,7 @@ export type FarmersAlmanacData = {
   temperature?: number; sky?: string; outlook?: string | null; crops?: AlmanacCrop[];
   weather?: { label?: string; temperature?: number; wet?: string; storm?: string }[];
 };
-export type ReligionListData = { religions?: { name?: string; tradition?: string; members?: number }[] };
+export type ReligionListData = { religions?: { name?: string; tradition?: string; members?: number; grade?: number }[] };
 // The generic panel: sections of notes, labelled rows, item lists and buttons.
 // A button sends its action with id as the value.
 export type PanelButton = { label?: string; action?: string; id?: string | number; disabled?: Flag; selected?: Flag };

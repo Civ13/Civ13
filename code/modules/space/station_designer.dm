@@ -96,6 +96,11 @@
 	if (draught_code && !station_plan_kind())
 		to_chat(H, SPAN_WARNING("The sheet already holds another drawing."))
 		return
+	var/datum/station_plan/D = station_plan()
+	if (open_design_planner_tgui(H, "STATION", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = station_designers()
 	var/datum/station_designer/old = open[H]
 	if (old)
@@ -104,7 +109,6 @@
 	A.drawer = H
 	A.sheet = src
 	open[H] = A
-	var/datum/station_plan/D = station_plan()
 	if (!D)
 		var/list/examples = station_plan_examples()
 		D = examples[1]

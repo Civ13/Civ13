@@ -40,6 +40,20 @@ var/global/region_asay_next_poll = 0
 		region_asay_outbound_queue.Cut(1, 2)
 	return TRUE
 
+// Queues one tagged system/relay envelope on the admin chat ring.
+/proc/region_asay_queue_system(name, speaker_ckey, msg, rank, posted = TRUE, from_discord = FALSE)
+	if (!istext(name) || !length(name) || !istext(msg) || !length(msg) || !istext(rank) || !length(rank) || !region_ooc_linked())
+		return FALSE
+	var/clean_name = copytext(name, 1, 64)
+	var/clean_ckey = (istext(speaker_ckey) && length(speaker_ckey)) ? copytext(speaker_ckey, 1, 64) : "-"
+	var/clean_rank = copytext(rank, 1, 64)
+	if (!length(clean_name) || !length(clean_rank))
+		return FALSE
+	region_asay_outbound_queue += list(list("name" = clean_name, "ckey" = clean_ckey, "message" = msg, "rank" = clean_rank, "discord" = from_discord ? TRUE : FALSE, "posted" = (posted || from_discord) ? TRUE : FALSE, "queued" = world.time))
+	if (region_asay_outbound_queue.len > REGION_ASAY_QUEUE_LIMIT)
+		region_asay_outbound_queue.Cut(1, 2)
+	return TRUE
+
 // Shows one admin chat line from another region to this world's admins.
 // Returns how many admins saw it, or FALSE when it was refused.
 /proc/region_asay_receive(list/envelope)
@@ -55,6 +69,8 @@ var/global/region_asay_next_poll = 0
 		return FALSE
 	if (divine_voice_envelope(envelope)) // divine_voice.dm: a god's voice or the pantheon channel, never admin chat
 		return divine_voice_receive(envelope, source)
+	if (region_staff_relay_envelope(envelope)) // discord_records.dm: cross-region ahelp/dm/ticket/notice/tooc relay
+		return region_staff_relay_receive(envelope, source)
 	var/region_name = html_encode(region_ooc_region_name(source))
 	name = html_encode(name)
 	var/rank = istext(envelope["rank"]) ? html_encode(envelope["rank"]) : ""
@@ -82,14 +98,16 @@ var/global/region_asay_next_poll = 0
 /proc/region_asay_exchange()
 	var/sent = 0
 	while (region_asay_outbound_queue.len && ++sent <= REGION_ASAY_SEND_LIMIT)
-		var/list/envelope = region_asay_outbound_queue[1]
-		region_asay_outbound_queue.Cut(1, 2)
-		if (world.time - envelope["queued"] > REGION_ASAY_MAX_AGE)
+		var/list/queued = region_asay_outbound_queue[1]
+		if (world.time - queued["queued"] > REGION_ASAY_MAX_AGE)
+			region_asay_outbound_queue.Cut(1, 2)
 			continue // waited too long for the round to start
-		envelope = envelope.Copy()
+		var/list/envelope = queued.Copy()
 		envelope -= "queued"
 		if (!transfer_bridge.request("/asay/send", list("envelope" = envelope)))
-			return // the agent is not answering; the rest waits for the next tick
+			return // the agent is not answering; it stays queued for the next tick
+		if (region_asay_outbound_queue.len && region_asay_outbound_queue[1] == queued)
+			region_asay_outbound_queue.Cut(1, 2)
 	if (world.time < region_asay_next_poll)
 		return
 	region_asay_next_poll = world.time + REGION_ASAY_POLL_INTERVAL

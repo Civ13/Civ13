@@ -99,10 +99,17 @@
 		qdel(AD)
 		return
 	var/obj/structure/vehicleparts/axis/A = V
-	if (A.name in models())
-		var/list/C = costs(A.name)
-		if (C)
-			return C.Copy()
+	if (!A.vehicle_sheet_code)
+		var/list/M = models()
+		var/matched_model = null
+		for (var/model_name in M)
+			if (lowertext(model_name) == lowertext(A.name))
+				matched_model = model_name
+				break
+		if (matched_model)
+			var/list/C = costs(matched_model)
+			if (C)
+				return C.Copy()
 	var/survey = vehicle_draught_survey(A)
 	if (istext(survey))
 		return "The press cannot work out how \the [A] is built: [survey] Take it apart by hand."
@@ -149,7 +156,7 @@
 /proc/vehicle_breakdown_axis_part(atom/movable/M)
 	if (!isobj(M) || !M:anchored)
 		return FALSE
-	for (var/path in list(/obj/structure/vehicleparts, /obj/structure/engine, /obj/structure/bed/chair, /obj/structure/turret, /obj/item/weapon/reagent_containers/glass/barrel, /obj/structure/cargo_hold, /obj/structure/table/carboot, /obj/structure/lamp))
+	for (var/path in list(/obj/structure/vehicleparts, /obj/structure/engine, /obj/structure/bed/chair, /obj/structure/turret, /obj/item/weapon/reagent_containers/glass/barrel, /obj/structure/cargo_hold, /obj/structure/table/carboot, /obj/structure/lamp, /obj/structure/vehicle_stairs, /obj/structure/emergency_lights, /obj/structure/vehicle_lever_board, /obj/structure/vehicle_joint, /obj/structure/shellrack, /obj/structure/radio, /obj/structure/cannon, /obj/structure/heatsource))
 		if (istype(M, path))
 			return TRUE
 	return FALSE

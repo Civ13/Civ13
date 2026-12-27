@@ -20,7 +20,7 @@
 	var/faction_name = "Unknown"
 	var/list/products = list()
 	var/list/prices = list()
-	var/cooldown_shop = 0
+	var/tmp/cooldown_shop = 0
 
 /mob/living/simple_animal/pepelsibirsk_trader/New()
 	..()
@@ -107,15 +107,15 @@ h2 { color: #cc0000; border-bottom: 2px solid #cc0000; padding-bottom: 8px; marg
 		if (!isnum(products[item_path]) || products[item_path] <= 0 || !isnum(prices[item_path]) || prices[item_path] <= 0)
 			i++
 			continue
-		var/atom/movable/I = new item_path
-		var/item_name = I.name
+		var/atom/movable/item_proto = item_path
+		var/item_name = initial(item_proto.name)
+		var/item_desc = initial(item_proto.desc)
 		var/price = prices[item_path]
 		dat += {"<div class=\"item\">
-	<div class=\"info\"><span class=\"name\">[item_name]</span><br><span class=\"desc\">[I.desc]</span></div>
+	<div class=\"info\"><span class=\"name\">[item_name]</span><br><span class=\"desc\">[item_desc]</span></div>
 	<div class=\"actions\"><div class=\"price\">[price] R</div><button class=\"buy-btn\" onclick=\"window.location='byond://?src=\ref[src];buy=[i]'\">Buy</button></div>
 </div>
 "}
-		qdel(I)
 		i++
 	dat += {"</body></html>"}
 	show_browse(H, dat, "window=pepelsibirsk_trader;size=540x500")

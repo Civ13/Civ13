@@ -12,6 +12,8 @@
 	var/stock_recoil_mult = 1.5
 
 	var/caliber = "musketball"		//determines which casings will fit
+	var/caliber_group = null		//consolidated persistent-world caliber family
+	var/feed_class = null			//universal feed form-factor (FEED_*)
 	var/handle_casings = EJECT_CASINGS	//determines how spent casings should be handled
 	var/load_method = SINGLE_CASING|SPEEDLOADER //1 = Single shells, 2 = box or quick loader, 3 = magazine
 	var/obj/item/ammo_casing/chambered = null // carried
@@ -310,14 +312,28 @@
 /obj/item/weapon/gun/projectile/proc/on_internal_casings_loaded()
 	return
 
-/// Returns TRUE when this gun is made for magazine, clip or speedloader AM: its own kind or one in good_mags, in its caliber.
+/// Returns TRUE when this gun is made for magazine, clip or speedloader AM: its own kind, one in good_mags, or a universal tag-matched feed on persistent worlds.
 /obj/item/weapon/gun/projectile/proc/takes_magazine(obj/item/ammo_magazine/AM)
-	if (!(load_method & AM.mag_type) || caliber != AM.caliber || bad_magazine_types.Find(AM.type))
+	if (!istype(AM) || !(load_method & AM.mag_type) || bad_magazine_types.Find(AM.type))
+		return FALSE
+	var/cal_ok = (caliber == AM.caliber)
+	if (!cal_ok && real_life_parity_world())
+		var/gun_grp = caliber_group || caliber_to_group(caliber)
+		var/mag_grp = AM.caliber_group || caliber_to_group(AM.caliber)
+		if (gun_grp && mag_grp && gun_grp == mag_grp)
+			cal_ok = TRUE
+	if (!cal_ok)
 		return FALSE
 	if (AM.type in good_mags)
 		return TRUE
-	// Many revolvers name a loose bullet pouch as their ammunition; its rounds go in one at a time.
-	return AM.type == magazine_type && !AM.pouch
+	if (AM.type == magazine_type && !AM.pouch)
+		return TRUE
+	if (real_life_parity_world() && !AM.pouch)
+		var/g_feed = feed_class || derive_feed_class_for_gun(src)
+		var/m_feed = AM.feed_class || derive_feed_class_for_mag(AM)
+		if (g_feed && m_feed && g_feed == m_feed)
+			return TRUE
+	return FALSE
 
 //Attempts to load A into src, depending on the type of thing being loaded and the load_method
 //Maybe this should be broken up into separate procs for each load method?
@@ -333,7 +349,7 @@
 	var/obj/item/ammo_magazine/box = null
 	if (istype(A, /obj/item/ammo_magazine))
 		var/obj/item/ammo_magazine/held = A
-		if (held.is_box && (load_method & SINGLE_CASING) && caliber == held.caliber && !takes_magazine(held))
+		if (held.is_box && (load_method & SINGLE_CASING) && ammo_caliber_matches(caliber, held.caliber, caliber_group, held.caliber_group) && !takes_magazine(held))
 			box = held
 			if (!box.stored_ammo.len)
 				to_chat(user, SPAN_WARNING("\The [box] is empty."))
@@ -446,7 +462,7 @@
 	if (!(load_method & SINGLE_CASING))
 		to_chat(user, "<span class='warning'>You can't load \the [src] with a single casing!</span>")
 		return FALSE
-	if (caliber != C.caliber)
+	if (!ammo_caliber_matches(caliber, C.caliber, caliber_group, C.caliber_group))
 		to_chat(user, "<span class='warning'>\The [C] is of the wrong caliber!</span>")
 		return FALSE
 	if (C.heap_count > 1)
