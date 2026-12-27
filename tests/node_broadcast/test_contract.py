@@ -34,9 +34,9 @@ class NodeLessons(unittest.TestCase):
   telecom=(ROOT/'code/modules/1713/modern_telecom.dm').read_text()
   for section, actor in (('transmit_lesson', 'H'), ('transmit_live', 'listener')):
    delivery=telecom.split('/obj/structure/telecom/station/proc/'+section+'(')[1].split('\n/')[0]
-   self.assertIn('if (!node_receiver_available(R))',delivery)
+   self.assertIn('if (!istype(R) || !node_receiver_available(R))',delivery)
    self.assertIn('!'+actor+'.station_can_hear()',delivery)
-   self.assertLess(delivery.index('if (!node_receiver_available(R))'),delivery.index('in view(3, R)'))
+   self.assertLess(delivery.index('!node_receiver_available(R)'),delivery.index('in view(3, R)'))
    self.assertLess(delivery.index('!'+actor+'.station_can_hear()'),delivery.index('delivered |= '+actor))
   hearing=telecom.split('/mob/living/human/proc/station_can_hear()')[1].split('\n/')[0]
   for condition in ('broadcast_online()', 'stat == CONSCIOUS', '!sleeping', '!(sdisabilities & DEAF)', '!ear_deaf', '!find_trait("Deaf")'):

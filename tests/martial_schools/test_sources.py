@@ -167,8 +167,8 @@ class Wiring(unittest.TestCase):
 class WeaponSchools(unittest.TestCase):
     def test_hooks_on_the_normal_attack_paths(self):
         self.assertIn('power *= martial_weapon_hit(user, src, target)', ITEM_ATTACK)
-        self.assertEqual(GUN.count('martial_bayonet_damage(user, src, L, a.mounted_dmg)'), 5)
-        self.assertNotIn('apply_damage(a.mounted_dmg', GUN)
+        self.assertEqual(GUN.count('var/dmg = martial_bayonet_damage(user, src, L, '), 1)
+        self.assertIn('L.apply_damage(dmg, BRUTE, zone, sharp = TRUE, used_weapon = a)', GUN)
         self.assertIn('accuracy_mod * martial_weapon_mult(user, src)', BOW)
         self.assertIn('#include "code\\modules\\1713\\martial_arts\\martial_weapons.dm"', DME)
 
