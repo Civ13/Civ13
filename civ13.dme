@@ -13,6 +13,7 @@
 // The shared core (a git submodule), above the sorted list so its defines come first.
 #include "core\core_timers.dme"
 #include "core\core_env_sim.dme"
+#include "core\core_assets.dme"
 #include "core\core\__defines\free_view.dm"
 #include "core\core\__defines\host.dm"
 #include "core\core\__defines\limbs.dm"
@@ -2085,6 +2086,7 @@
 #include "code\modules\chat\chat.dm"
 #include "code\modules\chat\chat_translate.dm"
 #include "code\modules\client\asset_cache.dm"
+#include "code\modules\client\asset_streaming.dm"
 #include "code\modules\client\client_defines.dm"
 #include "code\modules\client\client_procs.dm"
 #include "code\modules\client\action_keybindings.dm"

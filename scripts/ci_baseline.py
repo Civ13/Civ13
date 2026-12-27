@@ -4578,6 +4578,22 @@ SUITES = {
             'code/modules/persistence/durable_world.dm',
             'tests/probe_support/probe_guard.dm',
         )},
+    # Core asset streaming adoption (config/assets.json, UI webroot offload, preload_rsc + load_resource).
+    'asset_streaming': {'files': ('tests/asset_streaming/test_asset_streaming.py',),
+        'paths': ('tests/asset_streaming/', 'code/modules/client/asset_streaming.dm', 'config/assets.json'),
+        'shared_paths': (
+            'civ13.dme',
+            'code/datums/core_hooks_civ13.dm',
+            'code/datums/configuration.dm',
+            'code/modules/client/asset_cache.dm',
+            'code/modules/client/client_procs.dm',
+            'code/modules/player_activity/player_activity.dm',
+            'code/modules/nano/tgui.dm',
+            'code/modules/nano/_nanoui.dm',
+            'UI/tgui/civ13-tgui-bootstrap.js',
+            'code/game/area/areas.dm',
+            'code/game/objects/map_metadata/_map_metadata.dm',
+        )},
     'persistence_research_phase0': {'files': ('tests/persistence_research_phase0/test_phase0.py',),
         'paths': ('tests/persistence_research_phase0/',), 'shared_paths': (
             'code/modules/research_tree/book_research.dm',

@@ -36,8 +36,14 @@
 	last_sent = null
 	reply_owed = FALSE
 	if (!plain_page)
+#ifdef CORE_HAS_ASSETS
+		if (!civ13_tgui_ensure_assets(user))
+			var/datum/asset/assets = get_asset_datum(/datum/asset/simple/civ13_tgui)
+			assets.send(user)
+#else
 		var/datum/asset/assets = get_asset_datum(/datum/asset/simple/civ13_tgui)
 		assets.send(user)
+#endif
 	// A browser already known to run the modern screen opens without BYOND's
 	// title bar, so the window's own bar shows from the start. Otherwise the
 	// screen hides BYOND's bar itself once it has drawn.
@@ -140,6 +146,11 @@
 
 // Always the modern shell; a window with a plain page overrides this.
 /datum/nanoui/tgui/get_html()
+#ifdef CORE_HAS_ASSETS
+	var/webroot_html = civ13_tgui_webroot_html(src)
+	if (webroot_html)
+		return webroot_html
+#endif
 	var/version = civ13_tgui_version()
 	return {"
 <!DOCTYPE html>

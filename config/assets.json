@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "base_url": null,
+  "starter_pack": "base",
+  "pack_subdir": "packs",
+  "ui_subdir": "ui",
+  "max_pack_bytes": 52428800,
+  "packs": {
+    "base": {
+      "include": [
+        "icons/mob/screen/*.dmi",
+        "icons/mob/human.dmi",
+        "icons/mob/human_face.dmi",
+        "icons/turf/floors.dmi",
+        "icons/turf/walls.dmi",
+        "icons/turf/roofs.dmi",
+        "icons/misc/*.dmi"
+      ],
+      "priority": 100,
+      "keep_time": -1,
+      "max_bytes": 15728640,
+      "selectors": {}
+    },
+    "zone_ocean": {
+      "include": [
+        "icons/turf/beach.dmi",
+        "icons/turf/water_diagonal_join.dmi",
+        "icons/turf/water_flow.dmi",
+        "icons/turf/boat_b.dmi",
+        "sound/ambience/deepwater.ogg",
+        "sound/ambience/ship1.ogg",
+        "sound/ambience/shore.ogg",
+        "sound/ambience/seag*.ogg"
+      ],
+      "priority": 80,
+      "keep_time": 600,
+      "selectors": {
+        "zones": [
+          "ocean_shelf",
+          "ocean_open",
+          "ocean_deep",
+          "ocean_abyss"
+        ]
+      }
+    },
+    "zone_space": {
+      "include": [
+        "icons/mob/screen/orbit_panel.dmi",
+        "icons/mob/screen/orbit_sky.dmi",
+        "icons/mob/screen/orbit_sky_small.dmi",
+        "icons/turf/sky.dmi"
+      ],
+      "priority": 80,
+      "keep_time": 600,
+      "selectors": {
+        "zones": [
+          "orbit_vacuum",
+          "lunar_vacuum",
+          "mars_thin"
+        ]
+      }
+    },
+    "era_early": {
+      "include": [
+        "sound/ambience/woodland1.ogg",
+        "sound/weapons/arrow_fly.ogg"
+      ],
+      "priority": 50,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "stone",
+          "bronze",
+          "medieval",
+          "colonial"
+        ]
+      }
+    },
+    "era_modern": {
+      "include": [
+        "sound/ambience/ww2_battle_distant.ogg",
+        "sound/machines/ambulance_siren.ogg",
+        "sound/machines/autoloader.ogg"
+      ],
+      "priority": 50,
+      "keep_time": 600,
+      "selectors": {
+        "tech_levels": [
+          "industrial",
+          "early_modern",
+          "ww2",
+          "cold_war",
+          "modern",
+          "near_future"
+        ]
+      }
+    },
+    "ruleset_outbreak": {
+      "include": [
+        "icons/turf/roads.dmi",
+        "sound/ambience/alarm4.ogg",
+        "sound/ambience/rain.ogg"
+      ],
+      "priority": 70,
+      "keep_time": 600,
+      "selectors": {
+        "rulesets": [
+          "outbreak"
+        ]
+      }
+    }
+  },
+  "ui_groups": {
+    "civ13_tgui": {
+      "files": {
+        "civ13-tgui-bootstrap.js": "UI/tgui/civ13-tgui-bootstrap.js",
+        "civ13-tgui.js": "UI/tgui/civ13-tgui.js",
+        "civ13-tgui.css": "UI/tgui/civ13-tgui.css"
+      }
+    },
+    "nanoui_common": {
+      "include": [
+        "UI/css/*",
+        "UI/js/*",
+        "UI/fonts/*",
+        "UI/images/*",
+        "UI/images/status_icons/*"
+      ]
+    },
+    "designer_sprites": {
+      "include": [
+        "icons/air_designer/*.png",
+        "icons/seabase_designer/*.png",
+        "icons/ship_designer/*.png",
+        "icons/spacecraft_designer/*.png",
+        "icons/station_designer/*.png",
+        "icons/sub_designer/*.png",
+        "icons/train_designer/*.png",
+        "icons/vehicle_designer/*.png"
+      ],
+      "preserve_paths": true
+    }
+  }
+}

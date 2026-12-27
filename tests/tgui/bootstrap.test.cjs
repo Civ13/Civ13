@@ -7,6 +7,7 @@ const config = (generation = 2) => ({ ref: '[0x123]', window: 'main[0x456]', gen
 function boot(ua = 'Chrome/130.0', options = {}) {
   const nodes = [], messages = [], timers = [], cancelled = new Set(), loading = { style: {} }, button = {};
   const window = { Promise: options.missingPromise ? undefined : Promise, Map, Set, Symbol, location: {},
+    Civ13TguiAssets: options.assetUrls,
     cef_to_byond: url => { messages.push(url); options.deliver?.(url); },
     setTimeout: (callback, delay) => (timers.push({ callback, delay }), timers.length), clearTimeout: id => cancelled.add(id) };
   const document = { body: { getAttribute: key => ({ 'data-ref': '[0x123]', 'data-window': 'main[0x456]', 'data-generation': String(options.generation || 2), 'data-assets': options.assets })[key] },
@@ -57,6 +58,22 @@ test('versioned asset names come from the page, so a reconnect never reuses an o
   assert.equal(v.nodes[0].href, 'civ13-tgui.0123456789ab.css'); assert.equal(v.nodes[1].src, 'civ13-tgui.0123456789ab.js');
   for (const assets of [undefined, '', '../x', 'ABC<script>']) { const e = boot('Chrome/130.0', { assets }); assert.equal(e.nodes[1].src, 'civ13-tgui.js'); assert.equal(e.nodes[0].href, 'civ13-tgui.css'); }
   assert.match(dm, /data-assets="\[version\]"/); assert.match(dm, /var\/version = civ13_tgui_version\(\)/);
+});
+test('optional CDN webroot URLs override local filenames only for safe http(s) URLs', () => {
+  const cdn = boot('Chrome/130.0', {
+    assets: '0123456789ab',
+    assetUrls: {
+      css: 'https://cdn.example.invalid/ui/civ13-tgui.deadbeef1234.css',
+      js: 'https://cdn.example.invalid/ui/civ13-tgui.1234deadbeef.js',
+    },
+  });
+  assert.equal(cdn.nodes[0].href, 'https://cdn.example.invalid/ui/civ13-tgui.deadbeef1234.css');
+  assert.equal(cdn.nodes[1].src, 'https://cdn.example.invalid/ui/civ13-tgui.1234deadbeef.js');
+  for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', '../evil.js', 'https://cdn.example.invalid/x"y', 'https://cdn.example.invalid/x?q=1']) {
+    const e = boot('Chrome/130.0', { assets: '0123456789ab', assetUrls: { css: bad, js: bad } });
+    assert.equal(e.nodes[0].href, 'civ13-tgui.0123456789ab.css');
+    assert.equal(e.nodes[1].src, 'civ13-tgui.0123456789ab.js');
+  }
 });
 test('asset/error/timeout fallback, bounded queue and throwing bridge', () => {
   for (const failure of ['script', 'css', 'timeout', 'error', 'rejection']) { const e = boot();

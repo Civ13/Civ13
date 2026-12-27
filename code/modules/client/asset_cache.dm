@@ -203,6 +203,10 @@ You can set verify to TRUE if you want send() to sleep until the client has the 
 
 /datum/asset/nanoui/register()
 	// Crawl the directories to find files.
+#ifdef CORE_HAS_ASSETS
+	if (civ13_nanoui_webroot_active(null))
+		return
+#endif
 	for (var/path in common_dirs)
 		var/list/filenames = flist(path)
 		for (var/filename in filenames)
@@ -222,6 +226,10 @@ You can set verify to TRUE if you want send() to sleep until the client has the 
 		uncommon = list(uncommon)
 
 	send_asset_list(client, uncommon, FALSE)
+#ifdef CORE_HAS_ASSETS
+	if (civ13_nanoui_webroot_active(client))
+		return
+#endif
 	send_asset_list(client, common, TRUE)
 
 /*
@@ -244,6 +252,10 @@ var/decl/asset_cache/asset_cache = new()
 		A.register()
 
 	for (var/client/C in clients)
+#ifdef CORE_HAS_ASSETS
+		if (civ13_nanoui_webroot_active(C))
+			continue
+#endif
 		// Doing this to a client too soon after they've connected can cause issues, also the proc we call sleeps.
 		spawn(10)
 			getFilesSlow(C, asset_cache.cache, FALSE)
