@@ -88,7 +88,7 @@ To copy a station you already have, use a blank sheet of paper on its orbit cons
 
 ## Living aboard
 
-- **Air.** Each module keeps its own air. With the hatches between modules open, they share it. An open hatch to nothing, or a hole in the hull, is a breach: patch it with a hull patch kit.
+- **Air.** Each module keeps its own air. With the hatches between modules open, they share it. An open hatch to nothing, or a hole in the hull, is a breach: patch it with a hull patch kit. For air vents, scrubbers, thermal regulators, airlock controllers, gravity generators and personal dosimeters, see [Environments & Life Support](Guide_to_Environments_and_Life_Support.md).
 - **Power.** Solar wings and arrays only charge while the station is in sunlight. The radioisotope generator gives steady power in the shade, and a fuel cell burns hydrogen and oxygen. The orbit console shows the orbital day.
 - **Sorbent.** In orbit a CO2 scrubber uses up its sorbent bed as it works, a little under three hours of steady scrubbing. An empty bed stops the scrubber. A **sorbent cartridge** (4 plastic) refills it.
 - **Closed loops.** Closed-loop Habitats machines need less from the ground. A **Sabatier reactor** (30 electronics) scrubs CO2 like the oxygen reclaimer but returns nearly all of it as oxygen instead of half. A **swing-bed scrubber** (25 electronics) never needs sorbent cartridges. A **closed-loop water processor** (25 electronics) reclaims twice the water of a water recycler into a tank twice the size. All three need cabling inside a module.

@@ -37,8 +37,9 @@ if (pagetocElement && pagetocElement.children) {
 var updateFunction = () => {
 	var id;
 	var elements = document.getElementsByClassName("header");
+	var scrollPos = window.pageYOffset + 96;
 	Array.prototype.forEach.call(elements, (el) => {
-		if (el.href && window.pageYOffset >= el.offsetTop) {
+		if (el.href && scrollPos >= el.offsetTop) {
 			id = el;
 		}
 	});
@@ -53,7 +54,7 @@ var updateFunction = () => {
 	if (id == undefined) return;
 
 	Array.prototype.forEach.call(pagetocElement.children, (el) => {
-		if (id.href.localeCompare(el.href) == 0) {
+		if (el.href && id.href.localeCompare(el.href) == 0) {
 			el.classList.add("active");
 		}
 	});
@@ -92,21 +93,47 @@ window.addEventListener("load", () => {
 	   because the sidebar fills itself in after this script first runs. */
 	var scrollbox = document.querySelector("#sidebar .sidebar-scrollbox");
 	var toggle = document.getElementById("search-toggle");
+	var openSearch = () => {
+		if (!toggle) return;
+		var wrapper = document.getElementById("search-wrapper");
+		if (wrapper && wrapper.classList.contains("hidden")) toggle.click();
+		var bar = document.getElementById("searchbar");
+		if (bar) {
+			bar.focus();
+			bar.select();
+		}
+	};
 	if (scrollbox && toggle && !document.querySelector(".wiki-sidebar-search")) {
 		var search = document.createElement("button");
 		search.type = "button";
 		search.className = "wiki-sidebar-search";
 		search.textContent = "Search the wiki";
 		var hint = document.createElement("kbd");
-		hint.textContent = "S";
+		hint.textContent = "S /";
 		search.appendChild(hint);
-		search.addEventListener("click", () => {
-			var wrapper = document.getElementById("search-wrapper");
-			if (wrapper && wrapper.classList.contains("hidden")) toggle.click();
-			var bar = document.getElementById("searchbar");
-			if (bar) bar.focus();
-		});
+		search.addEventListener("click", openSearch);
 		scrollbox.insertBefore(search, scrollbox.firstChild);
+	}
+	if (toggle) {
+		document.addEventListener("keydown", (event) => {
+			if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+			var tag = event.target && event.target.tagName;
+			if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (event.target && event.target.isContentEditable)) return;
+			event.preventDefault();
+			openSearch();
+		});
+	}
+
+	/* Wrap wide content tables so they scroll horizontally on narrow viewports. */
+	var contentMain = document.querySelector("#content > main");
+	if (contentMain) {
+		contentMain.querySelectorAll("table").forEach((table) => {
+			if (table.closest(".wiki-table-wrap") || table.closest("table") !== table) return;
+			var wrap = document.createElement("div");
+			wrap.className = "wiki-table-wrap";
+			table.parentNode.insertBefore(wrap, table);
+			wrap.appendChild(table);
+		});
 	}
 
 	/* Trail ("you are here") above the page, and the footer list below it.
@@ -200,6 +227,11 @@ window.addEventListener("load", () => {
 	// don't show pagetoc sidebar with less than 2 headers
 	if (elements.length < 2) return;
 
+	var tocHeading = document.createElement("p");
+	tocHeading.className = "pagetoc-title";
+	tocHeading.textContent = "On this page";
+	pagetoc.appendChild(tocHeading);
+
 	Array.prototype.forEach.call(elements, (el) => {
 		try {
 			var link = document.createElement("a");
@@ -240,5 +272,13 @@ window.addEventListener("load", () => {
 	updateFunction.call();
 });
 
-// Handle active elements on scroll
-window.addEventListener("scroll", updateFunction);
+// Handle active elements on scroll (throttled via requestAnimationFrame)
+var scrollTicking = false;
+window.addEventListener("scroll", () => {
+	if (scrollTicking) return;
+	scrollTicking = true;
+	window.requestAnimationFrame(() => {
+		updateFunction();
+		scrollTicking = false;
+	});
+}, { passive: true });

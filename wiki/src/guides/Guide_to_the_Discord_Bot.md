@@ -136,6 +136,7 @@ sends at most six notices an hour.
 
 ## See also
 
+- [Playing in a browser or Discord](../New_Player_Guide.md#playing-in-a-browser-or-discord)
 - [Factions, Provinces & Nations](Guide_to_Factions.md)
 - [Travel Between Lands](Guide_to_Travel.md)
 - [Accolades & Characters](Guide_to_Accolades_and_Characters.md)
