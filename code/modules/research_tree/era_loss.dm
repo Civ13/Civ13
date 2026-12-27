@@ -83,6 +83,15 @@ var/global/era_loss_next_check = 0
 			return N
 	return null
 
+/// Returns all capstone prototype nodes of the given era.
+/proc/era_capstone_nodes(era)
+	var/list/found = list()
+	for (var/node_id in research_nodes)
+		var/datum/research_node/N = research_nodes[node_id]
+		if (N.mode == RESEARCH_MODE_PROTOTYPE && N.era_tier == era)
+			found += N
+	return found
+
 // The highest era whose capstone is still written down somewhere in this
 // land (0 when none is). Deleted items and items outside the map don't count.
 /// Returns the highest era tier of the era records that still survive in items.
@@ -207,7 +216,6 @@ var/global/era_loss_next_check = 0
 	if (ordinal_age <= 0)
 		return FALSE
 	var/lost = ordinal_age
-	note_research_era()
 	ordinal_age = lost - 1
 	var/year = ordinal_age_year(ordinal_age)
 	if (year)

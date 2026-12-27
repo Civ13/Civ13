@@ -1048,8 +1048,12 @@ var/knowledge_practice_waits = 0
 	knowledge_check(off_map_rewrite.add_research_chapter("watermills") && map.ordinal_age == 1, "an off-map book cannot trigger immediate advancement")
 	qdel(off_map_rewrite)
 	var/obj/item/weapon/book/local_rewrite = new(locate(4,6,1))
-	knowledge_check(local_rewrite.add_research_chapter("watermills") && map.ordinal_age == 2 && map.age == "1013" && isnull(map.era_record_clock("missing_since")), "a local book and its scholar restore an era immediately when the chapter is rewritten")
+	knowledge_check(local_rewrite.add_research_chapter("watermills") && map.ordinal_age == 1, "copying, printing or rewriting a chapter cannot jump the era without waiting on the periodic clock")
 	qdel(local_rewrite)
+	var/obj/item/weapon/book/local_discovery = new(locate(4,6,1))
+	local_scholar.known_recipe_nodes = list("resource_processing", "iron_smithing")
+	knowledge_check(local_discovery.add_research_chapter("watermills", TRUE, local_scholar) && local_scholar.knows_recipe_node("watermills") && map.ordinal_age == 2 && map.age == "1013" && isnull(map.era_record_clock("missing_since")), "discovering a capstone teaches its inventor and advances the land immediately")
+	qdel(local_discovery)
 	qdel(local_scholar)
 	map.ordinal_age = 2
 	qdel(rewrite)
