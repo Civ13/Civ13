@@ -4247,7 +4247,7 @@
 "bDG" = (/obj/structure/table/wood,/turf/floor/wood,/area/caribbean/roofed{name = "Deck 3 - Recreation Lounge"})
 "bDH" = (/obj/machinery/slotmachine,/turf/floor/plating/tiled/darker,/area/caribbean/roofed{name = "Deck 3 - Arcade"})
 "bDI" = (/obj/structure/bed/chair/steel/alt/red{dir = 4},/turf/floor/carpet/purplecarpet,/area/caribbean/roofed{name = "Deck 3 - Arcade"})
-"bDJ" = (/obj/structure/table/wood/poker,/turf/floor/carpet/purplecarpet,/area/caribbean/roofed{name = "Deck 3 - Arcade"})
+"bDJ" = (/obj/structure/mtg_table,/turf/floor/carpet/purplecarpet,/area/caribbean/roofed{name = "Deck 3 - Arcade"})
 "bDK" = (/obj/structure/bed/chair/steel/alt/red{dir = 8},/turf/floor/carpet/purplecarpet,/area/caribbean/roofed{name = "Deck 3 - Arcade"})
 "bDL" = (/obj/structure/sink,/turf/floor/plating/marble/tile,/area/caribbean/roofed{name = "Deck 3 - Barber"})
 "bDM" = (/obj/structure/bed/chair/steel/alt{dir = 8},/turf/floor/plating/marble/tile,/area/caribbean/roofed{name = "Deck 3 - Barber"})

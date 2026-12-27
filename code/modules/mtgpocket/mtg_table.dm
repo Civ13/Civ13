@@ -13,9 +13,10 @@
 	name = "MTGPocket card table"
 	desc = "A sturdy wooden card table set up for Magic: The Gathering matches."
 	icon = 'icons/obj/structures.dmi'
-	icon_state = "table"
+	icon_state = "pokertable"
 	density = TRUE
 	anchored = TRUE
+	layer = 2.8 // as other tables
 
 	/// Player id = the match they look at.
 	var/tmp/list/match_of = list()
@@ -29,6 +30,16 @@
 	var/tmp/list/tables = null
 	var/tmp/sidecar_offline = FALSE
 	var/tmp/following = FALSE
+
+/// Lays out a deck and a face-down card for each of the two players, across the table from one another.
+/obj/structure/mtg_table/New()
+	..()
+	for (var/side in list(-1, 1))
+		for (var/list/card in list(list("deck", 7), list("card_back", -3)))
+			var/image/laid = image('icons/obj/playing_cards.dmi', card[1])
+			laid.pixel_x = card[2] * side
+			laid.pixel_y = 5 * side + 3
+			overlays += laid
 
 /// Returns the id the sidecar knows this user by: their ckey, "d:" and the Discord id without one, or null.
 /proc/mtgpocket_player_id(mob/user)

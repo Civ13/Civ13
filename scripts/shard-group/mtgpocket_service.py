@@ -24,6 +24,8 @@ HEALTH_PATH = '/internal/v1/health'
 MATCHES_PATH = '/api/v1/matches'
 PROBE_TIMEOUT_SECONDS = 2.5
 START_WAIT_SECONDS = 5.0
+UPDATE_WAIT_SECONDS = 15.0
+HEX = frozenset('0123456789abcdef')
 REQUIRED_KEYS = ('php', 'script', 'db', 'token_file')
 HANDLED_ACTIONS = ('start', 'stop', 'restart', 'force-restart', 'kill',
                    'update', 'update-offline', 'update-unsaved', 'stage',
@@ -160,22 +162,39 @@ def probe_health(host, port, token='', timeout=PROBE_TIMEOUT_SECONDS):
     return True, True, clients, None
 
 
-def git_head(group):
-    repo = group.get('repository')
-    git = group.get('git') or 'git'
-    if not repo or not Path(repo).is_dir():
-        return None
+def commit_path(group):
+    return service_dir(group) / 'service.commit'
+
+
+def git(group, *args, timeout=30):
+    """Run git in the game server's checkout. -> (exit code, output)"""
     try:
         done = subprocess.run(
-            [git, '-C', repo, 'rev-parse', '--short=10', 'HEAD'],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            timeout=5, check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            [group.get('git') or 'git', '-C', str(group['repository']), *args],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            timeout=timeout, check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
         )
-        if done.returncode == 0:
-            return done.stdout.decode('utf-8', 'replace').strip() or None
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return None
+    except (OSError, subprocess.SubprocessError) as error:
+        return 1, str(error)[:200]
+    return done.returncode, done.stdout.decode('utf-8', 'replace').strip()
+
+
+def git_head(group):
+    repo = group.get('repository')
+    if not repo or not Path(repo).is_dir():
+        return None
+    code, head = git(group, 'rev-parse', '--short=10', 'HEAD', timeout=5)
+    return head or None if code == 0 else None
+
+
+def running_commit(group):
+    """The commit the running server was started from: its checkout can be pulled while it runs.
+    Falls back to the checkout for a server started before this was written down."""
+    try:
+        commit = commit_path(group).read_text(encoding='utf-8').strip()
+    except (OSError, ValueError):
+        commit = ''
+    return commit if commit and set(commit) <= HEX else git_head(group)
 
 
 def _select_region(group, only=None):
@@ -203,7 +222,7 @@ def region_status(group, region, probe=None):
     }
     if listening and healthy:
         world = {'ready': True, 'clients': int(clients)}
-        commit = git_head(group)
+        commit = running_commit(group)
         if commit:
             world['commit'] = commit
         entry['world'] = world
@@ -305,6 +324,7 @@ def start_service(group, region, start=None, probe=None, wait_seconds=START_WAIT
     service_dir(group).mkdir(parents=True, exist_ok=True)
     pid = launcher(build_command(group, region), cwd, world_log_path(group, region))
     pid_path(group).write_text('%d\n' % pid, encoding='utf-8')
+    commit_path(group).write_text('%s\n' % (git_head(group) or ''), encoding='utf-8')
     deadline = time.monotonic() + max(0.0, wait_seconds)
     while time.monotonic() < deadline:
         up, ok, _c, _e = checker(cfg['host'], region['port'], token)
@@ -344,66 +364,115 @@ def supervise(group, start=None, probe=None):
     return {'mtgpocket': result.get('started', False)}
 
 
-def check_update(group, only=None):
-    region = _select_region(group, only)
-    repo = group.get('repository')
-    git = group.get('git') or 'git'
+def pending_update(group, serving, fetch=True):
+    """What an update would do: {'current', 'available', 'behind', 'can_update', 'reason'}.
+    ``serving`` is whether the server runs, so that a checkout pulled by hand still counts as an update."""
+    head = git_head(group)
+    current = running_commit(group) if serving else head
     revision = group.get('revision') or 'origin/main'
-    current = git_head(group)
-    available = current
-    behind = 0
-    reason = 'up to date'
-    if repo and Path(repo).is_dir():
-        flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-        try:
-            if group.get('fetch'):
-                subprocess.run([git, '-C', repo, 'fetch', group['fetch']], stdin=subprocess.DEVNULL,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
-                               check=False, creationflags=flags)
-            rev = subprocess.run([git, '-C', repo, 'rev-parse', '--short=10', revision],
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                 timeout=5, check=False, creationflags=flags)
-            if rev.returncode == 0:
-                available = rev.stdout.decode('utf-8', 'replace').strip() or current
-            cnt = subprocess.run([git, '-C', repo, 'rev-list', '--count', 'HEAD..' + revision],
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                 timeout=5, check=False, creationflags=flags)
-            if cnt.returncode == 0:
-                behind = int(cnt.stdout.decode('utf-8', 'replace').strip() or '0')
-                reason = '%d commits behind' % behind if behind else 'up to date'
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
-            reason = str(error)[:200]
-    entry = {
-        'current': current,
-        'available': available,
-        'behind': behind,
-        'can_update': behind > 0,
-        'reason': reason,
-    }
-    return {
-        'component': 'server',
-        'current': current,
-        'available': available,
-        'behind': behind,
-        'can_update': behind > 0,
-        'reason': reason,
-        'regions': {region['id']: entry},
-    }
+    answer = {'current': current, 'available': head, 'behind': 0, 'can_update': False, 'reason': 'up to date'}
+    if not head:
+        return dict(answer, reason='the game server\'s repository could not be read')
+    if fetch and group.get('fetch'):
+        code, said = git(group, 'fetch', group['fetch'], timeout=120)
+        if code != 0:
+            return dict(answer, reason='could not fetch: %s' % said[-160:])
+    code, available = git(group, 'rev-parse', '--short=10', '--verify', revision + '^{commit}')
+    if code != 0:
+        return dict(answer, reason='%s was not found in the repository' % revision)
+    answer['available'] = available
+    code, count = git(group, 'rev-list', '--count', '%s..%s' % (current, revision))
+    if code != 0 or not count.isdigit():
+        return dict(answer, reason='could not compare %s with %s' % (current, revision))
+    answer['behind'] = int(count)
+    if not answer['behind']:
+        return answer
+    answer['reason'] = '%d commits behind' % answer['behind']
+    code, edits = git(group, 'status', '--porcelain', '--untracked-files=no')
+    if code != 0 or edits:
+        return dict(answer, reason='the repository has local edits; commit or undo them first')
+    if git(group, 'merge-base', '--is-ancestor', 'HEAD', revision)[0] != 0:
+        return dict(answer, reason='the repository has commits that %s lacks; bring it onto that branch first' % revision)
+    if git(group, 'diff', '--quiet', 'HEAD', revision, '--', 'composer.json')[0] != 0:
+        return dict(answer, reason='the new version needs other PHP packages; stop the server, pull and run '
+                                   'composer install in its repository, then start it')
+    return dict(answer, can_update=True)
 
 
-def handle_action(group, action, only=None, start=None, kill=None, probe=None):
+def check_update(group, only=None, probe=None):
+    region = _select_region(group, only)
+    cfg = service_config(group)
+    listening = (probe or probe_health)(cfg['host'], region['port'], read_token(cfg))[0]
+    entry = pending_update(group, listening)
+    return dict(entry, component='server', regions={region['id']: entry})
+
+
+def healthy_within(group, region, probe, seconds):
+    cfg = service_config(group)
+    token = read_token(cfg)
+    deadline = time.monotonic() + seconds
+    while True:
+        listening, healthy, _clients, _error = probe(cfg['host'], region['port'], token)
+        if listening and healthy:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.25)
+
+
+def update_service(group, region, action='update', start=None, kill=None, probe=None, alive=None):
+    """Fetch, take in the wanted revision and start again. -> (result, None) or (None, why not).
+
+    The checkout only ever moves forward, and only without local edits. The server is down
+    while it moves, because PHP reads its classes as it goes. A server that was stopped stays
+    stopped, and a version that does not answer is taken back. Games are kept in the database."""
+    checker = probe or probe_health
+    cfg = service_config(group)
+    serving = bool(checker(cfg['host'], region['port'], read_token(cfg))[0])
+    if action == 'update-offline' and serving:
+        return None, 'stop the server before an offline update'
+    plan = pending_update(group, serving)
+    if not plan['can_update']:
+        if plan['behind'] or plan['reason'] != 'up to date':
+            return None, plan['reason']
+        return {'updated': False, 'commit': plan['current'], 'message': 'already up to date'}, None
+    if action == 'stage':
+        return {'updated': False, 'commit': plan['current'], 'message': plan['reason'] + '; nothing to build, use Update'}, None
+    if serving:
+        stopped = stop_service(group, region, kill=kill, probe=probe, alive=alive)
+        if not stopped['stopped']:
+            stop_marker_path(group).unlink(missing_ok=True)
+            return None, 'the running server could not be stopped, so nothing was changed'
+    before = git_head(group)
+    code, said = git(group, 'merge', '--ff-only', group.get('revision') or 'origin/main', timeout=120)
+    if serving:
+        start_service(group, region, start=start, probe=checker, wait_seconds=0.0)
+    if code != 0:
+        return None, 'the repository could not be updated: %s' % said[-160:]
+    if serving and not healthy_within(group, region, checker, UPDATE_WAIT_SECONDS):
+        stop_service(group, region, kill=kill, probe=probe, alive=alive)
+        git(group, 'reset', '--keep', before)
+        start_service(group, region, start=start, probe=checker, wait_seconds=0.0)
+        return None, 'version %s did not answer, so %s was started again; see the world log' % (plan['available'], before)
+    return {'updated': True, 'from': plan['current'], 'commit': git_head(group), 'running': serving}, None
+
+
+def handle_action(group, action, only=None, start=None, kill=None, probe=None, alive=None):
     region = _select_region(group, only)
     rid = region['id']
     if action == 'start':
         return {'accepted': {rid: start_service(group, region, start=start, probe=probe)}, 'refused': {}}
     if action in ('stop', 'kill'):
         key = 'done' if action == 'kill' else 'accepted'
-        return {key: {rid: stop_service(group, region, kill=kill, probe=probe)}, 'refused': {}}
+        return {key: {rid: stop_service(group, region, kill=kill, probe=probe, alive=alive)}, 'refused': {}}
     if action in ('restart', 'force-restart'):
-        stop_service(group, region, kill=kill, probe=probe)
+        stop_service(group, region, kill=kill, probe=probe, alive=alive)
         return {'accepted': {rid: start_service(group, region, start=start, probe=probe)}, 'refused': {}}
     if action in ('unlock', 'force-unlock'):
         return {'done': {rid: {'unlocked': True}}, 'refused': {}}
     if action in ('update', 'update-offline', 'update-unsaved', 'stage'):
-        return {'accepted': {rid: {'noop': True, 'message': 'MTGPocket sidecar uses git pull in its repository'}}, 'refused': {}}
+        result, why_not = update_service(group, region, action, start=start, kill=kill, probe=probe, alive=alive)
+        if why_not:
+            return {'accepted': {}, 'refused': {rid: why_not}}
+        return {'accepted': {rid: result}, 'refused': {}}
     return {'accepted': {}, 'refused': {rid: 'action %s is not supported for mtgpocket sidecar' % action}}
