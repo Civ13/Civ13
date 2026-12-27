@@ -549,6 +549,9 @@
 
 /// Clears the mined-out debris on this tile, replacing it with ground that suits the local climate.
 /turf/floor/dirt/underground/empty/proc/mining_clear_debris()
+	if (barren_world())
+		ChangeTurf(barren_regolith_turf())
+		return
 	var/area/A = get_area(get_turf(src))
 	if(map.ID == MAP_NOMADS_DESERT)
 		ChangeTurf(/turf/floor/dirt/dust)

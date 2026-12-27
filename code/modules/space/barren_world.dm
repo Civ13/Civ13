@@ -17,18 +17,29 @@
 /turf/proc/outside_air_breathable(mob/breather = null)
 	// A sealed room on a station map (compartments.dm) answers from its air.
 	var/room = compartment_breathable(breather ? storey_of(breather) : 0)
-	return isnull(room) ? TRUE : room
+	if (!isnull(room))
+		return room
+	return !istype(loc, /area/caribbean/nomads/barren)
 
 // The open-air temperature this ground imposes, or null to keep the
 // ordinary weather and climate rules.
 /// Returns the ambient temperature in Celsius outside on this turf (for breather, when given), or null for the world default.
 /turf/proc/outside_ambient_c(mob/breather = null)
-	return compartment_temperature_c(breather ? storey_of(breather) : 0)
+	var/room = compartment_temperature_c(breather ? storey_of(breather) : 0)
+	if (!isnull(room))
+		return room
+	return istype(loc, /area/caribbean/nomads/barren) ? barren_ambient_c() : null
 
 // TRUE for unsheltered barren ground, where surface hazards reach people.
 /// Returns TRUE when this turf is open ground on a barren world.
 /turf/proc/barren_open_ground()
-	return FALSE
+	if (!istype(loc, /area/caribbean/nomads/barren))
+		return FALSE
+	return istype(src, /turf/floor) && !istype(src, /turf/floor/lander_deck) && !istype(src, /turf/floor/habitat) && !istype(src, /turf/floor/printed)
+
+/// Returns the default open regolith turf type for the current barren world.
+/proc/barren_regolith_turf()
+	return moon_world() ? /turf/floor/dirt/dust/regolith/lunar : /turf/floor/dirt/dust/regolith
 
 // The barren surface temperature now: the world's base (colder on the Moon,
 // moon_world.dm), driven lower for a while by a cold snap (surface_hazards.dm).
@@ -122,3 +133,12 @@
 	sun_latitude = 25
 	sun_axial_tilt = 25.19
 	sun_sky = SUN_SKY_DUST
+
+/obj/map_metadata/nomads/barren/seeds_plants()
+	return FALSE
+
+/obj/map_metadata/nomads/barren/season_schedule_loop()
+	return
+
+/obj/map_metadata/nomads/barren/wind()
+	return

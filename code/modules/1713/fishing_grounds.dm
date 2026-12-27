@@ -481,6 +481,10 @@ var/global/list/fishing_grounds_published = null
 // An axe, pick or chisel on ice cuts a fishing hole (ice_fishing.dm), or on
 // harm intent breaks the tile open (ice_breaking.dm).
 /turf/floor/beach/water/ice/attackby(obj/item/C as obj, mob/user as mob)
+	if (barren_world())
+		if (ishuman(user) && barren_ice_harvest(C, user))
+			return
+		return ..()
 	if (ishuman(user) && ice_hole_tool_delay(C))
 		ice_hole_cut(src, C, user)
 		return
@@ -505,6 +509,9 @@ var/global/list/fishing_grounds_published = null
 		return
 	if (H.ocean_fishing)
 		to_chat(H, SPAN_WARNING("You are already fishing."))
+		return
+	if (barren_world())
+		to_chat(H, SPAN_WARNING("There is nothing to catch here."))
 		return
 	if (istype(src, /turf/floor/beach/water/ice))
 		to_chat(H, SPAN_WARNING("The water is frozen over. Cut a hole with an axe, a pick or a chisel and fish through that."))

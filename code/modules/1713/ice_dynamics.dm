@@ -44,7 +44,7 @@
 // map, whose sea freezes and thaws with its own seasons (durable_nomads.dm).
 /// Returns TRUE when dynamic freezing and melting of ice is active on this map.
 /proc/ice_dynamics_on()
-	return map && map.persistence && !istype(map, /obj/map_metadata/nomads/ice_age)
+	return map && map.persistence && !istype(map, /obj/map_metadata/nomads/ice_age) && !barren_world()
 
 // ---- Shared state, all filled lazily ----
 

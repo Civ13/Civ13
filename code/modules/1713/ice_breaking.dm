@@ -43,6 +43,8 @@
 // TRUE when the ice at T is thin: newly frozen, or rotting in a thaw.
 /// Returns TRUE when ice on turf T is thin or salted.
 /proc/ice_is_thin(turf/T)
+	if (barren_world())
+		return FALSE
 	if (!istype(T, /turf/floor/beach/water/ice))
 		return FALSE
 	var/obj/structure/broken_ice/B = storey_locate_at(/obj/structure/broken_ice, T, 0)
@@ -80,6 +82,8 @@
 /proc/ice_break_refusal(turf/floor/beach/water/ice/T, mob/living/human/H)
 	if (!istype(T))
 		return "That is not ice."
+	if (barren_world())
+		return "This ice is frozen solid to the bedrock. Dig it with a shovel or pickaxe for water ice."
 	if (T.iscovered())
 		return "Something is built over the ice here."
 	if (H && get_turf(H) == T)
@@ -111,6 +115,8 @@
 // H breaks the ice at T with W (null for bare hands). Returns the water turf.
 /// Has human H break ice turf T with item W, taking time based on the tool.
 /proc/ice_break(turf/floor/beach/water/ice/T, obj/item/W, mob/living/human/H)
+	if (barren_world())
+		return null
 	if (!ishuman(H) || !istype(T))
 		return null
 	var/thin = ice_is_thin(T)
@@ -146,6 +152,8 @@
 // ---- The ice itself ----
 
 /turf/floor/beach/water/ice/attack_hand(mob/living/human/H)
+	if (barren_world())
+		return ..()
 	if (ishuman(H) && H.a_intent == I_HARM && Adjacent(H))
 		ice_break(src, null, H)
 		return
@@ -154,6 +162,9 @@
 /turf/floor/beach/water/ice/examine(mob/user)
 	..()
 	if (!ishuman(user) || !within_reach(user, src, 2))
+		return
+	if (barren_world())
+		to_chat(user, SPAN_NOTICE("Solid water ice. Use a shovel or pickaxe to cut ice chunks."))
 		return
 	if (ice_is_thin(src))
 		var/obj/structure/broken_ice/B = locate() in src

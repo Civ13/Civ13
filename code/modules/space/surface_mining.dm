@@ -14,11 +14,50 @@
 
 #define SURFACE_ICE_WATER 20 // units of water per piece of ice
 #define SURFACE_MELTER_CAPACITY 400
+#define SURFACE_ICE_PICK_TIME 25
+#define SURFACE_ICE_SHOVEL_TIME 40
 
 /obj/item/stack/ore/ice
 	name = "water ice"
 	desc = "Dirty, rock-hard ice cut from under the regolith. Melt it for water."
 	icon_state = "ore_ice"
+
+/// Chips surface water ice on a barren world with a pickaxe or shovel, depleting the tile to crater grit.
+/// Called from /turf/floor/beach/water/ice/attackby (fishing_grounds.dm). Returns TRUE when handled.
+/turf/floor/beach/water/ice/proc/barren_ice_harvest(obj/item/W, mob/user)
+	if (!barren_world() || !ishuman(user) || user.incapacitated())
+		return FALSE
+	var/mob/living/human/H = user
+	var/pick = is_tool(W, TOOL_PICKAXE)
+	var/shovel = is_tool(W, TOOL_SHOVEL)
+	if (!pick && !shovel)
+		return FALSE
+	if (busy)
+		return TRUE
+	busy = TRUE
+	to_chat(H, SPAN_NOTICE("You start chipping water ice from \the [src]..."))
+	playsound(src, pick ? 'sound/effects/chop.ogg' : 'sound/effects/shovelling.ogg', 45, TRUE)
+	var/wait = work_delay(H, pick ? SURFACE_ICE_PICK_TIME : SURFACE_ICE_SHOVEL_TIME, pick ? WORK_MINE : WORK_DIG, W)
+	var/done = do_after(H, wait, src)
+	busy = FALSE
+	if (!done || QDELETED(H) || QDELETED(W) || H.get_active_hand() != W || !H.Adjacent(src) || !istype(src, /turf/floor/beach/water/ice))
+		return TRUE
+	var/yield = min(max(1, barren_ice_remaining), pick ? 2 : 1)
+	barren_ice_remaining = max(0, barren_ice_remaining - yield)
+	var/turf/drop = get_turf(H)
+	var/obj/item/stack/ore/ice/existing = locate() in drop
+	if (existing && existing.amount + yield <= existing.max_amount)
+		existing.amount += yield
+		existing.update_icon()
+	else
+		new /obj/item/stack/ore/ice(drop, yield, FALSE)
+	playsound(src, 'sound/effects/shovelling.ogg', 45, TRUE)
+	if (barren_ice_remaining <= 0)
+		ChangeTurf(moon_world() ? /turf/floor/dirt/dust/regolith/lunar/crater : /turf/floor/dirt/dust/regolith/crater, FALSE, FALSE)
+		to_chat(H, SPAN_NOTICE("You chip [yield] chunk\s of water ice and clear the last of the surface ice."))
+	else
+		to_chat(H, SPAN_NOTICE("You chip [yield] chunk\s of water ice."))
+	return TRUE
 
 // The ore a drill brings up on this ground, or null for the drill's own.
 /// Returns the table of ores a drill yields on this turf, or null by default.
@@ -85,6 +124,8 @@
 	return pieces
 
 /obj/structure/reagent_dispensers/ice_melter/attackby(obj/item/W as obj, mob/user as mob)
+	if (istype(W, /obj/item/transfer_hose))
+		return // the hose couples itself (afterattack)
 	if (istype(W, /obj/item/stack/ore/ice))
 		if (!has_power())
 			to_chat(user, SPAN_WARNING("\The [src] has no power to melt anything."))
@@ -102,6 +143,30 @@
 		connect_cable(user, W)
 		return
 	return ..()
+
+/obj/structure/reagent_dispensers/ice_melter/hose_fits()
+	return anchored
+
+/obj/structure/reagent_dispensers/ice_melter/hose_kind()
+	return (anchored && reagents && reagents.get_reagent_amount("water") > 0) ? "water" : null
+
+/obj/structure/reagent_dispensers/ice_melter/hose_level(id)
+	return (anchored && id == "water" && reagents) ? reagents.get_reagent_amount("water") : 0
+
+/obj/structure/reagent_dispensers/ice_melter/hose_room(id)
+	return (anchored && id == "water" && reagents) ? max(0, max_capacity - reagents.total_volume) : 0
+
+/obj/structure/reagent_dispensers/ice_melter/hose_move(id, amount)
+	if (!anchored || id != "water" || !reagents)
+		return
+	if (amount > 0)
+		var/add = min(amount, max(0, max_capacity - reagents.total_volume))
+		if (add > 0)
+			reagents.add_reagent("water", add)
+	else if (amount < 0)
+		var/take = min(-amount, reagents.get_reagent_amount("water"))
+		if (take > 0)
+			reagents.remove_reagent("water", take)
 
 // The electrolyser melts ice for itself, at the same rate.
 /// Melts ice stack I into the electrolyser's water. Returns how many pieces were used.
@@ -124,3 +189,6 @@
 		to_chat(user, SPAN_NOTICE("You load [pieces] piece\s of ice into \the [src] ([round(water)]/[water_max])."))
 		return
 	return ..()
+
+#undef SURFACE_ICE_PICK_TIME
+#undef SURFACE_ICE_SHOVEL_TIME

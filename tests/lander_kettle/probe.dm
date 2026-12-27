@@ -90,8 +90,11 @@ var/body_runtime_error = FALSE
 	body_check(findtext(H.refusal(A, B), "empty"), "an empty source is refused")
 	var/obj/structure/bulk_tank/O = new /obj/structure/bulk_tank/oxygen/full(locate(5, 5, 1))
 	body_check(O.level() == 600 && findtext(H.refusal(O, B), "room"), "oxygen is refused by a water tank")
-	var/obj/structure/bulk_tank/far = new(locate(15, 5, 1))
-	body_check(findtext(H.refusal(O, far), "reach"), "so is a tank ten tiles away")
+	var/obj/structure/bulk_tank/far = new(locate(17, 5, 1))
+	body_check(findtext(H.refusal(O, far), "reach"), "so is a tank twelve tiles away")
+	var/obj/structure/bulk_tank/mid = new(locate(14, 5, 1))
+	body_check(!H.refusal(O, mid), "a tank nine tiles away is within the ten-tile hose reach")
+	qdel(mid)
 	var/obj/structure/bulk_tank/near = new(locate(8, 5, 1))
 	H.loc = locate(8, 6, 1)
 	SET_WEAK_ON(H, source, O)
@@ -99,6 +102,29 @@ var/body_runtime_error = FALSE
 	near.loc = locate(14, 5, 1)
 	H.pump()
 	body_check(!H.running && !H.line && !near.level(), "the hose pulls loose when what it fills moves off")
+	// Stop and immediately restart must cancel the previous timer (no double-pump stacking).
+	near.loc = locate(8, 5, 1)
+	H.loc = locate(8, 6, 1)
+	SET_WEAK_ON(H, source, O)
+	H.start(near)
+	H.stop(null)
+	SET_WEAK_ON(H, source, O)
+	H.start(near)
+	sleep(12)
+	body_check(body_near(near.level(), 10), "stopping and restarting a hose runs strictly one pump loop ([near.level()])")
+	H.stop(null)
+	near.draw(1000)
+	O.fill("oxygen", 600)
+
+	// Methalox plant hose interface (water in, methalox out).
+	var/obj/structure/reagent_dispensers/propellant_plant/methalox/MP = new(locate(8, 8, 1))
+	body_check(MP.hose_fits() && MP.hose_kind() == "methalox" && MP.hose_room("water") > 0, "methalox plant takes water in and gives methalox out by hose")
+	MP.hose_move("water", 40)
+	body_check(MP.ice == 2, "water pumped into the methalox plant loads ice feedstock ([MP.ice])")
+	MP.reagents.add_reagent("methalox", 50)
+	MP.hose_move("methalox", -10)
+	body_check(body_near(MP.hose_level("methalox"), 40), "methalox draws out of the plant by hose ([MP.hose_level("methalox")])")
+	qdel(MP)
 
 	// Damage and patches.
 	O.take_hit(60)
@@ -155,6 +181,10 @@ var/body_runtime_error = FALSE
 		if (istype(K.panel_on(T), /obj/structure/lander_hull/hatch))
 			hatches++
 	body_check(ring.len == 12 && hatches == 1 && !K.hull_breaches(), "twelve panels, one of them the hatch, seal the deck")
+	var/bunks = 0
+	for (var/obj/structure/bed/lander_bunk/B in range(1, K))
+		bunks++
+	body_check(bunks == 2, "two fold-down bunks stand on the Kettle deck ([bunks])")
 	body_check(length(K.tanks()) == 4 && K.tank_level("oxygen") == 400 && K.tank_level("water") == 200 && K.tank_level("methalox") == 150 && K.can_lift_off(), "four tanks stand at the corners with a sortie's methalox")
 	body_check(K.cabin().breathable() && K.cabin().volume == 9, "the cabin starts breathable")
 
@@ -184,11 +214,23 @@ var/body_runtime_error = FALSE
 	var/power = K.power_seconds
 	K.life_support(10, 0)
 	body_check(K.power_seconds < power && K.tank_level("methalox") == 150, "the fuel cell leaves the ascent propellant alone")
-	K.tank_fill("methalox", 100)
+	// Emergency burn mode lets the fuel cell draw on ascent propellant when toggled.
+	K.cell_emergency = TRUE
+	power = K.power_seconds
+	K.life_support(10, 0)
+	body_check(body_near(K.power_seconds, power + 20) && body_near(K.tank_level("methalox"), 149.8), "in emergency burn mode the fuel cell draws on ascent methalox ([K.tank_level("methalox")])")
+	K.cell_emergency = FALSE
+	K.tank_fill("methalox", 100.2)
 	power = K.power_seconds
 	K.life_support(10, 0)
 	body_check(body_near(K.power_seconds, power + 20) && body_near(K.tank_level("methalox"), 249.8), "with fuel to spare it charges the battery ([K.power_seconds - power])")
 	K.toggle_system("cell", null)
+
+	// Descent fuel continuity helper.
+	K.apply_descent_fuel(200)
+	body_check(body_near(K.tank_level("methalox"), 90) && !K.can_lift_off(), "apply_descent_fuel maps remaining descent fuel into methalox tanks ([K.tank_level("methalox")])")
+	K.apply_descent_fuel(400)
+	body_check(body_near(K.tank_level("methalox"), 180) && K.can_lift_off(), "generous descent fuel arrives ascent-ready ([K.tank_level("methalox")])")
 
 	// Solar leaves.
 	time_of_day = "Midday"
@@ -197,6 +239,9 @@ var/body_runtime_error = FALSE
 	power = K.power_seconds
 	K.life_support(10, 0)
 	body_check(body_near(K.power_seconds, power + 15), "in full sun they outrun the systems ([K.power_seconds - power])")
+	K.power_seconds = LANDER_POWER_SECONDS
+	K.life_support(10, 0)
+	body_check(K.power_seconds == LANDER_POWER_SECONDS, "at full battery in midday sun the battery stays at 100% ([K.power_seconds])")
 	time_of_day = "Night"
 	power = K.power_seconds
 	K.life_support(10, 0)
@@ -233,18 +278,60 @@ var/body_runtime_error = FALSE
 	body_check(D.icon_state == "hatch_closing" && D.cycling, "the lock stays taken while its doors swing shut")
 	sleep(10)
 	body_check(D.icon_state == "hatch" && D.tilt_low == "hatch_low" && !D.cycling, "and is free once they are")
+	D.cycling = TRUE
+	D.cycle_timeout(D.cycle_token)
+	body_check(!D.cycling && D.icon_state == "hatch", "a cycle timeout frees a jammed hatch")
 	H.pulling = null
 	qdel(box)
+
+	// Kettle suit service & drinking water.
+	var/obj/item/clothing/suit/pressure_suit/KS = new(H)
+	var/obj/item/clothing/head/pressure_helmet/KM = new(H)
+	var/obj/item/pressure_tank/KA = new(H)
+	H.wear_suit = KS
+	H.head = KM
+	H.back = KA
+	KS.heater_charge = 100
+	KA.air_seconds = 60
+	var/pre_pow = K.power_seconds
+	var/list/svc = K.service_suit(H)
+	body_check(svc["o2_added"] > 0 && svc["heat_added"] > 0 && KA.air_seconds == SUIT_TANK_SECONDS && KS.heater_charge == SUIT_HEATER_SECONDS && K.power_seconds < pre_pow, "Kettle services worn suit air tank and heater battery")
+	body_check(!K.drink_water(H), "helmet blocks drinking from Kettle water tap")
+	H.head = null
+	H.species = new /datum/species/human
+	H.ingested = new /datum/reagents(100, H)
+	var/pre_water = K.tank_level("water")
+	body_check(K.drink_water(H) > 0 && K.tank_level("water") < pre_water, "crew can drink water directly from the Kettle with helmet off")
+	qdel(H.ingested)
+	H.ingested = null
+	H.species = null
+	H.wear_suit = null
+	H.back = null
+	qdel(KS)
+	qdel(KM)
+	qdel(KA)
 	H.loc = null
 
-	// Breaches.
+	// Breaches and inert repressurization (DESCENT_WRECK recovery).
 	var/obj/structure/lander_hull/P = K.panel_on(locate(9, 12, 1))
+	var/obj/structure/lander_hull/P2 = K.panel_on(locate(10, 12, 1))
+	var/obj/structure/lander_hull/P3 = K.panel_on(locate(11, 12, 1))
 	P.take_hit(200)
 	var/air = K.cabin().inert
 	K.life_support(10, 0)
 	body_check(K.hull_breaches() == 1 && K.cabin().inert < air && findtext(K.deorbit_refusal(null), "hull") + findtext(K.deorbit_refusal(null), "way home"), "a holed panel lets the air out and keeps it down")
+	P2.take_hit(200)
+	P3.take_hit(200)
+	for (var/i in 1 to 4)
+		K.life_support(10, 0)
+	body_check(K.hull_breaches() == 3 && !K.cabin().breathable(), "three wreck breaches depressurise the cabin")
 	P.condition = 100
-	body_check(!K.hull_breaches(), "a patched one seals it")
+	P2.condition = 100
+	P3.condition = 100
+	body_check(!K.hull_breaches(), "patched panels seal the hull")
+	for (var/i in 1 to 10)
+		K.life_support(10, 0)
+	body_check(K.cabin().breathable() && K.cabin().pressure_kpa() >= 60, "once sealed and powered, the Kettle repressurises inert gas back to breathable ([round(K.cabin().pressure_kpa())] kPa)")
 
 	// The windows.
 	body_check(K.lander_rows().len == 6 && K.lander_sections(null).len == 4, "the window adds the hull, the systems and the tanks")
@@ -280,8 +367,21 @@ var/body_runtime_error = FALSE
 	if (!istype(A))
 		return
 	body_check(!(locate(/obj/structure/car_workshop) in locate(4, 4, 1)), "and leaves no bay behind")
-	body_check(length(A.cabin_frames()) == 6 && A.cabin_volume() == 6, "six frames are cabin and four are bed ([length(A.cabin_frames())])")
+	body_check(length(A.cabin_frames()) == 4 && A.cabin_volume() == 4, "four frames are cabin, two bonnet and four bed ([length(A.cabin_frames())])")
 	body_check(A.battery_charge() == 450 && A.cabin().breathable(), "it starts charged with a full cabin ([A.battery_charge()])")
+	body_check(abs(A.side_balance()) <= 0.15, "Lodge side balance is level ([round(A.side_balance(), 0.01)])")
+	var/obj/structure/engine/internal/ED = A.engine
+	body_check(istype(ED) && ED.start_fuel_needed() == 2 && body_near(A.drive_fuel_per_tile(), 0.15), "electric drive has low start floor and meaningful range burn")
+	var/obj/structure/vehicleparts/frame/front = null
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (F.front_frame())
+			front = F
+			break
+	A.engine.on = TRUE
+	A.refresh_headlights()
+	body_check(front && front.electrics_vehicle() && !A.uses_starter() && front.headlight == 1 && A.headlights_powered(), "Lodge has factory headlights and jack/wrench electrics without lead-acid starter")
+	A.engine.on = FALSE
+	A.refresh_headlights()
 	body_check(length(A.oxygen_tanks()) == 1, "one oxygen tank rides on the bed")
 	var/tanks = 0
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
@@ -292,12 +392,50 @@ var/body_runtime_error = FALSE
 	A.cabin_step(2, 1)
 	var/obj/structure/bulk_tank/O = A.oxygen_tanks()[1]
 	body_check(O.level() < 200 && A.oxygen_reserve > 143, "the tank tops the cabin's reserve up ([O.level()])")
+	// Smashed window counts as a cabin breach, and welding the breach repressurises inert gas.
+	var/obj/structure/vehicleparts/frame/win_frame = null
+	for (var/obj/structure/vehicleparts/frame/F in A.cabin_frames())
+		if (istype(F, /obj/structure/vehicleparts/frame/car/wyoming/rbc/rover/lodge) && length(F.glass_sides()))
+			win_frame = F
+			break
+	if (win_frame)
+		var/side = win_frame.glass_sides()[1]
+		win_frame.smash_glass(side)
+		body_check(A.cabin_breaches() == 1, "a smashed Lodge window counts as a cabin breach ([A.cabin_breaches()])")
+		A.cabin().inert = 10 * A.cabin_volume()
+		win_frame.mend_breach(side)
+		body_check(A.cabin_breaches() == 0, "welding the breach reseals the Lodge")
+		for (var/i in 1 to 10)
+			A.cabin_step(10, 0)
+		body_check(A.cabin().breathable() && A.cabin().pressure_kpa() >= 60, "sealed Lodge repressurises inert gas back to breathable ([round(A.cabin().pressure_kpa())] kPa)")
+	// Cabin power switch stops battery drain and bed O2 draw.
+	A.cabin_power = FALSE
+	var/chg = A.battery_charge()
+	A.oxygen_reserve = 100
+	var/bed_o2 = O.level()
+	A.cabin_step(10, 0)
+	body_check(A.battery_charge() == chg && O.level() == bed_o2, "switching cabin power off halts battery and bed O2 draw")
+	A.cabin_power = TRUE
 	var/mob/living/human/kettle_probe/H = new(null)
 	var/obj/structure/vehicleparts/frame/cab = A.cabin_frames()[1]
 	H.loc = get_turf(cab)
 	body_check(!!H.rover_cabin(), "someone in the cabin has its air")
+	if (front)
+		H.loc = get_turf(front)
+		body_check(!H.rover_cabin(), "someone on the front engine bonnet does not get cabin air")
 	H.loc = get_turf(O)
 	body_check(!H.rover_cabin(), "someone on the bed has not")
+	// Crater rubble does not scrape passengers riding inside the Lodge cabin.
+	var/turf/cab_turf = get_turf(cab)
+	cab_turf = cab_turf.ChangeTurf(/turf/floor/dirt/dust/regolith/crater, FALSE, FALSE)
+	var/obj/item/clothing/suit/pressure_suit/LS = new(H)
+	H.wear_suit = LS
+	H.loc = cab_turf
+	for (var/i in 1 to 100)
+		cab_turf.Entered(H, null)
+	body_check(LS.integrity == SUIT_INTEGRITY_MAX, "riding inside the Lodge over crater floor never scrapes suits ([LS.integrity])")
+	H.wear_suit = null
+	qdel(LS)
 	H.loc = null
 	A.body_refresh()
 	var/lodge = 0
@@ -312,6 +450,46 @@ var/body_runtime_error = FALSE
 	for (var/obj/structure/vehicleparts/frame/F in A.components)
 		P = P || (locate(/obj/structure/rover_cabin_panel) in F.loc)
 	body_check(P && P.rover() == A && P.hose_fits(), "a hose couples to the cabin panel")
+	// Lodge cabin panel services suit air tank and heater battery.
+	var/obj/item/clothing/suit/pressure_suit/RS = new(H)
+	var/obj/item/pressure_tank/RA = new(H)
+	H.wear_suit = RS
+	H.back = RA
+	RS.heater_charge = 100
+	RA.air_seconds = 60
+	var/list/rsvc = P.service_suit(H, A)
+	body_check(rsvc["o2_added"] > 0 && rsvc["heat_added"] > 0 && RA.air_seconds == SUIT_TANK_SECONDS && RS.heater_charge == SUIT_HEATER_SECONDS, "Lodge cabin panel services worn suit O2 and heater")
+	H.wear_suit = null
+	H.back = null
+	qdel(RS)
+	qdel(RA)
+
+/proc/suit_and_ledger_checks()
+	body_check(SUIT_LIFE_SECONDS == 1, "suit tick matches 1s mob Life interval")
+	var/mob/living/human/kettle_probe/H = new(locate(2, 2, 1))
+	var/obj/item/clothing/suit/pressure_suit/S = new(H)
+	var/obj/item/clothing/head/pressure_helmet/M = new(H)
+	H.wear_suit = S
+	H.head = M
+	body_check(H.check_mouth_coverage() == M && H.blocks_chemical_smoke() && !M.ripable && M.brightness_on == 5, "pressure helmet blocks mouth/smoke, is unrippable, and carries a headlamp")
+	// Suit heater skips drain in a comfortable 18 C cabin and drains outside at -60 C.
+	var/before_h = S.heater_charge
+	body_check(H.pressure_suit_temperature_c(18) == 18 && S.heater_charge == before_h, "suit heater does not drain inside a warm 18 C cabin")
+	body_check(H.pressure_suit_temperature_c(-60) == SUIT_ROOM_C && S.heater_charge == before_h - SUIT_LIFE_SECONDS, "suit heater warms and drains at -60 C")
+	H.wear_suit = null
+	H.head = null
+	qdel(S)
+	qdel(M)
+	H.loc = null
+	// Exponential breach decay in habitat_ledger is cadence-independent (5x2s == 1x10s).
+	var/datum/habitat_ledger/L1 = new(9)
+	var/datum/habitat_ledger/L2 = new(9)
+	L1.add_gas(189, 0, 711)
+	L2.add_gas(189, 0, 711)
+	L1.advance(10, 0, 3)
+	for (var/i in 1 to 5)
+		L2.advance(2, 0, 3)
+	body_check(body_near(L1.inert, L2.inert) && body_near(L1.oxygen, L2.oxygen), "exponential breach venting matches across 2s and 10s step sizes ([L1.inert], [L2.inert])")
 
 /proc/body_checks()
 	for (var/x = 1 to world.maxx)
@@ -321,6 +499,7 @@ var/body_runtime_error = FALSE
 	payload_checks()
 	kettle_checks()
 	lodge_checks()
+	suit_and_ledger_checks()
 	reload_checks()
 
 /// Saves and loads thing as the world save does, and returns the loaded copy on T.

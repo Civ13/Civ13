@@ -71,7 +71,13 @@
 	if (!istype(C))
 		return
 	var/list/P = params2list(params)
-	C.mark_place(locate(clamp(CEILING(text2num(P["icon-x"]), 1), 1, world.maxx), clamp(CEILING(text2num(P["icon-y"]), 1), 1, world.maxy), C.z), usr)
+	var/cx = clamp(CEILING(text2num(P["icon-x"]), 1), 1, world.maxx)
+	var/cy = clamp(CEILING(text2num(P["icon-y"]), 1), 1, world.maxy)
+	var/turf/center = C.ground_turf()
+	// Ignore clicks outside the visible clipped chart window.
+	if (center && (abs(cx - center.x) > CHART_TILES / 2 || abs(cy - center.y) > CHART_TILES / 2))
+		return
+	C.mark_place(locate(cx, cy, C.z), usr)
 
 // ---- What the crew can do ----
 
@@ -79,9 +85,9 @@
 /obj/structure/descent_craft/proc/flown()
 	return pilot && !QDELETED(pilot) && pilot.loc == src && pilot.client && pilot.stat == CONSCIOUS
 
-/// Returns whether H gets the callers' panel: everyone but the pilot, and the pilot too when nobody else is awake.
+/// Returns whether H gets the callers' panel: everyone but the pilot, and the pilot too when solo or launched solo.
 /obj/structure/descent_craft/proc/calls_out(mob/living/human/H)
-	return H != pilot || length(hands()) < 2
+	return H != pilot || length(hands()) < 2 || solo_started
 
 /// H gives the lander the command does. Returns whether it was carried out.
 /obj/structure/descent_craft/proc/press(mob/living/human/H, does)
@@ -95,20 +101,39 @@
 			if (pilot == H)
 				if (phase == DESCENT_FLYING)
 					return FALSE
+				if (countdown_timer)
+					abort_countdown(H)
 				pilot = null
-				say_call("[H.real_name] let go of the controls", null)
+				say_call("[H.real_name] let go of the controls", null, TRUE)
 				return TRUE
 			pilot = H
-			say_call("[H.real_name] has the controls", null)
+			ready_crew -= H
+			say_call("[H.real_name] has the controls", null, TRUE)
+			return TRUE
+		if ("ready")
+			if (phase != DESCENT_ORBIT || H == pilot)
+				return FALSE
+			if (H in ready_crew)
+				ready_crew -= H
+				say_call("[H.real_name] is not ready", H)
+			else
+				ready_crew |= H
+				say_call("[H.real_name] is ready", H)
+			mark_dirty()
 			return TRUE
 		if ("start")
-			if (H != pilot)
+			if (H != pilot || phase != DESCENT_ORBIT)
 				return FALSE
-			return start_descent()
+			return begin_countdown()
+		if ("abort")
+			if (H != pilot || phase != DESCENT_ORBIT)
+				return FALSE
+			return abort_countdown(H)
 		if ("slower", "faster")
 			if (H != pilot || phase != DESCENT_FLYING)
 				return FALSE
 			sink_step = clamp(sink_step + (does == "slower" ? 1 : -1), 1, length(sink_rates()))
+			mark_dirty()
 			return TRUE
 	if (!calls_out(H))
 		return FALSE
@@ -116,9 +141,10 @@
 		if ("height", "lander", "ground")
 			if (V)
 				V.tab = does
+				mark_dirty()
 		if ("legs")
 			legs = !legs
-			say_call(legs ? "Legs are down" : "Legs are up", H)
+			say_call(legs ? "Legs are down" : "Legs are up", H, TRUE)
 		if ("call_height")
 			say_call("[round(height)] metres, sinking [round(sink)]", H)
 		if ("call_slow")
@@ -126,9 +152,12 @@
 		if ("call_fuel")
 			say_call("Fuel [fuel_share()]%", H)
 		if ("call_ground")
-			say_call(ground_words(descent_ground(ground_turf())) + " under us", H)
+			var/turf/under = ground_turf()
+			var/note = istype(under, /turf/floor/beach/water/ice) ? "Polar ice sheet (no grit)" : ground_words(descent_ground(under))
+			say_call("[note] under us", H)
 		if ("clear")
 			marked = null
+			mark_dirty()
 		else
 			return FALSE
 	return TRUE
@@ -150,7 +179,11 @@
 	if (!T || !istype(H) || H.loc != src || H.stat != CONSCIOUS || phase == DESCENT_DOWN || !calls_out(H))
 		return FALSE
 	marked = list(T.x, T.y)
-	say_call("Land at the mark: [lowertext(ground_words(descent_ground(T)))]", H)
+	mark_dirty()
+	if (istype(T, /turf/floor/beach/water/ice))
+		say_call("Land at the mark: polar ice (water ice, no grit for the Loom)", H, TRUE)
+	else
+		say_call("Land at the mark: [lowertext(ground_words(descent_ground(T)))]", H, TRUE)
 	return TRUE
 
 /// Someone aboard pressed one of the four corner keys (mob_movement.dm). The pilot sets the sink rate with two of them.
@@ -162,7 +195,9 @@
 
 /// Returns the compass point a drift of (dx, dy) goes to.
 /proc/descent_heading(dx, dy)
-	var/list/points = list("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
+	var/static/list/points
+	if (!points)
+		points = list("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
 	return points[round(((dx || dy) ? arctan(dy, dx) + 360 : 0) / 45, 1) % 8 + 1]
 
 // ---- What is on the panels ----
@@ -179,6 +214,9 @@
 	for (var/obj/screen/S in panel)
 		qdel(S)
 	panel = list()
+	last_shown = list()
+	last_chart_x = -1
+	last_chart_y = -1
 	make_panels()
 
 /// Puts S with its lower left corner x, y pixels from the lower left corner of the screen. Returns it.
@@ -272,9 +310,10 @@
 	spot.layer = 23
 	spot.mouse_opacity = 0
 	parts["spot"] = put(spot, CHART_MIDDLE_X - 9, CHART_MIDDLE_Y - 9)
+	parts["ground_note"] = put(words(156, 22), 6, 30)
 	parts["call_ground"] = put(button("call_ground"), 4, 8)
 	parts["clear"] = put(button("clear"), 85, 8)
-	pages["ground"] += list(chart, put(frame, 0, 0), put(cross, CHART_MIDDLE_X - 9, CHART_MIDDLE_Y - 9), spot, parts["call_ground"], parts["clear"])
+	pages["ground"] += list(chart, put(frame, 0, 0), put(cross, CHART_MIDDLE_X - 9, CHART_MIDDLE_Y - 9), spot, parts["ground_note"], parts["call_ground"], parts["clear"])
 	// The pilot's.
 	var/obj/screen/descent/panel/left = new
 	left.icon_state = "pilot"
@@ -283,20 +322,15 @@
 	parts["slower"] = put_left(button("slower"), 4, 6)
 	parts["faster"] = put_left(button("faster"), 85, 6)
 	pages["pilot"] += list(put_left(left, 0, 0), parts["flying"], parts["set"], parts["slower"], parts["faster"])
-	// What everybody has: the last call, who flies, and the two buttons that begin it all.
+	// What everybody has: the last call, orbital manifest/status, and the launch/ready buttons.
 	parts["call"] = place(words(384, 48), wide / 2 - 192, 78)
-	parts["who"] = place(words(384, 32), wide / 2 - 192, 176)
+	parts["who"] = place(words(420, 40), wide / 2 - 210, 176)
 	parts["fly"] = place(button("fly"), wide / 2 - 84, 152)
 	parts["start"] = place(button("start"), wide / 2 + 4, 152)
+	parts["abort"] = place(button("abort"), wide / 2 + 4, 152)
+	parts["ready"] = place(button("ready"), wide / 2 + 4, 152)
 
-/// Shows S or takes it off the screen.
-/datum/descent_view/proc/put_up(obj/screen/S, on)
-	if (on)
-		owner.screen |= S
-	else
-		owner.screen -= S
-
-/// Brings the panels up to date.
+/// Brings the panels up to date, diffing screen membership against last_shown.
 /datum/descent_view/proc/show_panels()
 	var/obj/structure/descent_craft/C = craft
 	var/flying = C.pilot == watcher
@@ -308,17 +342,41 @@
 		shown += pages["pilot"]
 	if (!C.flown() || (flying && C.phase == DESCENT_ORBIT))
 		shown += parts["fly"]
-	if (flying && C.phase == DESCENT_ORBIT)
-		shown += parts["start"]
-	for (var/obj/screen/S in panel)
-		put_up(S, (S in shown))
+	if (C.phase == DESCENT_ORBIT)
+		if (flying)
+			shown += C.countdown_timer ? parts["abort"] : parts["start"]
+		else
+			shown += parts["ready"]
+	for (var/obj/screen/S in last_shown)
+		if (!(S in shown))
+			owner.screen -= S
+	for (var/obj/screen/S in shown)
+		if (!(S in last_shown))
+			owner.screen |= S
+	last_shown = shown
 	for (var/page in list("height", "lander", "ground"))
 		var/obj/screen/descent/button/B = parts["tab_[page]"]
 		B.label(page == "height" ? "Height" : (page == "lander" ? "Lander" : "Ground"), tab == page, TRUE)
 	write("call", C.call_until > world.time ? "[C.call_text]" : "", 20, "#fff4da", "center")
-	write("who", C.phase == DESCENT_ORBIT ? (C.flown() ? flying ? "You will fly. The others call out the height, the fuel and the ground." : "[C.pilot.real_name] will fly. Call out the height, the fuel and the ground." : "Someone has to take the controls. The others call out the height, the fuel and the ground.") : "", 11, "#dcd4c0", "center")
+	var/who_text = ""
+	if (C.phase == DESCENT_ORBIT)
+		var/list/awake = C.hands()
+		var/callers_n = max(0, length(awake) - (C.flown() ? 1 : 0))
+		var/manifest = "Crew [length(C.crew())]/6"
+		if (callers_n > 0)
+			manifest += " | Ready [C.ready_count()]/[callers_n]"
+		if (C.countdown_timer)
+			var/secs = max(1, ceil((C.countdown_until - world.time) / 10))
+			who_text = "[manifest]<br>Launching in [secs] s - [flying ? "press Abort to hold" : "strap in"]"
+		else if (C.flown())
+			who_text = "[manifest]<br>[flying ? "You have the controls. Press Go down when ready." : "[C.pilot.real_name] has the controls. Press Ready when set."]"
+		else
+			who_text = "[manifest]<br>Take the controls to fly. Others call height, fuel and ground."
+	write("who", who_text, 10, "#dcd4c0", "center")
 	label("fly", flying ? "Let go" : "Take controls")
 	label("start", "Go down", TRUE)
+	label("abort", "Abort", TRUE)
+	label("ready", (watcher in C.ready_crew) ? "Ready" : "Not ready", (watcher in C.ready_crew))
 	if (flying)
 		var/set_to = C.sink_rates()[C.sink_step]
 		write("flying", "You are flying", 10, "#e8b060")
@@ -334,8 +392,14 @@
 		if ("height")
 			var/left = C.sink > 0.2 ? round(C.height / C.sink) : null
 			var/low = C.height < 60
+			var/mark_line = "Land at 2 m/s or less"
+			if (C.marked)
+				var/dx = C.marked[1] - C.ground_x
+				var/dy = C.marked[2] - C.ground_y
+				var/dist = round(sqrt(dx * dx + dy * dy))
+				mark_line = dist <= 2 ? "Over the mark" : "Mark [dist] m [descent_heading(dx, dy)]"
 			write("high", "[round(C.height)] m", 30, low && C.sink > 8 ? "#ff9468" : "#f2ead8", "center")
-			write("sinking", "[C.sink >= 0 ? "Sinking" : "Rising"] [round(abs(C.sink), 0.1)] m/s<br>[isnull(left) ? "Holding this height" : "Ground in [left] s"]<br>Land at 2 or less", 11, "#dcd4c0", "center")
+			write("sinking", "[C.sink >= 0 ? "Sinking" : "Rising"] [round(abs(C.sink), 0.1)] m/s<br>[isnull(left) ? "Holding height" : "Ground in [left] s"]<br>[mark_line]", 10, "#dcd4c0", "center")
 			label("call_height", "Call height", TRUE)
 			label("call_slow", "Slow down!")
 		if ("lander")
@@ -345,7 +409,9 @@
 			var/full = max(0.01, share / 100) * 1.9
 			S.transform = matrix(full, 0, 40 * (full - 1), 0, 0.7, 0)
 			S.color = share < 25 ? "#e0703c" : "#34867f"
-			write("legs_say", "Hovers for [round(C.fuel / 3.71)] s<br>[C.legs ? "The legs are down." : "The legs are up.<br>Lower them to land."]", 11, C.legs ? "#dcd4c0" : "#e8b060")
+			var/ws = C.wind_speed()
+			var/wind_line = ws >= 0.05 ? "Wind [round(ws, 0.1)] [descent_heading(C.wind_x, C.wind_y)]" : "Wind calm"
+			write("legs_say", "Hover [round(C.fuel / 3.71)] s | [wind_line]<br>[C.legs ? "Legs are down." : "Legs are up - lower to land."]", 10, C.legs ? "#dcd4c0" : "#e8b060")
 			label("call_fuel", "Call fuel", TRUE)
 			label("legs", C.legs ? "Raise legs" : "Lower legs", !C.legs)
 		if ("ground")
@@ -353,14 +419,44 @@
 			label("call_ground", "Call ground", TRUE)
 			label("clear", "Clear mark")
 
+/// Returns a short nearby-feature hint for turf T (polar ice distance and nearest basalt ridge), cached per 8-tile cell.
+/datum/descent_view/proc/feature_note(turf/T)
+	if (!T)
+		return ""
+	var/cell = "[round(T.x / 8)],[round(T.y / 8)]"
+	if (cell == last_feature_cell)
+		return last_feature_note
+	last_feature_cell = cell
+	var/ice_dist = max(0, 257 - T.y)
+	var/ice_text = ice_dist ? "Ice [ice_dist]m N" : "On polar ice"
+	var/best_d2 = INFINITY
+	var/bx = 0
+	var/by = 0
+	for (var/dx = -24, dx <= 24, dx += 4)
+		for (var/dy = -24, dy <= 24, dy += 4)
+			var/turf/N = locate(clamp(T.x + dx, 1, world.maxx), clamp(T.y + dy, 1, world.maxy), T.z)
+			if (N && (locate(/obj/structure/wild/rock/basalt) in N))
+				var/d2 = dx * dx + dy * dy
+				if (d2 < best_d2)
+					best_d2 = d2
+					bx = dx
+					by = dy
+	var/rock_text = best_d2 < INFINITY ? " | Ridge [round(sqrt(best_d2))]m [descent_heading(bx, by)]" : ""
+	last_feature_note = "[ice_text][rock_text]"
+	return last_feature_note
+
 /// Lays the chart so that the tile under the lander is in the middle of its window, and cuts off the rest.
 /datum/descent_view/proc/show_chart(obj/structure/descent_craft/C)
 	var/obj/screen/S = parts["chart"]
 	var/turf/T = C.ground_turf()
-	var/half = world.maxx / 2
-	var/half_y = world.maxy / 2
-	S.filters = filter(type = "alpha", icon = 'icons/landing/descent_window.dmi', x = T.x - half, y = T.y - half_y)
-	S.transform = matrix(CHART_ZOOM, 0, CHART_MIDDLE_X - half - CHART_ZOOM * (T.x - half), 0, CHART_ZOOM, CHART_MIDDLE_Y - half_y - CHART_ZOOM * (T.y - half_y))
+	if (T.x != last_chart_x || T.y != last_chart_y)
+		last_chart_x = T.x
+		last_chart_y = T.y
+		var/half = world.maxx / 2
+		var/half_y = world.maxy / 2
+		S.filters = filter(type = "alpha", icon = 'icons/landing/descent_window.dmi', x = T.x - half, y = T.y - half_y)
+		S.transform = matrix(CHART_ZOOM, 0, CHART_MIDDLE_X - half - CHART_ZOOM * (T.x - half), 0, CHART_ZOOM, CHART_MIDDLE_Y - half_y - CHART_ZOOM * (T.y - half_y))
+	write("ground_note", feature_note(T), 8, "#dcd4c0", "center")
 	var/obj/screen/spot = parts["spot"]
 	var/there = C.marked && abs(C.marked[1] - T.x) < CHART_TILES / 2 && abs(C.marked[2] - T.y) < CHART_TILES / 2
 	spot.alpha = there ? 255 : 0

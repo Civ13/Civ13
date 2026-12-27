@@ -99,6 +99,8 @@
 				. += give
 
 /obj/structure/life_support/water_recycler/attackby(obj/item/W as obj, mob/user as mob)
+	if (istype(W, /obj/item/transfer_hose))
+		return // the hose couples itself (afterattack)
 	pipe_settle()
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents && W.is_open_container())
 		var/amount = min(water, W.reagents.maximum_volume - W.reagents.total_volume)
@@ -291,3 +293,24 @@
 		return 0
 	water += taken
 	return taken
+
+/obj/structure/life_support/water_recycler/hose_fits()
+	return anchored
+
+/obj/structure/life_support/water_recycler/hose_kind()
+	pipe_settle()
+	return (anchored && water > 0) ? "water" : null
+
+/obj/structure/life_support/water_recycler/hose_level(id)
+	pipe_settle()
+	return (anchored && id == "water") ? water : 0
+
+/obj/structure/life_support/water_recycler/hose_room(id)
+	pipe_settle()
+	return (anchored && id == "water") ? max(0, reclaim_capacity - water) : 0
+
+/obj/structure/life_support/water_recycler/hose_move(id, amount)
+	if (!anchored || id != "water")
+		return
+	pipe_settle()
+	water = clamp(water + amount, 0, reclaim_capacity)

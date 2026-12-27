@@ -148,11 +148,21 @@
 	update_icon()
 
 // Same outdoor weather that kills field crops; a roof or indoor area shelters the tray.
+// On a barren world, crops need a sealed, warm room rather than a bare roof over vacuum.
 /// Returns the weather that harms an exposed tray outdoors, or null when sheltered.
 /obj/structure/hydroponics_tray/proc/weather_exposure()
 	var/turf/T = get_turf(src)
 	var/area/A = get_area(T)
-	if (!T || !A || A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || storey_covered(src)) // a loft or balcony over it (loft_storeys.dm)
+	if (!T || !A)
+		return null
+	if (barren_world())
+		if (!T.outside_air_breathable())
+			return "ruined by vacuum"
+		var/temp_c = T.outside_ambient_c()
+		if (!isnull(temp_c) && temp_c < 2)
+			return "frozen"
+		return null
+	if (A.location != AREA_OUTSIDE || (locate(/obj/roof) in T) || storey_covered(src)) // a loft or balcony over it (loft_storeys.dm)
 		return null
 	var/falling = weather_look_at(T)
 	if (falling == "snow_storm")
@@ -264,6 +274,10 @@
 			to_chat(user, SPAN_WARNING("Growth is paused until the cable can supply [power_text(HYDROPONICS_POWER)]."))
 		if ((crop in hydroponics_fragile_crops()) && water_units < HYDROPONICS_CYCLE_WATER)
 			to_chat(user, SPAN_WARNING("The [crop] is wilting and will die if it stays without water."))
+	if (barren_world())
+		var/exposure = weather_exposure()
+		if (exposure)
+			to_chat(user, SPAN_WARNING("This tile needs breathable air above 2 C or crops here will die."))
 
 /obj/structure/hydroponics_tray/attack_hand(mob/living/human/H)
 	if (ready())
@@ -301,6 +315,9 @@
 			new produce_path(T)
 	if (user)
 		to_chat(user, SPAN_NOTICE("You harvest the [harvested] from \the [src]."))
+	var/obj/map_metadata/nomads/barren/landing_party/LP = map
+	if (istype(LP))
+		LP.sol_zero_milestone("outpost")
 	return TRUE
 
 /// Plants seeds S in the tray for user. Returns TRUE on success.

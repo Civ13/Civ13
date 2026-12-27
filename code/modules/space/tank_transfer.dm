@@ -20,7 +20,10 @@
 #define BULK_TANK_VOLUME 600
 #define BULK_TANK_ROVER_VOLUME 200
 #define BULK_TANK_CONDITION 100
-#define TRANSFER_HOSE_REACH 6
+#define BULK_TANK_ICE_WATER 20
+#define BULK_TANK_ICE_POWER 10
+#define BULK_TANK_DRINK_UNITS 15
+#define TRANSFER_HOSE_REACH 10
 #define TRANSFER_HOSE_RATE 10 // units a second
 #define TRANSFER_HOSE_SLACK 2 // how far what it fills may move from the pump
 #define TRANSFER_MODULE_OXYGEN_KPA 21
@@ -61,11 +64,17 @@
 
 /// Returns the ids of the fluids a bulk tank can hold.
 /proc/bulk_fluids()
-	return list("oxygen", "water", "methalox", "rocket_propellant", "hydrogen", "methane", "carbon_dioxide")
+	var/static/list/fluids
+	if (!fluids)
+		fluids = list("oxygen", "water", "methalox", "rocket_propellant", "hydrogen", "methane", "carbon_dioxide")
+	return fluids
 
 /// Returns TRUE when fluid id is a gas that cannot be poured from a container.
 /proc/bulk_fluid_gas(id)
-	return id in list("oxygen", "hydrogen", "methane", "carbon_dioxide")
+	var/static/list/gases
+	if (!gases)
+		gases = list("oxygen", "hydrogen", "methane", "carbon_dioxide")
+	return id in gases
 
 // ---------------------------------------------------------------- the tank
 
@@ -96,8 +105,15 @@
 	fluid_mark_dirty()
 
 /obj/structure/bulk_tank/Destroy()
+	notify_kettle()
 	fluid_mark_dirty()
 	return ..()
+
+/// Clears cached tank lists on any Kettle lander this corner tank belongs to.
+/obj/structure/bulk_tank/proc/notify_kettle()
+	for (var/obj/structure/landed_lander/kettle/K in landed_landers)
+		if (!QDELETED(K) && K.z == z && abs(K.x - x) <= K.hull_radius && abs(K.y - y) <= K.hull_radius)
+			K.invalidate_parts()
 
 // Its picture is 64 by 80 pixels, and it stands on the middle of its tile.
 /obj/structure/bulk_tank/deck_picture_middle()
@@ -105,9 +121,11 @@
 
 /obj/structure/bulk_tank/after_load()
 	..()
+	not_disassemblable = level() > 0
 	update_icon()
 
 /obj/structure/bulk_tank/anchor_changed()
+	notify_kettle()
 	fluid_mark_dirty()
 
 /obj/structure/bulk_tank/tilt_look()
@@ -144,6 +162,7 @@
 	if (amount <= 0 || !label(id))
 		return 0
 	reagents.add_reagent(id, amount)
+	not_disassemblable = level() > 0
 	return amount
 
 /// Takes up to amount out of the tank. Returns how much came out.
@@ -152,6 +171,7 @@
 	if (amount <= 0)
 		return 0
 	reagents.remove_reagent(holds, amount)
+	not_disassemblable = level() > 0
 	return amount
 
 /obj/structure/bulk_tank/hose_fits()
@@ -220,18 +240,75 @@
 	if (label(options[choice]))
 		to_chat(H, SPAN_NOTICE(holds ? "You label \the [src] for [bulk_fluid_name(holds)]." : "You wipe the label off \the [src]."))
 
+/// Returns a nearby powered Kettle lander able to warm water ice for this tank, or null.
+/obj/structure/bulk_tank/proc/powered_kettle()
+	for (var/obj/structure/landed_lander/kettle/K in landed_landers)
+		if (!QDELETED(K) && K.z == z && abs(K.x - x) <= K.hull_radius && abs(K.y - y) <= K.hull_radius && K.power_seconds > 0 && K.system_on("heater"))
+			return K
+	return null
+
+/obj/structure/bulk_tank/attack_hand(mob/user as mob)
+	var/mob/living/human/H = user
+	if (istype(H) && H.a_intent == I_GRAB && holds == "water" && Adjacent(H) && !H.incapacitated())
+		if (H.check_mouth_coverage())
+			to_chat(H, SPAN_WARNING("Take off your helmet before drinking."))
+			return
+		if (level() <= 0 || !reagents)
+			to_chat(H, SPAN_WARNING("\The [src] is empty."))
+			return
+		H.visible_message(SPAN_NOTICE("[H] starts drinking from \the [src]."), SPAN_NOTICE("You start drinking from \the [src]..."))
+		if (!do_after(H, 20, src) || QDELETED(src) || QDELETED(H) || !Adjacent(H) || holds != "water" || level() <= 0 || H.check_mouth_coverage())
+			return
+		var/amount = min(BULK_TANK_DRINK_UNITS, level())
+		reagents.trans_to_mob(H, amount, CHEM_INGEST)
+		not_disassemblable = level() > 0
+		playsound(H.loc, "drink", rand(10, 50), TRUE)
+		to_chat(H, SPAN_NOTICE("You drink from \the [src]."))
+		return
+	return ..()
+
 /obj/structure/bulk_tank/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/transfer_hose))
 		return // the hose couples itself (afterattack)
 	if (istype(W, /obj/item/pressure_tank))
 		refill_suit_tank(W, user)
 		return
+	if (istype(W, /obj/item/stack/ore/ice))
+		if (holds && holds != "water")
+			to_chat(user, SPAN_WARNING("\The [src] is labelled for [bulk_fluid_name(holds)]."))
+			return
+		if (condition <= 0)
+			to_chat(user, SPAN_WARNING("\The [src] is punctured."))
+			return
+		var/obj/structure/landed_lander/kettle/K = powered_kettle()
+		if (!K)
+			to_chat(user, SPAN_WARNING("\The [src] needs a heated Kettle core to melt water ice."))
+			return
+		var/obj/item/stack/ore/ice/I = W
+		K.cabin()
+		var/room_pieces = round(hose_room("water") / BULK_TANK_ICE_WATER)
+		var/power_pieces = round(K.power_seconds / BULK_TANK_ICE_POWER)
+		var/pieces = min(I.amount, room_pieces, power_pieces)
+		if (pieces <= 0)
+			to_chat(user, SPAN_WARNING(room_pieces <= 0 ? "\The [src] is full." : "The Kettle battery is too low to melt ice."))
+			return
+		to_chat(user, SPAN_NOTICE("You feed water ice into \the [src] to melt..."))
+		if (!do_after(user, 20, src) || QDELETED(src) || QDELETED(K) || QDELETED(I) || QDELETED(user) || !Adjacent(user) || user.get_active_hand() != I)
+			return
+		K.cabin()
+		pieces = min(I.amount, round(hose_room("water") / BULK_TANK_ICE_WATER), round(K.power_seconds / BULK_TANK_ICE_POWER))
+		if (pieces <= 0 || !I.use(pieces))
+			return
+		K.power_seconds = max(0, K.power_seconds - pieces * BULK_TANK_ICE_POWER)
+		var/melted = fill("water", pieces * BULK_TANK_ICE_WATER)
+		to_chat(user, SPAN_NOTICE("The Kettle melts [pieces] ice into [round(melted)] units of water."))
+		return
 	if (istype(W, /obj/item/habitat_sealant))
 		if (condition >= BULK_TANK_CONDITION)
 			to_chat(user, SPAN_NOTICE("\The [src] is sound."))
 			return
 		to_chat(user, SPAN_NOTICE("You start patching \the [src]..."))
-		if (!do_after(user, 50, src) || QDELETED(W) || user.get_active_hand() != W || condition >= BULK_TANK_CONDITION)
+		if (!do_after(user, 50, src) || QDELETED(src) || QDELETED(user) || !Adjacent(user) || QDELETED(W) || user.get_active_hand() != W || condition >= BULK_TANK_CONDITION)
 			return
 		condition = BULK_TANK_CONDITION
 		qdel(W)
@@ -250,6 +327,9 @@
 /// Pours a container into the tank, or fills an empty one from it.
 /obj/structure/bulk_tank/proc/container_used(obj/item/weapon/reagent_containers/W, mob/user)
 	if (W.reagents.total_volume > 0)
+		if (!W.is_open_container())
+			to_chat(user, SPAN_WARNING("Open \the [W] first."))
+			return
 		var/id = W.reagents.get_master_reagent_id()
 		if (!(id in bulk_fluids()) || W.reagents.get_reagent_amount(id) < W.reagents.total_volume)
 			to_chat(user, SPAN_WARNING("\The [src] takes only one clean fluid, such as water or methalox."))
@@ -464,7 +544,7 @@
 
 /obj/item/transfer_hose
 	name = "transfer hose"
-	desc = "An insulated hose with a pump and a coupling at each end. Use it on the tank to draw from, then on what to fill. It reaches six tiles. Pick it up to stop it."
+	desc = "An insulated hose with a pump and a coupling at each end. Use it on the tank to draw from, then on what to fill. It reaches ten tiles. Pick it up to stop it."
 	icon = 'icons/obj/lander_gear.dmi'
 	icon_state = "hose"
 	pixel_x = -16
@@ -475,6 +555,10 @@
 	var/tmp/obj/target = null
 	var/tmp/running = FALSE
 	var/tmp/kind = null
+	var/tmp/pump_timer = null
+	var/tmp/pump_gen = 0
+	var/tmp/turf/last_draw_a = null
+	var/tmp/turf/last_draw_b = null
 	var/tmp/obj/effect/hose_line/line = null // owned: the hose along the ground while it runs
 
 /// The hose lying between a pump and what it draws from. It lies on the ground and turns with it.
@@ -497,6 +581,11 @@
 		addtimer(CALLBACK(src, PROC_REF(draw_line)), 1, TIMER_UNIQUE)
 
 /obj/item/transfer_hose/Destroy()
+	if (pump_timer)
+		deltimer(pump_timer)
+		pump_timer = null
+	last_draw_a = null
+	last_draw_b = null
 	QDEL_NULL(line)
 	SET_WEAK(source, null)
 	SET_WEAK(target, null)
@@ -553,6 +642,8 @@
 		return
 	if (start(O))
 		user.visible_message(SPAN_NOTICE("[user] couples a hose from \the [source] to \the [target]."), SPAN_NOTICE("The pump starts moving [bulk_fluid_name(kind)] to \the [target]."))
+	else
+		SET_WEAK(source, null)
 
 /// Returns the thing a hose used on A couples to, or null.
 /obj/item/transfer_hose/proc/hose_end(obj/A)
@@ -577,22 +668,33 @@
 /obj/item/transfer_hose/proc/start(obj/dest)
 	if (refusal(source, dest))
 		return FALSE
+	if (pump_timer)
+		deltimer(pump_timer)
+		pump_timer = null
 	SET_WEAK(target, dest)
 	kind = source.hose_kind()
 	running = TRUE
 	anchored = TRUE
+	pump_gen++
+	last_draw_a = null
+	last_draw_b = null
 	draw_line()
-	addtimer(CALLBACK(src, PROC_REF(pump)), 10)
+	pump_timer = addtimer(CALLBACK(src, PROC_REF(pump), pump_gen), 10, TIMER_STOPPABLE)
 	return TRUE
 
 /// Moves one second's worth and goes on until the source is empty, the target full or an end out of reach.
-/obj/item/transfer_hose/proc/pump()
+/obj/item/transfer_hose/proc/pump(gen = null)
+	if (!isnull(gen) && gen != pump_gen)
+		return
+	if (pump_timer)
+		deltimer(pump_timer)
+		pump_timer = null
 	if (!running)
 		return
-	if (QDELETED(source) || QDELETED(target))
+	if (QDELETED(source) || QDELETED(target) || !isturf(loc))
 		stop("The hose comes loose.")
 		return
-	if (source.z != target.z || get_dist(source, target) > TRANSFER_HOSE_REACH || get_dist(src, target) > TRANSFER_HOSE_SLACK)
+	if (source.z != target.z || z != target.z || storey_of(source) != storey_of(target) || get_dist(source, target) > TRANSFER_HOSE_REACH || get_dist(src, target) > TRANSFER_HOSE_SLACK)
 		stop("The hose pulls loose from \the [target].")
 		return
 	var/amount = min(TRANSFER_HOSE_RATE, source.hose_kind() == kind ? source.hose_level(kind) : 0, target.hose_room(kind))
@@ -605,16 +707,25 @@
 	if (target.hose_room(kind) <= 0.01)
 		stop("The pump shuts off: \the [target] is full.")
 		return
-	draw_line()
-	addtimer(CALLBACK(src, PROC_REF(pump)), 10)
+	var/turf/cur_a = get_turf(src)
+	var/turf/cur_b = get_turf(source)
+	if (QDELETED(line) || cur_a != last_draw_a || cur_b != last_draw_b)
+		draw_line()
+	pump_timer = addtimer(CALLBACK(src, PROC_REF(pump), pump_gen), 10, TIMER_STOPPABLE)
 
 /// Stops the pump and frees the hose, with a line for those nearby when told is set.
 /obj/item/transfer_hose/proc/stop(told)
+	pump_gen++
+	if (pump_timer)
+		deltimer(pump_timer)
+		pump_timer = null
 	running = FALSE
 	anchored = FALSE
 	SET_WEAK(source, null)
 	SET_WEAK(target, null)
 	kind = null
+	last_draw_a = null
+	last_draw_b = null
 	QDEL_NULL(line)
 	if (told)
 		visible_message(SPAN_NOTICE(told))
@@ -624,8 +735,12 @@
 	var/turf/A = get_turf(src)
 	var/turf/B = get_turf(source)
 	if (!running || !isturf(loc) || !B)
+		last_draw_a = null
+		last_draw_b = null
 		QDEL_NULL(line)
 		return
+	last_draw_a = A
+	last_draw_b = B
 	var/dx = (B.x - A.x) * 32
 	var/dy = (B.y - A.y) * 32
 	var/length = sqrt(dx * dx + dy * dy)
@@ -658,3 +773,6 @@
 #undef BULK_TANK_VOLUME
 #undef BULK_TANK_ROVER_VOLUME
 #undef BULK_TANK_CONDITION
+#undef BULK_TANK_ICE_WATER
+#undef BULK_TANK_ICE_POWER
+#undef BULK_TANK_DRINK_UNITS

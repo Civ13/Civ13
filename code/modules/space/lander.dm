@@ -36,6 +36,8 @@
 #define LANDER_INERT_KPA 79
 #define LANDER_CO2_TARGET_KPA 0.4
 #define LANDER_CABIN_C 20
+// Buffer gas (kPa-tiles/s) a sealed powered lander filters back in after a patched breach.
+#define LANDER_INERT_REPRESS_RATE 12
 // Chance in percent of a rough landing on a surveyed or an unsurveyed site.
 #define LANDER_ROUGH_SURVEYED 5
 #define LANDER_ROUGH_UNSURVEYED 50
@@ -240,45 +242,59 @@
 	icon_state = "densecrate"
 	w_class = ITEM_SIZE_HUGE
 
-var/global/list/lunar_kit_contents = list(
-	/obj/item/clothing/suit/pressure_suit = 2,
-	/obj/item/clothing/head/pressure_helmet = 2,
-	/obj/item/pressure_tank = 4,
-	/obj/item/pressure_suit_patch = 1,
-	/obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery = 1,
-	/obj/item/weapon/reagent_containers/food/snacks/MRE/generic = 6,
-	/obj/item/weapon/reagent_containers/food/drinks/bottle/canteen = 4)
+/// Returns the packed contents of a lunar surface kit as path = count.
+/proc/lunar_kit_contents()
+	var/static/list/contents
+	if (!contents)
+		contents = list(
+			/obj/item/clothing/suit/pressure_suit = 2,
+			/obj/item/clothing/head/pressure_helmet = 2,
+			/obj/item/pressure_tank = 4,
+			/obj/item/pressure_suit_patch = 1,
+			/obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery = 1,
+			/obj/item/weapon/reagent_containers/food/snacks/MRE/generic = 6,
+			/obj/item/weapon/reagent_containers/food/drinks/bottle/canteen = 4)
+	return contents
 
 /obj/item/lunar_kit/attack_self(mob/user)
 	var/turf/T = get_turf(user)
 	if (!T)
 		return
-	for (var/path in lunar_kit_contents)
-		for (var/i in 1 to lunar_kit_contents[path])
+	var/list/contents = lunar_kit_contents()
+	for (var/path in contents)
+		for (var/i in 1 to contents[path])
 			new path(T)
 	to_chat(user, SPAN_NOTICE("You unpack \the [src]."))
 	qdel(src)
 
 // ---------------------------------------------------------------- cargo hold
 
-// Space gear the hold carries besides what any traveller may (region_travel.dm).
-var/global/list/space_cargo_types = list(
-	/obj/item/habitat_kit,
-	/obj/item/lunar_kit,
-	/obj/item/habitat_sealant,
-	/obj/item/pressure_tank,
-	/obj/item/pressure_suit_patch,
-	/obj/item/space_probe,
-	/obj/item/rover_kit,
-	/obj/item/transfer_hose,
-	/obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery)
+/// Returns the space gear types the hold carries besides ordinary traveller items.
+/proc/space_cargo_types()
+	var/static/list/types
+	if (!types)
+		types = list(
+			/obj/item/habitat_kit,
+			/obj/item/lunar_kit,
+			/obj/item/habitat_sealant,
+			/obj/item/pressure_tank,
+			/obj/item/pressure_suit_patch,
+			/obj/item/space_probe,
+			/obj/item/rover_kit,
+			/obj/item/transfer_hose,
+			/obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery)
+	return types
 
-// Building stacks the hold carries by kind and amount. Exact types only.
-var/global/list/space_cargo_stacks = list(
-	"glass" = /obj/item/stack/material/glass,
-	"plastic" = /obj/item/stack/material/plastic,
-	"electronics" = /obj/item/stack/material/electronics,
-	"water_ice" = /obj/item/stack/ore/ice)
+/// Returns the building stacks the hold carries by kind = exact stack type.
+/proc/space_cargo_stacks()
+	var/static/list/stacks
+	if (!stacks)
+		stacks = list(
+			"glass" = /obj/item/stack/material/glass,
+			"plastic" = /obj/item/stack/material/plastic,
+			"electronics" = /obj/item/stack/material/electronics,
+			"water_ice" = /obj/item/stack/ore/ice)
+	return stacks
 
 // How an item flies in the hold, as region_travel_item_kind(), or null.
 /// Returns the cargo kind text for item I if it can ride a lander flight, or null.
@@ -289,8 +305,9 @@ var/global/list/space_cargo_stacks = list(
 	if (kind)
 		return kind
 	if (istype(I, /obj/item/stack))
-		for (var/good in space_cargo_stacks)
-			if (I.type == space_cargo_stacks[good])
+		var/list/stacks = space_cargo_stacks()
+		for (var/good in stacks)
+			if (I.type == stacks[good])
 				return "stack:[good]"
 		return null
 	if (!length(I.contents) && space_cargo_type_allowed(I.type))
@@ -299,7 +316,7 @@ var/global/list/space_cargo_stacks = list(
 
 /// Returns TRUE when items of type path may be carried as lander cargo.
 /proc/space_cargo_type_allowed(path)
-	for (var/family in space_cargo_types)
+	for (var/family in space_cargo_types())
 		if (ispath(path, family))
 			return TRUE
 	return FALSE
@@ -313,7 +330,7 @@ var/global/list/space_cargo_stacks = list(
 	if (path)
 		return path
 	if (copytext(kind, 1, 7) == "stack:")
-		var/obj/item/stack/S = space_cargo_stacks[copytext(kind, 7)]
+		var/obj/item/stack/S = space_cargo_stacks()[copytext(kind, 7)]
 		if (!S || amount < 1 || amount != round(amount) || amount > initial(S.max_amount))
 			return null
 		return S
@@ -788,8 +805,8 @@ var/global/list/landed_landers = list()
 
 /// Returns the landed lander near this deck floor, or null.
 /turf/floor/lander_deck/proc/lander()
-	for (var/obj/structure/landed_lander/L in range(LANDER_DECK_RADIUS, src))
-		if (!QDELETED(L))
+	for (var/obj/structure/landed_lander/L in landed_landers)
+		if (!QDELETED(L) && L.z == z && abs(L.x - x) <= LANDER_DECK_RADIUS && abs(L.y - y) <= LANDER_DECK_RADIUS)
 			return L
 	return null
 
@@ -864,7 +881,9 @@ var/global/list/landed_landers = list()
 	oxygen_reserve = reserve_cap()
 	scrubber_reserve = oxygen_reserve
 	power_seconds = LANDER_POWER_SECONDS
-	air = null
+	air = new /datum/habitat_ledger(volume)
+	air.from_list(list("volume" = volume, "oxygen" = cabin_oxygen, "co2" = cabin_co2, "inert" = cabin_inert, "temperature" = cabin_temperature))
+	air.settled_at = world.time
 
 /// Returns the cabin volume in tiles.
 /obj/structure/landed_lander/proc/deck_volume()
@@ -937,22 +956,32 @@ var/global/list/landed_landers = list()
 	return LANDER_SEATS * HABITAT_BREATH_PER_SECOND * LANDER_POWER_SECONDS
 
 // One bounded step: the crew breathe and the cabin cools, then, while there
-// is power, the core tops the oxygen back up, scrubs CO2 and heats the cabin.
+// is power, the core tops the oxygen back up, repressurises inert buffer gas
+// when sealed, scrubs CO2 and heats the cabin.
 /// Advances the cabin air by seconds for the occupants, using up reserves. Returns FALSE when the air could not advance.
 /obj/structure/landed_lander/proc/life_support(seconds, occupants)
 	var/datum/habitat_ledger/L = cabin()
-	if (!L.advance(seconds, occupants, hull_breaches(), ambient_c()))
+	var/holes = hull_breaches()
+	if (!L.advance(seconds, occupants, holes, ambient_c()))
 		return FALSE
+	var/dt = habitat_clamp(seconds, 0, HABITAT_MAX_STEP_SECONDS)
 	if (power_seconds > 0)
-		power_seconds = max(0, power_seconds - habitat_clamp(seconds, 0, HABITAT_MAX_STEP_SECONDS) * power_draw())
+		var/draw = dt * power_draw()
+		var/share = draw > 0 ? min(1, power_seconds / draw) : 1
+		power_seconds = max(0, power_seconds - draw)
+		var/active_dt = dt * share
 		var/give = system_on("oxygen") ? min(max(0, LANDER_OXYGEN_KPA * L.volume - L.oxygen), oxygen_reserve) : 0
 		if (give > 0)
 			oxygen_reserve -= give
 			L.add_gas(give)
+		if (!holes && system_on("oxygen") && active_dt > 0)
+			var/inert_need = max(0, LANDER_INERT_KPA * L.volume - L.inert)
+			if (inert_need > 0)
+				L.add_gas(0, 0, min(inert_need, LANDER_INERT_REPRESS_RATE * active_dt))
 		var/excess = system_on("scrubber") ? min(max(0, L.co2 - LANDER_CO2_TARGET_KPA * L.volume), scrubber_reserve) : 0
 		if (excess > 0)
 			scrubber_reserve -= L.scrub_co2(excess)
-		if (system_on("heater"))
+		if (system_on("heater") && share > 0)
 			L.temperature = LANDER_CABIN_C
 	store_cabin()
 	L.mark_settled()
@@ -1033,6 +1062,10 @@ var/global/list/landed_landers = list()
 	else if (choice == word)
 		deorbit_prompt(H)
 
+/// Returns TRUE when this lander lifts off into standalone Sol Zero orbital ascent victory instead of travelling to a mainland shard.
+/obj/structure/landed_lander/proc/sol_zero_ascent_mode()
+	return istype(map, /obj/map_metadata/nomads/barren/landing_party) && (!istext(shard_group.mainland) || !space_flight_return_ok(shard_group.mainland))
+
 // Null when the crew may fly home now, otherwise why not.
 /// Returns a text reason H cannot fly the lander home now, or null when it can.
 /obj/structure/landed_lander/proc/deorbit_refusal(mob/living/human/H)
@@ -1042,7 +1075,7 @@ var/global/list/landed_landers = list()
 	var/worn = upkeep_lift_refusal()
 	if (worn)
 		return worn
-	if (!istext(shard_group.mainland) || !space_flight_return_ok(shard_group.mainland))
+	if (!sol_zero_ascent_mode() && (!istext(shard_group.mainland) || !space_flight_return_ok(shard_group.mainland)))
 		return "There is no way home from here."
 	if (persistence_save_active())
 		return "The world is saving. Try again in a moment."
@@ -1066,8 +1099,10 @@ var/global/list/landed_landers = list()
 	if (reason)
 		to_chat(H, SPAN_WARNING(reason))
 		return
+	var/standalone = sol_zero_ascent_mode()
 	var/home = shard_group.mainland
-	if (WWinput(H, "[capitalize(lift_word)] and fly everyone strapped in home to [region_trail_name(home)], with what they wear and carry? \The [src] is spent.", capitalize(lift_word), "Cancel", list("Go", "Cancel")) != "Go")
+	var/prompt = standalone ? "Lift off for orbit with everyone strapped in and end the expedition?" : "[capitalize(lift_word)] and fly everyone strapped in home to [region_trail_name(home)], with what they wear and carry? \The [src] is spent."
+	if (WWinput(H, prompt, capitalize(lift_word), "Cancel", list("Go", "Cancel")) != "Go")
 		return
 	if (QDELETED(src) || !H.client || !in_range(src, H))
 		return
@@ -1081,7 +1116,8 @@ var/global/list/landed_landers = list()
 /// Flies the lander's crew home, holding them still during the flight. Returns a message when it fails.
 /obj/structure/landed_lander/proc/deorbit(mob/living/human/notify = null)
 	// The crew are held still and the lander guarded until it lifts off or stays (travel_hold.dm).
-	var/datum/travel_hold/held = travel_hold_begin(crew(), region_trail_name(shard_group.mainland), list(src), list(get_turf(src)))
+	var/dest_label = sol_zero_ascent_mode() ? "orbit" : region_trail_name(shard_group.mainland)
+	var/datum/travel_hold/held = travel_hold_begin(crew(), dest_label, list(src), list(get_turf(src)))
 	. = deorbit_on(notify)
 	travel_hold_end(held)
 
@@ -1092,6 +1128,16 @@ var/global/list/landed_landers = list()
 
 /// Carries out the flight home, waking the home world if needed. Returns a message when it fails.
 /obj/structure/landed_lander/proc/deorbit_on(mob/living/human/notify)
+	if (sol_zero_ascent_mode())
+		var/list/riders = crew()
+		if (!riders.len)
+			return "Nobody is strapped in."
+		var/obj/map_metadata/nomads/barren/landing_party/M = map
+		if (istype(M) && M.sol_zero_ascent_victory(src, riders))
+			log_game("Sol Zero: [riders.len] crew lifted off for orbit in [lander_id] from [x],[y],[z].")
+			visible_message(SPAN_DANGER(lift_off_message()))
+			return null
+		return "The ascent could not start."
 	var/home = shard_group.mainland
 	if (shard_group.enabled && shard_group.peers[home] && shard_group.peers[home]["state"] != "UP")
 		var/woke = shard_group.wake_peer(home, notify)
@@ -1318,3 +1364,5 @@ var/global/list/space_home_landings
 		for (var/obj/item/I in L.hold())
 			qdel(I)
 		qdel(L)
+
+#undef LANDER_INERT_REPRESS_RATE

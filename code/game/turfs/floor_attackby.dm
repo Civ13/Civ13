@@ -898,6 +898,10 @@
 		E.update_icon()
 
 /turf/proc/change_the_turf()
+	if (barren_world())
+		ChangeTurf(barren_regolith_turf())
+		is_mineable = FALSE
+		return
 	var/area/A = get_area(src)
 	if(map.ID == MAP_NOMADS_DESERT)
 		ChangeTurf(/turf/floor/dirt/dust)
@@ -907,6 +911,19 @@
 		ChangeTurf(/turf/floor/dirt)
 	is_mineable = FALSE
 
+/proc/barren_mining_ore_table()
+	var/static/list/table
+	if (!table)
+		table = list(
+			/obj/item/stack/ore/iron = 7,
+			/obj/item/stack/material/stone = 5,
+			/obj/item/stack/ore/glass = 4,
+			/obj/item/stack/ore/ice = 4,
+			/obj/item/stack/ore/copper = 3,
+			/obj/item/stack/ore/sulphur = 1,
+		)
+	return table
+
 /turf/proc/mining_proc(var/mob/living/human/H = null, bulk_quarry = 0)
 	if (!src)
 		return
@@ -914,6 +931,15 @@
 		if (!quarry_blast_eligible(bulk_quarry) || persistence_admission_blocked())
 			return
 	else if (quarry_hardness() || (!is_mineable && !istype(src, /turf/floor/mining)))
+		return
+	if (barren_world() && !bulk_quarry)
+		var/ore_path = pickweight(barren_mining_ore_table())
+		var/obj/item/stack/mineral = new ore_path(src)
+		mineral.amount = rand(3, 6)
+		mineral.update_icon()
+		if (H)
+			to_chat(H, SPAN_NOTICE("You mine [mineral.amount] [mineral.name] from the bedrock."))
+		change_the_turf()
 		return
 	var/turf/T = get_turf(src)
 	var/area/area_above = null
