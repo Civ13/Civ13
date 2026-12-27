@@ -123,12 +123,13 @@
 
 			var/list/valid_dirs = get_valid_move_dirs()
 			if (valid_dirs.len)
-				var/moving_to = wildlife_storm_wander_dir(valid_dirs)
-				if (moving_to == -1)
+				var/moving_to = pick(valid_dirs)
+				var/storm_dir = wildlife_storm_wander_dir(valid_dirs)
+				if (storm_dir == -1)
 					turns_since_move = 0
 					return "wander"
-				if (!moving_to)
-					moving_to = pick(valid_dirs)
+				if (storm_dir)
+					moving_to = storm_dir
 				set_dir(moving_to)
 				if (ai_step(get_step(src, moving_to), move_to_delay))
 					turns_since_move = 0
