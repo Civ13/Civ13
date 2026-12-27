@@ -148,15 +148,16 @@
 	var/turf/TS = get_turf(speaker)
 	if(!TL || !TS || TL.z != TS.z)
 		return 0
+	var/storey = storey_of(listener)
 	var/opaque_walls = 0
 	for(var/turf/T in getline(TL, TS, TRUE))
 		if(T == TS)
 			continue
-		if(istype(T, /turf/wall/rockwall))
+		if(!storey && istype(T, /turf/wall/rockwall))
 			return 0
-		var/blocked = T.opacity ? TRUE : FALSE
+		var/blocked = (!storey && T.opacity) ? TRUE : FALSE
 		if(!blocked)
-			for(var/obj/O in T)
+			for(var/obj/O in storey_contents(T, listener))
 				if(O.opacity)
 					blocked = TRUE
 					break
