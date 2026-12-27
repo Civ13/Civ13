@@ -761,6 +761,9 @@
 	result_amount = 5
 	required_node = "mendelian_genetics"
 
+/datum/chemical_reaction/bordeaux_mixture/can_happen(datum/reagents/holder)
+	return ..() && controlled_reaction_site(holder)
+
 /obj/item/weapon/reagent_containers/glass/farm_chemical/bordeaux
 	name = "Bordeaux mixture jug"
 	desc = "A metal can for Bordeaux mixture. Fill it from the chemistry bench and use it on a crop to cure blight and keep it off."

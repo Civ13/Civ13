@@ -112,22 +112,33 @@
 	if (istype(H) && H.divine_patron)
 		H.god_conduct_eat(F) // god_might.dm
 
-// Called when a sheet or bundle burns to ash in someone's hand (paper.dm,
-// bundle.dm burnpaper()): a torn chapter of this land's current era capstone is
-// the written word burned.
+// Called when a book, sheet or bundle burns to ash (book.dm, paper.dm,
+// bundle.dm): any chapter matching a current-era capstone counts as the
+// written word burned.
 /proc/taboo_on_word_burned(mob/user, obj/item/I)
 	var/mob/living/human/H = user
 	if (!istype(H) || !istype(I) || !map || map.ordinal_age <= 0 || !taboo_enabled("fire"))
 		return FALSE
-	var/datum/research_node/cap = era_capstone_node(map.ordinal_age) // era_loss.dm
-	if (!cap)
+	var/list/caps = era_capstone_nodes(map.ordinal_age) // era_loss.dm
+	if (!caps.len)
 		return FALSE
-	var/list/pages = list(I)
-	for (var/obj/item/weapon/paper/research_page/P in I)
-		pages += P
-	for (var/obj/item/weapon/paper/research_page/P in pages)
-		if (P.node_id == cap.id)
-			return taboo_record_act(H, "burn_word", null, "word:[cap.id]")
-	return FALSE
+	var/list/cap_ids = list()
+	for (var/datum/research_node/cap in caps)
+		cap_ids[cap.id] = TRUE
+	var/list/items = list(I)
+	for (var/obj/item/inside in I)
+		items += inside
+	var/recorded = FALSE
+	var/list/seen = list()
+	for (var/obj/item/item in items)
+		var/list/ids = item.era_record_node_ids()
+		if (!islist(ids))
+			continue
+		for (var/node_id in ids)
+			if (cap_ids[node_id] && !seen[node_id])
+				seen[node_id] = TRUE
+				if (taboo_record_act(H, "burn_word", null, "word:[node_id]"))
+					recorded = TRUE
+	return recorded
 
 #undef TABOO_KILL_WINDOW
