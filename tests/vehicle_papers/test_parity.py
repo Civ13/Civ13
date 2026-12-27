@@ -87,7 +87,7 @@ class VehiclePhase0AndParityContracts(unittest.TestCase):
         self.assertEqual(len(re.findall(r'w_(?:front|back|left|right)\s*=\s*list\([^)]*,0\.1,', fparts)), 0)
 
         body = read(MV + 'vehicle_body_parts.dm')
-        for needle in ('var/skin = null', '/proc/vehicle_frame_skin(', 'side_body_part_type(', 'proc/mend_part('):
+        for needle in ('var/skin = null', 'var/source_frame_type = null', 'P.source_frame_type = type', 'P.source_frame_type == type', '/proc/vehicle_frame_skin(', 'side_body_part_type(', 'proc/mend_part('):
             self.assertIn(needle, body)
 
     def test_draught_engine_matching_and_c13car_edges(self):
@@ -96,7 +96,17 @@ class VehiclePhase0AndParityContracts(unittest.TestCase):
         self.assertIn('if (!F || (F.len != 7 && F.len != 8))', draught)
         self.assertIn('var/body_skin = null', draught)
         self.assertIn('var/list/edges = null', draught)
-        self.assertIn('/proc/vehicle_draught_apply_frame_edges(', draught)
+        for needle in ('proc/prune_invalid_body()', 'proc/edge_allowed(', 'proc/has_armour_edges()', '/proc/vehicle_draught_edge_cost(', '/proc/vehicle_draught_apply_frame_edge(', '/proc/vehicle_draught_apply_frame_edges('):
+            self.assertIn(needle, draught)
+
+        sp = read(CRAFT + 'vehicle_sheet_projects.dm')
+        self.assertIn('if (length(D.edges))', sp)
+        self.assertIn('if ("edge")', sp)
+        self.assertIn('vehicle_draught_apply_frame_edge(', sp)
+        self.assertNotIn('vehicle_draught_apply_frame_edges(', sp)
+
+        sw = read(CRAFT + 'vehicle_sheet_works.dm')
+        self.assertIn('D.has_armour_edges()', sw)
 
     def test_breakdown_case_insensitive_and_expanded_whitelist(self):
         bd = read(CRAFT + 'vehicle_breakdown.dm')

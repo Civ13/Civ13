@@ -184,7 +184,61 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		var/list/C = cells[key]
 		if (C[1] && !(C[1] in A["frames"]))
 			C[1] = A["frames"][1]
+	prune_invalid_body()
 	return TRUE
+
+/// Strips body skin and edge codes that are not valid for the current axis and frame types.
+/datum/vehicle_draught/proc/prune_invalid_body()
+	if (plane())
+		body_skin = null
+		edges = null
+		return
+	if (!length(edges))
+		return
+	for (var/key in edges.Copy())
+		var/list/at = splittext(key, ",")
+		var/col = text2num(at[1])
+		var/row = text2num(at[2])
+		var/list/C = cell(col, row)
+		if (!C || !C[1])
+			edges -= key
+			continue
+		var/spec = edges[key]
+		var/cleaned = ""
+		for (var/i in 1 to 4)
+			var/ch = copytext(spec, i, i + 1)
+			cleaned += edge_allowed(col, row, ch) ? ch : "-"
+		if (cleaned == "----")
+			edges -= key
+		else
+			edges[key] = cleaned
+	if (!edges.len)
+		edges = null
+
+/// Returns TRUE when edge character ch is valid on cell col, row for this draught's axis and frame.
+/datum/vehicle_draught/proc/edge_allowed(col, row, ch)
+	if (plane())
+		return FALSE
+	var/list/C = cell(col, row)
+	if (!C || !C[1])
+		return FALSE
+	if (ch == "-")
+		return TRUE
+	if (!(ch in list("w", "d", "x", "g", "s", "a", "f")))
+		return FALSE
+	if (ch == "a" || ch == "f")
+		return axis == "heavy" && C[1] == "s"
+	return TRUE
+
+/// Returns TRUE when any drawn edge carries armoured plating ("a" or "f").
+/datum/vehicle_draught/proc/has_armour_edges()
+	if (!length(edges))
+		return FALSE
+	for (var/key in edges)
+		var/spec = edges[key]
+		if (findtext(spec, "a") || findtext(spec, "f"))
+			return TRUE
+	return FALSE
 
 /// Sets the draught's engine type and displacement. Returns FALSE when they are out of range.
 /datum/vehicle_draught/proc/set_engine(new_engine, new_cc)
@@ -206,14 +260,13 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	if (!frame)
 		C[2] = null
 		C[3] = null
-		if (edges)
-			edges -= "[col],[row]"
-			if (!edges.len)
-				edges = null
+	prune_invalid_body()
 	return TRUE
 
 /// Sets the optional four-side edge code ("FBLR", each in "-wdxgsaf") for col, row. Returns TRUE on success.
 /datum/vehicle_draught/proc/set_edges(col, row, spec)
+	if (plane())
+		return FALSE
 	var/list/C = cell(col, row)
 	if (!C || !C[1])
 		return FALSE
@@ -228,7 +281,7 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		return FALSE
 	for (var/i in 1 to 4)
 		var/ch = copytext(spec, i, i + 1)
-		if (!(ch in list("-", "w", "d", "x", "g", "s", "a", "f")))
+		if (!edge_allowed(col, row, ch))
 			return FALSE
 	LAZYINITLIST(edges)
 	edges[key] = spec
@@ -239,6 +292,8 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 	if (!new_skin || new_skin == "-")
 		body_skin = null
 		return TRUE
+	if (plane())
+		return FALSE
 	if (!istext(new_skin) || length(new_skin) > 24)
 		return FALSE
 	var/clean = lowertext(new_skin)
@@ -496,15 +551,9 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 		for (var/key in edges)
 			var/spec = edges[key]
 			for (var/i in 1 to 4)
-				switch (copytext(spec, i, i + 1))
-					if ("w", "d")
-						ship_draught_add_cost(., list("steel" = 1))
-					if ("x")
-						ship_draught_add_cost(., list("steel" = 1, "glass" = 1))
-					if ("g", "s")
-						ship_draught_add_cost(., list("glass" = 1))
-					if ("a", "f")
-						ship_draught_add_cost(., list("steel" = 2))
+				var/list/ec = vehicle_draught_edge_cost(copytext(spec, i, i + 1))
+				if (ec)
+					ship_draught_add_cost(., ec)
 
 /// Returns the draught's costs as readable text.
 /datum/vehicle_draught/proc/costs_text()
@@ -661,15 +710,40 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 			return vehicle_body_wall("c_armoredfront")
 	return list("", FALSE, FALSE, 0, 0, FALSE, FALSE, FALSE)
 
+/// Returns the material cost list for a single C13CAR edge character, or null.
+/proc/vehicle_draught_edge_cost(ch)
+	switch (ch)
+		if ("w", "d")
+			return list("steel" = 1)
+		if ("x")
+			return list("steel" = 1, "glass" = 1)
+		if ("g", "s")
+			return list("glass" = 1)
+		if ("a", "f")
+			return list("steel" = 2)
+	return null
+
+/// Applies one C13CAR edge character ch onto side of frame F, enforcing axis/frame armour rules.
+/proc/vehicle_draught_apply_frame_edge(obj/structure/vehicleparts/frame/F, side, ch, axis_key = null)
+	if (!istype(F) || istype(F, /obj/structure/vehicleparts/frame/car/aircraft) || !side || !ch || ch == "-")
+		return FALSE
+	if (ch == "a" || ch == "f")
+		if (istype(F, /obj/structure/vehicleparts/frame/wood))
+			return FALSE
+		if (axis_key ? axis_key != "heavy" : !F.armour_allowed())
+			return FALSE
+	F.set_wall_list(side, vehicle_draught_edge_wall(ch))
+	return TRUE
+
 /// Applies a 4-character C13CAR edge code ("FBLR") onto frame F.
-/proc/vehicle_draught_apply_frame_edges(obj/structure/vehicleparts/frame/F, spec)
-	if (!istype(F) || !istext(spec) || length(spec) != 4)
+/proc/vehicle_draught_apply_frame_edges(obj/structure/vehicleparts/frame/F, spec, axis_key = null)
+	if (!istype(F) || istype(F, /obj/structure/vehicleparts/frame/car/aircraft) || !istext(spec) || length(spec) != 4)
 		return
 	var/list/sides = list("front", "back", "left", "right")
 	for (var/i in 1 to 4)
 		var/ch = copytext(spec, i, i + 1)
 		if (ch != "-")
-			F.set_wall_list(sides[i], vehicle_draught_edge_wall(ch))
+			vehicle_draught_apply_frame_edge(F, sides[i], ch, axis_key)
 
 /// Returns text cleaned for use as a vehicle name, or vehicle when it is empty or not text.
 /proc/vehicle_draught_clean_name(text)
@@ -963,7 +1037,12 @@ var/global/list/vehicle_draught_engines = vehicle_draught_engines_table()
 				var/skin_id = vehicle_frame_skin(F)
 				if (skin_id)
 					D.set_skin(skin_id)
-			var/edge_spec = "[vehicle_draught_wall_code(F.w_front)][vehicle_draught_wall_code(F.w_back)][vehicle_draught_wall_code(F.w_left)][vehicle_draught_wall_code(F.w_right)]"
+			var/edge_spec = ""
+			for (var/list/wall in list(F.w_front, F.w_back, F.w_left, F.w_right))
+				var/ch = vehicle_draught_wall_code(wall)
+				if ((ch == "a" || ch == "f") && !D.edge_allowed(col, row, ch))
+					ch = "w"
+				edge_spec += ch
 			if (edge_spec != "----")
 				D.set_edges(col, row, edge_spec)
 	if (A.engine)

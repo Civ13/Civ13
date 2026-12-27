@@ -103,7 +103,7 @@
 	. = list()
 	if (!D)
 		return
-	if (D.count_parts("U") || length(D.part_cells("K")))
+	if (D.count_parts("U") || length(D.part_cells("K")) || D.has_armour_edges())
 		. += "mechanized_war"
 	if (D.plane() && D.width >= 5)
 		. += aircraft_model_node("Twin-engine plane")
@@ -263,7 +263,7 @@
 			var/frame_path = F["path"]
 			var/obj/structure/vehicleparts/frame/built_frame = new frame_path(T)
 			if (D.edges && D.edges["[col],[row]"])
-				vehicle_draught_apply_frame_edges(built_frame, D.edges["[col],[row]"])
+				vehicle_draught_apply_frame_edges(built_frame, D.edges["[col],[row]"], D.axis)
 			made += built_frame
 			if (!A)
 				A = new axis_path(T)

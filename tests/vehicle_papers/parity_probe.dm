@@ -106,6 +106,7 @@ var/parity_runtime_error = FALSE
 	var/name_ok = TRUE
 	var/plate_desc_ok = FALSE
 	var/obj/structure/vehicleparts/frame/pic_cabin = null
+	var/obj/structure/vehicleparts/frame/pic_rc = null
 	for (var/obj/structure/vehicleparts/frame/F in car.components)
 		if (F.name != car.name)
 			name_ok = FALSE
@@ -115,6 +116,8 @@ var/parity_runtime_error = FALSE
 				hp_ok = FALSE
 		if (istype(F, /obj/structure/vehicleparts/frame/car/piccolino/lc))
 			pic_cabin = F
+		if (istype(F, /obj/structure/vehicleparts/frame/car/piccolino/rc))
+			pic_rc = F
 		for (var/obj/structure/vehicleparts/license_plate/LP in get_turf(F))
 			if (findtext(LP.desc, LP.reg_number))
 				plate_desc_ok = TRUE
@@ -149,10 +152,17 @@ var/parity_runtime_error = FALSE
 	var/obj/item/vehicle_body_part/taken_back = bare.remove_body_part("left", locate(3, 3, 1))
 	qdel(bare)
 	qdel(taken_back)
-	// Unbolt and rebolt onto original Piccolino frame side restores factory wall state.
+	// Unbolt left and right windshields: cross-frame bolt falls back to c_windshield,
+	// while bolting back onto the matching frame subtype restores the factory sprite.
 	var/obj/item/vehicle_body_part/taken_ws = pic_cabin.remove_body_part("front", locate(9, 10, 1))
-	parity_check(istype(taken_ws, /obj/item/vehicle_body_part/glass/windshield) && taken_ws.skin == "piccolino" && pic_cabin.fit_body_part(taken_ws, "front") && pic_cabin.w_front[1] == "vanwindshield2door_leftU", "skinned windshield restores factory wall state when bolted back to its matching side")
+	var/obj/item/vehicle_body_part/right_ws = pic_rc.remove_body_part("front", locate(9, 10, 1))
+	parity_check(istype(taken_ws, /obj/item/vehicle_body_part/glass/windshield) && taken_ws.source_frame_type == /obj/structure/vehicleparts/frame/car/piccolino/lc && pic_rc.fit_body_part(taken_ws, "front") && pic_rc.w_front[1] == "c_windshield" && pic_rc.hasoverlay != "vanwindshield2door_left", "left skinned windshield bolted onto right Piccolino frame falls back to c_windshield (got [pic_rc.w_front[1]])")
+	var/obj/item/vehicle_body_part/cross_rm = pic_rc.remove_body_part("front", locate(9, 10, 1))
+	qdel(cross_rm)
+	parity_check(pic_rc.fit_body_part(right_ws, "front") && pic_rc.w_front[1] == "vanwindshield2door_rightU", "right skinned windshield restores factory wall state on its matching right frame")
+	parity_check(taken_ws.skin == "piccolino" && pic_cabin.fit_body_part(taken_ws, "front") && pic_cabin.w_front[1] == "vanwindshield2door_leftU", "left skinned windshield restores factory wall state when bolted back to its matching left frame")
 	qdel(taken_ws)
+	qdel(right_ws)
 	// Refit fresh glazed door so Piccolino is whole again for survey/C13CAR checks.
 	var/obj/item/vehicle_body_part/door/glazed/rebuilt_door = new(locate(9, 10, 1))
 	pic_cabin.fit_body_part(rebuilt_door, "left")
@@ -284,6 +294,57 @@ var/parity_runtime_error = FALSE
 			wl_all_ok = FALSE
 		qdel(O)
 	parity_check(wl_all_ok, "vehicle_breakdown_axis_part recognizes stairs, lights, lever boards, panels, joints, shellracks, radios and cannons")
+
+	// Piece-by-piece walled/armoured sheet project costs equal sheet_costs(D),
+	// and edges are applied only when paid edge pieces are fitted (no free bodywork exploit).
+	var/datum/vehicle_draught/walled_sheet = vehicle_draught_from_rows("armoured van", "heavy", "diesel", 4000, list("sWE sWT", "s.D s.C", "sW. sW."))
+	parity_check(walled_sheet.set_edges(1, 1, "f-a-") && walled_sheet.set_edges(1, 2, "s-x-") && walled_sheet.set_edges(2, 2, "g--d"), "heavy steel sheet accepts valid armoured, glazed, window and door edges")
+	parity_check(walled_sheet.has_armour_edges() && ("mechanized_war" in vehicle_sheet_nodes(walled_sheet)), "armoured sheet edges require mechanized_war research even without turret or tracks")
+	var/list/one_go_cost = W.sheet_costs(walled_sheet)
+	var/datum/piece_plan/sheet/walled_plan = vehicle_sheet_project_plan(walled_sheet, walled_sheet.to_code())
+	var/list/proj_cost = walled_plan.total_cost()
+	var/cost_match = proj_cost.len == one_go_cost.len
+	for (var/ck in one_go_cost)
+		if (proj_cost[ck] != one_go_cost[ck])
+			cost_match = FALSE
+	parity_check(cost_match && proj_cost["steel"] == one_go_cost["steel"] && proj_cost["glass"] == one_go_cost["glass"], "piece-by-piece walled/armoured sheet total_cost matches sheet_costs ([json_encode(proj_cost)] vs [json_encode(one_go_cost)])")
+	parity_clear(11, 11, 16, 16)
+	W.sheet_project = walled_plan.code
+	W.sheet_plan_cache = walled_plan
+	// Place only the first frame piece: it must start bare (no wall until edge piece is paid).
+	var/f1_idx = walled_plan.frame_index["1,1"]
+	W.place_sheet_piece(f1_idx)
+	var/turf/f1_turf = W.sheet_cell_turf(walled_plan, 1, 1)
+	var/obj/structure/vehicleparts/frame/f1 = locate() in f1_turf
+	parity_check(istype(f1) && !f1.w_front[1] && !f1.w_left[1], "piece-by-piece frame stands bare before bodywork/armour edge pieces are paid")
+	for (var/ei in 1 to walled_plan.order.len)
+		if (walled_plan.order[ei][1] == "edge" && walled_plan.order[ei][2] == 1 && walled_plan.order[ei][3] == 1)
+			W.place_sheet_piece(ei)
+	parity_check(f1.w_front[1] == "c_armoredfront" && f1.w_left[1] == "c_armoredwall", "paid edge pieces bolt armoured walls onto standing piece-project frame")
+	W.end_sheet_project()
+	parity_clear(11, 11, 16, 16)
+
+	// Armour & plane bypass guards in C13CAR 8th segment and mutators.
+	var/datum/vehicle_draught/car_chk = vehicle_draught_from_rows("car guard", "car", "gasoline", 2000, list("sWE sWT", "s.D s.C", "sW. sW."))
+	parity_check(!car_chk.set_edges(1, 1, "a---") && !car_chk.set_edges(1, 1, "f---") && car_chk.set_edges(1, 1, "w-d-") && !("mechanized_war" in vehicle_sheet_nodes(car_chk)), "car axis rejects a/f armour edges while accepting plain walls/doors")
+	var/datum/vehicle_draught/wood_hvy = vehicle_draught_from_rows("wood heavy", "heavy", "diesel", 4000, list("wWE wWT", "s.D s.C", "sW. sW."))
+	parity_check(!wood_hvy.set_edges(1, 1, "a---") && !wood_hvy.set_edges(1, 1, "f---") && wood_hvy.set_edges(1, 2, "a-w-") && wood_hvy.set_frame(1, 2, "w"), "wood frame rejects armour edges on heavy axis")
+	parity_check(wood_hvy.edges && wood_hvy.edges["1,2"] == "--w-", "switching a steel frame to wood strips armour edges while keeping plain walls ([wood_hvy.edges?["1,2"]])")
+	var/datum/vehicle_draught/heavy_sw = vehicle_draught_from_rows("heavy switch", "heavy", "diesel", 4000, list("sWE sWT", "s.D s.C", "sW. sW."))
+	heavy_sw.set_skin("bus")
+	heavy_sw.set_edges(1, 1, "f-w-")
+	heavy_sw.set_axis("car")
+	parity_check(!heavy_sw.has_armour_edges() && heavy_sw.edges?["1,1"] == "--w-", "set_axis(car) strips armour edges from heavy sheet ([heavy_sw.edges?["1,1"]])")
+	heavy_sw.set_axis("plane")
+	parity_check(!heavy_sw.body_skin && !length(heavy_sw.edges) && !heavy_sw.set_skin("bus") && !heavy_sw.set_edges(1, 1, "w---"), "plane axis clears and rejects body_skin and edges")
+	var/car_armour_code = "C13CAR/1/hacked/car/gasoline/2000/2/3/1,1,s,W,E;2,1,s,W,T;1,2,s,-,D;2,2,s,-,C;1,3,s,W,-;2,3,s,W,-/-;1,1,f-a-"
+	var/wood_armour_code = "C13CAR/1/hacked/heavy/diesel/4000/2/3/1,1,w,W,E;2,1,w,W,T;1,2,w,-,D;2,2,w,-,C;1,3,w,W,-;2,3,w,W,-/-;1,1,a---"
+	var/plane_edge_code = "C13CAR/1/hacked/plane/gasoline/3000/3/4/1,1,a,W,E;2,1,a,-,-;3,1,a,W,T;1,2,a,-,-;2,2,a,-,D;3,2,a,-,-;1,3,a,-,-;2,3,a,-,-;3,3,a,-,-;1,4,a,W,-;2,4,a,-,-;3,4,a,W,-/-;1,1,w---"
+	var/plane_skin_code = "C13CAR/1/hacked/plane/gasoline/3000/3/4/1,1,a,W,E;2,1,a,-,-;3,1,a,W,T;1,2,a,-,-;2,2,a,-,D;3,2,a,-,-;1,3,a,-,-;2,3,a,-,-;3,3,a,-,-;1,4,a,W,-;2,4,a,-,-;3,4,a,W,-/piccolino"
+	parity_check(!vehicle_draught_from_code(car_armour_code) && !vehicle_draught_from_code(wood_armour_code) && !vehicle_draught_from_code(plane_edge_code) && !vehicle_draught_from_code(plane_skin_code), "vehicle_draught_from_code rejects armour on car/wood and edges/skin on plane")
+	qdel(car_chk)
+	qdel(wood_hvy)
+	qdel(heavy_sw)
 
 	// ---- 5. Wood frame codec support & sheet-works parity ----
 	parity_clear(11, 11, 16, 16)

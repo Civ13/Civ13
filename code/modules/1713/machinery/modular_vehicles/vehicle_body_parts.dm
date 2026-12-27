@@ -40,6 +40,7 @@
 	var/source_wall = null
 	var/source_side = null
 	var/source_overlay = null
+	var/source_frame_type = null
 
 /obj/item/vehicle_body_part/door
 	name = "car door"
@@ -276,7 +277,8 @@
 /obj/structure/vehicleparts/frame/proc/fit_body_part(obj/item/vehicle_body_part/P, side)
 	var/list/existing = wall_list(side)
 	var/open_here = existing && (!existing[1] || existing[1] == "") && !(breached_walls && breached_walls[side])
-	var/matching_factory = open_here && P && P.source_wall && P.skin && P.skin == vehicle_frame_skin(src) && P.source_side == side
+	var/same_factory = P && P.source_wall && P.skin && P.skin == vehicle_frame_skin(src) && P.source_side == side && (!P.source_frame_type || P.source_frame_type == type)
+	var/matching_factory = open_here && same_factory
 	if (!P || (!(side in open_body_sides()) && !matching_factory))
 		return FALSE
 	if (istype(P, /obj/item/vehicle_body_part/armour_plate))
@@ -287,9 +289,9 @@
 	while (wall.len < 8)
 		wall += FALSE
 	wall[7] = FALSE
-	// Restore the factory premade wall state when bolted back onto its matching skinned frame side;
+	// Restore the factory premade wall state only when bolted back onto its matching frame subtype and side;
 	// otherwise use the normalized modular c_* wall so it fits cleanly onto any vehicle frame.
-	if (P.source_wall && P.skin && P.skin == vehicle_frame_skin(src) && P.source_side == side)
+	if (same_factory)
 		wall[1] = P.source_wall
 		if (P.source_overlay && !hasoverlay)
 			hasoverlay = P.source_overlay
@@ -321,6 +323,7 @@
 	if (!findtext(taken[1], "c_", 1, 3))
 		P.source_wall = taken[1]
 		P.source_side = side
+		P.source_frame_type = type
 		taken[1] = P.default_wall
 		if ((side == "front" || side == "back") && hasoverlay)
 			P.source_overlay = hasoverlay
