@@ -251,7 +251,7 @@
 
 /datum/mfd_page_provider/assembly_buses/provider_order(datum/source, page, order, value, mob/user, datum/mfd/view)
 	if (page != "BUS_NET")
-		return null
+		return "Nothing answers."
 	var/datum/assembly/A = source
 	if (!istype(A) || !A.bus_graph)
 		return "No bus network attached."
@@ -271,7 +271,7 @@
 			return "Signal runtime unavailable."
 		var/list/reached = C.bus_runtime.dispatch_signal(value, "mfd_order")
 		return "Signal sent to [reached.len] target(s)."
-	return null
+	return "Nothing answers."
 
 /// Live MFD page provider exposing BLUEPRINT_DIFF against the assembly's attached C13ASM/2 blueprint.
 /datum/mfd_page_provider/assembly_diff

@@ -184,6 +184,9 @@
 	)
 
 #ifdef CORE_HAS_MFD_V2
+/obj/structure/assembly_line_bay/mfd_usable(mob/user)
+	return user && !QDELETED(user) && user.stat == CONSCIOUS && isturf(loc) && isturf(user.loc) && z == user.z && get_dist(src, user) <= 2
+
 /obj/structure/assembly_line_bay/mfd_pages(mob/user)
 	return list("ASSEMBLY_LINE")
 

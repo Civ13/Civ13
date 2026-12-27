@@ -236,10 +236,12 @@
 				AM.set_dir(use_dir)
 			else
 				footprint_cells[ck] = proj[ck]
-	if (islist(riders) && (dx || dy))
+	if (islist(riders) && isturf(old_origin) && (dx || dy || use_dir != dir))
 		for (var/atom/movable/R in riders)
 			if (!QDELETED(R) && isturf(R.loc))
-				var/turf/RT = locate(clamp(R.x + dx, 1, world.maxx), clamp(R.y + dy, 1, world.maxy), dest.z)
+				var/list/loc_pt = assembly_unrotate_local(R.x - old_origin.x, R.y - old_origin.y, dir)
+				var/list/rot_off = assembly_rotate_local(loc_pt[1], loc_pt[2], use_dir)
+				var/turf/RT = locate(clamp(dest.x + rot_off[1], 1, world.maxx), clamp(dest.y + rot_off[2], 1, world.maxy), dest.z)
 				if (RT)
 					R.forceMove(RT)
 	if (offset_mover && !QDELETED(offset_mover))

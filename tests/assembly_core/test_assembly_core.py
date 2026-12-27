@@ -101,6 +101,8 @@ class AssemblyCoreContracts(unittest.TestCase):
 
     def test_industrial_1to1_line_and_prefab_kits(self):
         self.assertIn('/obj/structure/assembly_line_bay', INDUSTRIAL)
+        self.assertIn('/obj/structure/assembly_line_bay/mfd_usable(', INDUSTRIAL)
+        self.assertIn('/datum/assembly/civ13/mfd_usable(', COMPILER)
         self.assertIn('civ13_assembly_instantiate(', INDUSTRIAL)
         self.assertIn('/obj/item/prefab_subassembly_kit', INDUSTRIAL)
         for kind in ('powerpack', 'body_kit', 'precast_wall_panel', 'turret_ring'):

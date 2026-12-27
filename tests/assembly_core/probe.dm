@@ -41,6 +41,8 @@ var/global/assembly_probe_runtime_errors = 0
 	del(src)
 
 /proc/assembly_probe_run_all()
+	if (!GLOB.dir_set_event)
+		GLOB.dir_set_event = new /decl/observ/dir_set
 	// ---- 1. piece_projects.dm + core /datum/piece_plan compatibility ----
 	var/datum/slipway_design/schooner/SCH = new
 	assembly_probe_check(istype(SCH, /datum/piece_plan), "slipway_design inherits core /datum/piece_plan")
@@ -165,13 +167,45 @@ var/global/assembly_probe_runtime_errors = 0
 	assembly_probe_check(bal1["turning_tip_factor"] > bal0["turning_tip_factor"], "off-center/high mass increases turning_tip_factor")
 	assembly_probe_check(bal1["aircraft_stall_margin"] < bal0["aircraft_stall_margin"], "off-center mass reduces aircraft_stall_margin")
 	assembly_probe_check(bal1["ship_list_deg"] > bal0["ship_list_deg"] && bal1["ship_drag_factor"] > bal0["ship_drag_factor"], "lateral mass increases ship_list_deg and ship_drag_factor")
-	// Test world binding, rigid move_to, and turn_to on a map turf if world has map tiles.
+	// Test world binding, rigid move_to, turn_to, and rider rotation on map turfs.
+	if (world.maxx < 20)
+		world.maxx = 20
+	if (world.maxy < 20)
+		world.maxy = 20
+	if (world.maxz < 1)
+		world.maxz = 1
 	var/turf/T0 = locate(10, 10, 1)
 	var/turf/T1 = locate(11, 10, 1)
-	if (T0 && T1)
-		PLANE.bind_world_origin(T0, NORTH, TRUE)
-		assembly_probe_check(PMB.move_to(T1, NORTH) && PLANE.origin == T1 && PMB.moves_completed == 1, "mobile_grid rigid move_to translates arbitrary polygon")
-		assembly_probe_check(PMB.turn_to(EAST) && PLANE.dir == EAST && PMB.last_swing_time > 0, "mobile_grid turn_to rotates arbitrary polygon and computes turn_swing_time")
+	var/turf/TWing = locate(13, 11, 1)
+	assembly_probe_check(isturf(T0) && isturf(T1) && isturf(TWing), "probe world turfs available for mobile_grid movement test")
+	PLANE.bind_world_origin(T0, NORTH, TRUE)
+	assembly_probe_check(PMB.move_to(T1, NORTH) && PLANE.origin == T1 && PMB.moves_completed == 1, "mobile_grid rigid move_to translates arbitrary polygon")
+	// Place rider on starboard wing tip (local 2, 1 -> world 13, 11 when origin is 11, 10 facing NORTH) and rotate EAST -> local (2, 1) rotates to (1, -2) -> world (12, 8).
+	var/mob/living/RIDER = new(TWing)
+	PMB.add_rider(RIDER)
+	assembly_probe_check(PMB.turn_to(EAST) && PLANE.dir == EAST && PMB.last_swing_time > 0, "mobile_grid turn_to rotates arbitrary polygon and computes turn_swing_time")
+	assembly_probe_check(RIDER.x == 12 && RIDER.y == 8, "mobile_grid turn_to rotates carried rider around pivot")
+	// Also test combined move + turn: move to (12, 11) facing SOUTH -> local (2, 1) rotates to (-2, -1) -> world (10, 10).
+	assembly_probe_check(PMB.move_to(locate(12, 11, 1), SOUTH) && RIDER.x == 10 && RIDER.y == 10, "mobile_grid combined move_to + turn rotates and translates carried rider")
+	// Test world-bound civ13 assembly mfd_usable() guards.
+	var/mob/living/NEAR_U = new(locate(12, 11, 1))
+	var/mob/living/FAR_U = new(locate(1, 1, 1))
+	assembly_probe_check(PLANE.mfd_usable(RIDER), "world-bound assembly mfd_usable allows conscious rider")
+	assembly_probe_check(PLANE.mfd_usable(NEAR_U), "world-bound assembly mfd_usable allows conscious nearby user")
+	assembly_probe_check(!PLANE.mfd_usable(FAR_U), "world-bound assembly mfd_usable blocks out-of-range user")
+	NEAR_U.stat = UNCONSCIOUS
+	assembly_probe_check(!PLANE.mfd_usable(NEAR_U), "world-bound assembly mfd_usable blocks unconscious user")
+	// Test assembly_line_bay mfd_usable() guards on world turf.
+	var/obj/structure/assembly_line_bay/WBAY = new(locate(12, 11, 1))
+	NEAR_U.stat = CONSCIOUS
+	assembly_probe_check(WBAY.mfd_usable(NEAR_U), "assembly_line_bay mfd_usable allows conscious adjacent user")
+	assembly_probe_check(!WBAY.mfd_usable(FAR_U), "assembly_line_bay mfd_usable blocks out-of-range user")
+	NEAR_U.stat = UNCONSCIOUS
+	assembly_probe_check(!WBAY.mfd_usable(NEAR_U), "assembly_line_bay mfd_usable blocks unconscious user")
+	qdel(WBAY)
+	qdel(NEAR_U)
+	qdel(FAR_U)
+	qdel(RIDER)
 	qdel(PLANE)
 	qdel(PLANE_BP)
 
@@ -263,6 +297,8 @@ var/global/assembly_probe_runtime_errors = 0
 	LIVE_TANK.get_cell(1, 2, 0).clear_edge("N")
 	var/list/diff_read1 = LIVE_TANK.mfd_reading("BLUEPRINT_DIFF", null, null)
 	assembly_probe_check(!diff_read1["matches"] && diff_read1["repair_count"] > 0, "assembly_diff MFD provider detects removed glacis armour edge live")
+	assembly_probe_check(LIVE_TANK.buses_provider.provider_order(LIVE_TANK, "BUS_NET", "unknown_cmd", "x", null, null) == "Nothing answers.", "assembly_buses provider_order rejects unknown order with refusal text")
+	assembly_probe_check(LIVE_TANK.buses_provider.provider_order(LIVE_TANK, "STATUS", "dispatch_signal", "driver", null, null) == "Nothing answers.", "assembly_buses provider_order rejects wrong page with refusal text")
 
 	// Virtual blueprint preview adapter runs the exact same providers without spawning world atoms.
 	var/datum/assembly_blueprint_preview/PREV = new(MFD_BP, null, /datum/assembly/civ13)

@@ -50,6 +50,19 @@ var/global/list/_civ13_assembly_cost_catalog = null
 			return list(-y, x)
 	return list(x, y)
 
+/// Inverse of assembly_rotate_local(): converts world offset (wx, wy) under facing back to local (lx, ly).
+/proc/assembly_unrotate_local(wx, wy, facing = NORTH)
+	var/x = round(isnum(wx) ? wx : 0)
+	var/y = round(isnum(wy) ? wy : 0)
+	switch (facing)
+		if (EAST)
+			return list(-y, x)
+		if (SOUTH)
+			return list(-x, -y)
+		if (WEST)
+			return list(y, -x)
+	return list(x, y)
+
 /// Returns the lazy Civ13 material cost catalog mapping assembly layers/parts/buses to
 /// piece_projects.dm material keys (steel, wood, planks, iron, aluminium, glass, cable,
 /// electronics, cloth, rope).
@@ -267,6 +280,31 @@ var/global/list/_civ13_assembly_cost_catalog = null
 			if (!(cf in out))
 				out += cf
 	return out
+
+#ifdef CORE_HAS_MFD_V2
+/// Requires a conscious user; for world-bound assemblies also requires the user to be aboard
+/// or within reach of the origin or a bound footprint cell.
+/datum/assembly/civ13/mfd_usable(mob/user)
+	if (!user || QDELETED(user) || user.stat != CONSCIOUS)
+		return FALSE
+	if (!isturf(origin))
+		return TRUE
+	var/turf/UT = get_turf(user)
+	if (!UT || UT.z != origin.z)
+		return FALSE
+	if (body && body.rigid_carry(user))
+		return TRUE
+	if (get_dist(UT, origin) <= 2)
+		return TRUE
+	if (body && islist(body.footprint_cells))
+		for (var/ck in body.footprint_cells)
+			var/atom/T = body.footprint_cells[ck]
+			if (T && !QDELETED(T))
+				var/turf/CT = get_turf(T)
+				if (CT && CT.z == UT.z && get_dist(UT, CT) <= 2)
+					return TRUE
+	return FALSE
+#endif
 
 /// Canonical Civ13 single compiler: instantiates blueprint BP as a /datum/assembly/civ13,
 /// optionally binding world origin, facing dir, and context options (origin_tag, spawn_world).
