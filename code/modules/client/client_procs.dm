@@ -276,9 +276,6 @@
 	agent_control.update_handover_verbs(src)
 
 	ensure_hardware_graphics()
-#ifdef CORE_HAS_ASSETS
-	civ13_assets_on_client_connect(src)
-#endif
 	
 	send_resources()
 
@@ -494,6 +491,9 @@
 
 //send resources to the client. It's here in its own proc so we can move it around easily if need be
 /client/proc/send_resources()
+#ifdef CORE_HAS_ASSETS
+	civ13_assets_on_client_connect(src)
+#endif
 
 	getFiles(
 		'UI/images/uos94.png',
