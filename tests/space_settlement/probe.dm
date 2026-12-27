@@ -148,7 +148,7 @@ var/space_runtime_error = FALSE
 	space_check(!T.outside_air_breathable() && T.outside_ambient_c() == BARREN_AMBIENT_C, "regolith has no breathable air and is cold")
 	var/turf/floor/dirt/dust/regolith/G = T
 	space_check(G.soil_nutrition == 0 && G.max_soil_nutrition == 0 && !G.may_become_muddy && !G.uses_winter_overlay, "regolith is barren, never muddy and never snowed on")
-	space_check(G.icon_state == "sand" && ("sand" in icon_states(G.icon)), "regolith reuses the pale sand sprite")
+	space_check(G.icon_state == "sand" && ("sand" in icon_states(G.icon)), "regolith uses the pale sand sprite")
 	var/turf/U = locate(3, 2, 1)
 	U = U.ChangeTurf(/turf/floor/dirt/dust/regolith/crater, FALSE, FALSE)
 	space_check(!U.outside_air_breathable() && U.color != T.color, "crater floor is barren and darker")

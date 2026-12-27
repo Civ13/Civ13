@@ -139,7 +139,7 @@
 /turf/floor/grass/attackby(obj/item/C as obj, mob/user as mob)
 	if (istype(C, /obj/item/weapon/material/pitchfork))
 		user.visible_message(SPAN_NOTICE("[user] starts to remove the grass layer."), SPAN_NOTICE("[user] starts to remove the grass layer."), "You hear something being uprooted.")
-		if (!do_after(user, (C.cooldownw * C.force)))
+		if (!do_after(user, clamp(round(600 / max(1, C.force)), 15, 60)))
 			return
 		user.visible_message(SPAN_NOTICE("[user] removes the grass layer."), SPAN_NOTICE("[user] removes the grass layer."), "You hear something being removed.")
 		var/area/AREA = get_area(src)
@@ -154,7 +154,7 @@
 	if (istype(src, /obj/structure/wild/junglebush) || istype(src, /obj/structure/wild/smallbush/) || istype(src, /obj/structure/wild/burnedbush/) || istype(src, /obj/structure/wild/tallgrass2) || istype(src, /obj/structure/wild/tallgrass) || istype(src, /obj/structure/wild/flowers) || istype(src, /obj/structure/wild/bush/big) || istype(src, /obj/structure/wild/bush))
 		if (istype(C, /obj/item/weapon/material/pitchfork))
 			user.visible_message(SPAN_NOTICE("[user] starts to uproot the [src]."), SPAN_NOTICE("[user] starts to uproot the [src]."), "You hear something being uprooted.")
-			if (!do_after(user, (C.cooldownw * C.force)))
+			if (!do_after(user, clamp(round(600 / max(1, C.force)), 15, 60)))
 				return
 			user.visible_message(SPAN_NOTICE("[user] uproots the [src]."), SPAN_NOTICE("[user] uproots the [src]."), "You hear something being uprooted.")
 			qdel(src)

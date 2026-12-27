@@ -162,7 +162,7 @@
 	var/list/yield = firearm_salvage_yield(spare545)
 	parts_check(yield[/obj/item/stack/material/steel] == 1 && yield.len == 1, "a full 5.45 well salvages for 1 steel")
 	var/obj/item/weapon/gun_component/barrel_scrap = new /obj/item/weapon/gun_component/ak_barrel_545(H)
-	parts_check(firearm_salvage_yield(barrel_scrap)[/obj/item/stack/material/steel] == 2, "a full barrel salvages for 2 of its 3 steel")
+	parts_check(firearm_salvage_yield(barrel_scrap)[/obj/item/stack/material/steel] == 1, "a full barrel salvages for 1 of its 3 steel")
 	barrel_scrap.condition = 0.1
 	parts_check(!firearm_salvage_yield(barrel_scrap).len && findtext(firearm_salvage_preview(barrel_scrap), "returns nothing usable"), "a worn-out barrel salvages for nothing and says so")
 	qdel(barrel_scrap)

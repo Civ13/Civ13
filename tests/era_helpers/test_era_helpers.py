@@ -107,13 +107,15 @@ class EraHelperTest(unittest.TestCase):
                     self.assertEqual(era_options(options, age), frozen[age])
 
     def test_anvil_menus_match_the_old_branches(self):
-        smith = (ROOT / 'code/game/objects/structures/blacksmithing/blacksmithing.dm').read_text()
-        calls = pick_calls(smith)
-        self.assertEqual(len(calls), 3)
-        for call, frozen in zip(calls, (FROZEN_IRON, FROZEN_STEEL, FROZEN_BRONZE)):
-            for age in ERAS:
-                with self.subTest(age=age, first=frozen[0]):
-                    self.assertEqual(era_pick(call, age, ['cancel']), frozen[age])
+        # Anvil stack_categories() is now data-driven from anvil_recipes via
+        # anvil_recipe_offered() so upper-age waivers and every valid sheet
+        # category stay in sync with the recipe table instead of era_pick().
+        smith = (ROOT / 'code/game/objects/structures/blacksmithing/blacksmithing.dm').read_text(encoding='utf-8')
+        cats = smith[smith.index('/obj/structure/anvil/proc/stack_categories('):smith.index('#define ANVIL_STEEL_FACE_COST')]
+        self.assertEqual(len(pick_calls(smith)), 0)
+        self.assertIn('for (var/i in anvil_recipes)', cats)
+        self.assertIn('anvil_recipe_offered(row, cat, row[cost_index], material_name)', cats)
+        self.assertIn('if (H.orc ? !is_orkish : is_orkish)', cats)
 
     def test_helper_contract(self):
         helper = (ROOT / 'code/_helpers/era.dm').read_text()

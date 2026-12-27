@@ -166,8 +166,10 @@ class MachineParts(unittest.TestCase):
             for metal, cost in (('steel', steel), ('iron', iron), ('bronze', bronze)):
                 self.assertGreater(int(cost), 0, name)
                 self.assertIsNotNone(self.rating(PARTS[path], metal), (name, metal))
-        self.assertIn('optlist += "parts"', ANVIL)
-        self.assertIn('!H.orc &&', ANVIL[ANVIL.index('optlist += "parts"') - 220:ANVIL.index('optlist += "parts"')])
+        cats = ANVIL[ANVIL.index('/obj/structure/anvil/proc/stack_categories('):ANVIL.index('#define ANVIL_STEEL_FACE_COST')]
+        self.assertIn('anvil_recipe_offered(row, cat, row[cost_index], material_name)', cats)
+        self.assertIn('if (H.orc ? !is_orkish : is_orkish)', cats)
+        self.assertNotIn('"parts"', cats[cats.index('mold_only_categories'):cats.index('var/list/optlist')])
 
     def test_every_menu_asks_the_role(self):
         offered = ANVIL_ROWS[ANVIL_ROWS.index('/proc/anvil_recipe_offered('):]

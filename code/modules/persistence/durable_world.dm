@@ -36,6 +36,18 @@
 		if(length(ocean_snapshot))
 			map.ocean_state = ocean_snapshot
 #endif
+#ifdef CORE_HAS_ENV_WEATHER
+	if(SSenv_weather && !QDELETED(SSenv_weather) && length(SSenv_weather.grids))
+		var/list/weather_snapshot = list()
+		for(var/zkey in SSenv_weather.grids)
+			var/datum/env_field_grid/WG = SSenv_weather.grids[zkey]
+			if(istype(WG) && !QDELETED(WG))
+				var/list/wg_data = WG.to_list()
+				if(islist(wg_data))
+					weather_snapshot["[WG.z]"] = json_encode(wg_data)
+		if(length(weather_snapshot))
+			map.weather_state = weather_snapshot
+#endif
 	var/list/fields = durable_metadata_snapshot_fields(map, durable_metadata_map_schema())
 	var/list/encoded_fields = list()
 	// Name the map field in a refusal, so a log says which list held the atom.
@@ -302,6 +314,49 @@
 					env_ocean_ss().register_grid(OG)
 				else
 					qdel(OG)
+#endif
+#ifdef CORE_HAS_ENV_WEATHER
+	if(SSenv_weather && !QDELETED(SSenv_weather) && length(SSenv_weather.grids))
+		var/list/old_wkeys = SSenv_weather.grids.Copy()
+		for(var/old_zkey in old_wkeys)
+			var/datum/env_field_grid/old_WG = SSenv_weather.grids ? SSenv_weather.grids[old_zkey] : null
+			SSenv_weather.unregister_grid(istype(old_WG) ? old_WG.z : text2num(old_zkey))
+			if(istype(old_WG) && !QDELETED(old_WG))
+				qdel(old_WG)
+	if(islist(map.weather_state) && length(map.weather_state))
+		if("schema" in map.weather_state)
+			if(isnum(map.weather_state["cols"]) && map.weather_state["cols"] >= 1 && isnum(map.weather_state["rows"]) && map.weather_state["rows"] >= 1)
+				var/wgz = isnum(map.weather_state["z"]) && map.weather_state["z"] >= 1 ? round(map.weather_state["z"]) : 1
+				var/wcsize = isnum(map.weather_state["cell_size"]) && map.weather_state["cell_size"] >= 1 ? round(map.weather_state["cell_size"]) : ENV_WEATHER_CELL_SIZE
+				var/datum/env_field_grid/WG = new(wgz, map.weather_state["cols"] * wcsize, map.weather_state["rows"] * wcsize, wcsize, map.weather_state["wrap_x"])
+				if(WG.from_list(map.weather_state))
+					env_weather_ss().register_grid(WG)
+				else
+					qdel(WG)
+		else
+			for(var/zkey in map.weather_state)
+				if(!istext(zkey))
+					continue
+				var/raw_wgrid = map.weather_state[zkey]
+				var/list/wgrid_data = null
+				if(istext(raw_wgrid))
+					try
+						wgrid_data = json_decode(raw_wgrid)
+					catch
+						wgrid_data = null
+				else if(islist(raw_wgrid))
+					wgrid_data = raw_wgrid
+				if(!islist(wgrid_data) || !isnum(wgrid_data["cols"]) || wgrid_data["cols"] < 1 || !isnum(wgrid_data["rows"]) || wgrid_data["rows"] < 1)
+					continue
+				var/wgz = isnum(wgrid_data["z"]) && wgrid_data["z"] >= 1 ? round(wgrid_data["z"]) : text2num(zkey)
+				if(!isnum(wgz) || wgz < 1)
+					wgz = 1
+				var/wcsize = isnum(wgrid_data["cell_size"]) && wgrid_data["cell_size"] >= 1 ? round(wgrid_data["cell_size"]) : ENV_WEATHER_CELL_SIZE
+				var/datum/env_field_grid/WG = new(round(wgz), wgrid_data["cols"] * wcsize, wgrid_data["rows"] * wcsize, wcsize, wgrid_data["wrap_x"])
+				if(WG.from_list(wgrid_data))
+					env_weather_ss().register_grid(WG)
+				else
+					qdel(WG)
 #endif
 	restore_durable_nomads(durable_state, values)
 	var/list/E = durable_state["environment"]

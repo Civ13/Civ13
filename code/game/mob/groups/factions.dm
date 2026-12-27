@@ -35,6 +35,7 @@
 		verbs += /mob/proc/religion_list
 		verbs += /mob/living/human/proc/create_religion
 		verbs += /mob/living/human/proc/abandon_religion
+		verbs += /mob/living/human/proc/clergy
 		verbs += /mob/living/human/proc/create_company
 		verbs += /mob/living/human/proc/transfer_company_stock
 		verbs += /mob/living/human/proc/recruitment_applications
