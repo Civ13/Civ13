@@ -75,6 +75,30 @@
 	desc = "Fine, pale sand heaped up by the wind."
 	color = "#ffac72"
 
+// Bare rock standing out of that ground, in its colours.
+/turf/floor/dirt/underground/rust
+	name = "rust-stained rock"
+	desc = "Dark rock under a skin of rust. Can be mined."
+	icon_state = "sandyrocky"
+	initial_flooring = /decl/flooring/dirt/underground/rust
+	color = "#f2a8d1"
+
+/turf/floor/dirt/underground/rust/tilt_texture()
+	return "rock"
+
+// The sand of the ground beside it lies over its edge, and keeps its own colour there.
+/turf/floor/dirt/underground/rust/get_flooring_overlay(cache_key, icon_base, icon_dir = FALSE, edge_icon)
+	if (icon_base == "sandyrocky_edges")
+		return ..()
+	cache_key = "rust-[cache_key]"
+	. = flooring_cache[cache_key]
+	if (.)
+		return
+	var/image/I = ..()
+	I.appearance_flags |= RESET_COLOR
+	I.color = /turf/floor/dirt/dust/regolith::color
+	return I
+
 // The map is seeded with the desert climate's plants at round start
 // (roundstart_etc.dm). None of them live here.
 /turf/floor/dirt/dust/regolith/plant()
