@@ -193,7 +193,7 @@
 /// Pure /datum source wrapper for read-only virtual blueprint MFD previews.
 /datum/mfd_blueprint_preview
 	var/datum/plan = null
-	var/mob/living/human/owner = null
+	LAZY_VAR(/mob/living/human, owner)
 	var/datum/mfd_page_provider/virtual_blueprint/provider = null
 
 /datum/mfd_blueprint_preview/New(mob/living/human/H, datum/target_plan)

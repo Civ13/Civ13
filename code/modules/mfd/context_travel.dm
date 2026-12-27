@@ -114,7 +114,7 @@
 // ---------------------------------------------------------------- the source
 
 /datum/context_travel_survey
-	var/mob/living/human/owner = null
+	LAZY_VAR(/mob/living/human, owner)
 	// The ground rows as last counted, and where.
 	var/turf/ground_at = null
 	var/list/ground_rows = null
