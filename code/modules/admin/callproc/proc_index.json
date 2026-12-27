@@ -19475,6 +19475,7 @@
 "/obj/structure/vehicleparts/frame:alarm_attackby": ["obj/item/I, mob/living/human/H", "Fits a car alarm, or cuts one out. Returns TRUE when it took the action."],
 "/obj/structure/vehicleparts/frame:alarm_examine": ["mob/user", "Tells user that this vehicle has an alarm."],
 "/obj/structure/vehicleparts/frame:armour_allowed": ["", "Returns TRUE when this frame's vehicle takes armour plates: a heavy axis."],
+"/obj/structure/vehicleparts/frame:beat_in": ["side, amount", "Wears the thin side of a car down by amount, and opens it when nothing is left. Returns TRUE when it gave way."],
 "/obj/structure/vehicleparts/frame:belly_hatch_exit": ["mob/user", "Returns the nearby turf where a user dropping through the belly hatch lands, or null."],
 "/obj/structure/vehicleparts/frame:belly_hatch_refusal": ["mob/living/human/H", "Returns the reason H cannot use the belly hatch now, or null if they can."],
 "/obj/structure/vehicleparts/frame:body_bed": ["", "Returns TRUE when this frame is an open bed rather than a cabin with its roof lifted."],

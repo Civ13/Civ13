@@ -6,6 +6,8 @@
 #define ENGINE_REACH 9
 #define ENGINE_REACH_GEAR 5
 #define HORN_REACH 45
+/// Armour from which a side is plate the dead can't beat in.
+#define CAR_PLATE_ARMOUR 10
 
 /obj/structure/vehicleparts/axis
 	/// Whether it needs a key to start: IGNITION_FREE and so on.
@@ -180,6 +182,16 @@
 	update_icon()
 	return TRUE
 
+/// Wears the thin side of a car down by amount, and opens it when nothing is left. Returns TRUE when it gave way.
+/obj/structure/vehicleparts/frame/proc/beat_in(side, amount)
+	var/list/wall = wall_list(side)
+	if (!wall || wall[1] == "" || wall[4] >= CAR_PLATE_ARMOUR || wall[5] <= 0 || wall[7])
+		return FALSE
+	if (wall[5] > 1)
+		wall[5] = max(1, wall[5] - amount)
+		return FALSE
+	return cave_in(side)
+
 /// Returns the frame of a car whose shut side keeps this one from H, or null.
 /mob/living/simple_animal/hostile/human/zombie/walker/proc/car_between(mob/living/human/H)
 	var/obj/structure/vehicleparts/frame/F = locate() in H.loc // any storey: a car stands on the ground
@@ -202,7 +214,7 @@
 		if (prob(14 * strength()))
 			F.smash_glass(side)
 			F.axis?.break_in()
-	else if (prob(5 * strength()) && F.cave_in(side))
+	else if (F.beat_in(side, rand(1, 4) * strength()))
 		visible_message(SPAN_DANGER("[src] tears \the [F] open!"))
 		F.axis?.break_in()
 
@@ -255,3 +267,4 @@
 #undef ENGINE_REACH
 #undef ENGINE_REACH_GEAR
 #undef HORN_REACH
+#undef CAR_PLATE_ARMOUR
