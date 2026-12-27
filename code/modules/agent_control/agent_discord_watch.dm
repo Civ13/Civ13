@@ -147,11 +147,11 @@
 			var/glide = 0
 			if (ismob(A))
 				mob_tiles[T] = TRUE
+			if (stepper?.limb_rig?.kept_alpha)
+				rigs["[id]"] = stepper.limb_rig
 			if (walker)
 				if (!walker.client)
 					glide = walker.human_tile_walk_time
-				if (walker.dance_rig?.kept_alpha)
-					rigs["[id]"] = walker.dance_rig
 				if ((walker.water_overlay || walker.drowning) && !walker.lying)
 					wading["[id]"] = walker.water_click_line()
 			cell += list(app, A.step_x, A.step_y, id, glide)

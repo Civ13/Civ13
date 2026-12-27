@@ -29,12 +29,15 @@
 	var/tmp/matrix/body_motion_rest = null
 	// Whether the last drawn posture was turned (lying or prone); null = never drawn.
 	var/tmp/body_motion_drawn_turned = null
+	// No swim stroke before this world.time (one per 12 ds at most).
+	var/tmp/body_motion_stroke_next = 0
+
+// Whether anybody can see this body move, kept for a moment.
+/mob/living
 	var/tmp/body_motion_watch_checked = -100
 	var/tmp/body_motion_watch_cached = FALSE
 	var/tmp/limbs_seen_checked = -100
 	var/tmp/limbs_seen_cached = FALSE
-	// No swim stroke before this world.time (one per 12 ds at most).
-	var/tmp/body_motion_stroke_next = 0
 
 /// Returns the configured body motion level.
 /proc/body_motion_level()
@@ -42,8 +45,8 @@
 
 // Whether a player can see this body: its own player, or one within range on
 // this level, cached for 2 seconds. Unwatched bodies snap instead of animating.
-/// Returns TRUE when a player is close enough to see this human move, so animation is worth playing. Cached briefly.
-/mob/living/human/proc/body_motion_watched()
+/// Returns TRUE when a player is close enough to see this body move, so animation is worth playing. Cached briefly.
+/mob/living/proc/body_motion_watched()
 	if (client)
 		return TRUE
 	if (world.time < body_motion_watch_checked + 20)
@@ -67,8 +70,8 @@
 			body_motion_watch_cached = TRUE
 	return body_motion_watch_cached
 
-/// Returns TRUE when a player near enough can see this human: nothing hides them on that player's screen, neither walls nor the floor of another storey.
-/mob/living/human/proc/limbs_seen()
+/// Returns TRUE when a player near enough can see this body: nothing hides them on that player's screen, neither walls nor the floor of another storey.
+/mob/living/proc/limbs_seen()
 	if (client)
 		return TRUE
 	if (world.time < limbs_seen_checked + 10)
@@ -198,20 +201,24 @@
 	// clean, and ending it would cut the slide.
 	if (!isnum(human_tile_slide_start) || slide_elapsed(human_tile_slide_start, human_tile_slide_start_tod) >= human_tile_slide_time)
 		animate(src, flags = ANIMATION_END_NOW)
+	body_motion_topple(src, from, rest, kind)
+
+/// Draws A falling over or getting up from the transform from to rest: kind 1 falls, 2 lies down on purpose, 3 gets up.
+/proc/body_motion_topple(atom/movable/A, matrix/from, matrix/rest, kind)
 	if (kind == 2)
 		// Lying down on purpose (resting, sleeping, a bed) lowers the body
 		// slowly through the same lean instead of toppling: 6 ds, no bump.
 		var/lean = rest.b >= 0 ? 45 : -45
-		animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 3, easing = SINE_EASING, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+		animate(A, transform = body_motion_matrix(from, 0, 0, lean), time = 3, easing = SINE_EASING, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		animate(transform = rest, time = 3, easing = SINE_EASING | EASE_OUT)
 	else if (kind == 1)
 		var/lean = rest.b >= 0 ? 45 : -45 // the side the lying turn goes
-		animate(src, transform = body_motion_matrix(from, 0, 0, lean), time = 2, easing = QUAD_EASING | EASE_IN, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+		animate(A, transform = body_motion_matrix(from, 0, 0, lean), time = 2, easing = QUAD_EASING | EASE_IN, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		animate(transform = body_motion_matrix(rest, 0, -1), time = 1)
 		animate(transform = rest, time = 1)
 	else
 		var/lean = from.b >= 0 ? 45 : -45
-		animate(src, transform = body_motion_matrix(rest, 0, 0, lean), time = 3, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
+		animate(A, transform = body_motion_matrix(rest, 0, 0, lean), time = 3, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 		animate(transform = rest, time = 3, easing = SINE_EASING | EASE_OUT)
 
 // Hit recoil: 3px away from the attacker with an 8 degree roll away, back over

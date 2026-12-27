@@ -82,6 +82,9 @@
 	Z.once = TRUE
 	Z.name = H.real_name
 	Z.desc = "You can still tell who it was."
+	Z.build = 1
+	Z.face = outbreak_face_of(H)
+	Z.bodyparts = outbreak_body_parts()
 	Z.pose = WALKER_STANDING
 	Z.set_pose(WALKER_DOWN, 30)
 	if (storey_of(H))

@@ -15,31 +15,6 @@
 	/// limb_rig as Civ13's own kind: the pieces this person is drawn with while their limbs move, or null.
 	var/tmp/obj/effect/dance_rig/dance_rig = null // owned
 
-/obj/effect/limb_piece
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
-
-/obj/effect/limb_source
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
-
-/obj/effect/limb_body
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
-
-/obj/effect/limb_shadow
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
-
-/obj/effect/limb_rig
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
-
 /obj/effect/dance_rig
 	parent_type = /obj/effect/limb_rig
 	name = "dancer"
@@ -90,25 +65,22 @@
 	var/mob/living/human/H = dancer
 	..()
 	H.dance_rig = null
-	if (H.creature_depth_hidden && !H.render_target)
-		H.render_target = "*creature-\ref[H]"
-		H.appearance_flags |= KEEP_TOGETHER
-	if (H.limbs_grouped)
-		H.limbs_grouped = FALSE
-		H.creature_depth_keep_together(TRUE)
-	H.creature_depth_retarget()
+	H.limbs_given_back()
 
 // ---- What a person looks like (the core's hooks) ----
 
 /datum/core_hooks/civ13/limb_rig_type(mob/M)
-	return /obj/effect/dance_rig
+	var/mob/living/L = M
+	return ishuman(M) || !istype(L) ? /obj/effect/dance_rig : L.limb_rig_type
 
 /datum/core_hooks/civ13/limb_mask_icon(mob/M)
-	return ishuman(M) ? 'icons/effects/dance_masks.dmi' : null
+	var/mob/living/L = M
+	return ishuman(M) || (istype(L) && L.limb_rig_type) ? 'icons/effects/dance_masks.dmi' : null
 
 /datum/core_hooks/civ13/limb_state(mob/living/human/H)
 	if (!istype(H))
-		return null
+		var/mob/living/other = H
+		return istype(other) ? other.limbs_look() : null
 	var/datum/limb_state/state = new
 	state.body = H.stand_icon
 	var/list/worn = list("body" = list(), "head" = list(), "l_fore" = list(), "r_fore" = list())
@@ -235,50 +207,6 @@ var/global/list/limb_water_masks = null
 	still_hammock()
 	..()
 
-// The pieces are see-through proof (RESET_ALPHA), which also keeps them out of the
-// person's own hidden picture: on a turned view they would be drawn a second time, leaning.
-/// Draws the pieces to a hidden picture of their own while depth images show this person.
-/mob/living/human/creature_depth_hid()
-	if (!dance_rig)
-		return
-	if (creature_depth_hidden)
-		if (limbs_grouped)
-			creature_depth_loose = FALSE
-			limbs_grouped = FALSE
-	else if (appearance_flags & KEEP_TOGETHER)
-		// Kept in one piece with their own picture, which is see-through now, the limbs would not be seen either, as upstairs (loft_draw_together()).
-		appearance_flags &= ~KEEP_TOGETHER
-		limbs_grouped = TRUE
-	dance_rig.to_picture(creature_depth_hidden)
-	if (creature_depth_hidden)
-		dance_rig.release_mob_target()
-	else if (!dance_rig.hung)
-		dance_rig.hang(TRUE)
-		dance_rig.catch_up()
-	creature_depth_retarget()
-
-/mob/living/human/limbs_can_direct()
-	if (lying || prone || buckled || color || (limb_rig ? limb_rig.kept_alpha : alpha) != 255 || world.time < body_motion_until)
-		return FALSE
-	var/matrix/T = transform
-	if (T && (T.a != 1 || T.b != 0 || T.c != 0 || T.d != 0 || T.e != 1 || T.f != 0))
-		return FALSE
-	if (dance_rig?.crew && dance_rig.mode == LIMBS_DANCE)
-		return FALSE // drawn directly, their place in the group shows, up to ten tiles off, and it doesn't turn or tilt with the floor
-	return TRUE
-
-/mob/living/human/creature_depth_view(d, direct = FALSE)
-	if (!dance_rig || !dance_rig.is_picture)
-		return null
-	var/want_direct = direct && limbs_can_direct()
-	return dance_rig.seen_from(dir2angle(d), TRUE, want_direct)
-
-/mob/living/human/creature_depth_source(d)
-	if (!dance_rig || !dance_rig.is_picture)
-		return ..()
-	var/obj/effect/dance_rig/seen = dance_rig.seen_from(dir2angle(d), TRUE, FALSE)
-	return seen ? seen.render_target : ..()
-
 /// Lets go of the rig and the controls when this person is deleted.
 /mob/living/human/proc/limb_rig_drop()
 	SET_WEAK(limb_helm, null)
@@ -376,10 +304,6 @@ var/global/list/limb_water_masks = null
 	mark_spot()
 	dancer.human_tile_slide_claim() // before the first step of a dance that walks, which would jump otherwise
 	perform(dance_routine(), beat, start_at || (!crew && !partner ? join_clock() : 0))
-
-/mob/living/human/limbs_revealed()
-	limbs_seen_checked = -100
-	return ..()
 
 /// Returns TRUE when this person can dance here and now, sitting down when seated is set, or lying in a hammock when lounging is.
 /mob/living/human/proc/dance_can(seated = FALSE, lounging = FALSE)
