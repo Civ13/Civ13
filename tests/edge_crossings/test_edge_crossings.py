@@ -249,10 +249,9 @@ class SeaEdgeTests(unittest.TestCase):
         for kind in ('/atom/movable/overlay', '/obj/chat_text', '/obj/effect', '/mob/observer'):
             self.assertIn('istype(M, %s)' % kind, ignorable)
         bubble = (ROOT / 'code/game/mob/living/chat_overlay.dm').read_text(encoding='utf-8')
-        new = bubble.split('/obj/chat_text/New(')[1].split('\n/')[0]
-        self.assertLess(new.index('loc = null'), new.index('..()'))
-        self.assertNotIn('Destroy()', new)
-        self.assertIn('/obj/chat_text/forceMove(', bubble)
+        # Speech is images on the listener's client; the object is only a type and never lands anywhere.
+        self.assertIn('loc = null\n\treturn FALSE', bubble.split('/obj/chat_text/forceMove(')[1].split('\n/')[0])
+        self.assertNotIn('new /obj/chat_text', bubble)
         living = (ROOT / 'code/game/mob/living/living.dm').read_text(encoding='utf-8')
         self.assertNotIn('CT.forceMove(', living)
         # Ghosts and admin observers are not cargo either.
