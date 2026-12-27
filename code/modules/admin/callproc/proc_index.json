@@ -21930,7 +21930,7 @@
 ":crop_well_draw": ["turf/plot, amount", "Takes amount of water for a crop on plot from a well in reach that holds that much. Returns TRUE when one gave it."],
 ":crop_well_waters": ["turf/plot", "Returns TRUE when a well holding fresh water is near enough to water plot."],
 ":currency_price_text": ["currency, euros", "Returns the price of one unit of a currency in euros as text, given euros per counted unit."],
-":currency_text": ["currency, amount", "Returns an amount of a real currency as player facing text, such as €20 or 1,500 roubles."],
+":currency_text": ["currency, amount", "Returns an amount of a real currency as player facing text, such as \u20ac20 or 1,500 roubles."],
 ":currency_traders_notes_table": ["", "Builds the table of money item types with their currency and face value."],
 ":currency_traders_traders_table": ["", "Builds the table of specialist traders with their stock, prices and accepted currencies."],
 ":current_era": ["", "Returns the current map's era number, or null if no map is loaded."],
