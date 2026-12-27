@@ -87,28 +87,33 @@ export class ScryfallImageCache {
     return target;
   }
 
-  upstreamUrl({ size, face, id }) {
-    return `${this.upstreamBaseUrl}/${size}/${face}/${id[0]}/${id[1]}/${id}.webp`;
+  upstreamUrl({ size, face, id }, ext = 'webp') {
+    return `${this.upstreamBaseUrl}/${size}/${face}/${id[0]}/${id[1]}/${id}.${ext}`;
   }
 
   async get(spec) {
     const target = this.diskPath(spec);
     try {
       const body = await readFile(target);
-      return { body, contentType: 'image/webp', cacheHit: true };
+      const isJpeg = body.length >= 2 && body[0] === 0xff && body[1] === 0xd8;
+      return { body, contentType: isJpeg ? 'image/jpeg' : 'image/webp', cacheHit: true };
     } catch (err) {
       if (err?.code !== 'ENOENT') throw err;
     }
 
-    const url = this.upstreamUrl(spec);
-    const upstream = await this.fetchImpl(url, {
+    const fetchSpec = async ext => this.fetchImpl(this.upstreamUrl(spec, ext), {
       method: 'GET',
       headers: {
-        'Accept': 'image/webp,image/*;q=0.8',
+        'Accept': 'image/webp,image/jpeg,image/*;q=0.8',
         'User-Agent': this.userAgent,
       },
       redirect: 'follow',
     });
+
+    let upstream = await fetchSpec('webp');
+    if (upstream && upstream.status === 404) {
+      upstream = await fetchSpec('jpg');
+    }
 
     if (!upstream || !upstream.ok) {
       const status = upstream?.status ?? 502;
