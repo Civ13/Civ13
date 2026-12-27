@@ -17,6 +17,7 @@ var/global/list/power_point_dirty_turfs
 /// Notes that a barrier changed at turf T so power points are rechecked later. storey, when given, is the only storey it changed on.
 /proc/power_point_barrier_changed(turf/T, storey = null)
 	compartment_barrier_changed(T, storey) // compartments.dm: rooms are found again around it
+	free_views_tile_changed(T) // a tilted view stands the wall up at once
 	if (!T || !power_points.len || cable_autolink_holds)
 		return
 	if (!power_point_dirty_turfs)

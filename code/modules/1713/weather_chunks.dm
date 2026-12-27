@@ -50,16 +50,35 @@ var/global/list/weather_chunk_images = list() // image key = image
 // WEATHER_EDGE_LEVELS. The corners of the pieces are asked, and a corner is
 // shared by the four pieces round it, so the fade runs unbroken from one
 // piece to the next.
-/// Returns the shadow level of the storm at x, y, from 0 up to the edge level count.
-/proc/weather_shadow_level(x, y)
-	return round(WEATHER_EDGE_LEVELS * min(1, weather_storm_strength(x, y) / WEATHER_BAND_STEADY), 1)
+/// Returns the shadow level for a storm strength, from 0 up to the edge level count.
+/proc/weather_shadow_level_from_strength(strength)
+	return round(WEATHER_EDGE_LEVELS * min(1, strength / WEATHER_BAND_STEADY), 1)
 
-/// Returns the rain level of the storm at x, y, or 0 below the light rain band.
-/proc/weather_rain_level(x, y)
-	var/strength = weather_storm_strength(x, y)
+/// Returns the rain level for a storm strength, or 0 below the light rain band.
+/proc/weather_rain_level_from_strength(strength)
 	if (strength < WEATHER_BAND_LIGHT)
 		return 0
 	return min(WEATHER_EDGE_LEVELS, 1 + round((WEATHER_EDGE_LEVELS - 1) * (strength - WEATHER_BAND_LIGHT) / (WEATHER_BAND_STEADY - WEATHER_BAND_LIGHT), 1))
+
+/// Returns the shadow level of the storm at x, y, from 0 up to the edge level count.
+/proc/weather_shadow_level(x, y)
+	return weather_shadow_level_from_strength(weather_storm_strength(x, y))
+
+/// Returns the rain level of the storm at x, y, or 0 below the light rain band.
+/proc/weather_rain_level(x, y)
+	return weather_rain_level_from_strength(weather_storm_strength(x, y))
+
+/// Returns the storm strength at shared chunk corner gx, gy, reusing corner_cache within a pass.
+/proc/weather_chunk_corner_strength(gx, gy, list/corner_cache)
+	if (corner_cache)
+		var/key = "[gx],[gy]"
+		var/cached = corner_cache[key]
+		if (!isnull(cached))
+			return cached
+		var/strength = weather_storm_strength(gx * WEATHER_CHUNK + 0.5, gy * WEATHER_CHUNK + 0.5)
+		corner_cache[key] = strength
+		return strength
+	return weather_storm_strength(gx * WEATHER_CHUNK + 0.5, gy * WEATHER_CHUNK + 0.5)
 
 // The fade of one piece, from the levels at its four corners (south-west,
 // south-east, north-west, north-east): a state of weather_edge.dmi such as
@@ -78,18 +97,26 @@ var/global/list/weather_chunk_images = list() // image key = image
 // reaches further out than the rain does, so the cloud is seen arriving
 // before it breaks.
 /// Returns the shadow and rain look of the weather chunk at cx, cy on level z, or null when clear.
-/proc/weather_chunk_state(cx, cy, z)
+/proc/weather_chunk_state(cx, cy, z, list/corner_cache = null)
 	var/x = cx * WEATHER_CHUNK + 1
 	var/y = cy * WEATHER_CHUNK + 1
 	// Tiles are centred on whole numbers, so the piece's edges lie half a tile out.
-	var/west = x - 0.5
-	var/east = x + WEATHER_CHUNK - 0.5
-	var/south = y - 0.5
-	var/north = y + WEATHER_CHUNK - 0.5
-	var/shadow_mask = weather_edge_mask(weather_shadow_level(west, south), weather_shadow_level(east, south), weather_shadow_level(west, north), weather_shadow_level(east, north))
+	var/s_sw = weather_chunk_corner_strength(cx, cy, corner_cache)
+	var/s_se = weather_chunk_corner_strength(cx + 1, cy, corner_cache)
+	var/s_nw = weather_chunk_corner_strength(cx, cy + 1, corner_cache)
+	var/s_ne = weather_chunk_corner_strength(cx + 1, cy + 1, corner_cache)
+	var/shadow_mask = weather_edge_mask(
+		weather_shadow_level_from_strength(s_sw),
+		weather_shadow_level_from_strength(s_se),
+		weather_shadow_level_from_strength(s_nw),
+		weather_shadow_level_from_strength(s_ne))
 	if (isnull(shadow_mask))
 		return null
-	var/rain_mask = weather_edge_mask(weather_rain_level(west, south), weather_rain_level(east, south), weather_rain_level(west, north), weather_rain_level(east, north))
+	var/rain_mask = weather_edge_mask(
+		weather_rain_level_from_strength(s_sw),
+		weather_rain_level_from_strength(s_se),
+		weather_rain_level_from_strength(s_nw),
+		weather_rain_level_from_strength(s_ne))
 	var/strength = weather_storm_strength(x + WEATHER_CHUNK / 2, y + WEATHER_CHUNK / 2)
 	var/severe = weather_storm_severe
 	// Prefer the middle or a corner for the chunk's climate. A narrow gap
@@ -176,15 +203,23 @@ var/global/list/weather_edge_icons = list()
 	return I
 
 var/global/weather_chunks_fading = FALSE // some client still holds a faded image
+var/global/weather_chunks_plane_active = FALSE // TRUE while storm chunk planes are forced active
 
 /// Updates the weather chunk images each client should see this step.
 /proc/weather_chunks_step()
-	if (!weather_storm_count && !weather_chunk_images.len && !weather_chunks_fading)
+	var/any_storm = weather_storm_count || weather_chunk_images.len || weather_chunks_fading
+	if (!any_storm)
+		if (weather_chunks_plane_active)
+			weather_chunks_plane_active = FALSE
+			sync_all_weather_planes()
 		return
-	sync_all_weather_planes(TRUE)
+	if (!weather_chunks_plane_active)
+		weather_chunks_plane_active = TRUE
+		sync_all_weather_planes(TRUE)
 	weather_chunks_fading = FALSE
 	var/list/live = list() // image key = image, drawn for somebody this step
 	var/list/known = list() // chunk key = its state, or FALSE for clear sky
+	var/list/corner_cache = list() // "gx,gy" = cached storm strength shared across adjacent chunks
 	var/list/wants = list() // client = the images it should hold
 	var/shadow_look = weather_shadow_look()
 	for (var/client/C in clients)
@@ -204,7 +239,7 @@ var/global/weather_chunks_fading = FALSE // some client still holds a faded imag
 					var/key = "[cx],[cy],[T.z]"
 					var/list/state = known[key]
 					if (isnull(state))
-						state = weather_chunk_state(cx, cy, T.z)
+						state = weather_chunk_state(cx, cy, T.z, corner_cache)
 						known[key] = state || FALSE
 						if (state)
 							if (state[1])
@@ -248,7 +283,9 @@ var/global/weather_chunks_fading = FALSE // some client still holds a faded imag
 			weather_chunk_images -= key
 	weather_lightning_step()
 	if (!weather_storm_count && !weather_chunk_images.len && !weather_chunks_fading)
-		sync_all_weather_planes()
+		if (weather_chunks_plane_active)
+			weather_chunks_plane_active = FALSE
+			sync_all_weather_planes()
 
 #undef WEATHER_EDGE_LEVELS
 #undef WEATHER_CHUNK

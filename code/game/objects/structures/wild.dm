@@ -533,6 +533,12 @@ var/list/seed_list_jungle
 	..()
 	icon_state = "[rand(1,7)]"
 
+var/global/list/env_live_trees
+
+/// Returns the live registry of live_tree structures, or null when empty.
+/proc/env_live_trees_registry()
+	return env_live_trees
+
 /obj/structure/wild/tree/live_tree
 	name = "tree"
 	icon = 'icons/obj/flora/bigtrees.dmi'
@@ -554,9 +560,16 @@ var/list/seed_list_jungle
 	icon_state = "tree_[rand(1,5)]"
 	deadicon = 'icons/obj/flora/deadtrees.dmi'
 	deadicon_state = icon_state
+	if (!QDELETED(src))
+		LAZYSET(env_live_trees, src, TRUE)
+
+/obj/structure/wild/tree/live_tree/Destroy()
+	LAZYREMOVE(env_live_trees, src)
+	return ..()
 
 /// Parks a clean unmodified live_tree off-map for reuse by streamed ground without qdel churn.
 /obj/structure/wild/tree/live_tree/proc/ground_park()
+	LAZYREMOVE(env_live_trees, src)
 	if (sun_shadow_caster_index)
 		var/last_idx = sun_shadow_casters.len
 		if (sun_shadow_caster_index <= last_idx && sun_shadow_casters[sun_shadow_caster_index] == src)
@@ -579,6 +592,7 @@ var/list/seed_list_jungle
 /// Re-places a parked live_tree onto turf T with identical RNG call sequence to New().
 /obj/structure/wild/tree/live_tree/proc/ground_unpark(turf/T)
 	loc = T
+	LAZYSET(env_live_trees, src, TRUE)
 	sun_shadow_register()
 	pixel_x = rand(8, 24) - trunk_center_x
 	pixel_y = rand(0, 16)

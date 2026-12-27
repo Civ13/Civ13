@@ -22,9 +22,19 @@
 #define WEATHER_FOG_WIND_CLEAR 7 // m/s: any fog is blown away
 #define WEATHER_FOG_GROW 0.1 // share of the gap closed each tick as fog thickens
 #define WEATHER_FOG_LIFT 0.2 // and as it clears
+#define WEATHER_FOG_SLICE 128 // cells processed per CHECK_TICK slice
 
 /datum/weather_air_grid
 	var/list/fog = list() // per cell, 0 to 1
+	var/fog_settle_cursor = 1
+
+/// Sizes the fog array to zero defaults so early readers never hit nulls.
+/datum/weather_air_grid/proc/init_fog_arrays()
+	var/count = cols * rows
+	fog.len = count
+	fog_settle_cursor = 1
+	for (var/i = 1, i <= count, i++)
+		fog[i] = 0
 
 // TRUE in the dark hours, when the ground cools under a clear sky.
 /// Returns TRUE during the night and early morning hours.
@@ -65,12 +75,14 @@
 /datum/weather_air_grid/proc/settle_fog(snap = FALSE)
 	var/count = cols * rows
 	if (fog.len != count)
-		fog.len = count
-		for (var/i = 1, i <= count, i++)
-			fog[i] = 0
+		init_fog_arrays()
 	if (wind_x.len != count)
 		return
-	for (var/i = 1, i <= count, i++)
+	if (snap || fog_settle_cursor < 1 || fog_settle_cursor > count)
+		fog_settle_cursor = 1
+	var/done_in_slice = 0
+	while (fog_settle_cursor <= count)
+		var/i = fog_settle_cursor++
 		var/target = fog_target(i)
 		if (snap)
 			fog[i] = target
@@ -78,6 +90,10 @@
 			fog[i] += (target - fog[i]) * (target > fog[i] ? WEATHER_FOG_GROW : WEATHER_FOG_LIFT)
 			if (fog[i] < 0.01)
 				fog[i] = 0
+		if (++done_in_slice >= WEATHER_FOG_SLICE && fog_settle_cursor <= count)
+			done_in_slice = 0
+			CHECK_TICK
+	fog_settle_cursor = 1
 
 // ---- per-tile readers ----------------------------------------
 
@@ -233,3 +249,4 @@
 #undef WEATHER_FOG_WIND_CLEAR
 #undef WEATHER_FOG_GROW
 #undef WEATHER_FOG_LIFT
+#undef WEATHER_FOG_SLICE
