@@ -78,7 +78,8 @@ class Civ13AssetStreamingTest(unittest.TestCase):
 
     def test_shared_hooks_guarded_for_standalone_fixtures(self):
         guarded_checks = {
-            'code/modules/client/client_procs.dm': ('civ13_assets_on_client_connect', 'civ13_assets_on_client_disconnect', 'civ13_nanoui_webroot_active'),
+            'code/modules/client/client_procs.dm': ('civ13_assets_on_client_connect', 'civ13_nanoui_webroot_active'),
+            'code/modules/player_activity/player_activity.dm': ('civ13_assets_on_client_disconnect',),
             'code/modules/client/asset_cache.dm': ('civ13_nanoui_webroot_active',),
             'code/modules/nano/tgui.dm': ('civ13_tgui_ensure_assets', 'civ13_tgui_webroot_html'),
             'code/modules/nano/_nanoui.dm': ('civ13_nanoui_asset_url',),

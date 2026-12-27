@@ -399,9 +399,6 @@
 		if (paired_move && paired_move.controller == src)
 			paired_move.lifecycle_stop("controller_deleted", TRUE)
 	player_help().reset_conversation(src)
-#ifdef CORE_HAS_ASSETS
-	civ13_assets_on_client_disconnect(src)
-#endif
 	discord_voice().detach(src)
 	if (midi_key)
 		midi_keyboards().detach(src)
