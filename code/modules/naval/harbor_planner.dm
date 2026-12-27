@@ -414,6 +414,8 @@
 
 /// Shows the harbor planner window with the plan, survey and design report.
 /datum/harbor_designer/proc/show()
+	if (sheet.open_design_planner_tgui(drawer, "HARBOR", plan))
+		return
 	show_browse(drawer, page_html(), "window=[HARBOR_WINDOW];size=850x750")
 
 /// Returns the harbor planner page. Without a drawer (outside the game) there is no site to survey.

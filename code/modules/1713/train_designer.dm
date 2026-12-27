@@ -185,6 +185,9 @@
 	var/list/sprites = train_designer_sprites()
 	for (var/key in sprites)
 		H << browse_rsc(sprites[key], "traind_[key].png")
+	if (open_design_planner_tgui(H, "TRAIN", D))
+		qdel(D)
+		return
 	show_browse(H, train_designer_html(A, D), "window=[TRAIN_DESIGNER_WINDOW];size=1120x720")
 	onclose(H, TRAIN_DESIGNER_WINDOW, A)
 	train_designer_stats(H, D)

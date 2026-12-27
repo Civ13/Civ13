@@ -119,6 +119,9 @@
 	var/datum/house_plan/D = house_plan()
 	if (!D)
 		D = new
+	if (open_design_planner_tgui(H, "HOUSE", D))
+		qdel(D)
+		return
 	show_browse(H, house_designer_html(A, D), "window=[HOUSE_DESIGNER_WINDOW];size=1180x760")
 	onclose(H, HOUSE_DESIGNER_WINDOW, A)
 	house_designer_stats(H, D)

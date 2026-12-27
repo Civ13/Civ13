@@ -92,6 +92,9 @@
 	var/datum/rail_plan/D = rail_plan()
 	if (!D)
 		D = new
+	if (open_design_planner_tgui(H, "RAIL", D))
+		qdel(D)
+		return
 	show_browse(H, rail_designer_html(A, D), "window=[RAIL_DESIGNER_WINDOW];size=1070x775")
 	onclose(H, RAIL_DESIGNER_WINDOW, A)
 	rail_designer_stats(H, D)

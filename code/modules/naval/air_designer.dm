@@ -123,6 +123,9 @@
 	var/list/sprites = air_designer_sprites()
 	for (var/key in sprites)
 		H << browse_rsc(sprites[key], "aird_[key].png")
+	if (open_design_planner_tgui(H, "AIR", D))
+		qdel(D)
+		return
 	show_browse(H, air_designer_html(A, D), "window=[AIR_DESIGNER_WINDOW];size=1080x760")
 	onclose(H, AIR_DESIGNER_WINDOW, A)
 	air_designer_stats(H, D)

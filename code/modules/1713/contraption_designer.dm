@@ -66,6 +66,8 @@
 
 /// Shows the drawer the contraption designer window as it stands.
 /datum/contraption_designer/proc/render()
+	if (sheet.open_design_planner_tgui(drawer, "MECH", plan))
+		return
 	show_browse(drawer, page_html(), "window=[CONTRAPTION_WINDOW];size=780x640")
 	onclose(drawer, CONTRAPTION_WINDOW, src)
 

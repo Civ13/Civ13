@@ -77,6 +77,30 @@
 	var/list/row = istext(kind) && draught_kinds[kind] ? discord_plan_row(kind) : null
 	if (!row)
 		agent_fail("bad_request", "Unknown kind of design.")
+	if (req["format"] == "json" && (op in list("page", "check", "act")))
+		var/datum/JD
+		if (op == "page")
+			JD = length(req["code"]) ? discord_plan_read(kind, req["code"]) : (discord_plan_blank(kind, row) || design_planner_default_plan(kind))
+		else
+			JD = discord_plan_read(kind, req["code"])
+		var/saving = (op == "check" && !!req["save"]) || (op == "act" && req["action"] == "save")
+		if (row["clean"] && istext(req["name"]))
+			JD:name = call(row["clean"])(req["name"])
+		var/jcode = JD:to_code()
+		var/jname = JD:name
+		var/note = saving ? "Saved in the app." : (op == "check" ? "Checked." : "")
+		var/list/snap = design_planner_snapshot(kind, JD, null, 1, note)
+		qdel(JD)
+		return list(
+			"mode" = "json",
+			"template" = "design_planner.tmpl",
+			"kind" = kind,
+			"title" = draught_kinds[kind]["title"],
+			"code" = jcode,
+			"name" = jname,
+			"note" = note,
+			"data" = snap,
+		)
 	if (kind == "MECH")
 		return discord_plan_contraption(req)
 	if (kind == "HARBOR")

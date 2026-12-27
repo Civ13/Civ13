@@ -113,6 +113,9 @@
 			qdel(E)
 		D.name = "space station"
 	habitat_designer_send_sprites(H, station_designer_sprites())
+	if (open_design_planner_tgui(H, "STATION", D))
+		qdel(D)
+		return
 	show_browse(H, station_designer_html(A, D), "window=[STATION_DESIGNER_WINDOW];size=1120x720")
 	onclose(H, STATION_DESIGNER_WINDOW, A)
 	station_designer_stats(H, D)

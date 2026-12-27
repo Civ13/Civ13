@@ -114,6 +114,9 @@
 			qdel(E)
 		D.name = "underwater base"
 	habitat_designer_send_sprites(H, seabase_designer_sprites())
+	if (open_design_planner_tgui(H, "SEABASE", D))
+		qdel(D)
+		return
 	show_browse(H, seabase_designer_html(A, D), "window=[SEABASE_DESIGNER_WINDOW];size=1120x720")
 	onclose(H, SEABASE_DESIGNER_WINDOW, A)
 	seabase_designer_stats(H, D)

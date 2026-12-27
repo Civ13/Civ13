@@ -88,6 +88,9 @@
 		for (var/datum/E in examples)
 			qdel(E)
 		D.name = "rocket"
+	if (open_design_planner_tgui(H, "ROCKET", D))
+		qdel(D)
+		return
 	show_browse(H, rocket_designer_html(A, D), "window=[ROCKET_DESIGNER_WINDOW];size=1180x760")
 	onclose(H, ROCKET_DESIGNER_WINDOW, A)
 	rocket_designer_stats(H, D)

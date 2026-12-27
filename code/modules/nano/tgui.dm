@@ -216,6 +216,14 @@
 /datum/proc/ui_action_fields(ui_key, action)
 	return null
 
+/// Returns the maximum JSON payload length accepted for window ui_key.
+/datum/proc/ui_max_payload_length(ui_key)
+	return 8192
+
+/// Returns the maximum number of JSON parameter keys accepted for window ui_key.
+/datum/proc/ui_max_params(ui_key)
+	return 8
+
 // Typed handler for one declared action. params holds "value" and any declared
 // fields as the text or numbers the window sent. Return TRUE when the action
 // was handled here; the open windows of this owner are then refreshed. An
@@ -273,14 +281,15 @@
 	if (!(action in allowed_actions()))
 		return
 	var/raw_payload = href_list["payload"]
-	if (!istext(raw_payload) || length(raw_payload) > 8192)
+	var/max_payload = src_object.ui_max_payload_length(ui_key)
+	if (!istext(raw_payload) || length(raw_payload) > max_payload)
 		return
 	var/list/params
 	try
 		params = json_decode(raw_payload)
 	catch
 		return
-	if (!islist(params) || params.len > 8)
+	if (!islist(params) || params.len > src_object.ui_max_params(ui_key))
 		return
 	var/list/keys = list("value")
 	var/list/fields = allowed_fields(action)
