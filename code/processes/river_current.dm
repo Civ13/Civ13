@@ -30,5 +30,7 @@
 			T.river_current_step()
 		PROCESS_LIST_CHECK
 		PROCESS_TICK_CHECK
+	if (sea_motion_on())
+		sea_flotsam_drift_step()
 
 #undef RIVER_SCAN_PER_TICK

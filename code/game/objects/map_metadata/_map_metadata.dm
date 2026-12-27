@@ -353,8 +353,20 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 /obj/map_metadata/proc/religious_timer()
 	return
 
+/// Reschedules the next global wind callback.
+/obj/map_metadata/proc/wind_reschedule()
+	var/next_wind_delay = rand(3600,6000)
+	if(durable_schedule("wind", next_wind_delay)) return
+	spawn(next_wind_delay)
+		wind()
+
 /// Updates the wind direction and speed with a random drift.
 /obj/map_metadata/proc/wind()
+	// When the local air grid or cross-shard weather drives wind, hold global
+	// wind vars steady and suppress conflicting world-wide wind announcements.
+	if (weather_air || weather_shared_on())
+		wind_reschedule()
+		return
 	var/oldwind = winddirection
 	var/oldspeed = windspeedvar
 	// With the weather switched off the wind holds steady and nothing is announced (weather_policy.dm).
@@ -385,10 +397,7 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 		to_chat(world, "<big>The wind changes strength. It is now <b>[windspeed]</b>.</big>")
 	if (winddirection != oldwind)
 		to_chat(world, "<big>The wind changes direction. It is now blowing from the <b>[winddirection]</b>.</big>")
-	var/next_wind_delay = rand(3600,6000)
-	if(durable_schedule("wind", next_wind_delay)) return
-	spawn(next_wind_delay)
-		wind()
+	wind_reschedule()
 
 /// Applies pollution effects, changing the weather to smog when global pollution is high.
 /obj/map_metadata/proc/pollution()
@@ -1178,12 +1187,29 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 				if (istype(T, atom_type) && !T.gcDestroyed)
 					candidates += T
 	else if (ispath(atom_type, /obj))
-		for (var/obj/O in world)
-			work++
-			if (!(work % 64) && !season_work_pause(epoch, work, TRUE))
-				return null
-			if (istype(O, atom_type) && !O.gcDestroyed)
-				candidates += O
+		var/registry_proc = null
+		if (ispath(atom_type, /obj/structure/window/barrier/snowwall) || ispath(atom_type, /obj/covers/snow_wall) || ispath(atom_type, /obj/item/weapon/snowwall))
+			registry_proc = text2path("/proc/env_snowwalls_registry")
+		else if (ispath(atom_type, /obj/structure/sink))
+			registry_proc = text2path("/proc/env_sinks_registry")
+		else if (ispath(atom_type, /obj/structure/wild/tree/live_tree))
+			registry_proc = text2path("/proc/env_live_trees_registry")
+		if (registry_proc)
+			var/list/registry = call(registry_proc)()
+			if (registry)
+				for (var/obj/O in registry)
+					work++
+					if (!(work % 64) && !season_work_pause(epoch, work, TRUE))
+						return null
+					if (istype(O, atom_type) && !O.gcDestroyed)
+						candidates += O
+		else
+			for (var/obj/O in world)
+				work++
+				if (!(work % 64) && !season_work_pause(epoch, work, TRUE))
+					return null
+				if (istype(O, atom_type) && !O.gcDestroyed)
+					candidates += O
 	else
 		for (var/atom/A in world)
 			work++
@@ -1768,3 +1794,19 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 /// Hook to show the map report at round end. Does nothing by default.
 /obj/map_metadata/proc/show_map_report()
 	return
+
+/// Returns TRUE when the unified environmental simulation (atmos, radiation, gravity) is enabled on level z.
+/obj/map_metadata/proc/env_sim_enabled(z = 0)
+	return FALSE
+
+/// Returns the default ambient profile id for turf T on storey when no area override is set.
+/obj/map_metadata/proc/env_ambient_profile_at(turf/T, storey = 0)
+	return ENV_AMBIENT_EARTH
+
+/// Returns the radiation profile datum for level z, or null to use the default for its ambient profile.
+/obj/map_metadata/proc/env_rad_profile_at(z = 0)
+	return null
+
+/// Returns the base gravity in Earth Gs at turf T on storey, or null to fall back to the ambient profile.
+/obj/map_metadata/proc/env_gravity_at(turf/T, storey = 0)
+	return null

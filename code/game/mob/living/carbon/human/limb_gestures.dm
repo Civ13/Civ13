@@ -138,10 +138,10 @@
 		animate(C, alpha = 0, time = 3)
 		animate(T, alpha = 0, time = 3)
 		sleep(3)
-		if (holder)
+		if (!QDELETED(holder))
 			holder.vis_contents -= T
 		qdel(T)
-	if (holder)
+	if (!QDELETED(holder))
 		holder.vis_contents -= C
 	qdel(C)
 

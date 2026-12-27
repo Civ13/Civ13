@@ -48,43 +48,55 @@ var/global/list/storey_roof_shadows = null
 /proc/storey_shadow_refresh(turf/T)
 	if (!T)
 		return
+	var/list/targets = null
+	var/high = (locate(/obj/roof) in T) ? storey_count_at(T) : 0
+	if (high >= 2)
+		var/turf/at = T
+		for (var/i in 1 to high - 1)
+			at = get_step(at, SOUTH)
+			// The shadow ends at another roof, a wall or the map's edge.
+			if (!at || at.density || (locate(/obj/roof) in at))
+				break
+			LAZYADD(targets, at)
 	var/list/old = storey_roof_shadows ? storey_roof_shadows[T] : null
+	if (old && targets && old.len == targets.len)
+		var/same = TRUE
+		for (var/i in 1 to old.len)
+			var/obj/effect/storey_shadow/S = old[i]
+			if (QDELETED(S) || S.loc != targets[i])
+				same = FALSE
+				break
+		if (same)
+			return
 	if (old)
 		for (var/obj/effect/storey_shadow/S in old)
 			qdel(S)
 		storey_roof_shadows -= T
-	if (!(locate(/obj/roof) in T))
+	if (!targets)
+		if (storey_roof_shadows && !storey_roof_shadows.len)
+			storey_roof_shadows = null
 		return
-	var/high = storey_count_at(T)
-	if (high < 2)
-		return
-	var/list/cast = null
-	var/turf/at = T
-	for (var/i in 1 to high - 1)
-		at = get_step(at, SOUTH)
-		// The shadow ends at another roof, a wall or the map's edge.
-		if (!at || at.density || (locate(/obj/roof) in at))
-			break
-		var/obj/effect/storey_shadow/S = new(at)
+	var/list/cast = list()
+	for (var/i in 1 to targets.len)
+		var/obj/effect/storey_shadow/S = new(targets[i])
 		S.alpha = max(STOREY_SHADOW_FADE, STOREY_SHADOW_ALPHA - STOREY_SHADOW_FADE * (i - 1))
-		LAZYADD(cast, S)
-	if (cast)
-		LAZYINITLIST(storey_roof_shadows)
-		storey_roof_shadows[T] = cast
+		cast += S
+	LAZYINITLIST(storey_roof_shadows)
+	storey_roof_shadows[T] = cast
 
 /// Draws again the shadows of T and of the roofed tiles north of it whose shadows may reach T.
 /proc/storey_shadow_refresh_around(turf/T)
 	if (!T)
 		return
 	storey_shadow_refresh(T)
-	if (!storey_roof_shadows)
+	if (!length(loft_pieces) && !storey_roof_shadows)
 		return
 	var/turf/north = T
 	for (var/i in 1 to STOREY_SHADOW_REACH)
 		north = get_step(north, NORTH)
 		if (!north)
 			return
-		if (storey_roof_shadows[north] || (locate(/obj/roof) in north))
+		if (storey_roof_shadows?[north] || (locate(/obj/roof) in north))
 			storey_shadow_refresh(north)
 
 /// Tells user, examining roof R, how many storeys stand under it.
@@ -103,6 +115,8 @@ var/global/list/storey_roof_shadows = null
 	if (!H || H.loft_floor || H.stat || !isturf(H.loc) || !length(loft_pieces) || !map || !map.terrain_height_file)
 		return null
 	var/turf/here = H.loc
+	if (here.density || !storey_ground_turf(here))
+		return null
 	for (var/d in cardinal)
 		var/turf/N = get_step(here, d)
 		if (!N)

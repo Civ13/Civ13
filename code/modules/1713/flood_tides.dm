@@ -16,7 +16,13 @@
 #define SEA_TIDE_MONTH 35436          // Real tenths of a minute in a lunar month of game days (29.53 days of 2 hours).
 #define SEA_TIDE_AMPLITUDE 0.6        // Levels above and below mean sea level at an average tide.
 #define SEA_TIDE_SPRING 0.3           // Share the amplitude grows at springs and shrinks at neaps.
-#define SEA_TIDE_CAP 1.0              // No tide reaches land above this level.
+#define SEA_TIDE_CAP 1.5              // No tide or coastal surge reaches land above this level.
+#define SEA_SURGE_REF_HPA 1013.25     // Standard sea-level pressure in hPa for inverted barometer surge.
+#define SEA_SURGE_BARO_PER_HPA 0.01   // Levels of surge per hPa below SEA_SURGE_REF_HPA (~1 cm/hPa).
+#define SEA_SURGE_WIND_MIN 6          // Sustained onshore wind speed in m/s before wind setup begins.
+#define SEA_SURGE_WIND_SCALE 0.02     // Levels of wind setup per m/s of onshore wind above SEA_SURGE_WIND_MIN.
+#define SEA_SURGE_WIND_CAP 0.4        // Maximum coastal wind setup in levels.
+#define SEA_SURGE_CAP 0.7             // Maximum total coastal storm surge in levels.
 #define SEA_TIDE_CELL 16              // Tiles a side in one cached cell of tidal land.
 #define SEA_TIDE_MARGIN 8             // Tiles around a cell the sea's flood starts from.
 #define SEA_FLATS_EDGE 0.3            // Levels below mean sea level that bare the shallows beside the shore.
@@ -62,9 +68,53 @@
 /proc/moon_fullness()
 	return (1 - cos(360 * sea_tide_tenths_mod(SEA_TIDE_MONTH) / SEA_TIDE_MONTH)) / 2
 
-/// Returns the sea's level now in levels above mean sea level.
+/// Returns the coastal storm surge in levels from low barometric pressure and sustained onshore wind, or 0 when weather air is inactive.
+/proc/sea_storm_surge_now()
+	if (!weather_air)
+		return 0
+	var/datum/weather_air_grid/G = weather_air
+	var/list/pressures = G.pressure
+	if (!islist(pressures) || !pressures.len)
+		return 0
+	var/count = pressures.len
+	var/list/wx_list = G.wind_x
+	var/list/wy_list = G.wind_y
+	var/list/sx_list = G.shore_x
+	var/list/sy_list = G.shore_y
+	var/has_wind = islist(wx_list) && islist(wy_list) && wx_list.len >= count && wy_list.len >= count
+	var/has_shore = islist(sx_list) && islist(sy_list) && sx_list.len >= count && sy_list.len >= count
+	var/any_shore = FALSE
+	var/shore_surge = 0
+	var/fallback_baro = 0
+	for (var/i = 1, i <= count, i++)
+		var/p = pressures[i]
+		var/baro = (isnum(p) && p < 1013) ? max(0, (SEA_SURGE_REF_HPA - p) * SEA_SURGE_BARO_PER_HPA) : 0
+		if (has_shore)
+			var/sx = sx_list[i]
+			var/sy = sy_list[i]
+			if ((isnum(sx) && sx) || (isnum(sy) && sy))
+				any_shore = TRUE
+				var/wind_setup = 0
+				if (has_wind)
+					var/wx = wx_list[i]
+					var/wy = wy_list[i]
+					if (isnum(wx) && isnum(wy))
+						var/onshore = wx * (isnum(sx) ? sx : 0) + wy * (isnum(sy) ? sy : 0)
+						if (onshore > SEA_SURGE_WIND_MIN)
+							wind_setup = min(SEA_SURGE_WIND_CAP, (onshore - SEA_SURGE_WIND_MIN) * SEA_SURGE_WIND_SCALE)
+				var/cell_surge = min(SEA_SURGE_CAP, baro + wind_setup)
+				if (cell_surge > shore_surge)
+					shore_surge = cell_surge
+		if (baro > fallback_baro)
+			fallback_baro = baro
+	return any_shore ? shore_surge : min(SEA_SURGE_CAP, fallback_baro)
+
+/// Returns the sea's level now in levels above mean sea level, including coastal storm surge when active.
 /proc/sea_tide_level_now()
-	return sea_tide_amplitude() * sea_tide_spring_factor() * cos(sea_tide_phase())
+	var/amplitude = sea_tide_amplitude()
+	if (amplitude <= 0)
+		return 0
+	return amplitude * sea_tide_spring_factor() * cos(sea_tide_phase()) + sea_storm_surge_now()
 
 /// Works out the tide for this minute and redraws the water when it has moved. Called each river tick.
 /datum/river_flood/proc/tide_step()
@@ -312,6 +362,12 @@
 #undef SEA_TIDE_AMPLITUDE
 #undef SEA_TIDE_SPRING
 #undef SEA_TIDE_CAP
+#undef SEA_SURGE_REF_HPA
+#undef SEA_SURGE_BARO_PER_HPA
+#undef SEA_SURGE_WIND_MIN
+#undef SEA_SURGE_WIND_SCALE
+#undef SEA_SURGE_WIND_CAP
+#undef SEA_SURGE_CAP
 #undef SEA_FLATS_EDGE
 #undef SEA_FLATS_WIDE
 #undef SEA_FLATS_SEARCH

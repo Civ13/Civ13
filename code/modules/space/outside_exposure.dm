@@ -26,6 +26,10 @@
 /mob/living/human/proc/outside_temperature_c(turf/T)
 	if (!istype(T))
 		return null
+	if (core_hooks().env_sim_enabled(T.z))
+		var/env_c = env_atmos_temperature_c(T, storey_of(src))
+		if (!isnull(env_c))
+			return sealed_against_outside() ? pressure_suit_temperature_c(env_c) : env_c
 	var/ambient = T.outside_ambient_c(src)
 	if (isnull(ambient))
 		return null
@@ -43,6 +47,10 @@
 /mob/living/human/proc/outside_exposure_step(turf/T)
 	if (!istype(T) || stat == DEAD)
 		return FALSE
+	if (core_hooks().env_sim_enabled(T.z))
+		env_radiation_exposure_step(src, T)
+		if (env_atmos_exposure_step(src, T))
+			return TRUE
 	// A sealed rover cabin (surface_rovers.dm) shelters and holds its own air.
 	var/datum/habitat_ledger/cabin = T.outside_air_breathable(src) ? null : rover_cabin()
 	if (cabin)

@@ -34,10 +34,13 @@ var/global/storey_things_laid = FALSE // something was put on a storey with no f
 			if (M.aloft_in)
 				return 0
 			var/storey = storey_of_own(M)
-			var/turf/T = get_turf(M)
-			if (!storey || !T || T.z != made.z || get_dist(T, made.loc) > 1 || !loft_at(made.loc, storey))
+			if (!storey)
 				return 0
-			return storey
+			var/turf/T = get_turf(M)
+			if (!T || T.z != made.z || get_dist(T, made.loc) > 1)
+				return 0
+			var/obj/structure/loft/L = loft_at(made.loc, storey)
+			return (L && !L.blocks) ? storey : 0
 		C = C.caller
 		frames++
 	return 0
@@ -73,13 +76,15 @@ var/global/storey_things_laid = FALSE // something was put on a storey with no f
 
 /// Puts A, just made on its tile, on storey when that storey has a floor there. Returns TRUE when it went up.
 /proc/storey_put_new(atom/movable/A, storey)
-	if (!A || !storey || !isturf(A.loc))
+	if (!A || QDELETED(A) || !storey || !isturf(A.loc))
 		return FALSE
 	var/obj/structure/loft/L = loft_at(A.loc, storey)
 	if (!L || L.blocks)
 		return FALSE
 	if (istype(A, /obj/item))
 		var/obj/item/I = A
+		if (I.loft_item || I.aloft_in || istype(I, /obj/item/projectile))
+			return FALSE
 		I.loft_item_put_up(storey)
 		return TRUE
 	if (ishuman(A))
@@ -97,6 +102,8 @@ var/global/storey_things_laid = FALSE // something was put on a storey with no f
 		if (istype(A, /obj/structure/loft) || istype(A, /obj/structure/loft_stairs))
 			return FALSE
 		var/obj/O = A
+		if (O.storey_fitting == storey)
+			return FALSE
 		O.storey_fitting_put(storey)
 		return TRUE
 	return FALSE

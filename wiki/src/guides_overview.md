@@ -31,6 +31,7 @@ New to the game? Go to [Start Here](topics/Start_Here.md).
 - [Drugs and Stimulants](guides/Guide_to_Drugs.md)
 - [Poisons](guides/Guide_to_Poisons.md)
 - [Radiation](guides/Guide_to_Radiation.md)
+- [Environments & Life Support](guides/Guide_to_Environments_and_Life_Support.md)
 - [Pollution](guides/Guide_to_Pollution.md)
 - [Needs & Focus](guides/Guide_to_Needs_and_Focus.md)
 

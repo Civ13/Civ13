@@ -1,6 +1,8 @@
 // River currents use reviewed, deterministic map sidecars. Water levels in the
 // terrain-height files are flat, so their direction comes from outlet topology.
 
+#define WATER_SEA_DRIFT_MIN 0.02
+
 /obj/map_metadata
 	var/tmp/datum/river_flow/river_flow_cache = null
 	var/tmp/river_flow_loaded = FALSE
@@ -99,9 +101,38 @@ var/global/list/river_moved = list()
 	var/obj/structure/vehicle/raft/R = A
 	return !R.driver && !R.ontop.len && !R.ontop_o.len && !R.moving
 
+/// Converts an east, north vector into the nearest 8-way compass direction, or 0 for zero.
+/proc/water_vector_dir(east, north)
+	if (!east && !north)
+		return 0
+	var/bearing = orbit_heading_normal(90 - arctan(east, north))
+	var/compass = round(bearing / 45, 1) % 8
+	var/static/list/dirs
+	if (!dirs)
+		dirs = list(NORTH, NORTHEAST, EAST, SOUTHEAST, SOUTH, SOUTHWEST, WEST, NORTHWEST)
+	return dirs[compass + 1]
+
+/// Returns the drift direction on water turf T from river flow, or ocean currents when sea motion is on.
+/proc/water_drift_direction(turf/T, probabilistic = FALSE)
+	var/river_dir = river_current_direction(T)
+	if (river_dir)
+		return river_dir
+	var/turf/floor/beach/water/W = T
+	if (!istype(W) || !W.salty || !is_liquid_water(W) || !sea_motion_on())
+		return 0
+	var/list/c = sea_current_at(W)
+	if (!islist(c) || c.len < 2)
+		return 0
+	var/speed = sqrt(c[1] * c[1] + c[2] * c[2])
+	if (speed < WATER_SEA_DRIFT_MIN)
+		return 0
+	if (probabilistic && !prob(clamp(round(speed * 500), 1, 100)))
+		return 0
+	return water_vector_dir(c[1], c[2])
+
 /turf/floor/beach/water/Entered(atom/movable/A)
 	. = ..()
-	if ((river_carryable(A) || river_adrift(A)) && river_current_direction(src))
+	if ((river_carryable(A) || river_adrift(A)) && water_drift_direction(src))
 		river_active_water |= src
 
 /turf/floor/beach/water/examine(mob/user)
@@ -117,7 +148,7 @@ var/global/list/river_moved = list()
 
 /// Marks this water as active if something on it can be carried by the current.
 /turf/floor/beach/water/proc/river_wake_if_occupied()
-	if (!river_current_direction(src))
+	if (!contents.len || !water_drift_direction(src))
 		return
 	for (var/atom/movable/A in src)
 		if (river_carryable(A) || river_adrift(A))
@@ -126,27 +157,41 @@ var/global/list/river_moved = list()
 
 /// Moves anything drifting on this water one tile downstream.
 /turf/floor/beach/water/proc/river_current_step()
-	var/direction = river_current_direction(src)
+	var/river_dir = river_current_direction(src)
+	var/direction = river_dir
+	var/sea_drift = FALSE
+	if (!direction)
+		direction = water_drift_direction(src, FALSE)
+		sea_drift = !!direction
 	var/turf/destination = direction ? get_step(src, direction) : null
-	if (!direction || !istype(destination, /turf/floor/beach/water))
+	if (!direction || !istype(destination, /turf/floor/beach/water) || (sea_drift && !is_liquid_water(destination)))
 		river_active_water -= src
 		return
 	// Recheck occupied covered water: a bridge or boat may be removed later.
 	var/occupied = FALSE
+	var/move_now = !sea_drift || water_drift_direction(src, TRUE)
 	// An empty raft drifts with whatever lies on it left behind in the water.
 	for (var/obj/structure/vehicle/raft/R in contents)
 		if (river_adrift(R) && !(R in river_moved))
-			river_moved |= R
 			occupied = TRUE
-			step(R, direction)
+			if (move_now)
+				river_moved |= R
+				step(R, direction)
 	var/sheltered = iscovered()
 	// A river in flood carries things two tiles a pulse; at low water, sometimes none.
 	var/steps = river_current_steps(src)
+	if (sea_drift)
+		steps = 1
 	for (var/atom/movable/A in contents.Copy())
 		if (!river_carryable(A))
 			continue
 		occupied = TRUE
-		if (!sheltered && !(A in river_moved))
+		// Conscious deep-water swimmers already receive 1-second ocean drift in swim_step().
+		if (sea_drift && ishuman(A) && istype(src, /turf/floor/beach/water/deep))
+			var/mob/living/human/H = A
+			if (!H.stat && H.can_swim_deep())
+				continue
+		if (move_now && !sheltered && !(A in river_moved))
 			river_moved |= A
 			var/d = direction
 			for (var/i in 1 to steps)
@@ -182,3 +227,5 @@ var/global/list/water_flow_images = list()
 		I.mouse_opacity = 0
 		water_flow_images[key] = I
 	return I
+
+#undef WATER_SEA_DRIFT_MIN

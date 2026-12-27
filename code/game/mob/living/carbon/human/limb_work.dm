@@ -72,7 +72,11 @@ var/global/list/limb_work_words = null
 		limb_work_named = null
 		return
 	if (limb_work_text && limb_work_text_time == world.time)
-		var/said = replacetext(replacetext(lowertext(limb_work_text), lowertext(name), ""), lowertext(real_name), "")
+		var/said = lowertext(limb_work_text)
+		if (name)
+			said = replacetext(said, lowertext(name), "")
+		if (real_name)
+			said = replacetext(said, lowertext(real_name), "")
 		var/list/words = limb_work_word_list()
 		var/best = 0
 		for (var/word in words)
@@ -165,7 +169,7 @@ var/global/list/limb_work_words = null
 	if (limb_floor_work(kind) && (dir & (NORTH | SOUTH)))
 		set_dir(pick(EAST, WEST))
 	var/obj/effect/dance_rig/R = limbs()
-	return R.work(kind, target, tool && tool == l_hand)
+	return R ? R.work(kind, target, tool && tool == l_hand) : 0
 
 /// Ends the work motion with this run number, if it is still the one going on.
 /mob/living/human/limb_work_stop(number)
@@ -202,6 +206,9 @@ var/global/list/limb_work_words = null
 	while (run == me)
 		var/way = facing
 		var/list/strokes = limb_work_strokes(kind, way)
+		if (!length(strokes))
+			rest(2)
+			return
 		for (var/i = 1 to strokes.len)
 			var/list/stroke = strokes[i]
 			if (!dancer || !dancer.limbs_can())
@@ -218,11 +225,12 @@ var/global/list/limb_work_words = null
 				if (left_handed)
 					P = limb_pose_other_hand(P)
 				if (seated)
-					P = P.Copy()
+					if (!left_handed)
+						P = P.Copy()
 					for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop"))
 						P[k] = 0
 				R.strike(P, stroke[1], stroke[2], seated && seat_pose ? "upper" : null)
-			sleep(stroke[1])
+			sleep(max(world.tick_lag, stroke[1]))
 			if (run != me)
 				return
 			if (stroke.len > 3)
@@ -230,7 +238,7 @@ var/global/list/limb_work_words = null
 
 /// Shows a stroke landing: the thing worked on gives a little, and bits fly off it.
 /obj/effect/dance_rig/proc/work_hit(atom/target, paint)
-	if (!paint)
+	if (!paint || !dancer)
 		return
 	var/turf/there = target ? get_turf(target) : null
 	var/dx = there ? (there.x - dancer.x) * 20 - dancer.step_x * 0.5 : 0
@@ -243,7 +251,7 @@ var/global/list/limb_work_words = null
 		for (var/i = 1 to 3)
 			R.dance_speck(paint, at[1] + rand(-3, 3), at[2] - 4, rand(-9, 9), rand(4, 11), 4)
 	var/obj/thing = target
-	if (istype(thing, /obj/structure) && !istype(thing, /obj/structure/vehicle) && !istype(thing, /obj/structure/vehicleparts))
+	if (istype(thing, /obj/structure) && !QDELETED(thing) && !istype(thing, /obj/structure/vehicle) && !istype(thing, /obj/structure/vehicleparts))
 		var/push = dx > 0 ? 1 : (dx < 0 ? -1 : 0)
 		// Relative, so that it ends where it stood however many strike it at once.
 		animate(thing, pixel_w = push, time = 0.5, flags = ANIMATION_RELATIVE | ANIMATION_PARALLEL)

@@ -10,8 +10,12 @@
 /// Returns moves with the left hand doing what the right one did.
 /proc/limb_left_moves(list/moves)
 	. = list()
+	if (!moves)
+		return
 	for (var/list/move in moves)
-		var/list/other = list(move[1], move[2], limb_pose_other_hand(move[3]), limb_pose_mirrored(move[4]))
+		var/list/other = list(move[1], move[2], limb_pose_other_hand(move[3]))
+		if (move.len > 3)
+			other += list(limb_pose_mirrored(move[4]))
 		if (move.len > 4)
 			other += list(limb_pose_mirrored(move[5]))
 		. += list(other)

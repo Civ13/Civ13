@@ -182,6 +182,7 @@ var/global/list/los_active_contexts
 	var/grid_frac_y = 0
 	var/grid_min_x = 0
 	var/grid_min_y = 0
+	var/grid_width = 0
 	var/grid_height = 0
 	var/grid_size = 0
 	var/list/clear_footprints = list()
@@ -221,8 +222,8 @@ var/global/list/los_active_contexts
 	grid_frac_y = eye_y - round(eye_y)
 	grid_min_x = round(-radius_x - 2)
 	grid_min_y = round(-radius_y - 2)
+	grid_width = round(radius_x + 2) - grid_min_x + 1
 	grid_height = round(radius_y + 2) - grid_min_y + 1
-	var/grid_width = round(radius_x + 2) - grid_min_x + 1
 	blocker_grid = new /list(grid_width * grid_height)
 	grid_size = blocker_grid.len
 	loose_blockers = list()
@@ -312,9 +313,10 @@ var/global/list/los_active_contexts
 			if(los_target_blocked(tx, ty, B.cell_x, B.cell_y, target_tile_x, target_tile_y, B.tile_x, B.tile_y, opaque_target) && !los_height_clears(src, B, tx, ty))
 				return TRUE
 		return FALSE
-	for(var/datum/los_cell/B in loose_blockers)
-		if(los_target_blocked(tx, ty, B.cell_x, B.cell_y, target_tile_x, target_tile_y, B.tile_x, B.tile_y, opaque_target) && !los_height_clears(src, B, tx, ty))
-			return TRUE
+	if(loose_blockers.len)
+		for(var/datum/los_cell/B in loose_blockers)
+			if(los_target_blocked(tx, ty, B.cell_x, B.cell_y, target_tile_x, target_tile_y, B.tile_x, B.tile_y, opaque_target) && !los_height_clears(src, B, tx, ty))
+				return TRUE
 	var/half_size = opaque_target ? 0 : 0.25
 	var/x_major = abs(tx) >= abs(ty)
 	// Major (u) and minor (v) axes of this query.
@@ -338,7 +340,6 @@ var/global/list/los_active_contexts
 	// A grid slot is base + kv * stride for the column (or row) ku.
 	var/ku_low = -round(-(min(0, tu - half_size) - 0.5 + frac_u - 0.001))
 	var/ku_high = round(max(0, tu + half_size) + 0.5 + frac_u + 0.001)
-	var/grid_width = grid_size / grid_height
 	var/u_min = x_major ? grid_min_x : grid_min_y
 	var/v_min = x_major ? grid_min_y : grid_min_x
 	var/u_count = x_major ? grid_width : grid_height
@@ -349,8 +350,11 @@ var/global/list/los_active_contexts
 	ku_high = min(ku_high, u_min + u_count - 1)
 	var/v_max = v_min + v_count - 1
 	var/v_offset = v_min * stride
+	var/base = (ku_low - u_min) * u_stride - v_offset + 1 - u_stride
+	var/slab_low = ku_low - frac_u - 1.5
 	for(var/ku = ku_low, ku <= ku_high, ku++)
-		var/slab_low = ku - frac_u - 0.5
+		base += u_stride
+		slab_low += 1
 		var/slab_high = slab_low + 1
 		var/row_low = v_low
 		var/row_high = v_high
@@ -365,7 +369,6 @@ var/global/list/los_active_contexts
 				continue
 		var/kv_low = max(v_min, -round(-(row_low - 0.5 + frac_v - 0.001)))
 		var/kv_high = min(v_max, round(row_high + 0.5 + frac_v + 0.001))
-		var/base = (ku - u_min) * u_stride - v_offset + 1
 		for(var/kv = kv_low, kv <= kv_high, kv++)
 			var/datum/los_cell/B = blocker_grid[base + kv * stride]
 			if(B && los_target_blocked(tx, ty, B.cell_x, B.cell_y, target_tile_x, target_tile_y, B.tile_x, B.tile_y, opaque_target) && !los_height_clears(src, B, tx, ty))
@@ -753,7 +756,7 @@ var/global/list/los_active_contexts
 	for (var/atom/A in range(audit_scene_radius(S), body))
 		if (A.invisibility <= see_inv && !istype(A, /atom/movable/lighting_overlay) && !istype(A, /atom/movable/lighting_fullbright))
 			appearances[A] = A.appearance
-			if (root_tree_family(A))
+			if (!audit_trees && ismovable(A) && root_tree_family(A))
 				audit_trees = TRUE
 	audit_reach = audit_reach_key()
 	audit_snapshot = S
@@ -826,12 +829,16 @@ var/global/list/los_active_contexts
 	audit_turn = (audit_turn + 1) % LOS_AUDIT_TURNS
 	var/reach_x = S.radius_x + 2
 	var/reach_y = S.radius_y + 2
+	var/see_inv = body.see_invisible
+	var/low_y = max(1, body.y - reach_y)
+	var/high_y = min(world.maxy, body.y + reach_y)
+	var/bz = body.z
 	for (var/cx = body.x - reach_x + audit_turn, cx <= body.x + reach_x, cx += LOS_AUDIT_TURNS)
 		if (cx < 1 || cx > world.maxx)
 			continue
-		for (var/turf/T as anything in block(locate(cx, max(1, body.y - reach_y), body.z), locate(cx, min(world.maxy, body.y + reach_y), body.z)))
+		for (var/turf/T as anything in block(locate(cx, low_y, bz), locate(cx, high_y, bz)))
 			for (var/atom/movable/A in T) // any storey: every storey the client may draw is masked
-				if (audit_look_only(A))
+				if (A.invisibility <= see_inv && !istype(A, /atom/movable/lighting_overlay) && !istype(A, /atom/movable/lighting_fullbright) && audit_look_only(A))
 					. += A
 
 // A focus (one read's target, never a presentation) limits the walk to the
@@ -898,7 +905,7 @@ var/global/list/los_active_contexts
 			if (!T)
 				continue
 			if (upstairs && los_under_own_floor(body, T))
-				if (!S.over_ground && los_turf_blocks_sight(T, body))
+				if (!S.over_ground && los_turf_blocks_sight(T, body, S.deck))
 					S.over_ground = TRUE
 				continue
 			var/owner_count = 0
@@ -1075,10 +1082,11 @@ var/global/list/los_active_contexts
 	if (los_turf_blocks_own_sight(body))
 		return FALSE
 	var/list/deck = los_deck(body)
+	var/underground = los_body_underground(body)
 	// Reach only settles the closed-corner question. Contents sharing a tile
 	// with an opaque blocker (closed door, curtain, bookcase, wall) keep the
 	// ordinary geometric decision; touch reach never reveals what it hides.
-	if (!target.opacity && !los_body_underground(body) && !los_under_own_floor(body, T))
+	if (!target.opacity && !underground && !los_under_own_floor(body, T))
 		if (T.opacity)
 			return FALSE
 		for (var/atom/movable/A in T) // any storey: nothing up on a storey is opaque
@@ -1087,10 +1095,10 @@ var/global/list/los_active_contexts
 	// Adjacent() reaches a diagonal past non-dense blockers such as closed
 	// curtains. Touch must not see through a corner where BOTH shared
 	// cardinal tiles block sight; it may only clear the closed-contact crack.
-	if (T.x != body.x && T.y != body.y && !los_body_underground(body))
+	if (T.x != body.x && T.y != body.y && !underground)
 		var/turf/beside_x = locate(T.x, body.y, T.z)
 		var/turf/beside_y = locate(body.x, T.y, T.z)
-		if (los_turf_blocks_sight(beside_x, null, deck) && los_turf_blocks_sight(beside_y, null, deck) && !los_under_own_floor(body, beside_x) && !los_under_own_floor(body, beside_y))
+		if (!los_under_own_floor(body, beside_x) && !los_under_own_floor(body, beside_y) && los_turf_blocks_sight(beside_x, null, deck) && los_turf_blocks_sight(beside_y, null, deck))
 			return FALSE
 	return target.Adjacent(body)
 
@@ -1119,18 +1127,19 @@ var/global/list/los_active_contexts
 		return 0
 	return max(0, body.loft_floor.storey)
 
-/// Returns TRUE when body is upstairs and the floor it stands on also covers T, with no wall of that storey there: what stands on the ground at T is underneath.
+/// Returns TRUE when body is upstairs and a floor of its storey or a lower upper storey covers T, with no wall of body's own storey there: what stands on the ground at T is underneath.
 /proc/los_under_own_floor(mob/body, turf/T)
 	var/storey = los_upstairs_storey(body)
 	if (!storey || !T)
 		return FALSE
 	var/covered = FALSE
 	for (var/obj/structure/loft/L in T)
-		if (QDELETED(L) || L.storey != storey)
+		if (QDELETED(L) || L.storey < 1 || L.storey > storey)
 			continue
-		if (L.blocks)
+		if (L.storey == storey && L.blocks)
 			return FALSE
-		covered = TRUE
+		if (!L.blocks)
+			covered = TRUE
 	return covered
 
 /proc/los_turf_blocks_own_sight(mob/body)
@@ -1201,6 +1210,24 @@ var/global/list/los_active_contexts
 		focus = target
 	return decision_snapshot(target, capture(FALSE, focus), operation)
 
+/// Returns TRUE when target is hidden from user by the storey sight filter, loft/earth wall blanks, or solid rock darkness.
+/proc/los_storey_read_hidden(mob/user, atom/target)
+	if (!user || !target)
+		return FALSE
+	if (user.storey_sight_blanked(target))
+		return TRUE
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		var/turf/target_turf = get_turf(target)
+		if (target_turf)
+			if (H.loft_wall_blanks && H.loft_wall_blanks[target_turf])
+				return TRUE
+			if (H.rock_dark_images)
+				var/image/rock_dark = H.rock_dark_images[target_turf]
+				if (rock_dark && rock_dark.alpha >= 255)
+					return TRUE
+	return FALSE
+
 /proc/los_read_allowed(mob/user, atom/target, operation)
 	if (!CIV13_GEOMETRIC_LOS_CORE)
 		return TRUE
@@ -1211,6 +1238,11 @@ var/global/list/los_active_contexts
 	// checks. An eligible human with a temporarily unavailable snapshot does not.
 	if (!C || !C.eligible())
 		return TRUE
-	return C.decision(user, target, operation) != LOS_DENY
+	var/verdict = C.decision(user, target, operation)
+	if (verdict == LOS_DENY)
+		return FALSE
+	if (verdict != LOS_SELF && verdict != LOS_OWN_SLOT && target && los_storey_read_hidden(user, target))
+		return FALSE
+	return TRUE
 
 #undef LOS_AUDIT_TURNS
