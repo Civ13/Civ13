@@ -246,7 +246,7 @@ var/global/npc_lod_save_paused = FALSE
 		return FALSE
 	if (sea_storey_is_water(T, 0))
 		return FALSE
-	for (var/atom/A in T.contents)
+	for (var/atom/A in storey_contents(T, 0))
 		if (A.density)
 			return FALSE
 	return TRUE
