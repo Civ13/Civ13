@@ -231,7 +231,7 @@ class ContinentResources(unittest.TestCase):
     def test_rates(self):
         text = self.text()
         for line in ('#define CONTINENT_HOME 2', '#define CONTINENT_BULK 0.5', '#define CONTINENT_STRATEGIC 0.33',
-                     '#define CONTINENT_PHASE_DAYS 7', '"iron" = 1', '"bauxite" = 0, "uranium" = 0', '"tin" = 1'):
+                     '#define CONTINENT_PHASE_DAYS 7', '"iron" = 1', '"bauxite" = 0.25, "uranium" = 0.20', '"tin" = 1'):
             self.assertIn(line, text)
         import re
         for name in re.findall(r'^#define (\w+)', text, re.M):
@@ -394,7 +394,7 @@ class RubberTrees(unittest.TestCase):
 
     def test_rules_and_wiring(self):
         text = (ROOT / 'code/modules/1713/rubber_tapping.dm').read_text(encoding='utf-8')
-        for line in ('lands = list(MAP_NOMADS_JUNGLE, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA)',
+        for line in ('lands = list(MAP_NOMADS_JUNGLE, MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA)',
                      'return type == /obj/structure/wild/jungle && health > 0 && rubber_trees_here()',
                      '#define RUBBER_TAP_LATEX 10', '#define RUBBER_CURE_LATEX 10'):
             self.assertIn(line, text)
