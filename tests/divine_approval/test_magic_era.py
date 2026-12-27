@@ -60,6 +60,27 @@ class MagicEraSource(unittest.TestCase):
         self.assertIn('"divine_vessel_until"', wts)
         self.assertIn('"heteromorph_flight_lock_until"', wts)
 
+    def test_phase3_spellwork_dag_and_parity(self):
+        budget = read('code/modules/divine/spellwork/spellwork_budget.dm')
+        self.assertIn('/proc/world_budget_take(', budget)
+        self.assertIn('var/global/list/world_budget_tick = null', budget)
+        engine = read('code/modules/divine/spellwork/spellwork_engine.dm')
+        for marker in ('SPELLWORK_PREFIX "C13SPELL/1/"', 'SPELLWORK_MAX_NODES 5', 'SPELLWORK_MAX_DEPTH 4', 'SPELLWORK_TICK_BUDGET 32',
+                       'spellwork_dispatch_depth > 0', 'lift_hold requires direct_phrase trigger', 'spellwork_try_lift_hold(',
+                       'arcane_mundane_damage_mult(', 'spellwork_mundane_disrupt(', 'spellwork_wipe_drafts()'):
+            self.assertIn(marker, engine)
+        self.assertIn('H.spellwork_wipe_drafts()', read('code/game/mob/groups/faith_offering.dm'))
+        self.assertIn('spellwork_clean_drafts(', read('code/modules/persistence/region_travel_faith.dm'))
+        self.assertIn('has_oath_charter_for(court)', read('code/game/mob/groups/faction_magic_law.dm'))
+        self.assertIn('spellwork_mundane_disrupt(get_turf(src))', read('code/modules/divine/arcane_ward.dm'))
+        self.assertIn('"spellwork_lift_immune_until"', read('code/modules/persistence/world_time_stamps.dm'))
+        # Public wiki stays free of "Persistence" and hidden divine/spellwork mechanics.
+        rel_wiki = read('wiki/src/guides/Guide_to_Religion.md')
+        needs_wiki = read('wiki/src/guides/Guide_to_Needs_and_Focus.md')
+        for hidden in ('Persistence', 'C13SPELL', 'spellwork', 'divine_providence', 'heteromorph', 'taboo_stain'):
+            self.assertNotIn(hidden, rel_wiki)
+            self.assertNotIn(hidden, needs_wiki)
+
     def test_every_magic_system_scales(self):
         cases = {
             'code/modules/divine/covenant.dm': ('arcane_component_bonus(component, spell) * magic_era_mult()',

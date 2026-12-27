@@ -71,7 +71,9 @@ var/global/list/arcane_warded = null
 
 /proc/arcane_wards_of(ckey)
 	. = list()
-	for (var/obj/O in arcane_warded)
+	if (!islist(arcane_warded))
+		return
+	for (var/obj/O in arcane_warded.Copy())
 		if (QDELETED(O) || !O.arcane_ward_live())
 			arcane_warded -= O
 		else if (O.arcane_ward_by == ckey)
@@ -82,14 +84,25 @@ var/global/list/arcane_warded = null
 /obj/proc/arcane_ward_refuses(mob/user)
 	if (!arcane_ward_charges || !arcane_ward_live() || !ismob(user))
 		return FALSE
-	if (user.ckey && (user.ckey in arcane_ward_owners))
+	// Real-life parity: physical Pass-Talisman or spoken passphrase replaces ckey list gate.
+	if (real_life_parity_world() && ishuman(user))
+		var/mob/living/human/H = user
+		var/obj/item/clothing/accessory/armband/talisman/TAL = null
+		for (var/obj/item/I in list(H.l_hand, H.r_hand))
+			if (istype(I, /obj/item/clothing/accessory/armband/talisman))
+				TAL = I
+				break
+		if (TAL && (TAL.religion == H.religion || H.ckey == arcane_ward_by))
+			return FALSE
+	else if (user.ckey && (user.ckey in arcane_ward_owners))
 		return FALSE
 	if (!islist(arcane_ward_refused))
 		arcane_ward_refused = list()
 	var/last = arcane_ward_refused[user]
 	if (!isnum(last) || world.time >= last + ARCANE_WARD_REFUSE_GAP || world.time < last)
 		arcane_ward_refused[user] = world.time
-		arcane_ward_charges--
+		var/drain = spellwork_mundane_disrupt(get_turf(src)) ? 2 : 1
+		arcane_ward_charges = max(0, arcane_ward_charges - drain)
 		log_admin("Ward held: [src] ([type]) at [arcane_enchant_place(src)] warded by [arcane_ward_by] refused [key_name(user)], [arcane_ward_charges] left.")
 		if (arcane_ward_charges < 1)
 			arcane_ward_end()

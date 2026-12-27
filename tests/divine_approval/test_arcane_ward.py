@@ -34,7 +34,7 @@ class ArcaneWardSource(unittest.TestCase):
     def test_ward_refuses_non_owners_and_spends_a_charge(self):
         refuse = body(TEXT, '/obj/proc/arcane_ward_refuses(')
         self.assertIn('user.ckey in arcane_ward_owners', refuse)
-        self.assertIn('arcane_ward_charges--', refuse)
+        self.assertIn('arcane_ward_charges = max(0, arcane_ward_charges - drain)', refuse)
         self.assertIn('ARCANE_WARD_REFUSE_GAP', refuse)
         self.assertIn('log_admin(', refuse)
         self.assertIn('arcane_ward_refuses(user)', read('code/game/objects/structures/crates_lockers/closets.dm'))
