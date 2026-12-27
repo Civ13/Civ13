@@ -86,6 +86,20 @@ class StoreyPlanSources(unittest.TestCase):
         self.assertIn('return "p"', PLAN)
         self.assertIn("order='cpsudb!UDB?'", PAGE)
 
+    def test_survey_lifecycle_and_weak_owner(self):
+        self.assertIn('if (!free_slot)', PLAN)
+        self.assertLess(PLAN.index('if (!free_slot)'), PLAN.index('new /obj/storey_plan_survey(null, H)'))
+        self.assertIn('SET_WEAK(owner, H)', PLAN)
+        self.assertIn('SET_WEAK(owner, null)', PLAN)
+        self.assertIn('/obj/storey_plan_survey/mfd_closed(', PLAN)
+        self.assertIn('if (!mfd_source_still_open(src, view))\n\t\tqdel(src)', PLAN)
+
+    def test_static_layers_repeat_resend_and_sync_recovery(self):
+        self.assertIn('world.time - view.last_reading_sent >= mfd_frame().repeat', PLAN)
+        self.assertIn('view.set_setting("steady_reset", TRUE)', PLAN)
+        self.assertIn('if ("sync")', PLAN)
+        self.assertIn("go('sync',String(rv))", PAGE)
+
 
 if __name__ == '__main__':
     unittest.main()

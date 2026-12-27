@@ -19,7 +19,14 @@
 #define SHIP_DESIGNER_PART 900 // characters per upload part
 #define SHIP_DESIGNER_PREVIEW_GAP 3 // deciseconds between summaries per drawer
 
-var/global/list/ship_designers = list() // mob -> sheet being drawn
+// mob -> sheet being drawn. A proc with a static list, not a global: the
+// world's global init proc has no room for more.
+/// Returns the static list of open ship designer sessions.
+/proc/ship_designers()
+	var/static/list/open
+	if (!open)
+		open = list()
+	return open
 
 // The window's pictures: every floor and fitting as its own sprite in the
 // game, cut from the DMIs by scripts/build_ship_designer_icons.py (rerun it
@@ -315,10 +322,11 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
-	var/obj/item/ship_draught/previous = ship_designers[H]
+	var/list/open = ship_designers()
+	var/obj/item/ship_draught/previous = open[H]
 	if (previous && previous != src)
 		previous.upload_parts = null
-	ship_designers[H] = src
+	open[H] = src
 	var/datum/ship_draught/D = draught()
 	for (var/sprite in ship_designer_sprites)
 		H << browse_rsc(ship_designer_sprites[sprite], sprite)
@@ -845,14 +853,15 @@ $('nm').value=DATA.NAME;load(DATA.START,DATA.START_DECKS);levels();deckKey();mar
 
 /obj/item/ship_draught/Topic(href, list/href_list)
 	var/mob/living/human/H = usr
+	var/list/open = ship_designers()
 	if (href_list["close"])
-		if (H && ship_designers[H] == src)
-			ship_designers -= H
+		if (H && open[H] == src)
+			open -= H
 		upload_parts = null
 		return
 	if (!href_list["ship"])
 		return ..()
-	if (!istype(H) || ship_designers[H] != src)
+	if (!istype(H) || open[H] != src)
 		return
 	if (!ship_designer_can_draw(H, src))
 		ship_designer_status(H, "Hold the sheet and a pen or pencil to draw on it.")
@@ -915,6 +924,7 @@ $('nm').value=DATA.NAME;load(DATA.START,DATA.START_DECKS);levels();deckKey();mar
 	ship_designer_stats(H, D)
 	if (save)
 		take(D)
+		on_saved(H)
 		qdel(D)
 		ship_designer_saved(H)
 		return "Saved on the sheet."

@@ -11,6 +11,7 @@
 	// Set during a study wait; a second study (a lagged repeat click or another
 	// reader) would otherwise re-add the shelf's research to the shared sums.
 	var/tmp/studying = FALSE
+	var/tmp/fuel_doused = FALSE
 	var/sum_m = 0
 	var/sum_h = 0
 	flammable = TRUE
@@ -56,14 +57,14 @@
 /obj/structure/bookcase/ex_act(severity)
 	switch(severity)
 		if (1.0)
-			for (var/obj/item/weapon/book/b in contents)
-				qdel(b)
+			for (var/obj/item/weapon/book/b in contents.Copy())
+				b.burn_book(null, "explosion", TRUE)
 			qdel(src)
 			return
 		if (2.0)
-			for (var/obj/item/weapon/book/b in contents)
+			for (var/obj/item/weapon/book/b in contents.Copy())
 				if (prob(50)) b.loc = (get_turf(src))
-				else qdel(b)
+				else b.burn_book(null, "explosion", TRUE)
 			qdel(src)
 			return
 		if (3.0)
@@ -72,6 +73,31 @@
 			return
 		else
 	return
+
+/obj/structure/bookcase/fire_act(temperature)
+	if (!flammable || QDELETED(src))
+		return
+	if (prob(27))
+		var/turf/T = get_turf(src)
+		visible_message("<span class='warning'>\The [src] and the books on it are consumed by fire.</span>")
+		for (var/obj/item/weapon/book/B in contents.Copy())
+			B.burn_book(null, "bookcase_fire", TRUE)
+		for (var/atom/movable/A in contents.Copy())
+			A.forceMove(T)
+		if (prob(3) && T)
+			new /obj/effect/effect/smoke(T)
+		qdel(src)
+
+/// Returns the first flammable liquid reagent id in R with at least 5 units, or null.
+/proc/bookcase_fuel_reagent(datum/reagents/R)
+	if (!R || !islist(R.reagent_list))
+		return null
+	for (var/datum/reagent/RE in R.reagent_list)
+		if (RE.volume < 5)
+			continue
+		if (istype(RE, /datum/reagent/ethanol) || (RE.id in list("petroleum", "gasoline", "enginefuel", "pethanol", "oliveoil", "oil", "kerosene", "napalm", "turpentine")))
+			return RE.id
+	return null
 
 /// Drops all the books onto the floor and removes the bookcase.
 /obj/structure/bookcase/proc/spill_books_and_delete()
@@ -106,7 +132,11 @@
 	// Before studying, Nomads use the current value of each faction track.
 	// When awarding research, compare the projected total across all three tracks.
 	if (nomad)
+		if (!nomad.civilization || !(nomad.civilization in map.custom_civs))
+			return FALSE
 		var/list/research = map.custom_civs[nomad.civilization]
+		if (isnull(research))
+			return FALSE
 		return research[1] >= track_cap || research[2] >= track_cap || research[3] >= track_cap
 	return projected_total >= track_cap * 3
 
@@ -143,6 +173,8 @@
 
 /// Credits the research values to the faction from user's studying, after the anti abuse check.
 /obj/structure/bookcase/proc/credit_research(mob/living/user, research)
+	if (isnull(research))
+		return FALSE
 	if (anti_abuse(user, research[1], research[2], research[3], sum_i, sum_m, sum_h))
 		sum_i = null
 		sum_m = null
@@ -192,8 +224,57 @@
 			to_chat(user, "<span class='notice'>You dismantle \the [src].</span>")
 			new /obj/item/stack/material/woodplank(get_turf(src))
 			spill_books_and_delete()
+	else if (flammable && isflamesource(O) && istype(user))
+		if (user.stat || user.restrained() || user.incapacitated())
+			return
+		var/turf/T = get_turf(src)
+		var/obj/item/weapon/reagent_containers/offhand = null
+		var/offhand_fuel = null
+		var/has_fuel = fuel_doused || (T && storey_locate(/obj/effect/decal/cleanable/blood/oil, T, src))
+		if (!has_fuel)
+			var/obj/item/other = user.get_inactive_hand()
+			if (istype(other, /obj/item/weapon/reagent_containers))
+				var/obj/item/weapon/reagent_containers/RC = other
+				if (RC.is_open_container())
+					offhand_fuel = bookcase_fuel_reagent(RC.reagents)
+					if (offhand_fuel)
+						offhand = RC
+						has_fuel = TRUE
+		var/delay = has_fuel ? 30 : 60
+		user.visible_message(SPAN_WARNING("[user] holds \the [O] to \the [src] to set it alight."), SPAN_WARNING("You hold \the [O] to \the [src] to set it alight."))
+		if (!do_after(user, delay, src))
+			return
+		if (QDELETED(src) || QDELETED(O) || QDELETED(user) || user.stat || user.restrained() || user.incapacitated() || !flammable || !isflamesource(O) || user.get_active_hand() != O || !Adjacent(user))
+			return
+		if (offhand)
+			if (QDELETED(offhand) || user.get_inactive_hand() != offhand || !offhand.is_open_container() || bookcase_fuel_reagent(offhand.reagents) != offhand_fuel)
+				to_chat(user, SPAN_WARNING("Keep the fuel container in your other hand until \the [src] catches."))
+				return
+			offhand.reagents.remove_reagent(offhand_fuel, 5)
+		T = get_turf(src)
+		var/shelf_storey = storey_of(src)
+		user.visible_message(SPAN_WARNING("[user] sets \the [src] ablaze."), SPAN_WARNING("You set \the [src] ablaze."))
+		for (var/obj/item/weapon/book/B in contents.Copy())
+			B.burn_book(user, "bookcase_fire", FALSE)
+		for (var/atom/movable/A in contents.Copy())
+			A.forceMove(T)
+		if (T)
+			new /obj/effect/fire(T, shelf_storey)
+			new /obj/effect/decal/cleanable/ash(T)
+		qdel(src)
+		return
+	else if (flammable && istype(O, /obj/item/weapon/reagent_containers) && istype(user))
+		var/obj/item/weapon/reagent_containers/RC = O
+		var/fuel_id = RC.is_open_container() ? bookcase_fuel_reagent(RC.reagents) : null
+		if (fuel_id)
+			RC.reagents.remove_reagent(fuel_id, 5)
+			fuel_doused = TRUE
+			user.visible_message(SPAN_WARNING("[user] splashes fuel over \the [src]."), SPAN_WARNING("You splash fuel over \the [src]."))
+			return
 	else if (istype(O, /obj/item/weapon/researchkit))
-		if (!map.civilizations || map.tribes)
+		if (!map || !map.civilizations || map.tribes || map.book_research_enabled())
+			if (map && map.book_research_enabled())
+				to_chat(user, SPAN_WARNING("Use a research bench and books to study subjects here."))
 			return
 		if(!contents.len)
 			to_chat(user, "The [name] is empty.")
@@ -216,7 +297,7 @@
 				current_tribesmen = alive_civilians.len/2
 			else
 				current_tribesmen = alive_civilians.len/min(2+((alive_civilians.len-30)*0.1),5)
-		var/studytime = (300*current_research)/current_tribesmen
+		var/studytime = (300*current_research)/max(1, current_tribesmen)
 
 		var/displaytime = convert_to_textminute(studytime)
 		var/modif = 1
@@ -228,8 +309,13 @@
 		var/studied = do_after(user,(studytime/user.getStatCoeff("philosophy"))/modif,src)
 		studying = FALSE
 		if (studied)
+			if (!map || map.book_research_enabled())
+				sum_i = null
+				sum_m = null
+				sum_h = null
+				return
 			if (user.civilization != null && user.civilization != "none")
-				if (!credit_research(user, map.custom_civs[user.civilization]))
+				if (!(user.civilization in map.custom_civs) || !credit_research(user, map.custom_civs[user.civilization]))
 					return
 			else
 				to_chat(user, "You don't belong to any faction.")

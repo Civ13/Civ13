@@ -118,6 +118,7 @@
 		return
 	if (action != "preview")
 		sheet.take_waterworks(D)
+		sheet.on_saved(H)
 		source_code = sheet.draught_code
 	answer(H, action == "preview" ? "Site checked. Save before pegging." : "Saved. Use the sheet menu to peg this route.", D)
 	if (action == "export")

@@ -22,8 +22,8 @@ export class HousePlanError extends Error {
 export const HOUSE_PLAN_SIDE = 20;
 const NAME_MAX = 40, SEEDS = 40, SOFT_STOREYS = 2;
 const FURNITURE = resolveRoomProfile('civ13').furniture, USED = new Set(resolveRoomProfile('civ13').used);
-/** Set furniture -> plan furniture. A sink becomes a barrel of water: a plan has no pipes. */
-const KEYS = { table: 't', desk: 'e', chair: 'a', stool: 's', bed: 'd', dresser: 'w', crate: 'c', barrel: 'l', keg: 'l', shelf: 'f', rack: 'r', workbench: 'b', stove: 'v', forge: 'g', anvil: 'j', chest: 'n', chimney: 'y', sink: 'l' };
+/** Set furniture -> plan furniture. */
+const KEYS = { table: 't', desk: 'e', chair: 'a', stool: 's', bed: 'd', dresser: 'w', crate: 'c', barrel: 'l', keg: 'l', shelf: 'f', rack: 'r', workbench: 'b', stove: 'v', forge: 'g', anvil: 'j', chest: 'n', chimney: 'y', sink: 'i' };
 const LEFT_OUT = new Set(['lamp']);
 const STEPS = [[0, -1], [0, 1], [1, 0], [-1, 0]];
 const at = (x, y) => `${x},${y}`;
@@ -58,7 +58,7 @@ function read(set) {
       if (!KEYS[i.kind]) throw new HousePlanError(`A house plan has no ${i.kind}`);
       const k = at(...move([i.x, i.y]));
       s.furniture.set(k, KEYS[i.kind]);
-      if (FURNITURE[i.kind].blocks || i.kind === 'sink') s.solid.add(k);
+      if (FURNITURE[i.kind].blocks) s.solid.add(k);
       if (USED.has(FURNITURE[i.kind].role) || i.kind === 'sink') s.used.push(k);
     }
     return s;

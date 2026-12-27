@@ -23,6 +23,7 @@
 #define SEA_SURGE_WIND_SCALE 0.02     // Levels of wind setup per m/s of onshore wind above SEA_SURGE_WIND_MIN.
 #define SEA_SURGE_WIND_CAP 0.4        // Maximum coastal wind setup in levels.
 #define SEA_SURGE_CAP 0.7             // Maximum total coastal storm surge in levels.
+#define SEA_SURGE_LEVELS_PER_M 0.5    // Flood levels per meter of stateful ocean storm surge.
 #define SEA_TIDE_CELL 16              // Tiles a side in one cached cell of tidal land.
 #define SEA_TIDE_MARGIN 8             // Tiles around a cell the sea's flood starts from.
 #define SEA_FLATS_EDGE 0.3            // Levels below mean sea level that bare the shallows beside the shore.
@@ -109,12 +110,35 @@
 			fallback_baro = baro
 	return any_shore ? shore_surge : min(SEA_SURGE_CAP, fallback_baro)
 
+/// Returns the coastal storm surge in levels at turf T (or map peak when T is null) from SSenv_ocean when active, falling back to sea_storm_surge_now().
+/proc/sea_storm_surge_at(turf/T = null)
+	if (!weather_air)
+		return 0
+#ifdef CORE_HAS_ENV_OCEAN
+	if (isturf(T))
+		var/datum/env_ocean_grid/G = env_ocean_grid_for(T.z, FALSE)
+		if (G && G.survey_done && G.active_ocean_cells > 0)
+			var/surge_m = max(0, env_ocean_surge_at(T))
+			return clamp(surge_m * SEA_SURGE_LEVELS_PER_M, 0, SEA_SURGE_CAP)
+	else if (istype(map))
+		var/datum/env_ocean_grid/G = env_ocean_grid_for(map.ocean_surface_z(), FALSE)
+		if (G && G.survey_done && G.active_ocean_cells > 0 && islist(G.surge_m) && islist(G.water_frac))
+			var/peak_m = 0
+			var/count = min(G.surge_m.len, G.water_frac.len)
+			for (var/i = 1, i <= count, i++)
+				if (G.water_frac[i] > 0 && G.surge_m[i] > peak_m)
+					peak_m = G.surge_m[i]
+			if (G.steps > 0 || peak_m > 0)
+				return clamp(peak_m * SEA_SURGE_LEVELS_PER_M, 0, SEA_SURGE_CAP)
+#endif
+	return sea_storm_surge_now()
+
 /// Returns the sea's level now in levels above mean sea level, including coastal storm surge when active.
 /proc/sea_tide_level_now()
 	var/amplitude = sea_tide_amplitude()
 	if (amplitude <= 0)
 		return 0
-	return amplitude * sea_tide_spring_factor() * cos(sea_tide_phase()) + sea_storm_surge_now()
+	return amplitude * sea_tide_spring_factor() * cos(sea_tide_phase()) + sea_storm_surge_at()
 
 /// Works out the tide for this minute and redraws the water when it has moved. Called each river tick.
 /datum/river_flood/proc/tide_step()
@@ -368,6 +392,7 @@
 #undef SEA_SURGE_WIND_SCALE
 #undef SEA_SURGE_WIND_CAP
 #undef SEA_SURGE_CAP
+#undef SEA_SURGE_LEVELS_PER_M
 #undef SEA_FLATS_EDGE
 #undef SEA_FLATS_WIDE
 #undef SEA_FLATS_SEARCH

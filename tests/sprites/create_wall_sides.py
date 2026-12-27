@@ -14,9 +14,14 @@ from __future__ import annotations
 import argparse
 import io
 import random
+import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, PngImagePlugin
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from create_solid_models import Picture  # noqa: E402
 
 WIDE, HIGH = 32, 64
 FULL, JOINT, SHADE, LIGHT = 246, 214, 230, 255
@@ -136,6 +141,16 @@ def shingles():
     return img
 
 
+def rock():
+    """Bare rock: the cave rock of the flat view in soft greys, turned over in the upper half so that it repeats less."""
+    face = np.asarray(Picture.of("icons/turf/walls.dmi", "sandyrocky").px)[..., :3].mean(-1)
+    face = 206 + (face - face.min()) / (face.max() - face.min()) * 46
+    img = blank()
+    img.paste(Image.fromarray(np.rint(face).astype(np.uint8)).convert("RGBA"), (0, 32))
+    img.paste(Image.fromarray(np.rint(face[:, ::-1]).astype(np.uint8)).convert("RGBA"), (0, 0))
+    return img
+
+
 def window(broken=False):
     """A window, 38 pixels tall over a row of nothing: frame, sill and two panes."""
     img = Image.new("RGBA", (WIDE, HIGH))
@@ -199,6 +214,7 @@ def pictures():
         "broken": window(True),
         "printed": printed(),
         "printed_roof": printed_roof(),
+        "rock": rock(),
     }
 
 

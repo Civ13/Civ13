@@ -194,7 +194,10 @@ var/global/wall_bulk_placement = FALSE
 
 /turf/wall/New(var/newloc, var/materialtype)
 	..(newloc)
+	turf_base_new()
 	if (ground_placing && !istype(src, /turf/wall/rockwall) && (!materialtype || materialtype == initial_material))
+		if (icon != 'icons/turf/wall_masks.dmi')
+			icon_state = "blank"
 		return // Streamed ground resolves initial_material lazily and smooths walls in one pass (streamed_ground.dm).
 	if (!istype(src, /turf/wall/rockwall))
 		icon_state = "blank"

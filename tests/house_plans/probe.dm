@@ -182,6 +182,7 @@ var/global/house_probe_checks = 0
 // game reads it (mine_supported()) when it is dug.
 /proc/house_probe_dig(datum/house_plan/D, label)
 	house_probe_cave_fill()
+	var/list/pieces = house_plan_pieces()
 	var/list/dig = D.dig_order()
 	for (var/id in dig["order"])
 		var/list/at = splittext(id, ",")
@@ -190,9 +191,22 @@ var/global/house_probe_checks = 0
 		var/turf/floor/T = house_probe_cave(x, y)
 		T.ChangeTurf(/turf/floor/dirt)
 		T = house_probe_cave(x, y)
-		// A support goes up on its tile before the cave-in check looks.
+		// A support, masonry wall or brace goes up on its tile before the cave-in check looks.
 		if (D.mine_support(x, y))
 			new /obj/structure/mine_support(T)
+		else
+			var/key = D.piece_key(0, x, y)
+			if (key)
+				var/list/P = pieces[key]
+				if (P["kind"] == "wall" && P["masonry"])
+					var/wall_type = P["type"]
+					new wall_type(T)
+				else if (P["kind"] == "brace")
+					var/brace_type = P["type"]
+					var/obj/structure/building_brace/B = new brace_type(T)
+					var/list/side = D.brace_side(0, x, y)
+					if (side)
+						B.set_dir(side[2] < 0 ? NORTH : (side[2] > 0 ? SOUTH : (side[1] > 0 ? EAST : WEST)))
 		if (!D.shaft(x, y) && !T.mine_supported())
 			throw EXCEPTION("[label]: cellar tile [id] caves in, though the plan dug it in order")
 	for (var/id in dig["caved"])
@@ -258,6 +272,42 @@ var/global/house_probe_checks = 0
 	house_assert(findtext(house_probe_texts(C, DESIGN_WARNING), "comes up under a wall"), "a shaft under a wall is warned of")
 	C.set_piece(0, 8, 8, null)
 	house_assert(findtext(house_probe_texts(C, DESIGN_WARNING), "Nothing leads down to the cellar"), "a cellar with no ladder is warned of")
+	// A load-bearing buttress or flying buttress braced against a masonry wall
+	// extends cellar support by 2 tiles, matching mine_supported(); a corbel does not.
+	var/datum/house_plan/BC = new
+	for (var/x = 8, x <= 14, x++)
+		BC.set_floor(0, x, 8, "d")
+	BC.set_piece(0, 8, 8, "H")
+	BC.set_piece(0, 9, 8, "Y")
+	BC.set_piece(0, 11, 8, "S")
+	BC.set_piece(0, 12, 8, "B")
+	var/list/bdig = BC.dig_order()
+	house_assert(length(bdig["order"]) == 7 && !length(bdig["caved"]), "a buttress braced against a cellar stone wall extends range-2 support")
+	house_probe_dig(BC, "buttressed cellar")
+	// Swap the buttress for a corbel (brace_tier = 0): tiles beyond the mine support cave in.
+	BC.set_piece(0, 12, 8, "K")
+	bdig = BC.dig_order()
+	house_assert(length(bdig["caved"]) == 3, "a corbel does not hold up cellar tiles beyond the mine support")
+	house_probe_dig(BC, "corbelled cellar")
+	// Swap for a flying buttress (distance = 2, brace_tier = 1) at x=13 bracing stone wall at x=11:
+	// x=12 is open (propped only if reached: move stone wall to x=10 so x=12 holds F).
+	BC.set_piece(0, 12, 8, null)
+	BC.set_piece(0, 11, 8, null)
+	BC.set_piece(0, 10, 8, "S")
+	BC.set_piece(0, 12, 8, "F")
+	bdig = BC.dig_order()
+	house_assert(length(bdig["order"]) == 7 && !length(bdig["caved"]), "a flying buttress braced against a cellar stone wall extends range-2 support")
+	house_probe_dig(BC, "flying buttressed cellar")
+	// Site /turf/wall or AREA_OUTSIDE at range 1 supports adjacent cellar tiles when passed in.
+	var/datum/house_plan/SC = new
+	SC.set_floor(0, 8, 8, "d")
+	SC.set_floor(0, 9, 8, "d")
+	SC.set_piece(0, 8, 8, "H")
+	house_assert(length(SC.dig_order()["caved"]) == 1, "without a site wall an unpropped cellar tile caves in")
+	house_assert(!length(SC.dig_order(list("10,8" = TRUE))["caved"]), "a pre-existing site wall within range 1 supports an adjacent cellar tile")
+	house_assert(!length(SC.dig_order(null, list("9,9" = TRUE))["caved"]), "an outdoor tile within range 1 supports an adjacent cellar tile")
+	qdel(SC)
+	qdel(BC)
 	qdel(again)
 	qdel(C)
 	house_probe_cave_fill()

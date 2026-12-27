@@ -125,37 +125,47 @@
 		)
 	return table
 
-/mob/living/human/var/tmp/datum/train_designer/train_designer_session
+// mob -> /datum/train_designer. A proc with a static list, not a global:
+// the world's global init proc has no room for more.
+/// Returns the static list of open train designer sessions.
+/proc/train_designers()
+	var/static/list/open
+	if (!open)
+		open = list()
+	return open
 
 /// Replaces this body's open train designer without owning its sheet.
 /mob/living/human/proc/begin_train_designer(obj/item/ship_draught/sheet)
 	retire_train_designer()
 	var/datum/train_designer/session = new
-	session.drawer_ref = WEAKREF(src)
-	session.sheet_ref = WEAKREF(sheet)
-	train_designer_session = session
+	SET_LAZY_ON(session, drawer, src)
+	SET_LAZY_ON(session, sheet, sheet)
+	var/list/open = train_designers()
+	open[src] = session
 	return session
 
 /// Ends the active train designer; a late close is only for its own session.
 /mob/living/human/proc/retire_train_designer(datum/train_designer/expected = null)
-	var/datum/train_designer/session = train_designer_session
+	var/list/open = train_designers()
+	var/datum/train_designer/session = open[src]
 	if (!session || (expected && session != expected))
 		return
-	train_designer_session = null
+	open -= src
 	qdel(session)
 
 /datum/train_designer
-	var/datum/weakref/drawer_ref
-	var/datum/weakref/sheet_ref
+	LAZY_VAR(/mob/living/human, drawer)
+	LAZY_VAR(/obj/item/ship_draught, sheet)
+	var/list/upload = list()
 	var/last_preview = null
 
 /datum/train_designer/Destroy()
-	var/mob/living/human/drawer = drawer_ref?.resolve()
-	if (drawer && drawer.train_designer_session == src)
-		drawer.train_designer_session = null
-	// WEAKREF handles may also be used by unrelated observers.
-	drawer_ref = null
-	sheet_ref = null
+	var/list/open = train_designers()
+	if (drawer && open[drawer] == src)
+		open -= drawer
+	upload.Cut()
+	SET_LAZY(drawer, null)
+	SET_LAZY(sheet, null)
 	return ..()
 
 /// Opens the train designer on this sheet for H, replacing any designer they already have open.
@@ -264,6 +274,8 @@
 		pics += key
 	return list(
 		"REF" = A ? "\ref[A]" : "",
+		"PART" = designer_upload_part_size(),
+		"MAX" = DESIGN_CODE_TRAIN_MAX,
 		"STOCK" = stock,
 		"FLOORS" = floors,
 		"ROOFS" = roofs,
@@ -281,8 +293,7 @@
 
 /// Builds the full train designer page for session A and draught D.
 /proc/train_designer_html(datum/train_designer/A, datum/train_draught/D)
-	var/list/halves = splittext(train_designer_page(), "@@DATA@@")
-	return halves[1] + json_encode(train_designer_data(A, D)) + halves[2]
+	return designer_page_render(train_designer_page(), train_designer_data(A, D), TRUE)
 
 /// Sends a status text to the user's train designer window.
 /proc/train_designer_status(mob/user, text)
@@ -299,29 +310,43 @@
 
 /datum/train_designer/Topic(href, list/href_list)
 	var/mob/living/human/H = usr
-	if (!H || drawer_ref?.resolve() != H || H.train_designer_session != src)
+	if (!H || drawer != H || train_designers()[H] != src)
 		return
 	if (href_list["close"])
 		H.retire_train_designer(src)
 		return
-	if (!href_list["train"])
+	var/action = href_list["train"]
+	if (!istext(action) || !length(action))
 		return
-	var/obj/item/ship_draught/sheet = sheet_ref?.resolve()
 	if (!ship_designer_can_draw(H, sheet))
+		upload.Cut()
 		train_designer_status(H, "Hold the sheet and a pen or pencil to draw on it.")
 		return
 	// Import and Export work the same in every designer (naval/draught_kinds.dm).
 	if (href_list["train"] == "import")
+		upload.Cut()
 		sheet.draught_import_in_window(H, TRAIN_DESIGNER_WINDOW)
 		return
-	var/export = href_list["train"] == "export"
-	var/display = href_list["train"] == "display"
-	var/save = export || display || href_list["train"] == "save"
+	var/mode = action
+	var/code = href_list["code"]
+	var/new_name = href_list["name"]
+	if (action in list("begin", "part", "end"))
+		var/list/done = designer_upload_handle(upload, href_list, action, DESIGN_CODE_TRAIN_MAX, list("preview", "save", "export", "display"), H, TRAIN_DESIGNER_WINDOW, "trainAck", "trainStatus")
+		if (!done)
+			return
+		mode = done["mode"]
+		code = done["code"]
+		new_name = done["name"]
+	else if (!(mode in list("preview", "save", "export", "display")))
+		return
+	var/export = mode == "export"
+	var/display = mode == "display"
+	var/save = export || display || mode == "save"
 	if (!save)
 		if (!isnull(last_preview) && world.time < last_preview + TRAIN_DESIGNER_PREVIEW_GAP)
+			train_designer_status(H, "")
 			return
 		last_preview = world.time
-	var/code = href_list["code"]
 	if (!istext(code) || length(code) > DESIGN_CODE_TRAIN_MAX)
 		train_designer_status(H, "The drawing could not be read.")
 		return
@@ -329,9 +354,12 @@
 	if (!D)
 		train_designer_status(H, "The drawing could not be read.")
 		return
+	if (istext(new_name))
+		D.name = train_draught_clean_name(new_name)
 	train_designer_stats(H, D)
 	if (save)
 		sheet.take_train(D)
+		sheet.on_saved(H)
 		train_designer_status(H, display ? sheet.open_display(H) : "Saved on the sheet.")
 		if (export)
 			sheet.draught_export(H, D.name)
@@ -658,20 +686,20 @@ $('stock').innerHTML=h;}
 function refresh(){strip();controls();plan();part();figures();}
 
 // ---- Talking to the server ----
+@@UPLOAD@@
+var up=designerUploader(REF,'train',DATA.PART||650,DATA.MAX||0,function(){status('Wait a moment...');},function(){status('The drawing is too long for one sheet.');},changed);
+function trainAck(n){up.ack(n);}
 function code(){var nm=cleanName($('nm').value.replace(/_/g,' '),'train').replace(/ /g,'_'),k=[],i;for(i=0;i<cars.length;i++)k.push(kindOf(cars[i]));return 'C13TRAIN/1/'+nm+'/'+k.join(';');}
-// The link splits at ; and &, so those are escaped; the code's own / : and
-// , are left as they are to keep a long train's link short.
-function enc(s){return encodeURIComponent(s).replace(/%3A/g,':').replace(/%2C/g,',').replace(/%2F/g,'/');}
 // Export saves like Save and then shows the code; Import asks for one.
 function exportCode(){send('export');}
-function importCode(){if(timer){clearTimeout(timer);timer=null;}location.href='byond://?src='+REF+';train=import';}
-function send(save){if(timer){clearTimeout(timer);timer=null;}lastSent=new Date().getTime();if(save)status('Saving...');
-location.href='byond://?src='+REF+';train='+(save==1?'save':save||'preview')+';code='+enc(code());}
+function importCode(){if(timer){clearTimeout(timer);timer=null;}up.cancel();location.href='byond://?src='+REF+';train=import';}
+function send(save){var mode=save==1?'save':(save||'preview');if(timer){clearTimeout(timer);timer=null;}lastSent=new Date().getTime();
+if(up.send(mode,code(),$('nm').value)&&save)status('Saving...');}
 // The server answers one summary per 0.3 s: wait out the gap, so the last
 // change is never the one it skips.
 function changed(){if(timer)clearTimeout(timer);var wait=Math.max(300,450-(new Date().getTime()-lastSent));timer=setTimeout(function(){timer=null;send(0);},wait);}
 function status(t){$('st').innerHTML=t;}
-function trainStatus(t){status(esc(t));}
+function trainStatus(t){if(t!=='')status(esc(t));up.done();}
 // The summary's cost becomes a figure; its findings are the Checks panel's.
 var COST='';
 function figures(){var n=tiles(),d=0,e=0,i,r,o;for(i=0;i<cars.length;i++){if(drawn(cars[i]))d++;else{r=row(STOCK,cars[i]);if(r&&r[3]=='engine'&&cars[i]!='tender')e++;}}
@@ -683,7 +711,7 @@ if(!A){s=(s+'').replace(/\+/g,' ');try{s=decodeURIComponent(s);}catch(e2){}try{A
 if(!A||!A.length){$('perf').innerHTML='';return;}
 for(i=0;i<A.length;i++){v=esc(A[i][1]);h+='<div class="pf" title="'+esc(A[i][2]||'')+'"><i>'+esc(A[i][0])+'</i><b>'+v.replace(/(\d[\d.]*)/g,'<em>$1</em>')+'</b></div>';}
 $('perf').innerHTML=h;if(window.fit)fit();}
-function trainStats(t){var k=/Building it takes (.*?)\.(<br>|$)/.exec(t+'');COST=k?k[1]:'';figures();}
+function trainStats(t){up.done();var k=/Building it takes (.*?)\.(<br>|$)/.exec(t+'');COST=k?k[1]:'';figures();}
 
 // ---- The Part and Checks panels ----
 function finding(){var i=lit>=0?lit:pin;return i>=0&&CHK[i]?CHK[i]:null;}

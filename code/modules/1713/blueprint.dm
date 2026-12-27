@@ -5,6 +5,26 @@
 	icon = 'icons/obj/items.dmi'
 	flammable = TRUE
 
+/obj/item/blueprint/attackby(obj/item/W, mob/user)
+	if (flammable && isflamesource(W) && ishuman(user))
+		if (user.stat || user.restrained() || user.incapacitated())
+			return
+		user.visible_message(SPAN_WARNING("[user] holds \the [W] to \the [src] to set it alight."), SPAN_WARNING("You hold \the [W] to \the [src] to set it alight."))
+		if (!do_after(user, 40, src))
+			return
+		if (QDELETED(src) || QDELETED(W) || QDELETED(user) || user.stat || user.restrained() || user.incapacitated() || !flammable || !isflamesource(W) || user.get_active_hand() != W || !within_reach(src, user))
+			return
+		user.visible_message(SPAN_WARNING("[user] burns \the [src] to ash."), SPAN_WARNING("You burn \the [src] to ash."))
+		var/turf/T = get_turf(src)
+		if (ismob(loc))
+			var/mob/M = loc
+			M.drop_from_inventory(src)
+		if (T)
+			new /obj/effect/decal/cleanable/ash(T)
+		qdel(src)
+		return
+	return ..()
+
 /obj/item/blueprint/gun
 	var/custom_name = "gun"
 

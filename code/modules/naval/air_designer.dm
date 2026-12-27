@@ -87,12 +87,14 @@
 /datum/air_designer
 	var/mob/living/human/drawer = null
 	var/obj/item/ship_draught/sheet = null
+	var/list/upload = list()
 	var/last_preview = null
 
 /datum/air_designer/Destroy()
 	var/list/open = air_designers()
 	if (drawer && open[drawer] == src)
 		open -= drawer
+	upload.Cut()
 	drawer = null
 	sheet = null
 	return ..()
@@ -170,6 +172,8 @@
 		pics += key
 	return list(
 		"REF" = A ? "\ref[A]" : "",
+		"PART" = designer_upload_part_size(),
+		"CODE_MAX" = DESIGN_CODE_AIR_MAX,
 		"DECKS" = decks,
 		"CELLS" = cells,
 		"PARTS" = parts,
@@ -186,8 +190,7 @@
 
 /// Returns the airship designer page HTML with the data for A and D filled in.
 /proc/air_designer_html(datum/air_designer/A, datum/air_draught/D)
-	var/list/halves = splittext(air_designer_page(), "@@DATA@@")
-	return halves[1] + json_encode(air_designer_data(A, D)) + halves[2]
+	return designer_page_render(air_designer_page(), air_designer_data(A, D), TRUE)
 
 /// Shows a status text in the airship designer window of user.
 /proc/air_designer_status(mob/user, text)
@@ -207,23 +210,38 @@
 		if (H == drawer)
 			qdel(src)
 		return
-	if (!href_list["air"] || H != drawer || air_designers()[H] != src)
+	var/action = href_list["air"]
+	if (!istext(action) || !length(action) || H != drawer || air_designers()[H] != src)
 		return
 	if (!ship_designer_can_draw(H, sheet))
+		upload.Cut()
 		air_designer_status(H, "Hold the sheet and a pen or pencil to draw on it.")
 		return
 	// Import and Export work the same in every designer (naval/draught_kinds.dm).
 	if (href_list["air"] == "import")
+		upload.Cut()
 		sheet.draught_import_in_window(H, AIR_DESIGNER_WINDOW)
 		return
-	var/export = href_list["air"] == "export"
-	var/display = href_list["air"] == "display"
-	var/save = export || display || href_list["air"] == "save"
+	var/mode = action
+	var/code = href_list["code"]
+	var/new_name = href_list["name"]
+	if (action in list("begin", "part", "end"))
+		var/list/done = designer_upload_handle(upload, href_list, action, DESIGN_CODE_AIR_MAX, list("preview", "save", "export", "display"), H, AIR_DESIGNER_WINDOW, "airAck", "airStatus")
+		if (!done)
+			return
+		mode = done["mode"]
+		code = done["code"]
+		new_name = done["name"]
+	else if (!(mode in list("preview", "save", "export", "display")))
+		return
+	var/export = mode == "export"
+	var/display = mode == "display"
+	var/save = export || display || mode == "save"
 	if (!save)
 		if (!isnull(last_preview) && world.time < last_preview + AIR_DESIGNER_PREVIEW_GAP)
+			air_designer_status(H, "")
 			return
 		last_preview = world.time
-	var/code = href_list["code"]
 	if (!istext(code) || length(code) > DESIGN_CODE_AIR_MAX)
 		air_designer_status(H, "The drawing could not be read.")
 		return
@@ -231,10 +249,12 @@
 	if (!D)
 		air_designer_status(H, "The drawing could not be read.")
 		return
-	D.name = air_draught_clean_name(href_list["name"])
+	if (istext(new_name))
+		D.name = air_draught_clean_name(new_name)
 	air_designer_stats(H, D)
 	if (save)
 		sheet.take_air(D)
+		sheet.on_saved(H)
 		air_designer_status(H, display ? sheet.open_display(H) : "Saved on the sheet.")
 		if (export)
 			sheet.draught_export(H, D.name)
@@ -476,22 +496,25 @@ function marks(){var b=document.getElementsByTagName('button'),i;for(i=0;i<b.len
 function refresh(){controls();draw();part();}
 
 // ---- Talking to the server ----
+@@UPLOAD@@
+var up=designerUploader(REF,'air',DATA.PART||650,DATA.CODE_MAX||0,function(){status('Wait a moment...');},function(){status('The drawing is too long for one sheet.');},changed);
+function airAck(n){up.ack(n);}
 // Only the tiles with deck are written: the rest are open air.
 function code(){var nm=$('nm').value.replace(/[\/;,]/g,' ').replace(/^\s+|\s+$/g,'').replace(/ /g,'_'),t=[],r,c,v;if(!nm)nm='airship';
 for(r=1;r<=L;r++)for(c=1;c<=W;c++){v=cells[key(c,r)];if(v[0])t.push(c+','+r+','+v[0]+','+(v[1]||'-')+','+(v[2]||'-'));}
 return 'C13AIR/1/'+nm+'/'+EN+'/'+CC+'/'+CREW+'/'+W+'/'+L+'/'+t.join(';');}
 // Export saves like Save and then shows the code; Import asks for one.
 function exportCode(){send('export');}
-function importCode(){if(timer){clearTimeout(timer);timer=null;}location.href='byond://?src='+REF+';air=import';}
-function send(save){if(timer){clearTimeout(timer);timer=null;}lastSent=new Date().getTime();if(save)status('Saving...');
-location.href='byond://?src='+REF+';air='+(save==1?'save':save||'preview')+';code='+encodeURIComponent(code())+';name='+encodeURIComponent($('nm').value);}
+function importCode(){if(timer){clearTimeout(timer);timer=null;}up.cancel();location.href='byond://?src='+REF+';air=import';}
+function send(save){var mode=save==1?'save':(save||'preview');if(timer){clearTimeout(timer);timer=null;}lastSent=new Date().getTime();
+if(up.send(mode,code(),$('nm').value)&&save)status('Saving...');}
 // The server answers one summary per 0.3 s: wait out the gap, so the last
 // change is never the one it skips.
 function changed(){if(timer)clearTimeout(timer);var wait=Math.max(300,450-(new Date().getTime()-lastSent));timer=setTimeout(function(){timer=null;send(0);},wait);}
 function status(t){$('st').innerHTML=t;}
-function airStatus(t){status(esc(t));}
+function airStatus(t){if(t!=='')status(esc(t));up.done();}
 // The summary's lines become figures; its findings are the Checks panel's.
-function airStats(t){t=(t+'').replace(/(<br>)?<span class=.(warning|notice).>.*?<\/span>/g,'');
+function airStats(t){up.done();t=(t+'').replace(/(<br>)?<span class=.(warning|notice).>.*?<\/span>/g,'');
 var m=/weighs ([\d.]+) and ([\d.]+) with a crew of (\d+); her gas cells hold up ([\d.]+)/.exec(t),k=/Building her takes (.*?)\. Her engines are drawn as (.*?)s\./.exec(t),d=/an airship of (\d+) tiles? of deck/.exec(t),o,top,cls,n=count(),p,sp;
 if(!m||!k){$('stats').innerHTML=t;$('figk').innerHTML='';return;}
 top=Math.max(+m[2],+m[4],1)*1.15;cls=+m[1]>+m[4]?'bad':(+m[2]>+m[4]?'warn':'');sp=num(+m[4]-+m[2]);
