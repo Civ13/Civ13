@@ -187,7 +187,7 @@ var/global/storey_plan_epoch = 0
 		"sheet" = S["sheet"])
 	// The rows go when they changed, the window has not had them yet, or a repeat resend is due.
 	var/sent = "[rev]/[page]"
-	var/repeat_due = view && view.last_reading_sent && (world.time - view.last_reading_sent >= mfd_frame().repeat)
+	var/repeat_due = view && !view.client_ready && view.last_reading_sent && (world.time - view.last_reading_sent >= mfd_frame().repeat)
 	if (!view || view.setting("sent") != sent || repeat_due)
 		if (view)
 			view.set_setting("sent", sent)

@@ -1,6 +1,7 @@
 /**
  * The game's design sheets for the page (agent_discord_plan.dm): the world draws each planner
- * and checks each design; this passes them on, makes the pages work outside the game and
+ * and checks each design; this passes them on, supports structured JSON mode for the unified
+ * TGUI DesignPlanner (zero regex rewriting), keeps legacy HTML fallback until DM cutover, and
  * serves the pictures they name. Designs are kept by the page in the visitor's own browser.
  */
 import { readFile } from 'node:fs/promises';
@@ -9,9 +10,12 @@ import { iconPath } from './sprites.mjs';
 import { GameError } from './topic.mjs';
 
 const PAGE_MS = 10 * 60 * 1000; // a blank planner is asked for again after this
-const KIND = /^[A-Z]{3,8}$/;
+const KIND = /^[A-Z]{3,10}$/;
+const ACTION_NAME = /^[a-z0-9_]{1,32}$/i;
+const DESIGN_PLANNER_TEMPLATE = 'design_planner.tmpl';
 
-// What the pages say about the paper sheet in a character's hand, said for the app.
+// Legacy HTML fallback only: what the old inline DM pages say about the paper sheet in a
+// character's hand, rewritten for the web app. JSON-mode DesignPlanner responses bypass this.
 const WORDS = [
   [/ title=(\\?['"])Save the drawing on the sheet and show its design code to copy\1/g, ' title=$1Show the design code to copy$1'],
   [/Save (to the|to|on this|on) sheet/g, 'Save in the app'],
@@ -34,8 +38,7 @@ const WORDS = [
 export const forApp = text => WORDS.reduce((t, [from, to]) => t.replaceAll(from, to), text);
 
 /**
- * A page made for a window in the game, ready for a frame here: its links to the game are led to
- * `script`, and its pictures are found under `base`.
+ * Legacy HTML fallback: prepares an inline game-window page for a sandboxed iframe.
  */
 export function pageForFrame(html, base, script) {
   const page = html.replace(/\b(?:window\.)?location(?:\.href)?\s*=(?!=)/g, 'civ13.go=');
@@ -46,20 +49,87 @@ export function pageForFrame(html, base, script) {
 }
 export const pageForApp = (html, kind) => pageForFrame(forApp(html), `/plan/${kind}/`, '/plan-page.js');
 
+/** Returns true when a world answer is a structured JSON DesignPlanner snapshot. */
+export function isJsonPlannerAnswer(answer) {
+  if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return false;
+  if (answer.mode === 'json' || answer.template === DESIGN_PLANNER_TEMPLATE) return true;
+  if (answer.planner && typeof answer.planner === 'object' && !Array.isArray(answer.planner)) return true;
+  return Boolean(answer.data && typeof answer.data === 'object' && !Array.isArray(answer.data) && answer.data.catalog);
+}
+
+/**
+ * Normalizes a structured JSON planner payload from DM into a clean envelope for the TGUI
+ * DesignPlanner host without HTML/regex rewriting.
+ */
+export function normalizeJsonPlannerAnswer(got, kind, landId = null) {
+  const rawData = (got.data && typeof got.data === 'object' && !Array.isArray(got.data))
+    ? got.data
+    : (got.planner && typeof got.planner === 'object' && !Array.isArray(got.planner))
+      ? got.planner
+      : {};
+  const catalog = (rawData.catalog && typeof rawData.catalog === 'object' && !Array.isArray(rawData.catalog))
+    ? { kind, ...rawData.catalog }
+    : { kind };
+  const state = (rawData.state && typeof rawData.state === 'object' && !Array.isArray(rawData.state))
+    ? rawData.state
+    : {};
+  const code = typeof got.code === 'string' ? got.code : (typeof state.code === 'string' ? state.code : undefined);
+  const name = typeof got.name === 'string' ? got.name : (typeof state.name === 'string' ? state.name : undefined);
+  const data = { ...rawData, catalog, state };
+  const out = {
+    mode: 'json',
+    template: DESIGN_PLANNER_TEMPLATE,
+    kind,
+    title: typeof got.title === 'string' && got.title ? got.title : (typeof catalog.title === 'string' ? catalog.title : kind),
+    data,
+  };
+  if (code !== undefined) out.code = code;
+  if (name !== undefined) out.name = name;
+  if (typeof got.note === 'string' && got.note) out.note = got.note;
+  if (typeof got.tgui_base === 'string' && /^\/window\/[\w/-]+$/.test(got.tgui_base)) {
+    out.tgui_base = got.tgui_base;
+  } else if (landId && /^[a-z0-9_-]{1,24}$/i.test(landId)) {
+    out.tgui_base = `/window/${landId}`;
+  }
+  return out;
+}
+
 const text = (v, max) => v === undefined || v === null ? undefined : typeof v === 'string' && v.length <= max ? v : NaN;
 
 /** The world's arguments for what a visitor sent, or null when it isn't a planner request. */
 export function planRequest(body) {
   const { op } = body ?? {};
-  if (!['page', 'check', 'room', 'step'].includes(op) || typeof body.kind !== 'string' || !KIND.test(body.kind)) return null;
+  if (!['page', 'check', 'room', 'step', 'act'].includes(op) || typeof body.kind !== 'string' || !KIND.test(body.kind)) return null;
   const ask = { op, kind: body.kind };
-  // Every field is text: a design code, its name, one link of a planner or one choice of room.
-  const limits = { code: 16000, name: 80, save: 1, action: 12, value: 24, tool: 8, selection: 12, size: 24, layout: 8, side: 8, stone: 1, wooden: 1, room: 40 };
+  // Every field is text: a design code, its name, one link of a planner, a room choice, or a TGUI DesignPlanner action.
+  const limits = {
+    code: 16000,
+    name: 80,
+    save: 1,
+    action: 32,
+    value: 24,
+    tool: 8,
+    selection: 12,
+    size: 24,
+    layout: 8,
+    side: 8,
+    stone: 1,
+    wooden: 1,
+    room: 40,
+    format: 8,
+    payload: 16000,
+    preset: 64,
+    trigger: 24,
+    back: 1,
+    domain_action: 32,
+  };
   for (const [key, max] of Object.entries(limits)) {
     const value = text(body[key], max);
     if (Number.isNaN(value)) return null;
     if (value) ask[key] = value;
   }
+  if (ask.format && !['json', 'html'].includes(ask.format)) return null;
+  if (op === 'act' && (!ask.action || !ACTION_NAME.test(ask.action))) return null;
   return ask;
 }
 
@@ -81,15 +151,22 @@ export class Planners {
   }
 
   async answer(ask) {
-    const blank = ask.op === 'page' && !ask.code, held = blank && this.#pages.get(ask.kind);
+    const cacheKey = `${ask.kind}:${ask.format ?? 'auto'}`;
+    const blank = ask.op === 'page' && !ask.code, held = blank && this.#pages.get(cacheKey);
     if (held && Date.now() - held.at < PAGE_MS) return held.page;
     const { land, got } = await this.#ask(ask);
     for (const [name, file] of Object.entries(got.pictures ?? {})) this.#pictures.set(`/plan/${ask.kind}/${name}`, { land: land.id, file });
     const { pictures, ...page } = got;
-    if (page.html) page.html = pageForApp(page.html, ask.kind);
-    if (page.calls) page.calls = page.calls.map(([fn, said]) => [fn, typeof said === 'string' ? forApp(said) : said]);
-    if (blank) this.#pages.set(ask.kind, { at: Date.now(), page });
-    return page;
+    let answer;
+    if (isJsonPlannerAnswer(page)) {
+      answer = normalizeJsonPlannerAnswer(page, ask.kind, land?.id ?? null);
+    } else {
+      if (page.html) page.html = pageForApp(page.html, ask.kind);
+      if (page.calls) page.calls = page.calls.map(([fn, said]) => [fn, typeof said === 'string' ? forApp(said) : said]);
+      answer = page;
+    }
+    if (blank) this.#pages.set(cacheKey, { at: Date.now(), page: answer });
+    return answer;
   }
 
   /** A picture some planner page named, or null. */
