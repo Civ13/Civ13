@@ -1139,6 +1139,9 @@ def check_group(group, path):
             raise ValueError('player_help needs a config path')
         # An older "regions" list chose which regions got help; every region does now.
         settings.pop('regions', None)
+        games = settings.get('games', {})
+        if type(games) is not dict or any(type(path) is not str or not Path(path).is_absolute() for path in games.values()):
+            raise ValueError('player_help games must map a game to the absolute path of its checkout')
     # Chat translator: the host service keeps tools/edge-translator running and every
     # region's config gets CHAT_TRANSLATE_URL (code/modules/chat/chat_translate.dm).
     settings = group.get('chat_translator')
@@ -7237,14 +7240,58 @@ def help_legacy_markers(group):
     return [folder / ('%s.%s' % (region['id'], kind)) for region in group['regions'] for kind in ('off', 'on')]
 
 
-def help_spool(group, region_id):
-    return region_dir(group, region_id) / 'SQL' / 'player-help'
+def help_spool(group, region_id, folder=None):
+    return (folder or region_dir(group, region_id)) / 'SQL' / 'player-help'
 
 
-def help_pid(group, region_id, now=time.time):
+def help_worlds(group):
+    """{id: game folder} of every world the shared service answers in: this group's own, first, then
+    those of the Civ13 servers beside it (Sol Zero, Outbreak, ...), which have no service of their own.
+    A server that is switched off or not set up yet is left out."""
+    worlds = {region['id']: region_dir(group, region['id']) for region in local_regions(group)}
+    if group.get('served_by'):
+        return worlds
+    for other in companions(group):
+        if other.get('game', 'civ13') != 'civ13' or other.get('player_help') or dormant(other):
+            continue
+        for region in local_regions(other):
+            folder = region_dir(other, region['id'])
+            name = region['id'] if region['id'] not in worlds else '%s-%s' % (other['group'], region['id'])
+            if name not in worlds and re.fullmatch(r'[a-z0-9_-]{1,32}', name) and folder.is_dir():
+                worlds[name] = folder
+    return worlds
+
+
+def help_games(group):
+    """{game: checkout} of the other games whose wiki and code Help may read on this host.
+
+    player_help.games names one outright. Otherwise it is the front world's folder of that game's
+    group, which holds the build people play, or else the game's checkout (that one can be older)."""
+    named = (group.get('player_help') or {}).get('games') or {}
+    others = companions(group)
+    if group.get('switch_to'):
+        try:
+            others.append(load_group(group['switch_to'], persist_ports=False))
+        except (OSError, ValueError, Refused):
+            pass
+    found = {}
+    for game, checkout, repository in (('ps13', ps13_checkout, PS13_REPOSITORY), ('kepler', kepler_checkout, KEPLER_REPOSITORY)):
+        places = [Path(named[game])] if game in named else []
+        for other in others:
+            if other.get('game') == game:
+                places += [region_dir(other, front_region(other)), Path(other['repository'])]
+        # A developer's own copy beside the main game's, under the repository's name.
+        places += [checkout(group), Path(group['repository']).resolve().parent / repository.rsplit('/', 1)[-1]]
+        place = next((place for place in places if (place / 'wiki' / 'src').is_dir()), None)
+        if place:
+            found[game] = str(place.absolute())
+    return found
+
+
+def help_pid(group, region_id, now=time.time, folder=None):
     """The process serving this region's spool, or None: the shared service, or an older
     standalone bridge. A standalone bridge we started recently may still be loading."""
-    pid = recorded_pid(help_spool(group, region_id) / 'worker.lock' / 'pid')
+    pid = recorded_pid(help_spool(group, region_id, folder) / 'worker.lock' / 'pid')
     if pid:
         return pid
     started = help_dir(group) / ('%s.pid' % region_id)
@@ -7282,9 +7329,29 @@ def help_shared_starting_pid(group):
     return None
 
 
+def write_changed_json(path, data):
+    """Write data to path in one step, unless it holds that already. Supervise and an operator's
+    help-start can run at the same time."""
+    try:
+        if json.loads(path.read_text(encoding='utf-8')) == data:
+            return
+    except (OSError, ValueError):
+        pass
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent, prefix=path.stem + '-', delete=False) as handle:
+            temp = Path(handle.name)
+            json.dump(data, handle)
+        gaia_host.replace_file(temp, path)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
 def ensure_help(group, start=detach):
-    """Keep one Player Help service running for the whole group. It serves every region's
-    own spool; the regions.json manifest tells it where they are."""
+    """Keep one Player Help service running for the whole group and the servers beside it. It serves
+    every region's own spool; the regions.json manifest tells it where they are, and games.json
+    where the other games' wikis are."""
     settings = group.get('player_help')
     folder = help_dir(group)
     manifest = folder / 'regions.json'
@@ -7292,28 +7359,13 @@ def ensure_help(group, start=detach):
         return [], {}
     try:
         folder.mkdir(parents=True, exist_ok=True)
+        worlds = help_worlds(group) if settings else {}
         # "listed" stays in the manifest for a service started by older host scripts.
-        regions = {region['id']: {'game_root': str(region_dir(group, region['id']).absolute()), 'listed': True}
-                   for region in local_regions(group)} if settings else {}
-        try:
-            current = json.loads(manifest.read_text(encoding='utf-8'))
-        except (OSError, ValueError):
-            current = None
-        if current != regions:
-            # Supervise and an operator's help-start can run at the same time.
-            temp = None
-            try:
-                with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=folder,
-                                                 prefix='regions-', delete=False) as handle:
-                    temp = Path(handle.name)
-                    json.dump(regions, handle)
-                gaia_host.replace_file(temp, manifest)
-            finally:
-                if temp is not None:
-                    temp.unlink(missing_ok=True)
+        write_changed_json(manifest, {region_id: {'game_root': str(place.absolute()), 'listed': True} for region_id, place in worlds.items()})
+        write_changed_json(folder / 'games.json', help_games(group) if settings else {})
         if not help_wanted(group):
             return [], {}
-        wanted = [region_id for region_id in regions if not help_pid(group, region_id)]
+        wanted = [region_id for region_id, place in worlds.items() if not help_pid(group, region_id, folder=place)]
         if not wanted or help_shared_pid(group) or help_shared_starting_pid(group):
             return [], {}
         shared = folder / 'shared'
@@ -7343,11 +7395,10 @@ def help_status(group, now=time.time):
     regions = {}
     ages = []
     answering = 0
-    for region in local_regions(group):
-        region_id = region['id']
-        owner = help_pid(group, region_id, now)
+    for region_id, place in help_worlds(group).items():
+        owner = help_pid(group, region_id, now, place)
         entry = {'pid': owner, 'enabled': False}
-        health = help_spool(group, region_id) / 'health.json'
+        health = help_spool(group, region_id, place) / 'health.json'
         try:
             answer = json.loads(health.read_text(encoding='utf-8'))
             age = max(0, int(now() - health.stat().st_mtime))
