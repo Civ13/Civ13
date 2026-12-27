@@ -471,6 +471,7 @@ var/global/list/car_workshop_prototypes = list()
 	var/list/works = works_spec(model)
 	if (works)
 		works_fit(A, works + list("name" = model))
+	A.core_origin_tag = works ? "works" : "workshop"
 	A.vehicle_finalize_assembled(null, vehicle_project_hull(costs(model)))
 	if (!vehicle_key_service.issue_constructed(A, get_turf(src)))
 		A.destroy_assembled_vehicle()

@@ -69,12 +69,20 @@
 			return mfd_crew(T)
 		if ("STORES")
 			return mfd_stores()
+#ifdef CORE_HAS_MFD_V2
+		if ("BUS_NET", "BLUEPRINT_DIFF")
+			return core_mfd_reading(page, user, view)
+#endif
 	return list()
 
 /obj/structure/vehicleparts/axis/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.incapacitated())
 		return "You cannot work the controls like this."
+#ifdef CORE_HAS_MFD_V2
+	if (page == "BUS_NET" && (order == "toggle_node" || order == "dispatch_signal"))
+		return core_mfd_order(page, order, value, user, view)
+#endif
 	if (order != "control")
 		return "The display makes nothing of that."
 	var/list/S = mfd_station(H)

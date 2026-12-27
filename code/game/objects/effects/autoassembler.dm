@@ -190,6 +190,7 @@
 				LP.reg_number = central.axis.reg_number
 				LP.name = "[LP.reg_number]"
 				LP.desc = "A vehicle registration plate reading <b>[LP.reg_number]</b>."
+		assembled_axis.core_origin_tag = assembled_axis.hand_built ? "hand" : "premade"
 		assembled_axis.vehicle_finalize_assembled()
 //		world.log << "[assembled_axis] assembly complete."
 		qdel(src)
