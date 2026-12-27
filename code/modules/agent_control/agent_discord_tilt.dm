@@ -31,18 +31,22 @@
 
 /// Returns what is raised on T at the storey they look at, as list(x, y, material, colour, the number of the door or window in it, whether that is a door), or null.
 /datum/discord_watch/civ13/proc/raised(turf/T)
+	if (!T)
+		return null
 	if (!reader)
 		reader = new /datum/side_view(null, null)
+	var/level_key = "[level]"
 	var/list/built = reader.tile_parts(T, level)
 	var/list/walls = built[1]
 	var/list/openings = built[2]
-	var/atom/movable/opening = openings["[level]"]
-	var/atom/wall = walls["[level]"] || opening
+	var/atom/movable/opening = openings[level_key]
+	var/atom/wall = walls[level_key] || opening
 	if (!wall)
 		for (var/obj/structure/simple_door/D in T) // any storey: only the one on their storey counts
 			if (!D.density && storey_of(D) == level)
 				opening = D // open: the wall goes on over it
 				wall = reader.wall_beside(T, level)
+				break
 		if (!wall)
 			return null
 	if (opening && !atom_to_id[REF(opening)])
@@ -52,9 +56,13 @@
 
 /// Adds to a frame what is new about what stands: changed are the rows of the tiles that look different now, gone those out of sight.
 /datum/discord_watch/civ13/proc/tilt_news(list/out, list/changed)
-	if (new_kinds.len)
+	if (new_kinds && new_kinds.len)
 		out["kinds"] = new_kinds
 		new_kinds = list()
+	if (!stood)
+		return
+	if (!walls_told)
+		walls_told = list()
 	var/list/tiles = changed
 	if (level != level_told)
 		level_told = level
@@ -64,6 +72,8 @@
 	var/list/news = list()
 	for (var/list/cell in tiles)
 		var/turf/T = locate(cell[1], cell[2], stood.z)
+		if (!T)
+			continue
 		var/list/now = raised(T)
 		var/key = "[cell[1]],[cell[2]]"
 		if (!(now ~= walls_told[key]))

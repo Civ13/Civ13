@@ -33,6 +33,14 @@ You can also play through **Civ13.exe**, the Civ13 launcher, from the [Civ13 rel
 - When nobody is playing, a server may be asleep. The launcher waits for it to wake up instead of reporting it as unreachable, so give it a moment.
 - While you play, the launcher can show "Playing Civ13" on your Discord profile. Turn this off with **Show on Discord**.
 
+#### Playing in a browser or Discord
+
+You can also play Civ13 directly in a web browser or inside a Discord Activity, with no BYOND install required.
+
+- Open the **All modes** hub from the web client or Discord Activity to see every active world and companion mode, including **TDM Barracks**, **Outbreak**, **Extended Station** and **Deep Crew**.
+- Pick a world or mode, choose a role and finish character setup (or return to an existing character where supported). Once your character spawns, you move straight into live play with keyboard, mouse and touch-friendly controls.
+- Use **All modes** in the top bar to switch back to the hub at any time.
+
 ### Your first night
 
 Fire, shelter, water, food, warmth and people, in that order, keep a new character alive until morning. The six-line list with the first action for each is at the top of [Your First Day](guides/Guide_to_Your_First_Day.md#your-first-night) and of the [Starter Guide](Starter_Guide.md#your-first-night).

@@ -15,7 +15,7 @@
 
 /// Returns list(pixels east, pixels north) from the middle of this vehicle to the middle of turf T.
 /obj/structure/vehicle/proc/steer_goal_offset(turf/T)
-	return list((T.x - x) * 32 - step_x, (T.y - y) * 32 - step_y)
+	return list((T.x - x) * world.icon_size - step_x, (T.y - y) * world.icon_size - step_y)
 
 /// Points the heading the vehicle turns to at the spot, or ends the heading for it once there or when it can't be followed. Returns TRUE while it still heads for it.
 /obj/structure/vehicle/proc/steer_goal_bearing()
@@ -148,6 +148,7 @@
 	var/turf/T = steer_goal
 	if (T && !sea_passage_start(null, src, H, T))
 		steer_goal = T
+		steer_goal_by = H
 		to_chat(H, SPAN_NOTICE("No clear passage is seen, so she steers straight for it."))
 
 /// Hook: returns the heading a plotted passage steers from the place px, py (world pixels), or null when it heads straight for its spot.

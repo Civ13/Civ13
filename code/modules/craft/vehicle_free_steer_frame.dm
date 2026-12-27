@@ -255,16 +255,19 @@ var/global/list/steer_drawn_axes = null
 	steer_swing_until = world.time + (steer_swing_time || turn_swing_time(maxdist)) + world.tick_lag
 	steer_settles = TRUE
 	steer_settle_next = 0
-	addtimer(CALLBACK(src, PROC_REF(steer_settle)), steer_swing_until - world.time)
+	addtimer(CALLBACK(src, PROC_REF(steer_settle)), steer_swing_until - world.time, TIMER_UNIQUE | TIMER_OVERRIDE)
 	return TRUE
 
 /// Her swing is over: draws her as her heading has her now, also when she has stopped meanwhile.
 /obj/structure/vehicleparts/axis/proc/steer_settle()
 	if (QDELETED(src) || !steer_settles)
 		return
+	if (steer_facing)
+		addtimer(CALLBACK(src, PROC_REF(steer_settle)), world.tick_lag, TIMER_UNIQUE | TIMER_OVERRIDE)
+		return
 	steer_draw()
-	if (steer_settles && !steer_facing)
-		addtimer(CALLBACK(src, PROC_REF(steer_settle)), max(world.tick_lag, max(steer_swing_until, steer_settle_next) - world.time))
+	if (steer_settles)
+		addtimer(CALLBACK(src, PROC_REF(steer_settle)), max(world.tick_lag, max(steer_swing_until, steer_settle_next) - world.time), TIMER_UNIQUE | TIMER_OVERRIDE)
 
 /// Returns the degrees (clockwise positive) her heading will turn in the next time deciseconds if the helm is left as it is.
 /obj/structure/vehicleparts/axis/proc/steer_turns_in(time)
@@ -432,7 +435,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 			LAZYADD(masts, S)
 	for (var/obj/structure/vehicleparts/movement/sail/S in masts)
 		S.sun_mast_shadow_swing(time, steps, spin)
-		addtimer(CALLBACK(S, TYPE_PROC_REF(/obj/structure/vehicleparts/movement/sail, sun_mast_shadow_update)), time + world.tick_lag)
+		addtimer(CALLBACK(S, TYPE_PROC_REF(/obj/structure/vehicleparts/movement/sail, sun_mast_shadow_update)), time + world.tick_lag, TIMER_UNIQUE | TIMER_OVERRIDE)
 
 /// After a thing taken off the deck got its own transform back: an item picked up mid-tilt was put in its slot turned, so its slot scale is laid again.
 /proc/vehicle_tilt_let_go(atom/movable/A)
@@ -549,21 +552,24 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 					sx += middle[1]
 					sy += middle[2]
 				now[A] = list(round(sx * cos_t + sy * sin_t - sx, 1), round(-sx * sin_t + sy * cos_t - sy, 1))
-	var/list/was = steer_drawn || list()
+	var/list/was = steer_drawn
 	// Parts that turn with the floor keep the transform they had before the turn, to go back to.
 	for (var/atom/movable/A in now)
 		if (A.turn_swing_turns() || !steer_turns_with_floor(A))
 			continue
-		var/list/old = was[A]
+		var/list/old = was?[A]
 		now[A] += old && old.len >= 3 ? old[3] : A.transform
-	for (var/atom/movable/A in (was | now))
+	var/list/changed = was ? (was | now) : now
+	if (changed.len && !steer_drawn_set)
+		steer_drawn_set = list()
+	for (var/atom/movable/A in changed)
 		if (QDELETED(A))
 			vehicle_deck_lean_set(A, 0)
+			if (steer_drawn_set)
+				steer_drawn_set -= A
 			continue
-		var/list/old = was[A]
+		var/list/old = was?[A]
 		var/list/next = now[A]
-		if (!steer_drawn_set)
-			steer_drawn_set = list()
 		vehicle_tilt_shift(A, old ? old[1] : 0, old ? old[2] : 0, next ? next[1] : 0, next ? next[2] : 0, steer_drawn_set)
 		sea_view_rider_shifted(A, old, next) // naval/sea_view.dm
 		// People lean with the floor they stand on.
@@ -625,7 +631,13 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 /// The turn tick: turns once and goes on while there is turning to do. Rolling, the pixel tick turns it instead.
 /obj/structure/vehicleparts/axis/proc/steer_tick()
 	steer_timer = null
-	if (QDELETED(src) || !steer_on() || !(steer_turn_way() || isnum(steer_align)))
+	if (QDELETED(src) || !steer_on())
+		if (!QDELETED(src) && !driver && steer_goal)
+			steer_goal = null
+			steer_goal_by = null
+			steer_align = null
+		return
+	if (!(steer_turn_way() || isnum(steer_align)))
 		return
 	if (!(moving || offset_coast > 0))
 		steer_update()
@@ -711,7 +723,8 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 	if (!steer_drawn_axes)
 		return
 	for (var/obj/structure/vehicleparts/axis/A in steer_drawn_axes.Copy())
-		A.steer_square()
+		if (!QDELETED(A))
+			A.steer_square()
 	steer_drawn_axes = null
 
 // Ctrl and a direction from the driver's seat (mob facedir): the vehicle swings round to it.
@@ -737,7 +750,7 @@ var/global/list/vehicle_deck_leans // lazy: person = degrees the deck under them
 	if (!tiles)
 		return FALSE
 	for (var/turf/T in tiles)
-		if (T.density)
+		if (!T || T.density)
 			return FALSE
 		for (var/atom/movable/M in T) // any storey: the storey is checked below
 			if (M.density && !(M in carried) && !vehicle_ground_leaves(M, T))

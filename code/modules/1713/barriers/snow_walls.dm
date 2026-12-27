@@ -1,6 +1,12 @@
 // this now inherits from window as its an easy way to give it the same
 // multidirectional collision behavior
 
+var/global/list/env_snowwalls
+
+/// Returns the live registry of snow barricades, snow block walls and snow piles, or null when empty.
+/proc/env_snowwalls_registry()
+	return env_snowwalls
+
 /obj/structure/window/barrier/snowwall
 	name = "snow barricade"
 	icon_state = "snow_wall"
@@ -11,6 +17,15 @@
 	climbable = TRUE
 	flammable = FALSE
 	var/progress = FALSE
+
+/obj/structure/window/barrier/snowwall/New()
+	. = ..()
+	if (!QDELETED(src))
+		LAZYADD(env_snowwalls, src)
+
+/obj/structure/window/barrier/snowwall/Destroy()
+	LAZYREMOVE(env_snowwalls, src)
+	return ..()
 
 /obj/structure/window/barrier/snowwall/attack_hand(var/mob/user as mob)
 	if (within_reach(user, src)) // TODO: Somehow make the user face what they are dismantling.
@@ -66,6 +81,15 @@
 	flammable = FALSE
 	flags = FALSE
 
+/obj/item/weapon/snowwall/New()
+	. = ..()
+	if (!QDELETED(src))
+		LAZYADD(env_snowwalls, src)
+
+/obj/item/weapon/snowwall/Destroy()
+	LAZYREMOVE(env_snowwalls, src)
+	return ..()
+
 /obj/item/weapon/snowwall/attack_self(mob/user)
 	if (!wall_foundation_tile_free(user, /obj/covers/snow_wall/blocks/incomplete))
 		return
@@ -85,6 +109,15 @@
 			qdel(src)
 	else
 		..()
+
+/obj/covers/snow_wall/New()
+	. = ..()
+	if (!QDELETED(src))
+		LAZYADD(env_snowwalls, src)
+
+/obj/covers/snow_wall/Destroy()
+	LAZYREMOVE(env_snowwalls, src)
+	return ..()
 
 /obj/covers/snow_wall/blocks
 	name = "snow blocks wall"

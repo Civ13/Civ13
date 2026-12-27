@@ -38,6 +38,7 @@
 	if (earth_bound && view_storey < 0 && !rock_storey(view_storey))
 		through = cellar_window_seen_turfs(centre, view_storey, radius, radius)
 	var/list/covered = view_storey > 0 ? list() : null
+	var/view_level = view_storey ? storey_hide_level(view_storey) : 0
 	for (var/atom/movable/A in range(radius, centre))
 		if (A == viewer || A.invisibility > see_level || !(isobj(A) || ismob(A)))
 			continue
@@ -45,6 +46,9 @@
 		if (istype(A, /obj/effect/loft_ghost) || istype(A, /obj/effect/loft_tread))
 			if (view_storey)
 				.[A] = TRUE
+			continue
+		// Drawn on the viewer's own storey: always in sight, skip per-tile cover lookup.
+		if (view_level && A.invisibility == view_level)
 			continue
 		// From above the ground, each tile shows the highest storey at or under
 		// the viewer's own that has a floor there: a lower roof past the edge
@@ -78,8 +82,10 @@
 		if (!view_storey || !isturf(A.loc))
 			continue
 		// Someone just gone up or down, not yet drawn at their storey's level.
-		if (ismob(A) && civ_storey_fast(A) == view_storey)
-			continue
+		if (ismob(A))
+			var/ms = civ_storey_fast(A)
+			if (ms == view_storey || (view_storey > 0 && ms == top))
+				continue
 		var/turf/T = A.loc
 		if (earth_bound)
 			if (!through || !through[T])
@@ -102,22 +108,25 @@
 	if (!blanks)
 		blanks = list()
 	// The light a hidden lamp throws hangs in its vis_contents, which a blank does not hide.
-	var/list/lights = list()
+	var/list/lights = null
 	for (var/obj/structure/S in hidden)
 		var/list/beam = S.view_beam()
 		if (beam)
-			lights += beam[1]
-	for (var/obj/light in lights)
-		hidden[light] = TRUE
+			LAZYADD(lights, beam[1])
+	if (lights)
+		for (var/obj/light as anything in lights)
+			hidden[light] = TRUE
 	// Things, and the tiles under a dived submarine (naval/hull_sea_storeys.dm).
 	var/list/gone = null
 	var/list/fresh = null
-	for (var/atom/A in blanks)
-		if (QDELETED(A) || !hidden[A])
-			LAZYADD(gone, blanks[A])
+	for (var/atom/A as anything in blanks)
+		if (!A || QDELETED(A) || !hidden[A])
+			var/image/old_blank = blanks[A]
+			if (old_blank)
+				LAZYADD(gone, old_blank)
 			blanks -= A
-	for (var/atom/A in hidden)
-		if (blanks[A])
+	for (var/atom/A as anything in hidden)
+		if (!A || QDELETED(A) || blanks[A])
 			continue
 		var/image/blank = loft_sight_blank(A)
 		blanks[A] = blank
@@ -130,21 +139,39 @@
 
 /// Shows A, which has just come to another storey, to everyone who watches that storey and had it hidden from them. They look for such things themselves only now and then, and it would walk about unseen until then.
 /proc/storey_sight_arrived(atom/movable/A)
-	for (var/client/C in clients)
+	if (!A)
+		return
+	var/a_storey = storey_of(A)
+	var/mob/M = ismob(A) ? A : null
+	var/mob/living/L = isliving(A) ? A : null
+	for (var/client/C as anything in clients)
 		if (C.free_view?.hall_top) // from the floor of a hall a tilted view shows some storeys and hides others
 			C.free_view.hall_passed(A)
 			continue
-		var/mob/living/human/H = C.mob
-		if (!istype(H) || !H.loft_under_blanks || !H.loft_under_blanks[A])
-			continue
-		if (sea_dived_hidden(H) ? sea_dived_rel_storey(A) != sea_dived_rel_storey(H) : storey_of(A) != H.loft_under_seen)
-			continue
-		C.images -= H.loft_under_blanks[A]
-		H.loft_under_blanks -= A
-		if (ismob(A))
-			var/mob/M = A
-			if (M.creature_depth_hidden)
+		if (ishuman(C.mob))
+			var/mob/living/human/H = C.mob
+			if (!H.loft_under_blanks || !H.loft_under_blanks[A])
+				continue
+			if (sea_dived_hidden(H) ? sea_dived_rel_storey(A) != sea_dived_rel_storey(H) : a_storey != H.loft_under_seen)
+				continue
+			C.images -= H.loft_under_blanks[A]
+			H.loft_under_blanks -= A
+			if (M && M.creature_depth_hidden)
 				C.creature_depth_refresh() // it is drawn by a picture of it, which they were not given
+			if (L && C.free_view)
+				C.free_view.person_back(L)
+		else if (isobserver(C.mob))
+			var/mob/observer/ghost/G = C.mob
+			if (!G.storey_view_blanks || !G.storey_view_blanks[A])
+				continue
+			if (a_storey != G.ghost_watched_storey())
+				continue
+			C.images -= G.storey_view_blanks[A]
+			G.storey_view_blanks -= A
+			if (M && M.creature_depth_hidden)
+				C.creature_depth_refresh()
+			if (L && C.free_view)
+				C.free_view.person_back(L)
 
 //////// Ladders on the one tile ////////
 
@@ -176,17 +203,25 @@
 		return shown
 	if (!shown)
 		shown = list()
-	for (var/obj/structure/loft_stairs/S in shown)
-		if (QDELETED(S) || !(S in ladders))
-			C.images -= shown[S]
+	var/list/gone = null
+	var/list/fresh = null
+	for (var/obj/structure/loft_stairs/S as anything in shown)
+		if (!S || QDELETED(S) || !(S in ladders))
+			var/image/old_i = shown[S]
+			if (old_i)
+				LAZYADD(gone, old_i)
 			shown -= S
-	for (var/obj/structure/loft_stairs/S in ladders)
+	for (var/obj/structure/loft_stairs/S as anything in ladders)
 		if (shown[S])
 			continue
 		var/image/I = image(S.icon, S, S.icon_state, STOREY_LADDER_SHOWN_LAYER, S.dir)
 		I.plane = GAME_PLANE
 		shown[S] = I
-		C.images += I
+		LAZYADD(fresh, I)
+	if (gone)
+		C.images -= gone
+	if (fresh)
+		C.images += fresh
 	return shown.len ? shown : null
 
 /mob/living/human/var/tmp/list/storey_ladder_images = null
@@ -194,8 +229,13 @@
 /// Takes this human's pictures of ladders on the one tile off their client.
 /mob/living/human/proc/storey_ladder_images_clear()
 	if (storey_ladder_images && client)
-		for (var/obj/structure/loft_stairs/S in storey_ladder_images)
-			client.images -= storey_ladder_images[S]
+		var/list/gone = list()
+		for (var/obj/structure/loft_stairs/S as anything in storey_ladder_images)
+			var/image/I = storey_ladder_images[S]
+			if (I)
+				gone += I
+		if (gone.len)
+			client.images -= gone
 	storey_ladder_images = null
 
 #undef STOREY_LADDER_SHOWN_LAYER
@@ -249,19 +289,20 @@
 	var/atom/eye = client.eye || src
 	var/turf/centre = get_turf(eye)
 	if (!centre)
+		ghost_storey_sight_clear()
 		return
 	var/storey = ghost_watched_storey()
 	var/earth_bound = FALSE
 	if (ismob(eye) && eye != src)
 		var/mob/M = eye
-		earth_bound = M.loft_floor && M.loft_floor.earth_bound
+		earth_bound = M.loft_floor && !QDELETED(M.loft_floor) && M.loft_floor.earth_bound
 	else if (ismob(following))
 		var/mob/M = following
-		earth_bound = M.loft_floor && M.loft_floor.earth_bound
+		earth_bound = M.loft_floor && !QDELETED(M.loft_floor) && M.loft_floor.earth_bound
 	else
 		earth_bound = storey < 0
 	var/list/size = getviewsize(client.view)
-	var/key = "[centre.x],[centre.y],[centre.z],[storey],[earth_bound],[size[1]]x[size[2]]"
+	var/key = "[centre.x],[centre.y],[centre.z],[storey],[earth_bound],[size[1]]x[size[2]],[see_invisible]"
 	if (!force && key == storey_view_key && world.time < storey_view_keyed_at + GHOST_STOREY_SIGHT_REFRESH)
 		return
 	storey_view_key = key
@@ -277,8 +318,13 @@
 	if (!storey_view_blanks)
 		return
 	if (C)
-		for (var/atom/movable/A in storey_view_blanks)
-			C.images -= storey_view_blanks[A]
+		var/list/gone = list()
+		for (var/atom/A as anything in storey_view_blanks)
+			var/image/I = storey_view_blanks[A]
+			if (I)
+				gone += I
+		if (gone.len)
+			C.images -= gone
 	storey_view_blanks = null
 
 /// Moves the storey this ghost watches one up (way 1) or down (way -1).
@@ -413,7 +459,7 @@
 	return null
 
 /mob/living/human/storey_sight_basis()
-	var/atom/movable/watched = storey_remote_eye()
+	var/atom/watched = storey_remote_eye()
 	if (watched)
 		var/watched_storey = storey_eye_storey(watched)
 		return watched_storey ? list(watched_storey, storey_eye_earth_bound(watched)) : null
@@ -432,7 +478,7 @@
 		M = client.eye
 	else if (ismob(following))
 		M = following
-	return list(storey, M ? (M.loft_floor && M.loft_floor.earth_bound) : storey < 0)
+	return list(storey, M ? (M.loft_floor && !QDELETED(M.loft_floor) && M.loft_floor.earth_bound) : storey < 0)
 
 // What right-clicking tile T would list for viewer M, worked out on the server
 // so a world with no player client (a headless run, an agent character) can

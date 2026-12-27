@@ -22,6 +22,7 @@
 #define KETTLE_SEATS 6
 #define KETTLE_HULL_RADIUS 2
 #define KETTLE_LEAF_REACH 3
+#define KETTLE_HIDES 5 // tiles behind its middle that it hides on a tilted screen
 // Methalox an ascent home burns. The fuel cell never touches it.
 #define KETTLE_ASCENT_METHALOX 150
 #define KETTLE_START_OXYGEN 400
@@ -36,6 +37,8 @@
 #define KETTLE_HATCH_TIME 30
 #define KETTLE_HATCH_HAND_TIME 100 // with a flat battery
 #define KETTLE_HATCH_OXYGEN 2
+#define KETTLE_HATCH_SWING 7 // for its doors to swing open or shut: the four pictures, and the wait until a tilted screen shows them
+#define KETTLE_HATCH_STEP 5 // for each of the two steps through it
 #define KETTLE_PANEL_CONDITION 100
 #define KETTLE_SOCKET_REACH 4
 #define KETTLE_SOCKET_CHARGE 150
@@ -85,6 +88,8 @@
 
 /obj/structure/landed_lander/kettle/after_load()
 	..()
+	if (!part_at(0, 0, /obj/structure/lander_dome))
+		new /obj/structure/lander_dome(loc) // one that landed before it had a roof
 	update_lights()
 
 /obj/structure/landed_lander/kettle/system_on(id)
@@ -172,6 +177,23 @@
 		if (P)
 			. += P
 
+/// Returns what is left out on a tilted screen for a player on T: its roof when they are in it or right behind it, and then the wall at their back too.
+/obj/structure/landed_lander/kettle/tilt_cut(turf/T, bearing)
+	var/dx = T.x - x
+	var/dy = T.y - y
+	var/inside = max(abs(dx), abs(dy)) <= KETTLE_HULL_RADIUS
+	var/behind = dx * sin(bearing) + dy * cos(bearing)
+	if (!inside && (behind <= 0 || behind > KETTLE_HIDES || abs(dx * cos(bearing) - dy * sin(bearing)) > KETTLE_HULL_RADIUS + 0.7))
+		return null
+	. = list()
+	var/obj/structure/lander_dome/D = part_at(0, 0, /obj/structure/lander_dome)
+	if (D)
+		. += D
+	if (!inside)
+		for (var/obj/structure/lander_hull/P as anything in hull_panels())
+			if ((P.x - x) * sin(bearing) + (P.y - y) * cos(bearing) > 1)
+				. += P
+
 /obj/structure/landed_lander/kettle/hull_breaches()
 	. = 0
 	for (var/turf/T in hull_ring())
@@ -208,6 +230,7 @@
 		var/path = corner[4]
 		var/obj/structure/bulk_tank/tank = new path(T)
 		tank.fill(corner[5], corner[6])
+	new /obj/structure/lander_dome(loc)
 	update_lights()
 	return TRUE
 
@@ -362,6 +385,9 @@
 			qdel(P)
 	for (var/obj/structure/lander_leg/leg in range(KETTLE_HULL_RADIUS, src))
 		qdel(leg)
+	var/obj/D = part_at(0, 0, /obj/structure/lander_dome)
+	if (D)
+		qdel(D)
 	..()
 
 // ---- its window
@@ -501,8 +527,83 @@
 	desc = "A one-person airlock with a hatch on each side. Use it to pass through."
 	icon_state = "hatch"
 	tilt_low = "hatch_low"
+	tilt_doorway = TRUE
 	/// Whether someone is in the lock now.
 	var/tmp/cycling = FALSE
+
+/obj/structure/lander_hull/hatch/after_load()
+	..()
+	show_doors(FALSE) // nobody was left halfway through it
+
+/// Draws both doors open or shut; moving plays the swing instead.
+/obj/structure/lander_hull/hatch/proc/show_doors(open, moving = FALSE)
+	icon_state = moving ? (open ? "hatch_opening" : "hatch_closing") : (open ? "hatch_open" : "hatch")
+	tilt_low = open ? "hatch_open_low" : "hatch_low"
+	layer = open || moving ? MOB_LAYER + 0.9 : initial(layer) // whoever walks through is seen in the opening
+
+/// Shuts the doors behind whoever went through, and frees the lock once they are shut.
+/obj/structure/lander_hull/hatch/proc/shut_doors()
+	set waitfor = FALSE
+	show_doors(FALSE, TRUE)
+	sleep(KETTLE_HATCH_SWING)
+	if (QDELETED(src))
+		return
+	show_doors(FALSE)
+	cycling = FALSE
+
+/// Puts A on T, next to where it is, and draws it going there at H's walk through the hatch.
+/obj/structure/lander_hull/hatch/proc/step_over(mob/living/human/H, atom/movable/A, turf/T)
+	var/turf/from = A.loc
+	if (!isturf(from) || from == T)
+		return
+	var/mob/living/human/walker = ishuman(A) ? A : null
+	var/dx = clamp((T.x - from.x) * 32 - A.step_x, -32, 32) // a longer slide would be drawn as a jump
+	var/dy = clamp((T.y - from.y) * 32 - A.step_y, -32, 32)
+	if (walker)
+		walker.human_tile_slide_claim()
+		if (walker == H)
+			walker.set_dir(get_dir(from, T))
+	A.forceMove(T)
+	if (A.loc != T)
+		return
+	if (!walker)
+		H.human_tile_drag_slide(A, from, KETTLE_HATCH_STEP)
+	else if (walker.client)
+		walker.human_subtile_smooth_pulse(dx, dy, KETTLE_HATCH_STEP)
+	else
+		walker.human_tile_step_slide(dx, dy, KETTLE_HATCH_STEP)
+
+/// Walks H through the open hatch to T, with what they pull behind them.
+/obj/structure/lander_hull/hatch/proc/walk_through(mob/living/human/H, turf/T)
+	var/turf/lock = loc
+	var/turf/near = H.loc
+	var/atom/movable/pulled = H.pulling
+	if (pulled && (pulled.anchored || get_dist(pulled, src) > 2))
+		pulled = null
+	step_over(H, H, lock)
+	if (pulled && isturf(pulled.loc))
+		step_over(H, pulled, near)
+	sleep(KETTLE_HATCH_STEP + (H.client ? world.tick_lag : 0)) // a player's last slide has to end first
+	if (QDELETED(H) || H.loc != lock) // taken out of the lock some other way
+		return
+	if (!way_clear(T)) // blocked while they were in the lock
+		to_chat(H, SPAN_WARNING("Something blocks the far side of \the [src]."))
+		if (way_clear(near))
+			step_over(H, H, near)
+		return // else they stand in the lock, and can step out either way
+	step_over(H, H, T)
+	if (!still_pulls(H, pulled, near))
+		return
+	step_over(H, pulled, lock)
+	sleep(KETTLE_HATCH_STEP + (H.client ? world.tick_lag : 0)) // a player's last slide has to end first
+	if (!still_pulls(H, pulled, lock) || H.loc != T || !way_clear(T))
+		return
+	step_over(H, pulled, T)
+	H.start_pulling(pulled)
+
+/// Returns TRUE while H still pulls A, which stands on T and can be moved.
+/obj/structure/lander_hull/hatch/proc/still_pulls(mob/living/human/H, atom/movable/A, turf/T)
+	return A && !QDELETED(H) && !QDELETED(A) && H.pulling == A && !A.anchored && A.loc == T
 
 /// Returns the turf on the far side of the hatch from user, or null when they stand beside it.
 /obj/structure/lander_hull/hatch/proc/far_side(mob/user)
@@ -549,18 +650,23 @@
 	to_chat(H, SPAN_NOTICE(powered ? "The lock hisses as it cycles..." : "The lock has no power. You start cranking it round by hand..."))
 	cycling = TRUE
 	. = do_after(H, powered ? KETTLE_HATCH_TIME : KETTLE_HATCH_HAND_TIME, src)
-	cycling = FALSE
 	if (!. || QDELETED(src) || far_side(H) != T || !way_clear(T))
+		cycling = FALSE
 		return
 	if (K && !QDELETED(K))
 		K.cabin()
 		K.oxygen_reserve = max(0, K.oxygen_reserve - KETTLE_HATCH_OXYGEN)
 	playsound(loc, 'sound/machines/steam_ending.ogg', 40, TRUE)
-	var/atom/movable/pulled = H.pulling
-	H.forceMove(T)
-	if (pulled && !pulled.anchored && get_dist(pulled, src) <= 2)
-		pulled.forceMove(T)
-		H.start_pulling(pulled)
+	show_doors(TRUE, TRUE)
+	sleep(KETTLE_HATCH_SWING)
+	if (QDELETED(src))
+		return
+	show_doors(TRUE)
+	if (!QDELETED(H) && !H.incapacitated() && far_side(H) == T && way_clear(T))
+		walk_through(H, T)
+		sleep(KETTLE_HATCH_STEP)
+	if (!QDELETED(src))
+		shut_doors()
 
 // ---------------------------------------------------------------- legs and leaves
 
@@ -585,6 +691,24 @@
 /obj/structure/lander_leg/tilt_look()
 	return icon_state
 
+// Seen on a tilted screen alone: the flat view looks straight down into the cabin, and its own picture is empty.
+/obj/structure/lander_dome
+	name = "lander dome"
+	desc = "The rounded roof of a landed Kettle."
+	icon = 'icons/obj/lander_dome_tilt.dmi'
+	icon_state = "dome_off-0"
+	tilt_icon = 'icons/obj/lander_dome_tilt.dmi'
+	tilt_state = "dome"
+	tilt_foot = 8
+	tilt_low = "dome_off"
+	tilt_roof = TRUE
+	anchored = TRUE
+	density = FALSE
+	mouse_opacity = 0
+	flammable = FALSE
+	not_movable = TRUE
+	not_disassemblable = TRUE
+
 /obj/structure/lander_leaf
 	name = "solar leaf"
 	desc = "A fan of solar cells folded out from a lander's hull. The lander's systems panel folds it away."
@@ -606,6 +730,7 @@
 #undef KETTLE_SEATS
 #undef KETTLE_HULL_RADIUS
 #undef KETTLE_LEAF_REACH
+#undef KETTLE_HIDES
 #undef KETTLE_ASCENT_METHALOX
 #undef KETTLE_START_OXYGEN
 #undef KETTLE_START_WATER
@@ -618,6 +743,8 @@
 #undef KETTLE_HATCH_TIME
 #undef KETTLE_HATCH_HAND_TIME
 #undef KETTLE_HATCH_OXYGEN
+#undef KETTLE_HATCH_SWING
+#undef KETTLE_HATCH_STEP
 #undef KETTLE_PANEL_CONDITION
 #undef KETTLE_SOCKET_REACH
 #undef KETTLE_SOCKET_CHARGE

@@ -11,8 +11,8 @@
 //
 // tests/storey_sight_filter/probe.dm checks the storey and level found.
 
-// What this human watched through at the last vision update.
-/mob/living/human/var/tmp/atom/movable/storey_remote_watched = null
+// What this human watched through at the last vision update (a movable or periscope surface turf).
+/mob/living/human/var/tmp/atom/storey_remote_watched = null
 
 // The surface tile this human watches through a dived submarine's periscope.
 /mob/living/human/var/tmp/turf/periscope_view = null
@@ -33,33 +33,35 @@
 	return storey_remote_eye_of(src, client.eye)
 
 /// Returns eye when it is a person, camera or drone that viewer watches from elsewhere, else null.
-/proc/storey_remote_eye_of(mob/viewer, atom/movable/eye)
-	if (!istype(eye) || eye == viewer || viewer.loc == eye || QDELETED(eye) || !get_turf(eye))
+/proc/storey_remote_eye_of(mob/viewer, atom/eye)
+	if (!istype(eye, /atom/movable) || eye == viewer || viewer.loc == eye || QDELETED(eye) || !get_turf(eye))
 		return null
 	if (ismob(eye) || istype(eye, /obj/item/tv_camera) || istype(eye, /obj/structure/security_camera) || istype(eye, /obj/structure/drone))
 		return eye
 	return null
 
 /// Returns the storey seen through eye: the one a spirit watches, or the one a person, camera or drone is on.
-/proc/storey_eye_storey(atom/movable/eye)
+/proc/storey_eye_storey(atom/eye)
 	if (isghost(eye))
 		var/mob/observer/ghost/G = eye
 		return G.ghost_watched_storey()
 	return storey_of(eye)
 
 /// Returns TRUE when eye is down in a cellar or the rock.
-/proc/storey_eye_earth_bound(atom/movable/eye)
+/proc/storey_eye_earth_bound(atom/eye)
 	if (isghost(eye))
 		return storey_eye_storey(eye) < 0
 	if (ismob(eye))
 		var/mob/M = eye
 		return M.loft_floor && !QDELETED(M.loft_floor) && M.loft_floor.earth_bound
 	var/storey = storey_of(eye)
-	var/obj/structure/loft/L = storey ? loft_at(get_turf(eye), storey) : null
-	return L && L.earth_bound
+	if (!storey)
+		return FALSE
+	var/obj/structure/loft/L = loft_at(get_turf(eye), storey)
+	return (L && !QDELETED(L) && L.earth_bound) || rock_storey(storey)
 
 /// Returns the highest invisibility seen through eye because of the storey it is on, or 0 on the ground.
-/proc/storey_eye_see_level(atom/movable/eye)
+/proc/storey_eye_see_level(atom/eye)
 	if (ismob(eye))
 		var/mob/M = eye
 		if (isghost(M))
@@ -72,7 +74,7 @@
 
 /// Brings this human's storey sight in line with what they watch through. Called from handle_vision() once the eye is settled.
 /mob/living/human/proc/storey_remote_sight_update()
-	var/atom/movable/eye = storey_remote_eye()
+	var/atom/eye = storey_remote_eye()
 	if (eye == storey_remote_watched)
 		if (eye)
 			loft_wall_sight_update()
@@ -80,6 +82,7 @@
 		return
 	SET_WEAK(storey_remote_watched, eye)
 	// The level this update started with was for the last eye.
-	species.handle_vision(src)
+	if (species)
+		species.handle_vision(src)
 	loft_wall_sight_update()
 	loft_under_sight_update()

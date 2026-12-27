@@ -11,7 +11,7 @@
 		return 0
 	var/list/sill = order_sill(M)
 	if (!sill)
-		return tilt_car_over(M.loc) ? 0 : max(0, -(S[1] * s + S[2] * c) / 32)
+		return tilt_car_over(M.loc) ? 0 : order_rows_left(S, s, c)
 	if (world.time + later >= sill[3])
 		return 0
 	. = -(sill[1] * s + sill[2] * c)

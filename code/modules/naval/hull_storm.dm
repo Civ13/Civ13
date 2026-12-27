@@ -6,6 +6,7 @@
 #define HULL_STORM_ROLL_SECONDS 90
 #define HULL_STORM_WATER_SHARE 0.08
 #define HULL_STORM_HELM_AGE (2 MINUTES)
+#define HULL_STORM_WAVE_HEAVY 4.0
 
 /datum/hull_ledger
 	// Transient exposure, not hull damage. Restarting never advances the clock.
@@ -27,7 +28,7 @@
 
 /// Returns how much the weather hits the hull broadside, or 0 when no storm applies.
 /datum/hull_ledger/proc/storm_beam()
-	if (!weather_storm_count || !craft || sinking || grounded || depth_disabled || tiles < 1)
+	if (!craft || sinking || grounded || depth_disabled || tiles < 1)
 		return 0
 	var/datum/craft_body/built/B = craft.body
 	if (!istype(B) || istype(B, /datum/craft_body/built/air) || !B.placed())
@@ -41,9 +42,17 @@
 		return 0
 	var/turf/at = get_turf(T)
 	// The deck covering the turf is our own. Do not treat planks as shelter.
-	if (!is_open_sea(at) || weather_storm_strength(at.x, at.y) < WEATHER_BAND_HEAVY)
+	if (!is_open_sea(at))
 		return 0
-	return hull_storm_beam(B.heading(), weather_wind_dir_at(at))
+	var/wave_h = sea_wave_height_at(at)
+	if (!weather_storm_count || weather_storm_strength(at.x, at.y) < WEATHER_BAND_HEAVY)
+		if (wave_h >= HULL_STORM_WAVE_HEAVY)
+			return hull_storm_beam(B.heading(), sea_swell_from_dir_at(at))
+		return 0
+	var/beam = hull_storm_beam(B.heading(), weather_wind_dir_at(at))
+	if (wave_h >= HULL_STORM_WAVE_HEAVY)
+		beam = max(beam, hull_storm_beam(B.heading(), sea_swell_from_dir_at(at)))
+	return beam
 
 /// Returns TRUE when the hull is under way with full canvas set and ready.
 /datum/hull_ledger/proc/storm_full_canvas()
@@ -131,3 +140,4 @@
 #undef HULL_STORM_ROLL_SECONDS
 #undef HULL_STORM_WATER_SHARE
 #undef HULL_STORM_HELM_AGE
+#undef HULL_STORM_WAVE_HEAVY

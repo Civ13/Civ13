@@ -37,12 +37,12 @@ REACH = 2           # tiles from the middle of a landed Kettle to its corners
 LEVEL_GOOD, LEVEL_POOR = 1, 2  # DESCENT_SLOPE_GOOD, DESCENT_SLOPE_POOR in descent.dm
 GOOD, POOR, BAD = (64, 138, 130), (190, 136, 62), (112, 52, 40)
 GRIT = (150, 128, 104)
-COLOURS = {  # turf: the tint it has in barren_world.dm, or its own colour
+COLOURS = {  # turf: how it looks from the air, which its tint in barren_world.dm gives it on foot too, or its own colour
     "/turf/floor/dirt/dust/regolith": (201, 138, 98), "/turf/floor/dirt/dust/regolith/dark": (165, 112, 84),
     "/turf/floor/dirt/dust/regolith/dune": (214, 160, 112), "/turf/floor/dirt/dust/regolith/crater": (143, 92, 69),
     "/turf/floor/dirt/dust/regolith/crater/channel": (128, 84, 66),
 }
-ICE, RIDGE = (206, 214, 218), (74, 56, 50)
+ICE, RIDGE = (206, 214, 218), (150, 84, 53)
 
 
 def ground():

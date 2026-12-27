@@ -6182,7 +6182,7 @@ class DiscordAppTests(unittest.TestCase):
         group = self.load()
         self.assertTrue(shard_group.supervise(group, self.start)['discord_app'])
         folder = self.base / 'regions' / 'discord-app'
-        self.assertEqual((['node', str(self.source / 'server.mjs'), '--config', str(self.config)], folder, folder / 'service.log'), self.started[0])
+        self.assertEqual((['node', str(self.source / 'server.mjs'), '--config', str(self.config), '--game-join-url', 'byond://203.0.113.5:1720'], folder, folder / 'service.log'), self.started[0])
         self.assertNotIn('discord_app', shard_group.supervise(group, self.start))
         self.assertTrue(shard_group.discord_app_status(group)['running'])
         self.alive.clear()  # it exited: started again

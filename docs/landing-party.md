@@ -1,7 +1,7 @@
 # The landing party prototype
 
 One crew of two to six comes down on Mars in one lander and prints a room to live in. The map is `maps/landing_party/landing_party.dmm`
-("Far Footing"). It is in no vote list: a host starts it by name. Everything is Civ13's own design.
+("Sol Zero"). It is in no vote list: a host starts it by name. Everything is Civ13's own design.
 
 | Part | Where |
 | --- | --- |
@@ -10,7 +10,8 @@ One crew of two to six comes down on Mars in one lander and prints a room to liv
 | Panels, buttons and calls | `code/modules/landing_party/descent_stations.dm` |
 | The map, the role, joining | `code/modules/landing_party/party_map.dm` |
 | The Loom, its pieces, the room and its air | `code/modules/landing_party/loom*.dm`, [compartments](framework/compartments.md) |
-| The landed Kettle | `code/modules/space/lander_kettle.dm` |
+| The landed Kettle | `code/modules/space/lander_kettle.dm`. Its dome shows in the Tilted View alone, to whoever is neither inside nor right behind it (`tilt_cut()`) |
+| The rock of the ridges | `/turf/floor/dirt/underground/rust` in `code/modules/space/barren_world.dm` |
 
 ## The way down
 

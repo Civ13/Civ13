@@ -15,6 +15,10 @@
 #define SEA_MURK_EXTREME 25
 #define SEA_MURK_MIST 15
 #define SEA_MURK_FOG 25
+#define SEA_MURK_SPRAY_WAVE 3.0
+#define SEA_MURK_SPRAY_HEAVY_WAVE 5.0
+#define SEA_MURK_SPRAY 5
+#define SEA_MURK_SPRAY_HEAVY 12
 #define SEA_LOOKOUT_FLOOR 5
 #define SEA_DARK_NIGHT_RANGE 10
 
@@ -44,6 +48,12 @@
 		var/list/at = S.chart_position(T)
 		if (at)
 			. += S.interference_at(at[1], at[2])
+	// Blowing sea spray off heavy waves cuts lookout sight on top of sky weather.
+	var/wave_h = sea_wave_height_at(T)
+	if (wave_h >= SEA_MURK_SPRAY_HEAVY_WAVE)
+		. += SEA_MURK_SPRAY_HEAVY
+	else if (wave_h >= SEA_MURK_SPRAY_WAVE)
+		. += SEA_MURK_SPRAY
 
 // What is in the air at this turf, for the helm, or null in clear weather.
 /// Returns the name of the murk or hazard at turf T, or null.
@@ -68,7 +78,27 @@
 		var/fog = weather_fog_level(T)
 		if (fog)
 			return fog
+	if (sea_wave_height_at(T) >= SEA_MURK_SPRAY_WAVE)
+		return "heavy sea spray"
 	return null
+
+/// Returns the maritime sea-state name for significant wave height wave_h in meters.
+/proc/sea_state_name(wave_h)
+	if (!isnum(wave_h) || wave_h < 0.25)
+		return "calm"
+	if (wave_h < 0.6)
+		return "smooth"
+	if (wave_h < 1.25)
+		return "slight"
+	if (wave_h < 2.5)
+		return "moderate"
+	if (wave_h < 4.0)
+		return "rough"
+	if (wave_h < 6.0)
+		return "very rough"
+	if (wave_h < 9.0)
+		return "high"
+	return "very high"
 
 /// Returns TRUE when it is night.
 /proc/sea_night()
@@ -93,3 +123,8 @@
 	if (other.running_dark && sea_night())
 		reach = min(reach, SEA_DARK_NIGHT_RANGE)
 	return get_dist(here, there) <= reach + aloft_reach()
+
+#undef SEA_MURK_SPRAY_WAVE
+#undef SEA_MURK_SPRAY_HEAVY_WAVE
+#undef SEA_MURK_SPRAY
+#undef SEA_MURK_SPRAY_HEAVY

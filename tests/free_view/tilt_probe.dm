@@ -584,6 +584,8 @@ var/tilt_runtime_error = FALSE
 	hill.reader = new /datum/side_view(null, null)
 	hill.ground_corners = list()
 	var/list/pad = hill.hill_corners(locate(9, 20, 1))
+	var/image/free_view_picture/brick = hill.raised_piece(locate(9, 20, 1), null, "#808080", "front", 0, TILT_STOREY, TILT_FACE, 0, FALSE, null, "brick")[1]
+	tilt_check(hill.ground_of(locate(9, 20, 1)) > 0 && brick.tex_info && !brick.tex_info[2] && brick.tex_info[3] == TILT_STOREY, "a wall on high ground keeps the foot of its picture ([json_encode(brick.tex_info)], ground [hill.ground_of(locate(9, 20, 1))])")
 	tilt_check(pad[1] == pad[2] && pad[1] == pad[4] && hill.hill_corners(locate(8, 20, 1))[4] == pad[3], "the ground under a building is level, and the slope beside it runs up to it")
 	for (var/atom/movable/A in locate(9, 20, 1))
 		qdel(A)
@@ -1320,6 +1322,12 @@ var/tilt_runtime_error = FALSE
 	var/mob/living/walker = new(locate(24, 20, 1))
 	walker.straight_slide = list(0, -32, world.time, 10) // north, away from a viewer in the south
 	tilt_check(abs(order_slide_rows(walker, 0, 1) - 1) < 0.01 && !order_slide_rows(walker, 0, -1), "until they are there, they go by the nearer of the two tiles")
+	// The next step begins a little before the last one is over, so a slide round a corner has a rest of that in it.
+	walker.straight_slide = list(-32, 4, world.time, 10) // east, away from a viewer in the south west, after a step south
+	tilt_check(abs(V.order_slide_rows(walker, sin(52), cos(52)) - sin(52)) < 0.001 && abs(order_slide_rows(walker, sin(52), cos(52)) - sin(52)) < 0.001, "what is left of the step before doesn't put them under the floor of the tile they leave ([V.order_slide_rows(walker, sin(52), cos(52))])")
+	walker.straight_slide = list(-4, 32, world.time, 10) // south, nearer, after a step east
+	tilt_check(!V.order_slide_rows(walker, sin(52), cos(52)), "and somebody who comes nearer still goes by their own tile")
+	walker.straight_slide = list(0, -32, world.time, 10)
 	V.order_begin(leg)
 	var/image/walks = image(null, walker)
 	walks.plane = TILT_PLANE

@@ -164,7 +164,7 @@
 // a player can see (the drawing scan below), once per river tick per tile, so
 // unwatched land costs nothing.
 
-var/global/list/flood_items_done = list()
+var/global/list/flood_items_done = null
 var/global/flood_items_revision = -1
 
 /// Returns TRUE when floodwater ruins item I, such as flour or gunpowder.
@@ -180,7 +180,9 @@ var/global/flood_items_revision = -1
 /proc/flood_items_at(turf/T, band)
 	if (flood_items_revision != flood_draw_revision)
 		flood_items_revision = flood_draw_revision
-		flood_items_done.Cut()
+		if (flood_items_done)
+			flood_items_done.Cut()
+	LAZYINITLIST(flood_items_done)
 	if (flood_items_done[T])
 		return
 	flood_items_done[T] = TRUE
@@ -249,8 +251,11 @@ var/global/flood_items_revision = -1
 #define FLOOD_VIEW_RADIUS 12
 #define FLOOD_VIEW_MOVE 4
 #define FLOOD_LAYER 2.04
+#define FLOOD_IMAGE_POOL_MAX 8192
 
 var/global/flood_draw_revision = 0
+var/global/list/flood_image_pool = null
+var/global/flood_image_pool_count = 0
 
 /client
 	var/tmp/list/flood_image_origins = null
@@ -329,10 +334,28 @@ var/global/flood_draw_revision = 0
 		images += next_images
 	water_overlay_images = next_images.len ? next_images : null
 
-/// Returns a floodwater image for turf T with the given icon state and direction.
+/// Returns a pooled floodwater image for turf T with the given icon state and direction.
 /proc/flood_image(turf/T, state, direction = SOUTH)
+	LAZYINITLIST(flood_image_pool)
+	var/style_key = "[state]:[direction]"
+	var/list/bucket = flood_image_pool[style_key]
+	var/loc_key = T ? "[T.x],[T.y],[T.z]" : ""
+	if (bucket)
+		var/image/cached = bucket[loc_key]
+		if (cached)
+			cached.loc = T
+			return cached
+	if (flood_image_pool_count >= FLOOD_IMAGE_POOL_MAX)
+		flood_image_pool.Cut()
+		flood_image_pool_count = 0
+		bucket = null
+	if (!bucket)
+		bucket = list()
+		flood_image_pool[style_key] = bucket
 	var/image/I = image('icons/effects/floodwater.dmi', T, state, FLOOD_LAYER, direction)
 	I.mouse_opacity = 0
+	bucket[loc_key] = I
+	flood_image_pool_count++
 	return I
 
 // TRUE when tile x, y on level z may stand under water, so the drawing asks
@@ -450,3 +473,4 @@ var/global/flood_draw_revision = 0
 #undef FLOOD_VIEW_RADIUS
 #undef FLOOD_VIEW_MOVE
 #undef FLOOD_LAYER
+#undef FLOOD_IMAGE_POOL_MAX
