@@ -11,6 +11,8 @@
 
 // Read from the vehicle itself: a frame ship coming round carries nobody by her shared offset (vehicle_offset_deck_place() is null).
 /datum/core_hooks/civ13/swing_deck_place(mob/M)
+	if (QDELETED(M) || !isturf(M.loc))
+		return null
 	var/V = camera_vehicle_at(M)
 	if (!V)
 		return null

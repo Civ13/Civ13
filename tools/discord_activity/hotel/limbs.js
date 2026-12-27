@@ -47,7 +47,7 @@ export function both(m, n) {
 /** Where every piece goes for a pose, and the whole body ("body"). worn: {hem, wide, holds, over, grip, wrist, level}. */
 export function work(pose, facing, worn = {}) {
   const P = k => pose[k] ?? 0, side = facing & (EAST | WEST), mirror = facing === NORTH || facing === WEST ? -1 : 1, mid = side ? 0 : MIDDLE;
-  const sign = side ? { r: -mirror, l: -mirror } : { r: mirror, l: -mirror }, out = {}, legs = {}, ends = [], { hem = 0, wide = false, holds = {}, grip = 1, wrist = null } = worn;
+  const sign = side ? { r: -mirror, l: -mirror } : { r: mirror, l: -mirror }, out = {}, legs = {}, spin = P('spin'), spins = Boolean(spin % 360), ends = spins ? [] : null, { hem = 0, wide = false, holds = {}, grip = 1, wrist = null } = worn;
   const sway = P('hip'), swayTurn = Math.asin(clamp(sway / (HIP - FOOT), -0.9, 0.9)) / RAD;
   let low = 1000;
   for (const s of ['r', 'l']) {
@@ -66,7 +66,7 @@ export function work(pose, facing, worn = {}) {
   const drop = P('steady') ? 0 : (FOOT - low) * (1 - P('float'));
   for (const s of ['r', 'l']) {
     const L = legs[s];
-    ends.push([L.foot[0], L.foot[1] + drop], [L.knee[0], L.knee[1] + drop]);
+    if (spins) ends.push([L.foot[0], L.foot[1] + drop], [L.knee[0], L.knee[1] + drop]);
     out[`${s}_thigh`] = joint(L.hip, HIP, [L.hip + sway, HIP + drop], L.thigh, 1, L.upper);
     out[`${s}_shin`] = joint(L.hip, KNEE, [L.knee[0], L.knee[1] + drop], L.shin, P(`${s}_lift`) && !side ? Math.max(1, L.length) : 1, L.length);
   }
@@ -82,8 +82,11 @@ export function work(pose, facing, worn = {}) {
     }
     out[`${s}_skirt`] = [wider, hang, waist[0] - wider * mid - hang * WAIST, 0, 1, waist[1] - WAIST];
   }
-  const neck = turned(0, NECK - WAIST, lean), crown = turned(0, CROWN - NECK, lean + P('head'));
-  ends.push([neck[0] + waist[0] + crown[0], neck[1] + waist[1] + crown[1]]);
+  const neck = turned(0, NECK - WAIST, lean);
+  if (spins) {
+    const crown = turned(0, CROWN - NECK, lean + P('head'));
+    ends.push([neck[0] + waist[0] + crown[0], neck[1] + waist[1] + crown[1]]);
+  }
   out.head = out.gear = joint(mid, NECK, [neck[0] + waist[0], neck[1] + waist[1] - P('nod')], lean + P('head'));
   for (const s of ['r', 'l']) {
     const at = side ? -SHOULDER_BACK * mirror : mid + (s === 'r' ? -SHOULDER_OUT : SHOULDER_OUT) * mirror;
@@ -97,10 +100,13 @@ export function work(pose, facing, worn = {}) {
     elbow[0] += shoulder[0];
     elbow[1] += shoulder[1];
     out[`${s}_fore`] = joint(below, ELBOW, elbow, fore, 1, length);
-    const hand = turned(0, (HAND - ELBOW) * length, fore), fist = turned(0, (FIST - ELBOW) * length, fore);
+    const fist = turned(0, (FIST - ELBOW) * length, fore);
     fist[0] += elbow[0];
     fist[1] += elbow[1];
-    ends.push(shoulder, [hand[0] + elbow[0], hand[1] + elbow[1]]);
+    if (spins) {
+      const hand = turned(0, (HAND - ELBOW) * length, fore);
+      ends.push(shoulder, [hand[0] + elbow[0], hand[1] + elbow[1]]);
+    }
     const hold = holds[s] ?? [below, FIST], apart = Math.max(0, 1 - (Math.abs(P(`${s}_arm`)) + Math.abs(P(`${s}_elbow`))) / 40);
     let turn = fore * grip;
     if (worn.level === s) turn = P('tip') * (side ? (facing === WEST ? 1 : -1) : -sign[s]);
@@ -108,9 +114,8 @@ export function work(pose, facing, worn = {}) {
     const held = joint(hold[0], hold[1], [fist[0] + (hold[0] - below) * apart, fist[1] + (hold[1] - FIST) * apart], turn);
     out[`${s}_held`] = worn.over === s ? both([-1, 0, 0, 0, 1, 0], held) : held;
   }
-  const spin = P('spin');
   let ground = FOOT;
-  if (spin % 360) {
+  if (spins) {
     ground = 1000;
     for (const [x, y] of ends) ground = Math.min(ground, turned(x - waist[0], y - waist[1], spin)[1] + waist[1]);
   }
@@ -142,14 +147,16 @@ const upright = pose => Math.abs(pose.spin ?? 0) >= 360 ? { ...pose, spin: pose.
  * once it is over. from is the pose it begins in.
  */
 export function moveAt(move, way, time, from = {}) {
-  const steps = move.steps[way], length = steps.reduce((sum, step) => sum + step[0], 0);
-  if (time >= length && !move.loop) return null;
+  const steps = move?.steps?.[way];
+  if (!steps?.length) return null;
+  const length = steps.reduce((sum, step) => sum + step[0], 0);
+  if (length <= 0 || (time >= length && !move.loop)) return null;
   const first = time < length;
   let left = Math.max(0, time) % length, i = 0;
-  while (left >= steps[i][0]) left -= steps[i++][0];
+  while (i < steps.length - 1 && left >= steps[i][0]) left -= steps[i++][0];
   const last = (key, at, wraps) => { for (let k = at; k > (wraps ? at - steps.length : -1); k--) { const step = steps[(k + steps.length) % steps.length]; if (step[key]) return step[key]; } return null; };
   const [ds, kind] = steps[i]; // a step without a pose holds the last one
-  return { pose: between(upright(last(3, i - 1, !first) ?? from), last(3, i, !first) ?? from, ease(left / ds, kind)), facing: last(2, i, !first) ?? way };
+  return { pose: between(upright(last(3, i - 1, !first) ?? from), last(3, i, !first) ?? from, ease(ds > 0 ? Math.min(1, left / ds) : 1, kind)), facing: last(2, i, !first) ?? way };
 }
 
 /** How long a movement takes, in tenths of a second. */
@@ -157,6 +164,7 @@ export const lengthOf = move => move.steps[SOUTH].reduce((sum, step) => sum + st
 
 /** The pose of a gait after so many pixels of ground. */
 export function gaitAt(move, way, pixels) {
-  const steps = move.steps[way], at = pixels / move.ground * steps.length, i = Math.floor(at);
-  return between(steps[i % steps.length][3], steps[(i + 1) % steps.length][3], at - i);
+  const steps = move.steps[way], n = steps.length, at = pixels / move.ground * n, i = Math.floor(at);
+  const i0 = ((i % n) + n) % n;
+  return between(steps[i0][3], steps[(i0 + 1) % n][3], at - i);
 }

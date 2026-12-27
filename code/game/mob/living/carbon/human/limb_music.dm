@@ -20,6 +20,8 @@
 	var/tmp/limb_music_note = 0
 	var/tmp/limb_music_ready = 0
 	var/tmp/limb_music_strokes = 0
+	/// Serial of the active limb_music_watch() loop.
+	var/tmp/limb_music_watch_id = 0
 
 /// Returns how an instrument is played, or null for anything else.
 /proc/limb_music_kind(obj/I)
@@ -69,6 +71,8 @@
 
 /// Returns the person playing an instrument: whoever holds it, or stands or sits facing it.
 /proc/limb_music_player(obj/I)
+	if (!I)
+		return null
 	if (!istype(I, /obj/structure))
 		return ishuman(I.loc) ? I.loc : null
 	for (var/mob/living/human/H in range(1, I))
@@ -103,6 +107,8 @@
 		return FALSE
 	limb_music_note = world.time
 	var/obj/effect/dance_rig/R = limbs()
+	if (!R)
+		return FALSE
 	if (limb_music != kind || limb_music_from != I)
 		var/watched = !!limb_music
 		limb_music = kind
@@ -110,6 +116,8 @@
 		R.gait = null // the next step starts a walk with the hands on the instrument
 		if (!watched)
 			limb_music_watch()
+		else if (R.mode == LIMBS_MUSIC)
+			R.find_holds() // swap the drawn instrument immediately instead of keeping the old sprite
 	if (R.mode == LIMBS_GAIT || world.time < limb_music_ready)
 		return TRUE
 	var/time = max(MUSIC_STROKE, min(6, length))
@@ -120,16 +128,18 @@
 /// Lowers the instrument when the music has stopped or it is out of reach.
 /mob/living/human/proc/limb_music_watch()
 	set waitfor = FALSE
-	while (limb_music)
+	var/me = ++limb_music_watch_id
+	while (limb_music && me == limb_music_watch_id)
 		sleep(5)
-		if (QDELETED(src) || !limb_music)
+		if (QDELETED(src) || !limb_music || me != limb_music_watch_id)
 			return
-		var/gone = QDELETED(limb_music_from) || (istype(limb_music_from, /obj/item) && limb_music_from.loc != src)
+		var/gone = lying || stat || QDELETED(limb_music_from) || (istype(limb_music_from, /obj/item) ? limb_music_from.loc != src : get_dist(src, limb_music_from) > 1)
 		if (gone || world.time > limb_music_note + MUSIC_LOWERED)
 			limb_music_stop()
 
 /// Lowers the instrument.
 /mob/living/human/proc/limb_music_stop()
+	limb_music_watch_id++
 	limb_music = null
 	SET_WEAK(limb_music_from, null)
 	if (!dance_rig)
@@ -152,6 +162,8 @@
 	var/stroke = dancer.limb_music_strokes++
 	for (var/obj/effect/dance_rig/R in rigs())
 		var/list/poses = limb_music_poses(dancer.limb_music, R.facing)
+		if (!length(poses))
+			continue
 		var/list/P = poses[stroke % poses.len + 1]
 		if (dancer.buckled)
 			for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop", "hip"))
@@ -196,7 +208,8 @@
 	var/list/hands = kind == "keys" ? list() : list("r_held", "l_held")
 	for (var/part in hands)
 		var/obj/effect/limb_piece/P = pieces[part]
-		P.alpha = 0
+		if (P)
+			P.alpha = 0
 	// Seen from behind, the player is in front of it all.
 	var/anchor = "FIRST"
 	var/layer_at = base_layer + 0.00005
@@ -210,8 +223,8 @@
 				if (idx && (!best || idx < best))
 					best = idx
 					anchor = part
-		layer_at = best ? (base_layer + best * 0.0001 - 0.00005) : (pieces[anchor].layer - 0.00005)
-	if (limb_music_place(kind, side))
+		layer_at = best ? (base_layer + best * 0.0001 - 0.00005) : (pieces[anchor] ? pieces[anchor].layer - 0.00005 : base_layer + 0.00005)
+	if (I && limb_music_place(kind, side))
 		var/obj/effect/limb_piece/P = pieces["tune"]
 		P.icon = I.icon
 		P.icon_state = I.icon_state
@@ -248,6 +261,8 @@
 
 /// Returns the transform of an instrument that goes with a joint now at at.
 /obj/effect/dance_rig/proc/music_matrix(list/out)
+	if (!dancer?.limb_music_from)
+		return matrix()
 	var/side = facing & (EAST | WEST)
 	var/list/place = limb_music_place(dancer.limb_music, side)
 	if (!place)
