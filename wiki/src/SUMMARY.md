@@ -167,6 +167,7 @@
         - [Threats to the Station](gamemodes/Station_Crew_Threats.md)
     - [Outbreak](gamemodes/Outbreak.md)
     - [Pocket Stronghold](gamemodes/Pocket_Stronghold.md)
+    - [Sol Zero](gamemodes/Sol_Zero.md)
 - [Maps & Scenarios](maps_overview.md)
     - [Nomads & Persistent Worlds]()
         - [Nomads Maps](maps/Nomads_Maps.md)
