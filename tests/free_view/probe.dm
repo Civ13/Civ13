@@ -32,6 +32,70 @@ var/free_view_runtime_error = FALSE
 /proc/free_view_near(a, b)
 	return abs(a - b) < 0.01
 
+/// Stands in for a client: a body and nothing else.
+/datum/free_view_probe_owner
+	var/mob/mob = null
+
+/// A view whose turns are over at once, on or off a vehicle as the check says.
+/datum/free_view/civ13/probe
+	var/vehicle_bearing = null
+
+/datum/free_view/civ13/probe/fv_follow_bearing()
+	return vehicle_bearing
+
+/datum/free_view/civ13/probe/fv_pivot_update()
+	return FALSE
+
+/datum/free_view/civ13/probe/start_leg(now)
+	turn_from = goal
+	turn_to = goal
+	turn_time = 0
+
+/// Checks that the view goes back once the player is off the vehicle.
+/proc/free_view_ashore_checks(mob/rider)
+	var/datum/free_view_probe_owner/O = new
+	O.mob = rider
+	var/datum/free_view/civ13/probe/V = new(null)
+	V.owner = O
+	V.set_follow(TRUE)
+	free_view_check(free_view_near(V.bearing_now(), 0), "north stays up until the player gets on something")
+	V.vehicle_bearing = 90
+	V.fv_follow_update()
+	free_view_check(V.aboard && free_view_near(V.bearing_now(), 90), "aboard, her bow is up")
+	V.vehicle_bearing = 180
+	V.fv_follow_update()
+	free_view_check(free_view_near(V.bearing_now(), 180), "and stays up as she turns")
+	V.vehicle_bearing = null
+	V.fv_follow_update()
+	free_view_check(!V.aboard && free_view_near(V.bearing_now(), 0), "the view turns back once the player is off her ([V.bearing_now()])")
+	V.own_turn = TRUE
+	V.turn_to(45)
+	V.vehicle_bearing = 90
+	V.fv_follow_update()
+	free_view_check(free_view_near(V.bearing_now(), 90), "a view turned by hand on land still puts the next bow up ([V.bearing_now()])")
+	V.own_turn = TRUE
+	V.turn_to(120)
+	V.fv_follow_update()
+	V.vehicle_bearing = 180
+	V.fv_follow_update()
+	free_view_check(free_view_near(V.bearing_now(), 210), "turned by hand aboard, it keeps to that side of her ([V.bearing_now()])")
+	V.vehicle_bearing = null
+	V.fv_follow_update()
+	free_view_check(free_view_near(V.bearing_now(), 45), "and the player gets the view they came with ([V.bearing_now()])")
+	V.follow_off = 0
+	V.vehicle_bearing = 270
+	V.fv_follow_update()
+	V.set_follow(FALSE)
+	free_view_check(free_view_near(V.bearing_now(), 45), "or when they stop following her while aboard ([V.bearing_now()])")
+	map.camera_alignment = TRUE
+	V.set_follow(TRUE)
+	V.vehicle_bearing = null
+	V.fv_follow_update()
+	free_view_check(free_view_near(V.bearing_now(), 270), "where north is hidden the view stays as it lay ([V.bearing_now()])")
+	map.camera_alignment = FALSE
+	V.owner = null
+	qdel(V)
+
 /proc/free_view_checks()
 	// ---- What lies and what stands ----
 	for (var/kind in list(/obj/structure/table/wood, /obj/structure/simple_door/key_door/anyone/wood, /obj/structure/window, /obj/structure/bed/wood, /obj/structure/railing/built, /obj/structure/loft/built, /obj/covers/brick_wall, /obj/covers/wood))
@@ -304,6 +368,7 @@ var/free_view_runtime_error = FALSE
 	vehicle_deck_leans = null
 	qdel(F)
 	free_view_check(free_view_following == 0, "and a view that is gone is not counted")
+	free_view_ashore_checks(walker)
 
 	// ---- The filming camera ----
 	for (var/list/shot in list(list(90, 8, 1), list(-360, 14, 1), list(720, 30, 0), list(30, 1, 5)))
