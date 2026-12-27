@@ -124,6 +124,10 @@
 		override_ambience = TRUE
 
 	L.lastarea = newarea
+#ifdef CORE_HAS_ASSETS
+	if (L.client)
+		civ13_assets_on_zone_change(L.client, newarea)
+#endif
 	play_ambience(L, override_ambience)
 
 /// Plays this area's ambience to L, restarting it if override is set.
