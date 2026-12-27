@@ -354,6 +354,7 @@
 /obj/item/ship_draught/proc/take_harbor(datum/harbor_plan/D)
 	draught_code = D.to_code()
 	name = "harbor plan"
+	on_saved()
 
 /// Opens the harbor plan sheet menu for H, showing the summary of plan D.
 /obj/item/ship_draught/proc/harbor_sheet_menu(mob/living/human/H, datum/harbor_plan/D)
@@ -556,6 +557,7 @@
 			survey_here()
 		if ("save", "export")
 			sheet.take_harbor(plan)
+			sheet.on_saved(H)
 			saved_code = sheet.draught_code
 			to_chat(H, SPAN_NOTICE("You save the relative harbor plan on the sheet, without site coordinates."))
 			if (action == "export")

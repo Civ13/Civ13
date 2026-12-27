@@ -161,12 +161,11 @@
 		return
 
 	if (istype(W, /obj/item/stack/cable_coil/))
-		if (W.amount >= 5)
+		if (ammo_part_stack_use(W, 5))
 			playsound(loc, 'sound/machines/click.ogg', 75, TRUE)
 			to_chat(user, "<span class='notice'>You attach wires into the shell.</span>")
 			new/obj/item/stack/ammopart/casing/artillery/wired(get_turf(src))
-			qdel(src)
-			qdel(W)
+			use(1)
 		else
 			to_chat(user, "<span class='notice'>You need more wires to do this.</span>")
 	if (istype(W, /obj/item/weapon/reagent_containers) && gunpowder >= gunpowder_max)
@@ -197,24 +196,22 @@
 /obj/item/stack/ammopart/casing/artillery/wired/attackby(obj/item/W as obj, mob/user as mob)
 	if (!istype(W)) return
 	if (istype(W, /obj/item/stack/material/electronics))
-		if (W.amount >= 20)
+		if (ammo_part_stack_use(W, 20))
 			playsound(loc, 'sound/machines/click.ogg', 75, TRUE)
 			to_chat(user, "<span class='notice'>You attach electronics to the wires.</span>")
 			new/obj/item/stack/ammopart/casing/artillery/wired/advanced(get_turf(src))
-			qdel(src)
-			qdel(W)
+			use(1)
 		else
 			to_chat(user, "<span class='notice'>You need at least 20 electronics to do this.</span>")
 
 /obj/item/stack/ammopart/casing/artillery/wired/advanced/attackby(obj/item/W as obj, mob/user as mob)
 	if (!istype(W)) return
 	if (istype(W, /obj/item/stack/ore/uranium))
-		if (W.amount >= 10)
+		if (ammo_part_stack_use(W, 10))
 			playsound(loc, 'sound/machines/click.ogg', 75, TRUE)
 			to_chat(user, "<span class='notice'>You attach uranium to the electronics and stuff it in the casing.</span>")
 			new/obj/item/stack/ammopart/casing/artillery/wired/advanced/filled(get_turf(src))
-			qdel(src)
-			qdel(W)
+			use(1)
 		else
 			to_chat(user, "<span class='notice'>You need at least 10 uranium to do this.</span>")
 
@@ -284,33 +281,27 @@
 /obj/item/stack/ammopart/attack_self(mob/user)
 	if (istype(src, /obj/item/stack/ammopart/bullet) || istype(src, /obj/item/stack/ammopart/casing/pistol) || istype(src, /obj/item/stack/ammopart/casing/rifle))
 		return
+	if (!ispath(resultpath))
+		return
 	if (istype(user.l_hand, /obj/item/weapon/reagent_containers))
-		if (!user.l_hand.reagents.has_reagent("gunpowder",1))
+		if (!user.l_hand.reagents || !user.l_hand.reagents.has_reagent("gunpowder",1))
 			to_chat(user, "<span class = 'warning'>You need enough gunpowder in the container to make a cartridge.</span>")
 			return
-		else if (user.l_hand.reagents.has_reagent("gunpowder",1))
-			user.l_hand.reagents.remove_reagent("gunpowder",1)
-			to_chat(user, "You make a cartridge with the gunpowder and projectile.")
-			new resultpath(get_turf(src))
-			if (user.r_hand.amount>1)
-				user.r_hand.amount -= 1
-			else
-				qdel(user.r_hand)
-			return
+		user.l_hand.reagents.remove_reagent("gunpowder",1)
+		to_chat(user, "You make a cartridge with the gunpowder and projectile.")
+		new resultpath(get_turf(src))
+		use(1)
+		return
 
 	else if (istype(user.r_hand, /obj/item/weapon/reagent_containers))
-		if (!user.r_hand.reagents.has_reagent("gunpowder",1))
+		if (!user.r_hand.reagents || !user.r_hand.reagents.has_reagent("gunpowder",1))
 			to_chat(user, "<span class = 'warning'>You need enough gunpowder in the container to make a cartridge.</span>")
 			return
-		else if (user.r_hand.reagents.has_reagent("gunpowder",1))
-			user.r_hand.reagents.remove_reagent("gunpowder",1)
-			to_chat(user, "You make a cartridge with the gunpowder and projectile.")
-			new resultpath(get_turf(src))
-			if (user.l_hand.amount>1)
-				user.l_hand.amount -= 1
-			else
-				qdel(user.l_hand)
-			return
+		user.r_hand.reagents.remove_reagent("gunpowder",1)
+		to_chat(user, "You make a cartridge with the gunpowder and projectile.")
+		new resultpath(get_turf(src))
+		use(1)
+		return
 
 	else
 		to_chat(user, "<span class = 'warning'>You need enough gunpowder in the container to make a cartridge.</span>")

@@ -335,6 +335,7 @@
 	house_designer_stats(H, D)
 	if (save)
 		sheet.take_house(D)
+		sheet.on_saved(H)
 		qdel(D)
 		house_designer_saved(H)
 		return "Saved on the sheet."

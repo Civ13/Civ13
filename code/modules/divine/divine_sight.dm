@@ -86,6 +86,8 @@ var/global/list/divine_sight_verbs = list(
 		return
 	divine_end_manifest()
 	divine_sight = FALSE
+	if (admin_ghosted && !divine_staff_client(client))
+		admin_ghosted = FALSE
 	verbs -= divine_sight_verbs
 	if (divine_saved_name)
 		name = divine_saved_name

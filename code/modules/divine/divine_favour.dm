@@ -40,8 +40,8 @@ var/global/divine_reserve_next_flush = 0
 /mob/living/human
 	var/list/divine_favour = null       // saved: list("god", "tier", "sign", "until", "power", "at")
 	var/divine_renounced_by = null      // saved: the god that last renounced this character
-	var/tmp/divine_offered_today = 0    // offering value given today (runtime)
-	var/tmp/divine_offered_day = 0
+	var/divine_offered_today = 0        // saved: offering value given today; travels
+	var/divine_offered_day = 0          // saved: day number of divine_offered_today; travels
 
 // ---- Tiers -----------------------------------------------------------------------
 
@@ -348,6 +348,8 @@ var/global/divine_reserve_next_flush = 0
 	var/why = divine_person_refusal(H, player_ckey)
 	if (why)
 		return why
+	if (pantheon_player(god) == H.magic_key())
+		return "that is your own character"
 	if (H.divine_favour_now())
 		return "they already carry a [H.divine_favour["sign"] > 0 ? "favour" : "disfavour"]"
 	if (sign < 0)
@@ -364,7 +366,7 @@ var/global/divine_reserve_next_flush = 0
 	var/key = H.magic_key()
 	if (!key || !magic_key_allowed(key))
 		return "they are not Discord-verified"
-	if (H.divine_is_own_god() || divine_identity_is_staff(key) || admin_datums[key])
+	if (H.divine_is_own_god() || divine_is_admin_staff(key) || admin_datums[key])
 		return "they are staff or a god's own character"
 	if (player_ckey && key == ckey(player_ckey))
 		return "that is your own character"

@@ -59,57 +59,89 @@
 
 /proc/region_travel_faith_clean(list/F)
 	. = list()
-	if (!islist(F) || !region_travel_faith_text(F["religion"]) || F["religion"] == "none")
+	if (!islist(F))
 		return
-	.["religion"] = F["religion"]
-	for (var/field in list("type", "style"))
-		if (region_travel_faith_text(F[field], 32))
-			.[field] = F[field]
-	if (region_travel_faith_text(F["clergy"], 32))
-		.["clergy"] = F["clergy"]
-	if (F["leader"] == 1)
-		.["leader"] = 1
-	if (F["rank"] in list("member", "novice", "clergy", "head"))
-		.["rank"] = F["rank"]
-	if (region_travel_faith_text(F["title"], 32))
-		.["title"] = F["title"]
-	if (isnum(F["uplifted"]) && F["uplifted"] > 0)
-		.["uplifted"] = region_travel_faith_time(F["uplifted"]) // faith_worship.dm
+	if (region_travel_faith_text(F["religion"]) && F["religion"] != "none")
+		.["religion"] = F["religion"]
+		for (var/field in list("type", "style"))
+			if (region_travel_faith_text(F[field], 32))
+				.[field] = F[field]
+		if (region_travel_faith_text(F["clergy"], 32))
+			.["clergy"] = F["clergy"]
+		if (F["leader"] == 1)
+			.["leader"] = 1
+		if (F["rank"] in list("member", "novice", "clergy", "head"))
+			.["rank"] = F["rank"]
+		if (region_travel_faith_text(F["title"], 32))
+			.["title"] = F["title"]
+		if (isnum(F["uplifted"]) && F["uplifted"] > 0)
+			.["uplifted"] = region_travel_faith_time(F["uplifted"]) // faith_worship.dm
+		// How the faith looks, so a land that has never heard of it can know it.
+		var/list/look = F["look"]
+		if (islist(look) && region_travel_faith_text(look["focus"], 32) && region_travel_faith_text(look["symbol"], 32) \
+			&& region_travel_faith_colour(look["color1"]) && region_travel_faith_colour(look["color2"]) && region_travel_faith_text(look["clergy"], 32))
+			.["look"] = list("focus" = look["focus"], "symbol" = look["symbol"], "color1" = look["color1"], "color2" = look["color2"], "clergy" = look["clergy"])
 	if (isnum(F["insight"]) && F["insight"] > 0)
 		.["insight"] = region_travel_faith_time(F["insight"]) // faith_offering.dm: an heir's blessing
 	var/list/points = faith_points_clean(F["points"]) // faith_houses.dm
 	if (points)
 		.["points"] = points
-	// How the faith looks, so a land that has never heard of it can know it.
-	var/list/look = F["look"]
-	if (islist(look) && region_travel_faith_text(look["focus"], 32) && region_travel_faith_text(look["symbol"], 32) \
-		&& region_travel_faith_colour(look["color1"]) && region_travel_faith_colour(look["color2"]) && region_travel_faith_text(look["clergy"], 32))
-		.["look"] = list("focus" = look["focus"], "symbol" = look["symbol"], "color1" = look["color1"], "color2" = look["color2"], "clergy" = look["clergy"])
+	if (isnum(F["offering_seen_at"]) && F["offering_seen_at"] > 0)
+		.["offering_seen_at"] = region_travel_faith_time(F["offering_seen_at"]) // faith_offering.dm
+	if (isnum(F["offering_played"]) && F["offering_played"] > 0)
+		.["offering_played"] = clamp(round(F["offering_played"]), 0, 1e9)
+	if (region_travel_faith_text(F["burial_faction_seen"]))
+		.["burial_faction_seen"] = F["burial_faction_seen"] // death_burial.dm
+	if (isnum(F["burial_faction_since"]) && F["burial_faction_since"] > 0)
+		.["burial_faction_since"] = region_travel_faith_time(F["burial_faction_since"])
 
 /mob/living/human/proc/region_travel_faith()
-	if (!istext(religion) || religion == "none")
-		return null
-	var/list/F = list("religion" = religion, "type" = religion_type, "style" = religion_style, "title" = religious_title)
-	if (religious_clergy)
-		F["clergy"] = religious_clergy
-	if (religious_leader)
-		F["leader"] = 1
-	F["rank"] = faith_rank_now() // faith_ranks.dm
-	if (faith_uplifted_at)
-		F["uplifted"] = faith_uplifted_at
+	var/list/F = list()
+	if (istext(religion) && religion != "none")
+		F["religion"] = religion
+		F["type"] = religion_type
+		F["style"] = religion_style
+		F["title"] = religious_title
+		if (religious_clergy)
+			F["clergy"] = religious_clergy
+		if (religious_leader)
+			F["leader"] = 1
+		F["rank"] = faith_rank_now() // faith_ranks.dm
+		if (faith_uplifted_at)
+			F["uplifted"] = faith_uplifted_at
+		var/list/row = faith_get(religion) // faith_registry.dm
+		if (row)
+			F["look"] = list("focus" = row["focus"], "symbol" = row["symbol"], "color1" = row["color1"], "color2" = row["color2"], "clergy" = row["style"])
 	if (inheritors_insight_until > world.realtime)
 		F["insight"] = inheritors_insight_until
 	if (islist(faith_points))
 		F["points"] = faith_points
-	var/list/row = faith_get(religion) // faith_registry.dm
-	if (row)
-		F["look"] = list("focus" = row["focus"], "symbol" = row["symbol"], "color1" = row["color1"], "color2" = row["color2"], "clergy" = row["style"])
+	if (offering_seen_at > 0)
+		F["offering_seen_at"] = offering_seen_at
+	if (offering_played > 0)
+		F["offering_played"] = offering_played
+	if (istext(burial_faction_seen) && length(burial_faction_seen))
+		F["burial_faction_seen"] = burial_faction_seen
+	if (burial_faction_since > 0)
+		F["burial_faction_since"] = burial_faction_since
 	F = region_travel_faith_clean(F)
 	return F.len ? F : null
 
 /mob/living/human/proc/region_travel_restore_faith(list/F)
 	F = region_travel_faith_clean(F)
 	if (!F.len)
+		return
+	inheritors_insight_until = F["insight"] ? F["insight"] : 0
+	faith_points = F["points"]
+	if (F["offering_seen_at"])
+		offering_seen_at = F["offering_seen_at"]
+	if (F["offering_played"])
+		offering_played = F["offering_played"]
+	if (F["burial_faction_seen"])
+		burial_faction_seen = F["burial_faction_seen"]
+	if (F["burial_faction_since"])
+		burial_faction_since = F["burial_faction_since"]
+	if (!F["religion"])
 		return
 	religion = F["religion"]
 	religion_type = F["type"] ? F["type"] : "none"
@@ -119,8 +151,6 @@
 	religious_title = F["title"] ? F["title"] : ""
 	faith_rank = F["rank"]
 	faith_uplifted_at = F["uplifted"] ? F["uplifted"] : 0
-	inheritors_insight_until = F["insight"] ? F["insight"] : 0
-	faith_points = F["points"]
 	// A faith this land has never heard of (a lone server, or a registry not
 	// shared with the land they came from) is known from the traveller.
 	var/list/look = F["look"]
@@ -166,6 +196,9 @@
 	var/list/favour = divine_favour_clean(D["favour"]) // divine_favour.dm
 	if (favour)
 		.["favour"] = favour
+	if (isnum(D["offered_day"]) && D["offered_day"] > 0 && isnum(D["offered_today"]) && D["offered_today"] > 0)
+		.["offered_day"] = clamp(round(D["offered_day"]), 0, 1e9)
+		.["offered_today"] = clamp(round(D["offered_today"]), 0, 100000)
 	var/list/marks = divine_marks_clean(D["marks"]) // divine_avatar.dm
 	if (marks)
 		.["marks"] = marks
@@ -317,6 +350,9 @@
 	D["link_ip"] = faith_link_ip
 	D["sanctity"] = faith_sanct_travel() // faith_sanctity.dm: sanctity, penance and penitence
 	D["favour"] = divine_favour_now() // divine_favour.dm
+	if (divine_offered_today > 0 && divine_offered_day > 0)
+		D["offered_day"] = divine_offered_day
+		D["offered_today"] = divine_offered_today
 	D["renounced_by"] = divine_renounced_by
 	D["marks"] = divine_marks // divine_avatar.dm: defiler marks
 	D["gifts"] = divine_gifts // divine_domains.dm
@@ -340,6 +376,9 @@
 	faith_link_ip = D["link_ip"]
 	faith_sanct_restore(D["sanctity"])
 	divine_favour = D["favour"] // divine_favour.dm
+	if (D["offered_day"] && D["offered_today"])
+		divine_offered_day = D["offered_day"]
+		divine_offered_today = D["offered_today"]
 	divine_renounced_by = D["renounced_by"]
 	divine_marks = D["marks"] // divine_avatar.dm
 	divine_gifts = D["gifts"] // divine_domains.dm

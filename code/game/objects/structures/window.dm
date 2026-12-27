@@ -377,8 +377,10 @@
 
 	ini_dir = dir
 
-
-	update_nearby_icons()
+	if (!ground_placing)
+		update_nearby_icons()
+	else if (!is_fulltile() && basestate)
+		icon_state = "[basestate]"
 
 /obj/structure/window/Destroy()
 	if (density)

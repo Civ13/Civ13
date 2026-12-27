@@ -90,10 +90,12 @@ class TabooVowFireSource(unittest.TestCase):
     def test_burning_the_written_word(self):
         hooks = read('code/modules/divine/taboo_hooks.dm')
         burned = body(hooks, '/proc/taboo_on_word_burned(')
-        self.assertIn('era_capstone_node(map.ordinal_age)', burned)
+        self.assertIn('era_capstone_nodes(map.ordinal_age)', burned)
+        self.assertIn('era_record_node_ids()', burned)
         self.assertIn('taboo_record_act(H, "burn_word"', burned)
         for rel in ('code/game/objects/items/paper/paper.dm', 'code/game/objects/items/paper/bundle.dm'):
             self.assertIn('taboo_on_word_burned(user, src)', read(rel))
+        self.assertIn('taboo_on_word_burned(burner, src)', read('code/modules/1713/book.dm'))
 
     def test_deed_titles_strengthen_powers(self):
         mult = body(TEXT, '/mob/living/human/proc/taboo_deed_mult(')

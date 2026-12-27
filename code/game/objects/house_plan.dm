@@ -721,14 +721,17 @@
 	return key && house_plan_furniture()[key]["solid"]
 
 // ---- The cellar ----
-// A dug tile of the cave level stays up when a mine support stands within 2
-// tiles of it (mine_supported(), which looks 5 seconds after the dig, so a
-// support set on the tile at once counts); otherwise it caves in. Its rock
-// count never finds a turf (it looks in each turf's contents), so rock beside
-// a tile holds nothing. The shaft from the ground floor opens the tile under
-// it without that roll. The plan looks for an order to dig the cellar in from
-// its shafts, a tile at a time beside one already open, setting each support
-// as soon as its tile is open.
+// A dug tile of the cave level stays up when a mine support or a load-bearing
+// buttress braced against a masonry wall stands within 2 tiles of it, or when
+// a pre-existing map /turf/wall or outdoor sky turf stands within 1 tile
+// (mine_supported() in floor_attackby.dm, which looks 5 seconds after the dig,
+// so a support set on the tile at once counts); otherwise it caves in.
+// Player-built /obj/covers walls alone are not /turf/wall and undug cave rock
+// is /turf/floor/dirt/underground, so neither holds a tile up without a mine
+// support or load-bearing buttress. The shaft from the ground floor opens the
+// tile under it without that roll. The plan looks for an order to dig the
+// cellar in from its shafts, a tile at a time beside one already open, setting
+// each piece as soon as its tile is open.
 
 /// Returns TRUE when the cellar is dug at x, y.
 /datum/house_plan/proc/dug(x, y)
@@ -744,54 +747,140 @@
 	var/list/P = piece_info(0, x, y)
 	return P && P["mine"]
 
+/// Returns list(wx, wy, on_site) of the masonry wall served by a load-bearing
+/// buttress on cellar tile x, y, or null when the tile holds no load-bearing
+/// brace. Matches mine_supported() in floor_attackby.dm (brace_tier > 0 and a
+/// load-bearing braced wall; corbels have brace_tier = 0 and do not count).
+/datum/house_plan/proc/mine_brace_wall(x, y, list/site_walls = null)
+	var/list/P = piece_info(0, x, y)
+	if (!P || P["kind"] != "brace" || !P["plus"])
+		return null
+	var/d = P["distance"]
+	var/list/side = brace_side(0, x, y)
+	if (side)
+		var/wx = x + side[1] * d
+		var/wy = y + side[2] * d
+		var/list/W = piece_info(0, wx, wy)
+		if (W && W["tier"])
+			return list(wx, wy, FALSE)
+	if (site_walls)
+		for (var/list/step in list(list(0, -1), list(0, 1), list(1, 0), list(-1, 0)))
+			var/wx = x + step[1] * d
+			var/wy = y + step[2] * d
+			if (site_walls["[wx],[wy]"])
+				return list(wx, wy, TRUE)
+	return null
+
+/// Returns TRUE when a cellar tile at x, y is covered by a range-2 prop in
+/// propped, or a range-1 site /turf/wall or outdoor tile when provided.
+/datum/house_plan/proc/cellar_point_covered(x, y, list/propped, list/site_edges = null)
+	for (var/id in propped)
+		var/list/at = splittext(id, ",")
+		if (max(abs(text2num(at[1]) - x), abs(text2num(at[2]) - y)) <= 2)
+			return TRUE
+	if (site_edges)
+		for (var/id in site_edges)
+			var/list/at = splittext(id, ",")
+			if (max(abs(text2num(at[1]) - x), abs(text2num(at[2]) - y)) <= 1)
+				return TRUE
+	return FALSE
+
 /// list("order" = list("x,y", ...) in the order dug, "unreached" = tiles no
 /// open tile leads to, "caved" = tiles reached that cave in whatever the order).
-/datum/house_plan/proc/dig_order()
-	if (!memo)
-		memo = list()
-	var/list/known = memo["dig"]
-	if (known)
-		return known
+/// Optional site_walls and site_outside supply "x,y" coords of pre-existing
+/// map /turf/wall or AREA_OUTSIDE turfs (range 1 in mine_supported()).
+/datum/house_plan/proc/dig_order(list/site_walls = null, list/site_outside = null)
+	var/use_memo = !site_walls && !site_outside
+	if (use_memo)
+		if (!memo)
+			memo = list()
+		var/list/known = memo["dig"]
+		if (known)
+			return known
+	var/list/site_edges = null
+	if (site_walls || site_outside)
+		site_edges = list()
+		if (site_walls)
+			for (var/id in site_walls)
+				site_edges[id] = TRUE
+		if (site_outside)
+			for (var/id in site_outside)
+				site_edges[id] = TRUE
 	var/list/open = list()
-	var/list/propped = list() // "x,y" of a support already set
+	var/list/propped = list() // "x,y" of an active range-2 mine support or braced buttress
 	var/list/order = list()
+	var/list/brace_targets = list() // "bx,by" -> "wx,wy" for load-bearing braces serving a plan wall
+	var/list/brace_on_site = list() // "bx,by" -> TRUE for load-bearing braces serving a pre-existing site /turf/wall
+	var/list/wall_braces = list() // "wx,wy" -> list("bx,by", ...) of braces serving that masonry wall
+	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
+		for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
+			var/list/wall_xy = mine_brace_wall(x, y, site_walls)
+			if (wall_xy)
+				var/bid = "[x],[y]"
+				if (wall_xy[3])
+					brace_on_site[bid] = TRUE
+				else
+					var/wid = "[wall_xy[1]],[wall_xy[2]]"
+					brace_targets[bid] = wid
+					var/list/wb = wall_braces[wid]
+					if (!wb)
+						wb = list()
+						wall_braces[wid] = wb
+					wb += bid
 	for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 		for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
 			if (shaft(x, y))
-				open["[x],[y]"] = TRUE
-				order += "[x],[y]"
+				var/sid = "[x],[y]"
+				open[sid] = TRUE
+				order += sid
 				if (mine_support(x, y))
-					propped["[x],[y]"] = TRUE
+					propped[sid] = TRUE
 	var/progress = TRUE
 	while (progress)
 		progress = FALSE
-		// A tile whose own support holds the rest comes first, then one a
-		// support already covers.
+		// A tile that immediately brings a new range-2 prop online comes first,
+		// then a masonry wall or brace that helps unlock one, then any covered tile.
 		var/best = null
 		var/best_rank = 0
 		for (var/y = 1, y <= HOUSE_PLAN_SIDE, y++)
 			for (var/x = 1, x <= HOUSE_PLAN_SIDE, x++)
-				if (!dug(x, y) || open["[x],[y]"])
+				var/cid = "[x],[y]"
+				if (!dug(x, y) || open[cid])
 					continue
 				if (!open["[x],[y - 1]"] && !open["[x],[y + 1]"] && !open["[x - 1],[y]"] && !open["[x + 1],[y]"])
 					continue
-				var/covered = FALSE
-				for (var/id in propped)
-					var/list/at = splittext(id, ",")
-					if (max(abs(text2num(at[1]) - x), abs(text2num(at[2]) - y)) <= 2)
-						covered = TRUE
-						break
-				var/rank = mine_support(x, y) ? 2 : (covered ? 1 : 0)
+				var/activates_prop = mine_support(x, y) || brace_on_site[cid]
+				if (!activates_prop && brace_targets[cid] && open[brace_targets[cid]])
+					activates_prop = TRUE
+				if (!activates_prop && wall_braces[cid])
+					for (var/bid in wall_braces[cid])
+						if (open[bid])
+							activates_prop = TRUE
+							break
+				var/rank = 0
+				if (activates_prop)
+					rank = 3
+				else if (cellar_point_covered(x, y, propped, site_edges))
+					rank = (brace_targets[cid] || wall_braces[cid]) ? 2 : 1
 				if (!rank)
 					continue
 				if (rank > best_rank)
 					best = list(x, y)
 					best_rank = rank
 		if (best)
-			open["[best[1]],[best[2]]"] = TRUE
-			order += "[best[1]],[best[2]]"
-			if (mine_support(best[1], best[2]))
-				propped["[best[1]],[best[2]]"] = TRUE
+			var/bx = best[1]
+			var/by = best[2]
+			var/bid = "[bx],[by]"
+			open[bid] = TRUE
+			order += bid
+			if (mine_support(bx, by) || brace_on_site[bid])
+				propped[bid] = TRUE
+			if (brace_targets[bid] && open[brace_targets[bid]])
+				propped[bid] = TRUE
+			if (wall_braces[bid])
+				for (var/obid in wall_braces[bid])
+					if (open[obid])
+						propped[obid] = TRUE
 			progress = TRUE
 	// What is left: tiles cut off from every shaft, and tiles that cave in.
 	var/list/reach = list()
@@ -820,9 +909,10 @@
 				caved += "[x],[y]"
 			else
 				unreached += "[x],[y]"
-	known = list("order" = order, "unreached" = unreached, "caved" = caved)
-	memo["dig"] = known
-	return known
+	var/list/result = list("order" = order, "unreached" = unreached, "caved" = caved)
+	if (use_memo)
+		memo["dig"] = result
+	return result
 
 // ---- What it takes ----
 
@@ -1152,6 +1242,7 @@
 /obj/item/ship_draught/proc/take_house(datum/house_plan/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "house plan ([D.name])" : initial(name)
+	on_saved()
 
 /// Shows H the menu of actions for a house sheet, such as drawing, pegging out the plan or pulling up the pegs.
 /obj/item/ship_draught/proc/house_sheet_menu(mob/living/human/H, datum/house_plan/D)

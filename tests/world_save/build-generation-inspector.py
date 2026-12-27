@@ -72,7 +72,7 @@ def main():
         ('code/world.dm', '/datum/global_init/New()\n'),
         ('code/controllers/mc/globals.dm', '/datum/controller/global_vars/New()\n'),
         ('code/game/objects/map_metadata/_map_metadata.dm', '/obj/map_metadata/New()\n'),
-        ('code/game/turfs/turf.dm', '/turf/New()\n'),
+        ('code/game/turfs/turf.dm', '/turf/proc/turf_base_new()\n'),
     ):
         text = (root / relative).read_text(encoding='utf-8')
         if text.count(marker) != 1:

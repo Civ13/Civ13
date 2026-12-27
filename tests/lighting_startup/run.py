@@ -30,7 +30,12 @@ def prepare(repo, mode, negative=False, bulk_order_control=False, inactive_corne
     corner = originals[CORNER].split("/datum/lighting_corner/proc/update_lumcount(")[0]
     overlay = re.search(r"^/atom/movable/lighting_overlay/New\([\s\S]*?(?=^/atom/movable/lighting_overlay/Destroy)", originals[OVERLAY], re.M).group()
     clear_overlay = re.search(r"^/turf/proc/lighting_clear_overlay\([\s\S]*?(?=// Builds)", originals[TURF], re.M).group()
-    turf_new = re.search(r"^/turf/New\([\s\S]*?(?=^/turf/proc/)", originals[TURF], re.M).group()
+    turf_new_match = re.search(r"^/turf/New\([\s\S]*?(?=^/turf/proc/)", originals[TURF], re.M)
+    if turf_new_match:
+        turf_new = turf_new_match.group()
+    else:
+        turf_init = re.search(r"^/turf/proc/lighting_turf_init\(\)[\s\S]*?(?=^/turf/proc/)", originals[TURF], re.M).group()
+        turf_new = "/turf/New()\n\t. = ..()\n\tlighting_turf_init()\n" + turf_init
     build_overlay = re.search(r"^/turf/proc/lighting_build_overlay\([\s\S]*?(?=// DAYLIGHT)", originals[TURF], re.M).group()
     turf_new = re.sub(r"^(\t*)spawn\(5\)", lambda m: m[1]+"probe_new_callbacks++\n"+m[0], turf_new, flags=re.M)
     build_overlay = build_overlay.replace("/turf/proc/lighting_build_overlay()\n", "/turf/proc/lighting_build_overlay()\n\tif (lighting_startup_in_progress)\n\t\tprobe_build_waiters++\n", 1)

@@ -76,13 +76,14 @@ Both:
 
 turf/var/dmm_suite/preloader/dmm_preloader
 
-atom/New(turf/newLoc)
-    if(isturf(newLoc) && newLoc.dmm_preloader)
-        var/dmm_suite/preloader/preloader = newLoc.dmm_preloader
-        if(preloader)
-            newLoc.dmm_preloader = null
-            preloader.load(src)
-    . = ..()
+/// Applies any pending dmm_suite preloader on newLoc (invoked by /atom/movable/New and ChangeTurf
+/// so /turf/sky/building inherits zero New() procs during native grid expansion).
+/atom/proc/dmm_preloader_apply(turf/newLoc)
+	if (isturf(newLoc) && newLoc.dmm_preloader)
+		var/dmm_suite/preloader/preloader = newLoc.dmm_preloader
+		if (preloader)
+			newLoc.dmm_preloader = null
+			preloader.load(src)
 
 dmm_suite/preloader
 	parent_type = /datum
