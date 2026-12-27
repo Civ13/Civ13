@@ -21,13 +21,21 @@
 		//first we assign the axis
 		var/done1 = FALSE
 		var/obj/structure/vehicleparts/frame/central = null
+		var/obj/structure/vehicleparts/axis/assembled_axis = null
 		for (var/obj/structure/vehicleparts/axis/A in rangeto)
 			if (!done1)
 				for (var/obj/structure/vehicleparts/frame/F in A.loc)
 					if (!done1)
-						A.MouseDrop(F)
+						SET_LAZY_ON(F, axis, A)
+						A.components |= F
+						F.anchored = TRUE
+						F.dir = A.dir
+						F.name = A.name
+						if (A.doorcode != 0)
+							F.doorcode = A.doorcode
 						done1 = TRUE
 						central = F
+						assembled_axis = A
 		if (!central)
 			world.log << "<b>Axis error! ([x],[y])</b>"
 			qdel(src)
@@ -127,38 +135,53 @@
 //			world.log << "<b>Driver's Seat error! ([x],[y])</b>"
 //			return FALSE
 		sleep(2)
-		if (isemptylist(central.axis.corners) || !central.axis.corners[1])
-			central.axis.check_corners()
-		for (var/turf/T in rangeto)
-			// Vehicle placeholders belong to the turning square, not the entire assembler range.
-			if (central.axis && (T.x < central.x || T.x >= central.x + central.axis.maxdist || T.y > central.y || T.y <= central.y - central.axis.maxdist))
-				continue
-			if (!central.axis || !central.axis.corners || !central.axis.corners.len || !central.axis.corners[1])
-				continue
-			if (abs(T.x-central.axis.corners[1].x)<=central.axis.maxdist || abs(T.y-central.axis.corners[1].y)<=central.axis.maxdist)
-				var/doneps = FALSE
-				for (var/obj/structure/vehicleparts/frame/FRE in T)
-					if (FRE.axis)
-						doneps = TRUE
-				if (!doneps)
-					var/obj/effect/pseudovehicle/PV = new/obj/effect/pseudovehicle(T)
-					SET_LAZY_ON(PV, link, central.axis)
-					PV.dir = central.axis.dir
-					central.axis.components += PV
-		if (isemptylist(central.axis.matrix))
-			central.axis.check_matrix()
+		if (isemptylist(assembled_axis.corners) || !assembled_axis.corners[1])
+			assembled_axis.check_corners()
+		if (assembled_axis.corners.len >= 2 && assembled_axis.corners[2])
+			var/turf/front_left = get_turf(assembled_axis.corners[2])
+			if (front_left && assembled_axis.loc != front_left)
+				assembled_axis.loc = front_left
+		var/list/square = assembled_axis.assembly_square()
+		if (!square.len)
+			// Fallback for irregular frames: compute turning square from actual assembled frame bounds.
+			var/min_x = INFINITY
+			var/max_x = 0
+			var/min_y = INFINITY
+			var/max_y = 0
+			for (var/obj/structure/vehicleparts/frame/F in assembled_axis.components)
+				var/turf/FT = get_turf(F)
+				if (!FT)
+					continue
+				min_x = min(min_x, FT.x)
+				max_x = max(max_x, FT.x)
+				min_y = min(min_y, FT.y)
+				max_y = max(max_y, FT.y)
+			if (max_x >= min_x && max_y >= min_y)
+				var/side = max(max_x - min_x + 1, max_y - min_y + 1, assembled_axis.maxdist)
+				for (var/sx = min_x, sx < min_x + side, sx++)
+					for (var/sy = min_y, sy < min_y + side, sy++)
+						var/turf/ST = locate(sx, sy, z)
+						if (ST)
+							square += ST
+		for (var/turf/T in square)
+			var/doneps = FALSE
+			for (var/obj/structure/vehicleparts/frame/FRE in T)
+				if (FRE.axis == assembled_axis)
+					doneps = TRUE
+			if (!doneps)
+				var/obj/effect/pseudovehicle/PV = new/obj/effect/pseudovehicle(T)
+				SET_LAZY_ON(PV, link, assembled_axis)
+				PV.dir = assembled_axis.dir
+				assembled_axis.components += PV
 		//and the tracks
 		for (var/obj/structure/vehicleparts/movement/M in rangeto)
 			if (!istype(M, /obj/structure/vehicleparts/movement/sail))
 				for (var/obj/structure/vehicleparts/frame/F in M.loc)
 					M.MouseDrop(F)
-		for (var/obj/structure/lamp/lamp_small/tank/TL in rangeto)
-			for (var/obj/structure/vehicleparts/frame/F in TL.loc)
-				SET_LAZY_ON(TL, connection, central.axis.engine)
 		for (var/obj/structure/vehicleparts/VP in range(3,src))
-			VP.dir = central.axis.dir
-			VP.update_icon()
-		//add a license plate, if it has one
+			if (istype(VP, /obj/structure/vehicleparts/frame) && VP:axis && VP:axis != assembled_axis)
+				continue
+			VP.dir = assembled_axis.dir
 		if (central.axis.reg_number == "000")
 			central.axis.new_number()
 		for (var/obj/structure/vehicleparts/license_plate/LP in rangeto)
@@ -167,6 +190,7 @@
 				LP.reg_number = central.axis.reg_number
 				LP.name = "[LP.reg_number]"
 				LP.desc = "A vehicle registration plate reading <b>[LP.reg_number]</b>."
-//		world.log << "[central.axis] assembly complete."
+		assembled_axis.vehicle_finalize_assembled()
+//		world.log << "[assembled_axis] assembly complete."
 		qdel(src)
 		return

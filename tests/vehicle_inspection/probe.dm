@@ -86,11 +86,11 @@ var/body_runtime_error = FALSE
 	body_check(Q.missing(list("fit_body", FL, "left")) == "a wrench", "the part on the vehicle floor is found; the wrench is missing")
 	new /obj/item/weapon/wrench(locate(5, 4, 1))
 	body_check(!Q.missing(list("fit_body", FL, "left")), "with the part and a wrench nothing is missing")
-	var/was_hand_built = A.hand_built
-	A.hand_built = FALSE
+	var/was_locked = A.non_dismantlable
+	A.non_dismantlable = TRUE
 	var/refused = Q.missing(list("fit_turret", null, null))
-	body_check(refused && Q.refusal_text == "only a hand-built vehicle takes new parts", "a refusal is kept as its own sentence ([Q.refusal_text])")
-	A.hand_built = was_hand_built
+	body_check(refused && Q.refusal_text == "this vehicle cannot be refitted", "a refusal is kept as its own sentence ([Q.refusal_text])")
+	A.non_dismantlable = was_locked
 	new /obj/item/vehicle_body_part/glass/windshield(locate(4, 4, 1))
 	body_check(istype(Q.body_part_for("front"), /obj/item/vehicle_body_part/glass/windshield) && Q.body_part_for("left") == D, "the usual part is picked for each side")
 
@@ -163,14 +163,14 @@ var/body_runtime_error = FALSE
 	K.code = 4242
 	body_check(A.field_strip_key_held(W), "the door key in hand opens it")
 	FL.doorcode = 0
-	var/was_built = A.hand_built
-	A.hand_built = FALSE
+	var/was_locked_strip = A.non_dismantlable
+	A.non_dismantlable = FALSE
 	sheet = A.sheet_section(W)
-	body_check(length(sheet["buttons"]) == 2 && sheet["buttons"][2]["action"] == "strip", "a vehicle not built by hand offers Strip it down")
-	A.hand_built = TRUE
+	body_check(length(sheet["buttons"]) == 2 && sheet["buttons"][2]["action"] == "strip", "an ordinary vehicle offers Strip it down")
+	A.non_dismantlable = TRUE
 	sheet = A.sheet_section(W)
-	body_check(length(sheet["buttons"]) == 1, "a hand-built one is taken apart by hand instead")
-	A.hand_built = was_built
+	body_check(length(sheet["buttons"]) == 1, "a locked vehicle cannot be stripped")
+	A.non_dismantlable = was_locked_strip
 
 	// Tipping (vehicle_tipping.dm): weight on one side rolls it in hard turns.
 	body_check(A.footprint_width() == 2 && A.can_tip(), "a 2x2 car is wide enough to roll")
