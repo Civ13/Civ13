@@ -6,6 +6,10 @@ restore the character was told "You are already practising" and could never
 practise again (2026-11-13). Every busy/practising lock declared on a mob must
 be named by a persistence_runtime_var override, which skips it on save and on
 load (so bodies already saved with the lock load clean).
+
+The crafting lock can_build_recipe has no telling name, so it is checked by
+name: a Gaia save taken mid-craft kept it FALSE, and every Craft press was then
+ignored without a word (2026-12-27).
 """
 from pathlib import Path
 import re
@@ -51,6 +55,11 @@ class ActionLocksUnsavedTest(unittest.TestCase):
         text = (ROOT / 'code/modules/research_tree/scholar_practice.dm').read_text(encoding='utf-8')
         override = '/mob/living/human/persistence_runtime_var(key)\n\treturn key == "scholar_practising" || ..()'
         self.assertTrue(override in text, 'scholar_practising is saved with the body')
+
+    def test_crafting_lock_is_runtime_state(self):
+        text = (ROOT / 'code/game/objects/items/stacks/stack.dm').read_text(encoding='utf-8')
+        self.assertIn('/mob/var/can_build_recipe = TRUE', text)
+        self.assertIn('can_build_recipe', excluded_keys(), 'the crafting lock is saved with the body')
 
 
 if __name__ == '__main__':

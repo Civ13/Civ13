@@ -654,7 +654,7 @@ var/global/list/persistence_type_var_names = list()
 		if (owned_mind && ("current" in owned_mind.vars) && owned_mind.vars["current"] != src)
 			return TRUE
 	switch(key)
-		if ("s_active", "next_click", "next_move", "may_do_after", "may_do_mob", "blackout_click_owner", "blackout_click_client_ref", "blackout_click_counts", "blackout_click_started", "blackout_click_expires", "hud_used", "HUDneed", "HUDinventory", "HUDfrippery", "HUDprocess", "HUDtech", "hands", "pullin", "purged", "i_select", "m_select", "zone_sel")
+		if ("s_active", "next_click", "next_move", "may_do_after", "may_do_mob", "can_build_recipe", "blackout_click_owner", "blackout_click_client_ref", "blackout_click_counts", "blackout_click_started", "blackout_click_expires", "hud_used", "HUDneed", "HUDinventory", "HUDfrippery", "HUDprocess", "HUDtech", "hands", "pullin", "purged", "i_select", "m_select", "zone_sel")
 			return TRUE
 	return ..()
 
