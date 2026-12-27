@@ -103,7 +103,7 @@
 	build = roll % 3 + 1
 	var/list/clothes = list(/obj/item/clothing/under/modern1, /obj/item/clothing/under/modern3, /obj/item/clothing/under/modern7, /obj/item/clothing/under/industrial1, /obj/item/clothing/under/sundress/blue)
 	outfit = "[clothes[round(roll / 3) % clothes.len + 1]]"
-	limbs_left = "head;chest;groin;l_arm;r_arm;l_hand;r_hand;l_leg;r_leg;l_foot;r_foot"
+	limbs_left = "head_s;chest_s;l_arm_s;r_arm_s;l_hand_s;r_hand_s;l_leg_s;r_leg_s;l_foot_s;r_foot_s"
 	draw()
 
 /obj/structure/outbreak_body/attackby(obj/item/W, mob/living/human/user)

@@ -54,7 +54,7 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	try
 		call(src, world.params["part"] || "county")()
 	catch (var/exception/E)
-		failures += "[E.name] ([E.file]:[E.line])"
+		failures += "[E.name] ([E.file]:[E.line]) [E.desc]"
 	finish()
 
 /datum/outbreak_probe/proc/finish()
@@ -868,6 +868,9 @@ var/global/datum/outbreak_probe/outbreak_probe = new
 	var/obj/structure/outbreak_body/B = new(here)
 	B.from_before(county)
 	check(B.overlays.len > 5, "somebody who died long ago has a body to look at")
+	var/list/drawn = icon_states(B.icon)
+	for (var/part in splittext(B.limbs_left, ";"))
+		check(part in drawn, "and its [part] has a picture")
 	var/obj/item/weapon/reagent_containers/glass/bucket/bucket = new(H)
 	bucket.reagents.add_reagent("gasoline", 20)
 	B.attackby(bucket, H)
