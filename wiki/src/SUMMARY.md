@@ -115,6 +115,7 @@
     - [Underwater Bases](guides/Guide_to_Underwater_Bases.md)
     - [Rockets](guides/Guide_to_Rockets.md)
     - [Vehicle Maintenance](guides/Guide_to_Vehicle_Maintenance.md)
+    - [Modular Assemblies](guides/Guide_to_Modular_Assemblies.md)
 - [Combat](topics/Combat.md)
     - [Combat Basics](guides/Guide_to_Combat.md)
     - [Weapons](guides/Guide_to_Weapons.md)

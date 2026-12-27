@@ -41,6 +41,12 @@ var/global/assembly_probe_runtime_errors = 0
 	del(src)
 
 /proc/assembly_probe_run_all()
+	if (!islist(GLOB.all_observable_events))
+		GLOB.all_observable_events = list()
+	if (!GLOB.dir_set_event)
+		GLOB.dir_set_event = new /decl/observ/dir_set
+	if (!GLOB.moved_event)
+		GLOB.moved_event = new /decl/observ/moved
 	if (!GLOB.dir_set_event)
 		GLOB.dir_set_event = new /decl/observ/dir_set
 	// ---- 1. piece_projects.dm + core /datum/piece_plan compatibility ----
@@ -116,6 +122,25 @@ var/global/assembly_probe_runtime_errors = 0
 	var/list/lcom = LINE_CAR.center_of_mass()
 	assembly_probe_check(hcom["lx"] == lcom["lx"] && hcom["ly"] == lcom["ly"] && hcom["storey"] == lcom["storey"], "assembly_line_bay output == hand-built 3D CoM")
 	assembly_probe_check(json_encode(HAND_CAR.capabilities()) == json_encode(LINE_CAR.capabilities()), "assembly_line_bay output == hand-built capabilities")
+	// A prefab kit set in the bay is bolted into the next product and consumed.
+	var/datum/assembly_blueprint/KB_BP = assembly_blueprint_new("Bay Kit Chassis", "vehicle", ASSEMBLY_BODY_MOBILE_GRID)
+	KB_BP.set_cell(0, 0, 0, "steel_frame", "steel", null, 40)
+	var/obj/structure/assembly_line_bay/BAY3 = new
+	var/obj/item/prefab_subassembly_kit/KP = new /obj/item/prefab_subassembly_kit/powerpack
+	assembly_probe_check(KP.kit_kind == "powerpack" && islist(KP.cell_patches) && KP.cell_patches.len > 0, "craftable powerpack kit configures itself")
+	assembly_probe_check(!BAY3.queue_kit(KP), "assembly_line_bay refuses a kit before a blueprint is loaded")
+	assembly_probe_check(BAY3.load_blueprint(KB_BP), "assembly_line_bay loads a custom blueprint")
+	assembly_probe_check(BAY3.queue_kit(KP) && KP.loc == BAY3 && BAY3.queued_kits.len == 1, "assembly_line_bay takes a prefab kit")
+	var/list/kb_need = BAY3.required_remaining()
+	for (var/kmat in kb_need)
+		BAY3.load_material(kmat, kb_need[kmat])
+	var/datum/assembly/civ13/KB_OUT = BAY3.run_cycle()
+	assembly_probe_check(istype(KB_OUT) && BAY3.kits_installed == 1 && !BAY3.queued_kits.len && QDELETED(KP), "assembly_line_bay bolts the queued kit into the product and uses it up")
+	assembly_probe_check(istype(KB_OUT) && KB_OUT.capability_total("horsepower") == 160, "kit parts from the bay count as real capabilities")
+	if (KB_OUT)
+		qdel(KB_OUT)
+	qdel(BAY3)
+	qdel(KB_BP)
 	qdel(HAND_SURV)
 	qdel(LINE_SURV)
 	qdel(HAND_CAR)
@@ -193,6 +218,53 @@ var/global/assembly_probe_runtime_errors = 0
 	assembly_probe_check(PLANE.mfd_usable(RIDER), "world-bound assembly mfd_usable allows conscious rider")
 	assembly_probe_check(PLANE.mfd_usable(NEAR_U), "world-bound assembly mfd_usable allows conscious nearby user")
 	assembly_probe_check(!PLANE.mfd_usable(FAR_U), "world-bound assembly mfd_usable blocks out-of-range user")
+	// Test bay mfd_order() controls and hopper refund on qdel/Destroy().
+	var/turf/TBAY = locate(15, 15, 1)
+	var/obj/structure/assembly_line_bay/BAY2 = new(TBAY)
+	var/mob/living/BAY_USER = new(TBAY)
+	BAY2.load_material("steel", 7)
+	assembly_probe_check(BAY2.stock_amount("steel") == 7, "assembly_line_bay hopper holds loaded steel")
+	assembly_probe_check(BAY2.mfd_order("ASSEMBLY_LINE", "load_preset", "car_sedan", BAY_USER) == "Blueprint loaded.", "bay mfd_order load_preset succeeds")
+	assembly_probe_check(BAY2.mfd_order("ASSEMBLY_LINE", "load_preset", "car_sedan", FAR_U) == "Nothing answers.", "bay mfd_order rejects out-of-range user")
+	assembly_probe_check(BAY2.mfd_order("ASSEMBLY_LINE", "bad_order", null, BAY_USER) == "Nothing answers.", "bay mfd_order rejects unknown order")
+	// Partial build progress refunds into stock on clear_job() and drops onto the floor on Destroy().
+	var/datum/assembly_blueprint/PB_BP = assembly_blueprint_new("Partial Chassis", "vehicle", ASSEMBLY_BODY_MOBILE_GRID)
+	PB_BP.set_cell(0, 0, 0, "steel_frame", "steel", null, 40)
+	PB_BP.set_cell(1, 0, 0, "steel_frame", "steel", null, 40)
+	BAY2.load_blueprint(PB_BP)
+	var/list/pb_total = BAY2.required_remaining()
+	var/pb_steel_need = pb_total["steel"] || 0
+	if (pb_steel_need > 0)
+		BAY2.load_material("steel", pb_steel_need)
+	var/steel_before_adv = BAY2.stock_amount("steel")
+	assembly_probe_check(BAY2.advance_piece(BAY_USER) && BAY2.pieces_done == 1, "bay advances one piece from hopper stock")
+	BAY2.clear_job()
+	assembly_probe_check(BAY2.stock_amount("steel") == steel_before_adv, "bay clear_job refunds partial build materials into stock")
+	// Verify mfd_order("run_cycle") spawns real /obj/structure/assembly_cell_proxy atoms on the output turf.
+	var/turf/TOUT = get_step(BAY2, BAY2.output_dir)
+	BAY2.load_blueprint(PB_BP)
+	var/list/rc_need = BAY2.required_remaining()
+	for (var/rmat in rc_need)
+		BAY2.load_material(rmat, rc_need[rmat])
+	var/rc_msg = BAY2.mfd_order("ASSEMBLY_LINE", "run_cycle", null, BAY_USER)
+	var/spawned_proxies = 0
+	for (var/obj/structure/assembly_cell_proxy/ACP in TOUT)
+		spawned_proxies++
+	assembly_probe_check(findtext(rc_msg, "Built ") == 1 && spawned_proxies > 0, "bay mfd_order run_cycle spawns world cell proxies on output turf")
+	// Verify Destroy() drops both hopper stock and any newly spent partial progress onto TBAY.
+	BAY2.load_blueprint(PB_BP)
+	var/list/dest_need = BAY2.required_remaining()
+	for (var/dmat in dest_need)
+		BAY2.load_material(dmat, dest_need[dmat])
+	var/expected_steel = BAY2.stock_amount("steel")
+	BAY2.advance_piece(BAY_USER)
+	qdel(BAY2)
+	var/refunded_steel = 0
+	for (var/obj/item/stack/material/steel/SS in TBAY)
+		refunded_steel += SS.amount
+	assembly_probe_check(refunded_steel == expected_steel, "assembly_line_bay drops hopper and partial-piece stock when destroyed")
+	qdel(PB_BP)
+	qdel(BAY_USER)
 	NEAR_U.stat = UNCONSCIOUS
 	assembly_probe_check(!PLANE.mfd_usable(NEAR_U), "world-bound assembly mfd_usable blocks unconscious user")
 	// Test assembly_line_bay mfd_usable() guards on world turf.
