@@ -104,6 +104,11 @@
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
+	var/datum/air_draught/D = air_draught()
+	if (open_design_planner_tgui(H, "AIR", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = air_designers()
 	var/datum/air_designer/old = open[H]
 	if (old)
@@ -112,7 +117,6 @@
 	A.drawer = H
 	A.sheet = src
 	open[H] = A
-	var/datum/air_draught/D = air_draught()
 	if (!D)
 		var/list/examples = air_draught_examples()
 		D = examples[1]
@@ -123,9 +127,6 @@
 	var/list/sprites = air_designer_sprites()
 	for (var/key in sprites)
 		H << browse_rsc(sprites[key], "aird_[key].png")
-	if (open_design_planner_tgui(H, "AIR", D))
-		qdel(D)
-		return
 	show_browse(H, air_designer_html(A, D), "window=[AIR_DESIGNER_WINDOW];size=1080x760")
 	onclose(H, AIR_DESIGNER_WINDOW, A)
 	air_designer_stats(H, D)

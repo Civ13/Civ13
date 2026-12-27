@@ -36,6 +36,10 @@
 	if (!D && draught_code)
 		to_chat(H, SPAN_WARNING("The sheet already holds another drawing."))
 		return
+	if (open_design_planner_tgui(H, "WATER", D))
+		if (D)
+			qdel(D)
+		return
 	if (!D)
 		D = new
 	var/list/editors = waterworks_editors()
@@ -49,9 +53,6 @@
 	A.sheet = src
 	A.source_code = draught_code
 	editors[H] = A
-	if (open_design_planner_tgui(H, "WATER", D))
-		qdel(D)
-		return
 	show_browse(H, waterworks_designer_html(A, D), "window=[WATERWORKS_DESIGNER_WINDOW];size=840x680")
 	onclose(H, WATERWORKS_DESIGNER_WINDOW, A)
 	qdel(D)

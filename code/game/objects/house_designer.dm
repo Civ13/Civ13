@@ -105,6 +105,11 @@
 	if (draught_code && !house_plan_kind())
 		to_chat(H, SPAN_WARNING("The sheet already holds another drawing."))
 		return
+	var/datum/house_plan/D = house_plan()
+	if (open_design_planner_tgui(H, "HOUSE", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = house_designers()
 	var/datum/house_designer/old = open[H]
 	if (old)
@@ -116,12 +121,8 @@
 		A.first = round(first)
 	A.rooms = rooms
 	open[H] = A
-	var/datum/house_plan/D = house_plan()
 	if (!D)
 		D = new
-	if (open_design_planner_tgui(H, "HOUSE", D))
-		qdel(D)
-		return
 	show_browse(H, house_designer_html(A, D), "window=[HOUSE_DESIGNER_WINDOW];size=1180x760")
 	onclose(H, HOUSE_DESIGNER_WINDOW, A)
 	house_designer_stats(H, D)

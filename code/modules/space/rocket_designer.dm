@@ -72,6 +72,11 @@
 	if (draught_code && !rocket_plan_kind())
 		to_chat(H, SPAN_WARNING("The sheet already holds another drawing."))
 		return
+	var/datum/rocket_plan/D = rocket_plan()
+	if (open_design_planner_tgui(H, "ROCKET", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = rocket_designers()
 	var/datum/rocket_designer/old = open[H]
 	if (old)
@@ -80,7 +85,6 @@
 	A.drawer = H
 	A.sheet = src
 	open[H] = A
-	var/datum/rocket_plan/D = rocket_plan()
 	if (!D)
 		var/list/examples = rocket_plan_examples()
 		D = examples[1]
@@ -88,9 +92,6 @@
 		for (var/datum/E in examples)
 			qdel(E)
 		D.name = "rocket"
-	if (open_design_planner_tgui(H, "ROCKET", D))
-		qdel(D)
-		return
 	show_browse(H, rocket_designer_html(A, D), "window=[ROCKET_DESIGNER_WINDOW];size=1180x760")
 	onclose(H, ROCKET_DESIGNER_WINDOW, A)
 	rocket_designer_stats(H, D)

@@ -382,6 +382,11 @@
 	if (draught_code && design_code_kind(draught_code) != "HARBOR")
 		to_chat(H, SPAN_WARNING("The sheet already holds another drawing."))
 		return
+	var/datum/harbor_plan/D = harbor_plan()
+	if (open_design_planner_tgui(H, "HARBOR", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = harbor_designers()
 	if (open[H])
 		qdel(open[H])
@@ -391,9 +396,7 @@
 	A.admission = persistence_admission_identity
 	A.saved_code = draught_code
 	A.sheet = src
-	A.plan = harbor_plan()
-	if (!A.plan)
-		A.plan = new
+	A.plan = D ? D : new
 	open[H] = A
 	A.survey_here()
 	A.show()
@@ -414,8 +417,6 @@
 
 /// Shows the harbor planner window with the plan, survey and design report.
 /datum/harbor_designer/proc/show()
-	if (sheet.open_design_planner_tgui(drawer, "HARBOR", plan))
-		return
 	show_browse(drawer, page_html(), "window=[HARBOR_WINDOW];size=850x750")
 
 /// Returns the harbor planner page. Without a drawer (outside the game) there is no site to survey.

@@ -322,17 +322,18 @@ var/global/list/ship_designer_sprites = ship_designer_sprites_table()
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
+	var/datum/ship_draught/D = draught()
+	if (open_design_planner_tgui(H, "SHIP", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = ship_designers()
 	var/obj/item/ship_draught/previous = open[H]
 	if (previous && previous != src)
 		previous.upload_parts = null
 	open[H] = src
-	var/datum/ship_draught/D = draught()
 	for (var/sprite in ship_designer_sprites)
 		H << browse_rsc(ship_designer_sprites[sprite], sprite)
-	if (open_design_planner_tgui(H, "SHIP", D))
-		qdel(D)
-		return
 	show_browse(H, ship_designer_html(src, D), "window=[SHIP_DESIGNER_WINDOW];size=1180x780")
 	onclose(H, SHIP_DESIGNER_WINDOW, src)
 	var/datum/ship_draught/shown = ship_designer_shown(D)

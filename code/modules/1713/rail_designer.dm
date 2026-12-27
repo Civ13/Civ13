@@ -81,6 +81,11 @@
 	if (rail_designer_other_drawing(src))
 		to_chat(H, SPAN_WARNING("The sheet already holds another drawing."))
 		return
+	var/datum/rail_plan/D = rail_plan()
+	if (open_design_planner_tgui(H, "RAIL", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = rail_designers()
 	var/datum/rail_designer/old = open[H]
 	if (old)
@@ -89,12 +94,8 @@
 	A.drawer = H
 	A.sheet = src
 	open[H] = A
-	var/datum/rail_plan/D = rail_plan()
 	if (!D)
 		D = new
-	if (open_design_planner_tgui(H, "RAIL", D))
-		qdel(D)
-		return
 	show_browse(H, rail_designer_html(A, D), "window=[RAIL_DESIGNER_WINDOW];size=1070x775")
 	onclose(H, RAIL_DESIGNER_WINDOW, A)
 	rail_designer_stats(H, D)

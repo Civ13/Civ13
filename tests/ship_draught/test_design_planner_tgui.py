@@ -82,34 +82,58 @@ class DesignPlannerTguiTests(unittest.TestCase):
         self.assertIn('/datum/proc/ui_max_params(ui_key)', TGUI)
         self.assertIn('src_object.ui_max_payload_length(ui_key)', TGUI)
         self.assertIn('src_object.ui_max_params(ui_key)', TGUI)
+        self.assertIn('/datum/topic_state/design_planner', BACKEND)
+        self.assertNotIn('/datum/topic_state/default', BACKEND)
+        self.assertIn('/datum/nanoui/tgui/design_planner/close()', BACKEND)
+        self.assertIn('/proc/design_planner_plan_from_state(', BACKEND)
+        self.assertIn('/proc/design_planner_mech_x(', BACKEND)
+        self.assertIn('/proc/design_planner_mech_cell(', BACKEND)
         ui_act = BACKEND.split('/datum/design_planner_session/ui_act(', 1)[1].split('\n/obj/', 1)[0]
         for guard in (
             'H != drawer',
             'design_planner_sessions()[H] != src',
             'can_edit_sheet(H)',
-            'persistence_admission_blocked()',
+            'harbor_can_draw(H, sheet)',
             'draught_age_available(H, ',
             'sheet.on_saved(H)',
             'force_classic_designer = TRUE',
+            'decode_submitted_plan(params)',
+            'survey_site',
+            'forecast',
         ):
-            self.assertIn(guard, ui_act if guard != 'persistence_admission_blocked()' else BACKEND)
+            self.assertIn(guard, ui_act)
+        self.assertIn('persistence_admission_blocked()', BACKEND)
+        self.assertIn('harbor_can_draw(H, sheet)', BACKEND.split('/datum/design_planner_session/proc/can_edit_sheet(', 1)[1].split('\n/datum/', 1)[0])
         for action in ('update_state', 'preview', 'save', 'import_code', 'export_code', 'load_preset', 'domain_action', 'forecast'):
             self.assertIn('"%s"' % action, BACKEND)
 
-    def test_all_14_designers_wire_tgui_with_classic_fallback(self):
+    def test_all_14_designers_wire_tgui_before_classic_allocation(self):
         for rel, kind in DESIGNER_FILES:
             with self.subTest(path=rel, kind=kind):
                 src = (ROOT / rel).read_text(encoding='utf-8')
                 self.assertIn('open_design_planner_tgui(', src)
                 self.assertIn('"%s"' % kind, src)
                 self.assertIn('show_browse(', src)
+                tgui_pos = src.index('open_design_planner_tgui(')
+                if 'browse_rsc(' in src:
+                    self.assertLess(tgui_pos, src.index('browse_rsc('))
+                if 'habitat_designer_send_sprites(' in src:
+                    self.assertLess(tgui_pos, src.index('habitat_designer_send_sprites('))
+                if rel.endswith('contraption_designer.dm'):
+                    render_fn = src.split('/datum/contraption_designer/proc/render()', 1)[1].split('\n/', 1)[0]
+                    self.assertNotIn('open_design_planner_tgui(', render_fn)
+                if rel.endswith('harbor_planner.dm'):
+                    show_fn = src.split('/datum/harbor_designer/proc/show()', 1)[1].split('\n/', 1)[0]
+                    self.assertNotIn('open_design_planner_tgui(', show_fn)
 
-    def test_discord_agent_supports_json_mode_and_act_op(self):
+    def test_discord_agent_supports_json_mode_and_payload_state(self):
         self.assertIn('req["format"] == "json"', DISCORD)
         self.assertIn('"mode" = "json"', DISCORD)
         self.assertIn('"template" = "design_planner.tmpl"', DISCORD)
+        self.assertIn('design_planner_plan_from_state(kind, payload_state', DISCORD)
         self.assertIn('design_planner_snapshot(kind, JD', DISCORD)
         self.assertIn('"act"', DISCORD)
+        self.assertIn('forecast', DISCORD)
 
 
 if __name__ == '__main__':

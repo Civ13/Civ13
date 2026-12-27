@@ -114,14 +114,6 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
-	var/list/open = vehicle_designers()
-	var/datum/vehicle_designer/old = open[H]
-	if (old)
-		qdel(old)
-	var/datum/vehicle_designer/V = new
-	V.drawer = H
-	V.sheet = src
-	open[H] = V
 	var/datum/vehicle_draught/D = vehicle_draught()
 	if (!D)
 		var/list/examples = vehicle_draught_examples()
@@ -134,11 +126,19 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 		for (var/datum/E in examples)
 			qdel(E)
 		D.name = D.plane() ? "plane" : (D.axis == "heavy" ? "tank" : "vehicle")
-	for (var/key in vehicle_designer_sprites)
-		H << browse_rsc(vehicle_designer_sprites[key], "vehd_[key].png")
 	if (open_design_planner_tgui(H, "CAR", D))
 		qdel(D)
 		return
+	var/list/open = vehicle_designers()
+	var/datum/vehicle_designer/old = open[H]
+	if (old)
+		qdel(old)
+	var/datum/vehicle_designer/V = new
+	V.drawer = H
+	V.sheet = src
+	open[H] = V
+	for (var/key in vehicle_designer_sprites)
+		H << browse_rsc(vehicle_designer_sprites[key], "vehd_[key].png")
 	show_browse(H, vehicle_designer_html(V, D), "window=[VEHICLE_DESIGNER_WINDOW];size=1000x730")
 	onclose(H, VEHICLE_DESIGNER_WINDOW, V)
 	vehicle_designer_stats(H, D)

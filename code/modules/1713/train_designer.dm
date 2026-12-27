@@ -173,8 +173,12 @@
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
-	var/datum/train_designer/A = H.begin_train_designer(src)
 	var/datum/train_draught/D = train_draught()
+	if (open_design_planner_tgui(H, "TRAIN", D))
+		if (D)
+			qdel(D)
+		return
+	var/datum/train_designer/A = H.begin_train_designer(src)
 	if (!D)
 		var/list/examples = train_draught_examples()
 		D = examples[1]
@@ -185,9 +189,6 @@
 	var/list/sprites = train_designer_sprites()
 	for (var/key in sprites)
 		H << browse_rsc(sprites[key], "traind_[key].png")
-	if (open_design_planner_tgui(H, "TRAIN", D))
-		qdel(D)
-		return
 	show_browse(H, train_designer_html(A, D), "window=[TRAIN_DESIGNER_WINDOW];size=1120x720")
 	onclose(H, TRAIN_DESIGNER_WINDOW, A)
 	train_designer_stats(H, D)

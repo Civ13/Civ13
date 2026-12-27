@@ -100,6 +100,11 @@
 	if (draught_code && !spacecraft_plan_kind())
 		to_chat(H, SPAN_WARNING("The sheet already holds another drawing."))
 		return
+	var/datum/spacecraft_plan/D = spacecraft_plan()
+	if (open_design_planner_tgui(H, "CRAFT", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = spacecraft_designers()
 	var/datum/spacecraft_designer/old = open[H]
 	if (old)
@@ -108,7 +113,6 @@
 	A.drawer = H
 	A.sheet = src
 	open[H] = A
-	var/datum/spacecraft_plan/D = spacecraft_plan()
 	if (!D)
 		var/list/examples = spacecraft_plan_examples()
 		D = examples[1]
@@ -117,9 +121,6 @@
 			qdel(E)
 		D.name = "spacecraft"
 	habitat_designer_send_sprites(H, spacecraft_designer_sprites())
-	if (open_design_planner_tgui(H, "CRAFT", D))
-		qdel(D)
-		return
 	show_browse(H, spacecraft_designer_html(A, D), "window=[SPACECRAFT_DESIGNER_WINDOW];size=1120x720")
 	onclose(H, SPACECRAFT_DESIGNER_WINDOW, A)
 	spacecraft_designer_stats(H, D)

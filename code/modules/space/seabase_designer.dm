@@ -97,6 +97,11 @@
 	if (draught_code && !seabase_plan_kind())
 		to_chat(H, SPAN_WARNING("The sheet already holds another drawing."))
 		return
+	var/datum/seabase_plan/D = seabase_plan()
+	if (open_design_planner_tgui(H, "SEABASE", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = seabase_designers()
 	var/datum/seabase_designer/old = open[H]
 	if (old)
@@ -105,7 +110,6 @@
 	A.drawer = H
 	A.sheet = src
 	open[H] = A
-	var/datum/seabase_plan/D = seabase_plan()
 	if (!D)
 		var/list/examples = seabase_plan_examples()
 		D = examples[1]
@@ -114,9 +118,6 @@
 			qdel(E)
 		D.name = "underwater base"
 	habitat_designer_send_sprites(H, seabase_designer_sprites())
-	if (open_design_planner_tgui(H, "SEABASE", D))
-		qdel(D)
-		return
 	show_browse(H, seabase_designer_html(A, D), "window=[SEABASE_DESIGNER_WINDOW];size=1120x720")
 	onclose(H, SEABASE_DESIGNER_WINDOW, A)
 	seabase_designer_stats(H, D)

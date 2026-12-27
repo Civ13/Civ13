@@ -16,6 +16,10 @@
 #define DESIGN_PLANNER_TEMPLATE "design_planner.tmpl"
 #define DESIGN_PLANNER_MAX_PAYLOAD 65536
 #define DESIGN_PLANNER_PREVIEW_GAP 3
+#define MECH_GRAPH_PAD_X 14
+#define MECH_GRAPH_PAD_Y 12
+#define MECH_GRAPH_STEP_X 52
+#define MECH_GRAPH_STEP_Y 46
 
 /// Returns the lazy static registry mapping drawing mob -> /datum/design_planner_session.
 /proc/design_planner_sessions()
@@ -156,6 +160,391 @@
 		if ("SEABASE")
 			return design_part_help_for("seabase_plan")
 	return list()
+
+/// Returns a contraption tile's scaled X coordinate inside NodeGraphViewport's 460x340 SVG space.
+/proc/design_planner_mech_x(gx)
+	return MECH_GRAPH_PAD_X + (gx - 1) * MECH_GRAPH_STEP_X
+
+/// Returns a contraption tile's scaled Y coordinate inside NodeGraphViewport's 460x340 SVG space.
+/proc/design_planner_mech_y(gy)
+	return MECH_GRAPH_PAD_Y + (gy - 1) * MECH_GRAPH_STEP_Y
+
+/// Converts a NodeGraphViewport pixel position back into a contraption tile key "x,y".
+/proc/design_planner_mech_cell(node_id, px, py)
+	if (istext(node_id) && contraption_plan_cell_valid(node_id))
+		return node_id
+	var/gx = clamp(round((text2num(px) - MECH_GRAPH_PAD_X) / MECH_GRAPH_STEP_X) + 1, 1, CONTRAPTION_PLAN_SIDE)
+	var/gy = clamp(round((text2num(py) - MECH_GRAPH_PAD_Y) / MECH_GRAPH_STEP_Y) + 1, 1, CONTRAPTION_PLAN_SIDE)
+	return "[gx],[gy]"
+
+/// Cleans a raw plan name using the domain's own cleaner, or falls back to the trimmed text.
+/proc/design_planner_clean_plan_name(kind, raw_name)
+	if (!istext(raw_name))
+		return null
+	switch (uppertext("[kind]"))
+		if ("SHIP")
+			return ship_draught_clean_name(raw_name)
+		if ("SUB")
+			return sub_draught_clean_name(raw_name)
+		if ("CAR")
+			return vehicle_draught_clean_name(raw_name)
+		if ("AIR")
+			return air_draught_clean_name(raw_name)
+		if ("TRAIN")
+			return train_draught_clean_name(raw_name)
+		if ("RAIL")
+			return rail_plan_clean_name(raw_name)
+		if ("HOUSE")
+			return house_plan_clean_name(raw_name)
+		if ("WATER")
+			return waterworks_name(raw_name)
+		if ("ROCKET")
+			return rocket_plan_clean_name(raw_name)
+		if ("STATION")
+			return station_plan_clean_name(raw_name)
+		if ("CRAFT")
+			return spacecraft_plan_clean_name(raw_name)
+		if ("SEABASE")
+			return seabase_plan_clean_name(raw_name)
+		if ("MECH")
+			var/cleaned = ""
+			for (var/i = 1, i <= min(length(raw_name), 32), i++)
+				var/c = copytext(raw_name, i, i + 1)
+				if (findtextEx("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _", c))
+					cleaned += c
+			cleaned = trim(cleaned)
+			return length(cleaned) ? cleaned : "Contraption"
+	return copytext(trim(raw_name), 1, 41)
+
+/// Decodes a DesignPlannerState JSON string or passes through a list; returns null on bad input.
+/proc/design_planner_unpack_state(raw_state)
+	if (islist(raw_state))
+		return raw_state
+	if (!istext(raw_state) || !length(raw_state) || length(raw_state) > DESIGN_PLANNER_MAX_PAYLOAD)
+		return null
+	var/list/decoded
+	try
+		decoded = json_decode(raw_state)
+	catch
+		return null
+	return islist(decoded) ? decoded : null
+
+/// Builds and validates a plan datum from structured DesignPlannerState JSON.
+/// Falls back to base_plan settings for non-grid fields not carried in state.
+/proc/design_planner_plan_from_state(kind, list/state, datum/base_plan = null, name_override = null)
+	kind = uppertext("[kind]")
+	var/list/K = draught_kinds[kind]
+	if (!K || !islist(state))
+		return null
+	var/raw_name = istext(name_override) && length(name_override) ? name_override : (istext(state["name"]) ? state["name"] : null)
+	var/list/grid = islist(state["grid"]) ? state["grid"] : null
+	var/list/route = islist(state["route"]) ? state["route"] : null
+	var/datum/D = null
+	switch (kind)
+		if ("SHIP")
+			var/datum/ship_draught/S = new
+			if (istype(base_plan, /datum/ship_draught))
+				S.name = base_plan:name
+			var/list/cells = grid && islist(grid["cells"]) ? grid["cells"] : list()
+			for (var/at in cells)
+				var/list/xy = splittext(at, ",")
+				if (xy.len != 2)
+					continue
+				var/x = round(text2num(xy[1]) || 0)
+				var/y = round(text2num(xy[2]) || 0)
+				var/list/c = islist(cells[at]) ? cells[at] : null
+				if (!c || !c["base"])
+					continue
+				if (S.set_floor(x, y, c["base"]) && c["piece"])
+					var/pdir = isnum(c["dir"]) && (c["dir"] in cardinal) ? c["dir"] : NORTH
+					S.set_piece(x, y, c["piece"], pdir)
+			if (grid && islist(grid["decks"]))
+				for (var/dkey in grid["decks"])
+					var/lvl = round(text2num(dkey) || 0)
+					if (!lvl)
+						continue
+					var/list/dcells = grid["decks"][dkey]
+					if (!islist(dcells))
+						continue
+					for (var/at in dcells)
+						var/list/xy = splittext(at, ",")
+						var/list/c = islist(dcells[at]) ? dcells[at] : null
+						if (xy.len != 2 || !c || !c["base"])
+							continue
+						var/x = round(text2num(xy[1]) || 0)
+						var/y = round(text2num(xy[2]) || 0)
+						S.set_deck(lvl, x, y, TRUE)
+						if (c["piece"])
+							var/pdir = isnum(c["dir"]) && (c["dir"] in cardinal) ? c["dir"] : NORTH
+							S.set_deck_piece(lvl, x, y, c["piece"], pdir)
+			D = S
+		if ("SUB")
+			var/sub_len = 5
+			if (istype(base_plan, /datum/sub_draught))
+				sub_len = base_plan:length
+			if (grid && isnum(grid["height"]))
+				sub_len = clamp(round(grid["height"]), 4, SUB_DRAUGHT_MAX_LENGTH)
+			var/datum/sub_draught/S = new(sub_len)
+			if (istype(base_plan, /datum/sub_draught))
+				S.name = base_plan:name
+			var/list/cells = grid && islist(grid["cells"]) ? grid["cells"] : list()
+			for (var/at in cells)
+				var/list/xy = splittext(at, ",")
+				var/list/c = islist(cells[at]) ? cells[at] : null
+				if (xy.len != 2 || !c)
+					continue
+				var/col = round(text2num(xy[1]) || 0)
+				var/row = round(text2num(xy[2]) || 0)
+				if (c["base"])
+					S.set_frame(col, row, c["base"])
+				if (c["piece"])
+					S.set_fitting(col, row, c["piece"])
+				if (islist(c["edges"]) && c["edges"]["N"])
+					S.set_wall(col, row, c["edges"]["N"])
+			D = S
+		if ("CAR")
+			var/datum/vehicle_draught/V = new
+			if (istype(base_plan, /datum/vehicle_draught))
+				var/datum/vehicle_draught/B = base_plan
+				V.name = B.name
+				V.set_axis(B.axis)
+				V.set_size(B.width, B.length)
+				V.set_engine(B.engine, B.cc)
+			if (grid && isnum(grid["width"]) && isnum(grid["height"]))
+				V.set_size(round(grid["width"]), round(grid["height"]))
+			var/list/cells = grid && islist(grid["cells"]) ? grid["cells"] : list()
+			for (var/at in cells)
+				var/list/xy = splittext(at, ",")
+				var/list/c = islist(cells[at]) ? cells[at] : null
+				if (xy.len != 2 || !c)
+					continue
+				var/col = round(text2num(xy[1]) || 0)
+				var/row = round(text2num(xy[2]) || 0)
+				if (c["base"])
+					V.set_frame(col, row, c["base"])
+				var/pk = c["piece"]
+				if (pk)
+					if (pk in vehicle_draught_movers)
+						V.set_mover(col, row, pk)
+					else
+						V.set_part(col, row, pk)
+			D = V
+		if ("AIR")
+			var/datum/air_draught/A = new
+			if (istype(base_plan, /datum/air_draught))
+				var/datum/air_draught/B = base_plan
+				A.name = B.name
+				A.set_size(B.width, B.length)
+				A.set_engine(B.engine, B.cc)
+				A.set_crew(B.crew)
+			if (grid && isnum(grid["width"]) && isnum(grid["height"]))
+				A.set_size(round(grid["width"]), round(grid["height"]))
+			var/list/cells = grid && islist(grid["cells"]) ? grid["cells"] : list()
+			for (var/at in cells)
+				var/list/xy = splittext(at, ",")
+				var/list/c = islist(cells[at]) ? cells[at] : null
+				if (xy.len != 2 || !c)
+					continue
+				var/col = round(text2num(xy[1]) || 0)
+				var/row = round(text2num(xy[2]) || 0)
+				if (c["base"])
+					A.set_deck(col, row, c["base"])
+				if (c["roof"])
+					A.set_gas_cell(col, row, c["roof"])
+				if (c["piece"])
+					A.set_part(col, row, c["piece"])
+			D = A
+		if ("TRAIN")
+			var/datum/train_draught/T = new
+			if (istype(base_plan, /datum/train_draught))
+				T.name = base_plan:name
+			var/list/consist = islist(state["consist"]) ? state["consist"] : null
+			var/list/cars = consist && islist(consist["cars"]) ? consist["cars"] : list()
+			for (var/list/car in cars)
+				if (!islist(car))
+					continue
+				var/k = car["kind"]
+				if (istext(k) && (train_draught_stock()[k] || islist(train_custom_car(k))))
+					T.add_car(k)
+			D = T
+		if ("RAIL")
+			var/datum/rail_plan/R = new
+			var/list/cells = grid && islist(grid["cells"]) ? grid["cells"] : list()
+			for (var/at in cells)
+				var/list/xy = splittext(at, ",")
+				var/list/c = islist(cells[at]) ? cells[at] : null
+				if (xy.len != 2 || !c || !c["base"])
+					continue
+				var/x = round(text2num(xy[1]) || 0)
+				var/y = round(text2num(xy[2]) || 0)
+				if (R.set_track(x, y, TRUE))
+					if (c["base"] == "curve_4")
+						R.set_curve(x, y, 4)
+					else if (c["base"] == "curve_8")
+						R.set_curve(x, y, 8)
+			D = R
+		if ("HARBOR")
+			var/datum/harbor_plan/H = new
+			if (istype(base_plan, /datum/harbor_plan))
+				var/datum/harbor_plan/B = base_plan
+				H.site = B.site
+				H.heading = B.heading
+			if (route)
+				if (route["mode"] in harbor_parts())
+					H.use_part(route["mode"])
+				if (route["hull"] in list("schooner", "freighter"))
+					H.use_hull(route["hull"])
+				if (isnum(route["length"]) && isnum(route["width"]))
+					H.length = round(route["length"])
+					H.width = round(route["width"])
+				if (isnum(route["heading"]) && (route["heading"] in cardinal))
+					H.heading = route["heading"]
+			D = H
+		if ("HOUSE")
+			var/datum/house_plan/H = new
+			var/list/lofts = islist(state["lofts"]) ? state["lofts"] : list()
+			for (var/ls in lofts)
+				var/snum = round(text2num(ls) || 0)
+				if (snum > 1 && snum <= HOUSE_PLAN_STOREYS)
+					H.set_loft(snum, TRUE)
+			var/list/decks = grid && islist(grid["decks"]) ? grid["decks"] : null
+			if (!decks && grid && islist(grid["cells"]))
+				var/ad = isnum(state["active_deck"]) ? round(state["active_deck"]) : 1
+				decks = list("[ad]" = grid["cells"])
+			if (decks)
+				for (var/dkey in decks)
+					var/snum = round(text2num(dkey) || 0)
+					var/list/dcells = decks[dkey]
+					if (!islist(dcells))
+						continue
+					for (var/at in dcells)
+						var/list/xy = splittext(at, ",")
+						var/list/c = islist(dcells[at]) ? dcells[at] : null
+						if (xy.len != 2 || !c)
+							continue
+						var/x = round(text2num(xy[1]) || 0)
+						var/y = round(text2num(xy[2]) || 0)
+						var/fl = istext(c["base"]) && length(c["base"]) ? replacetext(c["base"], "floor_", "") : null
+						var/pc = istext(c["piece"]) && length(c["piece"]) ? c["piece"] : null
+						var/rf = istext(c["roof"]) && length(c["roof"]) ? replacetext(c["roof"], "roof_", "") : null
+						var/fu = istext(c["furniture"]) && length(c["furniture"]) ? replacetext(c["furniture"], "furn_", "") : null
+						H.set_cell(snum, x, y, fl, pc, rf, fu)
+			D = H
+		if ("MECH")
+			var/datum/contraption_plan/M = new
+			var/list/graph = islist(state["graph"]) ? state["graph"] : null
+			var/list/nodes = graph && islist(graph["nodes"]) ? graph["nodes"] : list()
+			var/list/edges = graph && islist(graph["edges"]) ? graph["edges"] : list()
+			var/list/id_to_cell = list()
+			for (var/list/node in nodes)
+				if (!islist(node) || !istext(node["key"]))
+					continue
+				var/cell = design_planner_mech_cell(node["id"], node["x"], node["y"])
+				if (M.cells[cell])
+					var/found = null
+					for (var/gy = 1, gy <= CONTRAPTION_PLAN_SIDE && !found, gy++)
+						for (var/gx = 1, gx <= CONTRAPTION_PLAN_SIDE, gx++)
+							var/cand = "[gx],[gy]"
+							if (!M.cells[cand])
+								found = cand
+								break
+					cell = found
+				if (cell && M.place(cell, node["key"]))
+					id_to_cell["[node["id"]]"] = cell
+			for (var/list/edge in edges)
+				if (!islist(edge))
+					continue
+				var/src_cell = id_to_cell["[edge["from"]]"]
+				var/dst_cell = id_to_cell["[edge["to"]]"]
+				if (src_cell && dst_cell)
+					M.tie(src_cell, dst_cell)
+			D = M
+		if ("WATER")
+			var/datum/waterworks_plan/W = new
+			if (route)
+				W.mode = (route["mode"] in list("A", "S")) ? route["mode"] : "A"
+				var/list/steps = islist(route["steps"]) ? route["steps"] : list()
+				var/list/wparts = waterworks_parts()
+				for (var/list/step in steps)
+					if (!islist(step))
+						continue
+					var/x = round(text2num(step["x"]) || 0)
+					var/y = round(text2num(step["y"]) || 0)
+					var/part = step["part"]
+					var/list/P = istext(part) ? wparts[part] : null
+					if (x >= 1 && y >= 1 && x <= 7 && y <= 7 && P && P["mode"] == W.mode)
+						W.route += list(list(x, y, part))
+			D = W
+		if ("ROCKET")
+			var/datum/rocket_plan/R = new
+			var/list/stack = islist(state["stack"]) ? state["stack"] : null
+			if (stack)
+				if (stack["frame"] in rocket_plan_frames())
+					R.frame = stack["frame"]
+				if (isnum(stack["boosters"]))
+					R.boosters = clamp(round(stack["boosters"]), 0, 6)
+				if (islist(stack["pieces"]))
+					R.stack = list()
+					var/list/rpieces = rocket_plan_pieces()
+					for (var/pk in stack["pieces"])
+						if (istext(pk) && rpieces[pk])
+							R.stack += pk
+			D = R
+		if ("STATION")
+			var/datum/station_plan/S = new
+			var/list/cells = grid && islist(grid["cells"]) ? grid["cells"] : list()
+			for (var/at in cells)
+				var/list/xy = splittext(at, ",")
+				var/list/c = islist(cells[at]) ? cells[at] : null
+				if (xy.len != 2 || !c || !c["base"])
+					continue
+				S.set_piece(round(text2num(xy[1]) || 0), round(text2num(xy[2]) || 0), c["base"])
+			D = S
+		if ("CRAFT")
+			var/datum/spacecraft_plan/C = new
+			var/list/decks = grid && islist(grid["decks"]) ? grid["decks"] : null
+			if (!decks && grid && islist(grid["cells"]))
+				var/ad = isnum(state["active_deck"]) ? round(state["active_deck"]) : 1
+				decks = list("[ad]" = grid["cells"])
+			if (decks)
+				for (var/dkey in decks)
+					var/dnum = round(text2num(dkey) || 0)
+					var/list/dcells = decks[dkey]
+					if (!islist(dcells))
+						continue
+					for (var/at in dcells)
+						var/list/xy = splittext(at, ",")
+						var/list/c = islist(dcells[at]) ? dcells[at] : null
+						if (xy.len != 2 || !c || !c["base"])
+							continue
+						C.set_piece(dnum, round(text2num(xy[1]) || 0), round(text2num(xy[2]) || 0), c["base"])
+			D = C
+		if ("SEABASE")
+			var/datum/seabase_plan/B = new
+			if (istype(base_plan, /datum/seabase_plan))
+				B.set_rating(base_plan:hull_rating)
+			var/list/cells = grid && islist(grid["cells"]) ? grid["cells"] : list()
+			for (var/at in cells)
+				var/list/xy = splittext(at, ",")
+				var/list/c = islist(cells[at]) ? cells[at] : null
+				if (xy.len != 2 || !c || !c["base"])
+					continue
+				B.set_piece(round(text2num(xy[1]) || 0), round(text2num(xy[2]) || 0), c["base"])
+			D = B
+	if (!D)
+		return null
+	if (raw_name)
+		D.vars["name"] = design_planner_clean_plan_name(kind, raw_name)
+	var/encoded = D:to_code()
+	var/datum/validated = (istext(encoded) && length(encoded) <= K["max"]) ? call(K["read"])(encoded) : null
+	if (!validated)
+		qdel(D)
+		return null
+	if (kind == "HARBOR" && istype(D, /datum/harbor_plan) && istype(validated, /datum/harbor_plan))
+		validated:site = D:site
+		validated:heading = D:heading
+	qdel(D)
+	return validated
 
 /// Returns the default blank/starter plan datum for a draught kind.
 /proc/design_planner_default_plan(kind)
@@ -692,13 +1081,15 @@
 				var/list/xy = splittext(cell, ",")
 				var/pk = M.cells[cell]
 				var/list/P = part_table[pk]
+				var/gx = text2num(xy[1])
+				var/gy = text2num(xy[2])
 				nodes += list(list(
 					"id" = cell,
 					"key" = pk,
 					"label" = P ? P["name"] : pk,
 					"role" = P ? P["role"] : "",
-					"x" = text2num(xy[1]),
-					"y" = text2num(xy[2]),
+					"x" = design_planner_mech_x(gx),
+					"y" = design_planner_mech_y(gy),
 				))
 			var/list/edges = list()
 			for (var/ckey in M.cords)
@@ -918,6 +1309,42 @@
 		"read_only_reason" = read_only_reason,
 	)
 
+/datum/topic_state/design_planner
+	should_save = FALSE
+
+/datum/topic_state/design_planner/can_use_topic(src_object, mob/user)
+	var/datum/design_planner_session/S = src_object
+	var/mob/living/human/H = user
+	if (!istype(S) || !istype(H) || H != S.drawer || design_planner_sessions()[H] != S)
+		return STATUS_CLOSE
+	if (!H.client || H.stat != CONSCIOUS)
+		return STATUS_CLOSE
+	if (S.sheet)
+		if (QDELETED(S.sheet) || !S.sheet.in_reach(H))
+			return STATUS_CLOSE
+		return S.can_edit_sheet(H) ? STATUS_INTERACTIVE : STATUS_UPDATE
+	var/atom/target = S.target_datum()
+	if (!target || QDELETED(target))
+		return STATUS_CLOSE
+	if (istype(target, /obj/item))
+		var/obj/item/I = target
+		if (!(I in H.get_contents()) && !I.Adjacent(H))
+			return STATUS_CLOSE
+	else if (!target.Adjacent(H) && !(target in view(4, H)))
+		return STATUS_CLOSE
+	return STATUS_INTERACTIVE
+
+/datum/nanoui/tgui/design_planner
+	should_save = FALSE
+	on_close_logic = FALSE
+
+/datum/nanoui/tgui/design_planner/close()
+	var/datum/design_planner_session/S = src_object
+	. = ..()
+	if (istype(S) && !QDELETED(S) && S.ui == src)
+		S.ui = null
+		qdel(S)
+
 /datum/design_planner_session
 	var/mob/living/human/drawer = null
 	var/obj/item/ship_draught/sheet = null
@@ -927,6 +1354,7 @@
 	var/kind = ""
 	var/revision = 1
 	var/last_preview = null
+	var/last_forecast = null
 	var/status_text = ""
 	var/datum/cached_plan = null
 	var/datum/nanoui/tgui/ui = null
@@ -943,6 +1371,7 @@
 	gun_bp = null
 	furn_proj = null
 	computer_obj = null
+	last_forecast = null
 	ui = null
 	return ..()
 
@@ -957,6 +1386,18 @@
 
 /datum/design_planner_session/ui_action_fields(ui_key, action)
 	return list("kind", "name", "code", "state", "preset", "domain_action", "trigger", "back")
+
+/datum/design_planner_session/proc/open_window(mob/user, title, width, height, list/data)
+	var/datum/nanoui/tgui/design_planner/W = new(user, src, DESIGN_PLANNER_UI_KEY, DESIGN_PLANNER_TEMPLATE, title, width, height, _state = new /datum/topic_state/design_planner())
+	W.use_on_close_logic(FALSE)
+	W.set_initial_data(data)
+	W.open()
+	ui = W
+	return W
+
+/datum/design_planner_session/ui_interact(mob/user, ui_key = DESIGN_PLANNER_UI_KEY, datum/nanoui/ui = null, force_open = TRUE, datum/nanoui/master_ui = null, datum/topic_state/state = null)
+	if (ui && ui == src.ui)
+		ui.push_data(build_data(user), TRUE)
 
 /datum/design_planner_session/proc/target_datum()
 	if (sheet)
@@ -973,10 +1414,29 @@
 	var/ro = ""
 	if (!sheet && (gun_bp || furn_proj || computer_obj))
 		ro = "Read-only preview. Use the item or bench to change fitted parts."
-	return design_planner_snapshot(kind, target_datum(), user, revision, status_text, ro, sheet)
+	var/list/snap = design_planner_snapshot(kind, target_datum(), user, revision, status_text, ro, sheet)
+	if (kind == "MECH" && islist(last_forecast) && islist(snap["state"]) && islist(snap["state"]["graph"]))
+		snap["state"]["graph"]["forecast"] = last_forecast
+	return snap
 
 /datum/design_planner_session/proc/can_edit_sheet(mob/living/human/H)
-	return sheet && !QDELETED(sheet) && ship_designer_can_draw(H, sheet) && !persistence_admission_blocked()
+	if (!sheet || QDELETED(sheet) || persistence_admission_blocked())
+		return FALSE
+	if (kind == "HARBOR")
+		return harbor_can_draw(H, sheet)
+	return ship_designer_can_draw(H, sheet)
+
+/datum/design_planner_session/proc/decode_submitted_plan(list/params)
+	var/list/K = draught_kinds[kind]
+	if (!K)
+		return null
+	var/list/state_data = design_planner_unpack_state(params["state"])
+	if (state_data)
+		return design_planner_plan_from_state(kind, state_data, cached_plan, params["name"])
+	var/code = params["code"]
+	if (!istext(code) || !length(code) || length(code) > K["max"])
+		return null
+	return call(K["read"])(code)
 
 /datum/design_planner_session/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	var/mob/living/human/H = user
@@ -985,15 +1445,15 @@
 	if (!sheet)
 		if (action == "export_code" && gun_bp && !QDELETED(gun_bp))
 			gun_bp.export_code(H)
-		return FALSE
+			return TRUE
+		return TRUE
 	if (!can_edit_sheet(H))
 		status_text = "Hold the sheet and a pen or pencil to draw on it."
 		revision++
-		ui.push_data(build_data(H), TRUE)
-		return FALSE
+		return TRUE
 	var/list/K = draught_kinds[kind]
 	if (!K)
-		return FALSE
+		return TRUE
 	if (action == "import_code")
 		var/typed = params["code"]
 		if (istext(typed) && length(typed))
@@ -1002,19 +1462,20 @@
 			if (!IK || length(typed) > IK["max"])
 				status_text = design_code_refusal(typed, kind)
 				revision++
-				ui.push_data(build_data(H), TRUE)
-				return FALSE
+				return TRUE
+			if ((imp_kind == "HARBOR" || kind == "HARBOR") && !harbor_can_draw(H, sheet))
+				status_text = "Hold the sheet and a writing tool to draw on it."
+				revision++
+				return TRUE
 			if (IK["age"] && !draught_age_available(H, IK["age"]))
 				status_text = "Nobody in this age could build [design_code_kind_name(imp_kind)]."
 				revision++
-				ui.push_data(build_data(H), TRUE)
-				return FALSE
+				return TRUE
 			var/datum/imp = call(IK["read"])(typed)
 			if (!imp)
 				status_text = design_code_refusal(typed, imp_kind)
 				revision++
-				ui.push_data(build_data(H), TRUE)
-				return FALSE
+				return TRUE
 			call(sheet, IK["take"])(imp)
 			sheet.on_saved(H)
 			design_code_log(H, IK["name"], sheet.name, typed)
@@ -1022,76 +1483,111 @@
 				qdel(cached_plan)
 			kind = imp_kind
 			cached_plan = imp
+			last_forecast = null
 			status_text = "Imported onto the sheet."
 			revision++
-			ui.push_data(build_data(H), TRUE)
-			return FALSE
+			return TRUE
 		sheet.draught_import_in_window(H, K["window"])
-		return FALSE
+		return TRUE
 	if (action == "export_code")
 		if (sheet.draught_code)
 			sheet.draught_export(H, cached_plan ? cached_plan.vars["name"] : sheet.name)
-		return FALSE
+		return TRUE
+	if (action == "forecast")
+		if (kind != "MECH")
+			return TRUE
+		var/datum/contraption_plan/M = decode_submitted_plan(params)
+		if (M)
+			if (cached_plan && !isatom(cached_plan))
+				qdel(cached_plan)
+			cached_plan = M
+		if (istype(cached_plan, /datum/contraption_plan))
+			var/datum/contraption_plan/CM = cached_plan
+			var/trig = params["trigger"]
+			var/is_back = !!text2num(params["back"])
+			var/list/lines = CM.forecast(trig, is_back)
+			last_forecast = lines
+			status_text = lines.len ? jointext(lines, " ") : "No cords run from that trigger."
+		else
+			status_text = "The drawing could not be read."
+		revision++
+		return TRUE
 	if (action == "domain_action")
 		var/da = params["domain_action"]
 		if (da == "open_classic")
-			ui.close()
 			var/obj/item/ship_draught/S = sheet
 			var/open_proc = K["open"]
-			qdel(src)
+			if (ui)
+				ui.close()
+			if (!QDELETED(src))
+				qdel(src)
 			S.force_classic_designer = TRUE
 			call(S, open_proc)(H)
-			return FALSE
+			return TRUE
 		if (da == "open_mfd" && sheet.draught_code)
 			status_text = sheet.open_display(H)
 			revision++
-			ui.push_data(build_data(H), TRUE)
-			return FALSE
+			return TRUE
+		if (da == "survey_site")
+			if (kind == "HARBOR" && istype(cached_plan, /datum/harbor_plan))
+				var/datum/harbor_plan/HP = cached_plan
+				HP.site = isturf(H.loc) ? H.loc : null
+				HP.heading = (H.dir in cardinal) ? H.dir : NORTH
+				status_text = "Site surveyed from where you stand."
+				revision++
+				return TRUE
+			if (kind == "WATER" && istype(cached_plan, /datum/waterworks_plan))
+				var/datum/waterworks_plan/WP = cached_plan
+				var/list/seen = list()
+				var/turf/origin = isturf(H.loc) ? H.loc : null
+				if (origin)
+					for (var/turf/T in view(7, H))
+						seen[T] = TRUE
+					var/datum/design_report/R = WP.check_design()
+					WP.check_site(origin, R, seen, H)
+					status_text = R.findings.len ? "[R.findings.len] finding(s) at this site." : "Site surveyed with no findings."
+					qdel(R)
+				else
+					status_text = "Stand on open ground to survey the site."
+				revision++
+				return TRUE
 		if (da == "peg_out" && cached_plan)
 			status_text = "Use the sheet in your hand to peg this plan out on the ground."
 			revision++
-			ui.push_data(build_data(H), TRUE)
-			return FALSE
-		return FALSE
+			return TRUE
+		return TRUE
 	if (action == "load_preset")
 		var/pcode = params["code"]
 		if (!istext(pcode) || length(pcode) > K["max"])
-			return FALSE
+			return TRUE
 		var/datum/preset_plan = call(K["read"])(pcode)
 		if (!preset_plan)
-			return FALSE
+			return TRUE
 		if (cached_plan && !isatom(cached_plan))
 			qdel(cached_plan)
 		cached_plan = preset_plan
+		last_forecast = null
 		status_text = "Preset loaded."
 		revision++
-		ui.push_data(build_data(H), TRUE)
-		return FALSE
+		return TRUE
 	if (action in list("update_state", "preview", "save"))
 		if (action != "save")
 			if (!isnull(last_preview) && world.time < last_preview + DESIGN_PLANNER_PREVIEW_GAP)
-				return FALSE
+				return TRUE
 			last_preview = world.time
-		var/code = params["code"]
-		if (!istext(code) || !length(code) || length(code) > K["max"])
-			status_text = "The drawing could not be read."
-			revision++
-			ui.push_data(build_data(H), TRUE)
-			return FALSE
 		if (K["age"] && !draught_age_available(H, K["age"]))
 			status_text = "Nobody in this age could build [design_code_kind_name(kind)]."
 			revision++
-			ui.push_data(build_data(H), TRUE)
-			return FALSE
-		var/datum/D = call(K["read"])(code)
+			return TRUE
+		var/datum/D = decode_submitted_plan(params)
 		if (!D)
 			status_text = "The drawing could not be read."
 			revision++
-			ui.push_data(build_data(H), TRUE)
-			return FALSE
+			return TRUE
 		if (cached_plan && !isatom(cached_plan))
 			qdel(cached_plan)
 		cached_plan = D
+		last_forecast = null
 		if (action == "save")
 			call(sheet, K["take"])(D)
 			sheet.on_saved(H)
@@ -1099,8 +1595,8 @@
 		else
 			status_text = "Checked."
 		revision++
-		ui.push_data(build_data(H), TRUE)
-	return FALSE
+		return TRUE
+	return TRUE
 
 /// Opens the unified TGUI DesignPlanner for sheet and kind. Returns TRUE when opened via TGUI.
 /obj/item/ship_draught/proc/open_design_planner_tgui(mob/living/human/H, kind, datum/start_plan = null)
@@ -1119,10 +1615,24 @@
 	S.drawer = H
 	S.sheet = src
 	S.kind = kind
-	S.cached_plan = start_plan ? call(K["read"])(start_plan:to_code()) : design_planner_default_plan(kind)
+	var/datum/loaded = null
+	if (start_plan)
+		var/start_code = start_plan:to_code()
+		if (istext(start_code) && length(start_code) <= K["max"])
+			loaded = call(K["read"])(start_code)
+	if (!loaded)
+		loaded = design_planner_default_plan(kind)
+	if (kind == "HARBOR" && istype(loaded, /datum/harbor_plan))
+		var/datum/harbor_plan/HP = loaded
+		if (istype(start_plan, /datum/harbor_plan))
+			HP.site = start_plan:site
+			HP.heading = start_plan:heading
+		else
+			HP.site = isturf(H.loc) ? H.loc : null
+			HP.heading = (H.dir in cardinal) ? H.dir : NORTH
+	S.cached_plan = loaded
 	open[H] = S
-	var/list/data = S.build_data(H)
-	S.ui = S.open_tgui(H, DESIGN_PLANNER_UI_KEY, DESIGN_PLANNER_TEMPLATE, K["title"], 1140, 760, data, null, TRUE, /datum/topic_state/default, FALSE, FALSE)
+	S.open_window(H, K["title"], 1140, 760, S.build_data(H))
 	return TRUE
 
 /// Opens a read-only DesignPlanner slot preview for a gun blueprint.
@@ -1138,7 +1648,7 @@
 	S.gun_bp = B
 	S.kind = "GUN"
 	open[H] = S
-	S.ui = S.open_tgui(H, DESIGN_PLANNER_UI_KEY, DESIGN_PLANNER_TEMPLATE, "Gun blueprint", 960, 680, S.build_data(H), null, TRUE, /datum/topic_state/default, FALSE, FALSE)
+	S.open_window(H, "Gun blueprint", 960, 680, S.build_data(H))
 	return TRUE
 
 /// Opens a read-only DesignPlanner slot preview for a modular furniture project.
@@ -1154,7 +1664,7 @@
 	S.furn_proj = F
 	S.kind = "FURNITURE"
 	open[H] = S
-	S.ui = S.open_tgui(H, DESIGN_PLANNER_UI_KEY, DESIGN_PLANNER_TEMPLATE, "Furniture project", 960, 680, S.build_data(H), null, TRUE, /datum/topic_state/default, FALSE, FALSE)
+	S.open_window(H, "Furniture project", 960, 680, S.build_data(H))
 	return TRUE
 
 /// Opens a read-only DesignPlanner slot preview for a modular computer chassis.
@@ -1170,10 +1680,14 @@
 	S.computer_obj = C
 	S.kind = "COMPUTER"
 	open[H] = S
-	S.ui = S.open_tgui(H, DESIGN_PLANNER_UI_KEY, DESIGN_PLANNER_TEMPLATE, C.name, 960, 680, S.build_data(H), null, TRUE, /datum/topic_state/default, FALSE, FALSE)
+	S.open_window(H, C.name, 960, 680, S.build_data(H))
 	return TRUE
 
 #undef DESIGN_PLANNER_UI_KEY
 #undef DESIGN_PLANNER_TEMPLATE
 #undef DESIGN_PLANNER_MAX_PAYLOAD
 #undef DESIGN_PLANNER_PREVIEW_GAP
+#undef MECH_GRAPH_PAD_X
+#undef MECH_GRAPH_PAD_Y
+#undef MECH_GRAPH_STEP_X
+#undef MECH_GRAPH_STEP_Y
