@@ -32,35 +32,41 @@ Each land starts in 5000 B.C. and has no clock: it moves into a new age only whe
 
 ## Studying
 
-Studying a chapter takes 1 minute in the Stone Age plus 30 seconds for each later age, and you keep it until you die. You can study from a book in hand, from a loose chapter page, or from a book lying on a research bench. Studying needs no scholarship, only the chapter's prerequisites.
+Studying a chapter takes 30 seconds in the Stone Age plus 15 seconds for each later age, and you keep it until you die. You can study from a book in hand, from a loose chapter page, or from a book lying on a research bench. Studying needs no scholarship, only the chapter's prerequisites. You can also learn by crafting directly from a held verified book (**Reference-to-Mastery**), gaining 30% study progress per real craft (10% for trivial or foreign-language crafts).
 
 You can stop studying at any time: walk away, put the book down or get interrupted, and the part you already read is kept. Next time, the chapter shows how far you got (for example **Continue: Iron Tools (40% read)**) and studying it only takes the time left. Your progress belongs to you, not the book, so you can continue from any copy of the chapter, after a restart or in another region. Recipe manuals work the same way.
 
 Using a research book in hand opens its window. Alt-click does the same for a book lying next to you. Its chapters are sorted for you: first the ones you can study now (**Ready to study**), then the ones whose prerequisites you still need (**Needs groundwork**), then the ones you already know (**Known**). Each row shows the age, the discipline, how long studying takes and, when it is locked, which chapters to learn first. Type in **Find a chapter** to search by chapter, recipe or discipline, use the buttons under it to show one group, and click a row to see its groundwork and the recipes it teaches. Examining a book shows the same three groups. Recipe compendiums sort their chapters the same way.
 
-**Death clears everything you know**, both chapters and scholarship. For one day a new character can take most of it back by starting near where you died, beside your faction's recruitment station or at a bed you had held for a day (see [If you die](Guide_to_Your_First_Day.md#if-you-die)). Otherwise a new character starts with nothing, so keep your books safe and your scholars alive.
+**Death and forgetting.** What you lose on death follows a Tier 0-5 matrix based on how you died and what happens to your body: Tier 0 (natural/accidental) loses no subjects, Tier 1 (routine combat kill) loses your last 2-3 subjects (10% floor even after a full funeral), Tier 2 (severe brain trauma, hanging, heavy combat burns) loses 15% of non-common subjects (3-8) and unfinished reading, Tier 3 (decapitation) loses 35% plus 1 capstone, Tier 4 (cremation, stake, desecration) loses 60% plus capstones with no burial reduction, and Tier 5 (gibbing, execution, suicide, expired/out-of-range) wipes everything. Violent deaths wait **3 minutes** before settling your knowledge into your next body, and non-lethal brain trauma (`40+`) causes temporary **amnesia fog** (clears below `20`) that blocks writing, teaching, and reading aloud while halving discovery points. On persistent worlds, any separate non-alt player or clergy member can bury an undesecrated corpse. Keep your books safe and your scholars alive.
 
 **Can't study a chapter?** Check **Needs groundwork** for missing prerequisites. You'll also need enough light and at least Broken proficiency in the chapter's language. If you can't read a coded copy, look for a readable one. You do not need a scholarship level just to read.
 
-### Rested research
+### Inspired sleep charges
 
-On worlds with book research, a good night's sleep at home helps your research. Each full real minute you sleep in a proper bed, in a roofed room that also has a seat and a table, banks **1 rested research point**. Bedrolls, chairs, outdoor beds and unfurnished rooms earn nothing, and the room has to qualify both when you lie down and when you wake. Time asleep while logged off counts. The points are added when you wake and never expire.
-
-A furnished room holds up to **10 points, plus 2 for each home comfort point** (see [Making a Home](Guide_to_Homes.md)), so a plain furnished room holds about 16 and adding light and art raises that. **Judge This Room** (IC tab) shows what the room lacks, its limit and your balance. Sleeping somewhere poorer never takes away points you already have.
-
-The next time you add real progress to a research chapter, your banked points are added on top, as many as the chapter can still use; the rest stay banked. They do not replace prototypes, materials or other requirements.
+Sleeping at least one full real minute in a proper bed inside a furnished, roofed room (with a seat and a table) grants **1 to 5 Inspired charges** based on home comfort (see [Making a Home](Guide_to_Homes.md)). Each charge boosts an active deed, finding, or experimental trial by **+25% discovery points** and **+10% trial odds**. Time asleep while logged off counts.
 
 ## Research benches
 
 A **research bench** costs 8 soft wood. Benches belong to nobody: anyone can use any bench, and a bench holds only the work in progress.
 
 1. Put a book on the bench, click a subject in the bench window and press **Research this here**. The research is written into that book. Take the book away and the unfinished work goes with it.
-2. Stay near the bench. It makes progress while someone who knows every prerequisite of the subject is within three tiles and in sight of it, with a writing tool (see [The scholar's trade](#the-scholars-trade)). Beside the bench the work runs at full pace; two or three tiles off it runs at three quarters, so you can craft, cook or build close by while it goes on.
-   - To keep both hands free, click the bench with your pencil, pen or writing slate to rest it there. Right-click the bench and choose **Take Writing Tool** to pick it up again.
-3. Speed it up by using **samples** on the bench: existing examples of things the subject unlocks. The first two kinds of sample you take apart for a chapter are worth the most, a fifth of the chapter each. Capstones also need their **prototype** before the chapter is finished, or from Steam Power on a [demonstration](#demonstrations), and from Steam Power on a [bill of materials](#bills-of-materials).
-4. When the research is done, the chapter is written into the book. **It teaches nobody**, not even the researcher. Whoever wants it still has to study it.
+2. **Earn active Discovery Points (DP) — zero passive timers.** Book-research benches do not advance on an idle clock. Open a draft and fill it with the **4 Active Pillars**:
+   - **Deeds & Fieldwork:** Activities in the world (foraging, mining, smelting, firing, hunting, crops, surgery, reactions, flights, radio, reactors) credit a carried draft immediately or bank into your **unlogged findings** for 1-click **Log Findings** at a bench (capped at `60-75` DP on standard subjects / `50-70` DP on capstones).
+   - **Experimental Trials:** Press **Run Experiment** at the bench (or craft from a draft) to earn distinct-recipe DP (`+15` DP per recipe, `+5` DP trivial/failed capped at `15` failure DP, `50` Std / `60` Capstone total cap). Trial odds scale with DP progress, soft competence, nearby **library** chapters (`+10%`), **instruments** (`+15%`), **desk props** (`+10-15%`, formerly practice tools), **Inspired charges** (`+10%`), and recipe-scoped failure lessons (`+10%` each, max `+20%`).
+   - **Reverse-Engineering & Compare Notes:** Press **Inspect Nearby Structure (15s)** or dismantle a matching sample at the bench for **+35 DP per distinct kind** (unlocking **Physical Contact**). Use **Compare Notes** with a second scholar on two partial drafts to take the set-union of progress plus **+15 DP**.
+   - **Capstone Physical Proof:** Capstones require their bill of materials (if any) and live demonstration or prototype.
+3. **Soft competence.** Expected competence is `10 * era`, reduced by **Physical Contact** (`-20`), **Regional Diffusion** (`-10`), and waived on **Spreading** subjects. Your effective competence is the higher of your scholarship or your body-skill floor (capped at `30`), and there is no hard Basic Mathematics brick wall.
+4. When the draft reaches its DP target and proof checks, the chapter is written into the book and **the inventor learns it immediately**. Everyone else studies the book or crafts from it.
 
-The first time anyone finishes a capstone chapter, the land they are in moves into the next age. Other lands follow only when a copy of the capstone is carried there (see [Epochs](Guide_to_Epochs.md)). Three ages can be opened by either of two capstones: Gunpowder or the Printing Press (1713), Electricity or Powered Flight (1903), and Mechanized Warfare or Aviation & Rocketry (1943). Either one is enough, so a peaceful people never has to study weapons to move on.
+The first time anyone finishes a capstone chapter, the land moves into the next age (at most **+1 age** per discovery). Imported copies wait on the two-hour settling clock (see [Epochs](Guide_to_Epochs.md)).
+
+### Direct book burning, charred fragments, rough drafts, and printing ink
+
+- **Burning books, bookcases, and blueprints:** Hold a flame source to a book (`4s`), blueprint (`4s`), or bookcase (`6s`, or `3s` with fuel) to burn it. Uncontrolled fires have a **35%** chance to leave a fragile **charred fragment** (one-time `+15%` study or DP clue; never sustains an era).
+- **Rough-draft recollected capstones:** Writing a lost capstone (higher than the land's current age) from memory creates a **rough draft** instead of verified canon. Rough drafts cannot raise the land's age, cannot be mass-printed, cap studying at **75%**, and need a **35% Re-Proof bill** plus proof at a bench to become verified canon.
+- **Archive staleness:** A written capstone sustains the land only when it saw substantive use (studying, writing, copying, printing, benching, or reading aloud) within **14 days** (or **30 days** shelved in a bookcase within 3 tiles of an active bench). Examining or picking up a book does not refresh it. Books inside protected offline sleepers do not sustain an age.
+- **Printing press ink:** Whole-book printing consumes both blank sheets and **ink charges** (`1` charge per `5` chapters, loaded from coal, charcoal, carbon, or paint).
 
 ### Moving or taking down a bench
 
@@ -106,17 +112,15 @@ A capstone carried into a land that has not reached its age yet moves that land 
 
 ### How knowledge spreads
 
-Old knowledge does not stay locked up. Every subject is in one of three states, set by how many ages its own age is behind the world's age. The tech tree and the book and bench windows show the state after the subject's age.
+Every subject sits in one of five **Milestone Proof** states based on physical contact, local proliferation, and how far behind the land's current age it sits:
 
-| State | Which subjects | What it means |
-| --- | --- | --- |
-| **Guarded** | The world's age and the one before it | Nothing special. You research it, read it or learn it from someone, as described in this guide. |
-| **Spreading** | Two and three ages behind | Its chapter takes **half the time** to read or to hear read aloud. [Watching and guided work](#teaching-and-apprentices) can teach you the **whole** subject, even a late one. Researching it at a bench goes **three times as fast**. You still need a book, a teacher or a bench. |
-| **Common knowledge** | Four or more ages behind | **Everyone knows it.** A new character starts with it, and everyone awake gains it when the world reaches the new age. |
-
-For example, when the world reaches the Industrial Age, every Stone Age subject becomes common knowledge and the Classical and Medieval subjects are spreading. In the Digital Age everything up to WW1 is common, WW2 and the Cold War are spreading, and only the Modern and Digital subjects are guarded.
-
-Only characters who are awake share in a new age. If you are asleep in bed or logged off when the world advances, you catch up when you wake up or log in, but only with what is still common then: if the age was lost again while you slept, you gain nothing from it.
+| State | Trigger | Independent DP (Std / Cap) | Bill / Other Effect |
+| --- | --- | --- | --- |
+| **Frontier (World-First)** | Never proved locally, or no active copies/scholars remain | **100 / 150** | 100% bill + live demo |
+| **Known (Physical Contact)** | You touched, dismantled, or inspected a real item/structure | **100 / 150** | **-50% bill** on your draft, `-20` competence |
+| **Regional Diffusion** | Publicly spread (capstone advance, `>=3` living knowers, or `>=3` spread copies after 6h) | **65 / 90** | **-50% bill**, `-10` competence |
+| **Spreading** | Two and three ages behind | **40 / 50** | **20% bill**, half study time, competence waived |
+| **Common** | Four or more ages behind | Auto-granted | Cultural baseline for awake players |
 
 Common knowledge gives you the subjects only. It does not raise your scholarship or your crafting skills, and you still need the materials, tools and machines. You can write a common subject into a book from memory like anything else you know.
 
