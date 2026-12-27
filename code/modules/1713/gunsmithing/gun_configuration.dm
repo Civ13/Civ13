@@ -68,15 +68,16 @@
 /// Returns list("weight", "ergonomics") the gun would have with parts fitted and rail_weight of rail adapter. Pure.
 /obj/item/weapon/gun/proc/configuration_stats_for(list/parts, rail_weight = 0)
 	initialize_configuration()
-	var/factor = 1
+	var/ergo_delta = 0
 	var/added_weight = rail_weight
 	for (var/obj/item/P in parts)
 		added_weight += max(0, P.weight)
 		if (istype(P, /obj/item/weapon/attachment))
 			var/obj/item/weapon/attachment/A = P
-			factor *= max(0.01, A.ergonomics)
-	// Added mass costs handling; existing ergonomics still drive native firing spread.
-	return list("weight" = configuration_base_weight + added_weight, "ergonomics" = configuration_base_ergonomics * factor / (1 + added_weight / max(1, configuration_base_weight)))
+			ergo_delta += (A.ergonomics - 1)
+	var/factor = clamp(1 + ergo_delta, 0.55, 1.45)
+	// Added mass costs handling; bounded ergonomics prevent multiplicative stacking.
+	return list("weight" = configuration_base_weight + added_weight, "ergonomics" = configuration_base_ergonomics * factor / (1 + added_weight / max(1.5, configuration_base_weight)))
 
 /// Recomputes the gun's attachments and the stats they change. user is who changed them.
 /obj/item/weapon/gun/proc/recompute_configuration(mob/user)

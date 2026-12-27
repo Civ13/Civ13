@@ -619,13 +619,12 @@ var/global/list/node_grid_col_cache = null
 		var/datum/research_node/LN = research_nodes[late_id]
 		LN.book_only = TRUE
 
-	// Era-changing capstones (the PROTOTYPE-mode nodes) advance the whole world's
-	// era on completion (see complete_node), so they should be a serious
-	// undertaking to reach by passive study -- their tick cost is 5x a normal
-	// node's. Building the matching prototype item still completes them instantly.
+	// Era-changing capstones (PROTOTYPE-mode nodes) keep 5x ticks on round maps
+	// only. On book-research worlds, active Discovery Points (100 Std / 150 Cap)
+	// replace passive timers (research_tasks.dm).
 	for (var/node_id in research_nodes)
 		var/datum/research_node/PN = research_nodes[node_id]
-		if (PN.mode == RESEARCH_MODE_PROTOTYPE)
+		if (PN.mode == RESEARCH_MODE_PROTOTYPE && !(map && map.book_research_enabled()))
 			PN.cost_ticks *= 5
 
 	// Phase 2: full catalogue mapping. Generated from config/crafting/
@@ -705,6 +704,8 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/stack/material/crude_plank" = "basic_tools",
 		"/obj/item/stack/material/wood_piece" = "basic_tools",
 		"/obj/item/stack/material/woodplank" = "basic_tools",
+		"/obj/item/weapon/material/handle/crude" = "basic_tools",
+		"/obj/item/stack/material/hardwood" = "basic_tools",
 		"/obj/item/stack/rope_yarn/flax" = "basic_tools",
 		"/obj/item/stack/rope_yarn/hemp" = "basic_tools",
 		"/obj/item/weapon/hammer/tribalhammer" = "basic_tools",

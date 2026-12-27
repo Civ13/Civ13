@@ -6,9 +6,10 @@
 
 // XVIII Century stuff
 /obj/item/projectile/bullet/rifle/musketball
-	damage = DAMAGE_VERY_HIGH + 47
-	penetrating = 5
-	armor_penetration = ARMOR_CLASS*2
+	damage = 95
+	kill_count = 16
+	penetrating = 1
+	armor_penetration = 35
 
 /obj/item/projectile/bullet/rifle/musketball_pistol
 	damage = DAMAGE_HIGH + 12
@@ -515,9 +516,9 @@
 	armor_penetration = ARMOR_CLASS*3
 
 /obj/item/projectile/bullet/rifle/a762x39
-	damage = DAMAGE_HIGH + 12
+	damage = 78
 	penetrating = 3
-	armor_penetration = ARMOR_CLASS*3
+	armor_penetration = 60
 	tracer_type = /obj/effect/projectile/tracer
 
 /obj/item/projectile/bullet/rifle/a545x39
@@ -542,9 +543,9 @@
 	tracer_type = /obj/effect/projectile/tracer/green
 
 /obj/item/projectile/bullet/rifle/a556x45
-	damage = DAMAGE_HIGH + 3
+	damage = 68
 	penetrating = 3
-	armor_penetration = ARMOR_CLASS*3
+	armor_penetration = 65
 
 /obj/item/projectile/bullet/pistol/a765x25
 	damage = DAMAGE_LOW + 2

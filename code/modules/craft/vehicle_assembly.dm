@@ -396,6 +396,7 @@
 	check_matrix()
 	fit_parts()
 	hand_built = TRUE
+	core_origin_tag = vehicle_sheet_code ? "sheet" : "hand"
 	vehicle_finalize_assembled()
 	return null
 

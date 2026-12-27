@@ -16,6 +16,7 @@
 	var/tmp/obj/item/weapon/gun/projectile/rechambering_gun = null
 	var/tmp/obj/item/blueprint/gun/last_blueprint = null // the last one the bench drew (gun_design_code.dm)
 	var/tmp/importing = FALSE // working through a design code: no window between steps
+	var/tmp/bench_busy = FALSE
 
 /obj/structure/gunbench/examine(mob/user)
 	..()
@@ -333,9 +334,42 @@
 	open_panel(user, "Gunsmithing Bench", 500, 600, sections, ui_key = ui_key, ui = ui, force_open = force_open)
 
 // A press in either window, turned into the request the bench has always handled.
+/// Builds the TGUI payload for GunsmithBench.tsx (4 tabs).
+/obj/structure/gunbench/proc/gunsmith_bench_ui_data()
+	var/list/arch_list = list()
+	var/list/archs = firearm_archetypes()
+	for (var/aid in archs)
+		arch_list += list(list("id" = aid, "name" = aid))
+	var/list/items = list()
+	if (current_gun)
+		items += list(list("ref" = "\ref[current_gun]", "name" = current_gun.name))
+	return list(
+		"name" = name,
+		"busy" = bench_busy ? 1 : 0,
+		"steel" = steel_amt,
+		"wood" = wood_amt,
+		"springs" = spring_amt,
+		"archetypes" = arch_list,
+		"patterns" = list(),
+		"blueprints" = list(),
+		"bench_items" = items,
+	)
+
 /obj/structure/gunbench/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	var/mob/living/human/H = user
 	if (!istype(H) || H.stat || !within_reach(src, H, 2))
+		return TRUE
+	if (bench_busy)
+		to_chat(H, SPAN_WARNING("The bench is busy."))
+		return TRUE
+	if (action == "select_archetype")
+		var/aid = params["id"]
+		if (aid in firearm_archetypes())
+			to_chat(H, SPAN_NOTICE("Selected archetype: [aid]."))
+		return TRUE
+	if (action == "apply_pattern")
+		if (!firearm_pattern_allowed(params["archetype"], params["feed_class"], params["barrel_band"], params["stock_class"], params["firemode_class"], params))
+			to_chat(H, SPAN_WARNING("That pattern does not match the firearm's build."))
 		return TRUE
 	var/value = "[params["value"]]"
 	var/list/href_list
@@ -352,6 +386,10 @@
 			href_list = list("action" = action)
 	bench_action(H, href_list)
 	return TRUE
+
+/// Opens the TGUI 4-tab GunsmithBench window for user.
+/obj/structure/gunbench/proc/open_gunsmith_bench_ui(mob/user, datum/nanoui/ui = null, force_open = TRUE, ui_key = "gunsmith_bench")
+	return open_tgui(user, ui_key, "gunsmith_bench.tmpl", name, 760, 620, gunsmith_bench_ui_data(), ui, force_open)
 
 /// Opens the rechambering interface (retired: swap barrel and feed parts instead).
 /obj/structure/gunbench/proc/show_rechamber_ui(mob/user)
@@ -1508,21 +1546,7 @@
 	if (!usr || usr.stat || usr.incapacitated())
 		return
 	if (stock_type == "Folding Stock")
-		if (folded)
-			folded = FALSE
-			recoil /= stock_recoil_mult
-			to_chat(usr, "You extend the stock on \the [src].")
-			equiptimer += 5
-			set_stock()
-			update_icon()
-		else
-			folded = TRUE
-			recoil *= stock_recoil_mult
-			to_chat(usr, "You collapse the stock on \the [src].")
-			equiptimer -= 5
-			set_stock()
-			update_icon()
+		toggle_folding_stock(usr)
 	else
 		to_chat(usr, "\The [src] has no stock to toggle.")
-	update_icon()
 

@@ -547,6 +547,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 
 /obj/structure/vehicleparts/axis/Destroy()
 	vehicle_axes -= src
+	core_destroy_assembly()
 	stopmovementloop()
 	steer_stop()
 	shore_inlet?.unplug_shore()
@@ -1242,6 +1243,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 			O.update_icon()
 	if (engine && !QDELETED(engine))
 		engine.update_icon()
+	sync_core_assembly()
 	return src
 
 /// Cleanly removes every part of a freshly assembled vehicle on rollback (e.g. failed key issuance).

@@ -739,3 +739,25 @@ FACTORY: .30-06 cartridges (smokeless)|/obj/item/ammo_casing/a3006|20|/obj/item/
 FACTORY: 7.62x39mm cartridges (smokeless)|/obj/item/ammo_casing/a762x39|20|/obj/item/stack/ammopart/casing/rifle=20;/obj/item/stack/ammopart/bullet=20;reagent:smokeless_powder=15|120|1|selfloading_firearms
 FACTORY: 5.56x45mm cartridges (smokeless)|/obj/item/ammo_casing/a556x45|20|/obj/item/stack/ammopart/casing/rifle=20;/obj/item/stack/ammopart/bullet=20;reagent:smokeless_powder=15|120|1|automatic_weapons
 FACTORY: 7.62x51mm cartridges (smokeless)|/obj/item/ammo_casing/a762x51|20|/obj/item/stack/ammopart/casing/rifle=20;/obj/item/stack/ammopart/bullet=20;reagent:smokeless_powder=15|120|1|automatic_weapons
+
+// Universal craftable firearm attachments (real materials only).
+FACTORY: bayonet|/obj/item/weapon/attachment/bayonet|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/wood=1|50|1|gunsmithing
+FACTORY: bipod|/obj/item/weapon/attachment/under/bipod|1|/obj/item/stack/material/steel=3|60|1|rifling
+FACTORY: 4x rifle scope|/obj/item/weapon/attachment/scope/adjustable/sniper_scope/pu|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/glass=2|90|1|cartridge_ammo
+FACTORY: oil filter suppressor|/obj/item/weapon/attachment/silencer/oil_filter|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/rubber=1|50|1|automobiles
+FACTORY: 8x sniper scope|/obj/item/weapon/attachment/scope/adjustable/sniper_scope|1|/obj/item/stack/material/steel=3;/obj/item/stack/material/glass=3|120|2|selfloading_firearms
+FACTORY: dovetail-to-Picatinny rail adapter|/obj/item/weapon/gun_mount|1|/obj/item/stack/material/steel=2|60|2|selfloading_firearms
+FACTORY: WW2 rifle suppressor|/obj/item/weapon/attachment/silencer/rifle/ww2|1|/obj/item/stack/material/steel=3;/obj/item/stack/material/rubber=1|80|2|selfloading_firearms
+FACTORY: WW2 pistol suppressor|/obj/item/weapon/attachment/silencer/pistol/ww2|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/rubber=1|70|2|selfloading_firearms
+FACTORY: red dot sight|/obj/item/weapon/attachment/scope/adjustable/advanced/reddot|1|/obj/item/stack/material/steel=1;/obj/item/stack/material/glass=1;/obj/item/stack/material/plastic=1|90|2|automatic_weapons
+FACTORY: holographic sight|/obj/item/weapon/attachment/scope/adjustable/advanced/holographic|1|/obj/item/stack/material/steel=1;/obj/item/stack/material/glass=2;/obj/item/stack/material/plastic=1|100|2|automatic_weapons
+FACTORY: ACOG optic|/obj/item/weapon/attachment/scope/adjustable/sniper_scope/acog|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/glass=2|110|2|automatic_weapons
+FACTORY: PSO-1 optic|/obj/item/weapon/attachment/scope/adjustable/sniper_scope/pso1|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/glass=2|110|2|automatic_weapons
+FACTORY: Viper optic|/obj/item/weapon/attachment/scope/adjustable/sniper_scope/vortex_viper|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/glass=3|120|2|automatic_weapons
+FACTORY: foregrip|/obj/item/weapon/attachment/under/foregrip|1|/obj/item/stack/material/plastic=1;/obj/item/stack/material/steel=1|40|2|automatic_weapons
+FACTORY: laser pointer|/obj/item/weapon/attachment/under/laser|1|/obj/item/stack/material/plastic=1;/obj/item/stack/material/glass=1|60|2|automatic_weapons
+FACTORY: modern rifle suppressor|/obj/item/weapon/attachment/silencer/rifle|1|/obj/item/stack/material/steel=3;/obj/item/stack/material/rubber=1|90|2|automatic_weapons
+FACTORY: modern pistol suppressor|/obj/item/weapon/attachment/silencer/pistol|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/rubber=1|80|2|automatic_weapons
+FACTORY: modern SMG suppressor|/obj/item/weapon/attachment/silencer/smg|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/rubber=1|80|2|automatic_weapons
+FACTORY: weapon light|/obj/item/weapon/attachment/under/weapon_light|1|/obj/item/stack/material/steel=1;/obj/item/stack/material/glass=1;/obj/item/stack/material/plastic=1|70|2|digital_computing
+FACTORY: night vision scope|/obj/item/weapon/attachment/scope/adjustable/advanced/nvs|1|/obj/item/stack/material/steel=2;/obj/item/stack/material/glass=3;/obj/item/stack/material/plastic=2|140|2|digital_computing

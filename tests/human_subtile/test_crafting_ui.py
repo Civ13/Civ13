@@ -154,6 +154,43 @@ def restore_crafting_projection(path, source):
             ('\tif (province_rich_attackby(src, C, user)) // province_rich.dm\n\t\treturn TRUE\n', ''),
         ):
             source = replace_reviewed_once(source, current, previous)
+        # Ground assay (extraction kit): two sites share the assay text; invert in order.
+        assay_new = ('\t\tif (istype(H))\n\t\t\tuser.visible_message(SPAN_NOTICE("[user] assays \\the [src] with \\the [C.name]."), SPAN_NOTICE("You assay \\the [src] with \\the [C.name]."))\n\t\t\tif (do_after(user, 40, src))\n')
+        kit_head = ('\t\tvar/obj/item/weapon/reagent_containers/glass/extraction_kit/ET = C\n\t\tif (ET.reagents.total_volume > 0)\n\t\t\tto_chat(H, SPAN_NOTICE("Empty \\the [ET] first."))\n\t\t\treturn\n')
+        assay_old = (
+            '\t\t\tuser.visible_message(SPAN_NOTICE("[user] carefully examines \\the [src] with \\the [C.name]..."), SPAN_NOTICE("You start to carefully examine \\the [src] with \\the [C.name]."))\n\t\t\tplaysound(src,\'sound/effects/pickaxe.ogg\',100,1)\n\t\t\tvar/timera = 110/(H.getStatCoeff("dexterity"))\n\t\t\tif (do_after(user, timera))\n',
+            '\t\t\tuser.visible_message(SPAN_NOTICE("[user] starts to carefully examine \\the [src] with \\the [C.name]..."), SPAN_NOTICE("You start to carefully examine \\the [src] with \\the [C.name]."))\n\t\t\tplaysound(src,\'sound/effects/pickaxe.ogg\',100,1)\n\t\t\tvar/timera = 110/(H.getStatCoeff("dexterity"))\n\t\t\tif (do_after(user, timera))\n')
+        assay_body = '\t\t\tuser.visible_message(SPAN_NOTICE("[user] assays \\the [src] with \\the [C.name]."), SPAN_NOTICE("You assay \\the [src] with \\the [C.name]."))\n\t\t\tif (do_after(user, 40, src))\n'
+        if source.count(assay_body) != 2:
+            raise AssertionError('reviewed projection edit missing or ambiguous: ground assay')
+        for old_body in assay_old:
+            source = source.replace('\t\tvar/mob/living/human/H = user\n\t\tif (istype(H))\n' + assay_body, '\t\tvar/mob/living/human/H = user\n' + kit_head + '\t\tif (istype(H))\n' + old_body, 1)
+        source = replace_reviewed_once(source, '\t\t\t\tmining_proc(H, 0, C)\n', '\t\t\t\tmining_proc(H)\n')
+        source = replace_reviewed_once(source, 'wall.mining_proc(actor, 0, tool)', 'wall.mining_proc(actor)')
+        # Ground assay is diagnostic only; invert the exact reviewed body back to the random element roll.
+        assay_current = (
+            '\t// Ground assay is purely diagnostic; purifying elements consumes mined ore, ash, brine or feedstock items.\n'
+            '\tvar/list/home = continent_home()\n'
+            '\tvar/area/A = get_area(src)\n'
+            '\tvar/climate_text = (A && A.climate) ? A.climate : "rocky"\n'
+            '\tif (islist(home) && home.len)\n'
+            '\t\tto_chat(H, SPAN_NOTICE("Assay of this [climate_text] ground shows traces of [english_list(home)]. Purify mined ore, ash, brine or feedstock lumps with \\the [E]."))\n'
+            '\telse\n'
+            '\t\tto_chat(H, SPAN_NOTICE("Assay of this [climate_text] ground shows mixed rock dust. Purify mined ore, ash, brine or feedstock lumps with \\the [E]."))\n')
+        assay_previous = (
+            '\tvar/list/elements = list("hydrogen","oxygen","helium", "lithium", "nitrogen", "fluorine", "sodium", "magnesium", "aluminum", "silicon", "phosphorus", "chlorine", "potassium", "calcium", "arsenic", "iodine", "tungsten", "radium", "thorium", "bromine")\n'
+            '\tvar/list/elements1 = list("nitrogen", "phosphorus", "chlorine", "potassium", "iodine")\n'
+            '\tvar/list/elements2 = list("lithium", "fluorine", "magnesium", "aluminum", "calcium", "arsenic", "tungsten", "bromine")\n'
+            '\n'
+            '\tvar/randreg = pick(elements)\n'
+            '\tif (prob(70))\n'
+            '\t\trandreg = pick(elements1)\n'
+            '\telse\n'
+            '\t\trandreg = pick(elements2)\n'
+            '\tif (E.reagents.total_volume <= 0)\n'
+            '\t\tE.reagents.add_reagent(randreg,5)\n'
+            '\t\tE.update_icon()\n')
+        source = replace_reviewed_once(source, assay_current, assay_previous)
         # Mining balance is a separately checked production change. Invert only
         # this exact body so the original crafting reference remains frozen.
         # Includes the independent flint nodule roll (tests/flint_mining), the
@@ -172,7 +209,7 @@ def restore_crafting_projection(path, source):
         mining_start = source.index('/turf/proc/mining_proc(')
         mining_end = source.index('/turf/floor/dirt/underground/attack_hand(', mining_start)
         mining = source[mining_start:mining_end]
-        if hashlib.sha256(mining.encode()).hexdigest() != '9a4a10c87379cc0eb35c35b46f61dc6a45b3f218243b4153d8b17132c50e59fa':
+        if hashlib.sha256(mining.encode()).hexdigest() != '12274f40e78445086b5ca54552f395ae4d9244ec5ec3761d8c2d21ee63cf66a4':
             raise AssertionError('unreviewed mining yield projection drift')
         previous = read('tests/human_subtile/fixtures/mining_before_multi_drop.dm.txt').rstrip('\n') + '\n' * 2
         source = source[:mining_start] + previous + source[mining_end:]
@@ -470,6 +507,9 @@ def restore_crafting_projection(path, source):
              '\t\t\treturn\n'),
             ('\t\t\tif (effective_flooring() || !S || !user || !use_flooring)\n',
              '\t\t\tif (flooring || !S || !user || !use_flooring)\n'),
+            # Unified tool work wear (PR #10649) applied on pickaxe mining completions.
+            ('\t\t\t\ttool_apply_work_wear(C, 1, H)\n', ''),
+            ('\t\t\t\ttool_apply_work_wear(tool, 1, actor)\n', ''),
             # Sol Zero / barren worlds (tests/landing_party): excavating barren rock leaves regolith and uses the barren ore table.
             ('\tif (barren_world())\n\t\tChangeTurf(barren_regolith_turf())\n\t\tis_mineable = FALSE\n\t\treturn\n', ''),
             ('/proc/barren_mining_ore_table()\n'
@@ -681,7 +721,7 @@ class CraftingMovementContracts(unittest.TestCase):
             ('prepare_resource_work_animation(tool, wall,', 'prepare_resource_work_animation(null, wall,'),
             ('var/duration = actor.hair_dusty_work_delay(work_delay(actor, 120, WORK_MINE, tool))', 'var/duration = actor.hair_dusty_work_delay(work_delay(actor, 60, WORK_MINE, tool))'),
             ('var/completed = do_after(actor, duration, wall, needhand = FALSE, mining_context = src)', 'var/completed = do_after(actor, 1, wall, needhand = FALSE, mining_context = src)'),
-            ('wall.mining_proc(actor)', 'wall.mining_proc(null)'),
+            ('wall.mining_proc(actor, 0, tool)', 'wall.mining_proc(null, 0, tool)'),
             ('var/iron_chance = map.ordinal_age >= 1 ? 32 : 0', 'var/iron_chance = 32'),
             ('var/geology_allowed = prob(100 * legacy_remaining / no_ore_chance)', 'var/geology_allowed = TRUE'),
         )

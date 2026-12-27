@@ -4235,3 +4235,6 @@ RECIPE: /material/bronze/,bronze hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,
 RECIPE: /material/iron/,iron hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,iron
 RECIPE: /material/steel/,steel hoe,/obj/item/weapon/plough/hoe,2,60,0,1,tools,0,0,0,8,steel
 //**| END GENERATED TOOL MATERIAL VARIANTS |**
+
+RECIPE: /material/wood/,crude wooden handle,/obj/item/weapon/material/handle/crude,1,25,0,0,basic_tools,0,0,0,0,wood
+RECIPE: /material/wood/,seasoned hardwood,/obj/item/stack/material/hardwood,2,90,0,1,woodworking,20,0,0,1,wood

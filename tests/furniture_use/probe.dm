@@ -308,6 +308,13 @@
 	furniture_use_probe_check(R.mode == LIMBS_SEAT && R.low, "and sit on after it")
 	var/obj/item/shamisen/era/lute/lute = new(H)
 	H.put_in_hands(lute)
+	// Limbs made only now, as when a player comes near.
+	qdel(H.dance_rig)
+	var/fresh_meal = H.limb_work_start(H, 20)
+	furniture_use_probe_check(fresh_meal && H.dance_rig != R && H.dance_rig.mode == LIMBS_WORK && H.dance_rig.on_ground, "fresh limbs start their work on the ground")
+	H.limb_work_stop(fresh_meal)
+	sleep(5)
+	R = H.dance_rig
 	furniture_use_probe_check(H.rest_on_ground("lounging"), "they shift to another way")
 	sleep(20)
 	H.limb_play_note(lute, 4)

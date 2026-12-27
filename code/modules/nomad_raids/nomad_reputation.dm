@@ -157,6 +157,21 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 	nomad_rep_save(ckey)
 	return score
 
+/// Returns the current reputation score for human H, using visible face
+/// recognition on real-life parity worlds instead of OOC ckey.
+/proc/nomad_rep_score_for(mob/living/human/H)
+	if (!istype(H))
+		return 0
+	if (!real_life_parity_world())
+		return nomad_rep_score(H.ckey)
+	var/face = npc_visible_identity(H)
+	if (face == "masked stranger")
+		return 0
+	var/bonus = 0
+	for (var/obj/item/weapon/paper/trade_writ/W in list(H.l_hand, H.r_hand))
+		bonus = max(bonus, W.trust_bonus)
+	return clamp(nomad_rep_score(face) + bonus, -NOMAD_REP_LIMIT, NOMAD_REP_LIMIT)
+
 // A trader's price for this buyer.
 /// Returns price adjusted by the reputation of ckey, cheaper for friends.
 /proc/nomad_rep_price(price, ckey)
@@ -175,7 +190,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 /proc/nomad_rep_wanted_near(turf/T, radius)
 	var/list/out = list()
 	for (var/mob/living/human/H in nomad_raid_defenders_near(T, radius))
-		if (nomad_rep_score(H.ckey) <= NOMAD_REP_WANTED)
+		if (nomad_rep_score_for(H) <= NOMAD_REP_WANTED)
 			out += H
 	return out
 

@@ -237,6 +237,7 @@ var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table(
 				SET_LAZY_ON(P, link, A)
 				P.dir = SOUTH
 				A.components += P
+	A.core_origin_tag = "hangar"
 	A.vehicle_finalize_assembled(parts, null, TRUE)
 	return A
 

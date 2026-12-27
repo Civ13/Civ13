@@ -78,6 +78,9 @@
 		process_glasses(GL)
 	if (istype(wear_mask, /obj/item/clothing/mask))
 		add_clothing_protection(wear_mask)
+	if (active_nvs_scope())
+		equipment_darkness_modifier = max(equipment_darkness_modifier, 6)
+		equipment_vision_flags |= SEE_MOBS
 
 /// Adds the vision effects of the glasses G to this human's equipment vision totals.
 /mob/living/human/proc/process_glasses(var/obj/item/clothing/glasses/G)

@@ -147,6 +147,45 @@ class VehiclePhase0AndParityContracts(unittest.TestCase):
     def test_parity_probe_exists(self):
         self.assertTrue((ROOT / 'tests/vehicle_papers/parity_probe.dm').exists())
 
+    def test_vehicle_assembly_core_cutover_contracts(self):
+        dme = read('civ13.dme')
+        self.assertLess(
+            dme.index('code\\modules\\assembly\\assembly_industrial.dm'),
+            dme.index('code\\modules\\1713\\machinery\\modular_vehicles\\vehicle_assembly_core.dm'),
+        )
+        vac = read(MV + 'vehicle_assembly_core.dm')
+        self.assertNotIn('spawn(', vac)
+        self.assertNotIn('var/global/list/', vac)
+        for needle in (
+            'proc/to_assembly_blueprint()',
+            'proc/sync_core_assembly(',
+            'proc/core_blueprint_code()',
+            'proc/core_balance_metrics()',
+            'proc/core_bus_telemetry()',
+            'proc/core_apply_cell_damage(',
+            'proc/core_repair_cell_buses(',
+            'proc/core_mfd_pages(',
+            'proc/core_mfd_reading(',
+            'proc/core_mfd_order(',
+            'civ13_assembly_instantiate(',
+        ):
+            self.assertIn(needle, vac)
+
+        axis = read(MV + 'axis.dm')
+        self.assertIn('core_destroy_assembly()', axis)
+        self.assertIn('sync_core_assembly()', axis)
+
+        mfd = read(MV + 'vehicle_mfd.dm')
+        self.assertIn('if ("BUS_NET", "BLUEPRINT_DIFF")', mfd)
+        self.assertIn('core_mfd_reading(page, user, view)', mfd)
+        self.assertIn('core_mfd_order(page, order, value, user, view)', mfd)
+
+        self.assertIn('core_origin_tag = assembled_axis.hand_built ? "hand" : "premade"', read('code/game/objects/effects/autoassembler.dm'))
+        self.assertIn('A.core_origin_tag = works ? "works" : "workshop"', read(MV + 'car_workshop.dm'))
+        self.assertIn('A.core_origin_tag = "hangar"', read(MV + 'aircraft/aircraft_parts.dm'))
+        self.assertIn('A.core_origin_tag = "submarine"', read(MV + 'ships/submarine.dm'))
+        self.assertIn('core_origin_tag = vehicle_sheet_code ? "sheet" : "hand"', read(CRAFT + 'vehicle_assembly.dm'))
+
 
 if __name__ == '__main__':
     unittest.main()
