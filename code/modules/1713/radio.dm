@@ -21,6 +21,7 @@
 	var/multifreq = FALSE
 	var/list/multifreqlist = list(150)
 	var/list/multifreqlist_selectable = list(150)
+	var/tmp/list/subscribed_freqs = null
 	anchored = TRUE
 
 var/global/FREQ1 = rand(150,200)
@@ -32,6 +33,233 @@ var/global/FREQY = rand(41,60)
 var/global/FREQG = rand(61,80)
 var/global/FREQP = rand(81,100)
 var/global/FREQM = rand(101,120)
+
+// Unified frequency pub-sub registry: O(N_tuned_receivers) lookup replacing
+// human_mob_list x view(7) scans. Delegates to core/frequency_bus.dm when present.
+var/global/list/civ_radio_freq_subs = null
+
+/proc/civ_radio_sub_key(freq)
+	if (isnum(freq))
+		return "[freq]"
+	if (istext(freq) && length(freq))
+		return freq
+	return null
+
+/proc/civ_radio_subscribe(atom/R, freq)
+	if (!R || QDELETED(R))
+		return FALSE
+#ifdef CORE_HAS_FREQUENCY_BUS
+	return frequency_bus().subscribe(freq, R)
+#else
+	var/fkey = civ_radio_sub_key(freq)
+	if (!fkey)
+		return FALSE
+	if (!civ_radio_freq_subs)
+		civ_radio_freq_subs = alist()
+	var/list/bucket = civ_radio_freq_subs[fkey]
+	if (!bucket)
+		bucket = alist()
+		civ_radio_freq_subs[fkey] = bucket
+	bucket[R] = TRUE
+	return TRUE
+#endif
+
+/proc/civ_radio_unsubscribe(atom/R, freq)
+	if (!R)
+		return FALSE
+#ifdef CORE_HAS_FREQUENCY_BUS
+	return frequency_bus().unsubscribe(freq, R)
+#else
+	if (!civ_radio_freq_subs)
+		return FALSE
+	var/fkey = civ_radio_sub_key(freq)
+	if (!fkey)
+		return FALSE
+	var/list/bucket = civ_radio_freq_subs[fkey]
+	if (!bucket || !(R in bucket))
+		return FALSE
+	bucket -= R
+	if (!bucket.len)
+		civ_radio_freq_subs -= fkey
+	return TRUE
+#endif
+
+/// Returns all frequencies radio R currently listens on (freq, multifreqlist, crystal_freq, crew channels).
+/proc/civ_radio_receive_freqs(obj/R)
+	var/list/freqs = list()
+	if (!R)
+		return freqs
+	if (istype(R, /obj/structure/telecom))
+		var/obj/structure/telecom/T = R
+		if (!isnull(T.frequency))
+			freqs |= T.frequency
+		return freqs
+	if (istype(R, /obj/structure/radio))
+		var/obj/structure/radio/SR = R
+		if (!SR.receiver)
+			return freqs
+		if (!isnull(SR.freq))
+			freqs |= SR.freq
+		if (SR.multifreq && islist(SR.multifreqlist))
+			for (var/f in SR.multifreqlist)
+				if (!isnull(f))
+					freqs |= f
+		return freqs
+	if (istype(R, /obj/item/weapon/radio))
+		var/obj/item/weapon/radio/IR = R
+		if (!IR.receiver)
+			return freqs
+		if (!isnull(IR.freq))
+			freqs |= IR.freq
+		if (IR.multifreq && islist(IR.multifreqlist))
+			for (var/f in IR.multifreqlist)
+				if (!isnull(f))
+					freqs |= f
+		if (IR.crystal_freq)
+			freqs |= IR.crystal_freq
+		if (istype(IR, /obj/item/weapon/radio/walkietalkie/headset/crew))
+			var/obj/item/weapon/radio/walkietalkie/headset/crew/CH = IR
+			if (islist(CH.channels))
+				for (var/ch in CH.channels)
+					if (!isnull(ch))
+						freqs |= ch
+	return freqs
+
+/proc/civ_radio_register(obj/R)
+	if (!R || QDELETED(R))
+		return
+	var/list/want = civ_radio_receive_freqs(R)
+	var/list/prev = null
+	if (istype(R, /obj/structure/radio))
+		var/obj/structure/radio/SR = R
+		prev = SR.subscribed_freqs
+		SR.subscribed_freqs = want.len ? want.Copy() : null
+	else if (istype(R, /obj/item/weapon/radio))
+		var/obj/item/weapon/radio/IR = R
+		prev = IR.subscribed_freqs
+		IR.subscribed_freqs = want.len ? want.Copy() : null
+	if (islist(prev))
+		for (var/old_f in prev)
+			if (!(old_f in want))
+				civ_radio_unsubscribe(R, old_f)
+	for (var/f in want)
+		civ_radio_subscribe(R, f)
+
+/proc/civ_radio_unregister(obj/R)
+	if (!R)
+		return
+	var/list/prev = null
+	if (istype(R, /obj/structure/radio))
+		var/obj/structure/radio/SR = R
+		prev = SR.subscribed_freqs
+		SR.subscribed_freqs = null
+	else if (istype(R, /obj/item/weapon/radio))
+		var/obj/item/weapon/radio/IR = R
+		prev = IR.subscribed_freqs
+		IR.subscribed_freqs = null
+	if (islist(prev))
+		for (var/old_f in prev)
+			civ_radio_unsubscribe(R, old_f)
+	for (var/f in civ_radio_receive_freqs(R))
+		civ_radio_unsubscribe(R, f)
+
+/proc/civ_radio_retune(obj/R, old_freq, new_freq)
+	if (!R)
+		return
+	if (old_freq != new_freq)
+		civ_radio_unsubscribe(R, old_freq)
+	civ_radio_register(R)
+
+/// Returns live receivers registered on freq, lazily pruning dead/retuned entries.
+/proc/civ_radio_subscribers(freq)
+	var/list/out = list()
+#ifdef CORE_HAS_FREQUENCY_BUS
+	var/list/raw = frequency_bus().subscribers(freq)
+	for (var/atom/A as anything in raw)
+		if (!A || QDELETED(A))
+			continue
+		if (istype(A, /obj/structure/radio) || istype(A, /obj/item/weapon/radio))
+			var/list/rfreqs = civ_radio_receive_freqs(A)
+			if (!(freq in rfreqs))
+				frequency_bus().unsubscribe(freq, A)
+				civ_radio_register(A)
+				continue
+		else if (istype(A, /obj/structure/telecom))
+			var/obj/structure/telecom/T = A
+			if (T.frequency != freq)
+				frequency_bus().unsubscribe(freq, T)
+				civ_radio_subscribe(T, T.frequency)
+				continue
+		out += A
+	return out
+#else
+	if (!civ_radio_freq_subs)
+		return out
+	var/fkey = civ_radio_sub_key(freq)
+	if (!fkey)
+		return out
+	var/list/bucket = civ_radio_freq_subs[fkey]
+	if (!bucket)
+		return out
+	var/list/stale = null
+	var/list/retune = null
+	for (var/atom/A as anything in bucket)
+		if (!A || QDELETED(A))
+			LAZYADD(stale, A)
+			continue
+		if (istype(A, /obj/structure/radio) || istype(A, /obj/item/weapon/radio))
+			var/list/rfreqs = civ_radio_receive_freqs(A)
+			if (!(freq in rfreqs))
+				LAZYADD(stale, A)
+				LAZYADD(retune, A)
+				continue
+		else if (istype(A, /obj/structure/telecom))
+			var/obj/structure/telecom/T = A
+			if (T.frequency != freq)
+				LAZYADD(stale, T)
+				LAZYADD(retune, T)
+				continue
+		out += A
+	if (stale)
+		for (var/dead in stale)
+			bucket -= dead
+	if (!bucket.len)
+		civ_radio_freq_subs -= fkey
+	if (retune)
+		for (var/obj/O in retune)
+			civ_radio_register(O)
+	return out
+#endif
+
+/// Walks container locs (bounded depth) to find the human carrying a portable radio, or null.
+/proc/civ_radio_carrier(obj/item/weapon/radio/R)
+	var/atom/A = R?.loc
+	var/depth = 0
+	while (A && !isturf(A) && ++depth <= 8)
+		if (istype(A, /mob/living/human))
+			return A
+		A = A.loc
+	return null
+
+/// Collects live /obj/structure/radio and /obj/item/weapon/radio receivers matching transmitter R.
+/proc/civ_radio_collect_targets(obj/R)
+	var/list/freqs = list()
+	if (!isnull(R:freq))
+		freqs |= R:freq
+	if (R:multifreq && islist(R:multifreqlist))
+		for (var/f in R:multifreqlist)
+			if (!isnull(f))
+				freqs |= f
+	var/list/seen = alist()
+	var/list/out = list()
+	for (var/f in freqs)
+		for (var/obj/rec as anything in civ_radio_subscribers(f))
+			if (seen[rec])
+				continue
+			seen[rec] = TRUE
+			if (istype(rec, /obj/structure/radio) || istype(rec, /obj/item/weapon/radio))
+				out += rec
+	return out
 
 /// Returns TRUE when the original transmitter matches this radio's frequencies.
 /obj/item/weapon/radio/proc/check_freq(var/obj/original)
@@ -58,18 +286,30 @@ var/global/FREQM = rand(101,120)
 		return FALSE
 	if (SR)
 		if (source_multifreq)
-			if (SR.freq in source_multifreqlist)
+			if (SR.multifreq)
+				for (var/f in source_multifreqlist)
+					if (f in SR.multifreqlist)
+						return TRUE
+			else if (SR.freq in source_multifreqlist)
 				return TRUE
-		else
-			if (SR.freq == source_freq)
+		else if (SR.multifreq)
+			if (source_freq in SR.multifreqlist)
 				return TRUE
+		else if (SR.freq == source_freq)
+			return TRUE
 	else if (R)
 		if (source_multifreq)
-			if (R.freq in source_multifreqlist)
+			if (R.multifreq)
+				for (var/f in source_multifreqlist)
+					if (f in R.multifreqlist)
+						return TRUE
+			else if (R.freq in source_multifreqlist)
 				return TRUE
-		else
-			if (R.freq == source_freq)
+		else if (R.multifreq)
+			if (source_freq in R.multifreqlist)
 				return TRUE
+		else if (R.freq == source_freq)
+			return TRUE
 	return FALSE
 
 /// Returns TRUE when the radio has cable power, switching it on.
@@ -199,7 +439,10 @@ var/global/FREQM = rand(101,120)
 			var/input = WWinput(user, "Choose the frequency to broadcast to:", "Radio", R:freq, R:multifreqlist_selectable)
 			if (!input || !radio_tuning_available(R, user) || input == R:freq)
 				return
+			var/old_freq = R:freq
 			R:freq = input
+			if (!(old_freq in R:multifreqlist))
+				civ_radio_retune(R, old_freq, R:freq)
 			civ_radio_music?.box_changed(R)
 			to_chat(user, "Frequency set to <b>[R:freq]</b>.")
 			R:do_html(user)
@@ -210,7 +453,9 @@ var/global/FREQM = rand(101,120)
 			var/input = radio_tune_prompt(R, user)
 			if (!input || !radio_tuning_available(R, user))
 				return
+			var/old_freq = R:freq
 			R:freq = sanitize_integer(input, min=R:tune_min, max=R:tune_max, default=R:tune_min)
+			civ_radio_retune(R, old_freq, R:freq)
 			civ_radio_music?.box_changed(R)
 			to_chat(user, "Frequency set to [radio_freq_text(R:freq)]: [radio_band_text(R:freq)].")
 			R.desc = "Used to communicate with distant places. Set to [radio_freq_text(R:freq)]."
@@ -251,41 +496,38 @@ var/global/FREQM = rand(101,120)
 	// itself. This has to run before the human listeners: they may delete R.
 	wiremod_radio_heard(R:freq, msg, speaker, source, R)
 	sea_rdf_heard(R) // a direction finder can take its bearing (naval/sea_heading_instruments.dm)
-	var/list/tried_mobs = list()
-
-	for (var/mob/living/human/hearer in human_mob_list)
-		if (tried_mobs.Find(hearer))
+	var/list/tried_mobs = alist()
+	var/list/targets = civ_radio_collect_targets(R)
+	for (var/obj/rec as anything in targets)
+		if (QDELETED(rec) || !R:check_freq(rec))
 			continue
-		tried_mobs += hearer
-		if (!hearer.broadcast_online())
-			continue
-		var/list/used_radios = list()
-		if (hearer.stat == CONSCIOUS)
-			var/list/radios = list()
-			for (var/obj/structure/radio/radio in view(7, hearer))
-				if (radio.receiver_on)
-					radios |= radio
-				if (used_radios.Find(radio))
+		if (istype(rec, /obj/structure/radio))
+			var/obj/structure/radio/sradio = rec
+			if (!sradio.receiver_on || !(sradio.check_power() || sradio.powerneeded == 0))
+				continue
+			var/turf/rt = get_turf(sradio)
+			if (!rt)
+				continue
+			for (var/mob/living/human/hearer in view(7, rt))
+				if (tried_mobs[hearer] || hearer.stat != CONSCIOUS || !hearer.broadcast_online())
 					continue
-				used_radios += radio
-				if (R:check_freq(radio) && radio.receiver_on && (radio.check_power() || radio.powerneeded == 0))
-					hearer.hear_radio(msg, verbage, speaker.default_language, speaker, radio, R)
-			for (var/obj/item/weapon/radio/radio in view(2,hearer))
-				if (isturf(radio.loc) && radio.receiver_on)
-					radios |= radio
-				if (used_radios.Find(radio))
-					continue
-				used_radios += radio
-				if (R:check_freq(radio) && radio.receiver_on)
-					hearer.hear_radio(msg, verbage, speaker.default_language, speaker, radio, R)
-			for (var/obj/item/weapon/radio/radio in hearer.contents)
-				if (radio.receiver_on)
-					radios |= radio
-				if (used_radios.Find(radio))
-					continue
-				used_radios += radio
-				if (R:check_freq(radio) && radio.receiver_on)
-					hearer.hear_radio(msg, verbage, speaker.default_language, speaker, radio, R)
+				tried_mobs[hearer] = TRUE
+				hearer.hear_radio(msg, verbage, speaker.default_language, speaker, sradio, R)
+		else if (istype(rec, /obj/item/weapon/radio))
+			var/obj/item/weapon/radio/iradio = rec
+			if (!iradio.receiver_on)
+				continue
+			if (isturf(iradio.loc))
+				for (var/mob/living/human/hearer in view(2, iradio.loc))
+					if (tried_mobs[hearer] || hearer.stat != CONSCIOUS || !hearer.broadcast_online())
+						continue
+					tried_mobs[hearer] = TRUE
+					hearer.hear_radio(msg, verbage, speaker.default_language, speaker, iradio, R)
+			else
+				var/mob/living/human/carrier = civ_radio_carrier(iradio)
+				if (carrier && !tried_mobs[carrier] && carrier.stat == CONSCIOUS && carrier.broadcast_online())
+					tried_mobs[carrier] = TRUE
+					carrier.hear_radio(msg, verbage, speaker.default_language, speaker, iradio, R)
 	// let observers hear it
 	for (var/mob/observer/O in mob_list)
 		if (O.is_spirit_observer())
@@ -303,33 +545,37 @@ var/global/FREQM = rand(101,120)
 /// Broadcasts msg on frequency tfreq to every listener with a radio tuned to it.
 /proc/global_broadcast(var/tfreq, var/msg)
 
-	var/list/tried_mobs = list()
-
-	for (var/mob/living/human/hearer in human_mob_list)
-		if (tried_mobs[hearer])
+	var/list/tried_mobs = alist()
+	for (var/obj/rec as anything in civ_radio_subscribers(tfreq))
+		if (QDELETED(rec))
 			continue
-		tried_mobs[hearer] = TRUE
-		if (hearer.stat != CONSCIOUS || !hearer.broadcast_online())
-			continue
-		var/list/used_radios = list()
-		for (var/obj/structure/radio/radio in view(7, hearer))
-			if (used_radios[radio])
+		if (istype(rec, /obj/structure/radio))
+			var/obj/structure/radio/sradio = rec
+			if (!sradio.receiver_on || sradio.freq != tfreq || !(sradio.check_power() || sradio.powerneeded == 0))
 				continue
-			used_radios[radio] = TRUE
-			if (radio.freq == tfreq && radio.receiver_on && (radio.check_power() || radio.powerneeded == 0))
-				hearer.hear_radio_broadcast(msg, radio)
-		for (var/obj/item/weapon/radio/radio in range(1,get_turf(hearer)))
-			if (used_radios[radio])
+			var/turf/rt = get_turf(sradio)
+			if (!rt)
 				continue
-			used_radios[radio] = TRUE
-			if (radio.freq == tfreq && radio.receiver_on)
-				hearer.hear_radio_broadcast(msg, radio)
-		for (var/obj/item/weapon/radio/radio in hearer.contents)
-			if (used_radios[radio])
+			for (var/mob/living/human/hearer in view(7, rt))
+				if (tried_mobs[hearer] || hearer.stat != CONSCIOUS || !hearer.broadcast_online())
+					continue
+				tried_mobs[hearer] = TRUE
+				hearer.hear_radio_broadcast(msg, sradio)
+		else if (istype(rec, /obj/item/weapon/radio))
+			var/obj/item/weapon/radio/iradio = rec
+			if (!iradio.receiver_on || iradio.freq != tfreq)
 				continue
-			used_radios[radio] = TRUE
-			if (radio.freq == tfreq && radio.receiver_on)
-				hearer.hear_radio_broadcast(msg, radio)
+			if (isturf(iradio.loc))
+				for (var/mob/living/human/hearer in range(1, iradio.loc))
+					if (tried_mobs[hearer] || hearer.stat != CONSCIOUS || !hearer.broadcast_online())
+						continue
+					tried_mobs[hearer] = TRUE
+					hearer.hear_radio_broadcast(msg, iradio)
+			else
+				var/mob/living/human/carrier = civ_radio_carrier(iradio)
+				if (carrier && !tried_mobs[carrier] && carrier.stat == CONSCIOUS && carrier.broadcast_online())
+					tried_mobs[carrier] = TRUE
+					carrier.hear_radio_broadcast(msg, iradio)
 	// let observers hear it
 	for (var/mob/observer/O in mob_list)
 		if (O.is_spirit_observer())
@@ -402,26 +648,32 @@ var/global/FREQM = rand(101,120)
 	transmitter_on = TRUE
 
 /obj/structure/radio/transmitter_receiver/nopower/tank/New()
+	..()
 	desc = "A small and robust tank radio, allowing you to communicate with your fellows over long distances. Set to [freq]kHz."
+	civ_radio_register(src)
 
 /obj/structure/radio/transmitter_receiver/nopower/tank/faction1/New()
 	..()
 	freq = FREQ1
 	desc = "A small and robust tank radio, allowing you to communicate with your fellows over long distances. Set to [freq]kHz."
+	civ_radio_register(src)
 
 /obj/structure/radio/transmitter_receiver/nopower/tank/faction2/New()
 	..()
 	freq = FREQ2
 	desc = "A small and robust tank radio, allowing you to communicate with your fellows over long distances. Set to [freq]kHz."
+	civ_radio_register(src)
 
 /obj/structure/radio/transmitter_receiver/nopower/faction1/New()
 	..()
 	freq = FREQ1
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 /obj/structure/radio/transmitter_receiver/nopower/faction2/New()
 	..()
 	freq = FREQ2
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 
 /obj/structure/radio/receiver/loudspeaker
 	name = "loudspeaker"
@@ -436,19 +688,35 @@ var/global/FREQM = rand(101,120)
 	..()
 	freq = FREQ1
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
+
+/obj/structure/radio/New()
+	..()
+	civ_radio_register(src)
+
+/obj/structure/radio/Destroy()
+	civ_radio_unregister(src)
+	return ..()
+
+/obj/structure/radio/after_load()
+	. = ..()
+	civ_radio_register(src)
 
 /obj/structure/radio/faction1/New()
 	freq = FREQ1
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
 	powerneeded = 0
+	civ_radio_register(src)
 /obj/structure/radio/faction2/New()
 	freq = FREQ2
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
 	powerneeded = 0
+	civ_radio_register(src)
 /obj/structure/radio/receiver/loudspeaker/faction2/New()
 	..()
 	freq = FREQ2
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 /obj/structure/radio/attackby(obj/item/W as obj, mob/user as mob)
 	if (radio_scrambler_attackby(src, W, user))
 		return
@@ -517,16 +785,30 @@ var/global/FREQM = rand(101,120)
 	var/multifreq = FALSE
 	var/list/multifreqlist = list(150)
 	var/list/multifreqlist_selectable = list(150)
+	var/tmp/list/subscribed_freqs = null
 	attack_verb = list("bashed", "bludgeoned", "whacked")
 	sharp = FALSE
 	edge = FALSE
 	w_class = ITEM_SIZE_LARGE
 	slot_flags = SLOT_BACK
 	nothrow = TRUE
+/obj/item/weapon/radio/New()
+	..()
+	civ_radio_register(src)
+
+/obj/item/weapon/radio/Destroy()
+	civ_radio_unregister(src)
+	return ..()
+
+/obj/item/weapon/radio/after_load()
+	. = ..()
+	civ_radio_register(src)
+
 /obj/item/weapon/radio/faction1/New()
 	..()
 	freq = FREQ1
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 /obj/item/weapon/radio/faction1/spaceradio
 	icon_state = "portable_radio_space"
 	item_state = "portable_radio_space"
@@ -534,6 +816,7 @@ var/global/FREQM = rand(101,120)
 	..()
 	freq = FREQ2
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 /obj/item/weapon/radio/faction2/spaceradio
 	icon_state = "portable_radio_space"
 	item_state = "portable_radio_space"
@@ -608,11 +891,13 @@ var/global/FREQM = rand(101,120)
 	..()
 	freq = FREQ1
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 
 /obj/item/weapon/radio/walkietalkie/faction2/New()
 	..()
 	freq = FREQ2
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 
 /obj/item/weapon/radio/walkietalkie/faction1/earradio1
 	icon_state = "radio_headset"
@@ -666,27 +951,33 @@ var/global/FREQM = rand(101,120)
 	..()
 	freq = FREQR
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 
 /obj/item/weapon/radio/walkietalkie/factionblue/New()
 	..()
 	freq = FREQB
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 /obj/item/weapon/radio/walkietalkie/factionyellow/New()
 	..()
 	freq = FREQY
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 /obj/item/weapon/radio/walkietalkie/factiongreen/New()
 	..()
 	freq = FREQG
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 /obj/item/weapon/radio/walkietalkie/factionmckellen/New()
 	..()
 	freq = FREQM
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 /obj/item/weapon/radio/walkietalkie/factionpolice/New()
 	..()
 	freq = FREQP
 	desc = "Used to communicate with distant places. Set to [freq]kHz."
+	civ_radio_register(src)
 
 /obj/item/weapon/radio/walkietalkie/red/New()
 	..()
@@ -696,6 +987,7 @@ var/global/FREQM = rand(101,120)
 	multifreqlist = list("Red (private)","Blue to Red","Red to Blue","Green to Red","Red to Green","Yellow to Red", "Red to Yellow")
 	multifreqlist_selectable = list("Red (private)","Red to Blue","Red to Green","Red to Yellow")
 	desc = "Used to communicate with distant places."
+	civ_radio_register(src)
 /obj/item/weapon/radio/walkietalkie/green/New()
 	..()
 	name = "Green radio"
@@ -704,6 +996,7 @@ var/global/FREQM = rand(101,120)
 	multifreqlist = list("Green (private)","Blue to Green","Green to Blue","Red to Green","Green to Red", "Yellow to Green", "Green to Yellow")
 	multifreqlist_selectable = list("Green (private)","Green to Blue","Green to Red","Green to Yellow")
 	desc = "Used to communicate with distant places."
+	civ_radio_register(src)
 /obj/item/weapon/radio/walkietalkie/blue/New()
 	..()
 	name = "Blue radio"
@@ -712,6 +1005,7 @@ var/global/FREQM = rand(101,120)
 	multifreqlist = list("Blue (private)","Red to Blue","Blue to Red","Green to Blue","Blue to Green","Yellow to Blue", "Blue to Yellow")
 	multifreqlist_selectable = list("Blue (private)","Blue to Red","Blue to Green","Blue to Yellow")
 	desc = "Used to communicate with distant places."
+	civ_radio_register(src)
 /obj/item/weapon/radio/walkietalkie/yellow/New()
 	..()
 	name = "Yellow radio"
@@ -720,6 +1014,7 @@ var/global/FREQM = rand(101,120)
 	multifreqlist = list("Yellow (private)","Blue to Yellow","Yellow to Blue","Green to Yellow","Yellow to Green","Red to Yellow", "Yellow to Red")
 	multifreqlist_selectable = list("Yellow (private)","Yellow to Blue","Yellow to Green","Yellow to Red")
 	desc = "Used to communicate with distant places."
+	civ_radio_register(src)
 
 
 

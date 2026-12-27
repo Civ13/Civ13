@@ -317,7 +317,7 @@
 
 /// Returns TRUE while H can work the console: beside it while it runs and able to act.
 /obj/structure/control_tower/proc/tower_readable(mob/living/human/H)
-	return on && istype(H) && H.client && !H.incapacitated() && H.Adjacent(src)
+	return on && istype(H) && (H.client || discord_play_session(H)) && !H.incapacitated() && H.Adjacent(src)
 
 /// Returns the HTML page of the picture for reader H.
 /obj/structure/control_tower/proc/tower_page(mob/living/human/H, terrain)
@@ -364,7 +364,13 @@
 			if (H && H.client)
 				show_browse(H, null, "window=[tower_window()]")
 			continue
-		H << output(list2params(list("\ref[src]", json_encode(tower_data(H, stations, strips)))), "[tower_window()].browser:upd")
+		var/payload = json_encode(tower_data(H, stations, strips))
+		if (H.client)
+			H << output(list2params(list("\ref[src]", payload)), "[tower_window()].browser:upd")
+		else
+			var/datum/agent_character/discord/DS = discord_play_session(H)
+			if (DS?.watch)
+				discord_watch_window_call(DS.watch, tower_window(), "upd", payload)
 
 /// Closes every open picture window and forgets the answers.
 /obj/structure/control_tower/proc/tower_shut()

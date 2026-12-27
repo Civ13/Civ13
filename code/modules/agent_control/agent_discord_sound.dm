@@ -34,3 +34,19 @@
 /// Returns the sounds the page has not been told of, without those that are over by now.
 /datum/agent_character/discord/proc/sounds_since(told)
 	return watch ? watch.sounds_since(told) : list()
+
+/// Publishes or clears a radio_music lease on W when the pinned core supports it.
+/proc/discord_watch_set_radio_music(datum/discord_watch/W, list/lease)
+#ifdef CORE_HAS_DISCORD_RADIO_MUSIC
+	if (W)
+		return W.set_radio_music(lease)
+#endif
+	return FALSE
+
+/// Pushes a JS windowCall into a sandboxed iframe window on W when the pinned core supports it.
+/proc/discord_watch_window_call(datum/discord_watch/W, window_id, fn_name, payload = null)
+#ifdef CORE_HAS_DISCORD_WINDOW_CALLS
+	if (W)
+		return W.push_window_call(window_id, fn_name, payload)
+#endif
+	return FALSE

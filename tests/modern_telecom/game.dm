@@ -86,11 +86,11 @@ var/telecom_failures = 0
 		telecom_check(!S.program_line && !listener.broadcast_lessons.len, "real station emission rejects pre-1903")
 		map.ordinal_age = 5
 		S.next_broadcast = 0
-		R.frequency = 201
+		R.set_frequency(201)
 		S.transmit_lesson()
 		telecom_check(!listener.broadcast_lessons.len, "frequency mismatch blocks award")
 		S.next_broadcast = 0
-		R.frequency = 200
+		R.set_frequency(200)
 		E.on = FALSE
 		S.transmit_lesson()
 		telecom_check(!listener.broadcast_lessons.len, "unpowered station blocks award")
@@ -148,10 +148,10 @@ var/telecom_failures = 0
 		telecom_check(S.enabled && !S.presenter && !S.transmit_live(presenter, "Old presenter", null) && listener.station_heard == 1, "power cycle ends presentation without a periodic tick")
 		S.presenter = presenter
 		S.next_live_broadcast = 0
-		R.frequency = 201
+		R.set_frequency(201)
 		S.transmit_live(presenter, "Wrong channel", null)
 		telecom_check(listener.station_heard == 1, "live frequency mismatch")
-		R.frequency = 200
+		R.set_frequency(200)
 		S.next_live_broadcast = 0
 		E.on = FALSE
 		telecom_check(!S.transmit_live(presenter, "No power", null), "live power loss")
@@ -333,7 +333,7 @@ var/telecom_failures = 0
 		human_mob_list |= far_listener
 		var/obj/item/weapon/radio/handset = new(far_listener)
 		handset.freq = 150
-		R.frequency = 150
+		R.set_frequency(150)
 		var/list/envelope = list("key" = "village", "frequency" = 150, "name" = "Bea", "message" = "hello alpha", "language" = "-", "verb" = "says", "relay" = "south mast", "condition" = 90, "source" = "beta", "ckey" = "bea")
 		telecom_check(civ_relay_receive(envelope) && far_listener.relayed_heard == 1 && far_listener.relayed_last == "Bea@Beta Land/south mast: hello alpha", "arrival on the key is heard through a receiver on the frequency")
 		telecom_check(far_listener.station_heard == 1 && findtext(far_listener.station_last, "hello alpha"), "regional arrival reaches powered tuned broadcast receiver")
