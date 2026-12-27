@@ -61,17 +61,20 @@ class FrequencyTests(unittest.TestCase):
                     (150, '150', 0), (False, True), ((), (150,), ('150',), (151, 0)), targets):
                 with self.subTest(source=source_path, freq=freq, multi=multi, channels=channels, target=target):
                     receiver = radio(source_path, freq, multi, channels)
-                    # Without a transmitter the original answered null instead of FALSE.
-                    self.assertEqual(bool(new[index](receiver, target)), bool(old[index](receiver, target)))
+                    # Without a transmitter the original answered null instead of FALSE. A set with
+                    # several frequencies was deaf to the one it is tuned to when its list lacked it.
+                    tuned = getattr(target, 'freq', None) == freq
+                    self.assertEqual(bool(new[index](receiver, target)), tuned or bool(old[index](receiver, target)))
 
-    def test_only_the_receivers_list_matters(self):
+    def test_only_what_the_receiver_listens_to_matters(self):
         for check, path in zip(new_checks(RADIO.read_text(encoding='utf-8-sig')), (ITEM, STRUCTURE)):
             receiver = radio(path, 150, True, [151])
             self.assertFalse(check(receiver, None))
             self.assertIs(check(receiver, SimpleNamespace(path='/obj/item')), False)
             self.assertTrue(check(receiver, radio(ITEM, 151, True, [999])))
             # Two sets that share a channel stay apart while one sends on another.
-            self.assertFalse(check(receiver, radio(ITEM, 150, True, [150, 151])))
+            self.assertFalse(check(receiver, radio(ITEM, 152, True, [151, 152])))
+            self.assertTrue(check(receiver, radio(ITEM, 150, True, [999])))
             receiver.multifreq = False
             self.assertTrue(check(receiver, radio(STRUCTURE, 150, True, [999])))
             self.assertFalse(check(receiver, radio(STRUCTURE, 151, True, [150])))
@@ -91,15 +94,16 @@ class FrequencyTests(unittest.TestCase):
         self.assertIn('!rec:check_freq(R)', broadcast)
         self.assertNotIn('R:check_freq(', broadcast)
 
-    def test_negative_controls_detect_reversed_and_wrong_single_comparisons(self):
+    def test_negative_controls_detect_reversed_and_wrong_comparisons(self):
         source = RADIO.read_text(encoding='utf-8-sig')
-        for before, after in (('return (sent in multifreqlist)', 'return (freq in original.multifreqlist)'),
-                              ('return sent == freq', 'return sent != freq')):
+        for before, after, sent in (('(sent in multifreqlist)', '(freq in original.multifreqlist)', 151),
+                                    ('sent == freq ||', 'sent != freq ||', 150)):
             self.assertEqual(source.count(before), 2)
             mutant = new_checks(source.replace(before, after, 1))[0]
-            receiver = radio(ITEM, 150, 'in' in before, [151])
-            target = radio(STRUCTURE, 151 if 'in' in before else 150, True, [999])
-            self.assertNotEqual(mutant(receiver, target), old_checks()[0](receiver, target))
+            receiver = radio(ITEM, 150, True, [151])
+            target = radio(STRUCTURE, sent, True, [999])
+            self.assertTrue(new_checks(source)[0](receiver, target))
+            self.assertFalse(mutant(receiver, target))
 
 
 if __name__ == '__main__':

@@ -91,6 +91,16 @@
 	comms_check(crew_channel_send(sender, medical, "the patient is contagious") && listener.heard == 1, "a department channel stays off the other headsets")
 	radio_broadcast(out, "lunch is ready", sender)
 	comms_check(listener.heard == 2, "the common channel reaches every headset")
+	// Two people who tune away from the crew's channel hear each other there, and can tune back.
+	out.freq = 150
+	civ_radio_register(out)
+	radio_broadcast(out, "anybody on this one?", sender)
+	comms_check(listener.heard == 2, "a frequency nobody else is tuned to stays silent")
+	ear.freq = 150
+	civ_radio_register(ear)
+	radio_broadcast(out, "over here", sender)
+	comms_check(listener.heard == 3, "two headsets on one frequency hear each other")
+	comms_check(("Crew" in ear.multifreqlist_selectable) && ("Crew" in ear.multifreqlist), "a tuned headset still hears the crew and can be set back")
 
 	H.forceMove(locate(4, 4, 1)) // left on a table
 	R.transfer(T, "medical", captain)

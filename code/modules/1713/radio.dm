@@ -271,27 +271,23 @@ var/global/list/civ_radio_freq_subs = null
 		return SR.freq
 	return null
 
-// A set sends on its freq alone, and one with several frequencies listens to all of them.
-/// Returns TRUE when this radio hears what the radio original sends.
+// A set sends on its freq alone. It listens to that, and one with several frequencies to all of them.
+/// Returns TRUE when this radio listens to the frequency the radio original sends on, switched on or not.
 /obj/item/weapon/radio/proc/check_freq(var/obj/original)
 	var/sent = radio_sent_freq(original)
 	if (isnull(sent))
 		return FALSE
 	// A crystal unit (gem_science.dm) holds a second frequency; a crew headset (crew_comms.dm) hears its department channels.
-	if ((crystal_freq && sent == crystal_freq) || radio_crew_channel_matches(src, sent))
+	if (sent == freq || (crystal_freq && sent == crystal_freq) || radio_crew_channel_matches(src, sent))
 		return TRUE
-	if (multifreq)
-		return (sent in multifreqlist)
-	return sent == freq
+	return multifreq && (sent in multifreqlist)
 
-/// Returns TRUE when this radio hears what the radio original sends.
+/// Returns TRUE when this radio listens to the frequency the radio original sends on, switched on or not.
 /obj/structure/radio/proc/check_freq(var/obj/original)
 	var/sent = radio_sent_freq(original)
 	if (isnull(sent))
 		return FALSE
-	if (multifreq)
-		return (sent in multifreqlist)
-	return sent == freq
+	return sent == freq || (multifreq && (sent in multifreqlist))
 
 /// Returns TRUE when the radio has cable power, switching it on.
 /obj/structure/radio/proc/check_power()
@@ -420,10 +416,8 @@ var/global/list/civ_radio_freq_subs = null
 			var/input = WWinput(user, "Choose the frequency to broadcast to:", "Radio", R:freq, R:multifreqlist_selectable)
 			if (!input || !radio_tuning_available(R, user) || input == R:freq)
 				return
-			var/old_freq = R:freq
 			R:freq = input
-			if (!(old_freq in R:multifreqlist))
-				civ_radio_retune(R, old_freq, R:freq)
+			civ_radio_register(R)
 			civ_radio_music?.box_changed(R)
 			to_chat(user, "Frequency set to <b>[R:freq]</b>.")
 			R:do_html(user)

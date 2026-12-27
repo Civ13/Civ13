@@ -42,7 +42,7 @@ def normalise(text):
     text = text.replace('\t\t\tciv_radio_music?.box_changed(R)\n', '')
     # Frequency pub-sub registry retune hooks keep tuned-receiver buckets synchronized.
     text = text.replace('\t\t\tvar/old_freq = R:freq\n', '')
-    text = text.replace('\t\t\tif (!(old_freq in R:multifreqlist))\n\t\t\t\tciv_radio_retune(R, old_freq, R:freq)\n', '')
+    text = text.replace('\t\t\tciv_radio_register(R)\n', '')
     text = text.replace('\t\t\tciv_radio_retune(R, old_freq, R:freq)\n', '')
     # O(N_tuned_receivers) pub-sub broadcast dispatch replaced human_mob_list x view(7).
     text = re.sub(
