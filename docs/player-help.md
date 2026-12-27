@@ -298,15 +298,15 @@ over several messages.
 
 The Magic card game (DiscordPHP-MTGPocket) asks this service about decks. Its server writes
 `<card game root>/player-help/N.request.json`, then `N.ready`, and the answer comes back as
-`N.answer.json`, like the questions of a region. `shard_group.py` starts that server with
+`N.response.json`, like the questions of a region. `shard_group.py` starts that server with
 `--help-spool` and names the folder in `player-help/cards.json`, beside `regions.json`; the service
 reads that file every second and serves the folder as `_cards`.
 
-A request has a `card_help` object: `messages` (the first is the system message), and optionally
-`schema`, which the answer is held to, and `num_predict`. `card_help()` in
+A request has a `card_help` object: `messages` (the first is the system message), `schema`,
+which the answer is held to, and optionally `num_predict`. `card_help()` in
 `scripts/player_help_bridge.py` checks its sizes, and only the `_cards` folder may use it. No wiki or
-game knowledge is added. The card game picks every card itself and only uses the model to read what the
-player wants and to word answers from facts it has worked out. `health.json` says `card_help: 1`, so a
+game knowledge is added. The card game picks every card and words every answer itself; the model only
+reads what the player wants, or what a question is about. `health.json` says `card_help: 1`, so a
 card game server never waits for a service that is too old for it.
 
 ### Designs for Discord

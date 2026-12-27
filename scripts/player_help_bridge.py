@@ -562,7 +562,7 @@ def help_limits(config):
 
 
 def card_help(request):
-    """The card game server's {messages, schema?, num_predict?}, checked. Raises ValueError."""
+    """The card game server's {messages, schema, num_predict?}, checked. Raises ValueError."""
     ask = request.get('card_help')
     if not isinstance(ask, dict) or not set(ask) <= {'messages', 'schema', 'num_predict'}:
         raise ValueError('Unknown card request')
@@ -572,7 +572,7 @@ def card_help(request):
                 message['role'] not in ('system', 'user', 'assistant') or not isinstance(message['content'], str)
                 for message in messages) or messages[-1]['role'] != 'user'):
         raise ValueError('Unusable messages')
-    if schema is not None and not isinstance(schema, dict):
+    if not isinstance(schema, dict) or not schema:
         raise ValueError('Unusable schema')
     if type(wanted) is not int or not 1 <= wanted <= CARDS_NUM_PREDICT:
         raise ValueError('Unusable length')
@@ -2321,21 +2321,21 @@ class Bridge:
         return answer
 
     def fill_form(self, ask, num_predict=ROOM_NUM_PREDICT):
-        """The model's answer to a planner's form: its own prompt and nothing else, held to its schema if it has one."""
+        """The model's answer to a planner's form: its own prompt and nothing else, held to its schema."""
         headers = {'Content-Type': 'application/json'}
         token = os.environ.get(self.config.get('auth_token_env', ''))
         if token:
             headers['Authorization'] = 'Bearer ' + token
         reply = self.transport(self.config['endpoint'], {
             'model': self.config['model'], 'stream': False, 'think': False, 'messages': ask['messages'],
-            **({'format': ask['schema']} if ask.get('schema') else {}),
+            'format': ask['schema'],
             'keep_alive': self.config.get('keep_alive', DEFAULT_KEEP_ALIVE),
             'options': {'num_predict': num_predict, 'num_ctx': self.config.get('num_ctx', DEFAULT_NUM_CTX), 'temperature': 0}},
             headers, self.config['timeout_seconds'])
         return reply.get('message', {}).get('content')
 
     def help_with_cards(self, request):
-        """The model's words for the card game's server, which wrote the prompt and checks what comes back."""
+        """A form filled in for the card game's server, which wrote it and checks what comes back."""
         try:
             messages, schema, num_predict = card_help(request)
             text = self.fill_form({'messages': messages, 'schema': schema}, num_predict)

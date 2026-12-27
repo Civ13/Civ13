@@ -34,14 +34,13 @@ class CardHelpTests(unittest.TestCase):
         return instance
 
     def request(self, **more):
-        return {'id': '1-2-3', 'account': 'a' * 32, 'question': 'a fast red deck', 'card_help': {'messages': MESSAGES, **more}}
+        return {'id': '1-2-3', 'account': 'a' * 32, 'question': 'a fast red deck', 'card_help': {'messages': MESSAGES, 'schema': SCHEMA, **more}}
 
     def test_the_servers_own_prompt_reaches_the_model_and_nothing_else(self):
         instance = self.make()
-        self.assertEqual({'id': '1-2-3', 'status': 'ok', 'answer': '{"style":"fast"}'}, instance.answer(self.request(schema=SCHEMA, num_predict=200)))
+        self.assertEqual({'id': '1-2-3', 'status': 'ok', 'answer': '{"style":"fast"}'}, instance.answer(self.request(num_predict=200)))
         self.assertEqual((MESSAGES, SCHEMA, 200), (self.sent[0]['messages'], self.sent[0]['format'], self.sent[0]['options']['num_predict']))
         self.assertEqual('ok', instance.answer(self.request())['status'])
-        self.assertNotIn('format', self.sent[1])
         self.assertEqual(bridge.CARDS_NUM_PREDICT, self.sent[1]['options']['num_predict'])
 
     def test_other_requests_are_refused_here_and_card_requests_elsewhere(self):
@@ -52,7 +51,7 @@ class CardHelpTests(unittest.TestCase):
         self.assertEqual(refused, cards.answer(plain))
         for bad in ({'model': 'other'}, {'messages': []}, {'messages': 'x'}, {'messages': MESSAGES[:1]}, {'messages': MESSAGES * 7},
                     {'messages': [{'role': 'tool', 'content': 'x'}]}, {'messages': [{'role': 'user', 'content': 1}]},
-                    {'messages': [dict(MESSAGES[1], images=['x'])]}, {'schema': 'x'}, {'num_predict': 5000}, {'num_predict': True}):
+                    {'messages': [dict(MESSAGES[1], images=['x'])]}, {'schema': 'x'}, {'schema': None}, {'num_predict': 5000}, {'num_predict': True}):
             self.assertEqual(refused, cards.answer(self.request(**bad)), bad)
         cards.close()
         self.assertEqual(refused, self.make(cards=False).answer(self.request()))
