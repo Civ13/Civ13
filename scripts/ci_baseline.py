@@ -4701,7 +4701,6 @@ SUITES = {
             'tests/assembly_core/',
             'code/modules/assembly/',
             'docs/assembly-core-civ13.md',
-            'wiki/src/guides/Guide_to_Modular_Assemblies.md',
         ),
         'shared_paths': (
             'civ13.dme',
