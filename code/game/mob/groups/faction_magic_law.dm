@@ -184,7 +184,7 @@
 	if (!istext(court) || !length(court))
 		return FALSE
 	for (var/obj/item/weapon/paper/P in list(l_hand, r_hand))
-		if (P && findtext(P.name, "Oath Charter") && findtext("[P.info]", court))
+		if (P && P.oath_witnessed && findtext(P.name, "Oath Charter") && findtext("[P.info]", court))
 			return TRUE
 	return FALSE
 

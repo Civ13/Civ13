@@ -30,6 +30,7 @@ var/global/list/arcane_warded = null
 	var/list/arcane_ward_owners = null  // saved on structures: owner ckey -> name at imbuing
 	var/arcane_ward_by = null           // saved on structures: ckey of the magic user who warded it
 	var/arcane_ward_at = 0              // saved on structures: world.realtime when it was warded
+	var/arcane_ward_religion = null     // saved on structures: physical anchor religion for parity talisman bypass
 	var/tmp/list/arcane_ward_refused = null // mob -> world.time of the last counted refusal
 
 /obj/item
@@ -59,6 +60,7 @@ var/global/list/arcane_warded = null
 	arcane_ward_owners = null
 	arcane_ward_by = null
 	arcane_ward_at = 0
+	arcane_ward_religion = null
 	arcane_ward_refused = null
 	if (islist(arcane_warded))
 		arcane_warded -= src
@@ -84,16 +86,15 @@ var/global/list/arcane_warded = null
 /obj/proc/arcane_ward_refuses(mob/user)
 	if (!arcane_ward_charges || !arcane_ward_live() || !ismob(user))
 		return FALSE
-	// Real-life parity: physical Pass-Talisman or spoken passphrase replaces ckey list gate.
-	if (real_life_parity_world() && ishuman(user))
-		var/mob/living/human/H = user
-		var/obj/item/clothing/accessory/armband/talisman/TAL = null
-		for (var/obj/item/I in list(H.l_hand, H.r_hand))
-			if (istype(I, /obj/item/clothing/accessory/armband/talisman))
-				TAL = I
-				break
-		if (TAL && (TAL.religion == H.religion || H.ckey == arcane_ward_by))
-			return FALSE
+	// Real-life parity: outer branch admits only a human holding a talisman matching the ward's religion.
+	if (real_life_parity_world())
+		if (ishuman(user) && arcane_ward_religion && arcane_ward_religion != "none")
+			var/mob/living/human/H = user
+			for (var/obj/item/I in list(H.l_hand, H.r_hand))
+				if (istype(I, /obj/item/clothing/accessory/armband/talisman))
+					var/obj/item/clothing/accessory/armband/talisman/TAL = I
+					if (TAL.religion && TAL.religion != "none" && TAL.religion == arcane_ward_religion)
+						return FALSE
 	else if (user.ckey && (user.ckey in arcane_ward_owners))
 		return FALSE
 	if (!islist(arcane_ward_refused))
@@ -101,7 +102,7 @@ var/global/list/arcane_warded = null
 	var/last = arcane_ward_refused[user]
 	if (!isnum(last) || world.time >= last + ARCANE_WARD_REFUSE_GAP || world.time < last)
 		arcane_ward_refused[user] = world.time
-		var/drain = spellwork_mundane_disrupt(get_turf(src)) ? 2 : 1
+		var/drain = spellwork_mundane_disrupt(get_turf(src), src) ? 2 : 1
 		arcane_ward_charges = max(0, arcane_ward_charges - drain)
 		log_admin("Ward held: [src] ([type]) at [arcane_enchant_place(src)] warded by [arcane_ward_by] refused [key_name(user)], [arcane_ward_charges] left.")
 		if (arcane_ward_charges < 1)
@@ -170,6 +171,7 @@ var/global/list/arcane_warded = null
 	O.arcane_ward_owners = owners.Copy()
 	O.arcane_ward_by = ckey
 	O.arcane_ward_at = world.realtime
+	O.arcane_ward_religion = (istext(religion) && religion != "none") ? religion : null
 	LAZYINITLIST(arcane_warded)
 	arcane_warded |= O
 	var/list/names = list()

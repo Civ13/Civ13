@@ -88,17 +88,19 @@ var/global/list/spellwork_active_bindings = null
 		return 1.25
 	return 1
 
-// Age 0-1 mundane detection: salt, ash, or lit torch flickers nearby hostile bindings and doubles drain.
-/proc/spellwork_mundane_disrupt(turf/T)
+// Age 0-1 mundane detection: lit flame item or salt/ash reagents on same storey double drain.
+/proc/spellwork_mundane_disrupt(turf/T, atom/anchor = null)
 	if (!istype(T))
 		return FALSE
-	for (var/atom/A in range(2, T))
-		if (istype(A, /obj/item/weapon/flame))
-			var/obj/item/weapon/flame/FL = A
+	var/atom/ref = anchor ? anchor : T
+	for (var/obj/item/I in range(2, T))
+		if (storey_out_of_reach(ref, I))
+			continue
+		if (istype(I, /obj/item/weapon/flame))
+			var/obj/item/weapon/flame/FL = I
 			if (FL.lit)
 				return TRUE
-		var/nm = lowertext("[A.name]")
-		if (findtext(nm, "salt") || findtext(nm, "ash"))
+		if (I.reagents && (I.reagents.has_reagent("salt") || I.reagents.has_reagent("ash") || I.reagents.has_reagent("wood_ash")))
 			return TRUE
 	return FALSE
 
@@ -196,6 +198,8 @@ var/global/list/spellwork_active_bindings = null
 		return FALSE
 	if (caster.z != target.z || get_dist(caster, target) > SPELLWORK_LIFT_RANGE)
 		return FALSE
+	if (!(target in view(SPELLWORK_LIFT_RANGE, caster)) || storey_blocks(caster, target))
+		return FALSE
 	if (world.time < target.spellwork_lift_immune_until)
 		return FALSE
 	var/turf/origin = get_turf(target)
@@ -209,12 +213,53 @@ var/global/list/spellwork_active_bindings = null
 	target.visible_message(SPAN_NOTICE("[target] is gently lifted and set back down."))
 	return TRUE
 
+/proc/spellwork_filters_pass(list/filters, mob/living/human/actor, mob/living/human/caster, obj/repo)
+	if (!islist(filters) || !filters.len)
+		return TRUE
+	for (var/fid in filters)
+		switch (fid)
+			if ("not_caster")
+				if (actor && caster && actor == caster)
+					return FALSE
+			if ("night_only")
+				if (!(time_of_day == "Night" || time_of_day == "Dark Night"))
+					return FALSE
+			if ("has_talisman")
+				var/ok = FALSE
+				if (istype(actor))
+					for (var/obj/item/I in list(actor.l_hand, actor.r_hand))
+						if (istype(I, /obj/item/clothing/accessory/armband/talisman))
+							ok = TRUE
+							break
+				if (!ok)
+					return FALSE
+			if ("has_oath")
+				var/ok = FALSE
+				if (istype(actor))
+					for (var/obj/item/weapon/paper/P in list(actor.l_hand, actor.r_hand))
+						if (P.oath_witnessed)
+							ok = TRUE
+							break
+				if (!ok)
+					return FALSE
+	return TRUE
+
 // Safe non-reentrant DAG execution against a Repository anchor.
 /proc/spellwork_execute(datum/spellgraph/G, obj/repo, mob/living/human/actor, atom/target_atom = null, mob/living/human/caster = null)
 	if (!istype(G) || G.validate())
 		return FALSE
 	if (spellwork_dispatch_depth > 0)
 		return FALSE // zero cross-spell chaining
+	if (!spellwork_filters_pass(G.filters, actor, caster, repo))
+		return FALSE
+	// Pre-validate lift_hold before spending budget or draining charge.
+	if (G.effect == "lift_hold")
+		if (!istype(caster) || !istype(actor) || caster.stat != CONSCIOUS || actor.stat == DEAD)
+			return FALSE
+		if (caster.z != actor.z || get_dist(caster, actor) > SPELLWORK_LIFT_RANGE || !(actor in view(SPELLWORK_LIFT_RANGE, caster)) || storey_blocks(caster, actor))
+			return FALSE
+		if (world.time < actor.spellwork_lift_immune_until)
+			return FALSE
 	if (!world_budget_take("spellwork", SPELLWORK_TICK_BUDGET, 1))
 		return FALSE
 	if (istype(repo))
@@ -233,7 +278,7 @@ var/global/list/spellwork_active_bindings = null
 		cost = 15
 	else if (G.effect == "seal_door")
 		cost = 10
-	if (istype(repo) && spellwork_mundane_disrupt(get_turf(repo)))
+	if (istype(repo) && spellwork_mundane_disrupt(get_turf(repo), repo))
 		cost *= 2 // salt/ash/lit torch doubles drain
 	cost = magic_era_cost(cost, (G.effect == "soothe" || G.effect == "chime"))
 	if (istype(repo) && !ward_drain(repo, cost, actor))
@@ -251,9 +296,17 @@ var/global/list/spellwork_active_bindings = null
 			if ("soothe")
 				if (istype(actor))
 					actor.adjust_mood(1, "a calming presence")
+			if ("seal_door")
+				if (istype(target_atom, /obj/structure/simple_door))
+					var/obj/structure/simple_door/D = target_atom
+					if (D.state)
+						D.Close()
+					D.visible_message(SPAN_NOTICE("<i>\The [D] shuts firmly on its own.</i>"))
+			if ("mark_omen")
+				if (istype(actor))
+					to_chat(actor, SPAN_WARNING("<i>A quiet chill marks the moment.</i>"))
 			if ("lift_hold")
-				if (istype(caster) && istype(actor))
-					. = spellwork_try_lift_hold(caster, actor, FALSE)
+				. = spellwork_try_lift_hold(caster, actor, FALSE)
 	catch(var/exception/e)
 		log_debug("spellwork_execute error: [e]")
 		. = FALSE
