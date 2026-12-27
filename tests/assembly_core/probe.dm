@@ -1,0 +1,276 @@
+// Native DreamDaemon probe for Civ13 Assembly Core Runtime (docs/assembly-core-civ13.md).
+// Exercises all 9 integration contracts on the pinned BYOND engine:
+//   1. piece_projects.dm + core /datum/piece_plan reconciliation (slipway_design, piece_pay, spent)
+//   2. C13ASM/2 codec & all 11 presets: preset -> instantiate -> survey == preset lossless parity
+//   3. /obj/structure/assembly_line_bay bulk staged build == hand-built 1:1 parity
+//   4. /obj/item/prefab_subassembly_kit (powerpack, body_kit, precast_wall_panel, turret_ring)
+//      one-action install == hand-built identical modular parts + individual salvage
+//   5. Arbitrary-polygon civ13_mobile_grid + dirty-cached 3D CoM balance physics + rigid move/turn
+//   6. Physical bus Edmonds-Karp flow, battle-damage cell severing, fuel/coolant coupling & repair
+//   7. C13HOUSE (/datum/house_plan) <-> C13ASM/2 <-> civ13_static staged piece_plan, load & diff
+//   8. civ13_single_atom slot host adapter (modular furniture, modular computer, C13GUN/1 roundtrip)
+//   9. Live MFD v2 providers (STATUS, BUSES, BUS_NET, BLUEPRINT_DIFF) & virtual blueprint preview
+
+var/global/assembly_probe_checks = 0
+var/global/assembly_probe_failures = 0
+var/global/assembly_probe_runtime_errors = 0
+
+/proc/assembly_probe_check(condition, label)
+	assembly_probe_checks++
+	if (!condition)
+		assembly_probe_failures++
+		world.log << "FAIL: [label]"
+	else
+		world.log << "PASS: [label]"
+
+/world/Error(exception/E)
+	assembly_probe_runtime_errors++
+	world.log << "RUNTIME_ERROR: [E.name] ([E.file]:[E.line])"
+
+/world/New()
+	..()
+	assembly_probe_run_all()
+	var/list/summary = list(
+		"checks" = assembly_probe_checks,
+		"failures" = assembly_probe_failures,
+		"runtime_error" = assembly_probe_runtime_errors,
+		"byond_version" = world.byond_version,
+		"byond_build" = world.byond_build,
+	)
+	world.log << "RESULT: [json_encode(summary)]"
+	del(src)
+
+/proc/assembly_probe_run_all()
+	// ---- 1. piece_projects.dm + core /datum/piece_plan compatibility ----
+	var/datum/slipway_design/schooner/SCH = new
+	assembly_probe_check(istype(SCH, /datum/piece_plan), "slipway_design inherits core /datum/piece_plan")
+	assembly_probe_check(SCH.stages.len == 6, "slipway_design/schooner preserves 6 type-level stages")
+	assembly_probe_check(SCH.total_pieces() == 16, "schooner total_pieces == 16")
+	var/list/sch_cost = SCH.total_cost()
+	assembly_probe_check(sch_cost["wood"] == 180 && sch_cost["cloth"] == 20 && sch_cost["rope"] == 4, "schooner total_cost intact")
+	var/list/sch_paid = list("wood" = 4)
+	var/list/sch_need = SCH.still_needed(0, sch_paid)
+	assembly_probe_check(sch_need["wood"] == 6, "piece_plan still_needed deducts partial paid")
+	var/list/sch_spent = SCH.spent(2, sch_paid)
+	assembly_probe_check(sch_spent["wood"] == 24, "piece_plan spent accounts done + partial paid")
+	var/sch_txt = SCH.progress_text(0, sch_paid)
+	assembly_probe_check(findtext(sch_txt, "Building a sailing schooner:") == 1, "piece_plan progress_text keeps Civ13 phrasing")
+	qdel(SCH)
+
+	// ---- 2. All 11 C13ASM/2 presets: preset -> instantiate -> survey == preset ----
+	var/list/presets = assembly_presets()
+	var/list/expected_presets = list(
+		"car_sedan", "truck_cargo", "bus_transit", "tank_medium",
+		"plane_prop", "ship_patrol", "sub_coastal", "house_cottage",
+		"furniture_armchair", "computer_minicomputer", "gun_service_rifle",
+	)
+	assembly_probe_check(presets.len == expected_presets.len, "preset registry has all 11 presets")
+	var/all_roundtrip_ok = TRUE
+	for (var/pid in expected_presets)
+		var/raw = presets[pid]
+		var/datum/assembly_blueprint/BP = assembly_codec_decode(raw)
+		if (!BP || assembly_codec_encode(BP) != raw)
+			all_roundtrip_ok = FALSE
+			world.log << "PRESET_DECODE_MISMATCH: [pid]"
+			if (BP)
+				qdel(BP)
+			continue
+		var/datum/assembly/civ13/A = civ13_assembly_instantiate(BP)
+		var/datum/assembly_blueprint/S = assembly_survey(A)
+		if (!A || !S || S.encode() != raw || S.digest() != BP.digest())
+			all_roundtrip_ok = FALSE
+			world.log << "PRESET_ROUNDTRIP_MISMATCH: [pid]"
+		if (S)
+			qdel(S)
+		if (A)
+			qdel(A)
+		qdel(BP)
+	assembly_probe_check(all_roundtrip_ok, "all 11 C13ASM/2 presets roundtrip losslessly (preset -> instantiate -> survey == preset)")
+
+	// Tampered C13ASM/2 checksum must be rejected cleanly.
+	var/list/bad_errs = list()
+	var/datum/assembly_blueprint/BAD = assembly_codec_decode("C13ASM/2:deadbeef:{\"v\":2,\"name\":\"Bad\",\"domain\":\"vehicle\",\"body\":\"mobile_grid\",\"cells\":[]}", bad_errs)
+	assembly_probe_check(isnull(BAD) && bad_errs.len > 0, "C13ASM/2 rejects tampered MD5 checksum")
+
+	// ---- 3. Assembly Line Bay bulk == hand 1:1 parity ----
+	var/datum/assembly_blueprint/CAR_BP = assembly_preset("car_sedan")
+	var/datum/assembly/civ13/HAND_CAR = civ13_assembly_instantiate(CAR_BP, null, NORTH, list("origin_tag" = "hand"))
+	var/obj/structure/assembly_line_bay/BAY = new
+	assembly_probe_check(BAY.load_preset("car_sedan"), "assembly_line_bay loads car_sedan preset")
+	var/list/bay_need = BAY.required_remaining()
+	assembly_probe_check(bay_need.len > 0, "assembly_line_bay computes non-empty material BOM")
+	// Attempt without stock must refuse cleanly.
+	assembly_probe_check(!BAY.advance_piece(), "assembly_line_bay refuses piece when stock is empty")
+	for (var/mat in bay_need)
+		BAY.load_material(mat, bay_need[mat])
+	var/datum/assembly/civ13/LINE_CAR = BAY.run_cycle()
+	assembly_probe_check(istype(LINE_CAR) && LINE_CAR.origin_tag == "assembly_line", "assembly_line_bay outputs genuine /datum/assembly/civ13")
+	assembly_probe_check(BAY.built_count == 1 && !BAY.stock.len, "assembly_line_bay consumes exact BOM stock and increments built_count")
+	var/datum/assembly_blueprint/HAND_SURV = assembly_survey(HAND_CAR)
+	var/datum/assembly_blueprint/LINE_SURV = assembly_survey(LINE_CAR)
+	assembly_probe_check(HAND_SURV.encode() == LINE_SURV.encode(), "assembly_line_bay output == hand-built survey (100% 1:1 parity)")
+	assembly_probe_check(HAND_CAR.total_mass() == LINE_CAR.total_mass(), "assembly_line_bay output == hand-built mass")
+	var/list/hcom = HAND_CAR.center_of_mass()
+	var/list/lcom = LINE_CAR.center_of_mass()
+	assembly_probe_check(hcom["lx"] == lcom["lx"] && hcom["ly"] == lcom["ly"] && hcom["storey"] == lcom["storey"], "assembly_line_bay output == hand-built 3D CoM")
+	assembly_probe_check(json_encode(HAND_CAR.capabilities()) == json_encode(LINE_CAR.capabilities()), "assembly_line_bay output == hand-built capabilities")
+	qdel(HAND_SURV)
+	qdel(LINE_SURV)
+	qdel(HAND_CAR)
+	qdel(LINE_CAR)
+	qdel(BAY)
+	qdel(CAR_BP)
+
+	// ---- 4. Prefab Sub-Assembly Kits install == hand-built + individual salvage ----
+	var/datum/assembly_blueprint/BARE_BP = assembly_blueprint_new("Kit Chassis", "vehicle", ASSEMBLY_BODY_MOBILE_GRID)
+	BARE_BP.set_cell(0, 0, 0, "steel_frame", "steel", null, 40)
+	BARE_BP.set_cell(1, 0, 0, "steel_frame", "steel", null, 40)
+	var/datum/assembly/civ13/KIT_ASM = civ13_assembly_instantiate(BARE_BP)
+	var/obj/item/prefab_subassembly_kit/PP = prefab_subassembly_kit_create("powerpack")
+	var/obj/item/prefab_subassembly_kit/BK = prefab_subassembly_kit_create("body_kit", null, "racing_red")
+	var/obj/item/prefab_subassembly_kit/WP = prefab_subassembly_kit_create("precast_wall_panel")
+	var/obj/item/prefab_subassembly_kit/TR = prefab_subassembly_kit_create("turret_ring")
+	assembly_probe_check(PP.install_into(KIT_ASM, 0, 0, 0), "prefab powerpack kit installs cleanly")
+	assembly_probe_check(BK.install_into(KIT_ASM, 0, 0, 0), "prefab body_kit installs cleanly")
+	assembly_probe_check(WP.install_into(KIT_ASM, 1, 0, 0), "prefab precast_wall_panel installs cleanly")
+	assembly_probe_check(TR.install_into(KIT_ASM, 1, 0, 0), "prefab turret_ring installs cleanly")
+	assembly_probe_check(KIT_ASM.capability_total("horsepower") == 160 && KIT_ASM.capability_total("firepower") == 75, "prefab kits grant real modular slot capabilities")
+	// Salvage just the radiator from the powerpack cell (zero monolithic lock-in).
+	var/datum/salvaged = assembly_salvage_slot_part(KIT_ASM, 0, 0, 0, "cooling", "radiator")
+	assembly_probe_check(istype(salvaged) && KIT_ASM.capability_total("cooling") == 0 && KIT_ASM.capability_total("horsepower") == 160, "individual part salvage works after prefab kit install")
+	if (salvaged)
+		qdel(salvaged)
+	qdel(PP)
+	qdel(BK)
+	qdel(WP)
+	qdel(TR)
+	qdel(KIT_ASM)
+	qdel(BARE_BP)
+
+	// ---- 5. Arbitrary-polygon civ13_mobile_grid + dirty-cached 3D CoM balance physics ----
+	var/datum/assembly_blueprint/PLANE_BP = assembly_preset("plane_prop")
+	var/datum/assembly/civ13/PLANE = civ13_assembly_instantiate(PLANE_BP)
+	var/datum/assembly_body/civ13_mobile_grid/PMB = PLANE.body
+	assembly_probe_check(istype(PMB), "plane_prop uses /datum/assembly_body/civ13_mobile_grid")
+	var/list/pgeo = PMB.polygon_bounds()
+	assembly_probe_check(!pgeo["is_rectangular"] && pgeo["cell_count"] == 7, "plane_prop is a non-rectangular 7-cell T polygon")
+	var/list/bal0 = PMB.balance_metrics()
+	var/recomp_before = PLANE.stats_recomputes
+	PMB.balance_metrics()
+	assembly_probe_check(PLANE.stats_recomputes == recomp_before, "balance_metrics uses dirty-cached mass & CoM (0 redundant recomputes)")
+	// Load heavy off-center ballast on starboard wing tip (2, 1, 0) & elevated storey 1.
+	PLANE.set_extra_mass("cargo_ballast", 250, 2, 1, 1)
+	var/list/bal1 = PMB.balance_metrics()
+	assembly_probe_check(PLANE.stats_recomputes == recomp_before + 1, "extra mass mutation triggers single dirty recompute")
+	assembly_probe_check(bal1["turning_tip_factor"] > bal0["turning_tip_factor"], "off-center/high mass increases turning_tip_factor")
+	assembly_probe_check(bal1["aircraft_stall_margin"] < bal0["aircraft_stall_margin"], "off-center mass reduces aircraft_stall_margin")
+	assembly_probe_check(bal1["ship_list_deg"] > bal0["ship_list_deg"] && bal1["ship_drag_factor"] > bal0["ship_drag_factor"], "lateral mass increases ship_list_deg and ship_drag_factor")
+	// Test world binding, rigid move_to, and turn_to on a map turf if world has map tiles.
+	var/turf/T0 = locate(10, 10, 1)
+	var/turf/T1 = locate(11, 10, 1)
+	if (T0 && T1)
+		PLANE.bind_world_origin(T0, NORTH, TRUE)
+		assembly_probe_check(PMB.move_to(T1, NORTH) && PLANE.origin == T1 && PMB.moves_completed == 1, "mobile_grid rigid move_to translates arbitrary polygon")
+		assembly_probe_check(PMB.turn_to(EAST) && PLANE.dir == EAST && PMB.last_swing_time > 0, "mobile_grid turn_to rotates arbitrary polygon and computes turn_swing_time")
+	qdel(PLANE)
+	qdel(PLANE_BP)
+
+	// ---- 6. Physical Bus Runtime: Edmonds-Karp flow, cell severing, fuel/coolant coupling & repair ----
+	var/datum/assembly_blueprint/TANK_BP = assembly_preset("tank_medium")
+	var/datum/assembly/civ13/TANK = civ13_assembly_instantiate(TANK_BP)
+	var/list/dt0 = TANK.bus_runtime.drivetrain_summary()
+	assembly_probe_check(dt0["delivered"] == 300 && dt0["effective_torque"] == 300 && !dt0["overheating"], "healthy tank delivers full 300 torque with 1.0 fuel ratio and no overheat")
+	var/list/sig0 = TANK.bus_runtime.dispatch_signal("driver", "fire_main_gun")
+	assembly_probe_check(("turret" in sig0) && ("diesel" in sig0), "signal bus dispatches driver command to turret and diesel")
+	// Battle damage to cell 0,0,0 (fuel tank cell) -> fuel starved -> effective torque drops to 0!
+	var/hits = TANK.bus_runtime.apply_cell_damage("0,0,0", 100, list(ASSEMBLY_BUS_FUEL))
+	var/list/dt1 = TANK.bus_runtime.drivetrain_summary()
+	assembly_probe_check(hits > 0 && dt1["fuel_ratio"] == 0 && dt1["effective_torque"] == 0, "severing fuel cell drops effective_torque to 0 via fuel coupling")
+	assembly_probe_check("fuel_starved" in TANK.faults(), "fuel starvation surfaces in assembly faults()")
+	// Battle damage to cell 1,1,0 severs torque conduit to left track & signal to turret.
+	TANK.bus_runtime.apply_cell_damage("1,1,0", 100)
+	var/list/dt2 = TANK.bus_runtime.drivetrain_summary()
+	assembly_probe_check(dt2["delivered"] == 150, "severing cell 1,1,0 cuts left track torque conduit (300 -> 150)")
+	// Repair both damaged cells -> restores full 300 effective torque!
+	TANK.bus_runtime.repair_cell_buses("0,0,0")
+	TANK.bus_runtime.repair_cell_buses("1,1,0")
+	var/list/dt3 = TANK.bus_runtime.drivetrain_summary()
+	assembly_probe_check(dt3["delivered"] == 300 && dt3["effective_torque"] == 300 && !TANK.faults().len, "repair_cell_buses restores 100% torque and clears all bus faults")
+	qdel(TANK)
+	qdel(TANK_BP)
+
+	// ---- 7. C13HOUSE <-> C13ASM/2 <-> civ13_static staged piece_plan, load check & diff ----
+	var/datum/house_plan/HP = new
+	HP.name = "Stone Watchhouse"
+	HP.set_cell(1, 2, 2, "w", "W", "t", null)
+	HP.set_cell(1, 3, 2, "w", "d", "t", null)
+	HP.set_cell(2, 2, 2, "w", "w", "t", null)
+	var/orig_hcode = HP.to_code()
+	var/datum/assembly_blueprint/HBP = assembly_blueprint_from_house_plan(HP)
+	var/datum/house_plan/HP2 = house_plan_from_assembly_blueprint(HBP)
+	assembly_probe_check(istype(HBP) && istype(HP2) && HP2.to_code() == orig_hcode, "C13HOUSE -> C13ASM/2 -> C13HOUSE roundtrip preserves exact house code")
+	var/datum/assembly/civ13/HOUSE = civ13_assembly_instantiate(HBP)
+	var/datum/assembly_body/civ13_static/STB = HOUSE.body
+	var/datum/piece_plan/HPLAN = STB.compile_contractor_piece_plan()
+	assembly_probe_check(istype(HPLAN) && HPLAN.total_pieces() > 0, "civ13_static compiles staged contractor /datum/piece_plan")
+	var/list/lrep0 = STB.structural_load_report()
+	assembly_probe_check(lrep0["supported"], "supported 2-storey house passes structural_load_report()")
+	// Add unsupported upper-storey overhang at (4, 2, 1) and remove an edge to test load + diff!
+	HOUSE.add_cell(4, 2, 1, "wood_floor", "planks", null, 30)
+	var/list/lrep1 = STB.structural_load_report()
+	assembly_probe_check(!lrep1["supported"] && ("4,2,1" in lrep1["unsupported_cells"]), "structural_load_report catches unsupported upper-storey overhang")
+	var/list/outlines = STB.repair_outlines()
+	assembly_probe_check(outlines.len > 0, "civ13_static repair_outlines detects live drift against blueprint")
+	qdel(HPLAN)
+	qdel(HOUSE)
+	qdel(HBP)
+	qdel(HP2)
+	qdel(HP)
+
+	// ---- 8. civ13_single_atom adapter (furniture, modular computer, C13GUN/1) ----
+	var/obj/structure/bed/CHAIR = new
+	CHAIR.name = "Oak Armchair"
+	CHAIR.modular_furniture_shape = "Chair"
+	CHAIR.furniture_finish = "Walnut"
+	CHAIR.furniture_upholstery_a = furniture_upholstery_record("cloth", "red")
+	CHAIR.furniture_upholstery_b = furniture_upholstery_record("leather")
+	var/datum/assembly/civ13/FURN_ASM = assembly_from_modular_furniture(CHAIR)
+	assembly_probe_check(istype(FURN_ASM) && FURN_ASM.domain == "furniture" && FURN_ASM.capability_total("comfort") == 2, "assembly_from_modular_furniture adapts chair upholstery into slot_host")
+	qdel(FURN_ASM)
+	qdel(CHAIR)
+
+	var/obj/structure/modular_computer/MC = new
+	var/datum/assembly/civ13/COMP_ASM = assembly_from_modular_computer(MC)
+	assembly_probe_check(istype(COMP_ASM) && COMP_ASM.domain == "computer" && COMP_ASM.get_cell(0, 0, 0).slot_host.slot_capacity(COMPUTER_SLOT_CPU) == 1, "assembly_from_modular_computer adapts chassis slots and power bus")
+	qdel(COMP_ASM)
+	qdel(MC)
+
+	var/gun_code = "C13GUN/1/Field_Carbine/wood_stock/bolt_receiver/internal_mag/rifled_barrel/7.62mm/rifle_wood"
+	var/datum/assembly/civ13/GUN_ASM = assembly_from_gun_code(gun_code)
+	var/gun_code2 = gun_code_from_assembly(GUN_ASM)
+	assembly_probe_check(istype(GUN_ASM) && gun_code2 == gun_code, "C13GUN/1 -> assembly -> C13GUN/1 roundtrips losslessly")
+	qdel(GUN_ASM)
+
+	// ---- 9. Live MFD v2 providers & Virtual Blueprint Preview adapter ----
+	var/datum/assembly_blueprint/MFD_BP = assembly_preset("tank_medium")
+	var/datum/assembly/civ13/LIVE_TANK = civ13_assembly_instantiate(MFD_BP)
+	var/list/live_pages = LIVE_TANK.mfd_pages(null)
+	assembly_probe_check(("STATUS" in live_pages) && ("BUSES" in live_pages) && ("BUS_NET" in live_pages) && ("BLUEPRINT_DIFF" in live_pages), "live assembly composes STATUS, BUSES, BUS_NET, and BLUEPRINT_DIFF MFD pages")
+	var/list/bus_read = LIVE_TANK.mfd_reading("BUS_NET", null, null)
+	assembly_probe_check(bus_read["healthy"] && bus_read["drivetrain"]["effective_torque"] == 300, "assembly_buses MFD provider reports healthy live drivetrain telemetry")
+	var/list/diff_read0 = LIVE_TANK.mfd_reading("BLUEPRINT_DIFF", null, null)
+	assembly_probe_check(diff_read0["matches"] && diff_read0["repair_count"] == 0, "assembly_diff MFD provider reports 0 diffs on pristine assembly")
+	LIVE_TANK.get_cell(1, 2, 0).clear_edge("N")
+	var/list/diff_read1 = LIVE_TANK.mfd_reading("BLUEPRINT_DIFF", null, null)
+	assembly_probe_check(!diff_read1["matches"] && diff_read1["repair_count"] > 0, "assembly_diff MFD provider detects removed glacis armour edge live")
+
+	// Virtual blueprint preview adapter runs the exact same providers without spawning world atoms.
+	var/datum/assembly_blueprint_preview/PREV = new(MFD_BP, null, /datum/assembly/civ13)
+	var/list/prev_pages = PREV.mfd_pages(null)
+	assembly_probe_check(("STATUS" in prev_pages) && ("BUS_NET" in prev_pages) && ("BLUEPRINT_DIFF" in prev_pages), "virtual blueprint preview exposes identical MFD pages")
+	var/list/prev_bus = PREV.mfd_reading("BUS_NET", null, null)
+	assembly_probe_check(prev_bus["preview"] && prev_bus["drivetrain"]["effective_torque"] == 300, "virtual blueprint preview matches live BUS_NET schema with preview=TRUE")
+	assembly_probe_check(PREV.mfd_order("BUS_NET", "dispatch_signal", "driver", null, null) == "Blueprint preview is read-only.", "virtual blueprint preview enforces read-only mfd_order")
+	qdel(PREV)
+	qdel(LIVE_TANK)
+	qdel(MFD_BP)

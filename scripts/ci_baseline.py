@@ -4652,6 +4652,20 @@ SUITES = {
             'config/crafting/factory_recipes.txt',
         ),
     },
+    'assembly_core': {
+        'files': ('tests/assembly_core/test_assembly_core.py',),
+        'paths': (
+            'tests/assembly_core/',
+            'code/modules/assembly/',
+            'docs/assembly-core-civ13.md',
+            'wiki/src/guides/Guide_to_Modular_Assemblies.md',
+        ),
+        'shared_paths': (
+            'civ13.dme',
+            'code/modules/1713/piece_projects.dm',
+            'core/core_assembly.dme',
+        ),
+    },
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

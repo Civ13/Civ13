@@ -64,7 +64,7 @@
 	return "Building the [name] from her sheet: [done] of [total_pieces()] pieces fitted. Stage [next[1]] of [stages.len], [stage["name"]]: the next [stage["verb"]] ([next[2]] of [stage["pieces"]]) needs [piece_cost_text(still_needed(done, paid))]."
 
 /// Adds one stage of n pieces to plan P.
-/datum/piece_plan/sheet/proc/add_stage(stage_name, n, list/cost, part, verb)
+/datum/piece_plan/sheet/add_stage(stage_name, n, list/cost, part, verb)
 	if (n > 0)
 		stages += list(list("name" = stage_name, "pieces" = n, "cost" = cost, "part" = part, "verb" = verb))
 
