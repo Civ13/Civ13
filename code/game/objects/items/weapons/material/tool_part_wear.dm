@@ -25,6 +25,8 @@
 
 /obj/item/weapon/material
 	var/tool_binding_condition
+	// Remaining head durability ceiling after sharpening strain (null until first sharpened).
+	var/tool_head_max
 
 /// TRUE when this tool's head, handle and binding wear apart: a plain work
 /// tool of a family made from a head part (tool_heads.dm), or its stone or
@@ -62,20 +64,27 @@
 /obj/item/weapon/material/proc/tool_head_lashed()
 	return tool_head_needs_binding(tool_head_material || (material ? material.name : null))
 
-/// Starts tracking the parts once, from the tool's current health.
+/// Starts tracking the parts once, preserving any preset head or handle condition.
 /obj/item/weapon/material/proc/init_tool_parts()
 	if (!isnull(tool_binding_condition))
 		return
 	var/condition = max(0, min(1, health / max(1, maxhealth)))
-	tool_head_condition = condition
-	tool_handle_condition = condition
-	tool_binding_condition = tool_head_lashed() ? condition : 1
+	var/parts_preset = isnum(tool_head_condition) || isnum(tool_handle_condition)
+	if (!isnum(tool_head_condition))
+		tool_head_condition = condition
+	if (!isnum(tool_handle_condition))
+		tool_handle_condition = condition
+	tool_binding_condition = tool_head_lashed() ? (parts_preset ? 1 : condition) : 1
 	if (!tool_head_material)
 		tool_head_material = material.name
 		tool_head_quality = max(0.5, min(2, crafting_quality))
 	if (!tool_handle_material)
 		tool_handle_material = "wood"
 		tool_handle_quality = 1
+
+/// Effective head durability pool, reduced only when the head itself is sharpened.
+/obj/item/weapon/material/proc/tool_head_life()
+	return isnum(tool_head_max) ? max(1, tool_head_max) : max(1, maxhealth * TOOL_HEAD_LIFE)
 
 /// Health follows the weakest part. Direct damage (a parry, a hit) taken off
 /// health since the last sync is put on the head, as on the hatchet.
@@ -92,7 +101,7 @@
 		return FALSE
 	sync_tool_parts()
 	var/life = max(1, maxhealth)
-	tool_head_condition = max(0, tool_head_condition - amount / (life * TOOL_HEAD_LIFE))
+	tool_head_condition = max(0, tool_head_condition - amount / tool_head_life())
 	tool_handle_condition = max(0, tool_handle_condition - amount / life)
 	if (tool_head_lashed())
 		tool_binding_condition = max(0, tool_binding_condition - amount / (life * TOOL_BINDING_LIFE))
@@ -144,15 +153,24 @@
 	sync_tool_parts()
 	return min(tool_head_condition, tool_handle_condition, tool_binding_condition)
 
-// Sharpening restores the head only; the handle and lashing are replaced.
+// Sharpening restores the head only; strain shrinks only the head's ceiling,
+// leaving handle and lashing lifetime intact.
+/obj/item/weapon/material/too_worn_to_repair(strain = 0)
+	if (!tool_parts_split())
+		return ..()
+	var/head_life = tool_head_life()
+	return head_life - min(strain, head_life * 0.1) < 1
+
 /obj/item/weapon/material/repair_wear(amount, strain = 0)
 	if (!tool_parts_split())
 		return ..()
 	sync_tool_parts()
 	if (too_worn_to_repair(strain) || tool_head_condition >= 1)
 		return FALSE
-	maxhealth -= min(strain, maxhealth * 0.1)
-	tool_head_condition = min(1, tool_head_condition + amount / max(1, maxhealth * TOOL_HEAD_LIFE))
+	var/head_life = tool_head_life()
+	head_life -= min(strain, head_life * 0.1)
+	tool_head_max = head_life
+	tool_head_condition = min(1, tool_head_condition + amount / max(1, head_life))
 	health = maxhealth * min(tool_head_condition, tool_handle_condition, tool_binding_condition)
 	return TRUE
 

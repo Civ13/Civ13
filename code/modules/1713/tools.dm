@@ -178,11 +178,14 @@
 	secondary_action = TRUE
 
 /obj/item/weapon/material/shovel/spade/foldable/secondary_attack_self(mob/living/human/user)
-	if (secondary_action)
-		if (do_after(user, 10, src, can_move = TRUE))
+	if (secondary_action && istype(user))
+		if (do_after(user, 10, src, can_move = TRUE) && !QDELETED(src) && loc == user)
 			user.visible_message("<span class='warning'>[user] folds their [src] closed.</span>", "<span class='notice'>You fold your [src] closed.</span>", "<span class='warning'>You hear something being folded nearby.</span>")
+			var/obj/item/weapon/foldable_shovel/F = new path(get_turf(user))
+			F.store_unfolded_state(src)
+			user.drop_from_inventory(src)
 			qdel(src)
-			usr.put_in_any_hand_if_possible(new path, prioritize_active_hand = TRUE)
+			user.put_in_any_hand_if_possible(F, prioritize_active_hand = TRUE)
 
 /obj/item/weapon/material/shovel/trench
 	name = "entrenching tool"
@@ -208,11 +211,14 @@
 	path = /obj/item/weapon/foldable_shovel/trench/etool
 
 /obj/item/weapon/material/shovel/trench/foldable/secondary_attack_self(mob/living/human/user)
-	if (secondary_action)
-		if (do_after(user, 10, src))
-			to_chat(usr, SPAN_NOTICE("You fold your [src] closed."))
+	if (secondary_action && istype(user))
+		if (do_after(user, 10, src) && !QDELETED(src) && loc == user)
+			to_chat(user, SPAN_NOTICE("You fold your [src] closed."))
+			var/obj/item/weapon/foldable_shovel/F = new path(get_turf(user))
+			F.store_unfolded_state(src)
+			user.drop_from_inventory(src)
 			qdel(src)
-			usr.put_in_any_hand_if_possible(new path, prioritize_active_hand = TRUE)
+			user.put_in_any_hand_if_possible(F, prioritize_active_hand = TRUE)
 
 /obj/item/weapon/material/shovel/trench/foldable/etool/german
 	name = "german entrenching tool"
@@ -253,6 +259,52 @@
 	var/path = /obj/item/weapon/material/shovel/spade/foldable
 	secondary_action = TRUE
 	w_class = ITEM_SIZE_SMALL
+	// Saved wear, quality and material from the unfolded shovel so folding never repairs it.
+	var/saved_state_set = FALSE
+	var/saved_material_name = null
+	var/saved_head_condition = null
+	var/saved_handle_condition = null
+	var/saved_binding_condition = null
+	var/saved_handle_material = null
+	var/saved_handle_quality = null
+	var/saved_head_max = null
+
+/// Copies wear, quality and component state from unfolded shovel S onto this folded shovel.
+/obj/item/weapon/foldable_shovel/proc/store_unfolded_state(obj/item/weapon/material/shovel/S)
+	if (!istype(S))
+		return
+	saved_state_set = TRUE
+	health = S.health
+	maxhealth = S.maxhealth
+	crafting_quality = S.crafting_quality
+	maker_quality = S.maker_quality
+	masterwork = S.masterwork
+	saved_material_name = S.material ? S.material.name : S.default_material
+	saved_head_condition = S.tool_head_condition
+	saved_handle_condition = S.tool_handle_condition
+	saved_binding_condition = S.tool_binding_condition
+	saved_handle_material = S.tool_handle_material
+	saved_handle_quality = S.tool_handle_quality
+	saved_head_max = S.tool_head_max
+
+/// Restores saved wear, quality and component state onto unfolded shovel S.
+/obj/item/weapon/foldable_shovel/proc/restore_unfolded_state(obj/item/weapon/material/shovel/S)
+	if (!saved_state_set || !istype(S))
+		return
+	S.crafting_quality = crafting_quality
+	S.maker_quality = maker_quality
+	S.masterwork = masterwork
+	if (isnum(maxhealth) && maxhealth > 0)
+		S.maxhealth = maxhealth
+	if (isnum(health))
+		S.health = min(S.maxhealth, health)
+	S.tool_head_condition = saved_head_condition
+	S.tool_handle_condition = saved_handle_condition
+	S.tool_binding_condition = saved_binding_condition
+	S.tool_handle_material = saved_handle_material
+	S.tool_handle_quality = saved_handle_quality
+	S.tool_head_max = saved_head_max
+	S.update_force()
 
 /obj/item/weapon/foldable_shovel/trench
 	name = "foldable entrenching tool"
@@ -276,11 +328,14 @@
 	path = /obj/item/weapon/material/shovel/trench/foldable/etool/german
 
 /obj/item/weapon/foldable_shovel/secondary_attack_self(mob/living/human/user)
-	if (secondary_action)
-		if (do_after(user, 5, src, can_move = TRUE))
-			to_chat(usr, SPAN_NOTICE("You quickly snap your [src] open."))
+	if (secondary_action && istype(user))
+		if (do_after(user, 5, src, can_move = TRUE) && !QDELETED(src) && loc == user)
+			to_chat(user, SPAN_NOTICE("You quickly snap your [src] open."))
+			var/obj/item/weapon/material/shovel/S = saved_material_name ? new path(get_turf(user), saved_material_name) : new path(get_turf(user))
+			restore_unfolded_state(S)
+			user.drop_from_inventory(src)
 			qdel(src)
-			usr.put_in_any_hand_if_possible(new path, prioritize_active_hand = TRUE)
+			user.put_in_any_hand_if_possible(S, prioritize_active_hand = TRUE)
 
 /obj/item/weapon/material/shovel/spade/small
 	name = "small shovel"

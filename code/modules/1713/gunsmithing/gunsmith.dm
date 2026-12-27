@@ -815,15 +815,15 @@
 	icon_state = "none"
 
 	var/stock_type = "none"
-	var/image/stock_img = null
+	var/tmp/image/stock_img = null
 
 	var/receiver_type = "none"
-	var/image/receiver_img = null
+	var/tmp/image/receiver_img = null
 
 	var/feeding_type = "none"
-	var/image/feeding_img = null
+	var/tmp/image/feeding_img = null
 	var/barrel_type = "none"
-	var/image/barrel_img = null
+	var/tmp/image/barrel_img = null
 
 	var/override_sprite = null
 	var/override_icon = 'icons/obj/guns/gun.dmi'
@@ -837,7 +837,7 @@
 	//bolt action
 	var/step = 0
 	var/bolt_open = FALSE
-	var/check_bolt = FALSE //Keeps the bolt from being interfered with
+	var/tmp/check_bolt = FALSE //Keeps the bolt from being interfered with
 	var/check_bolt_lock = FALSE //For locking the bolt. Didn't put this in with check_bolt to avoid issues
 	var/bolt_safety = FALSE //If true, locks the bolt when gun is empty
 	var/jammed_until = -1
@@ -1568,13 +1568,7 @@
 		if (istype(W, /obj/item/weapon/attachment/bayonet))
 			to_chat(user, "<span class = 'danger'>That won't fit on there.</span>")
 			return FALSE
-		else
-			return ..()
-	if (istype(W, /obj/item/ammo_magazine) || istype(W, /obj/item/ammo_casing))
-		if (istype(W, /obj/item/ammo_magazine) && !magazine_type)
-			return
-		else
-			load_ammo(W, user)
+	return ..()
 
 /obj/item/weapon/gun/projectile/custom/verb/fold()
 	set name = "Toggle Stock"
@@ -1584,13 +1578,14 @@
 	if (stock_type == "Folding Stock")
 		if (folded)
 			folded = FALSE
+			recoil /= stock_recoil_mult
 			to_chat(usr, "You extend the stock on \the [src].")
-			equiptimer +=5
+			equiptimer += 5
 			set_stock()
 			update_icon()
 		else
 			folded = TRUE
-			base_icon = "akms_folded"
+			recoil *= stock_recoil_mult
 			to_chat(usr, "You collapse the stock on \the [src].")
 			equiptimer -= 5
 			set_stock()

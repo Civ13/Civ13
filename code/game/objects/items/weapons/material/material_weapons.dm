@@ -76,7 +76,12 @@
 		qdel(src)
 	else
 		name = "[material.display_name] [initial(name)]"
-		health = round(material.integrity/10)
+		var/mat_hp = round(material.integrity/10)
+		var/init_hp = initial(maxhealth)
+		if (isnum(init_hp) && init_hp > mat_hp && material.name == default_material)
+			health = init_hp
+		else
+			health = mat_hp
 		maxhealth = health
 		if (applies_material_colour)
 			color = material.icon_colour
