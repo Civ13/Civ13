@@ -10053,6 +10053,104 @@ class MtgPocketServiceTests(unittest.TestCase):
         self.assertEqual(revived, {'mtgpocket': True})
         self.assertTrue(state['up'])
 
+    def git(self, repo, *args):
+        return subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args],
+                              check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode().strip()
+
+    def commit(self, repo, name, text):
+        (repo / name).write_text(text, encoding='utf-8')
+        self.git(repo, 'add', name)
+        self.git(repo, 'commit', '-qm', name + text)
+        return self.git(repo, 'rev-parse', '--short=10', 'HEAD')
+
+    def update_fixture(self):
+        """A server started from commit one of its checkout, while the remote has commit two."""
+        remote, repo = self.base / 'remote', self.base / 'repo'
+        remote.mkdir()
+        self.git(remote, 'init', '-q', '-b', 'main')
+        self.commit(remote, 'composer.json', '{}')
+        one = self.commit(remote, 'server.php', 'one')
+        subprocess.run(['git', 'clone', '-q', str(remote), str(repo)], check=True)
+        group = self.write_config()
+        state = {'up': False, 'broken': None, 'started': []}
+
+        def probe(host, port, token):
+            return (state['up'], state['up'], 0, None)
+
+        def start(argv, cwd, log_path):
+            text = (repo / 'server.php').read_text(encoding='utf-8')
+            state['started'].append(text)
+            state['up'] = text != state['broken']
+            return 4242
+
+        def kill(pid):
+            state['up'] = False
+            return True
+
+        def act(action):
+            return shard_group.mtgpocket_service.handle_action(
+                group, action, start=start, kill=kill, probe=probe, alive=lambda pid: True)
+        act('start')
+        two = self.commit(remote, 'server.php', 'two')
+        return remote, repo, group, state, probe, act, one, two
+
+    def test_update_pulls_and_restarts(self):
+        remote, repo, group, state, probe, act, one, two = self.update_fixture()
+        service = shard_group.mtgpocket_service
+        check = service.check_update(group, probe=probe)
+        self.assertEqual((check['current'], check['available'], check['behind'], check['can_update']), (one, two, 1, True))
+        done = act('update')['accepted']['mtgpocket']
+        self.assertEqual((done['updated'], done['from'], done['commit'], done['running']), (True, one, two, True))
+        self.assertEqual(state['started'], ['one', 'two'])
+        self.assertFalse(service.stop_marker_path(group).exists())
+        self.assertEqual(service.group_status(group, probe=probe)['regions']['mtgpocket']['world']['commit'], two)
+        self.assertEqual(act('update')['accepted']['mtgpocket']['message'], 'already up to date')
+        self.assertEqual(state['started'], ['one', 'two'])
+
+    def test_update_restarts_a_server_whose_checkout_was_pulled_by_hand(self):
+        remote, repo, group, state, probe, act, one, two = self.update_fixture()
+        self.git(repo, 'pull', '-q', '--ff-only')
+        check = shard_group.mtgpocket_service.check_update(group, probe=probe)
+        self.assertEqual((check['current'], check['behind'], check['can_update']), (one, 1, True))
+        self.assertTrue(act('update')['accepted']['mtgpocket']['updated'])
+        self.assertEqual(state['started'], ['one', 'two'])
+
+    def test_update_leaves_a_stopped_server_stopped(self):
+        remote, repo, group, state, probe, act, one, two = self.update_fixture()
+        self.assertIn('stop the server', act('update-offline')['refused']['mtgpocket'])
+        act('stop')
+        done = act('update-offline')
+        self.assertEqual(done['refused'], {})
+        self.assertFalse(done['accepted']['mtgpocket']['running'])
+        self.assertEqual(self.git(repo, 'rev-parse', '--short=10', 'HEAD'), two)
+        self.assertEqual(state['started'], ['one'])
+        self.assertTrue(shard_group.mtgpocket_service.stop_marker_path(group).exists())
+
+    def test_update_refuses_what_it_would_lose_or_cannot_finish(self):
+        remote, repo, group, state, probe, act, one, two = self.update_fixture()
+        (repo / 'server.php').write_text('mine', encoding='utf-8')
+        self.assertIn('local edits', act('update')['refused']['mtgpocket'])
+        self.assertEqual((repo / 'server.php').read_text(encoding='utf-8'), 'mine')
+        self.git(repo, 'checkout', '-q', 'server.php')
+        self.commit(remote, 'composer.json', '{"require": {}}')
+        self.assertIn('composer install', act('update')['refused']['mtgpocket'])
+        self.git(repo, 'pull', '-q', '--ff-only')
+        self.commit(repo, 'own.php', 'own')
+        self.commit(remote, 'server.php', 'three')
+        self.assertIn('commits that origin/main lacks', act('update')['refused']['mtgpocket'])
+        self.assertEqual(state['started'], ['one'])
+        self.assertTrue(state['up'])
+
+    def test_update_takes_back_a_version_that_does_not_answer(self):
+        remote, repo, group, state, probe, act, one, two = self.update_fixture()
+        state['broken'] = 'two'
+        with mock.patch.object(shard_group.mtgpocket_service, 'UPDATE_WAIT_SECONDS', 0):
+            refused = act('update')['refused']['mtgpocket']
+        self.assertIn('did not answer', refused)
+        self.assertEqual(state['started'], ['one', 'two', 'one'])
+        self.assertTrue(state['up'])
+        self.assertEqual(self.git(repo, 'rev-parse', '--short=10', 'HEAD'), one)
+
     def test_coexists_with_civ13_group_and_detects_port_conflict(self):
         self.write_config()
         earth_path = self.base / 'earth.json'

@@ -15997,6 +15997,7 @@
 "/obj/structure/mouse_nest:take_bait": ["list/baits", "Has the mice eat the poison bait in baits, killing some of them. Returns the number killed."],
 "/obj/structure/mouse_nest:try_emerge": ["", "Tries to send a mouse out of the nest. Returns the mouse, or null."],
 "/obj/structure/mouse_nest:try_spread": ["list/scan", "Tries to start a new nest near food in scan. Returns the new nest, or null."],
+"/obj/structure/mtg_table:New": ["", "Lays out a deck and a face-down card for each of the two players, across the table from one another."],
 "/obj/structure/mtg_table:apply_answer": ["player_id, list/answer, asked", "Keeps what the sidecar answered for player_id. asked is the number of the request it answers."],
 "/obj/structure/mtg_table:follow": ["match_id, except_id", "Shows a changed game to everyone else at it, and goes on looking for moves made outside this world."],
 "/obj/structure/mtg_table:look_again": ["", "Looks for moves made elsewhere, over and over while a window shows a game that can change."],
