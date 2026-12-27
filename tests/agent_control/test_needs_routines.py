@@ -919,7 +919,7 @@ class PrerequisiteTests(unittest.TestCase):
         actor = me(recipe_gates={"sharpen_flint": False})
         sit, _ = situation(observe(actor, nearby=[ROCK, logs]))
         self.assertEqual(routines.milestone_step(sit, "flint"), (0, [{"do": "find_flint", "target": ROCK["ref"]}]))
-        self.assertIsNone(scripts.flint(sit))
+        self.assertEqual(scripts.flint(sit), [{"do": "find_flint", "target": ROCK["ref"]}])  # two raw flints are knapped
         self.assertEqual(scripts.wood(sit), [{"do": "pick_up", "target": logs["ref"]}])
 
     def test_profile_has_a_fixed_budget_and_no_unknown_skills_or_chapter_text(self):

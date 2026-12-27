@@ -16,6 +16,7 @@ import json
 import blueprints
 import needs
 import prerequisites
+import progress
 import scripts
 from memory import campfire, fire_seconds
 
@@ -82,7 +83,7 @@ class Situation:
     def __init__(self, observation, refs, kit, ignored=(), explore_dir="north", box=None, social_age=None, threatened=False):
         self.observation, self.refs, self.kit = observation, refs, kit
         self.me = observation.get("self", {}) or {}
-        self.ignored, self.explore_dir, self.box = ignored, explore_dir, box or {}
+        self.ignored, self.explore_dir, self.box = ignored, explore_dir, {} if box is None else box
         self.last = ""  # the routine that ran last turn
         self.unreached = frozenset()  # remembered water she failed to walk to
         self.water_place = None  # the remembered water plan_drink heads for
@@ -434,6 +435,7 @@ def parse_order(raw):
     return order
 
 
+HOME_RANGE = 60  # tiles from her fire within which she does not build another just to have one
 FAR_PROJECT = 40  # tiles: a building plan farther than this is from another life or land
 
 
@@ -580,6 +582,14 @@ class Routines:
 
     # Choosing ---------------------------------------------------------------------------------------------
 
+    def _home_fire(self, sit):
+        """True while a campfire of hers stands within a walk, though not in sight: one camp is enough."""
+        home = sit.box.get("home") or {}
+        try:
+            return home.get("z") == sit.me.get("z") and max(abs(home["x"] - sit.me["x"]), abs(home["y"] - sit.me["y"])) <= HOME_RANGE
+        except (KeyError, TypeError):
+            return False
+
     def _work(self, sit):
         """The standing order's next step (or the active project's), as (name, plan) or (name, None)."""
         order = self.order
@@ -591,10 +601,15 @@ class Routines:
                 order = {"do": "leather_next", "make": sit.box["leather"]}
             elif sit.box.get("project"):
                 order = {"do": "build_next"}
-            elif rung:
+            elif rung and not (rung == "campfire" and self._home_fire(sit)):
                 order = {"script": rung}
             else:
-                return "", None
+                # Tools and a fire: what she has learned is put to use, and the next chapter written.
+                plan = progress.step(sit)
+                if not plan:
+                    return "", None
+                self.working = {"script": "progress"}
+                return "work: get on", plan
         self.working = order
         name = "work: " + describe_order({k: v for k, v in order.items() if k not in ("times", "logs")})
         if order.get("script"):

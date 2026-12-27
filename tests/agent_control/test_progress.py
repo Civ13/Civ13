@@ -1,0 +1,235 @@
+"""Learning from research books and using what was learned (tools/agent-control/progress.py), without the game."""
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "agent-control"))
+
+import autopilot  # noqa: E402
+import progress  # noqa: E402
+import routines  # noqa: E402
+import scripts  # noqa: E402
+
+ME = "[0xme]"
+BENCH = {"ref": "[0xbench]", "name": "research bench", "type": "/obj/structure/research_bench", "dx": 1, "dy": 0}
+FIRE = {"ref": "[0xfire]", "name": "campfire", "type": "/obj/structure/oven/fireplace", "dx": 2, "dy": 0}
+AXE = {"ref": "[0xaxe]", "name": "flint hatchet", "type": "/obj/item/weapon/material/hatchet/tribal/flint"}
+BOOK = {"ref": "[0xbook]", "name": "book", "type": "/obj/item/weapon/book"}
+
+
+def route(name, subject, source, amount, **extra):
+    return dict({"name": name, "kind": "Material / global", "inputs": [(source, source, str(amount))], "tools": [], "how": "", "era": 0, "research": subject}, **extra)
+
+
+class Tree:
+    """The few recipes these tests need, shaped like techtree.TechTree.routes."""
+
+    def __init__(self):
+        self.routes = {
+            "/obj/item/handle": [route("crude wooden handle", "basic_tools", "/material/wood", 1)],
+            "/obj/item/drill": [route("fire drill", "basic_tools", "/material/wood", 2)],
+            "/obj/item/iron": [route("iron thing", "basic_tools", "/material/iron", 1)],
+            "/obj/structure/big": [route("big thing", "basic_tools", "/material/wood", 90)],
+            "/obj/covers/floor": [route("thatch floor", "primitive_construction", "/material/wood", 1)],
+            "/obj/item/wedge": [route("wooden wedge", "primitive_construction", "/material/wood", 1)],
+            "/obj/structure/support": [route("roof support", "primitive_construction", "/material/wood", 2)],
+        }
+
+
+def item(name, kind, amount=1, ref=None):
+    return {"ref": ref or f"[0x{name}]", "name": name, "type": kind, "amount": amount}
+
+
+def me(left=None, right=None, items=(), known=(), opened=("basic_tools", "primitive_construction"), **kw):
+    held = [row for row in (left, right) if row]
+    state = {"ref": ME, "x": 50, "y": 50, "z": 1, "left_hand": left or "empty", "right_hand": right or "empty", "active_hand": "right", "intent": "help",
+             "stat": 0, "carried": [f"{row['name']} (pocket)" for row in items], "items": held + list(items), "worn": [],
+             "nutrition": 500, "max_nutrition": 500, "water": 300, "max_water": 300,
+             "research": {"book_mode": 1, "exempt": 0, "known": list(known), "open": list(opened)}}
+    state.update(kw)
+    return state
+
+
+def study_row(**kw):
+    return dict({"book": "book", "subject": "basic_tools", "points": 0, "target": 100, "trials_left": 50, "prototypes_left": 5, "inspected": []}, **kw)
+
+
+def look(actor, nearby=(), study=None):
+    out = {"self": actor, "nearby": list(nearby), "terrain": [], "here": {}, "surroundings": {}}
+    if study is not None:
+        out["screens"] = [{"screen": 1, "ref": BENCH["ref"], "status": "interactive", "study": study}]
+    return out
+
+
+def situation(observation, box=None, tree=True):
+    kit = autopilot.routine_kit()
+    kit.tree = Tree() if tree else None
+    refs = [ME] + [row["ref"] for row in observation["nearby"]]
+    return routines.Situation(observation, refs, kit, box=box if box is not None else {})
+
+
+class ProofTests(unittest.TestCase):
+    def test_only_what_one_person_gathers_is_made_to_learn_from(self):
+        names = [row[0] for row in progress.proofs(Tree(), "basic_tools")]
+        self.assertEqual(names, ["crude wooden handle", "fire drill"])
+        self.assertEqual([row[0] for row in progress.proofs(Tree(), "primitive_construction")], ["wooden wedge", "roof support"])
+
+    def test_named_chapters_and_recipes_exist_in_the_game(self):
+        nodes = (ROOT / "code/modules/research_tree/research_node.dm").read_text(encoding="utf-8", errors="replace")
+        ids = set(re.findall(r'new /datum/research_node\("(\w+)"', nodes))
+        chapters = set(progress.ORDER) | {row[1] for row in progress.GOODS} | {chapter for _, needs in progress.BUILDINGS for chapter in needs}
+        self.assertEqual(chapters - ids, set())
+        recipes = {}
+        for line in (ROOT / "config/crafting/material_recipes_global.txt").read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("RECIPE:"):
+                fields = [field.strip() for field in line[7:].split(",")]
+                recipes[(fields[1], fields[0].rstrip("/"))] = (fields[2], float(fields[3]))
+        stacks = {stack: source for source, (stack, _) in progress.MATERIALS.items()}
+        wanted = [(recipe, stack, count, chapter) for _, chapter, recipe, stack, count, _ in progress.GOODS]
+        wanted += [(part[2], part[3], part[4], "basic_tools") for parts in progress.PARTS.values() for part in parts if part[2]]
+        wanted += [("research bench", progress.PLANK, 8, "basic_tools"), ("book", progress.PLANK, 4, None)]
+        for recipe, stack, count, chapter in wanted:
+            with self.subTest(recipe=recipe):
+                path, amount = recipes[(recipe, stacks[stack])]
+                self.assertEqual(amount, count)
+                if chapter:
+                    self.assertIn(f'"{path}" = "{chapter}"', nodes)
+
+
+class StudyTests(unittest.TestCase):
+    def test_a_settler_without_a_bench_cuts_planks_for_one(self):
+        logs = item("wood logs", "/obj/item/stack/material/wood", 4)
+        sit = situation(look(me(right=AXE, left=logs), [FIRE]))
+        self.assertEqual(progress.study(sit), [{"do": "drop", "material": "wood log"}])
+        ground = dict(logs, item=True, dx=0, dy=0)
+        self.assertEqual(progress.study(situation(look(me(right=AXE), [FIRE, ground]))), [{"do": "cut_logs", "target": logs["ref"]}])
+        boards = item("woodplank planks", "/obj/item/stack/material/wood/soft", 8)
+        self.assertEqual(progress.study(situation(look(me(left=boards), [FIRE]))), [{"do": "craft", "recipe": "research bench", "material": "plank"}])
+
+    def test_the_bench_is_opened_given_a_book_and_a_subject(self):
+        box = {}
+        self.assertEqual(progress.study(situation(look(me(), [BENCH]), box)), [{"do": "click", "target": BENCH["ref"]}])
+        self.assertEqual(box["study"]["bench"], [51, 50, 1])
+        boards = item("woodplank planks", "/obj/item/stack/material/wood/soft", 4)
+        empty = {"book": None, "subject": None}
+        self.assertEqual(progress.study(situation(look(me(left=boards), [BENCH], empty), box)),
+                         [{"do": "craft", "recipe": "book", "material": "plank"}])
+        dropped = dict(BOOK, item=True, dx=0, dy=0)
+        self.assertEqual(progress.study(situation(look(me(left=boards), [BENCH, dropped], empty), box)), [{"do": "pick_up", "target": BOOK["ref"]}])
+        self.assertEqual(progress.study(situation(look(me(right=BOOK), [BENCH], empty), box)), [{"do": "click", "target": BENCH["ref"]}])
+        laid = {"book": "book", "subject": None}
+        self.assertEqual(progress.study(situation(look(me(), [BENCH], laid), box)), [{"do": "screen", "screen": 1, "act": "assign", "value": "basic_tools"}])
+
+    def test_trials_then_a_look_at_what_stands_near_then_a_prototype(self):
+        box = {}
+        press = lambda act: [{"do": "screen", "screen": 1, "act": act, "value": "1"}]  # noqa: E731
+        self.assertEqual(progress.study(situation(look(me(), [BENCH], study_row()), box)), press("run_experiment"))
+        self.assertEqual(progress.study(situation(look(me(), [BENCH], study_row(points=50, trials_left=0, inspect="wooden spade")), box)), press("inspect_structure"))
+        done = study_row(points=50, trials_left=0)
+        tree = {"ref": "[0xtree]", "name": "tree", "type": "/obj/structure/wild/tree", "branches": 0, "dx": 3, "dy": 0}
+        self.assertEqual(progress.study(situation(look(me(right=AXE), [BENCH, tree], done), box)), [{"do": "chop", "target": tree["ref"]}])
+        logs = item("wood logs", "/obj/item/stack/material/wood", 3)
+        self.assertEqual(progress.study(situation(look(me(left=logs), [BENCH], done), box)), press("take_book"))
+        self.assertEqual(box["study"]["proof"]["name"], "crude wooden handle")
+
+    def test_the_prototype_is_made_with_the_draft_in_hand_and_laid_by_the_bench(self):
+        logs = item("wood logs", "/obj/item/stack/material/wood", 3)
+        box = {"study": {"proof": {"name": "crude wooden handle", "stack": "wood log", "count": 1, "kind": "/obj/item/handle", "subject": "basic_tools"}, "row": study_row(points=50, trials_left=0)}}
+        self.assertEqual(progress.study(situation(look(me(left=logs, right=BOOK), [BENCH]), box)),
+                         [{"do": "craft", "recipe": "crude wooden handle", "material": "wood log"}])
+        handle = item("crude wooden handle", "/obj/item/handle")
+        self.assertEqual(progress.study(situation(look(me(left=logs, right=BOOK, items=[handle]), [BENCH]), box)),
+                         [{"do": "drop", "material": "crude wooden handle"}])
+        ground = dict(handle, item=True, dx=0, dy=0)
+        self.assertEqual(progress.study(situation(look(me(left=logs, right=BOOK), [BENCH, ground]), box)), [{"do": "click", "target": BENCH["ref"]}])
+        self.assertNotIn("proof", box["study"])
+
+    def test_a_kind_already_inspected_is_not_made_again_and_a_dead_end_is_set_aside(self):
+        logs = item("wood logs", "/obj/item/stack/material/wood", 3)
+        box = {}
+        row = study_row(points=90, trials_left=0, inspected=["/obj/item/handle"])
+        progress.study(situation(look(me(left=logs), [BENCH], row), box))
+        self.assertEqual(box["study"]["proof"]["name"], "fire drill")
+        row = study_row(points=90, trials_left=0, inspected=["/obj/item/handle", "/obj/item/drill"])
+        box["study"]["tried"] = {"basic_tools": ["crude wooden handle"]}
+        progress.study(situation(look(me(left=logs), [BENCH], row), box))
+        self.assertEqual(box["study"]["proof"]["name"], "fire drill")  # another prototype of what she made least
+        box["study"]["tried"] = {"basic_tools": ["fire drill"] * progress.PROOF_LIMIT}
+        self.assertEqual(progress.study(situation(look(me(left=logs), [BENCH], row), box)),
+                         [{"do": "screen", "screen": 1, "act": "assign", "value": "primitive_construction"}])
+        self.assertEqual(box["study"]["set_aside"], ["basic_tools"])
+
+    def test_she_walks_back_to_her_bench_and_forgets_one_from_far_away(self):
+        row = study_row(points=20)
+        box = {"study": {"bench": [80, 50, 1], "row": row}}
+        self.assertEqual(progress.study(situation(look(me()), box)), [{"do": "travel", "x": 80, "y": 50}])
+        box = {"study": {"bench": [450, 50, 1], "row": row}}
+        boards = item("woodplank planks", "/obj/item/stack/material/wood/soft", 8)
+        self.assertEqual(progress.study(situation(look(me(left=boards)), box)), [{"do": "craft", "recipe": "research bench", "material": "plank"}])
+
+    def test_nobody_studies_where_knowledge_is_not_in_books(self):
+        for research in ({"book_mode": 0}, {"book_mode": 1, "exempt": 1, "open": ["basic_tools"]}, {}):
+            with self.subTest(research=research):
+                self.assertIsNone(progress.step(situation(look(me(research=research), [BENCH]))))
+        self.assertIsNone(progress.step(situation(look(me(opened=()), [BENCH]))))
+        self.assertIsNone(progress.study(situation(look(me(), [BENCH]), tree=False)))
+
+
+class GoodsTests(unittest.TestCase):
+    def test_a_chapter_is_put_to_use(self):
+        logs = item("wood logs", "/obj/item/stack/material/wood", 3)
+        box = {}
+        self.assertIsNone(progress.goods(situation(look(me(left=logs)), box)))
+        actor = me(left=logs, known=["basic_tools"])
+        self.assertEqual(progress.goods(situation(look(actor), box)), [{"do": "craft", "recipe": "wooden spade", "material": "wood log"}])
+        spade = item("wooden spade", "/obj/item/weapon/material/shovel/spade/wood")
+        self.assertIsNone(progress.goods(situation(look(me(items=[spade], known=["basic_tools"])), box)))
+        self.assertTrue(box["goods"]["spade"]["done"])
+
+    def test_a_cart_waits_for_its_wheels_and_a_raft_for_rope(self):
+        logs = item("wood logs", "/obj/item/stack/material/wood", 10)
+        box = {"goods": {name: {"tries": 0, "done": True} for name, *_ in progress.GOODS if name not in ("raft", "wooden cart")}}
+        self.assertEqual(progress.goods(situation(look(me(left=logs, known=["carts"])), box)),
+                         [{"do": "craft", "recipe": "wooden wheel", "material": "wood log"}])
+        rope = item("rope", "/obj/item/stack/material/rope", 2)
+        self.assertEqual(progress.goods(situation(look(me(left=logs, right=rope, known=["carts"])), box)),
+                         [{"do": "craft", "recipe": "raft", "material": "wood log"}])
+
+    def test_a_better_building_is_planned_once_its_chapters_are_known(self):
+        box = {"project": None}
+        known = ["primitive_construction", "basic_furniture"]
+        self.assertEqual(progress.building(situation(look(me(known=known)), box)), [{"do": "blueprint", "name": "hut"}])
+        self.assertIsNone(progress.building(situation(look(me(known=known)), box)))
+        self.assertEqual(progress.building(situation(look(me(known=known + ["stone_masonry"])), box)), [{"do": "blueprint", "name": "house"}])
+
+
+class RoutineTests(unittest.TestCase):
+    def test_a_camp_with_its_tools_gets_on_by_itself(self):
+        scheduler = routines.Routines()
+        choice = scheduler.choose(situation(look(me(right=AXE), [FIRE, BENCH])))
+        self.assertEqual((choice.name, choice.plan), ("work: get on", [{"do": "swap_hand"}, {"do": "click", "target": 2}]))
+
+    def test_one_campfire_is_enough_for_a_camp(self):
+        logs = item("wood logs", "/obj/item/stack/material/wood", 4)
+        away = {"home": {"x": 70, "y": 50, "z": 1}, "study": {"bench": [71, 50, 1], "row": study_row()}}
+        self.assertEqual(routines.Routines().choose(situation(look(me(right=AXE, left=logs)), away)).plan, [{"do": "travel", "x": 71, "y": 50}])
+        far = {"home": {"x": 200, "y": 50, "z": 1}}
+        self.assertEqual(routines.Routines().choose(situation(look(me(right=AXE, left=logs)), far)).plan[0]["recipe"], "campfire")
+
+    def test_the_director_may_order_it(self):
+        self.assertEqual(scripts.name_of("research"), "progress")
+        self.assertEqual(scripts.from_text("Study the next chapter at the bench"), "progress")
+
+    def test_flint_is_knapped_until_stone_arms_is_learned(self):
+        actor = me(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"), right=item("flint", "/obj/item/weapon/flint", ref="[0xf2]"),
+                   recipe_gates={"sharpen_flint": 0})
+        self.assertEqual(scripts.flint(situation(look(actor))), [{"do": "knap", "target": 0}])
+        self.assertEqual(autopilot.expand_skill({"skill": "knap", "target": ME}, actor), ([{"do": "click", "target": "[0xf1]", "choose": "Sharp flake"}], ""))
+        one = me(left=item("flint", "/obj/item/weapon/flint", ref="[0xf1]"))
+        self.assertIn("two raw flints", autopilot.expand_skill({"skill": "knap", "target": ME}, one)[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

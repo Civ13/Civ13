@@ -183,6 +183,11 @@
 		return handover_current(queue_generation)
 	return owner_agent == A.name && !agent_control.autospawns[A.name]
 
+/// Whether this is the agent's own saved character, the one that lives on through restarts.
+/datum/agent_character/proc/lasting()
+	var/mob/living/human/own = body
+	return owner_agent && istype(own) && own.persistence_owner_ckey && own.persistence_owner_ckey == agent_account_for(owner_agent) ? TRUE : FALSE
+
 /// Whether this record is still the body's current controller.
 /datum/agent_character/proc/still_registered()
 	return agent_characters[body] == src
@@ -515,8 +520,7 @@
 		if (C.sea_crossing_order?.sleep_ready && !C.sea_crossing_order.started)
 			row["sea_crossing"] = C.sea_crossing_order.route[1]
 		row["stat"] = M.stat
-		var/mob/living/human/own = M
-		if (C.owner_agent && istype(own) && own.persistence_owner_ckey && own.persistence_owner_ckey == agent_account_for(C.owner_agent))
+		if (C.lasting())
 			row["lasting"] = TRUE // saved as the agent's own character, so a restart keeps it
 		if (C.awaiting_driver)
 			row["waiting"] = TRUE
@@ -685,9 +689,10 @@
 	if (!map.recipe_knowledge_enabled())
 		return
 	var/list/known = clean_recipe_node_ids(H.known_recipe_nodes)
-	var/list/learning = list("book_mode" = map.book_research_enabled() ? TRUE : FALSE, "exempt" = H.recipe_knowledge_exempt() ? TRUE : FALSE, "known" = known.Copy(1, min(13, known.len + 1)), "known_total" = known.len, "basic_tools_known" = ("basic_tools" in known) ? TRUE : FALSE, "basic_tools_studied" = H.study_percent("basic_tools"))
+	var/list/learning = list("book_mode" = map.book_research_enabled() ? TRUE : FALSE, "exempt" = H.recipe_knowledge_exempt() ? TRUE : FALSE, "known" = known.Copy(), "known_total" = known.len, "basic_tools_known" = ("basic_tools" in known) ? TRUE : FALSE, "basic_tools_studied" = H.study_percent("basic_tools"))
 	out["research"] = learning
 	if (learning["book_mode"])
+		learning["open"] = agent_open_subjects(H)
 		var/list/scholarship = list()
 		for (var/discipline in scholar_disciplines)
 			scholarship[discipline] = round(H.scholar_level(discipline))

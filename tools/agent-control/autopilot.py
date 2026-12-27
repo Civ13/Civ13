@@ -62,6 +62,7 @@ SKILLS = {
     "cook": ("raw food", "help", 1),
     "light_fire": ("empty", "help", 1),
     "mine": ("pickaxe", "help", 1),
+    "knap": ("flint", "help", 1),
     "fit_pickaxe": ("handle", "help", 1),
     "dig_down": ("shovel", "help", 0),
     "treat": ("medicine", "help", 0),
@@ -157,6 +158,7 @@ Prefer a skill: {"do": skill, "target": number}. A skill sets the right intent a
  sharpen_stick (a stick: sharpen it with sharpened flint), cut_grass (tall grass or a grass tile: cut grass cuttings with sharpened flint),
  twist_twine (target 0: twist two grass cuttings you carry into crude twine),
  bind_axe (a sharpened stick you hold or stand on: bind your sharpened flint to it with twine or sinew, making a flint axe),
+ knap (target 0: strike a sharp flake off one raw flint with another, when you carry two; needs no research),
  fit_pickaxe (target 0: fit a held handle to a pickaxe head you carry, with binding),
  butcher (a dead animal: butcher it with sharpened flint, a knife or an axe for meat and, from goat-sized or bigger animals, sinew),
  chop (a tree: chop it with an axe or hatchet), drink (a water tile: drink), pick_up (a loose item: pick it up),
@@ -1842,6 +1844,22 @@ def adjacent(row):
         return False
 
 
+def _knap(me, active, other):
+    """One raw flint in each hand, then the held one struck on the other."""
+    raw = scripted_tasks.is_raw_flint
+    if scripted_tasks.raw_flints(me) < 2:
+        return [], "knap needs two raw flints: find_flint on a rock (empty hand) until you carry two"
+    steps = [{"do": "intent", "intent": "help"}] if me.get("intent") != "help" else []
+    if raw(active) and raw(other):
+        spare = me["right_hand" if me.get("active_hand") == "left" else "left_hand"]
+        return steps + [{"do": "click", "target": spare["ref"], "choose": "Sharp flake"}], ""
+    if raw(active):
+        return steps + [{"do": "swap_hand"}], ""
+    if active != "empty":  # this hand is wanted for a flint; what it holds is stowed or laid down
+        steps += [{"do": "equip", "soft": True}, {"do": "drop", "soft": True}]
+    return steps + [{"do": "take", "item": "flint"}], ""
+
+
 def _fit_pickaxe(me):
     """Prepare the validated parts, then click the exact head with the handle."""
     path = scripted_tasks.item_type
@@ -1885,6 +1903,8 @@ def expand_skill(step, self_state, rows=None):
     steps = []
     if step["skill"] == "twist_twine":
         return _expand_twist(active, other, self_state)
+    if step["skill"] == "knap":
+        return _knap(self_state, active, other)
     if step["skill"] == "fit_pickaxe":
         if step.get("target") != self_state.get("ref"):
             return [], "fit_pickaxe targets yourself (0) and uses your own carried parts"
@@ -2521,6 +2541,9 @@ def execute(client, character, steps, queue_since):
         elif any(action.get("do") == "verb" and str(action.get("name", "")).lower() == "forage for" for action in actions):
             # A ground search takes 20 to 45 seconds before a slow server stretches it.
             results = wait_for_queue(client, character, queue_since, limit=120.0, poll=1.0)
+        elif any(action.get("do") == "craft" or action.get("act") in ("run_experiment", "inspect_structure") for action in actions):
+            # A bench takes 25 seconds, and twice that when worked from a book not yet learned.
+            results = wait_for_queue(client, character, queue_since, limit=120.0)
         else:
             results = wait_for_queue(client, character, queue_since)
         if results:
@@ -3420,6 +3443,7 @@ def _play(client, args, character, token, model_pool, voice=None):
             'The scheduler runs it; do not give low-level steps or standing orders at a milestone review.'
         )
     kit = routine_kit()
+    kit.tree = tree  # the recipe book, for what a chapter can be learned from
     last_social = time.monotonic()  # when she last spoke with or heard someone
 
     def require_memory_scope(observation):
@@ -3866,6 +3890,8 @@ def _play(client, args, character, token, model_pool, voice=None):
                 if memory is not None and speakers and spoken:
                     memory.said(speakers, spoken)
             remember_results(memory, plan, summary, self_state, steps, rows_now)
+            if memory is not None and choice is not None and choice.need == "work":
+                memory.dirty = True  # the scripts keep their place (bench, subject, things tried) in her memory
             left = boats.moored(summary)
             if left and memory is not None:
                 memory.boat(*left)
@@ -3934,7 +3960,7 @@ def routine_kit():
         is_fuel=lambda name: any(word in str(name).lower() for word in FUEL_WORDS),
         thirst_plan=thirst_plan, cold_plan=cold_plan, worst_wound=worst_wound, treat_plan=treat_plan,
         illness_plan=illness_plan, skills=SKILLS, skill_targets=SKILL_TARGETS,
-        is_plain_stick=_is_plain_stick, binding_words=BINDING_WORDS, is_predator=is_predator,
+        tree=None, is_plain_stick=_is_plain_stick, binding_words=BINDING_WORDS, is_predator=is_predator,
         is_trap_kit=is_trap_kit, is_trap_ground=is_trap_ground, trap_ready=trap_ready)
 
 

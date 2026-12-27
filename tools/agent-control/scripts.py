@@ -110,12 +110,34 @@ def raw_flint(sit):
     return [{"do": "find_flint", "target": rock["ref"]}] if rock else explore(sit)
 
 
+def is_raw_flint(name):
+    return _lower(name) in ("flint", "flint stone")
+
+
+def raw_flints(me):
+    """How many unworked flints she holds or carries ("items" lists the hands, the pockets and the bags)."""
+    rows = me.get("items") or [me.get("left_hand"), me.get("right_hand")]
+    return sum(1 for item in rows if isinstance(item, dict) and is_raw_flint(item.get("name")))
+
+
+def knap(sit):
+    """A sharp flake without the Stone Arms chapter: strike one raw flint with another."""
+    raw = raw_flints(sit.me)
+    if raw >= 2:
+        return [{"do": "knap", "target": 0}]
+    held = [sit.me.get(hand) for hand in ("left_hand", "right_hand")]
+    if raw and all(isinstance(item, dict) for item in held) and any(is_raw_flint(item.get("name")) for item in held):
+        return [{"do": "equip", "material": "flint"}]  # the search needs a hand, and would drop the flint for it
+    loose = sit.nearest(lambda row: row.get("item") and is_raw_flint(row.get("name")) and _distance(row) <= 4)
+    return [{"do": "pick_up", "target": loose["ref"]}] if loose else raw_flint(sit)
+
+
 def flint(sit):
     """Sharpened flint: search a rock for flint, then sharpen it on the rock."""
     if sit.carrying(lambda n: "sharpened flint" in n):
         return DONE
     if prerequisites.gate(sit.me, "sharpen_flint") is False:
-        return None
+        return knap(sit)
     rock = _rock(sit)
     if not rock:
         return explore(sit)
@@ -417,7 +439,8 @@ SCRIPTS = {
 ALIASES = {"sharpened flint": "flint", "make_flint": "flint", "make_spear": "spear", "sharpened stick": "spear",
            "make_axe": "axe", "flint axe": "axe", "gather_wood": "wood", "logs": "wood", "wood logs": "wood",
            "leaf": "leaves", "leaf bundles": "leaves", "thatch": "leaves", "fire": "campfire", "drink": "water", "boil_water": "water", "food": "hunt", "meat": "hunt",
-           "trap": "traps", "snare": "traps", "snares": "traps", "deadfall": "traps", "trapping": "traps"}
+           "trap": "traps", "snare": "traps", "snares": "traps", "deadfall": "traps", "trapping": "traps",
+           "study": "progress", "research": "progress", "learn": "progress"}
 
 
 def name_of(text):
@@ -428,6 +451,7 @@ def name_of(text):
 
 # Words in a plain-sentence plan step ("Chop tree for wood logs") and the script that does it, most specific first.
 TEXT_SCRIPTS = (
+    (("research", "study", "chapter", "bench"), "progress"),
     (("trap", "snare", "deadfall"), "traps"),
     (("water", "drink", "boil", "mug", "thirst"), "water"),
     (("hunt", "meat", "prey", "butcher", "food"), "hunt"),

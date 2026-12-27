@@ -84,7 +84,8 @@ ill human also gets `illness`: `type`, `severe`, `stage` (`mild`, `early`,
 On maps with personal research knowledge (persistent worlds), each human also
 gets `research`: `known` (research node ids the character has learned),
 `studying` (node id to percent read, for chapters or manuals they stopped
-part-way through) and `exempt` (agent characters craft without books). Admins
+part-way through) and `exempt` (agent characters craft without books, except an
+agent's own lasting character, which learns as a player does). Admins
 see this in game with **Special > Check Research Knowledge** (everyone, plus
 who knows each node, including sleeping offline characters) and right-click
 **Show Research Knowledge** on one character.
@@ -766,6 +767,32 @@ python tools/agent-control/autopilot.py --watch --autonomous <root>/earth.json -
   until the file is removed, when the host service starts the watcher again within
   a minute or so. Ctrl+C also stops it for good. Ending the process does not.
 - `life.json` in the log folder remembers the land the character was last seen in.
+
+#### Climbing the tech tree
+
+A lasting character learns from books as a player does. Once it has an axe and a
+fire and no other order, the "get on" routine (`tools/agent-control/progress.py`)
+runs, and the director can order it with `"routine": {"script": "progress"}`:
+
+1. It makes for use what its chapters allow: a spade, basket, bucket, bed,
+   travois, chest, raft (with rope) and wooden cart, and a hut, later a house,
+   from the blueprints.
+2. It writes the next chapter. It builds a research bench and a blank book, sets
+   the next open subject, runs experiments until they teach nothing more, makes
+   two or more of the subject's own things with the draft in hand, lays them by
+   the bench and inspects them. The finished chapter is learned at once.
+
+`self.research` in the observation lists every learned chapter (`known`) and the
+subjects open to it (`open`, earliest era first), as the Technology Tree shows
+them. An open bench screen has `study`: the book, subject, points, target, what
+is left to try and what can be inspected.
+
+It makes only things one person can gather for: wood, planks, leaves, stone it
+sifts, and clay it already has. A subject with fewer than two such things, or one
+that stays unfinished after six, is set aside. Bronze Working needs a clay mold,
+so without clay the character stays at the first two eras' other subjects.
+Finishing an era's capstone advances the land for everyone, as it does when a
+player finishes it.
 
 ## Nomad visits
 

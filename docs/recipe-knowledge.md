@@ -26,6 +26,8 @@ survive death, and this phase adds no account-level or seen-node history.
 That balance rule remains unresolved.
 
 AI-controlled Nomads are exempt from the personal gate, not the research ceiling.
+An agent's own lasting character (`character_list` says `lasting`) is not exempt:
+it lives in the world as a player does and learns as one.
 NPC trader shops are not player crafting actions.
 
 Research completion makes one reusable manual at a faction bench, falling back

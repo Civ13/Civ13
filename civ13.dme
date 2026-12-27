@@ -2939,6 +2939,7 @@
 #include "code\modules\recognition\recognition_references.dm"
 #include "code\modules\recognition\recognition_speech.dm"
 #include "code\modules\research_tree\_research_tree_defines.dm"
+#include "code\modules\research_tree\agent_study.dm"
 #include "code\modules\research_tree\research_bench.dm"
 #include "code\modules\research_tree\research_bench_admin.dm"
 #include "code\modules\research_tree\research_book.dm"
