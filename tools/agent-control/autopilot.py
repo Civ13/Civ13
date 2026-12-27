@@ -660,8 +660,9 @@ def unbidden(plan, observation, speakers):
 def wiser(plan, observation, ignored=()):
     """The plan with two mistakes a small model keeps making put right: it knows better but picks the wrong number.
 
-    Drinking unclean water becomes drinking the clean water in view, else boiling it unless she is dying of thirst.
-    Eating raw meat or fish next to a fire becomes cooking it. Nothing else is changed.
+    Going for unclean water when thirsty becomes the clean water in view, else boiling it unless she is dying of thirst;
+    drinking from what is no water becomes the clean water, else looking for some. Raw meat or fish is cooked, not eaten,
+    next to a fire, also when she would fuel a burning fire with nothing to burn. Nothing else is changed.
     """
     me = observation.get("self", {})
     rows = target_rows(observation)
@@ -673,9 +674,18 @@ def wiser(plan, observation, ignored=()):
     raw = bool(food) and all(re.search(r"\braw\b", name.lower()) for name in food)
     fire = next((row for row in observation.get("nearby", []) if SKILL_TARGETS["cook"][0](row) and adjacent(row)
                  and row.get("ref") not in ignored), None)
+    thirsty = isinstance(me.get("water"), (int, float)) and me["water"] < needs.scaled(me, "water", 250)
+    fuel = any(word in name.lower() for name in held + _stowed(me) + [_name(me.get("left_hand")), _name(me.get("right_hand"))] for word in FUEL_WORDS)
     fixed = []
     for step in plan:
-        if step.get("skill") == "drink" and water.is_unclean(rows.get(step.get("target")) or {}):
+        row = rows.get(step.get("target")) or {}
+        if step.get("skill") == "drink" and row and not water.is_water(row):
+            step = dict(step, target=clean["ref"]) if clean else {"do": "explore", "dir": "north"}
+        elif step.get("do") == "go" and thirsty and clean and water.is_water(row) and water.is_unclean(row):
+            step = dict(step, target=clean["ref"])
+        elif step.get("skill") == "fuel_fire" and raw and fire and not fuel and fire.get("lit"):
+            step = dict(step, skill="cook", target=fire["ref"])
+        elif step.get("skill") == "drink" and water.is_unclean(rows.get(step.get("target")) or {}):
             step = dict(step, target=clean["ref"]) if clean else step if dying else {"do": "boil_water"}
         elif step.get("skill") == "eat" and raw and fire:
             step = dict(step, skill="cook", target=fire["ref"])

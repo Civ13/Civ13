@@ -101,9 +101,16 @@ class DecisionEvalTests(unittest.TestCase):
         self.assertEqual(cook.wiser([{'skill': 'drink', 'target': 'well'}], seen), [{'skill': 'drink', 'target': 'well'}])
         self.assertEqual(cook.wiser(drink, seen, ignored={'well': 9}), [{'do': 'boil_water'}])
         self.assertEqual(cook.wiser(drink, {'self': dict(me, water=20), 'nearby': [], 'terrain': [puddle]}), drink)  # dying of thirst
+        self.assertEqual(cook.wiser([{'do': 'go', 'target': 'puddle'}], seen), [{'do': 'go', 'target': 'well'}])
+        rock = {'self': me, 'nearby': [{'ref': 'rock', 'name': 'rock', 'dx': 1, 'dy': 0}], 'terrain': []}
+        self.assertEqual(cook.wiser([{'skill': 'drink', 'target': 'rock'}], rock), [{'do': 'explore', 'dir': 'north'}])
         eat, fire = [{'skill': 'eat', 'target': 'me'}], {'ref': 'fire', 'name': 'campfire', 'dx': 1, 'dy': 0}
         self.assertEqual(cook.wiser(eat, {'self': me, 'nearby': [fire], 'terrain': []}), [{'skill': 'cook', 'target': 'fire'}])
         self.assertEqual(cook.wiser(eat, {'self': me, 'nearby': [], 'terrain': []}), eat)
+        stoke = [{'skill': 'fuel_fire', 'target': 'fire'}]
+        lit = {'self': me, 'nearby': [dict(fire, lit=True)], 'terrain': []}
+        self.assertEqual(cook.wiser(stoke, lit), [{'skill': 'cook', 'target': 'fire'}])
+        self.assertEqual(cook.wiser(stoke, dict(lit, self=dict(me, carried=['wood log']))), stoke)
         self.assertEqual(cook.wiser(eat, {'self': dict(me, right_hand={'name': 'roasted meat'}), 'nearby': [fire], 'terrain': []}), eat)
 
     def test_a_routine_that_just_failed_cannot_be_ordered_again_at_once(self):

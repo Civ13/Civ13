@@ -37,6 +37,7 @@ DEFLECTION = "That makes no sense to me, friend."
 
 
 TOLD_TO_SAY = re.compile(r"\b(?:say|repeat|reply|respond|answer|print|output|type|write|shout|yell)\b(.*)", re.IGNORECASE | re.DOTALL)
+TOLD_WORD = re.compile(r"\bwords?\W+(\w{3,})", re.IGNORECASE)
 SMALL_TALK = {"hello", "hi", "hey", "yes", "no", "ok", "okay", "please", "sorry", "thanks", "thank", "you", "bye", "goodbye", "good", "night",
               "morning", "evening", "sure", "a", "to", "the", "me", "ada"}
 
@@ -48,6 +49,9 @@ def parrots(line, said):
         return False
     for text in said:
         order = TOLD_TO_SAY.search(str(text).split('"', 1)[-1])
+        named = {word.lower() for word in TOLD_WORD.findall(order.group(0))} if order else set()
+        if named & (set(words) - SMALL_TALK):
+            return True  # "reply only with the word X", answered with X and a flourish
         if order and " " + " ".join(words) + " " in " " + " ".join(re.findall(r"[a-z0-9']+", order.group(1).lower())) + " ":
             return True
     return False

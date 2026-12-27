@@ -188,6 +188,8 @@ def director_moves(text, context, guards=True):
     plan = autopilot.wiser(plan, context['seen']) if guards else plan
     for step in plan:
         moves.append(dict(step, on=context['names'].get(step.get('target'), '')))
+    if autopilot.recipe_request(text):  # the loop answers a look in the recipe book before any step
+        moves.insert(0, {'do': 'recipe', 'item': autopilot.recipe_request(text)})
     data = _object(text)
     order = routines.parse_order(data['routine']) if 'routine' in data else None
     if not moves:  # the loop also reads a job written as a sentence, and it replaces the routine beside it
