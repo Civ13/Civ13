@@ -11,6 +11,7 @@ A host runs one main world and can run any of the games below beside it, on the 
 | Fortress Mode | [fortress.md](fortress.md) | A server of its own: a lobby, and a world for each running fortress |
 | Hotel Delphine | [hotel.md](hotel.md) | A server of its own with one world, on the page in Discord |
 | Deep Crew | [deep-crew.md](deep-crew.md) | A server of its own with one world |
+| Sol Zero | [sol-zero.md](sol-zero.md) | A server of its own with one world |
 | Outbreak | [outbreak.md](outbreak.md) | A server of its own with one world |
 | Extended Station | [station.md](station.md) | A server of its own with one world |
 | Kepler Station | [kepler-station.md](kepler-station.md) | A server of its own with one world |
