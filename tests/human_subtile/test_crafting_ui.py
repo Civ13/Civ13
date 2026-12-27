@@ -167,11 +167,12 @@ def restore_crafting_projection(path, source):
         # deeper underground levels reading the surface area (tests/building_levels --cave)
         # zero-chance guards on fuel ore rolls, the finite blast quarry ore split and
         # the firedamp and blackdamp roll (tests/mine_damp) and the buried ruin map
-        # found in plain stone (tests/ruin_maps), and stone drops as the one stone block.
+        # found in plain stone (tests/ruin_maps), stone drops as the one stone block,
+        # and the barren-world bedrock ore roll (tests/landing_party).
         mining_start = source.index('/turf/proc/mining_proc(')
         mining_end = source.index('/turf/floor/dirt/underground/attack_hand(', mining_start)
         mining = source[mining_start:mining_end]
-        if hashlib.sha256(mining.encode()).hexdigest() != 'c02e1201f40f10124c118bcfc9935f39780d8b926eb354ed9b114be3e79e4771':
+        if hashlib.sha256(mining.encode()).hexdigest() != 'f9cb8dacaa18b45c5e0522c89e58801789c20875811043547a8dffe93e248ed3':
             raise AssertionError('unreviewed mining yield projection drift')
         previous = read('tests/human_subtile/fixtures/mining_before_multi_drop.dm.txt').rstrip('\n') + '\n' * 2
         source = source[:mining_start] + previous + source[mining_end:]
@@ -469,6 +470,20 @@ def restore_crafting_projection(path, source):
              '\t\t\treturn\n'),
             ('\t\t\tif (effective_flooring() || !S || !user || !use_flooring)\n',
              '\t\t\tif (flooring || !S || !user || !use_flooring)\n'),
+            # Sol Zero / barren worlds (tests/landing_party): excavating barren rock leaves regolith and uses the barren ore table.
+            ('\tif (barren_world())\n\t\tChangeTurf(barren_regolith_turf())\n\t\tis_mineable = FALSE\n\t\treturn\n', ''),
+            ('/proc/barren_mining_ore_table()\n'
+             '\tvar/static/list/table\n'
+             '\tif (!table)\n'
+             '\t\ttable = list(\n'
+             '\t\t\t/obj/item/stack/ore/iron = 7,\n'
+             '\t\t\t/obj/item/stack/material/stone = 5,\n'
+             '\t\t\t/obj/item/stack/ore/glass = 4,\n'
+             '\t\t\t/obj/item/stack/ore/ice = 4,\n'
+             '\t\t\t/obj/item/stack/ore/copper = 3,\n'
+             '\t\t\t/obj/item/stack/ore/sulphur = 1,\n'
+             '\t\t)\n'
+             '\treturn table\n\n', ''),
         )
     else:
         edits = ()

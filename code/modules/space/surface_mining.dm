@@ -45,7 +45,7 @@
 	var/yield = min(max(1, barren_ice_remaining), pick ? 2 : 1)
 	barren_ice_remaining = max(0, barren_ice_remaining - yield)
 	var/turf/drop = get_turf(H)
-	var/obj/item/stack/ore/ice/existing = locate() in drop
+	var/obj/item/stack/ore/ice/existing = storey_locate(/obj/item/stack/ore/ice, drop, H)
 	if (existing && existing.amount + yield <= existing.max_amount)
 		existing.amount += yield
 		existing.update_icon()

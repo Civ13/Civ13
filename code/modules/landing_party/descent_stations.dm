@@ -435,7 +435,7 @@
 	for (var/dx = -24, dx <= 24, dx += 4)
 		for (var/dy = -24, dy <= 24, dy += 4)
 			var/turf/N = locate(clamp(T.x + dx, 1, world.maxx), clamp(T.y + dy, 1, world.maxy), T.z)
-			if (N && (locate(/obj/structure/wild/rock/basalt) in N))
+			if (N && storey_locate_at(/obj/structure/wild/rock/basalt, N, 0))
 				var/d2 = dx * dx + dy * dy
 				if (d2 < best_d2)
 					best_d2 = d2
