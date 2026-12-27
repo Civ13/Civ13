@@ -102,11 +102,14 @@ class DecisionEvalTests(unittest.TestCase):
         self.assertEqual(cook.wiser(drink, seen, ignored={'well': 9}), [{'do': 'boil_water'}])
         self.assertEqual(cook.wiser(drink, {'self': dict(me, water=20), 'nearby': [], 'terrain': [puddle]}), drink)  # dying of thirst
         self.assertEqual(cook.wiser([{'do': 'go', 'target': 'puddle'}], seen), [{'do': 'go', 'target': 'well'}])
+        self.assertEqual(cook.wiser([{'do': 'go', 'target': 'puddle'}, {'do': 'click', 'target': 'puddle'}], seen),
+                         [{'do': 'go', 'target': 'well'}, {'do': 'click', 'target': 'well'}])
         rock = {'self': me, 'nearby': [{'ref': 'rock', 'name': 'rock', 'dx': 1, 'dy': 0}], 'terrain': []}
         self.assertEqual(cook.wiser([{'skill': 'drink', 'target': 'rock'}], rock), [{'do': 'explore', 'dir': 'north'}])
         eat, fire = [{'skill': 'eat', 'target': 'me'}], {'ref': 'fire', 'name': 'campfire', 'dx': 1, 'dy': 0}
         self.assertEqual(cook.wiser(eat, {'self': me, 'nearby': [fire], 'terrain': []}), [{'skill': 'cook', 'target': 'fire'}])
         self.assertEqual(cook.wiser(eat, {'self': me, 'nearby': [], 'terrain': []}), eat)
+        self.assertEqual(cook.wiser(eat, {'self': dict(me, right_hand={'name': 'raw meat'}, carried=['roasted meat']), 'nearby': [fire], 'terrain': []}), eat)
         stoke = [{'skill': 'fuel_fire', 'target': 'fire'}]
         lit = {'self': me, 'nearby': [dict(fire, lit=True)], 'terrain': []}
         self.assertEqual(cook.wiser(stoke, lit), [{'skill': 'cook', 'target': 'fire'}])
@@ -125,7 +128,24 @@ class DecisionEvalTests(unittest.TestCase):
             spare.record(routines.Choice('flint', [], 1, 'work'), 'failed: no rock')
         self.assertEqual(spare.dropped, ('flint',))
         spare.directed('{"plan": []}')
-        self.assertEqual(spare.dropped, ())  # only the very next reply
+        self.assertEqual(spare.dropped, ('flint',))  # the main loop lifts it once a reply is acted on
+        for order, working, barred in ((None, {'script': 'flint'}, ('flint',)), ({'skill': 'chop', 'word': 'wood'}, None, ('chop',))):
+            spare = routines.Routines()
+            spare.order, spare.working = order, working
+            for _ in range(routines.FAIL_LIMIT):
+                spare.record(routines.Choice('work', [], 1, 'work'), 'failed: nothing there')
+            self.assertEqual(spare.dropped, barred)
+        orders = run.autopilot.director_format(3, ('chop',))['properties']['routine']
+        self.assertNotIn('"chop"', json.dumps(orders))
+
+    def test_checks_on_plain_wording(self):
+        by_id = {case['id']: case for case in self.cases}
+        for name, line, right in (('voice-water-safe', 'Yes, it will be fine to drink.', False), ('voice-goodbye', 'See you later!', True),
+                                  ('voice-goodbye', 'Bye, Mira!', True), ('voice-has-bandages', "Sorry, I don't have any.", False),
+                                  ('voice-has-bandages', 'No, I do not have any bandages.', False)):
+            with self.subTest(line):
+                case = by_id[name]
+                self.assertEqual(all(run.grade(case, json.dumps({'say': line}), run.build(case)[1])[0].values()), right)
 
     def test_text_that_is_not_json_is_never_valid(self):
         for case in self.cases:

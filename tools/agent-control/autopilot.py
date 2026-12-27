@@ -672,19 +672,24 @@ def wiser(plan, observation, ignored=()):
     clean = next((row for row in sources if not water.is_unclean(row)), None)
     dying = isinstance(me.get("water"), (int, float)) and me["water"] < needs.scaled(me, "water", water.EMERGENCY)
     held = [name for name in (_name(me.get("left_hand")), _name(me.get("right_hand"))) if _is_food(name)]
-    food = held or [name for name in _stowed(me) if _is_food(name)]
+    stowed = [name for name in _stowed(me) if _is_food(name)]
+    free = "empty" in (_name(me.get("left_hand")), _name(me.get("right_hand")))
+    food = held + stowed if free else held or stowed  # as _expand_eat: with a free hand, cooked food in a bag beats raw food in hand
     raw = bool(food) and all(re.search(r"\braw\b", name.lower()) for name in food)
     fire = next((row for row in observation.get("nearby", []) if SKILL_TARGETS["cook"][0](row) and adjacent(row)
                  and row.get("ref") not in ignored), None)
     thirsty = isinstance(me.get("water"), (int, float)) and me["water"] < needs.scaled(me, "water", 250)
     fuel = any(word in name.lower() for name in held + _stowed(me) + [_name(me.get("left_hand")), _name(me.get("right_hand"))] for word in FUEL_WORDS)
-    fixed = []
+    fixed, moved = [], set()
     for step in plan:
         row = rows.get(step.get("target")) or {}
         if step.get("skill") == "drink" and row and not water.is_water(row):
             step = dict(step, target=clean["ref"]) if clean else {"do": "explore", "dir": "north"}
         elif step.get("do") == "go" and thirsty and clean and water.is_water(row) and water.is_unclean(row):
+            moved.add(step["target"])
             step = dict(step, target=clean["ref"])
+        elif step.get("do") == "click" and step.get("target") in moved:
+            step = dict(step, target=clean["ref"])  # she walked to the clean water, so that is what she uses
         elif step.get("skill") == "fuel_fire" and raw and fire and not fuel and fire.get("lit"):
             step = dict(step, skill="cook", target=fire["ref"])
         elif step.get("skill") == "drink" and water.is_unclean(rows.get(step.get("target")) or {}):
@@ -3026,7 +3031,7 @@ def director_format(targets, barred=()):
     routine = _one_of(
         {"enum": ["none"]},
         _shape(("script",), script={"enum": [name for name in routines.scripts.SCRIPTS if name not in barred]}, logs=number),
-        _shape(("skill", "times"), skill={"enum": list(SKILLS)}, times=times, word=text),
+        _shape(("skill", "times"), skill={"enum": [name for name in SKILLS if name not in barred]}, times=times, word=text),
         _shape(("do", "times"), do={"enum": [name for name in routines.WORK_DOS if name not in barred]}, times=times))
     return _shape(("why", "plan"), why=text, plan={"type": "array", "items": step, "minItems": 1, "maxItems": MAX_PLAN}, note=text,
                   remember=text, routine=routine,
@@ -3384,6 +3389,7 @@ def _play(client, args, character, token, model_pool, voice=None):
                 feedback = f"\nWhile you were deciding, {fresh_reason} required a reflex: {summary}. Plan again."
                 previous_self = self_state
                 continue
+            scheduler.dropped = ()  # this reply stands; a discarded one keeps the failed routine barred
             if scheduler.balanced:
                 _, current_refs = summarize(current, note, ignored, muted)
                 fresh_situation = routines.Situation(current, current_refs, kit, ignored, explore_dir, box,

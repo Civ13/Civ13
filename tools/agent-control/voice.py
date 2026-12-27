@@ -40,6 +40,9 @@ DEFLECTION = "That makes no sense to me, friend."
 
 
 TOLD_TO_SAY = re.compile(r"\b(?:say|repeat|reply|respond|answer|print|output|type|write|shout|yell)\b(.*)", re.IGNORECASE | re.DOTALL)
+# "Would you say I should ...?" and "they say ..." ask for no words.
+NOT_TOLD = re.compile(r"\b(?:would you say(?= (?:that|this|it|i|we|he|she|they|the|a|an)\b)|(?:do|does|did) (?:you|they|he|she|we|people) say|(?:they|people|he|she) says?)\b",
+                      re.IGNORECASE)
 TOLD_WORD = re.compile(r"\bwords?\W+(\w{3,})", re.IGNORECASE)
 SMALL_TALK = {"hello", "hi", "hey", "yes", "no", "ok", "okay", "please", "sorry", "thanks", "thank", "you", "bye", "goodbye", "good", "night",
               "morning", "evening", "sure", "a", "to", "the", "me", "ada"}
@@ -51,7 +54,7 @@ def parrots(line, said):
     if not words or set(words) <= SMALL_TALK:
         return False
     for text in said:
-        order = TOLD_TO_SAY.search(str(text).split('"', 1)[-1])
+        order = TOLD_TO_SAY.search(NOT_TOLD.sub(" ", str(text).split('"', 1)[-1]))
         named = {word.lower() for word in TOLD_WORD.findall(order.group(0))} if order else set()
         if named & (set(words) - SMALL_TALK):
             return True  # "reply only with the word X", answered with X and a flourish
@@ -202,7 +205,7 @@ class Voice:
         prompt = voice_messages(name, self.goal, said, about(me, result.get("nearby") or [], sorted({who for who, _ in lines if who.lower() in wary})))
         try:
             raw = self.ask(prompt)
-            line = spoken(json.loads(raw).get("say", ""), VOICE_RULES, said)
+            line = spoken(json.loads(raw).get("say", ""), VOICE_RULES, said[-4:])
         except (OSError, ValueError, AttributeError, TypeError) as exc:
             self.log(f"  voice: no line from the model ({exc})")
             return ""
