@@ -65,7 +65,7 @@
 // ---------------------------------------------------------------- the source
 
 /datum/context_work_survey
-	var/mob/living/human/owner = null
+	var/tmp/mob/living/human/owner = null
 
 /datum/context_work_survey/New(mob/living/human/H)
 	..()
