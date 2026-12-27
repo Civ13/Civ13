@@ -90,8 +90,9 @@
 			return E.mfd_line(range)
 		if ("STOP")
 			var/list/R = E.mfd_stop(view ? view.setting("STOP_target") : null)
-			R["controls"] = E.station_controls(cab_station(user))
-			R["stand"] = cab_station(user)
+			var/station = cab_station(user)
+			R["controls"] = E.station_controls(station)
+			R["stand"] = station
 			return R
 	return list()
 
@@ -107,7 +108,7 @@
 				return null
 			var/obj/structure/trains/locomotive/E = linked_driver()
 			var/choice = E.cab_control_named(value)
-			if (!choice || !(choice in E.station_controls(E.cab_station(H))))
+			if (!choice || !(choice in E.station_controls(cab_station(H))))
 				return "That control is not to hand where you stand."
 			E.work_control(choice, H)
 			return null
@@ -134,7 +135,9 @@
 /obj/structure/trains/locomotive/proc/mfd_drive(mob/user, obj/structure/trains/locomotive/at)
 	var/list/G = cab_gauges()
 	var/list/R = G.Copy()
-	R["warn"] = mfd_warnings()
+	var/handbrakes = train_handbrakes()
+	var/pull = (driving && consist_weight) ? pull_ratio() : null
+	R["warn"] = mfd_warnings(handbrakes, pull)
 	var/station = at.cab_station(user)
 	R["stand"] = station
 	R["controls"] = station_controls(station)
@@ -145,9 +148,9 @@
 	R["fuel_left"] = round(fuel, 0.1)
 	R["fuel_max"] = max_fuel
 	R["sand"] = sand
-	R["handbrakes"] = train_handbrakes()
+	R["handbrakes"] = handbrakes
 	R["weight"] = round(consist_weight)
-	R["pull"] = (driving && consist_weight) ? round(pull_ratio(), 0.01) : null
+	R["pull"] = isnum(pull) ? round(pull, 0.01) : null
 	R["stop"] = mfd_stop_tiles()
 	R["slip"] = slipping > 0
 	R["summary"] = control_summary()
@@ -155,7 +158,7 @@
 
 // Every warning cab_gauges() would give, not just the gravest three.
 /// Returns all the cab warnings of this engine, the gravest first.
-/obj/structure/trains/locomotive/proc/mfd_warnings()
+/obj/structure/trains/locomotive/proc/mfd_warnings(handbrakes = null, pull = null)
 	var/list/warn = list()
 	var/list/R = list()
 	if (derailed)
@@ -165,11 +168,11 @@
 	cab_fill(R, warn)
 	if (slipping > 0)
 		warn += list(list("WHEEL SLIP", "#ff6060"))
-	if (driving ? (consist_braked > 0) : train_handbrakes())
+	if (driving ? (consist_braked > 0) : (isnum(handbrakes) ? handbrakes : train_handbrakes()))
 		warn += list(list("HANDBRAKES ON", "#ffc040"))
 	if (running_blind)
 		warn += list(list("RUNNING BLIND", "#ffc040"))
-	if (driving && consist_weight && pull_ratio() < 1)
+	if (driving && consist_weight && (isnum(pull) ? pull : pull_ratio()) < 1)
 		warn += list(list("HEAVY TRAIN", "#ffc040"))
 	if (sand <= 0)
 		warn += list(list("NO SAND", "#b0b0b0"))
@@ -177,15 +180,14 @@
 
 // Tiles the train would run with the engine's brake put on now, on level
 // track: the drive loop's own deceleration (stopping_decel()) with the brake
-// counted as applied.
+// counted as applied, without mutating live braking state.
 /// Returns the tiles this train would run before stopping if the brake went on now.
 /obj/structure/trains/locomotive/proc/mfd_stop_tiles()
 	if (!driving || rail_speed <= 0)
 		return 0
-	var/was = braking
-	braking = TRUE
-	var/decel = stopping_decel(0, max(1, consist_weight / 6))
-	braking = was
+	var/heft = max(1, consist_weight / 6)
+	var/decel = 0.2 / heft + train_brake_decel(consist_braked + consist_own, consist_weight)
+	decel = max(decel, TRAIN_BRAKE_OVER_ACCEL * TRAIN_ACCEL * min(2, pull_ratio()))
 	if (decel <= 0)
 		return null
 	return round(rail_speed * rail_speed / (2 * decel), 0.1)
@@ -199,7 +201,7 @@
 // screen. "path" is the line the train will take; "at" on everything else is
 // its index along the path (0 under the leading car).
 /// Returns the LINE page reading: the traced track ahead out to range tiles.
-/obj/structure/trains/locomotive/proc/mfd_line(range)
+/obj/structure/trains/locomotive/proc/mfd_line(range, list/out_car = null)
 	var/list/R = list("range" = range, "ranges" = TRAIN_MFD_RANGES, "speed" = round(rail_speed * 36), "reverser" = reverser)
 	if (derailed)
 		R["derailed"] = TRUE
@@ -244,7 +246,7 @@
 	R["switches"] = switches
 	R["stubs"] = stubs
 	R["posts"] = mfd_line_posts(tiles, facings, origin)
-	R["block"] = mfd_line_block(tiles, lead)
+	R["block"] = mfd_line_block(tiles, lead, out_car)
 	R["stop"] = mfd_stop_tiles()
 	if (driving && rail_approach)
 		var/list/border = rail_approach
@@ -305,11 +307,13 @@
 
 // The first tile of the path that holds a car of another train.
 /// Returns the path index of the first car of another train on the traced tiles, or null.
-/obj/structure/trains/locomotive/proc/mfd_line_block(list/tiles, obj/structure/trains/lead)
+/obj/structure/trains/locomotive/proc/mfd_line_block(list/tiles, obj/structure/trains/lead, list/out_car = null)
 	var/list/own = train_consist_list(lead.train_head())
 	for (var/i in 2 to tiles.len)
-		for (var/obj/structure/trains/TR in tiles[i])
+		for (var/obj/structure/trains/TR in storey_contents(tiles[i], src))
 			if (!(TR in own))
+				if (islist(out_car))
+					out_car += TR
 				return i - 1
 	return null
 
@@ -361,10 +365,11 @@
 	if (derailed)
 		R["derailed"] = TRUE
 		return R
-	var/list/L = mfd_line(TRAIN_MFD_STOP_SIGHT)
+	var/list/block_car = list()
+	var/list/L = mfd_line(TRAIN_MFD_STOP_SIGHT, block_car)
 	var/list/targets = mfd_stop_targets(L)
 	R["targets"] = targets
-	var/stop = mfd_stop_tiles()
+	var/stop = L["stop"]
 	R["stop"] = stop
 	var/list/T = null
 	for (var/list/X in targets)
@@ -391,7 +396,7 @@
 			// plain buffers take unmarked; hand couplings are done up after.
 			var/list/C = cab_lead()
 			var/obj/structure/trains/lead = C[1]
-			var/obj/structure/trains/other = mfd_first_car(C[2])
+			var/obj/structure/trains/other = block_car.len ? block_car[1] : mfd_first_car(C[2])
 			var/auto = other && lead.auto_couplers_meet(other)
 			R["coupler"] = auto ? "auto" : "hand"
 			R["their_handbrakes"] = other ? other.train_handbrakes() : 0

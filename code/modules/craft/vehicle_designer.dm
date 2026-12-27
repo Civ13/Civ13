@@ -48,7 +48,14 @@
 #define VEHICLE_DESIGNER_WINDOW "vehicle_designer"
 #define VEHICLE_DESIGNER_PREVIEW_GAP 3 // deciseconds between summaries per drawer
 
-var/global/list/vehicle_designers = list() // mob -> /datum/vehicle_designer
+// mob -> /datum/vehicle_designer. A proc with a static list, not a global:
+// the world's global init proc has no room for more.
+/// Returns the static list of open vehicle designer sessions.
+/proc/vehicle_designers()
+	var/static/list/open
+	if (!open)
+		open = list()
+	return open
 
 // Picture name -> its picture, sent to the window as "vehd_<name>.png". The
 // name is the key's table and the key: "frame_<key>", "mover_<key>" or
@@ -88,11 +95,14 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 /datum/vehicle_designer
 	var/mob/living/human/drawer = null
 	var/obj/item/ship_draught/sheet = null
+	var/list/upload = list()
 	var/last_preview = null
 
 /datum/vehicle_designer/Destroy()
-	if (drawer && vehicle_designers[drawer] == src)
-		vehicle_designers -= drawer
+	var/list/open = vehicle_designers()
+	if (drawer && open[drawer] == src)
+		open -= drawer
+	upload.Cut()
 	drawer = null
 	sheet = null
 	return ..()
@@ -104,13 +114,14 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
-	var/datum/vehicle_designer/old = vehicle_designers[H]
+	var/list/open = vehicle_designers()
+	var/datum/vehicle_designer/old = open[H]
 	if (old)
 		qdel(old)
 	var/datum/vehicle_designer/V = new
 	V.drawer = H
 	V.sheet = src
-	vehicle_designers[H] = V
+	open[H] = V
 	var/datum/vehicle_draught/D = vehicle_draught()
 	if (!D)
 		var/list/examples = vehicle_draught_examples()
@@ -174,6 +185,8 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 		pics += key
 	return list(
 		"REF" = V ? "\ref[V]" : "",
+		"PART" = designer_upload_part_size(),
+		"CODE_MAX" = DESIGN_CODE_CAR_MAX,
 		"AXES" = axes,
 		"FRAMES" = frames,
 		"MOVERS" = movers,
@@ -189,8 +202,7 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	)
 
 /proc/vehicle_designer_html(datum/vehicle_designer/V, datum/vehicle_draught/D)
-	var/list/halves = splittext(vehicle_designer_page(), "@@DATA@@")
-	return halves[1] + json_encode(vehicle_designer_data(V, D)) + halves[2]
+	return designer_page_render(vehicle_designer_page(), vehicle_designer_data(V, D), TRUE)
 
 /proc/vehicle_designer_status(mob/user, text)
 	design_window_call(user, VEHICLE_DESIGNER_WINDOW, "carStatus", text)
@@ -209,23 +221,38 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 		if (H == drawer)
 			qdel(src)
 		return
-	if (!href_list["car"] || H != drawer || vehicle_designers[H] != src)
+	var/action = href_list["car"]
+	if (!istext(action) || !length(action) || H != drawer || vehicle_designers()[H] != src)
 		return
 	if (!ship_designer_can_draw(H, sheet))
+		upload.Cut()
 		vehicle_designer_status(H, "Hold the sheet and a pen or pencil to draw on it.")
 		return
 	// Import and Export work the same in every designer (naval/draught_kinds.dm).
 	if (href_list["car"] == "import")
+		upload.Cut()
 		sheet.draught_import_in_window(H, VEHICLE_DESIGNER_WINDOW)
 		return
-	var/export = href_list["car"] == "export"
-	var/display = href_list["car"] == "display"
-	var/save = export || display || href_list["car"] == "save"
+	var/mode = action
+	var/code = href_list["code"]
+	var/new_name = href_list["name"]
+	if (action in list("begin", "part", "end"))
+		var/list/done = designer_upload_handle(upload, href_list, action, DESIGN_CODE_CAR_MAX, list("preview", "save", "export", "display"), H, VEHICLE_DESIGNER_WINDOW, "carAck", "carStatus")
+		if (!done)
+			return
+		mode = done["mode"]
+		code = done["code"]
+		new_name = done["name"]
+	else if (!(mode in list("preview", "save", "export", "display")))
+		return
+	var/export = mode == "export"
+	var/display = mode == "display"
+	var/save = export || display || mode == "save"
 	if (!save)
 		if (!isnull(last_preview) && world.time < last_preview + VEHICLE_DESIGNER_PREVIEW_GAP)
+			vehicle_designer_status(H, "")
 			return
 		last_preview = world.time
-	var/code = href_list["code"]
 	if (!istext(code) || length(code) > DESIGN_CODE_CAR_MAX)
 		vehicle_designer_status(H, "The drawing could not be read.")
 		return
@@ -233,10 +260,12 @@ var/global/list/vehicle_designer_sprites = vehicle_designer_sprites_table()
 	if (!D)
 		vehicle_designer_status(H, "The drawing could not be read.")
 		return
-	D.name = vehicle_draught_clean_name(href_list["name"])
+	if (istext(new_name))
+		D.name = vehicle_draught_clean_name(new_name)
 	vehicle_designer_stats(H, D)
 	if (save)
 		sheet.take_vehicle(D)
+		sheet.on_saved(H)
 		vehicle_designer_status(H, display ? sheet.open_display(H) : "Saved on the sheet.")
 		if (export)
 			sheet.draught_export(H, D.name)
@@ -507,21 +536,24 @@ function marks(){var b=document.getElementsByTagName('button'),i;for(i=0;i<b.len
 function refresh(){controls();draw();part();}
 
 // ---- Talking to the server ----
+@@UPLOAD@@
+var up=designerUploader(REF,'car',DATA.PART||650,DATA.CODE_MAX||0,function(){status('Wait a moment...');},function(){status('The drawing is too long for one sheet.');},changed);
+function carAck(n){up.ack(n);}
 function code(){var nm=$('nm').value.replace(/[\/;,]/g,' ').replace(/^\s+|\s+$/g,'').replace(/ /g,'_'),t=[],r,c,v;if(!nm)nm='vehicle';
 for(r=1;r<=L;r++)for(c=1;c<=W;c++){v=cells[key(c,r)];t.push(c+','+r+','+(v[0]||'-')+','+(v[1]||'-')+','+(v[2]||'-'));}
 return 'C13CAR/1/'+nm+'/'+AX+'/'+EN+'/'+CC+'/'+W+'/'+L+'/'+t.join(';');}
 // Export saves like Save and then shows the code; Import asks for one.
 function exportCode(){send('export');}
-function importCode(){if(timer){clearTimeout(timer);timer=null;}location.href='byond://?src='+REF+';car=import';}
-function send(save){if(timer){clearTimeout(timer);timer=null;}lastSent=new Date().getTime();if(save)status('Saving...');
-location.href='byond://?src='+REF+';car='+(save==1?'save':save||'preview')+';code='+encodeURIComponent(code())+';name='+encodeURIComponent($('nm').value);}
+function importCode(){if(timer){clearTimeout(timer);timer=null;}up.cancel();location.href='byond://?src='+REF+';car=import';}
+function send(save){var mode=save==1?'save':(save||'preview');if(timer){clearTimeout(timer);timer=null;}lastSent=new Date().getTime();
+if(up.send(mode,code(),$('nm').value)&&save)status('Saving...');}
 // The server answers one summary per 0.3 s: wait out the gap, so the last
 // change is never the one it skips.
 function changed(){if(timer)clearTimeout(timer);var wait=Math.max(300,450-(new Date().getTime()-lastSent));timer=setTimeout(function(){timer=null;send(0);},wait);}
 function status(t){$('st').innerHTML=t;}
-function carStatus(t){status(esc(t));}
+function carStatus(t){if(t!=='')status(esc(t));up.done();}
 // The summary's lines become figures; its findings are the Checks panel's.
-function carStats(t){t=(t+'').replace(/(<br>)?<span class=.(warning|notice).>.*?<\/span>/g,'');
+function carStats(t){up.done();t=(t+'').replace(/(<br>)?<span class=.(warning|notice).>.*?<\/span>/g,'');
 var m=/weighs (\d+) fuelled and (\d+) with a crew of (\d+); it can move (\d+) at most/.exec(t),k=/Building it takes (.*?)\. It is drawn for a (.*?)\./.exec(t),h=/^<b>.*?<\/b>: (an? .*? on an? [^,<]*)/.exec(t),o,top,cls;
 if(!m||!k){$('stats').innerHTML=t;$('figk').innerHTML='';return;}
 top=Math.max(+m[2],+m[4],1)*1.15;cls=+m[1]>+m[4]?'bad':(+m[2]>+m[4]?'warn':'');
