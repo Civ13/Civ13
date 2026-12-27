@@ -126,7 +126,7 @@
 
 /datum/shard_group/proc/open_player_link(client/C, url, id = null)
 	if(!C || !url) return FALSE
-	C << link(launcher_presence_link(C, url, id))
+	C << link(civ13_voice_link(C, launcher_presence_link(C, url, id)))
 	return TRUE
 
 // Resolve the route before an event return changes the character waiting at home.
