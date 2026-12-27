@@ -1296,7 +1296,10 @@ class AutopilotTests(unittest.TestCase):
                    "[0xa]": {"ref": "[0xa]", "name": "goat", "type": "/mob/living/simple_animal/goat", "dx": 1, "dy": 0, "mob": True, "stat": 0}}
         self.assertEqual(autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], me, animals), ([{"do": "intent", "intent": "harm"}, {"do": "click", "target": "[0x8]"}], ""))
         self.assertIn("a dead animal", autopilot.expand_plan([{"skill": "butcher", "target": "[0xa]"}], me, animals)[1])
-        self.assertEqual(autopilot.COLLECT_AFTER["butcher"], "sinew")
+        axe = {"active_hand": "right", "intent": "harm", "left_hand": None, "right_hand": {"name": "flint hatchet", "ref": "[0x5]"}}
+        self.assertEqual(autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], axe, animals), ([{"do": "click", "target": "[0x8]"}], ""))
+        self.assertIn("needs blade", autopilot.expand_plan([{"skill": "butcher", "target": "[0x8]"}], dict(axe, right_hand={"name": "stone pickaxe", "ref": "[0x5]"}), animals)[1])
+        self.assertEqual((autopilot.COLLECT_AFTER["butcher"], autopilot.COLLECT_ALSO["butcher"]), ("sinew", "meat"))
 
     def test_attacks_put_danger_first_and_downed_bodies_stop(self):
         observation = {"self": {"name": "Ada", "health": 77}, "messages": [{"text": "The grey she-wolf bites Ada!"}]}
@@ -1345,6 +1348,70 @@ class AutopilotTests(unittest.TestCase):
         ok, detail, _ = autopilot.walk(client, "[0x9]", 0, away_from="[0x2]", moves=3)
         self.assertTrue(ok, detail)
         self.assertLess(client.pos[1], start[1])  # ran away from the target to the north
+
+    def test_exploring_a_dead_end_does_not_count_as_getting_somewhere(self):
+        class Pocket:
+            """Open tiles only; every other tile is a wall."""
+
+            def __init__(self, tiles):
+                self.tiles, self.pos, self.last = tiles, (0, 0), None
+
+            def request(self, action, args):
+                if action == "character_queue":
+                    sx, sy = autopilot.DIR_STEPS[args["actions"][0]["dir"]]
+                    self.pos = (self.pos[0] + sx, self.pos[1] + sy)
+                    self.last = {"id": (self.last or {"id": 0})["id"] + 1, "do": "move", "ok": True, "detail": "done"}
+                    return {"ok": True}
+                around = {d: {"blocked": (self.pos[0] + sx, self.pos[1] + sy) not in self.tiles} for d, (sx, sy) in autopilot.DIR_STEPS.items()}
+                results = [self.last] if self.last and args.get("queue_since", 0) < self.last["id"] else []
+                return {"ok": True, "result": {"self": {"x": self.pos[0], "y": self.pos[1]}, "surroundings": around, "nearby": [], "queue": {"results": results}}}
+
+        ok, detail, _ = autopilot.walk(Pocket({(0, 0), (0, 1)}), "[0x9]", 0, direction="east")
+        self.assertFalse(ok)
+        self.assertIn("no way east", detail)
+        wall = Pocket({(0, y) for y in range(4)} | {(x, 3) for x in range(9)})  # three tiles up, then the way east is open
+        ok, detail, _ = autopilot.walk(wall, "[0x9]", 0, direction="east")
+        self.assertTrue(ok, detail)
+        self.assertGreater(wall.pos[0], 1)
+
+    def test_exploring_from_the_same_place_again_is_pacing(self):
+        trail = []
+        here = {"x": 141, "y": 283, "z": 2}
+        self.assertFalse(autopilot.pacing(trail, "east", here))
+        self.assertFalse(autopilot.pacing(trail, "east", {"x": 146, "y": 283, "z": 2}))
+        self.assertFalse(autopilot.pacing(trail, "south", here))  # another way out of the same place
+        self.assertFalse(autopilot.pacing(trail, "east", dict(here, z=1)))
+        self.assertTrue(autopilot.pacing(trail, "east", {"x": 142, "y": 283, "z": 2}))
+        self.assertFalse(autopilot.pacing(trail, "south", here))  # starts afresh after a turn
+        self.assertFalse(autopilot.pacing(trail, "east", {}))
+
+    def test_her_own_voice_and_animals_are_not_people_talking(self):
+        ears = autopilot.Ears()
+        ears.said("Good morning, rooster!")
+        ears.look({"nearby": [{"name": "rooster", "type": "/mob/living/simple_animal/rooster", "mob": True},
+                              {"name": "Kofi", "type": "/mob/living/simple_animal/hostile/human/voyage", "mob": True}]})
+        messages = [{"id": 1, "text": 'rooster yells, "Cock-a-doodle-doo!"'},
+                    {"id": 2, "text": 'Ada (Latin)  shouts, "Good morning, rooster!"'},
+                    {"id": 3, "text": 'Kofi says, "Stop there."'},
+                    {"id": 4, "text": 'Bram (Latin)  asks, "Who are you?"'},
+                    {"id": 5, "text": "The rooster pecks at the ground."}]
+        heard = ears.heard(messages)
+        self.assertEqual([m["id"] for m in heard], [3, 4, 5])
+        self.assertEqual([who for who, _ in autopilot.speech_lines(heard, "bald man in a leather loincloth")], ["Kofi", "Bram"])
+        self.assertEqual(autopilot.speech_lines([{"text": 'Ada (Latin)  says, "Hm."'}], "Ada"), [])
+        ears.look({"nearby": [{"name": "Rooster", "type": "/mob/living/human", "mob": True}]})  # a player by that name
+        self.assertEqual(len(ears.heard(messages[:1])), 1)
+
+    def test_a_full_context_drops_a_block_of_old_exchanges(self):
+        history = [{"role": "system", "content": "s" * 20000}]
+        for _ in range(8):
+            history += [{"role": "user", "content": "u" * 5000}, {"role": "assistant", "content": "a" * 100}]
+        history.append({"role": "user", "content": "now"})
+        autopilot.trim_history(history, num_ctx=16384)
+        self.assertLessEqual(sum(len(m["content"]) for m in history), (16384 - autopilot.REPLY_TOKENS) * autopilot.CHARS_PER_TOKEN)
+        self.assertEqual([m["role"] for m in history[:2]] + [history[-1]["content"]], ["system", "user", "now"])
+        kept = list(history)
+        self.assertEqual(autopilot.trim_history(history, num_ctx=16384), kept)
 
     def test_ignored_targets_are_left_out(self):
         text, refs = autopilot.summarize(self.OBSERVATION, ignored={"[0x1]": 9})
@@ -1615,6 +1682,24 @@ TINY_CATALOG = {
     },
     "resources": {"/obj/structure/anvil": {"name": "anvil"}, "/obj/structure/furnace": {"name": "furnace"}},
 }
+
+
+class TechTreeCostTest(unittest.TestCase):
+    def test_many_ways_to_make_every_part_stay_quick(self):
+        import techtree
+        import time
+        # Each part has six recipes from the six parts of the next layer: following every way down is 6^12 lookups.
+        recipes = [{"name": f"part{layer}x{n}", "kind": "Material / global", "outputs": [{"id": f"/obj/p{layer}x{n}", "name": f"part{layer}x{n}"}],
+                    "inputs": [{"id": f"/obj/p{layer + 1}x{other}", "name": f"part{layer + 1}x{other}", "quantity": "1"}]}
+                   for layer in range(12) for n in range(6) for other in range(6)]
+        recipes.append({"name": "loop", "kind": "Material / global", "outputs": [{"id": "/obj/loop", "name": "loop"}], "inputs": [{"id": "/obj/knot", "name": "knot", "quantity": "1"}]})
+        recipes.append({"name": "knot", "kind": "Material / global", "outputs": [{"id": "/obj/knot", "name": "knot"}], "inputs": [{"id": "/obj/loop", "name": "loop", "quantity": "1"}]})
+        tree = techtree.TechTree({"recipes": recipes})
+        started = time.process_time()
+        self.assertIn("make part0x0", tree.describe("part0x0", limit=20))
+        self.assertLess(time.process_time() - started, 5)
+        self.assertEqual(tree._cost("/obj/p0x0", None, frozenset()), 15)  # twelve steps from a part that is found (3)
+        self.assertEqual(tree._cost("/obj/loop", None, frozenset()), techtree.CYCLE_COST)
 
 
 class TechTreeTest(unittest.TestCase):

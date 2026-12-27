@@ -995,7 +995,9 @@ or a hung script), a voice thread reads her messages, asks the model for one
 short line and says it with `character_act`; the main loop then skips what the
 voice answered. The voice is told her wounds, needs, what she holds and carries, who
 is beside her and whom she distrusts, plus a few basics of survival she may pass on.
-`--no-voice` turns the thread off. A `say` does not spend the
+`--no-voice` turns the thread off. Both paths skip animal noises and her own
+lines, which the game repeats back to her under her name while her state calls her
+by her looks. A `say` does not spend the
 queue guard. A turn that runs past `--stall-limit` seconds (default 600, and
 never less than three model timeouts) writes every thread's stack to the run
 log and exits, so the watcher can play the character again.
@@ -1019,7 +1021,8 @@ notation, multiple target numbers and trailing numeric punctuation (such as
 `click 1.`) are refused, and the feedback quotes the unreadable step.
 Skills such as `find_flint`, `break_branch`, `drink` or `chop` name a
 target; the autopilot walks next to the target with one routed `walk_to`
-step (see [Walk to](#walk-to); `explore` routes about 10 tiles that way),
+step (see [Walk to](#walk-to); `explore` routes about 10 tiles that way, fails when
+it ends where it began, and turns when it keeps starting from the same place),
 stepping tile by tile only for the last stretch or when the server has no
 `walk_to`, and does not retry a route the game stopped (hurt, a predator close,
 no way there); it then swaps to the right hand and intent before the click, stows (or drops) a
