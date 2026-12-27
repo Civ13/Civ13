@@ -84,12 +84,14 @@ class RingTests(unittest.TestCase):
                          (sent['group'], sent['source'], sent['key'], sent['frequency'], sent['message']))
         self.assertEqual([], self.relay.outbox()['envelopes'])  # handed out once
         for bad in (envelope(key='Village'), envelope(key=''), envelope(key='x' * 17),
-                    envelope(frequency=149), envelope(frequency=150.5), envelope(frequency=True),
+                    envelope(frequency=0), envelope(frequency=3000001), envelope(frequency=150.5), envelope(frequency=True),
                     envelope(message=''), envelope(message='m' * 257), envelope(name=''),
                     envelope(condition=101), envelope(condition='fine'), 'not an object'):
             with self.assertRaises(RadioError):
                 self.relay.send(bad)
         self.assertEqual(150, self.relay.send(envelope(frequency=150.0)) and 150)
+        for band_freq in (1, 1000, 7100, 40000, 446000, 3000000):
+            self.assertTrue(self.relay.send(envelope(frequency=band_freq)))
         self.relay.send(envelope(frequency='Red (private)'))  # named faction channels pass as text
 
     def test_send_batch_checks_each_envelope(self):

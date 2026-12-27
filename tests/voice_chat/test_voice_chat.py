@@ -75,7 +75,9 @@ class VoiceChatSourceTests(unittest.TestCase):
 
     def test_roster_posts_only_over_https_or_loopback(self):
         self.assertIn('roster_url = discord_link().endpoint_for(address, "voice_roster")', self.core)
-        self.assertIn('return configure(webhook_enabled() ? config.webhook_address : null, config?.webhook_key, config?.voice_token_url)', self.source)
+        self.assertIn('return configure(discord_bot_address(), discord_bot_key(), config?.voice_token_url)', self.source)
+        verify = (ROOT / 'code/modules/client/discord_verify.dm').read_text(encoding='utf-8')
+        self.assertIn('if (!config || !config.webhook_can_fire)', verify)
         self.assertIn('return discord_bot_post(roster_url, body)', self.source)
         self.assertNotIn('webhook_send(', self.source)
 
@@ -126,6 +128,23 @@ class VoiceChatSourceTests(unittest.TestCase):
         radio = self.source.split('/datum/discord_voice/civ13/radio_audible(', 1)[1].split('\n/datum/', 1)[0]
         self.assertIn('for(var/vkey in virtual_by_key)', radio)
         self.assertIn('virtual_voice_id(vkey)', radio)
+
+    def test_voice_safety_persistence_and_read_only_radio_contracts(self):
+        self.assertNotIn('check_power()', self.source, 'voice radio checks must be read-only and never mutate cable power')
+        self.assertIn('S.on', self.source)
+        self.assertIn('get_turf(M)', self.source)
+        for gate in ('H.sleeping', 'H.inducedSSD', 'H.choked_by', 'H.silent', 'H.is_muzzled()', 'MUTE_IC', 'H.ear_deaf', 'DEAF'):
+            self.assertIn(gate, self.source)
+        self.assertIn('/datum/discord_voice/civ13/roster_world()', self.source)
+        self.assertIn('shard_group.region', self.source)
+        self.assertIn('/datum/discord_voice/civ13/can_hear_storey(', self.source)
+        self.assertIn('storey_blocks(listener, speaker)', self.source)
+        self.assertIn('/turf/wall/rockwall', self.source)
+        self.assertIn('/proc/civ13_voice_link(client/C, url)', self.source)
+        relay = (ROOT / 'code/modules/persistence/region_relay.dm').read_text(encoding='utf-8')
+        gateway = (ROOT / 'code/modules/persistence/region_gateway.dm').read_text(encoding='utf-8')
+        self.assertIn('civ13_voice_link(C, launcher_presence_link(', relay)
+        self.assertIn('civ13_voice_link(C, launcher_presence_link(', gateway)
 
 
 if __name__ == '__main__':

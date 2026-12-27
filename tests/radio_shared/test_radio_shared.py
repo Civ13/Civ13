@@ -23,6 +23,8 @@ def body(source, header):
 def normalise(text):
     # Spirits skip the observers' radio (spirit_observe.dm), added after the freeze.
     text = text.replace('\t\tif (O.is_spirit_observer())\n\t\t\tcontinue\n', '')
+    # Clientless NPCs and offline bodies skip per-hearer view() scans; browser/Discord players stay online via broadcast_online().
+    text = text.replace('\t\tif (!hearer.broadcast_online())\n\t\t\tcontinue\n', '')
     # Tuning still accepts the same frequencies, but commits only with current access.
     text = text.replace('if (QDELETED(R) || QDELETED(user) || user.lying)', 'if (!user || user.lying)')
     text = text.replace(' || !radio_tuning_available(R, user)', '')

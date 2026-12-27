@@ -600,10 +600,20 @@
 /obj/item/stack/garnet_paper/attack_self(mob/user)
 	var/mob/living/human/H = user
 	var/obj/item/weapon/material/M = istype(H) ? H.get_inactive_hand() : null
-	if (!istype(M) || !istype(M.material, /material/wood))
-		to_chat(user, SPAN_WARNING("Hold a wooden tool or weapon in your other hand to sand it."))
+	if (!istype(M))
+		to_chat(user, SPAN_WARNING("Hold a wooden tool or handle in your other hand to sand it."))
 		return
-	if (M.health >= M.maxhealth)
+	var/wooden_body = istype(M.material, /material/wood)
+	var/wooden_handle = (M.tool_handle_material in list("wood", "woodplank", "hardwood", "bamboo")) || (M.tool_handle_mat in list("wood", "woodplank", "hardwood", "bamboo"))
+	if (!wooden_body && !wooden_handle)
+		to_chat(user, SPAN_WARNING("Hold a wooden tool or handle in your other hand to sand it."))
+		return
+	if (wooden_handle && M.tool_parts_split())
+		M.sync_tool_parts()
+		if (M.tool_handle_condition >= 1)
+			to_chat(user, SPAN_NOTICE("The handle of \the [M] is already smooth."))
+			return
+	else if (M.health >= M.maxhealth)
 		to_chat(user, SPAN_NOTICE("\The [M] is already smooth."))
 		return
 	if (!H.may_do_after)
@@ -613,6 +623,11 @@
 	if (!do_after(H, 30, M))
 		return
 	if (QDELETED(src) || QDELETED(M) || H.get_inactive_hand() != M || !use(1))
+		return
+	if (wooden_handle && M.tool_parts_split())
+		M.tool_handle_condition = min(1, M.tool_handle_condition + 0.25)
+		M.tool_parts_refresh()
+		to_chat(H, SPAN_NOTICE("You sand the handle of \the [M] smooth."))
 		return
 	M.maxhealth = max(1, M.maxhealth - 1)
 	M.health = min(M.maxhealth, M.health + round(M.maxhealth / 4))

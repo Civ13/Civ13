@@ -16,6 +16,7 @@
 #define FAITH_LOG_MAX 60
 #define FAITH_DAY (24 * 36000) // realtime deciseconds in a day
 #define FAITH_HEAD_DEAD_DAYS 7
+#define FAITH_HEAD_INACTIVE_DAYS 14
 #define FAITH_REPEAT_DAYS 7
 #define FAITH_CLERGY_PHILOSOPHY 1.5
 
@@ -69,7 +70,7 @@
 		clean["successor"] = F["successor"]
 		if (faith_text_ok(F["successor_name"], 64))
 			clean["successor_name"] = F["successor_name"]
-	for (var/key in list("head_died", "vacant_at"))
+	for (var/key in list("head_died", "head_seen_at", "vacant_at"))
 		if (isnum(F[key]) && F[key] > 0)
 			clean[key] = F[key]
 	var/list/ranks = F["ranks"]
@@ -332,13 +333,15 @@
 /proc/faith_head_is(list/F, mob/living/human/H)
 	return F && H && H.ckey && F["head"] == H.ckey && (!istext(F["head_name"]) || F["head_name"] == H.real_name)
 
-// The head's place is open: nobody holds it, or the head has been dead for 7 days.
+// The head's place is open: nobody holds it, dead for 7 days, or inactive for 14 days.
 /proc/faith_head_open(list/F)
 	if (!F)
 		return FALSE
 	if (!account_file_account_valid(F["head"]))
 		return TRUE
-	return isnum(F["head_died"]) && world.realtime - F["head_died"] >= FAITH_HEAD_DEAD_DAYS * FAITH_DAY
+	if (isnum(F["head_died"]) && world.realtime - F["head_died"] >= FAITH_HEAD_DEAD_DAYS * FAITH_DAY)
+		return TRUE
+	return isnum(F["head_seen_at"]) && world.realtime - F["head_seen_at"] >= FAITH_HEAD_INACTIVE_DAYS * FAITH_DAY
 
 // ---------- keeping the character in step with the registry ----------
 
@@ -390,7 +393,7 @@
 		if (rank != "head")
 			faith_set_rank("head")
 			to_chat(src, "<big>You are now the head of the [religion] faith.</big>")
-		if (stat != DEAD && isnum(F["head_died"]))
+		if (stat != DEAD && (isnum(F["head_died"]) || !isnum(F["head_seen_at"]) || world.realtime - F["head_seen_at"] > FAITH_DAY))
 			faith_change(religion, /proc/faith_head_alive)
 	else if (rank == "head" && !account_file_account_valid(F["head"]))
 		faith_change(religion, /proc/faith_claim_head, ckey, real_name) // an old save's head the registry never knew
@@ -412,6 +415,24 @@
 
 /proc/faith_head_alive(list/F)
 	F -= "head_died"
+	F["head_seen_at"] = world.realtime
+	return TRUE
+
+/proc/faith_charter_order(list/F, order_name, prior_name, region)
+	if (!faith_text_ok(order_name, 48))
+		return FALSE
+	var/list/orders = islist(F["orders"]) ? F["orders"] : list()
+	if (orders.len >= 12 || (order_name in orders))
+		return FALSE
+	orders[order_name] = list("prior" = copytext("[prior_name]", 1, 65), "region" = copytext("[region]", 1, 48))
+	F["orders"] = orders
+	faith_log(F, "Chartered the order [order_name] under [prior_name] ([region]).")
+	return TRUE
+
+/proc/faith_record_schism(list/F, parent_name)
+	F["parent_faith"] = copytext("[parent_name]", 1, 65)
+	F["schism_at"] = world.realtime
+	faith_log(F, "Separated in schism from [parent_name].")
 	return TRUE
 
 // death.dm: the head's death starts the 7 days after which the clergy may
@@ -628,6 +649,7 @@
 #undef FAITH_CLERGY_PHILOSOPHY
 #undef FAITH_REPEAT_DAYS
 #undef FAITH_HEAD_DEAD_DAYS
+#undef FAITH_HEAD_INACTIVE_DAYS
 #undef FAITH_DAY
 #undef FAITH_LOG_MAX
 #undef FAITH_REASON_MAX

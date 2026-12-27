@@ -115,28 +115,24 @@
 
 /obj/item/weapon/gun/projectile/boltaction/handle_post_fire()
 	..()
-	var/reverse_health_percentage = (1-(health/maxhealth)+0.25)*100
-
 	if (last_fire != -1)
-		if (world.time - last_fire <= 7)
+		var/dt = world.time - last_fire
+		if (dt <= 7)
 			jamcheck += 4
-		else if (world.time - last_fire <= 10)
+		else if (dt <= 10)
 			jamcheck += 3
-		else if (world.time - last_fire <= 20)
+		else if (dt <= 20)
 			jamcheck += 2
-		else if (world.time - last_fire <= 30)
-			++jamcheck
-		else if (world.time - last_fire <= 40)
-			++jamcheck
-		else if (world.time - last_fire <= 50)
+		else if (dt <= 50)
 			++jamcheck
 		else
 			jamcheck = 0
 	else
 		++jamcheck
 
-	if (prob(jamcheck*reverse_health_percentage))
-		jammed_until = world.time + max(jamcheck * 5, 50)
+	var/stoppage = gun_fouling_stoppage(jamcheck, 5, 50)
+	if (stoppage)
+		jammed_until = world.time + stoppage
 		jamcheck = 0
 	if (blackpowder)
 		spawn (1)

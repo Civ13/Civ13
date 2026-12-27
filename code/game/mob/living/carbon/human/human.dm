@@ -44,6 +44,8 @@
 	human_mob_list |= src
 
 	..()
+	if (isturf(loc))
+		npc_spatial_index_mob(src)
 
 	var/obj/item/organ/external/head/U = locate() in organs
 	if (istype(U))

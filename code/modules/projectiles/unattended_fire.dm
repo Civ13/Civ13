@@ -56,11 +56,11 @@
 		playsound(from, 'sound/weapons/empty.ogg', 60, TRUE)
 		unattended_click_empty()
 		return FALSE
-	health -= 0.2
 	if (firearm_family)
 		firearm_wear()
-	if (damage_modifier != 0)
-		P.damage += damage_modifier
+	else
+		health -= 0.1
+	P.damage = (P.damage + damage_modifier) * effective_firearm_damage_mult()
 	if (istype(src, /obj/item/weapon/gun/projectile))
 		var/obj/item/weapon/gun/projectile/G = src
 		P.KD_chance = G.KD_chance

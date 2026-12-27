@@ -58,12 +58,15 @@
 		extra = metal_sickle_neighbours(sickle_reach(S.material.name))
 	. = ..()
 	if (!length(extra))
+		if (istype(S) && S.material && stage >= readyStageMin && readyHarvest())
+			tool_apply_work_wear(S, 0.5, user)
 		return
 	sickle_reaping = TRUE
 	for (var/obj/structure/farming/plant/P in extra)
 		if (!QDELETED(P) && P.readyHarvest())
 			P.attackby(W, user)
 	sickle_reaping = FALSE
+	tool_apply_work_wear(S, 0.5, user)
 
 // A hoe breaks ground the way a plough does, one-handed and from one piece
 // of material. Wood is the usual one; metal hoes are quicker.

@@ -22,6 +22,116 @@
 #define TOOL_HEAD_LIFE 1.5
 #define TOOL_BINDING_LIFE 0.75
 #define TOOL_RELASH_TIME 30
+#define TOOL_EDGE_DULL_RATIO 0.40
+#define TOOL_EDGE_BLUNT_RATIO 0.15
+#define TOOL_KNAP_CAP 0.85
+#define TOOL_KNAP_STRAIN 0.03
+#define TOOL_GRIND_STRAIN 0.02
+#define TOOL_GRIND_FLOOR 0.30
+
+/// Returns the base rhythmic work-wear multiplier for a tool's edge/head material.
+/proc/tool_material_work_wear(material_name)
+	switch (material_name)
+		if ("flint", "stone", "sandstone", "obsidian", "volcanic glass")
+			return 0.60 // ~40-45 tiles on stone/flint tools
+		if ("bone", "wood", "chitin", "antler")
+			return 0.55
+		if ("copper")
+			return 0.35
+		if ("bronze", "brass")
+			return 0.28 // ~90 tiles on bronze
+		if ("iron")
+			return 0.16 // ~160 tiles on iron
+		if ("steel")
+			return 0.09 // ~300 tiles when quenched
+	return 0.25
+
+/// Quantizes rhythmic work wear to 0.1 and applies it safely without spam or crashes.
+/proc/tool_apply_work_wear(obj/item/I, base_amount = 1, mob/user = null)
+	if (!istype(I) || QDELETED(I) || base_amount <= 0)
+		return FALSE
+	var/mat = null
+	var/quenched = FALSE
+	if (istype(I, /obj/item/weapon/material))
+		var/obj/item/weapon/material/M = I
+		if (M.unbreakable)
+			return FALSE
+		mat = M.tool_head_mat || M.tool_head_material || (M.material ? M.material.name : null)
+		quenched = M.tool_quenched
+	else
+		mat = I.tool_material
+	var/mult = tool_material_work_wear(mat)
+	if (quenched)
+		mult *= 0.8
+	var/amt = max(0.1, round(base_amount * mult, 0.1))
+	var/before = I.wear_fraction()
+	var/broke = I.apply_wear(amt, WEAR_WORK)
+	if (!broke && user && !isnull(before))
+		var/after = I.wear_fraction()
+		if (before > TOOL_EDGE_DULL_RATIO && after <= TOOL_EDGE_DULL_RATIO)
+			to_chat(user, SPAN_WARNING("\The [I] is getting dull."))
+		else if (before > TOOL_EDGE_BLUNT_RATIO && after <= TOOL_EDGE_BLUNT_RATIO)
+			to_chat(user, SPAN_WARNING("\The [I] is badly blunted."))
+	return broke
+
+/// Returns the effective speed factor accounting for dulling thresholds (40% -> 0.90x, 15% -> 0.75x).
+/proc/tool_effective_speed(obj/item/I, base_speed = 1)
+	if (!istype(I))
+		return base_speed
+	var/frac = I.wear_fraction()
+	var/wear_mult = 1
+	if (!isnull(frac))
+		if (frac <= TOOL_EDGE_BLUNT_RATIO)
+			wear_mult = 0.75
+		else if (frac <= TOOL_EDGE_DULL_RATIO)
+			wear_mult = 0.90
+	var/fit_mult = 1
+	if (istype(I, /obj/item/weapon/material))
+		var/obj/item/weapon/material/M = I
+		if (isnum(M.tool_fit_q) && M.tool_fit_q > 0)
+			fit_mult = clamp(M.tool_fit_q, 0.85, 1.15)
+	return base_speed * tool_speed(I) * wear_mult * fit_mult
+
+/// Field-knaps a brittle/stone head back toward 85% max at -3% ceiling (floor 30%).
+/proc/tool_field_knap(obj/item/weapon/material/M, mob/user)
+	if (!istype(M) || !M.tool_parts_split())
+		return FALSE
+	M.sync_tool_parts()
+	var/base_max = max(1, M.maxhealth * TOOL_HEAD_LIFE)
+	var/head_max = isnum(M.tool_head_max) ? M.tool_head_max : base_max
+	var/floor_max = max(1, round(base_max * TOOL_GRIND_FLOOR, 0.1))
+	if (head_max <= floor_max || M.tool_head_condition >= TOOL_KNAP_CAP)
+		return FALSE
+	head_max = max(floor_max, head_max * (1 - TOOL_KNAP_STRAIN))
+	M.tool_head_max = head_max
+	M.tool_head_condition = min(TOOL_KNAP_CAP, M.tool_head_condition + 0.35)
+	M.health = M.maxhealth * min(M.tool_head_condition, M.tool_handle_condition, M.tool_binding_condition)
+	if (user)
+		to_chat(user, SPAN_NOTICE("You knap a fresh edge onto \the [M]."))
+	return TRUE
+
+/// Synchronizes legacy and unified scalar tool fields on demand without compounding tool_fit_q.
+/obj/item/weapon/material/proc/sync_unified_tool_scalars()
+	if (tool_head_material && !tool_head_mat)
+		tool_head_mat = tool_head_material
+	if (isnum(tool_head_quality) && !isnum(tool_head_q))
+		tool_head_q = tool_head_quality
+	if (tool_handle_material && !tool_handle_mat)
+		tool_handle_mat = tool_handle_material
+	if (isnum(tool_handle_quality) && !isnum(tool_handle_q))
+		tool_handle_q = tool_handle_quality
+	if (isnum(tool_head_condition) && !isnum(tool_head_hp))
+		tool_head_hp = round(tool_head_condition * tool_head_life(), 0.1)
+	if (isnum(tool_handle_condition) && !isnum(tool_handle_hp))
+		tool_handle_hp = round(tool_handle_condition * max(1, maxhealth), 0.1)
+	if (!isnum(tool_handle_max) && maxhealth > 0)
+		tool_handle_max = maxhealth
+	if (!isnum(tool_head_edge_max) && maxhealth > 0)
+		tool_head_edge_max = tool_head_life()
+	if (!tool_fasten_kind && !isnull(tool_binding_condition))
+		tool_fasten_kind = tool_head_lashed() ? "lashed" : "wedged"
+		tool_fasten_max = max(1, maxhealth * (tool_head_lashed() ? TOOL_BINDING_LIFE : 1.5))
+		tool_fasten_hp = round(tool_binding_condition * tool_fasten_max, 0.1)
 
 /obj/item/weapon/material
 	var/tool_binding_condition

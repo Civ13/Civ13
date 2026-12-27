@@ -3,12 +3,12 @@
 	desc = "Russian version of the original Maxim machinegun, on cart mount. Uses Russian 7.62x54mm rounds."
 	icon_state = "maxim"
 	base_icon = "maxim"
-	caliber = "a762x54_weak"
+	caliber = "a762x54"
 	fire_sound = 'sound/weapons/guns/fire/Maxim.ogg'
 	magazine_type = /obj/item/ammo_magazine/maxim
 	good_mags = list(/obj/item/ammo_magazine/maxim)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a762x54/weak
 	recoil = 10
@@ -20,12 +20,12 @@
 	icon_state = "maxim_ww2"
 	base_icon = "maxim_ww2"
 	hardness = 90
-	caliber = "a762x54_weak"
+	caliber = "a762x54"
 	fire_sound = 'sound/weapons/guns/fire/Maxim.ogg'
 	magazine_type = /obj/item/ammo_magazine/maxim
 	good_mags = list(/obj/item/ammo_magazine/maxim)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a762x54/weak
 	recoil = 10
@@ -36,12 +36,12 @@
 	desc = "German Heavy Maxim machinegun, based on the original Maxim. Uses 7.92x57mm Mauser rounds."
 	icon_state = "mg08"
 	base_icon = "mg08"
-	caliber = "a792x57_weak"
+	caliber = "a792x57"
 	fire_sound = 'sound/weapons/guns/fire/Maxim.ogg'
 	magazine_type = /obj/item/ammo_magazine/mg08
 	good_mags = list(/obj/item/ammo_magazine/mg08)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a792x57/weak
 	recoil = 10
@@ -53,11 +53,11 @@
 	desc = "Soviet Heavy PKM machinegun. Uses 7.62x54mm rounds."
 	icon_state = "pkm"
 	base_icon = "pkm"
-	caliber = "a762x54_weak"
+	caliber = "a762x54"
 	magazine_type = /obj/item/ammo_magazine/pkm
 	good_mags = list(/obj/item/ammo_magazine/pkm, /obj/item/ammo_magazine/pkm/c100, /obj/item/ammo_magazine/maxim)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1.3, fire_delay=1.3, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1.3, fire_delay=1.3, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a762x54/weak
 	recoil = 10
@@ -73,7 +73,7 @@
 	magazine_type = /obj/item/ammo_magazine/ammo127
 	good_mags = list(/obj/item/ammo_magazine/ammo127)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1.2, fire_delay=1.2, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1.2, fire_delay=1.2, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a127
 	recoil = 25
@@ -89,7 +89,7 @@
 	magazine_type = /obj/item/ammo_magazine/ammo127
 	good_mags = list(/obj/item/ammo_magazine/ammo127)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1.1, fire_delay=1.1, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1.1, fire_delay=1.1, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a127
 	recoil = 30
@@ -123,12 +123,12 @@
 	desc = "Soviet Heavy foldable PKM machinegun. Chambered in 7.62x54mm rounds."
 	icon_state = "pkm_foldable"
 	base_icon = "pkm_foldable"
-	caliber = "a762x54_weak"
+	caliber = "a762x54"
 	fire_sound = 'sound/weapons/guns/fire/Maxim.ogg'
 	magazine_type = /obj/item/ammo_magazine/pkm
 	good_mags = list(/obj/item/ammo_magazine/pkm, /obj/item/ammo_magazine/pkm/c100, /obj/item/ammo_magazine/maxim)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1.3, fire_delay=1.3, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1.3, fire_delay=1.3, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a762x54/weak
 	recoil = 10
@@ -141,12 +141,12 @@
 	desc = "A water-cooled heavy machinegun. Chambered in .303 british rounds."
 	icon_state = "vickers"
 	base_icon = "vickers"
-	caliber = "a303_weak"
+	caliber = "a303"
 	fire_sound = 'sound/weapons/guns/fire/Vickers.ogg'
 	magazine_type = /obj/item/ammo_magazine/vickers
 	good_mags = list(/obj/item/ammo_magazine/vickers)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a303/weak
 	recoil = 25
@@ -157,12 +157,12 @@
 	desc = "A water-cooled heavy machinegun. Chambered in 7.92x57mm mauser rounds."
 	icon_state = "vickers"
 	base_icon = "vickers"
-	caliber = "a792x57_weak"
+	caliber = "a792x57"
 	fire_sound = 'sound/weapons/guns/fire/Vickers.ogg'
 	magazine_type = /obj/item/ammo_magazine/mg08
 	good_mags = list(/obj/item/ammo_magazine/mg08)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=2, fire_delay=2, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a792x57/weak
 
@@ -171,7 +171,7 @@
 	desc = "A french heavy machinegun. Chambered in 8x50mm Lebel."
 	icon_state = "hotchkiss1914"
 	base_icon = "hotchkiss1914"
-	caliber = "a8x50_weak"
+	caliber = "a8x50"
 	magazine_type = /obj/item/ammo_magazine/hotchkiss
 	good_mags = list(/obj/item/ammo_magazine/hotchkiss)
 	ammo_type = /obj/item/ammo_casing/a8x50/weak
@@ -183,7 +183,7 @@
 	desc = "A japanese heavy machinegun based on the French Hotchkiss. Chambered in 6.5x50mm Arisaka."
 	icon_state = "type3"
 	base_icon = "type3"
-	caliber = "a65x50_weak"
+	caliber = "a65x50"
 	magazine_type = /obj/item/ammo_magazine/type3
 	good_mags = list(/obj/item/ammo_magazine/type3)
 	ammo_type = /obj/item/ammo_casing/a65x50/weak
@@ -201,7 +201,7 @@
 	magazine_type = /obj/item/ammo_magazine/type92
 	good_mags = list(/obj/item/ammo_magazine/type92)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1.8, fire_delay=1.8, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1.8, fire_delay=1.8, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a77x58
 	attachment_slots = ATTACH_SCOPE
@@ -366,7 +366,7 @@
 	magazine_type = /obj/item/ammo_magazine/breda30
 	good_mags = list(/obj/item/ammo_magazine/breda30)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=3.0, fire_delay=1.0, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=3.0, fire_delay=1.0, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a65x52
 	load_method = SINGLE_CASING | SPEEDLOADER
@@ -396,7 +396,7 @@
 	magazine_type = /obj/item/ammo_magazine/a20mm_aphe
 	good_mags = list(/obj/item/ammo_magazine/a20mm_aphe)
 	firemodes = list(
-		list(name = "semiauto", burst=1, burst_delay=1, fire_delay=6.0, accuracy=list(2))
+		list(name = "semiauto", burst=1, burst_delay=1, fire_delay=6.0, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a20mm_aphe
 	load_method = SINGLE_CASING | SPEEDLOADER
@@ -429,7 +429,7 @@
 	magazine_type = /obj/item/ammo_magazine/browning
 	good_mags = list(/obj/item/ammo_magazine/browning)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1.8, fire_delay=1.1, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1.8, fire_delay=1.1, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a3006
 	recoil = 25
@@ -449,7 +449,7 @@
 	magazine_type = /obj/item/ammo_magazine/a50cal_can
 	good_mags = list(/obj/item/ammo_magazine/a50cal_can)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1.8, fire_delay=1.1, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1.8, fire_delay=1.1, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a50cal/weak
 	recoil = 30
@@ -461,11 +461,11 @@
 	desc = "A german heavy machinegun. Chambered in 7.92x57 Mauser."
 	icon_state = "mg34hmg"
 	base_icon = "mg34hmg"
-	caliber = "a792x57_weak"
+	caliber = "a792x57"
 	magazine_type = /obj/item/ammo_magazine/mg34belt
 	good_mags = list(/obj/item/ammo_magazine/mg34belt, /obj/item/ammo_magazine/mg34)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1, fire_delay=1, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1, fire_delay=1, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a792x57/weak
 	recoil = 25
@@ -477,11 +477,11 @@
 	desc = "A german heavy machinegun. Chambered in 7.62x51mm rounds."
 	icon_state = "mg3"
 	base_icon = "mg3"
-	caliber = "a762x51_weak"
+	caliber = "a762x51"
 	magazine_type = /obj/item/ammo_magazine/mg3belt
 	good_mags = list(/obj/item/ammo_magazine/mg3belt)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1, fire_delay=1, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1, fire_delay=1, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a762x51/weak
 	recoil = 25
@@ -493,11 +493,11 @@
 	desc = "A Belgian general-purpose machine gun, designed in the early 1950s by Ernest Vervier. It has been used by more than 80 countries and it has been made under licence in several countries."
 	icon_state = "mg3"
 	base_icon = "mg3"
-	caliber = "a762x51_weak"
+	caliber = "a762x51"
 	magazine_type = /obj/item/ammo_magazine/mg3belt
 	good_mags = list(/obj/item/ammo_magazine/mg3belt)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1, fire_delay=1, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1, fire_delay=1, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a762x51/weak
 	recoil = 25
@@ -512,7 +512,7 @@
 	magazine_type = /obj/item/ammo_magazine/emptybelt/filled_762x54
 	good_mags = list(/obj/item/ammo_magazine/emptybelt,/obj/item/ammo_magazine/emptybelt/filled_762x54)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=1.3, fire_delay=2.5, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=1.3, fire_delay=2.5, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a762x54
 	recoil = 25
@@ -527,7 +527,7 @@
 	magazine_type = /obj/item/ammo_magazine/emptybelt/filled_556x45
 	good_mags = list(/obj/item/ammo_magazine/emptybelt,/obj/item/ammo_magazine/emptybelt/filled_556x45)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=3, fire_delay=2.3, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=3, fire_delay=2.3, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a762x54
 	recoil = 25
@@ -548,7 +548,7 @@
 	magazine_type = /obj/item/ammo_magazine/a30mm_ap
 	good_mags = list(/obj/item/ammo_magazine/a30mm_ap, /obj/item/ammo_magazine/a30mm_he)
 	firemodes = list(
-		list(name = "autocannon", burst=1, burst_delay=3, accuracy=list(2)),
+		list(name = "autocannon", burst=1, burst_delay=3, accuracy_add=2),
 		)
 	ammo_type = /obj/item/ammo_casing/a30mm_ap
 	is_hmg = TRUE
@@ -576,7 +576,7 @@
 	magazine_type = /obj/item/ammo_magazine/a30mm_ap
 	good_mags = list(/obj/item/ammo_magazine/a30mm_ap, /obj/item/ammo_magazine/a30mm_he)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=3, accuracy=list(2)),
+		list(name = "automatic", burst=1, burst_delay=3, accuracy_add=2),
 		)
 	ammo_type = /obj/item/ammo_casing/a30mm_ap
 	full_auto = TRUE
@@ -592,7 +592,7 @@
 	magazine_type = /obj/item/ammo_magazine/a30mm_ap/btr80
 	good_mags = list(/obj/item/ammo_magazine/a30mm_ap/btr80, /obj/item/ammo_magazine/a30mm_he/btr80)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=3, accuracy=list(2)),
+		list(name = "automatic", burst=1, burst_delay=3, accuracy_add=2),
 		)
 	ammo_type = /obj/item/ammo_casing/a30mm_ap
 	full_auto = TRUE
@@ -608,7 +608,7 @@
 	magazine_type = /obj/item/ammo_magazine/a35mm_fap
 	good_mags = list(/obj/item/ammo_magazine/a35mm_fap, /obj/item/ammo_magazine/a35mm_hei)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=5, accuracy=list(2)),
+		list(name = "automatic", burst=1, burst_delay=5, accuracy_add=2),
 		)
 	ammo_type = /obj/item/ammo_casing/a30mm_ap
 	full_auto = TRUE
@@ -625,7 +625,7 @@
 	magazine_type = /obj/item/ammo_magazine/a25mm_ap/bradley
 	good_mags = list(/obj/item/ammo_magazine/a25mm_ap/bradley, /obj/item/ammo_magazine/a25mm_he/bradley)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=5, accuracy=list(2))
+		list(name = "automatic", burst=1, burst_delay=5, accuracy_add=2)
 		)
 	ammo_type = /obj/item/ammo_casing/a25mm_ap
 
@@ -641,7 +641,7 @@
 	magazine_type = /obj/item/ammo_magazine/a30mm_ap
 	good_mags = list(/obj/item/ammo_magazine/a30mm_ap, /obj/item/ammo_magazine/a30mm_ap/small, /obj/item/ammo_magazine/a30mm_he, /obj/item/ammo_magazine/a30mm_he/small)
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=3, accuracy=list(2)),
+		list(name = "automatic", burst=1, burst_delay=3, accuracy_add=2),
 		)
 	ammo_type = /obj/item/ammo_casing/a30mm_ap
 	full_auto = FALSE
@@ -660,7 +660,7 @@
 	handle_casings = REMOVE_CASINGS
 	magazine_type = /obj/item/ammo_magazine/mosin
 	firemodes = list(
-		list(name = "single shot", burst=1, accuracy=list(2)),
+		list(name = "single shot", burst=1, accuracy_add=2),
 		)
 	ammo_type = /obj/item/ammo_casing/rocket/atgm
 	is_hmg = TRUE

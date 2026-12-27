@@ -44,7 +44,7 @@ var/car_probe_error = FALSE
 /proc/car_fill(obj/structure/car_workshop/W, model)
 	W.stock = W.costs(model)
 /proc/car_check_vehicle(obj/structure/vehicleparts/axis/A, size)
-	car_check(A && istype(A.loc, /obj/structure/vehicleparts/frame), "controller nested in body")
+	car_check(A && isturf(A.loc) && (locate(/obj/structure/vehicleparts/frame) in A.loc), "controller sits on canonical front-left turf")
 	car_check(A.components.len == size*size && A.wheels.len == 4, "bounded footprint and four connected wheels")
 	var/steam = A.runs_on_steam() // a furnace beside the engine and no tank (traction_engine.dm)
 	car_check(A.engine && (steam || A.engine.fueltank) && A.wheel && A.wheel.control:axis == A, "engine, tank and steering linked")

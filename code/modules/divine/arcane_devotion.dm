@@ -12,8 +12,8 @@
 // day in all ("devotion" in repository.dm), apart from offerings.
 // ============================================================
 
-#define ARCANE_DEVOTION_STEP 6000      // deciseconds of devotion per charge
-#define ARCANE_DEVOTION_WORSHIP 18000  // deciseconds of devotion that count as worship
+#define ARCANE_DEVOTION_STEP 600       // deciseconds of active tending per charge (1 min, replaces 10m AFK wait)
+#define ARCANE_DEVOTION_WORSHIP 1800   // deciseconds of tending that count as worship (3 min, replaces 30m AFK wait)
 #define ARCANE_DEVOTION_TICK 100       // how often the devotion is checked
 #define ARCANE_CUSTOMS_MAX 3
 #define ARCANE_CUSTOMS_FILE "data/divine_customs.json"

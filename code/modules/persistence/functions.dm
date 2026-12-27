@@ -1366,6 +1366,12 @@ var/global/world_save_notice_started = null
 	else
 		world_save_notice_started = null
 		event = success ? "completed" : "failed"
+	var/lod_hook = text2path(event == "started" ? "/proc/npc_lod_pause_for_save" : "/proc/npc_lod_resume_after_save")
+	if(lod_hook)
+		try
+			call(lod_hook)()
+		catch
+			world.log << "NPC LOD save pause hook unavailable."
 	var/activity = text2path("/proc/player_activity_world_save")
 	if(activity)
 		var/seconds = null

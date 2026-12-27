@@ -491,6 +491,9 @@
 
 //send resources to the client. It's here in its own proc so we can move it around easily if need be
 /client/proc/send_resources()
+#ifdef CORE_HAS_ASSETS
+	civ13_assets_on_client_connect(src)
+#endif
 
 	getFiles(
 		'UI/images/uos94.png',
@@ -502,6 +505,10 @@
 	spawn (10) //removing this spawn causes all clients to not get verbs.
 		if(!src) // client disconnected
 			return
+#ifdef CORE_HAS_ASSETS
+		if (civ13_nanoui_webroot_active(src))
+			return
+#endif
 		//Precache the client with all other assets slowly, so as to not block other browse() calls
 		getFilesSlow(src, asset_cache.cache, register_asset = FALSE)
 

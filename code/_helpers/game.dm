@@ -111,7 +111,7 @@
 		if (ismob(I))
 			if (include_mobs)
 				var/mob/M = I
-				if (M.client)
+				if (M.client || agent_character_for(M))
 					hear += M
 		else if (istype(I,/obj/))
 			if (include_objects)

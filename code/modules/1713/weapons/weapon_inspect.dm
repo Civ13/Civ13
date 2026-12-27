@@ -11,9 +11,6 @@
 	/// Optional per-type socket positions on the weapon picture: id = list(x, y) as fractions from the top left.
 	var/list/inspect_anchors = null
 
-/obj/item/weapon/gun/persistence_runtime_var(key)
-	return key == "inspect_pending_salvage" || ..()
-
 /obj/item/weapon/gun/verb/inspect_weapon()
 	set name = "Inspect Weapon"
 	set desc = "See this weapon's attachments and parts, and fit or remove them."

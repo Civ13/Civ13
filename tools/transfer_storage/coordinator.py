@@ -41,6 +41,45 @@ import urllib.request
 # Agents are on loopback: never route these requests through a proxy.
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
+RADIO_HEARTBEAT_REFRESH_SECONDS = 30.0
+READ_LANE_BACKOFF_THRESHOLD = 3
+READ_LANE_BACKOFF_BASE_SECONDS = 5.0
+READ_LANE_BACKOFF_MAX_SECONDS = 15.0
+
+
+class _PeerBackoff:
+    """Thread-safe exponential backoff for unreachable peers in background read lanes."""
+
+    def __init__(self, threshold=READ_LANE_BACKOFF_THRESHOLD,
+                 base_seconds=READ_LANE_BACKOFF_BASE_SECONDS,
+                 max_seconds=READ_LANE_BACKOFF_MAX_SECONDS,
+                 clock=time.monotonic):
+        self.threshold = threshold
+        self.base_seconds = base_seconds
+        self.max_seconds = max_seconds
+        self.clock = clock
+        self._lock = threading.Lock()
+        self._state = {}  # peer -> (consecutive_failures, next_attempt_monotonic)
+
+    def allow(self, peer, now=None):
+        now = self.clock() if now is None else now
+        with self._lock:
+            entry = self._state.get(peer)
+            return entry is None or now >= entry[1]
+
+    def record(self, peer, ok, now=None):
+        now = self.clock() if now is None else now
+        with self._lock:
+            if ok:
+                self._state.pop(peer, None)
+                return
+            failures = (self._state[peer][0] + 1) if peer in self._state else 1
+            if failures < self.threshold:
+                self._state[peer] = (failures, 0.0)
+            else:
+                delay = min(self.max_seconds, self.base_seconds * (2 ** min(4, failures - self.threshold)))
+                self._state[peer] = (failures, now + delay)
+
 TRANSFER_ENVELOPE_OP = 'transfer.envelope'
 VALID_TRANSPORTS = ('http', 'rm01', 'auto')
 ALLOWED_ENVELOPE_STEPS = frozenset({'ESCROW', 'PREPARE', 'COMMIT', 'IMPORTED', 'ABORT', 'TOMBSTONE', 'FINALIZE', 'ACK'})
@@ -804,11 +843,22 @@ class CoordinatorQueries:
                 self.db.execute('ROLLBACK')
         return dict(proof, operation=operation, grant=grant) if state == 'LOCAL' else {'state': state}
 
-    def inactive_custody_once(self, origin, endpoint):
+    def inactive_custody_once(self, origin, endpoint, peer_backoff=None):
         """Fulfil one expiring request on an enrolled region's private agent."""
+        if peer_backoff is not None and not peer_backoff.allow(origin):
+            return False
         url, token = endpoint
         try:
             reply = call(url, token, '/inactive-custody/pending', timeout=1.0)
+        except (OSError, http.client.HTTPException):
+            if peer_backoff is not None:
+                peer_backoff.record(origin, False)
+            return False
+        except (ValueError, TypeError):
+            return False
+        if peer_backoff is not None:
+            peer_backoff.record(origin, True)
+        try:
             result = reply.get('result') if type(reply) is dict and reply.get('ok') is True else None
             requests = result.get('requests') if type(result) is dict else None
             if type(requests) is not list or len(requests) != 1 or type(requests[0]) is not dict:
@@ -854,14 +904,27 @@ class CoordinatorQueries:
             return {'state': 'UNAVAILABLE'}
         return {'home': home, 'grant': command_id}
 
-    def inactive_dispatch_once(self, origin, endpoint):
+    def inactive_dispatch_once(self, origin, endpoint, peer_backoff=None):
         """Relay only typed Characters commands among enrolled agents."""
+        if peer_backoff is not None and not peer_backoff.allow(origin):
+            return False
+
         def agent(peer, path, body=None):
             reply = call(*peer, '/inactive-dispatch/' + path, body, timeout=1.0)
             return reply.get('result', {}) if reply.get('ok') is True else {}
 
         try:
-            command = agent(endpoint, 'pending').get('command')
+            pending = agent(endpoint, 'pending')
+        except (OSError, http.client.HTTPException):
+            if peer_backoff is not None:
+                peer_backoff.record(origin, False)
+            return False
+        except (ValueError, TypeError):
+            return False
+        if peer_backoff is not None:
+            peer_backoff.record(origin, True)
+        try:
+            command = pending.get('command')
             if (not isinstance(command, dict) or not valid_command(command)
                     or self.regions().get(origin) != endpoint or command['expires'] <= time.time()):
                 return False
@@ -930,22 +993,42 @@ class CoordinatorQueries:
         except (OSError, ValueError, TypeError, http.client.HTTPException):
             return False
 
-    def relay_radio_once(self, executor=None):
+    def relay_radio_once(self, executor=None, peer_backoff=None):
         """Fan out best-effort messages and relay heartbeats.
 
         An unavailable agent does not prevent a pass from serving the others.
         Each phase may run concurrently, but the sends keep the existing
-        per-source order. Returns the number of envelopes handed over.
+        per-source order. Idle empty heartbeat tables and unchanged active
+        heartbeats are suppressed between refreshes so quiet region groups emit
+        zero /radio/deliver POSTs. Returns the number of envelopes handed over.
         """
         regions = self.regions()
         run = executor.map if executor is not None else map
+        now = time.monotonic()
+        hb_sent = getattr(self, '_radio_hb_sent', None)
+        if hb_sent is None:
+            hb_sent = {}
+            self._radio_hb_sent = hb_sent
+        for name in regions:
+            hb_sent.setdefault(name, {})
+        if len(hb_sent) > len(regions) * 2:
+            for stale in [k for k in hb_sent if k not in regions]:
+                hb_sent.pop(stale, None)
 
         def read(peer):
             name, (url, token) = peer
+            if peer_backoff is not None and not peer_backoff.allow(name, now):
+                return name, None
             try:
                 answer = call(url, token, '/radio/outbox', timeout=2)
-            except (OSError, ValueError, http.client.HTTPException):
+            except (OSError, http.client.HTTPException):
+                if peer_backoff is not None:
+                    peer_backoff.record(name, False, now)
                 return name, None
+            except ValueError:
+                return name, None
+            if peer_backoff is not None:
+                peer_backoff.record(name, True, now)
             result = answer.get('result') if isinstance(answer, dict) and answer.get('ok') else None
             if not isinstance(result, dict):
                 return name, None
@@ -958,9 +1041,26 @@ class CoordinatorQueries:
 
         def deliver(peer):
             name, (url, token) = peer
+            if peer_backoff is not None and not peer_backoff.allow(name, now):
+                return 0
             envelopes = [e for source, (batch, _, _, _, _, _) in collected.items() if source != name for e in batch
                          if type(e) is dict and e.get('group') == self.group]
-            heartbeats = {source: beats for source, (_, beats, _, _, _, _) in collected.items() if source != name}
+            peer_hb = hb_sent[name]
+            heartbeats = {}
+            hb_updates = {}
+            for source, (_, beats, _, _, _, _) in collected.items():
+                if source == name:
+                    continue
+                sig = tuple(sorted((k, info.get('condition')) for k, info in beats.items() if type(info) is dict))
+                prev = peer_hb.get(source)
+                if not sig:
+                    # Only transmit an empty map when clearing previously active relays.
+                    if prev is not None and prev[0]:
+                        heartbeats[source] = {}
+                        hb_updates[source] = (sig, now)
+                elif prev is None or prev[0] != sig or (now - prev[1]) >= RADIO_HEARTBEAT_REFRESH_SECONDS:
+                    heartbeats[source] = beats
+                    hb_updates[source] = (sig, now)
             # OOC lines go to every other region whether or not it has a relay.
             ooc = [e for source, (_, _, lines, _, _, _) in collected.items() if source != name for e in lines
                    if type(e) is dict and e.get('group') == self.group]
@@ -984,6 +1084,8 @@ class CoordinatorQueries:
             result = answer.get('result') if isinstance(answer, dict) and answer.get('ok') else None
             if not isinstance(result, dict):
                 return None
+            for source, entry in hb_updates.items():
+                peer_hb[source] = entry
             return sum(result.get(key, 0) for key in ('queued', 'ooc', 'strikes', 'asay', 'announce')
                              if type(result.get(key, 0)) is int)
 
@@ -1968,7 +2070,8 @@ class CoordinatorCustodyView(CoordinatorQueries):
     def __init__(self, path, group, start_region):
         self.group, self.start_region = group, start_region
         self.db = sqlite3.connect(Path(path).resolve().as_uri() + '?mode=rw',
-                                  uri=True, isolation_level=None, timeout=0.2)
+                                  uri=True, isolation_level=None, timeout=0.2,
+                                  check_same_thread=False)
 
 
 def start_read_lane(path, coordinator, stop, interval, gateway, custody=False, dispatch=False):
@@ -1995,26 +2098,47 @@ def start_read_lane(path, coordinator, stop, interval, gateway, custody=False, d
                 stop.wait(interval)
         else:
             return
+        peer_backoff = _PeerBackoff()
         try:
             if custody or dispatch:
+                # Reuse one CoordinatorCustodyView per worker thread instead of opening
+                # and closing fresh SQLite connections on every peer poll.
+                worker_local = threading.local()
+                readers_lock = threading.Lock()
+                open_readers = []
+
+                def get_reader():
+                    reader = getattr(worker_local, 'reader', None)
+                    if reader is None:
+                        reader = CoordinatorCustodyView(path, group, start_region)
+                        worker_local.reader = reader
+                        with readers_lock:
+                            open_readers.append(reader)
+                    return reader
+
                 def check_peer(peer):
                     origin, endpoint = peer
-                    reader = CoordinatorCustodyView(path, group, start_region)
+                    reader = get_reader()
                     try:
                         poll = reader.inactive_dispatch_once if dispatch else reader.inactive_custody_once
-                        return poll(origin, endpoint)
+                        return poll(origin, endpoint, peer_backoff=peer_backoff)
                     finally:
-                        reader.close()
+                        if reader.db.in_transaction:
+                            reader.db.execute('ROLLBACK')
 
-                with ThreadPoolExecutor(max_workers=12, thread_name_prefix=name) as peers:
-                    loop(lambda: list(peers.map(check_peer, view.regions().items())))
+                try:
+                    with ThreadPoolExecutor(max_workers=12, thread_name_prefix=name) as peers:
+                        loop(lambda: list(peers.map(check_peer, view.regions().items())))
+                finally:
+                    for reader in open_readers:
+                        reader.close()
             elif gateway:
                 loop(lambda: view.lobby_once(gateway))
             else:
                 # One bounded pool, not a new set of threads each tick. Never
                 # queue a second sweep before the current one finishes.
                 with ThreadPoolExecutor(max_workers=12, thread_name_prefix='region-radio') as peers:
-                    loop(lambda: view.relay_radio_once(peers))
+                    loop(lambda: view.relay_radio_once(peers, peer_backoff=peer_backoff))
         finally:
             view.close()
 

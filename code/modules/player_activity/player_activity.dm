@@ -161,6 +161,10 @@ var/global/datum/player_activity/player_activity = new
 
 /// Ends a client's tracked session and logs a leave event with its duration and reason.
 /datum/player_activity/proc/session_end(client/C, reason = null)
+#ifdef CORE_HAS_ASSETS
+	if (C)
+		civ13_assets_on_client_disconnect(C)
+#endif
 	if(!enabled() || !C) return
 	var/list/S = sessions[C.ckey]
 	if(!S) return

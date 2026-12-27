@@ -30,6 +30,23 @@
 	var/tool_handle_condition
 	// Stock grade survives fitting, recovery and persistence for hatchets.
 	var/hatchet_stock_grade = 1
+	// Unified scalar 3-part tool fields (null until initialized so untouched items add no save bloat).
+	var/tool_head_mat = null
+	var/tool_head_q = null
+	var/tool_head_hp = null
+	var/tool_head_edge_max = null
+	var/tool_stock_grade = null
+	var/tool_quenched = 0
+	var/tool_handle_mat = null
+	var/tool_handle_q = null
+	var/tool_handle_hp = null
+	var/tool_handle_max = null
+	var/tool_fasten_kind = null
+	var/tool_fasten_mat = null
+	var/tool_fasten_hp = null
+	var/tool_fasten_max = null
+	var/tool_fit_q = null
+	var/craft_xp_claimed = FALSE
 
 	dropsound = 'sound/effects/drop_knife.ogg'
 
@@ -269,7 +286,7 @@
 
 /obj/item/weapon/material/pickaxe/apply_handle_speed(multiplier, head_name)
 	var/head_speed = tool_material_speed(/obj/item/weapon/material/pickaxe, head_name) || initial(usespeed)
-	usespeed = max(1, min(3, head_speed * multiplier))
+	usespeed = max(1, head_speed * multiplier)
 
 /obj/item/weapon/material/shovel/apply_handle_speed(multiplier, head_name)
 	var/head_speed = tool_material_speed(/obj/item/weapon/material/shovel, head_name) || initial(usespeed)

@@ -114,9 +114,12 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/payload = length(body) ? json_encode(body) : "{}"
 	R.prepare(RUSTG_HTTP_METHOD_POST, "http://127.0.0.1:[port][path]", payload, list("Content-Type" = "application/json", "X-Transfer-Token" = token))
 	R.begin_async()
-	var/deadline = world.timeofday + 50
+	var/started = world.timeofday
 	while(!R.is_complete())
-		if(world.timeofday > deadline || world.timeofday < deadline - 100)
+		var/elapsed = world.timeofday - started
+		if(elapsed < 0)
+			elapsed += 864000 // midnight wrap
+		if(elapsed >= 50)
 			abandoned += R
 			return null
 		sleep(1)

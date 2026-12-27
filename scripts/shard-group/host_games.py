@@ -32,7 +32,7 @@ GAMES = {
                           'stop': 'Its rounds are not saved: this one ends and everyone is disconnected at once, without a countdown.'},
     'fortress': {'name': 'Fortress Mode', 'about': 'Pocket Stronghold with a lobby, where every party has a fortress of its own that is saved.',
                  'stop': 'Each fortress gives its players the usual countdown, saves and stops. The lobby ends at once.',
-                 'memory': 'Each running fortress needs about 700 MB of memory, besides the lobby.'},
+                 'memory': 'Each running fortress needs about 180 MB of memory, besides the lobby.'},
     'hotel': {'name': 'Hotel Delphine', 'about': 'A hotel to meet and dance in, on the Civ13 page inside Discord.',
               'stop': 'Guests are sent out at once, without a countdown. Nothing in the hotel is saved. The main world and the game\'s own page keep running.'},
     'deep-crew': {'name': 'Deep Crew', 'about': 'A crew takes a submarine out on jobs, round after round.',
@@ -41,6 +41,8 @@ GAMES = {
                  'stop': 'Players get the usual countdown, and the world writes everything down before it ends.'},
     'station': {'name': 'Extended Station', 'about': 'The space station, kept for good.',
                 'stop': 'Players get the usual countdown, and the station saves before it stops.'},
+    'kepler-station': {'name': 'Kepler Station', 'about': 'Kepler Station Close Combat 13: a round-based sci-fi outpost with faction skirmishes and sociostatic stability.',
+                       'stop': 'Its rounds are not saved: this one ends and everyone is disconnected at once, without a countdown.'},
 }
 RUNNING = ('awake', 'asleep')
 
@@ -210,24 +212,32 @@ def clash(sg, group, other):
     return None
 
 
+def _external_repo(sg, game_key):
+    return {
+        'ps13': (sg.PS13_REPOSITORY, sg.ps13_checkout, 'Pocket Stronghold 13'),
+        'kepler': (sg.KEPLER_REPOSITORY, sg.kepler_checkout, 'Kepler Station'),
+    }.get(game_key)
+
+
 def turn_on(sg, group, game, port=None, apply=False, platform=None):
     check_game(sg, group, game)
     platform = platform or sg.Platform()
     plan, spec = new_plan(game), sg.BESIDE[game]
-    ps13 = spec.get('game') == 'ps13'
+    external = _external_repo(sg, spec.get('game'))
     try:
         other, served = game_group(sg, group, game)
     except (OSError, ValueError) as error:
         raise Refused('%s cannot be used: %s; correct it or move it away' % (Path(group['_path']).with_name(game + '.json'), str(error)[:300]))
     clone = None
-    if ps13:
-        checkout = Path(other['repository']) if other else sg.ps13_checkout(group)
+    if external:
+        repo_url, checkout_fn, repo_label = external
+        checkout = Path(other['repository']) if other else checkout_fn(group)
         if not (checkout / '.git').exists():
             if checkout.exists() and any(checkout.iterdir()):
-                plan['problems'].append('%s is there but is not a copy of Pocket Stronghold 13; move it away' % checkout)
+                plan['problems'].append('%s is there but is not a copy of %s; move it away' % (checkout, repo_label))
             else:
-                clone = checkout
-                plan['steps'].append('Download Pocket Stronghold 13 from %s to %s.' % (sg.PS13_REPOSITORY, checkout))
+                clone = (checkout, repo_url, repo_label)
+                plan['steps'].append('Download %s from %s to %s.' % (repo_label, repo_url, checkout))
     made = bool(other) and all((sg.region_dir(other, r['id']) / '.git').exists() for r in other['regions'])
     ready = served and made
     if ready and port is not None and port != next(r['port'] for r in other['regions'] if r['kind'] == spec['kind']):
@@ -273,10 +283,11 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
     if plan['problems']:
         raise Refused(plan['problems'][0])
     if clone:
-        clone.parent.mkdir(parents=True, exist_ok=True)
-        code, out = platform.run([group['git'], 'clone', sg.PS13_REPOSITORY, str(clone)], cwd=str(clone.parent), timeout=3600)
+        clone_path, repo_url, repo_label = clone
+        clone_path.parent.mkdir(parents=True, exist_ok=True)
+        code, out = platform.run([group['git'], 'clone', repo_url, str(clone_path)], cwd=str(clone_path.parent), timeout=3600)
         if code != 0:
-            raise Refused('Pocket Stronghold 13 could not be downloaded: %s' % out.strip()[-300:])
+            raise Refused('%s could not be downloaded: %s' % (repo_label, out.strip()[-300:]))
     if not ready:
         sg.add_beside(group, game, port, True, platform)
         other, _served = game_group(sg, sg.load_group(group['_path']), game)

@@ -722,6 +722,7 @@ var/global/ecology_world_unwatched = FALSE
 			cell += T
 	ecology_observer_cells = cells
 	ecology_world_unwatched = !length(clients) && !length(agent_characters)
+	npc_check_observer_cell_changes()
 
 /// Returns how many observer grid columns the world has.
 /proc/ecology_cell_columns()
