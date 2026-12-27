@@ -4715,6 +4715,23 @@ SUITES = {
             'code/modules/craft/vehicle_sheet_projects.dm',
             'code/modules/craft/vehicle_sheet_works.dm',
         )},
+    'firearm_reachability': {
+        'files': ('tests/reachability/test_firearm_reachability.py',),
+        'paths': ('tests/reachability/test_firearm_reachability.py', 'scripts/check_firearm_reachability.py'),
+        'shared_paths': (
+            'docs/firearm-component-contract.md',
+            'docs/firearm-coverage.json',
+            'code/__defines/attachment.dm',
+            'code/__defines/caliber_groups.dm',
+            'code/modules/projectiles/caliber_groups.dm',
+            'code/modules/projectiles/gun.dm',
+            'code/modules/projectiles/guns/projectile.dm',
+            'code/modules/projectiles/handloading.dm',
+            'code/modules/1713/gunsmithing/gun_design_code.dm',
+            'code/modules/1713/gunsmithing/firearm_components.dm',
+            'config/crafting/factory_recipes.txt',
+        ),
+    },
     'tools_gunsmith_phase2': {
         'files': ('tests/tools_gunsmith_phase2/test_phase2.py',),
         'paths': ('tests/tools_gunsmith_phase2/', 'tgui/src/interfaces/ToolWorkbench.tsx', 'tgui/src/interfaces/GunsmithBench.tsx'),

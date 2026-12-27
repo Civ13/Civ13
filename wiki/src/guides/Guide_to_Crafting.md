@@ -1577,3 +1577,29 @@ To copy a vehicle you already have, hold a blank sheet of paper, click its axis 
 
 Research **Automobiles** and craft an **assembly line bay** (50 steel, production category). Load it with material stacks, choose a factory blueprint or paste a `C13ASM/2` code, and run or inspect the line from its menu or **ASSEMBLY_LINE** display. Four prefab kits can be set in the bay after choosing a blueprint to bolt into its next product: **prefab powerpack kit** (12 steel), **prefab skinned body kit** (5 steel), **precast wall-with-conduit panel** (3 steel), and **prefab turret ring kit** (20 steel, needs **Mechanized Warfare**). See [Modular Assemblies](Guide_to_Modular_Assemblies.md).
 
+
+## Tool Workbenches, Handles, Handloading & Attachments
+
+### Handles and hardwood
+
+- **Crude wooden handle:** carved from 1 wood log under **Basic Toolmaking**. It takes lashed stone, bone, or early metal heads right away, without waiting for sawn planks.
+- **Seasoned hardwood:** made from 2 wood under **Basic Toolmaking** for sturdy tool handles and bow staves.
+- **Molded plastic handle:** made from polymer pellets once **Industrial Plastics** is unlocked.
+
+### Tool wear, sharpening and workbenches
+
+- Working heads, handles and fastenings wear down separately during mining, chopping, sawing, harvesting, and butchering. A loose fastening or snapped handle never destroys a good head.
+- Field knapping restores a chipped edge up to 85% with a small permanent drop in its top edge life. A grindstone restores an edge to 100% with a smaller wear cost and never shrinks handle or fastening life.
+- Hand-lashing a head to a handle takes 2.5 seconds and fits squarely. A **tool assembly workbench** keeps staged heads and handles on its bench tray with one-click **Retrieve**, lets you swap recipes cleanly, and sets firmer fits across toolmaking, woodworking, armouring and machine-shop benches.
+
+### Gunsmithing bench, ammunition and attachments
+
+- The **gunsmithing bench** brings firearm work into four tabs: **Build/Configure**, **Patterns & Blueprints**, **Assemble From Blueprint**, and **Service & Salvage**. Old bench rechambering by grinding is retired; swap the barrel and feed assembly through **Inspect Weapon** instead.
+- Gun blueprint codes (`C13GUN/2/...`) preserve spaces cleanly while still reading older `C13GUN/1/...` codes. Pattern stamps require a matching platform, feed class, barrel band, stock and firemode.
+- Salvaging loose firearm parts at a bench returns at most half of the original recipe inputs, rounded down, with metal scrap nuggets for small 1-unit parts.
+- Small-arms ammunition uses consolidated caliber families and universal feed form-factors (pouches, boxes, clips, speedloaders, pistol/SMG/rifle/drum/heavy magazines and belts). Desert Eagle pistols use **.50 AE** rather than heavy machine-gun ammunition.
+- Handloading works with pistol, rifle, shotgun and heavy casings. Finished rounds load straight into a matching magazine, clip, box or pouch in your hands; any remaining batch of 2 or more rounds wraps into a disposable paper packet that falls apart once emptied and cannot be refilled.
+- Smokeless powder substitutes at **2:1** for black powder in handloading, paper cartridges, heavy casings and matching fabricator recipes.
+- Twenty firearm attachments can be built in fabricators using steel, wood, glass, rubber and plastic: bayonets, bipods, 4x and 8x scopes, dovetail-to-Picatinny rail adapters, red dot and holographic sights, ACOG, PSO-1 and Viper optics, foregrips, laser pointers, oil-filter, wartime and modern suppressors, weapon lights and night-vision scopes.
+- Suppressors carry a modest handling cost, keep pistol and subsonic rifle shots quieter than supersonic rifle shots, and leave heavy anti-materiel rifles loud. Underbarrel mounts keep grenade launchers separate from general rails.
+- Folding a stock increases recoil and speeds drawing the weapon; extending it steadies recoil again. Night-vision and telescopic zooming shut off automatically when a weapon or scope leaves your active hand or enters storage.
