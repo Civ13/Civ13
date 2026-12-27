@@ -41,7 +41,7 @@
 	barrel_y_offset = 17
 
 	var/bolt_open = FALSE
-	var/check_bolt = FALSE //Keeps the bolt from being interfered with
+	var/tmp/check_bolt = FALSE //Keeps the bolt from being interfered with
 	var/check_bolt_lock = FALSE //For locking the bolt. Didn't put this in with check_bolt to avoid issues
 	var/bolt_safety = FALSE //If true, locks the bolt when gun is empty
 	var/jammed_until = -1
