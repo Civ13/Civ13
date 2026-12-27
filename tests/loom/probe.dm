@@ -103,8 +103,21 @@ var/loom_runtimes = 0
 		L.attack_hand(H)
 	sleep(35)
 	loom_check(L.unfolded && L.icon_state == "loom" && L.dir == EAST, "and stands open when they are done ([L.icon_state], [L.dir])")
+	// Folding by hand plays the reverse 8-frame animation and cancels cleanly on walk-off.
+	loom_check(("folding" in icon_states('icons/obj/loom.dmi')) && ("folding-0" in icon_states('icons/obj/loom_tilt.dmi')), "the Loom sheets carry the reverse folding states for 2D and 2.5D")
+	spawn (0)
+		L.fold_by(H)
+	sleep(2)
+	loom_check(L.folding && L.unfolded && L.icon_state == "folding" && L.dir == EAST && !L.order("floor"), "somebody folding it sees the folding animation and cannot queue prints ([L.icon_state], [L.dir])")
+	H.forceMove(locate(6, 4, 1))
+	sleep(3)
+	loom_check(!L.folding && L.unfolded && L.icon_state == "loom" && L.dir == EAST, "it stays open when they walk off mid-fold")
+	H.forceMove(locate(5, 4, 1))
+	spawn (0)
+		L.fold_by(H)
+	sleep(35)
+	loom_check(!L.folding && !L.unfolded && L.icon_state == "folded" && L.dir == SOUTH, "and finishes folded when they wait ([L.icon_state], [L.dir])")
 	qdel(H)
-	L.fold()
 	L.unfold(SOUTH)
 
 	// Feed.

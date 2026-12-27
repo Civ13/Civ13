@@ -231,7 +231,18 @@
 /datum/free_view/civ13/fv_building_id(turf/T)
 	if (!reader)
 		reader = new /datum/side_view(null, null)
-	return isnull(reader.building_level(T)) ? null : reader.buildings[T]
+	if (!isnull(reader.building_level(T)))
+		return reader.buildings[T]
+	if (istype(T, /turf/wall/printed) || (istype(T, /turf/floor/printed) && printed_side_at(T)))
+		for (var/d in cardinal)
+			var/turf/N = get_step(T, d)
+			if (N && (locate(/obj/roof/printed) in N) && !isnull(reader.building_level(N))) // any storey: a roof covers its whole tile
+				return reader.buildings[N]
+		for (var/d in list(NORTHEAST, NORTHWEST, SOUTHEAST, SOUTHWEST))
+			var/turf/N = get_step(T, d)
+			if (N && (locate(/obj/roof/printed) in N) && !isnull(reader.building_level(N))) // any storey: a roof covers its whole tile
+				return reader.buildings[N]
+	return null
 
 /datum/free_view/civ13/fv_wall_beside(turf/T, s)
 	if (!reader)
