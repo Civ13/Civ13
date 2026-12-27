@@ -320,6 +320,8 @@ MODE_GUIDES = (
 # How to begin in Nomads: flint, campfires and books. A mode with its own guide begins differently,
 # and its players took these steps for the mode's, so they are left out when one leads.
 NOMADS_START_GUIDES = ('Starter_Guide.md', 'guides/Guide_to_Your_First_Day.md')
+# Other pages repeat the same list in a few lines, in an excerpt with one of these words.
+NOMADS_START = re.compile(r'\bfirst (?:night|day)\b', re.I)
 
 # Games of their own that a host runs beside Civ13, each with its own repository, wiki and code.
 # `named` is a question about that game alone; `maybe` words belong to it but could mean Civ13 too.
@@ -346,6 +348,11 @@ OTHER_GAME_PAGES = 200
 def mode_guides(text):
     """The guide pages of the first mode the text names, or ()."""
     return next((pages for pattern, pages in MODE_GUIDES if pattern.search(text)), ())
+
+
+def nomads_start(entry):
+    """Whether a guide excerpt says how to begin in Nomads."""
+    return entry.get('source') == 'wiki' and (entry.get('wiki_page') in NOMADS_START_GUIDES or bool(NOMADS_START.search(entry['text'])))
 
 
 def question_games(question, earlier=()):
@@ -2403,7 +2410,7 @@ class Bridge:
         asked = mode_guides(question) or mode_guides(earlier)
         pages = () if games else asked or mode_guides(game_context.get('gamemode', ''))
         candidates = [entry for entry in self.corpus if in_scope(entry, games, maybe)
-                      and not (pages and entry.get('wiki_page') in NOMADS_START_GUIDES)
+                      and not (pages and entry.get('wiki_page') not in pages and nomads_start(entry))
                       and not (nomads and entry.get('source') == 'recipe' and entry.get('catalog', '').startswith('Material / ') and entry.get('catalog') != 'Material / global')]
         scores = {}
         weights = self.term_weights()
@@ -2481,7 +2488,7 @@ class Bridge:
                 guides.append(named)
         if pages:
             own = sorted((entry for entry in candidates if entry.get('wiki_page') in pages), key=score, reverse=True)
-            lead = [entry for entry in own if score(entry) >= 3][:2]
+            lead = [entry for entry in own if score(entry) >= 3][:4]
             if not lead and (asked or not guides):
                 lead = own[:1]
             guides = lead + [entry for entry in guides if entry not in lead]
