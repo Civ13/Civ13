@@ -44,7 +44,7 @@
 		needs = list()
 		// id, weight, trait, weight with that trait, heavy traits, light traits, title, met word, how it is met
 		var/list/specs = list(
-			list(NEED_PRAY, NEED_WEIGHT_5, null, NEED_WEIGHT_5, null, null, "prayer", "communing with a deity", "Pray (IC tab), or worship at your faith's altar"),
+			list(NEED_PRAY, NEED_WEIGHT_2, "Devout", NEED_WEIGHT_5, null, null, "reflection or prayer", "reflecting or praying", "Take a quiet moment at an altar or shrine, turn a prayer wheel, attend a service, or pray (IC tab)"),
 			list(NEED_SOCIAL, NEED_WEIGHT_2, "Extroverted", NEED_WEIGHT_5, null, list("Introverted"), "company", "spending time with others", "Talk with someone beside you, play cards or football, or share a drink at a table"),
 			list(NEED_DRINK, NEED_WEIGHT_2, "Glutton", NEED_WEIGHT_5, null, null, "a drink", "drinking", "Drink alcohol, with company at a table if you can"),
 			list(NEED_CRAFT, NEED_WEIGHT_2, "Tinkerer", NEED_WEIGHT_5, null, null, "crafting", "practicing a craft", "Craft something"),
@@ -288,9 +288,17 @@
 /mob/living/human/proc/need_note_meal()
 	satisfy_need(NEED_EAT_WELL)
 
-/// A prayer meets the prayer need.
-/mob/living/human/proc/need_note_prayer()
-	satisfy_need(NEED_PRAY)
+/// A prayer or reflection meets the prayer need (full by default, partial amount for private prayer or a wheel).
+/mob/living/human/proc/need_note_prayer(amount = NEED_VALUE_MAX)
+	if (amount >= NEED_VALUE_MAX)
+		satisfy_need(NEED_PRAY)
+		return
+	if (stat == DEAD || !needs_active() || amount <= 0)
+		return
+	var/old = get_need(NEED_PRAY)
+	set_need(NEED_PRAY, min(NEED_VALUE_MAX, old + amount))
+	if (old < NEED_SATISFIED_RELIEF && get_need(NEED_PRAY) >= NEED_SATISFIED_RELIEF)
+		adjust_mood(1, "meeting a need")
 
 /// An alcoholic drink meets the drink need.
 /mob/living/human/proc/need_note_drink()

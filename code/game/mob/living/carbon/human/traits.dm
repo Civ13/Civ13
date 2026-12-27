@@ -31,6 +31,7 @@ var/global/list/trait_list = trait_list_table()
 //	"Partial Blindness" = list(-2,list(),"You can barely see, you may require aid or sometype of instrument"),
 	"Introverted" = list(1,list("Extroverted","Rallying Voice"),"In hunger-enabled modes, your mood settles higher with no other living humans within 3 tiles, and lower near them."),
 	"Extroverted" = list(-1,list("Introverted","Recluse Scholar"),"In hunger-enabled modes, your mood settles higher near other living humans within 3 tiles, and lower when alone."),
+	"Devout" = list(0,list(),"Reflection and prayer weigh more heavily on your focus (weight 5 instead of 2)."),
 //	"Down Syndrome" = list(-5,list(),"You are very backward in your mental and physical development, you are no scolar. (Can't get Philo past 1.4, and has errors in speech and speech comes out slow)"),
 //	"Sickle Celled Anemia" = list(-1,list(),"Your blood cells are not normal, and you have a higher chance of having Heart failure. (Random Heart attacks and pains in the chest and other parts in the body)"),
 	"Hemophilia" = list(-2,list(),"Your blood does not clot normally. (Affected blood-loss paths remove 25% more blood)"),
