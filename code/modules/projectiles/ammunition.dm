@@ -466,6 +466,8 @@
 				name = "clip ([max_ammo])"
 			else if (belt)
 				name = "belt ([max_ammo])"
+			else if (mag_type == SPEEDLOADER)
+				name = "speedloader ([max_ammo])"
 			else
 				name = "magazine ([max_ammo])"
 
@@ -505,13 +507,16 @@
 		stored_ammo.Insert(1, C) //add to the head of the list
 		if (caliber == null)
 			caliber = C.caliber
-			name = "[C] magazine ([max_ammo])"
 			if (pouch)
 				name = "[C] ammo pouch"
-			if (clip)
+			else if (clip)
 				name = "[C] clip"
-			if (belt)
+			else if (belt)
 				name = "[C] belt ([max_ammo])"
+			else if (mag_type == SPEEDLOADER)
+				name = "[C] speedloader"
+			else
+				name = "[C] magazine ([max_ammo])"
 		name = replacetext(name, " bullet","")
 		update_icon()
 	else if (istype(W, /obj/item/ammo_magazine))
@@ -542,6 +547,8 @@
 					name = "[C] clip"
 				else if (belt)
 					name = "[C] belt ([max_ammo])"
+				else if (mag_type == SPEEDLOADER)
+					name = "[C] speedloader"
 				else
 					name = "[C] magazine ([max_ammo])"
 				name = replacetext(name, " bullet", "")

@@ -262,17 +262,22 @@
 	// Saved wear, quality and material from the unfolded shovel so folding never repairs it.
 	var/saved_state_set = FALSE
 	var/saved_material_name = null
+	var/saved_head_material = null
+	var/saved_head_quality = null
 	var/saved_head_condition = null
 	var/saved_handle_condition = null
 	var/saved_binding_condition = null
 	var/saved_handle_material = null
 	var/saved_handle_quality = null
 	var/saved_head_max = null
+	var/saved_usespeed = null
 
 /// Copies wear, quality and component state from unfolded shovel S onto this folded shovel.
 /obj/item/weapon/foldable_shovel/proc/store_unfolded_state(obj/item/weapon/material/shovel/S)
 	if (!istype(S))
 		return
+	if (!isnull(S.tool_binding_condition))
+		S.sync_tool_parts()
 	saved_state_set = TRUE
 	health = S.health
 	maxhealth = S.maxhealth
@@ -280,12 +285,15 @@
 	maker_quality = S.maker_quality
 	masterwork = S.masterwork
 	saved_material_name = S.material ? S.material.name : S.default_material
+	saved_head_material = S.tool_head_material
+	saved_head_quality = S.tool_head_quality
 	saved_head_condition = S.tool_head_condition
 	saved_handle_condition = S.tool_handle_condition
 	saved_binding_condition = S.tool_binding_condition
 	saved_handle_material = S.tool_handle_material
 	saved_handle_quality = S.tool_handle_quality
 	saved_head_max = S.tool_head_max
+	saved_usespeed = S.usespeed
 
 /// Restores saved wear, quality and component state onto unfolded shovel S.
 /obj/item/weapon/foldable_shovel/proc/restore_unfolded_state(obj/item/weapon/material/shovel/S)
@@ -298,12 +306,16 @@
 		S.maxhealth = maxhealth
 	if (isnum(health))
 		S.health = min(S.maxhealth, health)
+	S.tool_head_material = saved_head_material
+	S.tool_head_quality = saved_head_quality
 	S.tool_head_condition = saved_head_condition
 	S.tool_handle_condition = saved_handle_condition
 	S.tool_binding_condition = saved_binding_condition
 	S.tool_handle_material = saved_handle_material
 	S.tool_handle_quality = saved_handle_quality
 	S.tool_head_max = saved_head_max
+	if (isnum(saved_usespeed) && saved_usespeed > 0)
+		S.usespeed = saved_usespeed
 	S.update_force()
 
 /obj/item/weapon/foldable_shovel/trench

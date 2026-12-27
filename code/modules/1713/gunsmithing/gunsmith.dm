@@ -1575,6 +1575,8 @@
 	set category = null
 	set src in usr
 
+	if (!usr || usr.stat || usr.incapacitated())
+		return
 	if (stock_type == "Folding Stock")
 		if (folded)
 			folded = FALSE

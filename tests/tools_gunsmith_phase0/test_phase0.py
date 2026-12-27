@@ -88,8 +88,14 @@ class ToolsGunsmithPhase0Tests(unittest.TestCase):
         self.assertEqual(misc.count('clamp(round(600 / max(1, C.force)), 15, 60)'), 2)
 
         tools = read('code/modules/1713/tools.dm')
-        self.assertIn('/obj/item/weapon/foldable_shovel/proc/store_unfolded_state(', tools)
-        self.assertIn('/obj/item/weapon/foldable_shovel/proc/restore_unfolded_state(', tools)
+        store_fn = proc_body(tools, '/obj/item/weapon/foldable_shovel/proc/store_unfolded_state')
+        restore_fn = proc_body(tools, '/obj/item/weapon/foldable_shovel/proc/restore_unfolded_state')
+        for field in ('S.sync_tool_parts()', 'saved_head_material = S.tool_head_material',
+                      'saved_head_quality = S.tool_head_quality', 'saved_usespeed = S.usespeed'):
+            self.assertIn(field, store_fn)
+        for field in ('S.tool_head_material = saved_head_material',
+                      'S.tool_head_quality = saved_head_quality', 'S.usespeed = saved_usespeed'):
+            self.assertIn(field, restore_fn)
         spade_fold = proc_body(tools, '/obj/item/weapon/material/shovel/spade/foldable/secondary_attack_self')
         trench_fold = proc_body(tools, '/obj/item/weapon/material/shovel/trench/foldable/secondary_attack_self')
         unfold = proc_body(tools, '/obj/item/weapon/foldable_shovel/secondary_attack_self')
@@ -148,6 +154,7 @@ class ToolsGunsmithPhase0Tests(unittest.TestCase):
         self.assertIn('return ..()', c_atk)
         c_fold = proc_body(gs, '/obj/item/weapon/gun/projectile/custom/verb/fold')
         self.assertNotIn('base_icon = "akms_folded"', c_fold)
+        self.assertIn('if (!usr || usr.stat || usr.incapacitated())', c_fold)
 
         ba = read('code/modules/1713/weapons/guns/bolt-action.dm')
         self.assertIn('\tvar/tmp/check_bolt = FALSE', ba)
@@ -162,8 +169,11 @@ class ToolsGunsmithPhase0Tests(unittest.TestCase):
         upd = proc_body(ammo, '/obj/item/ammo_magazine/update_icon')
         self.assertIn('if (generic_caliber)', upd)
         self.assertIn('if (generic_caliber && stored_ammo.len == FALSE)', upd)
+        self.assertIn('else if (mag_type == SPEEDLOADER)', upd)
+        self.assertIn('name = "speedloader ([max_ammo])"', upd)
         atk = proc_body(ammo, '/obj/item/ammo_magazine/attackby')
         self.assertNotIn('name = "bullet pouch ([C])"', atk)
+        self.assertEqual(atk.count('name = "[C] speedloader"'), 2)
         self_act = proc_body(ammo, '/obj/item/ammo_magazine/attack_self')
         self.assertNotIn('stored_ammo.len < 20', self_act)
         self.assertIn('if (generic_caliber)', self_act)
@@ -234,6 +244,9 @@ class ToolsGunsmithPhase0Tests(unittest.TestCase):
 
         fac = read('config/crafting/factory_recipes.txt')
         self.assertIn('FACTORY: printed screwdriver|/obj/item/weapon/screwdriver|1|/obj/item/stack/material/steel=1;/obj/item/stack/material/plastic=1|30|4|additive_manufacturing', fac)
+        self.assertIn('FACTORY: reclaimed steel|/obj/item/stack/material/steel|1|/obj/item/stack/metal_scrap=4|60|1|assembly_line', fac)
+        contract = read('docs/firearm-component-contract.md')
+        self.assertIn('floored so salvage never returns more than half', contract)
 
 
 if __name__ == '__main__':
