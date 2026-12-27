@@ -206,7 +206,7 @@
 		to_chat(H, SPAN_WARNING("You need [RESIN_VULCANIZE_SULPHUR] lumps of sulphur to vulcanize pine resin."))
 		return TRUE
 	H.visible_message(SPAN_NOTICE("[H] works crushed sulphur into the hot pine resin."), SPAN_NOTICE("You work crushed sulphur into the hot pine resin until it sets into rubber."))
-	if (!RG.resin_cook_wait(H, S) || persistence_save_in_progress || QDELETED(S) || QDELETED(RG) || !RG.is_open_container() || !RG.reagents || !RG.reagents.has_reagent("resin", RESIN_LUMP_UNITS) || !S.use(RESIN_VULCANIZE_SULPHUR))
+	if (!RG.resin_cook_wait(H, S) || persistence_save_in_progress || QDELETED(S) || QDELETED(RG) || QDELETED(H) || H.stat || H.incapacitated() || RG.loc != H || !H.Adjacent(S) || !RG.is_open_container() || !RG.reagents || !RG.reagents.has_reagent("resin", RESIN_LUMP_UNITS) || !S.use(RESIN_VULCANIZE_SULPHUR))
 		return TRUE
 	resin_vulcanize_finish(H, RG)
 	return TRUE

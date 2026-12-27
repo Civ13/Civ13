@@ -81,6 +81,9 @@ class Track3Phase0RegressionTests(unittest.TestCase):
         self.assertIn('/obj/item/stack/ore/heavy_black_ore', ores)
         self.assertIn('radioactive = FALSE', ores.split('/obj/item/stack/ore/heavy_black_ore', 1)[1].split('/obj/item/stack/ore/uranium', 1)[0])
         self.assertIn('crafting_node_allowed(H, "atomic_piles")', ores)
+        pick_fn = ores.split('/proc/is_steel_or_better_pickaxe(', 1)[1].split('\n/proc/', 1)[0]
+        self.assertNotIn('hardness >= 60', pick_fn)
+        self.assertNotIn('"obsidian"', pick_fn)
         self.assertIn('if ("uranium")\n\t\t\treturn 6', rich)
         self.assertIn('"bauxite" = 0.25, "uranium" = 0.20', cont)
 
@@ -94,6 +97,9 @@ class Track3Phase0RegressionTests(unittest.TestCase):
         self.assertIn('volume -= bakelizer_petroleum_cost()', modern)
         self.assertIn('/obj/structure/wild/jungle/medpine', resin)
         self.assertIn('resin_vulcanize_attackby', resin)
+        vulc_fn = resin.split('/proc/resin_vulcanize_attackby(', 1)[1].split('\n/proc/', 1)[0]
+        for guard in ('RG.loc != H', '!H.Adjacent(S)', 'H.stat', 'H.incapacitated()'):
+            self.assertIn(guard, vulc_fn)
         self.assertIn('resin_tap_attackby(src, W, user)', wild.split('/obj/structure/wild/jungle/attackby', 1)[1].split('\n/obj/', 1)[0])
         self.assertIn('MAP_NOMADS_ASIA', tapping)
 
@@ -202,6 +208,8 @@ class Track3Phase0RegressionTests(unittest.TestCase):
         self.assertIn('refresh_tax_rate()', supply)
         self.assertIn('var/tmp/done = FALSE', supply)
         self.assertIn('final_cost_units', supply)
+        self.assertEqual(supply.count('(!istype(W, /obj/item/stack) || W:amount == qty)'), 2)
+        self.assertIn('QDELETED(src) || QDELETED(user) || user.stat || !user.Adjacent(src)', supply)
 
         # Pepelsibirsk trader no new/qdel per click
         show_shop = pepel.split('/mob/living/simple_animal/pepelsibirsk_trader/proc/show_shop(', 1)[1].split('\n/mob/', 1)[0]

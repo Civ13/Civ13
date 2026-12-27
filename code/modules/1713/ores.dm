@@ -300,9 +300,7 @@ var/global/list/ore_sheet_states
 		return TRUE
 	var/obj/item/weapon/material/pickaxe/PK = P
 	var/mat_name = PK.get_material_name()
-	if (mat_name in list("steel", "titanium", "tungsten", "diamond", "adamantine", "platinum", "mythril", "high_carbon_steel", "damascus", "alloy_steel", "chrome_steel", "nickel_steel", "cobalt_steel", "tungsten_steel"))
-		return TRUE
-	return PK.material && PK.material.hardness >= 60
+	return mat_name in list("steel", "titanium", "tungsten", "diamond", "adamantine", "platinum", "mythril", "high_carbon_steel", "damascus", "alloy_steel", "chrome_steel", "nickel_steel", "cobalt_steel", "tungsten_steel")
 
 /// Returns TRUE when miner H recognizes uranium ore (knows Atomic Piles or world is Era 6+).
 /proc/uranium_miner_recognizes(mob/living/human/H)

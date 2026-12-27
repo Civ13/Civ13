@@ -199,7 +199,7 @@
 
 	var/choice = WWinput(user, "Order a crate: (Current Money: [money/age_modifier] [money_string]; included IT: [import_tax_rate]%)", "Imports", "Cancel", display)
 
-	if (!choice || choice == "Cancel")
+	if (!choice || choice == "Cancel" || QDELETED(src) || QDELETED(user) || user.stat || !user.Adjacent(src))
 		return
 	var/list/choicename = splittext(choice, " - ")
 	if (!choicename.len)
@@ -279,7 +279,7 @@
 		done = TRUE
 		marketval = W.value
 		moneyin = marketval * qty
-		if ((WWinput(H, "Exchange this amount into other coins?", "Exporting", "Yes", list("Yes", "No")) == "Yes") && !QDELETED(W) && W.loc == H && marketval > 0)
+		if ((WWinput(H, "Exchange this amount into other coins?", "Exporting", "Yes", list("Yes", "No")) == "Yes") && !QDELETED(src) && !QDELETED(H) && !H.stat && H.Adjacent(src) && !QDELETED(W) && W.loc == H && (!istype(W, /obj/item/stack) || W:amount == qty) && marketval > 0)
 			if (moneyin <= 50)
 				if (map.ordinal_age >= 4)
 					if (round(moneyin / 4) >= 1)
@@ -341,7 +341,7 @@
 		exportChoice = WWinput(H, "Sell the whole stack for [moneyin / 4] dollars? Included ET: [export_tax_rate]%", "Exporting", "Yes", list("Yes", "No"))
 	else
 		exportChoice = WWinput(H, "Sell the whole stack for [moneyin] realles? Included ET: [export_tax_rate]%", "Exporting", "Yes", list("Yes", "No"))
-	if (exportChoice == "Yes" && !QDELETED(W) && W.loc == H && marketval > 0)
+	if (exportChoice == "Yes" && !QDELETED(src) && !QDELETED(H) && !H.stat && H.Adjacent(src) && !QDELETED(W) && W.loc == H && (!istype(W, /obj/item/stack) || W:amount == qty) && marketval > 0)
 		var/paid = TRUE
 		if (moneyin <= 50)
 			if (map.ordinal_age >= 4)
