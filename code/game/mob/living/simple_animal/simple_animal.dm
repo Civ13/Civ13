@@ -158,6 +158,8 @@
 		if (map.chad_mode)
 			melee_damage_lower *= 1.5
 			melee_damage_upper *= 1.5
+	if (isturf(loc))
+		npc_spatial_index_mob(src)
 /mob/living/simple_animal/Login()
 	npc_subtile_pending_intent = null
 	// Parent login retires the old LOS context before replacing screen ownership.
@@ -215,6 +217,10 @@
 	if (health > maxHealth)
 		health = maxHealth
 
+	var/lod_bio_dt = npc_lod_tier == NPC_LOD_TIER1 ? npc_safe_bio_dt(npc_lod_last_bio, world.time) : 1
+	if (npc_lod_should_skip_life(src))
+		return FALSE
+
 	handle_stunned()
 	handle_weakened()
 	handle_paralysed()
@@ -225,7 +231,7 @@
 
 	if (starves)
 		if (herbivore || carnivore || predatory_carnivore || granivore || scavenger)
-			simplehunger-=1
+			simplehunger -= lod_bio_dt
 			if (simplehunger > 1000)
 				simplehunger = 1000
 
@@ -293,11 +299,11 @@
 
 	if (bodytemperature < minbodytemp)
 		fire_alert = 2
-		adjustBruteLoss(cold_damage_per_tick)
+		adjustBruteLoss(cold_damage_per_tick * lod_bio_dt)
 
 	else if (bodytemperature > maxbodytemp)
 		fire_alert = TRUE
-		adjustBruteLoss(heat_damage_per_tick)
+		adjustBruteLoss(heat_damage_per_tick * lod_bio_dt)
 
 	else
 		fire_alert = FALSE
