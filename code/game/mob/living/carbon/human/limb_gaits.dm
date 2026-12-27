@@ -18,7 +18,7 @@
 		return "crawl"
 	if (drowning || water_overlay)
 		var/line = water_mask_state()
-		if (limb_afloat())
+		if (swim_skill_applies(loc) || line == "seashallow_over3")
 			return "swim"
 		if (line && line != "seashallow_over1")
 			return "wade"
@@ -41,7 +41,10 @@
 /mob/living/human/proc/limb_limps()
 	if (!bad_external_organs || !bad_external_organs.len)
 		return null
-	for (var/part in list("r_leg", "r_foot", "l_leg", "l_foot"))
+	var/static/list/leg_parts = null
+	if (!leg_parts)
+		leg_parts = list("r_leg", "r_foot", "l_leg", "l_foot")
+	for (var/part in leg_parts)
 		var/obj/item/organ/external/leg = organs_by_name[part]
 		if (istype(leg) && (leg in bad_external_organs) && (leg.is_broken() || leg.is_dislocated()))
 			return copytext(part, 1, 2)
@@ -64,6 +67,8 @@
 	if (dance_rig && dance_rig.mode == LIMBS_ONCE && !dance_rig.acting && !dance_rig.holding)
 		return
 	var/obj/effect/dance_rig/R = limbs()
+	if (!R)
+		return
 	R.stepped(limb_gait(), sqrt(dx * dx + dy * dy) / time, time)
 
 // A stroll or a panic goes on in the walk.
@@ -72,7 +77,7 @@
 		manner = mode == LIMBS_DANCE && !crew && (dance in dance_walks()) ? dance : null
 	if (manner && (new_gait == "walk" || new_gait == "jog" || new_gait == "sprint"))
 		new_gait = manner
-	if (dancer.limb_music && !gait)
+	if (dancer && dancer.limb_music && !gait)
 		find_holds() // on the march: the hands go to the instrument
 	..()
 
@@ -95,15 +100,19 @@
 /// Lets the arms swing with the walk again after they did something else.
 /obj/effect/dance_rig/proc/arms_walk_on()
 	set waitfor = FALSE
+	if (!gait)
+		return
 	var/me = ++act_run
+	var/angle = (gait_phase() + 2) * 360 / LIMB_KEYS
 	for (var/obj/effect/dance_rig/R in rigs())
-		R.strike(R.gait_pose(gait, (gait_phase() + 2) * 360 / LIMB_KEYS), 2, "ease", "upper")
+		R.strike(R.gait_pose(gait, angle), 2, "ease", "upper")
 	sleep(2)
-	if (me != act_run || mode != LIMBS_GAIT || arms_busy())
+	if (me != act_run || QDELETED(src) || !dancer || !gait || mode != LIMBS_GAIT || arms_busy())
 		return
 	held_again()
+	var/phase = gait_phase()
 	for (var/obj/effect/dance_rig/R in rigs())
-		R.loop_all(R.gait_track(gait), gait_phase(), gait_round / LIMB_KEYS, "upper")
+		R.loop_all(R.gait_track(gait), phase, gait_round / LIMB_KEYS, "upper")
 
 /obj/effect/dance_rig/gait_pose(which, angle)
 	. = limb_way_pose(which, angle, facing, level_hand())
@@ -119,9 +128,11 @@
 
 /// Moves the limbs as this person falls, lies down, goes prone or gets up.
 /mob/living/human/proc/limb_posture_changed(turned)
-	if (!isturf(loc) || free_diving || drowning || water_overlay || !stand_icon || body_motion_level() < BODY_MOTION_FULL || (render_target && !creature_depth_hidden))
+	if (!isturf(loc) || free_diving || drowning || water_overlay || !stand_icon || body_motion_level() < BODY_MOTION_FULL || !body_motion_watched() || (render_target && !creature_depth_hidden))
 		return
 	var/obj/effect/dance_rig/R = limbs()
+	if (!R)
+		return
 	if (!turned)
 		// Up: knees under, hands off the ground, then straight.
 		R.once(list(

@@ -49,6 +49,7 @@
 /// Replaces the hull's tile offsets with new_offsets and resets cached planning data.
 /datum/craft_body/built/proc/set_offsets(list/new_offsets)
 	plan_memo = null
+	plan_memo_key = null
 	// A step without a turn keeps the same offsets: nothing to rebuild.
 	if (new_offsets == offsets && offset_box && offset_index.len == offsets.len)
 		return
@@ -116,12 +117,15 @@
 /datum/craft_body/built/proc/storey_tile_count(storey)
 	. = 0
 	for (var/turf/T in cells())
-		var/list/seen = list()
+		var/list/seen = null
 		for (var/obj/structure/loft/P in T)
-			if (P.blocks || QDELETED(P) || seen["[P.storey]"])
+			if (P.blocks || QDELETED(P))
 				continue
 			if (storey == "above" ? P.storey > 0 : (storey == "below" ? P.storey < 0 : P.storey == storey))
-				seen["[P.storey]"] = TRUE
+				var/skey = "[P.storey]"
+				if (seen?[skey])
+					continue
+				LAZYSET(seen, skey, TRUE)
 				.++
 
 /// Returns how many upper deck tiles the hull has.
@@ -157,8 +161,19 @@
 // Everyone and everything aboard, on her deck, the deck above and her hold.
 /datum/craft_body/built/aboard()
 	. = ..()
-	var/list/upper = upper_cells()
-	for (var/turf/U in upper + top_cells(upper) + lower_cells())
+	var/list/extra = null
+	if (upper_z())
+		var/list/upper = upper_cells()
+		extra = upper + top_cells(upper)
+	if (lower_z())
+		var/list/lower = lower_cells()
+		if (extra)
+			extra += lower
+		else
+			extra = lower
+	if (!extra)
+		return
+	for (var/turf/U in extra)
 		for (var/atom/movable/M in U) // any storey: every tile here is hers, whatever deck it is
 			if (M.loc != U || QDELETED(M))
 				continue
@@ -342,6 +357,7 @@
 		return null
 	var/list/dest = list()
 	var/index = 0
+	var/mine_aligned = mine.len == offsets.len
 	for (var/list/O in turned)
 		index++
 		var/turf/D = locate(nx + O[1], ny + O[2], z)
@@ -358,8 +374,12 @@
 		// Every tile of her keeps to the canal rule a boat keeps: no tile
 		// crosses a step between canal levels, except through a pound lock
 		// standing at the level of the water it opens to.
-		var/list/S = offsets[index]
-		var/turf/from = locate(px + S[1], py + S[2], z)
+		var/turf/from
+		if (mine_aligned)
+			from = mine[index]
+		else
+			var/list/S = offsets[index]
+			from = locate(px + S[1], py + S[2], z)
 		if (!sky_storey() && !craft?.sea_dived() && canal_step_blocked(from, D))
 			last_refusal = "a step in the canal at [D.x],[D.y]: work a pound lock to the level of her water"
 			return null
@@ -452,13 +472,29 @@
 				last_refusal = why
 				return null
 	var/upper_count = 0
-	for (var/turf/U in upper + top)
+	for (var/turf/U in upper)
+		upper_count++
+	for (var/turf/U in top)
 		upper_count++
 	var/lower_count = 0
 	for (var/turf/L in lower)
 		lower_count++
-	upper_count += storey_tile_count("above")
-	lower_count += storey_tile_count("below")
+	for (var/turf/T in mine)
+		var/list/seen_above = null
+		var/list/seen_below = null
+		for (var/obj/structure/loft/P in T)
+			if (P.blocks || QDELETED(P))
+				continue
+			if (P.storey > 0)
+				var/skey = "[P.storey]"
+				if (!seen_above?[skey])
+					LAZYSET(seen_above, skey, TRUE)
+					upper_count++
+			else if (P.storey < 0)
+				var/skey = "[P.storey]"
+				if (!seen_below?[skey])
+					LAZYSET(seen_below, skey, TRUE)
+					lower_count++
 	if (upper_count + lower_count + offsets.len > BUILT_HULL_MAX_DECK_TILES)
 		last_refusal = "her decks are too large to sail: [offsets.len] tiles of hull, [upper_count] of decks above and [lower_count] of hold, more than [BUILT_HULL_MAX_DECK_TILES] in all. Take down some of the roofs over her deck"
 		return null
@@ -482,7 +518,7 @@
 // one call (next_hop() then move_to()), with nothing between.
 /// Returns a cache key identifying a plan for the given position, heading and current hull state.
 /datum/craft_body/built/proc/plan_key(x, y, heading)
-	return "[x],[y],[heading],[px],[py],[z],[dir],[offsets.len],[world.time]"
+	return "[x],[y],[heading],[px],[py],[z],[dir],[offsets.len],[!!ways_tiles],[!!craft?.sea_dived()],[world.time]"
 
 // TRUE while she flies in the sky storey over the ground of her level, an
 // airship (naval/air_hull_sky.dm): the ground's water, ice, canals and areas
@@ -521,6 +557,7 @@
 	if (plan_memo && plan_memo_key == plan_key(x, y, heading))
 		P = plan_memo
 	plan_memo = null
+	plan_memo_key = null
 	if (!P)
 		P = plan(x, y, heading)
 	if (!P)
@@ -695,11 +732,12 @@
 		if (!angle)
 			free_view_carried(old, dest) // free_view/carried.dm
 		// The water closes where she was.
-		for (var/turf/S in old)
-			if (dest_set[S] || sky)
-				continue
-			S.water_level = water[S]
-			S.move_delay = initial(S.move_delay)
+		if (!sky)
+			for (var/turf/S in old)
+				if (dest_set[S])
+					continue
+				S.water_level = water[S]
+				S.move_delay = initial(S.move_delay)
 		var/list/was_offsets = offsets
 		px = P[1]
 		py = P[2]
@@ -764,6 +802,7 @@
 	catch (var/exception/e)
 		moving = FALSE
 		craft_rigid_settle(carry)
+		glide_keep(null)
 		if (views_held)
 			camera_align_release()
 		throw e
@@ -873,13 +912,15 @@
 	if (!berth && !istype(start, /turf/floor/beach/water))
 		return "It must stand on a floor built over water, or at a berth: a dock basin or the berth of an empty slipway."
 	var/list/found = list(start)
+	var/list/seen = list()
+	seen[start] = TRUE
 	var/list/queue = list(start)
-	while (queue.len)
-		var/turf/T = queue[1]
-		queue.Cut(1, 2)
+	var/head = 1
+	while (head <= queue.len)
+		var/turf/T = queue[head++]
 		for (var/d in cardinal)
 			var/turf/N = get_step(T, d)
-			if (!N || (N in found) || !hull_floor_in(N))
+			if (!N || seen[N] || !hull_floor_in(N))
 				continue
 			if (berth ? !berth.berth_ground(N) : !istype(N, /turf/floor/beach/water))
 				return "The hull is still joined to the shore at [N.x],[N.y]. Cut her free first."
@@ -888,6 +929,7 @@
 			var/datum/craft/other = craft_at(N)
 			if (other && other != refitting)
 				return "The hull is joined to the [other.name] at [N.x],[N.y]."
+			seen[N] = TRUE
 			found += N
 			queue += N
 			if (found.len > BUILT_HULL_MAX_TILES)

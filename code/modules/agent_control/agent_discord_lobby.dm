@@ -164,13 +164,20 @@
 /// Hands the page over to the new character, so that the questions of its birth reach the player.
 /datum/agent_character/discord/lobby/proc/play_body(mob/living/human/H)
 	var/datum/discord_watch/civ13/W = watch || discord_activity().watches?[discord]
+	watch = null
+	if (W)
+		discord_activity().close_all_windows(W)
+		W.asks?.Cut()
+		W.lines?.Cut()
+		W.set_target(H)
+		W.playing = TRUE
+		W.ended = null
+		W.start_over()
+		W.busy = TRUE
 	var/datum/agent_character/discord/play = agent_control.discord_play_begin(discord, H, owner, device)
 	play.setup_choices = setup
 	play.page_seen = world.time
-	if (W)
-		W.set_target(H)
-		W.playing = TRUE
-		W.start_over()
+	play.busy = TRUE
 
 /// Returns why this new character can't start here now, or null.
 /datum/agent_character/discord/lobby/proc/join_refusal()
@@ -235,8 +242,6 @@
 			play_body(returning)
 			discord_play_session(returning)?.build_hud()
 			finish("Your character is ready.")
-			var/datum/discord_watch/civ13/WO = watch || discord_activity().watches?[discord]
-			WO?.ended = null
 			return null
 	var/obj/map_metadata/station_crew/extended/ES = istype(map, /obj/map_metadata/station_crew/extended) ? map : null
 	if (ES && ES.persistence && ES.away_crew?[owner])
@@ -253,8 +258,6 @@
 		play_body(crew)
 		discord_play_session(crew)?.build_hud()
 		finish("Your character is ready.")
-		var/datum/discord_watch/civ13/WE = watch || discord_activity().watches?[discord]
-		WE?.ended = null
 		return null
 	var/rank = selected_job_title()
 	if (!rank)
@@ -269,6 +272,7 @@
 	if (H.mind)
 		ticker.minds += H.mind
 	H.lastarea = get_area(H)
+	discord_play_session(H)?.hear_area(H.lastarea)
 	if (discord_persistence_nomads())
 		// Named under the Discord account, so linking a BYOND key later finds the character (discord_adoption.dm).
 		if (discord_entry_needed(owner))
@@ -289,8 +293,6 @@
 	game_log("AGENT", "[discord] made [H.real_name] ([owner]) as [rank] from Discord")
 	discord_play_session(H)?.build_hud()
 	finish("Your character is ready.")
-	var/datum/discord_watch/civ13/W = watch || discord_activity().watches?[discord]
-	W?.ended = null
 	return null
 
 // --- Who may start, and where ---------------------------------------------------------

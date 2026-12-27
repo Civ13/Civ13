@@ -46,6 +46,8 @@
 // Holds M's glide at size in was, keeping what to give back.
 /// Holds M at a native glide size for a craft, recording its old value in was.
 /proc/glide_hold(list/was, atom/movable/M, size)
+	if (!was || QDELETED(M))
+		return
 	// Another craft or vehicle held it last: that one gives its glide back first.
 	if (M.craft_glide_was && M.craft_glide_was != was)
 		craft_glide_release(M, M.craft_glide_was)
@@ -86,6 +88,8 @@ var/global/list/glide_jumping // lazy: thing = animate_movement to give back aft
 	var/list/jumped = glide_jumping
 	glide_jumping = null
 	for (var/atom/movable/M in jumped)
+		if (QDELETED(M))
+			continue
 		var/list/was = jumped[M]
 		// Made to jump again earlier this tick, or for longer: it keeps that until the next.
 		if (was[2] > world.time - world.tick_lag / 2)
@@ -93,7 +97,7 @@ var/global/list/glide_jumping // lazy: thing = animate_movement to give back aft
 				glide_jumping = list()
 				addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(glide_jump_give_back)), world.tick_lag)
 			glide_jumping[M] = was
-		else if (!QDELETED(M) && M.animate_movement == NO_STEPS)
+		else if (M.animate_movement == NO_STEPS)
 			M.animate_movement = was[1]
 
 // Draws A (a thing or a tile) where it was, (dx, dy) tiles back, and slides it
@@ -289,7 +293,7 @@ var/global/list/craft_glide_holder = null
 /datum/craft_body/proc/glide_rest(after)
 	if (!glide_was || !glide_was.len)
 		return
-	addtimer(CALLBACK(src, PROC_REF(glide_rest_now)), after + 1)
+	addtimer(CALLBACK(src, PROC_REF(glide_rest_now)), after + 1, TIMER_UNIQUE | TIMER_OVERRIDE)
 
 /// Gives back all held glides unless the craft is still sailing.
 /datum/craft_body/proc/glide_rest_now()
@@ -388,7 +392,7 @@ var/global/list/craft_glide_holder = null
 /obj/structure/vehicleparts/axis/proc/glide_rest()
 	if (!glide_was || !glide_was.len)
 		return
-	addtimer(CALLBACK(src, PROC_REF(glide_rest_now)), max(glide_step_time(), glide_turn_time()) + 1)
+	addtimer(CALLBACK(src, PROC_REF(glide_rest_now)), max(glide_step_time(), glide_turn_time()) + 1, TIMER_UNIQUE | TIMER_OVERRIDE)
 
 /// Gives the glide state back if the vehicle is not moving.
 /obj/structure/vehicleparts/axis/proc/glide_rest_now()
