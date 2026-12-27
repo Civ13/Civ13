@@ -2954,6 +2954,7 @@
 #include "code\modules\research_tree\book_language.dm"
 #include "code\modules\research_tree\book_cipher.dm"
 #include "code\modules\research_tree\familiarity.dm"
+#include "code\modules\research_tree\field_research_kit.dm"
 #include "code\modules\research_tree\field_work.dm"
 #include "code\modules\research_tree\practice_work.dm"
 #include "code\modules\research_tree\read_aloud.dm"

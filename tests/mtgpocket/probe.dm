@@ -50,6 +50,9 @@ var/mtg_probe_checks = 0
 /datum/agent_character/discord/mtg_probe/proc/game()
 	return shown["view"] || list()
 
+/datum/agent_character/discord/mtg_probe/proc/pocket()
+	return shown["pocket"] || list()
+
 /// Presses a button of the open window, as the page does.
 /datum/agent_character/discord/mtg_probe/proc/press_button(obj/structure/mtg_table/table, type, list/params)
 	for (var/datum/nanoui/tgui/ui in table.open_windows())
@@ -174,6 +177,29 @@ var/mtg_probe_checks = 0
 	while (ada.game()["stage"] != "over" && moves < 400 && ada.play_on(table))
 		moves++
 	mtg_probe_check(ada.game()["stage"] == "over", "a practice game is played to its end: turn [ada.game()["turn"]] after [moves] moves, [ada.shown["statusMessage"]]")
+
+	// Between games: a starter deck, a pack, and a solo battle played with that deck.
+	ada.press_button(table, "act/leave", list())
+	mtg_probe_check(length(ada.pocket()["home"]), "the window has the player's packs, decks and battles: [ada.shown["statusMessage"]]")
+	ada.press_button(table, "act/pocket", list("payload" = json_encode(list("do" = "starter", "starter" = "raid"))))
+	mtg_probe_check(ada.pocket()["home"]?["starter"] == "raid", "a starter deck is taken: [ada.shown["statusMessage"]]")
+	var/answered = ada.pocket()["nr"]
+	ada.press_button(table, "act/pocket", list("payload" = json_encode(list("do" = "open_pack", "with" = "won"))))
+	mtg_probe_check(length(ada.pocket()["pack"]?["cards"]) && ada.pocket()["nr"] > answered, "a pack is opened: [ada.shown["statusMessage"]]")
+	ada.press_button(table, "act/pocket", list("payload" = json_encode(list("do" = "starter", "starter" = "skies"))))
+	mtg_probe_check(length(ada.shown["statusMessage"]) && ada.pocket()["home"], "a second starter deck is refused in words: [ada.shown["statusMessage"]]")
+	mtg_probe_check(!length(bram.pocket()["home"]?["starter"]), "another player's cards stay their own")
+	var/list/home = ada.pocket()["home"]
+	var/games_before = home["wins"] + home["losses"] + home["draws"]
+	ada.press_button(table, "act/create_match", list("value" = "battle:goblins"))
+	mtg_probe_check(ada.game()["battle"]?["id"] == "goblins", "a solo battle starts: [ada.shown["statusMessage"]]")
+	moves = 0
+	while (ada.game()["stage"] != "over" && moves < 400 && ada.play_on(table))
+		moves++
+	mtg_probe_check(ada.game()["stage"] == "over" && islist(ada.game()["result"]), "the battle ends and says what it paid: [json_encode(ada.game()["result"])]")
+	ada.press_button(table, "act/leave", list())
+	home = ada.pocket()["home"]
+	mtg_probe_check(home && home["wins"] + home["losses"] + home["draws"] == games_before + 1, "the battle is written down")
 
 /world/New()
 	..()

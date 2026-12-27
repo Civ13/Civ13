@@ -222,6 +222,7 @@ WIKI_GUIDES = {
     'guides/Guide_to_Aircraft_Carriers.md': 'carrier carriers aircraft carrier flight deck shipyard office arresting wires elevator bunkers',
     'guides/Guide_to_Environments_and_Life_Support.md': 'environment life support air oxygen pressure vacuum vent scrubber thermal regulator airlock controller canister breathing tank gravity generator dosimeter sealed room breach',
     'guides/Guide_to_Explosives.md': 'explosive explosives bomb bombs charge blast blasting cap fuse wick casing filler dynamite tnt nitroglycerin guncotton gunpowder grenade detonator',
+    'guides/Guide_to_the_Card_Game.md': 'card cards game table mtg mtgpocket arena pack packs booster deck decks collection solo battle battles starter mission missions points',
     'guides/Guide_to_the_Discord_Bot.md': 'discord bot civ command commands slash approveme verify link account letter mail work board',
     'guides/Guide_to_Races.md': 'race races species human humans',
     'guides/Guide_to_Slang.md': 'slang terms jargon abbreviation meaning mean word words',

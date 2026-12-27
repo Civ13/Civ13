@@ -906,6 +906,7 @@ var/global/list/research_benches = list()
 
 /obj/structure/research_bench/examine(mob/user, distance = -1)
 	..()
+	to_chat(user, "Drag it onto yourself, or right-click it and choose Fold Up, to carry it as a field research kit with its books inside.")
 	if (book_mode())
 		book_examine(user)
 		return
