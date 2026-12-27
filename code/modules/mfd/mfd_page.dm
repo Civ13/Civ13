@@ -471,7 +471,6 @@ var/global/civ13_mfd_assets_version = ""
 /datum/asset/simple/civ13_mfd/register()
 	var/digests = ""
 	for (var/name in sources)
-		register_asset(name, sources[name])
 		digests += "[md5(sources[name])]"
 	civ13_mfd_assets_version = copytext(md5(digests), 1, 13)
 	assets = list()

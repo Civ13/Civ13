@@ -39,6 +39,9 @@ class VehicleMfdSources(unittest.TestCase):
         self.assertLess(len(shell.encode('utf-8')), 2048)
         self.assertEqual(shell.count('@@DATA@@'), 1)
         self.assertIn('/datum/asset/simple/civ13_mfd', PAGE)
+        self.assertIn('/datum/mfd_frame/civ13/show_window(mob/M, html, window)\n\tmfd_send_assets(M)\n\tshow_browse(M, html, "window=[window];size=[size]")', FRAME)
+        register_body = PAGE[PAGE.index('/datum/asset/simple/civ13_mfd/register()'):PAGE.index('/// Returns the compact HTML shell')]
+        self.assertNotIn('register_asset(', register_body)
         self.assertIn('mfdBoot()', shell)
         self.assertIn('mfd-core.css', PAGE)
         for name in MFD_JS_FILES:
