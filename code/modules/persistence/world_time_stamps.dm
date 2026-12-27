@@ -212,6 +212,8 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"faith_private_pray_next" = list(/mob/living/human),
 	"faith_wheel_mood_next" = list(/mob/living/human),
 	"faith_vigil_feed_next" = list(/mob/living/human),
+	"divine_vessel_until" = list(/mob/living/human),
+	"heteromorph_flight_lock_until" = list(/mob/living/simple_animal/heteromorph_form),
 	"pray_ping_next" = list(/mob)
 )
 

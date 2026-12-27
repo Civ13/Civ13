@@ -63,7 +63,7 @@ var/global/list/datum/arcane_communion/arcane_communions = null
 	return T && start && T.z == start.z && get_dist(T, start) <= 1
 
 /datum/arcane_communion/proc/finish(why)
-	if (!(src in arcane_communions))
+	if (!islist(arcane_communions) || !(src in arcane_communions))
 		return
 	if (islist(arcane_communions))
 		arcane_communions -= src
@@ -226,7 +226,7 @@ var/global/list/datum/arcane_communion/arcane_communions = null
 	to_chat(G, SPAN_NOTICE("You answer. Only [real_name] can hear you now (Whisper to the Living). It lasts ten minutes at most."))
 	var/datum/arcane_communion/C = arcane_communing
 	spawn(0)
-		while (C && (C in arcane_communions))
+		while (C && islist(arcane_communions) && (C in arcane_communions))
 			if (!C.current())
 				C.finish("time, distance or departure")
 				break

@@ -157,7 +157,10 @@ var/global/list/named_pantheons_data = null
 		return
 	last_activity_rt = world.realtime
 	if (attendees && attendees.len >= 3 && faith_probation_complete(A.religion))
-		try_autonomous_boon(get_turf(A), 25)
+		if (try_autonomous_boon(get_turf(A), 25))
+			for (var/mob/living/human/M in attendees)
+				M.adjust_mood(2, "a quiet blessing")
+				to_chat(M, SPAN_NOTICE("<i>A gentle warmth lingers after the service.</i>"))
 
 /datum/divine_providence/proc/on_altar_offered(datum/source, mob/living/human/offerer, obj/structure/altar/A, value)
 	SIGNAL_HANDLER

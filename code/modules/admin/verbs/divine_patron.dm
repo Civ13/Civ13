@@ -83,7 +83,7 @@
 			to_chat(usr, SPAN_NOTICE("You now speak as [divine_identity_label(entry)]. Prayers from its followers come to you."))
 			log_admin("[key_name(usr)] speaks as the god [deity].")
 		if ("Stop speaking as a god")
-			if (claim && islist(divine_patron_claims[claim]))
+			if (claim && islist(divine_patron_claims) && islist(divine_patron_claims[claim]))
 				divine_patron_claims[claim] -= ckey
 				if (!length(divine_patron_claims[claim]))
 					divine_patron_claims -= claim

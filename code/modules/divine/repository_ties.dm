@@ -71,10 +71,12 @@ var/global/list/magic_tie_index = null
 	var/atom/movable/M = islist(magic_tie_index) ? magic_tie_index[rest] : null
 	if (M && !QDELETED(M) && M.magic_tie_id == rest)
 		return M
-	magic_tie_index -= rest
+	if (islist(magic_tie_index))
+		magic_tie_index -= rest
 	// Mobs are not indexed on load; find one by its saved id.
 	for (var/mob/living/L in mob_list)
 		if (L.magic_tie_id == rest && !QDELETED(L))
+			LAZYINITLIST(magic_tie_index)
 			magic_tie_index[rest] = L
 			return L
 	return null

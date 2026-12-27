@@ -52,6 +52,13 @@ class MagicEraSource(unittest.TestCase):
         self.assertIn('heteromorph_flight_lock_until', read('code/modules/divine/heteromorph_flight.dm'))
         self.assertIn('divine_god_id_of(', read('code/modules/divine/identity.dm'))
         self.assertIn('faith_immutable_id(', read('code/game/mob/groups/faith_registry.dm'))
+        # Verifier #171 regression guards:
+        self.assertIn('divine_vessel_check_eject()', read('code/game/mob/living/carbon/human/human_life.dm'))
+        self.assertIn('divine_reserve_soft_decay(row["charge"]', read('code/modules/divine/divine_favour.dm'))
+        self.assertIn('A gentle warmth lingers after the service.', prov)
+        wts = read('code/modules/persistence/world_time_stamps.dm')
+        self.assertIn('"divine_vessel_until"', wts)
+        self.assertIn('"heteromorph_flight_lock_until"', wts)
 
     def test_every_magic_system_scales(self):
         cases = {

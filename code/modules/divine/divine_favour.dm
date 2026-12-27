@@ -160,9 +160,14 @@ var/global/divine_reserve_next_flush = 0
 	divine_reserve_flush()
 	var/list/L = divine_reserve_load(TRUE)
 	var/list/row = L[god]
-	if (!islist(row) || row["charge"] < amount)
+	if (!islist(row))
+		return FALSE
+	var/elapsed = isnum(row["at"]) && world.realtime > row["at"] ? world.realtime - row["at"] : 0
+	row["charge"] = divine_reserve_soft_decay(row["charge"], divine_reserve_capacity(god), elapsed)
+	if (row["charge"] < amount)
 		return FALSE
 	row["charge"] -= amount
+	row["at"] = world.realtime
 	account_whole_file_save(divine_reserve_path(), json_encode(L))
 	divine_log_add(god, actor, act, target, amount, "reserve now [round(row["charge"])]")
 	return TRUE

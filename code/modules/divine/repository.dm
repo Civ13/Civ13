@@ -92,7 +92,8 @@ var/global/list/magic_repo_follower_caps = null
 		return null
 	var/obj/O = islist(magic_repo_index) ? magic_repo_index[id] : null
 	if (!O || QDELETED(O) || O.magic_repo_id != id)
-		magic_repo_index -= id
+		if (islist(magic_repo_index))
+			magic_repo_index -= id
 		return null
 	return O
 
