@@ -25,7 +25,7 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         team = read('code/modules/research_tree/team_research.dm')
         practice = read('code/modules/research_tree/scholar_practice.dm')
         tools = read('code/modules/research_tree/scholar_tools.dm')
-        self.assertIn('if (book_mode())\n\t\treturn', book_research)
+        self.assertNotIn('if (book_mode())\n\t\treturn', book_research)
         self.assertIn('if (PN.mode == RESEARCH_MODE_PROTOTYPE && !(map && map.book_research_enabled()))', node)
         self.assertIn('if (map?.book_research_enabled())\n\t\t\treturn round(1 + helper_bonus(node_id, lead), 0.01)', team)
         self.assertIn('works as a passive desk prop near a research bench', practice)
