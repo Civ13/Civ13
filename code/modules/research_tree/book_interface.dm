@@ -320,6 +320,11 @@
 	out["rushed"] = rushed ? 1 : 0
 	out["can_rush"] = node_can_be_rushed(N) ? 1 : 0
 	out["field_work"] = field_work_rows(H, assigned_node)
+	out["milestone_state"] = milestone_state_for(assigned_node, H)
+	out["milestone_label"] = milestone_state_label(out["milestone_state"])
+	out["dp_target"] = milestone_dp_target(assigned_node, H)
+	out["trial_odds"] = research_trial_odds(H, src, assigned_node)
+	out["prop_bonus"] = practice_prop_bonus()
 	out["supply"] = supply
 	out["supply_cap"] = SCHOLAR_SUPPLY_CAP
 	out["supply_text"] = "[scholar_disciplines[discipline]] supplies ([scholar_supply_text(discipline)])"
@@ -379,6 +384,8 @@
 		"pen" = pen ? "[pen.name]" : null,
 		"sheets" = H.blank_sheet_count(),
 		"desk" = H.at_writing_desk() ? 1 : 0,
+		"inspired" = H.inspired_charges,
+		"findings" = islist(H.field_findings) ? H.field_findings.len : 0,
 		"skills" = skills)
 
 // ------------------------------------------------------------

@@ -171,6 +171,7 @@ var/global/list/field_activity_caps = null
 		accolade_meet_mob(H, "farmer") // a crop harvest (farming.dm); accolades.dm
 	if (!istype(H) || H.stat == DEAD || amount <= 0 || !map || !map.book_research_enabled())
 		return FALSE
+	note_research_event(H, activity, null, amount)
 	var/cap = field_activity_cap(activity)
 	if (!cap)
 		return FALSE

@@ -307,6 +307,8 @@
 // rate this tick runs at (part supplied, part not when the points run out).
 /// Uses supplies for node_id's discipline over intervals and returns the resulting rate multiplier.
 /obj/structure/research_bench/proc/use_research_supply(node_id, intervals = 1)
+	if (map?.book_research_enabled())
+		return 1
 	var/discipline = node_discipline(node_id)
 	var/list/supplies = supply_map()
 	var/have = supplies[discipline] || 0
