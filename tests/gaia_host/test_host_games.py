@@ -549,6 +549,69 @@ class HostGamesTests(unittest.TestCase):
         self.assertIn('no game is called', unknown['refused'])
         self.assertIn('--game', missing['refused'])
 
+    def test_gateway_companions_include_all_active_public_byond_games_and_sync_on_toggle(self):
+        self.live()
+        self.page(everyone=True)
+        # Add a GATEWAY region to the main group so sync_gateway_companions can write & hot-reload it.
+        raw = self.raw()
+        raw['regions'].append({'id': 'gateway', 'name': 'Gateway', 'kind': 'GATEWAY', 'port': 1794, 'map': 'maps/special/gateway.dmm'})
+        raw['gate'] = 'gateway'
+        self.path.write_text(json.dumps(raw))
+        gw_dir = shard_group.region_dir(self.group_now(), 'gateway')
+        (gw_dir / 'config').mkdir(parents=True, exist_ok=True)
+        (gw_dir / 'config' / 'lifecycle-token.txt').write_text('a' * 32 + '\n')
+        self.machine.up.add(1794)
+
+        reloads = []
+        orig_query = self.machine.query
+        def tracking_query(port, token, action='status', *rest, **more):
+            if action == 'reload_group':
+                reloads.append(port)
+                return {'ok': True, 'reload': 'reloaded'}
+            return orig_query(port, token, action, *rest, **more)
+        self.machine.query = tracking_query
+
+        # Enable deep-crew, sol-zero, kepler-station (not in DISCORD_MODE_META), and hotel (private).
+        for game in ('deep-crew', 'sol-zero', 'kepler-station', 'hotel'):
+            self.on(game)
+            self.finish(game, up=True)
+
+        # Also add a custom public BYOND companion (not in BESIDE) to verify generic fallback.
+        custom_path = self.base / 'custom-game.json'
+        custom_cfg = json.loads((self.base / 'sol-zero.json').read_text(encoding='utf-8'))
+        custom_cfg['group'] = 'custom-game'
+        custom_cfg['root'] = str(self.base / 'custom-game')
+        if 'mainland' in custom_cfg:
+            custom_cfg['mainland'] = 'arena'
+        custom_cfg['regions'][0]['id'] = 'arena'
+        custom_cfg['regions'][0]['name'] = 'Custom Arena'
+        custom_cfg['regions'][0]['port'] = 2099
+        if 'standby_port' in custom_cfg['regions'][0]:
+            custom_cfg['regions'][0]['standby_port'] = 2100
+        custom_cfg['regions'][0]['map'] = 'maps/EFT/station_extended.dmm'
+        custom_path.write_text(json.dumps(custom_cfg))
+        raw = self.raw()
+        raw['also_serve'].append(str(custom_path))
+        self.path.write_text(json.dumps(raw))
+
+        group = self.group_now()
+        comps = shard_group.gateway_companions(group)
+        self.assertEqual(set(comps), {'deep-crew', 'sol-zero', 'kepler-station', 'custom-game'})
+        self.assertEqual(comps['kepler-station']['port'], 1925)
+        self.assertEqual(comps['sol-zero']['port'], 2041)
+        self.assertEqual(comps['custom-game']['port'], 2099)
+        self.assertNotIn('hotel', comps)
+        self.assertIn(1794, reloads)
+
+        # Turning off sol-zero removes it from Gateway's shard_region.json and hot-reloads Gateway.
+        reloads.clear()
+        self.off('sol-zero')
+        gw_cfg = json.loads((gw_dir / 'config' / 'shard_region.json').read_text(encoding='utf-8'))
+        self.assertNotIn('sol-zero', gw_cfg.get('companions', {}))
+        self.assertIn('kepler-station', gw_cfg.get('companions', {}))
+        self.assertIn('deep-crew', gw_cfg.get('companions', {}))
+        self.assertEqual(reloads, [1794])
+
 
 if __name__ == '__main__':
     unittest.main()
