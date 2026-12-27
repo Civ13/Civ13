@@ -480,4 +480,5 @@ case board checks in `tests/recognition/probe.dm`.
 
 ## Assembly displays
 
-A live assembly offers `BUS_NET` (internal buses, broken conduits) and `BLUEPRINT_DIFF` (sections that no longer match the plan) through `/datum/mfd_page_provider/assembly_buses` and `/datum/mfd_page_provider/assembly_diff` in `code/modules/assembly/assembly_buses.dm`. An assembly line bay offers `ASSEMBLY_LINE`. Players reach them through the same display frame as any other; see [assembly-core-civ13.md](assembly-core-civ13.md) and the player guide `Guide_to_Modular_Assemblies.md`.
+An assembly line bay offers `ASSEMBLY_LINE` from its menu (`vehicle_mfd_open(H, src, 0, "ASSEMBLY_LINE")` and `mfd_order()` in `code/modules/assembly/assembly_industrial.dm`). Live assemblies also define `BUS_NET` (internal buses, broken conduits) and `BLUEPRINT_DIFF` (sections that no longer match the plan) through `/datum/mfd_page_provider/assembly_buses` and `/datum/mfd_page_provider/assembly_diff` in `code/modules/assembly/assembly_buses.dm`; no player-facing opener calls those two on vehicles yet. See [assembly-core-civ13.md](assembly-core-civ13.md) and the player guide `Guide_to_Modular_Assemblies.md`.
+

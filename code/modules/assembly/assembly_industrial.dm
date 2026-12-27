@@ -28,13 +28,18 @@
 	var/list/stock = null
 	var/built_count = 0
 	var/output_dir = NORTH
+	var/list/queued_kits = null
+	var/kits_installed = 0
 
 /obj/structure/assembly_line_bay/New()
 	..()
 	paid = list()
 	stock = list()
+	queued_kits = list()
 
 /obj/structure/assembly_line_bay/Destroy(force = FALSE)
+	if (islist(stock) && stock.len && isturf(loc))
+		piece_refund(stock, loc)
 	clear_job()
 	stock = null
 	paid = null
@@ -42,6 +47,7 @@
 
 /// Clears the currently loaded blueprint and piece plan, freeing owned datums.
 /obj/structure/assembly_line_bay/proc/clear_job()
+	eject_kits()
 	if (active_blueprint && !QDELETED(active_blueprint))
 		qdel(active_blueprint)
 	active_blueprint = null
@@ -116,6 +122,9 @@
 
 /// Loads held Civ13 material stacks directly into the bay's bulk hopper.
 /obj/structure/assembly_line_bay/attackby(obj/item/I, mob/user)
+	if (istype(I, /obj/item/prefab_subassembly_kit))
+		queue_kit(I, user)
+		return TRUE
 	if (istype(I, /obj/item/stack))
 		var/obj/item/stack/S = I
 		var/mat = piece_material(S)
@@ -126,6 +135,117 @@
 				to_chat(user, SPAN_NOTICE("You load [amt] [mat] into \the [src]."))
 				return TRUE
 	return ..()
+
+/// Puts a prefab kit in the bay to be bolted into the next product. Returns TRUE when it is taken.
+/obj/structure/assembly_line_bay/proc/queue_kit(obj/item/prefab_subassembly_kit/K, mob/user = null)
+	if (!istype(K) || QDELETED(K) || !islist(queued_kits))
+		return FALSE
+	if (K.installed)
+		if (user)
+			to_chat(user, SPAN_WARNING("That kit is already fitted."))
+		return FALSE
+	if (!active_blueprint)
+		if (user)
+			to_chat(user, SPAN_WARNING("Choose a blueprint for \the [src] first."))
+		return FALSE
+	if (queued_kits.len >= 4)
+		if (user)
+			to_chat(user, SPAN_WARNING("\The [src] already has four kits waiting."))
+		return FALSE
+	if (user)
+		user.drop_from_inventory(K, src)
+	K.loc = src
+	queued_kits += K
+	if (user)
+		to_chat(user, SPAN_NOTICE("You set \the [K] in \the [src]. It will be bolted in when the product is built."))
+	return TRUE
+
+/// Puts every waiting kit back on the floor.
+/obj/structure/assembly_line_bay/proc/eject_kits()
+	if (!islist(queued_kits))
+		return
+	var/turf/T = get_turf(src)
+	for (var/obj/item/prefab_subassembly_kit/K in queued_kits)
+		K.loc = T
+	queued_kits = list()
+
+/// Describes the loaded job, what the next piece needs and the stock in the hopper.
+/obj/structure/assembly_line_bay/examine(mob/user)
+	..(user)
+	if (!active_blueprint || !active_plan)
+		to_chat(user, "No blueprint is loaded. Use the bay to choose one.")
+	else
+		to_chat(user, "It is set to build [active_blueprint.name]: [pieces_done] of [active_plan.total_pieces()] pieces done.")
+		var/list/need = active_plan.still_needed(pieces_done, paid)
+		var/list/needs = list()
+		for (var/mat in need)
+			needs += "[need[mat]] [mat]"
+		if (needs.len)
+			to_chat(user, "The next piece needs [jointext(needs, ", ")].")
+	var/list/held = list()
+	for (var/mat in stock)
+		held += "[stock[mat]] [mat]"
+	to_chat(user, held.len ? "The hopper holds [jointext(held, ", ")]." : "The hopper is empty. Hit it with a stack of material to load it.")
+	if (islist(queued_kits) && queued_kits.len)
+		to_chat(user, "[queued_kits.len] prefab kit[queued_kits.len == 1 ? " waits" : "s wait"] to be bolted into the product.")
+
+/// Lets a player choose a blueprint, run the line, or take the stock back out.
+/obj/structure/assembly_line_bay/attack_hand(mob/living/human/H)
+	if (!istype(H) || !Adjacent(H))
+		return
+	var/list/rows = list(
+		picker_option("Choose a blueprint", "Load one of the factory blueprints into the bay.", null, null, null, "choose"),
+		picker_option("Load a blueprint code", "Paste a C13ASM/2 blueprint code into the bay.", null, null, null, "code"),
+		picker_option("Build the next piece", "Pay for and finish one piece from the hopper.", null, null, !active_plan, "next"),
+		picker_option("Build it all", "Run every remaining piece and turn out the finished product.", null, null, !active_plan, "all"),
+		picker_option("Take the stock back", "Unload the hopper onto the floor.", null, null, !islist(stock) || !stock.len, "unload"),
+		picker_option("Clear the blueprint", "Drop the loaded blueprint and any work done on it.", null, null, !active_blueprint, "clear"),
+	)
+#ifdef CORE_HAS_MFD_V2
+	rows += picker_option("Open display", "Open the assembly line display panel.", null, null, null, "display")
+#endif
+	var/choice = pick_option(H, "What should the assembly line bay do?", "Assembly line bay", rows)
+	if (!choice || QDELETED(src) || QDELETED(H) || !Adjacent(H) || H.incapacitated())
+		return
+	switch (choice)
+		if ("choose")
+			var/list/prows = list()
+			for (var/pid in assembly_presets())
+				prows += picker_option(capitalize(replacetext(pid, "_", " ")), null, null, null, null, pid)
+			var/pid_pick = pick_option(H, "Which blueprint should it build?", "Assembly line bay", prows)
+			if (!pid_pick || QDELETED(src) || !Adjacent(H) || H.incapacitated())
+				return
+			if (load_preset(pid_pick))
+				to_chat(H, SPAN_NOTICE("\The [src] is set to build [active_blueprint.name]."))
+		if ("code")
+			var/typed = player_input(H, "Paste a C13ASM/2 blueprint code.", "Assembly line bay", "", "text", null, TRUE)
+			if (!typed || QDELETED(src) || !Adjacent(H) || H.incapacitated())
+				return
+			if (load_blueprint_code(typed))
+				to_chat(H, SPAN_NOTICE("\The [src] is set to build [active_blueprint.name]."))
+			else
+				to_chat(H, SPAN_WARNING("That blueprint code could not be read."))
+		if ("next")
+			if (advance_piece(H))
+				to_chat(H, SPAN_NOTICE("\The [src] finishes a piece."))
+		if ("all")
+			var/datum/assembly/civ13/built = run_cycle(get_step(src, output_dir))
+			if (built)
+				to_chat(H, SPAN_NOTICE("\The [src] turns out [built.name]."))
+			else
+				to_chat(H, SPAN_WARNING("\The [src] stops for lack of stock. Examine it to see what it needs."))
+		if ("unload")
+			if (islist(stock) && stock.len)
+				piece_refund(stock, get_turf(src))
+				stock = list()
+				to_chat(H, SPAN_NOTICE("You unload the hopper."))
+		if ("clear")
+			clear_job()
+			to_chat(H, SPAN_NOTICE("You clear the blueprint."))
+#ifdef CORE_HAS_MFD_V2
+		if ("display")
+			vehicle_mfd_open(H, src, 0, "ASSEMBLY_LINE")
+#endif
 
 /// Pays for and completes one piece from bulk stock. Returns TRUE when a piece finishes.
 /obj/structure/assembly_line_bay/proc/advance_piece(mob/user = null)
@@ -165,6 +285,12 @@
 	var/datum/assembly/civ13/built = civ13_assembly_instantiate(active_blueprint, target_turf, output_dir, build_ctx)
 	if (!built)
 		return null
+	for (var/obj/item/prefab_subassembly_kit/K in queued_kits.Copy())
+		if (K.install_into(built, 0, 0, 0))
+			queued_kits -= K
+			kits_installed++
+			qdel(K)
+	eject_kits()
 	built_count++
 	pieces_done = 0
 	paid = list()
@@ -191,7 +317,40 @@
 	return list("ASSEMBLY_LINE")
 
 /obj/structure/assembly_line_bay/mfd_reading(page, mob/user, datum/mfd/view)
-	return status_summary()
+	var/list/data = status_summary()
+	data["queued_kits"] = islist(queued_kits) ? queued_kits.len : 0
+	return data
+
+/obj/structure/assembly_line_bay/mfd_order(page, order, value, mob/user, datum/mfd/view)
+	if (page != "ASSEMBLY_LINE" || !mfd_usable(user))
+		return "Nothing answers."
+	switch (order)
+		if ("load_preset")
+			if (!load_preset(value))
+				return "Unknown blueprint preset."
+			return "Blueprint loaded."
+		if ("load_code")
+			if (!load_blueprint_code(value))
+				return "That blueprint code could not be read."
+			return "Blueprint loaded."
+		if ("advance")
+			if (!advance_piece(user))
+				return "Cannot finish the next piece."
+			return "Piece finished."
+		if ("run_cycle")
+			var/datum/assembly/civ13/built = run_cycle(get_step(src, output_dir))
+			if (!built)
+				return "Not enough stock to finish."
+			return "Built [built.name]."
+		if ("refund")
+			if (islist(stock) && stock.len)
+				piece_refund(stock, get_turf(src))
+				stock = list()
+			return "Hopper unloaded."
+		if ("clear")
+			clear_job()
+			return "Blueprint cleared."
+	return "Nothing answers."
 #endif
 
 // ---------------------------------------------------------------------------
@@ -221,6 +380,12 @@
 	return ..()
 
 // Craftable kit variants: each one is the same kit as prefab_subassembly_kit_create() makes for its kind.
+/obj/item/prefab_subassembly_kit/examine(mob/user)
+	..(user)
+	to_chat(user, "It is a stamped [kit_kind] of [material]. Set it in an assembly line bay after choosing a blueprint, and it is bolted in when the bay builds.")
+
+/obj/item/prefab_subassembly_kit/attack_self(mob/user)
+	to_chat(user, SPAN_NOTICE("Set \the [src] in an assembly line bay to have it bolted into the next product."))
 /obj/item/prefab_subassembly_kit/powerpack
 	kit_kind = "powerpack"
 

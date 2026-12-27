@@ -346,7 +346,7 @@ test('a design is checked by the game, in as many parts as it takes', async () =
   answer = args => ({ ok: 1, result: { answer: '9', part: args.part ?? 1, parts: 2, text: args.part === 2 ? text.slice(9) : text.slice(0, 9) } });
   assert.equal((await plan({ op: 'check', kind: 'CAR', code: 'C13CAR/1/a', name: 'a', discord: TOM })).code, 'C13CAR/1/a');
   assert.deepEqual(asked.map(a => [a.action, a.args]), [
-    ['discord_plan', { op: 'check', kind: 'CAR', code: 'C13CAR/1/a', name: 'a' }],
+    ['discord_plan', { op: 'check', kind: 'CAR', code: 'C13CAR/1/a', name: 'a', format: 'json' }],
     ['discord_plan', { answer: '9', part: 2 }]]);
   answer = () => ({ ok: 0, error: 'bad_design', detail: 'x' });
   assert.match((await plan({ op: 'check', kind: 'CAR', code: 'x' })).message, /couldn't be read/);

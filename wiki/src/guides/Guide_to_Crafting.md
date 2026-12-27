@@ -1573,7 +1573,7 @@ When you use the sheet on the press, it asks whether to build **Now, from the st
 
 To copy a vehicle you already have, hold a blank sheet of paper, click its axis and choose **Draw its lines**.
 
-
 ### Assembly line bay and prefab kits
 
-Research **Automobiles** and craft an **assembly line bay** (50 steel, production category) to build any shared modular blueprint from bulk stock. Four prefab kits bolt a matched set of parts into an assembly in one step: a **prefab powerpack kit** (12 steel), a **prefab skinned body kit** (5 steel), a **precast wall-with-conduit panel** (3 steel) and a **prefab turret ring kit** (20 steel, needs **Mechanized Warfare**). See [Modular Assemblies](Guide_to_Modular_Assemblies.md).
+Research **Automobiles** and craft an **assembly line bay** (50 steel, production category). Load it with material stacks, choose a factory blueprint or paste a `C13ASM/2` code, and run or inspect the line from its menu or **ASSEMBLY_LINE** display. Four prefab kits can be set in the bay after choosing a blueprint to bolt into its next product: **prefab powerpack kit** (12 steel), **prefab skinned body kit** (5 steel), **precast wall-with-conduit panel** (3 steel), and **prefab turret ring kit** (20 steel, needs **Mechanized Warfare**). See [Modular Assemblies](Guide_to_Modular_Assemblies.md).
+

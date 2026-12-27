@@ -169,10 +169,6 @@ The vehicle must be stopped with its engine off and nobody seated, and any padlo
 
 If you don't hold the vehicle's key (or the key to its doors), the work takes three times as long, and the noise carries a long way. The locks are cut away, so the loose parts no longer need the old key.
 
-## Prefab kits and assembly lines
-
-Parts that came out of a prefab kit or an assembly line bay are ordinary modular parts. Inspect them, repair them or strip them like any other part. Open the **BUS_NET** page to find a broken fuel, power or torque line and the **BLUEPRINT_DIFF** page to see which sections no longer match the plan. See [Modular Assemblies](Guide_to_Modular_Assemblies.md).
-
 ## Wrecks
 
 A frame that takes enough damage breaks, and a broken frame hit hard again is destroyed and leaves a gap. When the gaps cut a car, truck or tank in two, the part that still holds its axis stays the vehicle and the rest breaks off as a **wreck**. The wheels, engine, driver's seat and turrets on the broken-off part go with it, at the wear they had, and anyone standing on it stays where they are. A vehicle that loses its engine or driver's seat this way can't drive until you fit new ones.
