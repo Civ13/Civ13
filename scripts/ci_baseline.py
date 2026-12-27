@@ -4560,6 +4560,24 @@ SUITES = {
             'code/processes/river_current.dm',
             'tests/probe_support/probe_guard.dm',
         )},
+    # Phase B stateful ocean dynamics, sea visuals, and durable schema v9 (Civ13).
+    'weather_phase_b': {'files': ('tests/weather_phase_b/test_weather_phase_b.py',),
+        'paths': ('tests/weather_phase_b/', 'code/modules/naval/sea_surface_fx.dm'),
+        'shared_paths': (
+            'civ13.dme',
+            'code/datums/core_hooks_civ13.dm',
+            'code/modules/naval/sea_currents.dm',
+            'code/modules/1713/flood_tides.dm',
+            'code/modules/naval/hull_storm.dm',
+            'code/modules/naval/hull_roll.dm',
+            'code/modules/naval/sea_weather.dm',
+            'code/modules/1713/fish_shoals.dm',
+            'code/processes/weather.dm',
+            'code/game/objects/map_metadata/_map_metadata.dm',
+            'code/modules/persistence/durable_contract.dm',
+            'code/modules/persistence/durable_world.dm',
+            'tests/probe_support/probe_guard.dm',
+        )},
 }
 BASELINE_SHARDS = 3
 # Reviewed median hosted durations (deciseconds) for suites taking >=1 second.

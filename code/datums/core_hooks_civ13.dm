@@ -608,3 +608,181 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 			if (O.storey_fitting == storey && (O.density || (O.anchored && istype(O, /obj/structure/orbit_truss))))
 				return TRUE
 	return FALSE
+
+// ---------------------------------------------------------------- ocean dynamics (core/modules/env_sim/ss_env_ocean.dm)
+
+/datum/core_hooks/civ13/env_ocean_enabled(z = 0)
+	if (!istype(map) || !weather_air)
+		return FALSE
+	if (!isnum(z) || z <= 0)
+		return TRUE
+	return z == map.ocean_surface_z() || (ocean_world() && z == 1)
+
+/datum/core_hooks/civ13/env_ocean_wrap_x(z = 0)
+	return istype(map) ? map.ocean_wraps_x() : FALSE
+
+/datum/core_hooks/civ13/env_ocean_cell_water_frac(cx, cy, z, cell_size)
+	if (!isnum(cx) || !isnum(cy) || !isnum(z) || z < 1 || z > world.maxz)
+		return 0
+	var/csize = (isnum(cell_size) && cell_size >= 1) ? round(cell_size) : ENV_OCEAN_CELL_SIZE
+	var/base_x = (round(cx) - 1) * csize
+	var/base_y = (round(cy) - 1) * csize
+	var/x_lo = base_x + 1
+	var/y_lo = base_y + 1
+	if (x_lo < 1 || y_lo < 1 || x_lo > world.maxx || y_lo > world.maxy)
+		return 0
+	var/x_hi = min(base_x + csize, world.maxx)
+	var/y_hi = min(base_y + csize, world.maxy)
+	var/span_x = x_hi - x_lo + 1
+	var/span_y = y_hi - y_lo + 1
+	var/x1 = x_lo + round(span_x * 0.25)
+	var/x2 = min(x_hi, x_lo + round(span_x * 0.75))
+	var/y1 = y_lo + round(span_y * 0.25)
+	var/y2 = min(y_hi, y_lo + round(span_y * 0.75))
+	var/total = 0
+	var/turf/T = locate(x1, y1, z)
+	if (T && !T.density && sea_water_at(T) && !istype(T, /turf/floor/beach/water/ice))
+		total += istype(T, /turf/floor/beach/water/deep) ? 1.0 : 0.6
+	T = locate(x2, y1, z)
+	if (T && !T.density && sea_water_at(T) && !istype(T, /turf/floor/beach/water/ice))
+		total += istype(T, /turf/floor/beach/water/deep) ? 1.0 : 0.6
+	T = locate(x1, y2, z)
+	if (T && !T.density && sea_water_at(T) && !istype(T, /turf/floor/beach/water/ice))
+		total += istype(T, /turf/floor/beach/water/deep) ? 1.0 : 0.6
+	T = locate(x2, y2, z)
+	if (T && !T.density && sea_water_at(T) && !istype(T, /turf/floor/beach/water/ice))
+		total += istype(T, /turf/floor/beach/water/deep) ? 1.0 : 0.6
+	return clamp(total * 0.25, 0, 1)
+
+/datum/core_hooks/civ13/env_ocean_base_current(cx, cy, z, cell_size)
+	if (!istype(map) || !isnum(cx) || !isnum(cy))
+		return null
+	var/csize = (isnum(cell_size) && cell_size >= 1) ? round(cell_size) : ENV_OCEAN_CELL_SIZE
+	var/tx = clamp((cx - 0.5) * csize + 0.5, 1, max(1, world.maxx))
+	var/ty = clamp((cy - 0.5) * csize + 0.5, 1, max(1, world.maxy))
+	var/u = clamp((tx - 0.5) / max(1, world.maxx), 0, 1)
+	var/v = clamp((ty - 0.5) / max(1, world.maxy), 0, 1)
+	var/vx = 0
+	var/vy = 0
+	var/basin = map.ocean_basin_id()
+	switch (basin)
+		if ("atlantic")
+			// North Atlantic clockwise gyre (Gulf Stream west, NA Drift north, Canary east, NEC equator)
+			// and South Atlantic counter-clockwise gyre (Brazil west, Benguela east, SEC equator).
+			if (v >= 0.45)
+				var/vn = (v - 0.45) / 0.55
+				var/west_boost = 1 + 0.55 * max(0, 1 - u * 2.5)
+				vx = -0.12 * cos(180 * vn) * (0.45 + 0.55 * sin(180 * u))
+				vy = 0.11 * cos(180 * u) * sin(180 * vn) * west_boost
+			else
+				var/vs = v / 0.45
+				var/sw_boost = 1 + 0.35 * max(0, 1 - u * 2.5)
+				vx = 0.12 * cos(180 * vs) * (0.45 + 0.55 * sin(180 * u))
+				vy = -0.10 * cos(180 * u) * sin(180 * vs) * sw_boost
+		if ("pacific")
+			// North Pacific clockwise gyre (Kuroshio west, California east), South Pacific counter-clockwise
+			// gyre (East Australian west, Humboldt east), plus eastward Equatorial Counter-Current near v = 0.48.
+			if (v >= 0.45)
+				var/vn = (v - 0.45) / 0.55
+				var/kuro_boost = 1 + 0.6 * max(0, 1 - u * 2.5)
+				vx = -0.12 * cos(180 * vn) * (0.45 + 0.55 * sin(180 * u))
+				vy = 0.11 * cos(180 * u) * sin(180 * vn) * kuro_boost
+			else
+				var/vs = v / 0.45
+				var/eac_boost = 1 + 0.4 * max(0, 1 - u * 2.5)
+				vx = 0.12 * cos(180 * vs) * (0.45 + 0.55 * sin(180 * u))
+				vy = -0.10 * cos(180 * u) * sin(180 * vs) * eac_boost
+			var/eq_dist = abs(v - 0.48)
+			if (eq_dist < 0.07)
+				var/eq_band = 0.5 * (1 + cos(180 * eq_dist / 0.07))
+				vx += 0.22 * eq_band * (0.5 + 0.5 * sin(180 * u))
+		if ("indian")
+			// Northern Indian Ocean reverses seasonally between SW Monsoon (SUMMER/Wet -> NE flow)
+			// and NE Monsoon (WINTER/Dry -> SW flow); Southern Indian Gyre carries the southward Agulhas Current.
+			if (v >= 0.5)
+				var/vn = (v - 0.5) / 0.5
+				var/monsoon_sign = 1
+				if (season == SEASON_WINTER || season == SEASON_DRY || findtext(season, "Dry"))
+					monsoon_sign = -1
+				else if (season == SEASON_FALL)
+					monsoon_sign = -0.45
+				else if (season == SEASON_SPRING)
+					monsoon_sign = 0.45
+				var/somali = max(0, 1 - u * 2.2)
+				vx = monsoon_sign * (0.12 * (0.55 + 0.45 * sin(180 * vn)) + 0.03 * sin(180 * u))
+				vy = monsoon_sign * (0.04 + 0.11 * somali * (0.4 + 0.6 * sin(180 * vn)))
+			else
+				var/vs = v / 0.5
+				var/agulhas_boost = 1 + 0.55 * max(0, 1 - u * 2.5)
+				vx = 0.12 * cos(180 * vs) * (0.45 + 0.55 * sin(180 * u))
+				vy = -0.11 * cos(180 * u) * sin(180 * vs) * agulhas_boost
+		if ("arctic")
+			// Strictly periodic in u for wrap_x: clockwise Beaufort Gyre + Transpolar Drift toward Fram Strait.
+			var/ang_b = 360 * (u - 0.22)
+			vx = -0.11 * cos(180 * v) - 0.03 * cos(ang_b)
+			vy = -0.09 * sin(ang_b) * (0.35 + 0.65 * sin(180 * v))
+		if ("southern")
+			// Strictly periodic in u for wrap_x: eastward Antarctic Circumpolar Current (ACC) + westward coastal counter-current.
+			if (v < 0.22)
+				var/ct = v / 0.22
+				vx = -0.10 * cos(90 * ct)
+				vy = 0.015 * cos(360 * u) * sin(180 * ct)
+			else
+				var/at = (v - 0.22) / 0.78
+				vx = 0.16 * sin(140 * at) + 0.015 * sin(720 * u) * sin(180 * at)
+				vy = 0.02 * cos(720 * u) * sin(180 * at)
+		if ("gaia")
+			var/hemi = map.ocean_hemisphere_sign()
+			vx = hemi * (-0.09 * cos(180 * v) * (0.55 + 0.45 * sin(180 * u))) + 0.03
+			vy = hemi * (0.09 * cos(180 * u) * (0.55 + 0.45 * sin(180 * v))) + 0.02
+		else
+			// Earth / Americas / continental coastal hemisphere gyre: clockwise in NH (+1), counter-clockwise in SH (-1).
+			var/hemi = map.ocean_hemisphere_sign()
+			vx = hemi * (-0.11 * cos(180 * v) * (0.5 + 0.5 * sin(180 * u)))
+			vy = hemi * (0.11 * cos(180 * u) * (0.5 + 0.5 * sin(180 * v)))
+	var/spd = sqrt(vx * vx + vy * vy)
+	var/cap = min(0.18, ENV_OCEAN_MAX_CURRENT)
+	if (spd > cap)
+		var/scale = cap / spd
+		vx *= scale
+		vy *= scale
+	return list("x" = vx, "y" = vy)
+
+/datum/core_hooks/civ13/env_ocean_wind_at(cx, cy, z, cell_size)
+	if (!weather_air || !isnum(cx) || !isnum(cy))
+		return null
+	var/datum/weather_air_grid/G = weather_air
+	if (G.cols <= 0 || G.rows <= 0)
+		return null
+	var/csize = (isnum(cell_size) && cell_size >= 1) ? round(cell_size) : ENV_OCEAN_CELL_SIZE
+	var/tx = clamp((cx - 0.5) * csize + 0.5, 1, max(1, world.maxx))
+	var/ty = clamp((cy - 0.5) * csize + 0.5, 1, max(1, world.maxy))
+	var/count = G.cols * G.rows
+	var/wx = 0
+	var/wy = 0
+	if (islist(G.wind_x) && islist(G.wind_y) && G.wind_x.len == count && G.wind_y.len == count)
+		wx = G.value_at(G.wind_x, tx, ty)
+		wy = G.value_at(G.wind_y, tx, ty)
+	else
+		var/list/bw = weather_background_wind()
+		if (islist(bw) && bw.len >= 2)
+			wx = bw[1]
+			wy = bw[2]
+	var/p = ENV_OCEAN_REF_PRESSURE_HPA
+	if (islist(G.pressure) && G.pressure.len == count)
+		var/pv = G.value_at(G.pressure, tx, ty)
+		if (isnum(pv) && pv > 0)
+			p = pv
+	return list(
+		"x" = isnum(wx) ? wx : 0,
+		"y" = isnum(wy) ? wy : 0,
+		"pressure_hpa" = p,
+	)
+
+/datum/core_hooks/civ13/env_ocean_tide_stream_at(turf/T)
+	if (!isturf(T))
+		return null
+	var/list/s = sea_tide_stream_at(T)
+	if (!islist(s) || length(s) < 2)
+		return null
+	return list("x" = s[1], "y" = s[2])
