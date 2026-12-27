@@ -27,3 +27,14 @@
 #define DESCENT_FIRM 2
 #define DESCENT_HARD 3
 #define DESCENT_WRECK 4
+
+// Launch countdown (deciseconds), boarding height cutoff (metres), callout cooldown (deciseconds).
+#define DESCENT_COUNTDOWN_CREW 100
+#define DESCENT_COUNTDOWN_READY 30
+#define DESCENT_BOARD_MIN_HEIGHT 200
+#define DESCENT_CALL_COOLDOWN 10
+#define DESCENT_WIND_MAX 0.65
+#define DESCENT_LEAN_FUEL_EXTRA 0.25
+
+// Crew lives per Sol Zero round.
+#define SOL_ZERO_LIVES 3

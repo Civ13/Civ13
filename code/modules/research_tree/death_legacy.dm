@@ -123,6 +123,8 @@ var/global/death_legacy_test_hours = 0
 	record["forget_tier"] = clamp(round(new_tier), 0, 5)
 	if (istext(new_method) && length(new_method))
 		record["method"] = new_method
+	if (new_tier >= 3)
+		corpse.strip_last_rites()
 	if (new_tier >= 4 && islist(record["rites"]))
 		record["rites"]["desecrated"] = 1
 	if (new_tier >= 5)
@@ -338,6 +340,8 @@ var/global/death_legacy_test_hours = 0
 		record["used"] = before["used"]
 	death_legacies[account] = record
 	H.burial_death_id = death_id
+	if (tier >= 3)
+		H.strip_last_rites()
 	if (H.offered_to_god) // faith_offering.dm: a chosen reset, kept apart from a plain suicide, without the weakness
 		record["offered"] = 1
 		record["weak"] = 0

@@ -291,27 +291,30 @@
 		if (T.has_opaque_atom)
 			update_transparency(0)
 		else
-			for(var/obj/structure/S in range(1,src))
+			var/want_transparent = FALSE
+			for (var/obj/structure/S in range(1, src))
+				if (!istype(S, /obj/structure/simple_door) && !istype(S, /obj/structure/curtain) && !is_window_opening(S))
+					continue
 				var/turf/TT = get_turf(S)
+				if (!TT)
+					continue
 				TT.recalc_atom_opacity()
 				if (TT.has_opaque_atom)
-					update_transparency(0)
-				else if (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/curtain))
-					if (S.opacity)
-						update_transparency(0)
-					else
-						update_transparency(1)
+					continue
+				if (istype(S, /obj/structure/simple_door) || istype(S, /obj/structure/curtain))
+					if (!S.opacity)
+						want_transparent = TRUE
+						break
 				else if (is_window_opening(S))
-					var/found = FALSE
-					for(var/obj/structure/SS in storey_contents(S.loc, S))
-						if (istype(SS, /obj/structure/simple_door) || istype(SS, /obj/structure/curtain))
-							if (SS.opacity)
-								update_transparency(0)
-							else
-								update_transparency(1)
-							found = TRUE
-					if (!found)
-						update_transparency(1)
+					var/opaque_cover = FALSE
+					for (var/obj/structure/SS in storey_contents(S.loc, S))
+						if ((istype(SS, /obj/structure/simple_door) || istype(SS, /obj/structure/curtain)) && SS.opacity)
+							opaque_cover = TRUE
+							break
+					if (!opaque_cover)
+						want_transparent = TRUE
+						break
+			update_transparency(want_transparent)
 
 	roofs_list += roof_overlay
 	roofs_list_index = roofs_list.len

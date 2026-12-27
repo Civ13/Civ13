@@ -2,12 +2,12 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, SpellworkComposerData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
   'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'design_planner.tmpl': DesignPlannerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
-  'farmers_almanac.tmpl': FarmersAlmanacData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
+  'farmers_almanac.tmpl': FarmersAlmanacData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'spellwork_composer.tmpl': SpellworkComposerData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
 // status: the window's usual server status when it is not 2 (interactive).
@@ -19,7 +19,7 @@ const sizes = {
   'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520], 'design_planner.tmpl': [1180, 760],
   'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'god_console.tmpl': [720, 560], 'gunsmith_bench.tmpl': [760, 620], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
-  'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680], 'tool_workbench.tmpl': [640, 560],
+  'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'spellwork_composer.tmpl': [720, 480], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680], 'tool_workbench.tmpl': [640, 560],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
   'warehouse_book.tmpl': [400, 500], 'weapon_inspect.tmpl': [720, 760], 'wiremod_circuit.tmpl': [760, 700], 'mtg_arena.tmpl': [1120, 720],
 } satisfies Record<string, [number, number]>;
@@ -58,6 +58,7 @@ add('warehouse', 'warehouse_book.tmpl', { items: [{ name: 'Oak planks', amount: 
 // The rest of the windows, so a UI change can be compared before and after.
 const craftRow = (id: string, name: string, state: string, extra: Data = {}) => ({ id, name, state, category: 'General', purpose: 'Building', pinned: 0, recent: 0, cost: '4 logs', why: '', tools: '', desc: '', built: 0, one_per_turf: 0, on_floor: 0, time: 140, makes: 1, batches: state === 'ready' ? 1 : 0, atlas: 0, image: '', ...extra });
 add('religion-list', 'religion_list.tmpl', { religions: [{ name: 'Sun Wardens', tradition: 'Priests', members: 14 }, { name: 'River Mothers', tradition: 'Shamans', members: 6 }, { name: 'Order of the Ash', tradition: 'Monks', members: 0 }] });
+add('spellwork-composer', 'spellwork_composer.tmpl', { title: 'Threshold Chime', trigger: 'door_opened', filters: ['has_talisman'], selector: 'local_object', effect: 'chime', era_mult: 1.15, estimated_cost: 5, stain_risk: 0, code: 'C13SPELL/1/{"v":1}' });
 add('farmers-almanac', 'farmers_almanac.tmpl', {
   region: 'Gaia', climate: 'Temperate', season_id: 'WINTER', temperature: 4, sky: 'Snow',
   seasons: [{ id: 'WINTER', label: 'Winter' }, { id: 'SUMMER', label: 'Summer' }],

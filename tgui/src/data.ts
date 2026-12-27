@@ -51,6 +51,22 @@ export type GodConsoleData = {
   actions?: { label?: string; action?: string; id?: string | number }[];
   notes?: string[];
 };
+export type SpellworkComposerData = {
+  title?: string;
+  trigger?: string;
+  filters?: string[];
+  selector?: string;
+  effect?: string;
+  era_mult?: number;
+  estimated_cost?: number;
+  stain_risk?: number;
+  code?: string;
+  drafts?: string[];
+  triggers?: string[];
+  available_filters?: string[];
+  selectors?: string[];
+  effects?: string[];
+};
 // The generic panel: sections of notes, labelled rows, item lists and buttons.
 // A button sends its action with id as the value.
 export type PanelButton = { label?: string; action?: string; id?: string | number; disabled?: Flag; selected?: Flag };

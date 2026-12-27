@@ -757,14 +757,15 @@ obj/structure/altar
 					qdel(W)
 					return
 		return
+	var/dmg_mult = arcane_mundane_damage_mult(W)
 	switch(W.damtype)
 		if ("fire")
 			if (flammable)
-				health -= W.force * TRUE
+				health -= W.force * dmg_mult
 			else
-				health -= W.force * 0.20
+				health -= W.force * 0.20 * dmg_mult
 		else
-			health -= W.force * 0.20
+			health -= W.force * 0.20 * dmg_mult
 	playsound(get_turf(src), 'sound/effects/wood_cutting.ogg', 100)
 	user.do_attack_animation(src)
 	if (health <= 0)

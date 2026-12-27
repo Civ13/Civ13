@@ -20,7 +20,7 @@ Every need starts full. Doing what it asks fills it again, however low it was. F
 
 | Need, as the Character tab names it | What meets it |
 | --- | --- |
-| Communing with a deity | **Pray** in the **IC** tab, or take part in a worship session at an altar (see **[Religion](Guide_to_Religion.md)**) |
+| Reflection or prayer | Take a quiet moment with **Private prayer** or turn a prayer wheel (partial fill, 30-minute cooldown), attend a service or listen to scripture read aloud (full fill), or use **Pray** in the **IC** tab (see **[Religion](Guide_to_Religion.md)**) |
 | Spending time with others | Deal a card to someone, pass a football to a teammate, or share a drink: alcohol drunk next to a table with another awake player within two tiles, at most once every fifteen minutes |
 | Drinking | Any alcoholic drink, alone or in company |
 | Practicing a craft | Finish something you craft or build, at an anvil or workbench or from materials in your hands |
@@ -41,10 +41,11 @@ A need runs down as you play, faster the more it weighs. It does not run down wh
 | 5 | about 30 minutes | about 40 minutes | 2 hours 24 minutes |
 | 10 | about 15 minutes | about 20 minutes | 1 hour 12 minutes |
 
-Prayer weighs 5 for everyone. Every other need weighs 2 unless one of your **[traits](Guide_to_Character.md#traits)** changes it:
+Every need weighs 2 unless one of your **[traits](Guide_to_Character.md#traits)** changes it:
 
 | Trait | Need | Weight |
 | --- | --- | --- |
+| Devout | Reflection or prayer | 5 |
 | Extroverted | Spending time with others | 5 |
 | Introverted | Spending time with others | 1 |
 | Glutton | Drinking, and eating a good meal | 5 |
@@ -85,7 +86,7 @@ While focus is below 100%, your mood also settles lower. The mood click lists th
 
 ## Tips
 
-- Prayer runs down fastest for most characters. One **Pray** fills it.
+- Quiet reflection, turning a prayer wheel, attending a service, or hearing scripture read aloud fills your reflection or prayer need without pinging staff. **Pray** in the **IC** tab has a 30-minute ping cooldown.
 - Crafting anything fills two needs at once, and usually a third: a gain in crafting skill counts as learning.
 - A drink at a table with a friend fills the drink and company needs together.
 - Sleep in a bed or on a bedroll before a long job. Waking fills your need to take it easy, and nothing runs down while you sleep.

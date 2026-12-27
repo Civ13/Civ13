@@ -57,6 +57,11 @@
 // exponential decay so any span of time settles in one step.
 #define COMPARTMENT_LEAK_RATE 0.02
 #define COMPARTMENT_HEAT_RATE 0.001
+// Passive cooling rate for sealed rooms on barren / unheated-start worlds, scaled during cold snaps.
+#define COMPARTMENT_SEALED_HEAT_RATE 0.00035
+#define COMPARTMENT_COLD_SNAP_HEAT_MULT 1.5
+// Living hydroponics tray CO2 -> O2 rate (kPa-tiles/s), matching HABITAT_PLANT_PER_SECOND.
+#define COMPARTMENT_PLANT_RATE 0.005
 // Oxygen one breath turns into CO2 (kPa-tiles): the ledger's per-second rate,
 // since Life() (and so each breath) runs once a second.
 #define COMPARTMENT_BREATH 0.01
@@ -73,6 +78,8 @@
 	var/tmp/datum/compartment/compartment
 	// Rooms on its other storeys, "storey" = room; null until one is found.
 	var/tmp/list/compartment_storeys
+	// Topology generation when this ground tile was last found in an oversized (> COMPARTMENT_MAX_TILES) open region.
+	var/tmp/compartment_overflow_gen = 0
 
 /datum/compartment
 	// Its cells: turfs[i] on storey storeys[i]. A tile may appear once per storey.
@@ -93,6 +100,8 @@
 	var/shuttered = FALSE
 	// Life support units working on this room's air; null until looked for.
 	var/list/machines
+	// Pending pressure shutter timer handle (airlocks.dm), cancelled on dissolve().
+	var/tmp/shutter_timer = null
 	// How many of its cells a door or wall just closed: their air is pushed into the rest (take_air).
 	var/tmp/squeezed = 0
 	// \ref of a unit about to be unbolted or removed: it still works the time up to now (compartment_machine_changed).
@@ -101,34 +110,57 @@
 /datum/compartment/proc/volume()
 	return max(1, turfs.len)
 
-/// Brings the air up to date: breaches vent it and let the cold in, and its life support units work, for all the time since it was last settled.
+/// Returns how many living hydroponics trays stand in this room when there is CO2 for them to convert.
+/datum/compartment/proc/living_plants()
+	. = 0
+	if (!air || air.co2 <= 0)
+		return
+	for (var/i in 1 to turfs.len)
+		var/turf/T = turfs[i]
+		var/storey = storeys[i]
+		if (!storey && istype(T, /turf/floor/habitat))
+			continue // habitat modules settle their own trays
+		for (var/obj/structure/hydroponics_tray/P in T) // any storey: the storey is checked below
+			if (!QDELETED(P) && P.storey_fitting == storey && P.crop && P.stage > 0 && !P.dead())
+				.++
+
+/// Brings the air up to date: breaches vent it and let the cold in, and its life support units and plants work, for all the time since it was last settled.
 /datum/compartment/proc/settle()
 	var/seconds = (world.time - settled_at) / 10
 	settled_at = world.time
 	if (gone || seconds <= 0)
 		return
 	var/list/units = room_machines()
-	if (!units.len)
+	var/plants = living_plants()
+	if (!units.len && !plants)
 		settle_leaks(seconds)
 		return
-	// Units chase targets, so a long span runs in a few large steps, each
-	// leaking between the units' work so what they make leaks as it would.
+	// Units and plants chase targets, so a long span runs in a few large steps, each
+	// leaking between their work so what they make leaks as it would.
 	var/steps = clamp(round(seconds / COMPARTMENT_MACHINE_STEP, 1), 1, COMPARTMENT_MACHINE_STEPS)
 	var/dt = seconds / steps
 	for (var/i in 1 to steps)
 		settle_leaks(dt)
+		if (plants && air.co2 > 0)
+			var/turned = air.scrub_co2(COMPARTMENT_PLANT_RATE * plants * dt)
+			if (turned > 0)
+				air.add_gas(turned)
 		for (var/obj/structure/life_support/M in units)
 			M.work(air, dt)
 
-/// Vents and cools the air through its breaches over seconds.
+/// Vents and cools the air through its breaches over seconds, and passively cools sealed rooms on unheated barren worlds.
 /datum/compartment/proc/settle_leaks(seconds)
+	var/ambient = compartment_outside_c()
 	if (!breaches)
+		if (compartments_passive_cooling())
+			var/cold_scale = barren_cold_active() ? COMPARTMENT_COLD_SNAP_HEAT_MULT : 1
+			air.temperature = ambient + (air.temperature - ambient) * (COMPARTMENT_E ** (-COMPARTMENT_SEALED_HEAT_RATE * cold_scale * seconds))
+			air.clamp_contents()
 		return
 	var/keep = COMPARTMENT_E ** (-COMPARTMENT_LEAK_RATE * breaches * seconds)
 	air.oxygen *= keep
 	air.co2 *= keep
 	air.inert *= keep
-	var/ambient = compartment_outside_c()
 	air.temperature = ambient + (air.temperature - ambient) * (COMPARTMENT_E ** (-COMPARTMENT_HEAT_RATE * (1 + breaches) * seconds))
 	air.clamp_contents()
 
@@ -205,6 +237,10 @@
 /obj/map_metadata/proc/rooms_outside_c()
 	return barren_world() || !rooms_start_aired() ? barren_ambient_c() : orbit_ambient_c()
 
+/// Returns TRUE when sealed rooms on this map passively lose heat to the outside even without a breach.
+/obj/map_metadata/proc/rooms_passive_cooling()
+	return barren_world() || !rooms_start_aired()
+
 /// Returns TRUE when the current map seals rooms into compartments.
 /proc/compartments_enabled()
 	return istype(map) && map.room_compartments()
@@ -213,9 +249,81 @@
 /proc/compartments_start_aired()
 	return !istype(map) || map.rooms_start_aired()
 
+/// Returns TRUE when sealed rooms on the current map passively lose heat.
+/proc/compartments_passive_cooling()
+	return istype(map) && map.rooms_passive_cooling()
+
 /// Returns the temperature in Celsius outside the current map's rooms.
 /proc/compartment_outside_c()
 	return istype(map) ? map.rooms_outside_c() : orbit_ambient_c()
+
+/// Returns the current barrier topology generation, incremented on barrier edits and flushes to expire overflow negative caches in O(1).
+/proc/compartment_topology_gen(bump = FALSE)
+	var/static/gen = 1
+	if (bump)
+		gen++
+		var/list/hi = compartment_overflow_storeys_cache()
+		if (hi.len)
+			hi.Cut()
+	return gen
+
+/// Returns the lazy negative cache of oversized non-ground cells ("ref:storey" = TRUE), cleared on topology bump.
+/proc/compartment_overflow_storeys_cache()
+	var/static/list/hi = list()
+	return hi
+
+/// Returns TRUE when (T, storey) is negatively cached as part of an oversized (> COMPARTMENT_MAX_TILES) open region.
+/proc/compartment_is_overflow(turf/T, storey = 0)
+	if (!storey)
+		return T.compartment_overflow_gen == compartment_topology_gen()
+	var/list/hi = compartment_overflow_storeys_cache()
+	return hi.len ? !!hi["\ref[T]:[storey]"] : FALSE
+
+/// Marks all cells visited by an oversized compartment search so repeated queries return null in O(1).
+/proc/compartment_mark_overflow(datum/compartment_side/side, turf/start, start_storey = 0)
+	var/gen = compartment_topology_gen()
+	var/list/hi = null
+	if (!start_storey)
+		start.compartment_overflow_gen = gen
+	else
+		hi = compartment_overflow_storeys_cache()
+		hi["\ref[start]:[start_storey]"] = TRUE
+	if (!side)
+		return
+	for (var/i in 1 to side.turfs.len)
+		var/turf/OT = side.turfs[i]
+		var/os = side.storeys[i]
+		if (!os)
+			OT.compartment_overflow_gen = gen
+		else
+			if (!hi)
+				hi = compartment_overflow_storeys_cache()
+			hi["\ref[OT]:[os]"] = TRUE
+
+/// Returns perimeter turfs of sealed pressurized compartments suitable for barren meteorite strikes (preferring intact printed windows, then printed walls).
+/proc/compartment_barren_strike_targets()
+	var/list/windows = list()
+	var/list/walls = list()
+	var/list/seen = list()
+	for (var/datum/compartment/R in compartment_rooms())
+		if (!R || R.gone || R.breaches || !R.held_air || !R.turfs.len)
+			continue
+		for (var/i in 1 to R.turfs.len)
+			if (R.storeys[i] != 0)
+				continue
+			var/turf/T = R.turfs[i]
+			if (!istype(T))
+				continue
+			for (var/d in cardinal)
+				var/turf/N = get_step(T, d)
+				if (!N || seen[N])
+					continue
+				seen[N] = TRUE
+				if (storey_locate_at(/obj/structure/window/printed, N, 0))
+					windows += N
+				else if (istype(N, /turf/wall/printed))
+					walls += N
+	return windows.len ? windows : walls
 
 /// Returns every live room, created on first use.
 /proc/compartment_rooms()
@@ -403,7 +511,7 @@
 	var/datum/compartment/R = compartment_get(T, storey)
 	if (R && !R.gone)
 		return R
-	if (!compartments_enabled() || compartment_tile_closed(T, storey))
+	if (!compartments_enabled() || compartment_is_overflow(T, storey) || compartment_tile_closed(T, storey))
 		return null
 	return compartment_fill(T, storey)
 
@@ -415,12 +523,15 @@
 /proc/compartments_find_all(z = 1)
 	if (!compartments_enabled())
 		return
+	var/has_storeys = length(loft_pieces) > 0
+	var/low_s = has_storeys ? COMPARTMENT_BOTTOM_STOREY : 0
+	var/high_s = has_storeys ? COMPARTMENT_TOP_STOREY : 0
 	var/datum/compartment_search/S = new(list())
 	for (var/turf/T in block(locate(1, 1, z), locate(world.maxx, world.maxy, z)))
 		var/list/scan = compartment_scan(T, S.scans)
 		if (!scan[SCAN_OPEN])
 			continue
-		for (var/storey = COMPARTMENT_BOTTOM_STOREY to COMPARTMENT_TOP_STOREY)
+		for (var/storey = low_s to high_s)
 			if ((scan[SCAN_OPEN] & COMPARTMENT_STOREY_BIT(storey)) && !compartment_get(T, storey) && !S.side_at(T, storey))
 				var/datum/compartment/R = compartment_fill(T, storey, S)
 				R?.room_machines()
@@ -436,8 +547,10 @@
 	while (!side.complete())
 		S.expand(side)
 		if (alone && side.turfs.len > COMPARTMENT_MAX_TILES)
+			compartment_mark_overflow(side, start, start_storey)
 			return null
 	if (side.turfs.len > COMPARTMENT_MAX_TILES)
+		compartment_mark_overflow(side, start, start_storey)
 		return null
 	// A tile of a room found before, reached past a change nobody reported: that room is gone.
 	for (var/datum/compartment/old in side.olds)
@@ -492,8 +605,10 @@
 	alarm_ready = fresh && held > 0
 	machines = list()
 	for (var/datum/compartment/old in side.olds)
+		if (!old.air)
+			continue
 		var/cells = side.olds[old]
-		var/share = cells / max(1, old.air.volume - old.squeezed)
+		var/share = min(1, cells / max(1, old.air.volume - old.squeezed))
 		air.oxygen += old.air.oxygen * share
 		air.co2 += old.air.co2 * share
 		air.inert += old.air.inert * share
@@ -686,19 +801,31 @@
 					break
 				side = expand(side)
 
-/// Forgets this room: its tiles are asked again next time.
-/datum/compartment/proc/dissolve()
+/// Forgets this room: its tiles are asked again next time, and any pending shutter timer is cancelled.
+/// Pass keep_state = TRUE when compartment_flush() will transfer its air via take_air() before calling release_retired().
+/datum/compartment/proc/dissolve(keep_state = FALSE)
 	if (gone)
 		return
 	gone = TRUE
+	if (shutter_timer)
+		deltimer(shutter_timer)
+		shutter_timer = null
 	for (var/n in 1 to turfs.len)
 		var/turf/T = turfs[n]
 		if (compartment_get(T, storeys[n]) == src)
 			compartment_put(T, storeys[n], null)
 	turfs = list()
 	storeys = list()
+	vents = list()
 	var/list/rooms = compartment_rooms()
 	rooms -= src
+	if (!keep_state)
+		release_retired()
+
+/// Releases air and machine references of a dissolved compartment once its air has been transferred.
+/datum/compartment/proc/release_retired()
+	machines = null
+	QDEL_NULL(air)
 
 // ---------------------------------------------------------------- barriers
 
@@ -715,6 +842,8 @@
 		env_atmos_barrier_changed(T, storey)
 	if (!compartments_enabled())
 		return
+	// Any barrier change can turn an oversized open area into a bounded room.
+	compartment_topology_gen(TRUE)
 	// No room found yet anywhere: they are all found fresh when first asked.
 	if (!length(compartment_rooms()))
 		return
@@ -728,8 +857,12 @@
 	var/list/dirty = compartment_dirty_turfs()
 	if (!dirty.len)
 		return
+	compartment_topology_gen(TRUE)
 	var/list/changed = dirty.Copy()
 	dirty.Cut()
+	var/has_storeys = length(loft_pieces) > 0
+	var/low_s = has_storeys ? COMPARTMENT_BOTTOM_STOREY : 0
+	var/high_s = has_storeys ? COMPARTMENT_TOP_STOREY : 0
 	var/list/scans = list()
 	var/datum/compartment_search/S = new(scans, changed)
 	// Rooms at a change, whether or not their cell there still holds air.
@@ -742,8 +875,8 @@
 		var/list/scan = compartment_scan(T, scans)
 		// The storeys of T's column the change is felt on: its own, and those its air reaches up a hole over it.
 		var/levels = changed[T]
-		if (levels != COMPARTMENT_ALL_STOREYS)
-			for (var/storey = COMPARTMENT_BOTTOM_STOREY to COMPARTMENT_TOP_STOREY)
+		if (levels != COMPARTMENT_ALL_STOREYS && has_storeys)
+			for (var/storey = low_s to high_s)
 				if (changed[T] & COMPARTMENT_STOREY_BIT(storey))
 					var/lowest = compartment_landing_in(scan, storey)
 					for (var/level = lowest to compartment_top_in(scan, lowest))
@@ -757,8 +890,10 @@
 			var/cells = near[N]
 			if (levels == COMPARTMENT_ALL_STOREYS)
 				cells = COMPARTMENT_ALL_STOREYS
+			else if (!has_storeys)
+				cells |= COMPARTMENT_STOREY_BIT(0)
 			else
-				for (var/level = COMPARTMENT_BOTTOM_STOREY to COMPARTMENT_TOP_STOREY)
+				for (var/level = low_s to high_s)
 					if (levels & COMPARTMENT_STOREY_BIT(level))
 						cells |= COMPARTMENT_STOREY_BIT(level) | COMPARTMENT_STOREY_BIT(compartment_landing_in(there, level))
 			near[N] = cells
@@ -781,7 +916,7 @@
 				touched[R] = TRUE
 		if (!open)
 			continue
-		for (var/storey = COMPARTMENT_BOTTOM_STOREY to COMPARTMENT_TOP_STOREY)
+		for (var/storey = low_s to high_s)
 			if (open & COMPARTMENT_STOREY_BIT(storey))
 				start_turfs += N
 				start_storeys += storey
@@ -817,15 +952,19 @@
 			if (!S.searched_at(vent[1], vent[2]) && !S.closed_now(vent[1], vent[2]))
 				side.vents[++side.vents.len] = vent
 	for (var/datum/compartment/old in touched)
-		old.dissolve()
+		old.dissolve(TRUE)
 	for (var/datum/compartment_side/side in S.sides)
 		if (side.turfs.len > COMPARTMENT_MAX_TILES)
+			if (side.turfs.len)
+				compartment_mark_overflow(side, side.turfs[1], side.storeys[1])
 			continue // too big to be a room
 		var/datum/compartment/R = new(side.turfs, side.storeys, side.vents)
 		R.take_air(side)
 		if (R.breaches)
 			compartment_shutter_wake(R) // airlocks.dm
 		R.alarm_check() // air_alarms.dm
+	for (var/datum/compartment/old in touched)
+		old.release_retired()
 
 // ---------------------------------------------------------------- reading
 
@@ -882,6 +1021,9 @@
 #undef COMPARTMENT_STOREY_BIT
 #undef COMPARTMENT_LEAK_RATE
 #undef COMPARTMENT_HEAT_RATE
+#undef COMPARTMENT_SEALED_HEAT_RATE
+#undef COMPARTMENT_COLD_SNAP_HEAT_MULT
+#undef COMPARTMENT_PLANT_RATE
 #undef COMPARTMENT_BREATH
 #undef COMPARTMENT_E
 #undef COMPARTMENT_MACHINE_STEP

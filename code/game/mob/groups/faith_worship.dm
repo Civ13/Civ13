@@ -219,6 +219,9 @@
 	to_chat(target, SPAN_NOTICE("You feel lighter after speaking with [src]."))
 	return TRUE
 
+/obj/item/weapon/paper
+	var/oath_witnessed = FALSE // saved: stamped only by faith_witness_oath()
+
 /// Sworn Oath before clergy over an altar: creates a signed Oath Charter paper.
 /mob/living/human/proc/faith_witness_oath(mob/living/human/A, mob/living/human/B, oath_text)
 	if (!istype(A) || !istype(B) || A == B || !length(trim(oath_text)))
@@ -229,6 +232,7 @@
 		return FALSE
 	var/obj/item/weapon/paper/charter = new /obj/item/weapon/paper(get_turf(src))
 	charter.name = "Oath Charter: [A.real_name] & [B.real_name]"
+	charter.oath_witnessed = TRUE
 	charter.info = "<b>Sworn Oath before [html_encode(religion)]</b><br>[html_encode(A.real_name)] and [html_encode(B.real_name)] swear:<br><i>[html_encode(copytext(trim(oath_text), 1, 241))]</i><br>Witnessed by [html_encode(real_name)]."
 	put_in_hands(charter)
 	visible_message(SPAN_NOTICE("[src] witnesses a sworn oath between [A] and [B]."))

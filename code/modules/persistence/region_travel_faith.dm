@@ -205,6 +205,9 @@
 	var/list/gifts = divine_gifts_clean(D["gifts"]) // divine_domains.dm
 	if (gifts)
 		.["gifts"] = gifts
+	var/list/drafts = spellwork_clean_drafts(D["spellwork_drafts"]) // spellwork_engine.dm
+	if (drafts)
+		.["spellwork_drafts"] = drafts
 	if (region_travel_faith_text(D["renounced_by"]))
 		.["renounced_by"] = D["renounced_by"]
 	if (region_travel_faith_text(D["faith_dormant"]))
@@ -356,6 +359,7 @@
 	D["renounced_by"] = divine_renounced_by
 	D["marks"] = divine_marks // divine_avatar.dm: defiler marks
 	D["gifts"] = divine_gifts // divine_domains.dm
+	D["spellwork_drafts"] = spellwork_drafts // spellwork_engine.dm
 	D = region_travel_divine_clean(D)
 	return D.len ? D : null
 
@@ -382,6 +386,7 @@
 	divine_renounced_by = D["renounced_by"]
 	divine_marks = D["marks"] // divine_avatar.dm
 	divine_gifts = D["gifts"] // divine_domains.dm
+	spellwork_drafts = D["spellwork_drafts"] // spellwork_engine.dm
 	if (D["apostate_of"])
 		arcane_apostate_of = D["apostate_of"]
 		arcane_apostate_at = D["apostate_at"]

@@ -27,10 +27,14 @@
 #define SUIT_EMPTY_TANK_SECONDS 60
 #define SUIT_LOW_HEATER_SECONDS 600
 #define SUIT_ROOM_C 20
+// Minimum ambient temperature below which the suit heater runs.
+#define SUIT_HEATER_MIN_C 10
+// Seconds of suit heater charge restored per second of source power.
+#define SUIT_SERVICE_POWER_RATIO 10
 // An unheated sealed suit still insulates against this much of the cold.
 #define SUIT_UNHEATED_INSULATION_C 30
-// One human life tick.
-#define SUIT_LIFE_SECONDS 2
+// One human life tick (code/processes/mob.dm runs Life() once a second).
+#define SUIT_LIFE_SECONDS 1
 // Chance, per step onto crater rubble, of a scrape.
 #define SUIT_RUBBLE_SCRAPE_CHANCE 4
 
@@ -40,6 +44,8 @@
 	icon_state = "astronaut"
 	item_state = "astronaut"
 	body_parts_covered = UPPER_TORSO|LOWER_TORSO|LEGS|ARMS|FEET|HANDS
+	cold_protection = UPPER_TORSO|LOWER_TORSO|LEGS|ARMS|FEET|HANDS
+	min_cold_protection_temperature = 235
 	armor = list(melee = 10, arrow = 5, gun = FALSE, energy = 5, bomb = 20, bio = 100, rad = 60)
 	ripable = FALSE
 	w_class = ITEM_SIZE_LARGE
@@ -76,10 +82,17 @@
 
 /obj/item/clothing/head/pressure_helmet
 	name = "pressure helmet"
-	desc = "A sealed helmet with a tinted visor that locks onto a pressure suit's collar."
+	desc = "A sealed helmet with a tinted visor and headlamp that locks onto a pressure suit collar."
 	icon_state = "astronaut"
 	item_state = "astronaut"
+	body_parts_covered = HEAD|FACE|EYES
+	cold_protection = HEAD|FACE|EYES
+	min_cold_protection_temperature = 235
+	item_flags = BLOCK_GAS_SMOKE_EFFECT
 	flags_inv = HIDEFACE|BLOCKHAIR
+	ripable = FALSE
+	brightness_on = 5
+	action_button_name = "Toggle helmet lamp"
 	armor = list(melee = 15, arrow = 10, gun = 5, energy = 5, bomb = 20, bio = 100, rad = 60)
 	w_class = ITEM_SIZE_NORMAL
 
@@ -174,6 +187,7 @@
 		if (A.refill_need() <= 0)
 			to_chat(user, SPAN_NOTICE("\The [A] is already full."))
 			return
+		cabin() // pull fresh oxygen from corner tanks before refilling
 		var/used = A.refill(oxygen_reserve)
 		if (used <= 0)
 			to_chat(user, SPAN_WARNING("\The [src] has no oxygen left to spare."))
@@ -181,7 +195,79 @@
 		oxygen_reserve -= used
 		to_chat(user, SPAN_NOTICE("You refill \the [A] from \the [src]'s reserve."))
 		return
+	if (istype(W, /obj/item/clothing/suit/pressure_suit))
+		var/obj/item/clothing/suit/pressure_suit/S = W
+		if (!S.has_heater || S.heater_charge >= SUIT_HEATER_SECONDS)
+			to_chat(user, SPAN_NOTICE("\The [S]'s heater battery is already full."))
+			return
+		cabin()
+		var/avail = max(0, power_seconds - 600)
+		if (avail <= 0)
+			to_chat(user, SPAN_WARNING("\The [src]'s battery is too low to recharge the suit heater."))
+			return
+		to_chat(user, SPAN_NOTICE("You plug \the [S] into \the [src]..."))
+		if (!do_after(user, 30, src) || QDELETED(src) || QDELETED(S) || QDELETED(user) || !Adjacent(user) || user.get_active_hand() != S)
+			return
+		cabin()
+		avail = max(0, power_seconds - 600)
+		var/given = min(SUIT_HEATER_SECONDS - S.heater_charge, avail * SUIT_SERVICE_POWER_RATIO)
+		if (given <= 0)
+			to_chat(user, SPAN_WARNING("\The [src]'s battery is too low to finish charging."))
+			return
+		S.heater_charge = min(SUIT_HEATER_SECONDS, S.heater_charge + given)
+		power_seconds = max(0, power_seconds - given / SUIT_SERVICE_POWER_RATIO)
+		to_chat(user, SPAN_NOTICE("\The [S]'s heater battery is at [round(100 * S.heater_charge / SUIT_HEATER_SECONDS)]%."))
+		return
 	return ..()
+
+/// Refills H's worn or held suit air tank from available_o2 and recharges their worn or held
+/// pressure suit heater from available_power_seconds (10s of suit heat per 1s of source power).
+/// Returns list("o2", "power", "o2_added", "heat_added", "msg").
+/proc/pressure_suit_service(mob/living/human/H, obj/source, available_o2 = 0, available_power_seconds = 0)
+	var/list/result = list("o2" = 0, "power" = 0, "o2_added" = 0, "heat_added" = 0, "msg" = "")
+	if (!istype(H))
+		return result
+	var/obj/item/pressure_tank/tank = istype(H.back, /obj/item/pressure_tank) ? H.back : null
+	if (!tank)
+		var/obj/item/active = H.get_active_hand()
+		var/obj/item/inactive = H.get_inactive_hand()
+		if (istype(active, /obj/item/pressure_tank))
+			tank = active
+		else if (istype(inactive, /obj/item/pressure_tank))
+			tank = inactive
+	var/obj/item/clothing/suit/pressure_suit/suit = istype(H.wear_suit, /obj/item/clothing/suit/pressure_suit) ? H.wear_suit : null
+	if (!suit)
+		var/obj/item/active = H.get_active_hand()
+		var/obj/item/inactive = H.get_inactive_hand()
+		if (istype(active, /obj/item/clothing/suit/pressure_suit))
+			suit = active
+		else if (istype(inactive, /obj/item/clothing/suit/pressure_suit))
+			suit = inactive
+	var/list/notes = list()
+	if (tank && available_o2 > 0)
+		var/before_air = tank.air_seconds
+		var/spent_o2 = tank.refill(available_o2)
+		if (spent_o2 > 0)
+			result["o2"] = spent_o2
+			result["o2_added"] = tank.air_seconds - before_air
+			notes += "air tank [round(tank.air_seconds / 60)] min"
+	if (suit && suit.has_heater && available_power_seconds > 0)
+		var/heat_need = max(0, SUIT_HEATER_SECONDS - suit.heater_charge)
+		var/heat_given = min(heat_need, available_power_seconds * SUIT_SERVICE_POWER_RATIO)
+		if (heat_given > 0)
+			suit.heater_charge = min(SUIT_HEATER_SECONDS, suit.heater_charge + heat_given)
+			result["power"] = heat_given / SUIT_SERVICE_POWER_RATIO
+			result["heat_added"] = heat_given
+			notes += "heater [round(100 * suit.heater_charge / SUIT_HEATER_SECONDS)]%"
+	if (notes.len)
+		result["msg"] = "Suit serviced from \the [source]: [jointext(notes, ", ")]."
+	else if (!tank && !suit)
+		result["msg"] = "Wear or hold a pressure suit or air tank to service it."
+	else if ((tank && tank.refill_need() > 0 && available_o2 <= 0) || (suit && suit.has_heater && suit.heater_charge < SUIT_HEATER_SECONDS && available_power_seconds <= 0))
+		result["msg"] = "\The [source] lacks oxygen or power to service your suit."
+	else
+		result["msg"] = "Your suit air tank and heater battery are already full."
+	return result
 
 // Refills a tank from a module's air, keeping the module breathable.
 /// Refills air tank A from spare gas in ledger L. Returns the amount used, or 0.
@@ -202,6 +288,28 @@
 	to_chat(user, SPAN_NOTICE("You refill \the [A] from \the [source]."))
 	return used
 
+/obj/structure/life_support/heater/attack_hand(mob/user as mob)
+	var/mob/living/human/H = user
+	if (!istype(H) || H.incapacitated() || !Adjacent(H))
+		return ..()
+	var/obj/item/clothing/suit/pressure_suit/S = H.wear_suit
+	if (!istype(S) || !S.has_heater)
+		return ..()
+	if (S.heater_charge >= SUIT_HEATER_SECONDS)
+		to_chat(H, SPAN_NOTICE("\The [S]'s heater battery is already full."))
+		return
+	if (!has_power())
+		to_chat(H, SPAN_WARNING("\The [src] has no power to charge it."))
+		return
+	to_chat(H, SPAN_NOTICE("You plug \the [S] into \the [src]..."))
+	if (!do_after(H, 30, src) || QDELETED(src) || QDELETED(S) || QDELETED(H) || !Adjacent(H) || H.wear_suit != S)
+		return
+	if (!has_power())
+		to_chat(H, SPAN_WARNING("\The [src] lost power before charging finished."))
+		return
+	S.heater_charge = SUIT_HEATER_SECONDS
+	to_chat(H, SPAN_NOTICE("\The [S]'s heater battery is full."))
+
 /obj/structure/life_support/heater/attackby(obj/item/W as obj, mob/user as mob)
 	if (istype(W, /obj/item/clothing/suit/pressure_suit))
 		var/obj/item/clothing/suit/pressure_suit/S = W
@@ -212,7 +320,7 @@
 			to_chat(user, SPAN_WARNING("\The [src] has no power to charge it."))
 			return
 		to_chat(user, SPAN_NOTICE("You plug \the [S] into \the [src]..."))
-		if (!do_after(user, 30, src) || QDELETED(src) || QDELETED(S))
+		if (!do_after(user, 30, src) || QDELETED(src) || QDELETED(S) || QDELETED(user) || !Adjacent(user) || user.get_active_hand() != S)
 			return
 		if (!has_power())
 			to_chat(user, SPAN_WARNING("\The [src] lost power before charging finished."))
@@ -265,12 +373,15 @@
 /// Returns the temperature inside the suit given the ambient temperature, draining the heater.
 /mob/living/human/proc/pressure_suit_temperature_c(ambient)
 	var/obj/item/clothing/suit/pressure_suit/S = wear_suit
-	if (!istype(S) || ambient >= SUIT_ROOM_C)
+	if (!istype(S) || ambient >= SUIT_HEATER_MIN_C)
 		return ambient
 	if (!S.has_heater || S.heater_charge <= 0)
 		return min(SUIT_ROOM_C, ambient + suit_unheated_insulation(SUIT_UNHEATED_INSULATION_C)) // long_stays.dm
 	var/before = S.heater_charge
-	S.heater_charge = max(0, S.heater_charge - suit_heater_drain(SUIT_LIFE_SECONDS)) // long_stays.dm
+	var/drain = suit_heater_drain(SUIT_LIFE_SECONDS) // long_stays.dm
+	if (barren_cold_active())
+		drain *= 2
+	S.heater_charge = max(0, S.heater_charge - drain)
 	if (S.heater_charge <= 0)
 		to_chat(src, SPAN_DANGER("Your suit heater has run flat."))
 	else if (pressure_crossed(before, S.heater_charge, SUIT_LOW_HEATER_SECONDS))
@@ -286,11 +397,11 @@
 		to_chat(src, SPAN_DANGER("Your pressure suit tears open!"))
 	return ..()
 
-// Crater rubble scrapes suits.
+// Crater rubble scrapes suits on foot on the ground storey.
 /turf/floor/dirt/dust/regolith/crater/Entered(atom/movable/A, atom/OldLoc)
 	..()
 	var/mob/living/human/H = A
-	if (!istype(H) || !prob(SUIT_RUBBLE_SCRAPE_CHANCE))
+	if (!istype(H) || storey_of(H) != 0 || H.buckled || H.rover_cabin() || !prob(SUIT_RUBBLE_SCRAPE_CHANCE))
 		return
 	var/obj/item/clothing/suit/pressure_suit/S = H.wear_suit
 	if (istype(S) && S.integrity > 0)
@@ -306,7 +417,14 @@
 	if (!. || !istype(S) || !client.shows_status_tab())
 		return
 	var/obj/item/pressure_tank/A = back
-	client.add_stat("<b>Suit integrity:</b>", "[round(S.integrity)]%")
+	var/suit_note = S.integrity <= 0 ? " (TORN)" : (S.integrity <= SUIT_LEAKY_INTEGRITY ? " (LEAKING)" : "")
+	client.add_stat("<b>Suit integrity:</b>", "[round(S.integrity)]%[suit_note]")
 	if (S.has_heater)
-		client.add_stat("<b>Suit heater:</b>", "[round(100 * S.heater_charge / SUIT_HEATER_SECONDS)]%")
+		var/cold_note = barren_cold_active() ? " (cold snap 2x)" : ""
+		client.add_stat("<b>Suit heater:</b>", "[round(100 * S.heater_charge / SUIT_HEATER_SECONDS)]%[cold_note]")
 	client.add_stat("<b>Suit air:</b>", istype(A) ? "[round(A.air_seconds / 60)] min" : "no tank")
+	if (radiation > 0 || barren_flare_seconds > 0)
+		client.add_stat("<b>Radiation:</b>", "[round(radiation, 0.1)] rad[barren_flare_seconds > 0 ? " (SOLAR FLARE)" : ""]")
+
+#undef SUIT_HEATER_MIN_C
+#undef SUIT_SERVICE_POWER_RATIO

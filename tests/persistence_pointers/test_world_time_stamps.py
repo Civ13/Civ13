@@ -23,6 +23,9 @@ EXTRA_SAVED_TYPES = {'/datum/wound'}
 # Reviewed: not a world.time stamp on that type, or deliberately left alone.
 REVIEWED = {
     'call_until': 'declared var/tmp on a lander on its way down (landing_party/descent.dm), which is never saved; when the last call leaves the screens',
+    'call_cooldowns': 'declared var/tmp/list on a lander on its way down (landing_party/descent.dm), which is never saved; per-caller callout rate limits',
+    'countdown_until': 'declared var/tmp on a lander on its way down (landing_party/descent.dm), which is never saved; when the orbital launch countdown ends',
+    'last_orbit_draw': 'declared var/tmp on a lander on its way down (landing_party/descent.dm), which is never saved; when orbit panels last refreshed',
     'sail_paced': 'declared var/tmp on ships (naval/ship_free_steer.dm), so never saved; when a ship last took her pace from the wind',
     'sails_luff_told': 'declared var/tmp on ships (naval/ship_free_steer.dm), so never saved; when the helm was last told the sails luff',
     'steer_settle_next': 'declared var/tmp on frame vehicles (craft/vehicle_free_steer_frame.dm), so never saved; when a swing\'s end may be drawn a degree further on',

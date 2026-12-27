@@ -84,12 +84,14 @@
 			if (A.watched_room() == src)
 				. += A
 
-/// Sets off this room's alarms that are quiet, puts the job on Engineering's task board and tells Engineering which rooms they are in. Returns how many it set off.
+/// Sets off this room's alarms that are quiet, puts the job on Engineering's task board and tells Engineering or the local crew which rooms they are in. Returns how many it set off.
 /datum/compartment/proc/raise_alarm()
 	alarmed = TRUE
 	. = 0
 	var/list/places = list()
 	var/list/told = list()
+	var/list/sources = list()
+	var/local_crew = barren_world() || !compartments_start_aired()
 	for (var/obj/structure/air_alarm/A in room_alarms())
 		if (A.alert)
 			continue
@@ -101,8 +103,11 @@
 		if (world.time < A.quiet_until)
 			continue
 		A.quiet_until = world.time + AIR_ALARM_QUIET_TIME
+		sources += A
 		if (place)
 			told |= place
+		else if (local_crew)
+			told |= "the habitat"
 	for (var/i in 1 to min(places.len, AIR_ALARM_ROOMS_NAMED))
 		crew_alarm_task(AIR_ALARM_CHANNEL, "air:[places[i]]", breaches ? "Find and seal the leak in [places[i]]" : "Get good air into [places[i]]", "Air alarm")
 	if (!told.len)
@@ -111,7 +116,34 @@
 	if (told.len > AIR_ALARM_ROOMS_NAMED)
 		where += " and [told.len - AIR_ALARM_ROOMS_NAMED] more"
 	var/fault = breaches ? "losing air" : air.breathable() ? "low pressure" : "not safe to breathe"
-	crew_channel_notice(AIR_ALARM_CHANNEL, "Air alarm in [where]: [fault], [round(air.pressure_kpa())] kPa.")
+	var/notice = "Air alarm in [where]: [fault], [round(air.pressure_kpa())] kPa."
+	crew_channel_notice(AIR_ALARM_CHANNEL, notice)
+	if (local_crew)
+		air_alarm_notify_crew(sources, notice)
+
+/// Alerts nearby crew and crew carrying radios or pressure helmets on non-station worlds without requiring a station Engineering channel.
+/proc/air_alarm_notify_crew(list/sources, notice)
+	if (!length(sources) || !length(clients))
+		return
+	var/list/notified = list()
+	for (var/client/C in clients)
+		var/mob/living/human/H = C.mob
+		if (!istype(H) || H.stat == DEAD)
+			continue
+		var/turf/HT = get_turf(H)
+		if (!HT)
+			continue
+		var/heard = FALSE
+		var/has_comms = istype(H.head, /obj/item/clothing/head/pressure_helmet) || (locate(/obj/item/weapon/radio) in H)
+		for (var/obj/structure/air_alarm/A in sources)
+			if (QDELETED(A) || A.z != HT.z)
+				continue
+			if (has_comms || get_dist(HT, A) <= 12)
+				heard = TRUE
+				break
+		if (heard && !notified[H])
+			notified[H] = TRUE
+			to_chat(H, SPAN_DANGER(notice))
 
 /// Quiets this room's alarms.
 /datum/compartment/proc/calm_alarm()

@@ -83,7 +83,7 @@
 	var/jacked = null
 	var/tmp/headlight_lit = FALSE
 
-/// Returns TRUE when this vehicle has a starter battery, crank, jacks and headlights: cars and heavy vehicles.
+/// Returns TRUE when this vehicle has a lead-acid starter battery and hand crank.
 /obj/structure/vehicleparts/axis/proc/uses_starter()
 	if (!istype(src, /obj/structure/vehicleparts/axis/car) && !istype(src, /obj/structure/vehicleparts/axis/heavy))
 		return FALSE
@@ -92,13 +92,21 @@
 		return FALSE
 	return TRUE
 
+/// Returns TRUE when this vehicle supports headlights, jacks and wrench jobs (cars, heavy vehicles and electric rovers).
+/obj/structure/vehicleparts/axis/proc/has_electrics()
+	return istype(src, /obj/structure/vehicleparts/axis/car) || istype(src, /obj/structure/vehicleparts/axis/heavy)
+
 /// Returns TRUE when the battery holds enough charge to start the engine.
 /obj/structure/vehicleparts/axis/proc/battery_can_start()
 	return battery_charge >= VEHICLE_START_CHARGE
 
-/// Returns TRUE when the headlights should shine: engine running on a battery with charge.
+/// Returns TRUE when the headlights should shine: engine running on a battery or rover charge.
 /obj/structure/vehicleparts/axis/proc/headlights_powered()
-	return engine && engine.on && battery_charge > 0
+	if (!engine || !engine.on)
+		return FALSE
+	if (istype(engine, /obj/structure/engine/internal/electric_drive))
+		return engine.fueltank && engine.fueltank.reagents && engine.fueltank.reagents.get_reagent_amount("rover_charge") > 0
+	return battery_charge > 0
 
 /// Returns the vehicle this engine drives, or null.
 /obj/structure/engine/proc/vehicle_axis()
@@ -192,9 +200,9 @@
 			return FALSE
 	return TRUE
 
-/// Returns TRUE when this frame's vehicle takes a battery, headlights and jacks.
+/// Returns TRUE when this frame's vehicle takes headlights, jacks and wrench jobs.
 /obj/structure/vehicleparts/frame/proc/electrics_vehicle()
-	return axis && axis.uses_starter()
+	return axis && axis.has_electrics()
 
 /// Returns TRUE when this frame holds the vehicle's engine, where the battery goes.
 /obj/structure/vehicleparts/frame/proc/engine_frame()
@@ -237,7 +245,7 @@
 		to_chat(user, SPAN_WARNING("The headlight here is smashed."))
 	if (jacked)
 		to_chat(user, SPAN_NOTICE("This corner stands on a jack: the vehicle cannot drive."))
-	if (engine_frame() && electrics_vehicle())
+	if (engine_frame() && axis.uses_starter())
 		if (axis.battery_charge == VEHICLE_BATTERY_NONE)
 			to_chat(user, SPAN_WARNING("There is no battery: the engine has to be cranked by hand."))
 		else if (!axis.battery_can_start())
@@ -256,7 +264,7 @@
 
 /// Fits battery B into this frame's vehicle. Returns TRUE when it went in.
 /obj/structure/vehicleparts/frame/proc/fit_battery(obj/item/car_battery/B)
-	if (!engine_frame() || !electrics_vehicle() || axis.battery_charge != VEHICLE_BATTERY_NONE)
+	if (!engine_frame() || !axis || !axis.uses_starter() || axis.battery_charge != VEHICLE_BATTERY_NONE)
 		return FALSE
 	axis.battery_charge = clamp(B.charge, 0, VEHICLE_BATTERY_FULL)
 	axis.refresh_headlights()
@@ -264,7 +272,7 @@
 
 /// Takes the battery out of this frame's vehicle and returns it at loc, or null.
 /obj/structure/vehicleparts/frame/proc/remove_battery(loc)
-	if (!engine_frame() || !electrics_vehicle() || axis.battery_charge == VEHICLE_BATTERY_NONE)
+	if (!engine_frame() || !axis || !axis.uses_starter() || axis.battery_charge == VEHICLE_BATTERY_NONE)
 		return null
 	var/obj/item/car_battery/B = new(loc)
 	B.charge = axis.battery_charge
@@ -347,7 +355,7 @@
 		jobs["Lower the jack"] = "jack"
 	if (headlight)
 		jobs[headlight > 0 ? "Unbolt the headlight" : "Clear the smashed headlight"] = "headlight"
-	if (engine_frame() && axis.battery_charge != VEHICLE_BATTERY_NONE)
+	if (engine_frame() && axis.uses_starter() && axis.battery_charge != VEHICLE_BATTERY_NONE)
 		jobs["Take out the battery"] = "battery"
 	if (removable_body_sides().len)
 		jobs["Unbolt a door, window or panel"] = "body"
@@ -402,7 +410,12 @@
 		return TRUE
 	if (istype(I, /obj/item/car_exhaust))
 		return fit_exhaust(I, H) // outbreak/car_trade.dm
-	if (istype(I, /obj/item/car_battery) || istype(I, /obj/item/headlight))
+	if (istype(I, /obj/item/car_battery))
+		if (!axis || !axis.uses_starter())
+			return FALSE
+		fit_electric_by(I, H)
+		return TRUE
+	if (istype(I, /obj/item/headlight))
 		if (!electrics_vehicle())
 			return FALSE
 		fit_electric_by(I, H)

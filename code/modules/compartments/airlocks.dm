@@ -18,6 +18,8 @@
 
 #define AIRLOCK_PUMP_TIME 30
 #define AIRLOCK_DOOR_TIME 15
+// Fraction of recovered chamber gas retained by the airlock pump on unheated/built-room worlds.
+#define AIRLOCK_PUMP_EFFICIENCY 0.95
 // A breached room below this pressure (kPa) shuts its fire doors.
 #define SHUTTER_PRESSURE_KPA 80
 
@@ -42,7 +44,14 @@
 // Called from canOpen (door.dm) for doors with an airlock_id.
 /// Returns TRUE when this airlock door must not be opened by hand; asks the panel to cycle towards it instead.
 /obj/structure/simple_door/proc/airlock_refuses(mob/user)
-	if (!airlock_id || state)
+	if (state)
+		return FALSE
+	if (!airlock_id && istype(src, /obj/structure/simple_door/habitat_hatch/printed))
+		for (var/obj/structure/airlock_panel/cand in airlock_panels())
+			if (!QDELETED(cand) && cand.z == z && cand.storey_fitting == storey_fitting && get_dist(cand, src) <= 4)
+				if (cand.auto_pair() && airlock_id)
+					break
+	if (!airlock_id)
 		return FALSE
 	var/obj/structure/airlock_panel/P = airlock_panel(airlock_id)
 	if (!P)
@@ -69,22 +78,155 @@
 	var/tank_oxygen = 0
 	var/tank_co2 = 0
 	var/tank_inert = 0
+	var/tank_temperature = 20
+	var/tmp/cycle_timer = null
 
 /obj/structure/airlock_panel/New()
 	..()
 	var/list/panels = airlock_panels()
 	panels += src
+	if (!airlock_id && isturf(loc))
+		auto_pair()
+
+/obj/structure/airlock_panel/after_load()
+	..()
+	if (!airlock_id && isturf(loc))
+		auto_pair()
 
 /obj/structure/airlock_panel/Destroy()
+	if (cycle_timer)
+		deltimer(cycle_timer)
+		cycle_timer = null
+	if (airlock_id && isturf(loc))
+		for (var/obj/structure/simple_door/habitat_hatch/printed/H in range(4, src))
+			if (H.airlock_id == airlock_id && H.storey_fitting == storey_fitting)
+				H.airlock_id = null
+				H.airlock_side = null
 	var/list/panels = airlock_panels()
 	panels -= src
 	return ..()
 
 /// Returns this airlock's door on side ("inner" or "outer") on the panel's own storey, or null.
 /obj/structure/airlock_panel/proc/door(side)
+	if (!airlock_id)
+		return null
 	for (var/obj/structure/simple_door/D in range(4, src))
 		if (D.airlock_id == airlock_id && D.airlock_side == side && D.storey_fitting == storey_fitting)
 			return D
+	return null
+
+/// Returns TRUE when door D borders a vacuum cell on this panel's storey.
+/obj/structure/airlock_panel/proc/door_faces_vacuum(obj/structure/simple_door/D)
+	var/turf/DT = get_turf(D)
+	if (!DT)
+		return FALSE
+	for (var/d in cardinal)
+		var/turf/N = get_step(DT, d)
+		if (N && compartment_cell_vacuum(N, storey_fitting))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when door D borders at least one tile of room R on this panel's storey.
+/obj/structure/airlock_panel/proc/door_touches_room(obj/structure/simple_door/D, datum/compartment/R)
+	if (!R || R.gone)
+		return FALSE
+	var/turf/DT = get_turf(D)
+	if (!DT)
+		return FALSE
+	for (var/d in cardinal)
+		var/turf/N = get_step(DT, d)
+		if (N && compartment_get(N, storey_fitting) == R)
+			return TRUE
+	return FALSE
+
+/// Pairs two nearby printed hatches on the same storey into this airlock when no doors are paired yet.
+/obj/structure/airlock_panel/proc/auto_pair()
+	if (!isturf(loc))
+		return FALSE
+	if (airlock_id && door("inner") && door("outer"))
+		return TRUE
+	compartment_flush()
+	var/datum/compartment/R = chamber()
+	var/list/touching = list()
+	var/list/nearby = list()
+	for (var/obj/structure/simple_door/habitat_hatch/printed/H in range(4, src))
+		if (QDELETED(H) || H.storey_fitting != storey_fitting)
+			continue
+		if (H.airlock_id && H.airlock_id != airlock_id)
+			continue
+		if (R && door_touches_room(H, R))
+			touching += H
+		else
+			nearby += H
+	var/list/pool = touching.len >= 2 ? touching : (touching + nearby)
+	if (pool.len < 2)
+		return FALSE
+	// Pick the two closest candidate hatches.
+	var/obj/structure/simple_door/first = null
+	var/obj/structure/simple_door/second = null
+	var/best1 = INFINITY
+	var/best2 = INFINITY
+	for (var/obj/structure/simple_door/H in pool)
+		var/dist2 = (H.x - x) ** 2 + (H.y - y) ** 2
+		if (dist2 < best1)
+			best2 = best1
+			second = first
+			best1 = dist2
+			first = H
+		else if (dist2 < best2)
+			best2 = dist2
+			second = H
+	if (!first || !second)
+		return FALSE
+	if (!airlock_id)
+		airlock_id = "printed_[x]_[y]_[z]_[storey_fitting]"
+	var/first_vac = door_faces_vacuum(first)
+	var/second_vac = door_faces_vacuum(second)
+	var/obj/structure/simple_door/outer_d = second
+	var/obj/structure/simple_door/inner_d = first
+	if (first_vac && !second_vac)
+		outer_d = first
+		inner_d = second
+	else if (second_vac && !first_vac)
+		outer_d = second
+		inner_d = first
+	else
+		// Neither or both face vacuum: prefer the hatch touching a larger adjacent room as inner.
+		var/first_room = 0
+		var/second_room = 0
+		for (var/d in cardinal)
+			var/turf/N1 = get_step(get_turf(first), d)
+			var/datum/compartment/C1 = N1 ? compartment_at(N1, storey_fitting) : null
+			if (C1 && C1 != R)
+				first_room = max(first_room, C1.turfs.len)
+			var/turf/N2 = get_step(get_turf(second), d)
+			var/datum/compartment/C2 = N2 ? compartment_at(N2, storey_fitting) : null
+			if (C2 && C2 != R)
+				second_room = max(second_room, C2.turfs.len)
+		if (second_room > first_room)
+			inner_d = second
+			outer_d = first
+	inner_d.airlock_id = airlock_id
+	inner_d.airlock_side = "inner"
+	outer_d.airlock_id = airlock_id
+	outer_d.airlock_side = "outer"
+	return TRUE
+
+/// Returns the compartment on the far side of the inner door from chamber_room, or null.
+/obj/structure/airlock_panel/proc/inner_room(datum/compartment/chamber_room)
+	var/obj/structure/simple_door/inner = door("inner")
+	if (!inner)
+		return null
+	var/turf/DT = get_turf(inner)
+	if (!DT)
+		return null
+	for (var/d in cardinal)
+		var/turf/N = get_step(DT, d)
+		if (!N)
+			continue
+		var/datum/compartment/C = compartment_at(N, storey_fitting)
+		if (C && !C.gone && C != chamber_room)
+			return C
 	return null
 
 /// Returns the chamber room this panel hangs in, or null.
@@ -92,6 +234,8 @@
 	return compartment_of(src)
 
 /obj/structure/airlock_panel/attack_hand(mob/user)
+	if (!airlock_id || !door("inner") || !door("outer"))
+		auto_pair()
 	var/obj/structure/simple_door/inner = door("inner")
 	var/towards = (inner && inner.state) ? "outer" : "inner"
 	var/refusal = cycle_to(towards)
@@ -99,6 +243,8 @@
 
 /obj/structure/airlock_panel/examine(mob/user, distance = -1, infix = "", suffix = "")
 	..()
+	if (!airlock_id || !door("inner") || !door("outer"))
+		auto_pair()
 	var/datum/compartment/R = chamber()
 	if (R)
 		to_chat(user, SPAN_NOTICE("Chamber pressure: [round(R.air().pressure_kpa())] kPa."))
@@ -107,6 +253,8 @@
 /obj/structure/airlock_panel/proc/cycle_to(side)
 	if (cycling)
 		return "The airlock is already cycling."
+	if (!airlock_id || !door("inner") || !door("outer"))
+		auto_pair()
 	var/obj/structure/simple_door/target = door(side)
 	var/obj/structure/simple_door/other = door(side == "outer" ? "inner" : "outer")
 	if (!target || !other)
@@ -117,11 +265,16 @@
 	icon_state = "panel_cycling"
 	if (other.state && !other.isSwitchingStates)
 		other.Close()
-	addtimer(CALLBACK(src, PROC_REF(cycle_pump), side), AIRLOCK_DOOR_TIME)
+	if (cycle_timer)
+		deltimer(cycle_timer)
+	cycle_timer = addtimer(CALLBACK(src, PROC_REF(cycle_pump), side), AIRLOCK_DOOR_TIME, TIMER_STOPPABLE)
 	return null
 
 /// Pumps the chamber out (going outside) or fills it (coming inside) once the other door has shut.
 /obj/structure/airlock_panel/proc/cycle_pump(side)
+	if (cycle_timer)
+		deltimer(cycle_timer)
+		cycle_timer = null
 	var/obj/structure/simple_door/other = door(side == "outer" ? "inner" : "outer")
 	if (!other || other.state)
 		cycling = FALSE
@@ -131,15 +284,21 @@
 	var/datum/compartment/R = chamber()
 	if (R)
 		var/datum/habitat_ledger/A = R.air()
+		var/station_supply = compartments_start_aired()
 		if (side == "outer")
-			tank_oxygen += A.oxygen
-			tank_co2 += A.co2
-			tank_inert += A.inert
+			var/keep_eff = station_supply ? 1 : AIRLOCK_PUMP_EFFICIENCY
+			var/before_tank = tank_oxygen + tank_co2 + tank_inert
+			var/added_tank = (A.oxygen + A.co2 + A.inert) * keep_eff
+			if (added_tank > 0)
+				tank_temperature = before_tank > 0 ? (tank_temperature * before_tank + A.temperature * added_tank) / (before_tank + added_tank) : A.temperature
+			tank_oxygen += A.oxygen * keep_eff
+			tank_co2 += A.co2 * keep_eff
+			tank_inert += A.inert * keep_eff
 			A.oxygen = 0
 			A.co2 = 0
 			A.inert = 0
 			R.alarm_ready = FALSE // emptied on purpose (air_alarms.dm)
-		else
+		else if (station_supply)
 			A.oxygen = max(A.oxygen + tank_oxygen, 21 * A.volume)
 			A.co2 += tank_co2
 			A.inert = max(A.inert + tank_inert, 80 * A.volume)
@@ -148,11 +307,39 @@
 			tank_co2 = 0
 			tank_inert = 0
 			R.alarm_ready = TRUE
+		else
+			// Conserve gas on built-room worlds: return stored recovery gas, then equalize from the inner room.
+			var/before_a = A.oxygen + A.co2 + A.inert
+			var/from_tank = tank_oxygen + tank_co2 + tank_inert
+			if (from_tank > 0)
+				A.oxygen += tank_oxygen
+				A.co2 += tank_co2
+				A.inert += tank_inert
+				A.temperature = before_a > 0 ? (A.temperature * before_a + tank_temperature * from_tank) / (before_a + from_tank) : tank_temperature
+				tank_oxygen = 0
+				tank_co2 = 0
+				tank_inert = 0
+			var/datum/compartment/in_room = inner_room(R)
+			if (in_room)
+				var/datum/habitat_ledger/src_air = in_room.air()
+				var/src_p = src_air.pressure_kpa()
+				var/cur_p = A.pressure_kpa()
+				if (src_p > cur_p)
+					var/eq_p = (src_p * src_air.volume + cur_p * A.volume) / (src_air.volume + A.volume)
+					var/need = max(0, (eq_p - cur_p) * A.volume)
+					var/pre_eq = A.oxygen + A.co2 + A.inert
+					var/moved = habitat_move_gas(src_air, A, need)
+					if (moved > 0)
+						A.temperature = pre_eq > 0 ? (A.temperature * pre_eq + src_air.temperature * moved) / (pre_eq + moved) : src_air.temperature
+			R.alarm_ready = A.breathable()
 		A.clamp_contents()
-	addtimer(CALLBACK(src, PROC_REF(cycle_open), side), AIRLOCK_PUMP_TIME)
+	cycle_timer = addtimer(CALLBACK(src, PROC_REF(cycle_open), side), AIRLOCK_PUMP_TIME, TIMER_STOPPABLE)
 
 /// Opens the door on side and ends the cycle.
 /obj/structure/airlock_panel/proc/cycle_open(side)
+	if (cycle_timer)
+		deltimer(cycle_timer)
+		cycle_timer = null
 	var/obj/structure/simple_door/target = door(side)
 	if (target && !target.state && !target.isSwitchingStates)
 		target.Open()
@@ -170,12 +357,17 @@
 	if (isnull(seconds))
 		return null
 	var/delay = max(1, round(seconds * 10) + 1)
-	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(compartment_pressure_check), R), delay)
+	if (R.shutter_timer)
+		deltimer(R.shutter_timer)
+	R.shutter_timer = addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(compartment_pressure_check), R), delay, TIMER_STOPPABLE)
 	return delay
 
 /// Shuts the open fire doors in room R and sets off its air alarms when a breach has dropped its pressure. Returns how many doors began to close.
 /proc/compartment_pressure_check(datum/compartment/R)
-	if (!R || R.gone || !R.breaches || R.shuttered)
+	if (!R)
+		return 0
+	R.shutter_timer = null
+	if (R.gone || !R.breaches || R.shuttered)
 		return 0
 	if (R.air().pressure_kpa() >= SHUTTER_PRESSURE_KPA)
 		compartment_shutter_wake(R) // still above the mark (a breach was patched and reopened, or air was added): look again later
@@ -194,4 +386,5 @@
 
 #undef AIRLOCK_PUMP_TIME
 #undef AIRLOCK_DOOR_TIME
+#undef AIRLOCK_PUMP_EFFICIENCY
 #undef SHUTTER_PRESSURE_KPA
