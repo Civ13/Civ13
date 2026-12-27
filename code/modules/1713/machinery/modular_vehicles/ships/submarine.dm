@@ -812,7 +812,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 	for (var/obj/item/weapon/reagent_containers/glass/barrel/fueltank/F in parts)
 		SET_LAZY_ON(A.engine, fueltank, F)
 	A.check_corners()
-	A.loc = A.corners[2]
+	A.loc = get_turf(A.corners[2])
 	for (var/dx = 0, dx < square, dx++)
 		for (var/dy = 0, dy < square, dy++)
 			var/turf/T = locate(origin.x + dx, origin.y + dy, origin.z)
@@ -821,10 +821,7 @@ var/global/list/submarine_layouts = submarine_layouts_table()
 				SET_LAZY_ON(P, link, A)
 				P.dir = SOUTH
 				A.components += P
-	A.check_matrix()
-	A.add_transporting(FALSE)
-	for (var/obj/O in parts)
-		O.update_icon()
+	A.vehicle_finalize_assembled(parts, null, TRUE)
 	return A
 
 // ---- Submarine pen: players build the boat ----

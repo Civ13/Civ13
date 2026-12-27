@@ -55,6 +55,8 @@ async function photograph() {
   await tab.route('**/*', route => {
     const name = decodeURIComponent(new URL(route.request().url()).pathname.slice(1)), file = page.pictures?.[name];
     if (name === 'page') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: page.html });
+    const mfdMatch = /^mfd-([a-z]+)\.[0-9a-f]{12}\.(css|js)$/.exec(name);
+    if (mfdMatch) return route.fulfill({ path: path.join(ROOT, 'interface', 'mfd', `mfd-${mfdMatch[1]}.${mfdMatch[2]}`) });
     return file ? route.fulfill({ path: path.join(ROOT, file) }) : route.fulfill({ status: 404, body: '' });
   });
   while (waiting.length) {

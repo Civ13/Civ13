@@ -24,19 +24,24 @@
 // the head waives it.
 // ============================================================
 
-#define FAITH_HOUSE_MAX_TILES 400
+#define FAITH_HOUSE_MAX_TILES 144
 #define FAITH_HOUSE_OPEN_RANGE 3
+#define FAITH_HOUSE_OPEN_CLEAN_RANGE 6
 #define FAITH_HOUSE_NEGLECT 12096000       // 14 days, deciseconds
 #define FAITH_HOUSE_RESURVEY 720000        // 20 hours
 #define FAITH_HOUSE_FORGET 25920000        // 30 days without a survey
 #define FAITH_HOUSE_MAX 20
 #define FAITH_POINTS_DAILY 20
+#define FAITH_ALMS_DAILY 8
+#define FAITH_ALMS_CD 864000               // 24 hours per recipient
+#define FAITH_CORNERSTONE_WINDOW 12096000  // 14 days to consecrate & survey
 #define FAITH_POINTS_TILE_DAYS 30
 #define FAITH_POINTS_NOVICE 25
+#define FAITH_WEEK_DS 6048000              // 7 days
 #define FAITH_DAY_DS 864000
 
 /mob/living/human
-	// saved: list("faith", "points", "day", "today", "tiles" = list("x,y,z" = realtime)); travels
+	// saved: list("faith", "points", "day", "today", "alms_day", "alms_today", "tiles" = list("x,y,z" = realtime)); travels
 	var/list/faith_points = null
 
 /obj
@@ -49,13 +54,13 @@
 	return list("Shrine", "Chapel", "Church", "Great church", "Cathedral")
 
 /proc/faith_house_grade_of_score(score)
-	if (score >= 80)
+	if (score >= 40)
 		return 4
-	if (score >= 50)
+	if (score >= 30)
 		return 3
-	if (score >= 25)
+	if (score >= 20)
 		return 2
-	if (score >= 10)
+	if (score >= 12)
 		return 1
 	return 0
 
@@ -86,9 +91,18 @@
 		var/list/kept = list("land" = faith_text_ok(row["land"], 64) ? row["land"] : "here", "x" = round(row["x"]), "y" = round(row["y"]), "z" = round(row["z"]), \
 			"score" = isnum(row["score"]) ? clamp(row["score"], 0, 1000) : 0, "size" = isnum(row["size"]) ? clamp(round(row["size"]), 0, FAITH_HOUSE_MAX_TILES) : 0, \
 			"at" = row["at"], "tended" = isnum(row["tended"]) ? row["tended"] : row["at"], "box" = list(round(box[1]), round(box[2]), round(box[3]), round(box[4]), round(box[5])))
-		for (var/measure in list("quality", "repair", "furnish"))
+		if (row["open_air"])
+			kept["open_air"] = 1
+		for (var/measure in list("quality", "repair", "furnish", "artistry"))
 			if (isnum(row[measure]))
 				kept[measure] = clamp(round(row[measure], 0.01), 0, 3)
+		if (islist(row["worshippers"]))
+			var/list/W = list()
+			for (var/acc in row["worshippers"])
+				if (account_file_account_valid(acc) && isnum(row["worshippers"][acc]) && world.realtime - row["worshippers"][acc] < FAITH_WEEK_DS && W.len < 20)
+					W[acc] = row["worshippers"][acc]
+			if (W.len)
+				kept["worshippers"] = W
 		kept["grade"] = faith_house_grade_of_score(kept["score"])
 		H[key] = kept
 		var/grade = kept["grade"] - (world.realtime - kept["tended"] > FAITH_HOUSE_NEGLECT ? 1 : 0)
@@ -96,6 +110,24 @@
 	if (H.len)
 		clean["houses"] = H
 		clean["grade"] = best
+	if (islist(F["cornerstones"]))
+		var/list/CS = list()
+		for (var/land in F["cornerstones"])
+			var/list/C = F["cornerstones"][land]
+			if (!faith_text_ok(land, 64) || !islist(C) || !account_file_account_valid(C["by"]) || !isnum(C["at"]) || CS.len >= 12)
+				continue
+			if (world.realtime - C["at"] > FAITH_CORNERSTONE_WINDOW)
+				continue
+			CS[land] = list("x" = round(C["x"]), "y" = round(C["y"]), "z" = round(C["z"]), "by" = C["by"], "points" = isnum(C["points"]) ? clamp(round(C["points"]), 0, 20) : 0, "at" = C["at"])
+		if (CS.len)
+			clean["cornerstones"] = CS
+	if (islist(F["alms_cd"]))
+		var/list/AC = list()
+		for (var/acc in F["alms_cd"])
+			if (account_file_account_valid(acc) && isnum(F["alms_cd"][acc]) && world.realtime - F["alms_cd"][acc] < FAITH_ALMS_CD && AC.len < 100)
+				AC[acc] = F["alms_cd"][acc]
+		if (AC.len)
+			clean["alms_cd"] = AC
 	if (islist(F["givers"]))
 		var/list/G = list()
 		for (var/account in F["givers"])
@@ -122,7 +154,45 @@
 
 /proc/faith_house_furnishing(atom/movable/A)
 	return istype(A, /obj/structure/bed/chair) || istype(A, /obj/structure/religious) || istype(A, /obj/item/weapon/flame/candle) \
-		|| istype(A, /obj/structure/banner) || istype(A, /obj/item/weapon/book/holybook) || istype(A, /obj/structure/altar) || istype(A, /obj/structure/faith_offering_box)
+		|| istype(A, /obj/structure/banner) || istype(A, /obj/item/weapon/book/holybook) || istype(A, /obj/structure/altar) || istype(A, /obj/structure/faith_offering_box) \
+		|| istype(A, /obj/structure/bell_stand) || istype(A, /obj/structure/bell)
+
+/proc/faith_house_art_piece(atom/A)
+	if (istype(A, /obj/structure/painting_frame) || istype(A, /obj/structure/rock_art) || istype(A, /obj/structure/mosaic_floor))
+		return TRUE
+	if (istype(A, /obj/structure/window/classic/stained))
+		return stained_glass_is_art(A)
+	if (istype(A, /obj/structure/religious/statue) || istype(A, /obj/structure/religious/monument) || istype(A, /obj/item/statue_figurine))
+		return TRUE
+	if (istype(A, /obj/structure/bell_stand) || istype(A, /obj/structure/bell))
+		return TRUE
+	return FALSE
+
+/proc/faith_house_liturgy_category(atom/movable/A)
+	if (istype(A, /obj/structure/bed/chair))
+		return "seating"
+	if (istype(A, /obj/item/weapon/flame/candle) || istype(A, /obj/structure/altar/holy_site/fire_altar))
+		return "light"
+	if (istype(A, /obj/structure/banner) || istype(A, /obj/structure/painting_frame) || istype(A, /obj/structure/religious/statue))
+		return "iconography"
+	if (istype(A, /obj/item/weapon/book/holybook) || istype(A, /obj/structure/faith_offering_box) || istype(A, /obj/structure/religious))
+		return "relic"
+	if (istype(A, /obj/structure/bell_stand) || istype(A, /obj/structure/bell))
+		return "music_box"
+	return null
+
+/proc/faith_house_megalith(atom/A)
+	return istype(A, /obj/structure/altar/holy_site/menhir) || istype(A, /obj/structure/religious/monument/megalith) \
+		|| istype(A, /obj/structure/religious/runestone) || istype(A, /obj/structure/religious/monument/obelisk)
+
+/proc/faith_house_open_clean(turf/start)
+	for (var/turf/T in range(FAITH_HOUSE_OPEN_CLEAN_RANGE, start))
+		if (province_ring_wall(T))
+			return FALSE
+		for (var/obj/O in T) // any storey
+			if (istype(O, /obj/machinery))
+				return FALSE
+	return TRUE
 
 /proc/faith_house_indoors(turf/T)
 	return T && (province_indoors(T) || door_turf_indoors(T))
@@ -138,14 +208,15 @@
 		return clamp(O.vars["health"] / O.vars["maxhealth"], 0, 1)
 	return 1
 
-// Measures the house around an anchor. Returns list(size, quality, repair, furnish, score, box).
-/proc/faith_house_survey(atom/anchor)
+// Dual-track sanctuary survey (Indoor S*Q*F*U cap 144t + Artistry; Open-Air Megalithic Grades 1-4).
+/proc/faith_house_survey(atom/anchor, weekly_worshippers = 0)
 	var/turf/start = get_turf(anchor)
 	if (!start)
 		return null
 	var/list/tiles = list()
 	var/list/pieces = list()
-	if (!faith_house_indoors(start))
+	var/open_air = !faith_house_indoors(start)
+	if (open_air)
 		for (var/turf/T in range(FAITH_HOUSE_OPEN_RANGE, start))
 			if (!T.density)
 				tiles += T
@@ -175,8 +246,11 @@
 					queue += N
 	var/tiers = 0
 	var/counted = 0
-	var/furnishings = 0
+	var/art_count = 0
 	var/mess = 0
+	var/megaliths = 0
+	var/has_ritual_focus = FALSE
+	var/list/categories = list()
 	var/minx = start.x
 	var/miny = start.y
 	var/maxx = start.x
@@ -194,9 +268,17 @@
 		tiers += faith_house_tier(floor || T)
 		counted++
 		for (var/atom/movable/A in storey_contents(T, anchor))
-			if (faith_house_furnishing(A))
-				furnishings++
-			else if (istype(A, /obj/effect/decal/cleanable))
+			var/cat = faith_house_liturgy_category(A)
+			if (cat)
+				categories |= cat
+			if (faith_house_art_piece(A))
+				art_count++
+				has_ritual_focus = TRUE
+			if (faith_house_megalith(A))
+				megaliths++
+			if (istype(A, /obj/structure/altar/holy_site/fire_altar) || istype(A, /obj/structure/religious/torii))
+				has_ritual_focus = TRUE
+			if (istype(A, /obj/effect/decal/cleanable))
 				mess++
 		if (T.dirt)
 			mess++
@@ -205,14 +287,28 @@
 		tiers += faith_house_tier(A)
 		counted++
 		condition += faith_house_piece_condition(A)
+		if (faith_house_art_piece(A))
+			art_count++
 	var/size = tiles.len
 	var/quality = counted ? tiers / counted : 1
 	var/repair = pieces.len ? condition / pieces.len : 1
 	repair *= max(0.5, 1 - mess / max(10, size / 4))
-	var/cap = max(4, round(size / 8))
-	var/furnish = 1 + 0.5 * min(furnishings, cap) / cap
-	var/score = round(sqrt(size) * quality * repair * furnish, 0.1)
-	return list("size" = size, "quality" = round(quality, 0.01), "repair" = round(repair, 0.01), "furnish" = round(furnish, 0.01), "score" = score, "box" = list(minx, miny, maxx, maxy, start.z))
+	var/artistry = min(0.3, 0.06 * art_count)
+	var/S = min(12, 2.5 * log(2, 1 + size / 4))
+	var/Q = quality * (1 + artistry)
+	var/F = 1 + 0.1 * min(5, categories.len)
+	var/use_mult = 0.7 + 0.55 * min(max(0, weekly_worshippers), 10) / 10
+	var/U = clamp(repair * use_mult, 0.7, 1.25)
+	var/score = round(S * Q * F * U, 0.1)
+	if (open_air)
+		var/clean_grove = faith_house_open_clean(start)
+		if (!clean_grove || megaliths < 1 || !has_ritual_focus)
+			score = min(score, 19.9) // untouched wild grove or polluted site capped at Grade 1
+		else
+			var/mega_score = 12 + min(18, megaliths * 4) + (art_count > 0 ? 4 : 0) + min(10, max(0, weekly_worshippers) * 2)
+			score = round(mega_score * repair, 0.1)
+	return list("size" = size, "quality" = round(quality, 0.01), "repair" = round(repair, 0.01), "furnish" = round(F, 0.01), \
+		"artistry" = round(artistry, 0.01), "open_air" = open_air, "score" = score, "box" = list(minx, miny, maxx, maxy, start.z))
 
 /proc/faith_house_key(atom/anchor)
 	var/turf/T = get_turf(anchor)
@@ -222,8 +318,11 @@
 	var/list/H = islist(F["houses"]) ? F["houses"] : list()
 	if (row)
 		var/list/old = H[key]
-		if (islist(old) && isnum(old["tended"]) && !isnum(row["tended"]))
-			row["tended"] = old["tended"]
+		if (islist(old))
+			if (isnum(old["tended"]) && !isnum(row["tended"]))
+				row["tended"] = old["tended"]
+			if (islist(old["worshippers"]) && !islist(row["worshippers"]))
+				row["worshippers"] = old["worshippers"]
 		H[key] = row
 	else
 		H -= key
@@ -234,15 +333,28 @@
 /proc/faith_house_record(obj/structure/altar/A, tended = FALSE)
 	if (!istype(A) || !istext(A.religion) || A.religion == "none" || !faith_get(A.religion))
 		return null
-	var/list/S = faith_house_survey(A)
+	var/key = faith_house_key(A)
+	var/list/F = faith_get(A.religion)
+	var/list/old = F && islist(F["houses"]) ? F["houses"][key] : null
+	var/weekly = 0
+	if (islist(old) && islist(old["worshippers"]))
+		for (var/acc in old["worshippers"])
+			if (isnum(old["worshippers"][acc]) && world.realtime - old["worshippers"][acc] < FAITH_WEEK_DS)
+				weekly++
+	var/list/S = faith_house_survey(A, weekly)
 	if (!S)
 		return null
 	var/turf/T = get_turf(A)
 	var/list/row = list("land" = faith_house_land(), "x" = T.x, "y" = T.y, "z" = T.z, "score" = S["score"], "size" = S["size"], "at" = world.realtime, "box" = S["box"], \
-		"quality" = S["quality"], "repair" = S["repair"], "furnish" = S["furnish"]) // the measures: god_ledger.dm
+		"quality" = S["quality"], "repair" = S["repair"], "furnish" = S["furnish"], "artistry" = S["artistry"]) // the measures: god_ledger.dm
+	if (S["open_air"])
+		row["open_air"] = 1
 	if (tended)
 		row["tended"] = world.realtime
-	faith_change(A.religion, /proc/faith_house_set, faith_house_key(A), row)
+	faith_change(A.religion, /proc/faith_house_set, key, row)
+	// Vest an active cornerstone in this region once the sanctuary reaches Grade >= 1.
+	if (faith_house_grade_of_score(S["score"]) >= 1)
+		faith_cornerstone_vest(A.religion, faith_house_land())
 	return S
 
 // The recorded house of this faith whose bounds hold turf T in this land, or null.
@@ -275,15 +387,34 @@
 		faith_change(name, /proc/faith_house_tend_set, key)
 	return key
 
-// After a worship session (faith_worship.dm): tends and, once a day, measures again.
-/proc/faith_house_after_worship(obj/structure/altar/A)
+// After a worship session (faith_worship.dm): tends, logs attendees, and measures again once a day.
+/proc/faith_house_after_worship(obj/structure/altar/A, list/attendees = null)
 	var/key = faith_house_key(A)
 	var/list/F = faith_get(A.religion)
 	var/list/row = F && islist(F["houses"]) ? F["houses"][key] : null
+	if (islist(attendees) && attendees.len)
+		var/list/accs = list()
+		for (var/mob/living/human/M in attendees)
+			if (M.ckey)
+				accs |= M.ckey
+		if (accs.len)
+			faith_change(A.religion, /proc/faith_house_worshippers_add, key, accs)
 	if (!row || world.realtime - row["at"] > FAITH_HOUSE_RESURVEY)
 		faith_house_record(A, TRUE)
 	else
 		faith_house_tended(A.religion, get_turf(A))
+
+/proc/faith_house_worshippers_add(list/F, key, list/accs)
+	if (!islist(F["houses"]) || !islist(F["houses"][key]))
+		return FALSE
+	var/list/row = F["houses"][key]
+	var/list/W = islist(row["worshippers"]) ? row["worshippers"] : list()
+	for (var/acc in accs)
+		if (account_file_account_valid(acc) && W.len < 20)
+			W[acc] = world.realtime
+	row["worshippers"] = W
+	row["tended"] = world.realtime
+	return TRUE
 
 // Manage Faith > Survey the house: clergy beside one of the faith's altars.
 /mob/living/human/proc/faith_survey_house()
@@ -302,7 +433,8 @@
 	if (!S)
 		return FALSE
 	var/grade = faith_house_grade_of_score(S["score"])
-	to_chat(src, SPAN_NOTICE("<b>A [lowertext(faith_house_grade_name(grade))]</b>: [S["size"]] tile\s, material [S["quality"]] of 3, repair [round(S["repair"] * 100)]%, furnishings x[S["furnish"]] (score [S["score"]]). The faith's best house is a [lowertext(faith_house_grade_name(max(0, faith_house_grade(religion))))]."))
+	var/kind = S["open_air"] ? "open-air sanctuary" : "house"
+	to_chat(src, SPAN_NOTICE("<b>A [lowertext(faith_house_grade_name(grade))]</b> ([kind]): [S["size"]] tile\s, material [S["quality"]] of 3, artistry +[round(S["artistry"] * 100)]%, repair [round(S["repair"] * 100)]%, furnishings x[S["furnish"]] (score [S["score"]]). The faith's best house is a [lowertext(faith_house_grade_name(max(0, faith_house_grade(religion))))]."))
 	return TRUE
 
 // ---- What the grade gives -------------------------------------------------------------
@@ -328,6 +460,10 @@
 	if (!islist(P) || !faith_text_ok(P["faith"], 64))
 		return null
 	. = list("faith" = P["faith"], "points" = isnum(P["points"]) ? clamp(round(P["points"], 0.5), 0, 1000000) : 0, "day" = isnum(P["day"]) ? round(P["day"]) : 0, "today" = isnum(P["today"]) ? clamp(P["today"], 0, FAITH_POINTS_DAILY) : 0)
+	if (isnum(P["alms_day"]))
+		.["alms_day"] = round(P["alms_day"])
+	if (isnum(P["alms_today"]))
+		.["alms_today"] = clamp(round(P["alms_today"]), 0, FAITH_ALMS_DAILY)
 	if (islist(P["tiles"]))
 		var/list/tiles = list()
 		for (var/key in P["tiles"])
@@ -537,7 +673,8 @@
 		to_chat(user, SPAN_NOTICE("You set the box out for offerings to [religion]."))
 		return TRUE
 	var/value = faith_offering_value(I)
-	if (!religion || value <= 0)
+	var/is_alms = faith_alms_item_ok(I)
+	if (!religion || (value <= 0 && !is_alms))
 		if (religion && istype(I, /obj/item/stack/money))
 			to_chat(user, SPAN_WARNING("Only metal coins or precious metals can be placed in \the [src]."))
 			return TRUE
@@ -575,13 +712,219 @@
 		return S.amount * 10
 	return 0
 
+// ---- Outgoing Alms (food, medicine, clothing only; 8 pts/day sub-cap) -----------------
+
+/obj/structure/faith_offering_box/verb/give_alms()
+	set name = "Give Alms"
+	set category = null
+	set src in view(1)
+	if (!ishuman(usr) || usr.incapacitated() || !usr.Adjacent(src))
+		return
+	var/mob/living/human/giver = usr
+	if (!religion || giver.religion != religion || !contents.len)
+		to_chat(giver, SPAN_WARNING("There is nothing in \the [src] to give as alms."))
+		return
+	if (fitted_lock && !lock_hand_access(src, giver))
+		to_chat(giver, SPAN_WARNING("\The [src] is locked."))
+		return
+	var/list/targets = list()
+	for (var/mob/living/human/M in orange(3, src))
+		if (faith_alms_eligible_recipient(giver, M))
+			targets[M.real_name] = M
+	if (!targets.len)
+		to_chat(giver, SPAN_NOTICE("No hungry, hurt, or newly arrived person stands nearby."))
+		return
+	var/pick_name = WWinput(giver, "Give alms to whom?", "Give Alms", "Cancel", list("Cancel") + targets)
+	if (pick_name == "Cancel" || !(pick_name in targets))
+		return
+	if (QDELETED(src) || QDELETED(giver) || giver.incapacitated() || !giver.Adjacent(src))
+		return
+	if (fitted_lock && !lock_hand_access(src, giver))
+		to_chat(giver, SPAN_WARNING("\The [src] is locked."))
+		return
+	var/mob/living/human/recipient = targets[pick_name]
+	if (QDELETED(recipient) || get_dist(src, recipient) > 3)
+		return
+	var/obj/item/chosen = null
+	for (var/obj/item/I in contents)
+		if (faith_alms_item_ok(I))
+			chosen = I
+			break
+	if (!chosen || chosen.loc != src)
+		to_chat(giver, SPAN_WARNING("Alms must be food, medicine, or clothing."))
+		return
+	faith_alms_give(src, giver, recipient, chosen)
+
+// Outgoing alms: food, medicine, or clothing only (never coins or valuables).
+/proc/faith_alms_item_ok(obj/item/I)
+	if (!istype(I) || istype(I, /obj/item/stack/money))
+		return FALSE
+	return istype(I, /obj/item/weapon/reagent_containers/food) || istype(I, /obj/item/stack/medical) || istype(I, /obj/item/clothing)
+
+/proc/faith_alms_eligible_recipient(mob/living/human/giver, mob/living/human/recipient)
+	if (!istype(giver) || !istype(recipient) || giver == recipient || recipient.stat != CONSCIOUS)
+		return FALSE
+	if (!giver.ckey || !recipient.ckey || giver.ckey == recipient.ckey)
+		return FALSE
+	if (giver.client && recipient.client)
+		if (giver.client.computer_id && giver.client.computer_id == recipient.client.computer_id)
+			return FALSE
+		if (giver.client.address && giver.client.address == recipient.client.address)
+			return FALSE
+	var/hungry = recipient.calories < CALORIE_LOW
+	var/hurt = (recipient.getBruteLoss() + recipient.getBurnLoss()) >= 20
+	var/newcomer = recipient.offering_played < 7200
+	return hungry || hurt || newcomer
+
+/proc/faith_alms_cd_set(list/F, recipient_ckey)
+	var/list/AC = islist(F["alms_cd"]) ? F["alms_cd"] : list()
+	if (isnum(AC[recipient_ckey]) && world.realtime - AC[recipient_ckey] < FAITH_ALMS_CD)
+		return FALSE
+	AC[recipient_ckey] = world.realtime
+	F["alms_cd"] = AC
+	return TRUE
+
+/proc/faith_alms_give(obj/structure/faith_offering_box/box, mob/living/human/giver, mob/living/human/recipient, obj/item/I)
+	if (!istype(box) || !faith_alms_item_ok(I) || !faith_alms_eligible_recipient(giver, recipient))
+		return FALSE
+	var/list/F = faith_get(box.religion)
+	if (!F)
+		return FALSE
+	if (islist(F["alms_cd"]) && isnum(F["alms_cd"][recipient.ckey]) && world.realtime - F["alms_cd"][recipient.ckey] < FAITH_ALMS_CD)
+		to_chat(giver, SPAN_NOTICE("[recipient.real_name] has already received alms today."))
+		return FALSE
+	if (!islist(giver.faith_points) || giver.faith_points["faith"] != giver.religion)
+		giver.faith_points = list("faith" = giver.religion, "points" = 0, "day" = 0, "today" = 0)
+	var/day = round(world.realtime / FAITH_DAY_DS)
+	if (giver.faith_points["alms_day"] != day)
+		giver.faith_points["alms_day"] = day
+		giver.faith_points["alms_today"] = 0
+	if (giver.faith_points["alms_today"] >= FAITH_ALMS_DAILY)
+		to_chat(giver, SPAN_NOTICE("You have reached today's alms credit limit."))
+		return FALSE
+	if (!faith_change(box.religion, /proc/faith_alms_cd_set, recipient.ckey))
+		return FALSE
+	I.forceMove(get_turf(recipient))
+	recipient.put_in_hands(I)
+	giver.faith_points["alms_today"] += 1
+	giver.faith_points_add(1, "You give alms from the chest")
+	giver.visible_message(SPAN_NOTICE("[giver] gives \the [I] to [recipient] as alms."), SPAN_NOTICE("You give \the [I] to [recipient] as alms."))
+	return TRUE
+
+// ---- Escrowed Sanctuary Cornerstones --------------------------------------------------
+
+/obj/structure/sanctuary_cornerstone
+	name = "sanctuary cornerstone"
+	desc = "A dressed foundation stone marking ground pledged to a new house of worship."
+	icon = 'icons/obj/holy_sites.dmi'
+	icon_state = "menhir"
+	anchored = TRUE
+	density = FALSE
+	breakable = TRUE
+	health = 100
+	maxhealth = 100
+	var/religion = null     // saved
+	var/founder_ckey = null // saved
+	var/escrow_points = 0   // saved
+	var/placed_at = 0       // saved
+
+/obj/structure/sanctuary_cornerstone/Destroy()
+	if (religion && founder_ckey && escrow_points > 0)
+		faith_cornerstone_clawback(religion, faith_house_land(), founder_ckey, escrow_points)
+	return ..()
+
+/proc/faith_cornerstone_set(list/F, land, list/row)
+	var/list/CS = islist(F["cornerstones"]) ? F["cornerstones"] : list()
+	if (row)
+		if (land in CS)
+			return FALSE
+		CS[land] = row
+	else
+		if (!(land in CS))
+			return FALSE
+		CS -= land
+	F["cornerstones"] = CS
+	return TRUE
+
+/mob/living/human/proc/faith_place_cornerstone()
+	if (!istext(religion) || religion == "none" || !ckey || !(faith_rank_now() in list("clergy", "head")))
+		to_chat(src, SPAN_WARNING("Only clergy of a faith may lay a sanctuary cornerstone."))
+		return null
+	var/land = faith_house_land()
+	var/list/F = faith_get(religion)
+	if (islist(F) && islist(F["cornerstones"]) && (land in F["cornerstones"]))
+		to_chat(src, SPAN_WARNING("Your faith already has an active cornerstone in this region."))
+		return null
+	var/escrow = min(10, faith_points_now())
+	var/turf/T = get_turf(src)
+	for (var/obj/structure/altar/OA in range(6, T))
+		if (OA.religion && OA.religion != "none" && OA.religion != religion)
+			to_chat(src, SPAN_WARNING("Another faith's altar stands too close to lay a cornerstone here."))
+			return null
+	for (var/obj/structure/sanctuary_cornerstone/OC in range(6, T))
+		if (OC.religion && OC.religion != religion)
+			to_chat(src, SPAN_WARNING("Another faith's cornerstone stands too close to lay one here."))
+			return null
+	var/list/row = list("x" = T.x, "y" = T.y, "z" = T.z, "by" = ckey, "points" = escrow, "at" = world.realtime)
+	if (!faith_change(religion, /proc/faith_cornerstone_set, land, row))
+		return null
+	if (escrow > 0 && islist(faith_points))
+		faith_points["points"] = max(0, faith_points["points"] - escrow)
+	var/obj/structure/sanctuary_cornerstone/S = new(T)
+	S.religion = religion
+	S.founder_ckey = ckey
+	S.escrow_points = escrow
+	S.placed_at = world.realtime
+	S.name = "cornerstone of [religion]"
+	visible_message(SPAN_NOTICE("[src] lays a cornerstone for [religion]."))
+	return S
+
+/proc/faith_cornerstone_vest(religion, land)
+	var/list/F = faith_get(religion)
+	if (!islist(F) || !islist(F["cornerstones"]) || !(land in F["cornerstones"]))
+		return FALSE
+	var/list/C = F["cornerstones"][land]
+	if (!islist(C) || world.realtime - C["at"] > FAITH_CORNERSTONE_WINDOW)
+		return FALSE
+	var/refund = isnum(C["points"]) ? C["points"] : 0
+	var/by = C["by"]
+	var/turf/ST = locate(C["x"], C["y"], C["z"])
+	if (!faith_change(religion, /proc/faith_cornerstone_set, land, null))
+		return FALSE
+	if (ST)
+		for (var/obj/structure/sanctuary_cornerstone/S in ST) // any storey
+			if (S.religion == religion && S.founder_ckey == by)
+				S.escrow_points = 0
+	for (var/mob/living/human/H in human_mob_list)
+		if ((H.persistence_owner_ckey || H.ckey) == by && H.religion == religion)
+			H.faith_points_add(refund + 5, "Your sanctuary cornerstone is consecrated", past_cap = TRUE)
+			break
+	return TRUE
+
+/proc/faith_cornerstone_clawback(religion, land, founder_ckey, escrow_points)
+	var/list/F = faith_get(religion)
+	if (islist(F) && islist(F["cornerstones"]) && (land in F["cornerstones"]))
+		var/list/C = F["cornerstones"][land]
+		if (islist(C) && C["by"] == founder_ckey)
+			faith_change(religion, /proc/faith_cornerstone_set, land, null)
+	for (var/mob/living/human/H in human_mob_list)
+		if ((H.persistence_owner_ckey || H.ckey) == founder_ckey && islist(H.faith_points) && isnum(H.faith_points["points"]))
+			H.faith_points["points"] = max(0, H.faith_points["points"] - min(escrow_points, 5))
+			break
+	return TRUE
+
 #undef FAITH_HOUSE_MAX_TILES
 #undef FAITH_HOUSE_OPEN_RANGE
+#undef FAITH_HOUSE_OPEN_CLEAN_RANGE
 #undef FAITH_HOUSE_NEGLECT
 #undef FAITH_HOUSE_RESURVEY
 #undef FAITH_HOUSE_FORGET
 #undef FAITH_HOUSE_MAX
 #undef FAITH_POINTS_DAILY
+#undef FAITH_ALMS_DAILY
+#undef FAITH_ALMS_CD
+#undef FAITH_CORNERSTONE_WINDOW
 #undef FAITH_POINTS_TILE_DAYS
 #undef FAITH_POINTS_NOVICE
+#undef FAITH_WEEK_DS
 #undef FAITH_DAY_DS

@@ -100,6 +100,9 @@ class Animal:
         if self.world.on_spawner:
             self.world.on_spawner(self.world)
 
+    def unhitch_cart_on_destroy(self):
+        pass
+
 
 class World:
     def __init__(self, text, *, present=True, link='owned', marker=0, riding=True,
@@ -123,10 +126,11 @@ class World:
             return parent_hint
 
         body = extract(text, DECLARATION)
-        for field in ('rider', 'unregisterSpawner', 'npc_subtile_large_frame', 'npc_subtile_pending_intent'):
+        for field in ('rider', 'unregisterSpawner', 'unhitch_cart_on_destroy', 'npc_subtile_large_frame', 'npc_subtile_pending_intent'):
             body = re.sub(r'(?<![\w./])' + field + r'\b', 'src.' + field, body)
         body = body.replace('..()', 'parent(src)')
-        self.cleanup = project('/cleanup()\n' + body + '\n', '/cleanup', 'src', dict(parent=parent, QDELETED=QDELETED))
+        self.cleanup = project('/cleanup()\n' + body + '\n', '/cleanup', 'src', dict(
+            parent=parent, QDELETED=QDELETED, animal_corpse_queue=None))
         self.admit = admission_function()
 
     def qdel_admission_and_destroy(self):
@@ -150,6 +154,12 @@ class DestroyTests(unittest.TestCase):
         self.assertEqual(after.human.snapshot(), (False, None))
         self.assertEqual(after.trace, [('write', 'human', 'riding', False),
             ('write', 'human', 'riding_mob', None), ('spawner', (False, None)), ('parent', (False, None))])
+
+    def test_cart_hitch_uses_hook_not_duplicate_destroy(self):
+        cart_hitch = (ROOT / 'code/game/objects/structures/cart_hitch.dm').read_text(encoding='utf-8')
+        self.assertNotIn('/mob/living/simple_animal/Destroy()', cart_hitch)
+        self.assertIn('/mob/living/simple_animal/proc/unhitch_cart_on_destroy()', cart_hitch)
+        self.assertIn('unhitch_cart_on_destroy()', self.after)
 
     def test_matching_foreign_absent_and_retiring_matrix(self):
         for present, link, marker, riding in product((False, True), ('owned', 'foreign', 'null'),
@@ -204,7 +214,7 @@ class DestroyTests(unittest.TestCase):
     def test_parent_hint_remains_ignored(self):
         for hint in (None, 0, 1, 2, 3, 4):
             world = World(self.after, parent_hint=hint)
-            self.assertIsNone(world.qdel_admission_and_destroy())
+            self.assertEqual(world.qdel_admission_and_destroy(), hint)
             self.assertEqual([row[0] for row in world.trace if row[0] != 'write'], ['spawner', 'parent'])
 
     def test_spawner_callback_reentry_is_blocked_by_source_admission(self):

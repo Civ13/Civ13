@@ -6277,11 +6277,22 @@ class DiscordAppTests(unittest.TestCase):
         station_path, _, _ = write_companion('station', 'station', 'STATION', 1901)
         deep_path, _, _ = write_companion('deep-crew', 'deep', 'ROUNDS', 1941, keep_down=True)
         ps13_path, _, _ = write_companion('ps13', 'stronghold', 'PS13_ROUND', 1981, game='ps13')
+        fortress_path, fortress_root, _ = write_companion(
+            'fortress', 'lobby', 'PS13_LOBBY', 2001,
+            extra_regions=[
+                {'id': 'fort1', 'name': 'Fortress 1', 'kind': 'PS13_FORT', 'port': 2002},
+                {'id': 'fort2', 'name': 'Fortress 2', 'kind': 'PS13_FORT', 'port': 2003},
+            ],
+            game='ps13',
+        )
+        for rid in ('lobby', 'fort1', 'fort2'):
+            (fortress_root / rid / 'config').mkdir(parents=True)
         hotel_path, _, _ = write_companion('hotel', 'hotel', 'HOTEL', 2021)
 
         main_path.write_text(json.dumps(self.group))
         self.assertTrue(shard_group.load_group(tdm_path)['discord_play_agent'])
         self.assertTrue(shard_group.load_group(station_path)['discord_play_agent'])
+        self.assertTrue(shard_group.load_group(fortress_path)['discord_play_agent'])
         self.assertFalse(shard_group.load_group(ps13_path)['discord_play_agent'])
 
         tdm_explicit_off = dict(tdm_raw, discord_play_agent=False)
@@ -6289,26 +6300,42 @@ class DiscordAppTests(unittest.TestCase):
         self.assertFalse(shard_group.load_group(tdm_path)['discord_play_agent'])
         tdm_path.write_text(json.dumps(tdm_raw))
 
-        self.group['also_serve'] = [str(p) for p in (tdm_path, outbreak_path, station_path, deep_path, ps13_path, hotel_path)]
+        self.group['also_serve'] = [str(p) for p in (tdm_path, outbreak_path, station_path, deep_path, ps13_path, fortress_path, hotel_path)]
         group = self.load()
         modes = shard_group.discord_app_modes(group)
-        self.assertEqual(sorted(modes), ['outbreak', 'pocket-stronghold', 'station', 'tdm'])
+        self.assertEqual(sorted(modes), ['fortress', 'outbreak', 'pocket-stronghold', 'station', 'tdm'])
         self.assertEqual(modes['tdm']['kind'], 'live')
         self.assertEqual(modes['tdm']['slots'], [])
         self.assertFalse(modes['tdm']['planners'])
         self.assertEqual(modes['tdm']['join_url'], 'byond://203.0.113.5:1961')
         self.assertEqual(modes['tdm']['group_root'], str(tdm_root))
+        self.assertEqual(modes['fortress']['kind'], 'live')
+        self.assertEqual(modes['fortress']['slots'], [])
+        self.assertFalse(modes['fortress']['planners'])
+        self.assertEqual(modes['fortress']['tgui_dir'], 'tgui/public')
+        self.assertEqual(modes['fortress']['tgui_regex'], r'^(tgui(?:-common|-panel|-say)?\.bundle|tgui-polyfill\.min)\.(js|css)$')
+        self.assertEqual(modes['fortress']['icon_dirs'], ['icons', 'dwarfs/icons'])
+        self.assertEqual(modes['fortress']['sound_dirs'], ['sound', 'dwarfs/sounds'])
+        self.assertEqual(modes['fortress']['lobby_land'], 'lobby')
+        self.assertEqual(modes['fortress']['join_url'], 'byond://203.0.113.5:2001')
+        self.assertEqual(modes['fortress']['group_root'], str(fortress_root))
+        self.assertEqual(modes['fortress']['repo_root'], self.group['repository'])
         self.assertEqual(modes['pocket-stronghold']['kind'], 'external')
         self.assertEqual(modes['pocket-stronghold']['join_url'], 'byond://203.0.113.5:1981')
         self.assertNotIn('deep-crew', modes)
         self.assertNotIn('hotel', modes)
 
         self.assertTrue(shard_group.ensure_discord_app(group, self.start, kill=self.kill))
+        fortress_token = (fortress_root / 'discordplay-token.txt').read_text().strip()
+        self.assertRegex(fortress_token, '^[0-9a-f]{48}$')
+        for rid in ('lobby', 'fort1', 'fort2'):
+            agent_lines = (fortress_root / rid / 'config' / 'agent-control.txt').read_text().splitlines()
+            self.assertIn('agent discordplay %s discord_watch,discord_play' % fortress_token, agent_lines)
         modes_file = self.base / 'regions' / 'discord-app' / 'modes.json'
         self.assertTrue(modes_file.is_file())
         self.assertIn('--modes-file', self.started[-1][0])
         self.assertEqual(str(modes_file), self.started[-1][0][self.started[-1][0].index('--modes-file') + 1])
-        self.assertEqual(sorted(json.loads(modes_file.read_text())['modes']), ['outbreak', 'pocket-stronghold', 'station', 'tdm'])
+        self.assertEqual(sorted(json.loads(modes_file.read_text())['modes']), ['fortress', 'outbreak', 'pocket-stronghold', 'station', 'tdm'])
 
         core_pub = Path(self.group['repository']) / 'core' / 'tools' / 'discord_activity' / 'public'
         core_pub.mkdir(parents=True, exist_ok=True)
@@ -6323,6 +6350,58 @@ class DiscordAppTests(unittest.TestCase):
         self.assertTrue(shard_group.ensure_discord_app(group_empty, self.start, kill=self.kill))
         self.assertFalse(modes_file.exists())
         self.assertNotIn('--modes-file', self.started[-1][0])
+
+    def test_gateway_and_relay_route_active_fortress_companion(self):
+        main_path = self.base / 'group.json'
+        fortress_root = self.base / 'fortress-root'
+        fortress_path = self.base / 'fortress.json'
+        fortress_raw = {
+            'group': 'fortress', 'repository': self.group['repository'], 'root': str(fortress_root),
+            'served_by': str(main_path), 'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git',
+            'public_host': '203.0.113.5', 'python': 'python.exe', 'game': 'ps13',
+            'regions': [
+                {'id': 'lobby', 'name': 'Fortress Lobby', 'kind': 'PS13_LOBBY', 'port': 2001},
+                {'id': 'fort1', 'name': 'Fortress 1', 'kind': 'PS13_FORT', 'port': 2002},
+                {'id': 'fort2', 'name': 'Fortress 2', 'kind': 'PS13_FORT', 'port': 2003},
+            ],
+        }
+        fortress_path.write_text(json.dumps(fortress_raw))
+        self.group['regions'].append({'id': 'gateway', 'name': 'Gateway', 'kind': 'GATEWAY', 'port': 1724, 'map': 'maps/special/gateway.dmm'})
+        self.group['relay_port'] = 1727
+        self.group['relay_control_port'] = 1728
+        self.group['gate'] = 'gateway'
+        self.group['also_serve'] = [str(fortress_path)]
+        main_path.write_text(json.dumps(self.group))
+        group = self.load()
+
+        # Relay port list includes parent regions plus active companion regions (lobby + fort1..fort2).
+        ports = shard_group.relay_known_ports(group)
+        for p in (1724, 1720, 2001, 2002, 2003):
+            self.assertIn(p, ports)
+
+        # Gateway shard_region.json exposes active fortress companion; discord_app_modes routes join_url through Gateway.
+        gw_dir = self.base / 'gw'
+        gw_dir.mkdir()
+        gw_region = next(r for r in group['regions'] if r['id'] == 'gateway')
+        shard_group.write_region_files(group, gw_region, gw_dir)
+        gw_cfg = json.loads((gw_dir / 'config' / 'shard_region.json').read_text(encoding='utf-8'))
+        self.assertIn('fortress', gw_cfg.get('companions', {}))
+        self.assertEqual(gw_cfg['companions']['fortress']['port'], 2001)
+        modes = shard_group.discord_app_modes(group)
+        self.assertEqual(modes['fortress']['join_url'], 'byond://203.0.113.5:1724?mode=fortress')
+
+        # ps13_config inherits parent relay address, control port, and relay-token.txt.
+        fgroup = shard_group.load_group(fortress_path)
+        lobby_dir = fortress_root / 'lobby'
+        (lobby_dir / 'cfg').mkdir(parents=True)
+        shard_group.ps13_config(fgroup, fgroup['regions'][0], lobby_dir)
+        cfg_text = (lobby_dir / 'cfg' / 'config.txt').read_text(encoding='utf-8')
+        self.assertIn('FORTRESS_RELAY_ADDRESS 203.0.113.5:1727', cfg_text)
+        self.assertIn('FORTRESS_RELAY_CONTROL 127.0.0.1:1728', cfg_text)
+        self.assertEqual(
+            (lobby_dir / 'cfg' / 'relay-token.txt').read_text(encoding='utf-8').strip(),
+            shard_group.relay_token(group),
+        )
 
 
 class ChatTranslatorTests(unittest.TestCase):

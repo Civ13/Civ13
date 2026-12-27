@@ -171,6 +171,9 @@ var/global/datum/civ_radio_music/civ_radio_music
 			L.close()
 
 /datum/civ_radio_music/proc/open_jukebox(obj/structure/postwar_appliance/music_player/jukebox/J, mob/living/human/H)
+	if (!H.client && discord_play_session(H))
+		to_chat(H, SPAN_NOTICE("Approved MP3 streaming currently requires the desktop client."))
+		return FALSE
 	if (!J.can_use_approved_music(H) || !local_playing[J] || !H.station_can_hear() || !client_permits(H) || !J.appliance_power() || !(H in J.approved_music_audience()))
 		return FALSE
 	return attach_receiver(J, H, null)
@@ -235,6 +238,9 @@ var/global/datum/civ_radio_music/civ_radio_music
 	return H.client?.prefs && !(H.client.prefs.muted & MUTE_IC)
 
 /datum/civ_radio_music/proc/open_receiver(obj/R, mob/living/human/H)
+	if (!H.client && discord_play_session(H))
+		to_chat(H, SPAN_NOTICE("Radio music streaming currently requires the desktop client."))
+		return FALSE
 	if (!has_radio_tracks || !H.station_can_hear() || !client_permits(H))
 		return FALSE
 	var/channel = receiver_channel(R)
@@ -337,8 +343,15 @@ var/global/datum/civ_radio_music/civ_radio_music
 /datum/civ_radio_music_listener/proc/valid_owner()
 	return owner && listener && owner.radio_music_listener == src && owner.mob == listener && listener.client == owner
 
+/// Returns the cached radio_music.js script text so opening a panel avoids repeated disk reads.
+/proc/civ_radio_music_script()
+	var/static/script
+	if (isnull(script))
+		script = file2text('code/js/radio_music.js')
+	return script
+
 /datum/civ_radio_music_listener/proc/open()
-	var/script = file2text('code/js/radio_music.js')
+	var/script = civ_radio_music_script()
 	var/safe_origin = html_encode(service.origin)
 	show_browse(owner, {"
 <!doctype html>

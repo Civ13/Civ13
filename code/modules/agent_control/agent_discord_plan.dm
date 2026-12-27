@@ -77,6 +77,48 @@
 	var/list/row = istext(kind) && draught_kinds[kind] ? discord_plan_row(kind) : null
 	if (!row)
 		agent_fail("bad_request", "Unknown kind of design.")
+	if (req["format"] == "json" && (op in list("page", "check", "act")))
+		var/datum/JD
+		var/list/payload_state = design_planner_unpack_state(req["payload"])
+		if (op == "page")
+			JD = length(req["code"]) ? discord_plan_read(kind, req["code"]) : (discord_plan_blank(kind, row) || design_planner_default_plan(kind))
+		else if (op == "act" && req["action"] == "load_preset" && length(req["code"]))
+			JD = discord_plan_read(kind, req["code"])
+		else if (payload_state)
+			var/datum/base = length(req["code"]) ? discord_plan_read(kind, req["code"]) : (discord_plan_blank(kind, row) || design_planner_default_plan(kind))
+			JD = design_planner_plan_from_state(kind, payload_state, base, req["name"])
+			if (base)
+				qdel(base)
+			if (!JD)
+				agent_fail("bad_design", "That [draught_kinds[kind]["name"]] drawing could not be read.")
+		else
+			JD = discord_plan_read(kind, req["code"])
+		var/saving = (op == "check" && !!req["save"]) || (op == "act" && req["action"] == "save")
+		if (row["clean"] && istext(req["name"]))
+			JD:name = call(row["clean"])(req["name"])
+		var/jcode = JD:to_code()
+		var/jname = JD:name
+		var/list/forecast_obj = null
+		var/note = saving ? "Saved in the app." : (op == "check" ? "Checked." : "")
+		if (op == "act" && req["action"] == "forecast" && kind == "MECH" && istype(JD, /datum/contraption_plan))
+			var/datum/contraption_plan/CM = JD
+			var/list/forecast_lines = CM.forecast(req["trigger"], !!text2num(req["back"]))
+			forecast_obj = list("trigger_id" = req["trigger"], "lines" = forecast_lines)
+			note = forecast_lines.len ? jointext(forecast_lines, " ") : "No cords run from that trigger."
+		var/list/snap = design_planner_snapshot(kind, JD, null, 1, note)
+		if (islist(forecast_obj) && islist(snap["state"]) && islist(snap["state"]["graph"]))
+			snap["state"]["graph"]["forecast"] = forecast_obj
+		qdel(JD)
+		return list(
+			"mode" = "json",
+			"template" = "design_planner.tmpl",
+			"kind" = kind,
+			"title" = draught_kinds[kind]["title"],
+			"code" = jcode,
+			"name" = jname,
+			"note" = note,
+			"data" = snap,
+		)
 	if (kind == "MECH")
 		return discord_plan_contraption(req)
 	if (kind == "HARBOR")

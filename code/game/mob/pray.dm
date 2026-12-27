@@ -1,3 +1,7 @@
+#define PRAY_PING_COOLDOWN 18000 // 30 minutes between staff/god ping sounds per player
+
+/mob/var/tmp/pray_ping_next = 0
+
 /mob/verb/pray()
 	set category = "IC"
 	set name = "Pray"
@@ -51,13 +55,17 @@
 	for (var/client/C in hearers)
 		to_chat(C, CHAT_TYPED(CHAT_PRAYER, text))
 
-	// The god's own staff hear it even with prayers hidden, with a sound. A
+	// The god's own staff hear it even with prayers hidden, with a sound (30m cooldown per player). A
 	// God-role player (divine_god_role.dm) gets it without keys, karma or staff links.
+	var/ping_sound = world.time >= pray_ping_next
 	if (deity)
 		for (var/client/C in divine_staff_for(deity))
 			if (!(C in hearers))
 				to_chat(C, CHAT_TYPED(CHAT_PRAYER, divine_staff_client(C) ? text : divine_god_prayer_text(src, deity_label, answer_kind, msg)))
-			C << 'sound/effects/adminhelp.ogg'
+			if (ping_sound)
+				C << 'sound/effects/adminhelp.ogg'
+		if (ping_sound)
+			pray_ping_next = world.time + PRAY_PING_COOLDOWN
 		god_window_prayer_heard(deity, src, msg) // god_window.dm: the god's window lists the last few
 
 	// The player's own copy, in their Prayer tab.
@@ -67,6 +75,8 @@
 		HP.need_note_prayer() // needs_focus.dm
 
 	//log_admin("HELP: [key_name(src)]: [msg]")
+
+#undef PRAY_PING_COOLDOWN
 
 // Staff who see every prayer: admins with prayers shown, and every admin who
 // plays a god (code/modules/divine/identity.dm), whatever their setting.

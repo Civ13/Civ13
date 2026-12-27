@@ -202,6 +202,7 @@ KINDS = ('SURFACE', 'OCEANIC', 'UNDERGROUND', 'RAILYARD', 'RAID', 'ORBIT', 'OTHE
 # is the game without Fortress Mode, alone in its group: everybody in one world, round after round.
 PS13_KINDS = ('PS13_LOBBY', 'PS13_FORT', 'PS13_ROUND')
 MTGPOCKET_KINDS = ('MTGPOCKET',)
+KEPLER_KINDS = ('KEPLER_STATION',)
 # What differs between the games a group can host: the .dme the world compiles from, the
 # folder its config.txt lives in, whether regions pick a map into a selected-map block
 # (PS13 generates its levels, so its regions name no map), which kinds it may use, and the
@@ -217,6 +218,9 @@ GAME_PROFILES = {
              'prebuilt': ('tgui/public/*.bundle.*', '_maps/**/*.storeys.dmm')},
     'mtgpocket': {'dme': None, 'config_dir': 'config', 'maps': False, 'kinds': MTGPOCKET_KINDS,
                   'prebuild': (), 'sidecar': True},
+    'kepler': {'dme': 'tgstation.dme', 'config_dir': 'config', 'maps': False, 'kinds': KEPLER_KINDS,
+               'prebuild': ('tgui',),
+               'prebuilt': ('tgui/public/*.bundle.*',)},
 }
 PREBUILD_SECONDS = 1800  # a first tgui build installs its packages
 # Civ13-only group switches a PS13 group must leave off.
@@ -233,17 +237,17 @@ def game_profile(group):
 
 
 # Kinds whose world never saves: an ordinary round with SKIP_PERSISTENCE_SAVING (region_mode_config).
-UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND')
+UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND', 'KEPLER_STATION')
 # Kinds that stay up for players even while the lands are down (Val, 2026-11-21: the
 # tutorial stays current and available): never asleep, back at once after a crash, and
 # updated by a plain restart on their own port while empty, never a standby handover. An
 # Outbreak world cannot load beside itself either: two of them would write the same records.
-ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND')
+ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND', 'KEPLER_STATION')
 # One world alone in a group that does not save: Outbreak (which writes its own records), a server
 # that plays one map round after round (ROUNDS, such as Deep Crew), Hotel Delphine (HOTEL), and
 # Pocket Stronghold's rounds. It is its group's mainland, and still restarts onto an update by
 # itself while it is empty.
-LONE_KINDS = ('OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_ROUND')
+LONE_KINDS = ('OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_ROUND', 'KEPLER_STATION')
 GATEWAY_MAP = 'maps/special/gateway.dmm'
 # Val (2026-12-06): the gateway has features of its own now, so it takes updates like the
 # tutorial: the host service builds each update beside it and restarts it in place on its own
@@ -509,6 +513,9 @@ BESIDE = {
     'hotel': {'kind': 'HOTEL', 'name': 'Hotel Delphine', 'map': 'maps/special/hotel_delphine.dmm', 'port': 2021,
               'save_minutes': None, 'hub_name': 'Civilization 13 - Hotel Delphine', 'noun': 'Hotel Delphine',
               'public': False, 'extra': {'discord_play_agent': True}},
+    'kepler-station': {'game': 'kepler', 'kind': 'KEPLER_STATION', 'region': 'station', 'name': 'Kepler Station', 'port': 1925,
+                       'save_minutes': None, 'hub_name': 'Kepler Station (KSCC13)', 'noun': 'Kepler Station',
+                       'extra': {'discord_play_agent': True}},
 }
 # What such a server takes over from the main group's file: this machine's tools and address, and
 # how its worlds are updated and backed up. Never its regions, bot, helpers or relay.
@@ -519,6 +526,8 @@ BESIDE_SHARED_KEYS = ('live', 'repository', 'revision', 'fetch', 'compiler', 'da
 # Pocket Stronghold is a repository of its own: its checkout, its master, and no rust_g of Civ13's.
 PS13_REPOSITORY = 'https://github.com/Valgorithms/Pocket-Stronghold-13'
 PS13_FOLDER = 'Pocket-Stronghold-13'
+KEPLER_REPOSITORY = 'https://github.com/valzargaming/kepler-station'
+KEPLER_FOLDER = 'Kepler-Station-13'
 
 
 def unused_backup_path(path):
@@ -681,6 +690,21 @@ def check_ps13_group(group, regions, mainland):
             raise ValueError('%s is a Civ13 setting; a ps13 group must leave it off' % key)
     if group.get('compile_source_region') is not None:
         raise ValueError('compile_source_region is a Civ13 setting; a ps13 group must leave it out')
+
+
+def check_kepler_group(group, regions, mainland):
+    """A Kepler Station group: one KEPLER_STATION region alone, which is the mainland, and none
+    of Civ13's own switches."""
+    stations = [r['id'] for r in regions if r['kind'] == 'KEPLER_STATION']
+    if len(regions) != 1 or len(stations) != 1:
+        raise ValueError('a kepler group has exactly one KEPLER_STATION region')
+    if mainland != stations[0]:
+        raise ValueError('the mainland of a kepler group must be its KEPLER_STATION region')
+    for key in PS13_REFUSED_SWITCHES:
+        if group.get(key):
+            raise ValueError('%s is a Civ13 setting; a kepler group must leave it off' % key)
+    if group.get('compile_source_region') is not None:
+        raise ValueError('compile_source_region is a Civ13 setting; a kepler group must leave it out')
 
 
 def fill_ports(group, listening=None):
@@ -874,6 +898,8 @@ def check_group(group, path):
         check_ps13_group(group, regions, mainland)
     elif group['game'] == 'mtgpocket':
         mtgpocket_service.check_mtgpocket_group(group, regions, mainland)
+    elif group['game'] == 'kepler':
+        check_kepler_group(group, regions, mainland)
     # Raid worlds reset and send everyone home; nobody can live in one.
     if any(r['id'] == mainland and r['kind'] == 'RAID' for r in regions):
         raise ValueError('the mainland cannot be a RAID region')
@@ -1384,8 +1410,8 @@ def region_config(group, region):
             'save_timeout_seconds': group['save_timeout_seconds'], 'start_timeout_seconds': group['start_timeout_seconds'],
             'backups_kept': group['backups_kept'], 'min_free_disk_mb': group['min_free_disk_mb'],
             'group_config': group['_path'], 'region': region['id'],
-            # A PS13 lobby never saves; its fortress slots save when the group does.
-            'persistent': group['persistent'] and region['kind'] not in ('PS13_LOBBY', 'PS13_ROUND'),
+            # A PS13 lobby or Kepler Station never saves; PS13 fortress slots save when the group does.
+            'persistent': group['persistent'] and region['kind'] not in ('PS13_LOBBY', 'PS13_ROUND', 'KEPLER_STATION'),
             'game': group.get('game', 'civ13'),
             'lobby_gateway': group['persistent'] and region['kind'] == 'GATEWAY',
             'vehicle_lock_handoffs': (group.get('vehicle_lock_handoffs', False) and group['save_minutes'] > 0
@@ -4502,7 +4528,7 @@ def write_region_settings(group, region, path, platform, git):
     copied = apply_overlays(group, region, path)
     if group.get('game', 'civ13') == 'ps13':
         ps13_config(group, region, path)
-    else:
+    elif group.get('game', 'civ13') != 'kepler':
         region_mode_config(group, region, path / 'config' / 'config.txt')
     return copied
 
@@ -4533,6 +4559,9 @@ def write_tree(group, region, path, revision, platform, git, live, compiles=True
     if group.get('game', 'civ13') == 'ps13':
         prepare_ps13_tree(group, region, path)
         return
+    if group.get('game', 'civ13') == 'kepler':
+        prepare_kepler_tree(group, region, path)
+        return
     (path / 'config').mkdir(exist_ok=True)
     region_mode_config(group, region, path / 'config' / 'config.txt')
     if group.get('rust_g'):
@@ -4558,6 +4587,17 @@ def prepare_ps13_tree(group, region, path):
             shutil.copyfile(group['rust_g'], target.with_name(target.name + '.new'))
             gaia_host.replace_file(target.with_name(target.name + '.new'), target)
     ps13_config(group, region, path)
+    (path / 'region.dme').write_bytes((path / game_profile(group)['dme']).read_bytes())
+
+
+def prepare_kepler_tree(group, region, path):
+    """The rest of prepare_tree for a Kepler Station region: optional rust_g beside the world,
+    and region.dme as a plain copy of tgstation.dme (Kepler keeps its own config and maps)."""
+    if group.get('rust_g'):
+        target = path / Path(group['rust_g']).name
+        if not target.is_file() or target.read_bytes() != Path(group['rust_g']).read_bytes():
+            shutil.copyfile(group['rust_g'], target.with_name(target.name + '.new'))
+            gaia_host.replace_file(target.with_name(target.name + '.new'), target)
     (path / 'region.dme').write_bytes((path / game_profile(group)['dme']).read_bytes())
 
 
@@ -4609,6 +4649,17 @@ def copy_prebuilt(group, source, destination):
     return copied
 
 
+def served_by_group(group):
+    """The parent group named by group['served_by'], or None when absent or unreadable."""
+    served_by = group.get('served_by')
+    if type(served_by) is not str or not served_by:
+        return None
+    try:
+        return load_group(served_by)
+    except (OSError, ValueError, Refused):
+        return None
+
+
 def ps13_config(group, region, path):
     """After the overlays: each PS13 world's Fortress Mode role (the lobby, a fortress or plain rounds),
     the address players are sent to between them, a fortress's generation and world save
@@ -4620,6 +4671,15 @@ def ps13_config(group, region, path):
     lines = 'FORTRESS_ROLE %s\n' % {'PS13_LOBBY': 'lobby', 'PS13_ROUND': 'round'}.get(region['kind'], 'fort')
     if group.get('public_host'):
         lines += 'FORTRESS_PUBLIC_ADDRESS %s\n' % group['public_host']
+    relay_group = group if group.get('relay_port') else served_by_group(group)
+    relay_token_path = path / 'cfg' / 'relay-token.txt'
+    if relay_group and relay_group.get('relay_port') and relay_group.get('relay_control_port') and relay_group.get('public_host'):
+        rs = relay_settings(relay_group)
+        lines += 'FORTRESS_RELAY_ADDRESS %s\nFORTRESS_RELAY_CONTROL %s\n' % (rs['relay'], rs['relay_control'])
+        relay_token_path.parent.mkdir(parents=True, exist_ok=True)
+        relay_token_path.write_text(relay_token(relay_group) + '\n', encoding='utf-8')
+    else:
+        relay_token_path.unlink(missing_ok=True)
     if region['kind'] == 'PS13_FORT':
         lines += 'ENABLE_GENERATION\n' + ('PERSISTENT_WORLD\n' if group['persistent'] else '#PERSISTENT_WORLD\n')
     elif region['kind'] == 'PS13_ROUND':
@@ -5254,6 +5314,10 @@ def write_region_files(group, region, path):
     if group['relay_port']:
         settings.update(relay_settings(group))
         (config / 'relay-token.txt').write_text(relay_token(group) + '\n', encoding='utf-8')
+    if region['kind'] == 'GATEWAY' and group.get('also_serve'):
+        comps = gateway_companions(group)
+        if comps:
+            settings['companions'] = comps
     write_json_atomic(config / 'shard_region.json', settings)  # a running world may be rereading it (reload_group)
     write_operator_agent(group, path)
     if any(r['kind'] == 'BARRACKS' for r in group['regions']) and region['kind'] in ('BARRACKS', 'BATTLE'):
@@ -5285,26 +5349,58 @@ def write_region_files(group, region, path):
     write_json_atomic(Path(host['_path']), host)
 
 
+def relay_known_ports(group):
+    """Every game port this group's routing relay may forward to: its own regions plus active also_serve companions."""
+    ports = {region['port'] for region in group['regions']}
+    for other in companions(group):
+        if not dormant(other):
+            ports.update(region['port'] for region in other['regions'])
+    return sorted(ports)
+
+
+def gateway_companions(group):
+    """Active companion games reachable from this group's Gateway through its routing relay."""
+    out = {}
+    for beside, meta in DISCORD_MODE_META.items():
+        if beside == 'hotel' or beside not in BESIDE:
+            continue
+        other = beside_group(group, beside)
+        if not other or dormant(other):
+            continue
+        spec = BESIDE[beside]
+        front = next((r for r in other['regions'] if r['kind'] == spec['kind']), other['regions'][0] if other.get('regions') else None)
+        pub_host = other.get('public_host') or group.get('public_host')
+        if not front or type(front.get('port')) is not int or not pub_host:
+            continue
+        out[beside] = {
+            'name': meta['name'],
+            'description': meta['description'],
+            'port': front['port'],
+            'address': '%s:%d' % (pub_host, front['port']),
+        }
+    return out
+
+
 def relay_add_ports(group, send=None):
-    """Tell a running relay every game port of the group, so it routes to a region added
+    """Tell a running relay every game port of the group (and active companions), so it routes to a region added
     while it runs (it reads --region-port only when it starts). Returns the ports it took,
     or None when no relay answers (the next relay the host service starts gets them all)."""
     if send is None:
         import doorman
         send = doorman.topic
     token, taken = relay_token(group), []
-    for region in group['regions']:
+    for port in relay_known_ports(group):
         try:
-            reply = json.loads(send(group['relay_control_port'], 'add_port=1&port=%d&token=%s' % (region['port'], token)))
+            reply = json.loads(send(group['relay_control_port'], 'add_port=1&port=%d&token=%s' % (port, token)))
         except (OSError, RuntimeError, ValueError):
             return None
         if isinstance(reply, dict) and reply.get('ok'):
-            taken.append(region['port'])
+            taken.append(port)
     return taken
 
 
 def sync_relay_ports(group, send=None):
-    """Tell the running relay every game port of the group once per relay process and port
+    """Tell the running relay every game port of the group (and active companions) once per relay process and port
     list. A region added or renumbered while the relay ran (by setup, or by editing the
     group file) was otherwise unroutable until the relay restarted: players sent there got
     "the way is closed" (South America, 2026-11-15). Returns the ports sent, or None when
@@ -5312,7 +5408,7 @@ def sync_relay_ports(group, send=None):
     pid = relay_pid(group)
     if not group.get('relay_port') or not pid:
         return None
-    ports = sorted(region['port'] for region in group['regions'])
+    ports = relay_known_ports(group)
     state = Path(group['root']) / 'relay-ports.json'
     try:
         if json.loads(state.read_text(encoding='utf-8')) == {'pid': pid, 'ports': ports}:
@@ -5535,7 +5631,12 @@ def write_operator_agent(group, path):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     if group.get('discord_play_agent', False):
         region = next((r for r in group['regions'] if Path(path) == region_dir(group, r['id'])), None)
-        scopes = 'hotel' if region and region['kind'] == 'HOTEL' else 'discord_watch,discord_plan,discord_play'
+        if region and region['kind'] == 'HOTEL':
+            scopes = 'hotel'
+        elif region and region['kind'] in PS13_KINDS:
+            scopes = 'discord_watch,discord_play'
+        else:
+            scopes = 'discord_watch,discord_plan,discord_play'
         managed[DISCORD_PLAY_AGENT] = 'agent %s %s %s' % (
             DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'), scopes)
     target = Path(path) / AGENT_CONTROL
@@ -5702,6 +5803,21 @@ def ps13_checkout(group):
     return folder / PS13_FOLDER
 
 
+def kepler_checkout(group):
+    """Where this host keeps Kepler Station: the checkout a group beside this one already builds
+    from, else the folder beside the main game's checkout (made by game-on when missing)."""
+    for beside, spec in BESIDE.items():
+        other = beside_group(group, beside) if spec.get('game') == 'kepler' else None
+        if other:
+            return Path(other['repository'])
+    folder = Path(group['repository']).resolve().parent
+    if folder.is_dir():
+        found = next((p for p in sorted(folder.iterdir()) if p.name.lower() == KEPLER_FOLDER.lower()), None)
+        if found:
+            return found
+    return folder / KEPLER_FOLDER
+
+
 def beside_regions(spec, beside, port):
     """The regions of a new server of BESIDE, the first on port and the others after it."""
     first = {'id': spec.get('region', beside), 'name': spec['name'], 'kind': spec['kind'], 'port': port}
@@ -5731,7 +5847,8 @@ def plan_beside(group, beside, path, port, platform):
     held = next((p for p in wanted(chosen) if not free(p)), None)
     if held:
         raise Refused('port %d is already in use on this machine; choose another one' % held)
-    ps13 = spec.get('game') == 'ps13'
+    game = spec.get('game', 'civ13')
+    external = game != 'civ13'
     regions = beside_regions(spec, beside, chosen)
     taken.update(wanted(chosen))
     region = regions[0]
@@ -5751,8 +5868,9 @@ def plan_beside(group, beside, path, port, platform):
     resolved_doorman = local_doorman_port(group)
     if 'doorman_port' in raw or resolved_doorman != gaia_host.FREEZE_DEFAULTS['doorman_port']:
         server['doorman_port'] = resolved_doorman
-    if ps13:
-        server.update(game='ps13', repository=ps13_checkout(group).as_posix())
+    if external:
+        checkout = ps13_checkout(group) if game == 'ps13' else kepler_checkout(group)
+        server.update(game=game, repository=checkout.as_posix())
         server.pop('rust_g', None)
         # Never the main group's: a commit or branch of Civ13's is not in this repository, and the
         # launcher's deploy pulls only Civ13's checkout, so this one fetches its own updates.
@@ -5764,7 +5882,7 @@ def plan_beside(group, beside, path, port, platform):
         maintenance['time'] = later(group['maintenance']['time'], 1)
         server['maintenance'] = maintenance
     warnings = []
-    if raw.get('overlay') and not ps13:  # the shared overlay holds Civ13's settings
+    if raw.get('overlay') and not external:  # the shared overlay holds Civ13's settings
         local = Path(raw['overlay']) / LOCAL_CONFIG
         if local.is_file() and front_config_lines(local.read_text(encoding='utf-8-sig')):
             warnings.append('The shared overlay %s holds the bot link, which belongs to the main world, so %s does not use it.'
@@ -5810,7 +5928,7 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         except ValueError as error:
             raise Refused(str(error))
     region = next(r for r in server['regions'] if r['kind'] == spec['kind'])
-    ps13 = server['game'] == 'ps13'
+    external = server['game'] != 'civ13'
     if not new and port is not None and port != region['port']:
         raise Refused('%s is already set up on port %d; use set-port on %s to move it' % (noun, region['port'], server['_path']))
     try:
@@ -5840,8 +5958,8 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         steps.append('Make its folder there. It is not started; its first start compiles it.' if len(server['regions']) == 1
                      else 'Make a folder there for each of its %d worlds. None is started; a first start compiles it.' % len(server['regions']))
     admins = shared_file(group, 'admins.txt')
-    # Pocket Stronghold reads its own admin list (cfg/admins.txt, in its overlay).
-    copy_admins = (not ps13 and not front_shared(server) and not (region_dir(server, region['id']) / 'SQL' / 'admins.txt').is_file()
+    # External games (Pocket Stronghold, Kepler Station) read their own admin list from their overlay.
+    copy_admins = (not external and not front_shared(server) and not (region_dir(server, region['id']) / 'SQL' / 'admins.txt').is_file()
                    and admins.is_file())
     if copy_admins:
         steps.append('Copy the main world\'s admin list to it. Later changes to one list do not reach the other.')
@@ -5864,7 +5982,7 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         local = Path(region['overlay']) / LOCAL_CONFIG
         if not local.exists():
             local.parent.mkdir(parents=True, exist_ok=True)
-            local.write_text('%s %s\n' % ('SERVERNAME' if ps13 else 'SERVER_NAME', spec['hub_name']), encoding='utf-8')
+            local.write_text('%s %s\n' % ('SERVERNAME' if external else 'SERVER_NAME', spec['hub_name']), encoding='utf-8')
         write_json_atomic(path, written)
     server = load_group(str(path) if new else server['_path'])
     done = {'created': []} if made else setup(server, platform)
@@ -5996,8 +6114,8 @@ def ensure_relay(group, start=detach):
             '--bind', group['relay_bind'], '--control-port', str(group['relay_control_port']),
             '--token-file', str(root / 'relay-token.txt'),
             '--doorman-port', str(local_doorman_port(group))]
-    for region in group['regions']:
-        argv += ['--region-port', str(region['port'])]
+    for port in relay_known_ports(group):
+        argv += ['--region-port', str(port)]
     if group['relay_capture']:
         argv.append('--capture')
     pid = start(argv, root, root / 'relay.log')
@@ -7474,26 +7592,34 @@ DISCORD_MODE_META = {
     },
     'fortress': {
         'name': 'Fortress Mode',
-        'description': 'Persistent player-built fortresses. Join via BYOND.',
+        'description': 'Persistent player-built dwarf fortresses with a shared lobby and saved strongholds.',
         'category': 'Stronghold',
-        'kind': 'external',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+        'tgui_dir': 'tgui/public',
+        'tgui_regex': r'^(tgui(?:-common|-panel|-say)?\.bundle|tgui-polyfill\.min)\.(js|css)$',
+        'icon_dirs': ['icons', 'dwarfs/icons'],
+        'sound_dirs': ['sound', 'dwarfs/sounds'],
+        'lobby_land': 'lobby',
     },
 }
 
 
 def _discord_play_agent_default(group, regions):
-    """True when this group runs discord_activity, runs HOTEL, or is a Civ13 companion served by a group with discord_activity."""
+    """True when this group runs discord_activity, runs HOTEL, or is a live companion served by a group with discord_activity."""
     if group.get('discord_activity') is not None or any(r['kind'] == 'HOTEL' for r in regions):
         return True
     served_by = group.get('served_by')
     if type(served_by) is not str:
         return False
-    ps13_kinds = set()
-    for spec in BESIDE.values():
-        if spec.get('game') == 'ps13':
-            ps13_kinds.add(spec['kind'])
-            ps13_kinds.update(more['kind'] for more in spec.get('more', ()))
-    if any(r['kind'] in ps13_kinds for r in regions):
+    external_kinds = set()
+    for beside, spec in BESIDE.items():
+        meta = DISCORD_MODE_META.get(beside)
+        if meta and meta.get('kind') != 'live':
+            external_kinds.add(spec['kind'])
+            external_kinds.update(more['kind'] for more in spec.get('more', ()))
+    if any(r['kind'] in external_kinds for r in regions):
         return False
     try:
         parent = json.loads(Path(served_by).read_text(encoding='utf-8-sig'))
@@ -7534,11 +7660,22 @@ def discord_app_modes(group):
             'group_root': other['root'],
         }
         pub_host = other.get('public_host') or group.get('public_host')
-        if pub_host and front and type(front.get('port')) is int:
+        gate_region = next((r for r in group.get('regions', ()) if r.get('id') == group.get('gate') and r.get('kind') == 'GATEWAY'), None) if group.get('relay_port') else None
+        if pub_host and gate_region and type(gate_region.get('port')) is int:
+            entry['join_url'] = 'byond://%s:%d?mode=%s' % (pub_host, gate_region['port'], beside)
+        elif pub_host and front and type(front.get('port')) is int:
             entry['join_url'] = 'byond://%s:%d' % (pub_host, front['port'])
         if meta['kind'] == 'live':
             entry['slots'] = list(meta.get('slots', ()))
             entry['planners'] = bool(meta.get('planners', False))
+            for opt_key in ('tgui_dir', 'tgui_regex'):
+                if meta.get(opt_key):
+                    entry[opt_key] = meta[opt_key]
+            for list_key in ('icon_dirs', 'sound_dirs'):
+                if meta.get(list_key):
+                    entry[list_key] = list(meta[list_key])
+            if meta.get('lobby_land'):
+                entry['lobby_land'] = front['id'] if front else meta['lobby_land']
             if other.get('repository'):
                 entry['repo_root'] = other['repository']
         modes[beside] = entry
@@ -7560,6 +7697,20 @@ def discord_app_join_url(group):
     if front and type(front.get('port')) is int:
         return 'byond://%s:%d' % (pub_host, front['port'])
     return None
+
+
+def sync_companion_play_agents(group):
+    """Provision discordplay-token.txt and config/agent-control.txt on initialized regions of live companion groups."""
+    for beside, meta in DISCORD_MODE_META.items():
+        if beside == 'hotel' or beside not in BESIDE or meta.get('kind') != 'live':
+            continue
+        other = beside_group(group, beside)
+        if not other or dormant(other) or not other.get('discord_play_agent'):
+            continue
+        for region in other['regions']:
+            rdir = region_dir(other, region['id'])
+            if (rdir / '.git').exists() or (rdir / 'config').is_dir():
+                write_operator_agent(other, rdir)
 
 
 def discord_app_version(group):
@@ -7589,6 +7740,7 @@ def ensure_discord_app(group, start=detach, kill=None):
     for item in (source / 'server.mjs', Path(settings['config'])):
         if not item.is_file():
             raise OSError('%s is missing' % item)
+    sync_companion_play_agents(group)
     version, pid_file, noted = discord_app_version(group), folder / 'service.pid', folder / 'version'
     if recorded_pid(pid_file):
         if noted.is_file() and noted.read_text(encoding='utf-8').strip() == version:

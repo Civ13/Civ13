@@ -187,17 +187,20 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 			if (ismob(I))
 				var/mob/M = I
 				listening |= M
-				hearturfs |= M.locs[1]
+				if (M.locs.len)
+					hearturfs[M.locs[1]] = TRUE
 			else if (isobj(I))
 				var/obj/O = I
-				hearturfs += O.locs[1]
-				listening_obj |= O
+				if (O.locs.len)
+					hearturfs[O.locs[1]] = TRUE
+				if (O.hears_speech)
+					listening_obj |= O
 
 		for (var/mob/M in player_list)
 			if (M.ghost_hears_everywhere()) // spirit_observe.dm
 				listening |= M
 				continue
-			if (M.loc && (M.locs[1] in hearturfs))
+			if (M.loc && M.locs.len && hearturfs[M.locs[1]])
 				listening |= M
 
 	var/speech_bubble_test = say_test(message)
@@ -206,27 +209,30 @@ var/list/radio_prefixes = list(";", ":b", ":l", ":r", ":t", ":f",
 
 	// Tags such as [R3] become each hearer's own link (recognition_references.dm).
 	pending_references = spoken_references(message)
-	if (howl && ishuman(src))
-		var/mob/living/human/howler = src
-		howler.limb_act("howl")
+	if (howl)
+		verb = "howls"
+		if (ishuman(src))
+			var/mob/living/human/howler = src
+			howler.limb_act("howl")
 	for (var/mob/M in listening)
-		if (howl)
-			verb = "howls"
+		var/turf/ear = get_turf(M)
+		if (ear && T && ear.z == T.z && !M.ghost_hears_everywhere() && storey_speech_isolated(M, src))
+			continue
 		to_chat(M, speech_bubble)
 		// Through a floor the words come muffled (storey_hearing.dm). A ghost that hears another level hears it plainly.
-		var/turf/ear = get_turf(M)
-		if (ear && ear.z == T?.z && storey_out_of_reach(M, src))
-			M.hear_say(storey_heard_words(M, src, message), verb, speaking, alt_name, italics, src, speech_sound, sound_vol, null, animal, original_message)
+		if (ear && T && ear.z == T.z && storey_out_of_reach(M, src))
+			var/muffled = storey_blocks(M, src)
+			M.hear_say(storey_heard_words(M, src, message), verb, speaking, alt_name, italics, src, speech_sound, sound_vol, null, animal, original_message, muffled = muffled)
 		else
 			M.hear_say(message, verb, speaking, alt_name, italics, src, speech_sound, sound_vol, alt_message, animal, original_message)
 
 	pending_references = null
-	for (var/obj/O in listening_obj)
+	if (length(listening_obj))
+		var/obj_verb = verb
 		spawn(0)
-			if (O) //It's possible that it could be deleted in the meantime.
-				if (howl)
-					verb = "howls"
-				O.hear_talk(src, message, verb, speaking)
+			for (var/obj/O in listening_obj)
+				if (!QDELETED(O)) //It's possible that it could be deleted in the meantime.
+					O.hear_talk(src, message, obj_verb, speaking)
 	if (client)
 		log_say("[real_name]/[key] : [message]")
 	if (map.ID == MAP_PAPERS_PLEASE)

@@ -4,6 +4,29 @@
 // finished. The holder (the slipway post, a vehicle workshop) keeps only the
 // plan's name, the number of pieces fitted and what has been paid towards
 // the next piece, so a half-built project saves with three plain vars.
+//
+// When core_assembly.dme is included (CORE_HAS_ASSEMBLY), /datum/piece_plan
+// and its game-neutral accounting procs come from core/modules/assembly/design_plan.dm.
+// Civ13 preserves subtype-declared stage lists (such as /datum/slipway_design/*),
+// Civ13's progress_text() phrasing, spent(), and material stack helpers here.
+
+#ifdef CORE_HAS_ASSEMBLY
+
+/datum/piece_plan/New()
+	var/list/preset_stages = islist(stages) ? stages : null
+	..()
+	if (preset_stages && preset_stages.len && (!islist(stages) || !stages.len))
+		stages = preset_stages.Copy()
+
+/// Returns a text describing the plan's progress and the next piece, or null when finished.
+/datum/piece_plan/progress_text(done, list/paid)
+	var/list/next = next_piece(done)
+	if (!next)
+		return null
+	var/list/stage = stages[next[1]]
+	return "Building a [name]: [done] of [total_pieces()] pieces fitted. Stage [next[1]] of [stages.len], [stage["name"]]: the next [stage["verb"]] ([next[2]] of [stage["pieces"]]) needs [piece_cost_text(still_needed(done, paid))]."
+
+#else
 
 /datum/piece_plan
 	var/name = "project"
@@ -80,6 +103,8 @@
 		return null
 	var/list/stage = stages[next[1]]
 	return "Building a [name]: [done] of [total_pieces()] pieces fitted. Stage [next[1]] of [stages.len], [stage["name"]]: the next [stage["verb"]] ([next[2]] of [stage["pieces"]]) needs [piece_cost_text(still_needed(done, paid))]."
+
+#endif
 
 /// Returns a readable list of materials and amounts from cost.
 /proc/piece_cost_text(list/cost)

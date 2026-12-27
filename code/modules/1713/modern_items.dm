@@ -807,11 +807,18 @@
 		stop_refining()
 		to_chat(H, SPAN_NOTICE("You power off the [src]."))
 		return
+	if (!bakelizer_setting_allowed(setting, H))
+		if (map && map.persistence && setting == "polymer_pellets")
+			to_chat(H, SPAN_WARNING("Learn Industrial Plastics before making thermoplastic pellets."))
+		else if (map && map.persistence && setting == "synthetic_rubber")
+			to_chat(H, SPAN_WARNING("Learn Combustion before making synthetic rubber."))
+		else
+			to_chat(H, SPAN_WARNING("You don't have the research or era for this setting."))
+		return
+	if (setting == "synthetic_rubber" && map && map.persistence)
+		early_rubber = !crafting_node_allowed(H, "industrial_plastics")
 	if (!bakelizer_batch_ready())
 		to_chat(H, SPAN_NOTICE(bakelizer_feed_hint()))
-		return
-	if (!bakelizer_setting_allowed(setting, H))
-		to_chat(H, SPAN_WARNING(map && map.persistence && setting == "polymer_pellets" ? "Learn Industrial Plastics before making thermoplastic pellets." : "You don't have the research or era for this setting."))
 		return
 	if (!isturf(loc) || !draw_cable_power())
 		to_chat(H, SPAN_WARNING("There is not enough cable power to start the [src]."))
@@ -838,7 +845,7 @@
 		return FALSE
 	// Buna rubber can be made from alcohol instead (synthetic_rubber.dm).
 	if (!bakelizer_use_alcohol())
-		volume -= 5
+		volume -= bakelizer_petroleum_cost()
 	bakelizer_make()
 	bakelizer_desc()
 	return TRUE

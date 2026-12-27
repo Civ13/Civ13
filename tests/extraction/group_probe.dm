@@ -112,7 +112,7 @@
 	for (var/i in 1 to EXTRACTION_CAR_PRICE) new /obj/item/extraction_salvage(get_turf(S.house))
 	equipment_assert(M.buy_car(driver), "group car is paid actual dealer vehicle")
 	var/obj/structure/vehicleparts/axis/A = S.garage_vehicle
-	var/obj/structure/vehicleparts/frame/frame = A.loc
+	var/obj/structure/vehicleparts/frame/frame = locate() in get_turf(A)
 	var/obj/item/weapon/gun/insured_gun
 	for (var/obj/item/weapon/gun/G in M.home_roots(S)) insured_gun = G
 	equipment_assert(insured_gun, "group car insurance uses actual starter equipment")

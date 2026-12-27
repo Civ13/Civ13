@@ -787,6 +787,29 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 		return null
 	return list("x" = s[1], "y" = s[2])
 
+// ---------------------------------------------------------------- asset streaming (core/modules/assets/)
+
+/datum/core_hooks/civ13/asset_cdn_base_url()
+	return config ? config.asset_cdn_base_url : null
+
+/datum/core_hooks/civ13/asset_preload_policy()
+	return config ? config.asset_preload_policy : 1
+
+/datum/core_hooks/civ13/asset_manifest_path()
+	return config ? config.asset_manifest_path : null
+
+/datum/core_hooks/civ13/asset_ui_mode(C, group_id)
+	return config ? config.asset_ui_mode : null
+
+/datum/core_hooks/civ13/asset_client_context(C)
+	return civ13_asset_client_context(C)
+
+/datum/core_hooks/civ13/asset_pack_ids_for_context(C, list/context)
+	return null
+
+/datum/core_hooks/civ13/asset_files_for_pack(pack_id)
+	return civ13_asset_files_for_pack(pack_id)
+
 // ---------------------------------------------------------------- coarse weather field (core/modules/env_sim/ss_env_weather.dm)
 
 /datum/core_hooks/civ13/env_weather_enabled(z = 0)

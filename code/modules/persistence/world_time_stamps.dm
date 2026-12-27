@@ -63,7 +63,7 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"last_special" = list(/mob/living),
 	"next_weather_scan" = list(/mob/living),
 	"latex_tapped_at" = list(/obj/structure/wild/jungle),
-	"resin_tapped_at" = list(/obj/structure/wild/tree/live_tree/pine),
+	"resin_tapped_at" = list(/obj/structure/wild/tree/live_tree/pine, /obj/structure/wild/jungle/medpine),
 	"lacquer_tapped_at" = list(/obj/structure/wild/tree/live_tree),
 	"sap_tapped_at" = list(/obj/structure/wild/tree/live_tree),
 	"pine_stripped_at" = list(/obj/structure/wild/tree/live_tree),
@@ -87,6 +87,8 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"last_build" = list(/obj/structure/barracks/vehicle_bay),
 	"last_fire" = list(/mob/living/simple_animal/hostile/human, /obj/item/weapon/gun/projectile/automatic, /obj/item/weapon/gun/projectile/boltaction, /obj/item/weapon/gun/projectile/custom, /obj/item/weapon/gun/projectile/flintlock, /obj/item/weapon/gun/projectile/semiautomatic, /obj/item/weapon/gun/projectile/special, /obj/item/weapon/gun/projectile/submachinegun),
 	"last_retreat" = list(/mob/living/simple_animal/hostile/human),
+	"last_pathfound" = list(/mob/living/simple_animal),
+	"aggro_until" = list(/obj/structure/animalspawner),
 	"next_bork" = list(/mob/living/simple_animal/complex_animal/dog),
 	"next_shred" = list(/mob/living/simple_animal/complex_animal/dog),
 	"heat_message_cooldown" = list(/mob/living/simple_animal/npc_vendor/cartel),
@@ -204,7 +206,13 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"goal_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"next_act" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"next_hit" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
-	"next_look" = list(/mob/living/simple_animal/hostile/human/zombie/walker)
+	"next_look" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
+	"faith_canon_mood_next" = list(/mob/living/human),
+	"faith_counsel_next" = list(/mob/living/human),
+	"faith_private_pray_next" = list(/mob/living/human),
+	"faith_wheel_mood_next" = list(/mob/living/human),
+	"faith_vigil_feed_next" = list(/mob/living/human),
+	"pray_ping_next" = list(/mob)
 )
 
 /proc/persistence_world_time_stamp(datum/D, key)
