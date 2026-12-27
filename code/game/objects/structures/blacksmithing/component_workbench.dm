@@ -8,6 +8,7 @@
 	anchored = TRUE
 	not_disassemblable = TRUE
 	var/selected_tool = "Pickaxe"
+	var/bench_domain = "toolmaker" // toolmaker, woodworker, armourer, machine_shop
 	var/tmp/busy = FALSE
 	var/tmp/cancelled = FALSE
 	var/tmp/mob/living/human/assembler
@@ -70,6 +71,18 @@
 	if (!can_use(H)) return FALSE
 	cancelled = TRUE
 	return_contents_to_floor()
+	return TRUE
+
+/// Retrieves one item from the bench tray onto the bench floor (loft-safe).
+/obj/structure/component_workbench/proc/bench_tray_retrieve(obj/item/I, mob/living/human/H)
+	if (!can_use(H) || !istype(I) || I.loc != src || QDELETED(I))
+		return FALSE
+	var/turf/T = get_turf(src)
+	if (!T)
+		return FALSE
+	I.forceMove(T)
+	if (storey_fitting && !QDELETED(I) && I.loc == T)
+		I.loft_item_put_up(storey_fitting)
 	return TRUE
 
 /// Returns stored items to the bench's floor, even when another floor shares its turf.

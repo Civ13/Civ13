@@ -306,7 +306,7 @@ Current Defines (_defines/attachment.dm)
 	attachment_type = ATTACH_BARREL
 	var/reduction = 50
 	var/caliber = "multicaliber"
-	ergonomics = 1.25
+	ergonomics = 0.95
 	fits = null
 
 // Improvised
@@ -333,14 +333,14 @@ Current Defines (_defines/attachment.dm)
 	desc = "A pistol suppressor."
 	reduction = 50
 	fits = list("pistol")
-	ergonomics = 1.2
+	ergonomics = 0.95
 
 /obj/item/weapon/attachment/silencer/pistol/ww2
 	name = "pistol suppressor"
 	icon_state = "ww2_pistol_suppressor"
 	desc = "A pistol suppressor."
 	reduction = 35
-	ergonomics = 1.15
+	ergonomics = 0.92
 
 /obj/item/weapon/attachment/silencer/rifle
 	name = "rifle suppressor"
@@ -348,7 +348,7 @@ Current Defines (_defines/attachment.dm)
 	desc = "A rifle suppressor."
 	reduction = 50
 	fits = list("rifle")
-	ergonomics = 2
+	ergonomics = 0.92
 
 /obj/item/weapon/attachment/silencer/rifle/srm
 	name = "srm suppressor"
@@ -356,7 +356,7 @@ Current Defines (_defines/attachment.dm)
 	desc = "A 9x39 SRM suppressor."
 	reduction = 50
 	fits = list("rifle", "machinegun") // the SR-3 trains machinegun; caliber still limits it to 9x39 (#6363)
-	ergonomics = 2
+	ergonomics = 0.92
 	caliber = "a9x39"
 
 /obj/item/weapon/attachment/silencer/rifle/pbs1
@@ -365,7 +365,7 @@ Current Defines (_defines/attachment.dm)
 	desc = "A 7.62x39 AKM suppressor."
 	reduction = 50
 	fits = list("rifle")
-	ergonomics = 2
+	ergonomics = 0.92
 	caliber = "a762x39"
 
 /obj/item/weapon/attachment/silencer/rifle/pbs4
@@ -374,7 +374,7 @@ Current Defines (_defines/attachment.dm)
 	desc = "A 5.45x39 AK74 suppressor."
 	reduction = 50
 	fits = list("rifle")
-	ergonomics = 2
+	ergonomics = 0.92
 	caliber = "a545x39"
 
 /obj/item/weapon/attachment/silencer/rifle/ww2
@@ -382,7 +382,7 @@ Current Defines (_defines/attachment.dm)
 	icon_state = "ww2_rifle_suppressor"
 	desc = "A rifle suppressor."
 	reduction = 35
-	ergonomics = 1.5
+	ergonomics = 0.90
 
 /obj/item/weapon/attachment/silencer/rifle/ww2/bramid
 	name = "Bramid"
@@ -390,7 +390,7 @@ Current Defines (_defines/attachment.dm)
 	desc = "Mosin rifle suppressor."
 	reduction = 50
 	fits = list("rifle")
-	ergonomics = 1.5
+	ergonomics = 0.90
 	caliber = "a762x54"
 
 /obj/item/weapon/attachment/silencer/smg
@@ -399,14 +399,14 @@ Current Defines (_defines/attachment.dm)
 	desc = "An SMG suppressor."
 	reduction = 50
 	fits = list("smg")
-	ergonomics = 1.5
+	ergonomics = 0.94
 
 /obj/item/weapon/attachment/silencer/smg/ww2
 	name = "smg suppressor"
 	icon_state = "ww2_smg_suppressor"
 	desc = "An SMG suppressor."
 	reduction = 35
-	ergonomics = 1.25
+	ergonomics = 0.92
 
 /obj/item/weapon/attachment/silencer/shotgun
 	name = "shotgun suppressor"
@@ -414,4 +414,4 @@ Current Defines (_defines/attachment.dm)
 	desc = "A shotgun suppressor."
 	reduction = 40
 	fits = list("shotgun")
-	ergonomics = 1.5
+	ergonomics = 0.88

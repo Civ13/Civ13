@@ -16,6 +16,7 @@
 	var/tmp/obj/item/weapon/gun/projectile/rechambering_gun = null
 	var/tmp/obj/item/blueprint/gun/last_blueprint = null // the last one the bench drew (gun_design_code.dm)
 	var/tmp/importing = FALSE // working through a design code: no window between steps
+	var/tmp/bench_busy = FALSE
 
 /obj/structure/gunbench/examine(mob/user)
 	..()
@@ -1508,21 +1509,7 @@
 	if (!usr || usr.stat || usr.incapacitated())
 		return
 	if (stock_type == "Folding Stock")
-		if (folded)
-			folded = FALSE
-			recoil /= stock_recoil_mult
-			to_chat(usr, "You extend the stock on \the [src].")
-			equiptimer += 5
-			set_stock()
-			update_icon()
-		else
-			folded = TRUE
-			recoil *= stock_recoil_mult
-			to_chat(usr, "You collapse the stock on \the [src].")
-			equiptimer -= 5
-			set_stock()
-			update_icon()
+		toggle_folding_stock(usr)
 	else
 		to_chat(usr, "\The [src] has no stock to toggle.")
-	update_icon()
 

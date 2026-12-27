@@ -14,13 +14,21 @@
 #define GUN_CODE_MAX 240
 #define GUN_CODE_FIELD_MAX 40
 
-/// Encodes a design code field by replacing slashes and spaces.
+/// Encodes a design code field using %20 for spaces (C13GUN/2/).
 /proc/gun_code_field_out(value)
-	return replacetext(replacetext("[value]", "/", "-"), " ", "_")
+	return replacetext(replacetext("[value]", "/", "-"), " ", "%20")
 
-/// Decodes a design code field by turning underscores back into spaces.
-/proc/gun_code_field_in(value)
+/// Decodes a C13GUN/2/ (%20) or legacy C13GUN/1/ (_) design code field.
+/proc/gun_code_field_in(value, version = 2)
+	if (version >= 2)
+		return replacetext("[value]", "%20", " ")
 	return replacetext("[value]", "_", " ")
+
+/// Enforces structural identity match before applying a historical pattern stamp.
+/proc/firearm_pattern_allowed(archetype, feed_class, barrel_band, stock_class, firemode_class, list/pattern)
+	if (!islist(pattern))
+		return FALSE
+	return pattern["archetype"] == archetype && pattern["feed_class"] == feed_class && pattern["barrel_band"] == barrel_band && pattern["stock_class"] == stock_class && pattern["firemode_class"] == firemode_class
 
 // A blueprint's code, or null when it is not a whole design.
 /// Returns the shareable design code text for gun blueprint B, or null if it is incomplete.
@@ -36,13 +44,21 @@
 	var/list/out = list()
 	for (var/field in fields)
 		out += gun_code_field_out(field)
-	return "C13GUN/1/[jointext(out, "/")]"
+	return "C13GUN/[GUN_CODE_VERSION]/[jointext(out, "/")]"
 
 // A code -> list("name", "stock", "receiver", "feeding", "barrel", "caliber",
 // "look"), or null. Only the shape is checked here; the bench judges the parts.
-/// Parses a gun design code into a list of design fields, or returns null if the code is invalid.
+/// Parses a gun design code (v2 or legacy v1) into a list of design fields, or returns null if invalid.
 /proc/gun_design_from_code(code)
-	var/list/fields = design_code_fields(code, "GUN", GUN_CODE_MAX)
+	if (!istext(code) || length(code) > GUN_CODE_MAX)
+		return null
+	var/ver = 2
+	var/list/fields = null
+	if (findtext(code, "C13GUN/2/") == 1)
+		fields = splittext(copytext(code, 10), "/")
+	else
+		ver = 1
+		fields = design_code_fields(code, "GUN", GUN_CODE_MAX)
 	if (!fields || fields.len != 7)
 		return null
 	for (var/field in fields)
@@ -51,7 +67,7 @@
 	. = list()
 	var/list/keys = list("name", "stock", "receiver", "feeding", "barrel", "caliber", "look")
 	for (var/i in 1 to keys.len)
-		.[keys[i]] = gun_code_field_in(fields[i])
+		.[keys[i]] = gun_code_field_in(fields[i], ver)
 	if (.["look"] == "-")
 		.["look"] = null
 

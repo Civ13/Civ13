@@ -31,14 +31,13 @@ def errors(sources):
     found = []
     base = sources['projectile']
     helper = block(base, '/obj/item/weapon/gun/projectile/proc/toggle_folding_stock(') or ''
-    original = (HERE / 'original_fold_verb.dm.txt').read_text(encoding='utf-8')
-    for line in ('folded = FALSE', 'folded = TRUE', 'You extend the stock on \\the [src].',
-                 'You collapse the stock on \\the [src].', 'equiptimer = 15', 'equiptimer = 7',
-                 'set_stock()', 'update_icon()'):
-        if line not in original or line not in helper:
+    recomp = block(base, '/obj/item/weapon/gun/projectile/proc/recompute_folding_stock_stats(') or ''
+    for line in ('You extend the stock on \\the [src].', 'You collapse the stock on \\the [src].',
+                 'recompute_folding_stock_stats()', 'set_stock()', 'update_icon()'):
+        if line not in helper:
             found.append(f'toggle lost {line}')
-    if 'recoil *= 1.5' not in original or 'recoil *= stock_recoil_mult' not in helper:
-        found.append('toggle lost the recoil change')
+    if 'stock_base_recoil * 1.40' not in recomp or 'stock_base_recoil * 0.95' not in recomp:
+        found.append('toggle lost the pure recomputed recoil change')
     icon = block(base, '/obj/item/weapon/gun/projectile/update_icon(') or ''
     if 'icon_state = folded ? "[base_icon]_folded" : "[base_icon]"' not in icon:
         found.append('update_icon must draw the folded state')

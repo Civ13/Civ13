@@ -140,9 +140,10 @@ class ToolsGunsmithPhase0Tests(unittest.TestCase):
         proj = read('code/modules/projectiles/guns/projectile.dm')
         self.assertIn('\tvar/tmp/executing = FALSE', proj)
         fold = proc_body(proj, '/obj/item/weapon/gun/projectile/proc/toggle_folding_stock')
-        self.assertLess(fold.index('folded = FALSE'), fold.index('recoil /= stock_recoil_mult'))
-        self.assertLess(fold.index('recoil /= stock_recoil_mult'), fold.index('else'))
-        self.assertLess(fold.index('else'), fold.index('recoil *= stock_recoil_mult'))
+        self.assertIn('recompute_folding_stock_stats()', fold)
+        recomp = proc_body(proj, '/obj/item/weapon/gun/projectile/proc/recompute_folding_stock_stats')
+        self.assertIn('stock_base_recoil * 1.40', recomp)
+        self.assertIn('stock_base_recoil * 0.95', recomp)
 
         gs = read('code/modules/1713/gunsmithing/gunsmith.dm')
         custom = type_block(gs, '/obj/item/weapon/gun/projectile/custom')

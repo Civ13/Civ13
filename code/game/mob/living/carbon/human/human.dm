@@ -1318,6 +1318,22 @@
 
 /mob/living/var/dizzycheck = FALSE
 
+/// Returns the active night-vision scope currently held or fitted to the active hand's gun, or null.
+/mob/living/human/proc/active_nvs_scope()
+	if (!looking || stat != CONSCIOUS)
+		return null
+	var/obj/item/held = get_active_hand()
+	if (istype(held, /obj/item/weapon/attachment/scope))
+		var/obj/item/weapon/attachment/scope/S = held
+		if (findtext(S.name, "night") || findtext(S.name, "NVS") || findtext(S.icon_state, "nvs"))
+			return S
+	if (istype(held, /obj/item/weapon/gun))
+		var/obj/item/weapon/gun/G = held
+		var/obj/item/weapon/attachment/scope/S = G.scope
+		if (istype(S) && (findtext(S.name, "night") || findtext(S.name, "NVS") || findtext(S.icon_state, "nvs")))
+			return S
+	return null
+
 /// Starts or stops looking into the distance, using a held scope or turret control when there is one.
 /mob/living/human/proc/look_into_distance(mob/living/user, forced_look, var/bypass_can_look =  FALSE)//Largely copied from zoom.dm but made for zooming without weapons in hand
 	var/obj/item/weapon/attachment/scope/adjustable/W = null
@@ -1335,11 +1351,15 @@
 		look_amount = C.get_zoom_amt()
 	else if(istype(get_active_hand(), /obj/item/weapon/gun))
 		G = get_active_hand()
-		if(G.attachments && G.attachments.len)
-			var/list/AL = list()
-			for(var/obj/item/weapon/attachment/scope/A in G.attachments)//Looks through the attachments of the gun in hand
-				AL += A.zoom_amt
-			look_amount = max(AL)//look_amount is set to the maximum zoom_amt of gun's attachments, maybe could be written different instead of a for loop
+		var/best_zoom = 0
+		if (istype(G.scope, /obj/item/weapon/attachment/scope))
+			var/obj/item/weapon/attachment/scope/GS = G.scope
+			best_zoom = max(best_zoom, GS.zoom_amt)
+		if (G.attachments && G.attachments.len)
+			for (var/obj/item/weapon/attachment/scope/A in G.attachments)
+				best_zoom = max(best_zoom, A.zoom_amt)
+		if (best_zoom > 0)
+			look_amount = best_zoom
 	// Up a tree the eye looks out over the canopy (tree_climbing.dm).
 	if (climbed_tree)
 		look_amount = max(look_amount, istype(climbed_tree, /obj/structure/vehicleparts/movement/sail) ? mast_look_amount(climbed_tree) : 8)

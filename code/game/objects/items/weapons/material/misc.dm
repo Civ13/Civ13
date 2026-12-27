@@ -50,6 +50,12 @@
 	block_chance = 10
 	cooldownw = 7
 
+/obj/item/weapon/material/handle/crude
+	name = "crude wooden handle"
+	desc = "A roughly trimmed stick shaped to take a lashed stone or early metal head."
+	default_material = "wood"
+	value = 1
+
 /obj/item/weapon/material/trowel
 	name = "planting trowel"
 	sharp = FALSE

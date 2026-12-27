@@ -162,6 +162,10 @@
 	if (istype(user, /mob/living))
 		var/mob/living/L = user
 		L.stop_aiming(src)
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			if (H.looking)
+				H.look_into_distance(H, FALSE)
 	..()
 	if (attachments && attachments.len)
 		for (var/obj/item/weapon/attachment/A in attachments)
@@ -174,6 +178,10 @@
 	if (istype(user, /mob/living) && (slot != slot_l_hand && slot != slot_r_hand))
 		var/mob/living/L = user
 		L.stop_aiming(src)
+		if (ishuman(user))
+			var/mob/living/human/H = user
+			if (H.looking)
+				H.look_into_distance(H, FALSE)
 	. = ..()
 	update_weapon_light()
 
@@ -293,72 +301,25 @@
 	else
 		if (bayonet && user.a_intent != I_DISARM && isliving(A) && !istype(bayonet, /obj/item/weapon/attachment/bayonet/flag))
 			var/mob/living/L = A
-
 			var/obj/item/weapon/attachment/bayonet/a = bayonet
 			user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
-			///////////////////////////////////////////////////////////I have made true spaghetti code, this would probably be better if we made the bayoneting action a proc that gets called instead of relisting the same code, but I am lazy today. Someone else can optimize it on their civilian time.- Kenobi/////////
-			if (L)
+			if (L && user != L)
+				if (ishuman(L) && L.attempt_dodge())
+					return
+				var/zone = def_zone ? def_zone : "chest"
+				var/dmg = martial_bayonet_damage(user, src, L, 35)
 				if (ishuman(L))
-					if (user != L)
-						if(L.attempt_dodge()) //Trying to dodge it before they even have the chance to miss us.
-							return
-
-						else
-							H = L
-							//chest armor? no? get fucked
-							if (user.targeted_organ == "chest")
-								if (H.wear_suit && istype(H.wear_suit, /obj/item/clothing/suit/armor))
-									visible_message("<span class = 'danger'>[user]'s bayonet bounces off [H]'s [H.wear_suit]!</span>")
-									return
-								else
-									visible_message("<span class = 'danger'>[user] impales [H] with their gun's bayonet!</span>")
-									playsound(get_turf(src), a.attack_sound, rand(90,100))
-									H.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
-									if (L.stat == CONSCIOUS && prob(50))
-										H.emote("painscream")
-							//Helmet? no? kinda hard to hit
-							else if (user.targeted_organ == "head")
-								if (H.head && istype(H.head, /obj/item/clothing/head/helmet))
-									visible_message("<span class = 'danger'>[user]'s bayonet bounces off [H]'s [H.head]!</span>")
-									return
-								else
-									if(prob(90))
-										visible_message("<span class = 'danger'>[user]'s bayonet narrowly misses [H]!</span>")
-									else
-										visible_message("<span class = 'danger'>[user] impales [H] with their gun's bayonet!</span>")
-										playsound(get_turf(src), a.attack_sound, rand(90,100))
-										H.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
-										if (L.stat == CONSCIOUS && prob(50))
-											H.emote("painscream")
-							//mouth armor? no? you're honestly safe
-							if (user.targeted_organ == "mouth")
-								var/obj/item/hard_mask = bayonet_mouth_guard(H)
-								if (hard_mask)
-									visible_message("<span class = 'danger'>[user]'s bayonet bounces off [H]'s [hard_mask]!</span>")
-									return
-								if (prob(95))
-									visible_message("<span class = 'danger'>[user]'s bayonet narrowly misses [H]!</span>")
-								else
-									visible_message("<span class = 'danger'>[user] impales [H] with their gun's bayonet!</span>")
-									playsound(get_turf(src), a.attack_sound, rand(90,100))
-									H.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
-									if (L.stat == CONSCIOUS && prob(50))
-										H.emote("painscream")
-							//your limbs are still only a 25% chance to hit, which makes the chest the best option. if they're armored then you're simply better off shooting them.
-							else
-								if (user.targeted_organ != "chest" && user.targeted_organ != "groin" && user.targeted_organ != "head")
-									if(prob(75))
-										visible_message("<span class = 'danger'>[user]'s bayonet narrowly misses [H]!</span>")
-									else
-										visible_message("<span class = 'danger'>[user] impales [H] with their gun's bayonet!</span>")
-										playsound(get_turf(src), a.attack_sound, rand(90,100))
-										H.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
-										if (L.stat == CONSCIOUS && prob(50))
-											H.emote("painscream")
-				else //if its a mob like a bear or turkey
-					visible_message("<span class = 'danger'>[user] impales [L] with their gun's bayonet!</span>")
-					playsound(get_turf(src), a.attack_sound, rand(90,100))
-					L.apply_damage(martial_bayonet_damage(user, src, L, a.mounted_dmg), BRUTE, def_zone)
+					var/mob/living/human/TH = L
+					var/arm = TH.getarmor(zone, "melee")
+					dmg = max(5, round(dmg * (1 - clamp(arm, 0, 80) / 100)))
+					if (zone == "mouth" && bayonet_mouth_guard(TH))
+						visible_message("<span class='danger'>[user]'s bayonet glances off [TH]'s mask!</span>")
+						return
+				visible_message("<span class='danger'>[user] thrusts [src]'s bayonet into [L]!</span>")
+				playsound(get_turf(src), a.attack_sound, rand(90,100))
+				L.apply_damage(dmg, BRUTE, zone, sharp = TRUE, used_weapon = a)
+				if (ishuman(L) && L.stat == CONSCIOUS && prob(50))
+					L.emote("painscream")
 		else
 			..() //Pistolwhipping - disarm intent, or when the gun is empty
 
@@ -518,7 +479,20 @@
 /// Handles the sound, noise and recoil effects after the gun has fired.
 /obj/item/weapon/gun/proc/handle_post_fire(mob/user, atom/target, var/pointblank=0, var/reflex=0)
 	if (silencer)
-		playsound(user, silencer_fire_sound, 100-silencer.reduction, TRUE,100-silencer.reduction)
+		var/s_grp = null
+		var/s_cal = null
+		if (istype(src, /obj/item/weapon/gun/projectile))
+			var/obj/item/weapon/gun/projectile/PG = src
+			s_cal = PG.caliber
+			s_grp = PG.caliber_group || caliber_to_group(s_cal)
+		if (s_grp == CAL_GROUP_ANTI_MATERIEL || s_grp == CAL_GROUP_AUTOCANNON)
+			playsound(user, fire_sound, 100, TRUE, 14)
+		else if (s_grp == CAL_GROUP_PISTOL_LIGHT || s_grp == CAL_GROUP_PISTOL_HEAVY || s_cal == "a9x39")
+			playsound(user, silencer_fire_sound, 65, TRUE, -7)
+		else
+			playsound(user, silencer_fire_sound, 75, TRUE, 1)
+			if (target && get_turf(target))
+				playsound(get_turf(target), 'sound/weapons/guns/fire/AKM-SD.ogg', 50, TRUE, -13)
 	else
 		playsound(user, fire_sound, 100, TRUE,100)
 	if (zombie_horde)
