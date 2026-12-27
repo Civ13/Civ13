@@ -171,9 +171,6 @@ var/global/datum/civ_radio_music/civ_radio_music
 			L.close()
 
 /datum/civ_radio_music/proc/open_jukebox(obj/structure/postwar_appliance/music_player/jukebox/J, mob/living/human/H)
-	if (!H.client && discord_play_session(H))
-		to_chat(H, SPAN_NOTICE("Approved MP3 streaming currently requires the desktop client."))
-		return FALSE
 	if (!J.can_use_approved_music(H) || !local_playing[J] || !H.station_can_hear() || !client_permits(H) || !J.appliance_power() || !(H in J.approved_music_audience()))
 		return FALSE
 	return attach_receiver(J, H, null)
@@ -235,12 +232,11 @@ var/global/datum/civ_radio_music/civ_radio_music
 	return H in view(3, R)
 
 /datum/civ_radio_music/proc/client_permits(mob/living/human/H)
-	return H.client?.prefs && !(H.client.prefs.muted & MUTE_IC)
+	if (H.client)
+		return H.client.prefs && !(H.client.prefs.muted & MUTE_IC)
+	return !!discord_play_session(H)
 
 /datum/civ_radio_music/proc/open_receiver(obj/R, mob/living/human/H)
-	if (!H.client && discord_play_session(H))
-		to_chat(H, SPAN_NOTICE("Radio music streaming currently requires the desktop client."))
-		return FALSE
 	if (!has_radio_tracks || !H.station_can_hear() || !client_permits(H))
 		return FALSE
 	var/channel = receiver_channel(R)
@@ -251,11 +247,19 @@ var/global/datum/civ_radio_music/civ_radio_music
 
 /datum/civ_radio_music/proc/attach_receiver(obj/R, mob/living/human/H, channel)
 	var/client/C = H.client
-	if (!C.radio_music_listener && listeners.len >= RADIO_MUSIC_MAX_LISTENERS)
+	var/datum/civ_radio_music_listener/existing = null
+	if (C)
+		existing = C.radio_music_listener
+	else
+		for (var/datum/civ_radio_music_listener/cand in listeners)
+			if (!cand.owner && cand.listener == H)
+				existing = cand
+				break
+	if (!existing && listeners.len >= RADIO_MUSIC_MAX_LISTENERS)
 		to_chat(H, "The music listener limit is full.")
 		return FALSE
-	if (C.radio_music_listener)
-		C.radio_music_listener.close()
+	if (existing)
+		existing.close()
 	var/datum/civ_radio_music_listener/L = new
 	L.service = src
 	L.owner = C
@@ -263,7 +267,8 @@ var/global/datum/civ_radio_music/civ_radio_music
 	L.receiver = R
 	L.channel = channel
 	listeners += L
-	C.radio_music_listener = L
+	if (C)
+		C.radio_music_listener = L
 	L.open()
 	return TRUE
 
@@ -341,7 +346,9 @@ var/global/datum/civ_radio_music/civ_radio_music
 	var/next_resync = 0
 
 /datum/civ_radio_music_listener/proc/valid_owner()
-	return owner && listener && owner.radio_music_listener == src && owner.mob == listener && listener.client == owner
+	if (owner)
+		return listener && owner.radio_music_listener == src && owner.mob == listener && listener.client == owner
+	return listener && !QDELETED(listener) && !listener.client && discord_play_session(listener)
 
 /// Returns the cached radio_music.js script text so opening a panel avoids repeated disk reads.
 /proc/civ_radio_music_script()
@@ -351,6 +358,9 @@ var/global/datum/civ_radio_music/civ_radio_music
 	return script
 
 /datum/civ_radio_music_listener/proc/open()
+	if (!owner)
+		ready = TRUE
+		return
 	var/script = civ_radio_music_script()
 	var/safe_origin = html_encode(service.origin)
 	show_browse(owner, {"
@@ -403,12 +413,36 @@ var/global/datum/civ_radio_music/civ_radio_music
 	send_packet(packet)
 
 /datum/civ_radio_music_listener/proc/send_packet(list/packet)
-	owner << output(list2params(list(json_encode(packet))), "civ_radio_music.browser:receiveRadioMusic")
+	if (owner)
+		owner << output(list2params(list(json_encode(packet))), "civ_radio_music.browser:receiveRadioMusic")
+		return
+	var/datum/agent_character/discord/S = discord_play_session(listener)
+	if (!S?.watch)
+		return
+	var/list/track = packet["track"]
+	if (!islist(track))
+		discord_watch_set_radio_music(S.watch, null)
+		return
+	var/offset = max(0, round((packet["now"] - track["start"]) / 10))
+	var/vol = clamp(round(packet["gain"]), 0, 100)
+	var/list/lease = list(
+		"file" = "[track["id"]].mp3",
+		"url" = "[service.origin]/civ13-radio/[track["id"]].mp3",
+		"started" = track["start"],
+		"offset" = offset,
+		"volume" = vol,
+	)
+	discord_watch_set_radio_music(S.watch, lease)
 
 /datum/civ_radio_music_listener/proc/close(close_window = TRUE)
 	service.listeners -= src
 	if (close_window && valid_owner())
-		publish(null, null, world.time)
+		if (owner)
+			publish(null, null, world.time)
+		else
+			var/datum/agent_character/discord/S = discord_play_session(listener)
+			if (S?.watch)
+				discord_watch_set_radio_music(S.watch, null)
 	if (owner && owner.radio_music_listener == src)
 		owner.radio_music_listener = null
 		if (close_window)

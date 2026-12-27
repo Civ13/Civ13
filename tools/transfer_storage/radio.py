@@ -264,6 +264,19 @@ class RadioRelay:
     def inbox(self):
         return self.message_inbox(['radio'])['radio']
 
+    def sync(self, envelopes=None, channels=None, relays=None, include_status=False):
+        """Consolidated loopback sync: send_batch + heartbeat + message_inbox + status in one call."""
+        result = {}
+        if envelopes is not None:
+            result['sent'] = self.send_batch(envelopes)
+        if relays is not None:
+            result['relays'] = self.heartbeat(relays)
+        if channels is not None:
+            result['inboxes'] = self.message_inbox(channels)
+        if include_status:
+            result['status'] = self.status()
+        return result
+
     def message_inbox(self, channels):
         """Drain bounded, separate FIFO prefixes for the requested ephemeral channels."""
         if (type(channels) is not list or not 1 <= len(channels) <= len(INBOX_LIMITS)

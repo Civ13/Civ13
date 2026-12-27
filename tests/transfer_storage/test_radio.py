@@ -310,6 +310,25 @@ class OocRingTests(unittest.TestCase):
         self.assertEqual([], self.beta.strike_inbox())
 
 
+    def test_sync_consolidates_send_heartbeat_inbox_and_status(self):
+        self.alpha.ooc_send(ooc(message='sync check'))
+        self.beta.deliver_ooc(self.alpha.outbox()['ooc'])
+        res = self.beta.sync(
+            envelopes=[envelope(message='batched via sync'), envelope(key='BAD')],
+            channels=['ooc', 'radio'],
+            relays=[{'key': 'village', 'condition': 85}],
+            include_status=True,
+        )
+        self.assertEqual(2, len(res['sent']['ids']))
+        self.assertIsNotNone(res['sent']['ids'][0])
+        self.assertIsNone(res['sent']['ids'][1])
+        self.assertEqual(1, res['relays'])
+        self.assertEqual(['sync check'], [e['message'] for e in res['inboxes']['ooc']])
+        self.assertEqual([], res['inboxes']['radio'])
+        self.assertEqual(['village'], res['status']['local'])
+        self.assertEqual(['batched via sync'], [e['message'] for e in self.beta.outbox()['envelopes']])
+
+
 class AgentRadioTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

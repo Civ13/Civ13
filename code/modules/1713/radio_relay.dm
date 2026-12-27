@@ -332,28 +332,37 @@ var/global/list/civ_relay_outbound_queue = list()
 // line through it; the same scan as global_broadcast(), one hearing per hearer.
 /// Plays a relayed radio message to every listener near a receiving radio tuned to freq.
 /proc/civ_relay_rebroadcast(freq, datum/remote_speaker/speaker, message, verbage, obj/structure/telecom/relay/origin)
-	var/list/tried = list()
-	for (var/mob/living/human/hearer in human_mob_list)
-		if ((hearer in tried) || hearer.stat != CONSCIOUS || !hearer.broadcast_online())
+	var/list/tried = alist()
+	for (var/obj/rec as anything in civ_radio_subscribers(freq))
+		if (QDELETED(rec))
 			continue
-		tried += hearer
-		var/obj/heard_on = null
-		for (var/obj/structure/radio/radio in view(7, hearer))
-			if (radio.receiver_on && civ_relay_frequency_matches(radio, freq) && (radio.check_power() || radio.powerneeded == 0))
-				heard_on = radio
-				break
-		if (!heard_on)
-			for (var/obj/item/weapon/radio/radio in range(1, get_turf(hearer)))
-				if (radio.receiver_on && civ_relay_frequency_matches(radio, freq))
-					heard_on = radio
-					break
-		if (!heard_on)
-			for (var/obj/item/weapon/radio/radio in hearer.contents)
-				if (radio.receiver_on && civ_relay_frequency_matches(radio, freq))
-					heard_on = radio
-					break
-		if (heard_on)
-			hearer.hear_relayed_radio(message, verbage, speaker, heard_on)
+		if (istype(rec, /obj/structure/radio))
+			var/obj/structure/radio/sradio = rec
+			if (!sradio.receiver_on || !civ_relay_frequency_matches(sradio, freq) || !(sradio.check_power() || sradio.powerneeded == 0))
+				continue
+			var/turf/rt = get_turf(sradio)
+			if (!rt)
+				continue
+			for (var/mob/living/human/hearer in view(7, rt))
+				if (tried[hearer] || hearer.stat != CONSCIOUS || !hearer.broadcast_online())
+					continue
+				tried[hearer] = TRUE
+				hearer.hear_relayed_radio(message, verbage, speaker, sradio)
+		else if (istype(rec, /obj/item/weapon/radio))
+			var/obj/item/weapon/radio/iradio = rec
+			if (!iradio.receiver_on || !civ_relay_frequency_matches(iradio, freq))
+				continue
+			if (isturf(iradio.loc))
+				for (var/mob/living/human/hearer in range(1, iradio.loc))
+					if (tried[hearer] || hearer.stat != CONSCIOUS || !hearer.broadcast_online())
+						continue
+					tried[hearer] = TRUE
+					hearer.hear_relayed_radio(message, verbage, speaker, iradio)
+			else
+				var/mob/living/human/carrier = civ_radio_carrier(iradio)
+				if (carrier && !tried[carrier] && carrier.stat == CONSCIOUS && carrier.broadcast_online())
+					tried[carrier] = TRUE
+					carrier.hear_relayed_radio(message, verbage, speaker, iradio)
 	// Powered broadcast receivers also carry regional traffic, bounded per arrival.
 	var/list/station_audience = list()
 	for (var/obj/structure/telecom/R in civ_telecom_devices)
@@ -476,6 +485,7 @@ var/global/list/civ_relay_outbound_queue = list()
 /process/civ_radio_relay/var/since_heartbeat = CIV_RELAY_HEARTBEAT
 /process/civ_radio_relay/var/legacy_inbox_until = 0
 /process/civ_radio_relay/var/legacy_send_until = 0
+/process/civ_radio_relay/var/legacy_sync_until = 0
 /process/civ_radio_relay/var/busy = FALSE
 
 /process/civ_radio_relay/fire()
@@ -485,22 +495,11 @@ var/global/list/civ_relay_outbound_queue = list()
 	if (busy)
 		return
 	busy = TRUE
-	// Drain up to CIV_RELAY_RATE_LIMIT envelopes in one batched request before
-	// sleeping so concurrent appends/trims cannot drop unrelated entries.
+	var/list/batch = null
 	if (civ_relay_outbound_queue.len)
 		var/take = min(civ_relay_outbound_queue.len, CIV_RELAY_RATE_LIMIT)
-		var/list/batch = civ_relay_outbound_queue.Copy(1, take + 1)
+		batch = civ_relay_outbound_queue.Copy(1, take + 1)
 		civ_relay_outbound_queue.Cut(1, take + 1)
-		if (world.time >= legacy_send_until)
-			var/list/send_meta = list()
-			civ_relay_send_batch(batch, send_meta)
-			if (send_meta["status"] == 404)
-				legacy_send_until = world.time + 60 SECONDS
-				for (var/list/envelope in batch)
-					transfer_bridge.request("/radio/send", list("envelope" = envelope))
-		else
-			for (var/list/envelope in batch)
-				transfer_bridge.request("/radio/send", list("envelope" = envelope))
 	// Group-wide chat and announcements do not require a radio relay.
 	var/list/channels = list()
 	if (region_ooc_tick())
@@ -515,22 +514,67 @@ var/global/list/civ_relay_outbound_queue = list()
 	else if (subsea_interconnector_listening())
 		// Interconnector stations listen with no relay on the air (subsea_interconnector.dm).
 		channels += "radio"
-	if (length(channels))
-		poll_message_inboxes(channels)
+	since_heartbeat += 10
+	var/do_heartbeat = (since_heartbeat >= CIV_RELAY_HEARTBEAT)
+	var/list/relays = null
+	if (do_heartbeat)
+		since_heartbeat = 0
+		relays = list()
+		for (var/obj/structure/telecom/relay/R in on_air)
+			relays += list(list("key" = R.network_key, "condition" = R.condition))
+
+	// Consolidated single loopback POST combining send_batch + heartbeat + inbox + status.
+	var/synced = FALSE
+	if ((batch || length(channels) || do_heartbeat) && world.time >= legacy_sync_until)
+		var/list/sync_payload = list()
+		if (batch)
+			sync_payload["envelopes"] = batch
+		if (length(channels))
+			sync_payload["channels"] = channels
+		if (do_heartbeat)
+			sync_payload["relays"] = relays
+			sync_payload["status"] = TRUE
+		var/list/sync_meta = list()
+		var/list/answer = transfer_bridge.request("/radio/sync", sync_payload, sync_meta)
+		if (islist(answer) && answer["ok"] && islist(answer["result"]))
+			var/list/res = answer["result"]
+			if (length(channels) && islist(res["inboxes"]))
+				var/list/inboxes = res["inboxes"]
+				for (var/channel in channels)
+					take_message_inbox(channel, inboxes[channel])
+			if (do_heartbeat && islist(res["status"]) && islist(res["status"]["peers"]))
+				civ_relay_peer_links = res["status"]["peers"]
+			synced = TRUE
+		else if (sync_meta["status"] == 404)
+			legacy_sync_until = world.time + 60 SECONDS
+		else
+			// Avoid double-reading or double-sending after a timeout/non-404 error.
+			synced = TRUE
+
+	if (!synced)
+		if (batch)
+			if (world.time >= legacy_send_until)
+				var/list/send_meta = list()
+				civ_relay_send_batch(batch, send_meta)
+				if (send_meta["status"] == 404)
+					legacy_send_until = world.time + 60 SECONDS
+					for (var/list/envelope in batch)
+						transfer_bridge.request("/radio/send", list("envelope" = envelope))
+			else
+				for (var/list/envelope in batch)
+					transfer_bridge.request("/radio/send", list("envelope" = envelope))
+		if (length(channels))
+			poll_message_inboxes(channels)
+		if (do_heartbeat)
+			transfer_bridge.request("/radio/heartbeat", list("relays" = relays))
+			var/list/answer = transfer_bridge.request("/radio/status", list())
+			if (islist(answer) && answer["ok"] && islist(answer["result"]) && islist(answer["result"]["peers"]))
+				civ_relay_peer_links = answer["result"]["peers"]
+
 	// Shared player records (shared_player_records.dm).
 	shared_records.tick()
 	// Orbital strikes aimed at this world (orbit_artillery.dm).
 	orbit_artillery_tick()
-	since_heartbeat += 10
-	if (since_heartbeat >= CIV_RELAY_HEARTBEAT)
-		since_heartbeat = 0
-		var/list/relays = list()
-		for (var/obj/structure/telecom/relay/R in on_air)
-			relays += list(list("key" = R.network_key, "condition" = R.condition))
-		transfer_bridge.request("/radio/heartbeat", list("relays" = relays))
-		var/list/answer = transfer_bridge.request("/radio/status", list())
-		if (islist(answer) && answer["ok"] && islist(answer["result"]) && islist(answer["result"]["peers"]))
-			civ_relay_peer_links = answer["result"]["peers"]
 	busy = FALSE
 
 /// Fetches waiting messages for the given channels from the relay service and hands them on.

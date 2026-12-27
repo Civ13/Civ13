@@ -133,6 +133,12 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
         '/radio/inbox': lambda body: {'envelopes': radio.inbox()},
         '/messages/inbox': lambda body: radio.message_inbox(body.get('channels')),
         '/radio/status': lambda body: radio.status(),
+        '/radio/sync': lambda body: radio.sync(
+            envelopes=body.get('envelopes'),
+            channels=body.get('channels'),
+            relays=body.get('relays'),
+            include_status=bool(body.get('status')),
+        ),
         '/radio/outbox': lambda body: radio.outbox(),
         '/radio/deliver': lambda body: {'queued': radio.deliver(body.get('envelopes', []), body.get('heartbeats')),
                                         'ooc': radio.deliver_ooc(body.get('ooc', [])),
