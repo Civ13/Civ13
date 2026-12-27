@@ -40,6 +40,17 @@ def normalise(text):
     text = text.replace('\tsea_rdf_heard(R) // a direction finder can take its bearing (naval/sea_heading_instruments.dm)\n', '')
     # Box music invalidation is independent of the existing radio controls.
     text = text.replace('\t\t\tciv_radio_music?.box_changed(R)\n', '')
+    # Frequency pub-sub registry retune hooks keep tuned-receiver buckets synchronized.
+    text = text.replace('\t\t\tvar/old_freq = R:freq\n', '')
+    text = text.replace('\t\t\tif (!(old_freq in R:multifreqlist))\n\t\t\t\tciv_radio_retune(R, old_freq, R:freq)\n', '')
+    text = text.replace('\t\t\tciv_radio_retune(R, old_freq, R:freq)\n', '')
+    # O(N_tuned_receivers) pub-sub broadcast dispatch replaced human_mob_list x view(7).
+    text = re.sub(
+        r'\tvar/list/tried_mobs = (?:alist|list)\(\)\n.*?(?=\t// let observers hear it)',
+        '\t__BROADCAST_DELIVERY__\n',
+        text,
+        flags=re.S,
+    )
     lines = []
     for line in text.splitlines():
         line = re.sub(r'//.*', '', line).rstrip()
@@ -102,6 +113,20 @@ class RadioShared(unittest.TestCase):
             self.assertIn('!radio_tuning_available(R, user)', after_prompt)
             self.assertIn('return', after_prompt)
         self.assertIn('return list("set_frequency", "receiver", "transmitter")', self.source)
+
+    def test_pubsub_registers_subtypes_crystal_and_crew_channels(self):
+        self.assertIn('if (IR.crystal_freq)', self.source)
+        self.assertIn('if (islist(CH.channels))', self.source)
+        collect = body(self.source, '/proc/civ_radio_collect_targets(')
+        self.assertIn('freqs |= R:freq', collect)
+        self.assertIn('for (var/f in R:multifreqlist)', collect)
+        tank_new = body(self.source, '/obj/structure/radio/transmitter_receiver/nopower/tank/New(')
+        self.assertIn('..()', tank_new)
+        self.assertIn('civ_radio_register(src)', tank_new)
+        self.assertIn('civ_radio_register(src)', (ROOT / 'code/modules/1713/gem_science.dm').read_text(encoding='utf-8'))
+        crew = (ROOT / 'code/modules/crew_round/crew_comms.dm').read_text(encoding='utf-8')
+        self.assertGreaterEqual(crew.count('civ_radio_register('), 2)
+        self.assertIn('civ_radio_register(src)', (ROOT / 'code/modules/station_operatives/raider_kit.dm').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

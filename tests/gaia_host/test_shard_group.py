@@ -6192,6 +6192,14 @@ class DiscordAppTests(unittest.TestCase):
         self.assertNotIn('discord_app', shard_group.supervise(group, self.start), 'stopped on request stays stopped')
         self.assertEqual({'started': True}, shard_group.discord_app_start(group, self.start))
 
+    def test_passes_translator_url_when_chat_translator_configured(self):
+        self.group['chat_translator'] = {'port': 55581, 'node': 'node'}
+        group = self.load()
+        self.assertTrue(shard_group.ensure_discord_app(group, self.start))
+        argv = self.started[0][0]
+        self.assertIn('--translator-url', argv)
+        self.assertEqual('http://127.0.0.1:55581', argv[argv.index('--translator-url') + 1])
+
     def test_an_update_to_its_files_starts_it_again(self):
         group = self.load()
         shard_group.ensure_discord_app(group, self.start)

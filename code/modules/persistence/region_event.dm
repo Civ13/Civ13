@@ -67,6 +67,8 @@ var/global/list/event_stash_registry = list()
 			.[id] = peer["name"]
 
 // Sends one message to a peer world over loopback. Wakes it first when asked.
+// DreamDaemon peer_address is a binary byond:// Topic port (not HTTP), so this
+// uses world.Export() cleanly without stalling on an HTTP timeout.
 // Returns the decoded reply, or null.
 /datum/region_event/proc/tell(id, message, list/fields, wake = TRUE)
 	if(!ready()) return null

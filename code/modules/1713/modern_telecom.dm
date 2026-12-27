@@ -103,15 +103,30 @@ var/global/civ_telecom_cursor = 1
 	..()
 	if (civ_telecom_devices.len < CIV_TELECOM_LIMIT)
 		civ_telecom_devices |= src
+	civ_radio_subscribe(src, frequency)
 
 /obj/structure/telecom/Destroy()
 	retired = TRUE
 	civ_telecom_devices -= src
+	civ_radio_unsubscribe(src, frequency)
 	return ..()
 
 /obj/structure/telecom/Del()
 	civ_telecom_devices -= src
+	civ_radio_unsubscribe(src, frequency)
 	..()
+
+/obj/structure/telecom/after_load()
+	. = ..()
+	civ_radio_subscribe(src, frequency)
+
+/// Updates frequency and keeps the pub-sub frequency registry in sync.
+/obj/structure/telecom/proc/set_frequency(new_frequency)
+	if (new_frequency == frequency)
+		return
+	var/old_frequency = frequency
+	frequency = new_frequency
+	civ_radio_retune(src, old_frequency, frequency)
 
 /obj/structure/telecom/persistence_runtime_var(var_name)
 	if (var_name in list("next_broadcast", "program_line", "retired"))
@@ -167,7 +182,7 @@ var/global/civ_telecom_cursor = 1
 			var/new_frequency = sanitize_integer(value, 150, 300, 200)
 			if (new_frequency != frequency)
 				interrupt_node_reception()
-			frequency = new_frequency
+				set_frequency(new_frequency)
 	if (choice == "Program" && istype(src, /obj/structure/telecom/station))
 		var/value = player_input(H, "Educational program", name, null, "anything", list("crafting", "farming", "medical"), FALSE)
 		if (H && within_reach(H, src) && H.stat == CONSCIOUS && H.can_use_hands() && H.stats[value][1] >= 100)
@@ -287,8 +302,8 @@ var/global/civ_telecom_cursor = 1
 	var/voice = sanitize(H.GetVoice(), 64)
 	civ_relay_log_line("STATION", "[key_name(H)] at [label] ([frequency]): [message]")
 	var/list/delivered = list()
-	for (var/obj/structure/telecom/R in civ_telecom_devices)
-		if (!node_receiver_available(R))
+	for (var/obj/structure/telecom/R in civ_radio_subscribers(frequency))
+		if (!istype(R) || !node_receiver_available(R))
 			continue
 		for (var/mob/living/human/listener in view(3, R))
 			if (delivered.len >= 32)
@@ -351,8 +366,8 @@ var/global/civ_telecom_cursor = 1
 		rusty_bolt_reradiate(src, telecom_lesson_text(program, line), null)
 	civ_relay_log_line("COURSE", "[broadcast_label()] ([frequency]): [announcement] [program] lesson [line]: [telecom_lesson_text(program, line)]")
 	var/list/delivered = list()
-	for (var/obj/structure/telecom/R in civ_telecom_devices)
-		if (!node_receiver_available(R))
+	for (var/obj/structure/telecom/R in civ_radio_subscribers(frequency))
+		if (!istype(R) || !node_receiver_available(R))
 			continue
 		for (var/mob/living/human/H in view(3, R))
 			if (delivered.len >= 32)

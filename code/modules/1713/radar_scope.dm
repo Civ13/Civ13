@@ -214,7 +214,7 @@
 
 /// Returns TRUE while H can read the scope: beside the running station and able to act.
 /obj/structure/radar_station/proc/scope_readable(mob/living/human/H)
-	return on && istype(H) && H.client && !H.incapacitated() && H.Adjacent(src)
+	return on && istype(H) && (H.client || discord_play_session(H)) && !H.incapacitated() && H.Adjacent(src)
 
 /// Opens the scope window for H.
 /obj/structure/radar_station/proc/scope_open(mob/living/human/H)
@@ -245,7 +245,13 @@
 			if (H && H.client)
 				show_browse(H, null, "window=[scope_window()]")
 			continue
-		H << output(list2params(list("\ref[src]", json_encode(scope_data(H, contacts, runways, beams)))), "[scope_window()].browser:upd")
+		var/payload = json_encode(scope_data(H, contacts, runways, beams))
+		if (H.client)
+			H << output(list2params(list("\ref[src]", payload)), "[scope_window()].browser:upd")
+		else
+			var/datum/agent_character/discord/DS = discord_play_session(H)
+			if (DS?.watch)
+				discord_watch_window_call(DS.watch, scope_window(), "upd", payload)
 
 /// Closes every open scope window and forgets the tracks.
 /obj/structure/radar_station/proc/scope_shut()
@@ -435,7 +441,7 @@ if(SP){for(i=0;i<(D.q||[]).length;i++)if(D.q[i][0]==c[9])I.appendChild(el('div',
 if(c[12])I.appendChild(el('div','Her last answer: '+c[12])).className='r';}
 if(TW)cv.onclick=function(e){var r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,i,b=null,bd=20*20,d;
 for(i=0;i<D.c.length;i++){d=Math.pow(px(D.c[i][0])-x,2)+Math.pow(py(D.c[i][1])-y,2);if(d<bd){bd=d;b=D.c[i][9];}}pick(b);};
-function upd(ref,s){if(ref!=REF)return;try{D=JSON.parse(s);}catch(e){return;}list();panel();draw();}
+function upd(ref,s){if(s===undefined){s=ref;}else if(ref!=REF){return;}try{D=typeof s==='string'?JSON.parse(s):s;}catch(e){return;}list();panel();draw();}
 list();panel();draw();if(!TW)setInterval(draw,80);
 "}
 
