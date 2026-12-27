@@ -36,22 +36,28 @@
 	var/key = "[S.cx],[S.cy]"
 	var/list/cached = squares_meta[key]
 	if (cached)
+		squares_meta -= key
+		squares_meta[key] = cached
 		here_strip = cached["t"]
 		here_roofs = cached["r"]
 		here_props = cached["p"]
 		return
-	var/list/meta = streamed_ground?.sidecar_spk_square_meta(S.cx, S.cy)
+	var/list/meta = streamed_ground ? (streamed_ground.sidecar_spk_square_meta_list(S.cx, S.cy) || streamed_ground.sidecar_spk_square_meta(S.cx, S.cy)) : null
 	if (islist(meta) && istext(meta["t"]))
 		here_strip = meta["t"]
 		here_roofs = istext(meta["r"]) ? meta["r"] : null
 		var/list/prop_map = null
 		var/list/raw_props = meta["p"]
 		if (islist(raw_props) && raw_props.len)
+			var/list/idx_keys = ground_index_keys()
 			prop_map = list()
 			for (var/list/rec in raw_props)
 				if (!islist(rec) || rec.len < 6)
 					continue
-				var/pkey = "[rec[1]]"
+				var/ridx = rec[1]
+				if (ridx < 1 || ridx > idx_keys.len)
+					continue
+				var/pkey = idx_keys[ridx]
 				if (!prop_map[pkey])
 					prop_map[pkey] = list()
 				prop_map[pkey] += list(rec)
@@ -142,13 +148,19 @@
 	var/rf = roof_at(T.x, T.y)
 	if (rf && !istype(T, /turf/wall))
 		if (rf == 1)
-			streamed_ground.spawn_roof(/obj/roof/wood/zombie_city, T)
+			if (streamed_ground)
+				streamed_ground.spawn_roof(/obj/roof/wood/zombie_city, T)
+			else
+				new /obj/roof/wood/zombie_city(T)
 		else if (rf == 2)
-			streamed_ground.spawn_roof(/obj/roof/concrete/zombie_city, T)
+			if (streamed_ground)
+				streamed_ground.spawn_roof(/obj/roof/concrete/zombie_city, T)
+			else
+				new /obj/roof/concrete/zombie_city(T)
 	if (!here_props)
 		return
 	var/idx = (T.y - bottom - 1) * GROUND_SQUARE + T.x - left
-	var/list/recs = here_props["[idx]"]
+	var/list/recs = here_props[ground_index_keys()[idx]]
 	if (!recs)
 		return
 	for (var/list/rec in recs)
@@ -186,7 +198,7 @@
 				ST.fuel = 0
 				AM = ST
 			if (13)
-				AM = streamed_ground.spawn_live_tree(T)
+				AM = streamed_ground ? streamed_ground.spawn_live_tree(T) : new /obj/structure/wild/tree/live_tree(T)
 			if (14)
 				AM = new /obj/structure/props/car_wreck/vertical(T)
 			if (15)
@@ -208,7 +220,7 @@
 	var/tier = 1
 	if (here_props)
 		var/idx = (O.y - bottom - 1) * GROUND_SQUARE + O.x - left
-		var/list/recs = here_props["[idx]"]
+		var/list/recs = here_props[ground_index_keys()[idx]]
 		if (recs)
 			for (var/list/rec in recs)
 				if (rec[4])

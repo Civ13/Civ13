@@ -34,6 +34,7 @@
 	simulated = FALSE
 	should_save = FALSE
 	var/datum/weakref/owner_ref = null // weak, so the board never keeps a character alive
+	var/tmp/prompting = FALSE
 
 /obj/evidence_board/New(loc, mob/living/human/H)
 	..()
@@ -41,6 +42,7 @@
 
 /obj/evidence_board/Destroy()
 	owner_ref = null
+	prompting = FALSE
 	return ..()
 
 /// Returns the character this board belongs to, or null once they are gone.
@@ -93,6 +95,8 @@
 	var/mob/living/human/H = owner()
 	if (!H || user != H)
 		return "That is not your display."
+	if (H.incapacitated() || H.restrained())
+		return "You cannot work the board like this."
 	switch (order)
 		if ("forget")
 			if (page == "PEOPLE" && value == H.get_identity_token())
@@ -135,23 +139,43 @@
 				return "Hold a blank sheet of paper to copy onto."
 			return H.copy_person_record(R, P) ? null : "You did not finish the copy."
 		if ("unpin")
+			if (page != "CASE")
+				return null
 			return H.case_unpin(value) ? "Unpinned." : "That is not on the board."
 		if ("note")
+			if (page != "CASE")
+				return null
+			if (prompting)
+				return "Finish what you are writing first."
 			var/list/pin = H.case_find_pin(value)
 			if (!pin)
 				return "That is not on the board."
+			prompting = TRUE
 			var/typed = player_input(H, "A short note for this pin (leave empty to clear it).", "Case Board", pin["n"], "text", null, TRUE)
-			if (isnull(typed) || !H.case_find_pin(value))
+			prompting = FALSE
+			if (isnull(typed) || QDELETED(src) || QDELETED(H) || H.stat != CONSCIOUS || H.incapacitated() || H.restrained())
+				return null
+			pin = H.case_find_pin(value)
+			if (!pin)
 				return null
 			typed = copytext(trim(sanitize(typed)), 1, EVIDENCE_NOTE_MAX + 1)
 			pin["n"] = typed
 			return typed ? "Noted." : "Note cleared."
 		if ("link")
+			if (page != "CASE")
+				return null
+			if (prompting)
+				return "Finish what you are writing first."
 			var/list/ends = splittext("[value]", "|")
 			if (ends.len != 2)
 				return "Pick two pins to link."
-			return H.case_link(ends[1], ends[2])
+			prompting = TRUE
+			. = H.case_link(ends[1], ends[2])
+			prompting = FALSE
+			return .
 		if ("unlink")
+			if (page != "CASE")
+				return null
 			var/index = text2num(value)
 			var/list/links = H.case_board ? H.case_board["links"] : null
 			if (!islist(links) || !isnum(index) || index < 1 || index > links.len)
@@ -159,6 +183,8 @@
 			links.Cut(index, index + 1)
 			return "Link removed."
 		if ("clear")
+			if (page != "CASE")
+				return null
 			H.case_board = null
 			return "The board is clear."
 	return "Nothing answers."
@@ -231,7 +257,9 @@
 /// Returns the RECORDS page: person records carried or within reach.
 /mob/living/human/proc/evidence_records()
 	var/list/rows = list()
-	for (var/obj/item/weapon/person_record/R in person_records_near(src, src))
+	var/list/near = person_records_near(src, src)
+	var/list/carried = near.len ? get_contents() : null
+	for (var/obj/item/weapon/person_record/R in near)
 		rows += list(list(
 			"ref" = "\ref[R]",
 			"name" = R.subject_label(),
@@ -239,7 +267,7 @@
 			"prints" = R.prints ? R.prints.len : 0,
 			"notes" = !!R.notes,
 			"readable" = paper_knows_written_language(src, R.language_id),
-			"carried" = (R in get_contents()),
+			"carried" = (carried && (R in carried)),
 			"known" = !!(acquaintances && islist(acquaintances[R.subject_token]))))
 	return list("records" = rows, "count" = rows.len, "paper" = !!evidence_blank_paper())
 
@@ -314,8 +342,14 @@
 		if ((L["a"] == a && L["b"] == b) || (L["a"] == b && L["b"] == a))
 			return "They are already linked."
 	var/typed = player_input(src, "What links them? (A few words, or leave empty.)", "Case Board", null, "text", null, TRUE)
-	if (isnull(typed) || !case_find_pin(a) || !case_find_pin(b))
+	if (isnull(typed) || QDELETED(src) || stat != CONSCIOUS || incapacitated() || restrained() || !islist(case_board) || !case_find_pin(a) || !case_find_pin(b))
 		return null
+	links = case_board["links"]
+	if (!islist(links) || links.len >= EVIDENCE_LINKS)
+		return null
+	for (var/list/L in links)
+		if ((L["a"] == a && L["b"] == b) || (L["a"] == b && L["b"] == a))
+			return null
 	typed = copytext(trim(sanitize(typed)), 1, EVIDENCE_NOTE_MAX + 1)
 	links += list(list("a" = a, "b" = b, "n" = typed))
 	return "Linked."

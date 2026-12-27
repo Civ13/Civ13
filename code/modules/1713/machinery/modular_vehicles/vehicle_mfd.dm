@@ -145,50 +145,60 @@
 
 /// Returns the DRIVE page reading of this vehicle for station.
 /obj/structure/vehicleparts/axis/proc/mfd_drive(station)
+	var/engine_state = tank_hud_engine_state()
+	var/fuel = tank_hud_fuel()
+	var/top = top_gear()
 	var/list/R = list(
-		"engine" = tank_hud_engine_state(),
+		"engine" = engine_state,
 		"engine_name" = engine ? "[engine.name]" : null,
 		"steam" = runs_on_steam(),
 		"gear" = (engine && engine.on) ? currentspeed : null,
-		"top" = top_gear(),
+		"top" = top,
 		"gears" = speeds,
 		"reverse" = reverse,
 		"moving" = moving,
-		"fuel" = tank_hud_fuel(),
+		"fuel" = fuel,
 		"fuel_left" = round(fuel_left(), 0.1),
 		"fuel_max" = fuel_capacity_units(),
 		"range" = drive_range_tiles(),
 		"type" = "[vehicle_type]")
 	var/interval = (moving && currentspeed > 0) ? gear_interval(currentspeed) : 0
 	R["kmh"] = interval > 0 ? round(36 / interval, 0.1) : 0
-	var/top_interval = gear_interval(top_gear())
+	var/top_interval = gear_interval(top)
 	R["top_kmh"] = top_interval > 0 ? round(36 / top_interval, 0.1) : 0
-	R["warn"] = mfd_warnings()
+	R["warn"] = mfd_warnings(engine_state, null, null, fuel, null, TRUE)
 	R["controls"] = mfd_drive_controls(station)
 	R["lines"] = fuel_report_lines()
 	return R
 
 // Every warning the crew panel could give, the gravest first.
 /// Returns the vehicle's warnings for its crew displays, the gravest first.
-/obj/structure/vehicleparts/axis/proc/mfd_warnings()
+/obj/structure/vehicleparts/axis/proc/mfd_warnings(engine_state = null, list/sides = null, list/gear = null, fuel = null, leaking = null, has_fuel = FALSE)
 	. = list()
-	var/state = tank_hud_engine_state()
+	var/state = isnull(engine_state) ? tank_hud_engine_state() : engine_state
 	if (state == "broken")
 		. += list(list("ENGINE DAMAGED", "#ff6060"))
 	else if (state == "none")
 		. += list(list("NO ENGINE", "#ff6060"))
-	var/list/sides = tank_hud_hull()
+	if (!islist(sides))
+		sides = tank_hud_hull()
 	for (var/side in sides)
 		if (sides[side] >= 3)
 			. += list(list("[side == "back" ? "REAR" : uppertext(side)] BREACHED", "#ff6060"))
-	var/list/gear = tank_hud_running_gear()
+	if (!islist(gear))
+		gear = tank_hud_running_gear()
 	if (gear["left"] || gear["right"])
 		. += list(list("[gear["left"] && gear["right"] ? "RUNNING GEAR" : (gear["left"] ? "LEFT" : "RIGHT")] OUT", "#ff6060"))
-	for (var/obj/structure/vehicleparts/frame/F in components)
-		if (!QDELETED(F) && F.leaking_tank())
-			. += list(list("FUEL TANK LEAKING", "#ffc040"))
-			break
-	var/fuel = tank_hud_fuel()
+	if (isnull(leaking))
+		leaking = FALSE
+		for (var/obj/structure/vehicleparts/frame/F in components)
+			if (!QDELETED(F) && F.leaking_tank())
+				leaking = TRUE
+				break
+	if (leaking)
+		. += list(list("FUEL TANK LEAKING", "#ffc040"))
+	if (!has_fuel)
+		fuel = tank_hud_fuel()
 	if (!isnull(fuel) && fuel < 0.15)
 		. += list(list(fuel <= 0 ? "NO FUEL" : "LOW FUEL", fuel <= 0 ? "#ff6060" : "#ffc040"))
 	if (reverse)
@@ -199,7 +209,9 @@
 
 /// Returns the HULL page reading: armour by side, running gear and tanks.
 /obj/structure/vehicleparts/axis/proc/mfd_hull()
-	var/list/R = list("sides" = tank_hud_hull(), "engine" = tank_hud_engine_state(), "heading" = dir2text(dir))
+	var/list/sides = tank_hud_hull()
+	var/engine_state = tank_hud_engine_state()
+	var/list/R = list("sides" = sides, "engine" = engine_state, "heading" = dir2text(dir))
 	var/list/wheels_out = list()
 	// Fitted wheels ride inside their frames, so go by their tiles, measured
 	// from the middle of the running gear.
@@ -253,7 +265,7 @@
 			leaking = TRUE
 	R["frames"] = frames
 	R["leaking"] = leaking
-	R["warn"] = mfd_warnings()
+	R["warn"] = mfd_warnings(engine_state, sides, null, null, leaking)
 	return R
 
 /////////////////////////////////////////////////////////////////////////////
@@ -318,8 +330,9 @@
 /// Returns the CREW page reading: the roster and the state of the vehicle, with turret T.
 /obj/structure/vehicleparts/axis/proc/mfd_crew(obj/structure/turret/T)
 	var/list/R = tank_crew_reading(TANK_STATION_COMMANDER, src, T)
-	R["crew"] = tank_hud_crew(T)
-	R["warn"] = mfd_warnings()
+	if (!R["crew"])
+		R["crew"] = tank_hud_crew(T)
+	R["warn"] = mfd_warnings(R["engine"], R["hull"], R["gear"], R["fuel"], null, TRUE)
 	R["range_left"] = drive_range_tiles()
 	return R
 

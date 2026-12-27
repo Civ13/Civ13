@@ -4,8 +4,8 @@
 // When a map turns on book_research (on top of recipe_books), research
 // benches belong to nobody and store nothing. A book placed on the bench
 // holds the work: progress and finished chapters are written into the
-// book, so research travels with it. Finishing a node teaches no one;
-// anyone (researchers included) learns it by studying the chapter.
+// book, so research travels with it. Finishing new research teaches the
+// inventor directly; everyone else learns by studying the chapter.
 //
 // The book keeps its data in two strings so the map object saver keeps
 // them like any other text var:
@@ -50,9 +50,10 @@
 /obj/item/weapon/book/proc/has_research_chapter(node_id)
 	return node_id in research_chapter_list()
 
-// A capstone chapter that comes into being by any route (research, writing it
-// from memory, copying, printing) can move the era if that land also has
-// someone who knows the chapter (era_loss.dm).
+// Genuine local discovery (discovered = TRUE) teaches the inventor and can
+// advance a persistent land by at most one era immediately. Copied, printed,
+// rebound or memory-written chapters wait on the periodic era clock
+// (era_loss.dm) so imported books cannot jump eras immediately.
 /// Writes a finished chapter for node_id into this book, recording its writer and language. Returns FALSE when it is invalid or already present.
 /obj/item/weapon/book/proc/add_research_chapter(node_id, discovered = FALSE, mob/living/human/writer = null, language = null)
 	if (!valid_recipe_node_id(node_id))
@@ -68,9 +69,12 @@
 	clear_research_progress(node_id)
 	clear_research_bill(node_id)
 	var/datum/research_node/N = get_research_node(node_id)
+	if (discovered && ishuman(writer) && map?.book_research_enabled() && !writer.knows_recipe_node(node_id))
+		if (writer.learn_recipe_node(node_id))
+			to_chat(writer, SPAN_NOTICE("You have learned <b>[N.name]</b> from completing the chapter."))
 	if (!map?.persistence || get_turf(src))
 		map?.book_research_node_finished(N, !discovered)
-	if (discovered && map?.persistence && map.book_research_enabled() && N?.mode == RESEARCH_MODE_PROTOTYPE && N.era_tier > map.ordinal_age && writer)
+	if (discovered && map?.persistence && map.book_research_enabled() && N?.mode == RESEARCH_MODE_PROTOTYPE && N.era_tier > map.ordinal_age && writer && !(N.id in era_local_capstone_subjects()))
 		to_chat(writer, SPAN_NOTICE("The chapter is complete. For the land to enter the new era, someone here must study it and a written copy must stay here."))
 	return TRUE
 
@@ -143,29 +147,39 @@
 	// Late capstones also need their bill of materials (era_bills.dm).
 	if (!bill_complete(node_id))
 		return FALSE
+	if (!writer && ishuman(contributor) && map?.book_research_enabled() && !contributor.knows_recipe_node(node_id))
+		if (contributor.learn_recipe_node(node_id))
+			to_chat(contributor, SPAN_NOTICE("You have learned <b>[N.name]</b> from completing the chapter."))
 	add_research_chapter(node_id, TRUE, writer)
 	return TRUE
 
-// Writing a capstone does not teach it. A persistent region can advance
-// immediately only when a scholar in that land already knows this chapter.
+// Genuine local discovery advances a persistent region by at most one era
+// immediately once both a local scholar and a written copy exist here. Copied,
+// printed or rewritten chapters wait on the periodic clock (era_loss.dm).
 /// Raises the map's era when a prototype research node N finishes in book mode, and announces it to the world.
 /obj/map_metadata/proc/book_research_node_finished(datum/research_node/N, rewritten = FALSE)
 	if (!N || !book_research_enabled() || N.mode != RESEARCH_MODE_PROTOTYPE || N.era_tier <= ordinal_age)
 		return
 	if (persistence)
+		if (rewritten)
+			return
 		if (!(N.id in era_local_capstone_subjects()) || era_record_tier_for(era_record_items, list(N.id)) <= ordinal_age)
 			return
-	ordinal_age = N.era_tier
-	note_research_era()
-	var/new_year = ordinal_age_year(N.era_tier)
+	var/next_era = persistence ? min(N.era_tier, ordinal_age + 1) : N.era_tier
+	ordinal_age = next_era
+	var/new_year = ordinal_age_year(next_era)
 	if (new_year)
 		age = new_year
-	era_records_settled()
-	if (rewritten)
-		log_game("Book research: [N.id] was written down again; the world returns to era [N.era_tier].")
-		to_chat(world, "<big><font color='#c98a1d'><b>[N.name]</b> is written down again, and these lands return to the <b>[ordinal_age_name(N.era_tier)]</b>!</font></big>")
+	if (next_era >= N.era_tier)
+		era_records_settled()
 	else
-		to_chat(world, "<big><font color='#c98a1d'>The discovery of <b>[N.name]</b> sends these lands into the <b>[ordinal_age_name(N.era_tier)]</b>!</font></big>")
+		set_era_record_clock("missing_since", null)
+	set_era_record_clock("last_step", world.realtime)
+	if (rewritten)
+		log_game("Book research: [N.id] was written down again; the world returns to era [next_era].")
+		to_chat(world, "<big><font color='#c98a1d'><b>[N.name]</b> is written down again, and these lands return to the <b>[ordinal_age_name(next_era)]</b>!</font></big>")
+	else
+		to_chat(world, "<big><font color='#c98a1d'>The discovery of <b>[N.name]</b> sends these lands into the <b>[ordinal_age_name(next_era)]</b>!</font></big>")
 	knowledge_era_advanced()
 
 // One era up, toward a later capstone that was carried into this land and
@@ -177,7 +191,6 @@
 	var/gained = ordinal_age + 1
 	var/datum/research_node/cap = era_capstone_node(gained)
 	ordinal_age = gained
-	note_research_era()
 	var/year = ordinal_age_year(gained)
 	if (year)
 		age = year
@@ -435,6 +448,9 @@
 		return
 	// Naturalist's notes (naturalist_finds.dm).
 	if (istype(W, /obj/item/weapon/paper) && take_find_notes(W, user))
+		return
+	// Charred fragment from a burned research book (book_pages.dm).
+	if (istype(W, /obj/item/weapon/paper/charred_fragment) && take_charred_fragment(W, user))
 		return
 	// A writing tool that is not a sample for this subject rests on the bench.
 	if (scholar_tool_rate(W) > 0)

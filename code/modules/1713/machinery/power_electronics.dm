@@ -92,6 +92,10 @@
 
 /// Opens or closes this device for user from afar. Returns a refusal text, or null.
 /obj/structure/power_protection/proc/remote_switch(mob/user)
+	if (user)
+		var/mob/living/human/H = user
+		if (!istype(H) || H.lying || H.incapacitated() || H.restrained() || !H.can_use_hands())
+			return "You cannot work the switches like this."
 	if (!hand_switch)
 		return "\The [src] cannot be switched: a fuse only blows."
 	if (!in_service())
@@ -165,7 +169,6 @@
 
 /obj/structure/grid_panel/mfd_reading(page, mob/user, datum/mfd/view)
 	var/obj/structure/cable/C = panel_cable()
-	update_icon()
 	if (page != "GRID" || !C)
 		return list("current" = "", "tier" = "LV", "supply" = 0, "demand" = 0, "rating" = 0, "loss" = 0, "frequency" = 0, "sagging" = 0, "overload" = 0, "idle" = 0, "devices" = list(), "converters" = list())
 	var/identity = C.component_id
@@ -226,6 +229,10 @@
 		"converters" = converters)
 
 /obj/structure/grid_panel/mfd_order(page, order, value, mob/user, datum/mfd/view)
+	if (user || view)
+		var/mob/living/human/H = user
+		if (!istype(H) || H.lying || H.incapacitated() || H.restrained() || !H.can_use_hands())
+			return "You cannot work the panel like this."
 	if (page != "GRID" || order != "toggle")
 		return "Nothing answers."
 	var/obj/structure/cable/C = panel_cable()
@@ -243,6 +250,8 @@
 	if (!panel_cable())
 		to_chat(H, "Secure it on a cable with a wrench first.")
 		return
+	update_icon()
+	mfd_context_station_used(H, src)
 	var/why = vehicle_mfd_open(H, src)
 	if (why)
 		to_chat(H, SPAN_WARNING(why))

@@ -116,4 +116,5 @@
 		"S" = list("what" = "A storage module with two crates.", "use" = "Keeps supplies, catch and spares aboard.", "how" = "Built with the base; a storage module kit (60 steel, Sealed Habitats) adds another."),
 		"M" = list("what" = "A moon pool: a wet room open to the sea through a well in its floor.", "use" = "Divers in sealed suits drop through it to the seabed and come back up the same way. Its air holds the water down; if the air is lost it floods.", "how" = "Built with the base; a moon pool module kit (60 steel, Sealed Habitats) adds another."),
 		"A" = list("what" = "An airlock with an inner and an outer hatch.", "use" = "A lock-out for divers: pump it down, open the outer hatch and it floods; shut it and pressurise to blow it dry.", "how" = "Dock it to exactly one module so its outer hatch faces the sea; an airlock module kit (50 steel, Sealed Habitats) adds another."),
+		"x" = list("what" = "The eraser.", "use" = "Clears a slot to open seabed.", "how" = "Click a slot. Undo brings it back."),
 	)

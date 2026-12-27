@@ -169,6 +169,7 @@
 	printed.written_pages = pages.Copy()
 	printed.rebuild_dat()
 	drawing_set_list(printed, drawings_copy(original.drawings))
+	// Printed chapters pass discovered = FALSE and never bypass era_loss.dm.
 	for (var/node_id in chapters)
 		printed.add_research_chapter(node_id)
 	printed.copy_cipher_from(original)

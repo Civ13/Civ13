@@ -54,15 +54,35 @@
 		return "There is nothing to show."
 	var/why = streamed_ground ? null : "There are no safehouses here."
 	if (!why)
+		var/datum/mfd_frame/F = mfd_frame()
 		var/obj/home_survey/survey = null
-		for (var/i in 1 to 2)
-			var/datum/mfd/V = vehicle_mfd_of(H, i)
-			if (V && istype(V.source, /obj/home_survey))
-				survey = V.source
-		why = vehicle_mfd_open(H, survey || new /obj/home_survey(null, H))
+		var/free_slot = 0
+		if (!F.viewer_ok(H))
+			why = "There is nothing to show."
+		else
+			for (var/i in 1 to F.slots)
+				var/datum/mfd/V = vehicle_mfd_of(H, i)
+				if (!V)
+					if (!free_slot)
+						free_slot = i
+				else if (istype(V.source, /obj/home_survey))
+					survey = V.source
+			if (!free_slot)
+				why = "Every display is open already."
+		if (!why)
+			var/made = !survey
+			if (made)
+				survey = new /obj/home_survey(null, H)
+			why = vehicle_mfd_open(H, survey, free_slot)
+			if (why && made)
+				qdel(survey)
 	if (why)
 		to_chat(H, SPAN_WARNING(why))
 	return why
+
+/obj/home_survey/mfd_closed(mob/user, datum/mfd/view)
+	if (!mfd_source_still_open(src, view))
+		qdel(src)
 
 /obj/home_survey/mfd_kind()
 	return "home"
@@ -222,6 +242,8 @@
 /obj/home_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "HOME" || user != owner || !streamed_ground || !owner.ckey)
 		return "Nothing answers."
+	if (owner.incapacitated() || owner.restrained())
+		return "You cannot do that like this."
 	var/me = owner.ckey
 	var/mine = streamed_ground.home_of(me)
 	var/datum/ground_home/H = mine ? streamed_ground.homes[mine] : null

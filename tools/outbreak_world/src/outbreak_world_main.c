@@ -44,7 +44,7 @@
 #define HM_VAL_OFF(v)           ((uint64_t)(v) & 0xFFFFFFFFFFULL)
 #define HM_VAL_BYTES(v)         ((uint32_t)((uint64_t)(v) >> 40))
 
-#define SPK_CELL_CACHE_SLOTS 32u
+#define SPK_CELL_CACHE_SLOTS 64u
 
 typedef struct {
 	int      valid;
@@ -87,7 +87,7 @@ typedef struct {
 	uint64_t     puts_count;
 	uint64_t     gets_count;
 
-	/* Optional mounted Sapphire SPK archive (zero-copy mmap) + 32-cell LRU decompressed cache */
+	/* Optional mounted Sapphire SPK archive (zero-copy mmap) + 64-cell LRU decompressed cache */
 	int          spk_loaded;
 	int          spk_mapped;
 #ifdef _WIN32
@@ -137,6 +137,10 @@ static int32_t read_i32_le(const uint8_t *p) {
 }
 static uint16_t read_u16_le(const uint8_t *p) {
 	return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+static void write_u16_le(uint8_t *p, uint16_t v) {
+	p[0] = (uint8_t)(v & 0xffu);
+	p[1] = (uint8_t)((v >> 8) & 0xffu);
 }
 static void write_u32_le(uint8_t *p, uint32_t v) {
 	p[0] = (uint8_t)(v & 0xffu);
@@ -1123,6 +1127,122 @@ static int spk_read_square_meta_json(WorldState *s, uint32_t cx, uint32_t cy, ch
 	return 1;
 }
 
+/* Binary PZMC square metadata (Protocol rev 4, zero JSON encode/decode):
+ * [1024B terrain ('@'+safe_code)][u8 has_roof][optional 1024B roof][u32 prop_count][prop_count * 8B]
+ * Each 8B prop record: [u16 idx1][u16 prop_id][u8 dir_flags][u8 loot_table][u8 loot_tier][u8 storey]. */
+static int spk_read_square_meta_bin(WorldState *s, uint32_t cx, uint32_t cy, uint8_t **out_buf, uint32_t *out_len) {
+	*out_buf = NULL;
+	*out_len = 0;
+	if (!s->spk_loaded) return 0;
+	uint32_t ci = cx / 8u;
+	uint32_t cj = cy / 8u;
+	const SpkCellSlot *slot = NULL;
+	int rc = spk_load_cell_cached(s, ci, cj, &slot);
+	if (rc <= 0) return rc;
+
+	uint32_t sub_x = (cx % 8u) * 32u;
+	uint32_t sub_y = (cy % 8u) * 32u;
+	const uint8_t *terrain = slot->buf;
+	const uint8_t *roofs = NULL;
+	const OwPzmcPropRec *props = NULL;
+	uint32_t props_count = 0;
+
+	if (slot->is_pzmc) {
+		OwPzmcHeader h;
+		memcpy(&h, slot->buf, sizeof(h));
+		terrain = slot->buf + h.terrain_off;
+		if (h.layer_mask & OW_PZMC_L_ROOF_FLAGS) {
+			roofs = slot->buf + h.roof_flags_off;
+		}
+		if ((h.layer_mask & OW_PZMC_L_PROPS) && h.props_count > 0) {
+			props = (const OwPzmcPropRec *)(slot->buf + h.props_off);
+			props_count = h.props_count;
+		}
+	}
+
+	uint8_t t_buf[1024];
+	uint8_t r_buf[1024];
+	uint8_t has_roof = 0;
+	for (uint32_t row = 0; row < 32u; row++) {
+		size_t off = (size_t)(sub_y + row) * 256u + sub_x;
+		for (uint32_t col = 0; col < 32u; col++) {
+			uint32_t idx = row * 32u + col;
+			t_buf[idx] = encode_safe_code(terrain[off + col]);
+			if (roofs) {
+				uint8_t rv = roofs[off + col];
+				if (rv) has_roof = 1;
+				r_buf[idx] = encode_safe_code(rv);
+			}
+		}
+	}
+
+	uint32_t target_sub = (cy % 8u) * 8u + (cx % 8u);
+	uint32_t lo = 0;
+	int sorted = 1;
+	uint32_t match_cnt = 0;
+	if (props && props_count > 0) {
+		uint32_t hi = props_count;
+		if (props_count >= 2) {
+			uint32_t s0 = (props[0].local_y / 32u) * 8u + (props[0].local_x / 32u);
+			uint32_t sl = (props[props_count - 1].local_y / 32u) * 8u + (props[props_count - 1].local_x / 32u);
+			if (s0 > sl) sorted = 0;
+		}
+		if (sorted) {
+			while (lo < hi) {
+				uint32_t mid = lo + (hi - lo) / 2u;
+				uint32_t sm = (props[mid].local_y / 32u) * 8u + (props[mid].local_x / 32u);
+				if (sm < target_sub) lo = mid + 1u;
+				else hi = mid;
+			}
+		} else {
+			lo = 0;
+		}
+		for (uint32_t i = lo; i < props_count; i++) {
+			uint32_t sm = (props[i].local_y / 32u) * 8u + (props[i].local_x / 32u);
+			if (sorted && sm > target_sub) break;
+			if (sm == target_sub) match_cnt++;
+		}
+	}
+
+	size_t total = 1024u + 1u + (has_roof ? 1024u : 0u) + 4u + (size_t)match_cnt * 8u;
+	if (total > OW_MAX_FRAME_BYTES) return -1;
+	uint8_t *buf = (uint8_t *)malloc(total);
+	if (!buf) return -1;
+
+	size_t pos = 0;
+	memcpy(buf + pos, t_buf, 1024u);
+	pos += 1024u;
+	buf[pos++] = has_roof;
+	if (has_roof) {
+		memcpy(buf + pos, r_buf, 1024u);
+		pos += 1024u;
+	}
+	write_u32_le(buf + pos, match_cnt);
+	pos += 4u;
+
+	if (props && match_cnt > 0) {
+		for (uint32_t i = lo; i < props_count; i++) {
+			uint32_t sm = (props[i].local_y / 32u) * 8u + (props[i].local_x / 32u);
+			if (sorted && sm > target_sub) break;
+			if (sm != target_sub) continue;
+			uint32_t lx = props[i].local_x - sub_x;
+			uint32_t ly = props[i].local_y - sub_y;
+			uint16_t idx1 = (uint16_t)(ly * 32u + lx + 1u);
+			write_u16_le(buf + pos + 0, idx1);
+			write_u16_le(buf + pos + 2, props[i].prop_id);
+			buf[pos + 4] = props[i].dir_flags;
+			buf[pos + 5] = props[i].loot_table;
+			buf[pos + 6] = props[i].loot_tier;
+			buf[pos + 7] = props[i].storey;
+			pos += 8u;
+		}
+	}
+
+	*out_buf = buf;
+	*out_len = (uint32_t)pos;
+	return 1;
+}
+
 /* ---------- PZMC Builder Helpers & Knox County / External Grid CLI ---------- */
 
 static int cmp_pzmc_prop(const void *a, const void *b) {
@@ -1820,6 +1940,20 @@ static int run_self_test(const char *tmp_dir) {
 			return 1;
 		}
 		free(mjson);
+		uint8_t *mbin = NULL;
+		uint32_t mblen = 0;
+		if (spk_read_square_meta_bin(&g_state, 8u, 16u, &mbin, &mblen) != 1
+			|| mblen != 1024u + 1u + 1024u + 4u + 8u
+			|| mbin[1024] != 1u
+			|| read_u32_le(mbin + 2049u) != 1u
+			|| read_u16_le(mbin + 2053u) != 397u
+			|| read_u16_le(mbin + 2055u) != 6u
+			|| mbin[2057u] != 4u || mbin[2058u] != 2u || mbin[2059u] != 2u || mbin[2060u] != 1u) {
+			fprintf(stderr, "FAIL: pz_grid meta_bin mismatch len=%u\n", mblen);
+			free(mbin);
+			return 1;
+		}
+		free(mbin);
 	}
 
 	/* 2. Open full 19,968 x 16,128 Knox County PZMC SPK + WAL */
@@ -1859,6 +1993,20 @@ static int run_self_test(const char *tmp_dir) {
 			fprintf(stderr, "FAIL: expected roof + props in Muldraugh building\n");
 			free(mj);
 			return 1;
+		}
+		if (s_i == 9u) {
+			uint8_t *mb = NULL;
+			uint32_t mbl = 0;
+			if (spk_read_square_meta_bin(&g_state, 35u * 8u + 1u, 31u * 8u + 1u, &mb, &mbl) != 1
+				|| mbl < 2053u || mb[1024] != 1u
+				|| memcmp(mb, mj + 6, 1024u) != 0
+				|| read_u32_le(mb + 2049u) == 0u) {
+				fprintf(stderr, "FAIL: spk_read_square_meta_bin Muldraugh mismatch len=%u\n", mbl);
+				free(mb);
+				free(mj);
+				return 1;
+			}
+			free(mb);
 		}
 		free(mj);
 	}
@@ -2634,6 +2782,20 @@ int main(int argc, char **argv) {
 				write_reply(OW_STATUS_NOT_FOUND, NULL, 0);
 			} else {
 				write_reply_str(OW_STATUS_ERR, "ERR:spk meta failed");
+			}
+		} else if (op == OW_OP_SPK_SQUARE_META_BIN) {
+			if (len < 8u || !g_state.opened) { write_reply_str(OW_STATUS_ERR, "ERR:not open"); continue; }
+			uint32_t cx = read_u32_le(req_buf), cy = read_u32_le(req_buf + 4);
+			uint8_t *mbin = NULL;
+			uint32_t mlen = 0;
+			int rc = spk_read_square_meta_bin(&g_state, cx, cy, &mbin, &mlen);
+			if (rc == 1) {
+				write_reply(OW_STATUS_OK, mbin, mlen);
+				free(mbin);
+			} else if (rc == 0) {
+				write_reply(OW_STATUS_NOT_FOUND, NULL, 0);
+			} else {
+				write_reply_str(OW_STATUS_ERR, "ERR:spk meta bin failed");
 			}
 		} else if (op == OW_OP_STATS) {
 			uint64_t dsum = g_state.opened ? ow_dead_sum(g_state.dead_counts, g_state.total_squares) : 0ULL;

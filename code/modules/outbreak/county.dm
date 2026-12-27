@@ -132,14 +132,17 @@
 		return null
 	var/key = "[i],[j]"
 	var/datum/outbreak_cell/C = cells[key]
-	if (!C)
-		C = new
-		C.i = i
-		C.j = j
+	if (C)
+		cells -= key
 		cells[key] = C
-		lay_out(C)
-		while (cells.len > COUNTY_CELLS_KEPT)
-			cells.Cut(1, 2)
+		return C
+	C = new
+	C.i = i
+	C.j = j
+	cells[key] = C
+	lay_out(C)
+	while (cells.len > COUNTY_CELLS_KEPT)
+		cells.Cut(1, 2)
 	return C
 
 /// Returns the kind of place cell i, j holds. The middle of the county is a town.
@@ -351,8 +354,11 @@
 /// Returns the plan of the block between street lines column and column + 1, row and row + 1.
 /datum/ground_source/outbreak/proc/block_plan(datum/outbreak_cell/C, column, row)
 	var/key = "[C.i],[C.j],[column],[row]"
-	if (plans[key])
-		return plans[key]
+	var/datum/zombie_city_generator/block/cached = plans[key]
+	if (cached)
+		plans -= key
+		plans[key] = cached
+		return cached
 	var/list/A = C.columns[column]
 	var/list/B = C.columns[column + 1]
 	var/list/D = C.rows[row]
@@ -366,8 +372,11 @@
 /// Returns the plan of lot number of cell C.
 /datum/ground_source/outbreak/proc/lot_plan(datum/outbreak_cell/C, number)
 	var/key = "[C.i],[C.j],lot[number]"
-	if (plans[key])
-		return plans[key]
+	var/datum/zombie_city_generator/block/cached = plans[key]
+	if (cached)
+		plans -= key
+		plans[key] = cached
+		return cached
 	var/list/lot = C.lots[number]
 	var/datum/zombie_city_generator/block/G = new(
 		ground_hash(seed, C.i * 64 + number, C.j, 81) + 1, lot[3] - lot[1] + 1, lot[4] - lot[2] + 1)
@@ -380,8 +389,11 @@
 	left = S.left() - 1
 	bottom = S.bottom() - 1
 	note_age()
-	here = drawn["[S.cx],[S.cy]"]
+	var/skey = "[S.cx],[S.cy]"
+	here = drawn[skey]
 	if (here)
+		drawn -= skey
+		drawn[skey] = here
 		return
 	here = new
 	var/datum/outbreak_cell/C = cell_at(round(left / OUTBREAK_CELL), round(bottom / OUTBREAK_CELL))
@@ -463,12 +475,13 @@
 
 /// Lays code on one tile of the square, clearing it.
 /datum/ground_source/outbreak/proc/lay(index, code)
+	var/key = ground_index_keys()[index]
 	here.codes[index] = code
 	here.props[index] = null
 	here.roofs[index] = OUTBREAK_OPEN
 	here.tables[index] = null
-	here.cars -= "[index]"
-	here.tents -= "[index]"
+	here.cars -= key
+	here.tents -= key
 
 /// Draws the part of a highway that crosses the square, with a gravel edge.
 /datum/ground_source/outbreak/proc/draw_road(list/road)
@@ -579,7 +592,7 @@
 				var/over = at[1] - left
 				var/up = at[2] - bottom
 				if (over >= 1 && up >= 1 && over <= GROUND_SQUARE && up <= GROUND_SQUARE)
-					here.cars["[(up - 1) * GROUND_SQUARE + over]"] = list(kind, a, b, way, corner[1], corner[2])
+					here.cars[ground_index_keys()[(up - 1) * GROUND_SQUARE + over]] = list(kind, a, b, way, corner[1], corner[2])
 		return
 	if (way == NORTH || way == SOUTH)
 		put_prop(x + ground_hash(seed, x, y, 94) % 2, y, /obj/structure/props/car_wreck/vertical)
@@ -673,6 +686,7 @@
 	var/list/g_tiers = G.tiers
 	var/list/g_loose = G.loose
 	var/list/g_facing = G.facing
+	var/list/idx_keys = ground_index_keys()
 	for (var/y in first_y to last_y)
 		var/from = (y - y0) * G.w - x0 + 1
 		var/onto = (y - bottom - 1) * GROUND_SQUARE - left
@@ -685,23 +699,23 @@
 			h_tables[index] = g_tables[i]
 			h_tiers[index] = g_tiers[i]
 			if (g_loose[i])
-				here.loose["[index]"] = g_loose[i]
+				here.loose[idx_keys[index]] = g_loose[i]
 			if (g_facing[i])
-				here.facing["[index]"] = g_facing[i]
+				here.facing[idx_keys[index]] = g_facing[i]
 	if (G.lights.len)
 		for (var/key in G.lights)
 			var/i = text2num(key) - 1
 			var/mx = x0 + (i % G.w)
 			var/my = y0 + round(i / G.w)
 			if (mx >= first_x && mx <= last_x && my >= first_y && my <= last_y)
-				here.lights["[(my - bottom - 1) * GROUND_SQUARE + mx - left]"] = G.lights[key]
+				here.lights[idx_keys[(my - bottom - 1) * GROUND_SQUARE + mx - left]] = G.lights[key]
 	if (G.tents.len)
 		for (var/key in G.tents)
 			var/i = text2num(key) - 1
 			var/mx = x0 + (i % G.w)
 			var/my = y0 + round(i / G.w)
 			if (mx >= first_x && mx <= last_x && my >= first_y && my <= last_y)
-				here.tents["[(my - bottom - 1) * GROUND_SQUARE + mx - left]"] = TRUE
+				here.tents[idx_keys[(my - bottom - 1) * GROUND_SQUARE + mx - left]] = TRUE
 	if (G.cars.len)
 		for (var/key in G.cars)
 			var/i = text2num(key) - 1
@@ -709,7 +723,7 @@
 			var/my = y0 + round(i / G.w)
 			if (mx >= first_x && mx <= last_x && my >= first_y && my <= last_y)
 				var/list/part = G.cars[key]
-				here.cars["[(my - bottom - 1) * GROUND_SQUARE + mx - left]"] = list(part[1], part[2], part[3], part[4], part[5] + x0 - 1, part[6] + y0 - 1)
+				here.cars[idx_keys[(my - bottom - 1) * GROUND_SQUARE + mx - left]] = list(part[1], part[2], part[3], part[4], part[5] + x0 - 1, part[6] + y0 - 1)
 	for (var/datum/zombie_city_building/D in G.layout.buildings)
 		if (!D.marks)
 			continue
@@ -726,7 +740,7 @@
 				var/index = onto + x
 				switch (codes[index])
 					if (ZC_DOOR_HOUSE, ZC_DOOR_STORE, ZC_WINDOW, ZC_WINDOW_BROKEN)
-						here.door_buildings["[index]"] = entry
+						here.door_buildings[idx_keys[index]] = entry
 
 // ---------------------------------------------------------------- what the loader asks
 
@@ -757,15 +771,21 @@
 			close_up(T)
 	switch (here.roofs[index])
 		if (OUTBREAK_WOOD_ROOF)
-			streamed_ground.spawn_roof(/obj/roof/wood/zombie_city, T)
+			if (streamed_ground)
+				streamed_ground.spawn_roof(/obj/roof/wood/zombie_city, T)
+			else
+				new /obj/roof/wood/zombie_city(T)
 		if (OUTBREAK_CONCRETE_ROOF)
-			streamed_ground.spawn_roof(/obj/roof/concrete/zombie_city, T)
-	var/key = null
-	var/light = here.lights.len ? here.lights[(key = "[index]")] : null
+			if (streamed_ground)
+				streamed_ground.spawn_roof(/obj/roof/concrete/zombie_city, T)
+			else
+				new /obj/roof/concrete/zombie_city(T)
+	var/key = ground_index_keys()[index]
+	var/light = here.lights.len ? here.lights[key] : null
 	if (light)
 		hang_light(T, light)
 	var/path = here.props[index]
-	var/list/part = here.cars.len ? here.cars[(key || (key = "[index]"))] : null
+	var/list/part = here.cars.len ? here.cars[key] : null
 	if (path == /obj/structure/props/stove)
 		// One that cooks, with no wood in it.
 		var/obj/structure/oven/stove/S = new(T)
@@ -779,7 +799,7 @@
 		overgrow(T, here.codes[index])
 	if (path)
 		var/atom/movable/AM = (path == /obj/structure/wild/tree/live_tree && streamed_ground) ? streamed_ground.spawn_live_tree(T) : new path(T)
-		var/way = here.facing.len ? here.facing[(key || (key = "[index]"))] : null
+		var/way = here.facing.len ? here.facing[key] : null
 		if (way)
 			AM.set_dir(way)
 		if (istype(AM, /obj/structure/outbreak_body))
@@ -791,11 +811,11 @@
 			outbreak_ripen(AM, ground_hash(seed, T.x, T.y, 135))
 		else if (here.tables[index] && (istype(AM, /obj/structure/closet) || istype(AM, /obj/item/weapon/storage)))
 			stock_first(AM)
-	if (here.tents.len && here.tents[(key || (key = "[index]"))])
+	if (here.tents.len && here.tents[key])
 		new /obj/structure/tent(T)
 	if (part)
 		new /obj/structure/outbreak_car(T, part)
-	var/list/lying = here.loose.len ? here.loose[(key || (key = "[index]"))] : null
+	var/list/lying = here.loose.len ? here.loose[key] : null
 	if (lying)
 		outbreak_roll_loot(T, lying[1], lying[2])
 

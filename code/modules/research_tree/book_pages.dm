@@ -442,3 +442,81 @@ var/global/list/book_research_writing_supplies = list(
 	qdel(P)
 	to_chat(H, SPAN_NOTICE("You bind the page into [src]."))
 	return TRUE
+
+// ------------------------------------------------------------
+// Charred fragments from uncontrolled book fires
+// ------------------------------------------------------------
+// Fragile one-time clue left behind when a research book burns in an
+// uncontrolled fire. Never counts as a surviving era record (era_loss.dm).
+
+#define CHARRED_FRAGMENT_BOOST 0.15
+
+/obj/item/weapon/paper/charred_fragment
+	name = "charred fragment"
+	desc = "A scorched scrap of a burned research book."
+	color = "#554433"
+	var/node_id = null
+
+/// Updates this fragment's name and notes from its recorded subject.
+/obj/item/weapon/paper/charred_fragment/proc/refresh_fragment()
+	var/datum/research_node/N = valid_recipe_node_id(node_id) ? get_research_node(node_id) : null
+	if (!N)
+		name = initial(name)
+		desc = initial(desc)
+		info = initial(info)
+		return
+	name = "charred fragment: [N.name]"
+	desc = "A scorched scrap from a chapter on [N.name]. Use it in hand or on a research bench for a one-time study boost."
+	info = "<b>[N.name]</b><br>Scorched fragments of research notes."
+
+/obj/item/weapon/paper/charred_fragment/after_load()
+	. = ..()
+	if (!valid_recipe_node_id(node_id))
+		node_id = null
+	refresh_fragment()
+
+/obj/item/weapon/paper/charred_fragment/attack_self(mob/living/user)
+	var/mob/living/human/H = user
+	if (!istype(H) || user.a_intent == I_HARM || !map || !map.book_research_enabled() || !valid_recipe_node_id(node_id))
+		return ..()
+	var/datum/research_node/N = get_research_node(node_id)
+	if (!N)
+		return ..()
+	if (H.knows_recipe_node(node_id))
+		to_chat(H, SPAN_NOTICE("You already know <b>[N.name]</b>."))
+		return
+	if (!H.knows_research_prereqs(node_id))
+		to_chat(H, SPAN_WARNING("You need to understand this subject's groundwork before the scorched notes make sense."))
+		return
+	if (H.too_dark_to_read())
+		return
+	H.note_study_progress(node_id, H.study_fraction(node_id) + CHARRED_FRAGMENT_BOOST)
+	to_chat(H, SPAN_NOTICE("You study the scorched notes on <b>[N.name]</b> ([H.study_percent(node_id)]% read) before the fragment crumbles to ash."))
+	H.remove_from_mob(src)
+	new /obj/effect/decal/cleanable/ash(get_turf(H))
+	qdel(src)
+
+/// Consumes a charred research fragment at the bench to advance its assigned subject. Returns TRUE when handled.
+/obj/structure/research_bench/proc/take_charred_fragment(obj/item/weapon/paper/charred_fragment/F, mob/living/human/user)
+	if (!istype(F) || !istype(user))
+		return FALSE
+	var/datum/research_node/FN = valid_recipe_node_id(F.node_id) ? get_research_node(F.node_id) : null
+	if (!FN)
+		to_chat(user, SPAN_WARNING("Nothing legible remains on \the [F]."))
+		return TRUE
+	var/obj/item/weapon/book/B = placed_book()
+	if (!B || assigned_node != F.node_id || B.has_research_chapter(F.node_id))
+		to_chat(user, SPAN_WARNING("Place a book on the bench and set it to research <b>[FN.name]</b> to use \the [F], or use it in hand to study it."))
+		return TRUE
+	if (!user.knows_research_prereqs(assigned_node))
+		to_chat(user, SPAN_WARNING("You don't know enough to work on <b>[FN.name]</b> yet."))
+		return TRUE
+	var/boost = max(1, round(FN.cost_ticks * CHARRED_FRAGMENT_BOOST))
+	var/done = B.add_research_work(assigned_node, boost, FALSE, user)
+	user.remove_from_mob(F)
+	qdel(F)
+	to_chat(user, SPAN_NOTICE("You piece together the notes from \the [F], advancing <b>[FN.name]</b> by [boost] points[done ? " and finishing the chapter" : ""]."))
+	book_refresh_ui()
+	return TRUE
+
+#undef CHARRED_FRAGMENT_BOOST

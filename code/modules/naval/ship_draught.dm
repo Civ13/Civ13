@@ -1147,72 +1147,36 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 	if (D)
 		qdel(D)
 
+/// Called whenever a drawing is committed to this sheet by a designer, import or copy.
+/obj/item/ship_draught/proc/on_saved(mob/user = null)
+	return
+
 /// Stores draught D on the sheet as its design code and renames the sheet.
 /obj/item/ship_draught/proc/take(datum/ship_draught/D)
 	draught_code = D ? D.to_code() : ""
 	name = D ? "ship sheet ([D.name])" : initial(name)
+	on_saved()
 
 /obj/item/ship_draught/examine(mob/user, distance)
 	..()
-	var/datum/vehicle_draught/car = vehicle_draught()
-	if (car)
-		to_chat(user, car.summary_text(user))
-		qdel(car)
+	var/list/K = draught_kind_row()
+	var/datum/D = K ? call(K["read"])(draught_code) : null
+	if (!D)
+		to_chat(user, "The sheet is blank.")
 		return
-	var/datum/air_draught/air = air_draught()
-	if (air)
-		to_chat(user, air.summary_text())
-		qdel(air)
-		return
-	var/datum/train_draught/train = train_draught()
-	if (train)
-		to_chat(user, train.summary_text())
-		qdel(train)
-		return
-	var/datum/station_plan/station = station_plan()
-	if (station)
-		to_chat(user, station.summary_text())
-		qdel(station)
-		return
-	var/datum/rocket_plan/rocket = rocket_plan()
-	if (rocket)
-		to_chat(user, rocket.summary_text())
-		qdel(rocket)
-		return
-	var/datum/waterworks_plan/water = waterworks_plan()
-	if (water)
-		to_chat(user, "Waterworks plan: [water.name], [water.route.len] route tiles. Use the sheet to check or peg it.")
-		qdel(water)
-		return
-	var/datum/contraption_plan/contraption = contraption_plan()
-	if (contraption)
-		to_chat(user, "<b>[html_encode(contraption.name)]</b>: a contraption plan with [contraption.cells.len] part\s and [contraption.cords.len] cord\s.")
-		qdel(contraption)
-		return
-	var/datum/house_plan/house = house_plan()
-	if (house)
-		to_chat(user, house.summary_text())
-		qdel(house)
-		return
-	var/datum/harbor_plan/harbor = harbor_plan()
-	if (harbor)
-		to_chat(user, harbor.summary_text())
-		qdel(harbor)
-		return
-	var/datum/rail_plan/rail = rail_plan()
-	if (rail)
-		to_chat(user, rail.summary_text())
-		qdel(rail)
-		return
-	var/datum/sub_draught/sub = sub_draught()
-	if (sub)
-		to_chat(user, sub.summary_text())
-		qdel(sub)
-		return
-	var/datum/ship_draught/D = draught()
-	to_chat(user, D ? D.summary_text() : "The sheet is blank.")
-	if (D)
-		qdel(D)
+	switch (design_code_kind(draught_code))
+		if ("CAR")
+			var/datum/vehicle_draught/car = D
+			to_chat(user, car.summary_text(user))
+		if ("WATER")
+			var/datum/waterworks_plan/water = D
+			to_chat(user, "Waterworks plan: [water.name], [water.route.len] route tiles. Use the sheet to check or peg it.")
+		if ("MECH")
+			var/datum/contraption_plan/contraption = D
+			to_chat(user, "<b>[html_encode(contraption.name)]</b>: a contraption plan with [contraption.cells.len] part\s and [contraption.cords.len] cord\s.")
+		else
+			to_chat(user, D:summary_text())
+	qdel(D)
 
 /// Ask for a design-sheet action and discard an answer if the sheet or user changed.
 /obj/item/ship_draught/proc/draught_pick_action(mob/living/human/H, summary, list/options)
@@ -1250,72 +1214,15 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 /obj/item/ship_draught/attack_self(mob/living/human/H)
 	if (!istype(H))
 		return
-	var/datum/sub_draught/sub = sub_draught()
-	if (sub)
-		sub_sheet_menu(H, sub)
-		qdel(sub)
+	var/list/K = draught_kind_row()
+	var/datum/parsed = K ? call(K["read"])(draught_code) : null
+	if (parsed && K["menu"])
+		call(src, K["menu"])(H, parsed)
+		qdel(parsed)
 		return
-	var/datum/vehicle_draught/car = vehicle_draught()
-	if (car)
-		vehicle_sheet_menu(H, car)
-		qdel(car)
-		return
-	var/datum/air_draught/air = air_draught()
-	if (air)
-		air_sheet_menu(H, air)
-		qdel(air)
-		return
-	var/datum/train_draught/train = train_draught()
-	if (train)
-		train_sheet_menu(H, train)
-		qdel(train)
-		return
-	var/datum/station_plan/station = station_plan()
-	if (station)
-		station_sheet_menu(H, station)
-		qdel(station)
-		return
-	var/datum/spacecraft_plan/spacecraft = spacecraft_plan()
-	if (spacecraft)
-		spacecraft_sheet_menu(H, spacecraft)
-		qdel(spacecraft)
-		return
-	var/datum/seabase_plan/seabase = seabase_plan()
-	if (seabase)
-		seabase_sheet_menu(H, seabase)
-		qdel(seabase)
-		return
-	var/datum/rocket_plan/rocket = rocket_plan()
-	if (rocket)
-		rocket_sheet_menu(H, rocket)
-		qdel(rocket)
-		return
-	var/datum/waterworks_plan/water = waterworks_plan()
-	if (water)
-		waterworks_sheet_menu(H, water)
-		qdel(water)
-		return
-	var/datum/contraption_plan/contraption = contraption_plan()
-	if (contraption)
-		contraption_sheet_menu(H, contraption)
-		qdel(contraption)
-		return
-	var/datum/house_plan/house = house_plan()
-	if (house)
-		house_sheet_menu(H, house)
-		qdel(house)
-		return
-	var/datum/harbor_plan/harbor = harbor_plan()
-	if (harbor)
-		harbor_sheet_menu(H, harbor)
-		qdel(harbor)
-		return
-	var/datum/rail_plan/rail = rail_plan()
-	if (rail)
-		rail_sheet_menu(H, rail)
-		qdel(rail)
-		return
-	var/datum/ship_draught/D = draught()
+	var/datum/ship_draught/D = istype(parsed, /datum/ship_draught) ? parsed : null
+	if (parsed && !D)
+		qdel(parsed)
 	var/list/options = list("Draw on the sheet", DRAUGHT_IMPORT_LABEL, "Cancel")
 	if (D)
 		options.Insert(2, DRAUGHT_EXPORT_LABEL)
@@ -1368,7 +1275,7 @@ var/global/list/ship_draught_decks = ship_draught_decks_table()
 		open_rail_designer(H)
 	else if (choice == "Draw a harbor on the sheet" && !draught_code)
 		open_harbor_designer(H)
-	else if (choice == "Draw a space station on the sheet" && !draught_code)
+	else if (choice == "Draw a space station on the sheet" && !draught_code && draught_age_available(H, ORBIT_MIN_AGE))
 		open_station_designer(H)
 	else if (choice == "Draw a rocket on the sheet" && !draught_code && draught_age_available(H, ORBIT_MIN_AGE))
 		open_rocket_designer(H)

@@ -330,7 +330,7 @@
 	out["working"] = working ? 1 : 0
 	if (working)
 		out["factors"] = book_pace_factors(N, researcher, worker[2], supply, library)
-		var/per_tick = round(base_tick_rate * worker[2] * late_bench_rate(N) * team_rate(assigned_node, researcher) * rush_rate(N) * library * (supply >= 1 ? 1 : SCHOLAR_UNSUPPLIED_RATE), 0.1)
+		var/per_tick = round(base_tick_rate * worker[2] * late_bench_rate(N) * knowledge_rediscovery_rate(assigned_node) * team_rate(assigned_node, researcher) * rush_rate(N) * library * (supply >= 1 ? 1 : SCHOLAR_UNSUPPLIED_RATE), 0.1)
 		out["pace"] = per_tick
 		if (per_tick > 0 && ticks < N.cost_ticks)
 			out["eta_minutes"] = ui_minutes((N.cost_ticks - ticks) / per_tick * RESEARCH_TICK_INTERVAL)

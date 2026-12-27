@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 #define OW_ABI_TAG            "civ13-outbreak-world-v1"
-#define OW_PROTOCOL_REV       3u
+#define OW_PROTOCOL_REV       4u
 #define OW_SIDECAR_IDENTITY   "outbreak-world-sapphire-v1"
 
 /* Dynamic large-payload framing limits: dense town square JSON up to 4 MiB. */
@@ -51,7 +51,9 @@ enum {
 	/* Protocol rev 3 batched sim extensions (100% v1/v2 backward compatible) */
 	OW_OP_SIM_HEAT_BATCH       = 26,
 	OW_OP_SIM_WARM_BATCH       = 27,
-	OW_OP_SIM_HORDE_PULL_DELTAS = 28
+	OW_OP_SIM_HORDE_PULL_DELTAS = 28,
+	/* Protocol rev 4 binary SPK square metadata (zero JSON encode/decode) */
+	OW_OP_SPK_SQUARE_META_BIN  = 29
 };
 
 enum {
