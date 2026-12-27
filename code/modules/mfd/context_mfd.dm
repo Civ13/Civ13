@@ -205,6 +205,9 @@
 	var/order = href_list["mfd"]
 	if (!order || order == "other")
 		return
+	// Client-ready handshake carries no context token; forward directly to core handler.
+	if (order == "mfd_ready")
+		return ..()
 	// An order from a page of the source before this one is dropped.
 	if (text2num(href_list["t"]) != token)
 		return

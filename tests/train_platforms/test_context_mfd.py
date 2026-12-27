@@ -37,10 +37,12 @@ class ContextMfdSources(unittest.TestCase):
 
     def test_orders_carry_the_token(self):
         topic = body(CONTEXT, '/datum/mfd/context/handle(')
+        self.assertIn('if (order == "mfd_ready")', topic)
+        self.assertLess(topic.index('if (order == "mfd_ready")'), topic.index('!= token'))
         self.assertIn('text2num(href_list["t"]) != token', topic)
         # The token check comes before any order is handled.
         self.assertLess(topic.index('!= token'), topic.index('if ("status")'))
-        self.assertLess(topic.index('!= token'), topic.index('return ..()'))
+        self.assertLess(topic.index('!= token'), topic.index('return ..()', topic.index('!= token')))
         self.assertIn("(R.ctx?';t='+encodeURIComponent(R.ctx.t):'')", PAGE)
 
     def test_new_source_new_token_no_settings(self):
