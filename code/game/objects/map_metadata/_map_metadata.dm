@@ -268,6 +268,8 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 	var/windspeedvar = 1 // 0 to 4
 	var/windspeed = "a light breeze" // calm, light breeze, moderate breeze, strong breeze, gale
 	var/winddesc = "A light Eastern breeze."
+	var/list/ocean_state = list()
+	var/list/weather_state = list()
 
 	var/artillery_count = 0
 	var/artillery_timer = 3000
@@ -1810,3 +1812,34 @@ var/civmax_research = list(LEGACY_RESEARCH_MAX,LEGACY_RESEARCH_MAX,LEGACY_RESEAR
 /// Returns the base gravity in Earth Gs at turf T on storey, or null to fall back to the ambient profile.
 /obj/map_metadata/proc/env_gravity_at(turf/T, storey = 0)
 	return null
+
+/// Returns the lowercase ocean basin or world region identifier for this map.
+/obj/map_metadata/proc/ocean_basin_id()
+	if (istext(world_region) && length(world_region))
+		return lowertext(world_region)
+	var/oid = (src == map) ? ocean_id() : null
+	if (!istext(oid) || !length(oid))
+		var/obj/map_metadata/nomads/ocean/O = src
+		if (istype(O) && istext(O.ocean) && length(O.ocean))
+			oid = O.ocean
+	if (istext(oid) && length(oid))
+		return lowertext(oid)
+	if (istext(ID) && length(ID))
+		return lowertext(ID)
+	return ""
+
+/// Returns TRUE when this ocean basin wraps periodically along the east-west edge.
+/obj/map_metadata/proc/ocean_wraps_x()
+	var/basin = ocean_basin_id()
+	return (basin == "arctic" || basin == "southern")
+
+/// Returns -1 in the southern hemisphere (negative sun_latitude) and 1 otherwise.
+/obj/map_metadata/proc/ocean_hemisphere_sign()
+	return (isnum(sun_latitude) && sun_latitude < 0) ? -1 : 1
+
+/// Returns the primary sea-surface z-level for this map.
+/obj/map_metadata/proc/ocean_surface_z()
+	var/obj/map_metadata/nomads/N = src
+	if (istype(N) && isnum(N.new_player_start_z) && N.new_player_start_z >= 1)
+		return N.new_player_start_z
+	return 1

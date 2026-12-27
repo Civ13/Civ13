@@ -89,6 +89,9 @@ var/list/flooring_types
 	has_base_range = 0
 	tier = 0
 
+/decl/flooring/dirt/underground/rust
+	icon_base = "sandyrocky"
+
 /decl/flooring/dirt/dry_lava
 	name = "dried lava"
 	desc = "Cooled volcanic rock."

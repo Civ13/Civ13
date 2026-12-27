@@ -4,6 +4,7 @@
 // the same rooms, collision and hatches.
 #define HULL_ROLL_SLIDE_TILES 4
 #define HULL_ROLL_HEEL_TIME (3 SECONDS)
+#define HULL_ROLL_WAVE_SCALE 8.0
 
 // Only the owner's actual surface deck participates, not cargo, holders,
 // occupants on other z-levels, people secured to fittings, or roofed space.
@@ -38,13 +39,20 @@
 // The overlay rides with its plank if depth changes before it is cleared.
 /// Shows a tilted wash overlay on exposed deck planks while the hull heels toward lee.
 /datum/craft_body/built/proc/show_storm_heel(list/deck, lee)
+	var/turf/sample = origin()
+	if (!sample && length(deck))
+		sample = deck[1]
+	var/wave_h = sample ? sea_wave_height_at(sample) : 0
+	var/swell_scale = clamp(wave_h / HULL_ROLL_WAVE_SCALE, 0, 1)
+	var/wash_offset = 5 + round(swell_scale * 4)
+	var/wash_alpha = clamp(round(190 + swell_scale * 65), 190, 255)
 	var/image/wash = image(icon = 'icons/effects/hull_awash.dmi', icon_state = "awash")
 	var/matrix/tilt = matrix()
 	tilt.Scale(1, 0.7)
-	tilt.Translate(0, 5)
+	tilt.Translate(0, wash_offset)
 	tilt.Turn(dir2angle(lee))
 	wash.transform = tilt
-	wash.alpha = 220
+	wash.alpha = wash_alpha
 	var/list/planks = list()
 	for (var/turf/T in deck)
 		if (!hull_roll_exposed(T))
@@ -114,3 +122,4 @@
 
 #undef HULL_ROLL_HEEL_TIME
 #undef HULL_ROLL_SLIDE_TILES
+#undef HULL_ROLL_WAVE_SCALE
