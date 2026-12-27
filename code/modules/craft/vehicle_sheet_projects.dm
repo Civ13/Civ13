@@ -370,13 +370,20 @@
 		if ("frame")
 			var/list/F = vehicle_draught_frames[entry[4]]
 			var/path = F["path"]
-			made += new path(T)
+			var/obj/structure/vehicleparts/frame/built_frame = new path(T)
+			var/datum/vehicle_draught/VD = P.draught
+			if (istype(VD) && VD.edges && VD.edges["[entry[2]],[entry[3]]"])
+				vehicle_draught_apply_frame_edges(built_frame, VD.edges["[entry[2]],[entry[3]]"])
+			made += built_frame
 		if ("axis")
 			var/list/A = vehicle_draught_axes[entry[4]]
 			var/path = A["path"]
 			var/obj/structure/vehicleparts/axis/axis = new path(T)
 			axis.vehicle_sheet_code = P.code
 			axis.name = P.name
+			var/datum/vehicle_draught/VD = P.draught
+			if (istype(VD) && VD.body_skin)
+				axis.body_make = VD.body_skin
 			made += axis
 		if ("mover")
 			var/list/M = vehicle_draught_movers[entry[4]]

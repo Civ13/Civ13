@@ -15,9 +15,6 @@
 	var/resistance = 150
 	LAZY_VAR(/obj/structure/vehicleparts/axis, axis)
 
-	/// New wall system
-	var/datum/vehicle_walls/walls = null
-
 	//format: type of wall, opacity, density, armor, current health, can open/close, is open, is ambrasure
 	var/list/w_front = list("",FALSE,FALSE,0,0,FALSE,FALSE,FALSE)
 	var/list/w_back = list("",FALSE,FALSE,0,0,FALSE,FALSE,FALSE)
@@ -44,7 +41,6 @@
 	New()
 		LAZYSET(vehicle_frames, src, TRUE)
 		..()
-		walls = new()
 		roof = image(icon=icon, loc=src, icon_state="roof_steel[rand(1,4)]", layer=8)
 		roof_turret = image(icon=icon, loc=src, icon_state="", layer=1)
 		roof.override = TRUE
@@ -71,19 +67,6 @@
 /obj/structure/vehicleparts/frame/persistence_runtime_var(key)
 	return key == "overlays" || key == "roof" || key == "roof_turret" || key == "movemento" || ..()
 
-/// Sets the wall types on each side of the frame and syncs the legacy wall lists.
-/obj/structure/vehicleparts/frame/proc/initialize_walls(f_type="", b_type="", l_type="", r_type="")
-	walls.set_wall(NORTH, f_type)
-	walls.set_wall(SOUTH, b_type)
-	walls.set_wall(WEST, l_type)
-	walls.set_wall(EAST, r_type)
-
-	// Sync legacy lists for combat/icon logic
-	if (walls.front) w_front = list(walls.front.wall_type, walls.front.opacity, walls.front.density, walls.front.armor, walls.front.max_health, walls.front.can_open, walls.front.is_open, FALSE)
-	if (walls.back) w_back = list(walls.back.wall_type, walls.back.opacity, walls.back.density, walls.back.armor, walls.back.max_health, walls.back.can_open, walls.back.is_open, FALSE)
-	if (walls.left) w_left = list(walls.left.wall_type, walls.left.opacity, walls.left.density, walls.left.armor, walls.left.max_health, walls.left.can_open, walls.left.is_open, FALSE)
-	if (walls.right) w_right = list(walls.right.wall_type, walls.right.opacity, walls.right.density, walls.right.armor, walls.right.max_health, walls.right.can_open, walls.right.is_open, FALSE)
-
 
 /// Returns the weight of this frame including the objects on its turf.
 // Each object weighs what vehicle_carried_weight() says (vehicle_weights.dm):
@@ -96,11 +79,11 @@
 	// What stands on another storey of her tile (a ship's deck below her, a
 	// loft over her) is not aboard and weighs nothing to her (vehicle_ground.dm).
 	for (var/obj/O in loc) // any storey: vehicle_ground_leaves() checks the storey
-		if (O.loc != loc || istype(O, /obj/structure/rails) || vehicle_ground_leaves(O, loc, axis))
+		if (O.loc != loc || istype(O, /obj/structure/rails) || vehicle_ground_leaves(O, loc, axis) || (axis && !axis.cargo_aboard_ok(O)))
 			continue
 		tmpsum += O.vehicle_carried_weight()
 	for(var/mob/living/L in loc) // any storey: vehicle_ground_leaves() checks the storey
-		if (L.loc == loc && !vehicle_ground_leaves(L, loc, axis))
+		if (L.loc == loc && !vehicle_ground_leaves(L, loc, axis) && (!axis || axis.cargo_aboard_ok(L)))
 			tmpsum += L.mob_size*2
 	return tmpsum
 
@@ -612,25 +595,31 @@
 	if (w_back[5] < 0)
 		w_back = breach_wall("back", w_back)
 	if (w_left[5]+w_right[5]+w_back[5]+w_front[5] <= 0)
-		broken = TRUE
+		if (!broken)
+			broken = TRUE
+			visible_message("<span class='danger'>The frame gets wrecked!</span>")
 		if (prob(10))
-			Destroy()
+			qdel(src)
+			return
 	update_icon()
 
 /obj/structure/vehicleparts/frame/Destroy()
 	LAZYREMOVE(vehicle_frames, src)
 	detach_deck_wiring(get_turf(src))
-	if (!broken)
-		visible_message("<span class='danger'>The frame gets wrecked!</span>")
-		update_icon()
-		broken = TRUE
-	else if (!(axis in contents))
+	if (axis && !QDELETED(axis))
+		if (axis.loc == src)
+			axis.forceMove(get_turf(src))
+		axis.components -= src
 		// The vehicle checks whether it is now cut in two (vehicle_wrecks.dm).
-		if (axis)
-			axis.frame_lost(src)
-		SET_LAZY(axis, null)
-		SET_LAZY(mwheel, null)
-		..()
+		axis.frame_lost(src)
+	if (mwheel && !QDELETED(mwheel) && mwheel.connected == src)
+		SET_LAZY_ON(mwheel, connected, null)
+	if (lights && !QDELETED(lights) && lights.control == src)
+		SET_LAZY_ON(lights, control, null)
+	SET_LAZY(axis, null)
+	SET_LAZY(mwheel, null)
+	SET_LAZY(lights, null)
+	return ..()
 
 /obj/structure/vehicleparts/frame/forceMove(atom/destination, special_event, list/throw_hop_token = null)
 	var/turf/previous = get_turf(src)

@@ -89,8 +89,8 @@ var/global/list/vehicle_crafts = list()
 	if (!placed())
 		return
 	. |= get_turf(axis)
-	for (var/obj/O in axis.components)
-		var/turf/T = get_turf(O)
+	for (var/obj/structure/vehicleparts/frame/F in axis.components)
+		var/turf/T = get_turf(F)
 		if (T)
 			. |= T
 

@@ -11,9 +11,9 @@
 
 // Physical relocation foundation. Account ownership/garage persistence must
 // commit separately before invoking this helper; it never credits an account.
-// Footprint radius around the axis: 7x7 tiles fit cars, 17x17 fit the larger aircraft.
+// Footprint radius around the axis: 11x11 tiles fit 5x5 land vehicles/buses/trucks, 17x17 fit the larger aircraft.
 /proc/extraction_vehicle_reach(obj/structure/vehicleparts/axis/A)
-	return (istype(A, /obj/structure/vehicleparts/axis/aircraft) || istype(A, /obj/structure/vehicleparts/axis/ship)) ? 8 : 3
+	return (istype(A, /obj/structure/vehicleparts/axis/aircraft) || istype(A, /obj/structure/vehicleparts/axis/ship)) ? 8 : 5
 
 // Extra engines aboard (an aircraft's wing engines), carried with their tanks.
 /proc/extraction_vehicle_extra_engines(obj/structure/vehicleparts/axis/A)
@@ -70,7 +70,7 @@
 		return FALSE
 	proc/allowed(atom/movable/O)
 		if (include_wiring && vehicle_crossing_wire_kind(O.type)) return TRUE
-		return istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/engine/external/steam) || istype(O, /obj/structure/heatsource) || istype(O, /obj/structure/bed/chair) || istype(O, /obj/structure/table/carboot) || istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || istype(O, /obj/effect/pseudovehicle)
+		return istype(O, /obj/structure/vehicleparts) || istype(O, /obj/structure/engine/internal) || istype(O, /obj/structure/engine/external/steam) || istype(O, /obj/structure/heatsource) || istype(O, /obj/structure/bed/chair) || istype(O, /obj/structure/table/carboot) || istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || istype(O, /obj/effect/pseudovehicle) || istype(O, /obj/structure/emergency_lights) || istype(O, /obj/structure/vehicle_stairs) || istype(O, /obj/structure/vehicle_lever_board) || istype(O, /obj/structure/vehicle_joint)
 	proc/linked(atom/movable/O, obj/structure/vehicleparts/axis/A)
 		if ((O in cargo) || (O in structures) || (O in turrets) || (O in turret_seats)) return TRUE
 		if (include_wiring && vehicle_crossing_wire_kind(O.type))
@@ -78,6 +78,10 @@
 		if (istype(O, /obj/structure/vehicleparts/frame) && O:axis != A) return fail("Frame belongs to another controller")
 		if (istype(O, /obj/structure/vehicleparts/movement) && O:axis != A) return FALSE
 		if (istype(O, /obj/structure/vehicleparts/license_plate) && O:axis != A) return FALSE
+		if (istype(O, /obj/structure/emergency_lights) && O:control && O:control:axis != A) return fail("Emergency lights belong to another vehicle")
+		if (istype(O, /obj/structure/vehicle_joint))
+			var/obj/structure/vehicle_joint/J = O
+			if (!J.is_stowed()) return fail("Stow \the [J] first")
 		if (istype(O, /obj/effect/pseudovehicle) && O:link != A) return FALSE
 		if (istype(O, /obj/structure/vehicleparts/shipwheel) && O:ship != A) return fail("[O.name] steers another ship")
 		if ((istype(O, /obj/structure/vehicleparts/sub_station) || istype(O, /obj/structure/vehicleparts/sub_fitting)) && O:boat() != A) return fail("[O.name] belongs to another submarine")
@@ -94,6 +98,13 @@
 			if (extraction_light_drawing(child)) continue
 			// A mast standing on deck keeps its sail rolled inside it.
 			if (istype(O, /obj/structure/vehicleparts/movement/sail) && child == O:sails && (O in A.masts)) continue
+			// Built-in seat equipment (commander periscope, mounted seat MG) travels with its seat.
+			if (istype(O, /obj/structure/bed/chair/commander) && child == O:periscope) continue
+			if (istype(O, /obj/structure/bed/chair/mgunner) && child == O:mg)
+				var/obj/item/weapon/gun/projectile/MG = child
+				if (!in_place && istype(MG) && (MG.ammo_magazine || MG.chambered || length(MG.loaded)))
+					return fail("Unload \the [MG] first")
+				continue
 			var/connected_wheel = istype(child, /obj/structure/vehicleparts/movement) && ((child in A.wheels) || (child in A.masts)) && child:axis == A && child:connected == O
 			if (istype(O, /obj/structure/vehicleparts/frame/car/aircraft) && istype(child, /obj/item) && child != A.wheel) continue
 			if (child != A && child != A.wheel && !connected_wheel) return fail("Unexpected contained [child.type] in [O.type]")
@@ -137,7 +148,7 @@
 		// A glider flies and a sailing ship sails without an engine.
 		if (!A.engine && !(air && (flight_crew || deck_cargo)) && !ship) return fail("the vehicle has no engine")
 		if (!A.components.len) return fail("the vehicle has no frame")
-		if (A.components.len > (big ? 96 : (in_place ? 36 : 16))) return fail("the vehicle has too many parts ([A.components.len], at most [big ? 96 : 16])")
+		if (A.components.len > (big ? 96 : (in_place ? 36 : 25))) return fail("the vehicle has too many parts ([A.components.len], at most [big ? 96 : 25])")
 		if (flight_crew)
 			var/obj/structure/vehicleparts/axis/aircraft/plane = A
 			if (!istype(plane)) return fail("only aircraft can fly across")
@@ -208,7 +219,7 @@
 					if (closets >= EXTRACTION_VEHICLE_STRUCTURES) return fail("at most [EXTRACTION_VEHICLE_STRUCTURES] crates and closets can travel aboard; unload \the [O] first")
 					if (structures.len >= EXTRACTION_VEHICLE_FITTINGS) return fail("too many racks, crates and fittings aboard; take \the [O] off first")
 					structures += O
-				if (parts.len >= (big ? 256 : 96)) return fail("too many things aboard ([parts.len]); unload some first")
+				if (parts.len >= (big ? 256 : 128)) return fail("too many things aboard ([parts.len]); unload some first")
 				if (!allowed(O) && !(O in cargo) && !(O in structures) && !(O in turrets) && !(O in turret_seats)) return fail("Unsupported footprint atom [O.type]: \the [O] cannot travel on the vehicle, unload it first")
 				if (istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && O != A.engine?.fueltank && !extraction_vehicle_own_extra_tank(A, O)) return fail("Unrelated part [O.type]: the spare [O.name] cannot travel, pour it into jerrycans or unload it first")
 				if (!linked(O, A)) return fail(last_error ? last_error : "Unrelated part or occupied contents [O.type]")

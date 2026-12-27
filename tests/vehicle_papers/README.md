@@ -133,3 +133,15 @@ hangs bow-down. Every ready-made vehicle sheet, ship, submarine and airship
 draws no balance warning.
 
     pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <byond>/bin -Probe tests/vehicle_papers/balance_probe.dm
+
+## Phase 0 GC & Phase 2 1:1 bulk-vs-modular parity (`parity_probe.dm`, `test_parity.py`)
+
+`test_parity.py` checks the offline source contracts (`vehicle_parity` CI suite).
+`parity_probe.dm` is the native probe verifying Phase 0 GC/bug fixes (`frame/Destroy`,
+`axis/Destroy`, wall table inversion, heavy roof hatch icons, carried cargo dir)
+and Phase 2 1:1 parity across hand-built, sheet-built, workshop, works,
+autoassembler, hangar, submarine and extraction codec-roundtripped vehicles:
+
+    pwsh -NoProfile -File tests/resource_extraction/run.ps1 -ByondBin <byond>/bin -Probe tests/vehicle_papers/parity_probe.dm
+
+It expects `"failures": 0` and `"runtime_error": 0`.

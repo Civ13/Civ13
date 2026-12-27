@@ -6,8 +6,8 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 /proc/vehicle_walls_table()
 	return list( \
 	"" = list("",FALSE,FALSE,0,40,FALSE,FALSE), \
-	"c_wall" = list("c_window",FALSE,TRUE,20,50,FALSE,FALSE), \
-	"c_window" = list("c_wall",TRUE,TRUE,10,40,FALSE,FALSE), \
+	"c_wall" = list("c_wall",TRUE,TRUE,20,50,FALSE,FALSE), \
+	"c_window" = list("c_window",FALSE,TRUE,10,40,FALSE,FALSE), \
 	"c_windshield" = list("c_windshield",FALSE,TRUE,6,35,FALSE,FALSE), \
 	"c_armoredfront" = list("c_armoredfront",FALSE,TRUE,45,80,FALSE,FALSE), \
 	"c_armoredwall" = list("c_armoredwall",TRUE,TRUE,55,90,FALSE,FALSE), \
@@ -74,11 +74,11 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 
 /obj/structure/vehicleparts/frame/car
 /obj/structure/vehicleparts/frame/car/lf/truck
-	w_left = list("c_windoweddoor",TRUE,TRUE,0,4,TRUE,TRUE)
-	w_front = list("c_windshield",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_windoweddoor",TRUE,TRUE,0,35,TRUE,TRUE)
+	w_front = list("c_windshield",FALSE,TRUE,0,35,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/rf/truck
-	w_right = list("c_windoweddoor",TRUE,TRUE,0,4,TRUE,TRUE)
-	w_front = list("c_windshield",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_windoweddoor",TRUE,TRUE,0,35,TRUE,TRUE)
+	w_front = list("c_windshield",FALSE,TRUE,0,35,FALSE,FALSE)
 
 /obj/structure/vehicleparts/frame/car/lf/truck/armored
 	w_left = list("c_windoweddoor",TRUE,TRUE,10,25,TRUE,TRUE)
@@ -139,30 +139,30 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 	w_back = list("c_wall",TRUE,TRUE,8,8,FALSE,FALSE)
 
 /obj/structure/vehicleparts/frame/car/front
-	w_right = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_front = list("c_armoredfront",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_left = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_front = list("c_armoredfront",FALSE,TRUE,0,45,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/bonnetcenter
-	w_front = list("c_armoredfront",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("c_armoredfront",FALSE,TRUE,0,45,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/back
-	w_right = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_back = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_left = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_back = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 
 /obj/structure/vehicleparts/frame/car/bootleft
-	w_left = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_back = list("c_door",TRUE,TRUE,0,0.1,TRUE,TRUE)
+	w_left = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_back = list("c_door",TRUE,TRUE,0,45,TRUE,TRUE)
 /obj/structure/vehicleparts/frame/car/bootright
-	w_right = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_back = list("c_door",TRUE,TRUE,0,0.1,TRUE,TRUE)
+	w_right = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_back = list("c_door",TRUE,TRUE,0,45,TRUE,TRUE)
 /obj/structure/vehicleparts/frame/car/bootleft/closed
-	w_left = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_back = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_back = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/bootright/closed
-	w_right = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_back = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_back = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/bootcenter
-	w_back = list("c_door",TRUE,TRUE,0,0.1,TRUE,TRUE)
+	w_back = list("c_door",TRUE,TRUE,0,45,TRUE,TRUE)
 /obj/structure/vehicleparts/frame/car/left
 	name = "wood frame"
 	desc = "A wood vehicle frame."
@@ -170,7 +170,7 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 	flammable = TRUE
 	resistance = 90
 	noroof = TRUE
-	w_left = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/right
 	name = "wood frame"
 	desc = "A wood vehicle frame."
@@ -178,7 +178,7 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 	flammable = TRUE
 	resistance = 90
 	noroof = TRUE
-	w_right = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/left/armored
 	name = "wood frame"
 	desc = "A wood vehicle frame."
@@ -202,7 +202,7 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 	flammable = TRUE
 	resistance = 150
 	noroof = FALSE
-	w_left = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/left/metalreinforced
 	name = "steel frame"
 	desc = "A steel vehicle frame."
@@ -218,26 +218,26 @@ var/global/list/vehicle_walls = vehicle_walls_table()
 	flammable = TRUE
 	resistance = 150
 	noroof = FALSE
-	w_right = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/rb
-	w_right = list("c_windoweddoor",TRUE,TRUE,5,0.1,TRUE,TRUE)
-	w_back = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_windoweddoor",TRUE,TRUE,5,35,TRUE,TRUE)
+	w_back = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/lb
-	w_left = list("c_windoweddoor",TRUE,TRUE,5,0.1,TRUE,TRUE)
-	w_back = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_windoweddoor",TRUE,TRUE,5,35,TRUE,TRUE)
+	w_back = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/rf
-	w_right = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_front = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_front = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/lf
-	w_left = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_front = list("c_wall",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
+	w_front = list("c_wall",TRUE,TRUE,0,50,FALSE,FALSE)
 
 /obj/structure/vehicleparts/frame/car/rb/armored
 	w_right = list("c_windoweddoor",TRUE,TRUE,5,30,TRUE,TRUE)
 	w_back = list("c_wall",TRUE,TRUE,10,30,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/lb/armored
 	w_left = list("c_windoweddoor",TRUE,TRUE,5,30,TRUE,TRUE)
-	w_back = list("c_wall",TRUE,TRUE,10,0.1,FALSE,FALSE)
+	w_back = list("c_wall",TRUE,TRUE,10,30,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/rf/armored
 	w_right = list("c_wall",TRUE,TRUE,10,30,FALSE,FALSE)
 	w_front = list("c_wall",TRUE,TRUE,10,30,FALSE,FALSE)

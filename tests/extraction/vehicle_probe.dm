@@ -13,7 +13,8 @@
 	equipment_assert(A && A.engine && A.engine.fueltank && A.wheel, "vehicle probe uses real assembled car graph")
 	var/obj/structure/engine/internal/E = A.engine
 	var/obj/item/tank = E.fueltank
-	var/obj/structure/vehicleparts/frame/damaged = A.loc
+	var/obj/structure/vehicleparts/frame/damaged = locate() in get_turf(A)
+	equipment_assert(isturf(A.loc) && damaged, "assembled car keeps canonical turf axis.loc over its front-left frame")
 	damaged.w_front[5] = 73
 	E.fueltank.reagents.add_reagent(E.fuels[1], 17, safety = TRUE)
 	var/datum/extraction_vehicle_transfer/transfer = new
@@ -26,7 +27,7 @@
 	var/obj/item/cargo = new(start)
 	equipment_assert(!transfer.relocate(locate(40,40,3)) && get_turf(A) == start, "unexpected cargo invalidates preflight without moving car")
 	qdel(cargo)
-	cargo = new(A.loc)
+	cargo = new(damaged)
 	equipment_assert(!transfer.relocate(locate(40,40,3)) && get_turf(A) == start, "unexpected nested cargo cannot hitchhike inside frame")
 	qdel(cargo)
 	var/obj/blocker = new(locate(40,40,3))
@@ -129,8 +130,8 @@
 	equipment_assert(session && json_encode(session.profile["garage"][1]) == json_encode(snapshot), "new account service reads exact committed garage graph from disk")
 	var/obj/structure/vehicleparts/axis/restored = codec.decode(session.profile["garage"][1], start)
 	equipment_assert(restored && restored != A && restored.engine.fueltank.reagents.total_volume == 17 && restored.extraction_vehicle_part_id == snapshot["id"], "explicit vehicle graph restores identity and actual fuel without free constructor fuel")
-	var/obj/structure/vehicleparts/frame/restored_frame = restored.loc
-	equipment_assert(restored_frame.w_front[5] == 73 && restored.wheels.len == 4 && restored.wheel.control:axis == restored, "vehicle graph restores wall condition and assembled wheel links")
+	var/obj/structure/vehicleparts/frame/restored_frame = locate() in get_turf(restored)
+	equipment_assert(isturf(restored.loc) && restored_frame && restored_frame.w_front[5] == 73 && restored.wheels.len == 4 && restored.wheel.control:axis == restored, "vehicle graph restores turf axis.loc, wall condition and assembled wheel links")
 	var/datum/extraction_vehicle_transfer/cleanup = new
 	equipment_assert(cleanup.capture(restored, TRUE) && cleanup.cargo.len == 2, "restored car remains eligible for bounded cargo transfer")
 	var/obj/item/restored_cargo = cleanup.cargo[1]
@@ -166,7 +167,7 @@
 	unloaded.forceMove(boot_turf)
 	equipment_assert(M.save_home(private_session) && !private_session.profile["stash"].len && private_session.profile["garage"][1]["cargo"].len == 2, "loading cargo removes duplicate stash ownership in same snapshot")
 	private_car.engine.fueltank.reagents.remove_any(3)
-	var/obj/structure/vehicleparts/frame/private_frame = private_car.loc
+	var/obj/structure/vehicleparts/frame/private_frame = locate() in get_turf(private_car)
 	private_frame.w_front[5] = 61
 	equipment_assert(M.save_home(private_session), "private garage condition checkpoints through same account transaction")
 	private_car.moving = TRUE
@@ -184,7 +185,7 @@
 	equipment_assert(M.admit(owner), "cleared private bay restores acknowledged car once")
 	private_session = owner.extraction_session
 	private_car = private_session.garage_vehicle
-	private_frame = private_car.loc
+	private_frame = locate() in get_turf(private_car)
 	equipment_assert(private_car.engine.fueltank.reagents.total_volume == 14 && private_frame.w_front[5] == 61 && private_car.extraction_vehicle_part_id == snapshot["id"], "private reconnect retains paid fuel condition and identity")
 	equipment_assert(M.release(private_session), "private garage fixture releases account cleanly")
 	qdel(owner)
@@ -204,11 +205,12 @@
 	buyer.forceMove(get_turf(buyer_session.house))
 	M.test_car_confirmation = TRUE
 	equipment_assert(M.buy_car(buyer), "dealer consumes real home payment before assembling and saving car")
-	equipment_assert(buyer_session.garage_vehicle && buyer_session.garage_vehicle.engine.fueltank.reagents.total_volume == 0 && buyer_session.profile["stash"].len == 4 && buyer_session.profile["garage_purchase"]["status"] == "complete", "paid dealer car contains no free fuel or refunded workshop parts")
+	var/obj/item/vehicle_key/buyer_key = locate() in get_turf(buyer_session.house)
+	equipment_assert(buyer_session.garage_vehicle && buyer_session.garage_vehicle.keyed_vehicle_id && buyer_key && buyer_key.matches(buyer_session.garage_vehicle) && buyer_session.garage_vehicle.engine.fueltank.reagents.total_volume == 0 && buyer_session.profile["stash"].len == 4 && buyer_session.profile["garage_purchase"]["status"] == "complete", "paid dealer car issues its ignition key with no free fuel or refunded workshop parts")
 	equipment_assert(!M.buy_car(buyer) && buyer_session.profile["garage"].len == 1, "occupied garage cannot repeat dealer acquisition")
 	equipment_assert(M.release(buyer_session) && M.admit(buyer), "paid dealer car survives private account release and reconnect")
 	buyer_session = buyer.extraction_session
-	equipment_assert(buyer_session.garage_vehicle && buyer_session.profile["stash"].len == 4, "reconnect restores one acknowledged dealer car without payment refund")
+	equipment_assert(buyer_session.garage_vehicle && buyer_session.profile["stash"].len == 5, "reconnect restores one acknowledged dealer car and its issued key without payment refund")
 	var/obj/structure/vehicleparts/axis/deployed_car = buyer_session.garage_vehicle
 	var/obj/structure/table/carboot/dealer_boot
 	for (var/obj/structure/table/carboot/B in buyer_session.garage_parts) dealer_boot = B
@@ -234,7 +236,7 @@
 	extraction_raid_markers = raid_markers
 	equipment_assert(M.deploy_vehicle(buyer) && buyer_session.raid_vehicle == deployed_car && !buyer_session.garage_vehicle && !buyer_session.profile["garage"].len && buyer_session.profile["state"] == "raid", "solo deployment debits saved garage before moving actual car")
 	equipment_assert(M.raid_vehicles[deployed_car] && get_turf(deployed_car) != M.garage_anchor(buyer_session), "deployed car remains registered as actual raid ownership")
-	equipment_assert(!raid_cargo.extraction_found_in_raid && !carried_part.extraction_found_in_raid && buyer_session.profile["stash"].len == 4 && M.raid_items[raid_cargo] && M.raid_items[carried_part], "carried gear and cargo lose brought-in provenance and leave acknowledged home inventory together")
+	equipment_assert(!raid_cargo.extraction_found_in_raid && !carried_part.extraction_found_in_raid && buyer_session.profile["stash"].len == 5 && M.raid_items[raid_cargo] && M.raid_items[carried_part], "carried gear and cargo lose brought-in provenance and leave acknowledged home inventory together")
 	for (var/x in 80 to 92)
 		for (var/y in 80 to 92)
 			var/turf/F = locate(x,y,1)
@@ -252,14 +254,14 @@
 	deployed_car.engine.on = TRUE
 	equipment_assert(!M.extract_vehicle(buyer, car_exit) && buyer_session.profile["revision"] == raid_revision, "running parked car cannot be credited at extraction")
 	deployed_car.engine.on = FALSE
-	var/obj/structure/vehicleparts/frame/raid_frame = deployed_car.loc
+	var/obj/structure/vehicleparts/frame/raid_frame = locate() in get_turf(deployed_car)
 	raid_frame.w_front[5] = 49
 	// Use production loot issuance: capture validates existing IDs and must not
 	// mint an identity for an ad hoc object placed on the boot tile.
 	var/obj/item/extraction_salvage/new_cargo = M.spawn_loot(get_turf(dealer_boot), /obj/item/extraction_salvage)
 	equipment_assert(new_cargo && new_cargo.extraction_item_id && new_cargo.extraction_found_in_raid && M.raid_items[new_cargo], "new raid cargo enters actual loot registry with issued identity")
 	equipment_assert(M.extract_vehicle(buyer, car_exit) && buyer_session.garage_vehicle == deployed_car && buyer_session.profile["garage"].len == 1 && buyer_session.profile["state"] == "home" && !M.raid_vehicles[deployed_car], "vehicle exit credits actual car before private bay relocation")
-	equipment_assert(buyer_session.profile["stash"].len == 5 && buyer_session.profile["garage"][1]["cargo"].len == 2 && raid_cargo.loc && new_cargo.loc && new_cargo.extraction_found_in_raid && !raid_cargo.extraction_found_in_raid && !M.raid_items[new_cargo], "vehicle extraction banks carried gear and actual cargo with distinct retained provenance")
+	equipment_assert(buyer_session.profile["stash"].len == 6 && buyer_session.profile["garage"][1]["cargo"].len == 2 && raid_cargo.loc && new_cargo.loc && new_cargo.extraction_found_in_raid && !raid_cargo.extraction_found_in_raid && !M.raid_items[new_cargo], "vehicle extraction banks carried gear and actual cargo with distinct retained provenance")
 	equipment_assert(raid_frame.w_front[5] == 49 && get_turf(deployed_car) == M.garage_anchor(buyer_session), "raid damage survives actual car extraction")
 	equipment_assert(!buyer_session.credit_vehicle_extraction(buyer_session.profile["raid_sequence"], list(), buyer_session.profile["garage"][1]), "vehicle extraction cannot credit twice")
 	equipment_assert(M.deploy_vehicle(buyer), "acknowledged extracted car may deploy into next paid-risk raid")

@@ -226,7 +226,9 @@
 			else
 				A = result
 				take_machine_parts(H, engine_parts_total(D.engine_builds()))
-				faction_plan_finished_at(src, S.draught_code, H) // faction_plans.dm
+				var/faction = faction_plan_finished_at(src, S.draught_code, H) // faction_plans.dm
+				if (faction)
+					map?.record_faction_vehicle(faction, A, H)
 				to_chat(H, SPAN_NOTICE("The [D.name] is assembled in the bay. Fill its tank[length(D.tank_cells()) == 1 ? "" : "s"] with [english_list(vehicle_draught_engines[D.engine]["fuels"], and_text = " or ")] before [D.plane() ? "you fly it. Taxi it like a car; take off at full throttle along a runway, or press Climb first on open ground" : "you drive it"]."))
 	finish_work()
 	qdel(D)
@@ -259,7 +261,10 @@
 				return "the bay runs off the map"
 			var/list/F = vehicle_draught_frames[C[1]]
 			var/frame_path = F["path"]
-			made += new frame_path(T)
+			var/obj/structure/vehicleparts/frame/built_frame = new frame_path(T)
+			if (D.edges && D.edges["[col],[row]"])
+				vehicle_draught_apply_frame_edges(built_frame, D.edges["[col],[row]"])
+			made += built_frame
 			if (!A)
 				A = new axis_path(T)
 				made += A
@@ -277,6 +282,9 @@
 	if (!A)
 		return "the sheet has no frames"
 	A.name = D.name
+	A.vehicle_sheet_code = D.to_code()
+	if (D.body_skin)
+		A.body_make = D.body_skin
 	A.new_number()
 	for (var/obj/O in made)
 		O.dir = NORTH
@@ -287,11 +295,13 @@
 				qdel(O)
 		return result
 	fit_sheet_stores(stores, seat_turf)
+	if (!vehicle_key_service.issue_constructed(A, get_turf(src)))
+		A.destroy_assembled_vehicle()
+		return "could not issue a key for the vehicle"
 	var/list/costs = sheet_costs(D)
 	for (var/key in costs)
 		stock[key] -= costs[key]
 	stock["woolcloth"] = min(stock["woolcloth"] || 0, stock["cloth"])
-	vehicle_key_service.issue_constructed(A, get_turf(src))
 	return A
 
 // Hangs each store under its wing and fits each fitting inside its section,
