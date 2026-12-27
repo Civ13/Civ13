@@ -13,6 +13,7 @@ What hurts you and how to deal with it: wounds and illness first, then cold, wea
 - **[Drugs and Stimulants](../guides/Guide_to_Drugs.md)**: Tobacco, opium, coca, cannabis and khat: growing, uses, addiction and overdose.
 - **[Poisons](../guides/Guide_to_Poisons.md)**: Poison plants, venom and laboratory poisons, coated weapons, poisoned food, signs and antidotes.
 - **[Radiation](../guides/Guide_to_Radiation.md)**: How radiation works and how to handle it safely.
+- **[Environments & Life Support](../guides/Guide_to_Environments_and_Life_Support.md)**: Sealed rooms, life-support machines, airlock controllers, breathing tanks, artificial gravity and personal dosimeters.
 - **[Pollution](../guides/Guide_to_Pollution.md)**: How industry soils the ground and what that does to crops.
 - **[Needs & Focus](../guides/Guide_to_Needs_and_Focus.md)**: Nine personal needs, what meets each one, and how focus changes your skills.
 <!-- /nav -->

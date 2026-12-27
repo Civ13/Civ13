@@ -160,6 +160,12 @@ code, kbd, pre, .hljs {
 #searchbar {
   border-radius: 999px;
   padding: .6em 1.2em;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+#searchbar:focus {
+  border-color: var(--civ-accent);
+  box-shadow: 0 0 0 3px rgb(237 201 129 / .16);
 }
 
 /* 3. Content: headings, links, tables, code, images ----------------------- */
@@ -227,6 +233,22 @@ code, kbd, pre, .hljs {
   overflow: hidden;
 }
 
+.wiki-table-wrap {
+  width: 100%;
+  margin: 1.25rem 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 8px;
+}
+
+.wiki-table-wrap > table {
+  margin: 0;
+}
+
+.content tbody tr:hover {
+  background: var(--theme-hover);
+}
+
 .content table th {
   padding: .6em .75em;
   text-align: left;
@@ -283,6 +305,18 @@ td > ul {
   border-radius: 4px;
 }
 
+.content kbd {
+  display: inline-block;
+  padding: .1em .42em;
+  font-size: .85em;
+  line-height: 1.3;
+  color: var(--fg);
+  background: var(--sidebar-bg);
+  border: 1px solid var(--sidebar-spacer);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+}
+
 .content pre {
   border: 1px solid var(--sidebar-spacer);
   border-radius: 8px;
@@ -296,6 +330,8 @@ td > ul {
 /* Admonitions pick up the panel palette. */
 .navy .admonition {
   background-color: var(--sidebar-bg);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / .18);
 }
 
 /* The old template removed mdBook's previous/next chapter arrows; keep that. */
@@ -339,14 +375,26 @@ td > ul {
     font-size: .85rem;
   }
 
+  .pagetoc-title {
+    margin: 0 0 .45rem;
+    padding: 0 .6em;
+    color: var(--civ-accent);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+
   .pagetoc a {
     display: block;
     padding: .3em .6em;
     color: var(--icons) !important;
-    border-radius: 6px;
+    border-left: 2px solid transparent;
+    border-radius: 0 6px 6px 0;
     text-align: left;
     text-decoration: none !important;
     overflow-wrap: anywhere;
+    transition: color .12s ease, background-color .12s ease, border-color .12s ease;
   }
 
   .pagetoc a:hover {
@@ -357,6 +405,8 @@ td > ul {
   .pagetoc a.active {
     color: var(--civ-accent) !important;
     background: var(--theme-hover);
+    border-left-color: var(--civ-accent);
+    font-weight: 600;
   }
 }
 
@@ -429,22 +479,57 @@ td > ul {
 }
 
 .wiki-hero {
+  position: relative;
   margin: .5rem 0 2rem;
-  padding: 1.75rem;
+  padding: 2rem 1.85rem;
   background: var(--sidebar-bg);
   border: 1px solid var(--sidebar-spacer);
+  border-top: 3px solid var(--civ-accent);
   border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / .16);
+}
+
+.navy .wiki-hero {
+  background:
+    radial-gradient(120% 100% at 100% 0%, rgb(237 201 129 / .11), transparent 55%),
+    linear-gradient(180deg, rgb(29 49 53 / .7), var(--sidebar-bg));
+  box-shadow: 0 8px 24px rgb(0 0 0 / .22);
 }
 
 .content .wiki-hero h1 {
-  margin: 0 0 .5rem;
+  margin: 0 0 .6rem;
   padding: 0;
   border: 0;
-  font-size: 2.4rem;
+  font-size: 2.35rem;
 }
 
 .wiki-hero p {
-  max-width: 62ch;
+  max-width: 64ch;
+}
+
+.wiki-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wiki-hero-meta li {
+  padding: .22rem .7rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--sidebar-spacer);
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+.navy .wiki-hero-meta li {
+  color: var(--icons-hover);
+  background: rgb(15 26 29 / .55);
 }
 
 .wiki-actions {
@@ -458,17 +543,19 @@ td > ul {
   display: inline-flex;
   align-items: center;
   min-height: 2.6rem;
-  padding: .5rem 1.1rem;
+  padding: .5rem 1.15rem;
   color: var(--civ-accent-ink) !important;
   background: var(--civ-accent);
   border: 1px solid var(--civ-accent);
   border-radius: 999px;
   font-weight: 700;
   text-decoration: none !important;
+  transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
 }
 
 .content .wiki-button:hover {
   background: var(--civ-accent-strong);
+  transform: translateY(-1px);
 }
 
 .content .wiki-button-secondary {
@@ -480,6 +567,7 @@ td > ul {
 .content .wiki-button-secondary:hover {
   background: var(--theme-hover);
   border-color: var(--civ-accent);
+  transform: translateY(-1px);
 }
 
 .wiki-steps {
@@ -584,6 +672,11 @@ td > ul {
   background: var(--sidebar-bg);
   border: 1px solid var(--sidebar-spacer);
   border-radius: 10px;
+  transition: border-color .15s ease;
+}
+
+.wiki-map-group:hover {
+  border-color: rgb(237 201 129 / .45);
 }
 
 .wiki-map-group h3 {
@@ -650,6 +743,12 @@ td > ul {
   border: 1px solid var(--sidebar-spacer);
   border-left: 4px solid var(--civ-accent);
   border-radius: 10px;
+  transition: border-color .15s ease, transform .15s ease, background-color .15s ease;
+}
+
+.wiki-link-card:hover {
+  background: var(--theme-hover);
+  transform: translateY(-2px);
 }
 
 .wiki-link-card h3 {
@@ -671,10 +770,16 @@ td > ul {
 }
 
 .wiki-topic {
-  padding: 1rem 1.1rem;
+  padding: 1.05rem 1.15rem;
   background: var(--sidebar-bg);
   border: 1px solid var(--sidebar-spacer);
   border-radius: 10px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.wiki-topic:hover {
+  border-color: rgb(237 201 129 / .55);
+  box-shadow: 0 4px 16px rgb(0 0 0 / .2);
 }
 
 .wiki-topic h3 {
@@ -810,9 +915,17 @@ td > ul {
   flex-wrap: wrap;
   align-items: center;
   gap: .15rem .45rem;
-  margin: .25rem 0 0;
+  margin: .25rem 0 .75rem;
+  padding: .35rem .75rem;
   color: var(--icons);
-  font-size: .85rem;
+  background: var(--sidebar-bg);
+  border: 1px solid var(--sidebar-spacer);
+  border-radius: 8px;
+  font-size: .84rem;
+}
+
+.navy .wiki-trail {
+  background: rgb(22 38 42 / .55);
 }
 
 .content .wiki-trail a {
@@ -858,7 +971,16 @@ td > ul {
   }
 
   .content .wiki-hero h1 {
-    font-size: 1.9rem;
+    font-size: 1.85rem;
+  }
+
+  .wiki-actions .wiki-button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .wiki-search button {
+    width: 100%;
   }
 }
 
