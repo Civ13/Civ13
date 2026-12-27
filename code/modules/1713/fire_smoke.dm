@@ -129,11 +129,47 @@
 				if (C.wall && C.density)
 					return 0
 
+/// Returns the smoke amount to spread from origin_t to target_t under outdoor wind (east, north in m/s), or 0 when suppressed.
+/proc/fire_smoke_wind_amount(turf/origin_t, turf/target_t, thickness, wind_x, wind_y)
+	var/existing = fire_smoke_at(target_t)
+	var/cap = thickness - 1
+	if (existing >= cap)
+		return 0
+	var/speed = sqrt(wind_x * wind_x + wind_y * wind_y)
+	if (speed < 1 || !origin_t || !target_t)
+		return 1
+	var/dx = target_t.x - origin_t.x
+	var/dy = target_t.y - origin_t.y
+	var/dist = sqrt(dx * dx + dy * dy)
+	if (!dist)
+		return 1
+	var/align = (dx * wind_x + dy * wind_y) / (dist * speed)
+	var/strength = clamp((speed - 1) / 11, 0, 1)
+	if (align > 0.25)
+		// Downwind: carry thicker wisps up to the thinning cap so plumes stretch downwind.
+		if (speed >= 3 && align >= 0.5 && cap - existing >= 2)
+			return 2
+		return 1
+	if (align < -0.25)
+		// Upwind: wind pushes back against smoke creeping upwind.
+		var/chance = clamp(round(100 * (1 + align * strength * 0.85)), 10, 100)
+		return prob(chance) ? 1 : 0
+	var/cross_chance = clamp(round(100 - strength * 30), 60, 100)
+	return prob(cross_chance) ? 1 : 0
+
 /obj/effect/fire_smoke/process()
 	var/turf/here = loc
 	if (!isturf(here))
 		qdel(src)
 		return PROCESS_KILL
+	var/indoors = door_turf_indoors(here)
+	var/wind_x = 0
+	var/wind_y = 0
+	if (!indoors && thickness >= 2)
+		var/list/wind = weather_wind_vector_at(here)
+		if (islist(wind) && wind.len >= 2)
+			wind_x = wind[1]
+			wind_y = wind[2]
 	// Spread: each neighbour is brought up to one step thinner than here.
 	if (thickness >= 2)
 		for (var/direction in cardinal)
@@ -150,13 +186,15 @@
 					add_fire_smoke(beyond, 1)
 				continue
 			if (fire_smoke_at(T) < thickness - 1)
-				add_fire_smoke(T, 1)
+				var/amount = indoors ? 1 : fire_smoke_wind_amount(here, T, thickness, wind_x, wind_y)
+				if (amount > 0)
+					add_fire_smoke(T, amount)
 	// Thin smoke cannot affect breathing; retain per-human checks once started.
 	if (!(thickness < 2))
 		for (var/mob/living/human/H in here) // any storey: the smoke fills the whole tile
 			fire_smoke_breathe(H, thickness)
 	// Clearing: fast in the open, slowly indoors once nothing feeds it.
-	if (!door_turf_indoors(here))
+	if (!indoors)
 		set_thickness(thickness - 2)
 	else if (!(locate(/obj/effect/fire) in here)) // any storey: a fire on any storey feeds the tile's smoke
 		settle++

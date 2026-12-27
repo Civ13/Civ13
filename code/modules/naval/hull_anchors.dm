@@ -22,8 +22,10 @@
 
 #define HULL_ANCHOR_REACH 2
 #define HULL_DRIFT_WIND 2
+#define HULL_DRIFT_CURRENT_MIN 0.02
+#define HULL_DRIFT_WIND_LEEWAY 0.12
 
-var/global/list/hull_anchors = list()
+var/global/list/hull_anchors = null
 
 /obj/structure/hull_anchor
 	name = "iron anchor"
@@ -48,14 +50,17 @@ var/global/list/hull_anchors = list()
 
 /obj/structure/hull_anchor/New()
 	..()
+	LAZYINITLIST(hull_anchors)
 	hull_anchors |= src
 
 /obj/structure/hull_anchor/on_runtime_spawn()
 	..()
+	LAZYINITLIST(hull_anchors)
 	hull_anchors |= src
 
 /obj/structure/hull_anchor/Destroy()
-	hull_anchors -= src
+	if (hull_anchors)
+		hull_anchors -= src
 	return ..()
 
 /obj/structure/hull_anchor/hull_load()
@@ -156,7 +161,7 @@ var/global/list/hull_anchors = list()
 	return "her anchors hold [power] of her [tiles] tiles: called down they will not hold her."
 
 // The way wind and water would carry her, or 0.
-/// Returns the direction the hull drifts in from river current or strong wind, or 0.
+/// Returns the direction the hull drifts in from river current, sea current or strong wind, or 0.
 /datum/hull_ledger/proc/drift_dir()
 	var/turf/at = craft && craft.body ? craft.body.origin() : null
 	if (!at)
@@ -164,7 +169,29 @@ var/global/list/hull_anchors = list()
 	var/current = river_current_direction(at)
 	if (current)
 		return current
-	if (weather_wind_at(at) >= HULL_DRIFT_WIND)
+	var/wind = weather_wind_at(at)
+	if (sea_motion_on())
+		var/list/sea = sea_current_at(at)
+		if (islist(sea) && sea.len >= 2)
+			var/sea_speed = sqrt(sea[1] * sea[1] + sea[2] * sea[2])
+			if (sea_speed >= HULL_DRIFT_CURRENT_MIN)
+				var/dx = sea[1]
+				var/dy = sea[2]
+				if (wind >= HULL_DRIFT_WIND)
+					var/wind_to = turn(weather_wind_dir_at(at), 180)
+					var/wx = (wind_to & EAST) ? 1 : ((wind_to & WEST) ? -1 : 0)
+					var/wy = (wind_to & NORTH) ? 1 : ((wind_to & SOUTH) ? -1 : 0)
+					if (wx && wy)
+						wx *= 0.70710678
+						wy *= 0.70710678
+					var/leeway = (wind - HULL_DRIFT_WIND + 1) * HULL_DRIFT_WIND_LEEWAY
+					dx += wx * leeway
+					dy += wy * leeway
+				if (abs(dx) >= abs(dy) && abs(dx) >= HULL_DRIFT_CURRENT_MIN)
+					return dx > 0 ? EAST : WEST
+				if (abs(dy) >= HULL_DRIFT_CURRENT_MIN)
+					return dy > 0 ? NORTH : SOUTH
+	if (wind >= HULL_DRIFT_WIND)
 		return turn(weather_wind_dir_at(at), 180)
 	return 0
 
@@ -181,8 +208,8 @@ var/global/list/hull_anchors = list()
 		return FALSE
 	var/turf/O = craft.body.origin()
 	var/heading = craft.body.heading()
-	var/nx = O.x + (way == EAST ? 1 : (way == WEST ? -1 : 0))
-	var/ny = O.y + (way == NORTH ? 1 : (way == SOUTH ? -1 : 0))
+	var/nx = O.x + ((way & EAST) ? 1 : ((way & WEST) ? -1 : 0))
+	var/ny = O.y + ((way & NORTH) ? 1 : ((way & SOUTH) ? -1 : 0))
 	if (!craft.body.can_move_to(nx, ny, heading) || !craft.body.move_to(nx, ny, heading))
 		return FALSE
 	if (!drift_told)
@@ -205,3 +232,5 @@ var/global/list/hull_anchors = list()
 
 #undef HULL_ANCHOR_REACH
 #undef HULL_DRIFT_WIND
+#undef HULL_DRIFT_CURRENT_MIN
+#undef HULL_DRIFT_WIND_LEEWAY

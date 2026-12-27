@@ -22,6 +22,7 @@
 #define WEATHER_RAIN_FROM 3
 #define WEATHER_HAIL_FROM 10
 #define WEATHER_GLAZE_TIME 6000 // ten minutes of ice after freezing rain
+#define WEATHER_PRECIP_SLICE 128 // cells processed per CHECK_TICK slice
 #define WEATHER_HAIL_HURT_PROB 50
 #define WEATHER_HAIL_ANIMAL_PROB 10 // each Life of an animal out in it
 #define WEATHER_HAIL_ANIMAL_FLOOR 0.5 // hail never takes an animal below this share of its health
@@ -34,6 +35,56 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 /datum/weather_air_grid
 	var/list/lift = list() // per cell: share of a storm's rain that falls here, from hills
 	var/list/glaze_until = list() // per cell: world.time the ground stays iced to
+	var/glaze_active_count = 0 // number of cells with active glaze
+	var/glaze_epoch = 0 // bumped whenever active glaze cell membership changes
+	var/glaze_min_until = 0 // earliest expiry timestamp among glazed cells, or 0
+	var/glaze_max_until = 0 // latest expiry timestamp among glazed cells, or 0
+	var/precip_settle_cursor = 1
+
+/// Sizes precipitation lift and glaze arrays to safe defaults so early readers never hit nulls.
+/datum/weather_air_grid/proc/init_precip_arrays()
+	var/count = cols * rows
+	lift.len = count
+	glaze_until.len = count
+	glaze_active_count = 0
+	glaze_min_until = 0
+	glaze_max_until = 0
+	precip_settle_cursor = 1
+	for (var/i = 1, i <= count, i++)
+		lift[i] = 1
+		glaze_until[i] = 0
+
+/// Clears expired glaze timestamps and updates active glaze counts and epoch.
+/datum/weather_air_grid/proc/glaze_prune_expired()
+	var/count = cols * rows
+	if (glaze_until.len != count)
+		glaze_active_count = 0
+		glaze_min_until = 0
+		glaze_max_until = 0
+		return
+	var/now = world.time
+	var/active = 0
+	var/min_until = 0
+	var/max_until = 0
+	var/changed = FALSE
+	for (var/i = 1, i <= count, i++)
+		var/until = glaze_until[i]
+		if (!until)
+			continue
+		if (until <= now || temp[i] > WEATHER_SNOW_BELOW)
+			glaze_until[i] = 0
+			changed = TRUE
+			continue
+		active++
+		if (until > max_until)
+			max_until = until
+		if (!min_until || until < min_until)
+			min_until = until
+	if (changed || active != glaze_active_count)
+		glaze_epoch++
+	glaze_active_count = active
+	glaze_min_until = min_until
+	glaze_max_until = max_until
 
 // The air temperature on a tile, with hill cooling; null with no air grid.
 /// Returns the air temperature at T for precipitation, adjusted for terrain height.
@@ -126,30 +177,51 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 /// Updates the grid's precipitation lift and glaze (freezing rain) state for every cell.
 /datum/weather_air_grid/proc/settle_precip()
 	var/count = cols * rows
-	if (lift.len != count)
-		lift.len = count
-		glaze_until.len = count
-		for (var/i = 1, i <= count, i++)
-			lift[i] = 1
-			glaze_until[i] = 0
-	for (var/row = 0, row < rows, row++)
+	if (lift.len != count || glaze_until.len != count)
+		init_precip_arrays()
+	if (precip_settle_cursor < 1 || precip_settle_cursor > count)
+		precip_settle_cursor = 1
+	var/done_in_slice = 0
+	var/now = world.time
+	while (precip_settle_cursor <= count)
+		var/i = precip_settle_cursor++
+		var/row = round((i - 1) / cols)
+		var/col = (i - 1) % cols
 		var/y = row * 16 + 8
-		for (var/col = 0, col < cols, col++)
-			var/i = index(col, row)
-			// Air pushed up a slope drops more; air coming down the far side dries out.
-			if (has_heights && slope_x.len == count)
-				var/up = wind_x[i] * slope_x[i] + wind_y[i] * slope_y[i]
-				lift[i] = clamp(1 + 0.04 * up, 0.6, 1.5)
-			else
-				lift[i] = 1
-			if (temp[i] > WEATHER_SNOW_BELOW)
-				glaze_until[i] = 0
-				continue
-			if (!weather_storm_count)
-				continue
+		// Air pushed up a slope drops more; air coming down the far side dries out.
+		if (has_heights && slope_x.len == count)
+			var/up = wind_x[i] * slope_x[i] + wind_y[i] * slope_y[i]
+			lift[i] = clamp(1 + 0.04 * up, 0.6, 1.5)
+		else
+			lift[i] = 1
+		var/prev_until = glaze_until[i]
+		var/new_until = prev_until
+		if (temp[i] > WEATHER_SNOW_BELOW || (prev_until && prev_until <= now))
+			new_until = 0
+		else if (weather_storm_count)
 			var/x = col * 16 + 8
 			if (temp[i] <= 0 && weather_centres_temperature_at(x, y) >= 1 && weather_storm_strength(x, y) >= WEATHER_BAND_LIGHT)
-				glaze_until[i] = world.time + WEATHER_GLAZE_TIME
+				new_until = now + WEATHER_GLAZE_TIME
+		if (new_until != prev_until)
+			glaze_until[i] = new_until
+			var/was_on = prev_until > 0
+			var/now_on = new_until > 0
+			if (was_on != now_on)
+				glaze_active_count = max(0, glaze_active_count + (now_on ? 1 : -1))
+				glaze_epoch++
+			if (now_on)
+				if (new_until > glaze_max_until)
+					glaze_max_until = new_until
+				if (!glaze_min_until || new_until < glaze_min_until)
+					glaze_min_until = new_until
+		if (++done_in_slice >= WEATHER_PRECIP_SLICE && precip_settle_cursor <= count)
+			done_in_slice = 0
+			CHECK_TICK
+			now = world.time
+	precip_settle_cursor = 1
+	if (!glaze_active_count)
+		glaze_min_until = 0
+		glaze_max_until = 0
 
 // Share of a storm's rain that reaches x, y: more on windward slopes, less
 // in a rain shadow. 1 on flat maps.
@@ -170,13 +242,8 @@ var/global/weather_storm_convective = FALSE // set with weather_storm_severe
 	if (istype(T, /turf/floor/beach/water) || istype(T, /turf/wall))
 		return FALSE
 	var/datum/weather_air_grid/G = weather_air
-	var/list/b = G.blend_at(T.x, T.y)
-	// The nearest cell decides.
-	var/best = 2
-	for (var/k = 4, k <= 8, k += 2)
-		if (b[k] > b[best])
-			best = k
-	return G.glaze_until[b[best - 1]] > world.time && G.temp[b[best - 1]] <= WEATHER_SNOW_BELOW
+	var/idx = G.cell_of(T)
+	return G.glaze_until[idx] > world.time && G.temp[idx] <= WEATHER_SNOW_BELOW
 
 // ---- hail ---------------------------------------------------
 
@@ -260,6 +327,7 @@ var/global/weather_hail_about = FALSE
 #undef WEATHER_RAIN_FROM
 #undef WEATHER_HAIL_FROM
 #undef WEATHER_GLAZE_TIME
+#undef WEATHER_PRECIP_SLICE
 #undef WEATHER_HAIL_HURT_PROB
 #undef WEATHER_HAIL_ANIMAL_PROB
 #undef WEATHER_HAIL_ANIMAL_FLOOR
