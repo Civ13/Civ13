@@ -3557,7 +3557,7 @@ SUITES = {
     # Fishing grounds source contracts; the native probe beside them runs
     # through tests/ecology_spawning/run_linux.py.
     'fishing_grounds': {'files': ('tests/fishing_grounds/test_source.py',), 'paths': (
-        'tests/fishing_grounds/', 'code/modules/1713/fishing_grounds.dm', 'code/modules/1713/fishing_window.dm')},
+        'tests/fishing_grounds/', 'code/modules/1713/fishing_grounds.dm')},
     # The fish pen and house door sheets match their generators and hold every state the game sets.
     'pen_and_door_sheets': {'files': ('tests/sprites/test_pen_and_door_sheets.py',), 'paths': (
         'tests/sprites/test_pen_and_door_sheets.py', 'tests/sprites/create_fish_pen.py', 'icons/obj/fish_pen.dmi',
