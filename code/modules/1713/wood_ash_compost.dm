@@ -213,10 +213,13 @@
 	if (paid <= 0)
 		return FALSE
 	remove_reagent("nitrate_leachate", paid)
-	// Match the existing saltpeter ore extraction's legacy chemistry IDs.
-	add_reagent("potassium", paid / 10)
-	add_reagent("nitrogen", paid / 10)
 	var/turf/T = my_atom ? get_turf(my_atom) : null
 	if (T && paid >= 10)
-		new /obj/item/stack/ore/saltpeter(T, max(1, round(paid / 10)))
+		var/obj/item/stack/ore/saltpeter/SP = new /obj/item/stack/ore/saltpeter(T, max(1, round(paid / 10)))
+		if (my_atom)
+			SP.loft_item_put_up(storey_of_own(my_atom))
+		return TRUE
+	// Fallback when no turf is present: legacy chemistry IDs without double-granting ore.
+	add_reagent("potassium", paid / 10)
+	add_reagent("nitrogen", paid / 10)
 	return TRUE

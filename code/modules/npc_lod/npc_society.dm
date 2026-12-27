@@ -305,7 +305,7 @@ var/global/npc_society_rumor_at = 0
 	npc_society_ensure_state()
 	if (length(npc_society_muster_posts) >= NPC_MUSTER_REGIONAL_CAP)
 		return FALSE
-	for (var/obj/structure/muster_post/P in npc_society_muster_posts)
+	for (var/obj/structure/muster_post/P in npc_society_muster_posts.Copy())
 		if (QDELETED(P))
 			npc_society_muster_posts -= P
 			continue
@@ -424,8 +424,8 @@ var/global/npc_society_rumor_at = 0
 	npc_society_ensure_state()
 	return list(
 		"version" = 1,
-		"last_caravan_at" = num2text(npc_society_last_caravan_at, 12),
-		"last_raid_at" = num2text(npc_society_last_raid_at, 12),
+		"last_caravan_at" = num2text(npc_society_last_caravan_at, 20),
+		"last_raid_at" = num2text(npc_society_last_raid_at, 20),
 		"quadrant_cd" = npc_society_quadrant_cd.Copy(),
 		"boycotts" = npc_society_boycotts.Copy(),
 		"anchor_trust" = npc_society_anchor_trust.Copy()

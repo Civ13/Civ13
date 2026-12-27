@@ -20,8 +20,13 @@ var/global/npc_quarry_blast_next_at = 0
 	if (F.bedrock)
 		return "Bedrock cannot be blasted."
 	var/storey = F.storey_fitting
-	if (storey <= -3 && storey >= -5)
-		return "Blasting is unsafe under surface buildings at this depth."
+	if (storey >= -2)
+		return "Quarry blasting is only safe in deep rock below the upper ground storeys."
+	var/turf/FT = get_turf(F)
+	if (FT)
+		for (var/obj/structure/S in FT.contents) // any storey: checking overhead surface buildings
+			if (S != F && S.density && S.storey_fitting == 0)
+				return "Blasting is unsafe under surface buildings overhead."
 	if (world.time < npc_quarry_blast_next_at)
 		return "Wait for the dust to settle before firing another quarry charge."
 	return null
@@ -46,12 +51,16 @@ var/global/npc_quarry_blast_next_at = 0
 	var/turf/center = get_turf(F)
 	var/storey = F.storey_fitting
 	var/cleared = 0
-	for (var/obj/structure/rock_face/RF in range(1, center))
+	for (var/obj/structure/rock_face/RF in range(1, center)) // any storey: filtered by storey_fitting below
 		if (cleared >= QUARRY_BLAST_MAX_FACES)
 			break
 		if (QDELETED(RF) || RF.bedrock || RF.storey_fitting != storey)
 			continue
-		rock_storey_open(get_turf(RF), storey)
+		var/turf/RFT = get_turf(RF)
+		if (rock_storey_dig_refusal(RFT, storey))
+			continue
+		rock_storey_open(RFT, storey)
+		rock_storey_drop(RFT, storey, /obj/item/stack/material/stone, rand(2, 4))
 		cleared++
 	playsound(center, 'sound/effects/explosion1.ogg', 90, TRUE)
 	to_chat(H, SPAN_NOTICE("The quarry charge clears [cleared] rock face[cleared == 1 ? "" : "s"]."))

@@ -4857,6 +4857,8 @@ SUITES = {
             'code/game/objects/map_metadata/nomads/nomads.dm',
             'code/modules/nomad_raids/nomad_reputation.dm',
             'code/modules/nomad_raids/nomad_trade.dm',
+            'code/modules/nomad_raids/nomad_coordinator.dm',
+            'code/modules/persistence/world_time_stamps.dm',
             'code/modules/persistence/transfer_trade_post.dm',
             'code/modules/multiz/storey_rock.dm',
             'code/modules/1713/silk.dm',

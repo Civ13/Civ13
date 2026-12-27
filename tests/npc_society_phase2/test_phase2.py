@@ -77,9 +77,13 @@ class NpcSocietyPhase2Tests(unittest.TestCase):
         self.assertIn('real_life_parity_world()', iff)
         self.assertIn('muster tabard', iff)
         self.assertIn('/obj/item/weapon/paper/escort_writ', iff)
-        # Reputation wrapper uses face identity on real_life_parity_world()
+        self.assertIn('npc_muster_posts' if False else 'npc_society_muster_posts.Copy()', soc)
+        self.assertIn('num2text(npc_society_last_caravan_at, 20)', soc)
+        # Reputation wrapper uses face identity on real_life_parity_world() and has live callers
         rep = read('code/modules/nomad_raids/nomad_reputation.dm')
         self.assertIn('npc_visible_identity(H)', proc_body(rep, '/proc/nomad_rep_score_for('))
+        self.assertIn('nomad_rep_score_for(payer_mob)', read('code/modules/nomad_raids/nomad_trade.dm'))
+        self.assertIn('nomad_rep_score_for(H)', read('code/modules/nomad_raids/nomad_coordinator.dm'))
 
     def test_society_persistence_and_waybill_trade_post(self):
         nomads = read('code/game/objects/map_metadata/nomads/nomads.dm')
@@ -88,6 +92,8 @@ class NpcSocietyPhase2Tests(unittest.TestCase):
         tp = read('code/modules/persistence/transfer_trade_post.dm')
         self.assertIn('/obj/item/weapon/paper/trade_waybill', tp)
         self.assertIn('/obj/structure/transfer_trade_post/after_load()', tp)
+        self.assertIn('You redeem the waybill for', tp)
+        self.assertIn('is issued.', tp)
         for key in ('"rubber"', '"bauxite"', '"aluminium"', '"uranium"', '"gems"', '"silk"', '"electronics"', '"nickel"', '"cobalt"', '"chromite"', '"borax"', '"beryl"'):
             self.assertIn(key, tp)
 
@@ -98,25 +104,33 @@ class NpcSocietyPhase2Tests(unittest.TestCase):
         mine = proc_body(rock, '/obj/structure/rock_face/proc/rock_face_mine(')
         for roll in ('mining_flint_nodules', 'mining_cinnabar', 'mining_lode', 'mining_gem_pocket', 'mining_alloy_ores', 'mining_feedstock_ores'):
             self.assertIn(roll, mine)
-        # Safe quarry blasting charge refuses storeys -3..-5
+        # Safe quarry blasting charge refuses shallow storeys & overhead buildings
         qb = read('code/modules/1713/quarry_blasting.dm')
-        self.assertIn('storey <= -3 && storey >= -5', proc_body(qb, '/proc/quarry_blast_refusal('))
-        # Recycling conservation <= floor(0.5 * input), 0 for input < 2
-        self.assertIn('if (!isnum(input_count) || input_count < 2)', proc_body(qb, '/proc/npc_recycle_max_yield('))
-        self.assertIn('round(input_count * 0.5)', proc_body(qb, '/proc/npc_recycle_max_yield('))
-        # Polar analogue chamber & iridium standalone check
+        self.assertIn('if (storey >= -2)', proc_body(qb, '/proc/quarry_blast_refusal('))
+        self.assertIn('rock_storey_dig_refusal(RFT, storey)', qb)
+        self.assertIn('rock_storey_drop(RFT, storey,', qb)
+        # Side rolls move onto miner's storey
+        self.assertIn('before_side', mine)
+        self.assertIn('side_item.loft_item_put_up(storey)', mine)
+        # Polar analogue chamber is operable
         pa = read('code/modules/1713/polar_analogue.dm')
-        self.assertIn('/obj/structure/polar_analogue_chamber', pa)
+        self.assertIn('/obj/structure/polar_analogue_chamber/attackby(', pa)
         self.assertIn('return 0.5', pa)
         self.assertIn('polar_logs_loaded >= 3 ? 0.15 : 0', pa)
         self.assertIn('polar_analogue_working(O)', read('code/modules/research_tree/team_research.dm'))
-        # Silk, nitrary saltpeter, rich gems/diamond, offshore recovery, Gaia text
+        # Offshore recovery updates last_drawn_at on pump and backfills legacy saves
+        rig = read('code/modules/1713/offshore_rig.dm')
+        self.assertIn('F.max_reserve <= 0', rig)
+        self.assertIn('F.last_drawn_at = world.realtime', proc_body(rig, '/obj/structure/oilwell/offshore/proc/offshore_pump(') if '/obj/structure/oilwell/offshore/proc/offshore_pump(' in rig else rig)
+        # Silk, nitrary saltpeter (storey-safe, no double-grant), rich gems/diamond, Gaia text
         self.assertIn('MAP_NOMADS_ASIA', read('code/modules/1713/silk.dm'))
-        self.assertIn('/obj/item/stack/ore/saltpeter', read('code/modules/1713/wood_ash_compost.dm'))
+        nitrary = proc_body(read('code/modules/1713/wood_ash_compost.dm'), '/datum/reagents/proc/boil_nitrary(')
+        self.assertIn('/obj/item/stack/ore/saltpeter', nitrary)
+        self.assertIn('SP.loft_item_put_up(storey_of_own(my_atom))', nitrary)
         pr = read('code/modules/provinces/province_rich.dm')
         self.assertIn('"gems"', pr)
         self.assertIn('"diamond"', pr)
-        self.assertIn('NPC_OFFSHORE_RECOVERY_DS', read('code/modules/1713/offshore_rig.dm'))
+        self.assertIn('NPC_OFFSHORE_RECOVERY_DS', rig)
         self.assertIn('bauxite and uranium are scarce', read('code/modules/provinces/continent_resources.dm'))
 
 

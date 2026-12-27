@@ -190,7 +190,7 @@ var/global/list/nomad_reputation // ckey = list("score", "at", "trades", "tribut
 /proc/nomad_rep_wanted_near(turf/T, radius)
 	var/list/out = list()
 	for (var/mob/living/human/H in nomad_raid_defenders_near(T, radius))
-		if (nomad_rep_score(H.ckey) <= NOMAD_REP_WANTED)
+		if (nomad_rep_score_for(H) <= NOMAD_REP_WANTED)
 			out += H
 	return out
 

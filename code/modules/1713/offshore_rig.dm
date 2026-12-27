@@ -80,7 +80,10 @@
 		return null
 	var/obj/structure/offshore_field_reserve/F = locate() in A // any storey: a hidden record, not something standing on a storey
 	if (F)
-		if (F.max_reserve > 0 && F.petroleum_remaining < F.max_reserve && F.last_drawn_at && (world.realtime - F.last_drawn_at >= NPC_OFFSHORE_RECOVERY_DS))
+		if (F.max_reserve <= 0)
+			F.max_reserve = max(F.petroleum_remaining, offshore_oil_richness(T) * OFFSHORE_RESERVE_PER_RICHNESS)
+			F.last_drawn_at = world.realtime
+		else if (F.petroleum_remaining < F.max_reserve && F.last_drawn_at && (world.realtime - F.last_drawn_at >= NPC_OFFSHORE_RECOVERY_DS))
 			F.petroleum_remaining = min(F.max_reserve, F.petroleum_remaining + round(F.max_reserve * 0.25))
 			F.last_drawn_at = world.realtime
 		return F
@@ -323,6 +326,7 @@
 	if (F && F.petroleum_remaining > 0)
 		if (R.add_reagent("petroleum", min(amount, F.petroleum_remaining), accepted_amount = accepted))
 			F.petroleum_remaining = max(0, F.petroleum_remaining - accepted["amount"])
+			F.last_drawn_at = world.realtime
 	if (!draw)
 		offshore_release_power()
 
