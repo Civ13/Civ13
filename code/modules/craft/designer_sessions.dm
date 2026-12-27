@@ -22,6 +22,7 @@
 		spacecraft_designers(),
 		station_designers(),
 		seabase_designers(),
+		design_planner_sessions(),
 	)
 
 /// Ends one registry entry; a session datum is deleted, a sheet only forgets its upload.

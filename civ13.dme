@@ -2126,6 +2126,7 @@
 #include "code\modules\craft\design_checks.dm"
 #include "code\modules\craft\design_marks.dm"
 #include "code\modules\craft\designer_sessions.dm"
+#include "code\modules\craft\design_planner_tgui.dm"
 #include "code\modules\craft\glide.dm"
 #include "code\modules\craft\plane_pool.dm"
 #include "code\modules\craft\rigid_move.dm"
