@@ -767,6 +767,24 @@ sets the words it is read in (`papers_title`, `kind_word`, `helm_word`,
 `papers_extra()` and `papers_extra_action()`. Roles are always stored as the
 `CRAFT_ROLE_*` values.
 
+## Cross-domain Assembly Core hooks
+
+`code/modules/assembly/assembly_cross_domain.dm` joins the older design codecs to
+the Assembly Core (`docs/assembly-core-civ13.md`) and leaves their codes and saved
+vars alone.
+
+- House plans: `staged_piece_plan()`, `survey_code()` and
+  `house_plan_repair_outlines()` (see `docs/house-plans.md`).
+- Modular furniture: `assembly_furniture_state()` reads shape, finish and both
+  upholstery records back from a furniture assembly or its C13ASM/2 code;
+  `modular_furniture_apply_state()` writes them onto a bed, chair or stool.
+- Modular computers: `modular_computer_manifest()` and
+  `assembly_computer_manifest()` give the same sorted `slot|type` lines for a live
+  chassis and for its assembly.
+- Gun blueprints keep `assembly_from_gun_code()` and `gun_code_from_assembly()`.
+
+`tests/assembly_core/probe.dm` checks that each survives the survey and the
+C13ASM/2 codec unchanged.
 ## Vehicle papers
 
 `code/modules/craft/vehicle_papers.dm` puts modular vehicles on the core. A

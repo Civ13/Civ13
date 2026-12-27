@@ -243,6 +243,32 @@ a roof is not a floor. In the cellar every open tile of the cave level is dug
 out. The probe builds the cabin and the two-storey house from their plans,
 traces them and compares every tile, and traces a dug cellar.
 
+## Assembly Core hooks
+
+`code/modules/assembly/assembly_cross_domain.dm` puts a plan on the Assembly Core
+(`docs/assembly-core-civ13.md`) without changing the `C13HOUSE/1` code or how
+houses save.
+
+- `plan.to_assembly_blueprint()` is the C13ASM/2 blueprint of the plan
+  (`assembly_blueprint_from_house_plan()`).
+- `plan.staged_piece_plan()` is the contractor `/datum/piece_plan`: floors, then
+  walls and pieces, roofs and furnishings, each stage costed from the part
+  tables above (`house_plan_pieces()`, `house_plan_floors()`, `house_plan_roofs()`,
+  `house_plan_furniture()`), so there is no second price list. Costs are whole
+  materials per part; the clay roof costs one clay a tile here, against half a
+  clay in `materials()`.
+- `plan.survey_code()` is the canonical C13ASM/2 survey of the plan. A house put
+  up by a contractor in one go and one raised piece by piece give the same code
+  once they draw the same plan; the probe fills the same plan in two orders.
+- `house_plan_repair_outlines(built, expected)` lists what turns one plan into
+  the other (`rebuild`, `clear`, `refit`, `build_edge`, `repair_edge`,
+  `repair_roof`, `install_slot`, `remove_slot`), through `repair_outlines()` of
+  the `civ13_static` body.
+- `house_plan_world_repair_outlines(expected, storey, start, origin_x, origin_y)`
+  traces the standing storey (`house_plan_trace()`) and compares it with the same
+  storey of the design.
+
+Nothing in the game calls the world version yet.
 ## Not done
 
 - The window has not been opened in a BYOND client.
