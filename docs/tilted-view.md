@@ -3,7 +3,8 @@
 `code/modules/free_view/tilt.dm` and `solid.dm` tilt the freely turned view (`free_view.dm`), so the player sees the land from
 above at an angle and still plays on the real map. **Tilted View** (OOC tab) turns it on and off. It is off by default, and
 sends nothing while it is off. A map with `tilted_view = TRUE` gives it to everybody who comes in (`tilt_first.dm`), and remembers for
-the round who turned it off. The small 2.5D window of the side view ([side-view.md](side-view.md)) is separate.
+the round who turned it off. `tilted_bearing` is what it starts with at the top of the screen: 45 on Outbreak, so streets run to
+the corners. The small 2.5D window of the side view ([side-view.md](side-view.md)) is separate.
 
 ## The picture
 

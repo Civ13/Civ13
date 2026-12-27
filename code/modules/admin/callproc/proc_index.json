@@ -575,6 +575,7 @@
 "/client:test_snap_UI": ["", "Debug verb that spawns a test screen object that snaps to the HUD grid.", "Spawn Snap UI Object"],
 "/client:ticklag": ["", "Debug verb that sets the world tick lag to a new value up to 2.", "Set Ticklag"],
 "/client:tilt_chosen": ["on", "Remembers whether this player wants the Tilted View: for the round on a map that gives it to everybody, else as their setting."],
+"/client:tilt_face": ["on", "Turns the view to the map's own bearing with the Tilted View, and back to north without it. One the player has turned elsewhere stays."],
 "/client:tilt_first": ["tries = 20", "Gives this player the Tilted View when they arrive, if tilt_wanted(). Tries again while the view can't be turned."],
 "/client:tilt_on": ["", "Whether this client's view is tilted, or on its way there."],
 "/client:tilt_tip": ["how_far, time = TIP_TIME, stay = FALSE", "Tips this client's view to how far toward the tilted one: 0 is flat and 1 all the way. time: how long it takes. At 0 the flat view comes back, unless stay is set, for more movements to come."],

@@ -313,7 +313,8 @@
 
 /datum/discord_activity/civ13/on_before_frame(datum/discord_watch/civ13/W, mob/M, list/req)
 	sync_play_watch(W, M)
-	W.tilt(req["tilt"] ? TRUE : FALSE)
+	var/tilt = req["tilt"] // null while they have not chosen: then the map decides, as in a game client
+	W.tilt(isnull(tilt) ? !!map?.tilted_view : !!tilt)
 
 /datum/discord_activity/civ13/build_lobby_frame(datum/discord_watch/civ13/W)
 	var/datum/agent_character/discord/lobby/L = discord_lobby_of(W.discord_id)

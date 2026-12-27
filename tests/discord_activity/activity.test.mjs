@@ -630,16 +630,22 @@ test('a tilted view raises walls, stands people up and cuts away what hides them
   assert.deepEqual(s.spot(s.list(10).at(-1), s.corner(10), 10), [224, 224]); // and flat again
 });
 
-test('the land is asked for the tilted view only by who chose it', async () => {
-  const { view } = await open(signed(), { slot: 1, tilt: true });
+test('the land hears of the tilted view only from who chose it, on or off', async () => {
+  const { view } = await open(signed(), { slot: 1 });
   await frame(view);
-  assert.equal(asked[0].args.tilt, 1);
+  assert.equal(asked[0].args.tilt, undefined); // the map decides
   const post = body => fetch(`${base}/api/tilt`, { method: 'POST', headers: { ...signed(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   assert.equal((await post({ view: 'other', tilt: false })).status, 410);
-  assert.equal((await post({ view, tilt: false })).status, 200);
+  let got = 1;
+  for (const tilt of [true, false]) {
+    assert.equal((await post({ view, tilt })).status, 200);
+    asked = [];
+    await frame(view, got++);
+    assert.equal(asked[0].args.tilt, tilt ? 1 : 0);
+  }
   asked = [];
-  await frame(view, 1);
-  assert.equal(asked[0].args.tilt, undefined);
+  await frame((await open(signed(), { slot: 1, tilt: true })).view);
+  assert.equal(asked[0].args.tilt, 1);
 });
 
 test('player records and their assets are passed through from civ13.com under the same paths', async () => {
