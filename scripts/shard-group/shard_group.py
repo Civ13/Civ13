@@ -4603,6 +4603,17 @@ def copy_prebuilt(group, source, destination):
     return copied
 
 
+def served_by_group(group):
+    """The parent group named by group['served_by'], or None when absent or unreadable."""
+    served_by = group.get('served_by')
+    if type(served_by) is not str or not served_by:
+        return None
+    try:
+        return load_group(served_by)
+    except (OSError, ValueError, Refused):
+        return None
+
+
 def ps13_config(group, region, path):
     """After the overlays: each PS13 world's Fortress Mode role (the lobby, a fortress or plain rounds),
     the address players are sent to between them, a fortress's generation and world save
@@ -4614,6 +4625,15 @@ def ps13_config(group, region, path):
     lines = 'FORTRESS_ROLE %s\n' % {'PS13_LOBBY': 'lobby', 'PS13_ROUND': 'round'}.get(region['kind'], 'fort')
     if group.get('public_host'):
         lines += 'FORTRESS_PUBLIC_ADDRESS %s\n' % group['public_host']
+    relay_group = group if group.get('relay_port') else served_by_group(group)
+    relay_token_path = path / 'cfg' / 'relay-token.txt'
+    if relay_group and relay_group.get('relay_port') and relay_group.get('relay_control_port') and relay_group.get('public_host'):
+        rs = relay_settings(relay_group)
+        lines += 'FORTRESS_RELAY_ADDRESS %s\nFORTRESS_RELAY_CONTROL %s\n' % (rs['relay'], rs['relay_control'])
+        relay_token_path.parent.mkdir(parents=True, exist_ok=True)
+        relay_token_path.write_text(relay_token(relay_group) + '\n', encoding='utf-8')
+    else:
+        relay_token_path.unlink(missing_ok=True)
     if region['kind'] == 'PS13_FORT':
         lines += 'ENABLE_GENERATION\n' + ('PERSISTENT_WORLD\n' if group['persistent'] else '#PERSISTENT_WORLD\n')
     elif region['kind'] == 'PS13_ROUND':
@@ -5248,6 +5268,10 @@ def write_region_files(group, region, path):
     if group['relay_port']:
         settings.update(relay_settings(group))
         (config / 'relay-token.txt').write_text(relay_token(group) + '\n', encoding='utf-8')
+    if region['kind'] == 'GATEWAY' and group.get('also_serve'):
+        comps = gateway_companions(group)
+        if comps:
+            settings['companions'] = comps
     write_json_atomic(config / 'shard_region.json', settings)  # a running world may be rereading it (reload_group)
     write_operator_agent(group, path)
     if any(r['kind'] == 'BARRACKS' for r in group['regions']) and region['kind'] in ('BARRACKS', 'BATTLE'):
@@ -5279,26 +5303,58 @@ def write_region_files(group, region, path):
     write_json_atomic(Path(host['_path']), host)
 
 
+def relay_known_ports(group):
+    """Every game port this group's routing relay may forward to: its own regions plus active also_serve companions."""
+    ports = {region['port'] for region in group['regions']}
+    for other in companions(group):
+        if not dormant(other):
+            ports.update(region['port'] for region in other['regions'])
+    return sorted(ports)
+
+
+def gateway_companions(group):
+    """Active companion games reachable from this group's Gateway through its routing relay."""
+    out = {}
+    for beside, meta in DISCORD_MODE_META.items():
+        if beside == 'hotel' or beside not in BESIDE:
+            continue
+        other = beside_group(group, beside)
+        if not other or dormant(other):
+            continue
+        spec = BESIDE[beside]
+        front = next((r for r in other['regions'] if r['kind'] == spec['kind']), other['regions'][0] if other.get('regions') else None)
+        pub_host = other.get('public_host') or group.get('public_host')
+        if not front or type(front.get('port')) is not int or not pub_host:
+            continue
+        out[beside] = {
+            'name': meta['name'],
+            'description': meta['description'],
+            'port': front['port'],
+            'address': '%s:%d' % (pub_host, front['port']),
+        }
+    return out
+
+
 def relay_add_ports(group, send=None):
-    """Tell a running relay every game port of the group, so it routes to a region added
+    """Tell a running relay every game port of the group (and active companions), so it routes to a region added
     while it runs (it reads --region-port only when it starts). Returns the ports it took,
     or None when no relay answers (the next relay the host service starts gets them all)."""
     if send is None:
         import doorman
         send = doorman.topic
     token, taken = relay_token(group), []
-    for region in group['regions']:
+    for port in relay_known_ports(group):
         try:
-            reply = json.loads(send(group['relay_control_port'], 'add_port=1&port=%d&token=%s' % (region['port'], token)))
+            reply = json.loads(send(group['relay_control_port'], 'add_port=1&port=%d&token=%s' % (port, token)))
         except (OSError, RuntimeError, ValueError):
             return None
         if isinstance(reply, dict) and reply.get('ok'):
-            taken.append(region['port'])
+            taken.append(port)
     return taken
 
 
 def sync_relay_ports(group, send=None):
-    """Tell the running relay every game port of the group once per relay process and port
+    """Tell the running relay every game port of the group (and active companions) once per relay process and port
     list. A region added or renumbered while the relay ran (by setup, or by editing the
     group file) was otherwise unroutable until the relay restarted: players sent there got
     "the way is closed" (South America, 2026-11-15). Returns the ports sent, or None when
@@ -5306,7 +5362,7 @@ def sync_relay_ports(group, send=None):
     pid = relay_pid(group)
     if not group.get('relay_port') or not pid:
         return None
-    ports = sorted(region['port'] for region in group['regions'])
+    ports = relay_known_ports(group)
     state = Path(group['root']) / 'relay-ports.json'
     try:
         if json.loads(state.read_text(encoding='utf-8')) == {'pid': pid, 'ports': ports}:
@@ -5529,7 +5585,12 @@ def write_operator_agent(group, path):
         managed[PANEL_AGENT] = 'agent %s %s %s Admin' % (PANEL_AGENT, group_token(group, 'panel-token.txt'), PANEL_SCOPES)
     if group.get('discord_play_agent', False):
         region = next((r for r in group['regions'] if Path(path) == region_dir(group, r['id'])), None)
-        scopes = 'hotel' if region and region['kind'] == 'HOTEL' else 'discord_watch,discord_plan,discord_play'
+        if region and region['kind'] == 'HOTEL':
+            scopes = 'hotel'
+        elif region and region['kind'] in PS13_KINDS:
+            scopes = 'discord_watch,discord_play'
+        else:
+            scopes = 'discord_watch,discord_plan,discord_play'
         managed[DISCORD_PLAY_AGENT] = 'agent %s %s %s' % (
             DISCORD_PLAY_AGENT, group_token(group, 'discordplay-token.txt'), scopes)
     target = Path(path) / AGENT_CONTROL
@@ -5990,8 +6051,8 @@ def ensure_relay(group, start=detach):
             '--bind', group['relay_bind'], '--control-port', str(group['relay_control_port']),
             '--token-file', str(root / 'relay-token.txt'),
             '--doorman-port', str(local_doorman_port(group))]
-    for region in group['regions']:
-        argv += ['--region-port', str(region['port'])]
+    for port in relay_known_ports(group):
+        argv += ['--region-port', str(port)]
     if group['relay_capture']:
         argv.append('--capture')
     pid = start(argv, root, root / 'relay.log')
@@ -7464,26 +7525,34 @@ DISCORD_MODE_META = {
     },
     'fortress': {
         'name': 'Fortress Mode',
-        'description': 'Persistent player-built fortresses. Join via BYOND.',
+        'description': 'Persistent player-built dwarf fortresses with a shared lobby and saved strongholds.',
         'category': 'Stronghold',
-        'kind': 'external',
+        'kind': 'live',
+        'slots': [],
+        'planners': False,
+        'tgui_dir': 'tgui/public',
+        'tgui_regex': r'^(tgui(?:-common|-panel|-say)?\.bundle|tgui-polyfill\.min)\.(js|css)$',
+        'icon_dirs': ['icons', 'dwarfs/icons'],
+        'sound_dirs': ['sound', 'dwarfs/sounds'],
+        'lobby_land': 'lobby',
     },
 }
 
 
 def _discord_play_agent_default(group, regions):
-    """True when this group runs discord_activity, runs HOTEL, or is a Civ13 companion served by a group with discord_activity."""
+    """True when this group runs discord_activity, runs HOTEL, or is a live companion served by a group with discord_activity."""
     if group.get('discord_activity') is not None or any(r['kind'] == 'HOTEL' for r in regions):
         return True
     served_by = group.get('served_by')
     if type(served_by) is not str:
         return False
-    ps13_kinds = set()
-    for spec in BESIDE.values():
-        if spec.get('game') == 'ps13':
-            ps13_kinds.add(spec['kind'])
-            ps13_kinds.update(more['kind'] for more in spec.get('more', ()))
-    if any(r['kind'] in ps13_kinds for r in regions):
+    external_kinds = set()
+    for beside, spec in BESIDE.items():
+        meta = DISCORD_MODE_META.get(beside)
+        if meta and meta.get('kind') != 'live':
+            external_kinds.add(spec['kind'])
+            external_kinds.update(more['kind'] for more in spec.get('more', ()))
+    if any(r['kind'] in external_kinds for r in regions):
         return False
     try:
         parent = json.loads(Path(served_by).read_text(encoding='utf-8-sig'))
@@ -7524,11 +7593,22 @@ def discord_app_modes(group):
             'group_root': other['root'],
         }
         pub_host = other.get('public_host') or group.get('public_host')
-        if pub_host and front and type(front.get('port')) is int:
+        gate_region = next((r for r in group.get('regions', ()) if r.get('id') == group.get('gate') and r.get('kind') == 'GATEWAY'), None) if group.get('relay_port') else None
+        if pub_host and gate_region and type(gate_region.get('port')) is int:
+            entry['join_url'] = 'byond://%s:%d?mode=%s' % (pub_host, gate_region['port'], beside)
+        elif pub_host and front and type(front.get('port')) is int:
             entry['join_url'] = 'byond://%s:%d' % (pub_host, front['port'])
         if meta['kind'] == 'live':
             entry['slots'] = list(meta.get('slots', ()))
             entry['planners'] = bool(meta.get('planners', False))
+            for opt_key in ('tgui_dir', 'tgui_regex'):
+                if meta.get(opt_key):
+                    entry[opt_key] = meta[opt_key]
+            for list_key in ('icon_dirs', 'sound_dirs'):
+                if meta.get(list_key):
+                    entry[list_key] = list(meta[list_key])
+            if meta.get('lobby_land'):
+                entry['lobby_land'] = front['id'] if front else meta['lobby_land']
             if other.get('repository'):
                 entry['repo_root'] = other['repository']
         modes[beside] = entry
@@ -7550,6 +7630,20 @@ def discord_app_join_url(group):
     if front and type(front.get('port')) is int:
         return 'byond://%s:%d' % (pub_host, front['port'])
     return None
+
+
+def sync_companion_play_agents(group):
+    """Provision discordplay-token.txt and config/agent-control.txt on initialized regions of live companion groups."""
+    for beside, meta in DISCORD_MODE_META.items():
+        if beside == 'hotel' or beside not in BESIDE or meta.get('kind') != 'live':
+            continue
+        other = beside_group(group, beside)
+        if not other or dormant(other) or not other.get('discord_play_agent'):
+            continue
+        for region in other['regions']:
+            rdir = region_dir(other, region['id'])
+            if (rdir / '.git').exists() or (rdir / 'config').is_dir():
+                write_operator_agent(other, rdir)
 
 
 def discord_app_version(group):
@@ -7579,6 +7673,7 @@ def ensure_discord_app(group, start=detach, kill=None):
     for item in (source / 'server.mjs', Path(settings['config'])):
         if not item.is_file():
             raise OSError('%s is missing' % item)
+    sync_companion_play_agents(group)
     version, pid_file, noted = discord_app_version(group), folder / 'service.pid', folder / 'version'
     if recorded_pid(pid_file):
         if noted.is_file() and noted.read_text(encoding='utf-8').strip() == version:

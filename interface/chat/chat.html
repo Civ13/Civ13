@@ -1109,21 +1109,37 @@
         }
 
         const tabList = document.getElementById('chat-tab-list');
+        const tabButtons = [];
+        function syncTabBadge(index) {
+            const button = tabButtons[index];
+            if (!button) return;
+            const count = index === activeTab ? 0 : (unread[index] || 0);
+            let badge = button.querySelector('.unread');
+            if (count > 0) {
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'unread';
+                    button.appendChild(badge);
+                }
+                const label = count > 99 ? '99+' : String(count);
+                if (badge.textContent !== label) badge.textContent = label;
+            } else if (badge) {
+                badge.remove();
+            }
+        }
+
         function renderTabs() {
             tabList.innerHTML = '';
+            tabButtons.length = 0;
             chatTabs.forEach(function (tab, index) {
                 if (!tabVisible(index)) return;
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'chat-tab' + (index === activeTab ? ' active' : '');
                 button.textContent = tab.name;
-                if (unread[index] && index !== activeTab) {
-                    const badge = document.createElement('span');
-                    badge.className = 'unread';
-                    badge.textContent = unread[index] > 99 ? '99+' : String(unread[index]);
-                    button.appendChild(badge);
-                }
                 button.addEventListener('click', function () { selectTab(index); });
+                tabButtons[index] = button;
+                syncTabBadge(index);
                 tabList.appendChild(button);
             });
         }
@@ -1156,14 +1172,18 @@
             noteUnread(type, newlySeen);
         }
 
-        function noteUnread(type, badgeChanged) {
+        function noteUnread(type, newlySeen) {
+            let needsRebuild = false;
             for (let i = 0; i < chatTabs.length; i++) {
                 if (i !== activeTab && tabShows(i, type)) {
                     unread[i] = (unread[i] || 0) + 1;
-                    badgeChanged = true;
+                    if (tabButtons[i]) syncTabBadge(i);
+                    else needsRebuild = true;
+                } else if (newlySeen && chatTabs[i].auto === type && !tabButtons[i]) {
+                    needsRebuild = true;
                 }
             }
-            if (badgeChanged) renderTabs();
+            if (needsRebuild) renderTabs();
         }
 
         // Settings panel.

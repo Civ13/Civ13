@@ -120,6 +120,7 @@ var/global/list/recording_tape_recorders = list()
 	w_class = ITEM_SIZE_SMALL
 	slot_flags = SLOT_BELT
 	flammable = FALSE
+	hears_speech = TRUE
 	var/tmp/recording = FALSE
 	var/tmp/playing = FALSE
 	var/tmp/playback_generation = 0

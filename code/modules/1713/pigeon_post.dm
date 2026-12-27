@@ -40,16 +40,16 @@
 	set category = null
 	set src in view(1)
 	var/mob/living/human/H = usr
-	if (!istype(H) || !H.client || H.incapacitated() || !H.Adjacent(src))
+	var/handler = control_session(H)
+	if (!istype(H) || !handler || H.incapacitated() || !H.Adjacent(src))
 		return
 	var/mob/living/simple_animal/pigeon/P = H.pulling
 	if (!istype(P) || !P.pigeon_post_handler(H) || !P.Adjacent(src) || !pigeon_loft_open())
 		to_chat(H, SPAN_WARNING("Bring a live pigeon alongside the loft and keep pulling it. The loft must have clear, open ground."))
 		return
-	var/client/handler = H.client
 	var/turf/training_site = loc
 	to_chat(H, SPAN_NOTICE("You begin familiarizing the pigeon with its home loft."))
-	if (!do_after(H, PIGEON_POST_TRAIN_TIME, src, needhand = FALSE) || H.client != handler || handler.mob != H || QDELETED(P) || loc != training_site || !H.Adjacent(src) || !P.Adjacent(src) || !P.pigeon_post_handler(H) || !pigeon_loft_open())
+	if (!do_after(H, PIGEON_POST_TRAIN_TIME, src, needhand = FALSE) || control_session(H) != handler || QDELETED(P) || loc != training_site || !H.Adjacent(src) || !P.Adjacent(src) || !P.pigeon_post_handler(H) || !pigeon_loft_open())
 		return
 	P.pigeon_post_train(src)
 	to_chat(H, SPAN_NOTICE("The pigeon now recognizes this loft as home. Take it somewhere else, even to a neighboring land, to send a letter back here."))
@@ -104,7 +104,8 @@
 	var/mob/living/human/H = user
 	if (!istype(H) || H.a_intent != I_HELP || (!istype(I, /obj/item/weapon/paper) && !istype(I, /obj/item/weapon/storage/envelope)))
 		return ..()
-	if (!H.client || !pigeon_post_handler(H) || !H.item_is_in_hands(I))
+	var/handler = control_session(H)
+	if (!handler || !pigeon_post_handler(H) || !H.item_is_in_hands(I))
 		to_chat(H, SPAN_WARNING("You must be pulling a live pigeon to send a letter."))
 		return TRUE
 	if (!pigeon_post_letter(I))
@@ -121,9 +122,8 @@
 		to_chat(H, SPAN_WARNING("The pigeon needs a trained home loft on this level and clear ground to take off and land."))
 		return TRUE
 
-	var/client/handler = H.client
 	to_chat(H, SPAN_NOTICE("You secure the letter and ready the pigeon for release."))
-	if (!do_after(H, PIGEON_POST_RELEASE_TIME, src) || H.client != handler || handler.mob != H || H.a_intent != I_HELP || !pigeon_post_handler(H) || loc != release_site || !pigeon_post_open_ground(release_site) || pigeon_home_abroad() != abroad || pigeon_post_destination() != L || !pigeon_post_letter(I) || !H.item_is_in_hands(I))
+	if (!do_after(H, PIGEON_POST_RELEASE_TIME, src) || control_session(H) != handler || H.a_intent != I_HELP || !pigeon_post_handler(H) || loc != release_site || !pigeon_post_open_ground(release_site) || pigeon_home_abroad() != abroad || pigeon_post_destination() != L || !pigeon_post_letter(I) || !H.item_is_in_hands(I))
 		return TRUE
 	if (abroad)
 		// The bird is deleted as it leaves: keep its name for the message.

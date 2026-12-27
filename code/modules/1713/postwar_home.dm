@@ -494,9 +494,10 @@ var/global/list/postwar_air_conditioners
 	var/tmp/track_started = 0
 	var/tmp/play_index = 0
 	var/tmp/list/listeners = null // ckeys that were sent the current track
+	var/tmp/list/discord_listeners = null // discord play sessions that were sent the current track
 
 /obj/structure/postwar_appliance/music_player/persistence_runtime_var(key)
-	return key == "now_playing" || key == "track_started" || key == "play_index" || key == "listeners" || ..()
+	return key == "now_playing" || key == "track_started" || key == "play_index" || key == "listeners" || key == "discord_listeners" || ..()
 
 /obj/structure/postwar_appliance/music_player/record_player
 	name = "record player"
@@ -658,20 +659,34 @@ var/global/list/postwar_air_conditioners
 /// Updates which nearby clients hear the music, silencing those who left. fresh forces a resend.
 /obj/structure/postwar_appliance/music_player/proc/refresh_listeners(fresh)
 	var/list/heard = list()
+	var/list/heard_discord = list()
 	for (var/mob/M in hearers(POSTWAR_MUSIC_REACH, get_turf(src)))
 		if (M.client && M.ckey)
 			heard[M.ckey] = M.client
+		else
+			var/datum/agent_character/discord/play = discord_play_session(M)
+			if (play && play.watch)
+				heard_discord |= play
 	for (var/key in listeners)
 		if (!heard[key])
 			var/client/gone = directory[key]
 			if (gone)
 				gone << sound(null, channel = POSTWAR_MUSIC_CHANNEL)
+	for (var/datum/agent_character/discord/gone_play in discord_listeners)
+		if (!(gone_play in heard_discord))
+			gone_play.watch?.hear_loop(POSTWAR_MUSIC_CHANNEL, null, 0)
 	for (var/key in heard)
 		if (fresh || !(key in listeners))
 			send_track(heard[key])
+	if (now_playing && now_playing.track)
+		var/offset = max(0, (world.time - track_started) / 10)
+		for (var/datum/agent_character/discord/play in heard_discord)
+			if (fresh || !(play in discord_listeners))
+				play.watch?.hear_loop(POSTWAR_MUSIC_CHANNEL, now_playing.track, POSTWAR_MUSIC_VOLUME, FALSE, offset, TRUE)
 	listeners = list()
 	for (var/key in heard)
 		listeners += key
+	discord_listeners = heard_discord.len ? heard_discord : null
 
 /// Sends the current track sound to client C.
 /obj/structure/postwar_appliance/music_player/proc/send_track(client/C)
@@ -687,7 +702,10 @@ var/global/list/postwar_air_conditioners
 		var/client/C = directory[key]
 		if (C)
 			C << sound(null, channel = POSTWAR_MUSIC_CHANNEL)
+	for (var/datum/agent_character/discord/play in discord_listeners)
+		play.watch?.hear_loop(POSTWAR_MUSIC_CHANNEL, null, 0)
 	listeners = null
+	discord_listeners = null
 	SET_WEAK(now_playing, null)
 	play_index = 0
 	running = FALSE
