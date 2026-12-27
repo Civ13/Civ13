@@ -344,21 +344,32 @@
 			continue
 		set_prop(x, y, rng.chance(50) ? /obj/structure/props/car_wreck/vertical : /obj/structure/props/car_wreck)
 
-// A door whose inside cell was walled by a partition gets that cell back.
-/// Clears the cells in front of the doors of building D so they stay walkable.
+// A door whose way through was walled by a partition gets that cell back. The
+// wall the door stands in stays on both sides of it.
+/// Clears the cells before and behind the doors of building D so they stay walkable.
 /datum/zombie_city_generator/proc/clear_door_approaches(datum/zombie_city_building/D)
 	var/floor = floor_code(D.kind)
 	for (var/x = D.x1 to D.x2)
 		for (var/y = D.y1 to D.y2)
 			if (!is_door(cell(x, y)))
 				continue
-			for (var/list/step in list(list(1, 0), list(-1, 0), list(0, 1), list(0, -1)))
+			for (var/list/step in (door_in_row(D, x, y) ? list(list(0, 1), list(0, -1)) : list(list(1, 0), list(-1, 0))))
 				var/nx = x + step[1]
 				var/ny = y + step[2]
 				if (nx <= D.x1 || nx >= D.x2 || ny <= D.y1 || ny >= D.y2)
 					continue
 				if (is_wall(cell(nx, ny)))
 					set_cell(nx, ny, floor)
+
+/// Returns TRUE when the door of building D at x, y stands in a wall that runs east and west, so people go through it north and south.
+/datum/zombie_city_generator/proc/door_in_row(datum/zombie_city_building/D, x, y)
+	if (y == D.y1 || y == D.y2)
+		return TRUE
+	if (x == D.x1 || x == D.x2)
+		return FALSE
+	var/west = cell(x - 1, y)
+	var/east = cell(x + 1, y)
+	return (is_wall(west) || is_door(west)) && (is_wall(east) || is_door(east))
 
 /// Fills room R of building D with floor and furniture.
 /datum/zombie_city_generator/proc/furnish_room(datum/zombie_city_room/R, datum/zombie_city_building/D, datum/zombie_city_block/B)
