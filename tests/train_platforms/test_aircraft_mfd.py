@@ -1,9 +1,12 @@
 """Source contracts for the aircraft's cockpit displays on the shared vehicle display frame. Never launches BYOND."""
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from tests.train_platforms.mfd_bundle import mfd_assembled_html
 
 PAGE = mfd_assembled_html()

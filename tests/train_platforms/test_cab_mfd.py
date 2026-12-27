@@ -1,9 +1,12 @@
 """Source contracts for the shared vehicle display frame and the train's pages. Never launches BYOND."""
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from tests.train_platforms.mfd_bundle import mfd_assembled_html, mfd_shell_html, MFD_DIR, MFD_JS_FILES
 
 FRAME = '\n'.join((ROOT / path).read_text(encoding='utf-8') for path in (

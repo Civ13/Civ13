@@ -5,10 +5,13 @@ which storeys are listed, what the footprint leaves blank, the support grades,
 the rows sent only when they change, and the orders. These checks keep the
 hooks that mark a plan out of date, and the page layouts, in place.
 """
+import sys
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 def read(path):

@@ -1,9 +1,12 @@
 """Source contracts for the context display (code/modules/mfd/context_mfd.dm). Never launches BYOND."""
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 CONTEXT = (ROOT / 'code/modules/mfd/context_mfd.dm').read_text(encoding='utf-8')
 from tests.train_platforms.mfd_bundle import mfd_assembled_html
 

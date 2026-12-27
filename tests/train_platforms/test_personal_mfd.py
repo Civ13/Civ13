@@ -1,9 +1,12 @@
 """Source contracts for the personal status display (code/modules/mfd/personal_mfd.dm). Never launches BYOND."""
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 FRAME = '\n'.join((ROOT / path).read_text(encoding='utf-8') for path in (
     'core/core/modules/mfd/mfd.dm', 'code/modules/mfd/mfd.dm'))
 from tests.train_platforms.mfd_bundle import mfd_assembled_html
