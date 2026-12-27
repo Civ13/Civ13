@@ -7720,6 +7720,7 @@
 "/mob/living/human:groan": ["", "Emote verb that makes you perform the groan emote."],
 "/mob/living/human:grooming_can_style": ["list/design", "Returns TRUE when this human can be given the hair design."],
 "/mob/living/human:grooming_design_choices": ["", "Returns the hair styles this human can choose for a custom cut."],
+"/mob/living/human:ground_rest_first": ["obj/effect/dance_rig/R", "Puts limbs that were only just made down on the ground with whoever rests there, before they work or play."],
 "/mob/living/human:ground_rest_watch": ["", "Keeps somebody on the ground on limbs of their own while a player is near enough to see them."],
 "/mob/living/human:grumble": ["", "Emote verb that makes you perform the grumble emote."],
 "/mob/living/human:guided_fail_chance": ["", "Returns the percent chance that guided work fails, lower with higher crafting skill."],

@@ -92,6 +92,11 @@
 		fresh = FALSE
 		sleep(GROUND_REST_LOOK)
 
+/// Puts limbs that were only just made down on the ground with whoever rests there, before they work or play.
+/mob/living/human/proc/ground_rest_first(obj/effect/dance_rig/R)
+	if (ground_rest && R.mode == LIMBS_IDLE)
+		R.settle_down(ground_rest, 0)
+
 /obj/effect/dance_rig/floor_mode()
 	return LIMBS_SEAT
 
