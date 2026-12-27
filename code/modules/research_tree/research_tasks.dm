@@ -286,7 +286,7 @@
 	for (var/obj/item/weapon/book/B in list(user.l_hand, user.r_hand))
 		if (B && B.can_hold_research() && !B.has_research_chapter(node_id) && (node_id in B.research_progress_map()))
 			return B
-	for (var/obj/item/weapon/field_research_kit/F in list(user.l_hand, user.r_hand))
+	for (var/obj/item/weapon/storage/backpack/field_research_kit/F in list(user.l_hand, user.r_hand, user.back))
 		if (F.assigned_node == node_id && F.inspection_node())
 			return F.packed_book()
 	for (var/obj/structure/research_bench/RB in range(1, user))

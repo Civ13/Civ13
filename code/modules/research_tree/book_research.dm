@@ -340,10 +340,6 @@
 /obj/structure/research_bench/proc/book_mode()
 	return map && map.book_research_enabled()
 
-// Up to two books sit on a bench (Val, 2026-11-10). The first one is where
-// research is written; Swap books changes which.
-#define BENCH_MAX_BOOKS 2
-
 /// Returns a list of the books currently placed on the bench.
 /obj/structure/research_bench/proc/placed_books()
 	var/list/books = list()

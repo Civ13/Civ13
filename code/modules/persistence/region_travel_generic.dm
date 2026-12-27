@@ -357,8 +357,8 @@ var/global/list/region_travel_generic_other = list()
 			if(!fields) fields = list()
 			fields["era_floor"] = export_floor
 	// So does one folded up and carried across (field_research_kit.dm).
-	if(root < REGION_TRAVEL_ROOT_GROUND && istype(I, /obj/item/weapon/field_research_kit))
-		var/obj/item/weapon/field_research_kit/case_export = I
+	if(root < REGION_TRAVEL_ROOT_GROUND && istype(I, /obj/item/weapon/storage/backpack/field_research_kit))
+		var/obj/item/weapon/storage/backpack/field_research_kit/case_export = I
 		var/case_floor = case_export.era_reached()
 		if(case_floor > 0)
 			if(!fields) fields = list()
