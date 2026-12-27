@@ -235,6 +235,11 @@ var/global/world_init_movables_done = FALSE
 	#if CIV13_ROOT_TREE_PRESENTATION
 	los_refresh_moved_viewer(src, TRUE, los_move_contexts)
 	#endif
+	if (isliving(src))
+		if (isturf(loc))
+			npc_spatial_index_mob(src)
+		else
+			npc_spatial_unindex_mob(src)
 	return TRUE
 
 /// Preserve raw loc-assignment semantics at legacy teleport sites: adding

@@ -1382,6 +1382,8 @@ var/global/list/loft_treads = null
 	loft_saved_storey = 0
 	// A buried place is laid again after the people are back (persistence/buried_sites.dm): it puts them down there.
 	loft_wake_missed = loft_wake_on(storey) ? 0 : storey
+	if (isturf(loc))
+		npc_spatial_index_mob(src)
 
 /// Puts this human on storey (0: the ground) on their own tile at once, with no climb; clears stale loft state left by a save. Returns TRUE when they are up there.
 /mob/living/human/proc/loft_wake_on(storey)

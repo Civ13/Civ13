@@ -73,7 +73,7 @@ var/global/list/event_stash_registry = list()
 	var/list/peer = shard_group.peers[id]
 	if(!peer) return null
 	if(peer["state"] != "UP")
-		shard_group.poll_peer(id)
+		shard_group.refresh_peer(id)
 	if(peer["state"] != "UP")
 		// A frozen world would hold this world on the connection until it thaws.
 		if(!wake || shard_group.wake_peer(id)) return null
@@ -288,7 +288,7 @@ var/global/list/event_stash_registry = list()
 	var/list/peer = shard_group.peers[event_id]
 	if(!peer) return
 	if(peer["state"] != "UP")
-		shard_group.poll_peer(event_id)
+		shard_group.refresh_peer(event_id)
 	if(peer["state"] != "UP")
 		to_chat(requester, SPAN_NOTICE("Waking [html_encode(peer["name"])] first; players are sent once it is up."))
 		var/why_not = shard_group.wake_peer(event_id)

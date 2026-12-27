@@ -27,6 +27,7 @@
 
 var/global/list/running_radio_jammers
 var/global/list/listening_bugs
+var/global/list/bug_receivers
 
 // ---- Jamming ----
 
@@ -311,6 +312,18 @@ var/global/list/listening_bugs
 	w_class = ITEM_SIZE_SMALL
 	var/channel = 1
 
+/obj/item/bug_receiver/New()
+	..()
+	LAZYDISTINCTADD(bug_receivers, src)
+
+/obj/item/bug_receiver/Destroy()
+	LAZYREMOVE(bug_receivers, src)
+	return ..()
+
+/obj/item/bug_receiver/after_load()
+	..()
+	LAZYDISTINCTADD(bug_receivers, src)
+
 /obj/item/bug_receiver/attack_self(mob/user)
 	var/input = player_input(user, "Set the channel (1-99).", "[src]", channel, "num", null, TRUE)
 	if (isnull(input) || QDELETED(src) || loc != user)
@@ -326,13 +339,18 @@ var/global/list/listening_bugs
 /// Returns the conscious mobs carrying a bug receiver tuned to channel.
 /proc/bug_receivers_on(channel)
 	. = list()
-	for (var/mob/living/human/H in human_mob_list)
-		if (H.stat != CONSCIOUS)
+	if (!LAZYLEN(bug_receivers))
+		return
+	for (var/obj/item/bug_receiver/R in bug_receivers)
+		if (QDELETED(R) || R.channel != channel)
 			continue
-		for (var/obj/item/bug_receiver/R in H.get_contents())
-			if (R.channel == channel)
+		var/atom/holder = R.loc
+		while (holder && !ismob(holder) && !isturf(holder))
+			holder = holder.loc
+		if (ishuman(holder))
+			var/mob/living/human/H = holder
+			if (H.stat == CONSCIOUS)
 				. |= H
-				break
 
 // Called by spoken speech with the atoms that could hear it (say.dm).
 /// Passes speech by speaker to receivers of listening bugs in earshot. Returns the number sent.

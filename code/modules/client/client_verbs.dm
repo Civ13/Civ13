@@ -361,6 +361,15 @@
 
 			to_chat(target, "<span class='ooc'><span class='[ooc_style]'>" + create_text_tag("ooc", "OOC:", target) + " <EM>[display_name]:</EM> [chat_translate_mark(msg, TRUE, target == src ? null : public_sender, TRUE)]</span></span>")
 
+	if (agent_characters.len)
+		var/discord_name = key
+		if (holder && holder.rank != "HHost")
+			if (holder.fakekey)
+				discord_name = holder.fakekey
+			else
+				discord_name = "<span class = 'ping'>[holder.OOC_rank()]</span> [discord_name]"
+		discord_players_hear("<span class='ooc'><span class='[ooc_style]'><b>OOC:</b> <EM>[discord_name]:</EM> [chat_translate_mark(msg, TRUE, public_sender, TRUE)]</span></span>")
+
 	region_ooc_outbound(src, region_msg, ooc_style)
 
 /// Player verb: sends msg as local OOC, seen only by those in view.
@@ -428,8 +437,8 @@
 
 	var/turf/T = get_turf(source)
 	var/list/listening = list()
+	var/list/listening_discord = list()
 	listening |= src	// We can always hear ourselves.
-	var/list/listening_obj = list()
 
 		// This is essentially a copy/paste from living/say() the purpose is to get mobs inside of objects without recursing through
 		// the contents of every mob and object in get_mobs_or_objects_in_view() looking for PAI's inside of the contents of a bag inside the
@@ -442,25 +451,30 @@
 		for (var/I in hear)
 			if (ismob(I))
 				var/mob/M = I
-				listening |= M.client
-				hearturfs += M.locs[1]
+				if (M.client)
+					listening |= M.client
+				else if (discord_play_session(M))
+					listening_discord |= M
+				if (M.locs.len)
+					hearturfs[M.locs[1]] = TRUE
 			else if (isobj(I))
 				var/obj/O = I
-				hearturfs |= O.locs[1]
-				listening_obj |= O
+				if (O.locs.len)
+					hearturfs[O.locs[1]] = TRUE
 
 		for (var/mob/M in player_list)
 			if (!M.is_preference_enabled(/datum/client_preference/show_looc))
 				continue
-		/*	if (isAI(M))
-				var/mob/living/silicon/ai/A = M
-				if (A.eyeobj && (A.eyeobj.locs[1] in hearturfs))
-					eye_heard |= M.client
+			if (M.loc && M.locs.len && hearturfs[M.locs[1]])
+				if (M.client)
 					listening |= M.client
-					continue*/
+				else if (discord_play_session(M))
+					listening_discord |= M
 
-			if (M.loc && (M.locs[1] in hearturfs))
-				listening |= M.client
+		if (agent_characters.len)
+			for (var/mob/M in agent_characters)
+				if (M.loc && M.locs.len && hearturfs[M.locs[1]] && discord_play_session(M))
+					listening_discord |= M
 
 
 	for (var/client/t in listening)
@@ -473,6 +487,9 @@
 		to_chat(t, "<span class='ooc'><span class='looc'>" + create_text_tag("looc", "LOOC:", t) + " <span class='prefix'>[prefix]</span><EM>[display_name][admin_stuff]:</EM> [chat_translate_mark(msg, TRUE, t == src ? null : translate_sender, TRUE)]</span></span>")
 		if (t.mob)
 			t.mob.show_chat_overlay(mob, "[key] (LOOC): [msg]", "#A8D8FF")
+
+	for (var/mob/DM in listening_discord)
+		to_chat(DM, "<span class='ooc'><span class='looc'><b>LOOC:</b> <EM>[display_name]:</EM> [chat_translate_mark(msg, TRUE, translate_sender, TRUE)]</span></span>")
 
 	for (var/client/adm in admins)	//Now send to all admins that weren't in range.
 		if (!(adm in listening))

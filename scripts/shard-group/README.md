@@ -246,7 +246,7 @@ worlds. A `PS13_FORT` region with no `"site"` is a slot that the host lends to t
 fortresses, one at a time (`ps13_slots.py`). Every host service pass (about every 30 seconds):
 
 1. The host asks the lobby for its fortress store (lifecycle action `fortresses`) and tells it how
-   many fortresses fit in free memory, at about 700 MB each. The lobby shows that to admins as
+   many fortresses fit in free memory, at about 180 MB each. The lobby shows that to admins as
    the recommended limit.
 2. While fewer fortresses run than the lobby's limit, the first fortress in its queue gets a free
    slot. The slot's `cfg/fortress.json` is what the lobby wrote for it in `slot.json` beside the
