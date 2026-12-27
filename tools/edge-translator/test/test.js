@@ -79,6 +79,21 @@ function post(port, body) {
   assert.strictEqual((await post(port, { text: 'x'.repeat(9000), target: 'en' })).status, 413);
   const burst = await Promise.all([1, 2, 3, 4, 5].map(i => post(port, { text: 'hola amigo ' + i, target: 'en' })));
   assert.ok(burst.every(b => b.status === 200) && maxActive === 1, 'one line at a time through Edge');
+  // Cache hit: identical already-translated line never hits backend again.
+  const callsBeforeCache = calls.length;
+  r = await post(port, { text: 'hola amigo', target: 'en' });
+  assert.deepStrictEqual(r, { status: 200, body: { source: 'es', translation: 'hello friend' } });
+  assert.strictEqual(calls.length, callsBeforeCache, 'cached translation skips Edge');
+  // Concurrent in-flight dedup: identical parallel lines coalesce to one backend call.
+  const callsBeforeDedup = calls.length;
+  const dupes = await Promise.all([1, 2, 3, 4, 5].map(() => post(port, { text: 'buenos dias amigos', target: 'en' })));
+  assert.ok(dupes.every(b => b.status === 200 && b.body.translation === '[en] buenos dias amigos'), 'deduped requests all receive translation');
+  assert.strictEqual(calls.length, callsBeforeDedup + 1, 'concurrent identical requests share one Edge call');
+  // Cold/downloading empty answers are never cached; later requests retry.
+  const callsBeforeCold = calls.length;
+  r = await post(port, { text: 'hola download', target: 'en' });
+  assert.deepStrictEqual(r.body, { source: 'es', translation: '' });
+  assert.strictEqual(calls.length, callsBeforeCold + 1, 'cold empty reply was not cached');
   const long = await post(port, { text: 'hola ' + 'a'.repeat(600), target: 'en' });
   assert.ok(calls[calls.length - 1].length <= 'es>en:'.length + 500, 'text capped at 500 characters');
   assert.strictEqual(long.status, 200);

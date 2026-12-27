@@ -341,7 +341,7 @@ var/global/list/rock_faces_loaded = null
 		"saltpeter" = list(/obj/item/stack/ore/saltpeter, 8, 8, "saltpeter"),
 		"sulphur" = list(/obj/item/stack/ore/sulphur, 8, 8, "sulphur"),
 		"lead" = list(/obj/item/stack/ore/lead, 8, 8, "lead ore"),
-		"uranium" = list(/obj/item/stack/ore/uranium, 1, 1, "pitchblende"),
+		"uranium" = list(/obj/item/stack/ore/uranium, 1, 2, "pitchblende"),
 		"silver" = list(/obj/item/stack/ore/silver, 4, 4, "silver ore"),
 		"gold" = list(/obj/item/stack/ore/gold, 4, 4, "gold ore"),
 		"diamond" = list(/obj/item/stack/ore/diamond, 4, 4, "raw diamonds"),
@@ -366,7 +366,7 @@ var/global/list/rock_faces_loaded = null
 	var/legacy_remaining = 80 - iron_chance
 	if (fuel_chance)
 		legacy_remaining *= 0.75
-	var/uranium_chance = map.ordinal_age >= 8 ? legacy_remaining * 0.05 : 0
+	var/uranium_chance = (map.persistence ? (depth >= 2) : (map.ordinal_age >= 6)) ? legacy_remaining * 0.05 : 0
 	legacy_remaining -= uranium_chance
 	var/silver_chance = legacy_remaining * 0.05
 	legacy_remaining -= silver_chance
@@ -609,7 +609,23 @@ var/global/list/rock_faces_loaded = null
 	else if (!was_rubble)
 		rock_subsidence_roll(T, storey)
 	var/list/kind = rock_face_vein_kinds()[held]
-	if (kind)
+	if (held == "uranium" && map && map.persistence)
+		if (rock_storey_depth(storey) >= 2 && is_steel_or_better_pickaxe(P))
+			var/u_amt = rand(1, 2)
+			if (uranium_miner_recognizes(H))
+				rock_storey_drop(T, storey, /obj/item/stack/ore/uranium, u_amt)
+				rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone, rand(ROCK_FACE_STONE_MIN, ROCK_FACE_STONE_MAX))
+				note_field_work(H, "mining") // Natural Science field work (natural_science_work.dm).
+				to_chat(H, SPAN_GREEN_BOLD("You break out pitchblende with the stone!"))
+			else
+				rock_storey_drop(T, storey, /obj/item/stack/ore/heavy_black_ore, u_amt)
+				rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone, rand(ROCK_FACE_STONE_MIN, ROCK_FACE_STONE_MAX))
+				note_field_work(H, "mining")
+				to_chat(H, SPAN_NOTICE("You break out heavy black ore with the stone."))
+		else
+			rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone, rand(ROCK_BARREN_STONE_MIN, ROCK_BARREN_STONE_MAX))
+			to_chat(H, SPAN_NOTICE("The hard dark seam resists \the [P] and breaks into ordinary stone."))
+	else if (kind)
 		rock_storey_drop(T, storey, kind[1], rand(kind[2], kind[3]))
 		rock_storey_drop(T, storey, (bed && bed[3]) || /obj/item/stack/material/stone, rand(ROCK_FACE_STONE_MIN, ROCK_FACE_STONE_MAX))
 		note_field_work(H, "mining") // Natural Science field work (natural_science_work.dm).

@@ -54,11 +54,15 @@
 
 /// Makes the animal nap when nothing known to it is a threat. Returns FALSE when it is a bad time.
 /mob/living/simple_animal/complex_animal/proc/nap()
-	for (var/mob/M in knows_about_mobs)
+	for (var/entry in knows_about_mobs.Copy())
+		var/mob/M = istype(entry, /datum/weakref) ? entry:resolve() : (ismob(entry) ? entry : null)
+		if (!M || QDELETED(M))
+			knows_about_mobs -= entry
+			continue
 		if (!assess_friendlyness(M)) // bad time to nap
 			return FALSE
 		else // we're going to nap so stop knowing about them
-			knows_about_mobs -= M
+			knows_about_mobs -= entry
 	resting = TRUE
 	wander = FALSE
 	update_icon()

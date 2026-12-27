@@ -19,7 +19,7 @@
 	if (germ_level < GERM_LEVEL_AMBIENT && prob(30))	//if you're just standing there, you shouldn't get more germs beyond an ambient level
 		germ_level++
 
-/mob/living/human/Destroy()
+/mob/living/human/proc/destroy_carbon_contents()
 	qdel(ingested)
 	qdel(touching)
 	// We don't qdel(bloodstr) because it's the same as qdel(reagents)
@@ -27,7 +27,6 @@
 		qdel(guts)
 	for (var/food in stomach_contents)
 		qdel(food)
-	return ..()
 
 /mob/living/human/rejuvenate()
 	bloodstr.clear_reagents()

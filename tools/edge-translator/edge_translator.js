@@ -16,6 +16,7 @@ const { detect, LANGS } = require('./detect');
 const MAX_CHARS = 500;
 const MAX_BODY = 8192;
 const MAX_WAITING = 40;
+const MAX_CACHE = 2000;
 const TRANSLATE_TIMEOUT_MS = 15000;
 const FIRST_LINE_WAIT_MS = 9000; // under TRANSLATE_TIMEOUT_MS, with room for one stale call
 const IPC_SCHEMA = 'rigmesh.ipc.v1';
@@ -430,20 +431,42 @@ class MeshFallbackBackend {
 function createService(backend) {
   let chain = Promise.resolve();
   let waiting = 0;
-  const stats = { translated: 0, skipped: 0, failed: 0, busy: 0 };
+  const cache = new Map(); // `${target}\n${text}` -> { source, translation }
+  const inflight = new Map(); // `${target}\n${text}` -> Promise<{ source, translation }>
+  const stats = { translated: 0, skipped: 0, failed: 0, busy: 0, cacheHits: 0, deduped: 0 };
+
+  function cacheGet(key) {
+    const hit = cache.get(key);
+    if (!hit) return null;
+    // Refresh insertion order for LRU eviction.
+    cache.delete(key);
+    cache.set(key, hit);
+    return hit;
+  }
+
+  function cacheSet(key, value) {
+    if (cache.has(key)) cache.delete(key);
+    else if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value);
+    cache.set(key, value);
+  }
 
   async function handle(text, target) {
     const source = detect(text);
-    if (source === 'und' || source === target) { stats.skipped++; return { source, translation: '' }; }
+    if (source === 'und' || source === target) {
+      stats.skipped++;
+      return { source, translation: '', cacheable: source === target };
+    }
     const out = await backend.translate(source, target, text);
     const translation = typeof out === 'string' ? out.trim() : '';
-    if (translation && translation !== text) stats.translated++; else stats.skipped++;
-    return { source, translation: translation && translation !== text ? translation : '' };
+    const changed = Boolean(translation && translation !== text);
+    if (changed) stats.translated++; else stats.skipped++;
+    // Never cache an empty answer from a cold/downloading language pack.
+    return { source, translation: changed ? translation : '', cacheable: changed };
   }
 
   const server = http.createServer((req, res) => {
     const reply = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
-    if (req.method === 'GET' && req.url === '/health') return reply(200, Object.assign({ ok: true, waiting }, stats));
+    if (req.method === 'GET' && req.url === '/health') return reply(200, Object.assign({ ok: true, waiting, cached: cache.size }, stats));
     if (req.method !== 'POST' || req.url !== '/translate') return reply(404, { error: 'not found' });
     let raw = '';
     let size = 0;
@@ -456,13 +479,33 @@ function createService(backend) {
       const text = typeof body.text === 'string' ? body.text.slice(0, MAX_CHARS).trim() : '';
       const target = typeof body.target === 'string' ? body.target : '';
       if (!text || !LANGS.includes(target)) return reply(400, { error: 'text and a supported target are needed' });
+      const key = target + '\n' + text;
+      const hit = cacheGet(key);
+      if (hit) {
+        stats.cacheHits++;
+        return reply(200, hit);
+      }
+      const existing = inflight.get(key);
+      if (existing) {
+        stats.deduped++;
+        existing.then(result => reply(200, result), () => reply(500, { error: 'translation failed' }));
+        return;
+      }
       if (waiting >= MAX_WAITING) { stats.busy++; return reply(503, { error: 'busy' }); }
       waiting++;
       // One line at a time through Edge.
-      const job = chain.then(() => withTimeout(handle(text, target), TRANSLATE_TIMEOUT_MS));
+      const job = chain.then(() => withTimeout(handle(text, target), TRANSLATE_TIMEOUT_MS)).then(res => {
+        const answer = { source: res.source, translation: res.translation };
+        if (res.cacheable) cacheSet(key, answer);
+        return answer;
+      });
+      inflight.set(key, job);
       chain = job.catch(() => {});
       job.then(result => reply(200, result), () => { stats.failed++; reply(500, { error: 'translation failed' }); })
-        .finally(() => { waiting--; });
+        .finally(() => {
+          if (inflight.get(key) === job) inflight.delete(key);
+          waiting--;
+        });
     });
   });
   return server;

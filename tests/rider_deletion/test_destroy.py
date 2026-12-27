@@ -113,6 +113,9 @@ class Human:
     def unregister_corpse_decay(self):
         self.world.effect('corpse')
 
+    def destroy_carbon_contents(self):
+        self.world.carbon_cleanup(self)
+
 
 class Animal:
     FIELDS = ('ride', 'rider', 'stop_automated_movement')
@@ -146,9 +149,9 @@ class Animal:
         self.world.effect('icons')
 
 
-def projected_layer(text, parent, world):
-    body = extract(text, DECLARATION)
-    for field in ('riding_mob', 'riding', 'close_faction_symbol_editor', 'faction_seat_departs', 'limb_rig_drop', 'evidence_board', 'cancel_exercise', 'unregister_corpse_decay',
+def projected_layer(text, parent, world, declaration=DECLARATION):
+    body = extract(text, declaration)
+    for field in ('riding_mob', 'riding', 'close_faction_symbol_editor', 'faction_seat_departs', 'limb_rig_drop', 'evidence_board', 'cancel_exercise', 'unregister_corpse_decay', 'destroy_carbon_contents',
                   'organs', 'ingested', 'touching', 'internal_organs', 'stomach_contents'):
         body = re.sub(r'(?<![\w.])' + field + r'\b', 'src.' + field, body)
     for field in ('human_mob_list', 'human_clients_mob_list', 'faction_hud_users'):
@@ -181,8 +184,9 @@ class World:
             self.effect('parent')
             return parent_hint
 
-        carbon = projected_layer(CARBON.read_text(), parent, self)
-        self.cleanup = projected_layer(text, carbon, self)
+        self.carbon_cleanup = projected_layer(CARBON.read_text(), parent, self, '/mob/living/human/proc/destroy_carbon_contents')
+        has_hook = 'destroy_carbon_contents()' in text
+        self.cleanup = projected_layer(text, parent if has_hook else (lambda src: (self.carbon_cleanup(src), parent(src))[1]), self)
         self.admit = admission_function()
 
     def effect(self, name):
@@ -253,12 +257,12 @@ class RiderDestroyTests(unittest.TestCase):
         self.assertEqual(world.mount.snapshot(), (False, None, False))
 
     def test_effective_same_type_layers_follow_dme_order(self):
-        dme = (ROOT / 'civ13.dme').read_text()
-        paths = ('code\\game\\mob\\living\\carbon\\carbon.dm',
-                 'code\\game\\mob\\living\\carbon\\human\\human.dm')
-        self.assertLess(dme.index('"' + paths[0] + '"'), dme.index('"' + paths[1] + '"'))
-        self.assertEqual(CARBON.read_text().count(DECLARATION + '('), 1)
+        # Single /mob/living/human/Destroy() invokes destroy_carbon_contents() so
+        # include order never drops carbon reagent/organ teardown.
+        self.assertEqual(CARBON.read_text().count(DECLARATION + '('), 0)
+        self.assertIn('/mob/living/human/proc/destroy_carbon_contents()', CARBON.read_text())
         self.assertEqual(self.after.count(DECLARATION + '('), 1)
+        self.assertIn('destroy_carbon_contents()', self.after)
 
     def test_parent_return_hint_propagates_through_both_human_layers(self):
         for hint in (None, 0, 1, 2, 3, 4):

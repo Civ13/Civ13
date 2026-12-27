@@ -191,6 +191,16 @@
 	carried += I
 	return TRUE
 
+/// Takes a trade payment item into the caravan's packs without the raid loot carry cap.
+/mob/living/simple_animal/hostile/human/nomad_raider/proc/take_payment(obj/item/I)
+	if (!istype(I) || !isturf(I.loc) || I.anchored || carried.len >= 60)
+		return FALSE
+	if (!persistence_movement_allowed(I, src))
+		return FALSE
+	I.forceMove(src)
+	carried += I
+	return TRUE
+
 // Everything carried goes to the ground where the member stands.
 /// Drops everything the raider carries onto its turf.
 /mob/living/simple_animal/hostile/human/nomad_raider/proc/drop_carried()

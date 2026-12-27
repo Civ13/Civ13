@@ -20,6 +20,10 @@
 	if (istype(origin, /obj/effect/spawner/mobspawner))
 		var/obj/effect/spawner/mobspawner/O = origin
 		O.register_spawned(src)
+	if (isturf(loc))
+		npc_spatial_index_mob(src)
+	else
+		npc_lod_track_live_id(src)
 
 /mob/living/simple_animal/goat/after_load()
 	. = ..()

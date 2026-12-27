@@ -209,9 +209,10 @@ def add_plastics(files, add, records):
         return
     bakelizer = 'code/modules/1713/modern_items.dm'
     settings = 'code/modules/1713/resin_laminate.dm'
+    synthetic = 'code/modules/1713/synthetic_rubber.dm'
     lab = 'code/modules/reagents/laboratory.dm'
     pellets = '/obj/item/stack/polymer_pellets'
-    bulk = 'volume -= 5'
+    bulk = 'volume -= bakelizer_petroleum_cost()'
     lab_source = files[lab]
     table = lab_source.partition('/obj/structure/reaction_bench/proc/laboratory_product_recipes()')[2].partition('\n/')[0]
     finish = lab_source.partition('/obj/structure/reaction_bench/proc/finish_laboratory_product(product)')[2].partition('\n/')[0]
@@ -223,7 +224,9 @@ def add_plastics(files, add, records):
     )
     start = files[bakelizer].index('/obj/structure/bakelizer/proc/bakelizer_refine_batch()')
     batch = files[bakelizer][start:].split('/obj/structure/bakelizer/proc/queue_refine(', 1)[0]
-    if (bulk not in batch or 'polymer_pellets += 1' not in files[settings]
+    petrol_cost = 'return (setting == "synthetic_rubber" && early_rubber) ? 10 : 5'
+    if (bulk not in batch or petrol_cost not in files[synthetic]
+            or 'polymer_pellets += 1' not in files[settings]
             or pellet_payment not in finish or 'var/list/inputs = recipe[3]' not in finish
             or 'var/path = recipe[2]\n\tif(ispath(path, /obj/item/stack))\n\t\tnew path(loc, 1)' not in finish):
         raise ValueError('Industrial plastics source contract changed; review pellet costs and yields')

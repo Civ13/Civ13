@@ -32,7 +32,9 @@ var/global/list/discord_notice_hurt_at // owner key -> world.time of the last hu
 
 /// Queues one notice for the owner of owner_key, with any further fields in more. Returns TRUE when queued.
 /proc/discord_notice(owner_key, kind, text, character = null, list/more = null)
-	if (!webhook_enabled() || !istext(kind) || !istext(text) || !length(text))
+	if (!webhook_enabled() && !region_ooc_linked())
+		return FALSE
+	if (!istext(kind) || !istext(text) || !length(text))
 		return FALSE
 	var/account = discord_notice_account(owner_key)
 	if (!account)
@@ -45,6 +47,8 @@ var/global/list/discord_notice_hurt_at // owner key -> world.time of the last hu
 	if (map)
 		query["land"] = copytext(land_display_name(map), 1, 81)
 	webhook_add_region(query)
+	if (!webhook_enabled())
+		return region_staff_relay_notice(query)
 	try
 		webhook_send("player_notice", query)
 	catch
@@ -76,7 +80,7 @@ var/global/list/discord_notice_hurt_at // owner key -> world.time of the last hu
 
 /// Hook (shutdown_notice.dm): a planned shutdown or restart, for owners asleep in this land.
 /proc/discord_notice_planned_shutdown(kind, seconds)
-	if (!webhook_enabled() || !isnum(seconds) || seconds < 60)
+	if ((!webhook_enabled() && !region_ooc_linked()) || !isnum(seconds) || seconds < 60)
 		return
 	var/what = host_countdown().noun(kind)
 	var/list/told = list()

@@ -9,7 +9,7 @@ and can be woken again. [Player guide to the lobby](https://valgorithms.github.i
    checkout if it is not there yet.
 2. Forward three ports: the lobby's (2001 unless it was taken) and the next two, for the two fortress worlds.
 3. Join the lobby as an admin and open **Fortress Hosting** to set how many fortresses may run at once. It shows how
-   many fit in this machine's memory, at about 700 MB each.
+   many fit in this machine's memory, at about 180 MB each.
 
 ## Management
 

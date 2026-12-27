@@ -22,7 +22,7 @@ var/global/list/npc_appearance_cache = list()
 	var/ranged = FALSE
 	var/rapid = FALSE //If fires faster
 	var/firedelay = 5
-	var/last_fire = 0
+	var/tmp/last_fire = 0
 	var/casingtype = null
 	var/projectiletype = null
 	var/obj/item/weapon/gun/projectile/gun = null // carried
@@ -31,8 +31,8 @@ var/global/list/npc_appearance_cache = list()
 
 	var/role = "soldier" //soldier, medic, officer, recon, guard...
 	//for some roles (i.e. guard)
-	var/action_running = FALSE
-	var/target_action = null
+	var/tmp/action_running = FALSE
+	var/tmp/target_action = null
 	var/datum/language/language = new/datum/language/english
 	behaviour = "hostile"
 	var/fire_cannons = TRUE
@@ -48,10 +48,10 @@ var/global/list/npc_appearance_cache = list()
 		"medic_drag" = list(),
 	)
 
-	var/turf/cover_turf = null
-	var/peeking = FALSE
-	var/suppressing = FALSE
-	var/last_retreat = 0
+	var/tmp/turf/cover_turf = null
+	var/tmp/peeking = FALSE
+	var/tmp/suppressing = FALSE
+	var/tmp/last_retreat = 0
 	//moving and last_pathfound inherited from /mob/living/simple_animal
 /mob/living/simple_animal/hostile/human/New()
 	..()
@@ -202,9 +202,9 @@ var/global/list/npc_appearance_cache = list()
 		qdel(src)
 	return
 
-/mob/living/simple_animal/hostile/human/FindTarget()
+/mob/living/simple_animal/hostile/human/FindTarget(list/precomputed_targets = null)
 	var/atom/T = null
-	var/list/potential_targets = ListTargets(aggro_vision_range)
+	var/list/potential_targets = islist(precomputed_targets) ? precomputed_targets : ListTargets(aggro_vision_range)
 	var/best_score = -9999
 	
 	for(var/atom/A in potential_targets)
@@ -249,10 +249,13 @@ var/global/list/npc_appearance_cache = list()
 
 	return T
 /mob/living/simple_animal/hostile/human/Life()
-	..()
+	. = ..()
+	if (QDELETED(src) || stat != CONSCIOUS || client || clients.len <= 0 || npc_lod_tier != NPC_LOD_TIER2)
+		return .
 	do_human_behaviour()
 	if (role == "medic" && !action_running)
 		help_patient()
+	return .
 /mob/living/simple_animal/hostile/human/hear_say(var/message, var/verb = "says", var/datum/language/s_language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "")
 	if (stat == DEAD)
 		return
@@ -806,20 +809,22 @@ var/global/list/npc_appearance_cache = list()
 					turns_since_move = FALSE
 	switch(stance)
 		if (HOSTILE_STANCE_IDLE)
-			if (!target_mob || !(target_mob in ListTargets(12)) || target_mob.stat != CONSCIOUS)
-				target_mob = FindTarget()
+			var/list/seen = ListTargets(aggro_vision_range)
+			if (!target_mob || !(target_mob in seen) || target_mob.stat != CONSCIOUS)
+				target_mob = FindTarget(seen)
 				if (target_mob)
 					stance = HOSTILE_STANCE_ATTACK
 
 		if (HOSTILE_STANCE_TIRED,HOSTILE_STANCE_ALERT)
-			if (target_mob && (target_mob in ListTargets(12)))
+			var/list/seen = ListTargets(aggro_vision_range)
+			if (target_mob && (target_mob in seen))
 				if ((SA_attackable(target_mob)))
 					set_dir(get_dir(src,target_mob))	//Keep staring at the mob
 					stance = HOSTILE_STANCE_ATTACK
 				else
-					target_mob = FindTarget()
+					target_mob = FindTarget(seen)
 			else
-				target_mob = FindTarget()
+				target_mob = FindTarget(seen)
 
 		if (HOSTILE_STANCE_ATTACK)
 			if (destroy_surroundings)
