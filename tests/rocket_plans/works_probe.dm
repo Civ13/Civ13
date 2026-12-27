@@ -165,6 +165,9 @@ var/rw_runtime_error = FALSE
 		var/list/own = list(ship.icon, ship.icon_state, ship.pixel_x, ship.pixel_y)
 		rocket_ship_look(ship)
 		rw_check(rw_drawn(ship) && ship.icon == own[1] && ship.icon_state == own[2] && ship.pixel_x == own[3] && ship.pixel_y == own[4], "[T] has its own picture, flat and tilted ([ship.icon] [ship.icon_state], [ship.tilt_state])")
+		if (T == /obj/structure/orbit_thruster)
+			var/list/model = tilt_model(ship)
+			rw_check(model && model[5], "the thruster's dir turns it in the tilted view")
 		qdel(ship)
 
 	var/obj/structure/crewed_lander/modular_rocket/twin = new(locate(18, 16, 1))
