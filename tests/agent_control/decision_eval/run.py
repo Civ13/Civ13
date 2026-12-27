@@ -147,7 +147,7 @@ def build(case):
         talk, speakers = autopilot.speech_prompt(heard, {}, time.monotonic(), given.get('distrusts', ()))
         alarm = autopilot.danger(seen)
         goal, after = autopilot.current_goal(seen)
-        view = autopilot.director_view(view, f'CURRENT GOAL: {goal} ({after}).\n', aid=autopilot.help_line(seen, refs),
+        view = autopilot.director_view(view, f'CURRENT GOAL: {goal} ({after}).\n' + ('' if alarm else autopilot.watch_out(seen)), aid=autopilot.help_line(seen, refs),
                                        recalled=given.get('memory', ''))
         report_text = routines.Routines().report(routines.Situation(seen, refs, autopilot.routine_kit(), threatened=bool(alarm)))
         why = given.get('why') or ('someone is talking to you' if talk else 'danger' if alarm else 'time to review')
