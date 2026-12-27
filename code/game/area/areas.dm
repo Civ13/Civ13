@@ -44,6 +44,8 @@
 	var/artillery_integrity = 100
 
 /area/New()
+	if (persistence_saved_atom_construction)
+		restoring = TRUE
 	icon = 'icons/effects/weather.dmi'
 	icon_state = ""
 	layer = 10

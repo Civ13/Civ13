@@ -25,8 +25,122 @@ var/global/list/ground_turf_defaults_plain = null
 var/global/list/ground_turf_schema_floor = null
 var/global/list/ground_turf_schema_plain = null
 var/global/ground_turf_schema_next = 0
+/// /obj type -> integer schema id (1..511, or 0 for DM fallback) registered in outbreak_shim for Rev 4 C fingerprinting.
+var/global/list/ground_obj_schema_map = null
+var/global/ground_obj_schema_next = 0
+/// Assoc list of always-ignored atom base types passed to Rev 4 C bulk scans (mirrors ground_ignores()).
+var/global/list/ground_ignore_types_cache = null
 /// Cached "1".."1024" tile index keys to avoid per-tile string allocations.
 var/global/list/ground_index_keys_cache = null
+
+/proc/ground_ignore_types()
+	if (!ground_ignore_types_cache)
+		ground_ignore_types_cache = list(
+			/atom/movable/overlay = TRUE,
+			/obj/chat_text = TRUE,
+			/obj/effect = TRUE,
+			/atom/movable/lighting_overlay = TRUE,
+			/atom/movable/lighting_fullbright = TRUE,
+			/mob/observer = TRUE,
+			/obj/roof/canopy = TRUE,
+			/obj/map_metadata = TRUE,
+			/mob/living/simple_animal/hostile/human/zombie/walker = TRUE,
+		)
+	return ground_ignore_types_cache
+
+/// Returns the settling field names stripped by ground_settled() for path, or null.
+/proc/ground_settling_keys_of(path)
+	if (ispath(path, /obj/item))
+		if (ispath(path, /obj/item/ammo_casing))
+			return list("value", "w_class", "bitesize", "biteamount", "amount_per_transfer_from_this", "pile_hidden", "info_links", "pixel_x", "pixel_y")
+		return list("value", "w_class", "bitesize", "biteamount", "amount_per_transfer_from_this", "pile_hidden", "info_links")
+	if (ispath(path, /obj/structure/table))
+		return list("icon_state", "dir")
+	if (ispath(path, /obj/structure/sink) || ispath(path, /obj/structure/toilet))
+		return list("wall_mount_dir")
+	if (ispath(path, /obj/structure/farming/plant))
+		return list("plant_nutrition", "water")
+	if (ispath(path, /obj/structure/light_fixture/electric))
+		return list("icon_state", "lit")
+	return null
+
+/// Registers obj O's type in outbreak_shim for Rev 4 C fingerprinting. Returns schema_id (1..511) or 0 (DM fallback).
+/proc/ground_obj_schema_id(obj/O)
+	if (!outbreak_shim_has_v4 || !isobj(O))
+		return 0
+	if (!ground_obj_schema_map)
+		ground_obj_schema_map = list()
+	var/path = O.type
+	var/sid = ground_obj_schema_map[path]
+	if (!isnull(sid))
+		return sid
+	if (!region_travel_ground_type_ok(path) \
+		|| ispath(path, /obj/structure/vehicleparts) \
+		|| ispath(path, /obj/structure/simple_door) \
+		|| ispath(path, /obj/structure/closet/crate/rover_trailer) \
+		|| ispath(path, /obj/structure/outbreak_body) \
+		|| ispath(path, /obj/covers) \
+		|| ispath(path, /obj/structure/wild/berrybush) \
+		|| ispath(path, /obj/item/weapon/reagent_containers/food) \
+		|| ispath(path, /obj/item/ammo_casing) \
+		|| ispath(path, /obj/structure/cutting_board) \
+		|| ispath(path, /obj/structure/drill) \
+		|| ispath(path, /obj/structure/loom) \
+		|| ispath(path, /obj/structure/mill) \
+		|| ispath(path, /obj/structure/dehydrator) \
+		|| ispath(path, /obj/structure/oilwell) \
+		|| ispath(path, /obj/structure/sawmill) \
+		|| ispath(path, /obj/structure/vehicle/carriage) \
+		|| ispath(path, /obj/structure/chart_helm) \
+		|| ispath(path, /obj/structure/airship_helm) \
+		|| ispath(path, /obj/structure/hull_tiller) \
+		|| ispath(path, /obj/structure/vessel_helm) \
+		|| ispath(path, /obj/structure/sea_registry) \
+		|| ispath(path, /obj/structure/research_bench) \
+		|| ispath(path, /obj/structure/orbit_registry) \
+		|| path == /obj/roof/wood || path == /obj/roof/thatch || path == /obj/roof/palm)
+		ground_obj_schema_map[path] = 0
+		return 0
+	if (!region_travel_generic_plain[path])
+		region_travel_generic_sort_fields(O)
+	var/list/fields = list()
+	for (var/k in region_travel_generic_plain[path])
+		fields += k
+	for (var/k in region_travel_generic_other[path])
+		fields += k
+	var/list/settling = ground_settling_keys_of(path)
+	if (settling)
+		fields -= settling
+	if (ground_obj_schema_next >= 511)
+		ground_obj_schema_map[path] = 0
+		return 0
+	sid = ++ground_obj_schema_next
+	if (!outbreak_shim_register_obj_schema(sid, fields))
+		ground_obj_schema_map[path] = 0
+		return 0
+	ground_obj_schema_map[path] = sid
+	return sid
+
+/// Ensures Rev 4 schema maps are allocated before passing them to C bulk scans.
+/proc/ground_ensure_schema_maps()
+	if (!ground_turf_schema_floor)
+		ground_turf_schema_floor = list()
+	if (!ground_turf_schema_plain)
+		ground_turf_schema_plain = list()
+	if (!ground_obj_schema_map)
+		ground_obj_schema_map = list()
+
+/// Returns the 1024 expected seed turf typepaths for square S in block() order.
+/datum/streamed_ground/proc/expected_square_types(datum/ground_square/S)
+	source.turn_to(S)
+	var/x0 = S.left()
+	var/y0 = S.bottom()
+	var/list/out = new /list(GROUND_SQUARE * GROUND_SQUARE)
+	var/idx = 0
+	for (var/y = y0 to y0 + GROUND_SQUARE - 1)
+		for (var/x = x0 to x0 + GROUND_SQUARE - 1)
+			out[++idx] = source.turf_path(x, y)
+	return out
 
 /proc/ground_index_keys()
 	if (!ground_index_keys_cache)
@@ -330,8 +444,61 @@ var/global/list/ground_index_keys_cache = null
 	var/list/prints = list()
 	var/list/idx_keys = ground_index_keys()
 	note_cars(S)
+	var/x0 = S.left()
+	var/y0 = S.bottom()
+	var/list/square_turfs = block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z)
+	if (outbreak_shim_has_v4)
+		ground_ensure_schema_maps()
+		var/list/ign = ground_ignore_types()
+		var/list/res = outbreak_shim_print_square(square_turfs, S.saved, S.made, S.mark, ground_turf_schema_floor, ground_turf_schema_plain, ground_obj_schema_map, ign, aboard)
+		if (islist(res))
+			var/list/dm_fb = res[3]
+			if (length(dm_fb) > 16)
+				var/newly_reg = 0
+				for (var/fi in dm_fb)
+					var/turf/T = square_turfs[fi]
+					var/has_fl = ground_turf_has_flooring(T)
+					var/list/tmap = has_fl ? ground_turf_schema_floor : ground_turf_schema_plain
+					if (isnull(tmap[T.type]) && ground_turf_schema_id(T, has_fl))
+						newly_reg++
+					for (var/atom/movable/AM as anything in T.contents) // any storey
+						if (AM.loc == T && isobj(AM) && !ground_ignores(AM) && isnull(ground_obj_schema_map[AM.type]))
+							if (ground_obj_schema_id(AM))
+								newly_reg++
+				if (newly_reg)
+					var/list/res2 = outbreak_shim_print_square(square_turfs, S.saved, S.made, S.mark, ground_turf_schema_floor, ground_turf_schema_plain, ground_obj_schema_map, ign, aboard)
+					if (islist(res2))
+						res = res2
+						dm_fb = res[3]
+			var/list/cp = res[1]
+			S.c_prints = length(cp) ? cp : null
+			for (var/ci in res[2])
+				prints[idx_keys[ci]] = "changed"
+			for (var/fi in dm_fb)
+				var/turf/T = square_turfs[fi]
+				var/key = idx_keys[fi]
+				if (S.made && !tile_as_made(S, T, fi))
+					prints[key] = "changed"
+					continue
+				var/has_fl = ground_turf_has_flooring(T)
+				var/list/tmap = has_fl ? ground_turf_schema_floor : ground_turf_schema_plain
+				if (isnull(tmap[T.type]))
+					ground_turf_schema_id(T, has_fl)
+				for (var/atom/movable/AM as anything in T.contents) // any storey
+					if (AM.loc == T && isobj(AM) && !ground_ignores(AM) && isnull(ground_obj_schema_map[AM.type]))
+						ground_obj_schema_id(AM)
+				if (T.contents.len || ground_turf_compared(T))
+					var/print = tile_print(T)
+					if (print)
+						prints[key] = print
+				if (!at_once)
+					breathe(S)
+			S.prints = prints
+			S.made = null
+			return
+	S.c_prints = null
 	var/index = 0
-	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
+	for (var/turf/T as anything in square_turfs)
 		index++
 		var/key = idx_keys[index]
 		if (S.saved[key])
@@ -374,9 +541,21 @@ var/global/list/ground_index_keys_cache = null
 			. += tile_things(T)
 
 /// Returns TRUE when S was never near anyone and shows no sign that something reached it from afar.
-/datum/streamed_ground/proc/square_untouched(datum/ground_square/S)
+/datum/streamed_ground/proc/square_untouched(datum/ground_square/S, list/square_turfs = null, list/expected_types = null)
 	if (S.prints || !cars_as_made(S))
 		return FALSE
+	if (!square_turfs)
+		var/x0 = S.left()
+		var/y0 = S.bottom()
+		square_turfs = block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z)
+	if (outbreak_shim_has_v4)
+		if (!expected_types)
+			expected_types = expected_square_types(S)
+		var/c_unt = outbreak_shim_scan_square_untouched(square_turfs, expected_types, S.made, S.saved, S.mark, S.things, ground_ignore_types(), aboard)
+		if (c_unt == 1)
+			return TRUE
+		if (c_unt == 0)
+			return FALSE
 	source.turn_to(S)
 	var/list/idx_keys = ground_index_keys()
 	var/list/made = S.made
@@ -385,7 +564,7 @@ var/global/list/ground_index_keys_cache = null
 	var/mark = S.mark
 	var/total_things = 0
 	var/index = 0
-	for (var/turf/T as anything in block(S.left(), S.bottom(), z, S.left() + GROUND_SQUARE - 1, S.bottom() + GROUND_SQUARE - 1, z))
+	for (var/turf/T as anything in square_turfs)
 		index++
 		var/key = has_saved ? idx_keys[index] : null
 		var/list/rec = key ? saved[key] : null
@@ -404,15 +583,38 @@ var/global/list/ground_index_keys_cache = null
 		else if (made && !rec && (made[index] || 0))
 			return FALSE
 		var/laid = ground_turf_laid(T)
-		if (T.type != source.turf_path(T.x, T.y) || !isnull(laid))
+		var/exp_type = expected_types ? expected_types[index] : source.turf_path(T.x, T.y)
+		if (T.type != exp_type || !isnull(laid))
 			if (!rec || rec["t"] != "[T.type]" || rec["f"] != laid)
 				return FALSE
 	return total_things == S.things
 
 /// Returns TRUE when T, tile index of S, is still what the seed makes there. record is T's own.
 /datum/streamed_ground/proc/tile_fresh(datum/ground_square/S, turf/T, index, list/record)
-	var/list/idx_keys = ground_index_keys()
-	return T.type == source.turf_path(T.x, T.y) && (ground_turf_compared(T) || ground_turf_fresh(record["v"], T)) && S.prints && tile_print(T, record) == S.prints[idx_keys[index]]
+	if (T.type != source.turf_path(T.x, T.y) || (!ground_turf_compared(T) && !ground_turf_fresh(record["v"], T)))
+		return FALSE
+	if (!S.prints)
+		return FALSE
+	var/dm_print = S.prints[ground_index_keys()[index]]
+	if (!isnull(dm_print))
+		return tile_print(T, record) == dm_print
+	if (S.c_prints && outbreak_shim_has_v4)
+		var/list/cp = S.c_prints
+		var/cp_len = cp.len
+		for (var/i = 1, i <= cp_len, i += 4)
+			if (cp[i] == index)
+				var/list/extra_ign = null
+				for (var/atom/movable/AM as anything in T.contents) // any storey
+					if (AM.loc == T && istype(AM, /mob/living/simple_animal) && ground_ignores(AM))
+						if (!extra_ign)
+							extra_ign = list()
+						extra_ign += AM
+				ground_ensure_schema_maps()
+				var/m = outbreak_shim_tile_c_match(T, cp[i + 1], cp[i + 2], cp[i + 3], ground_turf_schema_floor, ground_turf_schema_plain, ground_obj_schema_map, ground_ignore_types(), aboard, extra_ign)
+				if (!isnull(m))
+					return m
+				break
+	return isnull(tile_print(T, record))
 
 /// Returns TRUE when nobody and nothing on S has to stay in memory; otherwise sets S.held.
 /datum/streamed_ground/proc/can_leave(datum/ground_square/S, list/square_turfs = null)
@@ -434,7 +636,7 @@ var/global/list/ground_index_keys_cache = null
 
 /// Reads tile index of S into tiles, unless it is still what the seed makes there. Returns FALSE when S is leaving and it cannot be written. Tiles read before that hold something now read here go into moved.
 /datum/streamed_ground/proc/read_tile(datum/ground_square/S, turf/T, index, list/tiles, list/seen, leaving, list/moved = null)
-	var/key = "[index]"
+	var/key = ground_index_keys()[index]
 	unwritable = null
 	var/list/record = tile_record(T, !leaving, S.saved[key])
 	if (!record)
@@ -488,13 +690,17 @@ var/global/list/ground_index_keys_cache = null
 	S.checked_at = world.time
 	var/began_at = S.wanted_at
 	note_cars(S)
-	if (square_untouched(S))
-		S.held = null
-		return TRUE
-	S.held = null
 	var/x0 = S.left()
 	var/y0 = S.bottom()
 	var/list/square_turfs = block(x0, y0, z, x0 + GROUND_SQUARE - 1, y0 + GROUND_SQUARE - 1, z)
+	var/list/expected_types = null
+	if (!S.prints)
+		if (outbreak_shim_has_v4)
+			expected_types = expected_square_types(S)
+		if (square_untouched(S, square_turfs, expected_types))
+			S.held = null
+			return TRUE
+	S.held = null
 	if (leaving && !can_leave(S, square_turfs))
 		return FALSE
 	var/list/tiles = list()
@@ -506,49 +712,98 @@ var/global/list/ground_index_keys_cache = null
 	var/list/prints = S.prints
 	var/list/saved = S.saved
 	var/has_saved = saved.len
-	var/shim_dll = outbreak_shim_has_bridge ? outbreak_shim_dll() : null
+	var/used_c_dirty = FALSE
+	var/c_scan_t = world.time
+	if (outbreak_shim_has_v4 && prints)
+		if (!expected_types)
+			expected_types = expected_square_types(S)
+		ground_ensure_schema_maps()
+		var/list/ign = ground_ignore_types()
+		c_scan_t = world.time
+		var/list/scan = outbreak_shim_scan_square_dirty(square_turfs, expected_types, saved, prints, S.c_prints, ground_turf_schema_floor, ground_turf_schema_plain, ground_obj_schema_map, ign, aboard)
+		if (islist(scan))
+			used_c_dirty = TRUE
+			for (var/ui in scan[2])
+				var/turf/UT = square_turfs[ui]
+				if (UT.lighting_overlay)
+					unlight_tile(UT)
+			var/list/dirty = scan[1]
+			var/d_count = 0
+			for (var/di in dirty)
+				if (d_count && !(d_count % 32))
+					breathe(S)
+					if (leaving && S.wanted_at > began_at)
+						return FALSE
+					source.turn_to(S)
+				d_count++
+				if (!read_tile(S, square_turfs[di], di, tiles, seen, leaving, moved))
+					return FALSE
 	var/index = 0
-	for (var/turf/T as anything in square_turfs)
-		if (T.x == x0)
-			breathe(S)
-			if (leaving && S.wanted_at > began_at)
-				return FALSE
-			source.turn_to(S)
-		if (T.lighting_overlay)
-			unlight_tile(T)
-		index++
-		// Fast-path clean empty tiles with no saved record and no print.
-		if (!T.contents.len && prints)
-			var/key = idx_keys[index]
-			if ((!has_saved || !saved[key]) && !prints[key] && T.type == source.turf_path(T.x, T.y))
-				var/has_floor = ground_turf_has_flooring(T)
-				if (has_floor && isnull(ground_turf_laid(T)))
-					if (shim_dll)
-						var/sid = ground_turf_schema_id(T, TRUE)
-						if (sid && !call_ext(shim_dll, "byond:turf_dirty")(T, sid))
+	if (!used_c_dirty)
+		var/shim_dll = outbreak_shim_has_bridge ? outbreak_shim_dll() : null
+		for (var/turf/T as anything in square_turfs)
+			if (T.x == x0)
+				breathe(S)
+				if (leaving && S.wanted_at > began_at)
+					return FALSE
+				source.turn_to(S)
+			if (T.lighting_overlay)
+				unlight_tile(T)
+			index++
+			// Fast-path clean empty tiles with no saved record and no print.
+			if (!T.contents.len && prints)
+				var/key = idx_keys[index]
+				if ((!has_saved || !saved[key]) && !prints[key] && T.type == source.turf_path(T.x, T.y))
+					var/has_floor = ground_turf_has_flooring(T)
+					if (has_floor && isnull(ground_turf_laid(T)))
+						if (shim_dll)
+							var/sid = ground_turf_schema_id(T, TRUE)
+							if (sid && !call_ext(shim_dll, "byond:turf_dirty")(T, sid))
+								continue
+						var/list/changes = ground_turf_changes(T, TRUE)
+						if (!changes || ground_turf_fresh(changes, T))
 							continue
-					var/list/changes = ground_turf_changes(T, TRUE)
-					if (!changes || ground_turf_fresh(changes, T))
-						continue
-		if (!read_tile(S, T, index, tiles, seen, leaving, moved))
-			return FALSE
+			if (!read_tile(S, T, index, tiles, seen, leaving, moved))
+				return FALSE
 	// Those tiles are read again, all in one go, and the vehicles are read now.
 	source.turn_to(S)
 	note_cars(S)
 	var/list/parked = read_cars(S, leaving)
 	if (!parked)
 		return FALSE
-	index = 0
-	for (var/turf/T as anything in square_turfs)
-		index++
-		if (T.contents.len > (T.lighting_overlay ? 1 : 0))
-			for (var/atom/movable/AM as anything in T.contents) // any storey
-				if (AM.loc == T && !ground_ignores(AM) && newly_there(AM, index, seen))
-					moved |= index
-	for (var/atom/movable/AM as anything in seen)
-		index = seen[AM]
-		if (written_on(AM) != tile_of(S, index))
-			moved |= index
+	if (!used_c_dirty)
+		index = 0
+		for (var/turf/T as anything in square_turfs)
+			index++
+			if (T.contents.len > (T.lighting_overlay ? 1 : 0))
+				for (var/atom/movable/AM as anything in T.contents) // any storey
+					if (AM.loc == T && !ground_ignores(AM) && newly_there(AM, index, seen))
+						moved |= index
+		for (var/atom/movable/AM as anything in seen)
+			index = seen[AM]
+			if (written_on(AM) != tile_of(S, index))
+				moved |= index
+	else if (world.time != c_scan_t)
+		var/list/rescan = outbreak_shim_scan_square_dirty(square_turfs, expected_types, saved, prints, S.c_prints, ground_turf_schema_floor, ground_turf_schema_plain, ground_obj_schema_map, ground_ignore_types(), aboard)
+		if (islist(rescan))
+			for (var/ui in rescan[2])
+				var/turf/UT = square_turfs[ui]
+				if (UT.lighting_overlay)
+					unlight_tile(UT)
+			for (var/di in rescan[1])
+				moved |= di
+		else
+			index = 0
+			for (var/turf/T as anything in square_turfs)
+				index++
+				if (T.contents.len > (T.lighting_overlay ? 1 : 0))
+					for (var/atom/movable/AM as anything in T.contents) // any storey
+						if (AM.loc == T && !ground_ignores(AM) && newly_there(AM, index, seen))
+							moved |= index
+		for (var/atom/movable/AM as anything in seen)
+			index = seen[AM]
+			if (written_on(AM) != tile_of(S, index))
+				moved |= index
 	for (index in moved)
 		tiles -= idx_keys[index]
 		if (!read_tile(S, tile_of(S, index), index, tiles, seen, leaving))
@@ -632,17 +887,18 @@ var/global/list/ground_index_keys_cache = null
 /// Returns the tiles written down for S as number -> record. A file cut short by a crash has its copy beside it.
 /datum/streamed_ground/proc/read_square(datum/ground_square/S)
 	if (sidecar_open || sidecar_was_open)
-		var/raw = sidecar_read_square(S.cx, S.cy)
-		if (raw)
-			var/list/sdata = null
-			try
-				sdata = json_decode(raw)
-			catch
-				sdata = null
-			if (islist(sdata) && sdata["v"] == GROUND_RECORD_VERSION && islist(sdata["tiles"]))
-				if (islist(sdata["cars"]))
-					S.parked = sdata["cars"]
-				return sdata["tiles"]
+		var/list/sdata = sidecar_read_square_list(S.cx, S.cy)
+		if (!islist(sdata))
+			var/raw = sidecar_read_square(S.cx, S.cy)
+			if (raw)
+				try
+					sdata = json_decode(raw)
+				catch
+					sdata = null
+		if (islist(sdata) && sdata["v"] == GROUND_RECORD_VERSION && islist(sdata["tiles"]))
+			if (islist(sdata["cars"]))
+				S.parked = sdata["cars"]
+			return sdata["tiles"]
 	var/path = square_file(S.cx, S.cy)
 	var/found = FALSE
 	for (var/name in list(path, "[path].new"))
@@ -678,7 +934,7 @@ var/global/list/ground_index_keys_cache = null
 
 /// Puts back what was recorded on tile index of S.
 /datum/streamed_ground/proc/restore_things(datum/ground_square/S, index)
-	var/list/record = S.saved["[index]"]
+	var/list/record = S.saved[ground_index_keys()[index]]
 	var/turf/T = tile_of(S, index)
 	for (var/list/thing in record["m"])
 		var/atom/movable/AM = region_travel_make_record(thing, T)

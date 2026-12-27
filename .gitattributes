@@ -9,6 +9,8 @@
 *.dmi           binary  merge=dmi
 *.md            text    eol=lf
 *.html          text    eol=lf
+*.asm           text    eol=lf
+tools/outbreak_world/*.sh text eol=lf
 # The game reads some of these from its compiled resources, where file2text()
 # takes seconds on Windows when a large file has CRLF line ends (11.5 s for
 # UI/crafting-atlas.json, 0.05 s with LF).
