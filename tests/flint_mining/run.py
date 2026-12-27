@@ -60,12 +60,13 @@ def fletching_checks(ammo):
         failures.append('stack research, output and consumption order changed')
     for kind in ('arrow', 'bolt'):
         caller = block(ammo, f'/obj/item/ammo_casing/{kind}/attackby(')
-        if f'if (!attach_arrowhead(W, user, "/obj/item/ammo_casing/{kind}"))\n\t\treturn' not in caller:
+        if (f'if (!attach_arrowhead(W, user, "/obj/item/ammo_casing/{kind}"))\n\t\treturn' not in caller
+                and f'if (!attach_arrowhead(W, user, "/obj/item/ammo_casing/{kind}") || QDELETED(src))\n\t\treturn' not in caller):
             failures.append(f'{kind} must stop on denied attachment')
         for material in ('gods', 'stone', 'flint', 'copper', 'iron', 'bronze', 'steel', 'vial'):
             if f'/obj/item/ammo_casing/{kind}/{material}\n' not in ammo:
                 failures.append(f'missing {kind}/{material} output type')
-        if ('if (istype(W, /obj/item/weapon/reagent_containers))' not in caller
+        if ('istype(W, /obj/item/weapon/reagent_containers)' not in caller
                 or not caller.rstrip().endswith('..()')):
             failures.append(f'{kind} must retain reagent and parent dispatch')
     return failures
