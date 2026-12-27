@@ -77,6 +77,25 @@
 /obj/structure/furnace/proc/refund_furnace_dismantle()
 	return
 
+/// Returns the stack path for recycling a recognized metal in a bloomery, or null.
+/obj/structure/furnace/proc/recyclable_metal_stack(material_name)
+	switch (material_name)
+		if ("bronze")
+			return /obj/item/stack/material/bronze
+		if ("copper")
+			return /obj/item/stack/material/copper
+		if ("tin")
+			return /obj/item/stack/material/tin
+		if ("brass")
+			return /obj/item/stack/material/brass
+		if ("zinc")
+			return /obj/item/stack/material/zinc
+		if ("iron")
+			return /obj/item/stack/material/iron
+		if ("steel")
+			return /obj/item/stack/material/steel
+	return null
+
 /obj/structure/furnace/attackby(var/obj/item/I, var/mob/living/human/H)
 	if (!I || !I.loc)
 		return
@@ -90,45 +109,40 @@
 			return
 		else if (istype(I, /obj/item/weapon/material))
 			var/obj/item/weapon/material/MT = I
-			if (MT.get_material_name() == "wood")
+			var/mat_name = MT.get_material_name()
+			if (mat_name == "wood")
 				record_wood_fuel(I, 1)
 				fuel += 1
 				to_chat(H, "You break \the [MT] and put it into the [src], refueling it.")
 				qdel(I)
-			else if (MT.get_material_name() == "bronze")
-				to_chat(H, "You smelt \the [MT] into bronze ingots.")
-				new/obj/item/stack/material/bronze(src.loc)
-				qdel(I)
-			else if (MT.get_material_name() == "copper")
-				to_chat(H, "You smelt \the [MT] into copper ingots.")
-				new/obj/item/stack/material/copper(src.loc)
-				qdel(I)
-			else if (MT.get_material_name() == "tin")
-				to_chat(H, "You smelt \the [MT] into tin ingots.")
-				new/obj/item/stack/material/tin(src.loc)
-				qdel(I)
-			else if (MT.get_material_name() == "brass")
-				to_chat(H, "You smelt \the [MT] into brass ingots.")
-				new/obj/item/stack/material/brass(src.loc)
-				qdel(I)
-			else if (MT.get_material_name() == "zinc")
-				to_chat(H, "You smelt \the [MT] into zinc ingots.")
-				new/obj/item/stack/material/zinc(src.loc)
-				qdel(I)
-			else if (MT.get_material_name() == "iron")
-				to_chat(H, "You smelt \the [MT] into iron ingots.")
-				new/obj/item/stack/material/iron(src.loc)
-				qdel(I)
-			else if (MT.get_material_name() == "steel")
-				to_chat(H, "You smelt \the [MT] into steel sheets.")
-				new/obj/item/stack/material/steel(src.loc)
-				qdel(I)
-		else if (istype(I, /obj/item) && I.basematerials.len)
-			to_chat(H, "You put \the [I] into \the [src] to recycle it.")
-			if (I.basematerials[1] == "tin")
-				new/obj/item/stack/material/tin(src.loc)
+				return
+			var/stack_path = recyclable_metal_stack(mat_name)
+			if (!stack_path)
+				to_chat(H, SPAN_WARNING("You can't smelt \the [MT] in \the [src]."))
+				return
+			if (!on && fuel < 1)
+				to_chat(H, SPAN_WARNING("The [name] needs fuel to melt down \the [MT]."))
+				return
+			if (!on)
+				burn_structure_fuel(1)
+			to_chat(H, "You smelt \the [MT] into [mat_name] [mat_name == "steel" ? "sheets" : "ingots"].")
+			new stack_path(src.loc)
 			qdel(I)
-
+		else if (istype(I, /obj/item) && I.basematerials && I.basematerials.len)
+			var/base_mat = I.basematerials[1]
+			var/stack_path = recyclable_metal_stack(base_mat)
+			if (!stack_path)
+				to_chat(H, SPAN_WARNING("You can't recycle \the [I] in \the [src]."))
+				return
+			if (!on && fuel < 1)
+				to_chat(H, SPAN_WARNING("The [name] needs fuel to recycle \the [I]."))
+				return
+			if (!on)
+				burn_structure_fuel(1)
+			var/unit_word = base_mat == "steel" ? "sheets" : "ingots"
+			to_chat(H, "You recycle \the [I] into [base_mat] [unit_word].")
+			new stack_path(src.loc)
+			qdel(I)
 		else
 			..()
 	else

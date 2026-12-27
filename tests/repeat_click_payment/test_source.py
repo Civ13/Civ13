@@ -738,7 +738,8 @@ class RouletteSettlement(unittest.TestCase):
         self.assertIn('if (!isnum(products[product_key]) || products[product_key] <= 0)', death)
         shop = trader.split('/mob/living/simple_animal/pepelsibirsk_trader/proc/show_shop(', 1)[1].split('\n/mob/living/', 1)[0]
         self.assertIn('if (!isnum(products[item_path]) || products[item_path] <= 0 || !isnum(prices[item_path]) || prices[item_path] <= 0)', shop)
-        self.assertIn('var/atom/movable/I = new item_path', shop)
+        self.assertIn('var/atom/movable/item_proto = item_path', shop)
+        self.assertNotIn('new item_path', shop)
 
 
 if __name__ == '__main__':

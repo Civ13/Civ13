@@ -67,7 +67,10 @@ def production(case='fixed', root=ROOT):
     # Accelerate the ownership cadence and cub wait only, retaining exact
     # cooldown-holder expressions. Fixture subtype holder values are six ticks.
     result = once(result, '\t\tsleep(50)\n', '\t\tsleep(2)\n')
-    result = once(result, '\t\tspawn(4500)', '\t\tspawn(6)')
+    if '\t\tspawn(4500)' in result:
+        result = once(result, '\t\tspawn(4500)', '\t\tspawn(6)')
+    elif 'cub_growth_remaining_ds = 4500' in result:
+        result = once(result, 'cub_growth_remaining_ds = 4500', 'cub_growth_remaining_ds = 150')
     result = result.replace('prob(', 'fixture_prob(')
     result = once(result, CAVE + '/proc/Ticker()\n', CAVE + '/proc/Ticker()\n'
                   '\tfixture_calls++\n'

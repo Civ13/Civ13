@@ -58,7 +58,7 @@ var/global/list/province_rich_busy = list()
 		if ("bauxite")
 			return 4
 		if ("uranium")
-			return 8
+			return 6
 	return 0
 
 // Province char -> the resource it is rich in, for this land; empty off the continents.

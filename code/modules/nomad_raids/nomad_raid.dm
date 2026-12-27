@@ -265,10 +265,13 @@ var/global/list/nomad_raid_cooldowns = null // ckey = world.realtime of the last
 		var/obj/item/stack/S = I
 		base = I.value * max(1, S.amount)
 	var/worth = max(1, round(base))
-	if (istype(I, /obj/item/weapon/material) || istype(I, /obj/item/weapon/gun))
-		worth += 5
-	if (istype(I, /obj/item/weapon/reagent_containers/food))
-		worth += 2
+	// Avoid inflating low-value stone/wood clubs into high-value trade fodder.
+	if (istype(I, /obj/item/weapon/gun) && base >= 5)
+		worth += min(5, round(base * 0.25))
+	else if (istype(I, /obj/item/weapon/material) && base >= 6)
+		worth += min(3, round(base * 0.25))
+	if (istype(I, /obj/item/weapon/reagent_containers/food) && base >= 2)
+		worth += 1
 	return worth
 
 // The mob carrying an item, through bags and pockets.
