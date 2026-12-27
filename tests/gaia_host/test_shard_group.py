@@ -6351,6 +6351,58 @@ class DiscordAppTests(unittest.TestCase):
         self.assertFalse(modes_file.exists())
         self.assertNotIn('--modes-file', self.started[-1][0])
 
+    def test_gateway_and_relay_route_active_fortress_companion(self):
+        main_path = self.base / 'group.json'
+        fortress_root = self.base / 'fortress-root'
+        fortress_path = self.base / 'fortress.json'
+        fortress_raw = {
+            'group': 'fortress', 'repository': self.group['repository'], 'root': str(fortress_root),
+            'served_by': str(main_path), 'compiler': 'DreamMaker', 'daemon': 'DreamDaemon', 'git': 'git',
+            'public_host': '203.0.113.5', 'python': 'python.exe', 'game': 'ps13',
+            'regions': [
+                {'id': 'lobby', 'name': 'Fortress Lobby', 'kind': 'PS13_LOBBY', 'port': 2001},
+                {'id': 'fort1', 'name': 'Fortress 1', 'kind': 'PS13_FORT', 'port': 2002},
+                {'id': 'fort2', 'name': 'Fortress 2', 'kind': 'PS13_FORT', 'port': 2003},
+            ],
+        }
+        fortress_path.write_text(json.dumps(fortress_raw))
+        self.group['regions'].append({'id': 'gateway', 'name': 'Gateway', 'kind': 'GATEWAY', 'port': 1724, 'map': 'maps/special/gateway.dmm'})
+        self.group['relay_port'] = 1727
+        self.group['relay_control_port'] = 1728
+        self.group['gate'] = 'gateway'
+        self.group['also_serve'] = [str(fortress_path)]
+        main_path.write_text(json.dumps(self.group))
+        group = self.load()
+
+        # Relay port list includes parent regions plus active companion regions (lobby + fort1..fort2).
+        ports = shard_group.relay_known_ports(group)
+        for p in (1724, 1720, 2001, 2002, 2003):
+            self.assertIn(p, ports)
+
+        # Gateway shard_region.json exposes active fortress companion; discord_app_modes routes join_url through Gateway.
+        gw_dir = self.base / 'gw'
+        gw_dir.mkdir()
+        gw_region = next(r for r in group['regions'] if r['id'] == 'gateway')
+        shard_group.write_region_files(group, gw_region, gw_dir)
+        gw_cfg = json.loads((gw_dir / 'config' / 'shard_region.json').read_text(encoding='utf-8'))
+        self.assertIn('fortress', gw_cfg.get('companions', {}))
+        self.assertEqual(gw_cfg['companions']['fortress']['port'], 2001)
+        modes = shard_group.discord_app_modes(group)
+        self.assertEqual(modes['fortress']['join_url'], 'byond://203.0.113.5:1724?mode=fortress')
+
+        # ps13_config inherits parent relay address, control port, and relay-token.txt.
+        fgroup = shard_group.load_group(fortress_path)
+        lobby_dir = fortress_root / 'lobby'
+        (lobby_dir / 'cfg').mkdir(parents=True)
+        shard_group.ps13_config(fgroup, fgroup['regions'][0], lobby_dir)
+        cfg_text = (lobby_dir / 'cfg' / 'config.txt').read_text(encoding='utf-8')
+        self.assertIn('FORTRESS_RELAY_ADDRESS 203.0.113.5:1727', cfg_text)
+        self.assertIn('FORTRESS_RELAY_CONTROL 127.0.0.1:1728', cfg_text)
+        self.assertEqual(
+            (lobby_dir / 'cfg' / 'relay-token.txt').read_text(encoding='utf-8').strip(),
+            shard_group.relay_token(group),
+        )
+
 
 class ChatTranslatorTests(unittest.TestCase):
     """The host service keeps the Edge chat translator (tools/edge-translator) running and

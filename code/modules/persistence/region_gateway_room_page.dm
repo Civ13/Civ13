@@ -4,7 +4,7 @@
 // button; the Characters card then shows characters_note as its reason, and
 // an empty overview_href hides the World Overview card. characters_note and
 // land_line are html-safe text from the caller.
-/proc/region_gateway_room_page(overview_href, characters_href, characters_note, wake_href, land_line)
+/proc/region_gateway_room_page(overview_href, characters_href, characters_note, wake_href, land_line, list/companions = null)
 	var/list/page = list({"<html><head><title>The cartographer's room</title>[region_gateway_style()]<style>
 		.gw-card.gw-room-main{border-color:#b48c4d;border-left-color:#c9a25c;background:#3a2e1f}
 		.gw-num{flex:0 0 auto;box-sizing:border-box;width:24px;height:24px;border:1px solid #c9a25c;border-radius:12px;font-family:Georgia,'Times New Roman',serif;font-size:13px;line-height:22px;text-align:center;color:#ffd985;background:#211c16}
@@ -21,5 +21,13 @@
 	if(land_line)
 		page += "<div class='gw-land'>[land_line]</div>"
 	page += "</div>[wake_href ? "<a class='gw-btn gw-main' href='[wake_href]'>Wake up</a>" : ""]</div>"
+	if(islist(companions) && companions.len)
+		for(var/comp_id in companions)
+			var/list/comp = companions[comp_id]
+			if(!islist(comp))
+				continue
+			var/comp_name = html_encode(comp["name"] || comp_id)
+			var/comp_desc = html_encode(comp["description"] || "")
+			page += "<div class='gw-card'><div class='gw-who'><div class='gw-name'>[comp_name]</div>[comp_desc ? "<div class='gw-detail'>[comp_desc]</div>" : ""]</div><a class='gw-btn' href='byond://?gateway_companion=[url_encode(comp_id)]'>Play</a></div>"
 	page += "<p class='gw-note'>Examine the painting on the wall for a closer look.</p></div></body></html>"
 	return jointext(page, "")

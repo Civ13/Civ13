@@ -72,6 +72,7 @@
 /mob/new_player/var/tmp/gateway_forwarding = FALSE
 /client/var/tmp/gateway_character_lobby = FALSE // UI preference from the connection, not admission
 /client/var/tmp/gateway_stop_in_room = FALSE // UI preference: stop in the room after returning from a land
+/client/var/tmp/gateway_companion_mode = null // UI preference: route directly to a companion mode (e.g. "fortress")
 /client/var/tmp/gateway_expected_slot = 0 // untrusted assertion; may only refuse a handoff
 
 // The public front door of a Persistence group, not a TDM waiting room.
@@ -446,6 +447,19 @@
 // While the land cannot be reached the player is offered the practice rooms
 // (Val, 2026-11-21: the tutorial stays available when the lands are not), and
 // leaving them brings the player back here to be sent on again.
+/proc/region_gateway_send_companion(mob/new_player/lobby, id)
+	set waitfor = FALSE
+	var/client/C = lobby?.client
+	if(!C || C.mob != lobby || !region_gateway_here() || !islist(shard_group.companions))
+		return FALSE
+	var/key = lowertext("[id]")
+	var/list/comp = shard_group.companions[key]
+	if(!islist(comp))
+		return FALSE
+	show_browse(C, null, "window=gateway_room")
+	to_chat(C, SPAN_NOTICE("Taking you to [html_encode(comp["name"])]..."))
+	return shard_group.send_player_companion(C, key)
+
 /proc/region_gateway_forward(mob/new_player/lobby)
 	set waitfor = FALSE
 	var/client/C = lobby ? lobby.client : null
@@ -453,6 +467,10 @@
 		return FALSE
 	if(region_gateway_overview_session(C))
 		return region_gateway_show_overview(lobby)
+	if(C.gateway_companion_mode && islist(shard_group.companions) && shard_group.companions[C.gateway_companion_mode])
+		var/target_mode = C.gateway_companion_mode
+		C.gateway_companion_mode = null
+		return region_gateway_send_companion(lobby, target_mode)
 	var/roster = region_gateway_roster_enabled(C)
 	var/choice = lobby.gateway_character_choice
 	if(roster && !choice)
