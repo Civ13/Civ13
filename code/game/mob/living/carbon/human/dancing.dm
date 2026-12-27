@@ -403,6 +403,7 @@ var/global/list/limb_water_masks = null
 		dance_rig.rest()
 	if (!dance_name || !(dance_name in dance_names()) || !dance_can(dance_name in dance_seated(), dance_name in dance_lounging()))
 		return FALSE
+	rise_from_ground(TRUE)
 	if (dance_name == "crowd surf" && !dance_hands_on(loc, src) && !dance_hands_on(get_step(src, limb_facing(dir)), src))
 		return FALSE // nobody to carry them
 	var/obj/effect/dance_rig/R = limbs()

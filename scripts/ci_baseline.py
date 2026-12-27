@@ -1107,6 +1107,7 @@ SUITES = {
         'shared_paths': ('code/_onclick/click.dm',
                          'code/game/mob/living/carbon/human/limb_gestures.dm',
                          'code/game/mob/living/carbon/human/limb_drills.dm',
+                         'code/game/mob/living/carbon/human/limb_floor.dm',
                          'code/game/mob/living/carbon/human/limb_work.dm',
                          'code/game/mob/living/carbon/human/limb_use.dm',
                          'code/game/objects/objs.dm',

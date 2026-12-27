@@ -59,7 +59,7 @@
 /mob/living/human/turn_to_use(atom/A, way)
 	var/obj/O = A
 	if (istype(O) && !istype(get_active_hand(), /obj/item/weapon/gun))
-		if (limb_sits() && !buckled.buckle_movable)
+		if (buckled && !buckled.buckle_movable && limb_sits())
 			return
 		if (!istype(O, /obj/item) && !lying && !prone)
 			way = O.way_to_use(src) || way

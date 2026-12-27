@@ -71,7 +71,7 @@ var/global/dance_viewed_at = -1
 /obj/effect/dance_rig/join_in(obj/effect/dance_rig/main)
 	main.hold_shown = null // a stance is struck again, for this side too
 	..()
-	if (mode == LIMBS_SEAT && seated_at)
+	if (mode == LIMBS_SEAT && seated_at && !low)
 		seat_pose = limb_seat_shape(0)
 		pose = seat_pose
 		settle()
