@@ -297,6 +297,38 @@ var/body_motion_probe_checks = 0
 		body_motion_probe_idle(H)
 	if (first)
 		qdel(first)
+	// --- blows: every weapon that names its own has one the core knows, with one hand and with both ---
+	for (var/path in typesof(/obj/item))
+		var/obj/item/weapon_type = path
+		var/strike = initial(weapon_type.limb_strike)
+		if (!strike)
+			continue
+		var/one_hand = strike == "thrust both" ? "overhand" : replacetext(strike, " both", "")
+		for (var/way in list(EAST, SOUTH, NORTH))
+			body_motion_probe_assert(length(limb_act_moves(strike, way, FALSE)) && length(limb_act_moves(one_hand, way, FALSE)), "[path]_blow_[strike]")
+	var/list/blows = list(
+		/obj/item/weapon/material/sword/zweihander = "great cut both",
+		/obj/item/weapon/material/sword/sabre = "rising cut",
+		/obj/item/weapon/material/sword/rapier = "lunge",
+		/obj/item/weapon/material/sword/armingsword = "slash",
+		/obj/item/weapon/material/hatchet/battleaxe = "cleave both",
+		/obj/item/weapon/material/spear/halberd = "hook both",
+		/obj/item/weapon/material/spear/dory = "thrust both",
+		/obj/item/weapon/melee/classic_baton = "rap",
+		/obj/item/weapon/melee/classic_baton/whip = "crack",
+		/obj/item/weapon/material/kitchen/utensil/knife = "stab",
+	)
+	for (var/path in blows)
+		var/obj/item/weapon = new path(null)
+		var/blow = H.limb_blow(weapon)
+		body_motion_probe_assert(blow == blows[path], "[path]_strikes_[blow]")
+		qdel(weapon)
+	var/obj/item/weapon/material/sword/zweihander/styled = new(null)
+	styled.atk_mode = BASH
+	body_motion_probe_assert(H.limb_blow(styled) == "bash", "bash_style_bashes")
+	styled.atk_mode = STAB
+	body_motion_probe_assert(H.limb_blow(styled) == "thrust", "stab_style_thrusts")
+	qdel(styled)
 	body_motion_probe_assert(H.body_motion_stoop(east_tile) && H.body_motion_until == world.time + 4 && H.body_motion_priority == BODY_MOTION_PRIORITY_LOW, "stoop_4ds")
 	body_motion_probe_idle(H)
 	var/kneel = H.body_motion_kneel(A, 20)

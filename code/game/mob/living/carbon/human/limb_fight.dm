@@ -9,6 +9,68 @@
 	/// Which fist jabs next.
 	var/tmp/limb_jab_left = FALSE
 
+// ---- Weapons with a blow of their own ----
+
+/// The movement of the core this weapon strikes with (docs/limbs.md in core/), or null for the common one of its edge. With " both" behind it a free hand comes along.
+/obj/item/var/tmp/limb_strike = null
+
+// Great swords.
+/obj/item/weapon/material/sword/zweihander/limb_strike = "great cut both"
+/obj/item/weapon/material/sword/claymore/limb_strike = "great cut both"
+/obj/item/weapon/material/sword/tes13/twohanded/limb_strike = "great cut both"
+/obj/item/weapon/material/twohanded/sword/tes13/limb_strike = "great cut both"
+// Curved blades, and blades on a pole.
+/obj/item/weapon/material/sword/sabre/limb_strike = "rising cut"
+/obj/item/weapon/material/sword/saif/limb_strike = "rising cut"
+/obj/item/weapon/material/sword/scimitar/limb_strike = "rising cut"
+/obj/item/weapon/material/sword/cutlass/limb_strike = "rising cut"
+/obj/item/weapon/material/sword/katana/limb_strike = "rising cut"
+/obj/item/weapon/material/sword/tachi/limb_strike = "rising cut"
+/obj/item/weapon/material/sword/shashka/limb_strike = "rising cut"
+/obj/item/weapon/material/sword/arabsword2/limb_strike = "rising cut"
+/obj/item/weapon/material/sword/urukhaiscimitar/limb_strike = "rising cut"
+/obj/item/weapon/material/naginata/limb_strike = "rising cut both"
+/obj/item/weapon/material/spear/naginata/limb_strike = "rising cut both"
+// Thin blades.
+/obj/item/weapon/material/sword/rapier/limb_strike = "lunge"
+/obj/item/weapon/material/sword/smallsword/limb_strike = "lunge"
+// Axes made for war; a hatchet chops.
+/obj/item/weapon/material/hatchet/battleaxe/limb_strike = "cleave both"
+/obj/item/weapon/material/hatchet/bone_battleaxe/limb_strike = "cleave both"
+/obj/item/weapon/material/twohanded/fireaxe/limb_strike = "cleave both"
+// Polearms.
+/obj/item/weapon/material/halberd/limb_strike = "hook both"
+/obj/item/weapon/material/spear/halberd/limb_strike = "hook both"
+/obj/item/weapon/material/pike/limb_strike = "thrust both"
+/obj/item/weapon/material/pilum/limb_strike = "thrust both"
+/obj/item/weapon/material/twohanded/spear/limb_strike = "thrust both"
+/obj/item/weapon/macuahuitl/tepoztopilli/limb_strike = "thrust both"
+// Weights on a handle.
+/obj/item/weapon/sledgehammer/limb_strike = "smash both"
+/obj/item/weapon/material/sword/magic/mjolnir/limb_strike = "smash"
+/obj/item/weapon/material/tes13/mace/limb_strike = "bash"
+/obj/item/weapon/melee/mace/limb_strike = "bash"
+/obj/item/weapon/melee/classic_baton/club/limb_strike = "bash"
+/obj/item/weapon/macuahuitl/limb_strike = "bash"
+/obj/item/weapon/melee/baseball_bat/limb_strike = "bash both"
+/obj/item/weapon/melee/classic_baton/big_club/limb_strike = "bash both"
+// Sticks.
+/obj/item/weapon/melee/classic_baton/limb_strike = "rap"
+/obj/item/weapon/melee/nightbaton/limb_strike = "rap"
+/obj/item/weapon/melee/telebaton/limb_strike = "rap"
+/obj/item/weapon/melee/stunbaton/limb_strike = "rap"
+/obj/item/weapon/material/classic_baton/limb_strike = "rap"
+/obj/item/weapon/material/fancycane/limb_strike = "rap"
+/obj/item/weapon/cane/limb_strike = "rap"
+/obj/item/weapon/material/scepter/limb_strike = "rap"
+/obj/item/weapon/material/quarterstaff/limb_strike = "staff both"
+// The rest.
+/obj/item/weapon/melee/classic_baton/whip/limb_strike = "crack"
+/obj/item/weapon/melee/knuckle_duster/limb_strike = "round punch"
+/obj/item/weapon/material/scythe/limb_strike = "mow both"
+/obj/item/weapon/material/pickaxe/limb_strike = "spike both"
+/obj/item/weapon/material/pickaxe/jackhammer/limb_strike = null
+
 /// Returns the kind of blow an item in the hand strikes.
 /mob/living/human/proc/limb_blow(obj/item/I)
 	if (!I || istype(I, /obj/item/weapon/grab))
@@ -29,9 +91,13 @@
 	var/both = istype(T) && T.wielded
 	switch (I.current_attack_style())
 		if (STAB)
+			if (I.limb_strike == "lunge")
+				return "lunge"
 			return both || limb_long(I) ? "thrust both" : "thrust"
 		if (BASH)
-			return both ? "chop both" : "chop"
+			return both ? "bash both" : "bash"
+	if (I.limb_strike)
+		return both && !findtext(I.limb_strike, " both") ? "[I.limb_strike] both" : I.limb_strike
 	if (istype(I, /obj/item/weapon/material/spear) && !I.attack_style_options())
 		return "thrust both"
 	if (I.sharp && !I.edge)
@@ -65,7 +131,8 @@
 		else
 			left = !!r_hand
 	if (findtext(blow, " both") && l_hand && r_hand)
-		blow = copytext(blow, 1, -5)
+		// A spear beside a shield goes over the shoulder.
+		blow = blow == "thrust both" ? "overhand" : copytext(blow, 1, -5)
 	return limb_act(blow, left)
 
 /// Shows a parry against attacker: the weapon or shield comes up, the body goes back.
