@@ -36,9 +36,9 @@
 	var/message_without_html = message
 
 	if (dd_hassuffix(message, "!") && !dd_hassuffix(message, "!!"))
-		message = "<span class = 'font-size: 1.1em;'>[message]</span>"
+		message = "<span style='font-size: 1.1em;'>[message]</span>"
 	else if (dd_hassuffix(message, "!!"))
-		message = "<span class = 'font-size: 1.2em;'><b>[message]</b></span>"
+		message = "<span style='font-size: 1.2em;'><b>[message]</b></span>"
 
 	var/normal_message = message
 	for (var/rp in radio_prefixes)
@@ -56,6 +56,9 @@
 	else
 		spoke = ..(normal_message, alt_name = alt_name, alt_message = normal_message_without_html, animal = animalistic, howl = FALSE, original_message = message_without_html)
 	pending_introduction = null
+	// Only speech that was actually spoken (not muted, choked, unconscious, dead, muzzled or emote) goes out.
+	if (spoke != TRUE)
+		return spoke
 	outbreak_noise(src, dd_hassuffix(message_without_html, "!!") ? 20 : (dd_hassuffix(message_without_html, "!") ? 12 : 5))
 
 	for (var/mob/living/simple_animal/complex_animal/dog/D in view(7, src))
@@ -65,28 +68,30 @@
 
 	message_without_html = handle_speech_problems(message_without_html)[1]
 	if (!animalistic)
-		for (var/obj/structure/radio/RD in range(2,src))
+		for (var/obj/structure/radio/RD in range(2, src))
+			if (storey_out_of_reach(src, RD))
+				continue
 			if (RD.transmitter && RD.transmitter_on && (RD.check_power() || RD.powerneeded == 0))
 				RD.broadcast(message_without_html, src, verb)
 
-		// Only speech that was actually spoken (not muted, choked or unconscious) goes out.
-		if (crew_channel && spoke == TRUE)
+		if (crew_channel)
 			crew_channel_send(src, crew_channel, message_without_html, verb)
-		for (var/obj/item/weapon/radio/PRD in range(1,src))
+		var/has_radio_prefix = dd_hasprefix(message_without_html, ";")
+		var/carried_radio_msg = has_radio_prefix ? copytext(message_without_html, 2) : message_without_html
+		for (var/obj/item/weapon/radio/PRD in range(1, src))
 			if (PRD.transmitter && PRD.transmitter_on)
 				if (PRD in contents)
-					if (dd_hasprefix(message_without_html, ";"))
-						message_without_html = replacetext(message_without_html,";","",1,2)
-						PRD.broadcast(message_without_html, src, verb)
-				else
+					if (has_radio_prefix)
+						PRD.broadcast(carried_radio_msg, src, verb)
+				else if (!storey_out_of_reach(src, PRD))
 					PRD.broadcast(message_without_html, src, verb)
 
-		for (var/obj/item/weapon/telephone/TL in range(2,src))
-			if (TL.connected)
-				TL.broadcast(message_without_html, src, , verb)
+		for (var/obj/item/weapon/telephone/TL in range(2, src))
+			if (TL.connected && ((TL in contents) || !storey_out_of_reach(src, TL)))
+				TL.broadcast(message_without_html, src, verb)
 
-		for (var/obj/structure/voyage/voicepipe/VP in range(1,src))
-			if (VP.vp_reference)
+		for (var/obj/structure/voyage/voicepipe/VP in range(1, src))
+			if (VP.vp_reference && !storey_out_of_reach(src, VP))
 				if (VP.directional)
 					switch(VP.dir)
 						if(NORTH,EAST)
@@ -97,6 +102,7 @@
 								VP.broadcast(message_without_html, src, verb)
 				else
 					VP.broadcast(message_without_html, src, verb)
+	return spoke
 
 /mob/living/human/proc/forcesay(list/append)
 	if (stat == CONSCIOUS)

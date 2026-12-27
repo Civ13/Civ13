@@ -67,7 +67,7 @@ class Telegraph(Thing):
 class Phone(Thing):
     def __init__(self, grid, x, y, number):
         super().__init__(grid, '/obj/item/weapon/telephone', x, y)
-        self.phonenumber, self.ringing, self.rings = number, False, []
+        self.phonenumber, self.ringing, self.connected, self.rings = number, False, False, []
 
     def ringproc(self, origin, originphone):
         self.ringing = True
@@ -125,6 +125,15 @@ class PoleTraversalTests(unittest.TestCase):
         self.assertEqual(callee.rings, [1234])
         self.assertEqual((first.visits, second.visits), (1, 1))
         self.assertEqual(caller.rings, [])
+
+    def test_connected_phone_is_not_hijacked_by_pole_ring(self):
+        grid = Grid()
+        first, second = Pole(grid, 10, 10), Pole(grid, 13, 10)
+        caller, callee = Phone(grid, 9, 10, 1234), Phone(grid, 14, 10, 5678)
+        callee.connected = 9999
+        first.ring_phone(5678, 1234, caller)
+        self.assertEqual(callee.rings, [])
+        self.assertFalse(callee.ringing)
 
     def test_square_loop_telegram_reaches_every_station_once(self):
         grid = Grid()

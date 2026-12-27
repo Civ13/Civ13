@@ -76,25 +76,57 @@
 	return
 
 var/list/global/phone_numbers = list()
+
+/// Returns the lazy registry of telephones in the world so wireless calls never scan all atoms.
+/proc/world_telephones()
+	var/static/list/phones
+	if (!phones)
+		phones = list()
+	return phones
+
 /obj/item/weapon/telephone/New()
 	..()
+	var/list/phones = world_telephones()
+	phones |= src
 	if (phonenumber == 0)
 		new_phonenumber()
 
-/// Gives the telephone a new unused four-digit phone number.
+/obj/item/weapon/telephone/after_load()
+	..()
+	var/list/phones = world_telephones()
+	phones |= src
+	if (phonenumber)
+		phone_numbers |= phonenumber
+
+/// Gives the telephone a new unused four-digit phone number without unbounded recursion.
 /obj/item/weapon/telephone/proc/new_phonenumber()
-	var/tempnum = 0
-	tempnum = rand(1000,9999)
-	if (tempnum in phone_numbers)
-		new_phonenumber()
+	for (var/attempt = 1, attempt <= 32, attempt++)
+		var/tempnum = rand(1000, 9999)
+		if (!(tempnum in phone_numbers))
+			phonenumber = tempnum
+			phone_numbers |= tempnum
+			desc = "Used to communicate with other telephones. Number: [phonenumber]."
+			return
+	for (var/number = 1000, number <= 9999, number++)
+		if (!(number in phone_numbers))
+			phonenumber = number
+			phone_numbers |= number
+			desc = "Used to communicate with other telephones. Number: [phonenumber]."
+			return
+	phonenumber = 0
+
+/obj/item/weapon/telephone/proc/release_phonenumber()
+	if (!phonenumber)
 		return
-	else
-		phonenumber = tempnum
-		phone_numbers += tempnum
-		desc = "Used to communicate with other telephones. Number: [phonenumber]."
-		return
+	for (var/obj/item/weapon/telephone/T in world_telephones())
+		if (T != src && !QDELETED(T) && T.phonenumber == phonenumber)
+			return
+	phone_numbers -= phonenumber
 
 /obj/item/weapon/telephone/Destroy()
+	var/list/phones = world_telephones()
+	phones -= src
+	release_phonenumber()
 	var/obj/item/weapon/telephone/other = origincall
 	origincall = null
 	connected = FALSE
@@ -102,10 +134,16 @@ var/list/global/phone_numbers = list()
 	if (other && other.origincall == src)
 		other.origincall = null
 		if (other.connected)
-			to_chat(ishuman(other.loc) ? other.loc : viewers(other), "<b><font size=2 color=#FFAE19>\icon[getFlatIcon(other)] [other]:</b> </font>The line goes dead.")
+			to_chat(ishuman(other.loc) ? other.loc : viewers(other), "<b><font size=2 color=#FFAE19>\icon[other] [other]:</b> </font>The line goes dead.")
 		other.connected = FALSE
 		other.ringing = FALSE
 		other.ringingnum = FALSE
+	return ..()
+
+/obj/item/weapon/telephone/Del()
+	var/list/phones = world_telephones()
+	phones -= src
+	release_phonenumber()
 	return ..()
 
 /// Starts the phone ringing for the call from origin and rings it a few times.
@@ -391,7 +429,7 @@ var/list/global/phone_numbers = list()
 		return FALSE
 	else
 		var/started = FALSE
-		for (var/obj/item/weapon/telephone/TLG in world)
+		for (var/obj/item/weapon/telephone/TLG in world_telephones())
 			if (TLG.phonenumber == target && TLG.phonenumber != origin)
 				if (!TLG.ringing && !TLG.connected)
 					started = TRUE
@@ -440,11 +478,8 @@ var/list/global/phone_numbers = list()
 		phone_numbers += phonenumber
 		update_icon()
 		spawn(100)
-			for (var/obj/item/weapon/telephone/mobile/faction/F in world)
-				if (F != src)
-					contacts += list(list(F.name,F.phonenumber))
-			for (var/obj/item/weapon/telephone/mobile/mobilefaction/F in world)
-				if (F != src)
+			for (var/obj/item/weapon/telephone/F in world_telephones())
+				if (F != src && (istype(F, /obj/item/weapon/telephone/mobile/faction) || istype(F, /obj/item/weapon/telephone/mobile/mobilefaction)))
 					contacts += list(list(F.name,F.phonenumber))
 	update_icon()
 		icon_state = "telephone"
@@ -505,11 +540,8 @@ var/list/global/phone_numbers = list()
 	..()
 	contacts += list(list("Emergency",911))
 	spawn(100)
-		for (var/obj/item/weapon/telephone/mobile/faction/F in world)
-			if (F != src)
-				contacts += list(list(F.name,F.phonenumber))
-		for (var/obj/item/weapon/telephone/mobile/mobilefaction/F in world)
-			if (F != src)
+		for (var/obj/item/weapon/telephone/F in world_telephones())
+			if (F != src && (istype(F, /obj/item/weapon/telephone/mobile/faction) || istype(F, /obj/item/weapon/telephone/mobile/mobilefaction)))
 				contacts += list(list(F.name,F.phonenumber))
 /obj/item/weapon/telephone/mobile/mobilefaction/blue
 	name = "Corporate cellphone"

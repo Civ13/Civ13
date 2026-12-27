@@ -35,6 +35,8 @@ var/global/datum/shard_group/shard_group = new
 	// Treasure maps to buried sites (docs/buried-sites.md): the host's group option ruins.
 	var/ruins = FALSE
 	var/saving_loop = FALSE
+	// Companion games hosted alongside this group (e.g. Fortress Mode) that the Gateway can route players into via the relay.
+	var/list/companions = null
 
 /datum/shard_group/New()
 	..()
@@ -56,6 +58,7 @@ var/global/datum/shard_group/shard_group = new
 		return FALSE
 	// The routing relay (region_relay.dm) is optional; a bad setting turns only it off.
 	configure_relay(settings)
+	configure_companions(settings)
 	return TRUE
 
 /datum/shard_group/kind_valid(kind)
@@ -85,6 +88,34 @@ var/global/datum/shard_group/shard_group = new
 	gateway_verified_access = settings["gateway_verified_access"] == TRUE
 	return null
 
+/datum/shard_group/proc/configure_companions(list/settings)
+	companions = null
+	var/list/raw = settings?["companions"]
+	if(!islist(raw) || !raw.len)
+		return FALSE
+	var/list/clean = list()
+	for(var/id in raw)
+		if(!istext(id) || !length(id) || length(id) > 32)
+			continue
+		var/list/entry = raw[id]
+		if(!islist(entry))
+			continue
+		var/port = entry["port"]
+		var/addr = entry["address"]
+		if(!isnum(port) || port != round(port) || port < 1024 || port > 65535)
+			continue
+		if(!region_address_valid(addr))
+			continue
+		clean[lowertext(id)] = list(
+			"name" = istext(entry["name"]) && length(entry["name"]) ? copytext(entry["name"], 1, 65) : id,
+			"description" = istext(entry["description"]) ? copytext(entry["description"], 1, 161) : "",
+			"port" = port,
+			"address" = addr
+		)
+	if(clean.len)
+		companions = clean
+	return !!companions
+
 // The host moved a region to another port, or made another region the front door
 // (scripts/shard-group/group_ports.py), and rewrote config/shard_region.json while
 // this world kept running. Takes the new addresses, the gate and the relay from
@@ -105,6 +136,7 @@ var/global/datum/shard_group/shard_group = new
 
 /datum/shard_group/reload_game(list/settings)
 	configure_relay(settings)
+	configure_companions(settings)
 	// The shared admins file follows the gate (admins_file()).
 	admins_file_path = null
 	load_admins()

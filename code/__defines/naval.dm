@@ -156,7 +156,7 @@
 // this many tiles each way (VEHICLE_CONSTANTS.MAX_VEHICLE_SIZE at most).
 #define VEHICLE_DRAUGHT_MIN 2
 #define VEHICLE_DRAUGHT_MAX 5
-#define DESIGN_CODE_CAR_MAX 1100 // a plane is up to 81 tiles (aircraft_large.dm)
+#define DESIGN_CODE_CAR_MAX 1600 // up to 81-tile large planes or 5x5 walled land vehicles with optional body/skin segment
 
 // Airship sheets (naval/air_draught.dm): a crewed airship's deck fits a
 // rectangle this many tiles each way, with no more deck tiles than her gas

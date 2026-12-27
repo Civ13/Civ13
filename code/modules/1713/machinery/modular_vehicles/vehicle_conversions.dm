@@ -360,8 +360,15 @@
 
 /// Returns why H cannot fit a turret to this vehicle now, or null.
 /obj/structure/vehicleparts/axis/proc/turret_refusal(mob/living/human/H)
-	if (!hand_built)
-		return "only a hand-built vehicle takes new parts"
+	if (non_dismantlable)
+		return "this vehicle cannot be refitted"
+	if (moving || currentspeed || (engine && engine.on))
+		return "stop it and switch the engine off first"
+	if (H && keyed_vehicle_id && !key_access(H))
+		return "you need its key to refit it"
+	var/datum/craft/vehicle/C = craft_of_axis(src, FALSE)
+	if (H && C && C.register && C.register.party && !C.register.is_owner(H))
+		return "it is registered to [party_train_party_name(C.register.party)]"
 	var/heavy = vehicle_axis_heavy(src)
 	var/obj/structure/turret/built/B = fitted_turret()
 	if (!B)
@@ -506,10 +513,10 @@
 /obj/structure/vehicleparts/axis/proc/conversion_rows()
 	. = list()
 	var/heavy = vehicle_axis_heavy(src)
-	if (!hand_built)
-		. += list(panel_row("Axis", heavy ? "Heavy axis (tank), factory built" : "Car axis, factory built", "good"))
-		var/obj/structure/turret/T = carried_turret()
-		. += list(panel_row(T ? capitalize(T.name) : (heavy ? "Turret" : "Gun mount"), T ? "Fitted" : "None (factory built: no new parts)", T ? "good" : "muted"))
+	if (non_dismantlable)
+		. += list(panel_row("Axis", heavy ? "Heavy axis (tank), locked" : "Car axis, locked", "good"))
+		var/obj/structure/turret/LT = carried_turret()
+		. += list(panel_row(LT ? capitalize(LT.name) : (heavy ? "Turret" : "Gun mount"), LT ? "Fitted" : "None (cannot be refitted)", LT ? "good" : "muted"))
 		return
 	. += list(panel_row("Axis", heavy ? "Heavy axis (tank)" : "Car axis", "good", list(panel_button(heavy ? "Swap for a car axis" : "Swap for a heavy axis", "job", job_id("swap_axis")))))
 	var/obj/structure/turret/T = carried_turret()

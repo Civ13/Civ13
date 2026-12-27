@@ -1053,6 +1053,8 @@
 	walk(src, FALSE)
 
 /mob/living/simple_animal/proc/ListTargets(var/dist = 7)
+	if (npc_mob_spatial_cells)
+		return npc_perceive_mobs(src, dist, TRUE, TRUE)
 	var/list/seen = view(dist, src)
 	// Nothing is seen through a storey floor, as across z-levels (storey_blocks, loft_storeys.dm).
 	if (!length(loft_pieces))

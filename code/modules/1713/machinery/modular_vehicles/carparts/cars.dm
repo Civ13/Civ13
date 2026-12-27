@@ -62,145 +62,145 @@
 	material = "darkleather"
 //volle van
 /obj/structure/vehicleparts/frame/car/van/lf
-	w_front = list("vanfront_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("vanfront_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "vanfront_left"
 	icon_state = "frame_steel_corner_lf"
 /obj/structure/vehicleparts/frame/car/van/cf
-	w_front = list("vanfront_centerU",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("vanfront_centerU",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "vanfront_center"
 	icon_state = "frame_steel_corner_cf"
 /obj/structure/vehicleparts/frame/car/van/rf
-	w_front = list("vanfront_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("vanfront_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "vanfront_right"
 	icon_state = "frame_steel_corner_rf"
 /obj/structure/vehicleparts/frame/car/van/lfc
-	w_front = list("vanwindshield2door_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("vanwindshield2door_leftU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "vanwindshield2door_left"
 /obj/structure/vehicleparts/frame/car/van/rfc
-	w_front = list("vanwindshield2door_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("vanwindshield2door_rightU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "vanwindshield2door_right"
 /obj/structure/vehicleparts/frame/car/van/cfc
-	w_front = list("truckwindshield_center",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("truckwindshield_center",TRUE,TRUE,0,35,FALSE,FALSE)
 
 /obj/structure/vehicleparts/frame/car/van/lb
-	w_back = list("vanback_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("vanback_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "vanback_left"
 	icon_state = "frame_steel_corner_lb"
 /obj/structure/vehicleparts/frame/car/van/cb
-	w_back = list("vanback_centerU",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_back = list("vanback_centerU",TRUE,TRUE,0,45,TRUE,FALSE)
 	hasoverlay = "vanback_center"
 	icon_state = "frame_steel_corner_cb"
 /obj/structure/vehicleparts/frame/car/van/rb
-	w_back = list("vanback_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("vanback_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "vanback_right"
 	icon_state = "frame_steel_corner_rb"
 //piccolino
 /obj/structure/vehicleparts/frame/car/piccolino/lf
-	w_front = list("as_piccolino_front_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("as_piccolino_front_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "as_piccolino_front_left"
 	removesroof = TRUE
 	icon_state = "frame_steel_corner_lf"
 /obj/structure/vehicleparts/frame/car/piccolino/rf
-	w_front = list("as_piccolino_front_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("as_piccolino_front_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "as_piccolino_front_right"
 	removesroof = TRUE
 	icon_state = "frame_steel_corner_rf"
 /obj/structure/vehicleparts/frame/car/piccolino/lb
-	w_back = list("as_piccolino_back_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_front = list("c_thin",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("as_piccolino_back_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_front = list("c_thin",FALSE,TRUE,0,25,FALSE,FALSE)
 	hasoverlay = "as_piccolino_back_left"
 	icon_state = "frame_steel_corner_lb"
 /obj/structure/vehicleparts/frame/car/piccolino/rb
-	w_back = list("as_piccolino_back_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_front = list("c_thin",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("as_piccolino_back_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_front = list("c_thin",FALSE,TRUE,0,25,FALSE,FALSE)
 	hasoverlay = "as_piccolino_back_right"
 	icon_state = "frame_steel_corner_rb"
 /obj/structure/vehicleparts/frame/car/piccolino/lc
-	w_front = list("vanwindshield2door_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("vanwindshield2door_leftU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "vanwindshield2door_left"
 /obj/structure/vehicleparts/frame/car/piccolino/rc
-	w_front = list("vanwindshield2door_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("vanwindshield2door_rightU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "vanwindshield2door_right"
 //quattroporte
 /obj/structure/vehicleparts/frame/car/quattroporte/lf
-	w_front = list("as_quattroporte_front_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("as_quattroporte_front_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "as_quattroporte_front_left"
 	removesroof = TRUE
 	icon_state = "frame_steel_corner_lf"
 /obj/structure/vehicleparts/frame/car/quattroporte/rf
-	w_front = list("as_quattroporte_front_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("as_quattroporte_front_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "as_quattroporte_front_right"
 	removesroof = TRUE
 	icon_state = "frame_steel_corner_rf"
 /obj/structure/vehicleparts/frame/car/quattroporte/lb
-	w_back = list("as_quattroporte_back_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_back = list("as_quattroporte_back_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "as_quattroporte_back_left"
 	icon_state = "frame_steel_corner_lb"
 /obj/structure/vehicleparts/frame/car/quattroporte/rb
-	w_back = list("as_quattroporte_back_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_back = list("as_quattroporte_back_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "as_quattroporte_back_right"
 	icon_state = "frame_steel_corner_rb"
 /obj/structure/vehicleparts/frame/car/quattroporte/lc
-	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_left"
 /obj/structure/vehicleparts/frame/car/quattroporte/rc
-	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,35,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_right"
 //erstenklasse
 /obj/structure/vehicleparts/frame/car/umek/lf
-	w_front = list("um_erstenklasse_front_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("um_erstenklasse_front_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	removesroof = TRUE
 	hasoverlay = "um_erstenklasse_front_left"
 	icon_state = "frame_steel_corner_lf"
 /obj/structure/vehicleparts/frame/car/umek/rf
-	w_front = list("um_erstenklasse_front_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("um_erstenklasse_front_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	removesroof = TRUE
 	icon_state = "frame_steel_corner_rf"
 	hasoverlay = "um_erstenklasse_front_right"
 /obj/structure/vehicleparts/frame/car/umek/lfc
-	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_left"
 /obj/structure/vehicleparts/frame/car/umek/rfc
-	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,35,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_right"
 /obj/structure/vehicleparts/frame/car/umek/rbc
-	w_right = list("c_windoweddoor",TRUE,TRUE,5,0.1,TRUE,FALSE)
-	w_back = list("c_thin",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_windoweddoor",TRUE,TRUE,5,35,TRUE,FALSE)
+	w_back = list("c_thin",TRUE,TRUE,0,25,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/umek/lbc
-	w_left = list("c_windoweddoor",TRUE,TRUE,5,0.1,TRUE,FALSE)
-	w_back = list("c_thin",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_windoweddoor",TRUE,TRUE,5,35,TRUE,FALSE)
+	w_back = list("c_thin",TRUE,TRUE,0,25,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/umek/lb
 	icon_state = "frame_steel_corner_lb"
-	w_back = list("um_erstenklasse_back_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("um_erstenklasse_back_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "um_erstenklasse_back_left"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/umek/rb
 	icon_state = "frame_steel_corner_rb"
-	w_back = list("um_erstenklasse_back_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("um_erstenklasse_back_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "um_erstenklasse_back_right"
 	removesroof = TRUE
 /obj/structure/table/carboot
@@ -213,83 +213,83 @@
 //falcon
 /obj/structure/vehicleparts/frame/car/falcon/lf
 	icon_state = "frame_steel_corner_lf"
-	w_front = list("smc_falcon_front_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE,TRUE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("smc_falcon_front_leftU",TRUE,TRUE,0,45,TRUE,FALSE,TRUE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "smc_falcon_front_left"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/falcon/rf
 	icon_state = "frame_steel_corner_rf"
-	w_front = list("smc_falcon_front_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE,TRUE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("smc_falcon_front_rightU",TRUE,TRUE,0,45,TRUE,FALSE,TRUE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "smc_falcon_front_right"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/falcon/lfc
-	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_left"
 /obj/structure/vehicleparts/frame/car/falcon/rfc
-	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,35,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_right"
 /obj/structure/vehicleparts/frame/car/falcon/rbc
-	w_right = list("c_windoweddoor",TRUE,TRUE,5,0.1,TRUE,FALSE)
-	w_back = list("c_thin",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_windoweddoor",TRUE,TRUE,5,35,TRUE,FALSE)
+	w_back = list("c_thin",TRUE,TRUE,0,25,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/falcon/lbc
-	w_left = list("c_windoweddoor",TRUE,TRUE,5,0.1,TRUE,FALSE)
-	w_back = list("c_thin",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_windoweddoor",TRUE,TRUE,5,35,TRUE,FALSE)
+	w_back = list("c_thin",TRUE,TRUE,0,25,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/falcon/lb
 	icon_state = "frame_steel_corner_lb"
-	w_back = list("smc_falcon_back_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("smc_falcon_back_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "smc_falcon_back_left"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/falcon/rb
 	icon_state = "frame_steel_corner_rb"
-	w_back = list("smc_falcon_back_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("smc_falcon_back_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "smc_falcon_back_right"
 	removesroof = TRUE
 //wyoming
 /obj/structure/vehicleparts/frame/car/wyoming/lf
 	icon_state = "frame_steel_corner_lf"
-	w_front = list("truckfront2_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("truckfront2_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "truckfront2_left"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/wyoming/rf
 	icon_state = "frame_steel_corner_rf"
-	w_front = list("truckfront2_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("truckfront2_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "truckfront2_right"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/wyoming/lfc
-	w_left = list("none",TRUE,TRUE,0,4,TRUE,FALSE)
-	w_front = list("vanwindshield2door_leftU",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
+	w_front = list("vanwindshield2door_leftU",FALSE,TRUE,0,35,FALSE,FALSE)
 	hasoverlay = "vanwindshield2door_left"
 /obj/structure/vehicleparts/frame/car/wyoming/rfc
-	w_right = list("none",TRUE,TRUE,0,4,TRUE,FALSE)
-	w_front = list("vanwindshield2door_rightU",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
+	w_front = list("vanwindshield2door_rightU",FALSE,TRUE,0,35,FALSE,FALSE)
 	hasoverlay = "vanwindshield2door_right"
 
 /obj/structure/vehicleparts/frame/car/wyoming/rbc
-	w_right = list("c_wall",TRUE,TRUE,5,0.1,FALSE,FALSE)
-	w_front = list("c_thin",TRUE,TRUE,1,0.1,FALSE,FALSE)
+	w_right = list("c_wall",TRUE,TRUE,5,50,FALSE,FALSE)
+	w_front = list("c_thin",TRUE,TRUE,1,25,FALSE,FALSE)
 	noroof = TRUE
 /obj/structure/vehicleparts/frame/car/wyoming/lbc
-	w_left = list("c_wall",TRUE,TRUE,5,0.1,FALSE,FALSE)
-	w_front = list("c_thin",TRUE,TRUE,1,0.1,FALSE,FALSE)
+	w_left = list("c_wall",TRUE,TRUE,5,50,FALSE,FALSE)
+	w_front = list("c_thin",TRUE,TRUE,1,25,FALSE,FALSE)
 	noroof = TRUE
 /obj/structure/vehicleparts/frame/car/wyoming/lb
 	icon_state = "frame_steel_corner_lb"
-	w_back = list("truckback_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("truckback_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "carback2_left"
 	removesroof = TRUE
 	override_roof_icon = "truckback_left_closed"
 /obj/structure/vehicleparts/frame/car/wyoming/rb
 	icon_state = "frame_steel_corner_rb"
-	w_back = list("truckback_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("truckback_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "carback2_right"
 	removesroof = TRUE
 	override_roof_icon = "truckback_right_closed"
@@ -297,41 +297,41 @@
 //TOYOTA
 /obj/structure/vehicleparts/frame/car/toyota/lf
 	icon_state = "frame_steel_corner_lf"
-	w_front = list("truckfront2_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("truckfront2_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "toyota2_left"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/toyota/rf
 	icon_state = "frame_steel_corner_rf"
-	w_front = list("truckfront2_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("truckfront2_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "toyota2_right"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/toyota/lfc
-	w_left = list("c_windoweddoor",TRUE,TRUE,0,4,TRUE,FALSE)
-	w_front = list("vanwindshield2door_leftU",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_windoweddoor",TRUE,TRUE,0,35,TRUE,FALSE)
+	w_front = list("vanwindshield2door_leftU",FALSE,TRUE,0,35,FALSE,FALSE)
 	hasoverlay = "vanwindshield2door_left"
 /obj/structure/vehicleparts/frame/car/toyota/rfc
-	w_right = list("c_windoweddoor",TRUE,TRUE,0,4,TRUE,FALSE)
-	w_front = list("vanwindshield2door_rightU",FALSE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_windoweddoor",TRUE,TRUE,0,35,TRUE,FALSE)
+	w_front = list("vanwindshield2door_rightU",FALSE,TRUE,0,35,FALSE,FALSE)
 	hasoverlay = "vanwindshield2door_right"
 /obj/structure/vehicleparts/frame/car/toyota/lfcc
-	w_left = list("c_windoweddoor",TRUE,TRUE,0,4,TRUE,FALSE)
+	w_left = list("c_windoweddoor",TRUE,TRUE,0,35,TRUE,FALSE)
 /obj/structure/vehicleparts/frame/car/toyota/rfcc
-	w_right = list("c_windoweddoor",TRUE,TRUE,0,4,TRUE,FALSE)
+	w_right = list("c_windoweddoor",TRUE,TRUE,0,35,TRUE,FALSE)
 /obj/structure/vehicleparts/frame/car/toyota/lb
 	icon_state = "frame_steel_corner_lb"
-	w_back = list("truckback_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_front = list("c_thin",TRUE,TRUE,1,0.1,FALSE,FALSE)
+	w_back = list("truckback_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_front = list("c_thin",TRUE,TRUE,1,25,FALSE,FALSE)
 	hasoverlay = "carback2_left"
 	removesroof = TRUE
 	override_roof_icon = "truckback_left_closed"
 /obj/structure/vehicleparts/frame/car/toyota/rb
 	icon_state = "frame_steel_corner_rb"
-	w_back = list("truckback_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_front = list("c_thin",TRUE,TRUE,1,0.1,FALSE,FALSE)
+	w_back = list("truckback_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_front = list("c_thin",TRUE,TRUE,1,25,FALSE,FALSE)
 	hasoverlay = "carback2_right"
 	removesroof = TRUE
 	override_roof_icon = "truckback_right_closed"
@@ -358,144 +358,144 @@
 
 /obj/structure/vehicleparts/frame/car/toyota_armored/lb
 	icon_state = "frame_steel_corner_lb"
-	w_back = list("truckback_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_front = list("c_thin",TRUE,TRUE,1,0.1,FALSE,FALSE)
+	w_back = list("truckback_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_front = list("c_thin",TRUE,TRUE,1,25,FALSE,FALSE)
 	hasoverlay = "carback2_left"
 	override_roof_icon = "truckback_left_closed"
 /obj/structure/vehicleparts/frame/car/toyota_armored/rb
 	icon_state = "frame_steel_corner_rb"
-	w_back = list("truckback_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_front = list("c_thin",TRUE,TRUE,1,0.1,FALSE,FALSE)
+	w_back = list("truckback_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_front = list("c_thin",TRUE,TRUE,1,25,FALSE,FALSE)
 	hasoverlay = "carback2_right"
 	override_roof_icon = "truckback_right_closed"
 
 //shinobu
 /obj/structure/vehicleparts/frame/car/shinobu/lf
-	w_front = list("carfront5_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("carfront5_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	icon_state = "frame_steel_corner_lf"
 	hasoverlay = "carfront5_left"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/shinobu/rf
-	w_front = list("carfront5_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("carfront5_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	icon_state = "frame_steel_corner_rf"
 	hasoverlay = "carfront5_right"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/shinobu/lb
-	w_back = list("carback1_leftU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("carback1_leftU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	icon_state = "frame_steel_corner_lb"
 	hasoverlay = "carback1_left"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/shinobu/rb
-	w_back = list("carback1_rightU",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("carback1_rightU",TRUE,TRUE,0,45,TRUE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	icon_state = "frame_steel_corner_rb"
 	hasoverlay = "carback1_right"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/shinobu/lcf
-	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_left"
 /obj/structure/vehicleparts/frame/car/shinobu/rcf
-	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,35,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_right"
 /obj/structure/vehicleparts/frame/car/shinobu/rbc
-	w_right = list("c_windoweddoor",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_back = list("c_thin",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_right = list("c_windoweddoor",TRUE,TRUE,0,35,TRUE,FALSE)
+	w_back = list("c_thin",TRUE,TRUE,0,25,FALSE,FALSE)
 /obj/structure/vehicleparts/frame/car/shinobu/lbc
-	w_left = list("c_windoweddoor",TRUE,TRUE,0,0.1,TRUE,FALSE)
-	w_back = list("c_thin",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_left = list("c_windoweddoor",TRUE,TRUE,0,35,TRUE,FALSE)
+	w_back = list("c_thin",TRUE,TRUE,0,25,FALSE,FALSE)
 //kazoku
 /obj/structure/vehicleparts/frame/car/kazoku/lf
-	w_front = list("carfront3_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("carfront3_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "carfront3_left"
 	icon_state = "frame_steel_corner_lf"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/kazoku/rf
-	w_front = list("carfront3_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("carfront3_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "carfront3_right"
 	icon_state = "frame_steel_corner_rf"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/kazoku/lb
-	w_back = list("ys_back_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_back = list("ys_back_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "ys_back_left"
 	icon_state = "frame_steel_corner_lb"
 /obj/structure/vehicleparts/frame/car/kazoku/rb
-	w_back = list("ys_back_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_back = list("ys_back_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "ys_back_right"
 	icon_state = "frame_steel_corner_rb"
 /obj/structure/vehicleparts/frame/car/kazoku/lc
-	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_leftU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_left"
 /obj/structure/vehicleparts/frame/car/kazoku/rc
-	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("carwindshield2door_rightU",FALSE,TRUE,0,35,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "carwindshield2door_right"
 /////////////////////TYPE95 Kurogane////////////
 /obj/structure/vehicleparts/frame/car/type95/lf
-	w_front = list("type95front_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("type95front_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "type95front_left"
 	icon_state = "frame_steel_corner_lf_type95"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/type95/rf
-	w_front = list("type95front_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("type95front_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "type95front_right"
 	icon_state = "frame_steel_corner_rf_type95"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/type95/lb
-	w_back = list("type95_back_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("type95_back_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "type95_back_left"
 	icon_state = "frame_steel_corner_lb_type95"
 /obj/structure/vehicleparts/frame/car/type95/rb
-	w_back = list("type95_back_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_back = list("type95_back_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "type95_back_right"
 	icon_state = "frame_steel_corner_rb_type95"
 /obj/structure/vehicleparts/frame/car/type95/lc
-	w_front = list("type95windshielddoor_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("type95windshielddoor_leftU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "type95windshielddoor_left"
 	icon_state = "frame_steel_corner_clf_type95"
 /obj/structure/vehicleparts/frame/car/type95/rc
-	w_front = list("type95windshielddoor_rightU",FALSE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("type95windshielddoor_rightU",FALSE,TRUE,0,35,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "type95windshielddoor_right"
 	icon_state = "frame_steel_corner_crf_type95"
 ///////////////TYPE 94 TRUCK//////////////////////////////////////////////////////////
 /////////////////////TYPE95 Kurogane////////////
 /obj/structure/vehicleparts/frame/car/type94/lf
-	w_front = list("type94front_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("type94front_leftU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "type94front_left"
 	icon_state = "frame_steel_corner_lf_type95"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/type94/rf
-	w_front = list("type94front_rightU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,FALSE,FALSE)
+	w_front = list("type94front_rightU",TRUE,TRUE,0,45,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,45,FALSE,FALSE)
 	hasoverlay = "type94front_right"
 	icon_state = "frame_steel_corner_rf_type95"
 	removesroof = TRUE
 /obj/structure/vehicleparts/frame/car/type94/lc
-	w_front = list("type94windshielddoor_leftU",TRUE,TRUE,0,0.1,FALSE,FALSE)
-	w_left = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("type94windshielddoor_leftU",TRUE,TRUE,0,35,FALSE,FALSE)
+	w_left = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "type94windshielddoor_left"
 	icon_state = "frame_steel_corner_clf_type95"
 /obj/structure/vehicleparts/frame/car/type94/rc
-	w_front = list("type94windshielddoor_rightU",FALSE,TRUE,0,0.1,FALSE,FALSE)
-	w_right = list("none",TRUE,TRUE,0,0.1,TRUE,FALSE)
+	w_front = list("type94windshielddoor_rightU",FALSE,TRUE,0,35,FALSE,FALSE)
+	w_right = list("none",TRUE,TRUE,0,35,TRUE,FALSE)
 	hasoverlay = "type94windshielddoor_right"
 	icon_state = "frame_steel_corner_crf_type95"
 ///////////////axis///////////////
@@ -873,6 +873,8 @@
 /obj/structure/emergency_lights/New()
 	..()
 	spawn(20)
+		if (QDELETED(src) || !loc)
+			return
 		for(var/obj/structure/vehicleparts/frame/F in loc)
 			SET_LAZY(control, F)
 			break

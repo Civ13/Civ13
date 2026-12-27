@@ -35,6 +35,7 @@ class HostGamesTests(unittest.TestCase):
             answer = run(argv, cwd, timeout, low_priority)
             if argv[1:3] == ['worktree', 'add']:
                 for name, text in (('cfg/config.txt', 'SERVERNAME Pocket Stronghold 13\n'), ('config/config.txt', 'ALLOWED_GAMEMODES ALL\n'),
+                                   ('tgstation.dme', '// dme\n'),
                                    ('maps/EFT/deep_crew.dmm', '"a" = (/turf,/area)\n'),
                                    ('maps/special/hotel_delphine.dmm', '"a" = (/turf,/area)\n')):
                     (Path(argv[4]) / name).parent.mkdir(parents=True, exist_ok=True)
@@ -126,7 +127,7 @@ class HostGamesTests(unittest.TestCase):
     def test_every_game_is_listed_with_its_guide(self):
         self.live()
         games = host_games.report(shard_group, self.group_now(), self.machine)['games']
-        self.assertEqual(['main-world', 'tdm', 'pocket-stronghold', 'fortress', 'hotel', 'deep-crew', 'outbreak', 'station'],
+        self.assertEqual(['main-world', 'tdm', 'pocket-stronghold', 'fortress', 'hotel', 'deep-crew', 'outbreak', 'station', 'kepler-station'],
                          [game['id'] for game in games])
         self.assertEqual(set(shard_group.BESIDE), set(SERVERS), 'a server of its own the tab cannot switch')
         self.assertEqual({'main', 'not_set_up'}, {game['state'] for game in games})
@@ -189,7 +190,7 @@ class HostGamesTests(unittest.TestCase):
                 self.finish(game, up=True)
         hosts, _supervisors, watches = shard_group.gaia_host.group_hosts([str(self.path)])
         self.assertFalse(watches[0].left_out, 'they all run beside one main world')
-        self.assertEqual(2 + 1 + 1 + 1 + 1 + 2 + 1 + 3, len(hosts))
+        self.assertEqual(2 + 1 + 1 + 1 + 1 + 2 + 1 + 3 + 1, len(hosts))
 
     def test_the_group_files_of_the_new_servers(self):
         self.live(rust_g='/srv/rust_g.so', overlay=str(self.base / 'overlay'))
@@ -225,6 +226,36 @@ class HostGamesTests(unittest.TestCase):
         for group, name in ((crew, 'deep-crew'), (rounds, 'pocket-stronghold')):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'runs alone'):
                 shard_group.check_group(dict(group, persistent=True), self.base / (name + '.json'))
+
+    def test_kepler_station_beside_profile_and_checks(self):
+        self.live(rust_g='/srv/rust_g.so', overlay=str(self.base / 'overlay'))
+        (self.base / 'overlay').mkdir()
+        self.on('kepler-station')
+        kepler = self.raw('kepler-station.json')
+        self.assertEqual([('station', 'KEPLER_STATION', None)], [(r['id'], r['kind'], r.get('map')) for r in kepler['regions']])
+        self.assertEqual(1925, kepler['regions'][0]['port'])
+        self.assertFalse(kepler['persistent'])
+        self.assertTrue(kepler['discord_play_agent'])
+        self.assertEqual(('kepler', (self.base / 'Kepler-Station-13').as_posix()), (kepler['game'], kepler['repository']))
+        self.assertFalse({'rust_g', 'overlay'} & set(kepler), 'those are Civ13\'s')
+        self.assertEqual([[shard_group.KEPLER_REPOSITORY, str(self.base / 'Kepler-Station-13')]], self.cloned)
+        self.assertEqual('SERVERNAME Kepler Station (KSCC13)\n', (self.base / 'overlay' / 'kepler-station' / 'config' / 'config.local.txt').read_text())
+        tree = self.base / 'kepler-station' / 'station'
+        (tree / 'tgstation.dme').write_text('// kepler\n')
+        (tree / 'config' / 'config.txt').write_text('SERVERNAME Kepler Station (KSCC13)\n')
+        shard_group.prepare_kepler_tree(shard_group.load_group(self.base / 'kepler-station.json'), kepler['regions'][0], tree)
+        self.assertEqual('// kepler\n', (tree / 'region.dme').read_text())
+        self.assertNotIn('SKIP_PERSISTENCE_SAVING', (tree / 'config' / 'config.txt').read_text())
+        self.assertTrue(shard_group.load_group(self.base / 'kepler-station.json')['discord_play_agent'])
+        with self.assertRaisesRegex(ValueError, 'runs alone'):
+            shard_group.check_group(dict(kepler, persistent=True), self.base / 'kepler-station.json')
+        with self.assertRaisesRegex(ValueError, 'exactly one KEPLER_STATION'):
+            shard_group.check_group(dict(kepler, regions=kepler['regions'] + [{'id': 'extra', 'name': 'Extra', 'kind': 'KEPLER_STATION', 'port': 1926}]),
+                                    self.base / 'kepler-station.json')
+        with self.assertRaisesRegex(ValueError, 'compile_source_region'):
+            shard_group.check_group(dict(kepler, compile_source_region='station'), self.base / 'kepler-station.json')
+        with self.assertRaisesRegex(ValueError, 'mines is a Civ13 setting'):
+            shard_group.check_group(dict(kepler, mines=True), self.base / 'kepler-station.json')
 
     def test_an_empty_server_of_rounds_takes_an_update_by_itself(self):
         self.live()
@@ -314,6 +345,11 @@ class HostGamesTests(unittest.TestCase):
         with self.assertRaisesRegex(Refused, 'not a copy of Pocket Stronghold 13'):
             self.on('fortress')
         self.assertFalse((self.base / 'fortress.json').exists() or self.cloned)
+        (self.base / 'Kepler-Station-13').mkdir()
+        (self.base / 'Kepler-Station-13' / 'notes.txt').write_text('mine')
+        with self.assertRaisesRegex(Refused, 'not a copy of Kepler Station'):
+            self.on('kepler-station')
+        self.assertFalse((self.base / 'kepler-station.json').exists() or self.cloned)
         (self.base / 'outbreak.json').write_text('{"half": ')
         entry = self.games()['outbreak']
         self.assertEqual((False, 'unknown'), (entry['enabled'], entry['state']))
@@ -338,7 +374,7 @@ class HostGamesTests(unittest.TestCase):
 
     def test_no_main_world_of_any_kind_is_switched(self):
         for game, spec in shard_group.BESIDE.items():
-            if spec.get('game') == 'ps13' or game == 'tdm':
+            if spec.get('game', 'civ13') != 'civ13' or game == 'tdm':
                 continue
             with self.subTest(game=game):
                 path = self.base / (game + '.json')
@@ -486,7 +522,7 @@ class HostGamesTests(unittest.TestCase):
             self.assertEqual([0, 0], [call('games'), call('game-on', '--game', 'tdm')])
         self.assertEqual(before, self.path.read_bytes())
         games, plan, unknown, missing = (json.loads(line) for line in out.getvalue().splitlines())
-        self.assertEqual((True, 8), (games['ok'], len(games['games'])))
+        self.assertEqual((True, 9), (games['ok'], len(games['games'])))
         self.assertEqual((True, False, 'ports 1970 to 1971'), (plan['ok'], plan['accepted'], re.search(r'ports \d+ to \d+', plan['plan']['steps'][0]).group()))
         self.assertIn('no game is called', unknown['refused'])
         self.assertIn('--game', missing['refused'])
