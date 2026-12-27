@@ -1,5 +1,6 @@
-// The planners: picks one, shows its page from the game in a frame, and keeps designs in this
-// browser. A design is its code, which any design sheet in the game can import.
+// The planners: picks one, renders either the unified TGUI DesignPlanner (structured JSON mode)
+// or the legacy game HTML page in a frame, and keeps designs in this browser. A design is its
+// code, which any design sheet in the game can import.
 import { createFrameDialogHost } from './dialog-bridge.js';
 
 const $ = id => document.getElementById(id);
@@ -31,6 +32,7 @@ const KINDS = {
 };
 const GROUPS = [['Vehicles', ['CAR', 'SHIP', 'SUB', 'AIR', 'TRAIN', 'CRAFT', 'ROCKET']], ['Buildings', ['HOUSE', 'HARBOR', 'WATER', 'RAIL', 'MECH', 'STATION', 'SEABASE']]];
 const KEPT = 60, FAILED = "The game isn't answering right now.";
+const DESIGN_PLANNER_TEMPLATE = 'design_planner.tmpl';
 
 const store = {
   read(key, none) { try { return JSON.parse(localStorage.getItem(key)) ?? none; } catch { return none; } },
@@ -39,8 +41,48 @@ const store = {
 const designs = () => store.read('civ13.designs', []).filter(d => KINDS[d?.kind] && typeof d.code === 'string');
 /** The kind a design code is for, or null. */
 const kindOf = code => { const kind = /^C13([A-Z]+)\//.exec(code)?.[1]; return KINDS[kind] ? kind : null; };
+const isJsonAnswer = answer => Boolean(answer && (answer.mode === 'json' || answer.template === DESIGN_PLANNER_TEMPLATE || (answer.data && answer.data.catalog)));
+const escapeAttr = text => String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-let kind = null, frame = null, first = null, state = {}, turn = 0, close = null; // close up or the whole page; null until picked
+/**
+ * Minimal sandboxed host page for the unified TGUI DesignPlanner bundle in JSON mode.
+ * Avoids inline HTML rewriting, page-shim.js and Blob/Function evaluation completely.
+ */
+function buildTguiPlannerHostHtml(kind, answer) {
+  const base = `/plan/${encodeURIComponent(kind)}/`;
+  const tguiBase = typeof answer.tgui_base === 'string' && /^\/window\/[\w/-]+$/.test(answer.tgui_base)
+    ? answer.tgui_base
+    : '/window/civ13/default';
+  const title = escapeAttr(answer.title || KINDS[kind]?.[0] || kind);
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<base href="${base}">
+<title>${title}</title>
+<link rel="stylesheet" href="${tguiBase}/civ13-tgui.css">
+<script>
+(function () {
+  var queue = [];
+  window.Civ13Tgui = {
+    queue: queue,
+    ready: function () { parent.postMessage({ op: 'tgui_ready' }, '*'); },
+    send: function (type, payload) { parent.postMessage({ op: 'tgui_send', type: String(type || ''), payload: payload || {} }, '*'); },
+    acceptSnapshot: function () { return true; },
+    fallback: function () { parent.postMessage({ op: 'say', text: 'This planner window could not be shown.' }, '*'); }
+  };
+  addEventListener('message', function (event) {
+    if (event.source !== parent || !event.data || event.data.op !== 'tgui_update') return;
+    var raw = JSON.stringify(event.data.snapshot);
+    if (typeof window.receiveUpdateData === 'function') window.receiveUpdateData(raw);
+    else queue.push(raw);
+  });
+})();
+</script>
+</head>
+<body><div id="root"></div><script src="${tguiBase}/civ13-tgui.js"></script></body></html>`;
+}
+
+let kind = null, frame = null, frameMode = 'legacy', first = null, state = {}, turn = 0, close = null; // close up or the whole page; null until picked
 
 /** One planner request at a time: the service answers one per person. */
 let line = Promise.resolve();
@@ -82,15 +124,32 @@ function fit() {
 
 const last = () => `civ13.last.${kind}`;
 function keep(answer) {
-  if (!answer.code) return;
-  state = { code: answer.code, name: answer.name, tool: answer.tool, selection: answer.selection };
-  store.write(last(), answer.code);
+  const code = answer.code ?? answer.data?.state?.code;
+  if (!code) return;
+  const name = answer.name ?? answer.data?.state?.name;
+  state = { code, name, tool: answer.tool, selection: answer.selection };
+  store.write(last(), code);
+}
+
+function buildJsonSnapshot(answer) {
+  return {
+    config: {
+      template: DESIGN_PLANNER_TEMPLATE,
+      title: answer.title || KINDS[kind]?.[0] || kind,
+      status: 2,
+      ref: 'discord-plan',
+      window: 'plan',
+      generation: turn,
+    },
+    data: answer.data ?? {},
+  };
 }
 
 async function open(wanted, code) {
   const mine = ++turn;
   kind = wanted;
   state = {};
+  frameMode = 'legacy';
   $('shelf').hidden = true;
   $('desk').hidden = false;
   $('kind').textContent = KINDS[kind][0];
@@ -98,21 +157,29 @@ async function open(wanted, code) {
   $('paper').replaceChildren();
   frame = null;
   say('Opening');
-  let answer = await ask({ op: 'page', kind, code });
+  let answer = await ask({ op: 'page', kind, code, format: 'json' });
   if (mine !== turn) return;
   if (answer.error === 'bad_design' && code) {
     store.write(last(), null);
-    answer = await ask({ op: 'page', kind });
+    answer = await ask({ op: 'page', kind, format: 'json' });
     if (mine !== turn) return;
     if (!answer.error) answer.note = "That design couldn't be read, so this is a blank one.";
   }
   if (answer.error) return say(answer.message ?? FAILED);
-  first = { calls: answer.calls };
   keep(answer);
   if (code && !state.code) state.code = code;
+
   frame = document.createElement('iframe');
   frame.title = `${KINDS[kind][0]} planner`;
-  frame.srcdoc = answer.html;
+  if (isJsonAnswer(answer)) {
+    frameMode = 'json';
+    first = buildJsonSnapshot(answer);
+    frame.srcdoc = buildTguiPlannerHostHtml(kind, answer);
+  } else {
+    frameMode = 'legacy';
+    first = { calls: answer.calls };
+    frame.srcdoc = answer.html;
+  }
   $('paper').append(frame);
   fit();
   say(answer.note ?? '');
@@ -120,14 +187,65 @@ async function open(wanted, code) {
 
 /** Puts the drawing in the list, over the one of the same kind and name. */
 function save({ code, name }) {
+  if (!code) return;
   const all = designs().filter(d => d.kind !== kind || d.name !== name);
   all.unshift({ kind, name, code });
   if (!store.write('civ13.designs', all.slice(0, KEPT))) return say("This device won't keep designs. Copy the design code instead.");
-  if (kind === 'MECH' || kind === 'HARBOR') say('Saved in the app.');
+  if (frameMode === 'json' || kind === 'MECH' || kind === 'HARBOR') say('Saved in the app.');
+}
+
+async function handleTguiAction(type, payload = {}) {
+  if (!type.startsWith('act/')) return;
+  const action = type.slice(4);
+  if (action === 'export_code') {
+    if (payload.code) state = { ...state, code: String(payload.code), name: String(payload.name || state.name || '') };
+    return share();
+  }
+  if (action === 'import_code') {
+    const pasted = typeof payload.code === 'string' ? payload.code.trim() : '';
+    if (!pasted) return paste();
+    const wanted = kindOf(pasted);
+    if (!wanted) return say("That isn't a vehicle or building design code.");
+    return open(wanted, pasted);
+  }
+  const at = turn;
+  let answer;
+  if (action === 'save' || action === 'preview') {
+    const saving = action === 'save';
+    answer = await ask({
+      op: 'check',
+      kind,
+      code: String(payload.code || state.code || ''),
+      name: String(payload.name || state.name || ''),
+      ...(payload.state ? { payload: String(payload.state) } : {}),
+      ...(saving ? { save: '1' } : {}),
+      format: 'json',
+    });
+    if (at !== turn) return;
+    if (!answer.error) {
+      keep(answer);
+      if (saving) save(state);
+    }
+  } else {
+    answer = await ask({
+      op: 'act',
+      kind,
+      action,
+      code: String(payload.code || state.code || ''),
+      name: String(payload.name || state.name || ''),
+      payload: JSON.stringify(payload),
+      format: 'json',
+    });
+    if (at !== turn) return;
+    if (!answer.error) keep(answer);
+  }
+  answerPage(answer);
 }
 
 const told = {
   ready() { frame.contentWindow.postMessage(first, '*'); },
+  tgui_ready() { frame?.contentWindow.postMessage({ op: 'tgui_update', snapshot: first }, '*'); },
+  tgui_send({ type, payload }) { return handleTguiAction(String(type ?? ''), payload && typeof payload === 'object' ? payload : {}); },
   say({ text }) { say(text); },
   dialog(data) { frameDialogs?.enqueue(frame.contentWindow, data, $('kind')?.textContent || 'Planner'); },
   import() { paste(); },
@@ -154,6 +272,11 @@ const told = {
 };
 function answerPage(answer) {
   if (answer.error) return say(answer.message ?? FAILED);
+  if (frameMode === 'json' && isJsonAnswer(answer)) {
+    frame?.contentWindow.postMessage({ op: 'tgui_update', snapshot: buildJsonSnapshot(answer) }, '*');
+    if (answer.note) say(answer.note);
+    return;
+  }
   frame?.contentWindow.postMessage({ calls: answer.calls, html: answer.html }, '*');
 }
 addEventListener('message', event => {
@@ -206,6 +329,7 @@ function shelf() {
   turn++;
   if (frame?.contentWindow) frameDialogs?.cancelFor(frame.contentWindow);
   kind = frame = null;
+  frameMode = 'legacy';
   $('paper').replaceChildren();
   $('desk').hidden = true;
   $('shelf').hidden = false;

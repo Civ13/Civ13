@@ -1,0 +1,5484 @@
+{
+  "domains": {
+    "AIR": {
+      "catalog": {
+        "cells": {
+          "c": {
+            "cost": {
+              "cloth": 20
+            },
+            "name": "gas cell",
+            "node": "lighter_than_air_flight",
+            "path": "/obj/structure/airship_gas_cell"
+          },
+          "k": {
+            "cost": {
+              "casings": 6,
+              "cloth": 20
+            },
+            "name": "goldbeater's skin cell",
+            "node": "lighter_than_air_flight",
+            "path": "/obj/structure/airship_gas_cell/skin"
+          },
+          "r": {
+            "cost": {
+              "cloth": 20,
+              "plastic": 5
+            },
+            "name": "rubberised gas cell",
+            "node": "lighter_than_air_flight",
+            "path": "/obj/structure/airship_gas_cell/rubber"
+          }
+        },
+        "decks": {
+          "a": {
+            "cost": {
+              "aluminium": 3
+            },
+            "name": "aluminium airship frame",
+            "node": "powered_flight",
+            "path": "/obj/covers/airship_deck/aluminium"
+          },
+          "p": {
+            "cost": {
+              "wood": 3
+            },
+            "name": "airship planks",
+            "node": "lighter_than_air_flight",
+            "path": "/obj/covers/airship_deck"
+          },
+          "s": {
+            "cost": {
+              "steel": 3
+            },
+            "name": "steel airship frame",
+            "node": "powered_flight",
+            "path": "/obj/covers/airship_deck/steel"
+          }
+        },
+        "engines": {
+          "biodiesel": {
+            "fuels": [
+              "diesel",
+              "biodiesel"
+            ],
+            "max": 45000,
+            "min": 300,
+            "name": "biodiesel engine",
+            "path": "/obj/structure/engine/internal/diesel/biodiesel",
+            "steel": 45
+          },
+          "diesel": {
+            "fuels": [
+              "diesel"
+            ],
+            "max": 45000,
+            "min": 300,
+            "name": "diesel engine",
+            "path": "/obj/structure/engine/internal/diesel",
+            "steel": 40
+          },
+          "efficient": {
+            "fuels": [
+              "gasoline"
+            ],
+            "max": 30000,
+            "min": 100,
+            "name": "high efficiency gasoline engine",
+            "path": "/obj/structure/engine/internal/gasoline/efficient",
+            "steel": 100
+          },
+          "ethanol": {
+            "fuels": [
+              "gasoline",
+              "ethanol"
+            ],
+            "max": 30000,
+            "min": 80,
+            "name": "ethanol-gasoline engine",
+            "path": "/obj/structure/engine/internal/gasoline/ethanol",
+            "steel": 60
+          },
+          "gasoline": {
+            "fuels": [
+              "gasoline"
+            ],
+            "max": 30000,
+            "min": 80,
+            "name": "4-stroke gasoline engine",
+            "path": "/obj/structure/engine/internal/gasoline",
+            "steel": 50
+          },
+          "hesselman": {
+            "fuels": [
+              "diesel",
+              "biodiesel",
+              "gasoline"
+            ],
+            "max": 55000,
+            "min": 200,
+            "name": "Hesselman engine",
+            "path": "/obj/structure/engine/internal/hesselman",
+            "steel": 43
+          },
+          "hotbulb": {
+            "fuels": [
+              "any oil or fuel"
+            ],
+            "max": 45000,
+            "min": 200,
+            "name": "hot bulb engine",
+            "path": "/obj/structure/engine/internal/hotbulb",
+            "steel": 33
+          },
+          "turbine": {
+            "fuels": [
+              "any oil or fuel"
+            ],
+            "max": 18000,
+            "min": 250,
+            "name": "turbine engine",
+            "path": "/obj/structure/engine/internal/turbine",
+            "steel": 73
+          },
+          "twostroke": {
+            "fuels": [
+              "gasoline"
+            ],
+            "max": 1000,
+            "min": 49,
+            "name": "2-stroke gasoline engine",
+            "path": "/obj/structure/engine/internal/gasoline/twostroke",
+            "steel": 40
+          }
+        },
+        "parts": {
+          "B": {
+            "cost": {
+              "steel": 6
+            },
+            "name": "bomb hatch",
+            "node": "powered_flight",
+            "path": "/obj/structure/airship_bomb_hatch"
+          },
+          "E": {
+            "name": "engine",
+            "node": "combustion",
+            "path": "/obj/structure/engine/internal"
+          },
+          "M": {
+            "cost": {
+              "steel": 15
+            },
+            "name": "medium fuel tank (180u)",
+            "node": "combustion",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank",
+            "tank": true
+          },
+          "T": {
+            "cost": {
+              "steel": 20
+            },
+            "name": "large fuel tank (250u)",
+            "node": "combustion",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank",
+            "tank": true
+          },
+          "W": {
+            "cost": {
+              "wood": 10
+            },
+            "name": "airship helm",
+            "node": "lighter_than_air_flight",
+            "path": "/obj/structure/airship_helm"
+          },
+          "X": {
+            "cost": {
+              "steel": 36
+            },
+            "name": "huge fuel tank (450u)",
+            "node": "combustion",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank",
+            "tank": true
+          },
+          "Y": {
+            "cost": {
+              "steel": 10
+            },
+            "name": "small fuel tank (120u)",
+            "node": "combustion",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small",
+            "tank": true
+          }
+        }
+      },
+      "code_max": 2400,
+      "code_prefix": "C13AIR/1",
+      "constraints": {
+        "cell_gas": 60,
+        "max_deck": 60,
+        "max_size": 12,
+        "min_size": 2
+      },
+      "examples": [
+        "scout airship",
+        "cargo airship",
+        "airship bomber"
+      ],
+      "help": {
+        "B": {
+          "how": "Craft it from 6 steel after Powered Flight and set it in her deck; load bombs into it.",
+          "use": "Drops a bomb on the ground below when its ring is pulled.",
+          "what": "A bomb hatch: a trapdoor with a cradle for two aircraft bombs."
+        },
+        "E": {
+          "how": "Make it with the engine maker from steel and stand it on the deck with its own fuel tank beside it; the yard builds and connects both.",
+          "use": "Drives her: half ahead needs 1 of push for each tile of deck, full ahead 2.",
+          "what": "An engine of the kind and size chosen above the plan, standing on her deck."
+        },
+        "M": {
+          "how": "Craft it from 15 steel and connect it to an engine.",
+          "use": "Feeds one engine for longer flights.",
+          "what": "A medium fuel tank holding 180 units."
+        },
+        "T": {
+          "how": "Craft it from 20 steel and connect it to an engine.",
+          "use": "Feeds one engine on long flights.",
+          "what": "A large fuel tank holding 250 units."
+        },
+        "W": {
+          "how": "Craft an airship helm kit from 10 wood and set it up on her deck facing the bow; the yard sets it facing north.",
+          "use": "Commissions the deck around it as an airship, casts her off and steers her. Her bow is the way it faces.",
+          "what": "The airship helm: her wheel and compass."
+        },
+        "X": {
+          "how": "Craft it from 36 steel and connect it to an engine.",
+          "use": "Feeds one big engine for a long time.",
+          "what": "A huge fuel tank holding 450 units."
+        },
+        "Y": {
+          "how": "Craft it from 10 steel and connect it to an engine.",
+          "use": "Feeds one engine.",
+          "what": "A small fuel tank holding 120 units."
+        },
+        "a": {
+          "how": "Craft it from 3 aluminium after Powered Flight; the yard lays it from its aluminium.",
+          "use": "Weighs half a wooden tile and does not burn.",
+          "what": "An aluminium airship frame: girders and plates for one tile of deck."
+        },
+        "biodiesel": {
+          "how": "45 steel per 1000 cc, from 300 to 45000 cc.",
+          "use": "Burns diesel or biodiesel pressed from crops.",
+          "what": "A biodiesel engine: 72 power per 1000 cc."
+        },
+        "c": {
+          "how": "Craft it from 20 cloth; the yard hangs it empty. Fill it with hydrogen or helium.",
+          "use": "Holds up 12 tiles of wooden deck or people when full; each hole loses a quarter of that.",
+          "what": "A gas cell of oiled cloth, hung over one tile of deck."
+        },
+        "diesel": {
+          "how": "40 steel per 1000 cc, from 300 to 45000 cc.",
+          "use": "Thrifty and strong in big sizes, as the great airships carried. Burns diesel.",
+          "what": "A diesel engine: 80 power per 1000 cc."
+        },
+        "efficient": {
+          "how": "100 steel per 1000 cc, from 100 to 30000 cc.",
+          "use": "A little more power on two thirds of the fuel, at a high price in steel.",
+          "what": "A high efficiency gasoline engine: 120 power per 1000 cc."
+        },
+        "ethanol": {
+          "how": "60 steel per 1000 cc, from 80 to 30000 cc.",
+          "use": "Runs on gasoline or on ethanol distilled at home.",
+          "what": "An ethanol-gasoline engine: 86 power per 1000 cc."
+        },
+        "gasoline": {
+          "how": "The engine maker makes it for 50 steel per 1000 cc, from 80 to 30000 cc.",
+          "use": "A light, common engine. Burns gasoline.",
+          "what": "A 4-stroke gasoline engine: 100 power per 1000 cc."
+        },
+        "hesselman": {
+          "how": "43 steel per 1000 cc, from 200 to 55000 cc.",
+          "use": "Burns diesel, biodiesel or gasoline, whichever is to hand.",
+          "what": "A Hesselman engine: 86 power per 1000 cc."
+        },
+        "hotbulb": {
+          "how": "33 steel per 1000 cc, from 200 to 45000 cc.",
+          "use": "A slow old engine that burns almost any oil or fuel.",
+          "what": "A hot bulb engine: 66 power per 1000 cc."
+        },
+        "k": {
+          "how": "Line a cloth cell with 6 sausage casings; the yard takes 20 cloth and 6 casings.",
+          "use": "Holds up 15, the most of any cell, but each hole lets out a third of that.",
+          "what": "A gas cell lined with goldbeater's skin."
+        },
+        "p": {
+          "how": "Craft airship planks from 3 wood, or let the airship yard lay them from its wood.",
+          "use": "Her deck. Every tile weighs 1 against her gas cells' lift, and it burns.",
+          "what": "Airship planks: one tile of light wooden gondola deck."
+        },
+        "r": {
+          "how": "Coat a cloth cell with 5 plastic or rubber sheets; the yard takes 20 cloth and 5 plastic.",
+          "use": "Holds up 12 like a cloth cell but loses less of its gas when holed.",
+          "what": "A rubberised gas cell."
+        },
+        "s": {
+          "how": "Craft it from 3 steel after Powered Flight; the yard lays it from its steel.",
+          "use": "Weighs twice a wooden tile, does not burn, and flattens treetops instead of snagging on them.",
+          "what": "A steel airship frame: girders and plates for one tile of deck."
+        },
+        "turbine": {
+          "how": "73 steel per 1000 cc, from 250 to 18000 cc.",
+          "use": "Great power for its weight, burning almost any fuel quickly.",
+          "what": "A turbine engine: 136 power per 1000 cc."
+        },
+        "twostroke": {
+          "how": "40 steel per 1000 cc, from 49 to 1000 cc.",
+          "use": "A tiny, cheap engine for the smallest gondolas. Burns gasoline.",
+          "what": "A 2-stroke gasoline engine: 90 power per 1000 cc."
+        },
+        "x": {
+          "how": "Click a tile. Undo brings it back.",
+          "use": "Clears a tile back to open air: its deck, its gas cell and its part.",
+          "what": "The eraser."
+        }
+      },
+      "kind": "AIR",
+      "name": "airship",
+      "title": "Airship sheet",
+      "viewport": "grid",
+      "window": "air_designer"
+    },
+    "CAR": {
+      "catalog": {
+        "axes": {
+          "car": {
+            "cost": {
+              "steel": 10
+            },
+            "frames": [
+              "s",
+              "w"
+            ],
+            "name": "light axis",
+            "path": "/obj/structure/vehicleparts/axis/car"
+          },
+          "heavy": {
+            "cost": {
+              "steel": 30
+            },
+            "frames": [
+              "s",
+              "w"
+            ],
+            "gears": [
+              13,
+              9,
+              7
+            ],
+            "name": "heavy axis",
+            "path": "/obj/structure/vehicleparts/axis/heavy"
+          },
+          "plane": {
+            "cost": {
+              "steel": 12
+            },
+            "frames": [
+              "a"
+            ],
+            "name": "airframe controls",
+            "path": "/obj/structure/vehicleparts/axis/aircraft/airframe"
+          }
+        },
+        "engines": {
+          "biodiesel": {
+            "fuels": [
+              "diesel",
+              "biodiesel"
+            ],
+            "max": 45000,
+            "min": 300,
+            "name": "biodiesel engine",
+            "path": "/obj/structure/engine/internal/diesel/biodiesel",
+            "steel": 45
+          },
+          "diesel": {
+            "fuels": [
+              "diesel"
+            ],
+            "max": 45000,
+            "min": 300,
+            "name": "diesel engine",
+            "path": "/obj/structure/engine/internal/diesel",
+            "steel": 40
+          },
+          "efficient": {
+            "fuels": [
+              "gasoline"
+            ],
+            "max": 30000,
+            "min": 100,
+            "name": "high efficiency gasoline engine",
+            "path": "/obj/structure/engine/internal/gasoline/efficient",
+            "steel": 100
+          },
+          "ethanol": {
+            "fuels": [
+              "gasoline",
+              "ethanol"
+            ],
+            "max": 30000,
+            "min": 80,
+            "name": "ethanol-gasoline engine",
+            "path": "/obj/structure/engine/internal/gasoline/ethanol",
+            "steel": 60
+          },
+          "gasoline": {
+            "fuels": [
+              "gasoline"
+            ],
+            "max": 30000,
+            "min": 80,
+            "name": "4-stroke gasoline engine",
+            "path": "/obj/structure/engine/internal/gasoline",
+            "steel": 50
+          },
+          "hesselman": {
+            "fuels": [
+              "diesel",
+              "biodiesel",
+              "gasoline"
+            ],
+            "max": 55000,
+            "min": 200,
+            "name": "Hesselman engine",
+            "path": "/obj/structure/engine/internal/hesselman",
+            "steel": 43
+          },
+          "hotbulb": {
+            "fuels": [
+              "any oil or fuel"
+            ],
+            "max": 45000,
+            "min": 200,
+            "name": "hot bulb engine",
+            "path": "/obj/structure/engine/internal/hotbulb",
+            "steel": 33
+          },
+          "turbine": {
+            "fuels": [
+              "any oil or fuel"
+            ],
+            "max": 18000,
+            "min": 250,
+            "name": "turbine engine",
+            "path": "/obj/structure/engine/internal/turbine",
+            "steel": 73
+          },
+          "twostroke": {
+            "fuels": [
+              "gasoline"
+            ],
+            "max": 1000,
+            "min": 49,
+            "name": "2-stroke gasoline engine",
+            "path": "/obj/structure/engine/internal/gasoline/twostroke",
+            "steel": 40
+          }
+        },
+        "frames": {
+          "a": {
+            "cost": {
+              "steel": 4
+            },
+            "name": "airframe section",
+            "path": "/obj/structure/vehicleparts/frame/car/aircraft/section"
+          },
+          "s": {
+            "cost": {
+              "steel": 2
+            },
+            "name": "steel vehicle frame",
+            "path": "/obj/structure/vehicleparts/frame"
+          },
+          "w": {
+            "cost": {
+              "wood": 2
+            },
+            "name": "wood vehicle frame",
+            "path": "/obj/structure/vehicleparts/frame/wood"
+          }
+        },
+        "movers": {
+          "K": {
+            "cost": {
+              "steel": 4
+            },
+            "name": "tank track",
+            "path": "/obj/structure/vehicleparts/movement/tracks"
+          },
+          "W": {
+            "cost": {
+              "steel": 1
+            },
+            "name": "rubber wheel",
+            "path": "/obj/structure/vehicleparts/movement"
+          }
+        },
+        "parts": {
+          "B": {
+            "belly": true,
+            "cost": {
+              "steel": 16
+            },
+            "fitted": true,
+            "name": "bomb bay",
+            "node": "aviation_rocketry",
+            "path": "/obj/item/aircraft_bomb_bay"
+          },
+          "C": {
+            "cost": {
+              "steel": 10
+            },
+            "crew": 1,
+            "name": "commander's seat",
+            "path": "/obj/structure/bed/chair/commander"
+          },
+          "D": {
+            "cost": {
+              "steel": 8
+            },
+            "crew": 1,
+            "driver": true,
+            "name": "driver's seat",
+            "path": "/obj/structure/bed/chair/drivers"
+          },
+          "E": {
+            "name": "engine",
+            "path": "/obj/structure/engine/internal"
+          },
+          "F": {
+            "cost": {
+              "steel": 4
+            },
+            "fitted": true,
+            "name": "flare dispenser",
+            "node": "missiles",
+            "path": "/obj/item/flare_dispenser"
+          },
+          "G": {
+            "cost": {
+              "steel": 6
+            },
+            "crew": 1,
+            "name": "gunner's seat",
+            "path": "/obj/structure/bed/chair/gunner"
+          },
+          "H": {
+            "cost": {
+              "steel": 8
+            },
+            "name": "cargo hold",
+            "path": "/obj/structure/cargo_hold"
+          },
+          "J": {
+            "cost": {
+              "steel": 12
+            },
+            "fitted": true,
+            "name": "ejection seat",
+            "node": "aviation_rocketry",
+            "path": "/obj/item/ejection_seat"
+          },
+          "L": {
+            "cost": {
+              "steel": 6
+            },
+            "crew": 1,
+            "name": "loader's seat",
+            "path": "/obj/structure/bed/chair/loader"
+          },
+          "M": {
+            "cost": {
+              "steel": 15
+            },
+            "name": "medium fuel tank (180u)",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank",
+            "tank": true
+          },
+          "P": {
+            "cost": {
+              "steel": 10
+            },
+            "hung": true,
+            "name": "crop duster hopper",
+            "node": "crop_breeding",
+            "path": "/obj/item/crop_duster_hopper"
+          },
+          "R": {
+            "cost": {
+              "steel": 8
+            },
+            "hung": true,
+            "name": "aircraft rocket pod",
+            "node": "missiles",
+            "path": "/obj/item/aircraft_rocket_pod/empty"
+          },
+          "S": {
+            "cost": {
+              "steel": 3
+            },
+            "fitted": true,
+            "name": "bombsight",
+            "node": "powered_flight",
+            "path": "/obj/item/aircraft_bombsight"
+          },
+          "T": {
+            "cost": {
+              "steel": 20
+            },
+            "name": "large fuel tank (250u)",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank",
+            "tank": true
+          },
+          "U": {
+            "cost": {
+              "steel": 76
+            },
+            "crew": 1,
+            "name": "turret with cannon",
+            "path": "/obj/structure/turret/built",
+            "with": [
+              "/obj/structure/cannon/modern/tank",
+              "/obj/structure/bed/chair/gunner"
+            ]
+          },
+          "V": {
+            "cost": {
+              "steel": 8
+            },
+            "fitted": true,
+            "name": "wing flap kit",
+            "node": "aviation_rocketry",
+            "path": "/obj/item/aircraft_flaps"
+          },
+          "X": {
+            "cost": {
+              "steel": 36
+            },
+            "name": "huge fuel tank (450u)",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank",
+            "tank": true
+          },
+          "Y": {
+            "cost": {
+              "steel": 10
+            },
+            "name": "small fuel tank (120u)",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small",
+            "tank": true
+          }
+        }
+      },
+      "code_max": 1100,
+      "code_prefix": "C13CAR/1",
+      "constraints": {
+        "crew_weight": 40,
+        "max_size": 5,
+        "min_size": 2
+      },
+      "examples": [
+        "field car",
+        "cargo truck",
+        "light tank",
+        "light plane",
+        "twin transport",
+        "medium bomber",
+        "troop transport"
+      ],
+      "help": {
+        "B": {
+          "how": "Draw it in the middle of the fuselage behind the cockpit, or in any cabin section of a plane 7 or 9 wide, with nothing else on that section. By hand, craft it from 16 steel and use it on the section. Needs Aviation & Rocketry research.",
+          "use": "Carries bombs inside the plane, where they do not slow it.",
+          "what": "A bomb bay: racks and folding doors in the belly."
+        },
+        "C": {
+          "how": "Craft it from 10 steel and stand it on its frame.",
+          "use": "Seats the commander, who keeps the vehicle's papers, or a passenger.",
+          "what": "A commander's seat."
+        },
+        "D": {
+          "how": "Craft it from 8 steel and stand it on its frame facing the front. A plane's goes in the second row from the front, where the cockpit is made around it.",
+          "use": "Where the vehicle is driven or flown from, and where its papers are opened.",
+          "what": "The driver's seat (a pilot's seat in a plane), with the wheel or column."
+        },
+        "E": {
+          "how": "Make it with the engine maker from steel, choosing the same kind and at least the size drawn, and stand it on its frame.",
+          "use": "Moves the vehicle: it can move twice its power in weight.",
+          "what": "The engine the sheet is drawn for, of the kind and size chosen above the plan."
+        },
+        "F": {
+          "how": "Draw it on any spare section of a plane, one a plane; the works fits it inside that section. Load it with flares. By hand, craft it from 4 steel and use it on a section. Needs Missiles research.",
+          "use": "Loaded with flares, it throws them out to draw a guided missile off the plane.",
+          "what": "A flare dispenser."
+        },
+        "G": {
+          "how": "Craft it from 6 steel and stand it on its frame.",
+          "use": "A crew seat. In a turret, the gunner aims and fires its gun from it.",
+          "what": "A gunner's seat."
+        },
+        "H": {
+          "how": "Craft it from 8 steel, stand it on a frame and bolt it down with a wrench.",
+          "use": "Carries twenty items, bulky ones too, and feeder arms can load it.",
+          "what": "A cargo hold: a steel box bolted to the bed."
+        },
+        "J": {
+          "how": "Draw it on any spare section of a plane; the works fits it under the pilot's seat. By hand, craft it from 12 steel and use it on the pilot's section. Needs Aviation & Rocketry research.",
+          "use": "Throws the pilot clear of a stricken plane.",
+          "what": "An ejection seat."
+        },
+        "K": {
+          "how": "Craft it from 4 steel and stand one on each corner frame.",
+          "use": "Carries heavy vehicles over rough ground, churning grass to dirt as it goes.",
+          "what": "A tank track."
+        },
+        "L": {
+          "how": "Craft it from 6 steel and stand it near the turret.",
+          "use": "Seats the crewman who loads a tank's cannon, so the gunner can keep firing.",
+          "what": "A loader's seat."
+        },
+        "M": {
+          "how": "Craft it from 15 steel and stand it on a frame.",
+          "use": "Feeds the engine for longer trips.",
+          "what": "A medium fuel tank holding 180 units."
+        },
+        "P": {
+          "how": "Draw it on a wing section of a plane; the works hangs it there. Fill it with pesticide or fertilizer. By hand, craft it from 10 steel and use it on the wing. Needs Crop Breeding research.",
+          "use": "In low flight the pilot sprays the crops behind the plane with what it holds.",
+          "what": "A crop duster hopper: a steel spray hopper."
+        },
+        "R": {
+          "how": "Draw it on a wing section of a plane; the works hangs it there. It leaves empty: fill it with nitroglycerin. By hand, craft it from 8 steel and use it on the wing. Needs Missiles research.",
+          "use": "In low flight the pilot fires the rockets in pairs at the ground ahead, from the control column.",
+          "what": "An aircraft rocket pod: a pod of unguided rockets."
+        },
+        "S": {
+          "how": "Draw it on any spare section of a plane, one a plane. By hand, craft it from 3 steel and use it on a section. Needs Powered Flight research.",
+          "use": "Shows the pilot where the next bomb will land, and keeps bombs dropped from high up close together.",
+          "what": "A bombsight."
+        },
+        "T": {
+          "how": "Craft it from 20 steel and stand it on a frame.",
+          "use": "Feeds a truck's or a plane's engine on long runs.",
+          "what": "A large fuel tank holding 250 units."
+        },
+        "U": {
+          "how": "Craft the turret (30 steel), a tank cannon (40) and a gunner's seat (6) and stand all three on the same frame before assembling.",
+          "use": "Turns and fires the cannon all round. The gunner sits in it.",
+          "what": "A tank turret carrying a tank cannon, with its gunner's seat."
+        },
+        "V": {
+          "how": "Draw it on any spare section of a plane, one a plane. By hand, craft it from 8 steel and use it on a section. Needs Aviation & Rocketry research.",
+          "use": "With the flaps down a plane takes off in a shorter roll, and flies and lands slower.",
+          "what": "A wing flap kit."
+        },
+        "W": {
+          "how": "Craft it from 1 steel and stand it on a corner frame before assembling.",
+          "use": "Carries the vehicle on roads and open ground. Only the four corner frames' wheels are fitted.",
+          "what": "A rubber wheel."
+        },
+        "X": {
+          "how": "Craft it from 36 steel and stand it on a frame.",
+          "use": "Feeds a thirsty tank or truck engine for a long time.",
+          "what": "A huge fuel tank holding 450 units."
+        },
+        "Y": {
+          "how": "Craft it from 10 steel, stand it on a frame and fill it with the engine's fuel.",
+          "use": "Feeds the engine. Light, for small cars.",
+          "what": "A small fuel tank holding 120 units."
+        },
+        "a": {
+          "how": "Craft it from 4 steel and lay the sections in the drawn rectangle.",
+          "use": "A plane's body. When the plane is assembled each section becomes the nose, wing, cockpit, fuselage or tail its place calls for.",
+          "what": "An airframe section: light metal ribs and skin."
+        },
+        "biodiesel": {
+          "how": "45 steel per 1000 cc, from 300 to 45000 cc.",
+          "use": "Burns diesel or biodiesel pressed from crops.",
+          "what": "A biodiesel engine: 72 power per 1000 cc."
+        },
+        "car": {
+          "how": "Craft it from 10 steel. Set it on any frame of the laid-out vehicle, clip the sheet to it, then click it to see what is left and to assemble.",
+          "use": "Bears up to 800 weight. Enough for cars, small trucks and light carriers.",
+          "what": "A light axis: the steering, springs and drive shafts of a car."
+        },
+        "diesel": {
+          "how": "40 steel per 1000 cc, from 300 to 45000 cc.",
+          "use": "Thrifty and strong in big sizes: trucks and tanks. Burns diesel.",
+          "what": "A diesel engine: 80 power per 1000 cc."
+        },
+        "efficient": {
+          "how": "100 steel per 1000 cc, from 100 to 30000 cc.",
+          "use": "A little more power on two thirds of the fuel, at a high price in steel.",
+          "what": "A high efficiency gasoline engine: 120 power per 1000 cc."
+        },
+        "ethanol": {
+          "how": "60 steel per 1000 cc, from 80 to 30000 cc.",
+          "use": "Runs on gasoline or on ethanol distilled at home.",
+          "what": "An ethanol-gasoline engine: 86 power per 1000 cc."
+        },
+        "gasoline": {
+          "how": "The engine maker makes it for 50 steel per 1000 cc, from 80 to 30000 cc.",
+          "use": "The usual car and truck engine. Burns gasoline.",
+          "what": "A 4-stroke gasoline engine: 100 power per 1000 cc."
+        },
+        "heavy": {
+          "how": "Craft it from 30 steel and use it like a light axis.",
+          "use": "Bears up to 2500 weight, for armour, turrets and heavy loads.",
+          "what": "A heavy axis: the running gear of trucks and tanks."
+        },
+        "hesselman": {
+          "how": "43 steel per 1000 cc, from 200 to 55000 cc.",
+          "use": "Burns diesel, biodiesel or gasoline, whichever is to hand.",
+          "what": "A Hesselman engine: 86 power per 1000 cc."
+        },
+        "hotbulb": {
+          "how": "33 steel per 1000 cc, from 200 to 45000 cc.",
+          "use": "A slow old engine that burns almost any oil or fuel.",
+          "what": "A hot bulb engine: 66 power per 1000 cc."
+        },
+        "plane": {
+          "how": "Craft it from 12 steel. Lay airframe sections 3 wide and 3 to 6 long (5 wide and 4 to 6 long for a twin, 7 wide and 6 to 8 long or 9 wide and 7 to 9 long for a large plane), set the controls on one and assemble with the nose where you want it.",
+          "use": "The axis of a hand-built plane. It bears 800 weight (a twin's wings carry 1400, and 100 more for each section past 4 long; a plane 7 wide 2800 and one 9 wide 5200, and 200 more for each section past the shortest).",
+          "what": "Airframe controls: control runs, trim and instruments."
+        },
+        "s": {
+          "how": "Craft it from 2 steel. Lay the frames side by side to fill the drawn rectangle exactly.",
+          "use": "Every tile of a vehicle is a frame; together they are its body and carry its parts.",
+          "what": "A steel vehicle frame: one tile of chassis."
+        },
+        "turbine": {
+          "how": "73 steel per 1000 cc, from 250 to 18000 cc.",
+          "use": "Great power for its weight, burning almost any fuel quickly.",
+          "what": "A turbine engine: 136 power per 1000 cc."
+        },
+        "twostroke": {
+          "how": "40 steel per 1000 cc, from 49 to 1000 cc.",
+          "use": "A tiny, cheap engine for the lightest vehicles. Burns gasoline.",
+          "what": "A 2-stroke gasoline engine: 90 power per 1000 cc."
+        },
+        "w": {
+          "how": "Craft it from 2 softwood and lay it like a steel frame; both mix on one vehicle.",
+          "use": "A cheaper, lighter chassis tile for carts and early cars. It burns.",
+          "what": "A wood vehicle frame."
+        },
+        "x": {
+          "how": "Click a tile. Undo brings it back.",
+          "use": "Clears a tile: its frame, its wheel and its part.",
+          "what": "The eraser."
+        }
+      },
+      "kind": "CAR",
+      "name": "vehicle",
+      "title": "Vehicle sheet",
+      "viewport": "grid",
+      "window": "vehicle_designer"
+    },
+    "COMPUTER": {
+      "catalog": {
+        "chassis": [
+          {
+            "age": 7,
+            "key": "modular_computer",
+            "name": "minicomputer",
+            "os_id": "unga_cli",
+            "path": "/obj/structure/modular_computer",
+            "portable": false,
+            "power_needed": 3
+          },
+          {
+            "age": 8,
+            "key": "desktop",
+            "name": "desktop computer",
+            "os_id": "unga_94",
+            "path": "/obj/structure/modular_computer/desktop",
+            "portable": false,
+            "power_needed": 2
+          },
+          {
+            "age": 8,
+            "key": "laptop",
+            "name": "laptop",
+            "os_id": "unga_94",
+            "path": "/obj/structure/modular_computer/laptop",
+            "portable": true,
+            "power_needed": 1
+          },
+          {
+            "age": 7,
+            "key": "terminal",
+            "name": "video terminal",
+            "os_id": "unga_cli",
+            "path": "/obj/structure/modular_computer/terminal",
+            "portable": false,
+            "power_needed": 1
+          },
+          {
+            "age": 9,
+            "key": "phone",
+            "name": "smartphone",
+            "os_id": "unga_mobile",
+            "path": "/obj/structure/modular_computer/phone",
+            "portable": true,
+            "power_needed": 0
+          }
+        ],
+        "modules": [
+          {
+            "age": 8,
+            "capabilities": [],
+            "capacity_kb": 0,
+            "desc": "A slim rechargeable pack that runs a laptop away from cable power.",
+            "key": "battery",
+            "name": "laptop battery",
+            "path": "/obj/item/computer_module/battery",
+            "slot": "power",
+            "tier": 2
+          },
+          {
+            "age": 7,
+            "capabilities": [
+              "cpu"
+            ],
+            "capacity_kb": 0,
+            "desc": "A board of discrete transistors that runs a simple operating system.",
+            "key": "processor",
+            "name": "transistor logic board",
+            "path": "/obj/item/computer_module/processor",
+            "slot": "cpu",
+            "tier": 1
+          },
+          {
+            "age": 8,
+            "capabilities": [
+              "cpu"
+            ],
+            "capacity_kb": 0,
+            "desc": "A whole processor on one chip.",
+            "key": "microprocessor",
+            "name": "microprocessor",
+            "path": "/obj/item/computer_module/processor/microprocessor",
+            "slot": "cpu",
+            "tier": 2
+          },
+          {
+            "age": 9,
+            "capabilities": [
+              "cpu"
+            ],
+            "capacity_kb": 0,
+            "desc": "A chip with several processor cores.",
+            "key": "multicore",
+            "name": "multicore processor",
+            "path": "/obj/item/computer_module/processor/multicore",
+            "slot": "cpu",
+            "tier": 3
+          },
+          {
+            "age": 7,
+            "capabilities": [
+              "storage"
+            ],
+            "capacity_kb": 16,
+            "desc": "A reel-to-reel magnetic tape unit. It stores files inside the computer.",
+            "key": "storage",
+            "name": "tape drive",
+            "path": "/obj/item/computer_module/storage",
+            "slot": "drive",
+            "tier": 1
+          },
+          {
+            "age": 8,
+            "capabilities": [
+              "storage"
+            ],
+            "capacity_kb": 64,
+            "desc": "Spinning magnetic platters in a sealed case.",
+            "key": "hard_drive",
+            "name": "hard drive",
+            "path": "/obj/item/computer_module/storage/hard_drive",
+            "slot": "drive",
+            "tier": 2
+          },
+          {
+            "age": 9,
+            "capabilities": [
+              "storage"
+            ],
+            "capacity_kb": 256,
+            "desc": "Flash memory with no moving parts.",
+            "key": "solid_state",
+            "name": "solid-state drive",
+            "path": "/obj/item/computer_module/storage/solid_state",
+            "slot": "drive",
+            "tier": 3
+          },
+          {
+            "age": 7,
+            "capabilities": [
+              "media"
+            ],
+            "capacity_kb": 0,
+            "desc": "Reads and writes data diskettes.",
+            "key": "media_reader",
+            "name": "diskette drive",
+            "path": "/obj/item/computer_module/media_reader",
+            "slot": "media",
+            "tier": 1
+          },
+          {
+            "age": 7,
+            "capabilities": [],
+            "capacity_kb": 4,
+            "desc": "A flexible magnetic disk in a paper sleeve. Put it in a computer's diskette drive.",
+            "key": "disk",
+            "name": "data diskette",
+            "path": "/obj/item/computer_module/disk",
+            "slot": null,
+            "tier": 1
+          },
+          {
+            "age": 7,
+            "capabilities": [
+              "print"
+            ],
+            "capacity_kb": 0,
+            "desc": "Prints files on paper. Load paper by using it on the computer.",
+            "key": "printer",
+            "name": "line printer",
+            "path": "/obj/item/computer_module/printer",
+            "slot": "expansion",
+            "tier": 1
+          },
+          {
+            "age": 7,
+            "capabilities": [
+              "net"
+            ],
+            "capacity_kb": 0,
+            "desc": "A board with a data cable socket. Fitted to a computer standing on data cable, it joins that cable's network.",
+            "key": "network_card",
+            "name": "network interface card",
+            "path": "/obj/item/computer_module/network_card",
+            "slot": "net",
+            "tier": 1
+          },
+          {
+            "age": 8,
+            "capabilities": [
+              "net"
+            ],
+            "capacity_kb": 0,
+            "desc": "A network card with a small aerial. Fitted to a computer near a working wireless access point, it joins that point's network without cable.",
+            "key": "wireless",
+            "name": "wireless network card",
+            "path": "/obj/item/computer_module/network_card/wireless",
+            "slot": "net",
+            "tier": 2
+          },
+          {
+            "age": 9,
+            "capabilities": [
+              "net"
+            ],
+            "capacity_kb": 0,
+            "desc": "A phone's radio chip. It joins the network of a cell tower with data cable under it, or of a wireless access point.",
+            "key": "cellular",
+            "name": "cellular modem",
+            "path": "/obj/item/computer_module/network_card/wireless/cellular",
+            "slot": "net",
+            "tier": 3
+          }
+        ],
+        "slots": [
+          {
+            "id": "cpu",
+            "label": "Processor",
+            "required": true,
+            "slot_type": "cpu"
+          },
+          {
+            "id": "drive",
+            "label": "Storage",
+            "required": false,
+            "slot_type": "drive"
+          },
+          {
+            "id": "expansion",
+            "label": "Expansion",
+            "required": false,
+            "slot_type": "expansion"
+          },
+          {
+            "id": "media",
+            "label": "Diskette drive",
+            "required": false,
+            "slot_type": "media"
+          },
+          {
+            "id": "net",
+            "label": "Network",
+            "required": false,
+            "slot_type": "net"
+          },
+          {
+            "id": "power",
+            "label": "Battery",
+            "required": false,
+            "slot_type": "power"
+          }
+        ]
+      },
+      "code_max": 512,
+      "code_prefix": "C13COMP/1",
+      "constraints": {
+        "capabilities": [
+          "cpu",
+          "media",
+          "net",
+          "print",
+          "storage"
+        ],
+        "file_max_chars": 2500,
+        "files_per_medium": 40
+      },
+      "examples": [
+        "minicomputer",
+        "desktop computer",
+        "laptop",
+        "video terminal",
+        "smartphone"
+      ],
+      "help": {},
+      "kind": "COMPUTER",
+      "name": "modular computer",
+      "title": "Modular computer",
+      "viewport": "slots"
+    },
+    "CRAFT": {
+      "catalog": {
+        "pieces": {
+          "A": {
+            "core": "/obj/structure/habitat_core/airlock",
+            "kind": "airlock",
+            "kit": "/obj/item/habitat_kit/airlock",
+            "name": "airlock"
+          },
+          "G": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "greenhouse",
+            "kit": "/obj/item/habitat_kit/greenhouse",
+            "name": "greenhouse module"
+          },
+          "H": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "quarters",
+            "kit": "/obj/item/habitat_kit",
+            "name": "bridge module"
+          },
+          "N": {
+            "core": "/obj/structure/habitat_core/node",
+            "kind": "node",
+            "kit": "/obj/item/habitat_kit/node",
+            "name": "node module"
+          },
+          "Q": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "quarters",
+            "kit": "/obj/item/habitat_kit",
+            "name": "quarters module"
+          },
+          "S": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "storage",
+            "kit": "/obj/item/habitat_kit/storage",
+            "name": "storage module"
+          },
+          "W": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "workshop",
+            "kit": "/obj/item/habitat_kit/workshop",
+            "name": "workshop module"
+          }
+        }
+      },
+      "code_max": 260,
+      "code_prefix": "C13CRAFT/1",
+      "constraints": {
+        "max_decks": 4,
+        "max_modules_per_deck": 5,
+        "max_total_modules": 12,
+        "side": 5
+      },
+      "examples": [
+        "shuttle",
+        "cutter",
+        "freighter"
+      ],
+      "help": {
+        "A": {
+          "how": "An airlock module kit (50 steel, Sealed Habitats), on the bridge's deck. Its outer hatch faces away from the one module it docks to.",
+          "use": "Her way out on EVA and in from outside. Pump it down before opening the outer hatch.",
+          "what": "An airlock with an inner and an outer hatch."
+        },
+        "G": {
+          "how": "A greenhouse module kit (60 steel, Sealed Habitats).",
+          "use": "Grows food aboard on long voyages.",
+          "what": "A greenhouse module with two hydroponics trays."
+        },
+        "H": {
+          "how": "Every plan has exactly one. Unfold a habitat module kit (60 steel, Sealed Habitats) and set an orbital helm (30 electronics, Orbital Flight) on its floor; the helm builds the rest of her to plan.",
+          "use": "Steer her from the helm: thrusters near a station, courses across the orbit chart. Her tank of rocket propellant is in the helm.",
+          "what": "The bridge: a quarters module with two bunks where her orbital helm stands."
+        },
+        "N": {
+          "how": "A node module kit (70 steel, Orbital Flight). Place nodes in the same slot on decks next to each other.",
+          "use": "A node over or under another node joins two decks: climb between them, and with both hatches open the decks share air.",
+          "what": "A node module with a deck hatch in its floor."
+        },
+        "Q": {
+          "how": "A habitat module kit (60 steel, Sealed Habitats).",
+          "use": "Where her crew sleep.",
+          "what": "A quarters module with two bunks."
+        },
+        "S": {
+          "how": "A storage module kit (60 steel, Sealed Habitats).",
+          "use": "Carries cargo, ore and spares, and keeps the module kits her helm builds with.",
+          "what": "A storage module with two crates."
+        },
+        "W": {
+          "how": "A workshop module kit (60 steel, Sealed Habitats).",
+          "use": "Room to craft and repair aboard.",
+          "what": "A workshop module with a workbench."
+        },
+        "x": {
+          "how": "Click a slot. Undo brings it back.",
+          "use": "Clears a slot to open space.",
+          "what": "The eraser."
+        }
+      },
+      "kind": "CRAFT",
+      "min_age": 7,
+      "name": "spacecraft",
+      "title": "Spacecraft plan",
+      "viewport": "grid",
+      "window": "spacecraft_designer"
+    },
+    "FURNITURE": {
+      "catalog": {
+        "finishes": [
+          {
+            "color": "#cda775",
+            "id": "Natural",
+            "name": "Natural"
+          },
+          {
+            "color": "#e2b36b",
+            "id": "Honey",
+            "name": "Honey"
+          },
+          {
+            "color": "#906952",
+            "id": "Dark",
+            "name": "Dark"
+          }
+        ],
+        "shapes": [
+          {
+            "key": "Chair",
+            "name": "Chair",
+            "path": "/obj/structure/bed/chair/modular",
+            "slot": "frame"
+          },
+          {
+            "key": "Bed",
+            "name": "Bed",
+            "path": "/obj/structure/bed/wood/modular",
+            "slot": "frame"
+          },
+          {
+            "key": "Stool",
+            "name": "Stool",
+            "path": "/obj/item/weapon/stool/wood/modular",
+            "slot": "frame"
+          }
+        ],
+        "slots": [
+          {
+            "id": "frame",
+            "label": "Frame",
+            "required": true,
+            "slot_type": "frame"
+          },
+          {
+            "id": "finish",
+            "label": "Wood finish",
+            "required": true,
+            "slot_type": "finish"
+          },
+          {
+            "id": "upholstery_a",
+            "label": "Primary upholstery",
+            "required": false,
+            "slot_type": "upholstery"
+          },
+          {
+            "id": "upholstery_b",
+            "label": "Secondary upholstery",
+            "required": false,
+            "slot_type": "upholstery"
+          }
+        ]
+      },
+      "code_max": 240,
+      "code_prefix": "C13FURN/1",
+      "constraints": {
+        "research_node": "basic_furniture",
+        "upholstery_materials": [
+          "cloth",
+          "woolcloth",
+          "leather"
+        ]
+      },
+      "examples": [
+        "Chair",
+        "Bed",
+        "Stool"
+      ],
+      "help": {},
+      "kind": "FURNITURE",
+      "name": "modular furniture",
+      "title": "Furniture project",
+      "viewport": "slots"
+    },
+    "GUN": {
+      "catalog": {
+        "barrels": [
+          {
+            "cost": {
+              "steel": 4
+            },
+            "key": "Pistol Barrel",
+            "name": "Pistol Barrel",
+            "slot": "barrel"
+          },
+          {
+            "cost": {
+              "steel": 10
+            },
+            "key": "Air-Cooled Barrel",
+            "name": "Air-Cooled Barrel",
+            "slot": "barrel"
+          },
+          {
+            "cost": {
+              "steel": 3
+            },
+            "key": "Rifle Barrel",
+            "name": "Rifle Barrel",
+            "slot": "barrel"
+          },
+          {
+            "cost": {
+              "steel": 8
+            },
+            "key": "Long Rifle Barrel",
+            "name": "Long Rifle Barrel",
+            "slot": "barrel"
+          },
+          {
+            "cost": {
+              "steel": 5
+            },
+            "key": "Carbine Barrel",
+            "name": "Carbine Barrel",
+            "slot": "barrel"
+          }
+        ],
+        "feedings": [
+          {
+            "key": "Internal Magazine",
+            "name": "Internal Magazine",
+            "slot": "feeding"
+          },
+          {
+            "key": "Tubular",
+            "name": "Tubular",
+            "slot": "feeding"
+          },
+          {
+            "key": "External Magazine",
+            "name": "External Magazine",
+            "slot": "feeding"
+          },
+          {
+            "key": "Large External Magazine",
+            "name": "Large External Magazine",
+            "slot": "feeding"
+          },
+          {
+            "key": "Open (Belt-Fed)",
+            "name": "Open (Belt-Fed)",
+            "slot": "feeding"
+          },
+          {
+            "key": "Revolving",
+            "name": "Revolving",
+            "slot": "feeding"
+          },
+          {
+            "key": "Internal Magazine (Removable)",
+            "name": "Internal Magazine (Removable)",
+            "slot": "feeding"
+          }
+        ],
+        "receivers": [
+          {
+            "key": "Bolt-Action",
+            "name": "Bolt-Action",
+            "slot": "receiver"
+          },
+          {
+            "key": "Revolver",
+            "name": "Revolver",
+            "slot": "receiver"
+          },
+          {
+            "key": "Semi-Auto (small)",
+            "name": "Semi-Auto (small)",
+            "slot": "receiver"
+          },
+          {
+            "key": "Pump-Action",
+            "name": "Pump-Action",
+            "slot": "receiver"
+          },
+          {
+            "key": "Semi-Auto (large)",
+            "name": "Semi-Auto (large)",
+            "slot": "receiver"
+          },
+          {
+            "key": "Open-Bolt (small)",
+            "name": "Open-Bolt (small)",
+            "slot": "receiver"
+          },
+          {
+            "key": "Open-Bolt (large)",
+            "name": "Open-Bolt (large)",
+            "slot": "receiver"
+          },
+          {
+            "key": "Dual Selective Fire",
+            "name": "Dual Selective Fire",
+            "slot": "receiver"
+          },
+          {
+            "key": "Triple Selective Fire",
+            "name": "Triple Selective Fire",
+            "slot": "receiver"
+          }
+        ],
+        "slots": [
+          {
+            "id": "stock",
+            "label": "Stock",
+            "required": true,
+            "slot_type": "stock"
+          },
+          {
+            "id": "receiver",
+            "label": "Receiver",
+            "required": true,
+            "slot_type": "receiver"
+          },
+          {
+            "id": "feeding",
+            "label": "Feeding system",
+            "required": true,
+            "slot_type": "feeding"
+          },
+          {
+            "id": "barrel",
+            "label": "Barrel",
+            "required": true,
+            "slot_type": "barrel"
+          },
+          {
+            "id": "caliber",
+            "label": "Caliber",
+            "required": true,
+            "slot_type": "caliber"
+          },
+          {
+            "id": "look",
+            "label": "Look / Appearance",
+            "required": false,
+            "slot_type": "look"
+          }
+        ],
+        "stocks": [
+          {
+            "cost": {
+              "wood": 7
+            },
+            "key": "Rifle Wooden Stock",
+            "name": "Rifle Wooden Stock",
+            "slot": "stock"
+          },
+          {
+            "cost": {
+              "wood": 5
+            },
+            "key": "Carbine Wooden Stock",
+            "name": "Carbine Wooden Stock",
+            "slot": "stock"
+          },
+          {
+            "cost": {
+              "steel": 3
+            },
+            "key": "Pistol Grip",
+            "name": "Pistol Grip",
+            "slot": "stock"
+          },
+          {
+            "cost": {
+              "steel": 5
+            },
+            "key": "Steel Stock",
+            "name": "Steel Stock",
+            "slot": "stock"
+          },
+          {
+            "cost": {
+              "steel": 7
+            },
+            "key": "Folding Stock",
+            "name": "Folding Stock",
+            "slot": "stock"
+          }
+        ]
+      },
+      "code_max": 240,
+      "code_prefix": "C13GUN/1",
+      "constraints": {
+        "field_max": 40,
+        "required_slots": [
+          "stock",
+          "receiver",
+          "feeding",
+          "barrel",
+          "caliber"
+        ],
+        "tech_bands": [
+          5,
+          6,
+          7
+        ]
+      },
+      "examples": [
+        {
+          "barrel": "Long Rifle Barrel",
+          "caliber": "a77x58",
+          "cost": {
+            "steel": 15,
+            "wood": 10
+          },
+          "feeding": "Internal Magazine",
+          "id": "arisaka",
+          "look": "arisaka99",
+          "name": "Arisaka Type 99",
+          "receiver": "Bolt-Action",
+          "stock": "Rifle Wooden Stock"
+        },
+        {
+          "barrel": "Carbine Barrel",
+          "caliber": "a556x45",
+          "cost": {
+            "steel": 25,
+            "wood": 5
+          },
+          "feeding": "External Magazine",
+          "id": "m4",
+          "look": "m4",
+          "name": "M4 Carbine",
+          "receiver": "Dual Selective Fire",
+          "stock": "Steel Stock"
+        },
+        {
+          "barrel": "Carbine Barrel",
+          "caliber": "a762x39",
+          "cost": {
+            "steel": 20,
+            "wood": 10
+          },
+          "feeding": "External Magazine",
+          "id": "ak103",
+          "look": "ak101",
+          "name": "AK-103",
+          "receiver": "Dual Selective Fire",
+          "stock": "Steel Stock"
+        }
+      ],
+      "help": {},
+      "kind": "GUN",
+      "name": "gun blueprint",
+      "title": "Gun blueprint",
+      "viewport": "slots"
+    },
+    "HARBOR": {
+      "catalog": {
+        "parts": [
+          "timber",
+          "steel",
+          "slip",
+          "dock",
+          "boathouse"
+        ]
+      },
+      "code_max": 48,
+      "code_prefix": "C13HARBOR/1",
+      "constraints": {
+        "boathouse_size": [
+          7,
+          7
+        ],
+        "dock_length_range": [
+          4,
+          24
+        ],
+        "dock_widths": [
+          3,
+          5,
+          7,
+          9,
+          11
+        ],
+        "hulls": [
+          "schooner",
+          "freighter"
+        ],
+        "pier_length_range": [
+          1,
+          12
+        ]
+      },
+      "examples": [],
+      "help": {
+        "boathouse": {
+          "how": "Build the boathouse and turn it with a wrench until the corner matches this survey. Sail a stopped boat completely within the marked square.",
+          "use": "An open 7-by-7 slip for small boats and modular boats, not full slipway ships.",
+          "what": "Boathouse slip"
+        },
+        "dock": {
+          "how": "Dig the basin, put the gate in its flooded mouth, sail in, shut every gate and pump. Open the sluices before sailing out.",
+          "use": "A closed basin to work on a hull when drained.",
+          "what": "Drydock"
+        },
+        "slip": {
+          "how": "Build the slipway post, use a wrench to face the water, then choose a keel. Use the post to build in stages and validate the real launch.",
+          "use": "Lay a keel and launch bow-first down the marked ways.",
+          "what": "Shipbuilding slipway"
+        },
+        "steel": {
+          "how": "Fit one steel bridge span at a time from the bank or completed deck. This pays no material.",
+          "use": "A walking deck that can cross deep water.",
+          "what": "Steel pier"
+        },
+        "timber": {
+          "how": "Set a pile driver on firm footing. Fit one timber pier span at a time from shore or the last finished span.",
+          "use": "A walking deck over shallow water.",
+          "what": "Timber pier"
+        }
+      },
+      "kind": "HARBOR",
+      "name": "harbor",
+      "title": "Harbor plan",
+      "viewport": "route",
+      "window": "harbor_designer"
+    },
+    "HOUSE": {
+      "catalog": {
+        "floors": {
+          "c": {
+            "cost": {
+              "concrete": 1
+            },
+            "foundation": true,
+            "name": "concrete floor",
+            "type": "/obj/covers/concretefloor"
+          },
+          "d": {
+            "cellar": true,
+            "cost": [],
+            "foundation": false,
+            "name": "dug-out floor",
+            "type": null
+          },
+          "s": {
+            "cost": {
+              "stone": 1
+            },
+            "foundation": true,
+            "name": "stone floor",
+            "type": "/obj/covers/cobblestone"
+          },
+          "w": {
+            "cost": {
+              "wood": 1
+            },
+            "foundation": false,
+            "name": "wood floor",
+            "type": "/obj/covers/wood"
+          }
+        },
+        "furniture": {
+          "a": {
+            "accept": "/obj/structure/bed/chair",
+            "cost": {
+              "wood": 2
+            },
+            "marks": [],
+            "name": "chair",
+            "solid": false,
+            "type": "/obj/structure/bed/chair/wood"
+          },
+          "b": {
+            "accept": "/obj/structure/component_workbench",
+            "cost": {
+              "wood": 10
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "workbench",
+            "solid": true,
+            "type": "/obj/structure/component_workbench",
+            "used": true
+          },
+          "c": {
+            "accept": "/obj/structure/closet/crate",
+            "cost": {
+              "wood": 5
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "crate",
+            "not": "/obj/structure/closet/crate/chest",
+            "solid": true,
+            "type": "/obj/structure/closet/crate/empty",
+            "used": true
+          },
+          "d": {
+            "accept": "/obj/structure/bed",
+            "cost": {
+              "wood": 4
+            },
+            "marks": [],
+            "name": "bed",
+            "not": "/obj/structure/bed/chair",
+            "solid": false,
+            "type": "/obj/structure/bed/wood",
+            "used": true
+          },
+          "e": {
+            "accept": "/obj/structure/writing_desk",
+            "cost": {
+              "wood": 6
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "writing desk",
+            "solid": true,
+            "type": "/obj/structure/writing_desk",
+            "used": true
+          },
+          "f": {
+            "accept": "/obj/structure/table/rack/shelf",
+            "cost": {
+              "wood": 6
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "wooden shelf",
+            "solid": true,
+            "type": "/obj/structure/table/rack/shelf/wooden",
+            "used": true
+          },
+          "g": {
+            "accept": "/obj/structure/furnace",
+            "cost": {
+              "clay": 10
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "bloomery",
+            "not": [
+              "/obj/structure/furnace/kiln",
+              "/obj/structure/furnace/lime_kiln"
+            ],
+            "solid": true,
+            "type": "/obj/structure/furnace",
+            "used": true
+          },
+          "h": {
+            "accept": "/obj/structure/oven/fireplace",
+            "cost": {
+              "wood": 4
+            },
+            "marks": [],
+            "name": "campfire",
+            "solid": false,
+            "type": "/obj/structure/oven/fireplace",
+            "used": true
+          },
+          "i": {
+            "accept": "/obj/structure/sink",
+            "cost": {
+              "glass": 40
+            },
+            "marks": [],
+            "name": "sink",
+            "solid": false,
+            "type": "/obj/structure/sink",
+            "used": true
+          },
+          "j": {
+            "accept": "/obj/structure/anvil",
+            "cost": {
+              "iron": 20
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "anvil",
+            "solid": true,
+            "type": "/obj/structure/anvil",
+            "used": true
+          },
+          "k": {
+            "accept": "/obj/structure/bookcase",
+            "cost": {
+              "wood": 6
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "bookcase",
+            "solid": true,
+            "type": "/obj/structure/bookcase",
+            "used": true
+          },
+          "l": {
+            "accept": "/obj/item/weapon/reagent_containers/glass/barrel",
+            "cost": {
+              "wood": 5
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "barrel",
+            "solid": true,
+            "type": "/obj/item/weapon/reagent_containers/glass/barrel",
+            "used": true
+          },
+          "n": {
+            "accept": "/obj/structure/closet/crate/chest",
+            "cost": {
+              "wood": 7
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "chest",
+            "solid": true,
+            "type": "/obj/structure/closet/crate/chest",
+            "used": true
+          },
+          "r": {
+            "accept": "/obj/structure/table/rack",
+            "cost": {
+              "iron": 6
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "rack",
+            "not": "/obj/structure/table/rack/shelf",
+            "solid": true,
+            "type": "/obj/structure/table/rack",
+            "used": true
+          },
+          "s": {
+            "accept": "/obj/item/weapon/stool",
+            "cost": {
+              "wood": 2
+            },
+            "marks": [],
+            "name": "stool",
+            "solid": false,
+            "type": "/obj/item/weapon/stool/wood"
+          },
+          "t": {
+            "accept": "/obj/structure/table",
+            "cost": {
+              "wood": 4
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "table",
+            "not": "/obj/structure/table/rack",
+            "solid": true,
+            "type": "/obj/structure/table/wood",
+            "used": true
+          },
+          "v": {
+            "accept": "/obj/structure/oven/woodstove",
+            "cost": {
+              "steel": 8
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "wood stove",
+            "solid": true,
+            "type": "/obj/structure/oven/woodstove",
+            "used": true
+          },
+          "w": {
+            "accept": "/obj/structure/closet/cabinet",
+            "cost": {
+              "wood": 5
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "wardrobe",
+            "solid": true,
+            "type": "/obj/structure/closet/cabinet",
+            "used": true
+          },
+          "y": {
+            "accept": "/obj/structure/chimney",
+            "cost": {
+              "stone": 6
+            },
+            "marks": [
+              "blocks"
+            ],
+            "name": "chimney",
+            "solid": true,
+            "type": "/obj/structure/chimney"
+          }
+        },
+        "pieces": {
+          "B": {
+            "brace_reach": 0,
+            "cost": {
+              "stone": 6
+            },
+            "distance": 1,
+            "kind": "brace",
+            "marks": [
+              "blocks"
+            ],
+            "masonry": true,
+            "name": "buttress",
+            "plus": 1,
+            "reach": 0,
+            "solid": true,
+            "tier": 0,
+            "type": "/obj/structure/building_brace"
+          },
+          "C": {
+            "cost": {
+              "cement bricks": 2
+            },
+            "kind": "wall",
+            "marks": [
+              "blocks"
+            ],
+            "masonry": true,
+            "name": "concrete wall",
+            "reach": 1,
+            "solid": true,
+            "tier": 20,
+            "type": "/obj/covers/cement_wall"
+          },
+          "D": {
+            "cost": {
+              "wood": 5
+            },
+            "kind": "door",
+            "marks": [],
+            "name": "door",
+            "reach": 0,
+            "solid": false,
+            "tier": 4,
+            "type": "/obj/structure/simple_door/key_door/anyone/wood"
+          },
+          "F": {
+            "brace_reach": 2,
+            "cost": {
+              "stone": 10
+            },
+            "distance": 2,
+            "kind": "brace",
+            "marks": [
+              "blocks"
+            ],
+            "masonry": true,
+            "name": "flying buttress",
+            "plus": 1,
+            "reach": 0,
+            "solid": true,
+            "tier": 0,
+            "type": "/obj/structure/building_brace/flying"
+          },
+          "H": {
+            "cost": {
+              "wood": 4
+            },
+            "kind": "ladder",
+            "marks": [],
+            "name": "ladder",
+            "reach": 0,
+            "solid": false,
+            "tier": 0,
+            "type": "/obj/item/weapon/hole_ladder"
+          },
+          "K": {
+            "brace_reach": 2,
+            "cost": {
+              "stone": 1
+            },
+            "distance": 1,
+            "kind": "brace",
+            "marks": [],
+            "masonry": false,
+            "name": "stone corbel",
+            "plus": 0,
+            "reach": 0,
+            "solid": false,
+            "tier": 0,
+            "type": "/obj/structure/building_brace/corbel"
+          },
+          "M": {
+            "cost": {
+              "stone": 5
+            },
+            "kind": "window",
+            "marks": [
+              "blocks"
+            ],
+            "name": "stone window",
+            "reach": 1,
+            "solid": true,
+            "tier": 10,
+            "type": "/obj/structure/window_frame/joined/stonebrick"
+          },
+          "N": {
+            "cost": {
+              "wood": 5
+            },
+            "kind": "window",
+            "marks": [
+              "blocks"
+            ],
+            "name": "timber window",
+            "reach": 1,
+            "solid": true,
+            "tier": 4,
+            "type": "/obj/structure/window_frame/joined"
+          },
+          "P": {
+            "cost": {
+              "stone": 2
+            },
+            "kind": "pillar",
+            "marks": [
+              "blocks"
+            ],
+            "mine": true,
+            "name": "stone pillar",
+            "reach": 2,
+            "solid": true,
+            "tier": 10,
+            "type": "/obj/structure/mine_support/stone"
+          },
+          "Q": {
+            "cost": {
+              "concrete": 2
+            },
+            "kind": "pillar",
+            "marks": [
+              "blocks"
+            ],
+            "mine": true,
+            "name": "concrete pillar",
+            "reach": 2,
+            "solid": true,
+            "tier": 20,
+            "type": "/obj/structure/mine_support/stone/concrete"
+          },
+          "R": {
+            "cost": {
+              "wood": 2
+            },
+            "kind": "pillar",
+            "marks": [
+              "blocks"
+            ],
+            "name": "roof support",
+            "reach": 3,
+            "solid": true,
+            "tier": 4,
+            "type": "/obj/structure/roof_support"
+          },
+          "S": {
+            "cost": {
+              "stone": 8
+            },
+            "kind": "wall",
+            "marks": [
+              "blocks"
+            ],
+            "masonry": true,
+            "name": "stone wall",
+            "reach": 1,
+            "solid": true,
+            "tier": 10,
+            "type": "/obj/covers/stone_wall"
+          },
+          "T": {
+            "cost": {
+              "wood": 4
+            },
+            "kind": "wall",
+            "marks": [
+              "blocks"
+            ],
+            "name": "timber wall",
+            "reach": 1,
+            "solid": true,
+            "tier": 4,
+            "type": "/obj/covers/wood_wall/log"
+          },
+          "U": {
+            "cost": {
+              "wood": 2
+            },
+            "kind": "stairs",
+            "marks": [],
+            "name": "stairs",
+            "reach": 0,
+            "solid": false,
+            "tier": 0,
+            "type": "/obj/covers/wood/stairs"
+          },
+          "W": {
+            "brace_reach": 2,
+            "cost": {
+              "wood": 1
+            },
+            "distance": 1,
+            "kind": "brace",
+            "marks": [],
+            "masonry": false,
+            "name": "wooden corbel",
+            "plus": 0,
+            "reach": 0,
+            "solid": false,
+            "tier": 0,
+            "type": "/obj/structure/building_brace/corbel/wood"
+          },
+          "Y": {
+            "cost": {
+              "wood": 2
+            },
+            "kind": "pillar",
+            "marks": [
+              "blocks"
+            ],
+            "mine": true,
+            "name": "mine support",
+            "reach": 0,
+            "solid": true,
+            "tier": 0,
+            "type": "/obj/structure/mine_support"
+          }
+        },
+        "roofs": {
+          "c": {
+            "cost": {
+              "clay": 0.5
+            },
+            "name": "clay tile roof",
+            "type": "/obj/roof/clay"
+          },
+          "g": {
+            "cost": {
+              "glass": 1
+            },
+            "name": "glass roof",
+            "type": "/obj/roof/glass"
+          },
+          "k": {
+            "cost": {
+              "concrete": 1
+            },
+            "name": "concrete roof",
+            "type": "/obj/roof/concrete"
+          },
+          "t": {
+            "cost": {
+              "leaves": 2
+            },
+            "name": "thatch roof",
+            "type": "/obj/roof/thatch"
+          },
+          "w": {
+            "cost": {
+              "wood": 1
+            },
+            "name": "wood roof",
+            "type": "/obj/roof/wood"
+          }
+        }
+      },
+      "code_max": 9000,
+      "code_prefix": "C13HOUSE/1",
+      "constraints": {
+        "note_length": 80,
+        "notes_max": 12,
+        "side": 20,
+        "soft_storeys": 2,
+        "storeys": 6
+      },
+      "examples": [
+        "cabin",
+        "two-storey house",
+        "stone tower house"
+      ],
+      "help": {
+        "B": {
+          "how": "6 stone. Draw it right beside the wall, outside the room; set it facing the wall when you build it.",
+          "use": "The stone or concrete wall beside it carries one storey more, and stands up better to rams and shot from the other side.",
+          "what": "A buttress: a mass of masonry built against a wall."
+        },
+        "C": {
+          "how": "2 fired cement bricks. Every storey under it must be concrete too, on a stone or concrete floor.",
+          "use": "Holds the roof on its own tile and every tile touching it, and carries twenty storeys.",
+          "what": "A concrete wall, built from cement bricks."
+        },
+        "D": {
+          "how": "A wooden door takes 5 wood. Draw it in a wall, with a wall or window each side to hold the roof beside it.",
+          "use": "The way in and out. It holds the roof over its own tile only, and carries four storeys.",
+          "what": "A door."
+        },
+        "F": {
+          "how": "10 stone. Draw it two tiles out from the wall, with the tile between left free; set it facing the wall.",
+          "use": "The stone or concrete wall it serves carries one storey more and holds the roof 2 tiles away instead of 1, for a wider hall.",
+          "what": "A flying buttress: a pier two tiles out with an arch to the wall."
+        },
+        "H": {
+          "how": "4 wood. Leave the tile above it open, with a roofed tile beside it to step onto.",
+          "use": "A way up that takes one tile. Needs both hands, so crates and furniture cannot follow.",
+          "what": "A wooden ladder to the storey above."
+        },
+        "K": {
+          "how": "1 stone. Draw it right beside the wall, on the side the floor should reach; set it facing the wall.",
+          "use": "The wall beside it holds the roof 2 tiles away instead of 1: a balcony, a jettied upper floor, a wider room. It does not carry more storeys, and you can walk under it.",
+          "what": "A stone corbel: a carved bracket under the edge of a wall."
+        },
+        "M": {
+          "how": "5 stone. Glass can be fitted later.",
+          "use": "Stands in a stone wall and holds the roof like it: one tile, ten storeys.",
+          "what": "A stone window frame."
+        },
+        "N": {
+          "how": "5 wood. Glass can be fitted later.",
+          "use": "Stands in a wall and holds the roof like the wall beside it: one tile, four storeys.",
+          "what": "A timber window: a window frame, glazed or not."
+        },
+        "P": {
+          "how": "2 stone. From the second storey up a lone pillar holds only the tiles beside it; further tiles need a second support on another side.",
+          "use": "Holds the roof up to 2 tiles away, and carries ten storeys.",
+          "what": "A stone pillar."
+        },
+        "Q": {
+          "how": "2 concrete blocks from a cement mixer.",
+          "use": "Holds the roof up to 2 tiles away, and carries twenty storeys.",
+          "what": "A concrete pillar."
+        },
+        "R": {
+          "how": "2 wood. It is solid: leave room to walk round it.",
+          "use": "Holds the roof up to 3 tiles away, and carries four storeys. The cheapest way to roof a wide room.",
+          "what": "A wooden roof support: a thick upright beam."
+        },
+        "S": {
+          "how": "A stone wall takes 8 stone. For a third storey it must stand on rock or on a stone or concrete floor laid first.",
+          "use": "Holds the roof on its own tile and every tile touching it, and carries ten storeys, or six in clay brick: more than a sheet holds.",
+          "what": "A stone wall: stone, brick, clay, sandstone or marble."
+        },
+        "T": {
+          "how": "A log wall takes 4 logs; other timber walls cost what their own recipes say. Draw it along the outline of a room.",
+          "use": "Holds the roof on its own tile and every tile touching it, and carries four storeys. A straw, bamboo, paper, cloth or earth wall is drawn the same but carries only two.",
+          "what": "A timber wall: a log, plank or other wooden wall."
+        },
+        "U": {
+          "how": "2 wood or 2 stone. Leave the tile above them open, with a roofed tile beside it to step onto, and roof over the opening on the top storey.",
+          "use": "People, animals, crates and loose items go up and down them.",
+          "what": "Stairs to the storey above."
+        },
+        "W": {
+          "how": "1 wood. Draw it right beside the wall; set it facing the wall. It burns.",
+          "use": "Like a stone corbel, the wall beside it holds the roof 2 tiles away. It serves timber walls too.",
+          "what": "A wooden corbel: a timber bracket with a diagonal brace."
+        },
+        "Y": {
+          "how": "2 wood. Set it as soon as its tile is dug out, before digging further. A stone or concrete pillar holds the rock the same way.",
+          "use": "Holds the rock over a cellar or mine for 2 tiles around it, so a wide cellar does not cave in. It holds up no roof above ground.",
+          "what": "A mine support: timber props under the rock."
+        },
+        "floor_c": {
+          "how": "1 concrete block a tile, laid before the wall that stands on it.",
+          "use": "A foundation, like a stone floor, for a concrete building.",
+          "what": "A concrete floor."
+        },
+        "floor_d": {
+          "how": "Dig down with a shovel from the ground floor (Tunnel) and fit a ladder in the shaft, then dig the rock out a tile at a time with a shovel or pickaxe. A floor can be laid over it.",
+          "use": "Marks the tiles of the cellar. The rock overhead is its ceiling, so a cellar needs no roof.",
+          "what": "A dug-out cellar floor: a tile of the rock under the house, dug out."
+        },
+        "floor_s": {
+          "how": "1 stone a tile, laid before the wall that stands on it.",
+          "use": "On the ground it is a foundation: walls and pillars built on it carry as many storeys as their material allows.",
+          "what": "A stone floor: cobblestone, brick, slate, marble or sandstone."
+        },
+        "floor_w": {
+          "how": "1 wood a tile. Upstairs it is laid over the plain upper floor.",
+          "use": "A clean floor to live on. It is not a foundation: walls on it carry two storeys.",
+          "what": "A wood floor."
+        },
+        "furn_a": {
+          "how": "2 wood and a stool, by joinery.",
+          "use": "A seat you can walk past.",
+          "what": "A chair: any chair."
+        },
+        "furn_b": {
+          "how": "10 wood. Leave a tile in front of it to work from.",
+          "use": "Where tools, weapons, armour and furniture are put together.",
+          "what": "A workbench: any assembly bench."
+        },
+        "furn_c": {
+          "how": "5 wood.",
+          "use": "Storage.",
+          "what": "A crate: any crate or box but a chest."
+        },
+        "furn_d": {
+          "how": "4 wood. Leave a tile beside it to get in from.",
+          "use": "Somewhere to sleep.",
+          "what": "A bed: any bed."
+        },
+        "furn_e": {
+          "how": "6 wood.",
+          "use": "Studying, writing and copying go faster beside it.",
+          "what": "A writing desk."
+        },
+        "furn_f": {
+          "how": "6 wood for a wooden one, 6 steel for a metal one.",
+          "use": "Things on it are in plain sight and quick to reach.",
+          "what": "A shelf."
+        },
+        "furn_g": {
+          "how": "10 clay. Leave a tile in front of it to feed it from.",
+          "use": "Smelts ore into metal.",
+          "what": "A bloomery or blast furnace."
+        },
+        "furn_h": {
+          "how": "4 wood.",
+          "use": "Light, warmth and cooking.",
+          "what": "A campfire."
+        },
+        "furn_i": {
+          "how": "40 glass for a basin, 40 steel for a kitchen sink. It needs a pipe and a drain.",
+          "use": "Washing, and water when it is joined to a main.",
+          "what": "A sink."
+        },
+        "furn_j": {
+          "how": "20 iron, 25 steel, or 25 stone for one that works only soft metals. Leave room to walk round it.",
+          "use": "Where metal is forged into tools, weapons and parts.",
+          "what": "An anvil: any anvil."
+        },
+        "furn_k": {
+          "how": "6 wood.",
+          "use": "Keeps books and papers.",
+          "what": "A bookcase."
+        },
+        "furn_l": {
+          "how": "5 wood.",
+          "use": "Holds water, drink and other liquids.",
+          "what": "A barrel."
+        },
+        "furn_n": {
+          "how": "7 wood.",
+          "use": "Storage.",
+          "what": "A chest."
+        },
+        "furn_r": {
+          "how": "6 iron.",
+          "use": "Open storage for a shop or store room.",
+          "what": "A rack."
+        },
+        "furn_s": {
+          "how": "2 wood.",
+          "use": "A seat you can walk past and pick up.",
+          "what": "A stool."
+        },
+        "furn_t": {
+          "how": "A wooden table takes 4 wood. Draw chairs or stools beside it.",
+          "use": "Somewhere to eat, work and put things down.",
+          "what": "A table: any table."
+        },
+        "furn_v": {
+          "how": "8 steel.",
+          "use": "Warmth and cooking.",
+          "what": "A wood stove."
+        },
+        "furn_w": {
+          "how": "5 wood. Stand it against a wall.",
+          "use": "Keeps clothes and other things behind doors.",
+          "what": "A wardrobe or cabinet."
+        },
+        "furn_y": {
+          "how": "6 stone. Draw it on the storey straight above the fire, then on each storey over that.",
+          "use": "Carries half the warmth of a fire below up into the room it stands in.",
+          "what": "A chimney."
+        },
+        "note": {
+          "how": "Click a tile and type up to 80 characters. Save an empty note to take it off. A plan holds 12 notes.",
+          "use": "A reminder for yourself or whoever builds from the plan: where the hearth goes, whose room it is.",
+          "what": "A note pinned to a tile."
+        },
+        "roof_c": {
+          "how": "Half a clay a tile, fired in a kiln. Draw it over every tile of the storey, wall tiles included.",
+          "use": "Shelter from rain, snow and sun, and the floor of the storey above.",
+          "what": "Clay tile roofing."
+        },
+        "roof_g": {
+          "how": "1 glass a tile.",
+          "use": "A roof that lets the light through.",
+          "what": "Glass roofing."
+        },
+        "roof_k": {
+          "how": "1 concrete block a tile.",
+          "use": "Shelter that does not burn, and the floor of the storey above.",
+          "what": "Concrete roofing."
+        },
+        "roof_t": {
+          "how": "2 leaves a tile. Draw it over every tile of the storey, wall tiles included.",
+          "use": "Shelter from rain, snow and sun, and the floor of the storey above.",
+          "what": "Thatch roofing."
+        },
+        "roof_w": {
+          "how": "1 wood a tile. Draw it over every tile of the storey, wall tiles included.",
+          "use": "Shelter from rain, snow and sun, and the floor of the storey above.",
+          "what": "Wood roofing."
+        },
+        "x": {
+          "how": "Click or drag over tiles. A right-click with any other tool clears only what that tool draws: the piece, the floor, the roof or the furniture. Undo brings it back.",
+          "use": "Clears everything on a tile of this storey.",
+          "what": "The eraser."
+        }
+      },
+      "kind": "HOUSE",
+      "name": "house",
+      "title": "House plan",
+      "viewport": "grid",
+      "window": "house_designer"
+    },
+    "MECH": {
+      "catalog": {
+        "parts": {
+          "B": {
+            "how": "Rings on a pull or on throwing a lever over, subject to its usual cooldown.",
+            "name": "Bell",
+            "role": "actuator"
+          },
+          "C": {
+            "how": "A pull toggles a gate and rings a bell.",
+            "name": "Pull cord",
+            "role": "trigger"
+          },
+          "G": {
+            "how": "The nearby winch moves the gate. A cord does not attach directly to the gate.",
+            "name": "Portcullis",
+            "role": "gate"
+          },
+          "L": {
+            "how": "Throw it over or back to set its connected mechanisms.",
+            "name": "Lever",
+            "role": "trigger"
+          },
+          "P": {
+            "how": "A stranger or sufficiently large animal can trigger it. The setter's people are ignored.",
+            "name": "Pressure plate",
+            "role": "trigger"
+          },
+          "S": {
+            "how": "A lever raises or lowers the boards; a single pull toggles them. This does not run a pump.",
+            "name": "Sluice gate",
+            "role": "actuator"
+          },
+          "W": {
+            "how": "Put it within two tiles of the portcullis it works. Only the winch end takes a cord.",
+            "name": "Gate winch",
+            "role": "actuator"
+          }
+        }
+      },
+      "code_max": 1024,
+      "code_prefix": "C13MECH/1",
+      "constraints": {
+        "cord_reach": 7,
+        "max_cords": 32,
+        "max_parts": 24,
+        "side": 12,
+        "trigger_cords": 4,
+        "winch_reach": 2
+      },
+      "examples": [],
+      "help": {
+        "B": {
+          "how": "Rings on a pull or on throwing a lever over, subject to its usual cooldown.",
+          "use": "actuator",
+          "what": "Bell"
+        },
+        "C": {
+          "how": "A pull toggles a gate and rings a bell.",
+          "use": "trigger",
+          "what": "Pull cord"
+        },
+        "G": {
+          "how": "The nearby winch moves the gate. A cord does not attach directly to the gate.",
+          "use": "gate",
+          "what": "Portcullis"
+        },
+        "L": {
+          "how": "Throw it over or back to set its connected mechanisms.",
+          "use": "trigger",
+          "what": "Lever"
+        },
+        "P": {
+          "how": "A stranger or sufficiently large animal can trigger it. The setter's people are ignored.",
+          "use": "trigger",
+          "what": "Pressure plate"
+        },
+        "S": {
+          "how": "A lever raises or lowers the boards; a single pull toggles them. This does not run a pump.",
+          "use": "actuator",
+          "what": "Sluice gate"
+        },
+        "W": {
+          "how": "Put it within two tiles of the portcullis it works. Only the winch end takes a cord.",
+          "use": "actuator",
+          "what": "Gate winch"
+        }
+      },
+      "kind": "MECH",
+      "name": "contraption",
+      "title": "Contraption plan",
+      "viewport": "graph",
+      "window": "contraption_designer"
+    },
+    "RAIL": {
+      "catalog": {
+        "tools": {
+          "curve_4": {
+            "name": "radius 4 curve",
+            "radius": 4,
+            "role": "curve"
+          },
+          "curve_8": {
+            "name": "radius 8 curve",
+            "radius": 8,
+            "role": "curve"
+          },
+          "track": {
+            "name": "rail track",
+            "role": "track"
+          }
+        }
+      },
+      "code_max": 16000,
+      "code_prefix": "C13RAIL/1",
+      "constraints": {
+        "arc_radii": [
+          4,
+          8
+        ],
+        "side": 40
+      },
+      "examples": [],
+      "help": {},
+      "kind": "RAIL",
+      "name": "railway",
+      "title": "Rail plan",
+      "viewport": "grid",
+      "window": "rail_designer"
+    },
+    "ROCKET": {
+      "catalog": {
+        "frames": {
+          "a": {
+            "age": 7,
+            "cost": 1,
+            "factor": 0.6,
+            "name": "aluminium",
+            "stock": "aluminium",
+            "wear": 1
+          },
+          "c": {
+            "age": 8,
+            "cost": 0.5,
+            "factor": 0.4,
+            "name": "composite",
+            "stock": "fiberglass",
+            "wear": 1.5
+          },
+          "s": {
+            "age": 7,
+            "cost": 1,
+            "factor": 1.0,
+            "name": "steel",
+            "stock": "steel",
+            "wear": 1
+          },
+          "t": {
+            "age": 7,
+            "cost": 0.5,
+            "factor": 0.5,
+            "name": "titanium",
+            "stock": "titanium",
+            "wear": 0.5
+          }
+        },
+        "legs": {
+          "landing": {
+            "after": "transfer",
+            "dv": 1.8,
+            "name": "Land on the Moon"
+          },
+          "liftoff": {
+            "after": null,
+            "dv": 0,
+            "name": "Liftoff"
+          },
+          "lunar_return": {
+            "after": "landing",
+            "dv": 2.2,
+            "name": "Come home from the Moon"
+          },
+          "orbit": {
+            "after": "liftoff",
+            "dv": 7.0,
+            "name": "Reach orbit"
+          },
+          "return": {
+            "after": "orbit",
+            "dv": 0.1,
+            "name": "Come home from orbit"
+          },
+          "transfer": {
+            "after": "orbit",
+            "dv": 2.5,
+            "name": "Lunar transfer"
+          }
+        },
+        "pieces": {
+          "C": {
+            "age": 7,
+            "dry": 2.6,
+            "height": 1,
+            "name": "crew capsule",
+            "prop": 0,
+            "thrust": 0,
+            "ve": 0,
+            "what": "Three seats. It needs a heat shield under it and parachutes over it to come home."
+          },
+          "D": {
+            "age": 7,
+            "dry": 0.5,
+            "framed": true,
+            "height": 1,
+            "name": "decoupler",
+            "prop": 0,
+            "thrust": 0,
+            "ve": 0,
+            "what": "Ends a stage: everything below it drops away when that stage is empty."
+          },
+          "E": {
+            "age": 7,
+            "dry": 1.5,
+            "height": 1,
+            "name": "sea-level engine",
+            "prop": 0,
+            "thrust": 1100,
+            "ve": 2.9,
+            "what": "Lifts the rocket off the pad. Put one or more at the bottom of the first stage."
+          },
+          "G": {
+            "age": 7,
+            "dry": 0.6,
+            "height": 0,
+            "name": "landing legs",
+            "prop": 0,
+            "thrust": 0,
+            "ve": 0,
+            "what": "A fitting at the bottom of the top stage, for whatever lands on the Moon."
+          },
+          "K": {
+            "age": 7,
+            "dry": 1.0,
+            "height": 1,
+            "name": "cargo bay",
+            "prop": 0,
+            "thrust": 0,
+            "ve": 0,
+            "what": "Carries up to 20 hold items, planned at a full 5 tonnes."
+          },
+          "L": {
+            "age": 7,
+            "dry": 0.4,
+            "height": 0,
+            "name": "landing rockets",
+            "prop": 0,
+            "thrust": 0,
+            "ve": 0,
+            "what": "A fitting directly under the heat shield. They set the capsule down softly on dry ground."
+          },
+          "M": {
+            "age": 7,
+            "dry": 1.2,
+            "height": 1,
+            "name": "service module",
+            "prop": 2.5,
+            "thrust": 60,
+            "ve": 3.0,
+            "what": "A small retro engine, its own propellant and power. It rides with the capsule and burns last, for the trip home or the last push."
+          },
+          "N": {
+            "age": 9,
+            "dry": 6.0,
+            "height": 1,
+            "name": "nuclear thermal engine",
+            "prop": 0,
+            "thrust": 330,
+            "ve": 8.5,
+            "what": "A reactor heats the propellant through an iridium-lined chamber: more than twice a vacuum engine's efficiency, but heavy and it cannot lift off. Needs Nuclear Thermal Propulsion research."
+          },
+          "Q": {
+            "age": 7,
+            "dry": 0.6,
+            "height": 1,
+            "name": "probe bus",
+            "prop": 0,
+            "thrust": 0,
+            "ve": 0,
+            "what": "An uncrewed probe with cameras and a radio. Flown to the Moon it maps it for your mission console."
+          },
+          "R": {
+            "age": 7,
+            "dry": 0.3,
+            "height": 0,
+            "name": "parachutes",
+            "prop": 0,
+            "thrust": 0,
+            "ve": 0,
+            "what": "A fitting directly over the capsule. Alone they set it down in water near where the crew come home."
+          },
+          "T": {
+            "age": 7,
+            "dry": 2.0,
+            "framed": true,
+            "height": 1,
+            "name": "propellant tank",
+            "prop": 15,
+            "thrust": 0,
+            "ve": 0,
+            "what": "Holds 15 tonnes of propellant for the engines of its stage. Its frame sets how much it weighs."
+          },
+          "V": {
+            "age": 7,
+            "dry": 1.0,
+            "height": 1,
+            "name": "vacuum engine",
+            "prop": 0,
+            "thrust": 250,
+            "ve": 3.9,
+            "what": "Efficient but weak; it cannot lift off. Use it at the bottom of an upper stage."
+          },
+          "X": {
+            "age": 7,
+            "dry": 0.5,
+            "height": 0,
+            "name": "heat shield",
+            "prop": 0,
+            "thrust": 0,
+            "ve": 0,
+            "what": "A fitting directly under the capsule. It survives a return from orbit, not from the Moon."
+          },
+          "Y": {
+            "age": 7,
+            "dry": 0.9,
+            "height": 0,
+            "name": "heavy heat shield",
+            "prop": 0,
+            "thrust": 0,
+            "ve": 0,
+            "what": "A fitting directly under the capsule, thick enough for a return from the Moon."
+          }
+        }
+      },
+      "code_max": 120,
+      "code_prefix": "C13ROCKET/1",
+      "constraints": {
+        "booster_options": [
+          0,
+          2,
+          4,
+          6
+        ],
+        "flyback_age": 8,
+        "gravity": 9.81,
+        "liftoff_twr": 1.2,
+        "max_pieces": 20,
+        "max_sections": 16,
+        "storey_sections": 4,
+        "upper_twr": 0.3
+      },
+      "examples": [
+        "crew orbiter",
+        "cargo hauler",
+        "lunar probe"
+      ],
+      "help": {
+        "B": {
+          "how": "Set the count on the sheet. Built for 15 steel each.",
+          "use": "They burn beside the first stage and drop when empty.",
+          "what": "Strap-on solid boosters, in pairs up to six."
+        },
+        "C": {
+          "how": "One section of the stack.",
+          "use": "Three seats. It needs a heat shield under it and parachutes over it to come home.",
+          "what": "The crew capsule (2.6 t dry)."
+        },
+        "D": {
+          "how": "One section of the stack.",
+          "use": "Ends a stage: everything below it drops away when that stage is empty.",
+          "what": "The decoupler (0.5 t dry)."
+        },
+        "E": {
+          "how": "One section of the stack.",
+          "use": "Lifts the rocket off the pad. Put one or more at the bottom of the first stage.",
+          "what": "The sea-level engine (1.5 t dry)."
+        },
+        "G": {
+          "how": "A fitting: it takes no section.",
+          "use": "A fitting at the bottom of the top stage, for whatever lands on the Moon.",
+          "what": "The landing legs (0.6 t dry)."
+        },
+        "K": {
+          "how": "One section of the stack.",
+          "use": "Carries up to 20 hold items, planned at a full 5 tonnes.",
+          "what": "The cargo bay (1.0 t dry)."
+        },
+        "L": {
+          "how": "A fitting: it takes no section.",
+          "use": "A fitting directly under the heat shield. They set the capsule down softly on dry ground.",
+          "what": "The landing rockets (0.4 t dry)."
+        },
+        "M": {
+          "how": "One section of the stack.",
+          "use": "A small retro engine, its own propellant and power. It rides with the capsule and burns last, for the trip home or the last push.",
+          "what": "The service module (1.2 t dry)."
+        },
+        "N": {
+          "how": "One section of the stack.",
+          "use": "A reactor heats the propellant through an iridium-lined chamber: more than twice a vacuum engine's efficiency, but heavy and it cannot lift off. Needs Nuclear Thermal Propulsion research.",
+          "what": "The nuclear thermal engine (6.0 t dry)."
+        },
+        "Q": {
+          "how": "One section of the stack.",
+          "use": "An uncrewed probe with cameras and a radio. Flown to the Moon it maps it for your mission console.",
+          "what": "The probe bus (0.6 t dry)."
+        },
+        "R": {
+          "how": "A fitting: it takes no section.",
+          "use": "A fitting directly over the capsule. Alone they set it down in water near where the crew come home.",
+          "what": "The parachutes (0.3 t dry)."
+        },
+        "T": {
+          "how": "One section of the stack.",
+          "use": "Holds 15 tonnes of propellant for the engines of its stage. Its frame sets how much it weighs.",
+          "what": "The propellant tank (2.0 t dry)."
+        },
+        "V": {
+          "how": "One section of the stack.",
+          "use": "Efficient but weak; it cannot lift off. Use it at the bottom of an upper stage.",
+          "what": "The vacuum engine (1.0 t dry)."
+        },
+        "X": {
+          "how": "A fitting: it takes no section.",
+          "use": "A fitting directly under the capsule. It survives a return from orbit, not from the Moon.",
+          "what": "The heat shield (0.5 t dry)."
+        },
+        "Y": {
+          "how": "A fitting: it takes no section.",
+          "use": "A fitting directly under the capsule, thick enough for a return from the Moon.",
+          "what": "The heavy heat shield (0.9 t dry)."
+        },
+        "x": {
+          "how": "Click a piece. Undo brings it back.",
+          "use": "Removes a piece from the stack.",
+          "what": "The eraser."
+        }
+      },
+      "kind": "ROCKET",
+      "min_age": 7,
+      "name": "rocket",
+      "title": "Rocket sheet",
+      "viewport": "stack",
+      "window": "rocket_designer"
+    },
+    "SEABASE": {
+      "catalog": {
+        "pieces": {
+          "A": {
+            "core": "/obj/structure/habitat_core/airlock",
+            "kind": "airlock",
+            "kit": "/obj/item/habitat_kit/airlock",
+            "name": "airlock"
+          },
+          "C": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "station",
+            "kit": "/obj/item/habitat_kit/workshop",
+            "name": "command module"
+          },
+          "G": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "greenhouse",
+            "kit": "/obj/item/habitat_kit/greenhouse",
+            "name": "greenhouse module"
+          },
+          "M": {
+            "core": "/obj/structure/habitat_core/moon_pool",
+            "kind": "moon pool",
+            "kit": "/obj/item/habitat_kit/moon_pool",
+            "name": "moon pool"
+          },
+          "Q": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "quarters",
+            "kit": "/obj/item/habitat_kit",
+            "name": "quarters module"
+          },
+          "S": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "storage",
+            "kit": "/obj/item/habitat_kit/storage",
+            "name": "storage module"
+          },
+          "W": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "workshop",
+            "kit": "/obj/item/habitat_kit/workshop",
+            "name": "workshop module"
+          }
+        }
+      },
+      "code_max": 400,
+      "code_prefix": "C13SEABASE/1",
+      "constraints": {
+        "allowance": 4,
+        "base_steel": 160,
+        "depth_steel": 20,
+        "extra_steel": 60,
+        "max_modules": 12,
+        "side": 7
+      },
+      "examples": [
+        "shelf habitat",
+        "open water station",
+        "deep research base"
+      ],
+      "help": {
+        "A": {
+          "how": "Dock it to exactly one module so its outer hatch faces the sea; an airlock module kit (50 steel, Sealed Habitats) adds another.",
+          "use": "A lock-out for divers: pump it down, open the outer hatch and it floods; shut it and pressurise to blow it dry.",
+          "what": "An airlock with an inner and an outer hatch."
+        },
+        "C": {
+          "how": "Every plan has exactly one; it is built with the base.",
+          "use": "Holds her heater, CO2 scrubber, electrolyser, bilge pump, workbench and supply crate.",
+          "what": "The command module: the base's first sealed module."
+        },
+        "G": {
+          "how": "Built with the base; a greenhouse module kit (60 steel, Sealed Habitats) adds another.",
+          "use": "Grows food aboard and turns CO2 back into oxygen.",
+          "what": "A greenhouse module with two hydroponics trays."
+        },
+        "M": {
+          "how": "Built with the base; a moon pool module kit (60 steel, Sealed Habitats) adds another.",
+          "use": "Divers in sealed suits drop through it to the seabed and come back up the same way. Its air holds the water down; if the air is lost it floods.",
+          "what": "A moon pool: a wet room open to the sea through a well in its floor."
+        },
+        "Q": {
+          "how": "Built with the base; on the seabed a habitat module kit (60 steel, Sealed Habitats) adds another.",
+          "use": "Where her crew sleep; a bunk can be claimed as a home bed.",
+          "what": "A quarters module with two bunks."
+        },
+        "S": {
+          "how": "Built with the base; a storage module kit (60 steel, Sealed Habitats) adds another.",
+          "use": "Keeps supplies, catch and spares aboard.",
+          "what": "A storage module with two crates."
+        },
+        "W": {
+          "how": "Built with the base; a workshop module kit (60 steel, Sealed Habitats) adds another.",
+          "use": "Room to craft and repair aboard.",
+          "what": "A workshop module with a workbench."
+        }
+      },
+      "kind": "SEABASE",
+      "min_age": 7,
+      "name": "underwater base",
+      "title": "Base plan",
+      "viewport": "grid",
+      "window": "seabase_designer"
+    },
+    "SHIP": {
+      "catalog": {
+        "decks": {
+          "-1": {
+            "cost": {
+              "steel": 1
+            },
+            "floor": "s",
+            "name": "hold"
+          },
+          "-2": {
+            "cost": {
+              "steel": 1
+            },
+            "floor": "s",
+            "name": "deck under her hold"
+          },
+          "-3": {
+            "cost": {
+              "steel": 1
+            },
+            "floor": "s",
+            "name": "lowest deck"
+          },
+          "1": {
+            "cost": {
+              "wood": 2
+            },
+            "floor": "w",
+            "name": "deck above"
+          },
+          "2": {
+            "cost": {
+              "wood": 2
+            },
+            "floor": "w",
+            "name": "second deck above"
+          },
+          "3": {
+            "cost": {
+              "wood": 2
+            },
+            "floor": "w",
+            "name": "third deck above"
+          }
+        },
+        "floors": {
+          "s": {
+            "cost": {
+              "steel": 1
+            },
+            "name": "steel floor",
+            "path": "/obj/covers/steelplating"
+          },
+          "w": {
+            "cost": {
+              "wood": 2
+            },
+            "name": "plank floor",
+            "path": "/obj/covers/repairedfloor"
+          }
+        },
+        "pieces": {
+          "A": {
+            "cost": {
+              "iron": 8
+            },
+            "load": 1,
+            "name": "iron anchor",
+            "path": "/obj/structure/hull_anchor"
+          },
+          "AP": {
+            "cost": {
+              "steel": 15
+            },
+            "load": 1,
+            "name": "belt armour plate",
+            "node": "naval_mines",
+            "path": "/obj/structure/hull_armour"
+          },
+          "B": {
+            "cost": {
+              "wood": 4
+            },
+            "decks": true,
+            "load": 0.1,
+            "name": "bed",
+            "path": "/obj/structure/bed/wood"
+          },
+          "BT": {
+            "cost": {
+              "steel": 20
+            },
+            "load": 0.5,
+            "name": "ballast tank",
+            "node": "sealed_habitats",
+            "path": "/obj/structure/hull_ballast"
+          },
+          "C": {
+            "cost": {
+              "wood": 5
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "wood crate",
+            "path": "/obj/structure/closet/crate/empty"
+          },
+          "CH": {
+            "cost": {
+              "wood": 6
+            },
+            "load": 0.1,
+            "name": "cargo hatch",
+            "path": "/obj/structure/cargo_hatch"
+          },
+          "CP": {
+            "cost": {
+              "wood": 10
+            },
+            "load": 0.5,
+            "name": "capstan",
+            "path": "/obj/structure/hull_capstan"
+          },
+          "CR": {
+            "cost": {
+              "steel": 25
+            },
+            "load": 0.5,
+            "name": "cable drum",
+            "node": "sealed_habitats",
+            "path": "/obj/structure/subsea_cable_drum",
+            "turns": true
+          },
+          "D": {
+            "cost": {
+              "wood": 5
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "door",
+            "path": "/obj/structure/simple_door/key_door/anyone/wood",
+            "turns": true
+          },
+          "DC": {
+            "bolted": true,
+            "cost": {
+              "steel": 15
+            },
+            "load": 0.5,
+            "name": "depth charge rack",
+            "node": "magnetic_mines",
+            "path": "/obj/structure/depth_charge_rack",
+            "turns": true
+          },
+          "DG": {
+            "bolted": true,
+            "cost": {
+              "steel": 15
+            },
+            "load": 0.5,
+            "name": "degaussing coil",
+            "node": "magnetic_mines",
+            "path": "/obj/structure/degaussing_coil"
+          },
+          "DV": {
+            "cost": {
+              "electronics": 30
+            },
+            "load": 0.5,
+            "name": "diving station",
+            "node": "sealed_habitats",
+            "path": "/obj/structure/hull_dive_station",
+            "turns": true
+          },
+          "E": {
+            "cost": {
+              "steel": 15
+            },
+            "drive": "engine",
+            "load": 1,
+            "name": "steam engine",
+            "path": "/obj/structure/engine/external/steam"
+          },
+          "EA": {
+            "cc": 2000,
+            "cost": {
+              "steel": 120
+            },
+            "drive": "engine",
+            "engine": "ethanol",
+            "load": 1,
+            "name": "ethanol-gasoline engine",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/gasoline/ethanol"
+          },
+          "EB": {
+            "cc": 2000,
+            "cost": {
+              "steel": 90
+            },
+            "drive": "engine",
+            "engine": "biodiesel",
+            "load": 1,
+            "name": "biodiesel engine",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/diesel/biodiesel"
+          },
+          "ED": {
+            "cc": 2000,
+            "cost": {
+              "steel": 80
+            },
+            "drive": "engine",
+            "engine": "diesel",
+            "load": 1,
+            "name": "diesel engine",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/diesel"
+          },
+          "EF": {
+            "cc": 2000,
+            "cost": {
+              "steel": 200
+            },
+            "drive": "engine",
+            "engine": "efficient",
+            "load": 1,
+            "name": "high efficiency gasoline engine",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/gasoline/efficient"
+          },
+          "EG": {
+            "cc": 2000,
+            "cost": {
+              "steel": 100
+            },
+            "drive": "engine",
+            "engine": "gasoline",
+            "load": 1,
+            "name": "gasoline engine",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/gasoline"
+          },
+          "EH": {
+            "cc": 2000,
+            "cost": {
+              "steel": 86
+            },
+            "drive": "engine",
+            "engine": "hesselman",
+            "load": 1,
+            "name": "Hesselman engine",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/hesselman"
+          },
+          "EN": {
+            "cost": {
+              "steel": 80
+            },
+            "drive": "engine",
+            "load": 1,
+            "name": "naval reactor plant",
+            "node": "compact_reactors",
+            "path": "/obj/structure/engine/external/steam/nuclear"
+          },
+          "EO": {
+            "cc": 2000,
+            "cost": {
+              "steel": 66
+            },
+            "drive": "engine",
+            "engine": "hotbulb",
+            "load": 1,
+            "name": "hot bulb engine",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/hotbulb"
+          },
+          "ET": {
+            "cc": 1000,
+            "cost": {
+              "steel": 40
+            },
+            "drive": "engine",
+            "engine": "twostroke",
+            "load": 1,
+            "name": "two-stroke gasoline engine",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/gasoline/twostroke"
+          },
+          "EU": {
+            "cc": 2000,
+            "cost": {
+              "steel": 146
+            },
+            "drive": "engine",
+            "engine": "turbine",
+            "load": 1,
+            "name": "turbine engine",
+            "node": "machined_tools",
+            "path": "/obj/structure/engine/internal/turbine"
+          },
+          "F": {
+            "cost": {
+              "wood": 6
+            },
+            "load": 0.1,
+            "name": "figurehead",
+            "path": "/obj/structure/figurehead",
+            "turns": true
+          },
+          "FM": {
+            "cost": {
+              "steel": 15
+            },
+            "load": 0.1,
+            "name": "medium fuel tank (180u)",
+            "node": "combustion",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/smalltank",
+            "tank": true
+          },
+          "FT": {
+            "cost": {
+              "steel": 20
+            },
+            "load": 0.1,
+            "name": "large fuel tank (250u)",
+            "node": "combustion",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank",
+            "tank": true
+          },
+          "FX": {
+            "cost": {
+              "steel": 36
+            },
+            "load": 0.1,
+            "name": "huge fuel tank (450u)",
+            "node": "combustion",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/tank",
+            "tank": true
+          },
+          "FY": {
+            "cost": {
+              "steel": 10
+            },
+            "load": 0.1,
+            "name": "small fuel tank (120u)",
+            "node": "combustion",
+            "path": "/obj/item/weapon/reagent_containers/glass/barrel/fueltank/small",
+            "tank": true
+          },
+          "G": {
+            "cost": {
+              "wood": 5
+            },
+            "decks": true,
+            "load": 0.1,
+            "name": "window",
+            "path": "/obj/structure/window_frame/joined"
+          },
+          "GP": {
+            "cost": {
+              "wood": 4
+            },
+            "decks": true,
+            "load": 0,
+            "name": "wooden gun port",
+            "path": "/obj/structure/railing/built/gunwale/gun_port",
+            "turns": true
+          },
+          "GS": {
+            "cost": {
+              "steel": 4
+            },
+            "decks": true,
+            "load": 0,
+            "name": "steel gun port",
+            "path": "/obj/structure/railing/built/gunwale/bulwark/gun_port",
+            "turns": true
+          },
+          "GT": {
+            "cost": {
+              "steel": 60
+            },
+            "load": 1.5,
+            "name": "ship's gun turret",
+            "node": "naval_mines",
+            "path": "/obj/structure/cannon/modern/ship_turret",
+            "turns": true
+          },
+          "GU": {
+            "cost": {
+              "electronics": 20
+            },
+            "load": 0.5,
+            "mode": "hull_guns",
+            "name": "gunnery station",
+            "path": "/obj/structure/hull_gunnery_station",
+            "turns": true
+          },
+          "H": {
+            "cost": {
+              "wood": 12
+            },
+            "fires": true,
+            "load": 1.5,
+            "name": "wooden cannon",
+            "path": "/obj/structure/cannon/hooped",
+            "turns": true
+          },
+          "HG": {
+            "cost": {
+              "steel": 30
+            },
+            "load": 0.5,
+            "mode": "hull_guns",
+            "name": "hull gun",
+            "path": "/obj/structure/hull_gun",
+            "turns": true
+          },
+          "HY": {
+            "bolted": true,
+            "cost": {
+              "steel": 12
+            },
+            "load": 0.5,
+            "name": "hydrophone set",
+            "node": "magnetic_mines",
+            "path": "/obj/structure/hydrophone"
+          },
+          "I": {
+            "cost": {
+              "steel": 15
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "steel door",
+            "path": "/obj/structure/simple_door/key_door/anyone/fire_door/steel",
+            "turns": true
+          },
+          "J": {
+            "cost": {
+              "wood": 10
+            },
+            "drive": "sail",
+            "load": 0.5,
+            "name": "bowsprit",
+            "path": "/obj/structure/vehicleparts/movement/sail/bowsprit"
+          },
+          "K": {
+            "cost": {
+              "wood": 8
+            },
+            "load": 0.4,
+            "name": "killick",
+            "path": "/obj/structure/hull_anchor/stone"
+          },
+          "L": {
+            "cost": {
+              "steel": 25
+            },
+            "fires": true,
+            "load": 0.5,
+            "name": "torpedo tube",
+            "node": "naval_mines",
+            "path": "/obj/structure/torpedo_tube",
+            "turns": true
+          },
+          "LD": {
+            "cost": {
+              "steel": 6
+            },
+            "load": 0.1,
+            "name": "lifeboat davits",
+            "path": "/obj/structure/lifeboat_davit",
+            "turns": true
+          },
+          "M": {
+            "cost": {
+              "wood": 15
+            },
+            "drive": "sail",
+            "load": 0.5,
+            "name": "ship mast",
+            "path": "/obj/structure/vehicleparts/movement/sail"
+          },
+          "MP": {
+            "cost": {
+              "steel": 30
+            },
+            "load": 0.1,
+            "name": "moon pool",
+            "node": "sealed_habitats",
+            "path": "/obj/structure/hull_sub_bay/moon_pool"
+          },
+          "N": {
+            "cost": {
+              "wood": 23
+            },
+            "drive": "sail",
+            "load": 0.5,
+            "name": "mast with a crow's nest",
+            "path": "/obj/structure/vehicleparts/movement/sail/crows_nest"
+          },
+          "O": {
+            "cost": {
+              "wood": 6
+            },
+            "helm": true,
+            "load": 0.5,
+            "name": "steering oar",
+            "path": "/obj/structure/hull_tiller/steering_oar"
+          },
+          "P": {
+            "cost": {
+              "iron": 6
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "hand bilge pump",
+            "path": "/obj/structure/cellar_pump/lever"
+          },
+          "Q": {
+            "cost": {
+              "iron": 12
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "steam bilge pump",
+            "path": "/obj/structure/cellar_pump/steam"
+          },
+          "R": {
+            "cost": {
+              "wood": 6
+            },
+            "drive": "oars",
+            "load": 0.1,
+            "name": "rowing bench",
+            "path": "/obj/structure/bed/chair/wood/rowing_bench",
+            "turns": true
+          },
+          "RD": {
+            "cost": {
+              "electronics": 25
+            },
+            "load": 0.5,
+            "name": "reactor desk",
+            "node": "compact_reactors",
+            "path": "/obj/structure/reactor_desk",
+            "turns": true
+          },
+          "S": {
+            "carries": 3,
+            "cost": {
+              "wood": 2
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "deck pillar",
+            "path": "/obj/structure/roof_support"
+          },
+          "SB": {
+            "cost": {
+              "steel": 30
+            },
+            "load": 0.1,
+            "name": "submersible bay",
+            "node": "sealed_habitats",
+            "path": "/obj/structure/hull_sub_bay"
+          },
+          "SL": {
+            "cost": {
+              "steel": 6
+            },
+            "load": 0.5,
+            "name": "searchlight",
+            "node": "utilities",
+            "path": "/obj/structure/searchlight",
+            "turns": true
+          },
+          "SM": {
+            "bolted": true,
+            "cost": {
+              "steel": 10
+            },
+            "load": 0.5,
+            "name": "magnetic sweep reel",
+            "node": "magnetic_mines",
+            "path": "/obj/structure/mine_sweep/magnetic"
+          },
+          "SN": {
+            "cost": {
+              "electronics": 25
+            },
+            "load": 0.5,
+            "name": "sonar station",
+            "node": "sealed_habitats",
+            "path": "/obj/structure/hull_sonar_station",
+            "turns": true
+          },
+          "SO": {
+            "bolted": true,
+            "cost": {
+              "steel": 8
+            },
+            "load": 0.5,
+            "name": "Oropesa sweep",
+            "node": "naval_mines",
+            "path": "/obj/structure/mine_sweep/oropesa"
+          },
+          "SR": {
+            "cost": {
+              "wood": 6
+            },
+            "decks": true,
+            "load": 0.1,
+            "name": "shell rack",
+            "node": "gunsmithing",
+            "path": "/obj/structure/shellrack"
+          },
+          "SX": {
+            "cost": {
+              "iron": 8
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "ship's strongbox",
+            "path": "/obj/structure/closet/crate/sea_strongbox"
+          },
+          "T": {
+            "cost": {
+              "wood": 10
+            },
+            "helm": true,
+            "load": 0.5,
+            "name": "tiller",
+            "path": "/obj/structure/hull_tiller"
+          },
+          "U": {
+            "cost": {
+              "steel": 4
+            },
+            "decks": true,
+            "load": 0.1,
+            "name": "sump pump",
+            "path": "/obj/structure/cellar_pump/sump"
+          },
+          "V": {
+            "cost": {
+              "steel": 5
+            },
+            "decks": true,
+            "load": 0.1,
+            "name": "steel window",
+            "path": "/obj/structure/window_frame/metal"
+          },
+          "W": {
+            "carries": 1,
+            "cost": {
+              "planks": 4,
+              "wood": 2
+            },
+            "decks": true,
+            "load": 0.3,
+            "name": "plank wall",
+            "path": "/obj/covers/wood_wall/adjustable"
+          },
+          "WB": {
+            "carries": 1,
+            "cost": {
+              "steel": 8
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "watertight bulkhead",
+            "path": "/obj/structure/hull_bulkhead"
+          },
+          "WT": {
+            "cost": {
+              "steel": 20
+            },
+            "decks": true,
+            "load": 0.5,
+            "name": "watertight door",
+            "path": "/obj/structure/simple_door/key_door/anyone/fire_door/steel/watertight",
+            "turns": true
+          },
+          "X": {
+            "cost": {
+              "wood": 4
+            },
+            "decks": true,
+            "ladder": true,
+            "load": 0.1,
+            "name": "ladder",
+            "path": "/obj/structure/multiz/ladder/up/placed"
+          },
+          "Y": {
+            "cost": {
+              "wood": 4
+            },
+            "load": 0,
+            "name": "gangway",
+            "path": "/obj/structure/railing/built/gunwale/gangway",
+            "turns": true
+          },
+          "Z": {
+            "cost": {
+              "steel": 35
+            },
+            "fires": true,
+            "load": 1.5,
+            "name": "cannon",
+            "path": "/obj/structure/cannon",
+            "turns": true
+          }
+        }
+      },
+      "code_max": 8000,
+      "code_prefix": "C13SHIP/1",
+      "constraints": {
+        "ballast_per_mast": 0.05,
+        "burden_per_tile": 0.5,
+        "max_deck": 300,
+        "max_tiles": 200,
+        "side": 40
+      },
+      "examples": [
+        "rowing galley",
+        "sloop",
+        "steel cutter",
+        "merchantman"
+      ],
+      "help": {
+        "A": {
+          "how": "Fit it on her deck; its holding adds to any killicks she carries.",
+          "use": "Holds 100 tiles of hull when her anchor is called down at the helm.",
+          "what": "An iron anchor on its cable."
+        },
+        "AP": {
+          "how": "Draw plates along the tiles at her sides. Crew walk over them. Needs Naval Mines research.",
+          "use": "A blast on its tile reaches her floor much weakened, so she is not holed there, and it covers the hold under it too. A direct hit spends the plate. Each plate weighs a tile of hull.",
+          "what": "A belt armour plate: a thick steel plate bolted along her side at the waterline."
+        },
+        "B": {
+          "how": "Fit beds in a cabin or below the deck above.",
+          "use": "A berth for crew to sleep aboard on long voyages.",
+          "what": "A wooden bed."
+        },
+        "BT": {
+          "how": "Fit one on her main deck for every 40 tiles of her hull, counting part of 40 as a whole tank. Crew cannot walk through a tank. Needs Sealed Habitats research.",
+          "use": "Each tank trims 40 tiles of hull. With tanks for every tile of her and a diving station, a sealed steel hull can dive.",
+          "what": "A ballast tank: a steel tank that floods to take her down and is blown dry with air to bring her up."
+        },
+        "C": {
+          "how": "Fit crates where crew can reach them, in the hold or along the sides.",
+          "use": "Stows cargo and stores. Its weight counts on her deck, which helps ballast a ship with masts.",
+          "what": "A wooden crate."
+        },
+        "CH": {
+          "how": "Put it on her main deck over a tile of her hold.",
+          "use": "Open, crates dragged onto it are lowered into her hold and crew climb down through it.",
+          "what": "A cargo hatch in her main deck."
+        },
+        "CP": {
+          "how": "Fit it on her main deck with open deck round it for the hands. Crew cannot walk through it.",
+          "use": "Shares the work of weighing her anchors: every hand standing beside it when the anchor is weighed makes it quicker.",
+          "what": "A capstan: a wooden drum on an upright spindle, with bars to heave on."
+        },
+        "CR": {
+          "how": "Fit it on her main deck (turn it with R). Afloat, wind subsea cable onto it, switch it to pay out and keep her at slow or half ahead: faster and the cable parts. Needs Sealed Habitats research.",
+          "use": "Over open sea it pays the cable out onto the seabed below as she sails, to join a seabed base or a far shore to power.",
+          "what": "A cable drum: a big powered drum wound with subsea cable."
+        },
+        "D": {
+          "how": "Put it in a line of walls (turn it with R). It lets crew through where a wall would not.",
+          "use": "The way in and out of a walled cabin.",
+          "what": "A wooden door anyone can open."
+        },
+        "DC": {
+          "how": "Stand it at her edge, usually her stern, and turn it (R) to face out over the water. The slipway bolts it down. Needs Magnetic Mines & Degaussing research.",
+          "use": "Loaded with depth charges, it drops them one at a time onto the sea behind her to burst under water against a submarine.",
+          "what": "A depth charge rack: an inclined steel rack that rolls charges off its end."
+        },
+        "DG": {
+          "how": "Fit it on her main deck. The slipway bolts it down; afloat, switch it on by hand. Needs Magnetic Mines & Degaussing research.",
+          "use": "Switched on, magnetic mines and magnetic torpedoes do not feel her pass.",
+          "what": "A degaussing coil: a cable round her hull that cancels her magnetism."
+        },
+        "DV": {
+          "how": "Fit one on her main deck (turn it with R) with her ballast tanks. To dive she must be sealed: steel floor on every tile, a steel or concrete roof over it, watertight bulkheads and doors round her, and no hold. On the slipway it takes 30 electronics. Needs Sealed Habitats research.",
+          "use": "Dives and surfaces her. Cabled to power, it also refills her air bank while she is under water.",
+          "what": "A diving station: her ballast valves, depth gauges and air bank controls on one board."
+        },
+        "E": {
+          "how": "Fit it on an open tile with deck around it. Afloat, feed its fires wood or coal and start it; more fires lit give more power.",
+          "use": "Drives her at up to full ahead whatever the wind, burning fuel in its fires.",
+          "what": "A steam engine standing on her deck."
+        },
+        "EA": {
+          "how": "Fit it on her main deck. Once she is built, connect a barrel of ethanol or gasoline beside it and start it. Needs Machined Tools research.",
+          "use": "Drives her like a gasoline engine a little less strongly, on fuel a farm can make.",
+          "what": "A 2000cc four-stroke engine converted to burn ethanol as well as gasoline."
+        },
+        "EB": {
+          "how": "Fit it on her main deck. Once she is built, connect a barrel of diesel or biodiesel beside it and start it. Needs Machined Tools research.",
+          "use": "Drives her like a diesel engine a little less strongly, on diesel or biodiesel.",
+          "what": "A 2000cc diesel engine converted to burn biodiesel too."
+        },
+        "ED": {
+          "how": "Fit it on her main deck. Once she is built, connect a barrel of diesel beside it and start it. Needs Machined Tools research.",
+          "use": "Heavy and thrifty: the usual engine for a working ship, running long on a barrel of diesel.",
+          "what": "A 2000cc diesel engine."
+        },
+        "EF": {
+          "how": "Fit it on her main deck. Once she is built, connect a barrel of gasoline beside it and start it. Needs Machined Tools research and the 2013 era.",
+          "use": "The strongest gasoline engine, costly in steel but light on fuel.",
+          "what": "A 2000cc high efficiency four-stroke gasoline engine."
+        },
+        "EG": {
+          "how": "Fit it on her main deck. Once she is built, connect a barrel of gasoline beside it and start it. Needs Machined Tools research.",
+          "use": "Drives her at up to full ahead whatever the wind: more power than a steam engine and no fires to tend, but it needs gasoline.",
+          "what": "A 2000cc four-stroke gasoline engine, as the engine maker makes it."
+        },
+        "EH": {
+          "how": "Fit it on her main deck. Once she is built, connect a fuel barrel beside it and start it. Needs Machined Tools research and the 1943 era.",
+          "use": "A little stronger than a diesel and burns diesel, biodiesel or gasoline, whichever she has aboard.",
+          "what": "A 2000cc Hesselman engine, a hybrid of gasoline and diesel."
+        },
+        "EN": {
+          "how": "Fit it on her main deck. Once she is built, lower a sealed reactor core into it and start it. Swap the core while it is stopped. Needs Compact Reactors research.",
+          "use": "Drives her strongly with no fuel aboard, no air and no furnace, so it runs submerged. Its sealed core lasts a year of full power and burns only as hard as she is driven. If its compartment floods, its coolant pumps short and it scrams until the room is dry and the pump breaker is reset.",
+          "what": "A naval reactor plant: a sealed reactor core and a geared steam turbine."
+        },
+        "EO": {
+          "how": "Fit it on her main deck. Once she is built, connect a barrel of any oil or fuel beside it and start it. Needs Machined Tools research.",
+          "use": "A big, cheap engine that runs on almost any oil or fuel, though not strongly.",
+          "what": "A 2000cc hot bulb engine."
+        },
+        "ET": {
+          "how": "Fit it on her main deck. Once she is built, connect a barrel of gasoline beside it and start it. Needs Machined Tools research.",
+          "use": "A cheap, light engine for a small boat or launch.",
+          "what": "A 1000cc two-stroke gasoline engine, the biggest the engine maker makes."
+        },
+        "EU": {
+          "how": "Fit it on her main deck. Once she is built, connect a fuel barrel beside it and start it. Needs Machined Tools research and the 1943 era.",
+          "use": "The most power for her deck space and runs on almost any fuel, but burns a lot of it.",
+          "what": "A 2000cc gas turbine engine."
+        },
+        "F": {
+          "how": "Put it at her bow facing ahead (turn it with R).",
+          "use": "Only for looks. The first hand to work on it chooses what it is carved as.",
+          "what": "A figurehead: a carved figure on her bow."
+        },
+        "FM": {
+          "how": "Draw it on a tile touching an engine, one tank an engine: the slipway couples them as she is launched. Needs Combustion Engine research.",
+          "use": "Feeds the engine it is coupled to, half as long again as a small tank.",
+          "what": "A medium steel fuel tank holding 180 units."
+        },
+        "FT": {
+          "how": "Draw it on a tile touching an engine, one tank an engine: the slipway couples them as she is launched. Needs Combustion Engine research.",
+          "use": "Feeds the engine it is coupled to for a long passage.",
+          "what": "A large steel fuel tank holding 250 units."
+        },
+        "FX": {
+          "how": "Draw it on a tile touching an engine, one tank an engine: the slipway couples them as she is launched. Needs Combustion Engine research.",
+          "use": "The biggest tank an engine can be coupled to: the most time and range between fillings.",
+          "what": "A huge steel fuel tank holding 450 units."
+        },
+        "FY": {
+          "how": "Draw it on a tile touching an engine, one tank an engine: the slipway couples them as she is launched. Fill it before you start her. Needs Combustion Engine research.",
+          "use": "Feeds the engine it is coupled to. The window's fuel figures are for the tanks drawn.",
+          "what": "A small steel fuel tank holding 120 units."
+        },
+        "G": {
+          "how": "Put it in a line of walls. Crew cannot walk through it.",
+          "use": "Lets light into a cabin while closing it like a wall.",
+          "what": "A wooden window frame."
+        },
+        "GP": {
+          "how": "Put it on a tile at her edge, usually under a deck above, and turn it (R) to face out. Bar it from inside (right-click) so nobody opens it from outside.",
+          "use": "Her guns fire through it when it is open, and crew or boarders come through it. Shut, it is a wall. Open ports on a deck awash ship water.",
+          "what": "A wooden gun port: a full-height section of her side with a hinged port lid."
+        },
+        "GS": {
+          "how": "Put it on a tile at her edge and turn it (R) to face out. Bar it from inside (right-click).",
+          "use": "As a wooden gun port, and much harder to shoot through.",
+          "what": "A steel gun port: a full-height section of her steel side with an armoured lid."
+        },
+        "GT": {
+          "how": "Fit it on her main deck (turn it with R) with a shell rack in her hold on the tile under it. Without a rack each shell is loaded by hand. Needs Naval Mines research.",
+          "use": "Her heaviest gun, firing shells out to long range, fed up its barbette from a shell rack right under it.",
+          "what": "A ship's gun turret: a breech-loading 105mm gun in a turning armoured house."
+        },
+        "GU": {
+          "how": "Fit one on her main deck and cable it to power. Only some worlds let you build it.",
+          "use": "Fires any of her hull guns, sets friend codes, and lets the guns fire on their own.",
+          "what": "A gunnery station: a firing board for her hull guns."
+        },
+        "H": {
+          "how": "Turn it to face out over the side or the bow (R), and leave open deck behind it for the crew to load and fire.",
+          "use": "A cheap gun good for a handful of shots.",
+          "what": "A cannon bored from a log and bound with iron hoops."
+        },
+        "HG": {
+          "how": "Fit it on the edge of her main deck facing out, cable it to power and load it by hand with hull gun slugs. Only some worlds let you build it.",
+          "use": "While she is dived it hits the first animal, submarine or submersible in its line, up to 12 tiles. Fired from the gunnery station, or set there to fire on its own at anything that does not answer with a friend code.",
+          "what": "A hull gun: a short pressure-proof barrel through her side that fires a steel slug straight out through the water."
+        },
+        "HY": {
+          "how": "Fit it on her main deck where a hand can stand beside it. The slipway bolts it down. Needs Magnetic Mines & Degaussing research.",
+          "use": "A hand at its headphones hears a running submarine a long way off, and a stopped one close by.",
+          "what": "A hydrophone set: a listening set with a microphone slung over the side."
+        },
+        "I": {
+          "how": "Put it in a line of walls (turn it with R). It lets crew through where a wall would not.",
+          "use": "A heavy door for a steel cabin or engine room.",
+          "what": "A steel fire door."
+        },
+        "J": {
+          "how": "Put it at her bow, the top of the sheet, with none of her deck ahead of it. Rig a sail on it afloat.",
+          "use": "With a sail rigged on it, the jib pushes her half as hard as a sail on a mast, and is set, reefed and furled the same way.",
+          "what": "A bowsprit: a spar run out over her bow to carry a jib."
+        },
+        "K": {
+          "how": "Fit one or more; their holding adds up and must cover every tile of her. Small craft need no anchor.",
+          "use": "Holds 40 tiles of hull when her anchor is called down at the helm.",
+          "what": "A killick: a wooden anchor weighted with a stone."
+        },
+        "L": {
+          "how": "Turn it to face out (R). Afloat, bolt it down with a wrench, load a torpedo and fire. Needs Naval Mines research.",
+          "use": "Fires a torpedo along the line it points, out past her hull.",
+          "what": "A steel torpedo tube on a training mount."
+        },
+        "LD": {
+          "how": "Put it on a tile at her edge and turn it (R) to face out over the water.",
+          "use": "A small boat brought alongside under them is hoisted aboard and stowed; lowered again, her crew climb down into it. Only while she is stopped.",
+          "what": "A pair of lifeboat davits at her side."
+        },
+        "M": {
+          "how": "Stand masts along her centre line. Rig a sail on each afloat. A ship with masts wants weight low in her as ballast or she sails crank.",
+          "use": "Drives her at up to half ahead on a reach, less running before the wind and much less into it, and never tires.",
+          "what": "A ship mast with a yard and a sail."
+        },
+        "MP": {
+          "how": "Fit it on her lowest deck with clear water under her. Needs Sealed Habitats research.",
+          "use": "While she rides on the surface a personal submersible docks up into it from below and rides along, and divers drop through it into the sea and climb back in. It is open to the sea, so a hull fitted with one cannot dive: a submarine carries a submersible in a submersible bay instead.",
+          "what": "A moon pool: an open well through her lowest deck to the water under her."
+        },
+        "N": {
+          "how": "Stand it on her centre line like any mast. Afloat, grab the mast with a free hand to climb to the nest.",
+          "use": "Drives her like a mast, and a lookout climbed up to the nest sees 8 tiles further than her deck allows.",
+          "what": "A ship mast with a crow's nest at its masthead."
+        },
+        "O": {
+          "how": "Put exactly one helm on her, usually at the stern. Stand at it afloat to ring speeds, come about and call the anchor.",
+          "use": "Her helm. Cheaper than a tiller, and steers her just the same.",
+          "what": "A steering oar: a broad oar lashed over the quarter on its post."
+        },
+        "P": {
+          "how": "Fit it where crew can stand beside it. Work it by hand when she takes water.",
+          "use": "Lifts two bucketfuls over the side with every stroke: one hand at the pump keeps ahead of one hole.",
+          "what": "A hand bilge and cellar pump."
+        },
+        "Q": {
+          "how": "Fit it with open deck beside it. Feed it coal, charcoal or wood and start it by hand.",
+          "use": "Lifts 80 bucketfuls a minute out of her bilge while its fire burns.",
+          "what": "A steam bilge pump."
+        },
+        "R": {
+          "how": "Line them along her sides facing across her (turn with R). Each needs a rower sitting at it; rowers tire on long voyages.",
+          "use": "Each manned bench pushes her; enough of them make full ahead, which sails cannot.",
+          "what": "A rowing bench: a thwart with an oar through a port."
+        },
+        "RD": {
+          "how": "Fit one on her main deck (turn it with R) with her naval reactor plant and cable it to power. On the slipway it takes 25 electronics. Needs Compact Reactors research.",
+          "use": "Shows her reactor's temperature and power, and lets the crew take the rods in hand, stop or start the coolant pumps, scram the plant and reset a scram. Without one the plant runs its rods on automatic.",
+          "what": "A reactor desk: the gauges, control rod drive, coolant pump switches and scram button of her reactor plant."
+        },
+        "S": {
+          "how": "Stand pillars under her deck above so that every tile of it is carried. Crew cannot walk through a pillar.",
+          "use": "Carries her deck above, like a roof support ashore. A pillar holds every tile of deck within 3 tiles of it; a plank wall holds only the tiles beside it.",
+          "what": "A deck pillar: a thick wooden beam standing up to the deck above."
+        },
+        "SB": {
+          "how": "Fit it on her main deck with clear deck beside it for the crew. Crew can walk over the cradle while it is empty. Needs Sealed Habitats research.",
+          "use": "While she is dived, a personal submersible close by docks into it and is carried along; launched again, it is put out on the clear sea beside her.",
+          "what": "A submersible bay: a cradle with handling gear for a personal submersible."
+        },
+        "SL": {
+          "how": "Fit it on her main deck facing the way it should shine (turn it with R). Afloat, switch it on by hand and turn it. Needs Utilities research.",
+          "use": "Lights the sea far ahead of where it points, to pick out a shore, a wreck or a boat at night.",
+          "what": "A searchlight: a big electric lamp on a tripod."
+        },
+        "SM": {
+          "how": "Fit it on her main deck, usually aft. The slipway bolts it down; afloat, stream it by hand with an engine running. Needs Magnetic Mines & Degaussing research.",
+          "use": "Streamed and powered by a running engine, its pulses set off every magnetic mine within 6 tiles of the reel where they lie. A mine close aboard still hurts her.",
+          "what": "A magnetic sweep reel: a long electric cable on a drum."
+        },
+        "SN": {
+          "how": "Fit one on her main deck (turn it with R) and cable it to power. Water in its room shorts it until the room is pumped dry and its breaker is reset. On the slipway it takes 25 electronics. Needs Sealed Habitats research.",
+          "use": "Listening hears boats and large animals moving in the water near her without giving her away. A ping shows everything within range, rock included, but every animal in range hears it.",
+          "what": "A sonar station: headphones on a hydrophone array round her hull, and a key that sends a pulse into the water."
+        },
+        "SO": {
+          "how": "Fit it on her main deck, usually aft. The slipway bolts it down; afloat, stream it by hand and keep her moving. Needs Naval Mines research.",
+          "use": "Streamed while she is under way, it cuts the moorings of contact mines up to 3 tiles off her hull, and they bob up where they can be seen and shot.",
+          "what": "An Oropesa sweep: a float, kite and cutting wire on a reel."
+        },
+        "SR": {
+          "how": "Draw it in her hold on the tile under a turret, or anywhere crew can reach it. Needs Gunsmithing research.",
+          "use": "Stows shells. A rack in her hold right under a gun turret is that turret's magazine: shells are hoisted up from it.",
+          "what": "A shell rack."
+        },
+        "SX": {
+          "how": "Fit it in a cabin or her hold where crew can reach it, and fit a lock to it afloat.",
+          "use": "Keeps her pay chest and valuables. With a lock fitted it takes a long, loud while to pick or force.",
+          "what": "A ship's strongbox: an oak chest bound in iron and bolted down."
+        },
+        "T": {
+          "how": "Put exactly one helm on her. After building, use it to commission her, and later to refit her or draw her lines.",
+          "use": "Her helm: it is where her papers are kept, her speed rung and her anchor called.",
+          "what": "A tiller on its post, with a rudder under the planks."
+        },
+        "U": {
+          "how": "Lay a powered cable under it from a generator aboard, or keep its battery charged.",
+          "use": "Lifts 40 bucketfuls a minute, starting by itself whenever water comes in.",
+          "what": "An electric sump pump with a float switch."
+        },
+        "V": {
+          "how": "Put it in a line of walls. Crew cannot walk through it.",
+          "use": "A window in a steel cabin: light in, crew and weather out.",
+          "what": "A steel window frame."
+        },
+        "W": {
+          "how": "Draw walls round a cabin and leave a door in them. Walls block crew from what stands behind them.",
+          "use": "Closes off a cabin or a hold and keeps weather and boarders out.",
+          "what": "A plank wall."
+        },
+        "WB": {
+          "how": "Run a line of bulkheads right across her from side to side, on her main deck or in her hold, with a watertight door in it. Crew cannot walk through a bulkhead.",
+          "use": "Parts her into compartments: water that comes in on one side of it stays there, so one hole floods one compartment and she floats on while no more than half of her is flooded.",
+          "what": "A watertight steel bulkhead."
+        },
+        "WT": {
+          "how": "Put one in each line of bulkheads (turn it with R), so crew can reach every compartment.",
+          "use": "The way through a bulkhead. Shut, it holds the water back like the bulkhead; open, the compartments on either side flood together. It swings shut after every passage.",
+          "what": "A watertight steel door with seals and dogs."
+        },
+        "X": {
+          "how": "Draw it on the lower deck under a tile of the deck above, and leave that tile clear: the ladder's head stands there. Every part of her hold needs one.",
+          "use": "How crew climb between her decks: out of her hold to her main deck, or from one deck to the deck above it.",
+          "what": "A wooden ladder stood up to the deck above."
+        },
+        "Y": {
+          "how": "Put it on a tile at her edge and turn it (R) to face out over the side. Her other edge tiles get gunwales by themselves.",
+          "use": "Where crew and cargo come aboard over her side, and where a gangplank is run out to a quay, ice or another ship.",
+          "what": "A gangway: a gate in her gunwale."
+        },
+        "Z": {
+          "how": "Turn it to face out over the side or the bow (R), and leave open deck behind it for the crew to load and fire.",
+          "use": "Her main guns: fires cannon balls along the way it faces.",
+          "what": "A cast cannon."
+        },
+        "s": {
+          "how": "Paint it like a plank floor. On the slipway each one takes 1 steel.",
+          "use": "The same as a plank floor afloat, built from steel instead of wood. Mix both on one hull if you like.",
+          "what": "A steel floor: one tile of plated hull."
+        },
+        "u": {
+          "how": "Pick the deck at the top of the sheet, then paint it over the level it rests on; right-click takes it up. The slipway digs her hold (it wants rock or deep water below the berth) and roofs her deck above (it wants open air over the berth and a deck pillar or wall to carry it). Join each deck to the next with a ladder.",
+          "use": "Room for a cabin roof, a quarterdeck, a forecastle or a hold for cargo. Every deck counts towards the deck cap with her hull tiles.",
+          "what": "A tile of deck off her main deck: a deck above her hull, or her hold below it."
+        },
+        "w": {
+          "how": "Paint it on the sheet tile by tile or drag a box. On the slipway each one takes 2 wood.",
+          "use": "Every tile of a ship is a floor; the floors are her hull and decide her size class, her burden and how many tiles her anchors must hold.",
+          "what": "A plank floor: one tile of wooden hull laid over the water."
+        },
+        "x": {
+          "how": "Click or drag over tiles. Undo brings them back.",
+          "use": "Takes a whole tile off the sheet: its floor, what stands on it and any deck above.",
+          "what": "The eraser."
+        }
+      },
+      "kind": "SHIP",
+      "name": "ship",
+      "title": "Ship sheet",
+      "viewport": "grid",
+      "window": "ship_designer"
+    },
+    "STATION": {
+      "catalog": {
+        "pieces": {
+          "A": {
+            "core": "/obj/structure/habitat_core/airlock",
+            "kind": "airlock",
+            "kit": "/obj/item/habitat_kit/airlock",
+            "name": "airlock"
+          },
+          "C": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "station",
+            "kit": "/obj/item/habitat_kit/orbital_workshop",
+            "name": "command module"
+          },
+          "G": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "greenhouse",
+            "kit": "/obj/item/habitat_kit/greenhouse",
+            "name": "greenhouse module"
+          },
+          "K": {
+            "core": "/obj/structure/habitat_core/airlock",
+            "kind": "airlock",
+            "kit": "/obj/item/habitat_kit/airlock",
+            "name": "keel airlock"
+          },
+          "N": {
+            "core": "/obj/structure/habitat_core/node",
+            "kind": "node",
+            "kit": "/obj/item/habitat_kit/node",
+            "name": "node module"
+          },
+          "P": {
+            "core": "/obj/structure/habitat_core/airlock",
+            "kind": "airlock",
+            "kit": "/obj/item/habitat_kit/airlock",
+            "name": "docking airlock"
+          },
+          "Q": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "quarters",
+            "kit": "/obj/item/habitat_kit",
+            "name": "quarters module"
+          },
+          "S": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "storage",
+            "kit": "/obj/item/habitat_kit/storage",
+            "name": "storage module"
+          },
+          "W": {
+            "core": "/obj/structure/habitat_core",
+            "kind": "workshop",
+            "kit": "/obj/item/habitat_kit/workshop",
+            "name": "workshop module"
+          }
+        }
+      },
+      "code_max": 400,
+      "code_prefix": "C13STATION/1",
+      "constraints": {
+        "base_steel": 180,
+        "extra_steel": 60,
+        "max_modules": 12,
+        "side": 7
+      },
+      "examples": [
+        "starter station",
+        "hub station",
+        "research station"
+      ],
+      "help": {
+        "A": {
+          "how": "Built with the station; an airlock module kit (50 steel, Sealed Habitats) adds another.",
+          "use": "A way out on EVA. Pump it down before opening the outer hatch.",
+          "what": "An airlock with an inner and an outer hatch."
+        },
+        "C": {
+          "how": "Every plan has exactly one; the launch complex office builds it with the station.",
+          "use": "Holds her orbit console, supply crate, workbench, heater, CO2 scrubber, radiator and the return hatch home.",
+          "what": "The command module: the station's first sealed module."
+        },
+        "G": {
+          "how": "Built with the station; a greenhouse module kit (60 steel, Sealed Habitats) adds another.",
+          "use": "Grows food aboard, so the crew need not fly it all up.",
+          "what": "A greenhouse module with two hydroponics trays."
+        },
+        "K": {
+          "how": "Every plan has exactly one, docked to one module at the end of an arm, with the slots beyond it left empty.",
+          "use": "Outside it a keel of truss carries her solar wings, fuel cell, generators and the reboost thruster, 12 tiles out with a 7-tile boom.",
+          "what": "The keel airlock: the airlock the keel runs out from."
+        },
+        "N": {
+          "how": "Built with the station; a node module kit (70 steel, Orbital Flight) adds another.",
+          "use": "A node module kit used on its open deck hatch builds a new deck above or below.",
+          "what": "A node module with a deck hatch."
+        },
+        "P": {
+          "how": "Every plan needs at least one, docked to one module, with the slot beyond it left empty. A docking port (30 steel, Orbital Flight) fitted on any outer hatch adds another in orbit.",
+          "use": "Rockets from other worlds dock their capsule at its berth, the slot beyond the outer hatch, and the crew walk aboard. Either side can bar the port.",
+          "what": "A docking airlock: an airlock with a docking port on its outer hatch."
+        },
+        "Q": {
+          "how": "Built with the station; in orbit a habitat module kit (60 steel, Sealed Habitats) adds another.",
+          "use": "Where her crew sleep; a bunk can be claimed as a home bed.",
+          "what": "A quarters module with two bunks."
+        },
+        "S": {
+          "how": "Built with the station; a storage module kit (60 steel, Sealed Habitats) adds another.",
+          "use": "Keeps supplies, ore and spares aboard.",
+          "what": "A storage module with two crates."
+        },
+        "W": {
+          "how": "Built with the station; a workshop module kit (60 steel, Sealed Habitats) adds another.",
+          "use": "Room to craft and repair aboard.",
+          "what": "A workshop module with a workbench."
+        },
+        "x": {
+          "how": "Click a slot. Undo brings it back.",
+          "use": "Clears a slot to open space.",
+          "what": "The eraser."
+        }
+      },
+      "kind": "STATION",
+      "min_age": 7,
+      "name": "space station",
+      "title": "Station plan",
+      "viewport": "grid",
+      "window": "station_designer"
+    },
+    "SUB": {
+      "catalog": {
+        "fittings": {
+          "A": {
+            "cost": {
+              "steel": 8
+            },
+            "name": "air bank",
+            "path": "/obj/structure/vehicleparts/sub_fitting/air/loose"
+          },
+          "B": {
+            "cost": {
+              "wood": 4
+            },
+            "name": "berth",
+            "path": "/obj/structure/bed/wood"
+          },
+          "E": {
+            "cost": {
+              "steel": 8
+            },
+            "name": "battery bank",
+            "path": "/obj/structure/vehicleparts/sub_fitting/battery/loose"
+          },
+          "L": {
+            "cost": {
+              "iron": 4
+            },
+            "name": "locker",
+            "path": "/obj/structure/closet"
+          },
+          "S": {
+            "cost": {
+              "steel": 10
+            },
+            "name": "ballast and periscope station",
+            "need": 1,
+            "path": "/obj/structure/vehicleparts/sub_station/loose"
+          },
+          "T": {
+            "cost": {
+              "steel": 25
+            },
+            "name": "torpedo tube",
+            "path": "/obj/structure/torpedo_tube"
+          },
+          "W": {
+            "cost": {
+              "wood": 10
+            },
+            "name": "ship's wheel",
+            "need": 1,
+            "path": "/obj/structure/vehicleparts/shipwheel"
+          }
+        },
+        "frames": {
+          "h": {
+            "name": "pressure hull",
+            "path": "/obj/structure/vehicleparts/frame/ship/steel/submarine"
+          },
+          "x": {
+            "name": "lock-out hatch",
+            "path": "/obj/structure/vehicleparts/frame/ship/steel/submarine/hatch",
+            "side": true
+          }
+        },
+        "walls": {
+          "b": "bulkhead",
+          "d": "watertight door"
+        }
+      },
+      "code_max": 800,
+      "code_prefix": "C13SUB/1",
+      "constraints": {
+        "beam": 3,
+        "fixed_cost": {
+          "steel": 56
+        },
+        "max_length": 7,
+        "min_length": 4,
+        "section_steel": 6
+      },
+      "examples": [
+        "Scout",
+        "Explorer"
+      ],
+      "help": {
+        "A": {
+          "how": "Fit one or more in any section but the engine room.",
+          "use": "Each bank adds half a Scout's reserve of air for the crew on a dive.",
+          "what": "An air bank."
+        },
+        "B": {
+          "how": "Fit berths in the after rooms, away from the controls.",
+          "use": "Somewhere for crew to sleep on a long patrol.",
+          "what": "A berth."
+        },
+        "E": {
+          "how": "Fit one or more in any section but the engine room. The diesel charges them on the surface.",
+          "use": "Each bank adds half a Scout's battery: the charge that runs her motors and floodlights under water.",
+          "what": "A battery bank."
+        },
+        "L": {
+          "how": "Fit lockers where crew can reach them.",
+          "use": "Stows gear, diving suits and stores aboard.",
+          "what": "A locker."
+        },
+        "S": {
+          "how": "Put it near the wheel so one crew can steer and dive.",
+          "use": "Floods and blows her tanks to dive and surface, and raises the periscope. She needs exactly one.",
+          "what": "The ballast and periscope station."
+        },
+        "T": {
+          "how": "Fit it in a section of her bow row. Load it by hand; open its outer door from inside to let a diver back in.",
+          "use": "Fires a torpedo along her heading, from periscope depth when she is submerged. An empty tube is also a slow way out for one diver at a time.",
+          "what": "A torpedo tube."
+        },
+        "W": {
+          "how": "Put it in a section crew can reach from the control room, usually near the bow.",
+          "use": "Steers her and rings her speed. She needs exactly one.",
+          "what": "The ship's wheel."
+        },
+        "h": {
+          "how": "Click a section to make it hull again. The glass bow and the stern engine room are drawn for you.",
+          "use": "Every section of her is hull unless it is a hatch; her rows decide her length, cost, battery and air.",
+          "what": "A section of pressure hull."
+        },
+        "wb": {
+          "how": "Click a section to close its bow side. Leave a door in every row of bulkheads or the rooms aft are cut off.",
+          "use": "Splits her into watertight rooms, so one flooded room does not sink her.",
+          "what": "A bulkhead across the bow side of a section."
+        },
+        "wd": {
+          "how": "Put one in each row of bulkheads.",
+          "use": "A way through a bulkhead that still closes against flooding.",
+          "what": "A watertight door across the bow side of a section."
+        },
+        "wn": {
+          "how": "Click a section to take its bulkhead or door away.",
+          "use": "Joins the section to the one ahead of it as one room.",
+          "what": "No wall: the bow side of the section is open."
+        },
+        "x": {
+          "how": "Make one of her side sections (not the middle column, the bow row or the engine room) a hatch.",
+          "use": "Where crew board her on the surface and divers leave or return under water. She needs at least one.",
+          "what": "A lock-out hatch in her side."
+        }
+      },
+      "kind": "SUB",
+      "name": "submarine",
+      "title": "Submarine sheet",
+      "viewport": "grid",
+      "window": "sub_designer"
+    },
+    "TRAIN": {
+      "catalog": {
+        "edges": {
+          "a": {
+            "cost": {
+              "steel": 3
+            },
+            "how": "Three steel. Needs the research for armored wagons.",
+            "name": "armor plate",
+            "style": "armor",
+            "use": "Steel plate that stops bullets fired from outside while the crew shoots out."
+          },
+          "b": {
+            "cost": {
+              "steel": 3
+            },
+            "how": "Three steel. Needs the research for armored wagons.",
+            "name": "armored door",
+            "style": "armor_door",
+            "use": "A plated door that stops bullets from outside."
+          },
+          "c": {
+            "cost": {
+              "wood": 3
+            },
+            "how": "Three wood.",
+            "name": "insulated side",
+            "style": "cold",
+            "use": "A thick white wall that keeps the cold in. A car with insulated sides makes the ice in its bunker last."
+          },
+          "d": {
+            "cost": {
+              "wood": 2
+            },
+            "how": "Two wood.",
+            "name": "door",
+            "style": "door",
+            "use": "A carriage door that opens by hand and can be locked with a train key."
+          },
+          "f": {
+            "cost": {
+              "wood": 3
+            },
+            "how": "Three wood.",
+            "name": "sliding freight door",
+            "style": "freight_door",
+            "use": "A wide sliding door to load crates and barrels through."
+          },
+          "i": {
+            "cost": {
+              "wood": 1
+            },
+            "how": "One wood.",
+            "name": "partition",
+            "style": "partition",
+            "use": "A light inside wall, for closing off the end of a car."
+          },
+          "k": {
+            "cost": {
+              "wood": 3
+            },
+            "how": "Three wood.",
+            "name": "insulated door",
+            "style": "cold_door",
+            "use": "A thick insulated door."
+          },
+          "l": {
+            "cost": {
+              "wood": 1
+            },
+            "how": "One wood.",
+            "name": "slatted side",
+            "style": "slat",
+            "use": "An airy slatted side for carrying animals."
+          },
+          "n": {
+            "cost": {
+              "glass": 1,
+              "wood": 1
+            },
+            "how": "One wood and one glass.",
+            "name": "window",
+            "style": "window",
+            "use": "A carriage wall with a window to see out of."
+          },
+          "o": {
+            "cost": {
+              "wood": 2
+            },
+            "how": "Two wood.",
+            "name": "drop door",
+            "style": "drop_door",
+            "use": "A low side that lets down for loading."
+          },
+          "p": {
+            "cost": {
+              "wood": 2
+            },
+            "how": "Two wood.",
+            "name": "boarded side",
+            "style": "plank",
+            "use": "The tall boarded side of a goods van."
+          },
+          "r": {
+            "cost": {
+              "iron": 1
+            },
+            "how": "One iron.",
+            "name": "railing",
+            "style": "rail",
+            "use": "A waist-high rail that stops people falling off; things can be passed over it."
+          },
+          "s": {
+            "cost": {
+              "wood": 1
+            },
+            "how": "One wood.",
+            "name": "low side",
+            "style": "side",
+            "use": "The low plank side of an open wagon."
+          },
+          "t": {
+            "cost": {
+              "wood": 2
+            },
+            "how": "Two wood.",
+            "name": "slatted door",
+            "style": "slat_door",
+            "use": "A slatted sliding door to lead animals in and out."
+          },
+          "w": {
+            "cost": {
+              "wood": 2
+            },
+            "how": "Two wood.",
+            "name": "wall",
+            "style": "wall",
+            "use": "A panelled carriage wall."
+          }
+        },
+        "fittings": {
+          "B": {
+            "cost": {
+              "cloth": 2,
+              "wood": 4
+            },
+            "how": "Four wood and two cloth.",
+            "name": "berth",
+            "path": "/obj/structure/bed",
+            "use": "A bed to sleep in on a long run."
+          },
+          "C": {
+            "cost": {
+              "wood": 5
+            },
+            "how": "Five wood.",
+            "name": "cabinet",
+            "path": "/obj/structure/closet/cabinet",
+            "use": "A wooden cabinet to keep things in."
+          },
+          "D": {
+            "cost": {
+              "cloth": 2,
+              "wood": 4
+            },
+            "how": "Four wood and two cloth.",
+            "name": "diner booth",
+            "path": "/obj/structure/bed/chair/comfy/diner_booth",
+            "use": "A padded booth seat to eat at."
+          },
+          "F": {
+            "cost": {
+              "steel": 15
+            },
+            "how": "Fifteen steel. Needs the research for fridges.",
+            "name": "fridge",
+            "path": "/obj/structure/closet/fridge",
+            "use": "A fridge that keeps food cold."
+          },
+          "H": {
+            "cost": {
+              "iron": 6
+            },
+            "how": "Six iron.",
+            "name": "brake wheel",
+            "path": "/obj/structure/train_brake_wheel",
+            "use": "A guard's brake wheel. Wound on, it helps the driver stop the train."
+          },
+          "I": {
+            "cost": {
+              "wood": 10
+            },
+            "how": "Ten wood.",
+            "name": "ice bunker",
+            "path": "/obj/structure/closet/ice_house/reefer",
+            "use": "Packed with snow or cut ice, it keeps the cold lockers on its car cold."
+          },
+          "K": {
+            "cost": {
+              "glass": 40
+            },
+            "how": "Forty glass, as a hand-built sink.",
+            "name": "sink",
+            "path": "/obj/structure/sink",
+            "use": "A galley sink with water."
+          },
+          "L": {
+            "cost": {
+              "wood": 10
+            },
+            "how": "Ten wood.",
+            "name": "cold locker",
+            "path": "/obj/structure/closet/ice_house/cold_locker",
+            "use": "An insulated food locker, cold while the ice bunker on its car has ice."
+          },
+          "O": {
+            "cost": {
+              "steel": 8
+            },
+            "how": "Eight steel.",
+            "name": "stove",
+            "path": "/obj/structure/oven/stove",
+            "use": "A galley stove to cook on."
+          },
+          "R": {
+            "cost": {
+              "steel": 3
+            },
+            "how": "Three steel.",
+            "name": "metal crate",
+            "path": "/obj/structure/closet/crate",
+            "use": "A small steel crate."
+          },
+          "S": {
+            "cost": {
+              "cloth": 4,
+              "wood": 2
+            },
+            "how": "Two wood and four cloth.",
+            "name": "seat",
+            "path": "/obj/structure/bed/chair/comfy/blue",
+            "use": "A padded seat facing the way the car does."
+          },
+          "T": {
+            "cost": {
+              "wood": 7
+            },
+            "how": "Seven wood.",
+            "name": "table",
+            "path": "/obj/structure/table/modern/table",
+            "use": "A dining table."
+          },
+          "W": {
+            "cost": {
+              "wood": 4
+            },
+            "how": "Four wood.",
+            "name": "wooden table",
+            "path": "/obj/structure/table/wood",
+            "use": "A plain table, as on a mail van's sorting bench."
+          },
+          "X": {
+            "cost": {
+              "steel": 15
+            },
+            "how": "Fifteen steel.",
+            "name": "large crate",
+            "path": "/obj/structure/closet/crate/large",
+            "use": "A big steel crate for goods."
+          }
+        },
+        "floors": {
+          "a": {
+            "center": "carpet",
+            "cost": {
+              "cloth": 3,
+              "wood": 1
+            },
+            "how": "One wood and three cloth a section.",
+            "name": "carpet throughout",
+            "side": "carpet",
+            "use": "Carpet wall to wall, for a saloon or a sleeper."
+          },
+          "b": {
+            "center": "boards",
+            "cost": [],
+            "how": "Comes with the frame.",
+            "name": "worn boards",
+            "side": "boards",
+            "use": "The worn floor of goods stock."
+          },
+          "c": {
+            "center": "carpet",
+            "cost": {
+              "cloth": 1,
+              "wood": 1
+            },
+            "how": "One wood and one cloth a section.",
+            "name": "carpeted aisle",
+            "side": "floor",
+            "use": "A carpet down the middle and boards under the seats, as in a coach."
+          },
+          "f": {
+            "center": "floor",
+            "cost": {
+              "wood": 1
+            },
+            "how": "One wood a section over the frame.",
+            "name": "boarded floor",
+            "side": "floor",
+            "use": "A smooth floor for a van, a galley or a workshop car."
+          },
+          "h": {
+            "center": "straw",
+            "cost": {
+              "wood": 1
+            },
+            "how": "One wood a section.",
+            "name": "straw-covered floor",
+            "side": "straw",
+            "use": "Boards under straw, for carrying animals."
+          },
+          "s": {
+            "center": "steel",
+            "cost": {
+              "steel": 2
+            },
+            "how": "Two steel a section.",
+            "name": "steel floor",
+            "side": "steel",
+            "use": "A steel floor that does not burn, for armored and storage cars."
+          },
+          "w": {
+            "center": "wood",
+            "cost": [],
+            "how": "Comes with the frame.",
+            "name": "plank deck",
+            "side": "wood",
+            "use": "A bare deck of planks, as on a flatcar."
+          }
+        },
+        "roofs": {
+          "a": {
+            "cost": {
+              "steel": 4
+            },
+            "how": "Four steel a section.",
+            "name": "armored roof",
+            "state": "armor",
+            "use": "Plate over the whole car, as on an armored wagon."
+          },
+          "c": {
+            "cost": {
+              "wood": 2
+            },
+            "how": "Two wood a section.",
+            "name": "coach roof",
+            "state": "coach",
+            "use": "A curved carriage roof with a walkway down the middle."
+          },
+          "k": {
+            "cost": {
+              "wood": 2
+            },
+            "how": "Two wood a section.",
+            "name": "stock car roof",
+            "state": "stock",
+            "use": "A slatted roof that lets air in, for animals."
+          },
+          "r": {
+            "cost": {
+              "wood": 3
+            },
+            "how": "Three wood a section.",
+            "name": "insulated roof",
+            "state": "reefer",
+            "use": "The thick white roof of an ice car."
+          },
+          "s": {
+            "cost": {
+              "steel": 2
+            },
+            "how": "Two steel a section.",
+            "name": "steel roof",
+            "state": "steel",
+            "use": "A riveted steel roof that does not burn."
+          },
+          "v": {
+            "cost": {
+              "wood": 2
+            },
+            "how": "Two wood a section.",
+            "name": "van roof",
+            "state": "boxcar",
+            "use": "The flat boarded roof of a goods van."
+          }
+        },
+        "stock": {
+          "armored": {
+            "cost": {
+              "steel": 40
+            },
+            "kit": "/obj/structure/train_car_kit/armored"
+          },
+          "bogie_coach": {
+            "cost": {
+              "steel": 26
+            },
+            "kit": "/obj/structure/train_car_kit/bogie_coach"
+          },
+          "bogie_dining": {
+            "cost": {
+              "steel": 30
+            },
+            "kit": "/obj/structure/train_car_kit/bogie_dining"
+          },
+          "bogie_sleeper": {
+            "cost": {
+              "steel": 30
+            },
+            "kit": "/obj/structure/train_car_kit/bogie_sleeper"
+          },
+          "boxcar": {
+            "cost": {
+              "iron": 30
+            },
+            "kit": "/obj/structure/train_car_kit/boxcar"
+          },
+          "brake_van": {
+            "cost": {
+              "iron": 24
+            },
+            "kit": "/obj/structure/train_car_kit/brake_van"
+          },
+          "coach": {
+            "cost": {
+              "iron": 16
+            },
+            "kit": "/obj/structure/train_car_kit/coach"
+          },
+          "crane_car": {
+            "cost": {
+              "iron": 40
+            },
+            "kit": "/obj/structure/train_car_kit/crane_car"
+          },
+          "dining": {
+            "cost": {
+              "steel": 20
+            },
+            "kit": "/obj/structure/train_car_kit/dining"
+          },
+          "flak": {
+            "cost": {
+              "steel": 45
+            },
+            "kit": "/obj/structure/train_car_kit/flak"
+          },
+          "flatbed": {
+            "cost": {
+              "iron": 12
+            },
+            "kit": "/obj/structure/train_car_kit"
+          },
+          "hopper": {
+            "cost": {
+              "iron": 28
+            },
+            "kit": "/obj/structure/train_car_kit/hopper"
+          },
+          "ice_car": {
+            "cost": {
+              "iron": 34
+            },
+            "kit": "/obj/structure/train_car_kit/ice_car"
+          },
+          "loco_armored": {
+            "cost": {
+              "steel": 80
+            },
+            "kit": "/obj/structure/train_car_kit/loco_armored"
+          },
+          "loco_diesel": {
+            "cost": {
+              "steel": 50
+            },
+            "kit": "/obj/structure/train_car_kit/loco_diesel"
+          },
+          "loco_dieselmain": {
+            "cost": {
+              "steel": 100
+            },
+            "kit": "/obj/structure/train_car_kit/loco_dieselmain"
+          },
+          "loco_electric": {
+            "cost": {
+              "steel": 55
+            },
+            "kit": "/obj/structure/train_car_kit/loco_electric"
+          },
+          "loco_mainline": {
+            "cost": {
+              "steel": 90
+            },
+            "kit": "/obj/structure/train_car_kit/loco_mainline"
+          },
+          "loco_steam": {
+            "cost": {
+              "steel": 45
+            },
+            "kit": "/obj/structure/train_car_kit/loco_steam"
+          },
+          "loco_tram": {
+            "cost": {
+              "steel": 30
+            },
+            "kit": "/obj/structure/train_car_kit/loco_tram"
+          },
+          "long_flatbed": {
+            "cost": {
+              "iron": 22
+            },
+            "kit": "/obj/structure/train_car_kit/long_flatbed"
+          },
+          "mail_van": {
+            "cost": {
+              "iron": 30
+            },
+            "kit": "/obj/structure/train_car_kit/mail_van"
+          },
+          "open_wagon": {
+            "cost": {
+              "iron": 26
+            },
+            "kit": "/obj/structure/train_car_kit/open_wagon"
+          },
+          "railgun": {
+            "cost": {
+              "steel": 60
+            },
+            "kit": "/obj/structure/train_car_kit/railgun"
+          },
+          "sleeper": {
+            "cost": {
+              "steel": 20
+            },
+            "kit": "/obj/structure/train_car_kit/sleeper"
+          },
+          "stock_car": {
+            "cost": {
+              "iron": 30
+            },
+            "kit": "/obj/structure/train_car_kit/stock_car"
+          },
+          "storage": {
+            "cost": {
+              "steel": 18
+            },
+            "kit": "/obj/structure/train_car_kit/storage"
+          },
+          "tank_car": {
+            "cost": {
+              "iron": 30
+            },
+            "kit": "/obj/structure/train_car_kit/tank_car"
+          },
+          "tender": {
+            "cost": {
+              "iron": 24
+            },
+            "kit": "/obj/structure/train_car_kit/tender"
+          }
+        }
+      },
+      "code_max": 3600,
+      "code_prefix": "C13TRAIN/1",
+      "constraints": {
+        "custom_lengths": [
+          4,
+          8
+        ],
+        "custom_width": 3,
+        "max_cars": 16,
+        "max_tiles": 120
+      },
+      "examples": [
+        "branch passenger train",
+        "goods train",
+        "diesel express"
+      ],
+      "help": {
+        "custom": {
+          "how": "The rail works builds it for its frame (12 iron, or 22 for a bogie car) and what is drawn on it.",
+          "use": "Any car the stock kinds do not cover: lay its floor, put a roof over it, draw sides, ends and fittings.",
+          "what": "A car drawn on the sheet: three tiles wide and four (four-wheel) or eight (bogie) long."
+        },
+        "edge_a": {
+          "how": "Three steel. Needs the research for armored wagons.",
+          "use": "Steel plate that stops bullets fired from outside while the crew shoots out.",
+          "what": "Armor plate."
+        },
+        "edge_b": {
+          "how": "Three steel. Needs the research for armored wagons.",
+          "use": "A plated door that stops bullets from outside.",
+          "what": "Armored door."
+        },
+        "edge_c": {
+          "how": "Three wood.",
+          "use": "A thick white wall that keeps the cold in. A car with insulated sides makes the ice in its bunker last.",
+          "what": "Insulated side."
+        },
+        "edge_d": {
+          "how": "Two wood.",
+          "use": "A carriage door that opens by hand and can be locked with a train key.",
+          "what": "Door."
+        },
+        "edge_f": {
+          "how": "Three wood.",
+          "use": "A wide sliding door to load crates and barrels through.",
+          "what": "Sliding freight door."
+        },
+        "edge_i": {
+          "how": "One wood.",
+          "use": "A light inside wall, for closing off the end of a car.",
+          "what": "Partition."
+        },
+        "edge_k": {
+          "how": "Three wood.",
+          "use": "A thick insulated door.",
+          "what": "Insulated door."
+        },
+        "edge_l": {
+          "how": "One wood.",
+          "use": "An airy slatted side for carrying animals.",
+          "what": "Slatted side."
+        },
+        "edge_n": {
+          "how": "One wood and one glass.",
+          "use": "A carriage wall with a window to see out of.",
+          "what": "Window."
+        },
+        "edge_o": {
+          "how": "Two wood.",
+          "use": "A low side that lets down for loading.",
+          "what": "Drop door."
+        },
+        "edge_p": {
+          "how": "Two wood.",
+          "use": "The tall boarded side of a goods van.",
+          "what": "Boarded side."
+        },
+        "edge_r": {
+          "how": "One iron.",
+          "use": "A waist-high rail that stops people falling off; things can be passed over it.",
+          "what": "Railing."
+        },
+        "edge_s": {
+          "how": "One wood.",
+          "use": "The low plank side of an open wagon.",
+          "what": "Low side."
+        },
+        "edge_t": {
+          "how": "Two wood.",
+          "use": "A slatted sliding door to lead animals in and out.",
+          "what": "Slatted door."
+        },
+        "edge_w": {
+          "how": "Two wood.",
+          "use": "A panelled carriage wall.",
+          "what": "Wall."
+        },
+        "fit_B": {
+          "how": "Four wood and two cloth.",
+          "use": "A bed to sleep in on a long run.",
+          "what": "Berth."
+        },
+        "fit_C": {
+          "how": "Five wood.",
+          "use": "A wooden cabinet to keep things in.",
+          "what": "Cabinet."
+        },
+        "fit_D": {
+          "how": "Four wood and two cloth.",
+          "use": "A padded booth seat to eat at.",
+          "what": "Diner booth."
+        },
+        "fit_F": {
+          "how": "Fifteen steel. Needs the research for fridges.",
+          "use": "A fridge that keeps food cold.",
+          "what": "Fridge."
+        },
+        "fit_H": {
+          "how": "Six iron.",
+          "use": "A guard's brake wheel. Wound on, it helps the driver stop the train.",
+          "what": "Brake wheel."
+        },
+        "fit_I": {
+          "how": "Ten wood.",
+          "use": "Packed with snow or cut ice, it keeps the cold lockers on its car cold.",
+          "what": "Ice bunker."
+        },
+        "fit_K": {
+          "how": "Forty glass, as a hand-built sink.",
+          "use": "A galley sink with water.",
+          "what": "Sink."
+        },
+        "fit_L": {
+          "how": "Ten wood.",
+          "use": "An insulated food locker, cold while the ice bunker on its car has ice.",
+          "what": "Cold locker."
+        },
+        "fit_O": {
+          "how": "Eight steel.",
+          "use": "A galley stove to cook on.",
+          "what": "Stove."
+        },
+        "fit_R": {
+          "how": "Three steel.",
+          "use": "A small steel crate.",
+          "what": "Metal crate."
+        },
+        "fit_S": {
+          "how": "Two wood and four cloth.",
+          "use": "A padded seat facing the way the car does.",
+          "what": "Seat."
+        },
+        "fit_T": {
+          "how": "Seven wood.",
+          "use": "A dining table.",
+          "what": "Table."
+        },
+        "fit_W": {
+          "how": "Four wood.",
+          "use": "A plain table, as on a mail van's sorting bench.",
+          "what": "Wooden table."
+        },
+        "fit_X": {
+          "how": "Fifteen steel.",
+          "use": "A big steel crate for goods.",
+          "what": "Large crate."
+        },
+        "floor_a": {
+          "how": "One wood and three cloth a section.",
+          "use": "Carpet wall to wall, for a saloon or a sleeper.",
+          "what": "Carpet throughout."
+        },
+        "floor_b": {
+          "how": "Comes with the frame.",
+          "use": "The worn floor of goods stock.",
+          "what": "Worn boards."
+        },
+        "floor_c": {
+          "how": "One wood and one cloth a section.",
+          "use": "A carpet down the middle and boards under the seats, as in a coach.",
+          "what": "Carpeted aisle."
+        },
+        "floor_f": {
+          "how": "One wood a section over the frame.",
+          "use": "A smooth floor for a van, a galley or a workshop car.",
+          "what": "Boarded floor."
+        },
+        "floor_h": {
+          "how": "One wood a section.",
+          "use": "Boards under straw, for carrying animals.",
+          "what": "Straw-covered floor."
+        },
+        "floor_s": {
+          "how": "Two steel a section.",
+          "use": "A steel floor that does not burn, for armored and storage cars.",
+          "what": "Steel floor."
+        },
+        "floor_w": {
+          "how": "Comes with the frame.",
+          "use": "A bare deck of planks, as on a flatcar.",
+          "what": "Plank deck."
+        },
+        "roof_a": {
+          "how": "Four steel a section.",
+          "use": "Plate over the whole car, as on an armored wagon.",
+          "what": "Armored roof."
+        },
+        "roof_c": {
+          "how": "Two wood a section.",
+          "use": "A curved carriage roof with a walkway down the middle.",
+          "what": "Coach roof."
+        },
+        "roof_k": {
+          "how": "Two wood a section.",
+          "use": "A slatted roof that lets air in, for animals.",
+          "what": "Stock car roof."
+        },
+        "roof_r": {
+          "how": "Three wood a section.",
+          "use": "The thick white roof of an ice car.",
+          "what": "Insulated roof."
+        },
+        "roof_s": {
+          "how": "Two steel a section.",
+          "use": "A riveted steel roof that does not burn.",
+          "what": "Steel roof."
+        },
+        "roof_v": {
+          "how": "Two wood a section.",
+          "use": "The flat boarded roof of a goods van.",
+          "what": "Van roof."
+        },
+        "x": {
+          "how": "Click what to clear.",
+          "use": "Clears a side, an end or a fitting off a drawn car.",
+          "what": "The eraser."
+        }
+      },
+      "kind": "TRAIN",
+      "name": "train",
+      "title": "Train sheet",
+      "viewport": "consist",
+      "window": "train_designer"
+    },
+    "WATER": {
+      "catalog": {
+        "parts": {
+          "A": {
+            "mode": "A",
+            "name": "aqueduct arches",
+            "research": "Irrigation",
+            "role": "run",
+            "stock": "stone",
+            "type": "/obj/structure/aqueduct/arch",
+            "units": 5,
+            "use": "Keeps the water at its incoming height across low, supported ground."
+          },
+          "B": {
+            "mode": "S",
+            "name": "brick sewer",
+            "research": "Imperial Architecture",
+            "role": "run",
+            "stock": "stone bricks",
+            "type": "/obj/structure/sewer_piece/drain/brick",
+            "units": 3,
+            "use": "A high-capacity covered link with a manhole drawn on its tile; not a separate hatch."
+          },
+          "C": {
+            "mode": "A",
+            "name": "aqueduct channel",
+            "research": "Irrigation",
+            "role": "run",
+            "stock": "stone",
+            "type": "/obj/structure/aqueduct/channel",
+            "units": 2,
+            "use": "Open water drops to the height of this tile."
+          },
+          "D": {
+            "mode": "S",
+            "name": "floor drain",
+            "research": "Sanitation",
+            "role": "start",
+            "stock": "stone",
+            "type": "/obj/structure/sewer_piece/drain/floor",
+            "units": 1,
+            "use": "A floor grate for puddles and slops."
+          },
+          "F": {
+            "mode": "A",
+            "name": "timber flume",
+            "research": "Irrigation",
+            "role": "run",
+            "stock": "wood",
+            "type": "/obj/structure/aqueduct/flume",
+            "units": 3,
+            "use": "Keeps the water level across a dip without climbing."
+          },
+          "I": {
+            "mode": "A",
+            "name": "aqueduct intake",
+            "research": "Irrigation",
+            "role": "start",
+            "stock": "stone",
+            "type": "/obj/structure/aqueduct_intake",
+            "units": 4,
+            "use": "A source on a bank beside fresh water."
+          },
+          "O": {
+            "mode": "S",
+            "name": "stone drain outfall",
+            "research": "Sanitation",
+            "role": "end",
+            "stock": "stone",
+            "type": "/obj/structure/sewer_piece/drain/stone",
+            "units": 2,
+            "use": "Build a stone drain on the bank; the drain itself spills into the adjacent water."
+          },
+          "P": {
+            "mode": "A",
+            "name": "clay water pipe",
+            "research": "Irrigation",
+            "role": "run",
+            "stock": "clay",
+            "type": "/obj/structure/aqueduct/pipe",
+            "units": 1,
+            "use": "A buried run carries incoming head through a rise or dip."
+          },
+          "S": {
+            "mode": "S",
+            "name": "stone drain",
+            "research": "Sanitation",
+            "role": "run",
+            "stock": "stone",
+            "type": "/obj/structure/sewer_piece/drain/stone",
+            "units": 2,
+            "use": "A covered link along the route."
+          },
+          "U": {
+            "mode": "A",
+            "name": "public fountain",
+            "research": "Irrigation",
+            "role": "end",
+            "stock": "stone",
+            "type": "/obj/structure/sink/aqueduct_fountain",
+            "units": 6,
+            "use": "A draw point supplied by an adjoining wet aqueduct piece."
+          },
+          "V": {
+            "mode": "A",
+            "name": "cistern",
+            "research": "Paved Infrastructure",
+            "role": "end",
+            "stock": "stone",
+            "type": "/obj/structure/reagent_dispensers/cistern",
+            "units": 10,
+            "use": "Stores water supplied by an adjoining wet aqueduct piece."
+          }
+        }
+      },
+      "code_max": 600,
+      "code_prefix": "C13WATER/1",
+      "constraints": {
+        "limit": 24,
+        "modes": {
+          "A": "Aqueduct",
+          "S": "Sewer"
+        },
+        "side": 7
+      },
+      "examples": [],
+      "help": {
+        "A": {
+          "how": "5 stone (Irrigation).",
+          "use": "Keeps the water at its incoming height across low, supported ground.",
+          "what": "aqueduct arches"
+        },
+        "B": {
+          "how": "3 stone bricks (Imperial Architecture).",
+          "use": "A high-capacity covered link with a manhole drawn on its tile; not a separate hatch.",
+          "what": "brick sewer"
+        },
+        "C": {
+          "how": "2 stone (Irrigation).",
+          "use": "Open water drops to the height of this tile.",
+          "what": "aqueduct channel"
+        },
+        "D": {
+          "how": "1 stone (Sanitation).",
+          "use": "A floor grate for puddles and slops.",
+          "what": "floor drain"
+        },
+        "F": {
+          "how": "3 wood (Irrigation).",
+          "use": "Keeps the water level across a dip without climbing.",
+          "what": "timber flume"
+        },
+        "I": {
+          "how": "4 stone (Irrigation).",
+          "use": "A source on a bank beside fresh water.",
+          "what": "aqueduct intake"
+        },
+        "O": {
+          "how": "2 stone (Sanitation).",
+          "use": "Build a stone drain on the bank; the drain itself spills into the adjacent water.",
+          "what": "stone drain outfall"
+        },
+        "P": {
+          "how": "1 clay (Irrigation).",
+          "use": "A buried run carries incoming head through a rise or dip.",
+          "what": "clay water pipe"
+        },
+        "S": {
+          "how": "2 stone (Sanitation).",
+          "use": "A covered link along the route.",
+          "what": "stone drain"
+        },
+        "U": {
+          "how": "6 stone (Irrigation).",
+          "use": "A draw point supplied by an adjoining wet aqueduct piece.",
+          "what": "public fountain"
+        },
+        "V": {
+          "how": "10 stone (Paved Infrastructure).",
+          "use": "Stores water supplied by an adjoining wet aqueduct piece.",
+          "what": "cistern"
+        }
+      },
+      "kind": "WATER",
+      "name": "waterworks",
+      "title": "Waterworks plan",
+      "viewport": "route",
+      "window": "waterworks_designer"
+    }
+  },
+  "draught_kinds": [
+    "SHIP",
+    "SUB",
+    "CAR",
+    "AIR",
+    "WATER",
+    "HOUSE",
+    "HARBOR",
+    "MECH",
+    "RAIL",
+    "TRAIN",
+    "STATION",
+    "SEABASE",
+    "CRAFT",
+    "ROCKET"
+  ],
+  "marks": [
+    {
+      "id": "blocks",
+      "name": "blocks the way",
+      "order": 10
+    }
+  ],
+  "schema_version": 1,
+  "source": "Civ13 DM canonical planner definitions"
+}
