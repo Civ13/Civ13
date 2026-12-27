@@ -455,6 +455,7 @@ export function GridCanvasViewport(props: GridCanvasViewportProps) {
       ctx.lineWidth = 2.5;
       for (const rawKey of highlightedCells) {
         const partsKey = rawKey.split(',');
+        if (partsKey.length === 3 && Number(partsKey[0]) !== activeDeck) continue;
         const gx = Number(partsKey.length === 3 ? partsKey[1] : partsKey[0]);
         const gy = Number(partsKey.length === 3 ? partsKey[2] : partsKey[1]);
         if (!Number.isFinite(gx) || !Number.isFinite(gy)) continue;

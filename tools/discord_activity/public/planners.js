@@ -46,9 +46,10 @@ const escapeAttr = text => String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': 
 
 /**
  * Minimal sandboxed host page for the unified TGUI DesignPlanner bundle in JSON mode.
- * Avoids inline HTML rewriting, page-shim.js and Blob/Function evaluation completely.
+ * Uses external /tgui-plan-host.js (zero inline script) so Discord CSP allows it cleanly,
+ * avoiding HTML rewriting, page-shim.js and Blob/Function evaluation.
  */
-function buildTguiPlannerHostHtml(kind, answer) {
+export function buildTguiPlannerHostHtml(kind, answer) {
   const base = `/plan/${encodeURIComponent(kind)}/`;
   const tguiBase = typeof answer.tgui_base === 'string' && /^\/window\/[\w/-]+$/.test(answer.tgui_base)
     ? answer.tgui_base
@@ -60,24 +61,7 @@ function buildTguiPlannerHostHtml(kind, answer) {
 <base href="${base}">
 <title>${title}</title>
 <link rel="stylesheet" href="${tguiBase}/civ13-tgui.css">
-<script>
-(function () {
-  var queue = [];
-  window.Civ13Tgui = {
-    queue: queue,
-    ready: function () { parent.postMessage({ op: 'tgui_ready' }, '*'); },
-    send: function (type, payload) { parent.postMessage({ op: 'tgui_send', type: String(type || ''), payload: payload || {} }, '*'); },
-    acceptSnapshot: function () { return true; },
-    fallback: function () { parent.postMessage({ op: 'say', text: 'This planner window could not be shown.' }, '*'); }
-  };
-  addEventListener('message', function (event) {
-    if (event.source !== parent || !event.data || event.data.op !== 'tgui_update') return;
-    var raw = JSON.stringify(event.data.snapshot);
-    if (typeof window.receiveUpdateData === 'function') window.receiveUpdateData(raw);
-    else queue.push(raw);
-  });
-})();
-</script>
+<script src="/tgui-plan-host.js"></script>
 </head>
 <body><div id="root"></div><script src="${tguiBase}/civ13-tgui.js"></script></body></html>`;
 }

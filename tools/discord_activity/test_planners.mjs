@@ -4,6 +4,7 @@
  * alongside preserved legacy HTML fallback.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Planners, isJsonPlannerAnswer, normalizeJsonPlannerAnswer, planRequest } from './planners.mjs';
 
@@ -90,4 +91,18 @@ test('normalizeJsonPlannerAnswer fills defaults and validates tgui_base', () => 
     null,
   );
   assert.equal(noLand.tgui_base, undefined);
+});
+
+test('Discord TGUI planner host uses external /tgui-plan-host.js with zero inline scripts (CSP-safe)', () => {
+  const plannersJs = readFileSync(new URL('./public/planners.js', import.meta.url), 'utf8');
+  const hostMatch = plannersJs.match(/export function buildTguiPlannerHostHtml[\s\S]*?\n\}/);
+  assert.ok(hostMatch, 'buildTguiPlannerHostHtml must be exported');
+  const htmlTemplate = hostMatch[0];
+  assert.ok(htmlTemplate.includes('<script src="/tgui-plan-host.js"></script>'), 'must load external /tgui-plan-host.js');
+  assert.ok(!/<script(?:\s+[^>]*)?>\s*[^<\s]/i.test(htmlTemplate), 'must contain zero inline <script> bodies');
+
+  const hostBridge = readFileSync(new URL('./public/tgui-plan-host.js', import.meta.url), 'utf8');
+  assert.ok(hostBridge.includes('window.Civ13Tgui'));
+  assert.ok(hostBridge.includes('tgui_ready'));
+  assert.ok(hostBridge.includes('tgui_update'));
 });

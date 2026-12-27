@@ -263,6 +263,19 @@ describe('DesignPlanner 6 reusable viewport plugins', () => {
     fireEvent.click(within(screen.getByRole('list', { name: 'Graph nodes' })).getByText('Gate winch'));
     expect(screen.getByText('Connections (2)')).toBeTruthy();
 
+    // Dragging a node across multiple mousemove events batches into ONE undo step
+    const svg = screen.getByRole('img', { name: /Node graph/ });
+    const leverNode = view.container.querySelector('[data-node-id="1,1"]')!;
+    fireEvent.mouseDown(leverNode);
+    fireEvent.mouseMove(svg, { clientX: 120, clientY: 110 });
+    fireEvent.mouseMove(svg, { clientX: 160, clientY: 130 });
+    fireEvent.mouseMove(svg, { clientX: 200, clientY: 150 });
+    fireEvent.mouseUp(svg);
+    expect(leverNode.getAttribute('transform')).toBe('translate(146, 128)');
+    fireEvent.click(screen.getByText('Undo'));
+    expect(leverNode.getAttribute('transform')).toBe('translate(40, 80)');
+    expect(screen.getByText('Connections (2)')).toBeTruthy();
+
     // Forecast trigger buttons fire forecast action
     fireEvent.click(screen.getAllByText('Forecast Lever')[0]);
     expect(props.act).toHaveBeenCalledWith('forecast', expect.objectContaining({ trigger: '1,1', back: 0 }));

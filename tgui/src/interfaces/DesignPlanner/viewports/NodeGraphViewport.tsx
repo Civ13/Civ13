@@ -47,8 +47,17 @@ export function NodeGraphViewport(props: NodeGraphViewportProps) {
 
   const [wireSource, setWireSource] = useState<string>('');
   const [draggingId, setDraggingId] = useState<string>('');
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string>('');
   const [busFilter, setBusFilter] = useState<string>('all');
+
+  const safeBusColor = (raw: unknown): string =>
+    typeof raw === 'string' && /^#[0-9a-f]{3,8}$/i.test(raw) ? raw : '#ffd985';
+
+  const nodeCoords = (node: GraphNodeState): { x: number; y: number } => {
+    if (draggingId && dragPos && str(node.id) === draggingId) return dragPos;
+    return { x: Number(node.x ?? 20), y: Number(node.y ?? 20) };
+  };
 
   const parts = list(catalog?.parts);
   const partMap = new Map(parts.map(p => [str(p.key), p]));
@@ -128,9 +137,17 @@ export function NodeGraphViewport(props: NodeGraphViewportProps) {
     const rect = event.currentTarget.getBoundingClientRect();
     const nx = Math.max(8, Math.min(GRAPH_W - NODE_W - 8, Math.round(event.clientX - rect.left - NODE_W / 2)));
     const ny = Math.max(8, Math.min(GRAPH_H - NODE_H - 8, Math.round(event.clientY - rect.top - NODE_H / 2)));
-    update({
-      nodes: nodes.map(n => (str(n.id) === draggingId ? { ...n, x: nx, y: ny } : n)),
-    });
+    setDragPos({ x: nx, y: ny });
+  };
+
+  const commitDrag = () => {
+    if (draggingId && dragPos && interactive) {
+      update({
+        nodes: nodes.map(n => (str(n.id) === draggingId ? { ...n, x: dragPos.x, y: dragPos.y } : n)),
+      });
+    }
+    setDraggingId('');
+    setDragPos(null);
   };
 
   const visibleEdges = busFilter === 'all' ? edges : edges.filter(e => str(e.bus || 'signal') === busFilter);
@@ -206,8 +223,8 @@ export function NodeGraphViewport(props: NodeGraphViewportProps) {
           role="img"
           aria-label={`Node graph with ${nodes.length} nodes and ${edges.length} connections`}
           onMouseMove={handleSvgMouseMove}
-          onMouseUp={() => setDraggingId('')}
-          onMouseLeave={() => setDraggingId('')}
+          onMouseUp={commitDrag}
+          onMouseLeave={commitDrag}
         >
           <rect x={0} y={0} width={GRAPH_W} height={GRAPH_H} fill="#1b1712" stroke="#54432f" />
 
@@ -216,12 +233,14 @@ export function NodeGraphViewport(props: NodeGraphViewportProps) {
             const fromNode = nodes.find(n => str(n.id) === str(edge.from));
             const toNode = nodes.find(n => str(n.id) === str(edge.to));
             if (!fromNode || !toNode) return null;
-            const x1 = Number(fromNode.x ?? 20) + NODE_W;
-            const y1 = Number(fromNode.y ?? 20) + NODE_H / 2;
-            const x2 = Number(toNode.x ?? 20);
-            const y2 = Number(toNode.y ?? 20) + NODE_H / 2;
+            const fromPos = nodeCoords(fromNode);
+            const toPos = nodeCoords(toNode);
+            const x1 = fromPos.x + NODE_W;
+            const y1 = fromPos.y + NODE_H / 2;
+            const x2 = toPos.x;
+            const y2 = toPos.y + NODE_H / 2;
             const busInfo = busMap.get(str(edge.bus || 'signal'));
-            const stroke = busInfo?.color || '#ffd985';
+            const stroke = safeBusColor(busInfo?.color);
             const midX = (x1 + x2) / 2;
             return (
               <g key={str(edge.id)} className="dp-graph-edge">
@@ -240,8 +259,7 @@ export function NodeGraphViewport(props: NodeGraphViewportProps) {
           {/* Nodes */}
           {nodes.map(node => {
             const id = str(node.id);
-            const nx = Number(node.x ?? 20);
-            const ny = Number(node.y ?? 20);
+            const { x: nx, y: ny } = nodeCoords(node);
             const isSelected = id === selectedNodeId;
             const isWireSrc = id === wireSource;
             const isLit = highlightedCells.has(id);
@@ -253,7 +271,10 @@ export function NodeGraphViewport(props: NodeGraphViewportProps) {
                 transform={`translate(${nx}, ${ny})`}
                 style={{ cursor: interactive ? 'grab' : 'default' }}
                 onMouseDown={() => {
-                  if (interactive && !wireSource) setDraggingId(id);
+                  if (interactive && !wireSource) {
+                    setDraggingId(id);
+                    setDragPos({ x: Number(node.x ?? 20), y: Number(node.y ?? 20) });
+                  }
                 }}
                 onClick={() => handleNodeClick(node)}
               >
