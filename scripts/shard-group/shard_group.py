@@ -517,6 +517,7 @@ BESIDE = {
               'public': False, 'extra': {'discord_play_agent': True}},
     'kepler-station': {'game': 'kepler', 'kind': 'KEPLER_STATION', 'region': 'station', 'name': 'Kepler Station', 'port': 1925,
                        'save_minutes': None, 'hub_name': 'Kepler Station (KSCC13)', 'noun': 'Kepler Station',
+                       'description': 'Space station rounds on Kepler Station (KSCC13).',
                        'extra': {'discord_play_agent': True}},
 }
 # What such a server takes over from the main group's file: this machine's tools and address, and
@@ -5361,26 +5362,69 @@ def relay_known_ports(group):
 
 
 def gateway_companions(group):
-    """Active companion games reachable from this group's Gateway through its routing relay."""
+    """Active public BYOND companion games reachable from this group's Gateway through its routing relay."""
     out = {}
-    for beside, meta in DISCORD_MODE_META.items():
-        if beside == 'hotel' or beside not in BESIDE:
+    seen = set()
+    for beside, spec in BESIDE.items():
+        if spec.get('public') is False:
             continue
         other = beside_group(group, beside)
-        if not other or dormant(other):
+        if not other or dormant(other) or other.get('game') == 'mtgpocket':
             continue
-        spec = BESIDE[beside]
         front = next((r for r in other['regions'] if r['kind'] == spec['kind']), other['regions'][0] if other.get('regions') else None)
         pub_host = other.get('public_host') or group.get('public_host')
         if not front or type(front.get('port')) is not int or not pub_host:
             continue
+        meta = DISCORD_MODE_META.get(beside, {})
         out[beside] = {
-            'name': meta['name'],
-            'description': meta['description'],
+            'name': meta.get('name') or spec.get('name') or front.get('name') or beside,
+            'description': meta.get('description') or spec.get('description') or '',
+            'port': front['port'],
+            'address': '%s:%d' % (pub_host, front['port']),
+        }
+        if other.get('_path'):
+            seen.add(str(Path(other['_path']).resolve()))
+    for other in companions(group):
+        if dormant(other) or other.get('game') == 'mtgpocket':
+            continue
+        path_key = str(Path(other['_path']).resolve()) if other.get('_path') else None
+        if path_key and path_key in seen:
+            continue
+        if any(r.get('kind') in ('HOTEL', 'MTGPOCKET') for r in other.get('regions', [])):
+            continue
+        comp_id = (other.get('group') or '').lower()
+        if not comp_id or comp_id in out:
+            continue
+        front = other['regions'][0] if other.get('regions') else None
+        pub_host = other.get('public_host') or group.get('public_host')
+        if not front or type(front.get('port')) is not int or not pub_host:
+            continue
+        out[comp_id] = {
+            'name': other.get('name') or front.get('name') or comp_id,
+            'description': other.get('description') or '',
             'port': front['port'],
             'address': '%s:%d' % (pub_host, front['port']),
         }
     return out
+
+
+def sync_gateway_companions(group, platform=None):
+    """Rewrite a group's Gateway shard_region.json with current companions and hot-reload it if running."""
+    gw = next((r for r in group.get('regions', []) if r.get('kind') == 'GATEWAY'), None)
+    if not gw:
+        return False
+    path = region_dir(group, gw['id'])
+    if not path.is_dir():
+        return False
+    write_region_files(group, gw, path)
+    if platform is not None and platform.listening(gw['port']):
+        try:
+            for _region, host in hosts(group, gw['id'], platform):
+                if host.token():
+                    host.platform.query(gw['port'], host.token(), 'reload_group')
+        except (OSError, RuntimeError, ValueError):
+            pass
+    return True
 
 
 def relay_add_ports(group, send=None):

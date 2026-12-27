@@ -301,6 +301,7 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
             waited = True
             host.wait_for_byond()
     starting, refused = sg.start_front_worlds(other, platform)
+    sg.sync_gateway_companions(sg.load_group(group['_path']), platform)
     return answer(game, plan, True, starting=starting, refused=refused, restart_host=owed)
 
 
@@ -340,4 +341,5 @@ def turn_off(sg, group, game, apply=False, platform=None):
         raise Refused(plan['problems'][0])
     sg.set_keep_down(other['_path'], True)
     stopping, refused = sg.stop_worlds(sg.load_group(other['_path']), platform)
+    sg.sync_gateway_companions(sg.load_group(group['_path']), platform)
     return answer(game, plan, True, stopping=stopping, refused=refused)
