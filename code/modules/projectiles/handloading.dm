@@ -210,6 +210,16 @@
 /obj/item/stack/ammopart/casing/pistol/attack_self(mob/user)
 	handload_make_rounds(user)
 
+/// Returns TRUE when this casing stack can load or recycle target_class.
+/obj/item/stack/ammopart/casing/proc/casing_accepts_class(target_class)
+	if (!casing_class || !target_class)
+		return FALSE
+	if (target_class == casing_class)
+		return TRUE
+	if (casing_class == HANDLOAD_RIFLE && (target_class == HANDLOAD_SHOTGUN || target_class == HANDLOAD_HEAVY))
+		return TRUE
+	return FALSE
+
 // TRUE when the click was a handloading step.
 /// Handles user using W on the casings, such as adding gunpowder or bullets. Returns TRUE when handled.
 /obj/item/stack/ammopart/casing/proc/handload_attackby(obj/item/W, mob/user)
@@ -256,7 +266,7 @@
 		return TRUE
 	if (istype(W, /obj/item/ammo_casing))
 		var/obj/item/ammo_casing/C = W
-		if (C.spent_brass_class() == casing_class)
+		if (casing_accepts_class(C.spent_brass_class()))
 			if (C.loc == user)
 				if (amount >= max_amount)
 					to_chat(user, "<span class='notice'>The stack of casings is full.</span>")
@@ -282,7 +292,7 @@
 /obj/item/stack/ammopart/casing/proc/handload_choices(mob/user)
 	. = list()
 	for (var/datum/handload_cartridge/R in handload_cartridges())
-		if (R.casing_class == casing_class && research_node_known(user, R.node))
+		if (casing_accepts_class(R.casing_class) && research_node_known(user, R.node))
 			.[R.label] = R
 
 /obj/item/stack/ammopart/casing/var/tmp/handloading = FALSE
@@ -319,7 +329,7 @@
 /// Makes cartridges of type R and bullet type btype at turf T. Returns the number made.
 /obj/item/stack/ammopart/casing/proc/handload_produce(datum/handload_cartridge/R, btype, turf/T, mob/user = null)
 	var/sets = handload_ready()
-	if (sets <= 0 || !R || R.casing_class != casing_class || !T)
+	if (sets <= 0 || !R || !casing_accepts_class(R.casing_class) || !T)
 		return 0
 	gunpowder = max(0, gunpowder - sets * gunpowder_max)
 	bulletn -= sets
@@ -351,7 +361,7 @@
 	for (var/obj/item/ammo_casing/C in brass)
 		if (amount >= max_amount)
 			break
-		if (C.spent_brass_class() != casing_class)
+		if (!casing_accepts_class(C.spent_brass_class()))
 			continue
 		var/n = min(C.heap_count, max_amount - amount)
 		if (n >= C.heap_count)

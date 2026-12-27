@@ -200,6 +200,9 @@
 		if (istype(C) && !QDELETED(C))
 			C.loc = ammo_magazine
 			ammo_magazine.stored_ammo += C
+	if (istype(ammo_magazine, /obj/item/ammo_magazine/ammo_box/paper))
+		var/obj/item/ammo_magazine/ammo_box/paper/PP = ammo_magazine
+		PP.packet_filled = TRUE
 	ammo_magazine.update_icon()
 	user.put_in_hands(ammo_magazine)
 	return ammo_magazine

@@ -215,6 +215,9 @@
 	map_storage_saved_vars = "density;icon_state;dir;name;pixel_x;pixel_y;stored_ammo"
 
 /obj/item/ammo_magazine/secondary_attack_self(mob/living/human/user)
+	if (disposable)
+		to_chat(user, SPAN_WARNING("\The [src] is a sealed paper packet and cannot be refilled."))
+		return
 	if (stored_ammo.len >= max_ammo)
 		to_chat(user, "<span class='warning'>[src] is full!</span>")
 		return
@@ -224,7 +227,7 @@
 	else
 		var/count = 0
 		for(var/obj/item/ammo_casing/AC in storey_contents(get_turf(user), user))
-			if (AC.caliber == caliber && stored_ammo.len < max_ammo)
+			if (ammo_caliber_matches(caliber, AC.caliber, caliber_group, AC.caliber_group) && stored_ammo.len < max_ammo)
 				AC.loc = src
 				stored_ammo.Insert(1, AC) //add to the head of the list
 				count = 1
@@ -235,10 +238,11 @@
 
 /obj/item/ammo_magazine/ammo_box/paper
 	name = "paper cartridge packet"
-	desc = "A wrapped paper packet of cartridges. It tears away once empty."
+	desc = "A wrapped paper packet of cartridges that falls apart once emptied."
 	icon_state = "pouch_closed"
 	is_box = TRUE
 	disposable = TRUE
+	var/packet_filled = FALSE
 	ammo_type = null
 	caliber = null
 	max_ammo = 25
@@ -247,7 +251,7 @@
 
 /obj/item/ammo_magazine/ammo_box/paper/update_icon()
 	..()
-	if (disposable && (!stored_ammo || !stored_ammo.len) && !QDELETED(src))
+	if (disposable && packet_filled && (!stored_ammo || !stored_ammo.len) && !QDELETED(src))
 		qdel(src)
 
 /obj/item/ammo_magazine/ammo_box/paper/attackby(obj/item/W, mob/user)
@@ -527,7 +531,7 @@
 		return
 	if (istype(W, /obj/item/ammo_casing))
 		var/obj/item/ammo_casing/C = W
-		if (C.caliber != caliber && caliber != null)
+		if (caliber != null && !ammo_caliber_matches(caliber, C.caliber, caliber_group, C.caliber_group))
 			to_chat(user, "<span class='warning'>[C] does not fit into [src].</span>")
 			return
 		if (stored_ammo.len >= max_ammo)

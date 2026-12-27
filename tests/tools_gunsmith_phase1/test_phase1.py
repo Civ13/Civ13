@@ -149,6 +149,29 @@ class Phase1ToolsAndGunsTests(unittest.TestCase):
         fr = read('config/crafting/factory_recipes.txt')
         self.assertIn('(smokeless)', fr)
 
+    def test_verifier_phase1_fixes(self):
+        ammo = read('code/modules/projectiles/ammunition.dm')
+        self.assertIn('var/packet_filled = FALSE', ammo)
+        self.assertIn('disposable && packet_filled &&', ammo)
+        self.assertIn('if (disposable)\n\t\tto_chat(user, SPAN_WARNING(', ammo)
+        self.assertEqual(ammo.count('ammo_caliber_matches(caliber,'), 2)
+
+        cg = read('code/modules/projectiles/caliber_groups.dm')
+        self.assertIn('PP.packet_filled = TRUE', cg)
+
+        hl = read('code/modules/projectiles/handloading.dm')
+        self.assertIn('casing_accepts_class(', hl)
+        self.assertIn('HANDLOAD_SHOTGUN', hl)
+        self.assertIn('HANDLOAD_HEAVY', hl)
+
+        tools = read('code/game/objects/items/weapons/tools.dm')
+        self.assertIn('if (!L && ishuman(loc))\n\t\tL = loc', tools)
+        self.assertIn('processing_objects -= src', tools)
+
+        gun = read('code/modules/projectiles/gun.dm')
+        self.assertIn('if (ishuman(user))\n\t\tvar/mob/living/human/shooter = user\n\t\tif (loc == user)\n\t\t\tshooter.body_motion_fire(target, src)\n\t\tshooter.ghillie_reveal()', gun)
+        self.assertIn('accuracy - FM.accuracy_add', gun)
+
 
 if __name__ == '__main__':
     unittest.main()

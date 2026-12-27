@@ -526,9 +526,10 @@
 	outbreak_noise(user, silencer ? 9 : 60)
 	if (muzzle_flash)
 		set_light(muzzle_flash)
-	if (ishuman(user) && loc == user)
+	if (ishuman(user))
 		var/mob/living/human/shooter = user
-		shooter.body_motion_fire(target, src)
+		if (loc == user)
+			shooter.body_motion_fire(target, src)
 		shooter.ghillie_reveal()
 	add_heat(user)
 
@@ -625,7 +626,7 @@
 	if(user.lying || user.prone)
 		shot_recoil /= 2
 
-	var/eff_accuracy = max(0, accuracy + FM.accuracy_add)
+	var/eff_accuracy = max(0, accuracy - FM.accuracy_add)
 	var/shot_accuracy = rand(-eff_accuracy, eff_accuracy)
 
 	var/dt_movement = world.time - user.last_movement

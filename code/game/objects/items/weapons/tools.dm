@@ -570,7 +570,13 @@
 	var/welding = FALSE
 	var/fuel_cache = 0
 
+/obj/item/weapon/weldingtool/Destroy()
+	processing_objects -= src
+	return ..()
+
 /obj/item/weapon/weldingtool/process(var/mob/living/human/L, var/obj/item/weapon/reagent_containers/glass/welding_tank/FM = null)
+	if (!L && ishuman(loc))
+		L = loc
 	if (welding)
 		if (!L || !istype(L.back,/obj/item/weapon/reagent_containers/glass/welding_tank))
 			if (L)
@@ -694,7 +700,7 @@
 			E.damage += rand(12, 16)/2
 	if (safety < FLASH_PROTECTION_MAJOR)
 		if (E.damage > 10)
-			to_chat(user, "<span class='warning'>Your eyes are really starting to hurt. This can't be good for you!</span>")
+			to_chat(user, "<span class='warning'>Your eyes are really starting to hurt.</span>")
 		if (E.damage >= E.min_broken_damage)
 			to_chat(H, "<span class='danger'>You go blind!</span>")
 			H.sdisabilities |= BLIND
