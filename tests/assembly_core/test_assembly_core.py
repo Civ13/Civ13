@@ -10,6 +10,7 @@ COMPILER = (ROOT / 'code/modules/assembly/assembly_compiler.dm').read_text(encod
 BODIES = (ROOT / 'code/modules/assembly/assembly_bodies.dm').read_text(encoding='utf-8')
 BUSES = (ROOT / 'code/modules/assembly/assembly_buses.dm').read_text(encoding='utf-8')
 INDUSTRIAL = (ROOT / 'code/modules/assembly/assembly_industrial.dm').read_text(encoding='utf-8')
+CROSS_DOMAIN = (ROOT / 'code/modules/assembly/assembly_cross_domain.dm').read_text(encoding='utf-8')
 
 
 class AssemblyCoreContracts(unittest.TestCase):
@@ -24,6 +25,7 @@ class AssemblyCoreContracts(unittest.TestCase):
             'code\\modules\\assembly\\assembly_bodies.dm',
             'code\\modules\\assembly\\assembly_buses.dm',
             'code\\modules\\assembly\\assembly_compiler.dm',
+            'code\\modules\\assembly\\assembly_cross_domain.dm',
             'code\\modules\\assembly\\assembly_industrial.dm',
         ):
             self.assertEqual(DME.count(f'#include "{rel}"'), 1, f'expected single include for {rel}')
@@ -42,6 +44,7 @@ class AssemblyCoreContracts(unittest.TestCase):
             ('assembly_bodies.dm', BODIES),
             ('assembly_buses.dm', BUSES),
             ('assembly_industrial.dm', INDUSTRIAL),
+            ('assembly_cross_domain.dm', CROSS_DOMAIN),
         ):
             self.assertIsNone(
                 re.search(r'^\s*var/global/list/\w+\s*=\s*list\(', src, re.M),
@@ -111,6 +114,22 @@ class AssemblyCoreContracts(unittest.TestCase):
 
     def test_docs_present(self):
         self.assertTrue((ROOT / 'docs/assembly-core-civ13.md').is_file())
+
+    def test_cross_domain_hooks_reuse_house_and_furniture_tables(self):
+        for needle in (
+            'house_plan_floors()', 'house_plan_pieces()', 'house_plan_roofs()', 'house_plan_furniture()',
+            '/datum/house_plan/proc/staged_piece_plan()', '/datum/house_plan/proc/survey_code()',
+            '/proc/house_plan_repair_outlines(', '/proc/house_plan_world_repair_outlines(',
+            '/proc/assembly_furniture_state(', '/proc/modular_furniture_apply_state(',
+            '/proc/modular_computer_manifest(', '/proc/assembly_computer_manifest(',
+        ):
+            self.assertIn(needle, CROSS_DOMAIN)
+        for key in ('base:house_floor:', 'edge:house_piece:', 'roof:house_roof:', 'slot:house_furniture:'):
+            self.assertIn(key, CROSS_DOMAIN)
+        # Part keys must match what assembly_blueprint_from_house_plan() writes.
+        for key in ('house_floor:', 'house_piece:', 'house_roof:', 'house_furniture:'):
+            self.assertIn(key, BODIES)
+        self.assertNotIn('innerHTML', CROSS_DOMAIN)
 
 
 if __name__ == '__main__':

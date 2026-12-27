@@ -1,0 +1,528 @@
+// ---- DRIVE
+var SHORT=[['reverser',/^Reverser to /],['whistle',/^Sound the /],['headlamp',/^(Light|Put out) the headlamp$/],['injector',/^Injector (on|off)$/]];
+var KEYS=[[87,'Throttle up','W'],[38,'Throttle up','W'],[83,'Throttle down','S'],[40,'Throttle down','S'],[32,'Brake','SPACE'],[82,'reverser','R'],[72,'whistle','H'],[76,'headlamp','L'],[66,'Ring the bell','B'],[88,'Sand the rails','X']];
+function ctlIndex(name){
+var cs=(R.d&&R.d.controls)||[],i,j;
+for(j=0;j<SHORT.length;j++)if(SHORT[j][0]==name){for(i=0;i<cs.length;i++)if(SHORT[j][1].test(cs[i]))return i;return -1;}
+for(i=0;i<cs.length;i++)if(cs[i]==name)return i;return -1;
+}
+function keyOf(text){
+var i,j,name=text;
+for(j=0;j<SHORT.length;j++)if(SHORT[j][1].test(text))name=SHORT[j][0];
+for(i=0;i<KEYS.length;i++)if(KEYS[i][1]==name)return KEYS[i][2];return '';
+}
+function ctl(i){var cs=(R.d&&R.d.controls)||[];if(R.kind=='train'&&(R.page=='DRIVE'||R.page=='STOP')&&i>=0&&i<cs.length)go('control',cs[i]);}
+function bar(label,share,right,marks,low){
+var p=pct(share),i,h='<div class="gr"><span class="k">'+label+'</span><span class="v'+(low!==undefined&&share<low?' bad':'')+'">'+right+'</span></div><div class="bar"><i style="width:'+p+'%;background:'+(low!==undefined&&share<low?C.red:C.fg)+'"></i>';
+for(i=0;marks&&i<marks.length;i++)h+='<b'+(marks[i][1]?' class="g2"':'')+' style="left:'+(marks[i][0]*100)+'%"></b>';
+return h+'</div>';
+}
+function cell(k,v,cls,pos){return '<div class="c'+(pos?' '+pos:'')+'"><span class="k">'+k+'</span><span class="v'+(cls?' '+cls:'')+'">'+v+'</span></div>';}
+function lampH(t,cls){return '<div class="lamp'+(cls?' '+cls:'')+'">'+t+'</div>';}
+function dial(d){
+var cv=$('dial'),g=cv.getContext('2d'),W=cv.width,H=cv.height,cx=W/2,cy=116,r=104,top=Number(d.top)||0,sp=Number(d.speed)||0,i;
+if(top<=0)top=Math.max(10,sp);
+var share=Math.max(0,Math.min(1,sp/top)),steps=[5,10,20,25,50,100,200,500],step=steps[steps.length-1];
+for(i=0;i<steps.length;i++)if(top/steps[i]<=8){step=steps[i];break;}
+function ang(s){return (-120+240*s)*Math.PI/180;}
+function pt(s,rad){var a=ang(s);return [cx+Math.sin(a)*rad,cy-Math.cos(a)*rad];}
+g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);
+// the scale: a dim arc, lit as far as the needle
+g.lineWidth=7;g.strokeStyle=C.grid;g.beginPath();g.arc(cx,cy,r,ang(0)-Math.PI/2,ang(1)-Math.PI/2);g.stroke();
+if(share>0){g.strokeStyle=C.mid;g.beginPath();g.arc(cx,cy,r,ang(0)-Math.PI/2,ang(share)-Math.PI/2);g.stroke();}
+g.font='11px '+FONT;g.textAlign='center';g.textBaseline='middle';
+var minor=step/((step==25||step==5)?5:2),v,a,b;
+for(v=0;v<=top+0.001;v+=minor){var major=Math.abs(v/step-Math.round(v/step))<0.001;
+a=pt(v/top,r-4);b=pt(v/top,r-(major?14:9));g.strokeStyle=major?C.fg:C.dim;g.lineWidth=major?2:1;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
+if(major){b=pt(v/top,r-27);g.fillStyle=C.dim;g.fillText(String(Math.round(v)),b[0],b[1]);}}
+// the needle
+a=pt(share,r-16);b=pt(share,-14);g.strokeStyle=C.hot;g.lineWidth=3;g.beginPath();g.moveTo(b[0],b[1]);g.lineTo(a[0],a[1]);g.stroke();
+g.fillStyle=C.amber;g.beginPath();g.arc(cx,cy,5,0,Math.PI*2);g.fill();
+// the figure
+g.fillStyle=C.hot;g.font='bold 44px '+FONT;g.textBaseline='alphabetic';g.fillText(String(Math.round(sp)),cx,cy+76);
+g.fillStyle=C.dim;g.font='11px '+FONT;g.fillText('km/h',cx,cy+94);
+}
+function drive(d){
+var i,h='',kind=d.kind||'motor',steam=kind=='steam',n=Number(d.notches)||0,th=Number(d.throttle)||0;
+dial(d);
+put('d_on',d.on?(steam?'IN STEAM':kind=='electric'?'COLLECTOR UP':'ENGINE RUNNING'):(steam?'FIRE OUT':kind=='electric'?'COLLECTOR DOWN':'ENGINE OFF'))
+put('d_notch',th?'NOTCH '+th+' OF '+n:'CLOSED')
+for(i=0;i<=n;i++)h+='<div class="nt'+(i==0?' zero':'')+(i==n?' last':'')+(i<=th&&(i>0||th==0)?' lit':'')+'">'+(i==0?'SHUT':i)+'</div>';
+put('notches',h)
+put('d_rev','<span class="big'+(d.reverser>0?' lit':'')+'">F</span><span class="big'+(d.reverser>0?'':' amber')+'">R</span> <span class="k">'+(d.reverser>0?'FORWARD':'BACKWARD')+'</span>')
+put('d_brake','<span class="k">BRAKE</span> <span class="big'+(d.braking?' red':'')+'" style="margin:0 0 0 4px">'+(d.braking?'ON':'OFF')+'</span>')
+put('d_lamps',lampH('HEADLAMP',d.headlamp?'amber':'')+lampH('SANDING',d.sanding?'amber':'')+lampH('WHEEL SLIP',d.slip?'red':'')+(steam?lampH('INJECTOR',d.injector?'green':''):'')+(kind=='electric'?lampH('LINE LIVE',d.line?'green':''):''))
+// the gauges for the kind of engine
+h='';var store=d.fuel_store?esc(d.fuel_store).toUpperCase():'FUEL',left=(d.fuel_left!==undefined&&d.fuel_left!==null&&d.fuel_max)?num(d.fuel_left,d.fuel_left<100?1:0)+' <small>/ '+num(d.fuel_max)+'</small>':pct(d.fuel)+' <small>%</small>';
+if(steam){put('d_gh','BOILER');
+h+=bar('PRESSURE',d.pressure,pct(d.pressure)+' <small>%</small>',[[0.15,0],[0.6,1]],0.15);
+h+=bar('BOILER GLASS',d.glass,pct(d.glass)+' <small>%</small>',[[0.25,0]],0.25);
+h+=bar('TANK',d.tank,pct(d.tank)+' <small>%</small>',null,0.1);
+h+=bar('FIRE &middot; '+store,d.fuel,left,[[0.15,0]],0.15);
+h+='<div class="gr" style="margin-top:-2px"><span class="k">INJECTOR</span><span class="v '+(d.injector?'ok':'amb')+'">'+(d.injector?'FEEDING':'OFF')+'</span></div>';}
+else if(kind=='electric'){put('d_gh','LINE');
+h+='<div class="gr"><span class="k">LINE POWER</span><span class="v '+(d.line?'ok':'bad')+'">'+(d.line?'LIVE':'DEAD')+'</span></div><div class="bar"><i style="width:'+(d.line?100:0)+'%;background:'+C.green+'"></i><b style="left:15%"></b><b class="g2" style="left:70%"></b></div>';
+if(d.fuel_max)h+=bar(store,d.fuel,left,[[0.15,0]],0.15);}
+else{put('d_gh',kind=='diesel'?'DIESEL':'MOTOR');
+h+=bar(store,d.fuel,left,[[0.15,0]],0.15);
+h+='<div class="gr" style="margin-top:-2px"><span class="k">FUEL LEFT</span><span class="v'+(d.fuel<0.15?' bad':'')+'">'+pct(d.fuel)+' <small>%</small></span></div>';}
+put('d_gauges',h)
+// the train
+var stop=d.stop,pull=d.pull;
+h=cell('SAND',d.sand>0?num(d.sand,d.sand%1?1:0):'NONE',d.sand>0?'':'dim','wide')+cell('HANDBRAKES',d.handbrakes?d.handbrakes+' <small>ON</small>':'OFF',d.handbrakes?'amb':'','wide');
+h+=cell('WEIGHT',num(d.weight),'','wide')+cell('PULL TO LOAD',pull===null||pull===undefined?'<small>- -</small>':'&times;'+num(pull,2),pull!==null&&pull!==undefined&&pull<1?'bad':'','wide');
+h+=cell('STOPS IN',stop===null||stop===undefined?'<small>WILL NOT HOLD</small>':stop>0?num(stop,stop<10?1:0)+' <small>tiles</small>':'<small>'+(d.speed>0?'- -':'STANDING')+'</small>',stop===null||stop===undefined?'bad':'','wide');
+put('d_train',h)
+// what the cab reads ahead
+h='';var ah=[];
+if(d.signal)ah.push([d.signal.tiles,'SIGNAL '+(d.signal.clear?'CLEAR':'DANGER'),d.signal.clear?'ok':'bad']);
+if(d.station&&typeof d.station=='object')ah.push([d.station.tiles,'STATION '+esc(d.station.name).toUpperCase(),'']);
+if(d['switch'])ah.push([d['switch'].tiles,'SWITCH '+esc(d['switch'].set).toUpperCase(),d['switch'].set=='straight'?'':'amb']);
+if(d.end!==undefined&&d.end!==null)ah.push([d.end,'TRACK ENDS','bad']);
+if(d.border)ah.push([Math.round(d.border.tiles),esc(d.border.place).toUpperCase()+' '+esc(borderWord(d.border)),d.border.state=='READY'?'ok':d.border.state=='CLOSED'?'bad':'amb']);
+ah.sort(function(a,b){return a[0]-b[0];});
+for(i=0;i<ah.length&&i<5;i++)h+='<div class="line '+ah[i][2]+'"><span>'+ah[i][1]+'</span><span>'+ah[i][0]+'</span></div>';
+put('d_ahead',h||'<div class="line dim"><span>Nothing in sight.</span></div>')
+// every warning
+var ws=d.warn||[];h='';put('d_wn',ws.length?String(ws.length):'')
+for(i=0;i<ws.length;i++){var wc=colour(ws[i][1],'#ffc040');h+='<div class="w" style="color:'+wc+';border-left-color:'+wc+'">'+esc(ws[i][0])+'</div>';}
+$('warns').className=ws.length>5?'wg':'';
+vList('warns',h||'<div class="w ok" style="border-left-color:#7be495">ALL IN ORDER</div>')
+// a key for every control at this station
+var cs=d.controls||[],names={all:'ALL TO HAND',driver:'DRIVER\'S STAND',fire:'FIREBOX DOOR',fireman:'FIREMAN\'S SIDE'};
+put('d_st',typeof d.stand=='string'&&cs.length?(names[d.stand]||esc(d.stand).toUpperCase()):'')
+h='';var any=false;
+for(i=0;i<cs.length;i++){var key=keyOf(cs[i]),cls=cs[i]=='Brake'?'stop'+(d.braking?' on':''):(cs[i]=='Sand the rails'&&d.sanding)?'on':'';if(key)any=true;
+h+='<button id="cb'+i+'" class="'+cls+'" onclick="ctl('+i+')" title="'+esc(cs[i])+'">'+(key?'<u>'+key+'</u>':'')+esc(cs[i])+'</button>';}
+put('ctl',h||'<div id="watch">Watching only - the controls are at the driver\'s stand</div>')
+put('khelp',any?'Keys work while this window has the focus. W S or up down: regulator.':'')
+}
+function borderWord(b){return b.state=='WAKING'?'WAKING'+(b.eta>0?' '+Math.round(b.eta)+'S':''):String(b.state||'');}
+
+// ---- LINE
+function line(d){
+var i,h='',rs=d.ranges||[];
+h=cell('SPEED',num(d.speed)+' <small>km/h</small>','','wide')+cell('REVERSER',d.reverser>0?'FORWARD':'BACKWARD',d.reverser>0?'':'amb','wide');
+put('l_run',h)
+h='';for(i=0;i<rs.length;i++)h+='<button id="rg'+i+'" class="'+(rs[i]==d.range?'on':'')+(i==rs.length-1?' last':'')+'" onclick="go(\'range\','+Number(rs[i])+')">'+Number(rs[i])+'</button>';
+put('ranges',h)
+var path=d.path&&d.path.length?d.path:[[0,0]],last=path.length-1,stop=d.stop;
+// what the train must stop short of
+var hazard=null,haz=function(n){if(n!==null&&n!==undefined&&(hazard===null||n<hazard))hazard=n;};
+var posts=d.posts||[],sws=d.switches||[],its=[];
+for(i=0;i<posts.length;i++){if(posts[i].kind=='signal'){its.push([posts[i].at,'SIGNAL '+(posts[i].clear?'CLEAR':'DANGER'),posts[i].clear?C.green:C.red]);if(!posts[i].clear)haz(posts[i].at);}
+else its.push([posts[i].at,'STATION '+String(posts[i].name||'').toUpperCase(),C.hot]);}
+for(i=0;i<sws.length;i++)its.push([sws[i].at,sws[i].facing?'SWITCH '+String(sws[i].set).toUpperCase():'TRAILING SWITCH',sws[i].facing?(sws[i].set=='straight'?C.fg:C.amber):C.dim]);
+if(d.block!==null&&d.block!==undefined){its.push([d.block,'TRAIN ON THE LINE',C.red]);haz(d.block);}
+if(d.end){its.push([d.end.at,d.end.edge?'EDGE OF THE MAP':'TRACK ENDS',d.end.edge?C.amber:C.red]);if(!d.end.edge||(d.border&&d.border.state=='CLOSED')||!d.border)haz(d.end.at);}
+if(d.border)its.push([Math.round(d.border.tiles),String(d.border.place).toUpperCase()+' '+borderWord(d.border),d.border.state=='READY'?C.green:d.border.state=='CLOSED'?C.red:C.amber]);
+var over=stop>0&&hazard!==null&&stop>=hazard,stopC=stop===null?C.red:over?C.red:C.hot;
+if(stop>0)its.push([stop,'- STOPS HERE -',stopC,1]);
+its.sort(function(a,b){return a[0]-b[0]||(a[3]?1:0)-(b[3]?1:0);});
+h='';var room=Math.max(3,Math.floor(($('items').clientHeight-2)/20));
+if(d.derailed)h='<div class="it" style="color:'+C.red+'"><span class="t">DERAILED</span></div>';
+else{if(stop===null)h+='<div class="it cut" style="color:'+C.red+'"><span class="t">THE BRAKE WILL NOT HOLD HER</span></div>';
+for(i=0;i<its.length&&i<room;i++)h+='<div class="it'+(its[i][3]?' cut':'')+'" style="color:'+its[i][2]+'"><span class="n"'+(its[i][3]?' style="color:'+its[i][2]+'"':'')+'>'+num(its[i][0])+'</span><span class="t">'+esc(its[i][1])+'</span></div>';
+if(!its.length&&stop!==null)h='<div class="it dim"><span class="t">'+(last>0?'A clear road.':'No track ahead.')+'</span></div>';}
+vList('items',h)
+scope(d,path,stop,stopC);
+}
+function scope(d,path,stop,stopC){
+var box=$('scopebox'),cv=$('scope'),W=box.clientWidth,H=box.clientHeight,i,j;
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='round';g.lineCap='round';g.textBaseline='alphabetic';
+if(d.derailed){g.fillStyle=C.red;g.textAlign='center';g.font='bold 54px '+FONT;g.fillText('DERAILED',W/2,H/2);
+g.font='13px '+FONT;g.fillStyle=C.amber;g.fillText('She is off the rails. Nothing ahead can be read.',W/2,H/2+30);
+g.strokeStyle=C.red;g.lineWidth=3;g.strokeRect(W/2-215,H/2-62,430,110);return;}
+var range=Number(d.range)||40,up=d.up||1,fx=((up&4)?1:0)-((up&8)?1:0),fy=((up&1)?1:0)-((up&2)?1:0),fl=Math.sqrt(fx*fx+fy*fy);
+if(!fl){fx=0;fy=1;fl=1;}fx/=fl;fy/=fl;
+function rot(p){return [p[0]*fy-p[1]*fx,p[0]*fx+p[1]*fy];}
+// fit: the range up the screen, and the whole path in sight when it bends away
+var x0=0,x1=0,y0=0,y1=0,stubs=d.stubs||[],posts=d.posts||[],sws=d.switches||[];
+function grow(p){var r=rot(p);if(r[0]<x0)x0=r[0];if(r[0]>x1)x1=r[0];if(r[1]<y0)y0=r[1];if(r[1]>y1)y1=r[1];}
+for(i=0;i<path.length;i++)grow(path[i]);
+for(i=0;i<stubs.length;i++)for(j=0;j<stubs[i].length;j++)grow(stubs[i][j]);
+for(i=0;i<posts.length;i++)grow([posts[i].x,posts[i].y]);
+var pl=44,pr=16,pt=30,pb=46,S=Math.min((H-pt-pb)/Math.max(range,y1-y0),(W-pl-pr-24)/Math.max(1,x1-x0+2));
+var oy=H-pb+y0*S,mid=pl+(W-pl-pr)/2,ox=Math.max(pl+12+S-x0*S,Math.min(W-pr-12-S-x1*S,mid));
+if(pl+12+S-x0*S>W-pr-12-S-x1*S)ox=mid-(x0+x1)/2*S;
+function P(p){var r=rot(p);return [ox+r[0]*S,oy-r[1]*S];}
+var pts=[];for(i=0;i<path.length;i++)pts.push(P(path[i]));
+var last=pts.length-1;
+function at(n){n=Math.max(0,Math.min(last,n));var a=Math.floor(n),b=Math.min(last,a+1),t=n-a;return [pts[a][0]+(pts[b][0]-pts[a][0])*t,pts[a][1]+(pts[b][1]-pts[a][1])*t];}
+function tan(n){var a=Math.max(0,Math.min(last-1,Math.floor(n-0.001)));if(last<1)return [0,-1];var dx=pts[a+1][0]-pts[a][0],dy=pts[a+1][1]-pts[a][1],l=Math.sqrt(dx*dx+dy*dy)||1;return [dx/l,dy/l];}
+function trace(list,from,to){g.beginPath();for(var q=from;q<=to;q++){if(q==from)g.moveTo(list[q][0],list[q][1]);else g.lineTo(list[q][0],list[q][1]);}}
+// labels keep clear of one another
+var taken=[];
+function label(text,x,y,col,side,bold){
+g.font=(bold?'bold ':'')+'11px '+FONT;var w=g.measureText(text).width+6,lx=side<0?x-w:x,k,m,hit;
+if(lx+w>W-4){lx=x-w-(side>0?20:0);}if(lx<pl-6)lx=pl-6;
+for(k=0;k<8;k++){hit=false;for(m=0;m<taken.length;m++)if(lx<taken[m][0]+taken[m][2]&&lx+w>taken[m][0]&&y-11<taken[m][1]+2&&y+2>taken[m][1]-11){hit=true;break;}if(!hit)break;y+=13;}
+taken.push([lx,y,w]);
+g.fillStyle='rgba(3,7,10,0.82)';g.fillRect(lx,y-10,w,13);g.fillStyle=col;g.textAlign='left';g.fillText(text,lx+3,y);
+}
+// distance lines
+var step=range<=20?5:range<=40?10:20,v;
+g.font='10px '+FONT;g.textAlign='right';g.lineWidth=1;
+for(v=step;v<=Math.max(range,y1);v+=step){var gy=Math.round(oy-v*S)+0.5;if(gy<14)break;g.strokeStyle=C.grid;g.beginPath();g.moveTo(pl-6,gy);g.lineTo(W-6,gy);g.stroke();g.fillStyle=C.dim;g.fillText(String(v),pl-10,gy+3);}
+g.strokeStyle=C.ring;g.beginPath();g.moveTo(pl-6.5,14);g.lineTo(pl-6.5,H-10);g.stroke();
+// the legs the switches do not take
+var bedW=Math.max(6,Math.min(16,S*0.7));
+for(i=0;i<stubs.length;i++){var sp=[],best=-1,bd=1e9;for(j=0;j<stubs[i].length;j++)sp.push(P(stubs[i][j]));if(!sp.length)continue;
+for(j=0;j<=last;j++){var ddx=stubs[i][0][0]-path[j][0],ddy=stubs[i][0][1]-path[j][1],dd=ddx*ddx+ddy*ddy;if(dd<bd){bd=dd;best=j;}}
+if(best>=0&&bd<=2.01)sp.unshift(pts[best]);
+g.strokeStyle=C.bed;g.lineWidth=bedW*0.7;trace(sp,0,sp.length-1);g.stroke();
+g.strokeStyle=C.stub;g.lineWidth=1.5;if(g.setLineDash)g.setLineDash([5,4]);trace(sp,0,sp.length-1);g.stroke();if(g.setLineDash)g.setLineDash([]);}
+// the road she will take
+if(last>0){g.strokeStyle=C.bed;g.lineWidth=bedW;trace(pts,0,last);g.stroke();
+g.strokeStyle=C.fg;g.lineWidth=2;trace(pts,0,last);g.stroke();
+if(!d.end){var e=pts[last],et=tan(last);g.strokeStyle=C.dim;g.lineWidth=2;if(g.setLineDash)g.setLineDash([2,5]);g.beginPath();g.moveTo(e[0],e[1]);g.lineTo(e[0]+et[0]*18,e[1]+et[1]*18);g.stroke();if(g.setLineDash)g.setLineDash([]);}}
+// where she stops if the brake goes on now
+if(stop>0&&last>0){var sn=Math.min(stop,last),se=at(sn),st=tan(sn),full=Math.floor(sn);
+g.strokeStyle=stopC;g.globalAlpha=0.9;g.lineWidth=5;g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(j=1;j<=full;j++)g.lineTo(pts[j][0],pts[j][1]);g.lineTo(se[0],se[1]);g.stroke();g.globalAlpha=1;
+if(stop<=last){g.lineWidth=3;g.beginPath();g.moveTo(se[0]-st[1]*11,se[1]+st[0]*11);g.lineTo(se[0]+st[1]*11,se[1]-st[0]*11);g.stroke();}}
+// trailing switches small, facing ones marked with how they lie
+for(i=0;i<sws.length;i++){var sw=sws[i],sp2=at(sw.at);
+if(!sw.facing){g.fillStyle=C.bg;g.strokeStyle=C.dim;g.lineWidth=1.5;g.beginPath();g.arc(sp2[0],sp2[1],3.5,0,Math.PI*2);g.fill();g.stroke();continue;}
+var sc=sw.set=='straight'?C.fg:C.amber,tt=tan(sw.at+1),sd=sw.set=='left'?-1:sw.set=='right'?1:0;
+g.fillStyle=C.bg;g.strokeStyle=sc;g.lineWidth=2;g.beginPath();g.moveTo(sp2[0],sp2[1]-8);g.lineTo(sp2[0]+8,sp2[1]);g.lineTo(sp2[0],sp2[1]+8);g.lineTo(sp2[0]-8,sp2[1]);g.closePath();g.fill();g.stroke();
+g.fillStyle=sc;g.beginPath();g.arc(sp2[0],sp2[1],2.5,0,Math.PI*2);g.fill();
+label('SW '+String(sw.set).toUpperCase()+' '+sw.at,sp2[0]+(sd<0?-14:14),sp2[1]+4,sc,sd<0?-1:1,1);}
+// signals and station boards
+for(i=0;i<posts.length;i++){var po=posts[i],pp=P([po.x,po.y]),pa=at(po.at),side=pp[0]<pa[0]-1?-1:1;
+if(Math.abs(pp[0]-pa[0])<10&&Math.abs(pp[1]-pa[1])<10){pp=[pa[0]+side*14,pa[1]];}
+g.strokeStyle=C.dim;g.lineWidth=1;g.beginPath();g.moveTo(pa[0],pa[1]);g.lineTo(pp[0],pp[1]);g.stroke();
+if(po.kind=='signal'){var lc=po.clear?C.green:C.red;g.fillStyle=C.bg;g.beginPath();g.arc(pp[0],pp[1],8,0,Math.PI*2);g.fill();
+g.strokeStyle=lc;g.lineWidth=1.5;g.beginPath();g.arc(pp[0],pp[1],7.5,0,Math.PI*2);g.stroke();g.fillStyle=lc;g.beginPath();g.arc(pp[0],pp[1],4.5,0,Math.PI*2);g.fill();
+label((po.clear?'CLEAR ':'DANGER ')+po.at,pp[0]+side*12,pp[1]+4,lc,side,!po.clear);}
+else{g.fillStyle=C.bg;g.strokeStyle=C.hot;g.lineWidth=1.5;g.fillRect(pp[0]-7,pp[1]-5,14,10);g.strokeRect(pp[0]-7,pp[1]-5,14,10);g.beginPath();g.moveTo(pp[0]-4,pp[1]);g.lineTo(pp[0]+4,pp[1]);g.stroke();
+label(String(po.name||'STATION').toUpperCase()+' '+po.at,pp[0]+side*12,pp[1]+4,C.hot,side);}}
+// a train in the way
+if(d.block!==null&&d.block!==undefined){var bp=at(d.block),bs=Math.max(8,Math.min(13,S*0.6));
+g.fillStyle=C.bg;g.strokeStyle=C.red;g.lineWidth=2;g.fillRect(bp[0]-bs,bp[1]-bs,bs*2,bs*2);g.strokeRect(bp[0]-bs,bp[1]-bs,bs*2,bs*2);
+g.beginPath();g.moveTo(bp[0]-bs,bp[1]-bs);g.lineTo(bp[0]+bs,bp[1]+bs);g.moveTo(bp[0]+bs,bp[1]-bs);g.lineTo(bp[0]-bs,bp[1]+bs);g.stroke();
+label('TRAIN '+d.block,bp[0]+bs+6,bp[1]+4,C.red,1,1);}
+// the end of the track, or the edge of the map
+if(d.end){var ep=at(d.end.at),tn=last>0?tan(last):[0,-1],ec=d.end.edge?C.amber:C.red,hx=ep[0]+tn[0]*Math.max(6,S*0.5),hy=ep[1]+tn[1]*Math.max(6,S*0.5);
+g.strokeStyle=ec;g.lineWidth=4;
+if(d.end.edge){if(g.setLineDash)g.setLineDash([6,5]);g.lineWidth=2;g.beginPath();g.moveTo(hx-tn[1]*60,hy+tn[0]*60);g.lineTo(hx+tn[1]*60,hy-tn[0]*60);g.stroke();if(g.setLineDash)g.setLineDash([]);
+g.fillStyle=ec;g.beginPath();g.moveTo(hx+tn[0]*12,hy+tn[1]*12);g.lineTo(hx-tn[1]*6+tn[0]*2,hy+tn[0]*6+tn[1]*2);g.lineTo(hx+tn[1]*6+tn[0]*2,hy-tn[0]*6+tn[1]*2);g.closePath();g.fill();
+label(d.border?String(d.border.place).toUpperCase()+' '+borderWord(d.border):'EDGE '+d.end.at,hx+16,hy+(tn[1]<-0.5?-8:16),d.border?(d.border.state=='READY'?C.green:d.border.state=='CLOSED'?C.red:C.amber):ec,1,1);}
+else{g.beginPath();g.moveTo(hx-tn[1]*10,hy+tn[0]*10);g.lineTo(hx+tn[1]*10,hy-tn[0]*10);g.stroke();
+g.lineWidth=2;g.beginPath();g.moveTo(hx-tn[1]*10,hy+tn[0]*10);g.lineTo(hx-tn[1]*10-tn[0]*6,hy+tn[0]*10-tn[1]*6);g.moveTo(hx+tn[1]*10,hy-tn[0]*10);g.lineTo(hx+tn[1]*10-tn[0]*6,hy-tn[0]*10-tn[1]*6);g.stroke();
+label('END '+d.end.at,hx+16,hy+4,ec,1,1);}}
+if(stop>0&&last>0){var sl=at(Math.min(stop,last)),sx2=tan(Math.min(stop,last));
+label('STOP '+num(stop)+(stop>last?' >':''),sl[0]-16,sl[1]+(Math.abs(sx2[1])>0.5?4:-14),stopC,-1,1);}
+// the train
+var tw=Math.max(7,Math.min(11,S*0.42)),tl=Math.max(16,Math.min(30,S*1.6)),o=pts[0];
+g.fillStyle=C.hot;g.beginPath();g.moveTo(o[0],o[1]-tw);g.lineTo(o[0]+tw,o[1]+2);g.lineTo(o[0]+tw,o[1]+tl);g.lineTo(o[0]-tw,o[1]+tl);g.lineTo(o[0]-tw,o[1]+2);g.closePath();g.fill();
+g.fillStyle=C.bg;g.fillRect(o[0]-tw+3,o[1]+5,tw*2-6,4);
+if(last<1&&!d.end){g.fillStyle=C.amber;g.textAlign='center';g.font='13px '+FONT;g.fillText('NO TRACK AHEAD',o[0],o[1]-40);}
+// the scope's own legends
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText('TILES',6,12);
+g.textAlign='right';g.fillText(d.reverser>0?'RUNNING FORWARD':'RUNNING BACKWARD',W-44,H-8);
+// north
+var nv=rot([0,1]),nx=W-22,ny=24;g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.arc(nx,ny,14,0,Math.PI*2);g.stroke();
+g.fillStyle=C.fg;g.beginPath();g.moveTo(nx+nv[0]*12,ny-nv[1]*12);g.lineTo(nx-nv[1]*4-nv[0]*3,ny-nv[0]*4+nv[1]*3);g.lineTo(nx+nv[1]*4-nv[0]*3,ny+nv[0]*4+nv[1]*3);g.closePath();g.fill();
+g.textAlign='center';g.fillStyle=C.dim;g.fillText('N',nx,ny+27);
+}
+
+// ---- STOP
+function sname(t){return t.kind=='cars'?'CARS':t.kind=='end'?'TRACK ENDS':String(t.name||'').toUpperCase();}
+function tname(t){var n=String(t.name||'').toUpperCase();return t.kind=='station'?'STATION '+n:n;}
+function secs(s){s=Number(s);if(isNaN(s))return '<small>- -</small>';if(s<10)return num(s,1)+' <small>s</small>';if(s<100)return num(s)+' <small>s</small>';if(s>=3600)return '<small>OVER AN HOUR</small>';
+var m=Math.floor(s/60),r=Math.round(s-m*60);if(r==60){m++;r=0;}return m+':'+(r<10?'0':'')+r+' <small>min</small>';}
+function rate(n){return num(n,n%1?1:0)+(n==1?' tile':' tiles')+' a second';}
+function pick(i){var ts=(R.d&&R.d.targets)||[];if(R.kind=='train'&&R.page=='STOP'&&i>=0&&i<ts.length&&ts[i].id!=R.d.target)go('target',ts[i].id);}
+function stopPage(d){
+var ts=d.targets||[],T=null,cur=-1,i,h='';
+for(i=0;i<ts.length;i++)if(d.target!==undefined&&d.target!==null&&ts[i].id==d.target){T=ts[i];cur=i;}
+var kind=T?T.kind:'',tiles=T?Number(d.tiles)||0:0,sp=Number(d.tps)||0,st=d.stop,moving=sp>0;
+var noHold=!d.derailed&&moving&&(st===null||st===undefined),over=!!T&&moving&&!noHold&&st>tiles,hand=T&&moving&&!noHold?tiles-st:null;
+// the tiles left, large
+var where=kind=='cars'?'BUFFERS':kind=='station'?'THE BOARD':'THE END';
+put('s_name',T?esc(tname(T)):'')
+put('s_big',d.derailed||!T?'- -':num(tiles))
+$('s_big').className=d.derailed||!T?'none':over||noHold?'bad':!moving&&tiles==0?'ok':'';
+put('s_unit',d.derailed?'OFF THE RAILS':!T?'NOTHING TO STOP AT':(tiles==1?'TILE':'TILES')+' TO '+where)
+h=cell('TIME',d.derailed||!T?'<small>- -</small>':!moving?'<small>STANDING</small>':d.eta===null||d.eta===undefined?'<small>- -</small>':secs(d.eta),'','wide');
+h+=cell('STOPS IN',d.derailed?'<small>- -</small>':noHold?'<small>WILL NOT HOLD</small>':st>0?num(st,st<10?1:0)+' <small>tiles</small>':'<small>'+(moving?'- -':'STANDING')+'</small>',noHold||over?'bad':'','wide');
+h+=cell('IN HAND',hand===null?'<small>- -</small>':hand<0?'<small>OVER BY</small> '+num(-hand,1):num(hand,hand<10?1:0)+' <small>tiles</small>',hand===null?'':hand<0?'bad':hand<1?'amb':'ok','wide');
+put('s_side',h)
+// the band: brake now, or the room there is
+var a=$('s_alert'),ac='',al='',ar='';
+if(d.derailed){ac='red';al='<b>DERAILED</b>';ar='off the rails';}
+else if(!T){al=moving?'RUNNING':'STANDING';ar='no stop chosen';}
+else if(noHold){ac='red';al='<b>WILL NOT HOLD</b>';ar=d.braking?'sand the rails':'brake and sand';}
+else if(d.brake_now&&!d.braking){ac='red';al='<b>BRAKE NOW</b>';ar=over?'overruns by '+num(st-tiles,1)+' tiles':'or she overruns';}
+else if(d.brake_now&&over){ac='red';al='<b>OVERRUNNING</b>';ar='by '+num(st-tiles,1)+' tiles';}
+else if(d.brake_now){ac='amber';al='<b>BRAKE ON</b>';ar='stopping at the mark';}
+else if(!moving){ac=tiles==0?'green':'';al=tiles==0?'<b>AT THE MARK</b>':'STANDING';ar=tiles==0?'standing':num(tiles)+(tiles==1?' tile':' tiles')+' short';}
+else{al=d.braking?'BRAKE ON':'ROOM TO STOP';ar=num(hand,hand<10?1:0)+' tiles in hand';}
+a.className=ac;a.innerHTML='<span>'+al+'</span><span>'+ar+'</span>';
+// how fast the gap closes, against what the buffers bear
+var buf=Number(d.buffer_tps)||0,cpl=Number(d.couple_tps)||0,auto=kind=='cars'&&d.coupler=='auto',lim=(kind=='cars'||kind=='end')&&buf>0,cl=T?Number(d.closing)||0:sp;
+var full=Math.max(1,buf,cpl)*2,fast=lim&&cl>buf,share=Math.max(0,Math.min(1,cl/full));
+put('s_kmh',num(d.speed)+' km/h')
+h='<div class="gr"><span class="k">CLOSING SPEED</span><span class="v'+(fast?' bad':'')+'">'+num(cl,2)+' <small>tiles/s</small></span></div>';
+h+='<div class="bar"><i style="width:'+(share*100)+'%;background:'+(fast?C.red:lim&&cl>0?C.green:C.fg)+'"></i>';
+if(lim)h+='<b style="left:'+(buf/full*100)+'%"></b>';
+if(auto&&cpl>0)h+='<b class="g2" style="left:'+(cpl/full*100)+'%"></b>';
+h+='</div><div class="sx"><span class="dim" style="left:0">0</span>';
+if(lim)h+='<span class="bad" style="left:'+(buf/full*100)+'%;margin-left:-3px">'+num(buf,buf%1?1:0)+'</span>';
+if(auto&&cpl>0)h+='<span class="ok" style="left:'+(cpl/full*100)+'%;margin-left:-9px">'+num(cpl,cpl%1?1:0)+'</span>';
+h+='<span class="dim" style="right:0">'+num(full,full%1?1:0)+'</span></div>';
+h+='<div id="s_note">'+(d.derailed||!T?'&nbsp;':kind=='station'?'No buffers to meet: bring her to a stand by the board.':kind=='end'?'Come up to the end of the track under '+rate(buf)+'.':auto?'Buffer up under '+rate(buf)+'; the couplers lock up to '+num(cpl,cpl%1?1:0)+'.':'Buffer up under '+rate(buf)+', or the cars are struck.')+'</div>';
+put('s_close',h)
+// a lamp for each thing the stop asks for
+var ls=d.lamps||[],all=ls.length>0,first=-1;
+for(i=0;i<ls.length;i++)if(!ls[i][1]){all=false;if(first<0)first=i;}
+h='';for(i=0;i<ls.length;i++)h+=lampH(esc(ls[i][0]),ls[i][1]?(all?'green':'lit'):i==first?'next':'');
+put('s_lamps',h||lampH(d.derailed?'DERAILED':'NO STOP',d.derailed?'red':''))
+put('s_ready',all?'READY':'')
+var ready=kind=='cars'?(d.coupler=='auto'?'Ready: ease her on and the couplers will lock.':'Ready: ease her on to buffer up, then couple by hand.'):kind=='station'?'Standing at the board.':'Ready: slow enough, and the brake will hold her short of the end.';
+put('s_fault',d.derailed?'<span class="bad">She is off the rails.</span>':all?'<span class="ok">'+ready+'</span>':esc(d.fault||''))
+h='';
+if(kind=='cars'){var hb=Number(d.their_handbrakes)||0;
+h=cell('COUPLER',d.coupler=='auto'?'AUTOMATIC':'BY HAND',d.coupler=='auto'?'ok':'amb','odd')+cell('THEIR BRAKES',hb?hb+' <small>ON</small>':'OFF',hb?'':'amb','even');}
+vList('s_cars',h)
+// how she is set
+var th=Number(d.throttle)||0;
+put('s_rev','<span class="big'+(d.reverser>0?' lit':'')+'">F</span><span class="big'+(d.reverser>0?'':' amber')+'">R</span> <span class="k">'+(th?'NOTCH '+th:'SHUT')+'</span>')
+put('s_brake','<span class="k">BRAKE</span> <span class="big'+(d.braking?' red':'')+'" style="margin:0 0 0 4px">'+(d.braking?'ON':'OFF')+'</span>')
+// the same keys as DRIVE
+var cs=d.controls||[],names={all:'ALL TO HAND',driver:'DRIVER\'S STAND',fire:'FIREBOX DOOR',fireman:'FIREMAN\'S SIDE'},any=false;
+put('s_st',typeof d.stand=='string'&&cs.length?(names[d.stand]||esc(d.stand).toUpperCase()):'')
+h='';for(i=0;i<cs.length;i++){var key=keyOf(cs[i]),cls=cs[i]=='Brake'?'stop'+(d.braking?' on':(d.brake_now||noHold)?' now':''):(cs[i]=='Sand the rails'&&d.sanding)?'on':'';if(key)any=true;
+h+='<button id="sb'+i+'" class="'+cls+'" onclick="ctl('+i+')" title="'+esc(cs[i])+'">'+(key?'<u>'+key+'</u>':'')+esc(cs[i])+'</button>';}
+put('sctl',h||'<div class="watch">Watching only - the controls are at the driver\'s stand</div>')
+put('skhelp',any?'Keys work while this window has the focus. W S or up down: regulator. Space: brake.':'')
+// what there is to stop at
+var room=Math.max(2,Math.floor(($('s_targets').clientHeight-8)/32)),show=[],tag={cars:'CARS',station:'BOARD',end:'END'};
+for(i=0;i<ts.length;i++)show.push(i);
+var more=show.length-room;if(more>0){show=show.slice(0,room-1);if(cur>=room-1){show[room-2]=cur;}}
+h='';for(i=0;i<show.length;i++){var t=ts[show[i]];h+='<div class="tg'+(show[i]==cur?' on':'')+'" onclick="pick('+show[i]+')" title="'+esc(tname(t))+'"><span class="tk">'+(tag[t.kind]||'')+'</span><span class="tn">'+esc(String(t.name||'')).toUpperCase()+'</span><span class="ta">'+num(t.at)+'</span></div>';}
+if(more>0)h+='<div class="tg more"><span class="tn">'+(more+1)+' more beyond</span></div>';
+vList('s_targets',h||'<div class="dim" style="padding:4px 2px;line-height:16px">'+(d.derailed?'She is off the rails.':esc(d.fault||'Nothing to stop at.'))+'</div>')
+strip(d,T,tiles,st,moving,over,noHold);
+}
+function strip(d,T,tiles,st,moving,over,noHold){
+var box=$('stripbox'),cv=$('strip'),W=box.clientWidth,H=box.clientHeight,i,v;
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='miter';g.lineCap='butt';g.textBaseline='alphabetic';
+if(d.derailed){put('s_scale','');g.fillStyle=C.red;g.textAlign='center';g.font='bold 30px '+FONT;g.fillText('DERAILED',W/2,H/2);
+g.font='11px '+FONT;g.fillStyle=C.amber;g.fillText('Nothing ahead is read.',W/2,H/2+24);
+g.strokeStyle=C.red;g.lineWidth=3;g.strokeRect(14,H/2-44,W-28,84);return;}
+var ts=d.targets||[],need=T?tiles:10,sc=[5,10,20,40],scale=40;
+if(T&&moving&&st>0)need=Math.max(need,Math.min(st,tiles*2+2));
+for(i=0;i<sc.length;i++)if(need<=sc[i]){scale=sc[i];break;}
+put('s_scale',scale+' tiles')
+var pt=50,pb=62,cx=66,lx=cx+30,S=(H-pt-pb)/scale,y0=H-pb,kind=T?T.kind:'';
+function Y(n){return y0-n*S;}
+function fit(text,max){text=String(text);while(text.length>3&&g.measureText(text).width>max)text=text.slice(0,-3)+'..';return text;}
+function tagAt(text,x,y,col,bold){g.font=(bold?'bold ':'')+'11px '+FONT;text=fit(text,W-x-8);var w=g.measureText(text).width+6;
+g.fillStyle='rgba(3,7,10,0.86)';g.fillRect(x-3,y-10,w,13);g.fillStyle=col;g.textAlign='left';g.fillText(text,x,y);}
+// the tiles up the strip
+var step=scale<=5?1:scale<=10?2:scale<=20?5:10;
+g.font='10px '+FONT;g.textAlign='right';g.lineWidth=1;
+for(v=0;v<=scale;v+=step){var gy=Math.round(Y(v))+0.5;g.strokeStyle=C.grid;g.beginPath();g.moveTo(34,gy);g.lineTo(W-6,gy);g.stroke();g.fillStyle=C.dim;g.fillText(String(v),28,gy+3);}
+g.strokeStyle=C.ring;g.beginPath();g.moveTo(33.5,14);g.lineTo(33.5,H-10);g.stroke();
+// the rails: on past a board, no further than cars or the end of the track
+var yt=T?Y(tiles):0,ytop=T&&kind!='station'?yt:14,ybot=H-20;
+g.fillStyle=C.bed;g.fillRect(cx-11,ytop,22,ybot-ytop);
+if(S>=7){g.strokeStyle=C.ring;g.lineWidth=2;for(v=-1;v<=scale+6;v++){var sy=Math.round(Y(v+0.5));if(sy<ytop+2||sy>ybot-2)continue;g.beginPath();g.moveTo(cx-11,sy);g.lineTo(cx+11,sy);g.stroke();}}
+g.strokeStyle=C.mid;g.lineWidth=2;g.beginPath();g.moveTo(cx-6,ytop);g.lineTo(cx-6,ybot);g.moveTo(cx+6,ytop);g.lineTo(cx+6,ybot);g.stroke();
+// the other places to stop at
+for(i=0;i<ts.length;i++){if(ts[i]===T||ts[i].at>scale)continue;var oy=Math.round(Y(ts[i].at))+0.5;
+if(T&&Math.abs(oy-yt)<16)continue;
+g.strokeStyle=C.dim;g.lineWidth=1;if(g.setLineDash)g.setLineDash([3,3]);g.beginPath();g.moveTo(cx-18,oy);g.lineTo(cx+22,oy);g.stroke();if(g.setLineDash)g.setLineDash([]);
+tagAt(sname(ts[i])+' '+num(ts[i].at),lx,oy+4,C.dim);}
+// what the brake needs, drawn up from the train
+var stopC=noHold||over?C.red:C.hot,by=null;
+if(moving&&(noHold||st>0)){var sn=noHold?scale+1:st,off=sn>scale,ye=off?20:Y(sn);
+g.strokeStyle=stopC;g.globalAlpha=0.9;g.lineWidth=5;g.beginPath();g.moveTo(cx,y0);g.lineTo(cx,ye);g.stroke();g.globalAlpha=1;
+if(off){g.fillStyle=stopC;g.beginPath();g.moveTo(cx,10);g.lineTo(cx-8,22);g.lineTo(cx+8,22);g.closePath();g.fill();}
+else{g.lineWidth=3;g.beginPath();g.moveTo(cx-13,ye);g.lineTo(cx+13,ye);g.stroke();}
+by=off?26:ye+4;}
+// the stop itself
+if(T){var hot=C.amber;
+if(kind=='cars'){var ch=Math.max(18,Math.min(40,S-4)),cy=yt-3-ch,n;
+for(n=0;n<2;n++){if(cy<8)break;g.fillStyle=C.bg;g.strokeStyle=C.red;g.lineWidth=2;g.fillRect(cx-11,cy,22,ch);g.strokeRect(cx-11,cy,22,ch);
+g.beginPath();g.moveTo(cx-11,cy);g.lineTo(cx+11,cy+ch);g.moveTo(cx+11,cy);g.lineTo(cx-11,cy+ch);g.stroke();cy-=ch+4;}}
+else if(kind=='end'){g.strokeStyle=C.red;g.lineWidth=4;g.beginPath();g.moveTo(cx-14,yt-5);g.lineTo(cx+14,yt-5);g.stroke();
+g.lineWidth=2;g.beginPath();g.moveTo(cx-13,yt-5);g.lineTo(cx-13,yt-13);g.moveTo(cx+13,yt-5);g.lineTo(cx+13,yt-13);g.stroke();}
+else{g.fillStyle=C.bg;g.strokeStyle=C.hot;g.lineWidth=1.5;g.fillRect(cx+26,yt-22,16,11);g.strokeRect(cx+26,yt-22,16,11);g.beginPath();g.moveTo(cx+30,yt-16.5);g.lineTo(cx+38,yt-16.5);g.moveTo(cx+34,yt-11);g.lineTo(cx+34,yt);g.stroke();}
+g.strokeStyle=hot;g.lineWidth=3;g.beginPath();g.moveTo(cx-22,yt);g.lineTo(cx+22,yt);g.stroke();
+g.fillStyle=hot;g.beginPath();g.moveTo(cx-22,yt);g.lineTo(cx-30,yt-5);g.lineTo(cx-30,yt+5);g.closePath();g.fill();
+var ty=kind=='station'?yt+15:yt+4;
+tagAt(sname(T),lx,ty,hot,1);
+if(by!==null&&Math.abs(by-ty)<15)by=by>=ty&&by<y0-6?ty+15:ty-15;}
+else{tagAt('NO STOP',lx,pt+18,C.amber,1);tagAt('in sight',lx,pt+33,C.dim);}
+if(by!==null)tagAt(noHold?'WILL NOT HOLD':'BRAKE '+num(st,st<10?1:0)+(st>scale?' >':''),lx,by,stopC,1);
+// the train, her nose on the tile count
+var tw=9,tl=28;
+g.fillStyle=C.hot;g.beginPath();g.moveTo(cx,y0);g.lineTo(cx+tw,y0+tw+2);g.lineTo(cx+tw,y0+tw+tl);g.lineTo(cx-tw,y0+tw+tl);g.lineTo(cx-tw,y0+tw+2);g.closePath();g.fill();
+g.fillStyle=C.bg;g.fillRect(cx-tw+3,y0+tw+5,tw*2-6,4);
+g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText('TILES',6,12);
+g.textAlign='right';g.fillText(d.reverser>0?'RUNNING FORWARD':'RUNNING BACKWARD',W-8,H-7);
+}
+// ---- TRAIN
+var TPG=0,TPGS=1,TPER=0,THIT=[];
+function nos(a,room){var i,h='No. '+a[0],t;room=room||24;for(i=1;i<a.length;i++){t=h+', '+a[i];if(t.length+(i<a.length-1?4:0)>room)break;h=t;}if(i<a.length)h+=' +'+(a.length-i);return h;}
+// 2: wants seeing to now, 1: worth a look, 0: in order
+function carIssue(c,drv){
+if(c.axle=='seized'||c.axle=='hot'||c.wrecked||c.engine=='wrecked'||(c.brake&&drv))return 2;
+return c.axle=='dry'?1:0;
+}
+function tpage(i){if(i<0||i>=TPGS||i==TPG)return;TPG=i;if(SHOWN=='train/TRAIN')trainPage(R.d||{});}
+function tclick(e){e=e||window.event;var r=$('consist').getBoundingClientRect(),x=e.clientX-r.left,i;
+if(TPGS<2||TPER<1)return;for(i=0;i<THIT.length;i++)if(x>=THIT[i][0]&&x<THIT[i][1]){tpage(Math.floor(THIT[i][2]/TPER));return;}}
+function trow(c,drv,wide){
+var lvl=carIssue(c,drv),h='<div class="tr'+(lvl==2?' r2':lvl==1?' r1':'')+(c.here?' here':'')+'">',name=esc(String(c.name||'')).toUpperCase();
+var eng=!c.engine?'':c.engine=='wrecked'?'<b class="bad">WRECKED</b>':c.engine=='running'?'<b class="ok" style="font-weight:normal">RUNNING</b>':'STOPPED';
+if(c.engine&&c.driving)eng+=' <small>PACE</small>';
+if(c.wrecked&&c.engine!='wrecked')eng+=(eng?' ':'')+'<b class="bad">WRECKED</b>';
+var ax=c.axle=='seized'?'<b class="bad">SEIZED</b>':c.axle=='hot'?'<b class="bad">HOT</b>':c.axle=='dry'?'<b class="amb" style="font-weight:normal">DRY</b>':'';
+var load=c.load?esc(String(c.load)).toUpperCase():'',card=c.card?esc(String(c.card)):'',lk=Number(c.locked)||0;
+h+='<span class="xn'+(lvl==2?' bad':'')+'">'+esc(c.n)+'</span>';
+if(wide){h+='<span class="xy">'+(c.here?'<u>YOU</u>':'')+'</span><span class="xv" title="'+name+'">'+name+'</span><span class="xw">'+num(c.weight,1)+'</span>';
+h+='<span class="xe">'+(eng||'<i class="dim">-</i>')+'</span>';
+h+='<span class="xb">'+(c.brake?'<b class="'+(drv?'bad':'amb')+'">ON</b>':'<i class="dim">-</i>')+'</span>';
+h+='<span class="xa">'+(ax||'<i class="dim" style="font-style:normal">OILED</i>')+'</span>';
+h+='<span class="xd">'+(lk?lk+' <small>LOCKED</small>':'<i class="dim">-</i>')+'</span>';
+h+='<span class="xl" title="'+load+'">'+(load||'<i class="dim">-</i>')+'</span><span class="xc" title="'+card+'">'+(card||'<i class="dim">-</i>')+'</span>';}
+else{var ns=[];if(eng)ns.push(eng);if(c.brake)ns.push('<b class="'+(drv?'bad':'amb')+'">BRAKE ON</b>');
+if(ax)ns.push(c.axle=='seized'?'<b class="bad">AXLE SEIZED</b>':c.axle=='hot'?'<b class="bad">HOT AXLE</b>':'<b class="amb" style="font-weight:normal">AXLES DRY</b>');
+if(lk)ns.push(lk+' <small>LOCKED</small>');if(load)ns.push(load);if(card)ns.push('&quot;'+card+'&quot;');
+h+='<span class="xv" title="'+name+'">'+name+'</span><span class="xw">'+num(c.weight,1)+'</span><span class="xo" title="'+ns.join(', ').replace(/<[^>]+>/g,'')+'">'+(c.here?'<u>YOU</u>':'')+(ns.join(', ')||'<i class="dim">-</i>')+'</span>';}
+return h+'</div>';
+}
+function trainPage(d){
+var cars=d.cars||[],n=cars.length,i,c,h='',drv=false;
+var seized=[],hot=[],dry=[],wreck=[],ewreck=[],hb=[];
+for(i=0;i<n;i++)if(cars[i].driving)drv=true;
+for(i=0;i<n;i++){c=cars[i];if(c.axle=='seized')seized.push(c.n);else if(c.axle=='hot')hot.push(c.n);else if(c.axle=='dry')dry.push(c.n);
+if(c.engine=='wrecked')ewreck.push(c.n);else if(c.wrecked)wreck.push(c.n);if(c.brake)hb.push(c.n);}
+// the train's figures
+var wt=Number(d.weight)||0,pull=Number(d.pull)||0,full=Math.max(wt,pull)*1.15||1,braked=Number(d.braked)||0;
+put('t_tail',n?esc(d.tail||''):'')
+h='<div class="ts first"><span class="k">VEHICLES</span><span class="v">'+num(d.vehicles===undefined?n:d.vehicles)+'</span></div>';
+h+='<div class="ts"><span class="k">LENGTH</span><span class="v">'+num(d.tiles)+' <small>tiles</small></span></div>';
+h+='<div class="ts" id="t_load"><div class="gr"><span><span class="k" style="display:inline">WEIGHT</span> <span class="v'+(d.overloaded?' bad':'')+'">'+num(wt,1)+'</span></span>';
+h+='<span class="v '+(pull<=0?'amb':d.overloaded?'bad':'ok')+'" style="font-size:12px;letter-spacing:1px">'+(pull<=0?'NO WORKING ENGINE':d.overloaded?'OVERLOADED BY '+num(wt-pull,1):num(pull-wt,1)+' IN HAND')+'</span>';
+h+='<span><span class="k" style="display:inline">ENGINES PULL</span> <span class="v'+(pull<=0?' dim':'')+'">'+(pull>0?num(pull,1):'- -')+'</span></span></div>';
+h+='<div class="bar"><i style="width:'+(Math.min(1,wt/full)*100)+'%;background:'+(d.overloaded?C.red:pull>0?C.fg:C.dim)+'"></i>'+(pull>0?'<b'+(d.overloaded?'':' class="g2"')+' style="left:'+(pull/full*100)+'%"></b>':'')+'</div></div>';
+h+='<div class="ts"><span class="k">HANDBRAKES</span><span class="v'+(braked?(drv?' bad':' amb'):'')+'">'+(braked?braked+' <small>ON</small>':'OFF')+'</span></div>';
+h+='<div class="ts last"><span class="k">TAIL LAMP</span><div class="lamp '+(d.tail_lit?'green':'amber')+'" title="'+esc(d.tail||'')+'">'+(d.tail_lit?'SHOWING':'NONE')+'</div></div>';
+put('t_sum',n?h:'<div class="dim" style="padding:4px 2px">No train to list here.</div>')
+// what wants attention, the gravest first
+var is=[];
+function iss(t,a,l){is.push([t,nos(a,Math.floor((258-t.length*8.3)/6.7)),l]);}
+if(seized.length)iss('AXLE SEIZED',seized,2);
+if(hot.length)iss('HOT AXLE BOX',hot,2);
+if(wreck.length)iss('WRECKED',wreck,2);
+if(ewreck.length)iss('ENGINE WRECKED',ewreck,2);
+if(drv&&hb.length)iss('HANDBRAKE ON, DRIVING',hb,2);
+if(d.overloaded)is.push(['OVERLOADED','by '+num(wt-pull,1),2]);
+if(n&&!d.tail_lit)is.push(['NO TAIL LAMP','last vehicle',1]);
+if(n&&pull<=0)is.push(['NO WORKING ENGINE','',1]);
+if(dry.length)iss('AXLE BOXES DRY',dry,1);
+h='';for(i=0;i<is.length;i++){var ic=is[i][2]==2?'#ff7a66':'#ffc869';h+='<div class="w" style="color:'+ic+';border-left-color:'+ic+'" title="'+esc(is[i][0]+' '+is[i][1])+'">'+is[i][0]+(is[i][1]?'<small>'+esc(is[i][1])+'</small>':'')+'</div>';}
+put('t_in',is.length?String(is.length):'')
+put('t_iss',h||'<div class="w ok" style="border-left-color:#7be495">'+(n?'ALL IN ORDER':'NOTHING TO REPORT')+'</div>')
+// a row a vehicle: wide rows, then two columns of short ones, then leaves
+var room=$('t_tab').clientHeight-3,per=Math.max(3,Math.floor((room-18)/18)),wide=n<=per,from=0,to=n;
+TPGS=1;TPER=n;
+if(!wide&&n>per*2){per=Math.max(3,Math.floor((room-18-30)/18));TPER=per*2;TPGS=Math.ceil(n/TPER);if(TPG>=TPGS)TPG=TPGS-1;if(TPG<0)TPG=0;from=TPG*TPER;to=Math.min(n,from+TPER);}
+else TPG=0;
+var hd=wide?'<div class="tr hd"><span class="xn">NO</span><span class="xy"></span><span class="xv">VEHICLE</span><span class="xw">WEIGHT</span><span class="xe">STATE</span><span class="xb">BRAKE</span><span class="xa">AXLES</span><span class="xd">DOORS</span><span class="xl">LOAD</span><span class="xc">CARD</span></div>':'<div class="tr hd"><span class="xn">NO</span><span class="xv">VEHICLE</span><span class="xw">WEIGHT</span><span class="xo">NOTES</span></div>';
+h='<div id="t_cols"><div class="tcol">'+hd;
+for(i=from;i<to;i++){if(!wide&&i==from+per)h+='</div><div class="tcol tc2">'+hd;h+=trow(cars[i],drv,wide);}
+h+='</div>';if(!wide&&to-from<=per)h+='<div class="tcol tc2"></div>';h+='</div>';
+if(TPGS>1){h+='<div id="t_pgr">';for(i=0;i<TPGS;i++)h+='<button class="'+(i==TPG?'on':'')+'" onclick="tpage('+i+')">No. '+(i*TPER+1)+' - '+Math.min(n,(i+1)*TPER)+'</button>';
+h+='<span class="dim">LEFT AND RIGHT KEYS, OR CLICK THE TRAIN ABOVE</span></div>';}
+put('t_tab',n?h:'<div class="dim" style="padding:4px 2px">Stand aboard or beside a train to list it.</div>')
+put('t_cnt',!n?'':TPGS>1?'No. '+(from+1)+' - '+to+' OF '+n:'from the front')
+consist(d,cars,drv,from,to,TPGS>1);
+}
+function consist(d,cars,drv,from,to,paged){
+var box=$('t_box'),cv=$('consist'),W=box.clientWidth,H=box.clientHeight,i,c,n=cars.length,tiles=0;
+THIT=[];
+if(W<50||H<50)return;
+if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H;}
+cv.onclick=tclick;cv.style.cursor=paged?'pointer':'default';
+var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+g.lineJoin='miter';g.lineCap='butt';g.textBaseline='alphabetic';
+if(!n){g.fillStyle=C.dim;g.textAlign='center';g.font='12px '+FONT;g.fillText('NO TRAIN',W/2,H/2+4);return;}
+for(i=0;i<n;i++)tiles+=Math.max(1,Number(cars[i].tiles)||1);
+var pl=54,pr=74,gap=n>24?2:4,S=Math.max(2,Math.min(46,(W-pl-pr-gap*(n-1))/tiles));
+var total=0,ws=[];for(i=0;i<n;i++){ws.push(Math.max(2,Math.round(S*Math.max(1,Number(cars[i].tiles)||1))));total+=ws[i]+(i?gap:0);}
+var x0=Math.round(pl+(W-pl-pr-total)/2),x=x0,top=26,bh=30,by=top+bh,xs=[];
+// the rails
+g.strokeStyle=C.ring;g.lineWidth=1;g.beginPath();g.moveTo(Math.max(4,x0-48),by+10.5);g.lineTo(Math.min(W-4,x0+total+68),by+10.5);g.stroke();
+for(i=0;i<n;i++){c=cars[i];var w=ws[i],lvl=carIssue(c,drv),dead=c.wrecked||c.engine=='wrecked',oc=lvl==2?C.red:lvl==1?C.amber:C.fg,mx=x+w/2;
+xs.push(x);THIT.push([x-gap/2,x+w+gap/2,i]);
+// the body: an engine solid, a car a box with its load
+var body=c.engine&&!dead?(c.driving?C.hot:c.engine=='running'?C.fg:C.ring):'#07121a';
+g.fillStyle=body;g.fillRect(x,top,w,bh);
+if(!c.engine&&c.load){var m=/^([0-9.]+) of ([0-9.]+)/.exec(String(c.load)),sh=m&&Number(m[2])>0?Math.max(0.08,Math.min(1,Number(m[1])/Number(m[2]))):0.5,lh=Math.round((bh-2)*sh);g.fillStyle=C.bed;g.fillRect(x+1,by-1-lh,w-2,lh);g.fillStyle=C.mid;g.fillRect(x+1,by-1-lh,w-2,2);}
+if(c.engine&&!lvl&&!dead){g.strokeStyle=body;g.lineWidth=1;}else{g.strokeStyle=dead?C.red:oc;g.lineWidth=lvl?2:1;}
+var half=g.lineWidth/2;g.strokeRect(x+half,top+half,w-g.lineWidth,bh-g.lineWidth);
+if(dead){g.strokeStyle=C.red;g.lineWidth=2;g.beginPath();g.moveTo(x+1,top+1);g.lineTo(x+w-1,by-1);g.moveTo(x+w-1,top+1);g.lineTo(x+1,by-1);g.stroke();}
+if(c.engine&&w>=14){g.fillStyle=dead?C.red:c.engine=='stopped'&&!c.driving?C.fg:C.bg;g.font='bold 13px '+FONT;g.textAlign='center';g.fillText('E',mx,top+(dead?13:20));}
+if(c.locked&&w>=10&&!c.engine){g.fillStyle=C.hot;g.fillRect(mx-3,top+8,7,5);g.strokeStyle=C.hot;g.lineWidth=1.5;g.beginPath();g.arc(mx+0.5,top+8,2.2,Math.PI,0);g.stroke();}
+if(c.brake){g.fillStyle=drv?C.red:C.amber;g.fillRect(x+1,by-5,w-2,4);g.fillStyle=C.bg;g.fillRect(x+1,by-6,w-2,1);}
+// the axle boxes
+var wr=w>=14?4:w>=8?3:2,wy=by+6,wxs=w>=22?[x+6,x+w-6]:[mx],k;
+for(k=0;k<wxs.length;k++){
+if(c.axle=='seized'){g.fillStyle=C.red;g.fillRect(wxs[k]-wr,wy-wr,wr*2,wr*2);}
+else if(c.axle=='hot'){g.fillStyle=C.red;g.beginPath();g.arc(wxs[k],wy,wr,0,Math.PI*2);g.fill();}
+else{g.fillStyle=C.bg;g.strokeStyle=c.axle=='dry'?C.amber:C.dim;g.lineWidth=c.axle=='dry'?2:1.5;g.beginPath();g.arc(wxs[k],wy,wr-0.75,0,Math.PI*2);g.fill();g.stroke();}}
+// the reader's own
+if(c.here){g.strokeStyle=C.hot;g.lineWidth=1;g.strokeRect(x-2.5,top-2.5,w+5,bh+5);
+g.fillStyle=C.hot;g.beginPath();g.moveTo(mx-5,14);g.lineTo(mx+5,14);g.lineTo(mx,21);g.closePath();g.fill();
+g.font='bold 10px '+FONT;g.textAlign='center';var yw=g.measureText('YOU ARE HERE').width/2+4;g.fillText('YOU ARE HERE',Math.max(yw,Math.min(W-yw,mx)),10);}
+x+=w+gap;}
+// the ends
+g.font='10px '+FONT;g.fillStyle=C.dim;g.textAlign='right';g.fillText('FRONT',x0-9,top+19);
+var tx=x0+total+11,ty=top+bh/2;
+if(d.tail_lit){g.fillStyle=C.red;g.beginPath();g.arc(tx,ty,4.5,0,Math.PI*2);g.fill();g.strokeStyle=C.red;g.lineWidth=1;g.globalAlpha=0.5;g.beginPath();g.arc(tx,ty,7.5,0,Math.PI*2);g.stroke();g.globalAlpha=1;}
+else{g.strokeStyle=C.amber;g.lineWidth=1.5;g.beginPath();g.arc(tx,ty,5,0,Math.PI*2);g.moveTo(tx-6,ty+6);g.lineTo(tx+6,ty-6);g.stroke();}
+g.textAlign='left';g.fillStyle=d.tail_lit?C.dim:C.amber;g.fillText(d.tail_lit?'TAIL':'NO LAMP',tx+12,top+19);
+// the numbers, the ones that matter first, none over another
+var order=[],seen={},put=[],j;function want(q){if(q>=0&&q<n&&!seen[q]){seen[q]=1;order.push(q);}}
+for(i=0;i<n;i++)if(carIssue(cars[i],drv)==2)want(i);
+for(i=0;i<n;i++)if(cars[i].here)want(i);
+want(0);want(n-1);
+for(i=0;i<n;i++)if(carIssue(cars[i],drv)==1)want(i);
+for(i=4;i<n;i+=5)want(i);
+for(i=0;i<n;i++)want(i);
+g.textAlign='center';
+for(j=0;j<order.length;j++){i=order[j];c=cars[i];var lv=carIssue(c,drv),t=String(c.n===undefined?i+1:c.n);g.font=(lv==2||c.here?'bold ':'')+'10px '+FONT;
+var tw=g.measureText(t).width/2+3,cx=xs[i]+ws[i]/2,hit=false,q;for(q=0;q<put.length;q++)if(cx-tw<put[q][1]&&cx+tw>put[q][0]){hit=true;break;}
+if(hit)continue;put.push([cx-tw,cx+tw]);g.fillStyle=lv==2?C.red:lv==1?C.amber:c.here?C.hot:C.dim;g.fillText(t,cx,by+22);}
+// the rows on show below
+if(paged&&to>from){var b0=xs[from]+0.5,b1=xs[to-1]+ws[to-1]-0.5;g.strokeStyle=C.mid;g.lineWidth=1.5;g.beginPath();g.moveTo(b0,by+24);g.lineTo(b0,by+27.5);g.lineTo(b1,by+27.5);g.lineTo(b1,by+24);g.stroke();}
+// the key
+var kx=8,ky=H-6;
+function kt(t){g.font='10px '+FONT;g.textAlign='left';g.fillStyle=C.dim;g.fillText(t,kx,ky);kx+=g.measureText(t).width+7;}
+function kg(col,kind){var a=kx,b=ky-8;g.fillStyle=col;g.strokeStyle=col;g.lineWidth=1.5;
+if(kind=='f')g.fillRect(a,b,8,8);
+else if(kind=='b'){g.fillRect(a,b+4,9,4);}
+else if(kind=='o'){g.beginPath();g.arc(a+4,b+4,3.2,0,Math.PI*2);g.stroke();}
+else if(kind=='d'){g.beginPath();g.arc(a+4,b+4,4,0,Math.PI*2);g.fill();}
+else if(kind=='x'){g.lineWidth=1;g.strokeRect(a+0.5,b+0.5,8,8);g.beginPath();g.moveTo(a,b);g.lineTo(a+9,b+9);g.moveTo(a+9,b);g.lineTo(a,b+9);g.stroke();}
+else if(kind=='l'){g.fillRect(a+1,b+4,7,5);g.beginPath();g.arc(a+4.5,b+4,2.2,Math.PI,0);g.stroke();}
+else if(kind=='h'){g.lineWidth=1;g.fillStyle=C.bed;g.fillRect(a,b+4,9,5);g.fillStyle=C.mid;g.fillRect(a,b+3,9,2);g.strokeStyle=C.fg;g.strokeRect(a+0.5,b+0.5,8,8);}
+kx+=13;}
+kt('ENGINE');kg(C.hot,'f');kt('SETS THE PACE');kg(C.fg,'f');kt('RUNNING');kg(C.ring,'f');kt('STOPPED');kx+=8;
+kg(drv?C.red:C.amber,'b');kt('HANDBRAKE');kx+=8;
+kt('AXLE');kg(C.amber,'o');kt('DRY');kg(C.red,'d');kt('HOT');kg(C.red,'f');kt('SEIZED');kx+=8;
+kg(C.red,'x');kt('WRECKED');kx+=8;kg(C.hot,'l');kt('DOORS LOCKED');kx+=8;kg(C.ring,'h');kt('LOAD');
+}
+mfdMountHtml("<div class='pg' id='p_train_DRIVE'><div style='display:flex;height:100%'>\n<div class='col' id='d_left'>\n<div class='sec'><h2>SPEED <span id='d_on'></span></h2><div class='in' style='padding:2px 6px'><canvas id='dial' width='244' height='226'></canvas></div></div>\n<div class='sec'><h2>REGULATOR <span id='d_notch'></span></h2><div class='in'><div id='notches'></div></div></div>\n<div class='sec'><h2>REVERSER AND BRAKE</h2><div class='in'><div class='two'><div class='half' id='d_rev'></div><div class='half' id='d_brake' style='text-align:right'></div></div></div></div>\n<div class='sec fill'><h2>LAMPS</h2><div class='in' style='padding-bottom:1px'><div class='lamps' id='d_lamps'></div></div></div>\n</div>\n<div class='col' id='d_mid'>\n<div class='sec'><h2 id='d_gh'>GAUGES</h2><div class='in' id='d_gauges'></div></div>\n<div class='sec'><h2>TRAIN</h2><div class='in'><div class='g' id='d_train'></div></div></div>\n<div class='sec fill'><h2>AHEAD</h2><div class='in' id='d_ahead'></div></div>\n</div>\n<div class='col' id='d_right'>\n<div class='sec'><h2>WARNINGS <span id='d_wn'></span></h2><div class='in' style='padding-bottom:2px'><div id='warns'></div></div></div>\n<div class='sec fill'><h2>CONTROLS <span id='d_st'></span></h2><div class='in'><div id='ctl'></div><div id='khelp'></div></div></div>\n</div></div></div>\n<div class='pg' id='p_train_LINE'><div style='display:flex;height:100%'>\n<div id='scopebox'><canvas id='scope' width='10' height='10'></canvas></div>\n<div class='col' id='l_side'>\n<div class='sec'><h2>RUNNING</h2><div class='in'><div class='g' id='l_run'></div></div></div>\n<div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>AHEAD <span>tiles</span></h2><div class='in' id='items' style='flex:1 1 0;min-height:0'></div></div>\n<div class='sec' style='margin-bottom:0'><h2>RANGE <span>tiles</span></h2><div class='in'><div id='ranges'></div></div></div>\n</div></div></div>\n<div class='pg' id='p_train_STOP'><div style='display:flex;height:100%'>\n<div class='col' id='s_left'><div class='sec fill' style='display:flex;flex-direction:column'><h2>APPROACH <span id='s_scale'></span></h2><div id='stripbox'><canvas id='strip' width='10' height='10'></canvas></div></div></div>\n<div class='col' id='s_mid'>\n<div class='sec'><h2>TO THE STOP <span id='s_name'></span></h2><div class='in' style='padding:8px 6px'><div id='s_fig'><div id='s_bigbox'><div id='s_big'></div><div id='s_unit'></div></div><div id='s_side'></div></div></div></div>\n<div id='s_alert'></div>\n<div class='sec'><h2>CLOSING <span id='s_kmh'></span></h2><div class='in' id='s_close'></div></div>\n<div class='sec'><h2>STOP LAMPS <span id='s_ready'></span></h2><div class='in' style='padding-bottom:3px'><div class='lamps' id='s_lamps'></div><div id='s_fault'></div><div class='g' id='s_cars'></div></div></div>\n<div class='sec fill'><h2>REVERSER, REGULATOR AND BRAKE</h2><div class='in'><div class='two'><div class='half' id='s_rev'></div><div class='half' id='s_brake' style='text-align:right'></div></div></div></div>\n</div>\n<div class='col' id='s_right'>\n<div class='sec' style='flex:1 1 0;min-height:0;display:flex;flex-direction:column'><h2>STOP AT <span>tiles</span></h2><div class='in' id='s_targets' style='flex:1 1 0;min-height:0'></div></div>\n<div class='sec' style='margin-bottom:0'><h2>CONTROLS <span id='s_st'></span></h2><div class='in'><div id='sctl'></div><div id='skhelp'></div></div></div>\n</div></div></div>\n<div class='pg' id='p_train_TRAIN'><div class='col'>\n<div class='sec'><h2>THE TRAIN <span id='t_tail'></span></h2><div class='in'><div id='t_sum'></div></div></div>\n<div class='sec'><h2>ATTENTION <span id='t_in'></span></h2><div class='in' style='padding-bottom:1px'><div id='t_iss'></div></div></div>\n<div class='sec'><h2>CONSIST <span>the front to the left</span></h2><div id='t_box'><canvas id='consist' width='10' height='10'></canvas></div></div>\n<div class='sec fill' style='display:flex;flex-direction:column'><h2>VEHICLES <span id='t_cnt'></span></h2><div class='in' id='t_tab' style='flex:1 1 0;min-height:0;overflow:hidden;padding:3px 6px 0 6px'></div></div>\n</div></div>");
+mfdRegister({'train/DRIVE':drive,'train/LINE':line,'train/STOP':stopPage,'train/TRAIN':trainPage});
