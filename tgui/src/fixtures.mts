@@ -615,106 +615,82 @@ add('weapon-inspect-readonly', 'weapon_inspect.tmpl', { ...inspect, readonly: 1,
   internals: { ...inspect.internals, carried: [], slots: inspect.internals!.slots!.map(slot => ({ ...slot, ready: 0,
     part: slot.part ? { name: slot.part.name, condition: slot.part.condition } : undefined })) },
 }, 'Inspect: Harrow carbine');
-// MTGPocket Arena tabletop fixtures.
+// MTGPocket Arena tabletop fixtures, in the shape the game server sends.
+const mtgCard = (id: number, name: string, manaCost: string | null, typeLine: string, text = '', power: number | null = null, toughness: number | null = null) =>
+  ({ id, name, manaCost, typeLine, text, types: [typeLine.replace(/^Basic /, '').split(' ')[0]], power, toughness, scryfallId: null });
 const mtgSample: MtgArenaData = {
   tableName: 'Tavern MTGPocket Table',
-  matchId: 'match-demo-1',
-  assetBaseUrl: '/mtg/cards',
+  assetBaseUrl: '',
   view: {
-    protocolVersion: 1,
-    matchId: 'match-demo-1',
-    seq: 18,
-    stage: 'playing',
-    winner: null,
-    turn: 4,
-    activeSeat: 0,
-    step: 'main1',
-    prioritySeat: 0,
-    viewerSeat: 0,
-    waitingOn: [0],
-    decision: 'priority',
+    matchId: 'demo1', seq: 18, stage: 'playing', winner: null, turn: 4, activeSeat: 0, step: 'main1', prioritySeat: 0, viewerSeat: 0, waitingOn: [0],
     players: [
-      {
-        seat: 0, id: 'ada', name: 'Ada', life: 19, energy: 2, autoPass: true,
-        manaPool: { R: 1, G: 2 },
-        counts: { library: 47, hand: 2, graveyard: 1, exile: 0, outside: 15 },
+      { seat: 0, id: 'ada', name: 'Ada', life: 19, energy: 2, autoPass: 1, manaPool: { R: 1, G: 2 }, counts: { library: 47, hand: 3, graveyard: 1, exile: 0 },
         hand: [
-          { id: 21, name: 'Mountain', types: ['Land'], subtypes: ['Mountain'] },
-          { id: 22, name: 'Lightning Bolt', manaCost: '{R}', types: ['Instant'], oracleText: 'Lightning Bolt deals 3 damage to any target.' },
+          mtgCard(21, 'Mountain', null, 'Basic Land - Mountain'),
+          mtgCard(22, 'Lightning Bolt', '{R}', 'Instant', 'Lightning Bolt deals 3 damage to any target.'),
+          mtgCard(23, 'Craw Wurm', '{4}{G}{G}', 'Creature - Wurm', '', 6, 4),
         ],
-        graveyard: [{ id: 10, name: 'Llanowar Elves', types: ['Creature'], power: 1, toughness: 1 }],
-      },
-      {
-        seat: 1, id: 'bram', name: 'Bram', life: 14, poison: 1,
-        counts: { library: 48, hand: 3, graveyard: 0, exile: 1, outside: 0 },
-      },
+        graveyard: [mtgCard(10, 'Llanowar Elves', '{G}', 'Creature - Elf Druid', '{T}: Add {G}.', 1, 1)] },
+      { seat: 1, id: 'bram', name: 'Bram', life: 14, poison: 1, autoPass: 1, counts: { library: 48, hand: 3, graveyard: 0, exile: 1 }, graveyard: [] },
     ],
     battlefield: [
-      { id: 17, owner: 0, controller: 0, name: 'Grizzly Bears', types: ['Creature'], power: 2, toughness: 2, counters: { '+1/+1': 1 }, keywords: ['trample'] },
-      { id: 18, owner: 0, controller: 0, name: 'Forest', types: ['Land'], tapped: true },
-      { id: 31, owner: 1, controller: 1, name: 'Air Elemental', types: ['Creature'], power: 4, toughness: 4, keywords: ['flying'], sick: true },
+      { ...mtgCard(17, 'Grizzly Bears', '{1}{G}', 'Creature - Bear', '', 3, 3), controller: 0, counters: { '+1/+1': 1 } },
+      { ...mtgCard(18, 'Forest', null, 'Basic Land - Forest'), controller: 0, tapped: 1 },
+      { ...mtgCard(19, 'Prodigal Pyromancer', '{2}{R}', 'Creature - Human Wizard', '{T}: Prodigal Pyromancer deals 1 damage to any target.', 1, 1), controller: 0 },
+      { ...mtgCard(31, 'Air Elemental', '{3}{U}{U}', 'Creature - Elemental', 'Flying', 4, 4), controller: 1, sick: 1 },
+      { ...mtgCard(32, 'Island', null, 'Basic Land - Island'), controller: 1 },
     ],
-    stack: [{ stackId: 5, objectId: 90, controller: 1, kind: 'spell', label: 'Opt', text: 'Scry 1. Draw a card.' }],
+    stack: [{ stackId: 5, objectId: 90, label: 'Opt', text: 'Scry 1. Draw a card.' }],
     combat: { attackers: [], blockers: [] },
-    pendingChoice: null,
     legalActions: {
-      canPass: true,
-      plays: [{ id: 21, how: 'land' }, { id: 22, how: 'cast', castCost: '{R}' }],
-      abilities: [{ id: 18, index: 0, label: 'Tap: Add {G}', isMana: true }],
+      canPass: 1,
+      plays: [{ id: 21, how: '', label: 'Mountain' }, { id: 22, how: '', label: 'Lightning Bolt', castCost: '{R}' }, { id: 22, how: 'kicked', label: 'Lightning Bolt, kicked', castCost: '{4}{R}' }],
+      abilities: [{ objectId: 19, index: 0, label: '{T}: 1 damage to any target' }, { objectId: 10, index: 1, label: 'Return Llanowar Elves to your hand' }],
     },
-    recentLog: ['Turn 4: Ada drew a card.'],
+    prompt: { id: 'priority.0.0.0', kind: 'priority', decision: 'priority', text: 'You have priority (Main phase 1).' },
+    recentLog: ['Turn 4: Ada.', 'Bram casts Opt.'],
   },
-  events: [{ seq: 18, turn: 4, step: 'main1', type: 'spell_cast', visibility: 'public', summary: 'Bram cast Opt.' }],
 };
+const mtgAsked = (prompt: NonNullable<NonNullable<MtgArenaData['view']>['prompt']>, change: MtgArenaData['view'] = {}): MtgArenaData => ({ ...mtgSample, view: { ...mtgSample.view, ...change, prompt } });
 add('mtg-arena', 'mtg_arena.tmpl', mtgSample, 'MTGPocket Arena');
-add('mtg-arena-choice', 'mtg_arena.tmpl', {
-  ...mtgSample,
-  view: {
-    ...mtgSample.view,
-    pendingChoice: {
-      id: 'mull-1', type: 'mulligan', seat: 0, prompt: 'Keep this 7-card hand?', min: 1, max: 1,
-      options: [{ id: 'keep', label: 'Keep Hand' }, { id: 'mulligan', label: 'Mulligan' }],
-    },
-  },
-}, 'MTGPocket Arena - Mulligan');
+add('mtg-arena-choice', 'mtg_arena.tmpl', mtgAsked({
+  id: 'mulligan.0.0.0', kind: 'mulligan', decision: 'mulligan', text: 'Keep this hand, or shuffle it away and draw a new seven?',
+  buttons: [{ value: '#keep', label: 'Keep this hand' }, { value: '#mulligan', label: 'Draw a new hand' }],
+}, { stage: 'mulligan' }), 'MTGPocket Arena - Mulligan');
+add('mtg-arena-targets', 'mtg_arena.tmpl', mtgAsked({
+  id: 'priority.0.0.ab', kind: 'choose', decision: 'priority', text: 'Choose a target for Lightning Bolt.', min: 1, max: 1, cancel: 1,
+  options: [{ value: 'o:31', label: 'Air Elemental', objectId: 31 }, { value: 'p:0', label: 'Ada', seat: 0 }, { value: 'p:1', label: 'Bram', seat: 1 }],
+}), 'MTGPocket Arena - Targets');
+add('mtg-arena-block', 'mtg_arena.tmpl', mtgAsked({
+  id: 'block.0.0.0', kind: 'block', decision: 'block', text: 'Choose who blocks which attacker.', min: 0, max: 2,
+  options: [{ value: '17', label: 'Grizzly Bears', objectId: 17, detail: '3/3', canBlock: [31, 33], most: 1 }, { value: '19', label: 'Prodigal Pyromancer', objectId: 19, detail: '1/1', canBlock: [33], most: 1 }],
+}, {
+  activeSeat: 1, step: 'blockers', stack: [], combat: { attackers: [{ id: 31, target: 'p:0' }, { id: 33, target: 'p:0' }], blockers: [] },
+  battlefield: [...(mtgSample.view?.battlefield ?? []), { ...mtgCard(33, 'Merfolk Looter', '{1}{U}', 'Creature - Merfolk Rogue', '', 1, 1), controller: 1, tapped: 1 }],
+}), 'MTGPocket Arena - Blocking');
+add('mtg-arena-combat-damage', 'mtg_arena.tmpl', mtgAsked({
+  id: 'combat_damage.0.4.0', kind: 'damage', decision: 'combat_damage', text: 'Divide the 4 combat damage of Charging Rhino.', total: 4,
+  options: [{ value: 'o:31', label: 'Air Elemental', detail: '2 is enough to destroy it', lethal: 2 }, { value: 'p:1', label: 'Bram', seat: 1 }],
+}, { step: 'damage', stack: [] }), 'MTGPocket Arena - Combat Damage');
+add('mtg-arena-commander-4p', 'mtg_arena.tmpl', mtgAsked({ id: 'none.0.0.0', kind: 'wait', text: '' }, {
+  activeSeat: 2, waitingOn: [2],
+  players: [
+    ...(mtgSample.view?.players ?? []),
+    { seat: 2, id: 'cleo', name: 'Cleo', life: 34, counts: { library: 80, hand: 5, graveyard: 0, exile: 0 } },
+    { seat: 3, id: 'dov', name: 'Dov', life: 0, lost: 1, counts: { library: 79, hand: 0, graveyard: 0, exile: 0 } },
+  ],
+}), 'MTGPocket Arena - Commander 4P');
+add('mtg-arena-tables', 'mtg_arena.tmpl', {
+  tableName: 'MTGPocket Arena', view: null,
+  tables: [
+    { matchId: 'open1', stage: 'waiting', players: [{ name: 'Bram' }], yourSeat: null, joinable: 1 },
+    { matchId: 'mine1', stage: 'playing', players: [{ name: 'Ada' }, { name: 'Practice Bot' }], yourSeat: 0 },
+    { matchId: 'busy1', stage: 'playing', players: [{ name: 'Cleo' }, { name: 'Dov' }], yourSeat: null },
+  ],
+}, 'MTGPocket Arena - Tables');
 add('mtg-arena-offline', 'mtg_arena.tmpl', {
-  tableName: 'MTGPocket Arena', offline: 1, isGuest: 1, statusMessage: 'MTGPocket sidecar is currently offline.',
+  tableName: 'MTGPocket Arena', offline: 1, isGuest: 1, statusMessage: 'The card game is not available on this server right now.',
 }, 'MTGPocket Arena - Offline');
-add('mtg-arena-combat-damage', 'mtg_arena.tmpl', {
-  ...mtgSample,
-  view: {
-    ...mtgSample.view,
-    step: 'combat_damage',
-    pendingChoice: {
-      id: 'dmg-1',
-      type: 'combat_damage',
-      seat: 0,
-      prompt: 'Divide combat damage for Charging Rhino',
-      attackerId: 17,
-      attackerName: 'Charging Rhino',
-      attackerPower: 4,
-      trample: true,
-      defenderTarget: 'p:1',
-      blockers: [
-        { id: 31, name: 'Grizzly Bears', toughness: 2, damage: 0 },
-        { id: 32, name: 'Llanowar Elves', toughness: 1, damage: 0 },
-      ],
-    },
-  },
-}, 'MTGPocket Arena - Combat Damage');
-add('mtg-arena-commander-4p', 'mtg_arena.tmpl', {
-  ...mtgSample,
-  seatedCount: 4,
-  maxSeats: 4,
-  view: {
-    ...mtgSample.view,
-    players: [
-      ...(mtgSample.view?.players ?? []),
-      { seat: 2, id: 'carol', name: 'Carol', life: 38, counts: { library: 88, hand: 6, graveyard: 2, exile: 0 } },
-      { seat: 3, id: 'dave', name: 'Dave', life: 35, counts: { library: 87, hand: 5, graveyard: 3, exile: 1 } },
-    ],
-  },
-}, 'MTGPocket Arena - Commander 4P');
 
 // Unified DesignPlanner: one fixture per reusable viewport plugin.
 add('design-planner-grid', 'design_planner.tmpl', {

@@ -1,15 +1,6 @@
 export type Flag = number | boolean | null;
 
-export type ManaPoolView = {
-  W?: number;
-  U?: number;
-  B?: number;
-  R?: number;
-  G?: number;
-  C?: number;
-  S?: number;
-  restricted?: { mana?: string; restriction?: string }[];
-};
+export type ManaPoolView = Partial<Record<'W' | 'U' | 'B' | 'R' | 'G' | 'C' | 'S', number>>;
 
 export type ZoneCountsView = {
   library?: number;
@@ -21,39 +12,27 @@ export type ZoneCountsView = {
 
 export type CardView = {
   id?: number;
-  incarnation?: number;
   owner?: number;
   controller?: number;
-  cardKey?: string;
   name?: string;
-  scryfallId?: string;
-  manaCost?: string;
+  scryfallId?: string | null;
+  manaCost?: string | null;
   typeLine?: string;
-  oracleText?: string;
-  faceDown?: boolean;
-  transformed?: boolean;
-  face?: string | null;
+  text?: string;
+  faceDown?: Flag;
+  transformed?: Flag;
   types?: string[];
-  subtypes?: string[];
-  colors?: string[];
   power?: number | null;
   toughness?: number | null;
+  loyalty?: number | null;
   keywords?: string[];
-  isCommander?: boolean;
 };
 
 export type BattlefieldCardView = CardView & {
-  veil?: string | null;
-  doors?: string[];
-  tapped?: boolean;
-  sick?: boolean;
+  tapped?: Flag;
+  sick?: Flag;
   damage?: number;
-  shields?: number;
-  suspected?: boolean;
-  goadedBy?: number | null;
-  prepared?: boolean;
   attachedTo?: number | null;
-  chosen?: string | null;
   counters?: Record<string, number>;
 };
 
@@ -65,123 +44,70 @@ export type PlayerView = {
   poison?: number;
   energy?: number;
   speed?: number;
-  ring?: number;
-  blessed?: boolean;
-  storied?: boolean;
-  lost?: boolean;
-  lossReason?: string | null;
-  landsPlayed?: number;
-  autoPass?: boolean;
-  commanderDamage?: Record<string, number>;
+  lost?: Flag;
+  autoPass?: Flag;
   manaPool?: ManaPoolView;
   counts?: ZoneCountsView;
   hand?: CardView[];
   graveyard?: CardView[];
-  outside?: CardView[];
 };
 
 export type StackItemView = {
   stackId?: number;
   objectId?: number;
-  incarnation?: number;
-  controller?: number;
-  kind?: 'spell' | 'ability' | string;
   label?: string;
   text?: string;
-  scryfallId?: string;
-  x?: number;
   targets?: string[];
-  modes?: string[];
-  kicked?: boolean;
-  copy?: boolean;
-};
-
-export type CombatAttackerView = {
-  id?: number;
-  target?: string;
-  blocked?: boolean;
-  minBlockers?: number;
-};
-
-export type CombatBlockerView = {
-  blockerId?: number;
-  attackerIds?: number[];
+  kicked?: Flag;
+  copy?: Flag;
 };
 
 export type CombatView = {
-  attackers?: CombatAttackerView[];
-  blockers?: CombatBlockerView[];
+  attackers?: { id?: number; target?: string; blocked?: Flag }[];
+  blockers?: { blockerId?: number; attackerIds?: number[] }[];
 };
 
-export type PendingChoiceOption = {
-  id?: string;
-  label?: string;
+/** One thing that can be picked. `value` is what is sent back. */
+export type PromptOption = {
+  value: string;
+  label: string;
   detail?: string;
-  cardId?: number;
-  scryfallId?: string;
-};
-
-export type CombatDamageBlocker = {
-  id: number;
-  name?: string;
-  toughness?: number;
-  damage?: number;
-  scryfallId?: string;
-};
-
-export type PendingChoiceView = {
-  id?: string;
-  type?: string;
+  card?: CardView;
+  objectId?: number;
   seat?: number;
-  prompt?: string;
+  stackId?: number;
+  /** Damage only: how much is enough to destroy it. */
+  lethal?: number;
+  /** Blockers only: which attackers it can block, and how many of them. */
+  canBlock?: number[];
+  most?: number;
+};
+
+/** What the server asks this player. Every question comes in this one shape. */
+export type PromptView = {
+  id: string;
+  kind: 'wait' | 'mulligan' | 'priority' | 'attack' | 'block' | 'damage' | 'choose';
+  decision?: string | null;
+  text?: string;
+  options?: PromptOption[];
   min?: number;
   max?: number;
-  cards?: CardView[];
-  options?: PendingChoiceOption[];
-  attackerId?: number;
-  attackerName?: string;
-  attackerPower?: number;
-  trample?: boolean;
-  blockers?: CombatDamageBlocker[];
-  defenderTarget?: string;
-  commanderId?: number;
-  commanderName?: string;
-  destination?: string;
-  soulbondSourceId?: number;
-  soulbondSourceName?: string;
-  items?: PendingChoiceOption[];
+  ordered?: Flag;
+  buttons?: { value: string; label: string; disabled?: Flag }[];
+  freeText?: string | null;
+  cancel?: Flag;
+  attackTargets?: { value: string; label: string }[];
+  total?: number;
 };
 
-export type LegalPlayAction = {
-  id?: number;
-  how?: string;
-  castCost?: string;
-  maxX?: number;
-  targetKinds?: string[];
-};
-
-export type LegalAbilityAction = {
-  id?: number;
-  index?: number;
-  label?: string;
-  isMana?: boolean;
-  targetKinds?: string[];
-};
-
-export type LegalActionsView = {
-  canPass?: boolean;
-  plays?: LegalPlayAction[];
-  abilities?: LegalAbilityAction[];
-  attackCandidates?: number[];
-  blockCandidates?: Record<string, number[]>;
-  choiceOptions?: Record<string, unknown>;
-};
+export type LegalPlayAction = { id?: number; how?: string; label?: string; castCost?: string | null };
+export type LegalAbilityAction = { objectId?: number; index?: number; label?: string; isMana?: Flag };
 
 export type GameView = {
-  protocolVersion?: number;
   matchId?: string;
   seq?: number;
-  stage?: 'mulligan' | 'playing' | 'over' | string;
+  stage?: 'waiting' | 'closed' | 'mulligan' | 'playing' | 'over' | string;
+  practice?: Flag;
   winner?: number | null;
   turn?: number;
   activeSeat?: number;
@@ -189,56 +115,47 @@ export type GameView = {
   prioritySeat?: number | null;
   viewerSeat?: number | null;
   waitingOn?: number[];
-  apnapOrder?: number[];
-  opponents?: number[];
-  decision?: string | null;
   players?: PlayerView[];
   battlefield?: BattlefieldCardView[];
   exile?: CardView[];
   command?: CardView[];
   stack?: StackItemView[];
   combat?: CombatView;
-  pendingChoice?: PendingChoiceView | null;
-  legalActions?: LegalActionsView;
+  legalActions?: { canPass?: Flag; plays?: LegalPlayAction[]; abilities?: LegalAbilityAction[] };
+  prompt?: PromptView | null;
   recentLog?: string[];
 };
 
-export type GameEvent = {
-  seq?: number;
-  turn?: number;
-  step?: string;
-  type?: string;
-  visibility?: 'public' | 'private' | string;
-  summary?: string;
-  payload?: Record<string, unknown>;
-};
+/** The moves the server understands; see PlayerMoves in DiscordPHP-MTGPocket. */
+export type GameMove =
+  | { type: 'play'; cardId: number; how: string }
+  | { type: 'use'; objectId: number; index: number }
+  | { type: 'answer'; promptId: string; values: string[] | Record<string, number> }
+  | { type: 'declare_attackers'; attackerIds: number[]; targets: Record<string, string> }
+  | { type: 'declare_blockers'; blocks: Record<string, number[]> }
+  | { type: 'pass' }
+  | { type: 'cancel' }
+  | { type: 'set_auto_pass'; autoPass: boolean }
+  | { type: 'concede' };
+export type GameCommand = GameMove & { expectedSeq: number };
 
-export type GameCommand =
-  | { type: 'play_land'; expectedSeq: number; objectId: number }
-  | { type: 'cast'; expectedSeq: number; objectId: number; how?: string; x?: number; targets?: string[]; modes?: number[] }
-  | { type: 'activate'; expectedSeq: number; objectId: number; abilityIndex: number; x?: number; targets?: string[] }
-  | { type: 'declare_attackers'; expectedSeq: number; attackers: { id: number; target: string }[] }
-  | { type: 'declare_blockers'; expectedSeq: number; blockers: { blockerId: number; attackerIds: number[] }[] }
-  | { type: 'assign_combat_damage'; expectedSeq: number; choiceId?: string; assignments: Record<string, number> }
-  | { type: 'choose'; expectedSeq: number; choiceId?: string; selection: string[] | number[] | string | number | boolean }
-  | { type: 'pass'; expectedSeq: number }
-  | { type: 'pass_turn'; expectedSeq: number }
-  | { type: 'set_auto_pass'; expectedSeq: number; enabled: boolean }
-  | { type: 'concede'; expectedSeq: number };
+/** A table in the list: one that waits for a player, or a game that goes on. */
+export type TableView = {
+  matchId?: string;
+  stage?: string;
+  practice?: Flag;
+  players?: { name?: string }[];
+  yourSeat?: number | null;
+  joinable?: Flag;
+};
 
 export type MtgArenaData = {
   view?: GameView | null;
-  events?: GameEvent[];
-  assetBaseUrl?: string;
+  tables?: TableView[];
+  assetBaseUrl?: string | null;
   wsUrl?: string | null;
-  sessionTicket?: string | null;
-  matchId?: string | null;
   tableName?: string;
   statusMessage?: string | null;
   offline?: Flag;
   isGuest?: Flag;
-  ckey?: string;
-  spectating?: Flag;
-  seatedCount?: number;
-  maxSeats?: number;
 };
