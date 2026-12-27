@@ -35,7 +35,7 @@ class GunBlueprintCodesTest(unittest.TestCase):
     def test_calibers_have_one_table(self):
         bench = read('code/modules/1713/gunsmithing/gunsmith.dm')
         self.assertEqual(bench.count('/obj/item/ammo_casing/a792x57'), 1)
-        self.assertEqual(bench.count('custom_gun_caliber(choice'), 2)
+        self.assertEqual(bench.count('custom_gun_caliber(choice'), 1)
 
 
 class GunBlueprintFeeTest(unittest.TestCase):

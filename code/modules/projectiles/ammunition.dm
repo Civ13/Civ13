@@ -11,6 +11,7 @@
 	flags = CONDUCT
 	var/leaves_residue = TRUE
 	var/caliber = ""					//Which kind of guns it can be loaded into
+	var/caliber_group = null			//consolidated persistent-world caliber family
 	var/projectile_type					//The bullet type to create when New() is called
 	var/obj/item/projectile/BB = null // carried: The loaded bullet - make it so that the projectiles are created only when needed?
 	var/spent_icon = null
@@ -191,6 +192,9 @@
 	var/list/stored_ammo = list()
 	var/mag_type = SPEEDLOADER //ammo_magazines can only be used with compatible guns. This is not a bitflag, the load_method var on guns is.
 	var/caliber = "357"
+	var/caliber_group = null
+	var/feed_class = null
+	var/disposable = FALSE
 	var/ammo_mag = "default"
 	var/max_ammo = 7
 
@@ -211,6 +215,9 @@
 	map_storage_saved_vars = "density;icon_state;dir;name;pixel_x;pixel_y;stored_ammo"
 
 /obj/item/ammo_magazine/secondary_attack_self(mob/living/human/user)
+	if (disposable)
+		to_chat(user, SPAN_WARNING("\The [src] is a sealed paper packet and cannot be refilled."))
+		return
 	if (stored_ammo.len >= max_ammo)
 		to_chat(user, "<span class='warning'>[src] is full!</span>")
 		return
@@ -220,7 +227,7 @@
 	else
 		var/count = 0
 		for(var/obj/item/ammo_casing/AC in storey_contents(get_turf(user), user))
-			if (AC.caliber == caliber && stored_ammo.len < max_ammo)
+			if (ammo_caliber_matches(caliber, AC.caliber, caliber_group, AC.caliber_group) && stored_ammo.len < max_ammo)
 				AC.loc = src
 				stored_ammo.Insert(1, AC) //add to the head of the list
 				count = 1
@@ -228,6 +235,30 @@
 			to_chat(user, "<span class='warning'>You fill the [src] with the ammunition on the floor.</span>")
 			update_icon()
 		return
+
+/obj/item/ammo_magazine/ammo_box/paper
+	name = "paper cartridge packet"
+	desc = "A wrapped paper packet of cartridges that falls apart once emptied."
+	icon_state = "pouch_closed"
+	is_box = TRUE
+	disposable = TRUE
+	var/packet_filled = FALSE
+	ammo_type = null
+	caliber = null
+	max_ammo = 25
+	weight = 0.2
+	w_class = ITEM_SIZE_SMALL
+
+/obj/item/ammo_magazine/ammo_box/paper/update_icon()
+	..()
+	if (disposable && packet_filled && (!stored_ammo || !stored_ammo.len) && !QDELETED(src))
+		qdel(src)
+
+/obj/item/ammo_magazine/ammo_box/paper/attackby(obj/item/W, mob/user)
+	if (disposable)
+		to_chat(user, SPAN_WARNING("\The [src] is a sealed paper packet and cannot be refilled."))
+		return
+	return ..()
 
 /obj/item/ammo_magazine/emptypouch
 	name = "bullet pouch (20)"
@@ -415,6 +446,8 @@
 			if (count)
 				visible_message("[user] empties \the [src].", "<span class='notice'>You remove [count] round\s from [src].</span>")
 			update_icon()
+			if (disposable && !stored_ammo.len && !QDELETED(src))
+				qdel(src)
 			return
 		else
 			var/obj/item/ammo_casing/C = stored_ammo[stored_ammo.len]
@@ -422,6 +455,8 @@
 			user.put_in_hands(C)
 			visible_message("[user] removes \a [C] from [src].", "<span class='notice'>You remove \a [C] from [src].</span>")
 			update_icon()
+			if (disposable && !stored_ammo.len && !QDELETED(src))
+				qdel(src)
 			return
 	else
 		to_chat(user, "<span class='warning'>[src] is empty.</span>")
@@ -496,7 +531,7 @@
 		return
 	if (istype(W, /obj/item/ammo_casing))
 		var/obj/item/ammo_casing/C = W
-		if (C.caliber != caliber && caliber != null)
+		if (caliber != null && !ammo_caliber_matches(caliber, C.caliber, caliber_group, C.caliber_group))
 			to_chat(user, "<span class='warning'>[C] does not fit into [src].</span>")
 			return
 		if (stored_ammo.len >= max_ammo)

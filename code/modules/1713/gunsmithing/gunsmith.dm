@@ -353,65 +353,21 @@
 	bench_action(H, href_list)
 	return TRUE
 
-/// Opens the rechambering interface for user when a gun is loaded for rechambering.
+/// Opens the rechambering interface (retired: swap barrel and feed parts instead).
 /obj/structure/gunbench/proc/show_rechamber_ui(mob/user)
-	if (!rechambering_gun)
-		return
-	ui_interact(user, "rechamber")
+	if (user)
+		to_chat(user, SPAN_NOTICE("Rechambering by grinding is retired. Swap the barrel and feed assembly through Inspect Weapon."))
+	SET_WEAK(rechambering_gun, null)
 
-// Calibers the bench can convert this gun into.
-/// Returns the caliber choices a gun P can be rechambered to.
+// Retired: barrel and feed swaps replace bench rechambering.
+/// Returns an empty list because rechambering now uses modular barrel and feed swaps.
 /obj/structure/gunbench/proc/rechamber_options(obj/item/weapon/gun/projectile/P)
-	var/list/caliber_options = list()
-	if (istype(P, /obj/item/weapon/gun/projectile/custom))
-		var/obj/item/weapon/gun/projectile/custom/PC = P
-		caliber_options = custom_gun_calibers(PC.receiver_type, PC.feeding_type)
-	else
-		if (map.ID == MAP_NOMADS_KARAFUTO)
-			if (istype(P, /obj/item/weapon/gun/projectile/automatic))
-				caliber_options = list("7.7x58mm arisaka","6.5x50mm arisaka","7.62x54mmR")
-			else if (istype(P, /obj/item/weapon/gun/projectile/boltaction))
-				caliber_options = list("7.7x58mm arisaka","6.5x50mm arisaka","7.62x54mmR","8x53mm murata")
-			else if (istype(P, /obj/item/weapon/gun/projectile/leveraction))
-				caliber_options = list("6.5x50mm arisaka","7.62x54mmR")
-			else if (istype(P, /obj/item/weapon/gun/projectile/pistol) || istype(P, /obj/item/weapon/gun/projectile/revolver) || istype(P, /obj/item/weapon/gun/projectile/revolving))
-				caliber_options = list("9x19 Parabellum","9x18 Makarov","8x22mmB nambu","9x22mm nambu","7.62x38mmR",".45 Colt")
-			else if (istype(P, /obj/item/weapon/gun/projectile/semiautomatic))
-				caliber_options = list("7.7x58mm arisaka","6.5x50mm arisaka","7.62x54mmR")
-			else if (istype(P, /obj/item/weapon/gun/projectile/special) || istype(P, /obj/item/weapon/gun/projectile/submachinegun))
-				caliber_options = list("9x19 Parabellum","9x18 Makarov","8x22mmB nambu","9x22mm nambu","7.62x38mmR",".45 Colt")
-		else
-			if (istype(P, /obj/item/weapon/gun/projectile/automatic))
-				caliber_options = list("7.62x39mm intermediate rifle","5.56x45mm intermediate rifle")
-			else if (istype(P, /obj/item/weapon/gun/projectile/boltaction))
-				caliber_options = list("7.92x57mm Mauser","6.5x50mm small rifle","7.62x39mm intermediate rifle","5.56x45mm intermediate rifle")
-			else if (istype(P, /obj/item/weapon/gun/projectile/leveraction))
-				caliber_options = list("6.5x50mm small rifle","5.56x45mm intermediate rifle")
-			else if (istype(P, /obj/item/weapon/gun/projectile/pistol) || istype(P, /obj/item/weapon/gun/projectile/revolver) || istype(P, /obj/item/weapon/gun/projectile/revolving))
-				caliber_options = list("9x19 Parabellum","9x18 Makarov",".45 Colt")
-			else if (istype(P, /obj/item/weapon/gun/projectile/semiautomatic))
-				caliber_options = list("7.92x57mm Mauser","6.5x50mm small rifle","7.62x39mm intermediate rifle","5.56x45mm intermediate rifle")
-			else if (istype(P, /obj/item/weapon/gun/projectile/special) || istype(P, /obj/item/weapon/gun/projectile/submachinegun))
-				caliber_options = list("7.62x39mm intermediate rifle","5.56x45mm intermediate rifle")
-	return caliber_options
+	return list()
 
-/// Converts gun P to the chosen caliber after a timed action by H.
+/// Retired stub: directs H to swap the barrel and feed assembly instead of rechambering P.
 /obj/structure/gunbench/proc/do_rechamber(var/obj/item/weapon/gun/projectile/P, var/choice, var/mob/living/human/H)
-	to_chat(H, "You start converting \the [P] into [choice]...")
-	playsound(loc, 'sound/effects/gunbench.ogg', 100, TRUE)
-	if (do_after(H, trade_time(H, 100, "gunsmith"), src))
-		var/list/cal = custom_gun_caliber(choice)
-		if (cal)
-			P.caliber = cal[1]
-			P.ammo_type = cal[2]
-		to_chat(H, "You successfully convert \the [P].")
-		if (!findtext(P.name,"(rechambered)"))
-			P.name = "[P.name] (rechambered)"
-		if (!findtext(P.desc,". Rechambered into"))
-			P.desc = "[P.desc]. Rechambered into [choice]."
-		else
-			var/list/split_desc = splittext(P.desc, ". Rechambered into")
-			P.desc = "[split_desc[1]]. Rechambered into [choice]."
+	if (H)
+		to_chat(H, SPAN_NOTICE("Rechambering is retired. Fit a matching barrel and feed assembly to convert \the [P]."))
 	SET_WEAK(rechambering_gun, null)
 
 /// Handles a bench interface action sent by H in href_list, such as starting, choosing parts or rechambering.
@@ -1166,22 +1122,22 @@
 				)
 		if ("Open-Bolt (small)")
 			return list(
-				list(name = "automatic", burst=1, burst_delay=1, recoil=1, move_delay=5)
+				list(name = "automatic", burst=1, burst_delay=1, recoil_mult=1.0, move_delay=5)
 			)
 		if ("Open-Bolt (large)")
 			return list(
-				list(name = "automatic", burst=1, burst_delay=1.3, recoil = 1.6, move_delay=8),
+				list(name = "automatic", burst=1, burst_delay=1.3, recoil_mult=1.6, move_delay=8),
 			)
 		if ("Dual Selective Fire")
 			return list(
-				list(name = "semiauto",	burst=1, burst_delay=1.3, recoil=0.7, move_delay=2),
-				list(name = "automatic", burst=1, burst_delay=1.2, recoil=1.3, move_delay=4),
+				list(name = "semiauto",	burst=1, burst_delay=1.3, recoil_mult=0.7, move_delay=2),
+				list(name = "automatic", burst=1, burst_delay=1.2, recoil_mult=1.3, move_delay=4),
 				)
 		if ("Triple Selective Fire")
 			return list(
-				list(name = "semiauto",	burst=1, burst_delay=1.3, recoil=0.7, move_delay=2),
-				list(name = "3-round-burst", burst=3, burst_delay=1.3, recoil=0.9, move_delay=3),
-				list(name = "automatic", burst=1, burst_delay=1.2, recoil=1.3, move_delay=4),
+				list(name = "semiauto",	burst=1, burst_delay=1.3, recoil_mult=0.7, move_delay=2),
+				list(name = "3-round-burst", burst=3, burst_delay=1.3, recoil_mult=0.9, move_delay=3),
+				list(name = "automatic", burst=1, burst_delay=1.2, recoil_mult=1.3, move_delay=4),
 				)
 	return list()
 
@@ -1336,79 +1292,53 @@
 
 /obj/item/weapon/gun/projectile/custom/handle_post_fire()
 	..()
-	var/reverse_health_percentage = (1-(health/maxhealth)+0.25)*100
-	if (receiver_type == "Semi-Auto (large)" || receiver_type == "Semi-Auto (small)" )
+	var/stoppage = 0
+	if (receiver_type == "Semi-Auto (large)" || receiver_type == "Semi-Auto (small)")
 		if (world.time - last_fire > 50)
 			jamcheck = 0
 		else
-			if (barrel_type == "Air-Cooled Barrel")
-				jamcheck += 0.2
-			else
-				jamcheck += 0.6
-
-		if (prob(jamcheck*reverse_health_percentage))
-			jammed_until = world.time + max(jamcheck * 4, 40)
-			jamcheck = 0
-
+			jamcheck += (barrel_type == "Air-Cooled Barrel") ? 0.2 : 0.6
+		stoppage = gun_fouling_stoppage(jamcheck, 4, 40)
 		last_fire = world.time
-
 	else if (receiver_type == "Bolt-Action")
 		if (last_fire != -1)
-			if (world.time - last_fire <= 7)
+			var/dt = world.time - last_fire
+			if (dt <= 7)
 				jamcheck += 4
-			else if (world.time - last_fire <= 10)
+			else if (dt <= 10)
 				jamcheck += 3
-			else if (world.time - last_fire <= 20)
+			else if (dt <= 20)
 				jamcheck += 2
-			else if (world.time - last_fire <= 30)
-				++jamcheck
-			else if (world.time - last_fire <= 40)
-				++jamcheck
-			else if (world.time - last_fire <= 50)
+			else if (dt <= 50)
 				++jamcheck
 			else
 				jamcheck = 0
 		else
 			++jamcheck
-
-		if (prob(jamcheck*reverse_health_percentage))
-			jammed_until = world.time + max(jamcheck * 5, 50)
-			jamcheck = 0
+		stoppage = gun_fouling_stoppage(jamcheck, 5, 50)
 		if (blackpowder)
 			spawn (1)
 				new/obj/effect/effect/smoke/chem(get_step(src, dir))
 		last_fire = world.time
-
 	else if (receiver_type == "Revolver")
 		cocked = TRUE
 	else if (receiver_type == "Open-Bolt (small)" || receiver_type == "Dual Selective Fire" || receiver_type == "Triple Selective Fire")
 		if (world.time - last_fire > 50)
 			jamcheck = 0
 		else
-			if (barrel_type == "Air-Cooled Barrel")
-				jamcheck += 0.1
-			else
-				jamcheck += 0.3
-
-		if (prob(jamcheck*reverse_health_percentage))
-			jammed_until = world.time + max(jamcheck * 4, 45)
-			jamcheck = 0
-
+			jamcheck += (barrel_type == "Air-Cooled Barrel") ? 0.1 : 0.3
+		stoppage = gun_fouling_stoppage(jamcheck, 4, 45)
 		last_fire = world.time
 	else if (receiver_type == "Open-Bolt (large)")
 		if (world.time - last_fire > 50)
 			jamcheck = 0
 		else
-			if (barrel_type =="Air-Cooled Barrel")
-				jamcheck += 0.1
-			else
-				jamcheck += 0.6
-
-		if (prob(jamcheck*reverse_health_percentage))
-			jammed_until = world.time + max(jamcheck * 5, 50)
-			jamcheck = 0
-
+			jamcheck += (barrel_type == "Air-Cooled Barrel") ? 0.1 : 0.6
+		stoppage = gun_fouling_stoppage(jamcheck, 5, 50)
 		last_fire = world.time
+	if (stoppage)
+		jammed_until = world.time + stoppage
+		jamcheck = 0
 	update_icon()
 
 

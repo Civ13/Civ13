@@ -1126,10 +1126,10 @@ var/global/list/firearm_field_slots = list(FIREARM_SLOT_FEED, FIREARM_SLOT_FURNI
 		list("id" = "bar/action", "family" = "bar", "slot" = FIREARM_SLOT_ACTION, "name" = "BAR bolt",
 			"desc" = "The bolt of a BAR machine gun. Fits any BAR receiver.", "icon_state" = "Open-Bolt (large)"),
 		list("id" = "bar/barrel/3006", "family" = "bar", "slot" = FIREARM_SLOT_BARREL, "name" = "BAR barrel (.30-06)",
-			"desc" = "A .30-06 barrel for a BAR machine gun. Pair it with a .30-06 magazine well.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a3006_weak"),
+			"desc" = "A .30-06 barrel for a BAR machine gun. Pair it with a .30-06 magazine well.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a3006"),
 		list("id" = "bar/feed/3006", "family" = "bar", "slot" = FIREARM_SLOT_FEED, "name" = "BAR magazine well (.30-06)",
 			"desc" = "A magazine well for .30-06 BAR magazines.", "icon_state" = "Large External Magazine_unloaded",
-			"caliber" = "a3006_weak", "good_mags" = list(/obj/item/ammo_magazine/bar), "ammo_type" = /obj/item/ammo_casing/a3006/weak),
+			"caliber" = "a3006", "good_mags" = list(/obj/item/ammo_magazine/bar), "ammo_type" = /obj/item/ammo_casing/a3006/weak),
 		list("id" = "bar/furniture/stock", "family" = "bar", "slot" = FIREARM_SLOT_FURNITURE, "name" = "BAR stock",
 			"desc" = "A wooden BAR stock.", "icon_state" = "RIfle Wooden Stock", "ergonomics" = 1),
 		list("id" = "breda30/action", "family" = "breda30", "slot" = FIREARM_SLOT_ACTION, "name" = "Breda 30 bolt",
@@ -1153,10 +1153,10 @@ var/global/list/firearm_field_slots = list(FIREARM_SLOT_FEED, FIREARM_SLOT_FURNI
 		list("id" = "dp/action", "family" = "dp", "slot" = FIREARM_SLOT_ACTION, "name" = "DP bolt",
 			"desc" = "The bolt of a DP machine gun. Fits any DP receiver.", "icon_state" = "Open-Bolt (large)"),
 		list("id" = "dp/barrel/762x54", "family" = "dp", "slot" = FIREARM_SLOT_BARREL, "name" = "DP barrel (7.62x54mmR)",
-			"desc" = "A 7.62x54mmR barrel for a DP machine gun. Pair it with a 7.62x54mmR feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a762x54_weak"),
+			"desc" = "A 7.62x54mmR barrel for a DP machine gun. Pair it with a 7.62x54mmR feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a762x54"),
 		list("id" = "dp/feed/762x54", "family" = "dp", "slot" = FIREARM_SLOT_FEED, "name" = "DP feed tray (7.62x54mmR)",
 			"desc" = "A pan magazine mount for DP and DT pans.", "icon_state" = "Large External Magazine_unloaded",
-			"caliber" = "a762x54_weak", "good_mags" = list(/obj/item/ammo_magazine/dp, /obj/item/ammo_magazine/dp/dt), "ammo_type" = /obj/item/ammo_casing/a762x54/weak),
+			"caliber" = "a762x54", "good_mags" = list(/obj/item/ammo_magazine/dp, /obj/item/ammo_magazine/dp/dt), "ammo_type" = /obj/item/ammo_casing/a762x54/weak),
 		list("id" = "dp/furniture/stock", "family" = "dp", "slot" = FIREARM_SLOT_FURNITURE, "name" = "DP stock",
 			"desc" = "A wooden DP stock.", "icon_state" = "RIfle Wooden Stock", "ergonomics" = 1),
 		list("id" = "madsen/action", "family" = "madsen", "slot" = FIREARM_SLOT_ACTION, "name" = "Madsen bolt",
@@ -1171,19 +1171,19 @@ var/global/list/firearm_field_slots = list(FIREARM_SLOT_FEED, FIREARM_SLOT_FURNI
 		list("id" = "mg13/action", "family" = "mg13", "slot" = FIREARM_SLOT_ACTION, "name" = "MG 13 bolt",
 			"desc" = "The bolt of a MG 13 machine gun. Fits any MG 13 receiver.", "icon_state" = "Open-Bolt (large)"),
 		list("id" = "mg13/barrel/792x57", "family" = "mg13", "slot" = FIREARM_SLOT_BARREL, "name" = "MG 13 barrel (7.92x57mm)",
-			"desc" = "A 7.92x57mm barrel for a MG 13 machine gun. Pair it with a 7.92x57mm feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a792x57_weak"),
+			"desc" = "A 7.92x57mm barrel for a MG 13 machine gun. Pair it with a 7.92x57mm feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a792x57"),
 		list("id" = "mg13/feed/792x57", "family" = "mg13", "slot" = FIREARM_SLOT_FEED, "name" = "MG 13 feed tray (7.92x57mm)",
 			"desc" = "A feed tray for 7.92x57mm MG 13 magazines.", "icon_state" = "Open (Belt-Fed)_unloaded",
-			"caliber" = "a792x57_weak", "good_mags" = list(/obj/item/ammo_magazine/mg13, /obj/item/ammo_magazine/mg08), "ammo_type" = /obj/item/ammo_casing/a792x57/weak),
+			"caliber" = "a792x57", "good_mags" = list(/obj/item/ammo_magazine/mg13, /obj/item/ammo_magazine/mg08), "ammo_type" = /obj/item/ammo_casing/a792x57/weak),
 		list("id" = "mg13/furniture/stock", "family" = "mg13", "slot" = FIREARM_SLOT_FURNITURE, "name" = "MG 13 stock",
 			"desc" = "A steel MG 13 stock.", "icon_state" = "Steel Stock", "ergonomics" = 1),
 		list("id" = "mg34/action", "family" = "mg34", "slot" = FIREARM_SLOT_ACTION, "name" = "MG 34 bolt",
 			"desc" = "The bolt of a MG 34 machine gun. Fits any MG 34 receiver.", "icon_state" = "Open-Bolt (large)"),
 		list("id" = "mg34/barrel/792x57", "family" = "mg34", "slot" = FIREARM_SLOT_BARREL, "name" = "MG 34 barrel (7.92x57mm)",
-			"desc" = "A 7.92x57mm barrel for a MG 34 machine gun. Pair it with a 7.92x57mm feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a792x57_weak"),
+			"desc" = "A 7.92x57mm barrel for a MG 34 machine gun. Pair it with a 7.92x57mm feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a792x57"),
 		list("id" = "mg34/feed/792x57", "family" = "mg34", "slot" = FIREARM_SLOT_FEED, "name" = "MG 34 feed tray (7.92x57mm)",
 			"desc" = "A feed tray for 7.92x57mm MG 34 magazines.", "icon_state" = "Open (Belt-Fed)_unloaded",
-			"caliber" = "a792x57_weak", "good_mags" = list(/obj/item/ammo_magazine/mg34, /obj/item/ammo_magazine/mg34belt), "ammo_type" = /obj/item/ammo_casing/a792x57/weak),
+			"caliber" = "a792x57", "good_mags" = list(/obj/item/ammo_magazine/mg34, /obj/item/ammo_magazine/mg34belt), "ammo_type" = /obj/item/ammo_casing/a792x57/weak),
 		list("id" = "mg34/furniture/stock", "family" = "mg34", "slot" = FIREARM_SLOT_FURNITURE, "name" = "MG 34 stock",
 			"desc" = "A wooden MG 34 stock.", "icon_state" = "RIfle Wooden Stock", "ergonomics" = 1),
 		list("id" = "type99/action", "family" = "type99", "slot" = FIREARM_SLOT_ACTION, "name" = "Type 96/99 bolt",
@@ -1203,19 +1203,19 @@ var/global/list/firearm_field_slots = list(FIREARM_SLOT_FEED, FIREARM_SLOT_FURNI
 		list("id" = "mg3/action", "family" = "mg3", "slot" = FIREARM_SLOT_ACTION, "name" = "MG 3 bolt",
 			"desc" = "The bolt of a MG 3 machine gun. Fits any MG 3 receiver.", "icon_state" = "Open-Bolt (large)"),
 		list("id" = "mg3/barrel/762x51", "family" = "mg3", "slot" = FIREARM_SLOT_BARREL, "name" = "MG 3 barrel (7.62x51mm)",
-			"desc" = "A 7.62x51mm barrel for a MG 3 machine gun. Pair it with a 7.62x51mm feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a762x51_weak"),
+			"desc" = "A 7.62x51mm barrel for a MG 3 machine gun. Pair it with a 7.62x51mm feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a762x51"),
 		list("id" = "mg3/feed/762x51", "family" = "mg3", "slot" = FIREARM_SLOT_FEED, "name" = "MG 3 feed tray (7.62x51mm)",
 			"desc" = "A feed tray for 7.62x51mm MG 3 magazines.", "icon_state" = "Open (Belt-Fed)_unloaded",
-			"caliber" = "a762x51_weak", "good_mags" = list(/obj/item/ammo_magazine/mg3belt), "ammo_type" = /obj/item/ammo_casing/a762x51/weak),
+			"caliber" = "a762x51", "good_mags" = list(/obj/item/ammo_magazine/mg3belt), "ammo_type" = /obj/item/ammo_casing/a762x51/weak),
 		list("id" = "mg3/furniture/stock", "family" = "mg3", "slot" = FIREARM_SLOT_FURNITURE, "name" = "MG 3 stock",
 			"desc" = "A polymer MG 3 stock.", "icon_state" = "Steel Stock", "ergonomics" = 1),
 		list("id" = "m60/action", "family" = "m60", "slot" = FIREARM_SLOT_ACTION, "name" = "M60 bolt",
 			"desc" = "The bolt of a M60 machine gun. Fits any M60 receiver.", "icon_state" = "Open-Bolt (large)"),
 		list("id" = "m60/barrel/762x51", "family" = "m60", "slot" = FIREARM_SLOT_BARREL, "name" = "M60 barrel (7.62x51mm)",
-			"desc" = "A 7.62x51mm barrel for a M60 machine gun. Pair it with a 7.62x51mm feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a762x51_weak"),
+			"desc" = "A 7.62x51mm barrel for a M60 machine gun. Pair it with a 7.62x51mm feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a762x51"),
 		list("id" = "m60/feed/762x51", "family" = "m60", "slot" = FIREARM_SLOT_FEED, "name" = "M60 feed tray (7.62x51mm)",
 			"desc" = "A feed tray for 7.62x51mm M60 magazines.", "icon_state" = "Open (Belt-Fed)_unloaded",
-			"caliber" = "a762x51_weak", "good_mags" = list(/obj/item/ammo_magazine/b762), "ammo_type" = /obj/item/ammo_casing/a762x51/weak),
+			"caliber" = "a762x51", "good_mags" = list(/obj/item/ammo_magazine/b762), "ammo_type" = /obj/item/ammo_casing/a762x51/weak),
 		list("id" = "m60/furniture/stock", "family" = "m60", "slot" = FIREARM_SLOT_FURNITURE, "name" = "M60 stock",
 			"desc" = "A polymer M60 stock.", "icon_state" = "Steel Stock", "ergonomics" = 1),
 		list("id" = "c6/action", "family" = "c6", "slot" = FIREARM_SLOT_ACTION, "name" = "C6 bolt",
@@ -1271,10 +1271,10 @@ var/global/list/firearm_field_slots = list(FIREARM_SLOT_FEED, FIREARM_SLOT_FURNI
 		list("id" = "pkm/action", "family" = "pkm", "slot" = FIREARM_SLOT_ACTION, "name" = "PKM bolt",
 			"desc" = "The bolt of a PKM machine gun. Fits any PKM receiver.", "icon_state" = "Open-Bolt (large)"),
 		list("id" = "pkm/barrel/762x54", "family" = "pkm", "slot" = FIREARM_SLOT_BARREL, "name" = "PKM barrel (7.62x54mmR)",
-			"desc" = "A 7.62x54mmR barrel for a PKM machine gun. Pair it with a 7.62x54mmR feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a762x54_weak"),
+			"desc" = "A 7.62x54mmR barrel for a PKM machine gun. Pair it with a 7.62x54mmR feed tray.", "icon_state" = "Air-Cooled Barrel", "caliber" = "a762x54"),
 		list("id" = "pkm/feed/762x54", "family" = "pkm", "slot" = FIREARM_SLOT_FEED, "name" = "PKM feed tray (7.62x54mmR)",
 			"desc" = "A feed tray for 7.62x54mmR PKM magazines.", "icon_state" = "Open (Belt-Fed)_unloaded",
-			"caliber" = "a762x54_weak", "good_mags" = list(/obj/item/ammo_magazine/pkm/c100, /obj/item/ammo_magazine/maxim, /obj/item/ammo_magazine/pkm), "ammo_type" = /obj/item/ammo_casing/a762x54/weak),
+			"caliber" = "a762x54", "good_mags" = list(/obj/item/ammo_magazine/pkm/c100, /obj/item/ammo_magazine/maxim, /obj/item/ammo_magazine/pkm), "ammo_type" = /obj/item/ammo_casing/a762x54/weak),
 		list("id" = "pkm/furniture/stock", "family" = "pkm", "slot" = FIREARM_SLOT_FURNITURE, "name" = "PKM stock",
 			"desc" = "A polymer PKM stock.", "icon_state" = "Steel Stock", "ergonomics" = 1),
 		list("id" = "nsv/action", "family" = "nsv", "slot" = FIREARM_SLOT_ACTION, "name" = "NSV bolt",
@@ -1586,8 +1586,7 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	"c8mmnambu" = "8mm Nambu", "a9x19" = "9x19mm", "a9x18" = "9x18mm", "a762x25" = "7.62x25mm", "a765x25" = "7.65x25mm", "a32acp" = ".32 ACP",
 	"a380acp" = ".380 ACP", "a45acp" = ".45 ACP", "a45" = ".45 Colt", "a44magnum" = ".44 Magnum", "a762x38" = "7.62x38mmR", "a8x27" = "8x27mmR",
 	"a38" = ".38", "a32" = ".32", "a41" = ".41", "a455" = ".455 Webley", "c9mm_jap_revolver" = "9mm Japanese",
-	"12gauge" = "12 gauge", "a57x28" = "5.7x28mm", "a58x42" = "5.8x42mm",
-	"a3006_weak" = ".30-06", "a762x54_weak" = "7.62x54mmR", "a792x57_weak" = "7.92x57mm", "a762x51_weak" = "7.62x51mm", "a127" = "12.7x108mm")
+	"12gauge" = "12 gauge", "a57x28" = "5.7x28mm", "a58x42" = "5.8x42mm", "a127" = "12.7x108mm", "a50ae" = ".50 AE")
 
 /// Returns the firearm component definition for id, initialising the registry first if needed.
 /proc/firearm_component_def(id)
@@ -3530,36 +3529,6 @@ var/global/list/firearm_caliber_labels = firearm_caliber_labels_table()
 	if (block)
 		lines += "<span class='warning'>It cannot fire: [block].</span>"
 	return lines.Join("<br>")
-
-/obj/item/weapon/gun/after_load()
-	..()
-	if (islist(firearm_part_ids))
-		if (!islist(firearm_part_condition))
-			firearm_part_condition = list()
-		// Unknown ids stay recorded (and block firing) instead of being deleted.
-		for (var/slot in firearm_part_ids)
-			if (!isnum(firearm_part_condition[slot]))
-				firearm_part_condition[slot] = 1
-		firearm_apply_parts()
-
-/obj/item/weapon/gun/examine(mob/user)
-	..()
-	if (firearm_family && within_reach(user, src))
-		var/report = firearm_parts_report()
-		if (report)
-			to_chat(user, report)
-
-/obj/item/weapon/gun/attackby(obj/item/I, mob/user)
-	if (istype(I, /obj/item/weapon/gun_component) && ishuman(user))
-		firearm_install(I, user)
-		return
-	return ..()
-
-// Every modular gun gets the strip verb; fixed designs never see it.
-/obj/item/weapon/gun/New()
-	..()
-	if (firearm_family)
-		verbs += /obj/item/weapon/gun/proc/remove_rifle_part
 
 /// Verb that opens the Inspect Weapon window on its internal parts.
 /obj/item/weapon/gun/proc/remove_rifle_part()

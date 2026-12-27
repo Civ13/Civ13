@@ -196,6 +196,7 @@
 		return FALSE
 	// Claim before constructing anything. This proc does not yield after claiming.
 	harvested = TRUE
+	tool_apply_work_wear(tool, skin ? 0.5 : 0.3, user)
 	user.visible_message(SPAN_NOTICE("[user] [skin ? "skins and butchers" : "butchers"] [src]."))
 	harvest_bonus = harvest_skill_user_bonus(user, "hunting")
 	harvest_products(site, skin)
