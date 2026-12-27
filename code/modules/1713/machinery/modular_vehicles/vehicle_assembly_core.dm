@@ -125,7 +125,7 @@
 			wheel_cks += ck
 
 		// Scan real fitted structures on the frame tile for typed slots and bus endpoints.
-		for (var/atom/movable/AM in FT)
+		for (var/atom/movable/AM in storey_contents(FT, src))
 			if (QDELETED(AM))
 				continue
 			if (istype(AM, /obj/structure/engine))
