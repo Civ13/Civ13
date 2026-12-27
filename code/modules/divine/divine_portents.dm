@@ -179,7 +179,7 @@ var/global/divine_omen_next = 0        // world.time the sky here is free again
 	if (!(id in god_flock_of(god)))
 		return "they do not follow you"
 	var/account = god_flock_account(id)
-	if (divine_identity_is_staff(account) || admin_datums[account] || ckey(player_ckey) == account)
+	if (divine_is_admin_staff(account) || admin_datums[account] || ckey(player_ckey) == account || pantheon_player(god) == account)
 		return "never staff or your own characters"
 	if (!magic_key_allowed(account))
 		return "they have not verified a Discord account"
