@@ -54,7 +54,7 @@ A **research bench** costs 8 soft wood. Benches belong to nobody: anyone can use
 2. **Earn active Discovery Points (DP) — zero passive timers.** Book-research benches do not advance on an idle clock. Open a draft and fill it with the **4 Active Pillars**:
    - **Deeds & Fieldwork:** Activities in the world (foraging, mining, smelting, firing, hunting, crops, surgery, reactions, flights, radio, reactors) credit a carried draft immediately or bank into your **unlogged findings** for 1-click **Log Findings** at a bench (capped at `60-75` DP on standard subjects / `50-70` DP on capstones).
    - **Experimental Trials:** Press **Run Experiment** at the bench (or craft from a draft) to earn distinct-recipe DP (`+15` DP per recipe, `+5` DP trivial/failed capped at `15` failure DP, `50` Std / `60` Capstone total cap). Trial odds scale with DP progress, soft competence, nearby **library** chapters (`+10%`), **instruments** (`+15%`), **desk props** (`+10-15%`, formerly practice tools), **Inspired charges** (`+10%`), and recipe-scoped failure lessons (`+10%` each, max `+20%`).
-   - **Reverse-Engineering & Compare Notes:** Press **Inspect Nearby Structure (15s)** or dismantle a matching sample at the bench for **+35 DP per distinct kind** (unlocking **Physical Contact**). Use **Compare Notes** with a second scholar on two partial drafts to take the set-union of progress plus **+15 DP**.
+   - **Reverse-Engineering & Compare Notes:** Press **Inspect Nearby Structure (15s)** or dismantle a matching sample at the bench for **+35 DP per distinct kind** (unlocking **Physical Contact**). The structure must be within 4 tiles of the bench; for one farther off, fold the bench into a [field research kit](#field-research-kit) and carry it there. Use **Compare Notes** with a second scholar on two partial drafts to take the set-union of progress plus **+15 DP**.
    - **Capstone Physical Proof:** Capstones require their bill of materials (if any) and live demonstration or prototype.
 3. **Soft competence.** Expected competence is `10 * era`, reduced by **Physical Contact** (`-20`), **Regional Diffusion** (`-10`), and waived on **Spreading** subjects. Your effective competence is the higher of your scholarship or your body-skill floor (capped at `30`), and there is no hard Basic Mathematics brick wall.
 4. When the draft reaches its DP target and proof checks, the chapter is written into the book and **the inventor learns it immediately**. Everyone else studies the book or crafts from it.
@@ -67,6 +67,20 @@ The first time anyone finishes a capstone chapter, the land moves into the next 
 - **Rough-draft recollected capstones:** Writing a lost capstone (higher than the land's current age) from memory creates a **rough draft** instead of verified canon. Rough drafts cannot raise the land's age, cannot be mass-printed, cap studying at **75%**, and need a **35% Re-Proof bill** plus proof at a bench to become verified canon.
 - **Archive staleness:** A written capstone sustains the land only when it saw substantive use (studying, writing, copying, printing, benching, or reading aloud) within **14 days** (or **30 days** shelved in a bookcase within 3 tiles of an active bench). Examining or picking up a book does not refresh it. Books inside protected offline sleepers do not sustain an age.
 - **Printing press ink:** Whole-book printing consumes both blank sheets and **ink charges** (`1` charge per `5` chapters, loaded from coal, charcoal, carbon, or paint).
+
+### Field research kit
+
+<img src="../images/field_research_kit.png" alt="A field research kit: a wooden case with a handle">
+
+Any research bench folds into a **field research kit**, a case you can carry in a backpack.
+
+1. **Fold it.** Drag the bench onto yourself, or right-click it and choose **Fold Up**. The books, writing tool, subject, queue and supplies stay inside.
+2. **Inspect on the spot.** With the kit in hand, click a structure or device that belongs to the subject. After 15 seconds its **+35 DP** go into the first book in the kit. Each kind counts once for you, as with **Inspect Nearby Structure**.
+3. **Set it up again.** Use the kit in hand. The bench goes on the free tile in front of you.
+
+Put a book on the bench and choose a subject before you fold it, or the kit has nothing to write in. Deeds you do while holding the kit also go into its book when they suit the subject. The kit and its books come with you when you travel to another region.
+
+On maps with faction research, only members of the faction that owns the bench can fold it.
 
 ### Moving or taking down a bench
 

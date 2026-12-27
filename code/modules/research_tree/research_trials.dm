@@ -130,30 +130,50 @@
 	if (!B || !assigned_node || B.has_research_chapter(assigned_node))
 		to_chat(H, SPAN_WARNING("Place a book on the bench and choose an unfinished subject to inspect for."))
 		return FALSE
-	var/list/paths = get_node_recipe_paths(assigned_node)
 	var/obj/target = null
+	var/already = FALSE
 	for (var/obj/O in range(4, src))
-		if (O == src || QDELETED(O) || storey_out_of_reach(src, O))
+		if (O == src || QDELETED(O) || storey_out_of_reach(src, O) || !research_node_makes(assigned_node, O))
 			continue
-		for (var/ptype in paths)
-			if (istype(O, ptype))
-				target = O
-				break
-		if (target)
+		if (research_inspectable(H, O, assigned_node))
+			target = O
 			break
+		already = TRUE
 	if (!target)
-		to_chat(H, SPAN_WARNING("No matching built structure or device is within 4 tiles to inspect."))
+		to_chat(H, SPAN_WARNING(already ? "You have already inspected every matching kind of thing within 4 tiles." : "No matching built structure or device is within 4 tiles to inspect. Drag the bench onto yourself to fold it up and carry it to one."))
 		return FALSE
 	var/started_node = assigned_node
-	to_chat(H, SPAN_NOTICE("You begin inspecting \the [target] closely..."))
-	if (!do_after(H, INSPECT_STRUCTURE_TIME, src) || QDELETED(src) || QDELETED(target) || !H.Adjacent(src) || H.incapacitated())
+	if (!research_inspection_wait(H, target, src) || QDELETED(src) || !H.Adjacent(src))
 		return FALSE
 	if (placed_book() != B || assigned_node != started_node || B.has_research_chapter(started_node) || get_dist(src, target) > 4 || storey_out_of_reach(src, target))
 		return FALSE
-	var/dp = note_physical_contact(H, B, started_node, "inspect:[target.type]")
-	to_chat(H, SPAN_NOTICE("You sketch notes from \the [target][dp > 0 ? ", gaining [dp] discovery point\s" : ""]."))
+	var/dp = research_inspection_record(H, target, B, started_node)
 	book_refresh_ui()
 	return dp > 0
+
+/// Returns TRUE when O is one of the things subject node_id makes.
+/proc/research_node_makes(node_id, obj/O)
+	for (var/ptype in get_node_recipe_paths(node_id))
+		if (istype(O, ptype))
+			return TRUE
+	return FALSE
+
+/// Returns TRUE when O is a thing subject node_id makes, of a kind H has not inspected for it yet.
+/proc/research_inspectable(mob/living/human/H, obj/O, node_id)
+	if (!research_node_makes(node_id, O))
+		return FALSE
+	var/list/seen = islist(H.contact_nodes) ? H.contact_nodes[node_id] : null
+	return !islist(seen) || !("inspect:[O.type]" in seen)
+
+/// Has H look target over for 15 seconds, the wait tied to anchor. Returns TRUE when they finished and target is still there.
+/proc/research_inspection_wait(mob/living/human/H, obj/target, atom/anchor)
+	to_chat(H, SPAN_NOTICE("You begin inspecting \the [target] closely..."))
+	return do_after(H, INSPECT_STRUCTURE_TIME, anchor) && !QDELETED(target) && !H.incapacitated()
+
+/// Writes H's inspection of target into book B. Returns the discovery points gained.
+/proc/research_inspection_record(mob/living/human/H, obj/target, obj/item/weapon/book/B, node_id)
+	. = note_physical_contact(H, B, node_id, "inspect:[target.type]")
+	to_chat(H, SPAN_NOTICE("You sketch notes from \the [target][. > 0 ? ", gaining [.] discovery point\s" : ""]."))
 
 /// Active Pillar B bench experiment unlocking Discovery Points from 0 DP on any Frontier node.
 /obj/structure/research_bench/proc/run_experimental_trial(mob/living/human/H)
