@@ -85,6 +85,50 @@
 		I.loft_item_put_up(storey_fitting)
 	return TRUE
 
+/// Builds the TGUI payload for ToolWorkbench.tsx.
+/obj/structure/component_workbench/proc/tool_workbench_ui_data()
+	var/list/tray_list = list()
+	for (var/obj/item/I in contents)
+		tray_list += list(list("ref" = "\ref[I]", "name" = I.name))
+	var/list/recipe_list = list()
+	for (var/rname in tool_recipes())
+		recipe_list += list(list("id" = rname, "name" = rname))
+	return list(
+		"name" = name,
+		"domain" = bench_domain,
+		"busy" = busy ? 1 : 0,
+		"selected" = selected_tool,
+		"tray" = tray_list,
+		"recipes" = recipe_list,
+	)
+
+/obj/structure/component_workbench/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
+	if (!ishuman(user) || !can_use(user))
+		return
+	var/list/data = tool_workbench_ui_data()
+	ui = GLOB.nanomanager.try_update_ui(user, src, ui_key, ui, data, force_open)
+	if (!ui)
+		ui = new(user, src, ui_key, "tool_workbench.tmpl", name, 520, 560)
+		ui.set_initial_data(data)
+		ui.open()
+
+/obj/structure/component_workbench/ui_act(action, list/params, mob/user, datum/nanoui/ui)
+	var/mob/living/human/H = user
+	if (!istype(H) || !can_use(H))
+		return TRUE
+	switch (action)
+		if ("retrieve_item")
+			var/obj/item/I = locate(params["ref"]) in contents
+			if (I)
+				bench_tray_retrieve(I, H)
+		if ("retrieve_all")
+			retrieve(H)
+		if ("select_recipe")
+			select_recipe(H, params["id"])
+		if ("assemble")
+			assemble(H)
+	return TRUE
+
 /// Returns stored items to the bench's floor, even when another floor shares its turf.
 /obj/structure/component_workbench/proc/return_contents_to_floor()
 	var/turf/T = get_turf(src)

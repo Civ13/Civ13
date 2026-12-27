@@ -56,6 +56,13 @@
 	default_material = "wood"
 	value = 1
 
+/obj/item/stack/material/hardwood
+	name = "hardwood"
+	singular_name = "hardwood plank"
+	default_type = "hardwood"
+	icon_state = "sheet-wood"
+	desc = "Seasoned hardwood planks suitable for staves and fine tool handles."
+
 /obj/item/weapon/material/trowel
 	name = "planting trowel"
 	sharp = FALSE

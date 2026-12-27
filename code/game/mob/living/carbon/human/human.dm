@@ -1378,6 +1378,8 @@
 			looking = TRUE
 		else
 			looking = !looking
+	update_equipment_vision()
+	handle_vision()
 
 	if(looking)
 		if(!can_look(user) && !bypass_can_look)//Look checks copied largely from zoom.dm

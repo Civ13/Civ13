@@ -80,6 +80,27 @@ class Phase2ToolsAndGunsTests(unittest.TestCase):
         self.assertTrue((ROOT / 'tgui/src/interfaces/ToolWorkbench.tsx').is_file())
         self.assertTrue((ROOT / 'tgui/src/interfaces/GunsmithBench.tsx').is_file())
 
+    def test_verifier_phase2_fixes(self):
+        proj = read('code/modules/projectiles/guns/projectile.dm')
+        self.assertIn('/obj/item/weapon/gun/projectile\n\tvar/tmp/stock_base_recoil = null', proj)
+        misc = read('code/game/objects/items/weapons/material/misc.dm')
+        self.assertIn('/obj/item/stack/material/hardwood', misc)
+        hh = read('code/game/mob/living/carbon/human/human_helpers.dm')
+        self.assertIn('if (active_nvs_scope())', hh)
+        human = read('code/game/mob/living/carbon/human/human.dm')
+        self.assertIn('update_equipment_vision()\n\thandle_vision()', human)
+        parts = read('code/game/objects/structures/blacksmithing/parts.dm')
+        self.assertLess(parts.index('if (!do_after(H, 25, src))'), parts.index('new tool_type('))
+        self.assertIn('M.loft_item_put_up(floor)', parts)
+        cw = read('code/game/objects/structures/blacksmithing/component_workbench.dm')
+        self.assertIn('"tool_workbench.tmpl"', cw)
+        self.assertIn('bench_tray_retrieve(I, H)', cw)
+        gs = read('code/modules/1713/gunsmithing/gunsmith.dm')
+        self.assertIn('"gunsmith_bench.tmpl"', gs)
+        self.assertIn('if (bench_busy)', gs)
+        self.assertIn('firearm_pattern_allowed(', gs)
+        self.assertIn('firearm_archetypes()', gs)
+
 
 if __name__ == '__main__':
     unittest.main()

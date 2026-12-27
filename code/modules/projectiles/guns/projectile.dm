@@ -157,8 +157,9 @@
 	if (folding_stock)
 		icon_state = folded ? "[base_icon]_folded" : "[base_icon]"
 
-var/tmp/stock_base_recoil = null
-var/tmp/stock_base_equiptimer = null
+/obj/item/weapon/gun/projectile
+	var/tmp/stock_base_recoil = null
+	var/tmp/stock_base_equiptimer = null
 
 /// Purely recomputes recoil and equip time from base values and folding stock state.
 /obj/item/weapon/gun/projectile/proc/recompute_folding_stock_stats()

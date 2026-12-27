@@ -4712,6 +4712,7 @@ SUITES = {
             'code/modules/projectiles/__projectiles.dm',
             'code/modules/projectiles/caliber_groups.dm',
             'code/game/mob/living/carbon/human/human.dm',
+            'code/game/mob/living/carbon/human/human_helpers.dm',
             'code/game/objects/items/weapons/material/misc.dm',
             'code/game/objects/structures/blacksmithing/parts.dm',
             'code/game/objects/structures/blacksmithing/component_workbench.dm',
