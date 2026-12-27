@@ -41,13 +41,13 @@
 	
 	var/pounce_range = 3 // How far the mob can be away from a target in order for it to pounce
 	var/tmp/bite_order_epoch = 0
-	var/next_shred = -1 
+	var/tmp/next_shred = -1
 
-	var/last_patrol_area = null
+	var/tmp/last_patrol_area = null
 
 	var/command_levels = list() // "command" = COMMAND_LEVEL
 
-	var/next_bork = -1
+	var/tmp/next_bork = -1
 
 	LAZY_VAR(/atom, walking_to)
 
@@ -67,9 +67,9 @@
 	update_icons()
 
 
-/mob/living/simple_animal/complex_animal/dog/Del()
+/mob/living/simple_animal/complex_animal/dog/Destroy()
 	dog_mob_list -= src
-	..()
+	return ..()
 
 /mob/living/simple_animal/verb/name_pet()
 	set category = null

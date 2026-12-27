@@ -192,7 +192,7 @@
 		return options
 	for (var/key in anvil_recipes)
 		var/list/R = anvil_recipes[key]
-		if (R[2] == "flintlock parts" && map.ordinal_age >= R[3] && map.ordinal_age <= R[4] && R[cost_index] > 0)
+		if (R[2] == "flintlock parts" && map.ordinal_age >= R[3] && recipe_age_allowed(R[4]) && R[cost_index] > 0)
 			options += "[key] - [R[cost_index]] [P.default_type]"
 	return options
 

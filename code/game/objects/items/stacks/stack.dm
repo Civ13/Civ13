@@ -547,7 +547,7 @@
 		if (!ishuman(user))
 			return
 
-		if (H.faction_text == INDIANS)
+		if (!real_life_parity_world() && H.faction_text == INDIANS)
 			to_chat(H, "<span class = 'danger'>You don't know how to make this.</span>")
 			return
 
@@ -676,7 +676,7 @@
 			return
 
 	else if (findtext(recipe.title, "holy book"))
-		if (H.getStatCoeff("philosophy") < 2.4 || H.religion == "none" || (H.religious_leader == FALSE && H.religious_leader != "Clerics"))
+		if (H.getStatCoeff("philosophy") < 2.4 || H.religion == "none" || (!H.religious_leader && H.religious_clergy != "Clerics"))
 			to_chat(H, "<span class = 'danger'>You can't make a holy book.</span>")
 			return
 		var/list/chosen = craft_product_options(user, recipe, options)
@@ -689,11 +689,21 @@
 			to_chat(H, "<span class = 'danger'>You need more farming experience to write an almanac.</span>")
 			return
 
-	else if (findtext(recipe.title, "altar"))
-		if (H.religious_leader == FALSE)
-			if (H.religious_clergy == 0)
-				to_chat(H, "<span class = 'danger'>You can't make an altar as you are not part of the clergy.</span>")
-				return
+	else if (ispath(recipe.result_type, /obj/structure/altar/holy_site/shrine) || ispath(recipe.result_type, /obj/structure/altar/holy_site/prayer_wheel) || ispath(recipe.result_type, /obj/structure/religious/torii))
+		if (!istext(H.religion) || H.religion == "none")
+			to_chat(H, "<span class = 'danger'>You can't make a [recipe.title] since you have no religion!</span>")
+			secondary_refund(H)
+			return
+
+	else if (ispath(recipe.result_type, /obj/structure/altar))
+		if (!istext(H.religion) || H.religion == "none")
+			to_chat(H, "<span class = 'danger'>You can't make a [recipe.title] since you have no religion!</span>")
+			secondary_refund(H)
+			return
+		if (!H.religious_leader && !H.religious_clergy)
+			to_chat(H, "<span class = 'danger'>You can't make an altar as you are not part of the clergy.</span>")
+			secondary_refund(H)
+			return
 
 	else if (findtext(recipe.title, "nun hood") || findtext(recipe.title, "nun dress"))
 		if (H.religious_leader == FALSE)
@@ -721,7 +731,7 @@
 			secondary_refund(H)
 			return
 
-	else if (findtext(recipe.title, "religious poster") || findtext(recipe.title, "altar") || findtext(recipe.title, "religious banner"))
+	else if (findtext(recipe.title, "religious poster") || findtext(recipe.title, "religious banner"))
 		if (H.religion == "none")
 			to_chat(H, "<span class = 'danger'>You can't make a [recipe.title] since you have no religion!</span>")
 			secondary_refund(H)
@@ -1769,7 +1779,7 @@
 					secondary_refund(H)
 					return
 	else if (recipe.result_type == /obj/item/weapon/key)
-		if (H.faction_text == INDIANS)
+		if (!real_life_parity_world() && H.faction_text == INDIANS)
 			to_chat(H, "<span class = 'danger'>You don't know how to make this.</span>")
 			secondary_refund(H)
 			return

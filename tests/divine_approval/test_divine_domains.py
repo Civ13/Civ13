@@ -108,6 +108,16 @@ class DivineDomainSources(unittest.TestCase):
         self.assertGreaterEqual(act.count('divine_claim_of(src) != god'), 6)
         self.assertNotIn('.ckey', act)  # a God-role player never sees keys
 
+    def test_blessings_respect_storeys_and_skip_fallen_gods(self):
+        place = body(ACTS, '/proc/divine_bless_place(')
+        self.assertIn('storey_of(where)', place)
+        self.assertIn('"storey" = storey', place)
+        blessed = body(ACTS, '/proc/divine_blessed(')
+        self.assertIn('storey_of(A)', blessed)
+        self.assertIn('B["storey"]', blessed)
+        load = body(ACTS, '/proc/divine_blessings_load()')
+        self.assertIn('pantheon_god_fallen(god)', load)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -5,7 +5,7 @@
 	w_class = ITEM_SIZE_NORMAL
 	var/base_icon = null
 	// Folding stock: the "Toggle Stock" verb calls toggle_folding_stock(). A folded
-	// gun fits on the belt and draws "[base_icon]_folded"; extending the stock
+	// gun fits on the belt and draws "[base_icon]_folded"; collapsing the stock
 	// multiplies recoil by stock_recoil_mult.
 	var/folding_stock = FALSE
 	var/folded = FALSE
@@ -67,7 +67,7 @@
 	var/cliploader = FALSE
 	var/can_tactical_reload = FALSE
 
-	var/executing = FALSE
+	var/tmp/executing = FALSE
 
 	var/infinite_ammo = FALSE
 
@@ -159,11 +159,11 @@
 /obj/item/weapon/gun/projectile/proc/toggle_folding_stock(mob/user)
 	if (folded)
 		folded = FALSE
-		recoil *= stock_recoil_mult
+		recoil /= stock_recoil_mult
 		to_chat(user, "You extend the stock on \the [src].")
 		equiptimer = 15
 	else
-		recoil /= stock_recoil_mult
+		recoil *= stock_recoil_mult
 		folded = TRUE
 		to_chat(user, "You collapse the stock on \the [src].")
 		equiptimer = 7
@@ -531,11 +531,12 @@
 		loose_projectile_hint(A, user)
 		return
 	if (istype(A, /obj/item/ammo_magazine) || istype(A, /obj/item/ammo_casing))
-		if (istype(A, /obj/item/ammo_magazine) && !magazine_type)
-			return
-		else
-			if(!tactical_reload(A, user))
-				load_ammo(A, user)
+		if (istype(A, /obj/item/ammo_magazine) && !magazine_type && !(good_mags && good_mags.len))
+			var/obj/item/ammo_magazine/AM = A
+			if (!(AM.is_box && (load_method & SINGLE_CASING)))
+				return
+		if(!tactical_reload(A, user))
+			load_ammo(A, user)
 
 /obj/item/weapon/gun/projectile/attack_self(mob/user as mob)
 	if (firemodes.len > 1)

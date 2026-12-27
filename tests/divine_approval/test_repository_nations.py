@@ -43,8 +43,13 @@ class RepositoryNations(unittest.TestCase):
 
     def test_gods_worship_themselves_on_nomads(self):
         own = body(NATIONS, '/mob/living/human/proc/divine_is_own_god()')
+        self.assertIn('if (divine_avatar_god)', own)
         self.assertIn('map.nomads', own)
-        self.assertIn('divine_identity_is_staff(key)', own)
+        self.assertIn('divine_is_admin_staff(key)', own)
+        self.assertNotIn('divine_identity_is_staff(', own)
+        self_worship = body(NATIONS, '/mob/living/human/proc/divine_self_worship()')
+        self.assertIn('if (divine_avatar_god)', self_worship)
+        self.assertIn('divine_is_admin_staff(client.ckey)', self_worship)
         self.assertIn('divine_self_worship()', body(COVENANT, '/mob/living/human/Login()'))
         allowed = body(WHITELIST, '/mob/living/human/proc/magic_allowed()')
         self.assertLess(allowed.index('divine_is_own_god()'), allowed.index('magic_key_allowed(magic_key())'))

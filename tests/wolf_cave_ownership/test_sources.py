@@ -48,7 +48,7 @@ class SourceTests(unittest.TestCase):
         ticker = prepare.method(wolf, 'proc/Ticker()')
         self.assertEqual(ticker.count('prob('), 1)
         self.assertIn('if(prob(18) && !wolfsAround)', ticker)
-        self.assertIn('\t\t\tspawn(wanderer_holder)\n\t\t\t\tsrc.wanderer_cooldown = FALSE', ticker)
+        self.assertIn('wanderer_remaining_ds = wanderer_holder', ticker)
 
         out = prepare.method(wolf, 'proc/wolf_out()')
         self.assertIn('\tif(src.total_population)\n', out)
@@ -64,19 +64,19 @@ class SourceTests(unittest.TestCase):
 
         aggro = prepare.method(wolf, 'proc/aggro()')
         self.assertIn('pick(1, 2, 3)', aggro)
-        self.assertIn('\t\tsrc.aggroed = TRUE\n\t\tspawn(50)', aggro)
+        self.assertIn('aggro_until = world.time + 50', aggro)
 
         breed = prepare.method(parent, 'proc/reproduction()', prepare.PARENT_CAVE)
         self.assertIn('total_population < 10', breed)
-        self.assertIn('(females && males) && !procreate_cooldown', breed)
+        self.assertIn('if (females && males)', breed)
         self.assertEqual(breed.count('cubs++'), 1)
-        self.assertIn('spawn(procreate_holder)\n\t\t\t\tprocreate_cooldown = FALSE', breed)
+        self.assertIn('procreate_remaining_ds = procreate_holder', breed)
 
         update = prepare.method(parent, 'proc/update_cave_population()', prepare.PARENT_CAVE)
-        self.assertIn('if(cubs && !cub_growing)', update)
-        self.assertIn('spawn(4500)', update)
+        self.assertIn('if (cubs > 0)', update)
+        self.assertIn('cub_growth_remaining_ds = 4500', update)
         self.assertEqual([update.count(change) for change in ('cubs--', 'females++', 'males++')], [1, 1, 2])
-        self.assertIn('if(prob(50))', update)
+        self.assertIn('if (prob(50))', update)
 
         words = prepare.method(parent, 'proc/update_population_description(', prepare.PARENT_CAVE)
         self.assertEqual(words.count('prob(35)'), 2)
@@ -131,7 +131,7 @@ class SourceTests(unittest.TestCase):
         ticker = prepare.method(prepare.read(prepare.SOURCE), 'proc/Ticker()')
         self.assertLess(ticker.index('update_population_description('), ticker.index('if(!src.wanderer_cooldown)'))
         self.assertLess(ticker.index('range(6,src)'), ticker.index('if(prob(18) && !wolfsAround)'))
-        self.assertIn('\t\t\tspawn(wanderer_holder)', ticker)
+        self.assertIn('wanderer_remaining_ds = wanderer_holder', ticker)
         self.assertTrue(service(ticker).endswith('\tupdate_cave_population()'))
 
         bear_source = prepare.read(str(Path(prepare.SOURCE).with_name('bearcave.dm')))
@@ -163,9 +163,13 @@ class SourceTests(unittest.TestCase):
                 self.assertNotIn('proc/can_dismantle()', parent)
                 self.assertIn('sleep(2)', generated)
                 self.assertNotIn('sleep(50)', generated)
-                self.assertIn('spawn(procreate_holder)', generated)
-                self.assertIn('spawn(wanderer_holder)', generated)
-                self.assertEqual(generated.count('spawn(6)'), 1)
+                if case == 'baseline':
+                    self.assertIn('spawn(procreate_holder)', generated)
+                    self.assertIn('spawn(wanderer_holder)', generated)
+                else:
+                    self.assertIn('procreate_remaining_ds = procreate_holder', generated)
+                    self.assertIn('wanderer_remaining_ds = wanderer_holder', generated)
+                    self.assertIn('cub_growth_remaining_ds = 150', generated)
                 self.assertEqual('update_cave_population()' in generated, case != 'baseline')
             self.assertEqual(json.loads((output / 'manifest.json').read_text()), manifest)
             with self.assertRaises(FileExistsError):

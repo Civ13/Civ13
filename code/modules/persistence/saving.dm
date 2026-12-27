@@ -90,6 +90,8 @@
 		throw EXCEPTION("Cannot save an incomplete building level; finish allocation or restart recovery")
 	// Heteromorph forms put their human bodies back so only humans are saved.
 	heteromorph_return_all("The world holds still, and your human shape returns.") // heteromorph_form.dm
+	// Flush buffered divine reserve feeds before world save completes.
+	divine_reserve_flush() // divine_favour.dm
 	// A seat whose character is gone would refuse the whole save (durable_faction_seats.dm).
 	if(map.uses_durable_metadata()) map.release_unsaved_faction_seats()
 	prepare_player_ownership()

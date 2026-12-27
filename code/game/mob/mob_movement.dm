@@ -785,7 +785,8 @@
 			// Puddles, a flooded deck or river floodwater (flood_effects.dm).
 			standing_on_snow = standing_water_delay(F)
 			standing_on_snow *= footwear_terrain_mult(H, "wade")
-			if ((weather_at(F) == WEATHER_WET && findtext(weather_look_at(F),"rain")) || weather_at(F) == WEATHER_EXTREME)
+			var/soil_moisture = F.may_become_muddy ? weather_soil_moisture_at(F) : 0
+			if ((weather_at(F) == WEATHER_WET && findtext(weather_look_at(F),"rain")) || weather_at(F) == WEATHER_EXTREME || soil_moisture >= 0.35)
 				if (F.may_become_muddy)
 					if (rain_soaks_ground(F_area))
 						F.muddy = TRUE
@@ -864,11 +865,15 @@
 					to_chat(mob, "<span class = '[snow_span]'>[snow_message]</span>")
 					mob.next_snow_message = world.time+100
 
-			else if (F.muddy && !H.lizard && weather_look_at(F) != "")
+			else if (F.muddy && !H.lizard && (weather_look_at(F) != "" || soil_moisture >= 0.35))
 				if (weather_at(F) == WEATHER_EXTREME && findtext(weather_look_at(F),"monsoon"))
 					standing_on_snow = rand(4,5)
-				else
+				else if (weather_look_at(F) != "")
 					standing_on_snow = rand(2,3)
+				else
+					// Lingering mud after rain eases off smoothly as the soil dries toward 0.35.
+					var/mud_wet = clamp((soil_moisture - 0.35) / 0.65, 0.25, 1)
+					standing_on_snow = rand(2,3) * mud_wet
 				standing_on_snow *= footwear_terrain_mult(H, "mud")
 				if (world.time >= mob.next_mud_message)
 					to_chat(mob, SPAN_WARNING("The mud slows you down."))
@@ -908,6 +913,24 @@
 			// Snowshoes are clumsy anywhere but on snow.
 			if (!(F.has_snow_cover() && snow))
 				standing_on_snow += footwear_offsnow_slowdown(H, F)
+			// Outdoor gale headwind slows movement; tailwind gives a modest push.
+			if (F_area && F_area.location == AREA_OUTSIDE && !door_turf_indoors(F) && !(locate(/obj/roof) in F))
+				var/wind_ms = weather_wind_ms_at(F)
+				if (wind_ms >= 14)
+					var/mx = (direct & EAST) ? 1 : ((direct & WEST) ? -1 : 0)
+					var/my = (direct & NORTH) ? 1 : ((direct & SOUTH) ? -1 : 0)
+					if (mx || my)
+						var/list/wv = weather_wind_vector_at(F)
+						if (islist(wv) && wv.len >= 2)
+							var/wlen = sqrt(wv[1] * wv[1] + wv[2] * wv[2])
+							if (wlen >= 0.1)
+								var/mlen = (mx && my) ? 1.4142 : 1
+								var/align = (mx * wv[1] + my * wv[2]) / (mlen * wlen)
+								var/gale = clamp((wind_ms - 14) / 10, 0.25, 1.5)
+								if (align < 0)
+									standing_on_snow += (-align) * gale * 1.5
+								else if (align > 0)
+									standing_on_snow -= min(0.5, align * gale * 0.4)
 			footwear_ice_slip_check(H, F, distance_fraction)
 		if (mob.velocity_lastdir != -1)
 			if (direct != mob.velocity_lastdir)

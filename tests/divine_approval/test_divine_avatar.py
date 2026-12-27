@@ -62,6 +62,26 @@ class DivineAvatarSources(unittest.TestCase):
         self.assertIn('qdel(src)', end)
         self.assertIn('divine_sight_start(entry)', end)
 
+    def test_avatar_exit_never_escalates_admin_ghost(self):
+        make = body(AVATAR, '/proc/divine_avatar_make(')
+        self.assertIn('H.divine_avatar_was_admin_ghost = G.admin_ghosted && divine_staff_client(G.client)', make)
+        end = body(AVATAR, '/mob/living/human/proc/divine_avatar_end(why)')
+        self.assertNotIn('N.admin_ghosted = TRUE', end)
+        self.assertIn('N.admin_ghosted = divine_avatar_was_admin_ghost && divine_staff_client(N.client)', end)
+        stop = body(read('code/modules/divine/divine_sight.dm'), '/mob/observer/ghost/proc/divine_sight_stop()')
+        self.assertIn('if (admin_ghosted && !divine_staff_client(client))', stop)
+        self.assertIn('admin_ghosted = FALSE', stop)
+
+    def test_avatar_preserves_mind_on_gib_crush_and_disconnect(self):
+        death_src = read('code/game/mob/living/carbon/human/death.dm')
+        gib = body(death_src, '/mob/living/human/gib()')
+        crush = body(death_src, '/mob/living/human/crush()')
+        self.assertLess(gib.index('divine_avatar_slain()'), gib.index('ghostize()'))
+        self.assertIn('divine_avatar_slain()', crush)
+        logout = body(read('code/modules/divine/covenant.dm'), '/mob/living/human/Logout()')
+        self.assertIn('divine_avatar_logout()', logout)
+        self.assertIn('divine_avatar_end("disconnect")', body(AVATAR, '/mob/living/human/proc/divine_avatar_logout()'))
+
     def test_marks_travel(self):
         travel = read('code/modules/persistence/region_travel_faith.dm')
         self.assertIn('D["marks"] = divine_marks', travel)

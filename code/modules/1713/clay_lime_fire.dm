@@ -74,6 +74,7 @@ var/global/list/brick_bench_batches = list(
 		playsound(src, 'sound/items/Ratchet.ogg', 100, TRUE)
 		if (do_after(H, 50, src) && !QDELETED(src) && !busy)
 			visible_message(SPAN_WARNING("[H] takes \the [src] apart."))
+			machine_drop_fitted_parts(src)
 			dismantled()
 			qdel(src)
 		return TRUE

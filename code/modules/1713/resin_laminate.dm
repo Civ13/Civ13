@@ -163,11 +163,17 @@
 
 /// Returns TRUE when the map permits this bakelizer setting's epoch.
 /proc/bakelizer_epoch_allows(id)
-	return !map || (map.persistence && id == "polymer_pellets") || map.ordinal_age >= bakelizer_setting_age(id)
+	return !map || (map.persistence && (id == "polymer_pellets" || id == "synthetic_rubber")) || map.ordinal_age >= bakelizer_setting_age(id)
 
 /// Returns TRUE when H may use setting id on the bakelizer given the map age and research.
 /obj/structure/bakelizer/proc/bakelizer_setting_allowed(id, mob/living/human/H)
-	return bakelizer_epoch_allows(id) && (id != "polymer_pellets" || crafting_node_allowed(H, "industrial_plastics"))
+	if (!bakelizer_epoch_allows(id))
+		return FALSE
+	if (id == "polymer_pellets")
+		return crafting_node_allowed(H, "industrial_plastics")
+	if (id == "synthetic_rubber" && map && map.persistence)
+		return crafting_node_allowed(H, "combustion")
+	return TRUE
 
 /obj/structure/bakelizer/verb/change_setting()
 	set category = null
@@ -195,6 +201,10 @@
 	if (!bakelizer_setting_allowed(id, H))
 		return
 	setting = id
+	if (id == "synthetic_rubber")
+		early_rubber = (map && map.persistence && !crafting_node_allowed(H, "industrial_plastics"))
+	else
+		early_rubber = FALSE
 	bakelizer_desc()
 	to_chat(usr, SPAN_NOTICE("You set \the [src] to make [choice]."))
 

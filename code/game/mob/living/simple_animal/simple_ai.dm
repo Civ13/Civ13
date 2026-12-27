@@ -124,6 +124,12 @@
 			var/list/valid_dirs = get_valid_move_dirs()
 			if (valid_dirs.len)
 				var/moving_to = pick(valid_dirs)
+				var/storm_dir = wildlife_storm_wander_dir(valid_dirs)
+				if (storm_dir == -1)
+					turns_since_move = 0
+					return "wander"
+				if (storm_dir)
+					moving_to = storm_dir
 				set_dir(moving_to)
 				if (ai_step(get_step(src, moving_to), move_to_delay))
 					turns_since_move = 0
@@ -133,6 +139,40 @@
 			return handle_combat_behaviour(t_behaviour)
 
 	return FALSE
+
+// During extreme storms or gales, bias wandering toward adjacent roofed,
+// canopy, or leeward turfs in valid_dirs, or return -1 to hold existing shelter.
+/// Returns a sheltered direction from valid_dirs during storms or gales, -1 to hold shelter, or 0 for normal wandering.
+/mob/living/simple_animal/proc/wildlife_storm_wander_dir(list/valid_dirs)
+	var/turf/here = loc
+	if (!isturf(here) || !length(valid_dirs))
+		return 0
+	if (weather_at(src) != WEATHER_EXTREME && weather_wind_at(src) < 3)
+		return 0
+	var/wind_from = weather_wind_dir_at(src)
+	var/downwind = wind_from ? turn(wind_from, 180) : 0
+	var/here_score = wildlife_shelter_score(here, wind_from)
+	var/best_score = here_score
+	var/list/best_dirs = null
+	for (var/d in valid_dirs)
+		var/turf/next_turf = get_step(here, d)
+		if (!next_turf)
+			continue
+		var/score = wildlife_shelter_score(next_turf, wind_from)
+		if (score == 0 && downwind && d == downwind)
+			score = 0.5
+		if (score > best_score)
+			best_score = score
+			best_dirs = list(d)
+		else if (score == best_score && score > here_score)
+			if (!best_dirs)
+				best_dirs = list()
+			best_dirs += d
+	if (LAZYLEN(best_dirs))
+		return pick(best_dirs)
+	if (here_score > 0)
+		return -1
+	return 0
 
 /mob/living/simple_animal/proc/handle_combat_behaviour(t_behaviour)
 	// Base implementation for mobs that don't use the hostile stance system

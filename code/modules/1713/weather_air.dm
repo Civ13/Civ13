@@ -339,12 +339,24 @@ var/global/weather_air_sys_severe = FALSE
 		if (!weather_air.survey_done)
 			weather_air.survey_budgeted()
 			weather_air.settle(TRUE)
+#ifdef CORE_HAS_ENV_WEATHER
+		if (istype(map))
+			env_weather_grid_for(map.ocean_surface_z(), TRUE)
+#endif
 		return
 	if (!weather_air.survey_done)
 		weather_air.survey_budgeted()
 		weather_air.settle(TRUE)
+#ifdef CORE_HAS_ENV_WEATHER
+		if (istype(map))
+			env_weather_grid_for(map.ocean_surface_z(), TRUE)
+#endif
 		return
 	weather_air.settle()
+#ifdef CORE_HAS_ENV_WEATHER
+	if (istype(map))
+		env_weather_grid_for(map.ocean_surface_z(), TRUE)
+#endif
 	weather_hail_step() // weather_precip.dm
 	cloud_shadows_step() // cloud_shadows.dm
 
@@ -413,6 +425,11 @@ var/global/weather_air_sys_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		return EG.temp_at(T.x, T.y)
+#endif
 	var/datum/weather_air_grid/G = weather_air_grid()
 	return G.value_at(G.temp, T.x, T.y)
 
@@ -421,6 +438,11 @@ var/global/weather_air_sys_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		return EG.bilinear(EG.dew_c, T.x, T.y)
+#endif
 	var/datum/weather_air_grid/G = weather_air_grid()
 	return G.value_at(G.dew, T.x, T.y)
 
@@ -430,6 +452,11 @@ var/global/weather_air_sys_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		return weather_relative_humidity(EG.temp_at(T.x, T.y), EG.bilinear(EG.dew_c, T.x, T.y))
+#endif
 	var/datum/weather_air_grid/G = weather_air_grid()
 	return weather_relative_humidity(G.value_at(G.temp, T.x, T.y), G.value_at(G.dew, T.x, T.y))
 
@@ -439,6 +466,11 @@ var/global/weather_air_sys_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		return EG.pressure_hpa_at(T.x, T.y)
+#endif
 	var/datum/weather_air_grid/G = weather_air_grid()
 	return G.value_at(G.pressure, T.x, T.y)
 
@@ -448,14 +480,52 @@ var/global/weather_air_sys_severe = FALSE
 	var/turf/T = get_turf(A)
 	if (!T)
 		return null
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = env_weather_grid_for(T.z, FALSE)
+	if (EG && EG.survey_done)
+		return clamp(EG.bilinear(EG.cloud, T.x, T.y), 0, 1)
+#endif
 	var/datum/weather_air_grid/G = weather_air_grid()
 	return clamp(G.value_at(G.cloud, T.x, T.y), 0, 1)
+
+// Surface soil moisture over A, 0 (dry) to 1 (saturated).
+/// Returns the surface soil moisture fraction from 0 to 1 at A, or 0 when the weather field is inactive.
+/proc/weather_soil_moisture_at(atom/A)
+#ifdef CORE_HAS_ENV_WEATHER
+	var/turf/T = get_turf(A)
+	if (!T)
+		return 0
+	return env_weather_soil_moisture_at(T)
+#else
+	return 0
+#endif
 
 // The grid for the Admin Map (admin_map.dm): list(cols, rows, cell size, temperatures,
 // humidities, pressures, clouds, wind east and wind north in m/s, fog %), each rounded,
 // one entry per cell by index.
 /// Returns the air grid fields as lists for the weather map display.
 /proc/weather_air_map_data()
+#ifdef CORE_HAS_ENV_WEATHER
+	var/datum/env_field_grid/EG = istype(map) ? env_weather_grid_for(map.ocean_surface_z(), FALSE) : null
+	if (EG && EG.survey_done && islist(EG.temp_c) && EG.temp_c.len)
+		var/list/et = list()
+		var/list/eh = list()
+		var/list/ep = list()
+		var/list/ec = list()
+		var/list/ewe = list()
+		var/list/ewn = list()
+		var/list/ef = list()
+		var/have_fog = weather_air && weather_air.fog.len == EG.temp_c.len
+		for (var/i = 1, i <= EG.temp_c.len, i++)
+			et += round(EG.temp_c[i], 0.1)
+			eh += round(weather_relative_humidity(EG.temp_c[i], EG.dew_c[i]))
+			ep += round(EG.pressure_hpa[i], 0.1)
+			ec += round(EG.cloud[i] * 100)
+			ewe += round(EG.wind_x[i], 0.1)
+			ewn += round(EG.wind_y[i], 0.1)
+			ef += have_fog ? round(weather_air.fog[i] * 100) : 0
+		return list(EG.cols, EG.rows, EG.cell_size, et, eh, ep, ec, ewe, ewn, ef)
+#endif
 	var/datum/weather_air_grid/G = weather_air_grid()
 	var/list/t = list()
 	var/list/h = list()

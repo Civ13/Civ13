@@ -162,9 +162,10 @@ carried by the user and the slot is real, and remove and fit then run their
 usual checks.
 
 Salvage destroys a loose part at a firearm bench and returns its factory recipe
-inputs x condition x 0.5, rounded to the nearest unit (a full AK barrel, 3
-steel, returns 2; a worn-out one returns nothing). It is a separate action from
-removal: the panel's Salvage link first shows "Salvaging destroys X (N%) and
+inputs x condition x 0.5, floored so salvage never returns more than half of
+the recipe inputs (a full AK barrel, 3 steel, returns 1; a 1-steel or 1-iron
+input at usable condition returns 1 metal scrap nugget; a worn-out part returns
+nothing). It is a separate action from removal: the panel's Salvage link first shows "Salvaging destroys X (N%) and
 returns ..." with a Confirm link, and hitting the bench with a part asks the
 same question. A part with no recipe returns nothing. Salvage never returns
 more than the part cost.

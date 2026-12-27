@@ -2680,7 +2680,7 @@ RECIPE: /material/bronze/,spring door hinges,/obj/item/door_fitting/spring_hinge
 
 //*********************| BRONZE WEAPONS & TOOLS |*************************
 
-RECIPE: /material/bronze/,shears,/obj/item/weapon/shears,2,40,0,1,tools,0,0,0,8,null
+RECIPE: /material/bronze/,bronze shears,/obj/item/weapon/shears,2,40,0,1,tools,0,0,0,8,bronze
 
 //*********************| BRONZE PROJECTILES |*************************
 
@@ -3079,7 +3079,7 @@ RECIPE: /material/wood/soft/,bolt shaft (x3),/obj/item/ammo_casing/bolt,1,40,0,1
 
 //*********************| WOOD TOOLS |**************************
 
-RECIPE: /material/wood/,hammer,/obj/item/weapon/hammer,5,75,0,1,tools,0,0,0,8,null
+RECIPE: /material/wood/,wooden mallet,/obj/item/weapon/hammer/tribalhammer,5,75,0,1,tools,0,0,0,8,null
 RECIPE: /material/wood/,wooden spade,/obj/item/weapon/material/shovel/spade/wood,3,60,0,1,tools,0,0,0,8,wood
 RECIPE: /material/wood/,wheelbarrow,/obj/structure/wheelbarrow,8,120,1,1,logistics,0,0,0,8,null
 RECIPE: /material/wood/,empty blasting charge,/obj/item/weapon/grenade/blasting_charge,1,40,0,1,tools,0,0,0,8,null
@@ -3101,7 +3101,7 @@ RECIPE: /material/wood/soft/,joiner's bench,/obj/structure/component_workbench/j
 RECIPE: /material/iron/,toolsmith's bench,/obj/structure/component_workbench/toolsmith,10,120,1,1,production,25,0,0,8,null
 RECIPE: /material/steel/,casting foundry,/obj/structure/component_workbench/toolsmith/foundry,20,150,1,1,production,35,0,0,8,null
 RECIPE: /material/iron/,reinforced handle,/obj/item/weapon/material/handle,2,70,0,1,tools,18,0,0,8,iron
-RECIPE: /material/plastic/,plastic handle,/obj/item/weapon/material/handle,2,70,0,1,tools,120,0,0,8,plastic
+RECIPE: /material/plastic/,plastic handle,/obj/item/weapon/material/handle/molded,2,70,0,1,tools,120,0,0,8,plastic
 RECIPE: /material/wood/soft/,wood cane,/obj/item/weapon/cane,2,35,0,1,tools,0,0,0,8,null
 RECIPE: /material/wood/soft/,plough,/obj/item/weapon/plough,4,120,0,1,tools,0,0,0,8,null
 RECIPE: /material/wood/,berries gatherer,/obj/item/weapon/berriesgatherer,4,80,0,1,tools,0,0,0,8,null
@@ -3544,6 +3544,7 @@ RECIPE: /material/steel/,steel sickle,/obj/item/weapon/material/kitchen/utensil/
 RECIPE: /material/iron/,iron scythe,/obj/item/weapon/material/scythe/old,3,100,0,1,tools,0,0,0,8,iron
 RECIPE: /material/steel/,steel scythe,/obj/item/weapon/material/scythe/old,3,100,0,1,tools,0,0,0,8,steel
 RECIPE: /material/iron/,iron plough,/obj/item/weapon/plough/iron,4,120,0,1,tools,0,0,0,8,null
+RECIPE: /material/iron/,hammer,/obj/item/weapon/hammer,3,75,0,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,shears,/obj/item/weapon/shears,2,40,0,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,fire hook,/obj/item/weapon/fire_hook,3,90,0,1,tools,0,0,0,8,null
 RECIPE: /material/iron/,saw,/obj/item/weapon/saw,3,60,0,1,tools,36,0,0,8,null
@@ -3562,7 +3563,7 @@ RECIPE: /material/iron/,polar research station,/obj/structure/polar_station,20,3
 RECIPE: /material/iron/,ice-core drill,/obj/structure/ice_core_drill,25,300,1,1,tools,0,0,0,8,null
 RECIPE: /material/glass/,thermometer,/obj/item/weapon/thermometer/empty,1,80,0,1,tools,46,0,0,8,null
 RECIPE: /material/iron/,firearm cleaning kit,/obj/item/weapon/gun_cleaning_kit,5,80,0,1,tools,0,90,0,8,null
-RECIPE: /material/iron/,clawhammer,/obj/item/weapon/hammer/modern,3,40,0,1,tools,110,0,0,8,null
+RECIPE: /material/iron/,clawhammer,/obj/item/weapon/hammer/modern,3,40,0,1,tools,110,0,0,8,iron
 RECIPE: /material/iron/,fishing rod,/obj/item/weapon/fishing/modern,5,60,0,1,tools,120,0,0,8,null
 
 RECIPE: /material/iron/,handcuffs,/obj/item/weapon/handcuffs,1,50,0,1,tools,0,61,0,8,null

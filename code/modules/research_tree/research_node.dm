@@ -1093,6 +1093,7 @@ var/global/list/node_grid_col_cache = null
 		"/obj/item/conveyor_switch_construct" = "assembly_line",
 		"/obj/structure/factory_fabricator" = "assembly_line",
 		"/obj/structure/factory_fabricator/plastic_molder" = "industrial_plastics",
+		"/obj/item/weapon/material/handle/molded" = "industrial_plastics",
 		"/obj/item/weapon/flame/lighter/random" = "assembly_line",
 		"/obj/item/weapon/flame/lighter/zippo" = "assembly_line",
 		"/obj/item/weapon/radio/walkietalkie" = "mechanized_war",

@@ -292,10 +292,9 @@
 	unhitch()
 	return ..()
 
-/mob/living/simple_animal/Destroy()
+/mob/living/simple_animal/proc/unhitch_cart_on_destroy()
 	if (hitched_cart)
 		hitched_cart.unhitch()
-	return ..()
 
 /obj/structure/closet/crate/cart/examine(mob/user)
 	. = ..()
