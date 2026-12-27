@@ -173,12 +173,20 @@
 	slice_path = /obj/item/weapon/reagent_containers/food/snacks/watermelonslice
 	slices_num = 12
 
+/obj/item/weapon/reagent_containers/food/snacks/grown/watermelon/New()
+	..()
+	reagents.add_reagent("watermelonjuice", 15)
+
 /obj/item/weapon/reagent_containers/food/snacks/watermelonslice
 	name = "watermelon slice"
 	desc = "Slice of juicy watermelon."
 	icon_state = "watermelonslice"
 	filling_color = "#f08080"
 	decay = 18*600
+
+/obj/item/weapon/reagent_containers/food/snacks/watermelonslice/New()
+	..()
+	reagents.add_reagent("watermelonjuice", 5)
 
 /obj/item/weapon/reagent_containers/food/snacks/grown/pumpkin
 	name = "pumpkin"

@@ -4927,6 +4927,7 @@ SUITES = {
             'config/crafting/material_recipes_global.txt',
             'code/modules/research_tree/research_node.dm',
             'code/modules/reagents/Chemistry-Recipes.dm',
+            'code/modules/reagents/reagent_containers/food/grown.dm',
             'code/__defines/npc_society.dm',
             'code/modules/1713/quarry_blasting.dm',
         ),

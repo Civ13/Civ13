@@ -196,12 +196,34 @@ def check_invariant_5(root: Path, nodes: dict[str, dict]) -> list[str]:
 def check_invariant_6(root: Path) -> list[str]:
     errs = []
     chem_text = (root / 'code/modules/reagents/Chemistry-Recipes.dm').read_text(encoding='utf-8', errors='ignore')
+    grown_text = (root / 'code/modules/reagents/reagent_containers/food/grown.dm').read_text(encoding='utf-8', errors='ignore')
     if re.search(r'"nothing"\s*=\s*\d+', chem_text):
         errs.append('INV6 Chemistry-Recipes.dm contains joke "nothing" reagent dependency')
-    required_results = ('cream', 'watermelonjuice', 'blackrussian', 'beer', 'whiskey', 'vermouth', 'tonic')
+    required_results = ('cream', 'blackrussian', 'beer', 'whiskey', 'vermouth', 'tonic')
     for res in required_results:
         if not re.search(rf'result\s*=\s*"{re.escape(res)}"', chem_text):
             errs.append(f'INV6 Chemistry-Recipes.dm missing reaction producing "{res}"')
+    if 'add_reagent("watermelonjuice"' not in grown_text:
+        errs.append('INV6 grown.dm missing watermelonjuice source on watermelon')
+    # Reject single-reagent uncatalyzed conversions & duplicate (required_reagents, catalysts) pairs.
+    seen_sigs: dict[tuple, str] = {}
+    rxn_re = re.compile(r'^/datum/chemical_reaction/([\w/]+)\n((?:\t[^\n]*\n|\n)*)', re.M)
+    for m in rxn_re.finditer(chem_text):
+        name, body = m.group(1), m.group(2)
+        req_m = re.search(r'required_reagents\s*=\s*list\(([^)]*)\)', body)
+        if not req_m:
+            continue
+        reqs = tuple(sorted(re.findall(r'"([^"]+)"', req_m.group(1))))
+        cat_m = re.search(r'catalysts\s*=\s*list\(([^)]*)\)', body)
+        cats = tuple(sorted(re.findall(r'"([^"]+)"', cat_m.group(1)))) if cat_m else ()
+        if name in ('cream', 'whiskey', 'vermouth', 'tonic', 'blackrussian'):
+            if len(reqs) < 2 and not cats:
+                errs.append(f'INV6 reaction {name} must not be single-reagent uncatalyzed')
+            sig = (reqs, cats)
+            if sig in seen_sigs:
+                errs.append(f'INV6 reaction {name} duplicates {seen_sigs[sig]} inputs {sig}')
+        sig = (reqs, cats)
+        seen_sigs.setdefault(sig, name)
     return errs
 
 

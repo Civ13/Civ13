@@ -1414,21 +1414,14 @@ datum/admins/proc/print_chemical_reactions()
 		new /obj/item/weapon/soap/deluxe(location)
 	return
 
-// Persistence chemistry closure: cream, watermelon juice, blackrussian,
-// whiskey, vermouth, and tonic water.
+// Persistence chemistry closure: cream, blackrussian, whiskey, vermouth, and
+// tonic water (watermelonjuice comes from grown watermelon / slices in grown.dm).
 /datum/chemical_reaction/cream
 	name = "Cream"
 	id = "cream"
 	result = "cream"
-	required_reagents = list("milk" = 2)
-	result_amount = 1
-
-/datum/chemical_reaction/watermelonjuice
-	name = "Watermelon Juice"
-	id = "watermelonjuice"
-	result = "watermelonjuice"
-	required_reagents = list("sugar" = 1, "water" = 2)
-	result_amount = 3
+	required_reagents = list("milk" = 4, "ice" = 1)
+	result_amount = 2
 
 /datum/chemical_reaction/blackrussian
 	name = "Black Russian"
@@ -1441,9 +1434,8 @@ datum/admins/proc/print_chemical_reactions()
 	name = "Whiskey"
 	id = "whiskey"
 	result = "whiskey"
-	required_reagents = list("flour" = 2, "water" = 2)
-	catalysts = list("enzyme" = 5)
-	result_amount = 1
+	required_reagents = list("wheatbeer" = 2, "ethanol" = 1)
+	result_amount = 2
 
 /datum/chemical_reaction/vermouth
 	name = "Vermouth"
@@ -1456,5 +1448,5 @@ datum/admins/proc/print_chemical_reactions()
 	name = "Tonic Water"
 	id = "tonic"
 	result = "tonic"
-	required_reagents = list("water" = 2, "lemonjuice" = 1)
+	required_reagents = list("water" = 2, "quinine" = 1)
 	result_amount = 3
