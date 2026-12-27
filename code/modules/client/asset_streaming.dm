@@ -46,13 +46,15 @@
 	if (!bootstrap_url || !js_url || !css_url)
 		return null
 	var/version = reg.version_of(ui.user, "civ13_tgui") || ""
+	var/assets_json = replacetext(json_encode(list("css" = css_url, "js" = js_url)), "<", "\\u003c")
 	return {"
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
 <title>Civ13 Interface</title></head>
-<body style="background:#211c16;color:#eee5d3;font-family:sans-serif" data-ref="\ref[ui]" data-window="[html_encode(ui.window_id)]" data-generation="[ui.render_generation]" data-assets="[html_encode(version)]" data-tgui-css="[html_encode(css_url)]" data-tgui-js="[html_encode(js_url)]">
+<body style="background:#211c16;color:#eee5d3;font-family:sans-serif" data-ref="\ref[ui]" data-window="[html_encode(ui.window_id)]" data-generation="[ui.render_generation]" data-assets="[html_encode(version)]">
 <div id="root"></div>
 <p id="tgui-loading">Loading interface...</p>
+<script>window.Civ13TguiAssets=[assets_json];</script>
 <script type="application/json" id="tgui-initial">[ui.initial_snapshot()]</script>
 <script src="[html_encode(bootstrap_url)]" onerror="document.getElementById('tgui-loading').textContent='This window could not load. Close it and open it again.'"></script>
 </body></html>

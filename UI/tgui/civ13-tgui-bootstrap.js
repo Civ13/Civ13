@@ -85,18 +85,17 @@
   window.onerror = function () { fallback(); return true; };
   window.onunhandledrejection = function () { fallback(); };
   timer = window.setTimeout(function () { if (!acknowledged) { fallback(); } }, 15000);
-  var cssUrl = body.getAttribute('data-tgui-css');
-  var jsUrl = body.getAttribute('data-tgui-js');
+  var assetUrls = window.Civ13TguiAssets;
   var safeHttpUrl = function (value) {
-    return typeof value === 'string' && /^https?:\/\/[^"'<>\s]+$/i.test(value);
+    return typeof value === 'string' && /^https?:\/\/[A-Za-z0-9._:/-]+$/i.test(value);
   };
   var css = document.createElement('link');
   css.rel = 'stylesheet';
-  css.href = safeHttpUrl(cssUrl) ? cssUrl : ('civ13-tgui' + suffix + '.css');
+  css.href = assetUrls && safeHttpUrl(assetUrls.css) ? assetUrls.css : ('civ13-tgui' + suffix + '.css');
   css.onerror = fallback;
   document.head.appendChild(css);
   var script = document.createElement('script');
-  script.src = safeHttpUrl(jsUrl) ? jsUrl : ('civ13-tgui' + suffix + '.js');
+  script.src = assetUrls && safeHttpUrl(assetUrls.js) ? assetUrls.js : ('civ13-tgui' + suffix + '.js');
   script.onerror = fallback;
   document.head.appendChild(script);
 }());
