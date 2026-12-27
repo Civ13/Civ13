@@ -49,11 +49,19 @@
 		return FALSE
 	if (core_hooks().env_sim_enabled(T.z))
 		env_radiation_exposure_step(src, T)
-		if (env_atmos_exposure_step(src, T))
-			return TRUE
+		return env_atmos_exposure_step(src, T)
 	// A sealed rover cabin (surface_rovers.dm) shelters and holds its own air.
-	var/datum/habitat_ledger/cabin = T.outside_air_breathable(src) ? null : rover_cabin()
+	var/obj/structure/vehicleparts/axis/car/rover_sealed/rover = rover_axis()
+	var/datum/habitat_ledger/cabin = null
+	if (rover)
+		if (!T.outside_air_breathable(src))
+			cabin = rover.cabin()
+	else if (!isturf(loc))
+		if (!T.outside_air_breathable(src))
+			cabin = sheltering_cabin()
 	if (cabin)
+		if (rover && rover.cabin_breaches() && T.barren_open_ground())
+			barren_hazard_exposure(T)
 		if (cabin.breathable())
 			return FALSE
 	else

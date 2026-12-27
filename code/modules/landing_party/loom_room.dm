@@ -110,12 +110,38 @@
 /proc/printed_loosening_tool(obj/item/W)
 	return is_tool(W, TOOL_CROWBAR) || is_tool(W, TOOL_WRENCH)
 
+/// Seals the overhead roof on an interior printed hatch between two printed floor tiles so opening it joins the rooms instead of venting to vacuum.
+/proc/printed_seal_interior_hatch(turf/T)
+	if (!istype(T, /turf/floor/printed) || (locate(/obj/roof) in T))
+		return FALSE
+	if (!storey_locate_at(/obj/structure/simple_door/habitat_hatch/printed, T, 0))
+		return FALSE
+	var/turf/n = get_step(T, NORTH)
+	var/turf/s = get_step(T, SOUTH)
+	var/turf/e = get_step(T, EAST)
+	var/turf/w = get_step(T, WEST)
+	var/interior = (istype(n, /turf/floor/printed) && istype(s, /turf/floor/printed)) || (istype(e, /turf/floor/printed) && istype(w, /turf/floor/printed))
+	if (!interior)
+		return FALSE
+	var/obj/roof/printed/R = new(T)
+	R.auto_sill = TRUE
+	return TRUE
+
+/// Checks cardinal neighbours of newly laid printed floor T and seals any printed hatch that now joins two printed rooms.
+/proc/printed_seal_interior_hatches(turf/T)
+	if (!T)
+		return
+	for (var/d in cardinal)
+		var/turf/N = get_step(T, d)
+		if (N)
+			printed_seal_interior_hatch(N)
+
 /// Has user work printed piece A loose with tool W. Returns TRUE when it is loose and is still what it was.
 /proc/printed_work_loose(atom/A, obj/item/W, mob/user)
 	var/kind = A.type
 	user.visible_message(SPAN_NOTICE("[user] starts taking \the [A] up."), SPAN_NOTICE("You start taking \the [A] up..."))
 	playsound(get_turf(A), 'sound/items/Crowbar.ogg', 50, TRUE)
-	return do_after(user, PRINTED_LOOSE_TIME, A) && !QDELETED(A) && A.type == kind && !QDELETED(W) && user.get_active_hand() == W
+	return do_after(user, work_delay(user, PRINTED_LOOSE_TIME, WORK_SHIFT, W), A) && !QDELETED(A) && A.type == kind && !QDELETED(W) && user.get_active_hand() == W
 
 // ---------------------------------------------------------------- floor
 
@@ -322,6 +348,16 @@
 		if (printed_work_loose(src, W, user))
 			lift_piece()
 		return TRUE
+	if ((istype(W, /obj/item/stack/material/glass) || istype(W, /obj/item/stack/ore/glass)) && user.a_intent != I_HARM)
+		if (health >= maxhealth)
+			to_chat(user, SPAN_NOTICE("\The [src] needs no repair."))
+			return TRUE
+		var/obj/item/stack/S = W
+		to_chat(user, SPAN_NOTICE("You start fusing cracks in \the [src]..."))
+		if (do_after(user, 20, src) && !QDELETED(src) && !QDELETED(S) && user.get_active_hand() == S && S.use(1))
+			health = maxhealth
+			to_chat(user, SPAN_NOTICE("You fuse the cracks in \the [src]."))
+		return TRUE
 	if (!istype(W) || istype(W, /obj/item/weapon/grab) || (W.flags & NOBLUDGEON))
 		return ..()
 	user.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
@@ -329,11 +365,15 @@
 	hit(W.force)
 	return TRUE
 
-/// Takes away the floor a window or hatch on turf T brought with it.
+/// Takes away the floor a window or hatch on turf T brought with it, along with any automatic doorway sill roof.
 /proc/printed_sill_clear(turf/T)
 	var/turf/floor/printed/F = T
-	if (istype(F) && F.sill && !printed_side_at(F))
-		printed_turf_clear(F)
+	if (istype(F) && !printed_side_at(F))
+		var/obj/roof/printed/R = locate() in F
+		if (R && R.auto_sill)
+			qdel(R)
+		if (F.sill)
+			printed_turf_clear(F)
 
 /obj/structure/window_frame/printed
 	name = "broken window wall"
@@ -376,6 +416,8 @@
 		var/turf/T = get_turf(src)
 		qdel(src)
 		printed_sill_clear(T)
+		if (T)
+			new /obj/item/stack/ore/glass(T, 2, FALSE)
 	return TRUE
 
 // ---------------------------------------------------------------- hatch
@@ -423,6 +465,8 @@
 	overlay_state = "printed"
 	flammable = FALSE
 	wood = FALSE
+	/// TRUE when placed automatically over an interior printed doorway sill (drops no free panel when removed).
+	var/auto_sill = FALSE
 
 /obj/roof/printed/New()
 	..()
@@ -442,15 +486,19 @@
 	if (!T)
 		return FALSE
 	for (var/turf/N in range(PRINTED_ROOF_REACH, T))
-		if (istype(N, /turf/wall) || printed_side_at(N))
+		if (istype(N, /turf/wall))
 			return TRUE
+		for (var/obj/structure/S in storey_contents_at(N, 0))
+			if (istype(S, /obj/structure/window/printed) || istype(S, /obj/structure/window_frame/printed) || istype(S, /obj/structure/simple_door/habitat_hatch/printed))
+				return TRUE
 	return FALSE
 
-/// Takes the roof down. Returns the piece it became.
+/// Takes the roof down. Returns the piece it became, or null for an automatic doorway sill roof.
 /obj/roof/printed/proc/lift_piece()
 	var/turf/T = get_turf(src)
+	var/free_sill = auto_sill
 	qdel(src)
-	return new /obj/item/stack/printed/roof(T, 1)
+	return free_sill ? null : new /obj/item/stack/printed/roof(T, 1)
 
 /obj/roof/printed/attackby(obj/item/weapon/W, mob/user)
 	if (!printed_loosening_tool(W) && !is_tool(W, TOOL_HAMMER))
@@ -458,6 +506,74 @@
 	if (printed_work_loose(src, W, user))
 		lift_piece()
 	return TRUE
+
+// ---------------------------------------------------------------- colony beacon
+
+/obj/structure/colony_beacon
+	name = "colony beacon"
+	desc = "An orbital relay beacon. Cable it inside a sealed, breathable room and switch it on to register a permanent outpost."
+	icon = 'icons/obj/computers.dmi'
+	icon_state = "comm_monitor"
+	anchored = TRUE
+	density = TRUE
+	flammable = FALSE
+	not_movable = TRUE
+	not_disassemblable = TRUE
+	powerneeded = 10
+	var/active = FALSE
+
+/obj/structure/colony_beacon/after_load()
+	..()
+	if (active)
+		set_light(3, 1, "#7be0ff")
+
+/obj/structure/colony_beacon/Destroy()
+	if (powersource)
+		powersource.update_power(-powerneeded, 1, src)
+	return ..()
+
+/obj/structure/colony_beacon/examine(mob/user)
+	..()
+	to_chat(user, SPAN_NOTICE(active ? "It is transmitting on the orbital relay." : (powersource ? "It is cabled and standing by." : "Cable it to a live power grid to switch it on.")))
+
+/obj/structure/colony_beacon/attackby(obj/item/W, mob/user)
+	if (istype(W, /obj/item/stack/cable_coil))
+		if (powersource)
+			to_chat(user, SPAN_WARNING("It is already cabled."))
+			return TRUE
+		connect_cable(user, W)
+		return TRUE
+	if (printed_loosening_tool(W) && user.a_intent != I_HARM)
+		if (printed_work_loose(src, W, user))
+			var/turf/T = get_turf(src)
+			qdel(src)
+			if (T)
+				new /obj/item/printed_kit/colony_beacon(T)
+		return TRUE
+	return ..()
+
+/obj/structure/colony_beacon/attack_hand(mob/user)
+	if (!ishuman(user) || user.incapacitated() || !within_reach(user, src))
+		return
+	if (active)
+		to_chat(user, SPAN_NOTICE("\The [src] is already transmitting on the orbital relay."))
+		return
+	var/turf/T = get_turf(src)
+	var/datum/compartment/R = compartment_of(src)
+	var/sealed = R ? (!R.breaches && R.air().breathable()) : (T && T.outside_air_breathable())
+	if (!sealed)
+		to_chat(user, SPAN_WARNING("Seal and pressurize the room before activating \the [src]."))
+		return
+	if (!draw_cable_power())
+		to_chat(user, SPAN_WARNING("Cable \the [src] to live power first."))
+		return
+	active = TRUE
+	set_light(3, 1, "#7be0ff")
+	playsound(loc, 'sound/machines/ping.ogg', 50, TRUE)
+	visible_message(SPAN_NOTICE("\The [src] locks onto the orbital relay and begins transmitting."))
+	var/obj/map_metadata/nomads/barren/landing_party/LP = map
+	if (istype(LP))
+		LP.sol_zero_milestone("beacon")
 
 #undef PRINTED_ICON
 #undef PRINTED_BONE

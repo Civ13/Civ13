@@ -361,6 +361,8 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 			return 3500
 		if (istype(T, /turf/wall/habitat_shell))
 			return 1500
+		if (istype(T, /turf/wall/printed))
+			return 1000
 		if (istype(T, /turf/wall/iron) || istype(T, /turf/wall/diamond) || istype(T, /turf/wall/gold) || istype(T, /turf/wall/silver))
 			return 1200
 		if (istype(T, /turf/wall/cement) || istype(T, /turf/wall/concrete_blocks) || istype(T, /turf/wall/stone) || istype(T, /turf/wall/old_stone) || istype(T, /turf/wall/sandstone) || istype(T, /turf/wall/fortress) || istype(T, /turf/wall/brick) || istype(T, /turf/wall/tiles) || istype(T, /turf/wall/generic_wall) || istype(T, /turf/wall/rockwall))
@@ -441,6 +443,8 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 			continue
 		if (istype(R, /obj/roof/concrete))
 			shield = max(shield, 0.8)
+		else if (istype(R, /obj/roof/printed))
+			shield = max(shield, 0.7)
 		else if (istype(R, /obj/roof/sandstone) || istype(R, /obj/roof/mayan) || istype(R, /obj/roof/clay))
 			shield = max(shield, 0.6)
 		else if (istype(R, /obj/roof/wood))
@@ -453,8 +457,12 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 			shield = max(shield, 0.4)
 	if (locate(/obj/covers/lead_sheet) in T)
 		shield = max(shield, 0.85)
+	if (istype(T, /turf/wall/printed))
+		shield = max(shield, 0.55)
 	if (istype(T, /turf/floor/sub_deck))
 		shield = max(shield, 0.85)
+	else if (istype(T, /turf/floor/lander_deck))
+		shield = max(shield, 0.8)
 	else if (istype(T, /turf/floor/habitat))
 		shield = max(shield, 0.7)
 	if (A && A.location == AREA_INSIDE)
@@ -474,7 +482,7 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 			atten = 0.65
 		else if (istype(T, /turf/wall/iron) || istype(T, /turf/wall/gold) || istype(T, /turf/wall/silver) || istype(T, /turf/wall/diamond))
 			atten = 0.6
-		else if (istype(T, /turf/wall/sub_bulkhead) || istype(T, /turf/wall/habitat_shell))
+		else if (istype(T, /turf/wall/sub_bulkhead) || istype(T, /turf/wall/habitat_shell) || istype(T, /turf/wall/printed))
 			atten = 0.55
 		else if (istype(T, /turf/wall/cement) || istype(T, /turf/wall/concrete_blocks) || istype(T, /turf/wall/fortress) || istype(T, /turf/wall/stone) || istype(T, /turf/wall/old_stone) || istype(T, /turf/wall/sandstone) || istype(T, /turf/wall/brick) || istype(T, /turf/wall/tiles) || istype(T, /turf/wall/generic_wall))
 			atten = 0.5
@@ -517,6 +525,8 @@ var/global/civ13_core_hooks_set = civ13_core_hooks_choose()
 			atten = max(atten, 0.45)
 		else if (istype(O, /obj/covers/wood_wall) || istype(O, /obj/covers/straw_wall))
 			atten = max(atten, 0.15)
+		else if (istype(O, /obj/structure/lander_hull))
+			atten = max(atten, 0.65)
 		else if (istype(O, /obj/structure/simple_door/blast) || istype(O, /obj/structure/simple_door/habitat_hatch))
 			atten = max(atten, 0.55)
 		else if (istype(O, /obj/structure/simple_door))

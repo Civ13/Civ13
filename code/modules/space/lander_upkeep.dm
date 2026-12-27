@@ -49,7 +49,7 @@
 			to_chat(user, SPAN_NOTICE("The engine bell of \the [src] is sound."))
 			return TRUE
 		user.visible_message(SPAN_NOTICE("[user] starts fitting a new liner in \the [src]'s engine bell."), SPAN_NOTICE("You start fitting the overhaul kit to the engine bell..."))
-		if (!do_after(user, LANDER_MEND_TIME, src) || QDELETED(W) || user.get_active_hand() != W)
+		if (!do_after(user, LANDER_MEND_TIME, src) || QDELETED(src) || QDELETED(user) || !Adjacent(user) || QDELETED(W) || user.get_active_hand() != W)
 			return TRUE
 		qdel(W)
 		bell_condition = LANDER_PART_FULL
@@ -74,7 +74,7 @@
 		return TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts [part == "leg" ? "bracing a landing leg" : "relining the engine bell"] of \the [src]."), SPAN_NOTICE("You start [part == "leg" ? "bolting braces onto the buckled leg" : "welding plates into the cracked bell"]..."))
 	playsound(loc, 'sound/items/Screwdriver.ogg', 50, TRUE)
-	if (!do_after(user, LANDER_MEND_TIME, src) || user.get_inactive_hand() != S || !S.use(LANDER_MEND_STEEL))
+	if (!do_after(user, LANDER_MEND_TIME, src) || QDELETED(src) || QDELETED(user) || !Adjacent(user) || QDELETED(W) || user.get_active_hand() != W || QDELETED(S) || user.get_inactive_hand() != S || !S.use(LANDER_MEND_STEEL))
 		return TRUE
 	if (part == "leg")
 		leg_condition = min(LANDER_PART_FULL, leg_condition + LANDER_MEND)
@@ -105,12 +105,18 @@
 		return STATUS_UPDATE
 	return STATUS_CLOSE
 
+/// Returns the shared topic state for Inspect lander and Inspect rocket parts windows.
+/proc/site_inspect_topic_state()
+	var/static/datum/topic_state/site_inspect/state
+	if (!state)
+		state = new
+	return state
+
 /obj/structure/landed_lander/ui_actions(ui_key)
 	return list("job", "all", "stop")
 
 /obj/structure/landed_lander/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
-	var/datum/topic_state/site_inspect/state = new
-	open_panel(user, "Inspect: [name]", 480, 460, lander_sections(user), ui = ui, force_open = force_open, state = state, auto_update = TRUE)
+	open_panel(user, "Inspect: [name]", 480, 460, lander_sections(user), ui = ui, force_open = force_open, state = site_inspect_topic_state(), auto_update = TRUE)
 
 /// Returns the lander's window rows as list(label, value, tone, job kind or null).
 /obj/structure/landed_lander/proc/lander_rows()
@@ -267,7 +273,7 @@
 	else
 		other = mend_steel()
 		main = find_item(null, job[1] == "legs" ? TOOL_WRENCH : TOOL_WELDER, other)
-	if (!ready_hands(main, other))
+	if (!ready_hands(main, other) || !lander || QDELETED(lander))
 		return FALSE
 	return lander.lander_upkeep_attackby(main, worker)
 
@@ -301,8 +307,7 @@
 	return list("job", "all", "stop")
 
 /obj/structure/rocket_stand/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
-	var/datum/topic_state/site_inspect/state = new
-	open_panel(user, "Inspect: rocket parts", 500, 560, stand_sections_panel(user), ui = ui, force_open = force_open, state = state, auto_update = TRUE)
+	open_panel(user, "Inspect: rocket parts", 500, 560, stand_sections_panel(user), ui = ui, force_open = force_open, state = site_inspect_topic_state(), auto_update = TRUE)
 
 /// Returns the Inspect rocket parts window's sections as user sees them.
 /obj/structure/rocket_stand/proc/stand_sections_panel(mob/user)

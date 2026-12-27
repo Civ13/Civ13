@@ -725,6 +725,8 @@ var/global/list/habitat_cores = list()
 	// Settle while the unit still stands and draws power, then the room looks for its units again.
 	settle_owner_module()
 	compartment_machine_changed(get_turf(src), src, storey_fitting)
+	if (powersource)
+		powersource.update_power(-powerneeded, 1, src)
 	return ..()
 
 /obj/structure/life_support/anchor_changed()
@@ -794,6 +796,8 @@ var/global/list/habitat_cores = list()
 	to_chat(user, SPAN_NOTICE("Water: [round(water)]/[water_max] units."))
 
 /obj/structure/life_support/electrolyser/attackby(obj/item/W as obj, mob/user as mob)
+	if (istype(W, /obj/item/transfer_hose))
+		return // the hose couples itself (afterattack)
 	if (istype(W, /obj/item/weapon/reagent_containers) && W.reagents)
 		var/amount = min(water_max - water, W.reagents.get_reagent_amount("water"))
 		if (amount <= 0)
@@ -817,6 +821,31 @@ var/global/list/habitat_cores = list()
 		water = max(0, water - made * HABITAT_WATER_PER_OXYGEN)
 	L.add_gas(made)
 	return TRUE
+
+/obj/structure/life_support/electrolyser/hose_fits()
+	return anchored
+
+/obj/structure/life_support/electrolyser/hose_kind()
+	return (anchored && has_power() && (water > 0 || habitat_seawater_at(src))) ? "oxygen" : null
+
+/obj/structure/life_support/electrolyser/hose_level(id)
+	if (id != "oxygen" || !anchored || !has_power())
+		return 0
+	return habitat_seawater_at(src) ? 200 : water / HABITAT_WATER_PER_OXYGEN
+
+/obj/structure/life_support/electrolyser/hose_room(id)
+	return (anchored && id == "water") ? max(0, water_max - water) : 0
+
+/obj/structure/life_support/electrolyser/hose_move(id, amount)
+	if (!anchored)
+		return
+	if (id == "water" && amount > 0)
+		settle_owner_air()
+		water = min(water_max, water + amount)
+	else if (id == "oxygen" && amount < 0)
+		settle_owner_air()
+		if (!habitat_seawater_at(src))
+			water = max(0, water - (-amount) * HABITAT_WATER_PER_OXYGEN)
 
 /obj/structure/life_support/scrubber
 	name = "CO2 scrubber"

@@ -522,6 +522,8 @@
 	icon_state = "seashallow_frozen"
 	move_delay = 0
 	initial_flooring = /decl/flooring/water/ice
+	/// Chunks of surface water ice left to harvest on a barren world (surface_mining.dm).
+	var/barren_ice_remaining = 6
 
 /turf/floor/beach/water/ice/salty
 	name = "saltwater ice"

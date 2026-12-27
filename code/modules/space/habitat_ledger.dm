@@ -43,6 +43,7 @@
 // human recovers 5 per life tick, so this takes about a minute to knock
 // someone out (decision D4), leaving time to drag them inside.
 #define HABITAT_SUFFOCATE_OXYLOSS 7
+#define HABITAT_LEAK_E 2.718281828
 
 /datum/habitat_ledger
 	var/volume = 1
@@ -142,7 +143,8 @@
 		co2 += breath
 	var/holes = habitat_clamp(breaches, 0, 1000)
 	if (holes > 0)
-		var/keep = max(0, 1 - HABITAT_LEAK_FRACTION_PER_BREACH * holes * dt)
+		var/exponent = HABITAT_LEAK_FRACTION_PER_BREACH * holes * dt
+		var/keep = exponent >= 20 ? 0 : (HABITAT_LEAK_E ** -exponent)
 		oxygen *= keep
 		co2 *= keep
 		inert *= keep
@@ -206,3 +208,5 @@
 	temperature = saved["temperature"]
 	clamp_contents()
 	return TRUE
+
+#undef HABITAT_LEAK_E

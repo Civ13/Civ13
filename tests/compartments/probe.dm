@@ -3,11 +3,17 @@
 // vents one room and a patched room that stays airless; then a deck laid over
 // it: rooms per storey, a hole joining a deck room to the room below and an
 // open rooftop venting a deck room.
+/obj/map_metadata/compartment_fixture
+	var/passive_cool = FALSE
+
 /obj/map_metadata/compartment_fixture/New()
 	return
 
 /obj/map_metadata/compartment_fixture/room_compartments()
 	return TRUE
+
+/obj/map_metadata/compartment_fixture/rooms_passive_cooling()
+	return passive_cool
 
 /obj/map_metadata/compartment_fixture/open_space_eva()
 	return TRUE
@@ -161,6 +167,88 @@
 	compartment_flush()
 	up_east = compartment_at(locate(8, 4, 1), 1)
 	room_check(up_east && up_east.breaches == 1 && compartment_at(locate(8, 4, 1)) != up_east, "an open rooftop beside a deck room vents it, not the room below")
+
+	// Clear the east room's probe machines so passive cooling and plant CO2 conversion run in isolation.
+	qdel(E)
+	var/obj/structure/life_support/heater/probe/H = locate() in locate(9, 3, 1)
+	if (H)
+		qdel(H)
+
+	// Sealed-room passive thermal loss (barren / unheated worlds, faster during cold snaps).
+	var/obj/map_metadata/compartment_fixture/F = map
+	var/datum/compartment/cool_room = compartment_at(locate(8, 4, 1))
+	room_check(!cool_room.room_machines().len, "the east room has no active machines before passive cooling")
+	cool_room.air().temperature = 20
+	F.passive_cool = TRUE
+	barren_cold_seconds = 0
+	cool_room.settled_at -= 6000 // ten minutes unheated
+	var/temp_normal = cool_room.air().temperature
+	room_check(temp_normal < 19, "a sealed room passively cools on unheated worlds ([temp_normal])")
+	cool_room.air().temperature = 20
+	barren_cold_seconds = 600
+	cool_room.settled_at -= 6000
+	var/temp_cold_snap = cool_room.air().temperature
+	room_check(temp_cold_snap < temp_normal, "a cold snap cools a sealed room faster ([temp_cold_snap] < [temp_normal])")
+	barren_cold_seconds = 0
+	F.passive_cool = FALSE
+
+	// Living hydroponics trays convert room CO2 back into oxygen; dead trays do not.
+	var/datum/compartment/green = compartment_at(locate(8, 4, 1))
+	green.air().oxygen = 18 * green.volume()
+	green.air().co2 = 2 * green.volume()
+	var/obj/structure/hydroponics_tray/tray = new(locate(8, 5, 1))
+	tray.crop = "potato"
+	tray.stage = 2
+	var/o2_before_plant = green.air().oxygen
+	var/co2_before_plant = green.air().co2
+	green.settled_at -= 6000
+	room_check(green.air().co2 < co2_before_plant && green.air().oxygen > o2_before_plant, "a living hydroponics tray converts room CO2 into oxygen")
+	tray.stage = 8 // dead crop
+	var/co2_dead_start = green.air().co2
+	green.settled_at -= 6000
+	room_check(green.air().co2 == co2_dead_start, "a dead hydroponics tray does not convert CO2")
+	qdel(tray)
+
+	// Overflow negative-cache short-circuits repeated compartment_at() calls until a barrier changes.
+	var/turf/ov_t = locate(8, 4, 1)
+	var/datum/compartment/ov_old = compartment_get(ov_t, 0)
+	if (ov_old)
+		ov_old.dissolve()
+	var/gen_before = compartment_topology_gen()
+	ov_t.compartment_overflow_gen = gen_before
+	room_check(!compartment_at(ov_t, 0), "an overflow-cached turf returns null without re-flooding")
+	compartment_barrier_changed(ov_t, 0)
+	room_check(compartment_topology_gen() > gen_before && compartment_at(ov_t, 0), "a barrier change invalidates the overflow cache")
+
+	// Dissolve cancels pending shutter timers and releases air/machine refs cleanly.
+	var/datum/compartment/d_room = compartment_at(locate(8, 4, 1))
+	d_room.breaches = 1
+	d_room.air().oxygen = 21 * d_room.volume()
+	d_room.air().inert = 80 * d_room.volume()
+	compartment_shutter_wake(d_room)
+	room_check(!!d_room.shutter_timer, "a breached room records its pending shutter timer")
+	d_room.dissolve()
+	room_check(!d_room.shutter_timer && !d_room.air && !d_room.machines && !d_room.vents.len, "dissolve cancels the shutter timer and releases air, vents and machines")
+
+	// 1-tile squeeze guard: closing a 1-tile room does not throw or corrupt air.
+	var/turf/tiny_t = locate(1, 7, 1)
+	tiny_t.ChangeTurf(/turf/floor/plating, FALSE, FALSE)
+	for (var/d in cardinal)
+		var/turf/tn = get_step(tiny_t, d)
+		if (tn)
+			tn.ChangeTurf(/turf/wall/sub_bulkhead, FALSE, FALSE)
+	compartment_flush()
+	var/datum/compartment/tiny_r = compartment_at(tiny_t, 0)
+	room_check(tiny_r && tiny_r.turfs.len == 1, "a 1-tile room is found cleanly")
+	tiny_t.ChangeTurf(/turf/wall/sub_bulkhead, FALSE, FALSE)
+	compartment_flush()
+	room_check(!compartment_at(tiny_t, 0) && tiny_r.gone, "closing a 1-tile room dissolves it cleanly without runtime errors")
+	tiny_t.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
+	for (var/d in cardinal)
+		var/turf/tn = get_step(tiny_t, d)
+		if (tn && (tn.x < 2 || tn.y > 7))
+			tn.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
+	compartment_flush()
 
 	random_changes()
 

@@ -255,7 +255,16 @@
 							strength = weather_intensity
 
 		if ("desert")
-			switch (season)
+			if (barren_world())
+				if (weather == WEATHER_EXTREME)
+					look = "sandstorm"
+					local = WEATHER_EXTREME
+					strength = weather_intensity
+				else
+					look = ""
+					local = WEATHER_NONE
+					strength = weather_intensity
+			else switch (season)
 				if ("Dry Season", "SUMMER", "FALL")
 					switch (weather)
 						if (WEATHER_EXTREME)

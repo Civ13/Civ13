@@ -1132,6 +1132,9 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	deck_clearance(0)
 	// Weight on the outside of a hard turn can roll it (vehicle_tipping.dm).
 	turn_tip_check(tdir)
+	// Hitched trailers track around the turn too (space/surface_rovers.dm).
+	if (rover_trailers.len)
+		rover_trailers_follow(src)
 	return TRUE
 
 /obj/effect/pseudovehicle

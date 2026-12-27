@@ -15,6 +15,7 @@
 	health = 20
 	maxhealth = 20
 	var/tmp/datum/resource_stock/flint_stock = null // five flints, one back every 30 minutes
+	var/tmp/mining_busy = FALSE
 	var/rocktype = "rock"
 
 /obj/structure/wild/rock/basalt
@@ -53,6 +54,8 @@
 	return newflint.loc == H
 
 /obj/structure/wild/rock/attackby(var/obj/item/weapon/W, var/mob/living/human/H)
+	if (barren_world() && istype(H) && barren_mine(W, H))
+		return
 	if (istype(W, /obj/item/weapon/flint))
 		H.setClickCooldown(DEFAULT_ATTACK_COOLDOWN)
 		var/obj/item/weapon/flint/F = W
@@ -73,6 +76,49 @@
 	if (!flint_stock)
 		flint_stock = new /datum/resource_stock(5, 18000)
 	return flint_stock
+
+/// Breaks Martian surface rock or basalt for stone, iron and copper ore on barren worlds. Returns TRUE when handled.
+/obj/structure/wild/rock/proc/barren_mine(obj/item/W, mob/living/human/H)
+	if (!istype(W) || !istype(H) || H.incapacitated())
+		return FALSE
+	var/basalt = rocktype == "basalt"
+	var/pick = is_tool(W, TOOL_PICKAXE)
+	var/pry = !basalt && is_tool(W, TOOL_CROWBAR)
+	if (!pick && !pry)
+		if (basalt && is_tool(W, TOOL_CROWBAR))
+			to_chat(H, SPAN_WARNING("\The [src] is too hard for a crowbar. Use a pickaxe."))
+			return TRUE
+		return FALSE
+	if (mining_busy)
+		return TRUE
+	var/turf/T = get_turf(src)
+	if (!T)
+		return FALSE
+	mining_busy = TRUE
+	to_chat(H, SPAN_NOTICE("You start breaking apart \the [src]..."))
+	playsound(T, 'sound/effects/chop.ogg', 50, TRUE)
+	var/wait = work_delay(H, basalt ? 35 : (pick ? 20 : 30), WORK_MINE, W)
+	var/done = do_after(H, wait, src)
+	mining_busy = FALSE
+	if (!done || QDELETED(src) || QDELETED(H) || QDELETED(W) || H.get_active_hand() != W || !H.Adjacent(src))
+		return TRUE
+	T = get_turf(src)
+	playsound(T, 'sound/effects/chop.ogg', 60, TRUE)
+	if (basalt)
+		new /obj/item/stack/material/stone(T, 3, FALSE)
+		new /obj/item/stack/ore/iron(T, 4, FALSE)
+		new /obj/item/stack/ore/copper(T, 2, FALSE)
+		if (prob(50))
+			new /obj/item/stack/ore/glass(T, 2, FALSE)
+		to_chat(H, SPAN_NOTICE("You break apart \the [src], turning up iron, copper ore and stone."))
+	else
+		new /obj/item/stack/material/stone(T, 2, FALSE)
+		new /obj/item/stack/ore/iron(T, 2, FALSE)
+		if (prob(35))
+			new /obj/item/stack/ore/glass(T, 1, FALSE)
+		to_chat(H, SPAN_NOTICE("You break apart \the [src], turning up iron ore and stone."))
+	qdel(src)
+	return TRUE
 
 /obj/structure/wild/rock/New()
 	..()

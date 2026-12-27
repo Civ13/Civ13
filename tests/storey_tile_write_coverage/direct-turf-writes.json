@@ -1315,11 +1315,11 @@
     },
     {
       "path": "code/modules/space/surface_hazards.dm",
-      "scope": "/proc/barren_meteor_strike",
+      "scope": "/proc/barren_meteor_strike_habitat",
       "source": "hit.ChangeTurf(in_orbit ? /turf/floor/space/orbit : /turf/floor/dirt/dust/regolith/crater, FALSE, FALSE)",
       "count": 1,
-      "class": "legacy-unreviewed",
-      "why": "Existing write; verify the entry path and any storey-aware alternatives during the audit."
+      "class": "physical-terrain",
+      "why": "A barren-world meteorite craters the ground tile or breaches a single-storey orbital deck directly."
     },
     {
       "path": "code/processes/mapswap.dm",
@@ -1448,6 +1448,38 @@
       "count": 1,
       "class": "physical-terrain",
       "why": "The raider boat is a turf body on the ground storey: these write only her own tiles out in open space, checked clear of every structure before she is built; verified by tests/station_operatives/run.py."
+    },
+    {
+      "path": "code/game/turfs/floor_attackby.dm",
+      "scope": "/turf/proc/change_the_turf",
+      "source": "ChangeTurf(barren_regolith_turf())",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Excavating underground bedrock on a barren world replaces the real ground tile with Martian or lunar regolith rather than Earth dirt."
+    },
+    {
+      "path": "code/game/turfs/flooring/flooring_premade.dm",
+      "scope": "/turf/floor/dirt/underground/empty/proc/mining_clear_debris",
+      "source": "ChangeTurf(barren_regolith_turf())",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Clearing mined underground debris on a barren world exposes Martian or lunar regolith on that real ground tile."
+    },
+    {
+      "path": "code/modules/landing_party/descent.dm",
+      "scope": "/proc/descent_spot",
+      "source": "N.ChangeTurf(ground_type, FALSE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Touchdown fallback clears dense bedrock under the landed Kettle footprint and hatch exit on the real ground tile."
+    },
+    {
+      "path": "code/modules/space/surface_mining.dm",
+      "scope": "/turf/floor/beach/water/ice/proc/barren_ice_harvest",
+      "source": "ChangeTurf(moon_world() ? /turf/floor/dirt/dust/regolith/lunar/crater : /turf/floor/dirt/dust/regolith/crater, FALSE, FALSE)",
+      "count": 1,
+      "class": "physical-terrain",
+      "why": "Depleting a barren polar water-ice sheet by digging replaces the real ground tile with crater regolith."
     }
   ]
 }

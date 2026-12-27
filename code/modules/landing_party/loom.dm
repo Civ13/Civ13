@@ -14,13 +14,14 @@
 // The type is print_loom because /obj/structure/loom is the weaver's loom.
 // ============================================================
 
-// How the entries of loom_pieces() are laid out.
+// How the entries of loom_pieces() and loom_utilities() are laid out.
 #define LOOM_NAME 1
 #define LOOM_PATH 2
 #define LOOM_COUNT 3
 #define LOOM_GRIT 4
 #define LOOM_METAL 5
 #define LOOM_SECONDS 6
+#define LOOM_RISE 7
 
 #define LOOM_GRIT_MAX 60
 #define LOOM_METAL_MAX 30
@@ -36,23 +37,49 @@
 #define LOOM_QUEUE_MAX 24
 #define LOOM_SHOVEL_TIME 20
 #define LOOM_SHOVEL_GRIT 2
+#define LOOM_SINTER_TIME 20
+#define LOOM_SINTER_POWER 2 // battery seconds per copper ore sintered
 
-/// Returns what the Loom prints: id = list(name, what comes out, how many, grit, metal, seconds).
+/// Returns what the Loom prints for building rooms: id = list(name, what comes out, how many, grit, metal, seconds).
 /proc/loom_pieces()
-	return list(
-		"floor" = list("Floor panels", /obj/item/stack/printed/floor, 5, 5, 0, 8),
-		"wall" = list("Wall panels", /obj/item/stack/printed/wall, 2, 4, 0, 6),
-		"window" = list("Window wall", /obj/item/stack/printed/window, 1, 3, 0, 8),
-		"hatch" = list("Hatch", /obj/item/stack/printed/hatch, 1, 2, 4, 10),
-		"roof" = list("Roof panels", /obj/item/stack/printed/roof, 5, 5, 0, 8),
-		"air_unit" = list("Air unit", /obj/item/stack/printed/air_unit, 1, 2, 6, 16))
+	var/static/list/pieces = null
+	if (!pieces)
+		pieces = list(
+			"floor" = list("Floor panels", /obj/item/stack/printed/floor, 5, 5, 0, 8),
+			"wall" = list("Wall panels", /obj/item/stack/printed/wall, 2, 4, 0, 6),
+			"window" = list("Window wall", /obj/item/stack/printed/window, 1, 3, 0, 8),
+			"hatch" = list("Hatch", /obj/item/stack/printed/hatch, 1, 2, 4, 10),
+			"roof" = list("Roof panels", /obj/item/stack/printed/roof, 5, 5, 0, 8),
+			"air_unit" = list("Air unit", /obj/item/stack/printed/air_unit, 1, 2, 6, 16))
+	return pieces
+
+/// Returns outpost fixtures and sintered stock the Loom can print (reusing existing icons and rising frames).
+/proc/loom_utilities()
+	var/static/list/utilities = null
+	if (!utilities)
+		utilities = list(
+			"airlock_panel" = list("Airlock cycling panel", /obj/item/printed_kit/airlock_panel, 1, 2, 3, 10, "air_unit"),
+			"air_alarm" = list("Air alarm", /obj/item/printed_kit/air_alarm, 1, 1, 2, 6, "air_unit"),
+			"bunk" = list("Fold-down bunk", /obj/item/printed_kit/bunk, 1, 3, 2, 8, "floor"),
+			"crate" = list("Storage crate", /obj/item/printed_kit/crate, 1, 4, 1, 8, "floor"),
+			"table" = list("Work table", /obj/item/printed_kit/table, 1, 3, 1, 6, "floor"),
+			"hydroponics" = list("Hydroponics frame", /obj/item/printed_kit/hydroponics, 1, 4, 4, 12, "floor"),
+			"colony_beacon" = list("Colony beacon", /obj/item/printed_kit/colony_beacon, 1, 6, 10, 18, "air_unit"),
+			"steel_sheets" = list("Sintered steel sheets", /obj/item/stack/material/steel, 2, 0, 2, 8, "wall"),
+			"glass_sheets" = list("Fused glass sheets", /obj/item/stack/material/glass, 2, 4, 0, 8, "window"))
+	return utilities
+
+/// Returns the catalog entry for piece or utility id, or null.
+/proc/loom_catalog(id)
+	var/list/piece = loom_pieces()[id]
+	return piece ? piece : loom_utilities()[id]
 
 /// Returns the batches that make one room of three by three tiles inside, in the order they are set down.
 /proc/loom_room_batches()
-	. = list("floor", "floor")
-	for (var/i in 1 to 7)
-		. += "wall"
-	. += list("window", "hatch", "roof", "roof", "air_unit")
+	var/static/list/batches = null
+	if (!batches)
+		batches = list("floor", "floor", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "window", "hatch", "roof", "roof", "air_unit")
+	return batches
 
 /// Returns what one unit of item I feeds the Loom, as list("grit" or "metal", how much), or null when it takes none of it.
 /proc/loom_feed_of(obj/item/I)
@@ -83,7 +110,11 @@
 		if ("Midday") share = 1
 		if ("Afternoon") share = 0.8
 		if ("Evening") share = 0.15
-	return share * barren_solar_factor(get_area(A))
+	if (sun_enabled())
+		if (time_of_day == "Night")
+			share = 0.15
+		share *= sun_strength_at(map.sun_latitude, season, time_of_day)
+	return share * barren_dust_solar_factor()
 
 /obj/structure/print_loom
 	name = "Loom"
@@ -105,6 +136,8 @@
 	var/metal = 0
 	/// Seconds of printing left in the battery, as last worked out.
 	var/charge = LOOM_BATTERY
+	/// Whether it draws spare battery from a landed lander within reach.
+	var/lander_draw = TRUE
 	/// The ids of the batches still to print, first come first.
 	var/list/queue = list()
 	/// The id of the batch in hand, which is paid for, and how many of its layers are down.
@@ -115,6 +148,8 @@
 	var/tmp/charged_at = null
 	var/tmp/step_timer = null
 	var/tmp/charge_timer = null
+	var/tmp/folding = FALSE
+	var/tmp/ui_tab = "build"
 	/// The piece that rises under the arch.
 	var/tmp/obj/effect/effect/loom_print/rising = null // owned
 
@@ -150,7 +185,7 @@
 		return
 	settle_charge()
 	to_chat(user, SPAN_NOTICE("Grit [round(grit)] of [LOOM_GRIT_MAX], metal [round(metal)] of [LOOM_METAL_MAX], battery [round(100 * charge / LOOM_BATTERY)]%."))
-	to_chat(user, SPAN_NOTICE("It takes sand, stone, glass, dirt, iron and steel. Use a shovel on it to dig in the ground beside it."))
+	to_chat(user, SPAN_NOTICE("Feed sand, stone, glass, dirt, iron or steel. Use a shovel to dig beside it, or use copper ore to sinter copper sheets."))
 
 // ---------------------------------------------------------------- folding
 
@@ -231,18 +266,26 @@
 
 /// Has user fold it up after a short wait.
 /obj/structure/print_loom/proc/fold_by(mob/user)
+	if (folding)
+		to_chat(user, SPAN_NOTICE("Someone is folding it up already."))
+		return
 	var/why = fold_refusal()
 	if (why)
 		to_chat(user, SPAN_WARNING(why))
 		return
+	folding = TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts folding \the [src] up."), SPAN_NOTICE("You start folding \the [src] up..."))
-	if (do_after(user, LOOM_FOLD_TIME, src) && !QDELETED(src))
+	var/done = do_after(user, LOOM_FOLD_TIME, src)
+	folding = FALSE
+	if (done && !QDELETED(src))
 		fold()
 
 // ---------------------------------------------------------------- the battery
 
 /// Returns the landed lander close enough to charge it that has power to spare, or null.
 /obj/structure/print_loom/proc/near_lander()
+	if (!lander_draw)
+		return null
 	for (var/obj/structure/landed_lander/L in landed_landers)
 		if (!QDELETED(L) && L.z == z && get_dist(L, src) <= LOOM_LANDER_REACH && L.power_seconds > LOOM_LANDER_KEEP)
 			return L
@@ -266,7 +309,7 @@
 
 /// Has it look again in a while at what charges it, unless its battery is full.
 /obj/structure/print_loom/proc/keep_charging()
-	if (unfolded && charge < LOOM_BATTERY && !charge_timer && !gcDestroyed)
+	if (unfolded && charge < LOOM_BATTERY && !charge_timer && !QDELETED(src))
 		charge_timer = addtimer(CALLBACK(src, PROC_REF(charge_look)), LOOM_CHARGE_LOOK, TIMER_STOPPABLE)
 
 /// Takes in what the light and a lander gave it since the last look.
@@ -317,6 +360,8 @@
 
 /// Melts one printed piece down again. Returns TRUE when it was taken.
 /obj/structure/print_loom/proc/take_back(obj/item/stack/printed/P)
+	if (!istype(P) || P.melt_back_refusal())
+		return FALSE
 	var/list/pieces = loom_pieces()
 	for (var/id in pieces)
 		var/list/piece = pieces[id]
@@ -330,6 +375,33 @@
 		add_feed("metal", some_metal)
 		return TRUE
 	return FALSE
+
+/// Electrically sinters copper ore into copper sheets using Loom battery power (zero combustion needed).
+/obj/structure/print_loom/proc/sinter_copper(obj/item/stack/ore/copper/C, mob/user)
+	settle_charge()
+	var/batch = min(C.amount, 4, round(charge / LOOM_SINTER_POWER))
+	if (batch < 1)
+		to_chat(user, SPAN_WARNING("\The [src] needs more battery charge to sinter copper ore."))
+		return
+	user.visible_message(SPAN_NOTICE("[user] starts sintering copper ore in \the [src]."), SPAN_NOTICE("You start sintering [batch] copper ore in \the [src]..."))
+	if (!do_after(user, LOOM_SINTER_TIME, src) || QDELETED(src) || QDELETED(C) || user.get_active_hand() != C || !unfolded)
+		return
+	settle_charge()
+	batch = min(C.amount, 4, round(charge / LOOM_SINTER_POWER))
+	if (batch < 1 || !C.use(batch))
+		to_chat(user, SPAN_WARNING("\The [src] needs more battery charge to finish sintering."))
+		return
+	charge = max(0, charge - batch * LOOM_SINTER_POWER)
+	keep_charging()
+	var/turf/drop = out_turf()
+	var/obj/item/stack/material/copper/existing = storey_locate(/obj/item/stack/material/copper, drop, src)
+	if (existing && existing.amount + batch <= existing.max_amount)
+		existing.amount += batch
+		existing.update_icon()
+	else
+		new /obj/item/stack/material/copper(drop, batch, FALSE)
+	playsound(loc, 'sound/machines/printer.ogg', 30, TRUE)
+	to_chat(user, SPAN_NOTICE("\The [src] sinters [batch] copper sheet\s."))
 
 /// Returns ground beside it that a shovel can dig, or null.
 /obj/structure/print_loom/proc/dig_site()
@@ -358,14 +430,17 @@
 
 /obj/structure/print_loom/attackby(obj/item/W, mob/user)
 	var/shovel = is_tool(W, TOOL_SHOVEL)
+	var/copper = istype(W, /obj/item/stack/ore/copper)
 	var/list/what = loom_feed_of(W)
-	if (!shovel && !what && !istype(W, /obj/item/stack/printed))
+	if (!shovel && !copper && !what && !istype(W, /obj/item/stack/printed))
 		return ..()
 	if (!unfolded)
 		to_chat(user, SPAN_WARNING("Unfold \the [src] first."))
 		return TRUE
 	if (shovel)
 		dig_with(W, user)
+	else if (copper)
+		sinter_copper(W, user)
 	else if (what)
 		var/fed = feed(W)
 		if (fed)
@@ -374,6 +449,11 @@
 		else
 			to_chat(user, SPAN_NOTICE("The [what[1]] hopper is full."))
 	else
+		var/obj/item/stack/printed/P = W
+		var/why = P.melt_back_refusal()
+		if (why)
+			to_chat(user, SPAN_WARNING(why))
+			return TRUE
 		var/piece = "[W]"
 		if (take_back(W))
 			to_chat(user, SPAN_NOTICE("\The [src] melts the [piece] down again."))
@@ -383,9 +463,9 @@
 
 // ---------------------------------------------------------------- printing
 
-/// Adds one batch of piece id to the queue. Returns FALSE when it cannot.
+/// Adds one batch of piece or utility id to the queue. Returns FALSE when it cannot.
 /obj/structure/print_loom/proc/order(id)
-	if (!unfolded || queue.len >= LOOM_QUEUE_MAX || !(id in loom_pieces()))
+	if (!unfolded || queue.len >= LOOM_QUEUE_MAX || !loom_catalog(id))
 		return FALSE
 	queue += id
 	wake()
@@ -413,6 +493,27 @@
 	wake()
 	return TRUE
 
+/// Cancels the batch currently printing, refunding the unprinted share of its feed so the Loom can be folded or reused.
+/obj/structure/print_loom/proc/abort_print()
+	if (!printing)
+		return FALSE
+	var/list/piece = loom_catalog(printing)
+	if (piece)
+		var/share = clamp((LOOM_LAYERS - layers) / LOOM_LAYERS, 0, 1)
+		var/back_grit = round(piece[LOOM_GRIT] * share)
+		var/back_metal = round(piece[LOOM_METAL] * share)
+		if (back_grit > 0)
+			grit = min(LOOM_GRIT_MAX, grit + back_grit)
+		if (back_metal > 0)
+			metal = min(LOOM_METAL_MAX, metal + back_metal)
+	stop_steps()
+	printing = null
+	layers = 0
+	waits_for = null
+	show_rising()
+	wake()
+	return TRUE
+
 /// Stops the timer of the next layer.
 /obj/structure/print_loom/proc/stop_steps()
 	if (step_timer)
@@ -424,7 +525,7 @@
 	if (step_timer && !waits_for)
 		return // it is on its way
 	stop_steps()
-	if (!unfolded || gcDestroyed)
+	if (!unfolded || QDELETED(src))
 		return
 	if (!printing && !next_batch())
 		if (queue.len)
@@ -439,7 +540,7 @@
 
 /// Returns how long one layer of the batch in hand takes, in deciseconds.
 /obj/structure/print_loom/proc/layer_time()
-	var/list/piece = loom_pieces()[printing]
+	var/list/piece = loom_catalog(printing)
 	return piece[LOOM_SECONDS] * 10 / LOOM_LAYERS
 
 /// Notes what the print waits for ("grit", "metal", "power" or null) and says so when that is new.
@@ -455,7 +556,7 @@
 	if (!queue.len)
 		wait_for(null)
 		return FALSE
-	var/list/piece = loom_pieces()[queue[1]]
+	var/list/piece = loom_catalog(queue[1])
 	if (!piece)
 		queue.Cut(1, 2)
 		return next_batch()
@@ -497,14 +598,26 @@
 	show_rising()
 	step_later(layer_time())
 
-/// Sets the finished batch down in front of it. Returns the stack.
+/// Sets the finished batch down in front of it, merging into a matching stack when room allows. Returns the output item.
 /obj/structure/print_loom/proc/finish()
-	var/list/piece = loom_pieces()[printing]
+	var/list/piece = loom_catalog(printing)
 	printing = null
 	layers = 0
 	show_rising()
 	var/path = piece[LOOM_PATH]
-	return new path(out_turf(), piece[LOOM_COUNT])
+	var/count = piece[LOOM_COUNT]
+	var/turf/drop = out_turf()
+	if (ispath(path, /obj/item/stack))
+		for (var/obj/item/stack/S in storey_contents(drop, src))
+			if (S.type == path && S.can_stack && S.amount + count <= S.max_amount)
+				S.amount += count
+				S.update_icon()
+				return S
+		return new path(drop, count)
+	. = null
+	for (var/i in 1 to count)
+		. = new path(drop)
+	return .
 
 /// Returns where finished pieces go: the tile in front, or another clear one beside it.
 /obj/structure/print_loom/proc/out_turf()
@@ -530,7 +643,9 @@
 		return
 	if (QDELETED(rising))
 		rising = new(loc)
-	rising.icon_state = "rise_[printing]_[clamp(layers, 0, LOOM_LAYERS - 1)]"
+	var/list/piece = loom_catalog(printing)
+	var/rise_kind = (piece && length(piece) >= LOOM_RISE) ? piece[LOOM_RISE] : printing
+	rising.icon_state = "rise_[rise_kind]_[clamp(layers, 0, LOOM_LAYERS - 1)]"
 
 /// The piece that rises under a Loom's arch while it prints.
 /obj/effect/effect/loom_print
@@ -551,33 +666,47 @@
 /obj/structure/print_loom/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	open_panel(user, name, 460, 560, sections(), ui = ui, force_open = force_open, auto_update = TRUE)
 
-/// Returns the sections of its window.
+/// Returns the sections of its window (Feed, Print, Queue).
 /obj/structure/print_loom/proc/sections()
 	settle_charge()
-	var/list/pieces = loom_pieces()
+	var/list/catalog = ui_tab == "outpost" ? loom_utilities() : loom_pieces()
 	. = list()
 	. += list(panel_section("Feed", rows = list(
 		panel_row("Grit", "[round(grit)] of [LOOM_GRIT_MAX]", grit > 0 ? "good" : "warn"),
 		panel_row("Metal", "[round(metal)] of [LOOM_METAL_MAX]", metal > 0 ? "good" : "warn"),
 		panel_row("Battery", "[round(100 * charge / LOOM_BATTERY)]%", charge > LOOM_BATTERY * 0.1 ? "good" : "bad"),
-		panel_row("Charged by", charging_from(), "muted"))))
+		panel_row("Charged by", charging_from(), "muted")),
+		buttons = list(panel_button(lander_draw ? "Lander draw: On" : "Lander draw: Off", "lander_draw", selected = lander_draw))))
 	var/list/rows = list()
-	for (var/id in pieces)
-		var/list/piece = pieces[id]
-		var/cost = "[piece[LOOM_GRIT]] grit[piece[LOOM_METAL] ? ", [piece[LOOM_METAL]] metal" : ""], [piece[LOOM_SECONDS]] seconds"
+	for (var/id in catalog)
+		var/list/piece = catalog[id]
+		var/list/parts = list()
+		if (piece[LOOM_GRIT])
+			parts += "[piece[LOOM_GRIT]] grit"
+		if (piece[LOOM_METAL])
+			parts += "[piece[LOOM_METAL]] metal"
+		parts += "[piece[LOOM_SECONDS]] seconds"
+		var/cost = jointext(parts, ", ")
 		rows += list(panel_row("[piece[LOOM_NAME]][piece[LOOM_COUNT] > 1 ? " x[piece[LOOM_COUNT]]" : ""]", cost, null, list(panel_button("Print", "print", id, disabled = queue.len >= LOOM_QUEUE_MAX))))
-	. += list(panel_section("Print", rows = rows, buttons = list(panel_button("Whole room (3 by 3 inside)", "room", disabled = queue.len + length(loom_room_batches()) > LOOM_QUEUE_MAX))))
+	var/list/print_buttons = list(
+		panel_button("Building", "tab", "build", selected = ui_tab != "outpost"),
+		panel_button("Outpost & refining", "tab", "outpost", selected = ui_tab == "outpost"))
+	if (ui_tab != "outpost")
+		print_buttons += list(panel_button("Whole room (3 by 3 inside)", "room", disabled = queue.len + length(loom_room_batches()) > LOOM_QUEUE_MAX))
+	. += list(panel_section("Print", rows = rows, buttons = print_buttons))
 	rows = list()
 	if (printing)
-		rows += list(panel_row(pieces[printing][LOOM_NAME], waits_for == "power" ? "Waiting for power" : "[round(100 * layers / LOOM_LAYERS)]%", waits_for ? "warn" : "progress"))
+		var/list/active_piece = loom_catalog(printing)
+		var/active_name = active_piece ? active_piece[LOOM_NAME] : printing
+		rows += list(panel_row(active_name, waits_for == "power" ? "Waiting for power" : "[round(100 * layers / LOOM_LAYERS)]%", waits_for ? "warn" : "progress", list(panel_button("Abort", "abort"))))
 	for (var/n in 1 to queue.len)
-		var/list/piece = pieces[queue[n]]
+		var/list/piece = loom_catalog(queue[n])
 		if (piece)
 			rows += list(panel_row(piece[LOOM_NAME], n == 1 && waits_for && !printing ? "Waiting for [waits_for]" : "In line", n == 1 && waits_for && !printing ? "warn" : "muted", list(panel_button("Cancel", "cancel", "[n] [queue[n]]"))))
 	. += list(panel_section("Queue", rows = rows, empty = "Nothing to print.", buttons = list(panel_button("Clear the queue", "clear", disabled = !queue.len), panel_button("Fold up", "fold", disabled = printing || queue.len))))
 
 /obj/structure/print_loom/ui_actions(ui_key)
-	return list("print", "room", "cancel", "clear", "fold")
+	return list("print", "room", "cancel", "abort", "clear", "fold", "tab", "lander_draw")
 
 /obj/structure/print_loom/ui_act(action, list/params, mob/viewer, datum/nanoui/ui)
 	if (!ishuman(viewer) || viewer.incapacitated() || !within_reach(viewer, src))
@@ -592,11 +721,18 @@
 			var/list/which = splittext("[value]", " ")
 			if (which.len == 2)
 				cancel(text2num(which[1]), which[2])
+		if ("abort")
+			abort_print()
 		if ("clear")
 			queue.Cut()
 			wake()
 		if ("fold")
 			fold_by(viewer)
+		if ("tab")
+			ui_tab = value == "outpost" ? "outpost" : "build"
+		if ("lander_draw")
+			settle_charge()
+			lander_draw = !lander_draw
 		else
 			return ..()
 	if (GLOB.nanomanager)
@@ -610,6 +746,7 @@
 #undef LOOM_GRIT
 #undef LOOM_METAL
 #undef LOOM_SECONDS
+#undef LOOM_RISE
 #undef LOOM_GRIT_MAX
 #undef LOOM_METAL_MAX
 #undef LOOM_BATTERY
@@ -623,3 +760,5 @@
 #undef LOOM_QUEUE_MAX
 #undef LOOM_SHOVEL_TIME
 #undef LOOM_SHOVEL_GRIT
+#undef LOOM_SINTER_TIME
+#undef LOOM_SINTER_POWER

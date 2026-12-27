@@ -11,7 +11,7 @@
 // it; an open door is a breach. While the battery has charge the cabin
 // panel tops oxygen up from its reserve (refilled from suit air tanks),
 // scrubs CO2 and heats. The open rover carries a cargo bed and no air.
-// Trailers are not built: the vehicle system has no towing.
+// Trailers (cargo_trailer) hitch to a rover or car and follow behind it.
 // Reuses existing vehicle parts and sprites; no new art.
 // ============================================================
 
@@ -19,11 +19,17 @@
 #define ROVER_OXYGEN_KPA 21
 #define ROVER_INERT_KPA 79
 #define ROVER_CO2_TARGET_KPA 0.4
+// Buffer gas (kPa-tiles/s) a sealed powered rover filters back in after closing its doors.
+#define ROVER_INERT_REPRESS_RATE 8
 // Battery charge the cabin panel uses per second while it works.
 #define ROVER_CABIN_CHARGE_PER_SECOND 0.01
 #define ROVER_BATTERY_UNITS 450
 #define ROVER_CHARGE_PER_USE 150
 #define ROVER_CHARGER_RANGE 2
+#define ROVER_DRIVE_CHARGE_PER_TILE 0.15
+#define ROVER_SUIT_KEEP 50
+// Battery seconds of Kettle-equivalent power per unit of rover charge (matches KETTLE_SOCKET_SECONDS).
+#define ROVER_CHARGE_POWER_SECONDS 20
 
 // ---------------------------------------------------------------- charge
 
@@ -40,6 +46,10 @@
 	desc = "Sealed battery cells for a rover's electric drive. Charge it at a cabled rover charger."
 	icon_state = "fueltank_large_tank"
 	volume = ROVER_BATTERY_UNITS
+
+// Sealed lithium cells keep the same mass whether full or flat, balancing the electric drive across the front axle.
+/obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery/vehicle_carried_weight()
+	return 40
 
 /obj/item/weapon/reagent_containers/glass/barrel/fueltank/rover_battery/charged/New()
 	..()
@@ -71,6 +81,43 @@
 
 /obj/structure/engine/internal/electric_drive/engine_has_air()
 	return TRUE
+
+/obj/structure/engine/internal/electric_drive/start_fuel_needed()
+	return 2
+
+// Hub motors are distributed across all four corners; the front controller balances the battery pack.
+/obj/structure/engine/internal/electric_drive/vehicle_carried_weight()
+	return 40
+
+// Electric hub motors emit no exhaust pollution and avoid combustion wear.
+/obj/structure/engine/internal/electric_drive/running()
+	if (on && air_departure_hold?.active())
+		schedule_running_tick()
+		return
+	if (waterlogged && on)
+		ship_waterlog()
+		return
+	if (!on)
+		return
+	var/done = FALSE
+	var/fuelconsumption = engine_fuel_per_second(fuelefficiency, min(currentpower, maxpower) / maxpower)
+	for (var/F in fuels)
+		if (fueltank && fueltank.reagents && fueltank.reagents.has_reagent(F, fuelconsumption))
+			fueltank.reagents.remove_reagent(F, fuelconsumption)
+			done = TRUE
+			break
+	if (broken || !done)
+		if (!done)
+			visible_message("The electric drive cuts out.")
+			playsound(loc, ending_snd, 100, FALSE, 3)
+		on = FALSE
+		power_off_connections()
+		currentspeed = 0
+		currentpower = 0
+		update_icon()
+		return
+	currentpower = process_power_output()
+	schedule_running_tick()
 
 /obj/structure/rover_charger
 	name = "rover charger"
@@ -126,7 +173,7 @@
 		to_chat(user, SPAN_WARNING("\The [src] has no power."))
 		return
 	to_chat(user, SPAN_NOTICE("You plug the rover in..."))
-	if (!do_after(user, 50, src))
+	if (!do_after(user, 50, src) || QDELETED(src) || QDELETED(user) || !Adjacent(user) || QDELETED(B) || rover_battery() != B)
 		return
 	var/added = charge(B)
 	if (added <= 0)
@@ -159,11 +206,21 @@
 	var/cabin_inert = 0
 	var/cabin_temperature = ROVER_CABIN_C
 	var/oxygen_reserve = 0
+	/// Whether cabin life support draws battery power.
+	var/cabin_power = TRUE
 	var/tmp/datum/habitat_ledger/cabin_air = null
 
 /obj/structure/vehicleparts/axis/car/rover_sealed/Destroy()
 	cabin_air = null
 	return ..()
+
+/obj/structure/vehicleparts/axis/car/rover_sealed/drive_fuel_per_tile()
+	if (istype(engine, /obj/structure/engine/internal/electric_drive))
+		return ROVER_DRIVE_CHARGE_PER_TILE
+	return ..()
+
+/obj/structure/vehicleparts/axis/car/rover_sealed/right_needed()
+	return barren_world() ? 1 : ..()
 
 /// Returns the list of intact frames that make up the rover's cabin.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_frames()
@@ -185,15 +242,27 @@
 	cabin_inert = ROVER_INERT_KPA * volume
 	cabin_temperature = ROVER_CABIN_C
 	oxygen_reserve = reserve_cap()
-	cabin_air = null
+	cabin_air = new /datum/habitat_ledger(volume)
+	cabin_air.from_list(list("volume" = volume, "oxygen" = cabin_oxygen, "co2" = cabin_co2, "inert" = cabin_inert, "temperature" = cabin_temperature))
+	cabin_air.settled_at = world.time
 
 /// Returns the oxygen reserve a new cabin starts with, and the most a hose fills it to.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/reserve_cap()
 	return 4 * HABITAT_BREATH_PER_SECOND * 3600
 
-/// Returns TRUE when frame F is part of the sealed cabin.
+/// Returns TRUE when frame F is part of the sealed cabin (excluding front engine bonnet and open rear bumper).
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_frame(obj/structure/vehicleparts/frame/F)
-	return TRUE
+	return !F.body_bed() && !istype(F, /obj/structure/vehicleparts/frame/car/wyoming/lf) && !istype(F, /obj/structure/vehicleparts/frame/car/wyoming/rf) && !istype(F, /obj/structure/vehicleparts/frame/car/wyoming/lb) && !istype(F, /obj/structure/vehicleparts/frame/car/wyoming/rb)
+
+/// Returns total oxygen available to service a suit from this rover's cabin reserve (subtypes may add bed tanks).
+/obj/structure/vehicleparts/axis/car/rover_sealed/proc/service_o2_available()
+	return oxygen_reserve
+
+/// Spends amount of oxygen for suit servicing from cabin reserve (subtypes may draw from bed tanks).
+/obj/structure/vehicleparts/axis/car/rover_sealed/proc/service_o2_spend(amount)
+	var/from_core = min(oxygen_reserve, amount)
+	oxygen_reserve -= from_core
+	return from_core
 
 /// Returns the cabin air ledger, creating it from the stored gas values if needed.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin()
@@ -226,8 +295,8 @@
 	cabin_inert = cabin_air.inert
 	cabin_temperature = cabin_air.temperature
 
-// Open doors and wrecked frames.
-/// Returns the number of breaches in the cabin, from broken frames and open walls.
+// Open doors, smashed windows, breached walls and wrecked frames.
+/// Returns the number of breaches in the cabin, from broken frames, open doors and smashed walls.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_breaches()
 	. = 0
 	for (var/obj/structure/vehicleparts/frame/F in cabin_frames())
@@ -235,7 +304,7 @@
 			.++
 			continue
 		for (var/list/wall in list(F.w_front, F.w_back, F.w_left, F.w_right))
-			if (length(wall) >= 7 && wall[6] && wall[7])
+			if (length(wall) >= 7 && wall[7])
 				.++
 
 /// Returns the number of living humans inside the cabin.
@@ -252,21 +321,33 @@
 		return 0
 	return engine.fueltank.reagents.get_reagent_amount("rover_charge")
 
-// One bounded step: breathing, leaks and cooling, then, while the battery
-// has charge, the panel tops up oxygen, scrubs CO2 and heats.
+/// Returns the minimum battery charge needed for a dt-second cabin life-support step.
+/obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_min_charge(dt)
+	return ROVER_CABIN_CHARGE_PER_SECOND * dt * 0.2
+
+// One bounded step: breathing, leaks and cooling, then, while cabin power is on
+// and the battery has charge, the panel tops up oxygen, repressurises inert gas
+// when sealed, scrubs CO2 and heats.
 /// Advances the cabin air by seconds with occupants, spending battery charge on life support. Returns FALSE if the ledger did not advance.
 /obj/structure/vehicleparts/axis/car/rover_sealed/proc/cabin_step(seconds, occupants)
 	var/datum/habitat_ledger/L = cabin()
-	if (!L.advance(seconds, occupants, cabin_breaches(), barren_ambient_c()))
+	var/holes = cabin_breaches()
+	if (!L.advance(seconds, occupants, holes, barren_ambient_c()))
 		return FALSE
 	var/dt = habitat_clamp(seconds, 0, HABITAT_MAX_STEP_SECONDS)
-	var/use = ROVER_CABIN_CHARGE_PER_SECOND * dt
-	if (battery_charge() >= use)
+	var/idle_factor = (!occupants && !holes && L.breathable() && L.temperature >= ROVER_CABIN_C - 2) ? 0.2 : 1
+	var/cold_factor = barren_cold_active() ? 1.5 : 1
+	var/use = ROVER_CABIN_CHARGE_PER_SECOND * dt * idle_factor * cold_factor
+	if (cabin_power && battery_charge() >= use)
 		engine.fueltank.reagents.remove_reagent("rover_charge", use)
 		var/give = min(max(0, ROVER_OXYGEN_KPA * L.volume - L.oxygen), oxygen_reserve)
 		if (give > 0)
 			oxygen_reserve -= give
 			L.add_gas(give)
+		if (!holes)
+			var/inert_need = max(0, ROVER_INERT_KPA * L.volume - L.inert)
+			if (inert_need > 0)
+				L.add_gas(0, 0, min(inert_need, ROVER_INERT_REPRESS_RATE * dt))
 		var/excess = max(0, L.co2 - ROVER_CO2_TARGET_KPA * L.volume)
 		if (excess > 0)
 			L.scrub_co2(excess)
@@ -275,10 +356,10 @@
 	L.mark_settled()
 	return TRUE
 
-// The panel on a sealed rover's cabin: shows the air and takes suit tanks.
+// The panel on a sealed rover's cabin: shows the air, services suits and takes suit tanks.
 /obj/structure/rover_cabin_panel
 	name = "rover cabin panel"
-	desc = "Shows the rover cabin's air. Use a suit air tank on it to empty the tank into the cabin's oxygen reserve."
+	desc = "Controls the rover cabin life support and services pressure suits. Use it to toggle life support or service your suit, or use a suit air tank on it."
 	icon = 'icons/obj/computers.dmi'
 	icon_state = "solar_screen"
 	anchored = TRUE
@@ -298,17 +379,56 @@
 	if (!R)
 		return
 	var/datum/habitat_ledger/L = R.cabin()
-	to_chat(user, SPAN_NOTICE("Cabin: [round(L.pressure_kpa())] kPa, [round(L.oxygen_kpa(), 0.1)] kPa oxygen, [round(L.temperature)] C. Oxygen reserve [round(R.oxygen_reserve, 0.1)]. Battery [round(R.battery_charge())]."))
+	to_chat(user, SPAN_NOTICE("Cabin ([R.cabin_power ? "on" : "off"]): [round(L.pressure_kpa())] kPa, [round(L.oxygen_kpa(), 0.1)] kPa oxygen, [round(L.temperature)] C. Oxygen reserve [round(R.oxygen_reserve, 0.1)]. Battery [round(R.battery_charge())]."))
 	var/holes = R.cabin_breaches()
 	if (holes)
 		to_chat(user, SPAN_WARNING("[holes] open door\s or breach\s: the cabin is venting."))
+
+/// Services H's worn or held suit tank and heater battery from rover R. Returns the service result list.
+/obj/structure/rover_cabin_panel/proc/service_suit(mob/living/human/H, obj/structure/vehicleparts/axis/car/rover_sealed/R)
+	if (!R || !istype(H))
+		return list("o2" = 0, "power" = 0, "o2_added" = 0, "heat_added" = 0, "msg" = "")
+	R.cabin()
+	var/avail_o2 = R.service_o2_available()
+	var/avail_charge = max(0, R.battery_charge() - ROVER_SUIT_KEEP)
+	var/avail_power = avail_charge * ROVER_CHARGE_POWER_SECONDS
+	var/list/res = pressure_suit_service(H, src, avail_o2, avail_power)
+	if (res["o2"] > 0)
+		R.service_o2_spend(res["o2"])
+	if (res["power"] > 0 && R.engine?.fueltank?.reagents)
+		R.engine.fueltank.reagents.remove_reagent("rover_charge", res["power"] / ROVER_CHARGE_POWER_SECONDS)
+	return res
+
+/obj/structure/rover_cabin_panel/attack_hand(mob/user as mob)
+	var/mob/living/human/H = user
+	var/obj/structure/vehicleparts/axis/car/rover_sealed/R = rover()
+	if (!istype(H) || H.incapacitated() || !R || !within_reach(H, src))
+		return ..()
+	var/toggle_label = R.cabin_power ? "Switch life support off" : "Switch life support on"
+	var/choice = WWinput(H, "Cabin life support is [R.cabin_power ? "on" : "off"]. Battery [round(R.battery_charge())], oxygen reserve [round(R.service_o2_available(), 0.1)].", "Rover cabin panel", "Cancel", list("Service worn suit", toggle_label, "Cancel"))
+	if (QDELETED(src) || QDELETED(R) || QDELETED(H) || H.incapacitated() || !within_reach(H, src))
+		return
+	if (choice == "Service worn suit")
+		var/list/res = service_suit(H, R)
+		to_chat(H, (res["o2_added"] > 0 || res["heat_added"] > 0) ? SPAN_NOTICE(res["msg"]) : SPAN_WARNING(res["msg"]))
+	else if (choice == toggle_label)
+		R.cabin()
+		R.cabin_power = !R.cabin_power
+		to_chat(H, SPAN_NOTICE("You switch the rover cabin life support [R.cabin_power ? "on" : "off"]."))
 
 /obj/structure/rover_cabin_panel/attackby(obj/item/W as obj, mob/user as mob)
 	var/obj/structure/vehicleparts/axis/car/rover_sealed/R = rover()
 	if (R && istype(W, /obj/item/pressure_tank))
 		var/obj/item/pressure_tank/A = W
 		if (A.air_seconds <= 0)
-			to_chat(user, SPAN_WARNING("\The [A] is empty."))
+			R.cabin()
+			var/avail = R.service_o2_available()
+			var/used = A.refill(avail)
+			if (used <= 0)
+				to_chat(user, SPAN_WARNING("\The [R] has no oxygen left to refill \the [A]."))
+				return
+			R.service_o2_spend(used)
+			to_chat(user, SPAN_NOTICE("You refill \the [A] from the rover's oxygen reserve."))
 			return
 		R.cabin() // the time so far ran on the old reserve
 		R.oxygen_reserve += A.air_seconds * HABITAT_BREATH_PER_SECOND
@@ -317,17 +437,24 @@
 		return
 	return ..()
 
+/// Returns the sealed rover axis whose cabin this human is standing inside, or null.
+/mob/living/human/proc/rover_axis()
+	if (!isturf(loc))
+		return null
+	for (var/obj/structure/vehicleparts/frame/F in loc)
+		var/obj/structure/vehicleparts/axis/car/rover_sealed/R = F.axis
+		// Someone on a building's storey over it is not inside.
+		if (istype(R) && !QDELETED(R) && R.cabin_frame(F) && !vehicle_ground_leaves(src, loc, R))
+			return R
+	return null
+
 // The sealed rover cabin a person is in, or null.
 /// Returns the sealed rover or vehicle cabin this human is sheltering in, or null.
 /mob/living/human/proc/rover_cabin()
 	if (!isturf(loc))
 		return sheltering_cabin() // inside a sealed vehicle (naval/personal_submersible.dm)
-	for (var/obj/structure/vehicleparts/frame/F in loc)
-		var/obj/structure/vehicleparts/axis/car/rover_sealed/R = F.axis
-		// Someone on a building's storey over it is not inside.
-		if (istype(R) && !QDELETED(R) && R.cabin_frame(F) && !vehicle_ground_leaves(src, loc, R))
-			return R.cabin()
-	return null
+	var/obj/structure/vehicleparts/axis/car/rover_sealed/R = rover_axis()
+	return R ? R.cabin() : null
 
 // ---------------------------------------------------------------- templates
 
@@ -341,6 +468,14 @@
 // The open rover's drive is a truck's; only its body is not.
 /obj/structure/vehicleparts/axis/car/wyoming/rover
 	body_make = "rover"
+
+/obj/structure/vehicleparts/axis/car/wyoming/rover/drive_fuel_per_tile()
+	if (istype(engine, /obj/structure/engine/internal/electric_drive))
+		return ROVER_DRIVE_CHARGE_PER_TILE
+	return ..()
+
+/obj/structure/vehicleparts/axis/car/wyoming/rover/right_needed()
+	return barren_world() ? 1 : ..()
 
 /obj/effects/premadevehicles/rover
 	icon_state = "4x4"
@@ -387,6 +522,12 @@
 /obj/structure/car_workshop/rover_bay/required_nodes()
 	return list("surface_vehicles")
 
+// Martian water ice is rock-hard solid ground, not open water.
+/obj/structure/car_workshop/rover_bay/bay_floor(turf/T)
+	if (barren_world() && istype(T, /turf/floor/beach/water/ice) && !T.density)
+		return TRUE
+	return ..()
+
 /obj/structure/car_workshop/rover_bay/model_size(model)
 	if (model == "Lodge rover")
 		return 5
@@ -426,6 +567,18 @@
 	SET_LAZY_ON(A.engine, fueltank, B)
 	if (old)
 		qdel(old)
+	// Factory-fit front headlights so rovers can drive through Martian nights.
+	for (var/obj/structure/vehicleparts/frame/F in A.components)
+		if (F.front_frame() && !F.headlight)
+			F.headlight = 1
+			F.update_icon()
+	A.refresh_headlights()
+	// On Sol Zero, skip personal ignition keys so any crewmate can drive the expedition rover.
+	if (istype(map, /obj/map_metadata/nomads/barren/landing_party))
+		A.keyed_vehicle_id = null
+		SET_LAZY_ON(A.engine, key_axis, null)
+		for (var/obj/structure/vehicleparts/frame/F in A.components)
+			F.door_unlocked = TRUE
 	var/obj/structure/vehicleparts/axis/car/rover_sealed/R = A
 	if (istype(R))
 		R.fill_cabin()
@@ -536,9 +689,14 @@ var/global/list/rover_trailers = list()
 	hitch_to(A)
 	to_chat(H, SPAN_NOTICE("You hitch \the [src] to the vehicle."))
 
-// Every trailer hitched to A follows it (called from axis/do_move()).
+// Every trailer hitched to A follows it (called from axis/do_move() and axis/do_matrix()).
 /// Makes every rover trailer hitched to axis A follow it.
 /proc/rover_trailers_follow(obj/structure/vehicleparts/axis/A)
 	for (var/obj/structure/closet/crate/rover_trailer/T in rover_trailers)
 		if (T.hitch == A)
 			T.follow()
+
+#undef ROVER_INERT_REPRESS_RATE
+#undef ROVER_DRIVE_CHARGE_PER_TILE
+#undef ROVER_SUIT_KEEP
+#undef ROVER_CHARGE_POWER_SECONDS
