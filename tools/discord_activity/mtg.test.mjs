@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access, mkdtemp, rm, writeFile, utimes } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rm, writeFile, utimes } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
@@ -78,6 +78,45 @@ describe('ScryfallImageCache (what is kept)', () => {
       const cache = new ScryfallImageCache({ cacheDir: dir, fetchImpl: upstream(calls) });
       await Promise.all([cache.get(spec(ids[0])), cache.get(spec(ids[0]))]);
       assert.equal(calls.length, 1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps count right when pictures arrive together, and trims a full folder on its first use', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-'));
+    try {
+      const options = { cacheDir: dir, fetchImpl: upstream([]), maxCacheBytes: 100 };
+      const on = async cache => (await Promise.all(ids.map(id => access(cache.diskPath(spec(id))).then(() => 1, () => 0)))).reduce((a, b) => a + b);
+      const cache = new ScryfallImageCache(options);
+      await Promise.all(ids.map(id => cache.get(spec(id))));
+      assert.equal(cache.keptBytes, 100);
+      assert.equal(await on(cache), 1);
+
+      const larger = new ScryfallImageCache({ ...options, maxCacheBytes: 1000 });
+      for (const id of ids) await larger.get(spec(id));
+      assert.equal(await on(larger), 4);
+      const restarted = new ScryfallImageCache(options);
+      assert.equal((await restarted.get(spec(ids[0]))).cacheHit, true);
+      assert.equal(await on(restarted), 1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('still counts a picture that could not be removed', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-cache-'));
+    try {
+      const cache = new ScryfallImageCache({ cacheDir: dir, fetchImpl: upstream([]), maxCacheBytes: 100 });
+      await cache.get(spec(ids[0]));
+      // A folder in its place can't be removed as a file, whoever runs this.
+      await rm(cache.diskPath(spec(ids[0])));
+      await mkdir(cache.diskPath(spec(ids[0])));
+      await cache.get(spec(ids[1]));
+      assert.equal(cache.keptBytes, 200);
+      await rm(cache.diskPath(spec(ids[0])), { recursive: true });
+      await cache.get(spec(ids[2]));
+      assert.equal(cache.keptBytes, 100);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

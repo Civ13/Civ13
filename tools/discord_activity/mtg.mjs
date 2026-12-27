@@ -83,9 +83,11 @@ export class ScryfallImageCache {
     this.maxCacheBytes = maxCacheBytes;
     /** Path = the fetch that is under way for it, so that a picture two pages want is fetched once. */
     this.pending = new Map();
-    /** Path = size, the longest unused first; read from disk before the first write. */
+    /** Path = size, the longest unused first; read from disk with the first picture asked for. */
     this.kept = null;
     this.keptBytes = 0;
+    /** The last change to what is kept: one follows the other, so that none removes what another is just adding. */
+    this.changing = Promise.resolve();
   }
 
   diskPath({ size, face, id }) {
@@ -106,7 +108,7 @@ export class ScryfallImageCache {
     const target = this.diskPath(spec);
     try {
       const body = await readFile(target);
-      this.touch(target);
+      await this.touch(target);
       const isJpeg = body.length >= 2 && body[0] === 0xff && body[1] === 0xd8;
       return { body, contentType: isJpeg ? 'image/jpeg' : 'image/webp', cacheHit: true };
     } catch (err) {
@@ -157,40 +159,56 @@ export class ScryfallImageCache {
     const tmp = `${target}.${randomBytes(6).toString('hex')}.tmp`;
     try {
       await writeFile(tmp, body);
-      await rename(tmp, target);
+      await this.inTurn(async () => {
+        await rename(tmp, target);
+        this.keptBytes += body.length - (this.kept.get(target) ?? 0);
+        this.kept.delete(target);
+        this.kept.set(target, body.length);
+        await this.trim(target);
+      });
     } catch (err) {
       await unlink(tmp).catch(() => {});
       throw err;
     }
-    await this.keep(target, body.length);
 
     return { body, contentType, cacheHit: false };
   }
 
+  /** Changes what is kept once earlier changes are done, and after the first look at the disk. */
+  inTurn(change) {
+    const done = this.changing.then(async () => {
+      if (!this.kept) await this.readKept();
+      return change();
+    });
+    this.changing = done.catch(() => {});
+    return done;
+  }
+
   /** Marks a kept picture as just used, on disk as well so that a restart remembers it. */
-  touch(target) {
+  async touch(target) {
     const now = new Date();
     utimes(target, now, now).catch(() => {});
+    if (!this.kept) {
+      await this.inTurn(() => this.trim(target)).catch(() => {});
+    }
     const entry = this.kept?.get(target);
     if (!entry) return;
     this.kept.delete(target);
     this.kept.set(target, entry);
   }
 
-  /** Adds a picture to what is kept, and removes the ones unused the longest while that is too much. */
-  async keep(target, size) {
-    if (!this.kept) {
-      this.reading ??= this.readKept();
-      await this.reading;
-    }
-    this.keptBytes += size - (this.kept.get(target) ?? 0);
-    this.kept.delete(target);
-    this.kept.set(target, size);
-    for (const [oldest, bytes] of this.kept) {
-      if (this.keptBytes <= this.maxCacheBytes || oldest === target) break;
+  /** Removes the pictures unused the longest while there are too many, but not the one just asked for. */
+  async trim(asked) {
+    for (const [oldest, bytes] of [...this.kept]) {
+      if (this.keptBytes <= this.maxCacheBytes) break;
+      if (oldest === asked) continue;
+      try {
+        await unlink(oldest);
+      } catch (err) {
+        if (err?.code !== 'ENOENT') continue; // still on the disk, so it still counts and is tried again
+      }
       this.kept.delete(oldest);
       this.keptBytes -= bytes;
-      await unlink(oldest).catch(() => {});
     }
   }
 
