@@ -138,8 +138,8 @@
 /mob/living/human/proc/begin_train_designer(obj/item/ship_draught/sheet)
 	retire_train_designer()
 	var/datum/train_designer/session = new
-	session.drawer = src
-	session.sheet = sheet
+	SET_LAZY_ON(session, drawer, src)
+	SET_LAZY_ON(session, sheet, sheet)
 	var/list/open = train_designers()
 	open[src] = session
 	return session
@@ -154,8 +154,8 @@
 	qdel(session)
 
 /datum/train_designer
-	var/mob/living/human/drawer = null
-	var/obj/item/ship_draught/sheet = null
+	LAZY_VAR(/mob/living/human, drawer)
+	LAZY_VAR(/obj/item/ship_draught, sheet)
 	var/list/upload = list()
 	var/last_preview = null
 
@@ -164,8 +164,8 @@
 	if (drawer && open[drawer] == src)
 		open -= drawer
 	upload.Cut()
-	drawer = null
-	sheet = null
+	SET_LAZY(drawer, null)
+	SET_LAZY(sheet, null)
 	return ..()
 
 /// Opens the train designer on this sheet for H, replacing any designer they already have open.
