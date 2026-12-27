@@ -171,7 +171,10 @@ var/global/list/limb_work_words = null
 	if (limb_floor_work(kind) && (dir & (NORTH | SOUTH)))
 		set_dir(pick(EAST, WEST))
 	var/obj/effect/dance_rig/R = limbs()
-	return R ? R.work(kind, target, tool && tool == l_hand) : 0
+	if (!R)
+		return 0
+	ground_rest_first(R)
+	return R.work(kind, target, tool && tool == l_hand)
 
 /// Ends the work motion with this run number, if it is still the one going on.
 /mob/living/human/limb_work_stop(number)

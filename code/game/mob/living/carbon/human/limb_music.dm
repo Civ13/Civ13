@@ -111,6 +111,7 @@
 	var/obj/effect/dance_rig/R = limbs()
 	if (!R)
 		return FALSE
+	ground_rest_first(R)
 	if (limb_music != kind || limb_music_from != I)
 		var/watched = !!limb_music
 		limb_music = kind
