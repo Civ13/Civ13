@@ -56,6 +56,11 @@
 	default_material = "wood"
 	value = 1
 
+/obj/item/weapon/material/handle/crude/set_material(var/new_material)
+	..()
+	if (material)
+		name = material.name == "wood" ? "crude wooden handle" : "crude [material.display_name] handle"
+
 /obj/item/stack/material/hardwood
 	name = "hardwood"
 	singular_name = "hardwood plank"

@@ -166,7 +166,8 @@
 		else if (!lacking)
 			lacking = i
 	var/ticks = target ? target.research_ticks(node_id) : 0
-	var/percent = N.cost_ticks ? round(ticks / N.cost_ticks * 100) : 0
+	var/target_cost = book_research_target(node_id, H)
+	var/percent = research_progress_percent(ticks, target_cost)
 	var/state
 	var/label
 	if (known)
@@ -289,9 +290,10 @@
 		out["can_study"] = chapter_reader_state(H, assigned_node) == "study"
 		return out
 	var/ticks = B ? B.research_ticks(assigned_node) : 0
+	var/target_cost = book_research_target(assigned_node, H)
 	out["ticks"] = ticks
-	out["cost"] = N.cost_ticks
-	out["percent"] = N.cost_ticks ? round(ticks / N.cost_ticks * 100) : 0
+	out["cost"] = target_cost
+	out["percent"] = research_progress_percent(ticks, target_cost)
 	var/discipline = node_discipline(assigned_node)
 	var/supply = supply_points(discipline)
 	var/list/worker = book_working_researcher(assigned_node)
@@ -337,8 +339,8 @@
 		out["factors"] = book_pace_factors(N, researcher, worker[2], supply, library)
 		var/per_tick = round(base_tick_rate * worker[2] * late_bench_rate(N) * knowledge_rediscovery_rate(assigned_node) * team_rate(assigned_node, researcher) * rush_rate(N) * library * (supply >= 1 ? 1 : SCHOLAR_UNSUPPLIED_RATE), 0.1)
 		out["pace"] = per_tick
-		if (per_tick > 0 && ticks < N.cost_ticks)
-			out["eta_minutes"] = ui_minutes((N.cost_ticks - ticks) / per_tick * RESEARCH_TICK_INTERVAL)
+		if (per_tick > 0 && ticks < target_cost)
+			out["eta_minutes"] = ui_minutes((target_cost - ticks) / per_tick * RESEARCH_TICK_INTERVAL)
 	return out
 
 // One book on the bench: its chapters marked for the viewer, its unfinished
@@ -366,7 +368,8 @@
 		var/list/entry = progress[node_id]
 		if (!N || entry[1] <= 0)
 			continue
-		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = round(entry[1] / N.cost_ticks * 100)))
+		var/target_cost = book_research_target(node_id, H)
+		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = research_progress_percent(entry[1], target_cost)))
 	return list("name" = "[B.name]", "idx" = index, "is_target" = index == 1 ? 1 : 0, "chapters" = chapters, "unfinished" = unfinished, "copy_missing" = missing, "other_name" = other ? "[other.name]" : null)
 
 // What the viewer brings to the bench.
@@ -645,7 +648,8 @@
 		var/list/entry = progress[node_id]
 		if (!N)
 			continue
-		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = round(entry[1] / N.cost_ticks * 100), "ticks" = entry[1], "cost" = N.cost_ticks, "prototype" = N.mode == RESEARCH_MODE_PROTOTYPE ? (node_needs_demonstration(node_id) ? "demonstration" : N.prototype_display_name()) : null, "prototype_done" = entry[2] ? 1 : 0, "protos_made" = prototype_progress(node_id)[1], "protos_max" = prototype_progress(node_id)[2]))
+		var/target_cost = book_research_target(node_id, H)
+		unfinished += list(list("id" = node_id, "name" = N.name, "percent" = research_progress_percent(entry[1], target_cost), "ticks" = entry[1], "cost" = target_cost, "prototype" = N.mode == RESEARCH_MODE_PROTOTYPE ? (node_needs_demonstration(node_id) ? "demonstration" : N.prototype_display_name()) : null, "prototype_done" = entry[2] ? 1 : 0, "protos_made" = prototype_progress(node_id)[1], "protos_max" = prototype_progress(node_id)[2]))
 	data["unfinished"] = unfinished
 	var/list/writable = list()
 	var/list/write_all = list()

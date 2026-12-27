@@ -237,3 +237,49 @@
 	if (!role || part_rating(role, material_name))
 		return null
 	return "[material_name] is too poor a metal for a working [initial(head.result_name)]."
+
+/// Assembles a flint axe from this handle and a sharpened flint head for user.
+/obj/item/weapon/material/handle/proc/assemble_flint_axe(mob/user, obj/item/weapon/flint/head)
+	if (!user || !user.may_do_after || QDELETED(src) || QDELETED(head) || !istype(head) || !head.sharpened)
+		return
+	if (!(user.client || agent_character_for(user)))
+		return
+	var/obj/item/stack/binding = find_tool_binding(user)
+	if (!binding)
+		to_chat(user, SPAN_WARNING("You need one portion of sinew, rope or crude twine in your inventory or on the ground beneath you to bind the axe head."))
+		return
+	if (user.stat != CONSCIOUS || (loc != user && !isturf(loc)) || !within_reach(user, src) || head.loc != user)
+		return
+	to_chat(user, SPAN_NOTICE("You start binding the flint head to \the [src]..."))
+	if (!do_after(user, 100, src))
+		return
+	if (QDELETED(src) || QDELETED(user) || QDELETED(head) || !head.sharpened || user.stat != CONSCIOUS)
+		return
+	if ((loc != user && !isturf(loc)) || !within_reach(user, src) || head.loc != user)
+		return
+	binding = is_tool_binding(binding) ? binding : find_tool_binding(user)
+	if (!binding || !binding.use(1))
+		to_chat(user, SPAN_WARNING("You need one portion of sinew, rope or crude twine in your inventory or on the ground beneath you to bind the axe head."))
+		return
+	var/weak_binding = istype(binding, /obj/item/stack/crude_twine)
+	var/recovered_head_max = head.recovered_hatchet_head_max
+	var/recovered_head_hp = head.recovered_hatchet_head_hp
+	head.sharpened = FALSE
+	qdel(head)
+	var/turf/T = get_turf(user)
+	var/obj/item/weapon/material/hatchet/tribal/flint/axe = new(T)
+	axe.init_hatchet_wear()
+	apply_tool_handle(axe, material ? material.name : "wood", crafting_quality, maxhealth > 0 ? clamp(health / maxhealth, 0, 1) : 1)
+	if (weak_binding)
+		axe.hatchet_handle_max = max(1, axe.hatchet_handle_max * 0.25)
+		axe.hatchet_handle_hp = min(axe.hatchet_handle_hp, axe.hatchet_handle_max)
+		axe.desc += " Its crude grass binding wears out quickly."
+	if (recovered_head_max)
+		axe.hatchet_head_max = recovered_head_max
+		axe.hatchet_head_hp = recovered_head_hp
+	axe.sync_hatchet_wear()
+	if (loc == user)
+		user.drop_from_inventory(src)
+	qdel(src)
+	to_chat(user, SPAN_NOTICE("You finish making the bound flint axe."))
+	offer_crafted_axe_to_active_hand(user, axe)

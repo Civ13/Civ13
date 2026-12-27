@@ -512,8 +512,9 @@ var/global/list/research_benches = list()
 				if (book_mode)
 					var/obj/item/weapon/book/PB = placed_book()
 					ticks = PB ? PB.research_ticks(node_id) : 0
-				progress_percent = round((ticks / N.cost_ticks) * 100)
-				detail = "[progress_percent]% ([ticks]/[N.cost_ticks])"
+				var/target_cost = book_mode ? book_research_target(node_id, H) : N.cost_ticks
+				progress_percent = research_progress_percent(ticks, target_cost)
+				detail = "[progress_percent]% ([ticks]/[target_cost])"
 			if (RNODE_AVAILABLE)
 				status_text = "Available"
 				status_class = "linkOff"
@@ -550,7 +551,7 @@ var/global/list/research_benches = list()
 			// build_tree_grid_columns() in research_node.dm.
 			"grid_col" = get_node_grid_col(node_id),
 			"is_era_changing" = (N.mode == RESEARCH_MODE_PROTOTYPE),
-			"cost_ticks" = N.cost_ticks,
+			"cost_ticks" = book_mode ? book_research_target(node_id, H) : N.cost_ticks,
 			"min_bench_tier" = N.min_bench_tier,
 			"mode_text" = mode_text,
 			"prereq_ids" = jointext(prereq_ids, ","),
@@ -932,7 +933,7 @@ var/global/list/research_benches = list()
 		else
 			var/list/entry = map.get_node_entry(faction, assigned_node)
 			var/ticks = entry ? entry[RNODE_ENTRY_TICKS] : 0
-			to_chat(user, "Progress: [round((ticks / N.cost_ticks) * 100)]% ([ticks]/[N.cost_ticks]).")
+			to_chat(user, "Progress: [research_progress_percent(ticks, N.cost_ticks)]% ([ticks]/[N.cost_ticks]).")
 			if (N.mode == RESEARCH_MODE_PROTOTYPE)
 				to_chat(user, "A working prototype would also complete this outright.")
 
@@ -999,9 +1000,10 @@ var/global/list/research_benches = list()
 			blocked = "You cannot research this subject here."
 		else if (!has_research_instrument(assigned_node, H))
 			blocked = "It needs the right instrument."
+	var/target_cost = book_research_target(assigned_node, ishuman(user) ? user : null)
 	return list(
 		"job" = "Writing up [N.name]",
-		"progress" = B && N.cost_ticks > 0 ? clamp(B.research_ticks(assigned_node) / N.cost_ticks, 0, 1) : -1,
+		"progress" = B && target_cost > 0 ? clamp(B.research_ticks(assigned_node) / target_cost, 0, 1) : -1,
 		"left" = -1,
 		"blocked" = blocked,
 		"menu" = TRUE)

@@ -131,18 +131,26 @@
 		to_chat(H, SPAN_WARNING("Place a book on the bench and choose an unfinished subject to inspect for."))
 		return FALSE
 	var/list/paths = get_node_recipe_paths(assigned_node)
+	var/list/seen_contact = islist(H.contact_nodes) ? H.contact_nodes[assigned_node] : null
 	var/obj/target = null
+	var/saw_inspected = FALSE
 	for (var/obj/O in range(4, src))
 		if (O == src || QDELETED(O) || storey_out_of_reach(src, O))
 			continue
 		for (var/ptype in paths)
 			if (istype(O, ptype))
-				target = O
+				if (islist(seen_contact) && ("inspect:[O.type]" in seen_contact))
+					saw_inspected = TRUE
+				else
+					target = O
 				break
 		if (target)
 			break
 	if (!target)
-		to_chat(H, SPAN_WARNING("No matching built structure or device is within 4 tiles to inspect."))
+		if (saw_inspected)
+			to_chat(H, SPAN_WARNING("You have already inspected every matching structure within 4 tiles."))
+		else
+			to_chat(H, SPAN_WARNING("No matching built structure or device is within 4 tiles to inspect."))
 		return FALSE
 	var/started_node = assigned_node
 	to_chat(H, SPAN_NOTICE("You begin inspecting \the [target] closely..."))
@@ -164,6 +172,12 @@
 		to_chat(H, SPAN_WARNING("Place a book on the bench and choose an unfinished subject to experiment on."))
 		return FALSE
 	var/started_node = assigned_node
+	var/list/task = research_task_for_node(started_node)
+	var/b_cap = task ? task["pillar_b_cap"] : 50
+	var/b_used = islist(H.exp_pillar_b_dp) ? (H.exp_pillar_b_dp[started_node] || 0) : 0
+	if (b_used >= b_cap)
+		to_chat(H, SPAN_WARNING("You have reached the [b_cap]-point trial limit for <b>[get_research_node(started_node).name]</b>. Use Log Findings, Inspect Nearby Structure, samples or prototypes for the rest."))
+		return FALSE
 	var/odds = research_trial_odds(H, src, started_node)
 	var/trial_num = islist(H.exp_recipes_credited) ? length(H.exp_recipes_credited[started_node]) + 1 : 1
 	var/rkey = "trial:[started_node]:[trial_num]"

@@ -102,6 +102,25 @@ class PersistenceResearchPhase2Tests(unittest.TestCase):
         self.assertIn('"run_experiment"', bench)
         self.assertLess(trials.index('if (room <= 0)\n\t\t\tcontinue'), trials.index('H.field_findings -= ev'))
 
+    def test_dp_progress_percent_and_stone_age_completion_paths(self):
+        book_research = read('code/modules/research_tree/book_research.dm')
+        iface = read('code/modules/research_tree/book_interface.dm')
+        bench = read('code/modules/research_tree/research_bench.dm')
+        tasks = read('code/modules/research_tree/research_tasks.dm')
+        trials = read('code/modules/research_tree/research_trials.dm')
+        self.assertIn('/proc/book_research_target(', book_research)
+        self.assertIn('/proc/research_progress_percent(', book_research)
+        self.assertIn('clamp(round((ticks / target_cost) * 100), 0, 100)', book_research)
+        self.assertIn('research_progress_percent(ticks, target_cost)', iface)
+        self.assertIn('research_progress_percent(ticks, target_cost)', bench)
+        self.assertNotIn('round((ticks / N.cost_ticks) * 100)', bench)
+        self.assertNotIn('round(ticks / N.cost_ticks * 100)', iface)
+        self.assertIn('"basic_furniture"', tasks)
+        self.assertIn('"stone_arms"', tasks)
+        self.assertNotIn('"stone_age_arms"', tasks)
+        self.assertIn('saw_inspected', trials)
+        self.assertIn('trial limit', trials)
+
 
 if __name__ == '__main__':
     unittest.main()

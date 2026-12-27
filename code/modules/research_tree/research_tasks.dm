@@ -99,10 +99,10 @@
 	if (!by_event)
 		by_event = list(
 			// Era 0: Stone
-			"foraging" = list("basic_tools", "herbalism", "basic_agriculture"),
-			"woodworking" = list("primitive_construction", "basic_tools"),
-			"flint" = list("basic_tools", "stone_age_arms"),
-			"hunt" = list("stone_age_arms", "furriery"),
+			"foraging" = list("basic_tools", "primitive_construction", "basic_furniture", "pottery_storage", "weaving", "ritual_worship", "regalia", "herbalism", "basic_agriculture"),
+			"woodworking" = list("primitive_construction", "basic_tools", "basic_furniture"),
+			"flint" = list("basic_tools", "stone_arms"),
+			"hunt" = list("stone_arms", "furriery"),
 			"kiln" = list("pottery_storage", "brickmaking", "clay_lime_fire"),
 			"first_aid" = list("first_line_care", "herbalism"),
 			"charting" = list("early_economy", "papermaking"),
@@ -185,7 +185,7 @@
 					if ("military")
 						events = list("hunt", "blackpowder", "armour_trial", "gun_design")
 					else
-						events = list("woodworking", "smelting", "lathe", "power_grid", "auto_fabricator")
+						events = N.era_tier == 0 ? list("foraging", "woodworking", "smelting") : list("woodworking", "smelting", "lathe", "power_grid", "auto_fabricator")
 			var/is_cap = N.mode == RESEARCH_MODE_PROTOTYPE
 			registry[nid] = list(
 				"events" = events,
