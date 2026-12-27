@@ -221,7 +221,7 @@ var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table(
 			if (istype(O, /obj/structure/bed/chair/drivers))
 				D = O
 	A.check_corners()
-	A.loc = A.corners[2]
+	A.loc = get_turf(A.corners[2])
 	SET_LAZY_ON(D, axis, A)
 	SET_LAZY_ON(A, wheel, D.wheel)
 	SET_LAZY_ON(A.wheel, control, locate(/obj/structure/vehicleparts/frame) in D.loc)
@@ -237,11 +237,7 @@ var/global/list/aircraft_light_plane_layout = aircraft_light_plane_layout_table(
 				SET_LAZY_ON(P, link, A)
 				P.dir = SOUTH
 				A.components += P
-	A.check_matrix()
-	// Know what is aboard before the first move looks ahead over the hull.
-	A.add_transporting(FALSE)
-	for (var/obj/O in parts)
-		O.update_icon()
+	A.vehicle_finalize_assembled(parts, null, TRUE)
 	return A
 
 // Planes take their wheels on the four corner sections, as cars do.

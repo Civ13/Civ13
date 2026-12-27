@@ -335,7 +335,7 @@ var/type_guard_runtime_error = FALSE
 /proc/type_guard_frame_registry()
 	var/before = length(vehicle_frames)
 	var/obj/structure/vehicleparts/frame/F = new(locate(20, 5, 1))
-	type_guard_check(istype(F.walls) && F.roof && F.roof_turret, "a new vehicle frame has its walls and roof pictures")
+	type_guard_check(islist(F.w_front) && F.roof && F.roof_turret, "a new vehicle frame has its wall lists and roof pictures")
 	type_guard_check(vehicle_frames[F] && vehicle_frames.len == before + 1, "and is among the frames of the world")
 	qdel(F)
 	type_guard_check(length(vehicle_frames) == before, "one deleted whole, as a preview is, leaves them again")

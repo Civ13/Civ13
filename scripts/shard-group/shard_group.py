@@ -200,6 +200,7 @@ KINDS = ('SURFACE', 'OCEANIC', 'UNDERGROUND', 'RAILYARD', 'RAID', 'ORBIT', 'OTHE
 # settings the host writes into the slot's cfg/fortress.json (embark_site.dm in PS13). PS13_ROUND
 # is the game without Fortress Mode, alone in its group: everybody in one world, round after round.
 PS13_KINDS = ('PS13_LOBBY', 'PS13_FORT', 'PS13_ROUND')
+KEPLER_KINDS = ('KEPLER_STATION',)
 # What differs between the games a group can host: the .dme the world compiles from, the
 # folder its config.txt lives in, whether regions pick a map into a selected-map block
 # (PS13 generates its levels, so its regions name no map), which kinds it may use, and the
@@ -213,6 +214,9 @@ GAME_PROFILES = {
              # Gitignored files the prebuild writes that the world reads at run time. A build made
              # in the staging or shared tree hands them over with the .dmb (copy_prebuilt).
              'prebuilt': ('tgui/public/*.bundle.*', '_maps/**/*.storeys.dmm')},
+    'kepler': {'dme': 'tgstation.dme', 'config_dir': 'config', 'maps': False, 'kinds': KEPLER_KINDS,
+               'prebuild': ('tgui',),
+               'prebuilt': ('tgui/public/*.bundle.*',)},
 }
 PREBUILD_SECONDS = 1800  # a first tgui build installs its packages
 # Civ13-only group switches a PS13 group must leave off.
@@ -229,17 +233,17 @@ def game_profile(group):
 
 
 # Kinds whose world never saves: an ordinary round with SKIP_PERSISTENCE_SAVING (region_mode_config).
-UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND')
+UNSAVED_KINDS = ('EVENT', 'TUTORIAL', 'GATEWAY', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND', 'KEPLER_STATION')
 # Kinds that stay up for players even while the lands are down (Val, 2026-11-21: the
 # tutorial stays current and available): never asleep, back at once after a crash, and
 # updated by a plain restart on their own port while empty, never a standby handover. An
 # Outbreak world cannot load beside itself either: two of them would write the same records.
-ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND')
+ALWAYS_UP_KINDS = ('GATEWAY', 'TUTORIAL', 'OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_LOBBY', 'PS13_ROUND', 'KEPLER_STATION')
 # One world alone in a group that does not save: Outbreak (which writes its own records), a server
 # that plays one map round after round (ROUNDS, such as Deep Crew), Hotel Delphine (HOTEL), and
 # Pocket Stronghold's rounds. It is its group's mainland, and still restarts onto an update by
 # itself while it is empty.
-LONE_KINDS = ('OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_ROUND')
+LONE_KINDS = ('OUTBREAK', 'ROUNDS', 'HOTEL', 'PS13_ROUND', 'KEPLER_STATION')
 GATEWAY_MAP = 'maps/special/gateway.dmm'
 # Val (2026-12-06): the gateway has features of its own now, so it takes updates like the
 # tutorial: the host service builds each update beside it and restarts it in place on its own
@@ -505,6 +509,9 @@ BESIDE = {
     'hotel': {'kind': 'HOTEL', 'name': 'Hotel Delphine', 'map': 'maps/special/hotel_delphine.dmm', 'port': 2021,
               'save_minutes': None, 'hub_name': 'Civilization 13 - Hotel Delphine', 'noun': 'Hotel Delphine',
               'public': False, 'extra': {'discord_play_agent': True}},
+    'kepler-station': {'game': 'kepler', 'kind': 'KEPLER_STATION', 'region': 'station', 'name': 'Kepler Station', 'port': 1925,
+                       'save_minutes': None, 'hub_name': 'Kepler Station (KSCC13)', 'noun': 'Kepler Station',
+                       'extra': {'discord_play_agent': True}},
 }
 # What such a server takes over from the main group's file: this machine's tools and address, and
 # how its worlds are updated and backed up. Never its regions, bot, helpers or relay.
@@ -515,6 +522,8 @@ BESIDE_SHARED_KEYS = ('live', 'repository', 'revision', 'fetch', 'compiler', 'da
 # Pocket Stronghold is a repository of its own: its checkout, its master, and no rust_g of Civ13's.
 PS13_REPOSITORY = 'https://github.com/Valgorithms/Pocket-Stronghold-13'
 PS13_FOLDER = 'Pocket-Stronghold-13'
+KEPLER_REPOSITORY = 'https://github.com/valzargaming/kepler-station'
+KEPLER_FOLDER = 'Kepler-Station-13'
 
 
 def unused_backup_path(path):
@@ -677,6 +686,21 @@ def check_ps13_group(group, regions, mainland):
             raise ValueError('%s is a Civ13 setting; a ps13 group must leave it off' % key)
     if group.get('compile_source_region') is not None:
         raise ValueError('compile_source_region is a Civ13 setting; a ps13 group must leave it out')
+
+
+def check_kepler_group(group, regions, mainland):
+    """A Kepler Station group: one KEPLER_STATION region alone, which is the mainland, and none
+    of Civ13's own switches."""
+    stations = [r['id'] for r in regions if r['kind'] == 'KEPLER_STATION']
+    if len(regions) != 1 or len(stations) != 1:
+        raise ValueError('a kepler group has exactly one KEPLER_STATION region')
+    if mainland != stations[0]:
+        raise ValueError('the mainland of a kepler group must be its KEPLER_STATION region')
+    for key in PS13_REFUSED_SWITCHES:
+        if group.get(key):
+            raise ValueError('%s is a Civ13 setting; a kepler group must leave it off' % key)
+    if group.get('compile_source_region') is not None:
+        raise ValueError('compile_source_region is a Civ13 setting; a kepler group must leave it out')
 
 
 def fill_ports(group, listening=None):
@@ -868,6 +892,8 @@ def check_group(group, path):
         raise ValueError('mainland must be one of the region ids')
     if group['game'] == 'ps13':
         check_ps13_group(group, regions, mainland)
+    elif group['game'] == 'kepler':
+        check_kepler_group(group, regions, mainland)
     # Raid worlds reset and send everyone home; nobody can live in one.
     if any(r['id'] == mainland and r['kind'] == 'RAID' for r in regions):
         raise ValueError('the mainland cannot be a RAID region')
@@ -1378,8 +1404,8 @@ def region_config(group, region):
             'save_timeout_seconds': group['save_timeout_seconds'], 'start_timeout_seconds': group['start_timeout_seconds'],
             'backups_kept': group['backups_kept'], 'min_free_disk_mb': group['min_free_disk_mb'],
             'group_config': group['_path'], 'region': region['id'],
-            # A PS13 lobby never saves; its fortress slots save when the group does.
-            'persistent': group['persistent'] and region['kind'] not in ('PS13_LOBBY', 'PS13_ROUND'),
+            # A PS13 lobby or Kepler Station never saves; PS13 fortress slots save when the group does.
+            'persistent': group['persistent'] and region['kind'] not in ('PS13_LOBBY', 'PS13_ROUND', 'KEPLER_STATION'),
             'game': group.get('game', 'civ13'),
             'lobby_gateway': group['persistent'] and region['kind'] == 'GATEWAY',
             'vehicle_lock_handoffs': (group.get('vehicle_lock_handoffs', False) and group['save_minutes'] > 0
@@ -4496,7 +4522,7 @@ def write_region_settings(group, region, path, platform, git):
     copied = apply_overlays(group, region, path)
     if group.get('game', 'civ13') == 'ps13':
         ps13_config(group, region, path)
-    else:
+    elif group.get('game', 'civ13') != 'kepler':
         region_mode_config(group, region, path / 'config' / 'config.txt')
     return copied
 
@@ -4527,6 +4553,9 @@ def write_tree(group, region, path, revision, platform, git, live, compiles=True
     if group.get('game', 'civ13') == 'ps13':
         prepare_ps13_tree(group, region, path)
         return
+    if group.get('game', 'civ13') == 'kepler':
+        prepare_kepler_tree(group, region, path)
+        return
     (path / 'config').mkdir(exist_ok=True)
     region_mode_config(group, region, path / 'config' / 'config.txt')
     if group.get('rust_g'):
@@ -4552,6 +4581,17 @@ def prepare_ps13_tree(group, region, path):
             shutil.copyfile(group['rust_g'], target.with_name(target.name + '.new'))
             gaia_host.replace_file(target.with_name(target.name + '.new'), target)
     ps13_config(group, region, path)
+    (path / 'region.dme').write_bytes((path / game_profile(group)['dme']).read_bytes())
+
+
+def prepare_kepler_tree(group, region, path):
+    """The rest of prepare_tree for a Kepler Station region: optional rust_g beside the world,
+    and region.dme as a plain copy of tgstation.dme (Kepler keeps its own config and maps)."""
+    if group.get('rust_g'):
+        target = path / Path(group['rust_g']).name
+        if not target.is_file() or target.read_bytes() != Path(group['rust_g']).read_bytes():
+            shutil.copyfile(group['rust_g'], target.with_name(target.name + '.new'))
+            gaia_host.replace_file(target.with_name(target.name + '.new'), target)
     (path / 'region.dme').write_bytes((path / game_profile(group)['dme']).read_bytes())
 
 
@@ -5757,6 +5797,21 @@ def ps13_checkout(group):
     return folder / PS13_FOLDER
 
 
+def kepler_checkout(group):
+    """Where this host keeps Kepler Station: the checkout a group beside this one already builds
+    from, else the folder beside the main game's checkout (made by game-on when missing)."""
+    for beside, spec in BESIDE.items():
+        other = beside_group(group, beside) if spec.get('game') == 'kepler' else None
+        if other:
+            return Path(other['repository'])
+    folder = Path(group['repository']).resolve().parent
+    if folder.is_dir():
+        found = next((p for p in sorted(folder.iterdir()) if p.name.lower() == KEPLER_FOLDER.lower()), None)
+        if found:
+            return found
+    return folder / KEPLER_FOLDER
+
+
 def beside_regions(spec, beside, port):
     """The regions of a new server of BESIDE, the first on port and the others after it."""
     first = {'id': spec.get('region', beside), 'name': spec['name'], 'kind': spec['kind'], 'port': port}
@@ -5786,7 +5841,8 @@ def plan_beside(group, beside, path, port, platform):
     held = next((p for p in wanted(chosen) if not free(p)), None)
     if held:
         raise Refused('port %d is already in use on this machine; choose another one' % held)
-    ps13 = spec.get('game') == 'ps13'
+    game = spec.get('game', 'civ13')
+    external = game != 'civ13'
     regions = beside_regions(spec, beside, chosen)
     taken.update(wanted(chosen))
     region = regions[0]
@@ -5806,8 +5862,9 @@ def plan_beside(group, beside, path, port, platform):
     resolved_doorman = local_doorman_port(group)
     if 'doorman_port' in raw or resolved_doorman != gaia_host.FREEZE_DEFAULTS['doorman_port']:
         server['doorman_port'] = resolved_doorman
-    if ps13:
-        server.update(game='ps13', repository=ps13_checkout(group).as_posix())
+    if external:
+        checkout = ps13_checkout(group) if game == 'ps13' else kepler_checkout(group)
+        server.update(game=game, repository=checkout.as_posix())
         server.pop('rust_g', None)
         # Never the main group's: a commit or branch of Civ13's is not in this repository, and the
         # launcher's deploy pulls only Civ13's checkout, so this one fetches its own updates.
@@ -5819,7 +5876,7 @@ def plan_beside(group, beside, path, port, platform):
         maintenance['time'] = later(group['maintenance']['time'], 1)
         server['maintenance'] = maintenance
     warnings = []
-    if raw.get('overlay') and not ps13:  # the shared overlay holds Civ13's settings
+    if raw.get('overlay') and not external:  # the shared overlay holds Civ13's settings
         local = Path(raw['overlay']) / LOCAL_CONFIG
         if local.is_file() and front_config_lines(local.read_text(encoding='utf-8-sig')):
             warnings.append('The shared overlay %s holds the bot link, which belongs to the main world, so %s does not use it.'
@@ -5865,7 +5922,7 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         except ValueError as error:
             raise Refused(str(error))
     region = next(r for r in server['regions'] if r['kind'] == spec['kind'])
-    ps13 = server['game'] == 'ps13'
+    external = server['game'] != 'civ13'
     if not new and port is not None and port != region['port']:
         raise Refused('%s is already set up on port %d; use set-port on %s to move it' % (noun, region['port'], server['_path']))
     try:
@@ -5895,8 +5952,8 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         steps.append('Make its folder there. It is not started; its first start compiles it.' if len(server['regions']) == 1
                      else 'Make a folder there for each of its %d worlds. None is started; a first start compiles it.' % len(server['regions']))
     admins = shared_file(group, 'admins.txt')
-    # Pocket Stronghold reads its own admin list (cfg/admins.txt, in its overlay).
-    copy_admins = (not ps13 and not front_shared(server) and not (region_dir(server, region['id']) / 'SQL' / 'admins.txt').is_file()
+    # External games (Pocket Stronghold, Kepler Station) read their own admin list from their overlay.
+    copy_admins = (not external and not front_shared(server) and not (region_dir(server, region['id']) / 'SQL' / 'admins.txt').is_file()
                    and admins.is_file())
     if copy_admins:
         steps.append('Copy the main world\'s admin list to it. Later changes to one list do not reach the other.')
@@ -5919,7 +5976,7 @@ def add_beside(group, beside, port=None, apply=False, platform=None):
         local = Path(region['overlay']) / LOCAL_CONFIG
         if not local.exists():
             local.parent.mkdir(parents=True, exist_ok=True)
-            local.write_text('%s %s\n' % ('SERVERNAME' if ps13 else 'SERVER_NAME', spec['hub_name']), encoding='utf-8')
+            local.write_text('%s %s\n' % ('SERVERNAME' if external else 'SERVER_NAME', spec['hub_name']), encoding='utf-8')
         write_json_atomic(path, written)
     server = load_group(str(path) if new else server['_path'])
     done = {'created': []} if made else setup(server, platform)

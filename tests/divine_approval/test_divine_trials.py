@@ -53,7 +53,7 @@ class DivineTrialSources(unittest.TestCase):
 
     def test_hooks(self):
         worship = read('code/game/mob/groups/faith_worship.dm')
-        self.assertIn('if (M.faith_uplift())\n\t\t\tdivine_trial_note(M, "worship", 1, A)', worship)
+        self.assertIn('if (M.faith_uplift(fervor))\n\t\t\tdivine_trial_note(M, "worship", 1, A)', worship)
         self.assertIn('divine_trial_note(M, "pilgrimage", 1, A)', worship)
         self.assertIn('divine_trial_note(src, "offer", value, A)', read('code/modules/divine/divine_favour.dm'))
         self.assertIn('divine_trial_note(user, "burial", ., src)', read('code/modules/research_tree/death_burial.dm'))

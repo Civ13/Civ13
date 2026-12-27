@@ -396,12 +396,7 @@
 	check_matrix()
 	fit_parts()
 	hand_built = TRUE
-	for (var/obj/O in components)
-		O.update_icon()
-	// The engine faces the way the vehicle does from the start (a car engine is drawn half a tile over by its facing).
-	if (engine && !QDELETED(engine) && engine.dir != facing)
-		engine.dir = facing
-		engine.update_icon()
+	vehicle_finalize_assembled()
 	return null
 
 // Why this character may not take the vehicle apart, or null.
@@ -409,10 +404,14 @@
 /obj/structure/vehicleparts/axis/proc/take_apart_refusal(mob/living/human/H)
 	if (!components.len)
 		return "it is not assembled"
-	if (!hand_built)
-		return "it was not built by hand"
+	if (non_dismantlable)
+		return "it cannot be taken apart"
 	if (moving || currentspeed || (engine && engine.on))
 		return "stop it and switch the engine off first"
+	if (chained_frame())
+		return "a padlock holds a wheel; open it or cut it off first"
+	if (H && keyed_vehicle_id && !key_access(H))
+		return "you need its key to take it apart"
 	var/datum/craft/vehicle/C = craft_of_axis(src, FALSE)
 	if (H && C && C.register && C.register.party && !C.register.is_owner(H))
 		return "it is registered to [party_train_party_name(C.register.party)]"
@@ -450,6 +449,9 @@
 			if (W.ship == src)
 				SET_LAZY_ON(W, ship, null)
 				W.anchored = FALSE
+		for (var/obj/structure/vehicleparts/license_plate/P in get_turf(O)) // any storey: a hull or vehicle carries its whole tile
+			if (P.axis == src)
+				SET_LAZY_ON(P, axis, null)
 	for (var/obj/O in components)
 		if (istype(O, /obj/effect/pseudovehicle))
 			qdel(O)
@@ -464,6 +466,8 @@
 		if (engine.fueltank)
 			engine.fueltank.anchored = FALSE
 			SET_LAZY_ON(engine, fueltank, null)
+		if (engine.key_axis == src)
+			SET_LAZY_ON(engine, key_axis, null)
 		engine.on = FALSE
 		engine.anchored = FALSE
 		SET_LAZY(engine, null)
@@ -538,11 +542,10 @@ var/global/list/vehicle_assembly_colors = vehicle_assembly_colors_table()
 		return
 	var/list/options = list()
 	if (components.len)
-		if (hand_built)
+		if (!non_dismantlable)
 			options += list("Fit new parts", "Take it apart")
 			if (length(built_turrets()))
 				options += "Turret style"
-		else
 			options += "Strip it down" // vehicle_field_strip.dm
 		if (!ship)
 			options += "Draw its lines"

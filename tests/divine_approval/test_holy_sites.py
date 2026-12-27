@@ -37,7 +37,8 @@ class HolySiteSources(unittest.TestCase):
 
     def test_worship_asks_the_site(self):
         self.assertLess(WORSHIP.index('A.faith_site_ready(src)'), WORSHIP.index('A.session = TRUE'))
-        self.assertIn('A.faith_site_hold(src, FAITH_WORSHIP_TIME, start)', WORSHIP)
+        self.assertIn('A.faith_site_hold(src, duration, start)', WORSHIP)
+        self.assertIn('A.faith_hold_movable(src, duration)', WORSHIP)
         self.assertIn('A.faith_site_took_part(M)', WORSHIP)
         self.assertIn('attendees = A.faith_site_cap(attendees)', WORSHIP)
         self.assertIn('faith_altar_dress(look)', RELIGIONS)

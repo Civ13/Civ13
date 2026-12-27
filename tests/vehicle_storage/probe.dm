@@ -96,9 +96,8 @@ var/storage_runtime_error = FALSE
 	storage_check(damaged, "the aluminium car has a representative wall")
 	if (!damaged)
 		return
-	var/datum/wall_config/wall_condition = damaged.walls.vars[wall_side]
-	wall_condition.current_health = 7
 	var/car_weight = damaged.wall_weight(wall)
+	wall[5] = 7
 	var/car_wall_health = wall[5]
 	var/car_wall_armor = wall[4]
 	var/damaged_x = damaged.x
@@ -147,10 +146,9 @@ var/storage_runtime_error = FALSE
 		if (F.x == damaged_x && F.y == damaged_y)
 			same = F
 	var/list/restored_wall = same ? same.vars["w_[wall_side]"] : null
-	var/datum/wall_config/restored_condition = same ? same.walls.vars[wall_side] : null
-	storage_check(restored_condition && restored_condition.current_health == 7, "damage is kept")
+	storage_check(restored_wall && restored_wall[5] == 7, "damage is kept")
 	storage_check(same && same.hull_material == "aluminium" && car_weight > 0 && same.wall_weight(restored_wall) == car_weight, "a garage round trip keeps the aluminium material and its calculated wall weight")
-	storage_check(restored_wall && restored_wall[4] == car_wall_armor && restored_wall[5] == car_wall_health, "already scaled hull armour and maximum health are not scaled again")
+	storage_check(restored_wall && restored_wall[4] == car_wall_armor && restored_wall[5] == car_wall_health, "already scaled hull armour and wall health are not scaled again")
 	storage_check(!storage_unsaved_parts(back), "every rebuilt part is saved with the map again")
 	storage_check(back.key_access(H) && back.wheel && back.wheel.drivingchair == back.wheel.loc && back.wheel.control && back.wheel.control.axis == back, "the key starts it and the wheel belongs to its seat")
 

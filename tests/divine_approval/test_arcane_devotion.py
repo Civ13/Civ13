@@ -29,8 +29,8 @@ class ArcaneDevotionSource(unittest.TestCase):
         self.assertNotIn('divine_alert_operators', devote)
 
     def test_rate_caps_and_worship(self):
-        self.assertIn('#define ARCANE_DEVOTION_STEP 6000', TEXT)
-        self.assertIn('#define ARCANE_DEVOTION_WORSHIP 18000', TEXT)
+        self.assertIn('#define ARCANE_DEVOTION_STEP 600', TEXT)
+        self.assertIn('#define ARCANE_DEVOTION_WORSHIP 1800', TEXT)
         loop = body(TEXT, '/mob/living/human/proc/arcane_devotion_loop(')
         self.assertIn('ward_refill(target, arcane_devotion_rate(god), "devotion", src)', loop)
         self.assertIn('O.arcane_altar_worship(src)', loop)

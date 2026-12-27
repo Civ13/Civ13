@@ -13,6 +13,7 @@ A host runs one main world and can run any of the games below beside it, on the 
 | Deep Crew | [deep-crew.md](deep-crew.md) | A server of its own with one world |
 | Outbreak | [outbreak.md](outbreak.md) | A server of its own with one world |
 | Extended Station | [station.md](station.md) | A server of its own with one world |
+| Kepler Station | [kepler-station.md](kepler-station.md) | A server of its own with one world |
 
 ## Switching a game on
 

@@ -54,15 +54,6 @@
 	if (!noroof)
 		for(var/obj/structure/turret/TR in T) // any storey: the vehicle frame carries its whole tile
 			TR.update_icon()
-		for (var/obj/CC in T) // any storey: the vehicle frame carries its whole tile
-			if (istype(CC, /obj/structure/bed/chair/drivers) && istype(axis, /obj/structure/vehicleparts/axis/heavy))
-				roof.icon_state = "roof_steel_hatch_driver"
-			else if (istype(CC, /obj/structure/bed/chair) && istype(axis, /obj/structure/vehicleparts/axis/heavy))
-				roof.icon_state = "roof_steel_hatch"
-			else if (istype(CC, /obj/structure/engine) && istype(axis, /obj/structure/vehicleparts/axis/heavy))
-				roof.icon_state = "roof_steel_exhaust"
-			else if (istype(CC, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && istype(axis, /obj/structure/vehicleparts/axis/heavy))
-				roof.icon_state = "roof_steel_closedhatch"
 		if (axis)
 			if (broken)
 				ticon = broken_icon
@@ -75,6 +66,16 @@
 				roof = image(icon=icon, loc=src, icon_state=replacetext(src.icon_state,"frame","roof"), layer=9.9)
 		else
 			roof = image(icon=icon, loc=src, icon_state=replacetext(src.icon_state,"frame","roof"), layer=9.9)
+		if (istype(axis, /obj/structure/vehicleparts/axis/heavy) && icon == 'icons/obj/vehicles/vehicleparts.dmi')
+			for (var/obj/CC in T) // any storey: the vehicle frame carries its whole tile
+				if (istype(CC, /obj/structure/bed/chair/drivers))
+					roof.icon_state = "roof_steel_hatch_driver"
+				else if (istype(CC, /obj/structure/bed/chair))
+					roof.icon_state = "roof_steel_hatch"
+				else if (istype(CC, /obj/structure/engine))
+					roof.icon_state = "roof_steel_exhaust"
+				else if (istype(CC, /obj/item/weapon/reagent_containers/glass/barrel/fueltank))
+					roof.icon_state = "roof_steel_closedhatch"
 
 		if (override_roof_icon)
 			roof.icon_state = override_roof_icon

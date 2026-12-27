@@ -362,3 +362,12 @@ LANGUAGE english
 ## information: falls, hits, parries, slips, sprawls, sinking, drowning) or OFF.
 ## Default FULL when the line is absent.
 # BODY_MOTION FULL
+
+## Asset streaming (core/core_assets.dme, config/assets.json):
+## Build content-hashed .zip preload packs and UI webroot files with:
+##   python3 core/tools/assets/build_packs.py --config config/assets.json --root . --out-dir dist/assets --clean
+## Leave commented for default local BYOND delivery (preload_rsc = 1, lazy browse_rsc).
+#ASSET_CDN_BASE_URL https://cdn.example.invalid/civ13
+#ASSET_MANIFEST_PATH config/assets_manifest.json
+#ASSET_PRELOAD_POLICY 1
+#ASSET_UI_MODE auto

@@ -30,7 +30,7 @@ var/global/list/trait_category_members = trait_category_members_table()
 	"health" = list("Strong Immune System", "Weak Immune System", "Hemophilia", "Thick Skinned", "Low Pain Tolerance", "Heat Tolerance", "Heat Sensitivity", "Cold Tolerance", "Cold Sensitivity", "Light Eater", "Glutton", "Vegan", "Carnivore", "Bee Sting Allergy", "Sting Resistant", "Hay Fever", "Shellfish Allergy"),
 	"senses" = list("Blind", "Nearsighted", "Farsighted", "Deaf", "Mute", "Stutter"),
 	"mind" = list("Quick Learner", "Slow Learner", "Bookworm", "Dyslexic", "Autistic", "ADHD"),
-	"temper" = list("Introverted", "Extroverted", "Empathetic", "Squeamish"))
+	"temper" = list("Introverted", "Extroverted", "Empathetic", "Squeamish", "Devout"))
 
 // One extra line under a trait in the picker, such as how long a choice lasts.
 var/global/list/trait_notes = list()

@@ -28,6 +28,7 @@
 #define FAITH_SITE_SPACING 3
 #define FAITH_SITE_DEDICATE_TIME 100
 #define FAITH_SHRINE_ATTENDEES 4
+#define FAITH_CULTIST_SHRINE_ATTENDEES 8
 #define FAITH_STUPA_SAMPLE 20             // deciseconds between looks at who is where
 #define FAITH_FIRE_PER_LOG 9000           // 15 minutes of fire per piece of wood
 #define FAITH_FIRE_MAX 144000             // at most 4 hours of fire laid in
@@ -225,12 +226,13 @@ var/global/list/faith_site_markers = null
 	icon_state = "shrine_wall_lamp"
 
 /obj/structure/altar/holy_site/shrine/faith_site_cap(list/attendees)
-	if (attendees.len <= FAITH_SHRINE_ATTENDEES)
+	var/cap = faith_style(religion) == "Cultists" ? FAITH_CULTIST_SHRINE_ATTENDEES : FAITH_SHRINE_ATTENDEES
+	if (attendees.len <= cap)
 		return attendees
-	return attendees.Copy(1, FAITH_SHRINE_ATTENDEES + 1)
+	return attendees.Copy(1, cap + 1)
 
 /obj/structure/altar/holy_site/shrine/faith_site_temple_ok()
-	return FALSE
+	return faith_style(religion) == "Cultists"
 
 // The stupa: worshippers walk round it while the session is held.
 /obj/structure/altar/holy_site/stupa
@@ -326,6 +328,12 @@ var/global/list/faith_site_markers = null
 	kept[ckey] = today
 	W.wheel_turned = kept
 	W.arcane_altar_worship(src)
+	if (world.time >= faith_private_pray_next)
+		faith_private_pray_next = world.time + 18000
+		need_note_prayer(200)
+	if (world.time >= faith_wheel_mood_next)
+		faith_wheel_mood_next = world.time + 72000
+		adjust_mood(1, "turning a prayer wheel")
 	to_chat(src, SPAN_NOTICE("The prayers on \the [W] go round with your own."))
 	faith_wheel_turned(W) // faith_site_rules.dm (hidden)
 	return TRUE
@@ -560,6 +568,7 @@ var/global/list/faith_site_markers = null
 #undef FAITH_SITE_SPACING
 #undef FAITH_SITE_DEDICATE_TIME
 #undef FAITH_SHRINE_ATTENDEES
+#undef FAITH_CULTIST_SHRINE_ATTENDEES
 #undef FAITH_STUPA_SAMPLE
 #undef FAITH_FIRE_PER_LOG
 #undef FAITH_FIRE_MAX

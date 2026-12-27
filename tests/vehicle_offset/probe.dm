@@ -1320,9 +1320,13 @@ var/list/vehicle_offset_probe_receipt = list()
 			oa_maxx = max(oa_maxx, T.x)
 			oa_maxy = max(oa_maxy, T.y)
 		vehicle_offset_probe_assert(oa_turned && oa_tiles.len == oa_frames && (oa_maxx - oa_minx + 1) * (oa_maxy - oa_miny + 1) == oa_frames, "frame_turn_whole_with_axis_off_front_left_[oa_turn] ([oa_turned] [oa_maxx - oa_minx + 1]x[oa_maxy - oa_miny + 1] for [oa_frames])")
-	// The factory puts the axis on the front-left frame whatever way it faces.
-	var/obj/structure/vehicleparts/axis/FJ = spawn_vehicle("jeep", locate(52, 25, 1), NORTH)
-	vehicle_offset_probe_assert(FJ && get_turf(FJ) == get_turf(FJ.corners[2]), "factory_axis_on_front_left")
+	// The workshop puts the axis on the front-left corner turf whatever way it faces.
+	var/obj/structure/car_workshop/FW = new(locate(51, 24, 1))
+	var/obj/effects/premadevehicles/asno/piccolino/FBP = new(null, TRUE)
+	var/obj/structure/vehicleparts/axis/FJ = FW.assemble_layout(FBP, 3)
+	qdel(FBP)
+	qdel(FW)
+	vehicle_offset_probe_assert(FJ && isturf(FJ.loc) && get_turf(FJ) == get_turf(FJ.corners[2]), "workshop_axis_on_front_left_turf")
 
 	// Corner sliding for frame vehicles (vehicle_free_steer_frame.dm): at
 	// heading 40 a car meets a wall ahead, slides east along it without a
