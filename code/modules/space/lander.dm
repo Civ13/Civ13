@@ -935,6 +935,10 @@ var/global/list/landed_landers = list()
 /obj/structure/landed_lander/proc/ambient_c()
 	return barren_ambient_c()
 
+/// Returns the parts of it that a tilted screen seen from bearing leaves out for a player on T, or null.
+/obj/structure/landed_lander/proc/tilt_cut(turf/T, bearing)
+	return null
+
 /// Returns the hull panels standing round its deck, each facing out.
 /obj/structure/landed_lander/proc/hull_panels()
 	return list()

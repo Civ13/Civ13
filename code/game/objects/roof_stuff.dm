@@ -393,12 +393,11 @@
 		roofs_list_index = 0
 	else if (roof_overlay)
 		roofs_list -= roof_overlay
-	if (clients.len)
-		for (var/mob/living/human/H as anything in human_mob_list)
-			if (H.roofs_hidden)
-				H.roofs_hidden -= roof_overlay
-			if (H.client && H.client == H.roofs_client)
-				H.client.images -= roof_overlay
+	for (var/mob/living/human/H as anything in human_mob_list)
+		if (H.roofs_hidden)
+			H.roofs_hidden -= roof_overlay
+		if (H.client && H.client == H.roofs_client)
+			H.client.images -= roof_overlay
 	if (roof_overlay)
 		roof_overlay.alpha = 255
 	loc = null

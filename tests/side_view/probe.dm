@@ -250,6 +250,10 @@ var/side_view_probe_checks = 0
 	pane.storey_fitting = 1
 	var/obj/structure/loft/beside = side_view_probe_upstairs(/obj/structure/loft/wall, 7, 6, 1)
 	side_view_probe_assert(V.wall_beside(get_turf(pane), 1) == beside, "upstairs_window_in_its_wall")
+	// A room's wall that meets it from behind is another one.
+	side_view_probe_upstairs(/obj/structure/loft/wall, 6, 7, 1)
+	side_view_probe_upstairs(/obj/structure/loft/wall, 5, 6, 1)
+	side_view_probe_assert(V.wall_beside(get_turf(pane), 1) in list(beside, V.wall_at(locate(5, 6, 1), 1)), "window_keeps_to_its_own_wall")
 
 	me.blinded = TRUE
 	side_view_probe_assert(!V.can_see(), "blind_sees_nothing")

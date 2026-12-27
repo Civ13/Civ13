@@ -17,25 +17,33 @@ virtual address space.
   Contract-verified `std/i386/proc.asm` detached process/job query wrapper.
 - **`src/outbreak_world_main.c`** (`outbreak_world.exe` / `outbreak_world`):
   64-bit sidecar holding crash-safe LZ4+CRC32C WAL square storage (`squares.kkv`) with
-  atomic WAL compaction (`squares.kkv.compact` + fsync + atomic replace + tombstone-free
-  HashMap rebuild), torn-tail truncation recovery, 1-cell cached `PZMC` / raw `.spk`
-  Knox County tile-pack streaming, and full `624 x 504` (`314,496` square) virtual
-  dead, signed `dead_moved`, and fixed-point heat arrays in 64-bit RAM.
+  single-pass sequential atomic WAL compaction (`squares.kkv.compact` + fsync + atomic
+  replace + tombstone-free HashMap rebuild), torn-tail truncation recovery, 64-cell LRU
+  cached `PZMC` / raw `.spk` Knox County tile-pack streaming (including binary
+  `OW_OP_SPK_SQUARE_META_BIN`), and full `624 x 504` (`314,496` square) virtual dead,
+  signed `dead_moved`, and fixed-point heat arrays in 64-bit RAM.
 - **`src/outbreak_shim.c`** (`outbreak_shim.dll` / `liboutbreak_shim.so`):
   32-bit BYOND `516.1694` `byondapi.h` shim with 256 KiB OS pipe buffers, zero-copy
-  scatter framing up to 4 MiB per square, pre-send cap deadlock prevention, Linux
-  `SIGPIPE` + `FD_CLOEXEC` protection, live 32-bit VA pressure telemetry (`byond:va_pressure`),
-  and v1-compatible (`civ13-outbreak-world-v1`, `protocol_rev: 2`, features `compact`,
-  `sim_v2`, `pzmc`) exports.
+  scatter framing up to 4 MiB per square, inline 4 KiB fast-reply buffer, pre-send cap
+  deadlock prevention, Linux `SIGPIPE` + `FD_CLOEXEC` protection, live 32-bit VA pressure
+  telemetry (`byond:va_pressure`), zero-string-table C direct decoders/serializers and
+  bulk square/floor/schema scanners, and v1-compatible (`civ13-outbreak-world-v1`,
+  `protocol_rev: 4`, features `compact`, `sim_v2`, `pzmc`, `batch_sim`, `byond_bridge`,
+  `bulk_v4`) exports.
 
-## Exported `byond:*` ABI (`civ13-outbreak-world-v1`, rev 2)
+## Exported `byond:*` ABI (`civ13-outbreak-world-v1`, rev 4)
 
 - **Lifecycle & telemetry**: `world_info`, `va_pressure`, `open_world`, `world_stats`, `close_world`
-- **Square KKV WAL**: `put_square`, `get_square`, `del_square`, `flush_world`, `compact_world`
+- **Square KKV WAL**: `put_square`, `put_square_list`, `get_square`, `get_square_list`, `del_square`, `flush_world`, `compact_world`
 - **64-bit Spatial Sim**: `sim_set_dead`, `sim_get_dead`, `sim_add_dead_delta`, `sim_get_dead_delta`,
   `sim_dead_deltas_dump`, `sim_dead_deltas_load`, `sim_dead_come_back`, `sim_dead_sum_rect`,
-  `sim_horde_pull`, `sim_warm`, `sim_heat_get`, `sim_heat_set`, `sim_heat_decay`, `sim_hottest`
-- **SPK / `PZMC` Tile Packs**: `spk_square` (1024-char terrain), `spk_square_meta` (`{"t","r","p"}`)
+  `sim_horde_pull`, `sim_horde_pull_deltas`, `sim_warm`, `sim_warm_batch`, `sim_heat_get`,
+  `sim_heat_batch`, `sim_heat_set`, `sim_heat_decay`, `sim_hottest`
+- **SPK / `PZMC` Tile Packs**: `spk_square` (1024-char terrain), `spk_square_meta` (`{"t","r","p"}` JSON),
+  `spk_square_meta_list` (binary zero-JSON direct DM list)
+- **In-Process `byondapi.h` Bulk Bridge**: `hash_value`, `values_equal`, `register_turf_schema`,
+  `turf_dirty`, `register_obj_schema`, `print_square`, `scan_square_dirty`, `tile_c_match`,
+  `scan_square_untouched`, `scan_floor_edges`
 
 ## CLI Tooling (`outbreak_world`)
 

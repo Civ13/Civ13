@@ -14,6 +14,7 @@
 // temperature still comes from climate_normals.dm.
 
 #define WEATHER_AIR_CELL 16
+#define WEATHER_AIR_SLICE 128 // cells processed per CHECK_TICK slice
 #define WEATHER_AIR_SEA_LEVEL_HPA 1013
 #define WEATHER_AIR_E 2.718281828
 // Share of the gap to the target closed each weather tick (10 seconds).
@@ -23,18 +24,27 @@
 #define WEATHER_AIR_CLOUD_RATE 0.2
 
 // Typical relative humidity of each climate's air, in %. Savanna is dry in the
-// dry season and humid in the wet one.
-var/global/list/climate_humidity = list(
-	"temperate" = 75,
-	"sea" = 85,
-	"taiga" = 70,
-	"tundra" = 75,
-	"semiarid" = 45,
-	"desert" = 25,
-	"savanna" = 60,
-	"jungle" = 85)
+// dry season and humid in the wet one. Built lazily so global init stays empty.
+/// Returns the baseline relative humidity lookup table by climate name.
+/proc/weather_climate_humidity_table()
+	var/static/list/table
+	if (!table)
+		table = list(
+			"temperate" = 75,
+			"sea" = 85,
+			"taiga" = 70,
+			"tundra" = 75,
+			"semiarid" = 45,
+			"desert" = 25,
+			"savanna" = 60,
+			"jungle" = 85)
+	return table
 
 var/global/datum/weather_air_grid/weather_air = null
+// Flat scalar scratch outputs for weather_air_sample_systems() to avoid per-cell list allocations.
+var/global/weather_air_sys_storm = 0
+var/global/weather_air_sys_heat = 0
+var/global/weather_air_sys_severe = FALSE
 
 /datum/weather_air_grid
 	var/cols = 0
@@ -47,6 +57,12 @@ var/global/datum/weather_air_grid/weather_air = null
 	var/list/cloud = list() // 0 to 1
 	var/list/heights = list() // per cell: mean terrain height level, 0 on maps without heights
 	var/steps = 0
+	var/survey_cursor = 1 // 1-based cell cursor for budgeted terrain survey
+	var/survey_done = FALSE
+	var/survey_busy = FALSE
+	var/settle_cursor = 1 // 1-based cell cursor for budgeted settle passes
+	var/settle_busy = FALSE
+	var/min_surface_temp = -999 // coldest cell surface temp from last completed settle
 
 /datum/weather_air_grid/New()
 	..()
@@ -60,11 +76,26 @@ var/global/datum/weather_air_grid/weather_air = null
 	pressure.len = count
 	cloud.len = count
 	heights.len = count
-	for (var/row = 0, row < rows, row++)
-		for (var/col = 0, col < cols, col++)
-			survey(col, row)
-	survey_wind() // weather_wind.dm
-	settle(TRUE)
+	for (var/i = 1, i <= count, i++)
+		water[i] = FALSE
+		temp[i] = 20
+		dew[i] = 14
+		pressure[i] = WEATHER_AIR_SEA_LEVEL_HPA
+		cloud[i] = 0
+		heights[i] = 0
+	survey_cursor = 1
+	survey_done = FALSE
+	min_surface_temp = -999
+	// Small maps (<= WEATHER_AIR_SLICE cells, including test probes) complete synchronously in New() with zero sleeps.
+	// Large continents finish surveying in budgeted 128-cell slices across ticks via survey_budgeted().
+	survey_slice(WEATHER_AIR_SLICE)
+	if (survey_done)
+		survey_wind(FALSE) // weather_wind.dm
+		settle(TRUE)
+	else
+		init_wind_arrays()
+		init_precip_arrays()
+		init_fog_arrays()
 
 /// Returns the list index of the grid cell at col, row.
 /datum/weather_air_grid/proc/index(col, row)
@@ -74,20 +105,61 @@ var/global/datum/weather_air_grid/weather_air = null
 /datum/weather_air_grid/proc/cell_of(turf/T)
 	return index(clamp(round((T.x - 1) / WEATHER_AIR_CELL), 0, cols - 1), clamp(round((T.y - 1) / WEATHER_AIR_CELL), 0, rows - 1))
 
+/// Surveys up to budget cells starting at survey_cursor without sleeping. Returns how many cells were surveyed.
+/datum/weather_air_grid/proc/survey_slice(budget = WEATHER_AIR_SLICE)
+	var/count = cols * rows
+	if (survey_done || survey_cursor > count)
+		survey_done = TRUE
+		return 0
+	var/done = 0
+	while (done < budget && survey_cursor <= count)
+		var/i = survey_cursor++
+		var/row = round((i - 1) / cols)
+		var/col = (i - 1) % cols
+		survey(col, row)
+		done++
+	if (survey_cursor > count)
+		survey_done = TRUE
+	return done
+
+/// Finishes any pending terrain and wind survey in budgeted 128-cell slices using CHECK_TICK.
+/datum/weather_air_grid/proc/survey_budgeted()
+	if (survey_done && wind_survey_done)
+		return
+	if (survey_busy)
+		return
+	survey_busy = TRUE
+	try
+		while (!survey_done)
+			survey_slice(WEATHER_AIR_SLICE)
+			if (!survey_done)
+				CHECK_TICK
+		if (!wind_survey_done)
+			survey_wind(TRUE)
+	catch (var/exception/E)
+		survey_busy = FALSE
+		throw E
+	survey_busy = FALSE
+
 // The climate and the water share of a cell, read from the highest open-sky
 // ground at nine points across it (centre, corners and edge middles).
 /// Samples the terrain of grid cell col, row to record its climate, wetness and height.
 /datum/weather_air_grid/proc/survey(col, row)
+	var/static/list/sample_fracs
+	if (!sample_fracs)
+		sample_fracs = list(0.15, 0.5, 0.85)
 	var/i = index(col, row)
 	var/list/votes = list()
 	var/wet = 0
 	var/seen = 0
 	var/height = 0
 	var/use_heights = map && map.terrain_height_file
-	for (var/fx in list(0.15, 0.5, 0.85))
-		for (var/fy in list(0.15, 0.5, 0.85))
-			var/x = clamp(round(col * WEATHER_AIR_CELL + fx * WEATHER_AIR_CELL) + 1, 1, world.maxx)
-			var/y = clamp(round(row * WEATHER_AIR_CELL + fy * WEATHER_AIR_CELL) + 1, 1, world.maxy)
+	var/base_x = col * WEATHER_AIR_CELL
+	var/base_y = row * WEATHER_AIR_CELL
+	for (var/fx in sample_fracs)
+		var/x = clamp(round(base_x + fx * WEATHER_AIR_CELL) + 1, 1, world.maxx)
+		for (var/fy in sample_fracs)
+			var/y = clamp(round(base_y + fy * WEATHER_AIR_CELL) + 1, 1, world.maxy)
 			var/turf/T = weather_air_sky_turf(x, y)
 			if (!T)
 				continue
@@ -125,7 +197,8 @@ var/global/datum/weather_air_grid/weather_air = null
 
 /// Returns the usual relative humidity for climate, adjusted for savanna seasons.
 /proc/weather_air_humidity_normal(climate)
-	var/rh = climate_humidity[climate]
+	var/list/humidity_table = weather_climate_humidity_table()
+	var/rh = humidity_table[climate]
 	if (!isnum(rh))
 		rh = 70
 	if (climate == "savanna")
@@ -149,41 +222,62 @@ var/global/datum/weather_air_grid/weather_air = null
 	dew_c = min(dew_c, temp_c)
 	return clamp(100 * (WEATHER_AIR_E ** (17.62 * dew_c / (243.12 + dew_c) - 17.62 * temp_c / (243.12 + temp_c))), 0, 100)
 
-// Strongest storm and heat system over a point, as list(storm, heat, severe).
-/// Returns the strongest storm, heat and severity values of the weather systems in near at x, y.
-/proc/weather_air_systems_at(x, y, list/near = weather_systems)
-	var/storm = 0
-	var/heat = 0
-	var/severe = FALSE
+/// Samples the strongest storm, heat and severity from near at x, y into flat scalar scratch vars.
+/proc/weather_air_sample_systems(x, y, list/near = weather_systems)
+	weather_air_sys_storm = 0
+	weather_air_sys_heat = 0
+	weather_air_sys_severe = FALSE
 	for (var/datum/weather_system/S in near)
 		if (abs(x - S.origin_x - S.vel_x * (world.time - S.origin_time)) >= S.radius_x * 1.1)
 			continue
 		var/strength = S.strength_at(x, y)
 		if (S.kind == WEATHER_SYSTEM_HEAT)
-			heat = max(heat, strength)
-		else if (strength > storm)
-			storm = strength
-			severe = S.severe
-	return list(storm, heat, severe)
+			weather_air_sys_heat = max(weather_air_sys_heat, strength)
+		else if (strength > weather_air_sys_storm)
+			weather_air_sys_storm = strength
+			weather_air_sys_severe = S.severe
+
+// Strongest storm and heat system over a point, as list(storm, heat, severe).
+/// Returns the strongest storm, heat and severity values of the weather systems in near at x, y.
+/proc/weather_air_systems_at(x, y, list/near = weather_systems)
+	weather_air_sample_systems(x, y, near)
+	return list(weather_air_sys_storm, weather_air_sys_heat, weather_air_sys_severe)
 
 // Move every cell toward what it should be now; at once when snap is TRUE.
 /// Recomputes every grid cell's temperature, dew point, pressure and cloud from climate and weather systems.
 /datum/weather_air_grid/proc/settle(snap = FALSE)
-	var/fraction = climate_season_fraction()
-	for (var/row = 0, row < rows, row++)
-		var/y = row * WEATHER_AIR_CELL + WEATHER_AIR_CELL / 2
-		// Only the systems that reach this row; strength_at() is 0 past 1.1 radii.
+	if (settle_busy)
+		return
+	settle_busy = TRUE
+	try
+		if (!survey_done)
+			survey_budgeted()
+		var/count = cols * rows
+		var/fraction = climate_season_fraction()
+		var/pass_min_temp = 999
 		var/list/near = list()
-		for (var/datum/weather_system/S in weather_systems)
-			if (abs(y - S.centre_y()) < S.radius_y * 1.1)
-				near += S
-		for (var/col = 0, col < cols, col++)
+		var/near_row = -1
+		var/done_in_slice = 0
+		if (snap || settle_cursor < 1 || settle_cursor > count)
+			settle_cursor = 1
+		while (settle_cursor <= count)
+			var/i = settle_cursor++
+			var/row = round((i - 1) / cols)
+			var/col = (i - 1) % cols
+			var/y = row * WEATHER_AIR_CELL + WEATHER_AIR_CELL / 2
+			// Only the systems that reach this row; strength_at() is 0 past 1.1 radii.
+			if (row != near_row)
+				near_row = row
+				near.Cut()
+				for (var/datum/weather_system/S in weather_systems)
+					if (abs(y - S.centre_y()) < S.radius_y * 1.1)
+						near += S
 			var/x = col * WEATHER_AIR_CELL + WEATHER_AIR_CELL / 2
-			var/i = index(col, row)
 			var/climate = climates[i]
-			var/list/sky = weather_air_systems_at(x, y, near)
-			var/storm = sky[1]
-			var/heat = sky[2]
+			weather_air_sample_systems(x, y, near)
+			var/storm = weather_air_sys_storm
+			var/heat = weather_air_sys_heat
+			var/severe = weather_air_sys_severe
 			// Cloud: a storm's own cover, or a grey sky in near-saturated air.
 			var/rh_now = snap ? weather_air_humidity_normal(climate) : weather_relative_humidity(temp[i], dew[i])
 			// By night saturated air lies on the ground as fog (weather_fog.dm) instead.
@@ -194,7 +288,7 @@ var/global/datum/weather_air_grid/weather_air = null
 				daily /= 2
 			var/mean_target = climate_mean_at(climate, season, fraction) + 6 * heat + weather_centres_temperature_at(x, y)
 			// A storm cools the air; a severe one over freezing land is a blizzard and brings far colder air.
-			mean_target -= storm * (sky[3] ? (mean_target + daily < 1 ? 10 : 3) : 2)
+			mean_target -= storm * (severe ? (mean_target + daily < 1 ? 10 : 3) : 2)
 			var/temp_target = mean_target + daily
 			// Air over water and under rain is moister; heat dries it. The
 			// humidity is the day's mean: the moisture stays as the air cools by
@@ -205,23 +299,36 @@ var/global/datum/weather_air_grid/weather_air = null
 			if (water[i])
 				rh_target += 10
 			rh_target = rh_target + (97 - rh_target) * storm - 20 * heat
-			var/pressure_target = WEATHER_AIR_SEA_LEVEL_HPA - (sky[3] ? 30 : 18) * storm + 10 * heat + weather_centres_pressure_at(x, y)
+			var/pressure_target = WEATHER_AIR_SEA_LEVEL_HPA - (severe ? 30 : 18) * storm + 10 * heat + weather_centres_pressure_at(x, y)
 			if (snap)
 				temp[i] = temp_target
 				dew[i] = min(temp_target, weather_dew_point(dew_base, rh_target))
 				pressure[i] = pressure_target
 				cloud[i] = cloud_target
-				continue
-			temp[i] += (temp_target - temp[i]) * WEATHER_AIR_TEMP_RATE
-			var/dew_target = weather_dew_point(dew_base, rh_target)
-			dew[i] = min(temp[i], dew[i] + (dew_target - dew[i]) * WEATHER_AIR_DEW_RATE)
-			pressure[i] += (pressure_target - pressure[i]) * WEATHER_AIR_PRESSURE_RATE
-			cloud[i] += (cloud_target - cloud[i]) * WEATHER_AIR_CLOUD_RATE
-	settle_wind(snap) // weather_wind.dm
-	settle_precip() // weather_precip.dm
-	settle_fog(snap) // weather_fog.dm
-	settle_instruments() // weather_instruments.dm
-	steps++
+			else
+				temp[i] += (temp_target - temp[i]) * WEATHER_AIR_TEMP_RATE
+				var/dew_target = weather_dew_point(dew_base, rh_target)
+				dew[i] = min(temp[i], dew[i] + (dew_target - dew[i]) * WEATHER_AIR_DEW_RATE)
+				pressure[i] += (pressure_target - pressure[i]) * WEATHER_AIR_PRESSURE_RATE
+				cloud[i] += (cloud_target - cloud[i]) * WEATHER_AIR_CLOUD_RATE
+			var/surface_temp = temp[i] - (has_heights ? heights[i] * 0.325 : 0)
+			if (surface_temp < pass_min_temp)
+				pass_min_temp = surface_temp
+			if (++done_in_slice >= WEATHER_AIR_SLICE && settle_cursor <= count)
+				done_in_slice = 0
+				near_row = -1
+				CHECK_TICK
+		settle_cursor = 1
+		min_surface_temp = pass_min_temp
+		settle_wind(snap) // weather_wind.dm
+		settle_precip() // weather_precip.dm
+		settle_fog(snap) // weather_fog.dm
+		settle_instruments() // weather_instruments.dm
+		steps++
+	catch (var/exception/E)
+		settle_busy = FALSE
+		throw E
+	settle_busy = FALSE
 
 // One weather tick (processes/weather.dm, through weather_systems_step()).
 /// Advances the weather centres and the air grid by one step, then the hail step.
@@ -229,6 +336,13 @@ var/global/datum/weather_air_grid/weather_air = null
 	weather_centres_step()
 	if (!weather_air)
 		weather_air = new
+		if (!weather_air.survey_done)
+			weather_air.survey_budgeted()
+			weather_air.settle(TRUE)
+		return
+	if (!weather_air.survey_done)
+		weather_air.survey_budgeted()
+		weather_air.settle(TRUE)
 		return
 	weather_air.settle()
 	weather_hail_step() // weather_precip.dm
@@ -255,15 +369,41 @@ var/global/datum/weather_air_grid/weather_air = null
 
 /// Returns the interpolated value of grid field at map position x, y.
 /datum/weather_air_grid/proc/value_at(list/field, x, y)
-	var/list/b = blend_at(x, y)
-	return field[b[1]] * b[2] + field[b[3]] * b[4] + field[b[5]] * b[6] + field[b[7]] * b[8]
+	var/fx = clamp((x - 0.5) / WEATHER_AIR_CELL - 0.5, 0, cols - 1)
+	var/fy = clamp((y - 0.5) / WEATHER_AIR_CELL - 0.5, 0, rows - 1)
+	var/c0 = floor(fx)
+	var/r0 = floor(fy)
+	var/c1 = min(c0 + 1, cols - 1)
+	var/r1 = min(r0 + 1, rows - 1)
+	var/ax = fx - c0
+	var/ay = fy - r0
+	var/ia = 1 - ax
+	var/ib = 1 - ay
+	var/row0 = r0 * cols + 1
+	var/row1 = r1 * cols + 1
+	return field[row0 + c0] * (ia * ib) + field[row0 + c1] * (ax * ib) + field[row1 + c0] * (ia * ay) + field[row1 + c1] * (ax * ay)
 
 /// Returns the air temperature at x, y, or null when none of the cells round it holds climate.
 /datum/weather_air_grid/proc/temperature_for(climate, x, y)
-	var/list/b = blend_at(x, y)
-	if (climates[b[1]] != climate && climates[b[3]] != climate && climates[b[5]] != climate && climates[b[7]] != climate)
+	var/fx = clamp((x - 0.5) / WEATHER_AIR_CELL - 0.5, 0, cols - 1)
+	var/fy = clamp((y - 0.5) / WEATHER_AIR_CELL - 0.5, 0, rows - 1)
+	var/c0 = floor(fx)
+	var/r0 = floor(fy)
+	var/c1 = min(c0 + 1, cols - 1)
+	var/r1 = min(r0 + 1, rows - 1)
+	var/row0 = r0 * cols + 1
+	var/row1 = r1 * cols + 1
+	var/i1 = row0 + c0
+	var/i2 = row0 + c1
+	var/i3 = row1 + c0
+	var/i4 = row1 + c1
+	if (climates[i1] != climate && climates[i2] != climate && climates[i3] != climate && climates[i4] != climate)
 		return null
-	return temp[b[1]] * b[2] + temp[b[3]] * b[4] + temp[b[5]] * b[6] + temp[b[7]] * b[8]
+	var/ax = fx - c0
+	var/ay = fy - r0
+	var/ia = 1 - ax
+	var/ib = 1 - ay
+	return temp[i1] * (ia * ib) + temp[i2] * (ax * ib) + temp[i3] * (ia * ay) + temp[i4] * (ax * ay)
 
 // ---- per-tile readers ----------------------------------------
 
@@ -329,12 +469,13 @@ var/global/datum/weather_air_grid/weather_air = null
 		h += round(weather_relative_humidity(G.temp[i], G.dew[i]))
 		p += round(G.pressure[i], 0.1)
 		c += round(G.cloud[i] * 100)
-		we += round(G.wind_x[i], 0.1)
-		wn += round(G.wind_y[i], 0.1)
+		we += G.wind_x.len >= i ? round(G.wind_x[i], 0.1) : 0
+		wn += G.wind_y.len >= i ? round(G.wind_y[i], 0.1) : 0
 		f += G.fog.len >= i ? round(G.fog[i] * 100) : 0
 	return list(G.cols, G.rows, WEATHER_AIR_CELL, t, h, p, c, we, wn, f)
 
 #undef WEATHER_AIR_CELL
+#undef WEATHER_AIR_SLICE
 #undef WEATHER_AIR_SEA_LEVEL_HPA
 #undef WEATHER_AIR_E
 #undef WEATHER_AIR_TEMP_RATE

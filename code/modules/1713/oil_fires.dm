@@ -343,6 +343,28 @@ var/global/list/nomads_fire_callbacks = list()
 		return null
 	return new/obj/effect/fire(target, storey)
 
+/// Adjusts fire spread probability from origin_t to target_t for the local wind vector (east, north in m/s).
+/proc/fire_wind_spread_prob(base_prob, turf/origin_t, turf/target_t, wind_x, wind_y)
+	if (!origin_t || !target_t)
+		return base_prob
+	var/speed = sqrt(wind_x * wind_x + wind_y * wind_y)
+	if (speed < 1)
+		return base_prob
+	var/dx = target_t.x - origin_t.x
+	var/dy = target_t.y - origin_t.y
+	var/dist = sqrt(dx * dx + dy * dy)
+	if (!dist)
+		return base_prob
+	// Cosine of angle between spread step and downwind vector: +1 downwind, 0 crosswind, -1 upwind.
+	var/align = (dx * wind_x + dy * wind_y) / (dist * speed)
+	var/strength = clamp((speed - 1) / 11, 0, 1)
+	var/factor = 1
+	if (align > 0)
+		factor = 1 + align * strength * 1.2
+	else if (align < 0)
+		factor = 1 + align * strength * 0.75
+	return clamp(round(base_prob * factor, 0.1), 1, 95)
+
 /// Performs the fire's burning work. Overridden by fire subtypes.
 /obj/effect/fire/proc/burningproc_work()
 //this tile
@@ -364,11 +386,12 @@ var/global/list/nomads_fire_callbacks = list()
 	if (!A)
 		return
 	var/falling = weather_at(src)
-	if (falling == WEATHER_WET)
+	var/precip = (falling == WEATHER_WET || falling == WEATHER_EXTREME) ? weather_precip_at(src) : ""
+	if (falling == WEATHER_WET && precip)
 		if (rain_soaks_ground(A))
 			if (prob(30))
 				qdel(src)
-	if (falling == WEATHER_EXTREME)
+	if (falling == WEATHER_EXTREME && precip)
 		qdel(src)
 	if(isDeleted(src) || !loc) return
 	// Floodwater puts it out (flood_effects.dm).
@@ -436,14 +459,23 @@ var/global/list/nomads_fire_callbacks = list()
 		T.ChangeTurf(/turf/floor/wood_broken)
 
 //bordering tiles
+	var/turf/here = get_turf(src)
+	var/wind_x = 0
+	var/wind_y = 0
+	if (here && A.location == AREA_OUTSIDE && !door_turf_indoors(here))
+		var/list/wind = weather_wind_vector_at(here)
+		if (islist(wind) && wind.len >= 2)
+			wind_x = wind[1]
+			wind_y = wind[2]
+
 	for (var/obj/effect/decal/cleanable/blood/OL in orange(1, src))
 		if (storey_fire_decal_level(OL))
 			continue // spilt on another storey
 		if (istype(OL, /obj/effect/decal/cleanable/blood/oil))
-			if (prob(35))
+			if (prob(fire_wind_spread_prob(35, here, get_turf(OL), wind_x, wind_y)))
 				fire_spread_to(OL.loc)
 		if (istype(OL, /obj/effect/decal/cleanable/blood/tracks) && OL.color == "#030303")
-			if (prob(35))
+			if (prob(fire_wind_spread_prob(35, here, get_turf(OL), wind_x, wind_y)))
 				fire_spread_to(OL.loc)
 
 	for (var/turf/floor/grass/GR in orange(1, src))
@@ -457,14 +489,14 @@ var/global/list/nomads_fire_callbacks = list()
 				found = TRUE
 			if (!found)
 				blocked = 1
-		if (prob(10) && !blocked)
+		if (prob(fire_wind_spread_prob(10, here, GR, wind_x, wind_y)) && !blocked)
 			fire_spread_to(GR)
 
 	for (var/turf/floor/wood/WF in orange(1, src))
-		if (prob(21))
+		if (prob(fire_wind_spread_prob(21, here, WF, wind_x, wind_y)))
 			fire_spread_to(WF)
 	for (var/obj/covers/repairedfloor/RF in orange(1, src))
-		if (prob(12))
+		if (prob(fire_wind_spread_prob(12, here, get_turf(RF), wind_x, wind_y)))
 			fire_spread_to(RF)
 
 //remove duplicates

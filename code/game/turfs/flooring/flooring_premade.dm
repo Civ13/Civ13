@@ -27,6 +27,10 @@
 /turf/floor/grass/var/grass_registry_index = 0
 
 /turf/floor/grass/New()
+	if (ground_placing && !persistence_saved_atom_construction && (args.len < 2 || !args[2]) && type == /turf/floor/grass)
+		if (contents.len)
+			levelupdate()
+		return
 	..()
 	if (ground_placing)
 		return

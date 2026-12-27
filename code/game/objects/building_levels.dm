@@ -57,16 +57,11 @@ var/building_compiled_maxz = 0
 	name = "open air"
 	desc = "There is no floor here."
 
-/// An empty cell of a plane under allocation needs no registry, render or
-/// lighting work: it is not in the turf registry that the daylight sweep walks,
-/// keeps its compiled defaults (so the level saves sparsely) and runs the full
-/// constructor only when something replaces it.
-/turf/sky/building/New()
-	if (ground_placing)
-		return
-	if (building_allocating_z && z == building_allocating_z)
-		return
-	..()
+/// An empty cell of a plane under allocation (and unloaded streamed ground)
+/// deliberately inherits no New() proc at all: native grid growth skips DM
+/// constructor dispatch completely, keeping compiled defaults and zero registry
+/// or lighting cost until ChangeTurf() (turf_changing.dm) or building_wake()
+/// activates the cell.
 
 /turf/sky/building/Entered(atom/movable/A, atom/old_loc)
 	// Lighting renderers belong to their turf; they are not falling cargo.

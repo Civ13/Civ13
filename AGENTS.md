@@ -14,9 +14,11 @@ For the saved Codex Cloud checkout, see [Codex Cloud setup and debugging](CODEX.
   ran and are reported, a dated PR comment is posted and CI on the new head is
   checked. Analysis alone is not done; fix a valid in-scope issue in the same
   turn. Follow `civ13-pr-completion`.
-- A player-facing change is not finished at merge: update its guide in the
-  player wiki under `wiki/` (best in the same PR) and the Crafting Atlas and,
-  when it touches a roadmap topic, the roadmap on civ13.github.io. Follow `civ13-merge-and-changelog`
+- A player-facing change is not finished at merge: check whether player-visible
+  changes require wiki updates and update the relevant guides under `wiki/`
+  (best in the same PR, following `civ13-wiki-maintenance` and
+  `civ13-wiki-guides`) plus the Crafting Atlas and, when it touches a roadmap
+  topic, the roadmap on civ13.github.io. Follow `civ13-merge-and-changelog`
   ("Follow-ups after a merge"); say in the PR which follow-ups apply.
 - One owner per branch/PR for edits, pushes and CI follow-up. Inspect the
   checkout, branch and existing ownership before editing, preserve unrelated
@@ -95,6 +97,7 @@ Keep operational restrictions distinct from missing evidence. Follow
 | [`civ13-pr-preflight`](.agents/skills/civ13-pr-preflight/SKILL.md) | Before the first push of any source or config change, and whenever CI goes red |
 | [`civ13-pr-completion`](.agents/skills/civ13-pr-completion/SKILL.md) | Opening, updating or finishing a PR: findings triage, PR comments, CI follow-up, handoffs and blockers |
 | [`civ13-merge-and-changelog`](.agents/skills/civ13-merge-and-changelog/SKILL.md) | Writing a PR's `Changelog:` line, merging, and the post-merge wiki, atlas, roadmap and master-CI follow-ups |
+| [`civ13-wiki-maintenance`](.agents/skills/civ13-wiki-maintenance/SKILL.md) | Any player-facing change (gameplay, gamemodes, maps, crafting/jobs, controls/2.5D view, env-sim/life support, Discord/browser play, or UI) to keep `wiki/` synchronized with the live game in the same PR |
 | [`civ13-wiki-guides`](.agents/skills/civ13-wiki-guides/SKILL.md) | Any change under `wiki/` (the player wiki), and the guide and Atlas follow-ups of a player-facing change |
 | [`civ13-component-recipes`](.agents/skills/civ13-component-recipes/SKILL.md) | Adding or reworking any crafting recipe: parts, benches, Atlas |
 | [`civ13-tests-and-probes`](.agents/skills/civ13-tests-and-probes/SKILL.md) | Writing or running offline tests, native probes or fixtures |

@@ -99,7 +99,7 @@ It fits bulk tanks, holding tanks, a lander's fuel tank, a landed lander's core,
 
 ## Living there
 
-- **Outside is deadly.** There is nothing to breathe and the cold is extreme. Wear a pressure suit, helmet (with a built-in visor lamp) and an air tank, and patch tears with a suit patch kit.
+- **Outside is deadly.** There is nothing to breathe and the cold is extreme. Wear a pressure suit, helmet (with a built-in visor lamp) and an air tank, and patch tears with a suit patch kit. See [Environments & Life Support](Guide_to_Environments_and_Life_Support.md) for breathing tanks, airlocks, life-support machines and personal dosimeters.
 - **Hazards:** natural hazards give an early warning before onset: cold snaps increase heater drain, solar flares irradiate anyone in the open (shelters, rovers and roofs block them), and meteorites can hole a module, Kettle panel or printed window (patch it). Mars also has dust storms that cut solar output; the Moon has none.
 - **Ground:** both worlds have hills. Crater floors lie below the plains behind raised rims, and the Martian canyon is deep. Walk around a slope or climb it slowly; habitat modules and lander decks sit level on any ground.
 - **Sunlight:** solar panels give nothing at night, so bring batteries. On Mars they also give less in winter and during dust storms; the Moon has no seasons.
@@ -113,3 +113,7 @@ It fits bulk tanks, holding tanks, a lander's fuel tank, a landed lander's core,
 A lander filled to 450 units keeps enough for one ascent. Otherwise build a launch pad and a new lander on the Moon and fill it there. A flight home from the Moon or Mars sets down beside a launch pad on the mainland, first one pointed at the world you left, then any other. If no pad has a clear tile beside it, you arrive at the mainland's arrival point.
 
 Each landing wears a lander's legs and engine bell, a rough landing much more. Below 25 either keeps it from lifting off, so check **Inspect lander** before you go home. See [Vehicle Maintenance](Guide_to_Vehicle_Maintenance.md#landers).
+
+## Landing party scenario (Sol Zero)
+
+**[Sol Zero](../gamemodes/Sol_Zero.md)** is a PvE Mars landing mode where a crew of up to six flies a Kettle lander down from 600 metres, prints a sealed habitat with the Loom, mines surface ice and basalt, survives telegraphed Martian hazards, and either refuels the Kettle to launch back to orbit or powers a Colony Beacon. See the full [Sol Zero guide](../gamemodes/Sol_Zero.md) for descent controls, starter cargo, habitat building and win conditions.

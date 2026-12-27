@@ -10,10 +10,10 @@ One crew of up to six comes down on Mars in a Kettle lander, prints a sealed hab
 | Map metadata, `Lander crew` role, lives, respawn, milestones, victory | `code/modules/landing_party/party_map.dm` |
 | The Loom, printed pieces, outpost kits, rooms, air unit, Colony Beacon | `code/modules/landing_party/loom*.dm` |
 | Compartments, passive cooling, airlocks, air alarms | `code/modules/compartments/{compartments,airlocks,air_alarms}.dm`, [compartments](framework/compartments.md) |
-| Landed Kettle, standalone orbital ascent, upkeep | `code/modules/space/{lander_kettle,lander,lander_upkeep}.dm` |
+| Landed Kettle, dome (`tilt_cut()`), standalone orbital ascent, upkeep | `code/modules/space/{lander_kettle,lander,lander_upkeep}.dm` |
 | Lodge rover, electric drive, transfer hoses, bulk tanks, methalox | `code/modules/space/{surface_rovers,surface_rovers_lodge,tank_transfer,methalox}.dm` |
 | Pressure suits, outside exposure, habitat ledger | `code/modules/space/{pressure_suits,outside_exposure,habitat_ledger}.dm` |
-| Barren world rules, Mars hazards, ice/basalt mining, ISRU machines | `code/modules/space/{barren_world,surface_hazards,surface_mining,habitat_modules,self_sufficiency}.dm`, `code/game/objects/structures/rocks.dm` |
+| Barren world rules, rust ridge rock (`/turf/floor/dirt/underground/rust`), Mars hazards, ice/basalt mining, ISRU machines | `code/modules/space/{barren_world,surface_hazards,surface_mining,habitat_modules,self_sufficiency}.dm`, `code/game/objects/structures/rocks.dm` |
 | Hydroponics vacuum/cold shelter, Era-9 recipe lookup | `code/modules/1713/hydroponics.dm`, `code/game/objects/items/stacks/civ_recipes.dm` |
 
 ## The way down

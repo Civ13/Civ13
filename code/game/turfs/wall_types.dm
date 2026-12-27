@@ -22,6 +22,7 @@
 	icon_state = "new_brick0"
 	initial_material = "brick"
 	explosion_resistance = 5
+	hitsound = 'sound/weapons/genhit.ogg'
 /turf/wall/brick/New(var/newloc)
 	..(newloc,"brick")
 
@@ -32,6 +33,7 @@
 	icon_state = "tiles0"
 	initial_material = "concrete"
 	explosion_resistance = 5
+	hitsound = 'sound/weapons/genhit.ogg'
 /turf/wall/tiles/New(var/newloc)
 	..(newloc,"concrete")
 
@@ -41,6 +43,7 @@
 	icon_state = "generic0"
 	initial_material = "concrete"
 	explosion_resistance = 5
+	hitsound = 'sound/weapons/genhit.ogg'
 turf/wall/generic_wall/New(var/newloc)
 	..(newloc,"concrete")
 
@@ -50,6 +53,7 @@ turf/wall/generic_wall/New(var/newloc)
 	icon_state = "cement_wall0"
 	initial_material = "concrete"
 	explosion_resistance = 5
+	hitsound = 'sound/weapons/genhit.ogg'
 /turf/wall/cement/New(var/newloc)
 	..(newloc,"concrete")
 
@@ -60,6 +64,7 @@ turf/wall/generic_wall/New(var/newloc)
 	icon_state = "horizontal_concrete_blocks0"
 	initial_material = "concrete"
 	explosion_resistance = 5
+	hitsound = 'sound/weapons/genhit.ogg'
 /turf/wall/concrete_blocks/New(var/newloc)
 	..(newloc,"concrete")
 /turf/wall/concrete_blocks/vertical
@@ -84,10 +89,14 @@ turf/wall/generic_wall/New(var/newloc)
 	..(newloc,"hardwood")
 	opacity = FALSE
 /turf/wall/wood/straw
+	name = "straw wall"
+	desc = "It seems to be a straw wall."
 	initial_material = "straw"
 /turf/wall/wood/straw/New(var/newloc)
 	..(newloc,"straw")
 /turf/wall/wood/soft
+	name = "wood wall"
+	desc = "It seems to be a wood wall."
 	initial_material = "wood"
 /turf/wall/wood/soft/New(var/newloc)
 	..(newloc,"wood")
@@ -122,18 +131,30 @@ turf/wall/generic_wall/New(var/newloc)
 /turf/wall/old_stone/update_icon()
 	return
 /turf/wall/sandstone
+	name = "sandstone wall"
+	desc = "It seems to be a sandstone wall."
 	icon_state = "stone_block_wall0"
 	initial_material = "sandstone"
+	explosion_resistance = 5
+	hitsound = 'sound/weapons/genhit.ogg'
 /turf/wall/sandstone/New(var/newloc)
 	..(newloc,"sandstone")
 /turf/wall/stone
+	name = "stone wall"
+	desc = "It seems to be a stone wall."
 	icon_state = "stone_block_wall0"
 	initial_material = "stone"
+	explosion_resistance = 5
+	hitsound = 'sound/weapons/genhit.ogg'
 /turf/wall/stone/New(var/newloc)
 	..(newloc,"stone")
 /turf/wall/stone/stonebrick
+	name = "stone wall"
+	desc = "It seems to be a stone wall."
 	icon_state = "new_stonebrick0"
 	initial_material = "stonebrick"
+	explosion_resistance = 5
+	hitsound = 'sound/weapons/genhit.ogg'
 /turf/wall/stone/stonebrick/New(var/newloc)
 	..(newloc,"stonebrick")
 /turf/wall/fortress

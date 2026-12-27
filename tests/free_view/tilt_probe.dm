@@ -584,6 +584,8 @@ var/tilt_runtime_error = FALSE
 	hill.reader = new /datum/side_view(null, null)
 	hill.ground_corners = list()
 	var/list/pad = hill.hill_corners(locate(9, 20, 1))
+	var/image/free_view_picture/brick = hill.raised_piece(locate(9, 20, 1), null, "#808080", "front", 0, TILT_STOREY, TILT_FACE, 0, FALSE, null, "brick")[1]
+	tilt_check(hill.ground_of(locate(9, 20, 1)) > 0 && brick.tex_info && !brick.tex_info[2] && brick.tex_info[3] == TILT_STOREY, "a wall on high ground keeps the foot of its picture ([json_encode(brick.tex_info)], ground [hill.ground_of(locate(9, 20, 1))])")
 	tilt_check(pad[1] == pad[2] && pad[1] == pad[4] && hill.hill_corners(locate(8, 20, 1))[4] == pad[3], "the ground under a building is level, and the slope beside it runs up to it")
 	for (var/atom/movable/A in locate(9, 20, 1))
 		qdel(A)

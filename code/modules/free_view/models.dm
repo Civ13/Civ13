@@ -19,6 +19,7 @@
 /obj/structure/var/tilt_lower = 0 // How many pixels lower than a ceiling light it hangs there, so that a flat one meets its truss.
 /obj/structure/var/tilt_reaches = null // The way it reaches out of its tile, in degrees anticlockwise from its front, so that it goes before or behind what shares the tile.
 /obj/structure/var/tilt_doorway = FALSE // Whether whoever is on its tile is walking through it, and is seen in its opening.
+/obj/structure/var/tilt_roof = FALSE // Whether it is a roof over the tiles round its own, and covers whoever is under it.
 /obj/structure/var/tilt_ceiling = FALSE // Whether it hangs from the ceiling, and is only drawn there with a floor or roof over it.
 
 /// Returns an object to hang in each picture of it on a tilted screen, for a light whose colour keeps changing, or null.
@@ -150,11 +151,13 @@ var/global/list/tilt_chair_looks = null // lazy: state in bed_chair.dmi = TRUE, 
 /datum/free_view/proc/standing_layer(atom/A)
 	return tilt_layer(A, free_view_storey(A), TILT_THINGS) + order_in_tile(A, depth_bearing) * TILT_ROW
 
-/// Returns how many rows nearer than the middle of its tile A goes at bearing: a seat seen from behind goes over whoever sits in it, and what reaches out of its tile (tilt_reaches) goes by the way it does, and a doorway (tilt_doorway) over whoever walks through it.
+/// Returns how many rows nearer than the middle of its tile A goes at bearing: a seat seen from behind goes over whoever sits in it, and what reaches out of its tile (tilt_reaches) goes by the way it does, a doorway (tilt_doorway) over whoever walks through it, and a roof (tilt_roof) over whoever is under it.
 /datum/free_view/proc/order_in_tile(atom/A, bearing)
 	var/obj/structure/S = A
 	if (istype(S) && S.tilt_doorway)
 		return 0.06 // over people
+	if (istype(S) && S.tilt_roof)
+		return 2.3 // over the walls it stands on, and under what stands at their corners
 	if (!order_turns_in_tile(A))
 		return 0
 	if (!isnull(S.tilt_reaches))

@@ -117,8 +117,77 @@ class VehicleMfdSources(unittest.TestCase):
     def test_controls_go_through_the_menu(self):
         body = TRAIN[TRAIN.index('/obj/structure/trains/locomotive/mfd_order('):]
         self.assertIn('E.cab_control_named(value)', body)
-        self.assertIn('E.station_controls(E.cab_station(H))', body)
+        self.assertIn('E.station_controls(cab_station(H))', body)
+        self.assertNotIn('E.cab_station(', body)
         self.assertIn('E.work_control(choice, H)', body)
+
+    def test_esc_escapes_double_quotes_and_guards_stale_timeouts(self):
+        html = page_html()
+        esc_line = next(l for l in html.splitlines() if l.startswith('function esc('))
+        self.assertIn('.replace(/"/g,\'&quot;\')', esc_line)
+        self.assertIn('esc(borderWord(d.border))', html)
+        self.assertIn("setTimeout(function(){if(SHOWN=='travel/TRAVEL')tvPlaces();},3050)", html)
+        self.assertIn("setTimeout(function(){if(SHOWN=='travel/TRAVEL')tvAsk();},3050)", html)
+
+    def test_train_stop_tiles_does_not_mutate_braking_and_reuses_stop_data(self):
+        stop_tiles = TRAIN[TRAIN.index('proc/mfd_stop_tiles()'):TRAIN.index('// LINE')]
+        self.assertNotIn('braking =', stop_tiles)
+        self.assertIn('train_brake_decel(consist_braked + consist_own, consist_weight)', stop_tiles)
+        stop_body = TRAIN[TRAIN.index('proc/mfd_stop('):TRAIN.index('proc/mfd_first_car(')]
+        self.assertIn('var/stop = L["stop"]', stop_body)
+        self.assertNotIn('mfd_stop_tiles()', stop_body)
+        self.assertIn('block_car.len ? block_car[1]', stop_body)
+
+    def test_hull_and_airship_align_lying_and_hand_guards(self):
+        hull_order = HULL[HULL.index('/obj/structure/hull_tiller/mfd_order('):HULL.index('proc/mfd_helm_away()')]
+        self.assertIn('H.lying || H.incapacitated() || !H.can_use_hands()', hull_order)
+        dive_order = HULL[HULL.index('/obj/structure/hull_dive_station/mfd_order('):]
+        self.assertIn('H.lying || H.incapacitated() || !H.can_use_hands()', dive_order)
+        air_usable = AIRSHIP[AIRSHIP.index('/obj/structure/airship_helm/mfd_usable('):AIRSHIP.index('/obj/structure/airship_helm/mfd_title(')]
+        self.assertIn('within_reach(H, src)', air_usable)
+        air_order = AIRSHIP[AIRSHIP.index('/obj/structure/airship_helm/mfd_order('):AIRSHIP.index('proc/mfd_helm_controls()')]
+        self.assertIn('H.lying || H.incapacitated() || !H.can_use_hands()', air_order)
+
+    def test_channel_orders_avoid_60_byte_truncation(self):
+        html = page_html()
+        wheel = (ROOT / 'code/modules/naval/wheel_mfd.dm').read_text(encoding='utf-8')
+        self.assertIn('/proc/sea_mfd_short_key(name)', HULL)
+        self.assertIn('order == "channel"', HULL)
+        self.assertIn('order == "channel"', wheel)
+        self.assertIn("go('channel',ch[j].key)", html)
+
+    def test_submersible_dive_surface_busy_and_qdeleted_guards(self):
+        order = SUBMERSIBLE_MFD[SUBMERSIBLE_MFD.index('/obj/structure/submersible/mfd_order('):]
+        self.assertNotIn('spawn(0)', order)
+        self.assertIn('return begin_dive(user)', order)
+        self.assertIn('return begin_surface(user)', order)
+        for proc in ('proc/dive(', 'proc/surface(', 'proc/finish_dive(', 'proc/finish_surface('):
+            start = SUBMERSIBLE.index(proc)
+            body = SUBMERSIBLE[start:start + 600]
+            self.assertIn('if (QDELETED(src))', body, proc)
+        for proc in ('proc/begin_dive(', 'proc/begin_surface('):
+            start = SUBMERSIBLE.index(proc)
+            body = SUBMERSIBLE[start:start + 450]
+            self.assertIn('if (busy)', body, proc)
+            self.assertIn('busy = TRUE', body, proc)
+
+    def test_lifecycle_close_all_logout_and_wheel_context_hook(self):
+        civ_frame = (ROOT / 'code/modules/mfd/mfd.dm').read_text(encoding='utf-8')
+        logout = (ROOT / 'code/game/mob/logout.dm').read_text(encoding='utf-8')
+        wheels = (ROOT / 'code/modules/1713/machinery/modular_vehicles/ships/wheels.dm').read_text(encoding='utf-8')
+        self.assertIn('/datum/mfd_frame/civ13/close_all(', civ_frame)
+        self.assertIn('mfd_context_of(M)', civ_frame)
+        self.assertIn('/datum/mfd_frame/civ13/proc/on_display_closing(datum/mfd/D, force)\n\tSIGNAL_HANDLER\n', civ_frame)
+        self.assertIn('vehicle_mfd_close_all(src)', logout)
+        self.assertIn('mfd_context_station_used(', wheels)
+
+    def test_vehicle_mfd_reuses_same_tick_readings_in_warnings(self):
+        drive = VEHICLE[VEHICLE.index('proc/mfd_drive(station)'):VEHICLE.index('proc/mfd_warnings(')]
+        hull = VEHICLE[VEHICLE.index('proc/mfd_hull()'):VEHICLE.index('// GUN')]
+        crew = VEHICLE[VEHICLE.index('proc/mfd_crew('):VEHICLE.index('// Opening')]
+        self.assertIn('mfd_warnings(engine_state, null, null, fuel, null, TRUE)', drive)
+        self.assertIn('mfd_warnings(engine_state, sides, null, null, leaking)', hull)
+        self.assertIn('mfd_warnings(R["engine"], R["hull"], R["gear"], R["fuel"], null, TRUE)', crew)
 
     def test_cab_panel_has_the_display_button(self):
         self.assertIn('/obj/screen/train/display', HUD)
@@ -180,7 +249,7 @@ class CrewDisplayPages(unittest.TestCase):
 
     def test_vehicle_pages_read_what_the_vehicle_sends(self):
         html = page_html()
-        drive = VEHICLE[VEHICLE.index('proc/mfd_drive(station)'):VEHICLE.index('proc/mfd_warnings()')]
+        drive = VEHICLE[VEHICLE.index('proc/mfd_drive(station)'):VEHICLE.index('proc/mfd_warnings(')]
         for key in ('engine', 'engine_name', 'steam', 'gear', 'top', 'reverse', 'moving', 'fuel', 'fuel_left',
                     'fuel_max', 'range', 'kmh', 'top_kmh', 'warn', 'controls', 'lines'):
             self.assertIn('"%s"' % key, drive)

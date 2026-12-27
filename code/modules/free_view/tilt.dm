@@ -210,6 +210,9 @@
 /datum/free_view/civ13/fv_wall_style(turf/T, atom/wall)
 	return tilt_wall_style(T, wall)
 
+/datum/free_view/civ13/fv_wall_top(turf/T, atom/wall)
+	return tilt_wall_top(wall)
+
 /datum/free_view/civ13/fv_roof_style(turf/T, atom/roof)
 	return streamed_ground?.source?.wall_style(T.x, T.y)
 

@@ -75,3 +75,4 @@
 	if (!barren_world())
 		weather_fog_view_step() // weather_fog.dm
 		weather_glaze_view_step() // weather_glaze.dm
+	sea_surface_fx_step() // naval/sea_surface_fx.dm

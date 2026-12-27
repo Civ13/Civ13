@@ -54,6 +54,59 @@ var/global/list/ice_kept_open      // turf = real minute until which boats keep 
 var/global/ice_front_cursor = 1
 var/global/ice_front_timer = 0
 var/global/ice_front_sweeps = 0
+var/global/ice_turf_count = 0      // live /turf/floor/beach/water/ice count on the map
+
+/turf/floor/beach/water/ice/var/ice_counted = FALSE
+
+/turf/floor/beach/water/ice/New()
+	..()
+	if (ground_placing)
+		return
+	ice_counted = TRUE
+	ice_turf_count++
+
+/turf/floor/beach/water/ice/Del()
+	if (ice_counted)
+		ice_turf_count = max(0, ice_turf_count - 1)
+		ice_counted = FALSE
+	..()
+
+/// Returns TRUE when no active ice turfs exist and outdoor air everywhere is safely above freezing.
+/proc/ice_front_idle()
+	if (ice_turf_count > 0)
+		return FALSE
+	// Authored elevation lapse maps can cool high-altitude water independently of sea-level air.
+	if (map && (!map.terrain_height_file || !map.terrain_heights()) && elevation_lapse_valid(map.elevation_lapse_c_per_km) && map.elevation_lapse_c_per_km > 0)
+		return FALSE
+	var/zone_drop = 0
+	if (weather == WEATHER_EXTREME)
+		zone_drop = 10
+	else if (weather == WEATHER_WET)
+		zone_drop = 3
+	if (weather_air && weather_air.survey_done && weather_air.steps > 0)
+		return (weather_air.min_surface_temp - zone_drop - 2) > ICE_FREEZE_TEMP
+	var/storm_drop = zone_drop
+	if (weather_storm_count)
+		storm_drop = max(storm_drop, 10)
+	var/hill_drop = (map && map.terrain_height_file && map.terrain_heights()) ? 11 : 0
+	var/fraction = climate_season_fraction()
+	var/seen_outdoor = FALSE
+	var/list/checked_climates = list()
+	for (var/area/A in area_list)
+		if (A.location != AREA_OUTSIDE)
+			continue
+		seen_outdoor = TRUE
+		var/climate = A.climate || ""
+		if (checked_climates[climate])
+			continue
+		checked_climates[climate] = TRUE
+		var/base = climate_mean_at(A.climate, season, fraction)
+		var/off_clear = climate_daily_offset(A.climate, time_of_day, FALSE)
+		var/off_cloud = climate_daily_offset(A.climate, time_of_day, TRUE)
+		var/low = base + min(off_clear, off_cloud) - storm_drop - hill_drop - 2
+		if (low <= ICE_FREEZE_TEMP)
+			return FALSE
+	return seen_outdoor
 
 // The air over T, once per area per sweep.
 /// Returns the temperature of the area of turf T, cached during an ice sweep.
@@ -103,6 +156,12 @@ var/global/ice_front_sweeps = 0
 /proc/ice_front_step(budget = ICE_FRONT_BATCH)
 	. = 0
 	if (!ice_dynamics_on() || persistence_save_in_progress || persistence_active_operation || persistence_load_recovery_required)
+		return
+	if (ice_front_idle())
+		if (ice_front_cursor > 1)
+			ice_front_cursor = 1
+			ice_area_temps = null
+			ice_front_changed = null
 		return
 	var/now = trap_now_minutes()
 	while (budget-- > 0 && water_turf_list.len)

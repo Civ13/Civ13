@@ -69,6 +69,32 @@ function toast(text) {
 
 let painter = null, art = null, room = null, lists = null, me = null, following = null, zoom = 1, arranging = false;
 const muted = new Set(), history = [], names = new Map();
+const launcherWebView = typeof window !== 'undefined' ? window.chrome?.webview ?? null : null;
+let lastLauncherState = '';
+
+function notifyLauncher(force = false) {
+  if (!launcherWebView || typeof launcherWebView.postMessage !== 'function') return;
+  const payload = {
+    type: 'state',
+    tab: 'page',
+    gameId: 'hotel',
+    gameName: 'Hotel Delphine',
+    land: room?.id || 'hotel',
+    playing: Boolean(me),
+    joinUrl: null,
+  };
+  const encoded = JSON.stringify(payload);
+  if (!force && encoded === lastLauncherState) return;
+  lastLauncherState = encoded;
+  try { launcherWebView.postMessage(payload); } catch { /* host closed */ }
+}
+
+if (launcherWebView && typeof launcherWebView.addEventListener === 'function') {
+  launcherWebView.addEventListener('message', event => {
+    if (event?.data?.type === 'launcher_hello') notifyLauncher(true);
+  });
+}
+notifyLauncher();
 
 try { painter = new Painter(canvas); painter.begin([18, 30, 36], { x: 0, y: 0, scale: 1 }); }
 catch { $('entry-said').textContent = "This device can't draw the hotel. Try another one."; $('entry').querySelector('button').disabled = true; }
@@ -109,12 +135,14 @@ $('entry').addEventListener('submit', async event => {
   $('entry').hidden = true;
   $('top').hidden = $('bar').hidden = false;
   document.activeElement?.blur();
+  notifyLauncher();
   follow(answer.room);
 });
 
 function leave(message) {
   following?.abort();
   me = null;
+  notifyLauncher();
   $('entry').hidden = false;
   $('top').hidden = $('bar').hidden = true;
   shut();
@@ -131,6 +159,7 @@ async function follow(id) {
   let got = 0;
   room.id = id;
   room.pan = null;
+  notifyLauncher();
   while (following === mine) {
     let news;
     try { news = await ask(`room?id=${encodeURIComponent(id)}&got=${got}`, null, mine.signal); }

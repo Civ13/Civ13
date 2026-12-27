@@ -114,6 +114,7 @@ describe('standard screen parity', () => {
       'crafting_atlas.tmpl',
       'crafting_window.tmpl',
       'crew_log.tmpl',
+      'design_planner.tmpl',
       'faction_creation.tmpl',
       'faction_list.tmpl',
       'faction_symbol.tmpl',

@@ -42,7 +42,7 @@ COLOURS = {  # turf: how it looks from the air, which its tint in barren_world.d
     "/turf/floor/dirt/dust/regolith/dune": (214, 160, 112), "/turf/floor/dirt/dust/regolith/crater": (143, 92, 69),
     "/turf/floor/dirt/dust/regolith/crater/channel": (128, 84, 66),
 }
-ICE, RIDGE = (206, 214, 218), (74, 56, 50)
+ICE, RIDGE = (206, 214, 218), (150, 84, 53)
 
 
 def ground():

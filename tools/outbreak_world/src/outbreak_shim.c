@@ -68,15 +68,22 @@ extern bool  Byond_CreateListLen(CByondValue *result, u4c len);
 extern bool  Byond_ReadList(const CByondValue *loc, CByondValue *list, u4c *len);
 extern bool  Byond_ReadListAssoc(const CByondValue *loc, CByondValue *list, u4c *len);
 extern bool  Byond_WriteList(const CByondValue *loc, const CByondValue *list, u4c len);
+extern bool  Byond_ReadListIndex(const CByondValue *loc, const CByondValue *idx, CByondValue *result);
+extern bool  Byond_WriteListIndex(const CByondValue *loc, const CByondValue *idx, const CByondValue *val);
+extern bool  Byond_Length(const CByondValue *src, CByondValue *result);
 extern void  ByondValue_Clear(CByondValue *v);
 extern ByondValueType ByondValue_Type(const CByondValue *v);
 extern bool  ByondValue_IsNull(const CByondValue *v);
 extern bool  ByondValue_IsNum(const CByondValue *v);
 extern bool  ByondValue_IsStr(const CByondValue *v);
 extern bool  ByondValue_IsList(const CByondValue *v);
+extern bool  ByondValue_IsTrue(const CByondValue *v);
+extern bool  ByondValue_IsType(const CByondValue *src, const char *typestr);
 extern float ByondValue_GetNum(const CByondValue *v);
+extern u4c   ByondValue_GetRef(const CByondValue *v);
 extern void  ByondValue_SetNum(CByondValue *v, float f);
 extern void  ByondValue_SetStr(CByondValue *v, const char *str);
+extern void  ByondValue_SetStrId(CByondValue *v, u4c strid);
 extern void  ByondValue_DecRef(const CByondValue *src);
 #endif
 #endif
@@ -109,6 +116,9 @@ static void sidecar_reply_free(uint8_t *p) {
 	}
 }
 
+static uint16_t rd_u16(const uint8_t *p) {
+	return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
 static uint32_t rd_u32(const uint8_t *p) {
 	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
@@ -625,21 +635,29 @@ static char *arg_to_cstr(u4c n, CByondValue v[], u4c idx, size_t *out_len) {
 	return buf;
 }
 
-static uint32_t arg_to_u32(u4c n, CByondValue v[], u4c idx) {
-	if (idx >= n || !ByondValue_IsNum(&v[idx])) return 0u;
-	double f = (double)ByondValue_GetNum(&v[idx]);
+static uint32_t val_to_u32(const CByondValue *val) {
+	if (!val || !ByondValue_IsNum(val)) return 0u;
+	double f = (double)ByondValue_GetNum(val);
 	if (!(f >= 0.0)) return 0u; /* catches NaN and negatives */
 	if (f >= 4294967295.0) return 0xffffffffu;
 	return (uint32_t)f;
 }
 
-static int32_t arg_to_i32(u4c n, CByondValue v[], u4c idx) {
-	if (idx >= n || !ByondValue_IsNum(&v[idx])) return 0;
-	double f = (double)ByondValue_GetNum(&v[idx]);
+static int32_t val_to_i32(const CByondValue *val) {
+	if (!val || !ByondValue_IsNum(val)) return 0;
+	double f = (double)ByondValue_GetNum(val);
 	if (!(f == f)) return 0; /* catches NaN */
 	if (f >= 2147483647.0) return 2147483647;
 	if (f <= -2147483648.0) return (-2147483647 - 1);
 	return (int32_t)f;
+}
+
+static uint32_t arg_to_u32(u4c n, CByondValue v[], u4c idx) {
+	return (idx < n) ? val_to_u32(&v[idx]) : 0u;
+}
+
+static int32_t arg_to_i32(u4c n, CByondValue v[], u4c idx) {
+	return (idx < n) ? val_to_i32(&v[idx]) : 0;
 }
 
 /* ---------- Public byond:* Exports ---------- */
@@ -653,7 +671,7 @@ OW_EXPORT CByondValue world_info(u4c n, CByondValue v[]) {
 	int32_t qrc = sapphire_detached_query(&dp);
 	char buf[640];
 	snprintf(buf, sizeof(buf),
-		"{\"abi\":\"%s\",\"protocol_rev\":%u,\"features\":[\"compact\",\"sim_v2\",\"pzmc\",\"batch_sim\",\"byond_bridge\"],\"max_payload_bytes\":%u,\"byond_major\":%lu,\"byond_build\":%lu,\"arch\":\"%s\",\"sapphire_proc_ok\":%d,\"job_status\":%u,\"sidecar_alive\":%d,\"sidecar_identity\":\"%s\"}",
+		"{\"abi\":\"%s\",\"protocol_rev\":%u,\"features\":[\"compact\",\"sim_v2\",\"pzmc\",\"batch_sim\",\"byond_bridge\",\"bulk_v4\"],\"max_payload_bytes\":%u,\"byond_major\":%lu,\"byond_build\":%lu,\"arch\":\"%s\",\"sapphire_proc_ok\":%d,\"job_status\":%u,\"sidecar_alive\":%d,\"sidecar_identity\":\"%s\"}",
 		OW_ABI_TAG, (unsigned)OW_PROTOCOL_REV, (unsigned)OW_MAX_SQUARE_BYTES,
 		(unsigned long)major, (unsigned long)build,
 #ifdef _WIN32
@@ -1325,7 +1343,7 @@ static int jb_encode_val(JsonBuf *jb, const CByondValue *val, int depth) {
 		if (floorf(f) == f && fabsf(f) < 16777216.0f) {
 			nlen = snprintf(nbuf, sizeof(nbuf), "%d", (int)f);
 		} else {
-			nlen = snprintf(nbuf, sizeof(nbuf), "%.6g", (double)f);
+			nlen = snprintf(nbuf, sizeof(nbuf), "%.8g", (double)f);
 		}
 		return (nlen > 0) ? jb_put_n(jb, nbuf, (size_t)nlen) : 0;
 	}
@@ -1461,18 +1479,24 @@ OW_EXPORT CByondValue register_turf_schema(u4c n, CByondValue v[]) {
 		return ret_num_val(0.0f);
 	}
 	uint32_t out_cnt = 0;
+	int failed = 0;
 	for (uint32_t i = 0; i < pairs; i++) {
 		char kbuf[128];
 		size_t klen = 0;
 		char *ks = val_to_cstr_fast(&items[i * 2u], kbuf, sizeof(kbuf), &klen);
 		if (!ks || klen == 0) {
 			if (ks && ks != kbuf) free(ks);
-			continue;
+			failed = 1;
+			break;
 		}
 		u4c strid = Byond_GetStrId(ks);
 		uint8_t skip_fresh = (strcmp(ks, "flooring_override") == 0 || strcmp(ks, "deadicon_state") == 0) ? 1u : 0u;
 		if (ks != kbuf) free(ks);
-		if (strid == 0xffffu) continue; /* NONE */
+		if (strid == 0xffffu) {
+			if (skip_fresh) continue;
+			failed = 1;
+			break;
+		}
 		TurfFieldDef *d = &defs[out_cnt];
 		d->strid = strid;
 		d->skip_fresh = skip_fresh;
@@ -1490,7 +1514,12 @@ OW_EXPORT CByondValue register_turf_schema(u4c n, CByondValue v[]) {
 				d->kind = TFD_STR;
 				d->str_len = vlen;
 				d->str_val = (char *)malloc(vlen + 1u);
-				if (d->str_val) memcpy(d->str_val, vs, vlen + 1u);
+				if (!d->str_val) {
+					if (vs != vbuf) free(vs);
+					failed = 1;
+					break;
+				}
+				memcpy(d->str_val, vs, vlen + 1u);
 				if (vs != vbuf) free(vs);
 			} else {
 				d->kind = TFD_OTHER;
@@ -1504,6 +1533,13 @@ OW_EXPORT CByondValue register_turf_schema(u4c n, CByondValue v[]) {
 		dec_ref_array(items, rlen);
 		free(items);
 	}
+	if (failed) {
+		if (defs) {
+			for (uint32_t j = 0; j < out_cnt; j++) free(defs[j].str_val);
+			free(defs);
+		}
+		return ret_num_val(0.0f);
+	}
 	free_turf_schema(&g_turf_schemas[sid]);
 	g_turf_schemas[sid].fields = defs;
 	g_turf_schemas[sid].count = out_cnt;
@@ -1511,28 +1547,24 @@ OW_EXPORT CByondValue register_turf_schema(u4c n, CByondValue v[]) {
 	return ret_num_val(1.0f);
 }
 
-/* Returns 0 when turf T has zero non-fresh changed saved fields under schema_id, 1 if any changed or schema missing. */
-OW_EXPORT CByondValue turf_dirty(u4c n, CByondValue v[]) {
-	if (n < 2) return ret_num_val(1.0f);
-	uint32_t sid = arg_to_u32(n, v, 1);
-	if (sid == 0u || sid >= OW_MAX_TURF_SCHEMAS || !g_turf_schemas[sid].used) return ret_num_val(1.0f);
+static int turf_dirty_check(const CByondValue *turf, uint32_t sid) {
+	if (sid == 0u || sid >= OW_MAX_TURF_SCHEMAS || !g_turf_schemas[sid].used) return 1;
 	const TurfSchema *ts = &g_turf_schemas[sid];
-	const CByondValue *turf = &v[0];
 	for (uint32_t i = 0; i < ts->count; i++) {
 		const TurfFieldDef *f = &ts->fields[i];
 		if (f->skip_fresh) continue;
 		CByondValue cur;
 		ByondValue_Clear(&cur);
 		if (!Byond_ReadVarByStrId(turf, f->strid, &cur)) {
-			return ret_num_val(1.0f);
+			return 1;
 		}
 		if (ByondValue_IsNull(&cur)) {
-			if (f->kind != TFD_NULL) return ret_num_val(1.0f);
+			if (f->kind != TFD_NULL) return 1;
 			continue;
 		}
 		if (ByondValue_IsNum(&cur)) {
 			float fv = ByondValue_GetNum(&cur);
-			if (f->kind != TFD_NUM || fv != f->num_val) return ret_num_val(1.0f);
+			if (f->kind != TFD_NUM || fv != f->num_val) return 1;
 			continue;
 		}
 		if (ByondValue_IsStr(&cur)) {
@@ -1547,7 +1579,7 @@ OW_EXPORT CByondValue turf_dirty(u4c n, CByondValue v[]) {
 				}
 			}
 			ByondValue_DecRef(&cur);
-			if (dirty) return ret_num_val(1.0f);
+			if (dirty) return 1;
 			continue;
 		}
 		if (ByondValue_IsList(&cur)) {
@@ -1555,13 +1587,19 @@ OW_EXPORT CByondValue turf_dirty(u4c n, CByondValue v[]) {
 			(void)Byond_ReadList(&cur, NULL, &llen);
 			ByondValue_DecRef(&cur);
 			/* Matches ground_turf_changes: empty lists are ignored; non-empty lists fall through to full check. */
-			if (llen > 0) return ret_num_val(1.0f);
+			if (llen > 0) return 1;
 			continue;
 		}
 		/* Datums / paths / icons / refs are always ignored by ground_turf_changes(). */
 		ByondValue_DecRef(&cur);
 	}
-	return ret_num_val(0.0f);
+	return 0;
+}
+
+/* Returns 0 when turf T has zero non-fresh changed saved fields under schema_id, 1 if any changed or schema missing. */
+OW_EXPORT CByondValue turf_dirty(u4c n, CByondValue v[]) {
+	if (n < 2) return ret_num_val(1.0f);
+	return ret_num_val(turf_dirty_check(&v[0], arg_to_u32(n, v, 1)) ? 1.0f : 0.0f);
 }
 
 /* Batched heat lookup: coords_list = list(cx0, cy0, cx1, cy1, ...), returns list(h0, h1, ...) in milli-units in 1 RPC. */
@@ -1599,8 +1637,8 @@ OW_EXPORT CByondValue sim_heat_batch(u4c n, CByondValue v[]) {
 	wr_u32(req + 4, half_ds);
 	wr_u32(req + 8, count);
 	for (uint32_t i = 0; i < count; i++) {
-		uint32_t cx = ByondValue_IsNum(&in_vals[i * 2u]) ? (uint32_t)ByondValue_GetNum(&in_vals[i * 2u]) : 0u;
-		uint32_t cy = ByondValue_IsNum(&in_vals[i * 2u + 1u]) ? (uint32_t)ByondValue_GetNum(&in_vals[i * 2u + 1u]) : 0u;
+		uint32_t cx = val_to_u32(&in_vals[i * 2u]);
+		uint32_t cy = val_to_u32(&in_vals[i * 2u + 1u]);
 		wr_u32(req + 12u + i * 8u, cx);
 		wr_u32(req + 12u + i * 8u + 4u, cy);
 	}
@@ -1629,7 +1667,12 @@ OW_EXPORT CByondValue sim_heat_batch(u4c n, CByondValue v[]) {
 	sidecar_reply_free(body);
 	CByondValue res;
 	ByondValue_Clear(&res);
-	if (!Byond_CreateListLen(&res, count) || !Byond_WriteList(&res, out_vals, count)) {
+	if (!Byond_CreateListLen(&res, count)) {
+		if (out_vals != stack_out) free(out_vals);
+		return ret_null_val();
+	}
+	if (!Byond_WriteList(&res, out_vals, count)) {
+		ByondValue_DecRef(&res);
 		if (out_vals != stack_out) free(out_vals);
 		return ret_null_val();
 	}
@@ -1667,9 +1710,9 @@ OW_EXPORT CByondValue sim_warm_batch(u4c n, CByondValue v[]) {
 	wr_u32(req + 4, half_ds);
 	wr_u32(req + 8, count);
 	for (uint32_t i = 0; i < count; i++) {
-		uint32_t cx = ByondValue_IsNum(&in_vals[i * 3u]) ? (uint32_t)ByondValue_GetNum(&in_vals[i * 3u]) : 0u;
-		uint32_t cy = ByondValue_IsNum(&in_vals[i * 3u + 1u]) ? (uint32_t)ByondValue_GetNum(&in_vals[i * 3u + 1u]) : 0u;
-		uint32_t amt = ByondValue_IsNum(&in_vals[i * 3u + 2u]) ? (uint32_t)ByondValue_GetNum(&in_vals[i * 3u + 2u]) : 0u;
+		uint32_t cx = val_to_u32(&in_vals[i * 3u]);
+		uint32_t cy = val_to_u32(&in_vals[i * 3u + 1u]);
+		uint32_t amt = val_to_u32(&in_vals[i * 3u + 2u]);
 		wr_u32(req + 12u + i * 12u, cx);
 		wr_u32(req + 12u + i * 12u + 4u, cy);
 		wr_u32(req + 12u + i * 12u + 8u, amt);
@@ -1722,9 +1765,9 @@ OW_EXPORT CByondValue sim_horde_pull_deltas(u4c n, CByondValue v[]) {
 	wr_u32(req + 16, rng_seed);
 	wr_u32(req + 20, count);
 	for (uint32_t i = 0; i < count; i++) {
-		uint32_t cx = ByondValue_IsNum(&in_vals[i * 3u]) ? (uint32_t)ByondValue_GetNum(&in_vals[i * 3u]) : 0u;
-		uint32_t cy = ByondValue_IsNum(&in_vals[i * 3u + 1u]) ? (uint32_t)ByondValue_GetNum(&in_vals[i * 3u + 1u]) : 0u;
-		uint32_t base_c = ByondValue_IsNum(&in_vals[i * 3u + 2u]) ? (uint32_t)ByondValue_GetNum(&in_vals[i * 3u + 2u]) : 0u;
+		uint32_t cx = val_to_u32(&in_vals[i * 3u]);
+		uint32_t cy = val_to_u32(&in_vals[i * 3u + 1u]);
+		uint32_t base_c = val_to_u32(&in_vals[i * 3u + 2u]);
 		wr_u32(req + 24u + i * 12u, cx);
 		wr_u32(req + 24u + i * 12u + 4u, cy);
 		wr_u32(req + 24u + i * 12u + 8u, base_c);
@@ -1740,6 +1783,2068 @@ OW_EXPORT CByondValue sim_horde_pull_deltas(u4c n, CByondValue v[]) {
 	float val = (ok && st == OW_STATUS_OK && body && blen >= 4u) ? (float)rd_u32(body) : 0.0f;
 	sidecar_reply_free(body);
 	return ret_num_val(val);
+}
+
+/* ---------- Protocol Rev 4 Bulk Bridge (Zero-String-Table C Fingerprinting, Scans, & Decoders) ---------- */
+
+typedef struct {
+	int ready;
+	u4c type;
+	u4c loc;
+	u4c contents;
+	u4c ground_mark;
+	u4c lighting_overlay;
+	u4c gc_destroyed;
+	u4c flooring;
+	u4c initial_flooring;
+	u4c flooring_stripped;
+	u4c flooring_override;
+	u4c set_update_icon;
+	u4c decals;
+	u4c weather_snow;
+	u4c broken;
+	u4c burnt;
+	u4c radiation;
+	u4c ground_stock;
+	u4c ground_opened;
+	u4c ground_unstocked;
+	u4c reagents;
+	u4c fitted_lock;
+	u4c door_lock;
+	u4c seasonal_construction_index;
+	u4c corpse_decay_record;
+	u4c magic_repo_id;
+	u4c name;
+} BridgeStrIds;
+
+static BridgeStrIds g_strids;
+
+static int init_bridge_strids(void) {
+	if (g_strids.ready) return 1;
+	g_strids.type = Byond_GetStrId("type");
+	g_strids.loc = Byond_GetStrId("loc");
+	g_strids.contents = Byond_GetStrId("contents");
+	g_strids.ground_mark = Byond_GetStrId("ground_mark");
+	g_strids.lighting_overlay = Byond_GetStrId("lighting_overlay");
+	g_strids.gc_destroyed = Byond_GetStrId("gc_destroyed");
+	g_strids.flooring = Byond_GetStrId("flooring");
+	g_strids.initial_flooring = Byond_GetStrId("initial_flooring");
+	g_strids.flooring_stripped = Byond_GetStrId("flooring_stripped");
+	g_strids.flooring_override = Byond_GetStrId("flooring_override");
+	g_strids.set_update_icon = Byond_GetStrId("set_update_icon");
+	g_strids.decals = Byond_GetStrId("decals");
+	g_strids.weather_snow = Byond_GetStrId("weather_snow");
+	g_strids.broken = Byond_GetStrId("broken");
+	g_strids.burnt = Byond_GetStrId("burnt");
+	g_strids.radiation = Byond_GetStrId("radiation");
+	g_strids.ground_stock = Byond_GetStrId("ground_stock");
+	g_strids.ground_opened = Byond_GetStrId("ground_opened");
+	g_strids.ground_unstocked = Byond_GetStrId("ground_unstocked");
+	g_strids.reagents = Byond_GetStrId("reagents");
+	g_strids.fitted_lock = Byond_GetStrId("fitted_lock");
+	g_strids.door_lock = Byond_GetStrId("door_lock");
+	g_strids.seasonal_construction_index = Byond_GetStrId("seasonal_construction_index");
+	g_strids.corpse_decay_record = Byond_GetStrId("corpse_decay_record");
+	g_strids.magic_repo_id = Byond_GetStrId("magic_repo_id");
+	g_strids.name = Byond_GetStrId("name");
+	if (g_strids.type == 0xffffu
+		|| g_strids.loc == 0xffffu
+		|| g_strids.contents == 0xffffu
+		|| g_strids.ground_mark == 0xffffu
+		|| g_strids.lighting_overlay == 0xffffu
+		|| g_strids.flooring == 0xffffu
+		|| g_strids.initial_flooring == 0xffffu
+		|| g_strids.flooring_stripped == 0xffffu
+		|| g_strids.ground_stock == 0xffffu
+		|| g_strids.ground_opened == 0xffffu
+		|| g_strids.ground_unstocked == 0xffffu) {
+		return 0;
+	}
+	g_strids.ready = 1;
+	return 1;
+}
+
+static uint64_t byond_ref_key(const CByondValue *val) {
+	if (!val || ByondValue_IsNull(val) || ByondValue_IsNum(val)) return 0ULL;
+	return (((uint64_t)ByondValue_Type(val) + 1ULL) << 32) | (uint64_t)ByondValue_GetRef(val);
+}
+
+/* Reuses an existing BYOND string-table ID (zero allocation, zero refcount increment) when present;
+ * otherwise allocates via ByondValue_SetStr (*out_needs_decref = 1). */
+static void set_str_reuse(CByondValue *out, const char *s, int *out_needs_decref) {
+	ByondValue_Clear(out);
+	const char *str = s ? s : "";
+	u4c sid = Byond_GetStrId(str);
+	if (sid != 0xffffu) {
+		ByondValue_SetStrId(out, sid);
+		if (out_needs_decref) *out_needs_decref = 0;
+	} else {
+		ByondValue_SetStr(out, str);
+		if (out_needs_decref) *out_needs_decref = 1;
+	}
+}
+
+typedef struct {
+	uint64_t key;
+	uint32_t val;
+} RefMapEntry;
+
+typedef struct {
+	RefMapEntry *slots;
+	uint32_t     mask;
+	uint32_t     count;
+	int          heap;
+} RefMap;
+
+static void refmap_init_empty(RefMap *m) {
+	m->slots = NULL;
+	m->mask = 0u;
+	m->count = 0u;
+	m->heap = 0;
+}
+
+static void refmap_free(RefMap *m) {
+	if (m->heap && m->slots) free(m->slots);
+	m->slots = NULL;
+	m->mask = 0u;
+	m->count = 0u;
+	m->heap = 0;
+}
+
+static int refmap_alloc(RefMap *m, uint32_t need_entries, RefMapEntry *stack_buf, uint32_t stack_cap) {
+	refmap_init_empty(m);
+	uint32_t cap = 16u;
+	uint32_t target = need_entries * 2u + 8u;
+	while (cap < target && cap < (1u << 20)) cap <<= 1u;
+	if (cap < target) return 0;
+	if (stack_buf && cap <= stack_cap) {
+		memset(stack_buf, 0, (size_t)cap * sizeof(RefMapEntry));
+		m->slots = stack_buf;
+		m->mask = cap - 1u;
+		m->heap = 0;
+		return 1;
+	}
+	RefMapEntry *p = (RefMapEntry *)calloc((size_t)cap, sizeof(RefMapEntry));
+	if (!p) return 0;
+	m->slots = p;
+	m->mask = cap - 1u;
+	m->heap = 1;
+	return 1;
+}
+
+static void refmap_put(RefMap *m, uint64_t key, uint32_t val) {
+	if (!m->slots || key == 0ULL) return;
+	uint32_t idx = (uint32_t)((key ^ (key >> 32)) * 0x9e3779b1u) & m->mask;
+	for (;;) {
+		if (m->slots[idx].key == 0ULL) {
+			m->slots[idx].key = key;
+			m->slots[idx].val = val;
+			m->count++;
+			return;
+		}
+		if (m->slots[idx].key == key) {
+			m->slots[idx].val = val;
+			return;
+		}
+		idx = (idx + 1u) & m->mask;
+	}
+}
+
+static int refmap_get(const RefMap *m, uint64_t key, uint32_t *out_val) {
+	if (!m->slots || key == 0ULL) return 0;
+	uint32_t idx = (uint32_t)((key ^ (key >> 32)) * 0x9e3779b1u) & m->mask;
+	for (;;) {
+		uint64_t k = m->slots[idx].key;
+		if (k == 0ULL) return 0;
+		if (k == key) {
+			if (out_val) *out_val = m->slots[idx].val;
+			return 1;
+		}
+		idx = (idx + 1u) & m->mask;
+	}
+}
+
+static int refmap_has(const RefMap *m, uint64_t key) {
+	return refmap_get(m, key, NULL);
+}
+
+/* Unpacks a DM assoc list (ref/type -> numeric u32) into a RefMap once per bulk call. */
+static int refmap_load_num_map(RefMap *m, const CByondValue *list_val, RefMapEntry *stack_buf, uint32_t stack_cap) {
+	refmap_init_empty(m);
+	if (!list_val || !ByondValue_IsList(list_val)) return 1;
+	u4c len = 0;
+	(void)Byond_ReadListAssoc(list_val, NULL, &len);
+	if (len == 0) return 1;
+	CByondValue stack_items[128];
+	CByondValue *items = (len <= 128u) ? stack_items : (CByondValue *)malloc((size_t)len * sizeof(CByondValue));
+	if (!items) return 0;
+	u4c rlen = len;
+	if (!Byond_ReadListAssoc(list_val, items, &rlen)) {
+		if (items != stack_items) free(items);
+		return 0;
+	}
+	uint32_t pairs = (uint32_t)(rlen / 2u);
+	if (!refmap_alloc(m, pairs, stack_buf, stack_cap)) {
+		dec_ref_array(items, rlen);
+		if (items != stack_items) free(items);
+		return 0;
+	}
+	for (uint32_t i = 0; i < pairs; i++) {
+		uint64_t k = byond_ref_key(&items[i * 2u]);
+		if (k != 0ULL && ByondValue_IsNum(&items[i * 2u + 1u])) {
+			refmap_put(m, k, val_to_u32(&items[i * 2u + 1u]));
+		}
+	}
+	dec_ref_array(items, rlen);
+	if (items != stack_items) free(items);
+	return 1;
+}
+
+/* Unpacks a DM plain list OR assoc set (key -> truthy) into a RefMap once per bulk call. */
+static int refmap_load_set(RefMap *m, const CByondValue *list_val, RefMapEntry *stack_buf, uint32_t stack_cap) {
+	refmap_init_empty(m);
+	if (!list_val || !ByondValue_IsList(list_val)) return 1;
+	u4c len = 0;
+	(void)Byond_ReadListAssoc(list_val, NULL, &len);
+	if (len == 0) return 1;
+	CByondValue stack_items[128];
+	CByondValue *items = (len <= 128u) ? stack_items : (CByondValue *)malloc((size_t)len * sizeof(CByondValue));
+	if (!items) return 0;
+	u4c rlen = len;
+	if (!Byond_ReadListAssoc(list_val, items, &rlen)) {
+		if (items != stack_items) free(items);
+		return 0;
+	}
+	uint32_t pairs = (uint32_t)(rlen / 2u);
+	int is_assoc = 0;
+	for (uint32_t i = 0; i < pairs; i++) {
+		if (!ByondValue_IsNull(&items[i * 2u + 1u])) {
+			is_assoc = 1;
+			break;
+		}
+	}
+	if (!refmap_alloc(m, pairs, stack_buf, stack_cap)) {
+		dec_ref_array(items, rlen);
+		if (items != stack_items) free(items);
+		return 0;
+	}
+	for (uint32_t i = 0; i < pairs; i++) {
+		if (is_assoc && !ByondValue_IsTrue(&items[i * 2u + 1u])) continue;
+		uint64_t k = byond_ref_key(&items[i * 2u]);
+		if (k != 0ULL) refmap_put(m, k, 1u);
+	}
+	dec_ref_array(items, rlen);
+	if (items != stack_items) free(items);
+	return 1;
+}
+
+/* Unpacks an assoc map keyed by "1".."max_idx" (or numeric 1..max_idx) with truthy values into mask_out[1..max_idx]. */
+static int unpack_index_mask(const CByondValue *assoc_val, uint8_t *mask_out, uint32_t max_idx) {
+	memset(mask_out, 0, (size_t)max_idx + 1u);
+	if (!assoc_val || !ByondValue_IsList(assoc_val)) return 1;
+	u4c len = 0;
+	(void)Byond_ReadListAssoc(assoc_val, NULL, &len);
+	if (len == 0) return 1;
+	CByondValue stack_items[128];
+	CByondValue *items = (len <= 128u) ? stack_items : (CByondValue *)malloc((size_t)len * sizeof(CByondValue));
+	if (!items) return 0;
+	u4c rlen = len;
+	if (!Byond_ReadListAssoc(assoc_val, items, &rlen)) {
+		if (items != stack_items) free(items);
+		return 0;
+	}
+	uint32_t pairs = (uint32_t)(rlen / 2u);
+	for (uint32_t i = 0; i < pairs; i++) {
+		if (!ByondValue_IsTrue(&items[i * 2u + 1u])) continue;
+		uint32_t idx = 0u;
+		if (ByondValue_IsNum(&items[i * 2u])) {
+			idx = val_to_u32(&items[i * 2u]);
+		} else if (ByondValue_IsStr(&items[i * 2u])) {
+			char kbuf[32];
+			size_t klen = 0;
+			char *ks = val_to_cstr_fast(&items[i * 2u], kbuf, sizeof(kbuf), &klen);
+			if (ks && klen > 0 && ks[0] >= '1' && ks[0] <= '9') {
+				char *ep = NULL;
+				unsigned long v = strtoul(ks, &ep, 10);
+				if (ep && *ep == '\0' && v <= (unsigned long)max_idx) {
+					idx = (uint32_t)v;
+				}
+			}
+			if (ks && ks != kbuf) free(ks);
+		}
+		if (idx >= 1u && idx <= max_idx) mask_out[idx] = 1u;
+	}
+	dec_ref_array(items, rlen);
+	if (items != stack_items) free(items);
+	return 1;
+}
+
+static int make_u32_byond_list(const uint32_t *arr, uint32_t count, CByondValue *out) {
+	ByondValue_Clear(out);
+	if (count == 0u) return Byond_CreateList(out) ? 1 : 0;
+	if (!Byond_CreateListLen(out, count)) return 0;
+	CByondValue stack_v[128];
+	CByondValue *vals = (count <= 128u) ? stack_v : (CByondValue *)malloc((size_t)count * sizeof(CByondValue));
+	if (!vals) {
+		ByondValue_DecRef(out);
+		ByondValue_Clear(out);
+		return 0;
+	}
+	for (uint32_t i = 0; i < count; i++) {
+		ByondValue_Clear(&vals[i]);
+		ByondValue_SetNum(&vals[i], (float)arr[i]);
+	}
+	int ok = Byond_WriteList(out, vals, count) ? 1 : 0;
+	if (vals != stack_v) free(vals);
+	if (!ok) {
+		ByondValue_DecRef(out);
+		ByondValue_Clear(out);
+		return 0;
+	}
+	return 1;
+}
+
+static int make_val_byond_list(const CByondValue *arr, uint32_t count, CByondValue *out) {
+	ByondValue_Clear(out);
+	if (count == 0u) return Byond_CreateList(out) ? 1 : 0;
+	if (!Byond_CreateListLen(out, count)) return 0;
+	if (!Byond_WriteList(out, arr, count)) {
+		ByondValue_DecRef(out);
+		ByondValue_Clear(out);
+		return 0;
+	}
+	return 1;
+}
+
+/* Compiled per-/obj-type saved var schema for zero-string-table C tile fingerprinting. */
+#define OW_MAX_OBJ_SCHEMAS 512u
+
+typedef struct {
+	int      used;
+	u4c     *strids;
+	uint32_t count;
+} ObjSchema;
+
+static ObjSchema g_obj_schemas[OW_MAX_OBJ_SCHEMAS];
+
+/* Registers an /obj type's saved field names under schema_id (1..511). Fails closed (0) if any field strid is NONE. */
+OW_EXPORT CByondValue register_obj_schema(u4c n, CByondValue v[]) {
+	if (n < 2 || !ByondValue_IsList(&v[1])) return ret_num_val(0.0f);
+	uint32_t sid = arg_to_u32(n, v, 0);
+	if (sid == 0u || sid >= OW_MAX_OBJ_SCHEMAS) return ret_num_val(0.0f);
+	u4c len = 0;
+	(void)Byond_ReadList(&v[1], NULL, &len);
+	CByondValue *items = (len > 0) ? (CByondValue *)malloc((size_t)len * sizeof(CByondValue)) : NULL;
+	if (len > 0 && !items) return ret_num_val(0.0f);
+	u4c rlen = len;
+	if (len > 0 && !Byond_ReadList(&v[1], items, &rlen)) {
+		free(items);
+		return ret_num_val(0.0f);
+	}
+	u4c *strids = (rlen > 0) ? (u4c *)malloc((size_t)rlen * sizeof(u4c)) : NULL;
+	if (rlen > 0 && !strids) {
+		if (items) { dec_ref_array(items, rlen); free(items); }
+		return ret_num_val(0.0f);
+	}
+	int failed = 0;
+	for (u4c i = 0; i < rlen; i++) {
+		char kbuf[128];
+		size_t klen = 0;
+		char *ks = val_to_cstr_fast(&items[i], kbuf, sizeof(kbuf), &klen);
+		if (!ks || klen == 0) {
+			if (ks && ks != kbuf) free(ks);
+			failed = 1;
+			break;
+		}
+		u4c stid = Byond_GetStrId(ks);
+		if (ks != kbuf) free(ks);
+		if (stid == 0xffffu) {
+			failed = 1;
+			break;
+		}
+		strids[i] = stid;
+	}
+	if (items) {
+		dec_ref_array(items, rlen);
+		free(items);
+	}
+	if (failed) {
+		free(strids);
+		return ret_num_val(0.0f);
+	}
+	free(g_obj_schemas[sid].strids);
+	g_obj_schemas[sid].strids = strids;
+	g_obj_schemas[sid].count = (uint32_t)rlen;
+	g_obj_schemas[sid].used = 1;
+	return ret_num_val(1.0f);
+}
+
+/* Reads turf flooring state matching ground_turf_has_flooring() and ground_turf_laid() != null. */
+static int turf_floor_status(const CByondValue *turf, int *out_has_floor, int *out_laid_changed) {
+	*out_has_floor = 0;
+	*out_laid_changed = 0;
+	CByondValue v_fl;
+	ByondValue_Clear(&v_fl);
+	if (!Byond_ReadVarByStrId(turf, g_strids.flooring, &v_fl)) {
+		/* Not a /turf/floor (e.g. /turf/wall or filler). */
+		return 1;
+	}
+	CByondValue v_strip, v_init;
+	ByondValue_Clear(&v_strip);
+	ByondValue_Clear(&v_init);
+	if (!Byond_ReadVarByStrId(turf, g_strids.flooring_stripped, &v_strip)
+		|| !Byond_ReadVarByStrId(turf, g_strids.initial_flooring, &v_init)) {
+		dec_ref_val(&v_fl);
+		dec_ref_val(&v_strip);
+		dec_ref_val(&v_init);
+		return 0;
+	}
+	int fl_null = ByondValue_IsNull(&v_fl) ? 1 : 0;
+	int stripped = ByondValue_IsTrue(&v_strip) ? 1 : 0;
+	int init_null = ByondValue_IsNull(&v_init) ? 1 : 0;
+
+	*out_has_floor = (!fl_null || (!init_null && !stripped)) ? 1 : 0;
+	if (fl_null && !stripped) {
+		*out_laid_changed = 0;
+	} else if (!fl_null) {
+		CByondValue v_flt;
+		ByondValue_Clear(&v_flt);
+		if (!Byond_ReadVarByStrId(&v_fl, g_strids.type, &v_flt)) {
+			*out_laid_changed = 1;
+		} else {
+			*out_laid_changed = (byond_ref_key(&v_flt) != byond_ref_key(&v_init)) ? 1 : 0;
+			dec_ref_val(&v_flt);
+		}
+	} else {
+		/* fl_null && stripped: effective_flooring() is null; changed iff initial_flooring != null. */
+		*out_laid_changed = init_null ? 0 : 1;
+	}
+	dec_ref_val(&v_fl);
+	dec_ref_val(&v_strip);
+	dec_ref_val(&v_init);
+	return 1;
+}
+
+typedef struct {
+	uint32_t h1; /* 24-bit (< 2^24, exact in BYOND 32-bit float) */
+	uint32_t h2; /* 24-bit */
+	uint32_t h3; /* 24-bit */
+} Hash72;
+
+enum {
+	TILE_C_FALLBACK = -1,
+	TILE_C_EMPTY    = 0,
+	TILE_C_HASHED   = 1
+};
+
+/* Subtype-aware ground_ignores() type classifier with per-call RefMap caching.
+ * Fast O(1) hit for exact ign_types / registered obj_map; checks the 9 ignorable
+ * base types at most once per distinct unknown type per square. */
+static int is_am_ignored_type(
+	const CByondValue *am,
+	uint64_t am_type_key,
+	const RefMap *ign_types,
+	const RefMap *obj_map,
+	RefMap *ign_sub_cache
+) {
+	if (refmap_has(ign_types, am_type_key)) return 1;
+	if (obj_map && refmap_has(obj_map, am_type_key)) return 0;
+	uint32_t cached = 0u;
+	if (ign_sub_cache && refmap_get(ign_sub_cache, am_type_key, &cached)) {
+		return (int)cached;
+	}
+	int is_ign = (ByondValue_IsType(am, "/obj/effect")
+		|| ByondValue_IsType(am, "/atom/movable/overlay")
+		|| ByondValue_IsType(am, "/obj/chat_text")
+		|| ByondValue_IsType(am, "/atom/movable/lighting_overlay")
+		|| ByondValue_IsType(am, "/atom/movable/lighting_fullbright")
+		|| ByondValue_IsType(am, "/mob/observer")
+		|| ByondValue_IsType(am, "/obj/roof/canopy")
+		|| ByondValue_IsType(am, "/obj/map_metadata")
+		|| ByondValue_IsType(am, "/mob/living/simple_animal/hostile/human/zombie/walker")) ? 1 : 0;
+	if (ign_sub_cache && ign_sub_cache->slots && ign_sub_cache->count * 2u < ign_sub_cache->mask) {
+		refmap_put(ign_sub_cache, am_type_key, is_ign ? 1u : 0u);
+	}
+	return is_ign;
+}
+
+/* Computes a deterministic 72-bit numeric fingerprint for a tile's saved turf/obj state with zero string interning.
+ * Returns TILE_C_EMPTY (clean default empty tile), TILE_C_HASHED (out_hash populated), or TILE_C_FALLBACK (needs DM). */
+static int compute_tile_c_hash(
+	const CByondValue *turf,
+	uint64_t lo_key,
+	const RefMap *turf_fl,
+	const RefMap *turf_pl,
+	const RefMap *obj_map,
+	const RefMap *ign_types,
+	const RefMap *aboard,
+	const RefMap *extra_ign,
+	RefMap *ign_sub_cache,
+	Hash72 *out_hash
+) {
+	int has_floor = 0;
+	int laid_changed = 0;
+	if (!turf_floor_status(turf, &has_floor, &laid_changed) || laid_changed) {
+		return TILE_C_FALLBACK;
+	}
+
+	CByondValue v_tt;
+	ByondValue_Clear(&v_tt);
+	if (!Byond_ReadVarByStrId(turf, g_strids.type, &v_tt)) return TILE_C_FALLBACK;
+	uint64_t tt_key = byond_ref_key(&v_tt);
+	dec_ref_val(&v_tt);
+
+	uint32_t t_sid = 0u;
+	if (!refmap_get(has_floor ? turf_fl : turf_pl, tt_key, &t_sid)
+		|| t_sid == 0u || t_sid >= OW_MAX_TURF_SCHEMAS || !g_turf_schemas[t_sid].used) {
+		return TILE_C_FALLBACK;
+	}
+
+	Hash128 h;
+	h128_init(&h);
+	int has_data = 0;
+
+	if (has_floor) {
+		/* Floored turf: turf vars are not in tile_print, but tile_fresh requires ground_turf_fresh(). */
+		if (turf_dirty_check(turf, t_sid) != 0) {
+			return TILE_C_FALLBACK;
+		}
+	} else {
+		/* Unfloored turf (e.g. /turf/wall): ground_turf_compared(T) is TRUE -> hash any changed saved turf var. */
+		const TurfSchema *ts = &g_turf_schemas[t_sid];
+		for (uint32_t i = 0; i < ts->count; i++) {
+			const TurfFieldDef *f = &ts->fields[i];
+			CByondValue cur;
+			ByondValue_Clear(&cur);
+			if (!Byond_ReadVarByStrId(turf, f->strid, &cur)) {
+				return TILE_C_FALLBACK;
+			}
+			if (ByondValue_IsNull(&cur)) {
+				if (f->kind != TFD_NULL) {
+					h128_mix_u64(&h, 0x21ULL | ((uint64_t)f->strid << 8));
+					has_data = 1;
+				}
+				continue;
+			}
+			if (ByondValue_IsNum(&cur)) {
+				float fv = ByondValue_GetNum(&cur);
+				if (f->kind != TFD_NUM || fv != f->num_val) {
+					uint32_t bits = 0u;
+					if (!(fv == fv)) bits = 0x7fc00000u;
+					else {
+						if (fv == 0.0f) fv = 0.0f;
+						memcpy(&bits, &fv, 4u);
+					}
+					h128_mix_u64(&h, 0x22ULL | ((uint64_t)f->strid << 8));
+					h128_mix_u64(&h, (uint64_t)bits);
+					has_data = 1;
+				}
+				continue;
+			}
+			if (ByondValue_IsStr(&cur)) {
+				char sbuf[512];
+				size_t slen = 0;
+				char *s = val_to_cstr_fast(&cur, sbuf, sizeof(sbuf), &slen);
+				if (!s) {
+					ByondValue_DecRef(&cur);
+					return TILE_C_FALLBACK;
+				}
+				if (!(f->kind == TFD_STR && f->str_val && slen == f->str_len && memcmp(s, f->str_val, slen) == 0)) {
+					h128_mix_u64(&h, 0x23ULL | ((uint64_t)f->strid << 8));
+					h128_mix_bytes(&h, (const uint8_t *)s, slen);
+					has_data = 1;
+				}
+				if (s != sbuf) free(s);
+				ByondValue_DecRef(&cur);
+				continue;
+			}
+			if (ByondValue_IsList(&cur)) {
+				u4c llen = 0;
+				(void)Byond_ReadList(&cur, NULL, &llen);
+				ByondValue_DecRef(&cur);
+				if (llen > 0) return TILE_C_FALLBACK;
+				continue;
+			}
+			ByondValue_DecRef(&cur);
+		}
+	}
+
+	CByondValue v_contents;
+	ByondValue_Clear(&v_contents);
+	if (!Byond_ReadVarByStrId(turf, g_strids.contents, &v_contents)) {
+		return TILE_C_FALLBACK;
+	}
+	u4c clen = 0;
+	(void)Byond_ReadList(&v_contents, NULL, &clen);
+	if (clen > 0) {
+		CByondValue stack_c[32];
+		CByondValue *c_arr = (clen <= 32u) ? stack_c : (CByondValue *)malloc((size_t)clen * sizeof(CByondValue));
+		if (!c_arr) {
+			dec_ref_val(&v_contents);
+			return TILE_C_FALLBACK;
+		}
+		u4c rlen = clen;
+		if (!Byond_ReadList(&v_contents, c_arr, &rlen)) {
+			if (c_arr != stack_c) free(c_arr);
+			dec_ref_val(&v_contents);
+			return TILE_C_FALLBACK;
+		}
+		uint64_t turf_key = byond_ref_key(turf);
+		int rc = TILE_C_EMPTY;
+		for (u4c k = 0; k < rlen; k++) {
+			const CByondValue *am = &c_arr[k];
+			uint64_t am_key = byond_ref_key(am);
+			if (am_key == 0ULL) continue;
+			if (lo_key && am_key == lo_key) continue;
+			if (refmap_has(aboard, am_key)) continue;
+			if (extra_ign && refmap_has(extra_ign, am_key)) continue;
+
+			CByondValue v_loc;
+			ByondValue_Clear(&v_loc);
+			if (!Byond_ReadVarByStrId(am, g_strids.loc, &v_loc)) { rc = TILE_C_FALLBACK; break; }
+			int same_loc = (byond_ref_key(&v_loc) == turf_key) ? 1 : 0;
+			dec_ref_val(&v_loc);
+			if (!same_loc) continue;
+
+			if (g_strids.gc_destroyed != 0xffffu) {
+				CByondValue v_gc;
+				ByondValue_Clear(&v_gc);
+				if (Byond_ReadVarByStrId(am, g_strids.gc_destroyed, &v_gc)) {
+					int qdel_flag = ByondValue_IsTrue(&v_gc) ? 1 : 0;
+					dec_ref_val(&v_gc);
+					if (qdel_flag) continue;
+				}
+			}
+
+			CByondValue v_at;
+			ByondValue_Clear(&v_at);
+			if (!Byond_ReadVarByStrId(am, g_strids.type, &v_at)) { rc = TILE_C_FALLBACK; break; }
+			uint64_t am_type_key = byond_ref_key(&v_at);
+			dec_ref_val(&v_at);
+
+			if (is_am_ignored_type(am, am_type_key, ign_types, obj_map, ign_sub_cache)) continue;
+
+			uint32_t obj_sid = 0u;
+			if (!refmap_get(obj_map, am_type_key, &obj_sid)
+				|| obj_sid == 0u || obj_sid >= OW_MAX_OBJ_SCHEMAS || !g_obj_schemas[obj_sid].used) {
+				rc = TILE_C_FALLBACK;
+				break;
+			}
+
+			/* Bail objects with active reagents, fitted locks, or before_save hooks (seasonal/corpse/magic_repo). */
+			if (g_strids.reagents != 0xffffu) {
+				CByondValue v_r;
+				ByondValue_Clear(&v_r);
+				if (Byond_ReadVarByStrId(am, g_strids.reagents, &v_r)) {
+					int has_r = !ByondValue_IsNull(&v_r);
+					dec_ref_val(&v_r);
+					if (has_r) { rc = TILE_C_FALLBACK; break; }
+				}
+			}
+			if (g_strids.fitted_lock != 0xffffu) {
+				CByondValue v_lk;
+				ByondValue_Clear(&v_lk);
+				if (Byond_ReadVarByStrId(am, g_strids.fitted_lock, &v_lk)) {
+					int has_lk = !ByondValue_IsNull(&v_lk);
+					dec_ref_val(&v_lk);
+					if (has_lk) { rc = TILE_C_FALLBACK; break; }
+				}
+			}
+			if (g_strids.door_lock != 0xffffu) {
+				CByondValue v_lk;
+				ByondValue_Clear(&v_lk);
+				if (Byond_ReadVarByStrId(am, g_strids.door_lock, &v_lk)) {
+					int has_lk = !ByondValue_IsNull(&v_lk);
+					dec_ref_val(&v_lk);
+					if (has_lk) { rc = TILE_C_FALLBACK; break; }
+				}
+			}
+			if (g_strids.seasonal_construction_index != 0xffffu) {
+				CByondValue v_sc;
+				ByondValue_Clear(&v_sc);
+				if (Byond_ReadVarByStrId(am, g_strids.seasonal_construction_index, &v_sc)) {
+					int has_sc = ByondValue_IsTrue(&v_sc) ? 1 : 0;
+					dec_ref_val(&v_sc);
+					if (has_sc) { rc = TILE_C_FALLBACK; break; }
+				}
+			}
+			if (g_strids.corpse_decay_record != 0xffffu) {
+				CByondValue v_cd;
+				ByondValue_Clear(&v_cd);
+				if (Byond_ReadVarByStrId(am, g_strids.corpse_decay_record, &v_cd)) {
+					int has_cd = !ByondValue_IsNull(&v_cd);
+					dec_ref_val(&v_cd);
+					if (has_cd) { rc = TILE_C_FALLBACK; break; }
+				}
+			}
+			if (g_strids.magic_repo_id != 0xffffu) {
+				CByondValue v_mr;
+				ByondValue_Clear(&v_mr);
+				if (Byond_ReadVarByStrId(am, g_strids.magic_repo_id, &v_mr)) {
+					int has_mr = ByondValue_IsTrue(&v_mr) ? 1 : 0;
+					dec_ref_val(&v_mr);
+					if (has_mr) { rc = TILE_C_FALLBACK; break; }
+				}
+			}
+
+			/* Deferred-loot unopened container check (matches tile_print ignoring ground_unstocked & contents). */
+			int unopened_stocked = 0;
+			{
+				CByondValue v_st;
+				ByondValue_Clear(&v_st);
+				if (Byond_ReadVarByStrId(am, g_strids.ground_stock, &v_st)) {
+					if (!ByondValue_IsNull(&v_st) && (ByondValue_IsList(&v_st) || ByondValue_IsTrue(&v_st))) {
+						CByondValue v_op;
+						ByondValue_Clear(&v_op);
+						if (Byond_ReadVarByStrId(am, g_strids.ground_opened, &v_op)) {
+							if (ByondValue_IsNull(&v_op)) unopened_stocked = 1;
+							dec_ref_val(&v_op);
+						}
+					}
+					dec_ref_val(&v_st);
+				}
+			}
+
+			if (!unopened_stocked) {
+				CByondValue v_ic;
+				ByondValue_Clear(&v_ic);
+				if (!Byond_ReadVarByStrId(am, g_strids.contents, &v_ic)) { rc = TILE_C_FALLBACK; break; }
+				u4c ilen = 0;
+				(void)Byond_ReadList(&v_ic, NULL, &ilen);
+				dec_ref_val(&v_ic);
+				if (ilen > 0) { rc = TILE_C_FALLBACK; break; }
+			}
+
+			h128_mix_u64(&h, 0x31ULL | ((uint64_t)obj_sid << 8));
+			h128_mix_u64(&h, am_type_key);
+			has_data = 1;
+
+			const ObjSchema *os = &g_obj_schemas[obj_sid];
+			for (uint32_t fi = 0; fi < os->count; fi++) {
+				u4c f_strid = os->strids[fi];
+				if (unopened_stocked && f_strid == g_strids.ground_unstocked) continue;
+				CByondValue fv;
+				ByondValue_Clear(&fv);
+				if (!Byond_ReadVarByStrId(am, f_strid, &fv)) { rc = TILE_C_FALLBACK; break; }
+
+				if (ByondValue_IsNull(&fv)) {
+					h128_mix_u64(&h, 0x41ULL | ((uint64_t)f_strid << 8));
+				} else if (ByondValue_IsNum(&fv)) {
+					float f = ByondValue_GetNum(&fv);
+					uint32_t bits = 0u;
+					if (!(f == f)) bits = 0x7fc00000u;
+					else {
+						if (f == 0.0f) f = 0.0f;
+						memcpy(&bits, &f, 4u);
+					}
+					h128_mix_u64(&h, 0x42ULL | ((uint64_t)f_strid << 8));
+					h128_mix_u64(&h, (uint64_t)bits);
+				} else if (ByondValue_IsStr(&fv)) {
+					char sbuf[512];
+					size_t slen = 0;
+					char *s = val_to_cstr_fast(&fv, sbuf, sizeof(sbuf), &slen);
+					if (!s) {
+						ByondValue_DecRef(&fv);
+						rc = TILE_C_FALLBACK;
+						break;
+					}
+					h128_mix_u64(&h, 0x43ULL | ((uint64_t)f_strid << 8));
+					h128_mix_bytes(&h, (const uint8_t *)s, slen);
+					if (s != sbuf) free(s);
+					ByondValue_DecRef(&fv);
+				} else if (ByondValue_IsList(&fv)) {
+					h128_mix_u64(&h, 0x44ULL | ((uint64_t)f_strid << 8));
+					if (!hash_byond_value(&h, &fv, 0)) {
+						ByondValue_DecRef(&fv);
+						rc = TILE_C_FALLBACK;
+						break;
+					}
+					ByondValue_DecRef(&fv);
+				} else {
+					/* Material datum -> hash name; other /datum -> skipped (null); type path -> hash "/..."; icon/file -> skipped. */
+					if (ByondValue_IsType(&fv, "/material") && g_strids.name != 0xffffu) {
+						CByondValue v_mn;
+						ByondValue_Clear(&v_mn);
+						if (Byond_ReadVarByStrId(&fv, g_strids.name, &v_mn) && ByondValue_IsStr(&v_mn)) {
+							char mbuf[128];
+							size_t mlen = 0;
+							char *ms = val_to_cstr_fast(&v_mn, mbuf, sizeof(mbuf), &mlen);
+							if (ms) {
+								h128_mix_u64(&h, 0x45ULL | ((uint64_t)f_strid << 8));
+								h128_mix_bytes(&h, (const uint8_t *)ms, mlen);
+								if (ms != mbuf) free(ms);
+							}
+							ByondValue_DecRef(&v_mn);
+						} else {
+							dec_ref_val(&v_mn);
+							h128_mix_u64(&h, 0x41ULL | ((uint64_t)f_strid << 8));
+						}
+					} else if (ByondValue_IsType(&fv, "/datum")) {
+						h128_mix_u64(&h, 0x41ULL | ((uint64_t)f_strid << 8));
+					} else {
+						char pbuf[256];
+						size_t plen = 0;
+						char *ps = val_to_cstr_fast(&fv, pbuf, sizeof(pbuf), &plen);
+						if (ps && plen > 0 && ps[0] == '/') {
+							h128_mix_u64(&h, 0x46ULL | ((uint64_t)f_strid << 8));
+							h128_mix_bytes(&h, (const uint8_t *)ps, plen);
+						} else {
+							h128_mix_u64(&h, 0x41ULL | ((uint64_t)f_strid << 8));
+						}
+						if (ps && ps != pbuf) free(ps);
+					}
+					ByondValue_DecRef(&fv);
+				}
+			}
+			if (rc == TILE_C_FALLBACK) break;
+		}
+		dec_ref_array(c_arr, rlen);
+		if (c_arr != stack_c) free(c_arr);
+		dec_ref_val(&v_contents);
+		if (rc == TILE_C_FALLBACK) return TILE_C_FALLBACK;
+	} else {
+		dec_ref_val(&v_contents);
+	}
+
+	if (!has_data) return TILE_C_EMPTY;
+	if (out_hash) {
+		out_hash->h1 = (uint32_t)(h.h1 & 0xffffffULL);
+		out_hash->h2 = (uint32_t)((h.h1 >> 24) & 0xffffffULL);
+		out_hash->h3 = (uint32_t)(((h.h1 >> 48) ^ (h.h2 & 0xffffffULL) ^ ((h.h2 >> 24) & 0xffffffULL)) & 0xffffffULL);
+	}
+	return TILE_C_HASHED;
+}
+
+/* Bulk C print_square() pass over square_turfs:
+ * returns list(c_prints, changed_indices, dm_fallback_indices) or null. */
+OW_EXPORT CByondValue print_square(u4c n, CByondValue v[]) {
+	if (n < 9 || !ByondValue_IsList(&v[0]) || !init_bridge_strids()) return ret_null_val();
+
+	u4c tlen = 0;
+	(void)Byond_ReadList(&v[0], NULL, &tlen);
+	if (tlen == 0 || tlen > 4096u) return ret_null_val();
+
+	CByondValue *turfs = (CByondValue *)malloc((size_t)tlen * sizeof(CByondValue));
+	if (!turfs) return ret_null_val();
+	u4c r_tlen = tlen;
+	int ok_t = Byond_ReadList(&v[0], turfs, &r_tlen) ? 1 : 0;
+	if (!ok_t || r_tlen == 0) {
+		if (ok_t) dec_ref_array(turfs, r_tlen);
+		free(turfs);
+		return ret_null_val();
+	}
+
+	uint8_t *has_saved = (uint8_t *)malloc((size_t)r_tlen + 1u);
+	int32_t *made_cnt = NULL;
+	int made_has = 0;
+	uint32_t *c_prints = (uint32_t *)malloc((size_t)r_tlen * 4u * sizeof(uint32_t));
+	uint32_t *changed = (uint32_t *)malloc((size_t)r_tlen * sizeof(uint32_t));
+	uint32_t *fallback = (uint32_t *)malloc((size_t)r_tlen * sizeof(uint32_t));
+
+	RefMap turf_fl, turf_pl, obj_map, ign_types, aboard, ign_sub_cache;
+	RefMapEntry s_tfl[128], s_tpl[128], s_obj[256], s_ign[64], s_ab[64], s_isc[256];
+	refmap_init_empty(&turf_fl); refmap_init_empty(&turf_pl);
+	refmap_init_empty(&obj_map); refmap_init_empty(&ign_types);
+	refmap_init_empty(&aboard); refmap_init_empty(&ign_sub_cache);
+
+	int ok = (has_saved && c_prints && changed && fallback) ? 1 : 0;
+	if (ok) ok = unpack_index_mask(&v[1], has_saved, (uint32_t)r_tlen);
+	if (ok && ByondValue_IsList(&v[2])) {
+		u4c mlen = 0;
+		(void)Byond_ReadList(&v[2], NULL, &mlen);
+		if (mlen >= r_tlen) {
+			CByondValue *mvals = (CByondValue *)malloc((size_t)mlen * sizeof(CByondValue));
+			made_cnt = (int32_t *)calloc((size_t)r_tlen + 1u, sizeof(int32_t));
+			if (!mvals || !made_cnt) {
+				free(mvals);
+				ok = 0;
+			} else {
+				u4c rmlen = mlen;
+				int ok_m = Byond_ReadList(&v[2], mvals, &rmlen) ? 1 : 0;
+				if (!ok_m || rmlen < r_tlen) {
+					if (ok_m) dec_ref_array(mvals, rmlen);
+					free(mvals);
+					ok = 0;
+				} else {
+					for (u4c i = 0; i < r_tlen; i++) {
+						made_cnt[i + 1u] = ByondValue_IsNum(&mvals[i]) ? val_to_i32(&mvals[i]) : 0;
+					}
+					made_has = 1;
+					dec_ref_array(mvals, rmlen);
+					free(mvals);
+				}
+			}
+		}
+	}
+	if (ok) ok = refmap_load_num_map(&turf_fl, &v[4], s_tfl, 128u);
+	if (ok) ok = refmap_load_num_map(&turf_pl, &v[5], s_tpl, 128u);
+	if (ok) ok = refmap_load_num_map(&obj_map, &v[6], s_obj, 256u);
+	if (ok) ok = refmap_load_set(&ign_types, &v[7], s_ign, 64u);
+	if (ok) ok = refmap_load_set(&aboard, &v[8], s_ab, 64u);
+	if (ok) ok = refmap_alloc(&ign_sub_cache, 120u, s_isc, 256u);
+
+	uint32_t base_mark = arg_to_u32(n, v, 3);
+	uint32_t cp_len = 0u, ch_len = 0u, fb_len = 0u;
+
+	if (ok) {
+		for (uint32_t idx = 1u; idx <= (uint32_t)r_tlen; idx++) {
+			if (has_saved[idx]) continue;
+			const CByondValue *T = &turfs[idx - 1u];
+			if (ByondValue_IsNull(T)) continue;
+
+			if (made_has) {
+				int32_t exp_cnt = made_cnt[idx];
+				if (exp_cnt < 0) {
+					changed[ch_len++] = idx;
+					continue;
+				}
+				CByondValue v_c;
+				ByondValue_Clear(&v_c);
+				if (!Byond_ReadVarByStrId(T, g_strids.contents, &v_c)) {
+					fallback[fb_len++] = idx;
+					continue;
+				}
+				u4c clen = 0;
+				(void)Byond_ReadList(&v_c, NULL, &clen);
+				if (clen == 0) {
+					dec_ref_val(&v_c);
+					if (exp_cnt != 0) {
+						changed[ch_len++] = idx;
+						continue;
+					}
+				} else {
+					CByondValue stack_c[32];
+					CByondValue *carr = (clen <= 32u) ? stack_c : (CByondValue *)malloc((size_t)clen * sizeof(CByondValue));
+					if (!carr) {
+						dec_ref_val(&v_c);
+						fallback[fb_len++] = idx;
+						continue;
+					}
+					u4c rclen = clen;
+					if (!Byond_ReadList(&v_c, carr, &rclen)) {
+						if (carr != stack_c) free(carr);
+						dec_ref_val(&v_c);
+						fallback[fb_len++] = idx;
+						continue;
+					}
+					uint64_t t_key = byond_ref_key(T);
+					uint32_t want_mark = base_mark + idx;
+					int32_t left = exp_cnt;
+					int made_mismatch = 0;
+					int made_fallback = 0;
+					for (u4c k = 0; k < rclen; k++) {
+						const CByondValue *am = &carr[k];
+						uint64_t am_key = byond_ref_key(am);
+						if (am_key == 0ULL || refmap_has(&aboard, am_key)) continue;
+						CByondValue v_loc;
+						ByondValue_Clear(&v_loc);
+						if (!Byond_ReadVarByStrId(am, g_strids.loc, &v_loc)) { made_fallback = 1; break; }
+						int same_loc = (byond_ref_key(&v_loc) == t_key) ? 1 : 0;
+						dec_ref_val(&v_loc);
+						if (!same_loc) continue;
+
+						CByondValue v_at;
+						ByondValue_Clear(&v_at);
+						if (!Byond_ReadVarByStrId(am, g_strids.type, &v_at)) { made_fallback = 1; break; }
+						uint64_t am_tk = byond_ref_key(&v_at);
+						dec_ref_val(&v_at);
+						if (is_am_ignored_type(am, am_tk, &ign_types, &obj_map, &ign_sub_cache)) continue;
+
+						/* Unignored /mob may be an on_demand_temporary simple_animal -> defer to DM tile_as_made. */
+						if (!refmap_has(&obj_map, am_tk) && ByondValue_IsType(am, "/mob")) { made_fallback = 1; break; }
+
+						CByondValue v_gm;
+						ByondValue_Clear(&v_gm);
+						if (!Byond_ReadVarByStrId(am, g_strids.ground_mark, &v_gm)) { made_fallback = 1; break; }
+						uint32_t gm = val_to_u32(&v_gm);
+						dec_ref_val(&v_gm);
+						if (gm != want_mark) { made_mismatch = 1; break; }
+						left--;
+					}
+					dec_ref_array(carr, rclen);
+					if (carr != stack_c) free(carr);
+					dec_ref_val(&v_c);
+					if (made_fallback) {
+						fallback[fb_len++] = idx;
+						continue;
+					}
+					if (made_mismatch || left != 0) {
+						changed[ch_len++] = idx;
+						continue;
+					}
+				}
+			}
+
+			Hash72 h72 = { 0u, 0u, 0u };
+			int rc = compute_tile_c_hash(T, 0ULL, &turf_fl, &turf_pl, &obj_map, &ign_types, &aboard, NULL, &ign_sub_cache, &h72);
+			if (rc == TILE_C_HASHED) {
+				c_prints[cp_len++] = idx;
+				c_prints[cp_len++] = h72.h1;
+				c_prints[cp_len++] = h72.h2;
+				c_prints[cp_len++] = h72.h3;
+			} else if (rc == TILE_C_FALLBACK) {
+				fallback[fb_len++] = idx;
+			}
+		}
+	}
+
+	CByondValue res;
+	ByondValue_Clear(&res);
+	if (ok) {
+		CByondValue parts[3];
+		ByondValue_Clear(&parts[0]); ByondValue_Clear(&parts[1]); ByondValue_Clear(&parts[2]);
+		if (make_u32_byond_list(c_prints, cp_len, &parts[0])
+			&& make_u32_byond_list(changed, ch_len, &parts[1])
+			&& make_u32_byond_list(fallback, fb_len, &parts[2])) {
+			(void)make_val_byond_list(parts, 3u, &res);
+		}
+		dec_ref_array(parts, 3u);
+	}
+
+	refmap_free(&turf_fl); refmap_free(&turf_pl);
+	refmap_free(&obj_map); refmap_free(&ign_types);
+	refmap_free(&aboard); refmap_free(&ign_sub_cache);
+	free(has_saved); free(made_cnt);
+	free(c_prints); free(changed); free(fallback);
+	dec_ref_array(turfs, r_tlen);
+	free(turfs);
+	return res;
+}
+
+/* Bulk C write_square() dirty scan over square_turfs:
+ * returns list(dirty_indices, unlight_indices) or null. */
+OW_EXPORT CByondValue scan_square_dirty(u4c n, CByondValue v[]) {
+	if (n < 10 || !ByondValue_IsList(&v[0]) || !ByondValue_IsList(&v[1]) || !init_bridge_strids()) return ret_null_val();
+
+	u4c tlen = 0, elen = 0;
+	(void)Byond_ReadList(&v[0], NULL, &tlen);
+	(void)Byond_ReadList(&v[1], NULL, &elen);
+	if (tlen == 0 || tlen > 4096u || tlen != elen) return ret_null_val();
+
+	CByondValue *turfs = (CByondValue *)malloc((size_t)tlen * sizeof(CByondValue));
+	CByondValue *exp_types = (CByondValue *)malloc((size_t)elen * sizeof(CByondValue));
+	if (!turfs || !exp_types) {
+		free(turfs); free(exp_types);
+		return ret_null_val();
+	}
+	u4c r_tlen = tlen, r_elen = elen;
+	int ok_t = Byond_ReadList(&v[0], turfs, &r_tlen) ? 1 : 0;
+	int ok_e = Byond_ReadList(&v[1], exp_types, &r_elen) ? 1 : 0;
+	if (!ok_t || !ok_e || r_tlen != r_elen || r_tlen == 0) {
+		if (ok_t) dec_ref_array(turfs, r_tlen);
+		if (ok_e) dec_ref_array(exp_types, r_elen);
+		free(turfs); free(exp_types);
+		return ret_null_val();
+	}
+
+	uint8_t *has_saved = (uint8_t *)malloc((size_t)r_tlen + 1u);
+	uint8_t *has_dm_print = (uint8_t *)malloc((size_t)r_tlen + 1u);
+	uint8_t *has_c_print = (uint8_t *)calloc((size_t)r_tlen + 1u, 1u);
+	Hash72  *c_hashes = (Hash72 *)calloc((size_t)r_tlen + 1u, sizeof(Hash72));
+	uint32_t *dirty = (uint32_t *)malloc((size_t)r_tlen * sizeof(uint32_t));
+	uint32_t *unlight = (uint32_t *)malloc((size_t)r_tlen * sizeof(uint32_t));
+
+	RefMap turf_fl, turf_pl, obj_map, ign_types, aboard, ign_sub_cache;
+	RefMapEntry s_tfl[128], s_tpl[128], s_obj[256], s_ign[64], s_ab[64], s_isc[256];
+	refmap_init_empty(&turf_fl); refmap_init_empty(&turf_pl);
+	refmap_init_empty(&obj_map); refmap_init_empty(&ign_types);
+	refmap_init_empty(&aboard); refmap_init_empty(&ign_sub_cache);
+
+	int has_any_prints = (ByondValue_IsList(&v[3]) || ByondValue_IsList(&v[4])) ? 1 : 0;
+	int ok = (has_saved && has_dm_print && has_c_print && c_hashes && dirty && unlight) ? 1 : 0;
+	if (ok) ok = unpack_index_mask(&v[2], has_saved, (uint32_t)r_tlen);
+	if (ok) ok = unpack_index_mask(&v[3], has_dm_print, (uint32_t)r_tlen);
+	if (ok && ByondValue_IsList(&v[4])) {
+		u4c cplen = 0;
+		(void)Byond_ReadList(&v[4], NULL, &cplen);
+		if (cplen >= 4u) {
+			CByondValue *cp = (CByondValue *)malloc((size_t)cplen * sizeof(CByondValue));
+			if (!cp) {
+				ok = 0;
+			} else {
+				u4c rcplen = cplen;
+				if (!Byond_ReadList(&v[4], cp, &rcplen)) {
+					free(cp);
+					ok = 0;
+				} else {
+					for (u4c k = 0; k + 3u < rcplen; k += 4u) {
+						uint32_t idx = val_to_u32(&cp[k]);
+						if (idx >= 1u && idx <= (uint32_t)r_tlen) {
+							has_c_print[idx] = 1u;
+							c_hashes[idx].h1 = val_to_u32(&cp[k + 1u]);
+							c_hashes[idx].h2 = val_to_u32(&cp[k + 2u]);
+							c_hashes[idx].h3 = val_to_u32(&cp[k + 3u]);
+						}
+					}
+					dec_ref_array(cp, rcplen);
+					free(cp);
+				}
+			}
+		}
+	}
+	if (ok) ok = refmap_load_num_map(&turf_fl, &v[5], s_tfl, 128u);
+	if (ok) ok = refmap_load_num_map(&turf_pl, &v[6], s_tpl, 128u);
+	if (ok) ok = refmap_load_num_map(&obj_map, &v[7], s_obj, 256u);
+	if (ok) ok = refmap_load_set(&ign_types, &v[8], s_ign, 64u);
+	if (ok) ok = refmap_load_set(&aboard, &v[9], s_ab, 64u);
+	if (ok) ok = refmap_alloc(&ign_sub_cache, 120u, s_isc, 256u);
+
+	uint32_t d_len = 0u, u_len = 0u;
+	if (ok) {
+		for (uint32_t idx = 1u; idx <= (uint32_t)r_tlen; idx++) {
+			const CByondValue *T = &turfs[idx - 1u];
+			if (ByondValue_IsNull(T)) {
+				dirty[d_len++] = idx;
+				continue;
+			}
+			uint64_t lo_key = 0ULL;
+			CByondValue v_lo;
+			ByondValue_Clear(&v_lo);
+			if (Byond_ReadVarByStrId(T, g_strids.lighting_overlay, &v_lo)) {
+				if (!ByondValue_IsNull(&v_lo)) {
+					lo_key = byond_ref_key(&v_lo);
+					unlight[u_len++] = idx;
+				}
+				dec_ref_val(&v_lo);
+			}
+
+			if (!has_any_prints || has_saved[idx] || has_dm_print[idx]) {
+				dirty[d_len++] = idx;
+				continue;
+			}
+
+			CByondValue v_tt;
+			ByondValue_Clear(&v_tt);
+			if (!Byond_ReadVarByStrId(T, g_strids.type, &v_tt)) {
+				dirty[d_len++] = idx;
+				continue;
+			}
+			int same_type = (byond_ref_key(&v_tt) == byond_ref_key(&exp_types[idx - 1u])) ? 1 : 0;
+			dec_ref_val(&v_tt);
+			if (!same_type) {
+				dirty[d_len++] = idx;
+				continue;
+			}
+
+			Hash72 h72 = { 0u, 0u, 0u };
+			int rc = compute_tile_c_hash(T, lo_key, &turf_fl, &turf_pl, &obj_map, &ign_types, &aboard, NULL, &ign_sub_cache, &h72);
+			if (has_c_print[idx]) {
+				if (rc != TILE_C_HASHED
+					|| h72.h1 != c_hashes[idx].h1
+					|| h72.h2 != c_hashes[idx].h2
+					|| h72.h3 != c_hashes[idx].h3) {
+					dirty[d_len++] = idx;
+				}
+			} else {
+				if (rc != TILE_C_EMPTY) {
+					dirty[d_len++] = idx;
+				}
+			}
+		}
+	}
+
+	CByondValue res;
+	ByondValue_Clear(&res);
+	if (ok) {
+		CByondValue parts[2];
+		ByondValue_Clear(&parts[0]); ByondValue_Clear(&parts[1]);
+		if (make_u32_byond_list(dirty, d_len, &parts[0])
+			&& make_u32_byond_list(unlight, u_len, &parts[1])) {
+			(void)make_val_byond_list(parts, 2u, &res);
+		}
+		dec_ref_array(parts, 2u);
+	}
+
+	refmap_free(&turf_fl); refmap_free(&turf_pl);
+	refmap_free(&obj_map); refmap_free(&ign_types);
+	refmap_free(&aboard); refmap_free(&ign_sub_cache);
+	free(has_saved); free(has_dm_print); free(has_c_print);
+	free(c_hashes); free(dirty); free(unlight);
+	dec_ref_array(turfs, r_tlen); free(turfs);
+	dec_ref_array(exp_types, r_elen); free(exp_types);
+	return res;
+}
+
+/* Single-tile C fingerprint verification for tile_fresh() fallback on a c_prints tile. */
+OW_EXPORT CByondValue tile_c_match(u4c n, CByondValue v[]) {
+	if (n < 9 || ByondValue_IsNull(&v[0]) || !init_bridge_strids()) return ret_num_val(0.0f);
+	uint32_t eh1 = arg_to_u32(n, v, 1);
+	uint32_t eh2 = arg_to_u32(n, v, 2);
+	uint32_t eh3 = arg_to_u32(n, v, 3);
+
+	RefMap turf_fl, turf_pl, obj_map, ign_types, aboard, extra_ign;
+	RefMapEntry s_tfl[128], s_tpl[128], s_obj[256], s_ign[64], s_ab[64], s_ex[32];
+	refmap_init_empty(&turf_fl); refmap_init_empty(&turf_pl);
+	refmap_init_empty(&obj_map); refmap_init_empty(&ign_types);
+	refmap_init_empty(&aboard); refmap_init_empty(&extra_ign);
+
+	int ok = refmap_load_num_map(&turf_fl, &v[4], s_tfl, 128u)
+		&& refmap_load_num_map(&turf_pl, &v[5], s_tpl, 128u)
+		&& refmap_load_num_map(&obj_map, &v[6], s_obj, 256u)
+		&& refmap_load_set(&ign_types, &v[7], s_ign, 64u)
+		&& refmap_load_set(&aboard, &v[8], s_ab, 64u)
+		&& ((n >= 10) ? refmap_load_set(&extra_ign, &v[9], s_ex, 32u) : 1);
+
+	int matched = 0;
+	if (ok) {
+		Hash72 h72 = { 0u, 0u, 0u };
+		int rc = compute_tile_c_hash(&v[0], 0ULL, &turf_fl, &turf_pl, &obj_map, &ign_types, &aboard, (n >= 10) ? &extra_ign : NULL, NULL, &h72);
+		if (rc == TILE_C_HASHED && h72.h1 == eh1 && h72.h2 == eh2 && h72.h3 == eh3) {
+			matched = 1;
+		}
+	}
+
+	refmap_free(&turf_fl); refmap_free(&turf_pl);
+	refmap_free(&obj_map); refmap_free(&ign_types);
+	refmap_free(&aboard); refmap_free(&extra_ign);
+	return ret_num_val(matched ? 1.0f : 0.0f);
+}
+
+/* Bulk C square_untouched() scan over square_turfs:
+ * returns 1 (untouched), 0 (touched), or -1 (indeterminate -> DM fallback). */
+OW_EXPORT CByondValue scan_square_untouched(u4c n, CByondValue v[]) {
+	if (n < 8 || !ByondValue_IsList(&v[0]) || !ByondValue_IsList(&v[1]) || !init_bridge_strids()) {
+		return ret_num_val(-1.0f);
+	}
+	u4c tlen = 0, elen = 0;
+	(void)Byond_ReadList(&v[0], NULL, &tlen);
+	(void)Byond_ReadList(&v[1], NULL, &elen);
+	if (tlen == 0 || tlen > 4096u || tlen != elen) return ret_num_val(-1.0f);
+
+	CByondValue *turfs = (CByondValue *)malloc((size_t)tlen * sizeof(CByondValue));
+	CByondValue *exp_types = (CByondValue *)malloc((size_t)elen * sizeof(CByondValue));
+	if (!turfs || !exp_types) {
+		free(turfs); free(exp_types);
+		return ret_num_val(-1.0f);
+	}
+	u4c r_tlen = tlen, r_elen = elen;
+	int ok_t = Byond_ReadList(&v[0], turfs, &r_tlen) ? 1 : 0;
+	int ok_e = Byond_ReadList(&v[1], exp_types, &r_elen) ? 1 : 0;
+	if (!ok_t || !ok_e || r_tlen != r_elen || r_tlen == 0) {
+		if (ok_t) dec_ref_array(turfs, r_tlen);
+		if (ok_e) dec_ref_array(exp_types, r_elen);
+		free(turfs); free(exp_types);
+		return ret_num_val(-1.0f);
+	}
+
+	uint8_t *has_saved = (uint8_t *)malloc((size_t)r_tlen + 1u);
+	int32_t *made_cnt = NULL;
+	int made_has = 0;
+	RefMap ign_types, aboard, ign_sub_cache;
+	RefMapEntry s_ign[64], s_ab[64], s_isc[256];
+	refmap_init_empty(&ign_types); refmap_init_empty(&aboard); refmap_init_empty(&ign_sub_cache);
+
+	int ok = has_saved ? 1 : 0;
+	if (ok) ok = unpack_index_mask(&v[3], has_saved, (uint32_t)r_tlen);
+	if (ok && ByondValue_IsList(&v[2])) {
+		u4c mlen = 0;
+		(void)Byond_ReadList(&v[2], NULL, &mlen);
+		if (mlen >= r_tlen) {
+			CByondValue *mvals = (CByondValue *)malloc((size_t)mlen * sizeof(CByondValue));
+			made_cnt = (int32_t *)calloc((size_t)r_tlen + 1u, sizeof(int32_t));
+			if (!mvals || !made_cnt) {
+				free(mvals);
+				ok = 0;
+			} else {
+				u4c rmlen = mlen;
+				int ok_m = Byond_ReadList(&v[2], mvals, &rmlen) ? 1 : 0;
+				if (!ok_m || rmlen < r_tlen) {
+					if (ok_m) dec_ref_array(mvals, rmlen);
+					free(mvals);
+					ok = 0;
+				} else {
+					for (u4c i = 0; i < r_tlen; i++) {
+						made_cnt[i + 1u] = ByondValue_IsNum(&mvals[i]) ? val_to_i32(&mvals[i]) : 0;
+					}
+					made_has = 1;
+					dec_ref_array(mvals, rmlen);
+					free(mvals);
+				}
+			}
+		}
+	}
+	if (ok) ok = refmap_load_set(&ign_types, &v[6], s_ign, 64u);
+	if (ok) ok = refmap_load_set(&aboard, &v[7], s_ab, 64u);
+	if (ok) ok = refmap_alloc(&ign_sub_cache, 120u, s_isc, 256u);
+
+	uint32_t base_mark = arg_to_u32(n, v, 4);
+	uint32_t exp_things = arg_to_u32(n, v, 5);
+	int result = -1; /* -1 fallback, 0 touched, 1 untouched */
+
+	if (ok) {
+		result = 1;
+		uint32_t total_things = 0u;
+		for (uint32_t idx = 1u; idx <= (uint32_t)r_tlen; idx++) {
+			const CByondValue *T = &turfs[idx - 1u];
+			if (ByondValue_IsNull(T)) { result = -1; break; }
+
+			CByondValue v_c;
+			ByondValue_Clear(&v_c);
+			if (!Byond_ReadVarByStrId(T, g_strids.contents, &v_c)) { result = -1; break; }
+			u4c clen = 0;
+			(void)Byond_ReadList(&v_c, NULL, &clen);
+			if (clen > 0) {
+				CByondValue stack_c[32];
+				CByondValue *carr = (clen <= 32u) ? stack_c : (CByondValue *)malloc((size_t)clen * sizeof(CByondValue));
+				if (!carr) {
+					dec_ref_val(&v_c);
+					result = -1;
+					break;
+				}
+				u4c rclen = clen;
+				if (!Byond_ReadList(&v_c, carr, &rclen)) {
+					if (carr != stack_c) free(carr);
+					dec_ref_val(&v_c);
+					result = -1;
+					break;
+				}
+				uint64_t t_key = byond_ref_key(T);
+				uint32_t want_mark = base_mark + idx;
+				uint32_t tile_cnt = 0u;
+				int mark_ok = 1;
+				int bail = 0;
+				for (u4c k = 0; k < rclen; k++) {
+					const CByondValue *am = &carr[k];
+					uint64_t am_key = byond_ref_key(am);
+					if (am_key == 0ULL || refmap_has(&aboard, am_key)) continue;
+
+					CByondValue v_loc;
+					ByondValue_Clear(&v_loc);
+					if (!Byond_ReadVarByStrId(am, g_strids.loc, &v_loc)) { bail = 1; break; }
+					int same_loc = (byond_ref_key(&v_loc) == t_key) ? 1 : 0;
+					dec_ref_val(&v_loc);
+					if (!same_loc) continue;
+
+					CByondValue v_at;
+					ByondValue_Clear(&v_at);
+					if (!Byond_ReadVarByStrId(am, g_strids.type, &v_at)) { bail = 1; break; }
+					uint64_t am_tk = byond_ref_key(&v_at);
+					dec_ref_val(&v_at);
+					if (is_am_ignored_type(am, am_tk, &ign_types, NULL, &ign_sub_cache)) continue;
+
+					if (ByondValue_IsType(am, "/mob")) { bail = 1; break; }
+
+					tile_cnt++;
+					CByondValue v_gm;
+					ByondValue_Clear(&v_gm);
+					if (!Byond_ReadVarByStrId(am, g_strids.ground_mark, &v_gm)) { bail = 1; break; }
+					uint32_t gm = val_to_u32(&v_gm);
+					dec_ref_val(&v_gm);
+					if (gm != want_mark) mark_ok = 0;
+				}
+				dec_ref_array(carr, rclen);
+				if (carr != stack_c) free(carr);
+				dec_ref_val(&v_c);
+				if (bail) { result = -1; break; }
+				total_things += tile_cnt;
+				if (made_has && !has_saved[idx] && (!mark_ok || (int32_t)tile_cnt != made_cnt[idx])) {
+					result = 0;
+					break;
+				}
+			} else {
+				dec_ref_val(&v_c);
+				if (made_has && !has_saved[idx] && made_cnt[idx] != 0) {
+					result = 0;
+					break;
+				}
+			}
+
+			int has_floor = 0, laid_changed = 0;
+			if (!turf_floor_status(T, &has_floor, &laid_changed)) { result = -1; break; }
+			CByondValue v_tt;
+			ByondValue_Clear(&v_tt);
+			if (!Byond_ReadVarByStrId(T, g_strids.type, &v_tt)) { result = -1; break; }
+			int same_type = (byond_ref_key(&v_tt) == byond_ref_key(&exp_types[idx - 1u])) ? 1 : 0;
+			dec_ref_val(&v_tt);
+			if (!same_type || laid_changed) {
+				result = has_saved[idx] ? -1 : 0;
+				break;
+			}
+		}
+		if (result == 1 && total_things != exp_things) {
+			result = 0;
+		}
+	}
+
+	refmap_free(&ign_types); refmap_free(&aboard); refmap_free(&ign_sub_cache);
+	free(has_saved); free(made_cnt);
+	dec_ref_array(turfs, r_tlen); free(turfs);
+	dec_ref_array(exp_types, r_elen); free(exp_types);
+	return ret_num_val((float)result);
+}
+
+/* Bulk C draw_floors() 8-neighbor edge scan:
+ * returns list(update_turfs, override_turfs, unknown_turfs) or null. */
+OW_EXPORT CByondValue scan_floor_edges(u4c n, CByondValue v[]) {
+	if (n < 4 || !ByondValue_IsList(&v[0]) || !init_bridge_strids()) return ret_null_val();
+	uint32_t across = arg_to_u32(n, v, 1);
+	if (across < 3u || across > 128u) return ret_null_val();
+	uint32_t expect_len = across * across;
+
+	u4c glen = 0;
+	(void)Byond_ReadList(&v[0], NULL, &glen);
+	if (glen != expect_len) return ret_null_val();
+
+	CByondValue *grid = (CByondValue *)malloc((size_t)glen * sizeof(CByondValue));
+	if (!grid) return ret_null_val();
+	u4c rglen = glen;
+	int ok_g = Byond_ReadList(&v[0], grid, &rglen) ? 1 : 0;
+	if (!ok_g || rglen != expect_len) {
+		if (ok_g) dec_ref_array(grid, rglen);
+		free(grid);
+		return ret_null_val();
+	}
+
+	uint64_t filler_key = byond_ref_key(&v[2]);
+	RefMap floor_info, is_floor_cache;
+	RefMapEntry s_fi[128], s_fc[64];
+	refmap_init_empty(&floor_info); refmap_init_empty(&is_floor_cache);
+
+	uint64_t *kinds = (uint64_t *)malloc((size_t)expect_len * sizeof(uint64_t));
+	CByondValue *upd = (CByondValue *)malloc((size_t)expect_len * sizeof(CByondValue));
+	CByondValue *ovr = (CByondValue *)malloc((size_t)expect_len * sizeof(CByondValue));
+	CByondValue *unk = (CByondValue *)malloc((size_t)expect_len * sizeof(CByondValue));
+
+	int ok = (kinds && upd && ovr && unk)
+		&& refmap_load_num_map(&floor_info, &v[3], s_fi, 128u)
+		&& refmap_alloc(&is_floor_cache, 32u, s_fc, 64u);
+
+	uint32_t upd_n = 0u, ovr_n = 0u, unk_n = 0u;
+	if (ok) {
+		for (uint32_t i = 0; i < expect_len; i++) {
+			if (ByondValue_IsNull(&grid[i])) {
+				kinds[i] = filler_key;
+				continue;
+			}
+			CByondValue v_tt;
+			ByondValue_Clear(&v_tt);
+			if (Byond_ReadVarByStrId(&grid[i], g_strids.type, &v_tt)) {
+				kinds[i] = byond_ref_key(&v_tt);
+				dec_ref_val(&v_tt);
+			} else {
+				kinds[i] = filler_key;
+			}
+		}
+
+		for (uint32_t y = 1u; y <= across - 2u; y++) {
+			uint32_t row = y * across;
+			for (uint32_t x = 1u; x <= across - 2u; x++) {
+				uint32_t at = row + x;
+				const CByondValue *T = &grid[at];
+				if (ByondValue_IsNull(T)) continue;
+				uint64_t kind = kinds[at];
+				if (kind == filler_key) continue;
+
+				uint32_t finfo = 0u;
+				int known = refmap_get(&floor_info, kind, &finfo);
+				if (!known) {
+					uint32_t is_fl = 0u;
+					if (!refmap_get(&is_floor_cache, kind, &is_fl)) {
+						is_fl = ByondValue_IsType(T, "/turf/floor") ? 1u : 0u;
+						refmap_put(&is_floor_cache, kind, is_fl);
+					}
+					if (!is_fl) continue;
+					unk[unk_n++] = *T;
+					continue;
+				}
+
+				/* Known floor_info entry: verify flooring state. */
+				CByondValue v_fl;
+				ByondValue_Clear(&v_fl);
+				if (!Byond_ReadVarByStrId(T, g_strids.flooring, &v_fl)) continue;
+				int needs_draw = 0;
+				if (!ByondValue_IsNull(&v_fl)) {
+					CByondValue v_flt, v_init;
+					ByondValue_Clear(&v_flt); ByondValue_Clear(&v_init);
+					if (Byond_ReadVarByStrId(&v_fl, g_strids.type, &v_flt)
+						&& Byond_ReadVarByStrId(T, g_strids.initial_flooring, &v_init)) {
+						if (byond_ref_key(&v_flt) != byond_ref_key(&v_init)) {
+							needs_draw = 1;
+						}
+					} else {
+						needs_draw = 1;
+					}
+					dec_ref_val(&v_flt);
+					dec_ref_val(&v_init);
+					dec_ref_val(&v_fl);
+				} else {
+					dec_ref_val(&v_fl);
+					CByondValue v_st;
+					ByondValue_Clear(&v_st);
+					if (Byond_ReadVarByStrId(T, g_strids.flooring_stripped, &v_st)) {
+						int stripped = ByondValue_IsTrue(&v_st) ? 1 : 0;
+						dec_ref_val(&v_st);
+						if (stripped) continue;
+					}
+					if (finfo == 0u) continue;
+				}
+
+				if (!needs_draw) {
+					if (g_strids.decals != 0xffffu) {
+						CByondValue v_d; ByondValue_Clear(&v_d);
+						if (Byond_ReadVarByStrId(T, g_strids.decals, &v_d)) {
+							if (ByondValue_IsTrue(&v_d)) needs_draw = 1;
+							dec_ref_val(&v_d);
+						}
+					}
+					if (!needs_draw && g_strids.weather_snow != 0xffffu) {
+						CByondValue v_w; ByondValue_Clear(&v_w);
+						if (Byond_ReadVarByStrId(T, g_strids.weather_snow, &v_w)) {
+							if (ByondValue_IsTrue(&v_w)) needs_draw = 1;
+							dec_ref_val(&v_w);
+						}
+					}
+					if (!needs_draw && g_strids.broken != 0xffffu) {
+						CByondValue v_b; ByondValue_Clear(&v_b);
+						if (Byond_ReadVarByStrId(T, g_strids.broken, &v_b)) {
+							if (!ByondValue_IsNull(&v_b)) needs_draw = 1;
+							dec_ref_val(&v_b);
+						}
+					}
+					if (!needs_draw && g_strids.burnt != 0xffffu) {
+						CByondValue v_b; ByondValue_Clear(&v_b);
+						if (Byond_ReadVarByStrId(T, g_strids.burnt, &v_b)) {
+							if (!ByondValue_IsNull(&v_b)) needs_draw = 1;
+							dec_ref_val(&v_b);
+						}
+					}
+					if (!needs_draw && g_strids.radiation != 0xffffu) {
+						CByondValue v_r; ByondValue_Clear(&v_r);
+						if (Byond_ReadVarByStrId(T, g_strids.radiation, &v_r)) {
+							if (ByondValue_IsNum(&v_r) && ByondValue_GetNum(&v_r) > 15.0f) needs_draw = 1;
+							dec_ref_val(&v_r);
+						}
+					}
+				}
+
+				if (!needs_draw && (finfo & 2u)) {
+					uint64_t k;
+					if (((k = kinds[at - 1u]) != kind && k != filler_key)
+						|| ((k = kinds[at + 1u]) != kind && k != filler_key)
+						|| ((k = kinds[at - across]) != kind && k != filler_key)
+						|| ((k = kinds[at + across]) != kind && k != filler_key)
+						|| ((k = kinds[at - across - 1u]) != kind && k != filler_key)
+						|| ((k = kinds[at - across + 1u]) != kind && k != filler_key)
+						|| ((k = kinds[at + across - 1u]) != kind && k != filler_key)
+						|| ((k = kinds[at + across + 1u]) != kind && k != filler_key)) {
+						needs_draw = 1;
+					}
+				}
+
+				if (needs_draw) {
+					upd[upd_n++] = *T;
+				} else if (g_strids.flooring_override != 0xffffu && g_strids.set_update_icon != 0xffffu) {
+					CByondValue v_fo;
+					ByondValue_Clear(&v_fo);
+					if (Byond_ReadVarByStrId(T, g_strids.flooring_override, &v_fo)) {
+						int has_fo = ByondValue_IsTrue(&v_fo) ? 1 : 0;
+						dec_ref_val(&v_fo);
+						if (has_fo) {
+							CByondValue v_su;
+							ByondValue_Clear(&v_su);
+							int is_set = 0;
+							if (Byond_ReadVarByStrId(T, g_strids.set_update_icon, &v_su)) {
+								is_set = ByondValue_IsTrue(&v_su) ? 1 : 0;
+								dec_ref_val(&v_su);
+							}
+							if (!is_set) ovr[ovr_n++] = *T;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	CByondValue res;
+	ByondValue_Clear(&res);
+	if (ok) {
+		CByondValue parts[3];
+		ByondValue_Clear(&parts[0]); ByondValue_Clear(&parts[1]); ByondValue_Clear(&parts[2]);
+		if (make_val_byond_list(upd, upd_n, &parts[0])
+			&& make_val_byond_list(ovr, ovr_n, &parts[1])
+			&& make_val_byond_list(unk, unk_n, &parts[2])) {
+			(void)make_val_byond_list(parts, 3u, &res);
+		}
+		dec_ref_array(parts, 3u);
+	}
+
+	refmap_free(&floor_info);
+	refmap_free(&is_floor_cache);
+	free(kinds); free(upd); free(ovr); free(unk);
+	dec_ref_array(grid, rglen);
+	free(grid);
+	return res;
+}
+
+/* ---------- Direct Zero-String-Table C JSON Decoder & Binary SPK Meta Decoder ---------- */
+
+typedef struct {
+	const char *s;
+	size_t      len;
+	size_t      pos;
+} JsonReader;
+
+static void jr_skip_ws(JsonReader *jr) {
+	while (jr->pos < jr->len) {
+		char c = jr->s[jr->pos];
+		if (c == ' ' || c == '\t' || c == '\r' || c == '\n') jr->pos++;
+		else break;
+	}
+}
+
+static int jr_hex4(const char *p, uint32_t *out) {
+	uint32_t v = 0u;
+	for (int i = 0; i < 4; i++) {
+		char c = p[i];
+		v <<= 4u;
+		if (c >= '0' && c <= '9') v |= (uint32_t)(c - '0');
+		else if (c >= 'a' && c <= 'f') v |= (uint32_t)(c - 'a' + 10);
+		else if (c >= 'A' && c <= 'F') v |= (uint32_t)(c - 'A' + 10);
+		else return 0;
+	}
+	*out = v;
+	return 1;
+}
+
+static int jr_append_utf8(char **buf, size_t *len, size_t *cap, int *heap, uint32_t cp) {
+	char tmp[4];
+	size_t n = 0;
+	if (cp < 0x80u) {
+		tmp[0] = (char)cp; n = 1;
+	} else if (cp < 0x800u) {
+		tmp[0] = (char)(0xc0u | (cp >> 6));
+		tmp[1] = (char)(0x80u | (cp & 0x3fu));
+		n = 2;
+	} else if (cp < 0x10000u) {
+		tmp[0] = (char)(0xe0u | (cp >> 12));
+		tmp[1] = (char)(0x80u | ((cp >> 6) & 0x3fu));
+		tmp[2] = (char)(0x80u | (cp & 0x3fu));
+		n = 3;
+	} else {
+		tmp[0] = (char)(0xf0u | (cp >> 18));
+		tmp[1] = (char)(0x80u | ((cp >> 12) & 0x3fu));
+		tmp[2] = (char)(0x80u | ((cp >> 6) & 0x3fu));
+		tmp[3] = (char)(0x80u | (cp & 0x3fu));
+		n = 4;
+	}
+	if (*len + n + 1u > *cap) {
+		size_t ncap = (*cap) * 2u;
+		while (ncap < *len + n + 1u) ncap *= 2u;
+		if (ncap > OW_MAX_SQUARE_BYTES + 16u) return 0;
+		char *p;
+		if (*heap) {
+			p = (char *)realloc(*buf, ncap);
+		} else {
+			p = (char *)malloc(ncap);
+			if (p && *len > 0) memcpy(p, *buf, *len);
+		}
+		if (!p) return 0;
+		*buf = p;
+		*cap = ncap;
+		*heap = 1;
+	}
+	memcpy(*buf + *len, tmp, n);
+	*len += n;
+	(*buf)[*len] = '\0';
+	return 1;
+}
+
+static int jr_parse_string_val(JsonReader *jr, CByondValue *out, int *out_needs_decref) {
+	if (jr->pos >= jr->len || jr->s[jr->pos] != '"') return 0;
+	jr->pos++;
+	/* Fast scan when there are no escapes. */
+	size_t start = jr->pos;
+	int has_esc = 0;
+	while (jr->pos < jr->len) {
+		unsigned char c = (unsigned char)jr->s[jr->pos];
+		if (c == '"') break;
+		if (c == '\\') { has_esc = 1; break; }
+		if (c < 0x20u) return 0;
+		jr->pos++;
+	}
+	if (!has_esc) {
+		if (jr->pos >= jr->len || jr->s[jr->pos] != '"') return 0;
+		size_t slen = jr->pos - start;
+		jr->pos++;
+		char sbuf[512];
+		char *dst = (slen < sizeof(sbuf)) ? sbuf : (char *)malloc(slen + 1u);
+		if (!dst) return 0;
+		if (slen > 0) memcpy(dst, jr->s + start, slen);
+		dst[slen] = '\0';
+		set_str_reuse(out, dst, out_needs_decref);
+		if (dst != sbuf) free(dst);
+		return 1;
+	}
+
+	/* Slow path with JSON escapes. */
+	jr->pos = start;
+	char sbuf[512];
+	char *buf = sbuf;
+	size_t cap = sizeof(sbuf);
+	size_t blen = 0;
+	int heap = 0;
+	buf[0] = '\0';
+	while (jr->pos < jr->len) {
+		unsigned char c = (unsigned char)jr->s[jr->pos++];
+		if (c == '"') {
+			set_str_reuse(out, buf, out_needs_decref);
+			if (heap) free(buf);
+			return 1;
+		}
+		if (c < 0x20u) { if (heap) free(buf); return 0; }
+		if (c == '\\') {
+			if (jr->pos >= jr->len) { if (heap) free(buf); return 0; }
+			char e = jr->s[jr->pos++];
+			uint32_t cp = 0u;
+			switch (e) {
+				case '"':  cp = '"'; break;
+				case '\\': cp = '\\'; break;
+				case '/':  cp = '/'; break;
+				case 'b':  cp = '\b'; break;
+				case 'f':  cp = '\f'; break;
+				case 'n':  cp = '\n'; break;
+				case 'r':  cp = '\r'; break;
+				case 't':  cp = '\t'; break;
+				case 'u': {
+					if (jr->pos + 4u > jr->len || !jr_hex4(jr->s + jr->pos, &cp)) { if (heap) free(buf); return 0; }
+					jr->pos += 4u;
+					if (cp >= 0xd800u && cp <= 0xdbffu && jr->pos + 6u <= jr->len
+						&& jr->s[jr->pos] == '\\' && jr->s[jr->pos + 1u] == 'u') {
+						uint32_t low = 0u;
+						if (jr_hex4(jr->s + jr->pos + 2u, &low) && low >= 0xdc00u && low <= 0xdfffu) {
+							jr->pos += 6u;
+							cp = 0x10000u + (((cp - 0xd800u) << 10) | (low - 0xdc00u));
+						}
+					}
+					break;
+				}
+				default:
+					if (heap) free(buf);
+					return 0;
+			}
+			if (!jr_append_utf8(&buf, &blen, &cap, &heap, cp)) { if (heap) free(buf); return 0; }
+		} else {
+			if (blen + 2u > cap) {
+				if (!jr_append_utf8(&buf, &blen, &cap, &heap, c)) { if (heap) free(buf); return 0; }
+			} else {
+				buf[blen++] = (char)c;
+				buf[blen] = '\0';
+			}
+		}
+	}
+	if (heap) free(buf);
+	return 0;
+}
+
+static int jr_parse_val(JsonReader *jr, CByondValue *out, int *out_needs_decref, int depth) {
+	if (depth > 16) return 0;
+	jr_skip_ws(jr);
+	if (jr->pos >= jr->len) return 0;
+	char c = jr->s[jr->pos];
+
+	if (c == '"') {
+		return jr_parse_string_val(jr, out, out_needs_decref);
+	}
+	if (c == '{') {
+		jr->pos++;
+		CByondValue obj;
+		ByondValue_Clear(&obj);
+		if (!Byond_CreateList(&obj)) return 0;
+		jr_skip_ws(jr);
+		if (jr->pos < jr->len && jr->s[jr->pos] == '}') {
+			jr->pos++;
+			*out = obj;
+			*out_needs_decref = 1;
+			return 1;
+		}
+		for (;;) {
+			jr_skip_ws(jr);
+			CByondValue key, val;
+			ByondValue_Clear(&key); ByondValue_Clear(&val);
+			int k_dec = 0, v_dec = 0;
+			if (!jr_parse_string_val(jr, &key, &k_dec)) {
+				ByondValue_DecRef(&obj);
+				return 0;
+			}
+			jr_skip_ws(jr);
+			if (jr->pos >= jr->len || jr->s[jr->pos] != ':') {
+				if (k_dec) ByondValue_DecRef(&key);
+				ByondValue_DecRef(&obj);
+				return 0;
+			}
+			jr->pos++;
+			if (!jr_parse_val(jr, &val, &v_dec, depth + 1)) {
+				if (k_dec) ByondValue_DecRef(&key);
+				ByondValue_DecRef(&obj);
+				return 0;
+			}
+			bool wok = Byond_WriteListIndex(&obj, &key, &val);
+			if (k_dec) ByondValue_DecRef(&key);
+			if (v_dec) ByondValue_DecRef(&val);
+			if (!wok) {
+				ByondValue_DecRef(&obj);
+				return 0;
+			}
+			jr_skip_ws(jr);
+			if (jr->pos >= jr->len) { ByondValue_DecRef(&obj); return 0; }
+			if (jr->s[jr->pos] == '}') {
+				jr->pos++;
+				*out = obj;
+				*out_needs_decref = 1;
+				return 1;
+			}
+			if (jr->s[jr->pos] != ',') { ByondValue_DecRef(&obj); return 0; }
+			jr->pos++;
+		}
+	}
+	if (c == '[') {
+		jr->pos++;
+		jr_skip_ws(jr);
+		if (jr->pos < jr->len && jr->s[jr->pos] == ']') {
+			jr->pos++;
+			ByondValue_Clear(out);
+			if (!Byond_CreateList(out)) return 0;
+			*out_needs_decref = 1;
+			return 1;
+		}
+		uint32_t cap = 16u;
+		uint32_t cnt = 0u;
+		CByondValue *elems = (CByondValue *)malloc((size_t)cap * sizeof(CByondValue));
+		uint8_t *decs = (uint8_t *)malloc((size_t)cap);
+		if (!elems || !decs) { free(elems); free(decs); return 0; }
+		int ok = 1;
+		for (;;) {
+			if (cnt == cap) {
+				uint32_t ncap = cap * 2u;
+				if (ncap > 65536u) { ok = 0; break; }
+				CByondValue *ne = (CByondValue *)realloc(elems, (size_t)ncap * sizeof(CByondValue));
+				uint8_t *nd = (uint8_t *)realloc(decs, (size_t)ncap);
+				if (!ne || !nd) {
+					if (ne) elems = ne;
+					if (nd) decs = nd;
+					ok = 0;
+					break;
+				}
+				elems = ne;
+				decs = nd;
+				cap = ncap;
+			}
+			int v_dec = 0;
+			ByondValue_Clear(&elems[cnt]);
+			if (!jr_parse_val(jr, &elems[cnt], &v_dec, depth + 1)) { ok = 0; break; }
+			decs[cnt] = (uint8_t)v_dec;
+			cnt++;
+			jr_skip_ws(jr);
+			if (jr->pos >= jr->len) { ok = 0; break; }
+			if (jr->s[jr->pos] == ']') { jr->pos++; break; }
+			if (jr->s[jr->pos] != ',') { ok = 0; break; }
+			jr->pos++;
+		}
+		CByondValue arr;
+		ByondValue_Clear(&arr);
+		if (ok) {
+			if (!Byond_CreateListLen(&arr, cnt) || !Byond_WriteList(&arr, elems, cnt)) {
+				dec_ref_val(&arr);
+				ok = 0;
+			}
+		}
+		for (uint32_t i = 0; i < cnt; i++) {
+			if (decs[i]) ByondValue_DecRef(&elems[i]);
+		}
+		free(elems);
+		free(decs);
+		if (!ok) return 0;
+		*out = arr;
+		*out_needs_decref = 1;
+		return 1;
+	}
+	if (c == 'n' && jr->pos + 4u <= jr->len && memcmp(jr->s + jr->pos, "null", 4u) == 0) {
+		jr->pos += 4u;
+		ByondValue_Clear(out);
+		*out_needs_decref = 0;
+		return 1;
+	}
+	if (c == 't' && jr->pos + 4u <= jr->len && memcmp(jr->s + jr->pos, "true", 4u) == 0) {
+		jr->pos += 4u;
+		ByondValue_Clear(out);
+		ByondValue_SetNum(out, 1.0f);
+		*out_needs_decref = 0;
+		return 1;
+	}
+	if (c == 'f' && jr->pos + 5u <= jr->len && memcmp(jr->s + jr->pos, "false", 5u) == 0) {
+		jr->pos += 5u;
+		ByondValue_Clear(out);
+		ByondValue_SetNum(out, 0.0f);
+		*out_needs_decref = 0;
+		return 1;
+	}
+	if (c == '-' || (c >= '0' && c <= '9')) {
+		const char *start = jr->s + jr->pos;
+		char *ep = NULL;
+		double d = strtod(start, &ep);
+		if (!ep || ep == start || (size_t)(ep - jr->s) > jr->len) return 0;
+		jr->pos = (size_t)(ep - jr->s);
+		ByondValue_Clear(out);
+		ByondValue_SetNum(out, (float)d);
+		*out_needs_decref = 0;
+		return 1;
+	}
+	return 0;
+}
+
+/* Reads square cx, cy JSON from 64-bit KKV WAL and decodes directly to a DM list in C (zero whole-square string interning). */
+OW_EXPORT CByondValue get_square_list(u4c n, CByondValue v[]) {
+	if (!g_conn.alive || n < 2) return ret_null_val();
+	uint8_t req[8];
+	wr_u32(req + 0, arg_to_u32(n, v, 0));
+	wr_u32(req + 4, arg_to_u32(n, v, 1));
+	uint8_t st = 0;
+	uint8_t *body = NULL;
+	uint32_t blen = 0;
+	int ok = sidecar_rpc(OW_OP_GET_SQUARE, req, 8u, &st, &body, &blen);
+	if (!ok || st != OW_STATUS_OK || !body || blen == 0) {
+		sidecar_reply_free(body);
+		return ret_null_val();
+	}
+	JsonReader jr = { (const char *)body, (size_t)blen, 0u };
+	CByondValue root;
+	ByondValue_Clear(&root);
+	int r_dec = 0;
+	int parsed = jr_parse_val(&jr, &root, &r_dec, 0);
+	if (parsed) {
+		jr_skip_ws(&jr);
+		if (jr.pos != jr.len || !ByondValue_IsList(&root)) {
+			if (r_dec) ByondValue_DecRef(&root);
+			ByondValue_Clear(&root);
+			parsed = 0;
+		}
+	}
+	sidecar_reply_free(body);
+	return parsed ? root : ret_null_val();
+}
+
+/* Fetches binary PZMC metadata via OW_OP_SPK_SQUARE_META_BIN and builds list("t"=..., "r"=..., "p"=...) directly in C. */
+OW_EXPORT CByondValue spk_square_meta_list(u4c n, CByondValue v[]) {
+	if (!g_conn.alive || n < 2) return ret_null_val();
+	uint8_t req[8];
+	wr_u32(req + 0, arg_to_u32(n, v, 0));
+	wr_u32(req + 4, arg_to_u32(n, v, 1));
+	uint8_t st = 0;
+	uint8_t *body = NULL;
+	uint32_t blen = 0;
+	int ok = sidecar_rpc(OW_OP_SPK_SQUARE_META_BIN, req, 8u, &st, &body, &blen);
+	if (!ok || st != OW_STATUS_OK || !body || blen < 1029u) {
+		sidecar_reply_free(body);
+		return ret_null_val();
+	}
+
+	uint8_t has_roof = body[1024];
+	size_t pos = 1025u;
+	if (has_roof) {
+		if (blen < pos + 1024u + 4u) {
+			sidecar_reply_free(body);
+			return ret_null_val();
+		}
+		pos += 1024u;
+	}
+	if (blen < pos + 4u) {
+		sidecar_reply_free(body);
+		return ret_null_val();
+	}
+	uint32_t prop_count = rd_u32(body + pos);
+	pos += 4u;
+	if (prop_count > 8192u || (size_t)blen < pos + (size_t)prop_count * 8u) {
+		sidecar_reply_free(body);
+		return ret_null_val();
+	}
+
+	CByondValue res;
+	ByondValue_Clear(&res);
+	if (!Byond_CreateList(&res)) {
+		sidecar_reply_free(body);
+		return ret_null_val();
+	}
+
+	int built = 1;
+	/* "t" -> 1024-char terrain strip */
+	{
+		char t_str[1025];
+		memcpy(t_str, body, 1024u);
+		t_str[1024] = '\0';
+		CByondValue kt, vt;
+		int kt_d = 0, vt_d = 0;
+		set_str_reuse(&kt, "t", &kt_d);
+		set_str_reuse(&vt, t_str, &vt_d);
+		if (!Byond_WriteListIndex(&res, &kt, &vt)) built = 0;
+		if (kt_d) ByondValue_DecRef(&kt);
+		if (vt_d) ByondValue_DecRef(&vt);
+	}
+	/* Optional "r" -> 1024-char roof strip */
+	if (built && has_roof) {
+		char r_str[1025];
+		memcpy(r_str, body + 1025u, 1024u);
+		r_str[1024] = '\0';
+		CByondValue kr, vr;
+		int kr_d = 0, vr_d = 0;
+		set_str_reuse(&kr, "r", &kr_d);
+		set_str_reuse(&vr, r_str, &vr_d);
+		if (!Byond_WriteListIndex(&res, &kr, &vr)) built = 0;
+		if (kr_d) ByondValue_DecRef(&kr);
+		if (vr_d) ByondValue_DecRef(&vr);
+	}
+	/* "p" -> list of 6-element numeric prop records */
+	if (built) {
+		CByondValue p_list;
+		ByondValue_Clear(&p_list);
+		if (prop_count == 0u) {
+			if (!Byond_CreateList(&p_list)) built = 0;
+		} else {
+			CByondValue *p_items = (CByondValue *)malloc((size_t)prop_count * sizeof(CByondValue));
+			if (!p_items) {
+				built = 0;
+			} else {
+				uint32_t made_p = 0u;
+				for (uint32_t i = 0; i < prop_count; i++) {
+					const uint8_t *rp = body + pos + (size_t)i * 8u;
+					uint32_t nums[6];
+					nums[0] = (uint32_t)rd_u16(rp + 0);
+					nums[1] = (uint32_t)rd_u16(rp + 2);
+					nums[2] = (uint32_t)rp[4];
+					nums[3] = (uint32_t)rp[5];
+					nums[4] = (uint32_t)rp[6];
+					nums[5] = (uint32_t)rp[7];
+					if (!make_u32_byond_list(nums, 6u, &p_items[i])) {
+						built = 0;
+						break;
+					}
+					made_p++;
+				}
+				if (built) {
+					if (!Byond_CreateListLen(&p_list, prop_count) || !Byond_WriteList(&p_list, p_items, prop_count)) {
+						dec_ref_val(&p_list);
+						built = 0;
+					}
+				}
+				dec_ref_array(p_items, made_p);
+				free(p_items);
+			}
+		}
+		if (built) {
+			CByondValue kp;
+			int kp_d = 0;
+			set_str_reuse(&kp, "p", &kp_d);
+			if (!Byond_WriteListIndex(&res, &kp, &p_list)) built = 0;
+			if (kp_d) ByondValue_DecRef(&kp);
+			ByondValue_DecRef(&p_list);
+		}
+	}
+
+	sidecar_reply_free(body);
+	if (!built) {
+		ByondValue_DecRef(&res);
+		return ret_null_val();
+	}
+	return res;
 }
 
 #else /* Standalone 32-bit offline test driver verifying shim <-> 64-bit sidecar IPC */
@@ -1993,6 +4098,18 @@ int main(int argc, char **argv) {
 	if (!sidecar_rpc(OW_OP_SPK_SQUARE_META, sreq, 8u, &st, &body, &blen) || st != OW_STATUS_OK
 		|| !strstr((const char *)body, "\"t\":\"") || !strstr((const char *)body, "\"r\":\"") || !strstr((const char *)body, "\"p\":[")) {
 		fprintf(stderr, "FAIL: spk_square_meta st=%u body=%.120s\n", (unsigned)st, body ? (const char *)body : "(null)");
+		sidecar_reply_free(body);
+		return 1;
+	}
+	sidecar_reply_free(body);
+	if (!sidecar_rpc(OW_OP_SPK_SQUARE_META_BIN, sreq, 8u, &st, &body, &blen) || st != OW_STATUS_OK
+		|| blen < 2053u || body[1024] != 1u
+		|| body[8u * 32u + 8u] != (uint8_t)('@' + 9u)
+		|| body[9u * 32u + 9u] != (uint8_t)('@' + 8u)
+		|| rd_u32(body + 2049u) == 0u
+		|| blen != 2053u + rd_u32(body + 2049u) * 8u
+		|| rd_u16(body + 2053u) == 0u) {
+		fprintf(stderr, "FAIL: spk_square_meta_bin st=%u len=%u\n", (unsigned)st, (unsigned)blen);
 		sidecar_reply_free(body);
 		return 1;
 	}

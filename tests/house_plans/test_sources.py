@@ -160,12 +160,31 @@ class HousePlanSheet(unittest.TestCase):
 
     def test_the_sheet_reads_a_house_code(self):
         kinds = (ROOT / 'code/modules/naval/draught_kinds.dm').read_text(encoding='utf-8')
-        self.assertIn('"HOUSE" = list("name" = "house", "title" = "House plan", "max" = DESIGN_CODE_HOUSE_MAX, "read" = /proc/house_plan_from_code, "take" = "take_house", "open" = "open_house_designer"', kinds)
+        self.assertIn('"HOUSE" = list("name" = "house", "title" = "House plan", "max" = DESIGN_CODE_HOUSE_MAX, "read" = /proc/house_plan_from_code, "take" = "take_house", "open" = "open_house_designer", "window" = "house_designer", "menu" = "house_sheet_menu")', kinds)
         sheet = (ROOT / 'code/modules/naval/ship_draught.dm').read_text(encoding='utf-8')
         self.assertIn('"Draw a house on the sheet"', sheet)
-        self.assertEqual(sheet.count('house_plan()'), 2)
+        self.assertIn('draught_kind_row()', sheet.split('/obj/item/ship_draught/examine(', 1)[1].split('\n/', 1)[0])
+        self.assertIn('draught_kind_row()', sheet.split('/obj/item/ship_draught/attack_self(', 1)[1].split('\n/', 1)[0])
         codes = (ROOT / 'code/modules/paintings/design_codes.dm').read_text(encoding='utf-8')
         self.assertIn('if ("HOUSE")\n\t\t\treturn "a house plan"', codes)
+
+    def test_cellar_dig_order_matches_mine_supported_rules(self):
+        self.assertIn('/datum/house_plan/proc/mine_brace_wall(', PLAN)
+        self.assertIn('/datum/house_plan/proc/cellar_point_covered(', PLAN)
+        dig = PLAN.split('/datum/house_plan/proc/dig_order(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('site_walls = null, list/site_outside = null', dig)
+        self.assertIn('mine_brace_wall(x, y, site_walls)', dig)
+        self.assertIn('cellar_point_covered(x, y, propped, site_edges)', dig)
+
+    def test_room_planner_sink_matches_house_plan_table(self):
+        furn = table('house_plan_furniture')
+        self.assertEqual(furn['i']['name'], 'sink')
+        self.assertEqual(furn['l']['name'], 'barrel')
+        js = (ROOT / 'tools/room-planner/house-plan.js').read_text(encoding='utf-8')
+        self.assertIn("sink: 'i'", js)
+        self.assertNotIn("sink: 'l'", js)
+        self.assertIn('if (FURNITURE[i.kind].blocks) s.solid.add(k);', js)
+        self.assertIn("if (USED.has(FURNITURE[i.kind].role) || i.kind === 'sink') s.used.push(k);", js)
 
     def test_file_local_defines_are_undefined(self):
         for source in (PLAN, DESIGNER, PEGS, MARKERS):

@@ -58,6 +58,8 @@
 		return knows_research_prereqs(node_id)
 	return map.is_node_done(civilization, node_id)
 
+// Studying a chapter teaches only the reader and does not advance the map's
+// era directly; imported books still wait on era_loss.dm.
 /// Teaches this mob recipe node node_id. Returns FALSE when they cannot learn it.
 /mob/living/human/proc/learn_recipe_node(node_id)
 	if (!can_learn_recipe_node(node_id))

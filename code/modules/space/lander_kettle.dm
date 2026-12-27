@@ -22,6 +22,7 @@
 #define KETTLE_SEATS 6
 #define KETTLE_HULL_RADIUS 2
 #define KETTLE_LEAF_REACH 3
+#define KETTLE_HIDES 5 // tiles behind its middle that it hides on a tilted screen
 // Methalox an ascent home burns. The fuel cell never touches it.
 #define KETTLE_ASCENT_METHALOX 150
 #define KETTLE_START_OXYGEN 400
@@ -107,6 +108,8 @@
 
 /obj/structure/landed_lander/kettle/after_load()
 	..()
+	if (!part_at(0, 0, /obj/structure/lander_dome))
+		new /obj/structure/lander_dome(loc) // one that landed before it had a roof
 	invalidate_parts()
 	update_lights()
 
@@ -225,6 +228,23 @@
 			. += P
 	cached_panels = .
 
+/// Returns what is left out on a tilted screen for a player on T: its roof when they are in it or right behind it, and then the wall at their back too.
+/obj/structure/landed_lander/kettle/tilt_cut(turf/T, bearing)
+	var/dx = T.x - x
+	var/dy = T.y - y
+	var/inside = max(abs(dx), abs(dy)) <= KETTLE_HULL_RADIUS
+	var/behind = dx * sin(bearing) + dy * cos(bearing)
+	if (!inside && (behind <= 0 || behind > KETTLE_HIDES || abs(dx * cos(bearing) - dy * sin(bearing)) > KETTLE_HULL_RADIUS + 0.7))
+		return null
+	. = list()
+	var/obj/structure/lander_dome/D = part_at(0, 0, /obj/structure/lander_dome)
+	if (D)
+		. += D
+	if (!inside)
+		for (var/obj/structure/lander_hull/P as anything in hull_panels())
+			if ((P.x - x) * sin(bearing) + (P.y - y) * cos(bearing) > 1)
+				. += P
+
 /obj/structure/landed_lander/kettle/hull_breaches()
 	var/list/panels = hull_panels()
 	. = max(0, 12 - panels.len)
@@ -267,6 +287,7 @@
 		var/path = corner[4]
 		var/obj/structure/bulk_tank/tank = new path(T)
 		tank.fill(corner[5], corner[6])
+	new /obj/structure/lander_dome(loc)
 	invalidate_parts()
 	update_lights()
 	return TRUE
@@ -501,6 +522,9 @@
 			qdel(P)
 	for (var/obj/structure/lander_leg/leg in range(KETTLE_HULL_RADIUS, src))
 		qdel(leg)
+	var/obj/D = part_at(0, 0, /obj/structure/lander_dome)
+	if (D)
+		qdel(D)
 	invalidate_parts()
 	..()
 
@@ -785,27 +809,31 @@
 	sleep(KETTLE_HATCH_STEP + extra) // a player's last slide has to end first
 	if (QDELETED(src) || QDELETED(H) || H.loc != lock) // taken out of the lock some other way
 		return
-	if (!way_clear(T))
+	if (!way_clear(T)) // blocked while they were in the lock
+		to_chat(H, SPAN_WARNING("Something blocks the far side of \the [src]."))
 		if (isturf(near) && way_clear(near))
 			step_over(H, H, near)
-		return
+		return // else they stand in the lock, and can step out either way
 	step_over(H, H, T)
-	if (!pulled || QDELETED(pulled) || pulled.loc != near || QDELETED(H))
+	if (!still_pulls(H, pulled, near))
 		return
 	step_over(H, pulled, lock)
 	if (QDELETED(src) || QDELETED(pulled))
 		return
 	extra = ((!QDELETED(H) && H.client) || (pulled_mob && !QDELETED(pulled_mob) && pulled_mob.client)) ? world.tick_lag : 0
 	sleep(KETTLE_HATCH_STEP + extra) // a player's last slide has to end first
-	if (QDELETED(src) || QDELETED(pulled) || pulled.loc != lock)
+	if (QDELETED(src) || !still_pulls(H, pulled, lock) || H.loc != T)
 		return
 	if (!way_clear(T))
 		if (isturf(near) && way_clear(near))
 			step_over(H, pulled, near)
 		return
 	step_over(H, pulled, T)
-	if (!QDELETED(H) && !QDELETED(pulled) && H.loc == T)
-		H.start_pulling(pulled)
+	H.start_pulling(pulled)
+
+/// Returns TRUE while H still pulls A, which stands on T and can be moved.
+/obj/structure/lander_hull/hatch/proc/still_pulls(mob/living/human/H, atom/movable/A, turf/T)
+	return A && !QDELETED(H) && !QDELETED(A) && H.pulling == A && !A.anchored && A.loc == T
 
 /// Returns the turf on the far side of the hatch from user, or null when they stand beside it.
 /obj/structure/lander_hull/hatch/proc/far_side(mob/user)
@@ -909,6 +937,24 @@
 /obj/structure/lander_leg/tilt_look()
 	return icon_state
 
+// Seen on a tilted screen alone: the flat view looks straight down into the cabin, and its own picture is empty.
+/obj/structure/lander_dome
+	name = "lander dome"
+	desc = "The rounded roof of a landed Kettle."
+	icon = 'icons/obj/lander_dome_tilt.dmi'
+	icon_state = "dome_off-0"
+	tilt_icon = 'icons/obj/lander_dome_tilt.dmi'
+	tilt_state = "dome"
+	tilt_foot = 8
+	tilt_low = "dome_off"
+	tilt_roof = TRUE
+	anchored = TRUE
+	density = FALSE
+	mouse_opacity = 0
+	flammable = FALSE
+	not_movable = TRUE
+	not_disassemblable = TRUE
+
 /obj/structure/lander_leaf
 	name = "solar leaf"
 	desc = "A fan of solar cells folded out from a lander's hull. The lander's systems panel folds it away."
@@ -936,6 +982,7 @@
 #undef KETTLE_SEATS
 #undef KETTLE_HULL_RADIUS
 #undef KETTLE_LEAF_REACH
+#undef KETTLE_HIDES
 #undef KETTLE_ASCENT_METHALOX
 #undef KETTLE_START_OXYGEN
 #undef KETTLE_START_WATER

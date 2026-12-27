@@ -168,6 +168,26 @@ try {
   await update('photo_viewer.tmpl', { name: 'Empty', image: '', scribble: '' }, 1);
   assert.equal(w.document.querySelectorAll('.photo-viewer img,.photo-viewer em').length, 0);
   assert.ok(!w.document.body.textContent.includes('inert'));
+  await update('design_planner.tmpl', {
+    revision: 1,
+    catalog: {
+      kind: 'SHIP',
+      title: 'Ship draught',
+      viewport: 'grid',
+      width: 6,
+      height: 6,
+      parts: [{ key: 'w', name: 'plank floor', category: 'Floors', color: '#8a6b43' }],
+      help: { w: { what: '&lt;script&gt;inert&lt;/script&gt;', use: 'Hull floor.', how: 'Paint tiles.' } },
+    },
+    state: { name: 'Sloop &amp; Co', code: 'C13SHIP/1/Sloop/', grid: { width: 6, height: 6, cells: { '1,1': { base: 'w' } } } },
+    figures: [{ label: 'Tiles', value: 1 }],
+    checks: [{ level: 'note', text: 'Ready to &lt;b&gt;build&lt;/b&gt;.', cells: ['1,1'], deck: 0 }],
+  });
+  assert.ok(w.document.body.textContent.includes('<script>inert</script>'));
+  assert.ok(w.document.body.textContent.includes('Ready to <b>build</b>.'));
+  assert.equal(w.document.querySelectorAll('.dp-root script').length, 0);
+  click('Save');
+  assert.equal(messages.at(-1).type, 'act/save');
   // There is one renderer: no control offers another interface.
   assert.ok(![...w.document.querySelectorAll('.Button,button')].some(el => /classic/i.test(el.textContent)));
   assert.ok(!messages.some(message => message.type === 'fallback'));

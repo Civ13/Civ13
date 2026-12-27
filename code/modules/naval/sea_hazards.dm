@@ -13,9 +13,9 @@
 //   tiller while she is under way.
 // - Flotsam. Now and then a crewed ship under way passes floating wreckage:
 //   a few planks, rope or cloth, rarely a cask. It appears out of sight a
-//   little way off, drifts nowhere and is never saved; anyone beside it
-//   (on a deck, a pier, the shore or swimming) hauls it in. Unclaimed and
-//   unwatched, it sinks after SEA_FLOTSAM_LIFE.
+//   little way off, drifts with the sea current and is never saved; anyone
+//   beside it (on a deck, a pier, the shore or swimming) hauls it in. Unclaimed
+//   and unwatched, it sinks after SEA_FLOTSAM_LIFE.
 // ============================================================
 
 #define SEA_MAST_REACH 6
@@ -25,6 +25,7 @@
 #define SEA_FLOTSAM_MAX 12 // afloat at once on the map
 #define SEA_FLOTSAM_LIFE (15 MINUTES)
 #define SEA_FLOTSAM_HAUL_TIME 30
+#define SEA_FLOTSAM_DRIFT_MIN 0.02
 
 // ---- Lightning on masts ----
 
@@ -115,6 +116,7 @@
 
 // Flotsam afloat on this map now (never saved).
 /obj/map_metadata/var/tmp/sea_flotsam_afloat = 0
+var/global/list/sea_flotsam = null
 
 /obj/structure/flotsam
 	name = "flotsam"
@@ -132,14 +134,57 @@
 
 /obj/structure/flotsam/New()
 	..()
+	if (!sea_flotsam)
+		sea_flotsam = list()
+	sea_flotsam |= src
 	if (map)
 		map.sea_flotsam_afloat++
 	addtimer(CALLBACK(src, PROC_REF(sink_unwatched)), SEA_FLOTSAM_LIFE)
 
+/obj/structure/flotsam/after_load()
+	. = ..()
+	if (!sea_flotsam)
+		sea_flotsam = list()
+	sea_flotsam |= src
+
 /obj/structure/flotsam/Destroy()
+	if (sea_flotsam)
+		sea_flotsam -= src
 	if (map)
 		map.sea_flotsam_afloat = max(0, map.sea_flotsam_afloat - 1)
 	return ..()
+
+/// Drifts active flotsam across open salt water along the local sea current.
+/proc/sea_flotsam_drift_step()
+	if (!length(sea_flotsam) || !sea_motion_on())
+		return
+	for (var/i = sea_flotsam.len, i >= 1, i--)
+		var/obj/structure/flotsam/F = sea_flotsam[i]
+		if (QDELETED(F) || !istype(F))
+			sea_flotsam.Cut(i, i + 1)
+			continue
+		if (F.hauling)
+			continue
+		var/turf/T = F.loc
+		if (!istype(T) || !sea_water_at(T) || !is_liquid_water(T))
+			continue
+		var/list/c = sea_current_at(T)
+		if (!islist(c) || c.len < 2)
+			continue
+		var/speed = sqrt(c[1] * c[1] + c[2] * c[2])
+		if (speed < SEA_FLOTSAM_DRIFT_MIN)
+			continue
+		if (!prob(clamp(round(speed * 500), 1, 100)))
+			continue
+		var/d = water_vector_dir(c[1], c[2])
+		if (!d)
+			continue
+		var/turf/dest = get_step(T, d)
+		if (!dest || !is_open_sea(dest) || dest.iscovered() || dest.density || craft_at(dest))
+			continue
+		if (storey_locate_at(/obj/structure/flotsam, dest, 0))
+			continue
+		F.forceMove(dest)
 
 /obj/structure/flotsam/persistence_runtime_var(key)
 	return key == "hauling" || ..()
@@ -240,3 +285,4 @@
 #undef SEA_FLOTSAM_MAX
 #undef SEA_FLOTSAM_LIFE
 #undef SEA_FLOTSAM_HAUL_TIME
+#undef SEA_FLOTSAM_DRIFT_MIN
