@@ -13,6 +13,7 @@
 #define AGENT_ROUTE_BLOCKED 0
 #define AGENT_ROUTE_DRY 1
 #define AGENT_ROUTE_SHALLOW 2
+#define SHORE_SEARCH 12 // tiles a swimmer looks for ground
 #define AGENT_ROUTE_DEEP 3
 #define AGENT_ROUTE_RANGE 150 // farthest goal, in tiles
 #define AGENT_ROUTE_MARGIN 24 // tiles the search may stray outside the start-goal box
@@ -125,6 +126,20 @@
 /// Returns TRUE when T is deep water that is not covered.
 /proc/agent_deep_water(turf/T)
 	return agent_route_kind(T) == AGENT_ROUTE_DEEP
+
+/// Returns the nearest tile within SHORE_SEARCH tiles of here that a swimmer can stand on, or null.
+/proc/agent_nearest_shore(turf/here)
+	var/turf/found = null
+	var/near = INFINITY
+	for (var/turf/T in range(SHORE_SEARCH, here))
+		var/away = (T.x - here.x) ** 2 + (T.y - here.y) ** 2
+		if (away >= near)
+			continue
+		var/kind = agent_route_kind(T)
+		if (kind == AGENT_ROUTE_DRY || kind == AGENT_ROUTE_SHALLOW)
+			found = T
+			near = away
+	return found
 
 // Cheapest route from start to within reach of goal (same z level): dry and
 // shallow tiles always, deep water too when water is TRUE. Returns the turfs
@@ -458,3 +473,4 @@
 #undef AGENT_ROUTE_DRY
 #undef AGENT_ROUTE_SHALLOW
 #undef AGENT_ROUTE_DEEP
+#undef SHORE_SEARCH

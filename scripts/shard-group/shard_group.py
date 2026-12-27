@@ -8354,6 +8354,8 @@ def supervise(group, start=detach):
     # Player activity (docs/player-activity.md) is read into the host database every
     # PLAYER_ACTIVITY_MINUTES, beside this pass so a slow disk holds nothing else up.
     start_player_activity(group)
+    # AI characters that look after themselves (docs/agent-control.md): their program is started again when it stopped.
+    agent_runs.start_keeping([region_dir(group, r['id']) / 'data' / 'agent-control' for r in owned])
     # Daily maintenance (daily_maintenance.py): today's run starts at its time; a side job too.
     if owned:
         try:

@@ -34,6 +34,7 @@ import leatherwork  # noqa: E402
 import boats  # noqa: E402
 import water  # noqa: E402
 import fetch  # noqa: E402
+import lifecycle  # noqa: E402
 import senses  # noqa: E402
 import needs  # noqa: E402
 import routines  # noqa: E402
@@ -79,6 +80,7 @@ SKILLS = {
     "cut_logs": ("axe", "help", 1),
     "set_trap": ("trap kit", "help", 1),
     "check_trap": ("empty", "help", 1),
+    "forage": ("empty", "help", 1),
 }
 ATTACK_WORDS = ("bites", "attacks", "hits", "claws", "slashes", "punches", "kicks", "stabs", "mauls", "gores", "scratches")
 # Items worth keeping when a skill needs a free hand; anything else is dropped first.
@@ -86,8 +88,8 @@ TOOL_WORDS = ("sharpened", "axe", "hatchet", "knife", "spear", "pickaxe", "sword
 MAX_APPROACH = 14
 WATER_WORDS = ("water", "river", "lake", "pond", "puddle", "sea", "ocean", "stream", "well")
 ACTIONS = ("go", "flee", "explore", "move", "face", "say", "emote", "click", "use", "craft", "build", "roof", "equip", "take", "examine", "drop", "swap_hand", "intent", "wait",
-           "blueprint", "build_next", "leather_next", "travel", "board", "disembark", "verb", "throw", "boil_water",
-           "topic", "close_window", "stance", "drive", "screen", "fetch")
+           "blueprint", "build_next", "leather_next", "travel", "journey", "board", "disembark", "verb", "throw", "boil_water",
+           "topic", "close_window", "stance", "drive", "screen", "fetch", "swim_out")
 DRIVE_CONTROLS = ("forward", "reverse", "turn_left", "turn_right", "gear_up", "gear_down", "climb", "descend")
 # Plan-only keys the autopilot uses itself; the game's action queue never sees them.
 PLAN_KEYS = ("soft", "blueprint", "at", "reach", "leather", "water")
@@ -105,7 +107,8 @@ MAX_WINDOW_TEXT = 400
 UNCONSCIOUS_POLL = 10  # seconds between checks while the character is out cold
 WAKE_RETRY = 120  # seconds between Wake Up attempts while she stays deeply asleep
 STALL_LIMIT = 600  # seconds a turn may take before the run dumps its stack and exits (the watcher restarts it)
-FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "stew", "soup")
+FOOD_WORDS = ("meat", "steak", "berr", "fruit", "apple", "fish", "bread", "mushroom", "egg", "potato", "carrot", "corn", "nut", "organ", "offal", "stew", "soup",
+              "wild garlic", "nettle", "chanterelle", "morel", "acorn", "cattail root", "fiddlehead")
 FUEL_WORDS = ("plank", "log", "stick", "branch", "leaf", "leaves", "dung", "charcoal", "coal", "wood chips")
 FIRE_WORDS = ("campfire", "fireplace", "oven", "stove", "furnace")
 # Reflexes: predators are handled by the autopilot itself, without waiting 10-15 s for the model.
@@ -173,6 +176,7 @@ A skill walks next to its target first, ends the plan, and you see the result ne
 Only break_branch on a tree marked "(has branches)"; trees marked "(no branches)" give nothing.
 {"do": "go", "target": number} walks next to a thing, around obstacles. Prefer it to single moves.
 {"do": "flee", "target": number} runs away from a dangerous creature. {"do": "explore", "dir": north|south|east|west} walks several tiles to find new things.
+{"do": "swim_out"} takes you out of deep water to the nearest ground.
 Every skill needs a target from the lists. If what you need (a rock, a tree, water) is not listed, explore to find it.
 {"do": "take", "item": "name"} takes a carried or worn item (pocket, belt, bag) into your empty active hand; skills take the tool they need by themselves.
 Material you cannot stow (like leaf bundles) can stay on the ground where you work; pick it up again only to craft with it.
@@ -274,8 +278,9 @@ How to play:
 - Reading and writing: using a book, note, almanac or photo opens it as a SCREEN with its words. When it has "pages", {"do":
   "screen", "screen": 1, "page": 2} turns to the next part. Clicking paper with a pen in hand opens it for writing: {"do":
   "screen", "screen": 1, "act": "write", "value": <the words>}; add "kind": "title" or "signature" for those.
-- Other lands: a trail to distant lands (region gate) leads to another region. Click it next to you with
-  "choose": "Travel" to go there with what you wear and carry; you continue in that land.
+- Other lands: OTHER LANDS lists what lies beyond the edges of this one. {"do": "journey", "to": "<land>"} walks to the edge and
+  over it with what you wear and carry; you continue there. It works only for lands reached on foot. Go when you are fed,
+  watered and well, and carry food and a tool. A land reached by ship needs a seaworthy ship.
 - Work makes you hungry and thirsty: heavy work (chopping, mining, smithing, breaking walls) burns food and water faster
   than handwork, and reading or sewing slowest of all; hot or freezing weather adds to it. Carry water and food for long work.
 - Floods: rivers rise with rain, snowmelt and spring. "flood" on your tile or a side says how deep the water stands there
@@ -346,6 +351,15 @@ def chat_endpoint(url):
     return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "/api/chat", "", ""))
 
 
+def land_lines(self_state):
+    """The lands beyond this one's edges, as the game lists them ("ways"), or ""."""
+    out = []
+    for way in [w for w in self_state.get("ways") or [] if isinstance(w, dict)][:8]:
+        where = f"on foot over the {way.get('side')} edge at ({way.get('x')},{way.get('y')})" if way.get("by") == "foot" else f"by ship, {way.get('side')}"
+        out.append(f"{way.get('name')} ({where}{'' if way.get('open') else ', closed'})")
+    return "; ".join(out)
+
+
 def summarize(observation, note="", ignored=(), muted=()):
     """Compact, model-facing view of character_observe. Returns (text, refs); refs[0] is the character.
 
@@ -401,6 +415,8 @@ def summarize(observation, note="", ignored=(), muted=()):
             lines.append(f"Turret controls: {remote.get('name')} azimuth {remote.get('azimuth')}, range {remote.get('distance')}.")
         elif remote.get("control") == "drone":
             lines.append(f"Drone controller: {remote.get('name', 'no drone')}, {'active' if remote.get('active') else 'inactive (use it to activate)'}.")
+    if lands := land_lines(self_state):
+        lines.append("OTHER LANDS: " + lands)
     if self_state.get("verbs"):
         lines.append("Your verbs: " + ", ".join(map(str, self_state["verbs"][:150])))
     if self_state.get("item_verbs"):
@@ -571,6 +587,8 @@ def attackers_of(observation):
 def danger(observation, previous=None):
     """A first-line warning when something is attacking the character, or ""."""
     me = observation.get("self", {})
+    if isinstance((observation.get("here") or {}).get("swimming"), dict):
+        return 'DANGER: you are swimming in deep water, you tire fast and then drown. {"do": "swim_out"} takes you to the nearest ground.'
     attackers = attackers_of(observation)
     hurt = previous is not None and isinstance(previous.get("health"), (int, float)) and isinstance(me.get("health"), (int, float)) and me["health"] <= previous["health"] - 5
     if not attackers and not hurt:
@@ -1251,6 +1269,9 @@ def parse_decision(text, refs):
         if not (("x" in out and "y" in out) or "dir" in out or "to" in out):
             return None
         return out
+    if action == "journey":
+        land = str(data.get("to") or data.get("land") or data.get("name") or "").strip().lower()[:40]
+        return {"do": "journey", "to": land} if land else None
     if action == "disembark":
         return args
     if action == "stance":
@@ -1567,7 +1588,7 @@ def parse_plan(text, refs):
         if step is None:
             break  # keep the valid prefix; later steps may depend on the bad one
         plan.append(step)
-        if "skill" in step or step.get("material") or step.get("do") in ("roof", "blueprint", "build_next", "leather_next", "travel", "boil_water", "fetch"):
+        if "skill" in step or step.get("material") or step.get("do") in ("roof", "blueprint", "build_next", "leather_next", "travel", "journey", "boil_water", "fetch"):
             break  # the hands change; plan the next step after seeing the result
     return plan
 
@@ -1754,10 +1775,15 @@ def _is_drinkable(row):
     return _is_water_name(name) and not row.get("salty") and "salt" not in name and "salt" not in kind and "sea" not in name
 
 
+def loose_rock(row):
+    """Whether row is a rock to search for flint or sharpen it on. A cliff or cave wall (a turf) holds none."""
+    return ("rock" in str(row.get("type", "")) or "rock" in str(row.get("name", "")).lower()) and not str(row.get("ref", "")).startswith("turf:")
+
+
 SKILL_TARGETS = {
     # skill: (check on the observation row, what to say when it does not fit)
-    "find_flint": (lambda row: "rock" in str(row.get("type", "")) or "rock" in str(row.get("name", "")).lower(), "a rock"),
-    "sharpen_flint": (lambda row: "rock" in str(row.get("type", "")) or "rock" in str(row.get("name", "")).lower(), "a rock"),
+    "find_flint": (loose_rock, "a rock"),
+    "sharpen_flint": (loose_rock, "a rock"),
     "break_branch": (lambda row: "branches" in row, "a tree"),
     "chop": (lambda row: "branches" in row, "a tree"),
     "pick_leaves": (lambda row: row.get("branch") == "leafy", "a leafy fallen branch"),
@@ -1778,6 +1804,9 @@ SKILL_TARGETS = {
     "unload_rack": (lambda row: "tanning rack" in str(row.get("name", "")).lower(), "a tanning rack"),
     "cut_logs": (lambda row: row.get("item") and "log" in str(row.get("name", "")).lower(), "wood logs on the ground"),
     "set_trap": (is_trap_ground, "outdoor grass, dirt, snow or sand"),
+    "forage": (lambda row: str(row.get("type", "")).startswith("/obj/structure/wild/forage") and row.get("ripe"),
+               "a wild food plant in season that is not picked bare"),
+    "attack": (lambda row: row.get("mob"), "a living thing (chop is for trees)"),
     "check_trap": (trap_ready, "one of your traps that has caught something or was sprung, or your weir with fish"),
     "fill_vessel": (lambda row: not row.get("item") and not row.get("mob") and _is_water_name(row.get("name")), "water"),
     "butcher": (lambda row: row.get("mob") and row.get("stat") == 2 and str(row.get("type", "")).startswith("/mob/living/simple_animal"), "a dead animal"),
@@ -1954,6 +1983,9 @@ def expand_skill(step, self_state, rows=None):
             steps.append({"do": "take", "item": stowed})  # out of a pocket, belt or bag
     if self_state.get("intent") != intent:
         steps.append({"do": "intent", "intent": intent})
+    if step["skill"] == "attack" and str((row or {}).get("type", "")).startswith("/mob/living/simple_animal"):
+        # Animals run: follow and strike until it falls (chase).
+        return [item for item in steps if item.get("do") != "go"] + [{"do": "strike", "target": step["target"]}], ""
     steps.extend({"do": "click", "target": step["target"]} for _ in range(clicks))
     return steps, ""
 
@@ -2204,7 +2236,7 @@ def step_to(client, character, ref, queue_since, limit=MAX_APPROACH, reach=1):
         if me.get("can_move") is False:
             return False, "you cannot move right now (hurt, stunned or held)", queue_since
         around = observation.get("surroundings", {})
-        stuck = {d for d, v in around.items() if v == "edge" or (isinstance(v, dict) and v.get("blocked"))}
+        stuck = {d for d, v in around.items() if v == "edge" or (isinstance(v, dict) and v.get("blocked"))} | deep_sides(observation)
         stuck |= blocked.get(here, set())
         try:
             seen = {(x - here[0], y - here[1]) for x, y in visited}
@@ -2226,9 +2258,83 @@ def step_to(client, character, ref, queue_since, limit=MAX_APPROACH, reach=1):
     return False, "still not there after walking", queue_since
 
 
+def deep_sides(observation):
+    """The directions that lead into deep water. surroundings has only the four straight ones, and a step to a corner
+    once carried her out into a lake."""
+    sides = (observation.get("here") or {}).get("deep_sides")
+    return set(sides) if isinstance(sides, list) else set()
+
+
+SWIM_STEPS = 30  # about as far as an untrained swimmer gets
+
+
+def swim_out(client, character, queue_since):
+    """Swim to the nearest ground. Returns (ok, detail, queue_since)."""
+    straight = "north"
+    for step in range(SWIM_STEPS):
+        reply = client.request("character_observe", {"character": character, "radius": 1, "queue_since": queue_since})
+        if not reply.get("ok"):
+            return False, "could not look around", queue_since
+        shore = (reply["result"].get("here") or {}).get("swimming")
+        if not isinstance(shore, dict):
+            return True, f"out of the deep water after {step} strokes", queue_since
+        if type(shore.get("dx")) is int and type(shore.get("dy")) is int:
+            straight = choose_step(shore["dx"], shore["dy"]) or straight
+        if not client.request("character_queue", {"character": character, "actions": [{"do": "move", "dir": straight}]}).get("ok"):
+            return False, "cannot swim", queue_since
+        results = wait_for_queue(client, character, queue_since, poll=0.2)
+        if results:
+            queue_since = max(r.get("id", 0) for r in results)
+    return False, "still in deep water", queue_since
+
+
+CHASE_ROUNDS = 14
+CHASE_HURT = 40  # health lost in one chase before she lets the animal go
+
+
+def chase(client, character, ref, queue_since):
+    """Follow an animal and strike it until it is dead or gone. Returns (ok, detail, queue_since)."""
+    struck, began = 0, None
+    for _ in range(CHASE_ROUNDS):
+        reply = client.request("character_observe", {"character": character, "radius": 7, "queue_since": queue_since})
+        if not reply.get("ok"):
+            return False, "could not look around", queue_since
+        observation = reply["result"]
+        me = observation.get("self", {})
+        health = _float(me.get("health"), 100)
+        began = health if began is None else began
+        row = target_rows(observation).get(ref)
+        name = (row or {}).get("name") or "animal"
+        if row is None:
+            return False, f"the animal got away after {struck} blows", queue_since
+        if row.get("stat") == 2:
+            return True, f"killed the {name}", queue_since
+        if began - health >= CHASE_HURT:
+            return False, f"hurt by the {name} (health {health:.0f}); let it go", queue_since
+        if not adjacent(row):
+            status, detail, queue_since = route(client, character, queue_since, {"do": "walk_to", "target": ref})
+            if status == "stopped":
+                return False, f"{detail}; the {name} is out of reach", queue_since
+            if status == "unsupported":
+                ok, detail, queue_since = step_to(client, character, ref, queue_since, limit=4)
+                if not ok and "still not there" not in detail:
+                    return False, detail, queue_since
+            continue
+        queued = client.request("character_queue", {"character": character, "actions": [{"do": "click", "target": ref}]})
+        if not queued.get("ok"):
+            return False, f"{queued.get('error')}", queue_since
+        results = wait_for_queue(client, character, queue_since, poll=0.2)
+        if results:
+            queue_since = max(r.get("id", 0) for r in results)
+        struck += 1
+    return True, f"struck {struck} times; it is still alive", queue_since
+
+
 def explore_route(client, character, queue_since, direction):
     """Explore: a routed walk about EXPLORE_TILES tiles in a direction, else tile steps. Returns (ok, detail, queue_since)."""
     look = client.request("character_observe", {"character": character, "radius": 1, "queue_since": queue_since})
+    if look.get("ok") and isinstance((look["result"].get("here") or {}).get("swimming"), dict):
+        return swim_out(client, character, queue_since)
     me = look.get("result", {}).get("self", {}) if look.get("ok") else {}
     x, y = me.get("x"), me.get("y")
     if isinstance(x, int) and isinstance(y, int) and direction in ROUTE_STEPS:
@@ -2263,7 +2369,7 @@ def walk(client, character, queue_since, direction=None, away_from=None, moves=6
             start = start or here
             visited.add(here)
         around = observation.get("surroundings", {})
-        stuck = {d for d, v in around.items() if v == "edge" or (isinstance(v, dict) and v.get("blocked"))} | blocked
+        stuck = {d for d, v in around.items() if v == "edge" or (isinstance(v, dict) and v.get("blocked"))} | deep_sides(observation) | blocked
         if away_from is not None:
             row = target_rows(observation).get(away_from)
             if not row:
@@ -2412,6 +2518,9 @@ def execute(client, character, steps, queue_since):
         if len(actions) == 1 and (action := actions[0]).get("do") == "screen" and action.get("act") == "study" and action.get("value") == "basic_tools":
             # The ordinary first chapter takes about a minute before reading modifiers.
             results = wait_for_queue(client, character, queue_since, limit=180.0, poll=1.5)
+        elif any(action.get("do") == "verb" and str(action.get("name", "")).lower() == "forage for" for action in actions):
+            # A ground search takes 20 to 45 seconds before a slow server stretches it.
+            results = wait_for_queue(client, character, queue_since, limit=120.0, poll=1.0)
         else:
             results = wait_for_queue(client, character, queue_since)
         if results:
@@ -2431,7 +2540,7 @@ def execute(client, character, steps, queue_since):
             if not ok:
                 return "; ".join(parts) + "; stopped there", queue_since
             continue
-        if step.get("do") not in ("go", "flee", "explore"):
+        if step.get("do") not in ("go", "flee", "explore", "strike", "swim_out"):
             if chunk and bool(step.get("soft")) != bool(chunk[-1].get("soft")):
                 queue_since = flush(queue_since)
                 if failed:
@@ -2443,6 +2552,10 @@ def execute(client, character, steps, queue_since):
             return "; ".join(parts) + "; stopped there", queue_since
         if step["do"] == "go":
             ok, detail, queue_since = approach(client, character, step["target"], queue_since, reach=step.get("reach", 1))
+        elif step["do"] == "strike":
+            ok, detail, queue_since = chase(client, character, step["target"], queue_since)
+        elif step["do"] == "swim_out":
+            ok, detail, queue_since = swim_out(client, character, queue_since)
         elif step["do"] == "flee":
             ok, detail, queue_since = walk(client, character, queue_since, away_from=step["target"])
         else:
@@ -2541,6 +2654,9 @@ def main(argv=None):
     who.add_argument("--watch", action="store_true", help="play waiting synthetic characters and explicitly handed-over dedicated player characters")
     parser.add_argument("--managed-session", action="store_true", help="with --watch: renew control of the host-enrolled dedicated slot on this region")
     parser.add_argument("--managed-group", help="with --managed-session: use the host's group.json loopback ports to follow the slot's authoritative home")
+    parser.add_argument("--autonomous", metavar="GROUP_JSON", help="with --watch: look after one character for good across the lands of this group.json: "
+                        "start a new life when the last one ended, follow them between lands, and have the host service keep this watcher running")
+    parser.add_argument("--home", default="gaia", help="with --autonomous: the land new lives start in")
     parser.add_argument("--log-dir", default="", help="with --watch: folder for each run's log (default data/agent-control)")
     parser.add_argument("--name", help="name for a spawned character")
     parser.add_argument("--goal", default="Survive, explore and be friendly to other players.")
@@ -2574,6 +2690,10 @@ def main(argv=None):
         parser.error("--managed-group requires --managed-session and explicit managed worker credentials")
     if args.managed_group and not args.follow:
         parser.error("--managed-group cannot be combined with --no-follow")
+    if args.autonomous and args.spawn:
+        parser.error("--autonomous starts new lives itself; use it with --watch")
+    if args.autonomous and args.watch and (not args.name or args.managed_session or args.release):
+        parser.error("--autonomous needs --name and cannot be combined with --managed-session or --release")
     if args.steps is None:
         args.steps = WATCH_STEPS if args.watch else 20
     if not args.model:
@@ -2589,6 +2709,18 @@ def main(argv=None):
     # Following a character to another region uses the same agent name and token there.
     args.make_client = lambda host, port: senses.SensesClient(RetryingClient(QueueClient(
         AgentClient(base.agent, base.token, host, int(port), base.timeout, correlated=True), args.pause_file)))
+
+    args.life = None
+    if args.autonomous:
+        folder = args.log_dir or os.path.join(ROOT, "data", "agent-control")
+        os.makedirs(folder, exist_ok=True)
+        try:
+            # Short waits and no retries: a land that sleeps must not hold up the others.
+            args.life = lifecycle.Life(args.autonomous, args.home, args.name, folder,
+                                       lambda host, port: AgentClient(base.agent, base.token, host, int(port), LIFE_TIMEOUT, correlated=True))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        args.follow = False  # the watcher follows, over the host's own ports
 
     if args.watch:
         routed = None
@@ -2655,10 +2787,13 @@ CONTRACT_EXIT = 2  # an ambiguous action is held, never automatically restarted
 WATCH_POLL = 10  # seconds between character_list polls in --watch mode
 MANAGED_WATCH_POLL = 5  # renew before the server's short custody lease expires
 WATCH_STEPS = 1000000  # a watched character plays until it dies or the run is stopped
+LIFE_TIMEOUT = 6  # seconds an --autonomous watcher waits for one land's answer
+LIFE_RETRY = 20  # seconds before an --autonomous watcher plays a character again after its run failed, doubling up to WATCH_RETRY
+LIFE_STEADY = 900  # a run that lasted this long starts the count over
 WATCH_RETRY = 300  # seconds after a failed run starts before its character is tried again
 WATCH_ADOPT_IDLE = 120  # seconds a living spawned character may go undriven before the watcher takes it over
 # Flags a watched run passes on to each character's own run.
-WATCH_PASSTHROUGH = ("ollama_url", "model", "player_help_config", "num_ctx", "timeout", "keep_alive", "memory", "catalog", "leather", "steps", "minutes", "interval", "pause_file", "director_every")
+WATCH_PASSTHROUGH = ("ollama_url", "model", "player_help_config", "num_ctx", "timeout", "keep_alive", "memory", "catalog", "leather", "steps", "minutes", "interval", "pause_file", "director_every", "autonomous", "home", "log_dir")
 
 
 def reap_runs(runs, rows=None):
@@ -2685,7 +2820,16 @@ def reap_runs(runs, rows=None):
             del runs[ref]
 
 
-def watch_targets(rows, runs, now, retry_failed=True):
+def note_ends(runs, now):
+    """Count failed runs in a row and when the last one ended, so an autonomous watcher waits longer after each."""
+    for entry in runs.values():
+        process = entry.get("process")
+        if process is not None and process.poll() not in (None, 0):
+            entry["failures"] = 0 if now - entry.get("at", now) >= LIFE_STEADY else entry.get("failures", 0) + 1
+            entry["ended"] = now
+
+
+def watch_targets(rows, runs, now, retry_failed=True, autonomous=False):
     """Characters to start a run for: synthetic or dedicated and alive, waiting for a driver or whose last run failed, not being
     run now, and (after a failure) not tried in the last WATCH_RETRY seconds. Rows carry the goal to play.
 
@@ -2703,7 +2847,13 @@ def watch_targets(rows, runs, now, retry_failed=True):
             if row.get("waiting") or abandoned:
                 out.append(row)
             continue
-        if entry.get("held") or entry.get("process") is not None or now - entry.get("at", 0) < WATCH_RETRY:
+        if entry.get("process") is not None:
+            continue
+        if autonomous:
+            # Nobody is there to review a held run: a new one looks afresh and clears the old queue first.
+            if now - entry.get("ended", entry.get("at", 0)) < min(WATCH_RETRY, LIFE_RETRY * 2 ** min(entry.get("failures", 0), 8)):
+                continue
+        elif entry.get("held") or now - entry.get("at", 0) < WATCH_RETRY:
             continue
         if row.get("waiting") or (entry.get("failed") and retry_failed):
             out.append(dict(row, goal=row.get("goal") or entry.get("goal")))
@@ -2725,6 +2875,8 @@ def watch_command(args, row):
         command.append("--no-routines")
     if getattr(args, "balanced_play", False):
         command.append("--balanced-play")
+    if getattr(args, "autonomous", None):
+        command += ["--name", args.name]
     if getattr(args, "managed_session", False):
         command.append("--no-follow")  # the enrolled watcher follows custody, never legacy departure addresses
     return command
@@ -2818,7 +2970,7 @@ class ManagedRegionWatch:
         return dict(os.environ, CIV13_HOST="127.0.0.1", CIV13_PORT=str(self.ports[self.region]))
 
 
-def write_watch_record(log_dir, args, argv=None, environ=None):
+def write_watch_record(log_dir, args, argv=None, environ=None, keep=True):
     """Record this watcher's command, folder and connection settings in log_dir/watcher.json.
 
     Only the token file's path is kept, never a token: a watcher given CIV13_AGENT_TOKEN directly is marked so the
@@ -2827,7 +2979,7 @@ def write_watch_record(log_dir, args, argv=None, environ=None):
     record = {"pid": os.getpid(), "python": sys.executable, "argv": [os.path.abspath(sys.argv[0])] + list(argv if argv is not None else sys.argv[1:]),
               "cwd": os.getcwd(), "env": {key: environ[key] for key in WATCH_ENV if environ.get(key)},
               "pause_file": getattr(args, "pause_file", ""), "started": int(time.time()),
-              "token_in_env": bool(environ.get("CIV13_AGENT_TOKEN"))}
+              "token_in_env": bool(environ.get("CIV13_AGENT_TOKEN")), "keep": bool(keep and getattr(args, "autonomous", None))}
     try:
         path = os.path.join(log_dir, WATCH_RECORD)
         with open(path + ".tmp", "w", encoding="utf-8") as out:
@@ -2848,7 +3000,22 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
     write_watch_record(log_dir, args)
     runs = {}  # ref -> {"process", "at", "goal", "failed"}
     managed = getattr(args, "managed_session", False)
+    life = getattr(args, "life", None)
     last_session_status = None
+
+    def play(rows, land):
+        """Start a run for each row that needs one; land gives the run's connection settings when it is not the watcher's own."""
+        # A released character cannot be driven again, so failed --release runs are not retried.
+        for row in watch_targets(rows, runs, clock(), retry_failed=not getattr(args, "release", False), autonomous=life is not None):
+            name = re.sub(r"[^A-Za-z0-9_-]+", "_", str(row.get("name") or "character")).strip("_") or "character"
+            log_path = os.path.join(log_dir, f"{name}-{re.sub(r'[^A-Za-z0-9]+', '', row['ref'])}.log")
+            with open(log_path, "a", encoding="utf-8") as log:
+                options = {"env": land.child_env()} if land else {}
+                process = popen(watch_command(args, row), stdout=log, stderr=subprocess.STDOUT, **options)
+            failures = runs.get(row["ref"], {}).get("failures", 0)
+            runs[row["ref"]] = {"process": process, "at": clock(), "goal": row.get("goal") or args.goal, "failed": False, "failures": failures}
+            print(f"playing {row.get('name')} {row['ref']}: {row.get('goal') or args.goal} (log {log_path})")
+
     print(f"watching for characters spawned for agent {getattr(getattr(client, 'client', None), 'agent', '?')}; Ctrl+C stops")
     try:
         while True:
@@ -2856,6 +3023,18 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
                 # Children receive this same persistent file and cancel their own
                 # pending work. Do not kill them before their finally blocks run.
                 return stop_watch_children(runs, sleep=sleep)
+            if life is not None:
+                life.watching = True
+                lifecycle.beat(log_dir)
+                was = life.region
+                rows = life.poll()
+                if life.region != was:  # refs mean nothing in another land
+                    runs = {ref: entry for ref, entry in runs.items() if entry.get("process") is not None}
+                note_ends(runs, clock())
+                reap_runs(runs, rows)
+                play(rows or [], life)
+                sleep(WATCH_POLL)
+                continue
             action = "character_session" if managed else "character_list"
             grant = None
             try:
@@ -2889,17 +3068,11 @@ def watch(client, args, clock=time.monotonic, sleep=time.sleep, popen=subprocess
             elif not managed:
                 queue_player_crossings(client, rows or [])
             reap_runs(runs, rows)
-            # A released character cannot be driven again, so failed --release runs are not retried.
-            for row in watch_targets(rows or [], runs, clock(), retry_failed=not getattr(args, "release", False)):
-                name = re.sub(r"[^A-Za-z0-9_-]+", "_", str(row.get("name") or "character")).strip("_") or "character"
-                log_path = os.path.join(log_dir, f"{name}-{re.sub(r'[^A-Za-z0-9]+', '', row['ref'])}.log")
-                with open(log_path, "a", encoding="utf-8") as log:
-                    options = {"env": routed.child_env()} if routed else {}
-                    process = popen(watch_command(args, row), stdout=log, stderr=subprocess.STDOUT, **options)
-                runs[row["ref"]] = {"process": process, "at": clock(), "goal": row.get("goal") or args.goal, "failed": False}
-                print(f"playing {row.get('name')} {row['ref']}: {row.get('goal') or args.goal} (log {log_path})")
+            play(rows or [], routed)
             sleep(MANAGED_WATCH_POLL if managed else WATCH_POLL)
     except KeyboardInterrupt:
+        if life is not None:  # stopped by hand: the host service leaves it stopped
+            write_watch_record(log_dir, args, keep=False)
         try:
             # A unique default file also gives Ctrl+C a cooperative child stop
             # path. Explicit operator pause files are never removed by us.
@@ -3165,7 +3338,7 @@ def director_format(targets, barred=()):
         {"enum": ["none"]},
         _shape(("script",), script={"enum": [name for name in routines.scripts.SCRIPTS if name not in barred]}, logs=number),
         _shape(("skill", "times"), skill={"enum": [name for name in SKILLS if name not in barred]}, times=times, word=text),
-        _shape(("do", "times"), do={"enum": [name for name in routines.WORK_DOS if name not in barred]}, times=times))
+        _shape(("do", "times"), do={"enum": [name for name in routines.WORK_DOS if name not in barred]}, times=times, to=text))
     return _shape(("why", "plan"), why=text, plan={"type": "array", "items": step, "minItems": 1, "maxItems": MAX_PLAN}, note=text,
                   remember=text, routine=routine,
                   priorities=_shape((), **{need: {"type": "number"} for need in needs.NEEDS}))
@@ -3572,7 +3745,9 @@ def _play(client, args, character, token, model_pool, voice=None):
         plan, water_note = water_plan(plan, observation)
         if water_note:
             leather_note = (leather_note + "\n" if leather_note else "") + water_note
+        plan, journey_note = journey_plan(plan, self_state, getattr(args, "life", None))
         plan, travel_note = travel_plan(plan, self_state, memory)
+        travel_note = journey_note or travel_note
         if travel_note:
             built_note = (built_note + "\n" if built_note else "") + travel_note
         if leather_note:
@@ -3897,6 +4072,30 @@ SURVIVAL_GOALS = ("stop your bleeding", "warm up", "cool down", "your tunnel", "
 
 def box_for_goal(memory, local_project):
     return memory.data if memory is not None else local_project
+
+
+def journey_plan(plan, self_state, life=None):
+    """Resolve a journey step into the walk to the edge of the land, then the step over it. Returns (plan, why it cannot be done).
+
+    life (lifecycle.Life) says whether she can be played in the land beyond, so she never walks into one that would strand her."""
+    index = next((i for i, item in enumerate(plan) if item.get("do") == "journey"), None)
+    if index is None:
+        return plan, ""
+    wanted = str(plan[index].get("to") or "").lower()
+    ways = [way for way in self_state.get("ways") or [] if isinstance(way, dict) and wanted in (str(way.get("id", "")).lower(), str(way.get("name", "")).lower())]
+    if not ways:
+        return plan[:index], f"Journey: no way leads from here to {wanted}."
+    way = next((w for w in ways if w.get("by") == "foot"), ways[0])
+    if way.get("by") != "foot":
+        return plan[:index], f"Journey: {way.get('name')} lies over the sea, {way.get('side')} of here; only a seaworthy ship goes there."
+    if not way.get("open"):
+        return plan[:index], f"Journey: {way.get('name')} is closed for now."
+    if (self_state.get("x"), self_state.get("y")) != (way.get("x"), way.get("y")):
+        return plan[:index] + [{"do": "travel", "x": way["x"], "y": way["y"]}], ""
+    problem = life.ready(way["id"]) if life is not None else ""
+    if problem:
+        return plan[:index], f"Journey to {way.get('name')}: {problem}."
+    return plan[:index] + [{"do": "move", "dir": way["side"]}, {"do": "wait", "ticks": 50}], ""
 
 
 def travel_plan(plan, self_state, memory):

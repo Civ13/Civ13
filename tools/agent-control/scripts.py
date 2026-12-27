@@ -367,7 +367,7 @@ def traps(sit):
 
 
 def hunt(sit):
-    """Raw meat: butcher a dead animal in view, or arm herself and kill the nearest animal that is not a predator."""
+    """Food: butcher a dead animal in view, gather what grows wild, or arm herself and kill the nearest animal that is not a predator."""
     kit = sit.kit
     if sit.carrying(lambda n: kit.is_food(n)):
         return DONE
@@ -381,13 +381,24 @@ def hunt(sit):
     meat = sit.nearest(lambda row: row.get("item") and kit.is_food(row.get("name")) and _distance(row) <= 4)
     if meat:
         return [{"do": "pick_up", "target": meat["ref"]}]
+    plant = sit.nearest(kit.skill_targets["forage"][0])
+    if plant:
+        return [{"do": "forage", "target": plant["ref"]}]
+    prey = _prey(sit)
+    if prey and _has_spear(sit):
+        return [{"do": "attack", "target": prey["ref"]}]
+    searched = search_ground(sit)
+    if searched:
+        return searched
     need = spear(sit)
     if need != DONE:
         return need
-    prey = _prey(sit)
-    if prey:
-        return [{"do": "attack", "target": prey["ref"]}]
     return explore(sit)
+
+
+def search_ground(sit):
+    """Search the ground underfoot for mushrooms where the game says some are left, or None."""
+    return [{"do": "verb", "name": "Forage For", "text": "food"}] if (sit.observation.get("here") or {}).get("forage") else None
 
 
 SCRIPTS = {

@@ -6175,6 +6175,31 @@ class AgentRunsTests(unittest.TestCase):
         self.assertEqual(result['pid'], 555)
         self.assertEqual(launched[0][0], ['autopilot.py', '--watch'])
 
+    def test_a_kept_watcher_is_started_again_when_it_stops(self):
+        record = {'pid': 99999999, 'python': 'python.exe', 'argv': ['autopilot.py', '--watch'], 'started': 0, 'keep': True,
+                  'pause_file': str(self.logs / 'ada.pause'), 'token_in_env': False}
+        beat = self.logs / 'watcher.alive'
+        beat.write_text('1')
+        now = beat.stat().st_mtime
+        launched, tried = [], {}
+
+        def keep(at, processes=(), **changes):
+            (self.logs / 'watcher.json').write_text(json.dumps(dict(record, **changes)))
+            return self.agent_runs.keep_running([self.logs, self.logs / 'none'], at, [self.other] + list(processes), tried=tried,
+                                                launch=lambda r, d: launched.append(d) or 7,
+                                                restart=lambda pid: launched.append(pid) or {'text': 'again'})
+
+        self.assertEqual(keep(now + 60), {})  # it is alive
+        self.assertEqual(keep(now + 300, keep=False), {})  # an ordinary watcher, or one stopped by hand
+        self.assertEqual(keep(now + 300, [self.watcher]), {})  # slow, not hung
+        Path(record['pause_file']).write_text('stop')
+        self.assertEqual(keep(now + 300), {})
+        Path(record['pause_file']).unlink()
+        self.assertEqual(keep(now + 300), {str(self.logs): 'started as pid 7'})
+        self.assertEqual(keep(now + 400), {})  # not again at once
+        self.assertEqual(keep(now + 1300, [self.watcher]), {str(self.logs): 'again'})  # hung
+        self.assertEqual(launched, [str(self.logs), 100])
+
 
 class DiscordAppTests(unittest.TestCase):
     """The host service keeps the page behind Civ13 inside Discord (tools/discord_activity) running."""
