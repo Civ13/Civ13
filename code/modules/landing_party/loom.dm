@@ -394,7 +394,7 @@
 	charge = max(0, charge - batch * LOOM_SINTER_POWER)
 	keep_charging()
 	var/turf/drop = out_turf()
-	var/obj/item/stack/material/copper/existing = locate() in drop
+	var/obj/item/stack/material/copper/existing = storey_locate(/obj/item/stack/material/copper, drop, src)
 	if (existing && existing.amount + batch <= existing.max_amount)
 		existing.amount += batch
 		existing.update_icon()
@@ -608,7 +608,7 @@
 	var/count = piece[LOOM_COUNT]
 	var/turf/drop = out_turf()
 	if (ispath(path, /obj/item/stack))
-		for (var/obj/item/stack/S in drop)
+		for (var/obj/item/stack/S in storey_contents(drop, src))
 			if (S.type == path && S.can_stack && S.amount + count <= S.max_amount)
 				S.amount += count
 				S.update_icon()

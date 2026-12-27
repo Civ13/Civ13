@@ -128,7 +128,7 @@
 	if (!isturf(landing_turf))
 		return null
 	for (var/turf/floor/printed/F in range(30, landing_turf))
-		if (!F.density && F.outside_air_breathable() && !(locate(/obj/structure/simple_door) in F))
+		if (!F.density && F.outside_air_breathable() && !(storey_locate(/obj/structure/simple_door, F, src)))
 			return F
 	return null
 

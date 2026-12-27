@@ -257,7 +257,7 @@
 		return FALSE
 	// A second fold-down bunk on the east side keeps the center core and south hatch entry clear.
 	var/turf/east_bunk = locate(min(world.maxx, x + 1), y, z)
-	if (east_bunk && east_bunk != loc && !(locate(/obj/structure/bed/lander_bunk) in east_bunk))
+	if (east_bunk && east_bunk != loc && !(storey_locate(/obj/structure/bed/lander_bunk, east_bunk, src)))
 		var/obj/structure/bed/lander_bunk/B = new(east_bunk)
 		B.anchored = TRUE
 	cached_hull_ring = null
