@@ -77,6 +77,21 @@
 	var/datum/department/E = crew_channel_asked(":e the core is hot")
 	comms_check(E && E.id == "engineering" && !crew_channel_asked(":q hello") && !crew_channel_asked("hello"), "a key picks a department's channel")
 
+	// What is really heard, sent the way a player sends it.
+	var/mob/living/human/comms_listener/sender = new(locate(1, 4, 1))
+	var/mob/living/human/comms_listener/listener = new(locate(4, 4, 1))
+	var/obj/item/weapon/radio/walkietalkie/headset/crew/out = new(sender)
+	out.channels = list("Engineering", "Medical")
+	sender.l_ear = out
+	var/obj/item/weapon/radio/walkietalkie/headset/crew/ear = new(listener)
+	ear.channels = list("Engineering")
+	civ_radio_register(ear)
+	var/datum/department/medical = crew_department_named("Medical")
+	comms_check(crew_channel_send(sender, E, "the core is hot") && listener.heard == 1, "a department channel reaches a headset that carries it")
+	comms_check(crew_channel_send(sender, medical, "the patient is contagious") && listener.heard == 1, "a department channel stays off the other headsets")
+	radio_broadcast(out, "lunch is ready", sender)
+	comms_check(listener.heard == 2, "the common channel reaches every headset")
+
 	H.forceMove(locate(4, 4, 1)) // left on a table
 	R.transfer(T, "medical", captain)
 	comms_check(("Medical" in H.channels) && !("Engineering" in H.channels), "moving departments rewrites the headset wherever it lies")
@@ -100,6 +115,19 @@
 	text2file("PASS: crew headsets follow the roster and carry their channels", "crew_comms_result.txt")
 	del(world)
 
+
+// Somebody online who counts what their radio says.
+/mob/living/human/comms_listener
+	var/heard = 0
+
+/mob/living/human/comms_listener/New()
+	return
+
+/mob/living/human/comms_listener/broadcast_online()
+	return TRUE
+
+/mob/living/human/comms_listener/hear_radio(message, verb = "says", datum/language/language = null, mob/speaker = null, obj/destination = null, obj/origin = null)
+	heard++
 
 // Stands in for a standing radio set: any transmitter with a freq.
 /obj/comms_probe_set

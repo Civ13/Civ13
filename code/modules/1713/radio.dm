@@ -261,56 +261,37 @@ var/global/list/civ_radio_freq_subs = null
 				out += rec
 	return out
 
-/// Returns TRUE when the original transmitter matches this radio's frequencies.
-/obj/item/weapon/radio/proc/check_freq(var/obj/original)
-	// A crystal unit (gem_science.dm) also holds a receiver to its second frequency; a crew headset (crew_comms.dm) hears its department channels.
-	return radio_transmitter_frequency_matches(original, freq, multifreq, multifreqlist) || radio_crystal_matches(original, freq, multifreq, multifreqlist) || radio_crew_channel_matches(original, freq)
-
-/// Returns TRUE when the original transmitter matches this radio's frequencies.
-/obj/structure/radio/proc/check_freq(var/obj/original)
-	// A crystal unit (gem_science.dm) also holds a receiver to its second frequency; a crew headset (crew_comms.dm) hears its department channels.
-	return radio_transmitter_frequency_matches(original, freq, multifreq, multifreqlist) || radio_crystal_matches(original, freq, multifreq, multifreqlist) || radio_crew_channel_matches(original, freq)
-
-// Local transmitters match their own channels against the receiver's frequency.
-/// Returns TRUE when the original radio, or its multifrequency list, can hear the source frequency.
-/proc/radio_transmitter_frequency_matches(var/obj/original, source_freq, source_multifreq, list/source_multifreqlist)
-	if (!original)
-		return
-	var/obj/item/weapon/radio/R = null
-	var/obj/structure/radio/SR = null
+/// Returns the frequency the radio original sends on, or null when it is no radio.
+/proc/radio_sent_freq(obj/original)
 	if (istype(original, /obj/item/weapon/radio))
-		R = original
-	else if (istype(original, /obj/structure/radio))
-		SR = original
-	else
+		var/obj/item/weapon/radio/R = original
+		return R.freq
+	if (istype(original, /obj/structure/radio))
+		var/obj/structure/radio/SR = original
+		return SR.freq
+	return null
+
+// A set sends on its freq alone, and one with several frequencies listens to all of them.
+/// Returns TRUE when this radio hears what the radio original sends.
+/obj/item/weapon/radio/proc/check_freq(var/obj/original)
+	var/sent = radio_sent_freq(original)
+	if (isnull(sent))
 		return FALSE
-	if (SR)
-		if (source_multifreq)
-			if (SR.multifreq)
-				for (var/f in source_multifreqlist)
-					if (f in SR.multifreqlist)
-						return TRUE
-			else if (SR.freq in source_multifreqlist)
-				return TRUE
-		else if (SR.multifreq)
-			if (source_freq in SR.multifreqlist)
-				return TRUE
-		else if (SR.freq == source_freq)
-			return TRUE
-	else if (R)
-		if (source_multifreq)
-			if (R.multifreq)
-				for (var/f in source_multifreqlist)
-					if (f in R.multifreqlist)
-						return TRUE
-			else if (R.freq in source_multifreqlist)
-				return TRUE
-		else if (R.multifreq)
-			if (source_freq in R.multifreqlist)
-				return TRUE
-		else if (R.freq == source_freq)
-			return TRUE
-	return FALSE
+	// A crystal unit (gem_science.dm) holds a second frequency; a crew headset (crew_comms.dm) hears its department channels.
+	if ((crystal_freq && sent == crystal_freq) || radio_crew_channel_matches(src, sent))
+		return TRUE
+	if (multifreq)
+		return (sent in multifreqlist)
+	return sent == freq
+
+/// Returns TRUE when this radio hears what the radio original sends.
+/obj/structure/radio/proc/check_freq(var/obj/original)
+	var/sent = radio_sent_freq(original)
+	if (isnull(sent))
+		return FALSE
+	if (multifreq)
+		return (sent in multifreqlist)
+	return sent == freq
 
 /// Returns TRUE when the radio has cable power, switching it on.
 /obj/structure/radio/proc/check_power()
@@ -499,7 +480,7 @@ var/global/list/civ_radio_freq_subs = null
 	var/list/tried_mobs = alist()
 	var/list/targets = civ_radio_collect_targets(R)
 	for (var/obj/rec as anything in targets)
-		if (QDELETED(rec) || !R:check_freq(rec))
+		if (QDELETED(rec) || !rec:check_freq(R))
 			continue
 		if (istype(rec, /obj/structure/radio))
 			var/obj/structure/radio/sradio = rec
