@@ -243,9 +243,8 @@ var/global/list/space_survey_maps = list()
 /obj/item/space_probe
 	name = "survey probe"
 	desc = "A small lander with a camera mast, a sample drill and a tiny ascent stage. Load it on a launch rail."
-	icon = 'icons/obj/ammo.dmi'
-	icon_state = "rocketcasing_booster"
-	color = "#d9dbe3"
+	icon = 'icons/obj/space_payloads.dmi' // tests/sprites/create_space_payloads.py
+	icon_state = "probe"
 	w_class = ITEM_SIZE_LARGE
 	var/battery_max = 100
 	var/comms_range = 12
@@ -254,10 +253,16 @@ var/global/list/space_survey_maps = list()
 	var/dropout_chance = 8 // percent per move that the relay drops a command
 	var/dust_chance = 3 // percent per move that dust halves recharge for the sortie
 
+/obj/item/space_probe/after_load()
+	..()
+	icon = initial(icon) // one saved before it had its own picture carries an ammunition casing's
+	icon_state = initial(icon_state)
+	color = initial(color)
+
 /obj/item/space_probe/advanced
 	name = "advanced survey probe"
 	desc = "A survey lander with a bigger battery, a stronger relay, a wide camera and room for five samples. Load it on a launch rail."
-	color = "#e8d9a8"
+	icon_state = "probe_advanced"
 	battery_max = 160
 	comms_range = 18
 	sample_capacity = 5

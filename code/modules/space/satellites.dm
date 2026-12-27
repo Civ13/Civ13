@@ -86,11 +86,17 @@ var/global/list/satellite_stations = list()
 /obj/item/satellite
 	name = "satellite"
 	desc = "A satellite folded for launch."
-	icon = 'icons/obj/ammo.dmi'
-	icon_state = "rocketcasing_booster"
+	icon = 'icons/obj/space_payloads.dmi' // tests/sprites/create_space_payloads.py
+	icon_state = "sat_weather"
 	w_class = ITEM_SIZE_HUGE
 	flammable = FALSE
 	var/kind = null
+
+/obj/item/satellite/after_load()
+	..()
+	icon = initial(icon) // one saved before it had its own picture carries an ammunition casing's
+	icon_state = initial(icon_state)
+	color = initial(color)
 
 /obj/item/satellite/examine(mob/user)
 	..()
@@ -99,31 +105,31 @@ var/global/list/satellite_stations = list()
 /obj/item/satellite/weather
 	name = "weather satellite"
 	desc = "Cameras and a radiometer that watch the sky from orbit. A ground station reads its forecasts."
-	color = "#c8e0ff"
+	icon_state = "sat_weather"
 	kind = "weather"
 
 /obj/item/satellite/comms
 	name = "comms satellite"
 	desc = "A transponder that carries long-range radio between relays. Relays near its ground station need no antenna and wear half as fast."
-	color = "#ffe0a0"
+	icon_state = "sat_comms"
 	kind = "comms"
 
 /obj/item/satellite/navigation
 	name = "navigation satellite"
 	desc = "A timing beacon. Once one is up, GPS receivers in this world can find themselves."
-	color = "#c0ffc8"
+	icon_state = "sat_nav"
 	kind = "navigation"
 
 /obj/item/satellite/survey
 	name = "survey orbiter"
 	desc = "A mapping camera that circles another world. Flown to the Moon or Mars, it maps the whole surface for a mission console and picks flat landing sites."
-	color = "#e8c8ff"
+	icon_state = "sat_survey"
 	kind = "survey"
 
 /obj/item/satellite/spy
 	name = "spy satellite"
 	desc = "A long-lens camera that photographs the ground as it passes over. Its ground station shows rival stations, launch pads, vehicles and gatherings outdoors."
-	color = "#ffc0c0"
+	icon_state = "sat_spy"
 	kind = "spy"
 
 // ---------------------------------------------------------------- launcher

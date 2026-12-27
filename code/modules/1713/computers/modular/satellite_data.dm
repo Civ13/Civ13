@@ -13,7 +13,7 @@
 /obj/item/satellite/data_relay
 	name = "data relay satellite"
 	desc = "A transponder that passes computer data to ground dishes and to other data relays whose coverage overlaps its own. Launch several, each to its own ground station, to carry a network across the land."
-	color = "#a0e8ff"
+	icon_state = "sat_data"
 	kind = "data"
 
 // Ground stations in this level that talk to a data relay.

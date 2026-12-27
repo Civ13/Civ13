@@ -47,11 +47,16 @@ var/global/orbit_artillery_busy = FALSE
 /obj/item/orbital_shell
 	name = "orbital shell"
 	desc = "A finned, heat-shielded shell for an orbital battery. It falls from orbit on its own; the battery only aims it."
-	icon = 'icons/obj/ammo.dmi'
-	icon_state = "rocketcasing_booster"
-	color = "#a0a0a0"
+	icon = 'icons/obj/space_payloads.dmi' // tests/sprites/create_space_payloads.py
+	icon_state = "orbital_shell"
 	w_class = ITEM_SIZE_HUGE
 	flammable = FALSE
+
+/obj/item/orbital_shell/after_load()
+	..()
+	icon = initial(icon) // one saved before it had its own picture carries an ammunition casing's
+	icon_state = initial(icon_state)
+	color = initial(color)
 
 // ---------------------------------------------------------------- battery
 
