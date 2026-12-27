@@ -3212,6 +3212,7 @@
 #include "code\processes\battlereport.dm"
 #include "code\processes\callproc.dm"
 #include "code\processes\abandoned_items.dm"
+#include "code\processes\away_work.dm"
 #include "code\processes\accolades.dm"
 #include "code\processes\creature_depth.dm"
 #include "code\processes\human_corpse_decay.dm"

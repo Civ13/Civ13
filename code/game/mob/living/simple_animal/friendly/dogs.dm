@@ -39,34 +39,39 @@
 
 	..()
 
-	for (var/mob/living/simple_animal/mouse/snack in oview(src,5))
-		if (snack.stat < DEAD && prob(15))
-			audible_emote(pick("growls!","barks fiercely at the [snack]!","eyes [snack] and sniffs the floor!"))
-			playsound(src.loc, 'sound/animals/dog/dogbark1.ogg', 100, TRUE, 3)
-		break
-
-	for (var/mob/living/simple_animal/pet/cat/cats in oview(src,5))
-		if (cats.stat < DEAD && prob(35))
-			audible_emote(pick("growls!","barks fiercely at the [cats]!","eyes [cats] attentively!"))
-			playsound(src.loc, 'sound/animals/dog/dogbark1.ogg', 100, TRUE, 3)
-		break
-
-	for (var/mob/living/simple_animal/hostile/enemy in orange(src,15))
-		if (enemy.stat < DEAD && prob(35))
-			audible_emote(pick("barks in fear!","smells something!"))
-			playsound(src.loc, 'sound/animals/dog/dogbark2.ogg', 100, TRUE, 3)
-		break
 	if (incapacitated())
 		return
 
 	turns_since_scan++
-	if (turns_since_scan > 5 && (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("pet")))
-		if (npc_subtile_pet_enabled)
-			npc_subtile_stop_pet_walk()
-		walk(src,0)
-		turns_since_scan = FALSE
+	if (turns_since_scan > 5)
+		if (!resting && !buckled)
+			for (var/mob/living/simple_animal/A in oview(src, 7))
+				if (A.stat >= DEAD || !same_storey(src, A))
+					continue
+				if (istype(A, /mob/living/simple_animal/mouse) && get_dist(src, A) <= 5)
+					if (prob(15))
+						audible_emote(pick("growls!", "barks fiercely at the [A]!", "eyes [A] and sniffs the floor!"))
+						playsound(src.loc, 'sound/animals/dog/dogbark1.ogg', 100, TRUE, 3)
+					break
+				if (istype(A, /mob/living/simple_animal/pet/cat) && get_dist(src, A) <= 5)
+					if (prob(35))
+						audible_emote(pick("growls!", "barks fiercely at the [A]!", "eyes [A] attentively!"))
+						playsound(src.loc, 'sound/animals/dog/dogbark1.ogg', 100, TRUE, 3)
+					break
+				if (istype(A, /mob/living/simple_animal/hostile))
+					if (prob(35))
+						audible_emote(pick("barks in fear!", "smells something!"))
+						playsound(src.loc, 'sound/animals/dog/dogbark2.ogg', 100, TRUE, 3)
+					break
+		if (npc_subtile_enabled || npc_subtile_continuous_legacy_ready("pet"))
+			if (npc_subtile_pet_enabled)
+				npc_subtile_stop_pet_walk()
+			walk(src, 0)
+			turns_since_scan = FALSE
 
-		if (flee_target) //fleeing takes precedence
-			handle_flee_target()
+			if (flee_target) //fleeing takes precedence
+				handle_flee_target()
+			else
+				handle_movement_target()
 		else
-			handle_movement_target()
+			turns_since_scan = FALSE

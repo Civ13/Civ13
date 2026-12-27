@@ -13,7 +13,7 @@ ADAPTER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ADAPTER)
 
 OLD_GUARD = ('\t\t\tif (!M)\n\t\t\t\tcatchBadType(M)\n\t\t\t\tmob_list -= M\n'
-             '\t\t\t\tunregister_living_mob(M)\n\t\t\t\tcontinue\n')
+             '\t\t\t\tunregister_living_mob(M)\n\t\t\t\tPROCESS_LIST_CHECK\n\t\t\t\tcontinue\n')
 
 
 class Mob:
@@ -63,6 +63,7 @@ def run(source, kind='living', deleted=False, phase='active', saving=False, load
         'zoom_remove': record('zoom_remove'), 'list_check': record('list_check'),
         'tick_check': record('tick_check'), 'catchException': record('exception'),
         'world': SimpleNamespace(time=20),
+        'zoom_processing_mobs': SimpleNamespace(len=1),
         'persistence_frozen_levels': SimpleNamespace(len=1 if saving else 0),
         'persistence_life_frozen': lambda m: saving and m.kind == 'human',
         'persistence_load_holds_life': lambda: loading,
@@ -83,11 +84,17 @@ class MobGuardTests(unittest.TestCase):
         self.assertIn('#define isliving(A) istype(A, /mob/living)', MACROS)
         segment = SOURCE[SOURCE.index('\t\tif (!isliving(M))'):SOURCE.index('\t\ttry')]
         self.assertEqual(segment.strip().splitlines(), [
-            'if (!isliving(M))', '\t\t\tcontinue', '', '\t\tif (isDeleted(M))',
-            '\t\t\tcatchBadType(M)', '\t\t\tmob_list -= M',
-            '\t\t\tunregister_living_mob(M)', '\t\t\tcontinue',
+            'if (!isliving(M))', '\t\t\tPROCESS_LIST_CHECK', '\t\t\tcontinue', '',
+            '\t\tif (isDeleted(M))', '\t\t\tcatchBadType(M)', '\t\t\tmob_list -= M',
+            '\t\t\tunregister_living_mob(M)', '\t\t\tPROCESS_LIST_CHECK', '\t\t\tcontinue',
         ])
         self.assertIn('M.Life()\n\t\t\tif (!(M == null))', SOURCE)
+        # Non-client animals must not scan zoom_processing_mobs every second.
+        living_events, _ = run(SOURCE, 'living', False, 'active')
+        self.assertNotIn('zoom_remove', living_events)
+        # Skipped entries still dequeue via PROCESS_LIST_CHECK before continue.
+        self.assertIn('list_check', run(SOURCE, 'null')[0])
+        self.assertIn('list_check', run(SOURCE, 'living', deleted=True)[0])
 
     def test_original_and_candidate_event_traces_match(self):
         before = SOURCE.replace('\t\ttry\n', '\t\ttry\n' + OLD_GUARD, 1)

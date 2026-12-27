@@ -385,15 +385,9 @@
 
 	else if (istype(C, /obj/item/weapon/reagent_containers/glass/extraction_kit))
 		var/mob/living/human/H = user
-		var/obj/item/weapon/reagent_containers/glass/extraction_kit/ET = C
-		if (ET.reagents.total_volume > 0)
-			to_chat(H, SPAN_NOTICE("Empty \the [ET] first."))
-			return
 		if (istype(H))
-			user.visible_message(SPAN_NOTICE("[user] carefully examines \the [src] with \the [C.name]..."), SPAN_NOTICE("You start to carefully examine \the [src] with \the [C.name]."))
-			playsound(src,'sound/effects/pickaxe.ogg',100,1)
-			var/timera = 110/(H.getStatCoeff("dexterity"))
-			if (do_after(user, timera))
+			user.visible_message(SPAN_NOTICE("[user] assays \the [src] with \the [C.name]."), SPAN_NOTICE("You assay \the [src] with \the [C.name]."))
+			if (do_after(user, 40, src))
 				extracting_proc(H, C)
 		else
 			return ..(C, user)
@@ -722,7 +716,7 @@
 			playsound(src,'sound/effects/pickaxe.ogg',100,1)
 			var/timera = resource_power_delay(H, work_delay(H, 320, WORK_MINE, C), 6)
 			if (do_after(user, timera))
-				mining_proc(H)
+				mining_proc(H, 0, C)
 				resource_work_finished(H) // weighted_stamina.dm
 				src.mining_in_progress = FALSE // Reset the variable to FALSE after finishing the breaking process.
 			else
@@ -730,15 +724,9 @@
 			return ..(C, user)
 	else if (istype(C, /obj/item/weapon/reagent_containers/glass/extraction_kit))
 		var/mob/living/human/H = user
-		var/obj/item/weapon/reagent_containers/glass/extraction_kit/ET = C
-		if (ET.reagents.total_volume > 0)
-			to_chat(H, SPAN_NOTICE("Empty \the [ET] first."))
-			return
 		if (istype(H))
-			user.visible_message(SPAN_NOTICE("[user] starts to carefully examine \the [src] with \the [C.name]..."), SPAN_NOTICE("You start to carefully examine \the [src] with \the [C.name]."))
-			playsound(src,'sound/effects/pickaxe.ogg',100,1)
-			var/timera = 110/(H.getStatCoeff("dexterity"))
-			if (do_after(user, timera))
+			user.visible_message(SPAN_NOTICE("[user] assays \the [src] with \the [C.name]."), SPAN_NOTICE("You assay \the [src] with \the [C.name]."))
+			if (do_after(user, 40, src))
 				extracting_proc(H, C)
 		else
 			return ..(C, user)
@@ -875,7 +863,7 @@
 						var/turf/floor/dirt/underground/empty/E = wall
 						E.mining_clear_debris()
 					else
-						wall.mining_proc(actor)
+						wall.mining_proc(actor, 0, tool)
 	catch (var/exception/mining_error)
 		release()
 		throw mining_error
@@ -884,18 +872,14 @@
 /turf/proc/extracting_proc(var/mob/living/human/H, var/obj/item/weapon/reagent_containers/glass/extraction_kit/E)
 	if (!H || !src || !E)
 		return
-	var/list/elements = list("hydrogen","oxygen","helium", "lithium", "nitrogen", "fluorine", "sodium", "magnesium", "aluminum", "silicon", "phosphorus", "chlorine", "potassium", "calcium", "arsenic", "iodine", "tungsten", "radium", "thorium", "bromine")
-	var/list/elements1 = list("nitrogen", "phosphorus", "chlorine", "potassium", "iodine")
-	var/list/elements2 = list("lithium", "fluorine", "magnesium", "aluminum", "calcium", "arsenic", "tungsten", "bromine")
-
-	var/randreg = pick(elements)
-	if (prob(70))
-		randreg = pick(elements1)
+	// Ground assay is purely diagnostic; purifying elements consumes mined ore, ash, brine or feedstock items.
+	var/list/home = continent_home()
+	var/area/A = get_area(src)
+	var/climate_text = (A && A.climate) ? A.climate : "rocky"
+	if (islist(home) && home.len)
+		to_chat(H, SPAN_NOTICE("Assay of this [climate_text] ground shows traces of [english_list(home)]. Purify mined ore, ash, brine or feedstock lumps with \the [E]."))
 	else
-		randreg = pick(elements2)
-	if (E.reagents.total_volume <= 0)
-		E.reagents.add_reagent(randreg,5)
-		E.update_icon()
+		to_chat(H, SPAN_NOTICE("Assay of this [climate_text] ground shows mixed rock dust. Purify mined ore, ash, brine or feedstock lumps with \the [E]."))
 
 /turf/proc/change_the_turf()
 	var/area/A = get_area(src)
@@ -907,7 +891,7 @@
 		ChangeTurf(/turf/floor/dirt)
 	is_mineable = FALSE
 
-/turf/proc/mining_proc(var/mob/living/human/H = null, bulk_quarry = 0)
+/turf/proc/mining_proc(var/mob/living/human/H = null, bulk_quarry = 0, obj/item/pickaxe = null)
 	if (!src)
 		return
 	if (bulk_quarry)
@@ -929,7 +913,12 @@
 	var/legacy_remaining = 80 - iron_chance
 	if (fuel_chance)
 		legacy_remaining *= 0.75
-	var/uranium_chance = is_mineable && map.ordinal_age >= 8 ? legacy_remaining * 0.05 : 0
+	var/obj/item/used_pick = pickaxe ? pickaxe : (istype(H) ? H.held_mining_pickaxe() : null)
+	var/u_depth = underground_depth_of(z)
+	if (u_depth && map)
+		u_depth = map.underground_true_depth(u_depth)
+	var/uranium_unlocked = map.persistence ? (u_depth >= 2 && is_steel_or_better_pickaxe(used_pick)) : (map.ordinal_age >= 6)
+	var/uranium_chance = is_mineable && uranium_unlocked ? legacy_remaining * 0.05 : 0
 	legacy_remaining -= uranium_chance
 	var/silver_chance = legacy_remaining * 0.05
 	legacy_remaining -= silver_chance
@@ -1043,7 +1032,12 @@
 			to_chat(H, SPAN_GREEN_BOLD("You found some <font color=[M.icon_colour]><b>lead</font> ore</b>!"))
 		found_ore = TRUE
 	if (prob(uranium_chance) && uranium_chance)
-		new /obj/item/stack/ore/uranium(src) // Retain one unit; no special-cave multiplier.
+		if (map.persistence && !uranium_miner_recognizes(H))
+			new /obj/item/stack/ore/heavy_black_ore(src)
+			if (H)
+				to_chat(H, SPAN_NOTICE("You found a lump of heavy black ore."))
+		else
+			new /obj/item/stack/ore/uranium(src) // Retain one unit; no special-cave multiplier.
 		found_ore = TRUE
 	if (prob(silver_chance))
 		var/rolled_silver = 4
@@ -1134,7 +1128,7 @@
 			to_chat(H, SPAN_GREEN_BOLD("You found some <font color=[M.icon_colour]><b>marble</font> rocks</b>!"))
 		change_the_turf()
 		return
-	else if(geology_allowed && (prob(20) && (map.ID == MAP_NOMADS_PANGEA || map.ID == MAP_NOMADS_CONTINENTAL || map.ID == MAP_NOMADS_NEW_WORLD && map.ID == MAP_NOMADS_MEDITERRANEAN) && area_above && area_above.climate == "temperate" || area_above && area_above.climate == "semiarid" && map.ordinal_age >=1))
+	else if(geology_allowed && prob(20) && map.ordinal_age >= 1 && (map.ID == MAP_NOMADS_PANGEA || map.ID == MAP_NOMADS_CONTINENTAL || map.ID == MAP_NOMADS_NEW_WORLD || map.ID == MAP_NOMADS_MEDITERRANEAN) && area_above && (area_above.climate == "temperate" || area_above.climate == "semiarid"))
 		if (bulk_quarry)
 			return quarry_open(/obj/item/stack/material/marble, rand(16,24), rubble)
 		var/obj/item/stack/material/marble/mineral = new/obj/item/stack/material/marble(src)

@@ -282,6 +282,34 @@ var/global/list/ore_sheet_states
 		else
 			..()
 			return
+/obj/item/stack/ore/heavy_black_ore
+	name = "heavy black ore"
+	desc = "A dense, dull black mineral lump with a greasy lustre."
+	icon_state = "ore_uranium"
+	singular_name = "lump"
+	radioactive = FALSE
+	radioactive_amt = 0
+	flammable = FALSE
+	value = 1
+
+/// Returns TRUE when P is a steel-tier or stronger mining pickaxe or jackhammer.
+/proc/is_steel_or_better_pickaxe(obj/item/P)
+	if (!istype(P, /obj/item/weapon/material/pickaxe))
+		return FALSE
+	if (istype(P, /obj/item/weapon/material/pickaxe/jackhammer) || istype(P, /obj/item/weapon/material/pickaxe/steel))
+		return TRUE
+	var/obj/item/weapon/material/pickaxe/PK = P
+	var/mat_name = PK.get_material_name()
+	if (mat_name in list("steel", "titanium", "tungsten", "diamond", "adamantine", "platinum", "mythril", "high_carbon_steel", "damascus", "alloy_steel", "chrome_steel", "nickel_steel", "cobalt_steel", "tungsten_steel"))
+		return TRUE
+	return PK.material && PK.material.hardness >= 60
+
+/// Returns TRUE when miner H recognizes uranium ore (knows Atomic Piles or world is Era 6+).
+/proc/uranium_miner_recognizes(mob/living/human/H)
+	if (map && map.ordinal_age >= 6)
+		return TRUE
+	return istype(H) && crafting_node_allowed(H, "atomic_piles")
+
 /obj/item/stack/ore/uranium
 	name = "uranium ore"
 	icon_state = "ore_uranium"
@@ -471,6 +499,8 @@ var/global/list/ore_sheet_states
 	flammable = TRUE
 	attackby(var/obj/W as obj, var/mob/living/human/H as mob)
 		if (rubber_cure_attackby(src, W, H)) // rubber_tapping.dm
+			return
+		if (resin_vulcanize_attackby(src, W, H)) // resin.dm
 			return
 		if (istype(W, /obj/item/weapon/reagent_containers/glass/extraction_kit))
 			var/obj/item/weapon/reagent_containers/glass/extraction_kit/ET = W

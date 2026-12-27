@@ -1053,13 +1053,15 @@
 	walk(src, FALSE)
 
 /mob/living/simple_animal/proc/ListTargets(var/dist = 7)
-	. = view(dist, src)
+	var/list/seen = view(dist, src)
 	// Nothing is seen through a storey floor, as across z-levels (storey_blocks, loft_storeys.dm).
-	if (length(loft_pieces))
-		var/list/seen = .
-		for (var/atom/movable/A in seen)
-			if (storey_blocks(src, A))
-				seen -= A
+	if (!length(loft_pieces))
+		return seen
+	var/list/filtered = list()
+	for (var/atom/A in seen)
+		if (!ismovable(A) || !storey_blocks(src, A))
+			filtered += A
+	return filtered
 
 /mob/living/simple_animal/proc/SA_attackable(target_mob)
 	if (isliving(target_mob))
