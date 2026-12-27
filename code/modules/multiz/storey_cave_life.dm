@@ -127,29 +127,49 @@
 /obj/structure/sink/puddle/nomosquitoes/cave/var/tmp/fished_at = 0
 /obj/structure/sink/puddle/nomosquitoes/cave/var/tmp/fishing = FALSE
 
-/// Fishes this pool with gear G for user: a blind cave fish now and then. Returns TRUE when handled.
+/// How many blind fish the pool holds now.
+/obj/structure/sink/puddle/nomosquitoes/cave/proc/cave_fish_left()
+	return cave_life_regrown(fish_left, fished_at, CAVE_FISH_MAX)
+
+/// Takes a fish out of the pool. Returns FALSE when there is none.
+/obj/structure/sink/puddle/nomosquitoes/cave/proc/cave_fish_take()
+	fish_left = cave_fish_left()
+	if (fish_left <= 0)
+		return FALSE
+	fish_left--
+	fished_at = world.time
+	return TRUE
+
+/// Fishes this pool with gear G for user, in the fishing window where user can have one. Returns TRUE when handled.
 /obj/structure/sink/puddle/nomosquitoes/cave/proc/cave_fish(obj/item/weapon/fishing/G, mob/living/user)
 	if (istype(G, /obj/item/weapon/fishing/trawl))
 		to_chat(user, SPAN_WARNING("A trawl is for the open sea."))
 		return TRUE
+	if (istype(G, /obj/item/weapon/fishing/net) || !angling_open(user, G, loc, src))
+		cave_fish_wait(user)
+	return TRUE
+
+/// Has user wait for a bite: a blind cave fish now and then. Returns the number of fish landed.
+/obj/structure/sink/puddle/nomosquitoes/cave/proc/cave_fish_wait(mob/living/user)
+	. = 0
 	if (fishing)
 		to_chat(user, SPAN_WARNING("Someone is already fishing this pool."))
-		return TRUE
+		return
 	fishing = TRUE
 	user.visible_message(SPAN_NOTICE("[user] starts fishing the underground pool."), SPAN_NOTICE("You start fishing the dark water."))
 	var/done = do_after(user, 100, src)
 	fishing = FALSE
 	if (!done || QDELETED(src))
-		return TRUE
-	fish_left = cave_life_regrown(fish_left, fished_at, CAVE_FISH_MAX)
-	if (fish_left <= 0 || !prob(60))
-		to_chat(user, SPAN_NOTICE(fish_left <= 0 ? "Nothing bites. The pool seems fished out for now." : "Nothing bites this time."))
-		return TRUE
-	fish_left--
-	fished_at = world.time
+		return
+	if (!cave_fish_left())
+		to_chat(user, SPAN_NOTICE("Nothing bites. The pool seems fished out for now."))
+		return
+	if (!prob(CAVE_POOL_CHANCE) || !cave_fish_take())
+		to_chat(user, SPAN_NOTICE("Nothing bites this time."))
+		return
 	rock_storey_drop(get_turf(user), storey_fitting, /obj/item/weapon/reagent_containers/food/snacks/rawfish/cave, 1)
 	to_chat(user, SPAN_NOTICE("You pull a pale, eyeless fish from the dark water."))
-	return TRUE
+	return 1
 
 #undef CAVE_GUANO_CHANCE
 #undef CAVE_MUSHROOM_CHANCE

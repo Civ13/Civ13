@@ -1,9 +1,9 @@
 {
-  "inputs": "574be32a9b18bb39a7de72eac5246eebec352d36bc40e6d6ac189fd7ce3e3167",
+  "inputs": "0feed628fe249910941e35d4f52a97231c86a5bab97f05c37f332776c775a63f",
   "outputs": {
     "UI/tgui/THIRD_PARTY.txt": "6d9532666edb9dac27a36b9c85dcd45a159421390b37dcb0ddf1be640784a1ef",
-    "UI/tgui/civ13-tgui.css": "0b236d761719609588a510a81c1c31bacb5d3823c4f936ef8a341d39a7e4d505",
-    "UI/tgui/civ13-tgui.js": "3979ce2288636f7ab5b9049b0d32e71e3a277dd11ab248064506b251b7eab4e7",
+    "UI/tgui/civ13-tgui.css": "0a05b22deec584cd9cb051555530f9b817cf1e32efed971774887104c89de5c4",
+    "UI/tgui/civ13-tgui.js": "7c5ca5ac0b93cbc2ef18de84021b1fdff05595eafa383966b85eb7fd0b0a702c",
     "tgui/THIRD_PARTY.md": "39d6e19ab0ffc64be0a52ee6b3e8dcf18ad17f9d32fb4f85c952fb1d2d444cce"
   }
 }
