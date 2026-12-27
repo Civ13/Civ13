@@ -1,14 +1,3 @@
-//Removing the lock and the buttons.
-/obj/item/weapon/gun/dropped(var/mob/living/user)
-	if (istype(user))
-		user.stop_aiming(src)
-	return ..()
-
-/obj/item/weapon/gun/equipped(var/mob/living/user, var/slot)
-	if (istype(user) && (slot != slot_l_hand && slot != slot_r_hand))
-		user.stop_aiming(src)
-	return ..()
-
 //Compute how to fire.....
 //Return TRUE if a target was found, FALSE otherwise.
 /// Starts aiming the gun at A for user instead of firing. Returns TRUE when aiming began.

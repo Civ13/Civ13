@@ -3,13 +3,32 @@
 /// Fills the casings with gunpowder taken from container RC. Returns TRUE when filled.
 /obj/item/stack/ammopart/casing/proc/fill_gunpowder_from(obj/item/weapon/reagent_containers/RC, mob/user, fill_name, filled_name)
 	var/needed = gunpowder_max*amount
-	if (!istype(RC) || !RC.reagents || !RC.reagents.has_reagent("gunpowder", needed))
+	if (!istype(RC) || !RC.reagents)
 		to_chat(user, "<span class = 'notice'>You need enough gunpowder in the container to fill the [fill_name].</span>")
 		return FALSE
-	RC.reagents.remove_reagent("gunpowder", needed)
-	to_chat(user, "You fill the [filled_name] with gunpowder.")
-	gunpowder = needed
-	return TRUE
+	// Smokeless powder substitutes at 2:1 for black powder.
+	var/smokeless = RC.reagents.get_reagent_amount("smokeless_powder")
+	var/black = RC.reagents.get_reagent_amount("gunpowder")
+	if (RC.reagents.has_reagent("gunpowder", needed))
+		RC.reagents.remove_reagent("gunpowder", needed)
+		to_chat(user, "You fill the [filled_name] with gunpowder.")
+		gunpowder = needed
+		return TRUE
+	if (smokeless * 2 >= needed)
+		RC.reagents.remove_reagent("smokeless_powder", needed / 2)
+		to_chat(user, "You fill the [filled_name] with smokeless powder.")
+		gunpowder = needed
+		return TRUE
+	if (smokeless * 2 + black >= needed)
+		var/use_smokeless = min(smokeless, needed / 2)
+		var/use_black = needed - use_smokeless * 2
+		RC.reagents.remove_reagent("smokeless_powder", use_smokeless)
+		RC.reagents.remove_reagent("gunpowder", use_black)
+		to_chat(user, "You fill the [filled_name] with propellant.")
+		gunpowder = needed
+		return TRUE
+	to_chat(user, "<span class = 'notice'>You need enough gunpowder in the container to fill the [fill_name].</span>")
+	return FALSE
 
 /obj/item/stack/ammopart/casing/grenade/attackby(obj/item/W as obj, mob/user as mob)
 	if (!istype(W)) return
@@ -283,29 +302,34 @@
 		return
 	if (!ispath(resultpath))
 		return
-	if (istype(user.l_hand, /obj/item/weapon/reagent_containers))
-		if (!user.l_hand.reagents || !user.l_hand.reagents.has_reagent("gunpowder",1))
-			to_chat(user, "<span class = 'warning'>You need enough gunpowder in the container to make a cartridge.</span>")
-			return
-		user.l_hand.reagents.remove_reagent("gunpowder",1)
-		to_chat(user, "You make a cartridge with the gunpowder and projectile.")
-		new resultpath(get_turf(src))
-		use(1)
-		return
-
-	else if (istype(user.r_hand, /obj/item/weapon/reagent_containers))
-		if (!user.r_hand.reagents || !user.r_hand.reagents.has_reagent("gunpowder",1))
-			to_chat(user, "<span class = 'warning'>You need enough gunpowder in the container to make a cartridge.</span>")
-			return
-		user.r_hand.reagents.remove_reagent("gunpowder",1)
-		to_chat(user, "You make a cartridge with the gunpowder and projectile.")
-		new resultpath(get_turf(src))
-		use(1)
-		return
-
-	else
+	var/obj/item/weapon/reagent_containers/RC = null
+	for (var/obj/item/I in list(user.l_hand, user.r_hand))
+		if (istype(I, /obj/item/weapon/reagent_containers) && I.reagents)
+			if (I.reagents.get_reagent_amount("gunpowder") >= 1 || I.reagents.get_reagent_amount("smokeless_powder") >= 0.5)
+				RC = I
+				break
+	if (!RC)
 		to_chat(user, "<span class = 'warning'>You need enough gunpowder in the container to make a cartridge.</span>")
 		return
+	var/black = RC.reagents.get_reagent_amount("gunpowder")
+	var/smokeless = RC.reagents.get_reagent_amount("smokeless_powder")
+	var/affordable = round(black + smokeless * 2)
+	var/made = min(amount, affordable)
+	if (made <= 0)
+		to_chat(user, "<span class = 'warning'>You need enough gunpowder in the container to make a cartridge.</span>")
+		return
+	var/use_smokeless = min(smokeless, made / 2)
+	var/use_black = max(0, made - use_smokeless * 2)
+	if (use_smokeless > 0)
+		RC.reagents.remove_reagent("smokeless_powder", use_smokeless)
+	if (use_black > 0)
+		RC.reagents.remove_reagent("gunpowder", use_black)
+	var/turf/T = get_turf(src)
+	for (var/i = 1, i <= made, i++)
+		new resultpath(T)
+	to_chat(user, "You make [made] cartridge[made == 1 ? "" : "s"] with the powder and projectile[made == 1 ? "" : "s"].")
+	use(made)
+	return
 
 /obj/item/stack/ammopart/casing/tank/attackby(obj/item/W as obj, mob/user as mob)
 	if (!istype(W)) return

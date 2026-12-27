@@ -5,6 +5,9 @@
 	var/fire_delay = -1
 	var/move_delay = 1
 	var/shake_strength = -1
+	var/recoil_mult = 1
+	var/accuracy_add = 0
+	var/dispersion_add = 0
 
 //using a list makes defining fire modes for new guns much nicer,
 //however we convert the lists to datums in part so that firemodes can be VVed if necessary.
@@ -66,6 +69,12 @@
 	var/list/scope_mounts = list() //List of extra compatible scopes
 
 	var/damage_modifier = 0
+	var/firearm_damage_mult = 1
+	// Unified blackpowder/smokeless fouling (0..100).
+	var/gun_fouling = 0
+	var/tmp/heat = 0
+	var/tmp/heat_time = 0
+	var/tmp/overheated = FALSE
 
 //	var/wielded = FALSE
 //	var/must_wield = FALSE
@@ -103,6 +112,85 @@
 
 	if (!aim_targets)
 		aim_targets = list()
+	on_gun_new_hook()
+
+/// Single-entry base hooks so subsystems extend /obj/item/weapon/gun without same-type overrides.
+/obj/item/weapon/gun/proc/on_gun_new_hook()
+	if (firearm_family)
+		verbs += /obj/item/weapon/gun/proc/remove_rifle_part
+
+/obj/item/weapon/gun/persistence_runtime_var(key)
+	if (key in list("gun_work_busy", "configuration_base_actions", "configuration_base_verbs", "actions", "scope_image", "barrel_image", "bayonet_image", "under_image", "launcher_image", "mag_image", "heat", "heat_time", "overheated", "inspect_pending_salvage"))
+		return TRUE
+	return ..()
+
+/obj/item/weapon/gun/after_load()
+	..()
+	gun_work_busy = FALSE
+	if (optic_rail && optic_rail.loc != src)
+		optic_rail = null
+	if (islist(firearm_part_ids))
+		if (!islist(firearm_part_condition))
+			firearm_part_condition = list()
+		for (var/slot in firearm_part_ids)
+			if (!isnum(firearm_part_condition[slot]))
+				firearm_part_condition[slot] = 1
+		firearm_apply_parts()
+	recompute_configuration()
+	var/mob/living/holder = loc
+	if (istype(holder) && (holder.l_hand == src || holder.r_hand == src))
+		update_attachment_actions(holder)
+	update_weapon_light()
+
+/obj/item/weapon/gun/attackby(obj/item/I, mob/user)
+	if (istype(I, /obj/item/weapon/gun_component) && ishuman(user))
+		firearm_install(I, user)
+		return
+	if (istype(I, /obj/item/weapon/gun_mount))
+		try_attach(I, user)
+		return
+	if (istype(I, /obj/item/weapon/attachment))
+		var/obj/item/weapon/attachment/A = I
+		if (A.attachable)
+			try_attach(A, user)
+	if (istype(I, /obj/item/weapon/gun/launcher/grenade/underslung))
+		var/obj/item/weapon/gun/launcher/grenade/underslung/G = I
+		try_attach(G, user)
+	return ..()
+
+/obj/item/weapon/gun/dropped(mob/user)
+	if (istype(user, /mob/living))
+		var/mob/living/L = user
+		L.stop_aiming(src)
+	..()
+	if (attachments && attachments.len)
+		for (var/obj/item/weapon/attachment/A in attachments)
+			A.dropped(user)
+		for (var/obj/item/weapon/gun/launcher/grenade/underslung/G in attachments)
+			G.dropped(user)
+	update_weapon_light()
+
+/obj/item/weapon/gun/equipped(mob/user, slot)
+	if (istype(user, /mob/living) && (slot != slot_l_hand && slot != slot_r_hand))
+		var/mob/living/L = user
+		L.stop_aiming(src)
+	. = ..()
+	update_weapon_light()
+
+/// Returns the clamped firearm damage multiplier (0.70 to 1.15); never driven by maker_quality.
+/obj/item/weapon/gun/proc/effective_firearm_damage_mult()
+	return clamp(isnum(firearm_damage_mult) && firearm_damage_mult > 0 ? firearm_damage_mult : 1, 0.70, 1.15)
+
+/// Evaluates a unified stoppage chance from fouling and wear. Returns jam duration (ds) or 0.
+/obj/item/weapon/gun/proc/gun_fouling_stoppage(jam_val = 0, duration_mult = 4, min_time = 40)
+	if (maxhealth <= 0)
+		return 0
+	var/wear_factor = (1 - (health / maxhealth) + 0.25) * 100
+	var/fouling_bonus = (gun_fouling >= 30 ? (gun_fouling - 25) / 100 : 0)
+	var/chance = (jam_val + fouling_bonus) * wear_factor
+	if (chance > 0 && prob(chance))
+		return max(jam_val * duration_mult, min_time)
+	return 0
 
 //Checks whether a given mob can use the gun
 //Any checks that shouldn't result in handle_click_empty() being called if they fail should go here.
@@ -116,6 +204,12 @@
 
 	if (!user.IsAdvancedToolUser())
 		return FALSE
+
+	if (heat_per_shot())
+		current_heat()
+		if (overheated)
+			to_chat(user, "<span class='warning'>\The [src] is too hot to fire. Wait for the barrel to cool.</span>")
+			return FALSE
 
 	return TRUE
 
@@ -346,9 +440,13 @@
 			if (!G.loaded.len)
 				playsound(loc, 'sound/weapons/guns/interact/GarandUnload.ogg', 100, TRUE)
 		health_check(user)
-		health -= 0.2
 		if (firearm_family)
 			firearm_wear()
+		else
+			health -= 0.1
+		if (istype(src, /obj/item/weapon/gun/projectile))
+			var/obj/item/weapon/gun/projectile/PG = src
+			gun_fouling = min(100, gun_fouling + (PG.blackpowder ? 2.5 : 0.25))
 
 		if (istype(projectile, /obj/item/projectile))
 			var/obj/item/projectile/P = projectile
@@ -431,6 +529,8 @@
 	if (ishuman(user) && loc == user)
 		var/mob/living/human/shooter = user
 		shooter.body_motion_fire(target, src)
+		shooter.ghillie_reveal()
+	add_heat(user)
 
 	var/datum/firemode/F = firemodes[sel_mode]
 
@@ -508,14 +608,14 @@
 	if (params)
 		P.set_clickpoint(params)
 
-	if (damage_modifier != 0)
-		P.damage += damage_modifier
+	var/datum/firemode/FM = firemodes[sel_mode]
+	P.damage = (P.damage + damage_modifier) * effective_firearm_damage_mult()
 
 	var/dt = world.time - last_shot_time
 
 	var/shot_recoil = next_shot_recoil / ergonomics
 
-	if(dt >= firemodes[sel_mode].burst_delay)
+	if(dt >= FM.burst_delay)
 		shot_recoil /= sqrt(dt) * 2
 		if(dt * 0.5 < abs(shot_recoil) )
 			shot_recoil -= ((shot_recoil) ? ((shot_recoil) < 0 ? -1 : 1) : 0) * dt * 0.5
@@ -525,7 +625,8 @@
 	if(user.lying || user.prone)
 		shot_recoil /= 2
 
-	var/shot_accuracy = rand(-accuracy, accuracy)
+	var/eff_accuracy = max(0, accuracy + FM.accuracy_add)
+	var/shot_accuracy = rand(-eff_accuracy, eff_accuracy)
 
 	var/dt_movement = world.time - user.last_movement
 
@@ -549,7 +650,7 @@
 	if (round_facts && ishuman(user))
 		round_facts.record_shot(user)
 
-	var/shot_dispersion = clamp(shot_recoil + shot_accuracy, -40, 40)
+	var/shot_dispersion = clamp(shot_recoil + shot_accuracy + FM.dispersion_add, -40, 40)
 
 	P.dispersion = shot_dispersion
 
@@ -567,7 +668,8 @@
 			x_offset = rand(-1,1)
 
 	if(!P.launch(target, user, src, target_zone, x_offset, y_offset))
-		next_shot_recoil = clamp(shot_recoil + (rand(recoil * 0.5, recoil) * rand(-1, 1)), -40, 40)
+		var/eff_recoil = recoil * (isnum(FM.recoil_mult) ? FM.recoil_mult : 1)
+		next_shot_recoil = clamp(shot_recoil + (rand(eff_recoil * 0.5, eff_recoil) * rand(-1, 1)), -40, 40)
 		var/recoil_div = max(1, round(sqrt(abs(next_shot_recoil)) / 3))
 		next_shot_recoil /= rand(1, recoil_div)
 		last_shot_time = world.time
@@ -710,6 +812,36 @@
 		user.visible_message("The fire selector is set to [current_mode.name].")
 	if (safetyon)
 		to_chat(user, SPAN_NOTICE("<b>The safety is on.</b>"))
+	if (attachments.len)
+		for (var/obj/item/weapon/attachment/A in attachments)
+			if (!(istype(A, /obj/item/weapon/attachment/scope/iron_sights)))
+				to_chat(user, "<span class='notice'>It has [A] attached.</span>")
+	if (attachment_slots || attachments.len || firearm_family)
+		if (loc == user)
+			to_chat(user, "<span class='notice'>[weapon_inspect_link("Inspect Weapon")] to fit or remove parts.</span>")
+		else
+			to_chat(user, "<span class='notice'>[weapon_inspect_link("Inspect it")] to see how it is set up.</span>")
+	if (firearm_family && within_reach(user, src))
+		var/report = firearm_parts_report()
+		if (report)
+			to_chat(user, report)
+	if (has_bipod())
+		to_chat(user, "<span class='notice'>Its bipod [bipod_braced(user) && loc == user ? "is braced" : "steadies it when you lie prone or keep still behind cover"].</span>")
+	if (has_sling)
+		to_chat(user, "<span class='notice'>It has a sling.</span>")
+	if (weapon_light())
+		var/obj/item/weapon/attachment/under/weapon_light/WL = weapon_light()
+		to_chat(user, "<span class='notice'>Its weapon light is [WL.light_on ? "on" : "off"].</span>")
+	if (heat_per_shot())
+		var/h = current_heat()
+		if (overheated)
+			to_chat(user, "<span class='danger'>The barrel is too hot to fire.</span>")
+		else if (h >= 70)
+			to_chat(user, "<span class='warning'>The barrel is hot.</span>")
+		else if (h >= 30)
+			to_chat(user, "The barrel is warm.")
+	if (gun_fouling >= 30)
+		to_chat(user, "<span class='warning'>The action and bore look [gun_fouling >= 75 ? "heavily fouled" : "fouled"].</span>")
 
 /// Cycles to the next firemode and tells user.
 /obj/item/weapon/gun/proc/switch_firemodes(mob/user=null)

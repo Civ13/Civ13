@@ -67,14 +67,14 @@
 
 /obj/item/weapon/gun/projectile/automatic/handle_post_fire()
 	..()
-	var/reverse_health_percentage = (1-(health/maxhealth)+0.25)*100
 	if (world.time - last_fire > 50)
 		jamcheck = 0
 	else
 		jamcheck += 0.1
 
-	if (prob(jamcheck*reverse_health_percentage))
-		jammed_until = world.time + max(jamcheck * 5, 50)
+	var/stoppage = gun_fouling_stoppage(jamcheck, 5, 50)
+	if (stoppage)
+		jammed_until = world.time + stoppage
 		jamcheck = 0
 
 	last_fire = world.time
@@ -149,7 +149,7 @@
 	scope_mounts = list("type99_cronstein")
 	slot_flags = SLOT_SHOULDER
 	firemodes = list(
-		list(name = "automatic",	burst=1, burst_delay=0.4, move_delay=4, dispersion = list(0.2, 0.1, 0.4, 0.6, 0.2), recoil = 0))
+		list(name = "automatic",	burst=1, burst_delay=0.4, move_delay=4, dispersion_add=0.3, recoil_mult=1))
 
 /obj/item/weapon/gun/projectile/automatic/type96/New()
 	..()
@@ -162,7 +162,7 @@
 	icon_state = "dp"
 	item_state = "dp"
 	base_icon = "dp"
-	caliber = "a762x54_weak"
+	caliber = "a762x54"
 	fire_sound = 'sound/weapons/guns/fire/DP28.ogg'
 	magazine_type = /obj/item/ammo_magazine/dp
 	good_mags = list(/obj/item/ammo_magazine/dp, /obj/item/ammo_magazine/dp/dt)
@@ -209,7 +209,7 @@
 	item_state = "bar"
 	base_icon = "bar"
 	slot_flags = SLOT_SHOULDER
-	caliber = "a3006_weak"
+	caliber = "a3006"
 	fire_sound = 'sound/weapons/guns/fire/M1918A2.ogg'
 	magazine_type = /obj/item/ammo_magazine/bar
 	good_mags = list(/obj/item/ammo_magazine/bar)
@@ -307,7 +307,7 @@
 	item_state = "mg34"
 	base_icon = "mg34"
 	max_shells = 50
-	caliber = "a792x57_weak"
+	caliber = "a792x57"
 	weight = 12.1
 	slot_flags = SLOT_SHOULDER
 	ammo_type = /obj/item/ammo_casing/a792x57/weak
@@ -379,7 +379,7 @@
 	desc = "Modern German light machinegun chambered in 7.62x51mm. An utterly devastating support weapon."
 	icon_state = "mg3"
 	base_icon = "mg3"
-	caliber = "a762x51_weak"
+	caliber = "a762x51"
 	ammo_type = /obj/item/ammo_casing/a762x51/weak
 	magazine_type = /obj/item/ammo_magazine/mg3belt
 	good_mags = list(/obj/item/ammo_magazine/mg3belt)
@@ -458,7 +458,7 @@
 	recoil = 40
 	accuracy = 3
 	firemodes = list(
-		list(name = "automatic", burst=1, burst_delay=3.0, move_delay=8, dispersion = list(0.2, 0.3, 0.5, 0.8, 0.6), recoil = 0))
+		list(name = "automatic", burst=1, burst_delay=3.0, move_delay=8, dispersion_add=0.48, recoil_mult=1))
 	var/cover_open = FALSE
 	var/cover_open_sound = 'sound/weapons/guns/interact/breda30_open.ogg'
 	var/cover_close_sound = 'sound/weapons/guns/interact/breda30_close.ogg'
@@ -508,7 +508,7 @@
 	icon_state = "m60"
 	item_state = "m60"
 	base_icon = "m60"
-	caliber = "a762x51_weak"
+	caliber = "a762x51"
 	fire_sound = 'sound/weapons/guns/fire/M60.ogg'
 	magazine_type = /obj/item/ammo_magazine/b762
 	good_mags = list(/obj/item/ammo_magazine/b762)
@@ -532,7 +532,7 @@
 	icon_state = "pkmp"
 	item_state = "pkmp"
 	base_icon = "pkmp"
-	caliber = "a762x54_weak"
+	caliber = "a762x54"
 	magazine_type = /obj/item/ammo_magazine/pkm/c100
 	good_mags = list(/obj/item/ammo_magazine/pkm/c100, /obj/item/ammo_magazine/maxim, /obj/item/ammo_magazine/pkm)
 	attachment_slots = ATTACH_IRONSIGHTS|ATTACH_SCOPE|ATTACH_BARREL
@@ -763,7 +763,7 @@
 	icon_state = "mg13"
 	item_state = "mg13"
 	base_icon = "mg13"
-	caliber = "a792x57_weak"
+	caliber = "a792x57"
 	magazine_type = /obj/item/ammo_magazine/mg13
 	good_mags = list(/obj/item/ammo_magazine/mg13, /obj/item/ammo_magazine/mg08)
 	weight = 9

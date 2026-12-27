@@ -51,7 +51,7 @@ class RestoreDependents(unittest.TestCase):
         self.assertIn('..()', body)
         scope = extract(read('code/modules/1713/weapons/zoom.dm'), '/obj/item/weapon/attachment/scope/after_load')
         self.assertIn('on_changed_slot()', scope)
-        gun = extract(config, '/obj/item/weapon/gun/after_load')
+        gun = extract(read('code/modules/projectiles/gun.dm'), '/obj/item/weapon/gun/after_load')
         self.assertLess(gun.index('recompute_configuration()'), gun.index('update_attachment_actions(holder)'))
 
     def test_discarded_grab_and_garrote_state_is_transient(self):
