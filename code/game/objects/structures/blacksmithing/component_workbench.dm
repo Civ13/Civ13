@@ -105,12 +105,7 @@
 /obj/structure/component_workbench/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
 	if (!ishuman(user) || !can_use(user))
 		return
-	var/list/data = tool_workbench_ui_data()
-	ui = GLOB.nanomanager.try_update_ui(user, src, ui_key, ui, data, force_open)
-	if (!ui)
-		ui = new(user, src, ui_key, "tool_workbench.tmpl", name, 520, 560)
-		ui.set_initial_data(data)
-		ui.open()
+	return open_tgui(user, ui_key, "tool_workbench.tmpl", name, 640, 560, tool_workbench_ui_data(), ui, force_open)
 
 /obj/structure/component_workbench/ui_act(action, list/params, mob/user, datum/nanoui/ui)
 	var/mob/living/human/H = user

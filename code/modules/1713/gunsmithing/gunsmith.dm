@@ -388,13 +388,8 @@
 	return TRUE
 
 /// Opens the TGUI 4-tab GunsmithBench window for user.
-/obj/structure/gunbench/proc/open_gunsmith_bench_ui(mob/user, datum/nanoui/ui = null, force_open = TRUE)
-	var/list/data = gunsmith_bench_ui_data()
-	ui = GLOB.nanomanager.try_update_ui(user, src, "gunsmith_bench", ui, data, force_open)
-	if (!ui)
-		ui = new(user, src, "gunsmith_bench", "gunsmith_bench.tmpl", name, 600, 620)
-		ui.set_initial_data(data)
-		ui.open()
+/obj/structure/gunbench/proc/open_gunsmith_bench_ui(mob/user, datum/nanoui/ui = null, force_open = TRUE, ui_key = "gunsmith_bench")
+	return open_tgui(user, ui_key, "gunsmith_bench.tmpl", name, 760, 620, gunsmith_bench_ui_data(), ui, force_open)
 
 /// Opens the rechambering interface (retired: swap barrel and feed parts instead).
 /obj/structure/gunbench/proc/show_rechamber_ui(mob/user)

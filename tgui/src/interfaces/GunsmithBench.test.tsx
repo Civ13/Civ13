@@ -8,7 +8,7 @@ describe('GunsmithBench', () => {
     render(
       <GunsmithBench
         template="gunsmith_bench.tmpl"
-        readonly={false}
+        interactive={true}
         act={act}
         data={{
           name: 'Gunsmithing Bench',

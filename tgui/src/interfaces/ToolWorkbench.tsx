@@ -6,7 +6,8 @@ import { Pill } from './kit';
 
 // Consolidated 4-domain tool workbench (toolmaker, woodworker, armourer, machine_shop).
 export function ToolWorkbench(ui: ScreenProps<ToolWorkbenchData>) {
-  const { data, act, readonly } = ui;
+  const { data, act, interactive } = ui;
+  const readonly = !interactive;
   const domain = str(data.domain).trim() || 'toolmaker';
   const busy = !!data.busy;
   const tray = list(data.tray);

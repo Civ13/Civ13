@@ -15175,7 +15175,7 @@
 "/obj/structure/gunbench:import_design": ["mob/living/human/H", "Asks H for a gun design code and builds that design on the bench."],
 "/obj/structure/gunbench:import_design_code": ["mob/living/human/H, typed", "Decodes the typed design code for H and returns the gun design list, or null with a refusal message."],
 "/obj/structure/gunbench:import_design_steps": ["mob/living/human/H, typed, list/G, list/steps", "Replays the design steps of an imported code on the bench for H. Returns null if the bench could not start."],
-"/obj/structure/gunbench:open_gunsmith_bench_ui": ["mob/user, datum/nanoui/ui = null, force_open = TRUE", "Opens the TGUI 4-tab GunsmithBench window for user."],
+"/obj/structure/gunbench:open_gunsmith_bench_ui": ["mob/user, datum/nanoui/ui = null, force_open = TRUE, ui_key = \"gunsmith_bench\"", "Opens the TGUI 4-tab GunsmithBench window for user."],
 "/obj/structure/gunbench:rechamber_options": ["obj/item/weapon/gun/projectile/P", "Returns an empty list because rechambering now uses modular barrel and feed swaps."],
 "/obj/structure/gunbench:show_rechamber_ui": ["mob/user", "Opens the rechambering interface (retired: swap barrel and feed parts instead)."],
 "/obj/structure/habitat_core/airlock:pump": ["direction", "Pumps air between this airlock and its docked module in the given direction. Returns a message when it cannot."],

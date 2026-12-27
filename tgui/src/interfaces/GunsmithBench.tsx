@@ -14,7 +14,8 @@ const TABS = [
 
 // Unified 4-tab gunsmith bench window merging custom design, blueprint assembly, and repair/salvage.
 export function GunsmithBench(ui: ScreenProps<GunsmithBenchData>) {
-  const { data, act, readonly } = ui;
+  const { data, act, interactive } = ui;
+  const readonly = !interactive;
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('configure');
   const busy = !!data.busy;
   const archetypes = list(data.archetypes);
@@ -34,15 +35,16 @@ export function GunsmithBench(ui: ScreenProps<GunsmithBenchData>) {
 
       <nav role="tablist" aria-label="Gunsmith bench sections">
         {TABS.map(entry => (
-          <Button
+          <button
             key={entry.id}
+            type="button"
             role="tab"
             aria-selected={tab === entry.id}
-            selected={tab === entry.id}
+            className={tab === entry.id ? 'Button Button--selected Button--color--default' : 'Button Button--color--default'}
             onClick={() => setTab(entry.id)}
           >
             {entry.label}
-          </Button>
+          </button>
         ))}
       </nav>
 

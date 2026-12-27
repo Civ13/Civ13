@@ -8,7 +8,7 @@ describe('ToolWorkbench', () => {
     render(
       <ToolWorkbench
         template="tool_workbench.tmpl"
-        readonly={false}
+        interactive={true}
         act={act}
         data={{
           name: 'Toolmaker Bench',
