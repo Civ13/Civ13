@@ -111,6 +111,7 @@ var/global/region_asay_next_poll = 0
 	if (world.time < region_asay_next_poll)
 		return
 	region_asay_next_poll = world.time + REGION_ASAY_POLL_INTERVAL
+	region_asay_poll_durable_inbox()
 	return TRUE // the shared poll can now receive this channel
 
 /proc/region_asay_take_inbox(list/envelopes)
@@ -121,6 +122,33 @@ var/global/region_asay_next_poll = 0
 		if (++count > REGION_ASAY_RECEIVE_LIMIT)
 			break
 		region_asay_receive(envelope)
+
+/// Drains and acknowledges durable cross-region messages (asleep/cold-safe SQLite inbox).
+/proc/region_asay_poll_durable_inbox()
+	if (!region_ooc_linked() || !transfer_bridge || !transfer_bridge.enabled())
+		return 0
+	var/list/messages = transfer_bridge.inbox_drain(REGION_ASAY_RECEIVE_LIMIT)
+	if (!islist(messages) || !messages.len)
+		return 0
+	var/list/ack_ids = list()
+	for (var/list/msg in messages)
+		if (!islist(msg) || !isnum(msg["id"]))
+			continue
+		var/list/payload = msg["payload"]
+		var/source = msg["sender_region"]
+		var/kind = msg["kind"]
+		if (!istext(kind) || findtext(kind, "relay-") != 1)
+			continue
+		if (islist(payload) && region_id_valid(source) && source != shard_group.region)
+			var/list/env = payload.Copy()
+			if (!istext(env["rank"]))
+				env["rank"] = kind
+			if (region_staff_relay_envelope(env))
+				region_staff_relay_receive(env, source)
+		ack_ids += msg["id"]
+	if (ack_ids.len)
+		transfer_bridge.inbox_ack(ack_ids)
+	return ack_ids.len
 
 #undef REGION_ASAY_QUEUE_LIMIT
 #undef REGION_ASAY_SEND_LIMIT

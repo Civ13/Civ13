@@ -275,6 +275,40 @@ var/global/datum/transfer_bridge/transfer_bridge = new
 	var/list/answer = request("/status", body)
 	return answer && answer["ok"] ? answer["result"] : null
 
+/// Enqueues a durable cross-region message in SQLite without waking target_region.
+/datum/transfer_bridge/proc/inbox_send(target_region, kind, list/payload, ttl = 0)
+	if (!enabled() || !istext(target_region) || !length(target_region) || !istext(kind) || !length(kind))
+		return null
+	var/list/body = list("target_region" = target_region, "kind" = kind, "payload" = islist(payload) ? payload : list())
+	if (isnum(ttl) && ttl > 0)
+		body["ttl"] = ttl
+	var/list/answer = request("/inbox/send", body)
+	return answer && answer["ok"] ? answer["result"] : null
+
+/// Drains unacknowledged durable messages queued for this region (or an explicit target).
+/datum/transfer_bridge/proc/inbox_drain(limit = 50, kind = null, target_region = null)
+	if (!enabled())
+		return list()
+	var/list/body = list("limit" = limit)
+	if (istext(kind) && length(kind))
+		body["kind"] = kind
+	if (istext(target_region) && length(target_region))
+		body["target_region"] = target_region
+	var/list/answer = request("/inbox/drain", body)
+	var/list/result = answer && answer["ok"] ? answer["result"] : null
+	return islist(result) && islist(result["messages"]) ? result["messages"] : list()
+
+/// Idempotently acknowledges processed durable inbox message ids.
+/datum/transfer_bridge/proc/inbox_ack(list/ids, target_region = null)
+	if (!enabled() || !islist(ids) || !ids.len)
+		return 0
+	var/list/body = list("ids" = ids)
+	if (istext(target_region) && length(target_region))
+		body["target_region"] = target_region
+	var/list/answer = request("/inbox/ack", body)
+	var/list/result = answer && answer["ok"] ? answer["result"] : null
+	return islist(result) && isnum(result["acked"]) ? result["acked"] : 0
+
 // -- save and load hooks ---------------------------------------------------
 
 /datum/transfer_bridge/proc/defer_agent_departure(effect_id, list/row)

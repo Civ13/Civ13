@@ -196,6 +196,7 @@ from tools.transfer_storage.nations import Nations
 from tools.transfer_storage.mine_service import MineService
 from tools.transfer_storage import records as player_records
 from tools.transfer_storage import karma as player_karma
+from tools.transfer_storage.inbox import DurableInbox
 
 
 def _validate_transfer_envelope(envelope, expected_group):
@@ -1187,6 +1188,8 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
             activity_db if activity_db is not None else os.path.join(root, 'player-activity.sqlite'))
         # Hidden karma (karma.py): per-ckey files in shared-records/karma/.
         self.karma = player_karma.KarmaFiles(self.db, self.records.root)
+        # Durable cross-region SQLite inbox (asleep/cold-safe, inbox.py).
+        self.inbox = DurableInbox(self.db)
 
     def import_verified_vehicle_locks(self, epoch, checkpoint_locks):
         """One-time internal import of an already-reconciled checkpoint roster.
@@ -1729,6 +1732,87 @@ class Coordinator(TrainCustody, CoordinatorQueries, ManagedReturns):
     def relay_gameplay_once(self):
         relay_orbital_actions(self.regions(), self.group, call)
 
+    def inbox_send(self, target_region, sender_region, kind, payload, ttl=None, now=None):
+        """Stores one durable message in the coordinator SQLite inbox without waking target_region."""
+        return self.inbox.send(target_region, sender_region, kind, payload, ttl=ttl, now=now)
+
+    def inbox_drain(self, target_region, limit=50, kind=None, now=None):
+        """Returns unacked, unexpired durable messages waiting for target_region."""
+        return self.inbox.drain(target_region, limit=limit, kind=kind, now=now)
+
+    def inbox_ack(self, target_region, ids, now=None):
+        """Idempotently acknowledges durable message ids for target_region."""
+        return self.inbox.ack(target_region, ids, now=now)
+
+    def relay_inbox_once(self, limit=50):
+        """Moves outbound durable inbox rows from answering agents into coordinator SQLite,
+        then delivers queued rows to reachable target regions without waking asleep ones."""
+        regions = self.regions()
+        moved = 0
+        # 1. Collect outbound messages from each reachable agent in ONE call per source (O(N), not O(N^2)).
+        for source, (url, token) in regions.items():
+            try:
+                answer = call(url, token, '/inbox/drain', {'exclude_target': source, 'limit': limit}, timeout=2)
+            except (OSError, ValueError, http.client.HTTPException):
+                continue  # Asleep/unreachable source: move on immediately.
+            result = answer.get('result') if isinstance(answer, dict) and answer.get('ok') else None
+            messages = result.get('messages') if isinstance(result, dict) else None
+            if not isinstance(messages, list) or not messages:
+                continue
+            acked_by_target = {}
+            for msg in messages:
+                if not isinstance(msg, dict) or not isinstance(msg.get('id'), int):
+                    continue
+                target = msg.get('target_region')
+                if not target or target == source or target not in regions:
+                    continue
+                try:
+                    payload = msg['payload_json'] if isinstance(msg.get('payload_json'), str) else msg.get('payload', {})
+                    self.inbox.send(
+                        target,
+                        msg.get('sender_region') or source,
+                        msg.get('kind') or 'relay-notice',
+                        payload,
+                    )
+                    acked_by_target.setdefault(target, []).append(msg['id'])
+                    moved += 1
+                except ValueError:
+                    continue
+            for target, acked_ids in acked_by_target.items():
+                try:
+                    call(url, token, '/inbox/ack', {'target_region': target, 'ids': acked_ids}, timeout=2)
+                except (OSError, ValueError, http.client.HTTPException):
+                    break  # Source went down; stop hitting it on this pass.
+        # 2. Deliver durable messages to reachable targets; asleep/unreachable targets keep rows in SQLite.
+        delivered = 0
+        for target in self.inbox.pending_targets():
+            endpoint = regions.get(target)
+            if not endpoint:
+                continue
+            url, token = endpoint
+            pending = self.inbox.drain(target, limit=limit)
+            if not pending:
+                continue
+            delivered_ids = []
+            for msg in pending:
+                try:
+                    sent = call(url, token, '/inbox/send', {
+                        'target_region': target,
+                        'sender_region': msg['sender_region'],
+                        'kind': msg['kind'],
+                        'payload_json': msg['payload_json'],
+                    }, timeout=2)
+                except (OSError, ValueError, http.client.HTTPException):
+                    break  # Target is asleep or unreachable; keep remaining rows durable.
+                if isinstance(sent, dict) and sent.get('ok'):
+                    delivered_ids.append(msg['id'])
+                else:
+                    break
+            if delivered_ids:
+                self.inbox.ack(target, delivered_ids)
+                delivered += len(delivered_ids)
+        return moved + delivered
+
     def records_once(self, now=None):
         """Collect queued player records from every agent, store them, then
         acknowledge them and rewrite the shared-records files. Records do not
@@ -2175,6 +2259,10 @@ def run_ledger_pass(coordinator, transport=None):
         coordinator.records_once()
     except (OSError, ValueError, sqlite3.Error) as e:
         print('player records pass failed: %s' % e, file=sys.stderr)
+    try:
+        coordinator.relay_inbox_once()
+    except (OSError, ValueError, sqlite3.Error) as e:
+        print('durable inbox pass failed: %s' % e, file=sys.stderr)
 
 
 def main(argv=None):

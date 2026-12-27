@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from tools.transfer_storage.inactive_dispatch import DispatchMailbox  # noqa: E402
+from tools.transfer_storage.inbox import DurableInbox, InboxError  # noqa: E402
 from tools.transfer_storage.lobby import CustodyMailbox, LobbyMailbox  # noqa: E402
 from tools.transfer_storage.orbital_actions import OrbitalActions  # noqa: E402
 from tools.transfer_storage.radio import RadioError, RadioRelay  # noqa: E402
@@ -125,7 +126,25 @@ def _routes(store, radio, lobby=None, travel_refusal=None, vehicle_lock_root=Non
         return dict(zip(('effect_id', 'payloads'), store.begin_import(body['transfer_id'], _fast(body))))
 
     orbital = OrbitalActions(store)
+    inbox = DurableInbox(store.db)
     routes = {
+        # Durable cross-region SQLite inbox (asleep/cold-safe, inbox.py).
+        '/inbox/send': lambda body: inbox.send(
+            body.get('target_region'),
+            body.get('sender_region') or store.region,
+            body.get('kind'),
+            body['payload_json'] if 'payload_json' in body else body.get('payload', {}),
+            body.get('ttl'),
+        ),
+        '/inbox/drain': lambda body: {'messages': (
+            inbox.drain_outbound(body['exclude_target'], body.get('limit', 50))
+            if body.get('exclude_target')
+            else inbox.drain(body.get('target_region') or store.region, body.get('limit', 50), body.get('kind'))
+        )},
+        '/inbox/ack': lambda body: inbox.ack(
+            body.get('target_region') or store.region,
+            body.get('ids', []),
+        ),
         # Cross-region radio: ephemeral, never in the ledger (radio.py).
         '/radio/send': lambda body: {'id': radio.send(body.get('envelope'))},
         '/radio/send_batch': lambda body: radio.send_batch(body.get('envelopes')),
@@ -340,7 +359,7 @@ def make_server(store, token, port=0, radio=None, lobby_gateway=False, travel_re
             # any 4xx/5xx answer, and the world needs the reason and the hold.
             except RegionHeld as e:
                 return self._answer(200, {'ok': False, 'held': True, 'error': str(e)})
-            except (TransferError, RadioError, KeyError, TypeError, ValueError) as e:
+            except (TransferError, RadioError, InboxError, KeyError, TypeError, ValueError) as e:
                 return self._answer(200, {'ok': False, 'error': str(e)})
 
         def do_GET(self):
