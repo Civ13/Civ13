@@ -96,6 +96,10 @@
 	if (!still_registered())
 		return
 	var/mob/living/human/H = body
+#ifdef CORE_HAS_DISCORD_VOICE
+	if (H)
+		discord_voice().detach_mob(H)
+#endif
 	if (!QDELETED(H))
 		if (!H.client)
 			GLOB.nanomanager.user_logout(H)
@@ -1137,7 +1141,7 @@
 		if (QDELETED(H) || H.stat == DEAD || W.watched_body != H || discord_play_session(H))
 			fail("absent", "That character is not living in this land.")
 		return null
-	if (op == "stop")
+	if (op == "stop" || op == "voice_detach")
 		return null
 	if (!play)
 		fail("not_playing", W.ended || "You are not playing this character.")
@@ -1171,6 +1175,19 @@
 /datum/discord_activity/civ13/on_play_stop(datum/A, datum/discord_watch/civ13/W, mob/M, list/req)
 	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)
 	play?.finish("You stopped playing.")
+#ifdef CORE_HAS_DISCORD_VOICE
+	discord_voice().detach_mob(M)
+#endif
+
+/datum/discord_activity/civ13/voice_account_ckey(datum/discord_watch/civ13/W, mob/M)
+	var/mob/living/human/H = ishuman(M) ? M : W?.watched_body
+	if (ishuman(H) && istext(H.persistence_owner_ckey))
+		var/account = owner_key_account(H.persistence_owner_ckey)
+		if (istext(account) && copytext(account, 1, 3) != "d:")
+			var/clean = ckey(account)
+			if (length(clean) && length(clean) <= 30)
+				return clean
+	return ..()
 
 /datum/discord_activity/civ13/build_commands(datum/discord_watch/civ13/W, mob/M)
 	var/datum/agent_character/discord/play = discord_play_session(M) || discord_lobby_of(W.discord_id)

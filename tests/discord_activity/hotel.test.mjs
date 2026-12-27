@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -183,4 +183,12 @@ test('a separate hotel_root supplies the hotel world status, token and icons', a
     await rm(mainRoot, { recursive: true, force: true });
     await rm(hotelRoot, { recursive: true, force: true });
   }
+});
+
+test('hotel client reports safe state over the launcher WebView2 bridge when embedded', async () => {
+  const src = await readFile(new URL('../../tools/discord_activity/hotel/app.js', import.meta.url), 'utf8');
+  assert.match(src, /window\.chrome\?\.webview/);
+  assert.match(src, /launcher_hello/);
+  assert.match(src, /gameId:\s*'hotel'/);
+  assert.match(src, /gameName:\s*'Hotel Delphine'/);
 });
