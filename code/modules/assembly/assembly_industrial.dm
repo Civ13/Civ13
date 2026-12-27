@@ -220,6 +220,35 @@
 	bom_materials = null
 	return ..()
 
+// Craftable kit variants: each one is the same kit as prefab_subassembly_kit_create() makes for its kind.
+/obj/item/prefab_subassembly_kit/powerpack
+	kit_kind = "powerpack"
+
+/obj/item/prefab_subassembly_kit/powerpack/New()
+	..()
+	configure_kind(kit_kind)
+
+/obj/item/prefab_subassembly_kit/body_kit
+	kit_kind = "body_kit"
+
+/obj/item/prefab_subassembly_kit/body_kit/New()
+	..()
+	configure_kind(kit_kind)
+
+/obj/item/prefab_subassembly_kit/precast_wall_panel
+	kit_kind = "precast_wall_panel"
+
+/obj/item/prefab_subassembly_kit/precast_wall_panel/New()
+	..()
+	configure_kind(kit_kind)
+
+/obj/item/prefab_subassembly_kit/turret_ring
+	kit_kind = "turret_ring"
+
+/obj/item/prefab_subassembly_kit/turret_ring/New()
+	..()
+	configure_kind(kit_kind)
+
 /// Factory constructing a canonical stamped Prefab Sub-Assembly Kit by kit_kind.
 /proc/prefab_subassembly_kit_create(kit_kind = "powerpack", loc = null, skin = null, material = null)
 #ifdef SPACEMAN_DMM

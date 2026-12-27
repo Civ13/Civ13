@@ -477,3 +477,7 @@ The context display: `tests/train_platforms/test_context_mfd.py` and the
 `context_mfd/*` checks in `tests/train_platforms/cab_hud.dm`.
 The evidence display: `tests/train_platforms/test_evidence_mfd.py` and the
 case board checks in `tests/recognition/probe.dm`.
+
+## Assembly displays
+
+A live assembly offers `BUS_NET` (internal buses, broken conduits) and `BLUEPRINT_DIFF` (sections that no longer match the plan) through `/datum/mfd_page_provider/assembly_buses` and `/datum/mfd_page_provider/assembly_diff` in `code/modules/assembly/assembly_buses.dm`. An assembly line bay offers `ASSEMBLY_LINE`. Players reach them through the same display frame as any other; see [assembly-core-civ13.md](assembly-core-civ13.md) and the player guide `Guide_to_Modular_Assemblies.md`.

@@ -25,3 +25,17 @@ Localized damage to a cell can sever any conduit running through it. Open the **
 
 - Load any `C13ASM/2` blueprint or preset into an **Assembly Line Bay**, feed bulk material stacks (steel, wood, planks, iron, aluminium, glass, cable, electronics, cloth, rope) into its hopper, and run the bay through its construction stages.
 - **Prefab Sub-Assembly Kits** (powerpack, skinned body kit, precast wall-with-conduit panel, turret ring) bolt a matched cluster of modular parts and conduits into an assembly in one step. Once installed, every part inside the kit behaves as an ordinary modular component that can be repaired, upgraded, or salvaged individually.
+
+## Getting an assembly line bay and kits
+
+Research **Automobiles** and **Electricity**, then craft these from steel at a workbench:
+
+| Item | Category | Steel |
+| --- | --- | ---: |
+| Assembly line bay | production | 50 |
+| Prefab powerpack kit | vehicle parts | 12 |
+| Prefab skinned body kit | vehicle parts | 5 |
+| Precast wall-with-conduit panel | construction | 3 |
+| Prefab turret ring kit | vehicle parts | 20 |
+
+The turret ring kit also needs **Mechanized Warfare**. Hit the bay with a stack of material to load it into the hopper, and examine it to see what the next piece needs. A kit is used on an assembly it fits, and the **BLUEPRINT_DIFF** page shows what is still missing.

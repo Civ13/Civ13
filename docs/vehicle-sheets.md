@@ -178,3 +178,7 @@ header); every change is sent as a code and answered with `carStats`,
 `carFigures`, `carChecks` and `carStatus`.
 
 Tests: `tests/vehicle_papers/sheet_probe.dm`, `tests/aircraft/engine_start.dm` (the kit plane's sheet against the pilot's liftoff figure), `tests/vehicle_papers/sheet_works_probe.dm`, `tests/ship_draught/test_design_checks.py`.
+
+## Assembly line bays and prefab kits
+
+The assembly line bay (`/obj/structure/assembly_line_bay`) and the four prefab kits (`/obj/item/prefab_subassembly_kit/{powerpack,body_kit,precast_wall_panel,turret_ring}`, `code/modules/assembly/assembly_industrial.dm`) are craftable from `config/crafting/material_recipes_global.txt` (steel; Automobiles, and Mechanized Warfare for the turret ring, mapped in `research_node.dm`). The bay builds a `C13ASM/2` blueprint through the same `civ13_assembly_instantiate()` as hand assembly, so its output matches a sheet-built vehicle. See [assembly-core-civ13.md](assembly-core-civ13.md).
