@@ -37,6 +37,7 @@ class HostGamesTests(unittest.TestCase):
                 for name, text in (('cfg/config.txt', 'SERVERNAME Pocket Stronghold 13\n'), ('config/config.txt', 'ALLOWED_GAMEMODES ALL\n'),
                                    ('tgstation.dme', '// dme\n'),
                                    ('maps/EFT/deep_crew.dmm', '"a" = (/turf,/area)\n'),
+                                   ('maps/landing_party/landing_party.dmm', '"a" = (/turf,/area)\n'),
                                    ('maps/special/hotel_delphine.dmm', '"a" = (/turf,/area)\n')):
                     (Path(argv[4]) / name).parent.mkdir(parents=True, exist_ok=True)
                     (Path(argv[4]) / name).write_text(text)
@@ -127,7 +128,7 @@ class HostGamesTests(unittest.TestCase):
     def test_every_game_is_listed_with_its_guide(self):
         self.live()
         games = host_games.report(shard_group, self.group_now(), self.machine)['games']
-        self.assertEqual(['main-world', 'tdm', 'pocket-stronghold', 'fortress', 'hotel', 'deep-crew', 'outbreak', 'station', 'kepler-station'],
+        self.assertEqual(['main-world', 'tdm', 'pocket-stronghold', 'fortress', 'hotel', 'deep-crew', 'sol-zero', 'outbreak', 'station', 'kepler-station'],
                          [game['id'] for game in games])
         self.assertEqual(set(shard_group.BESIDE), set(SERVERS), 'a server of its own the tab cannot switch')
         self.assertEqual({'main', 'not_set_up'}, {game['state'] for game in games})
@@ -190,7 +191,7 @@ class HostGamesTests(unittest.TestCase):
                 self.finish(game, up=True)
         hosts, _supervisors, watches = shard_group.gaia_host.group_hosts([str(self.path)])
         self.assertFalse(watches[0].left_out, 'they all run beside one main world')
-        self.assertEqual(2 + 1 + 1 + 1 + 1 + 2 + 1 + 3 + 1, len(hosts))
+        self.assertEqual(2 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 3 + 1, len(hosts))
 
     def test_the_group_files_of_the_new_servers(self):
         self.live(rust_g='/srv/rust_g.so', overlay=str(self.base / 'overlay'))
@@ -226,6 +227,27 @@ class HostGamesTests(unittest.TestCase):
         for group, name in ((crew, 'deep-crew'), (rounds, 'pocket-stronghold')):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'runs alone'):
                 shard_group.check_group(dict(group, persistent=True), self.base / (name + '.json'))
+
+    def test_sol_zero_beside_profile_coexists_with_deep_crew(self):
+        self.live(rust_g='/srv/rust_g.so', overlay=str(self.base / 'overlay'))
+        (self.base / 'overlay').mkdir()
+        self.on('deep-crew')
+        self.on('sol-zero')
+        crew = self.raw('deep-crew.json')
+        sol = self.raw('sol-zero.json')
+        self.assertEqual([('deep-crew', 'ROUNDS', 'maps/EFT/deep_crew.dmm')], [(r['id'], r['kind'], r.get('map')) for r in crew['regions']])
+        self.assertEqual([('sol-zero', 'ROUNDS', 'maps/landing_party/landing_party.dmm')], [(r['id'], r['kind'], r.get('map')) for r in sol['regions']])
+        self.assertEqual(2041, sol['regions'][0]['port'])
+        self.assertFalse(sol['persistent'])
+        self.assertEqual('SERVER_NAME Civilization 13 - Sol Zero\n', (self.base / 'overlay' / 'sol-zero' / 'config' / 'config.local.txt').read_text())
+        earth = self.group_now()
+        self.assertEqual('deep-crew', shard_group.beside_group(earth, 'deep-crew')['group'])
+        self.assertEqual('sol-zero', shard_group.beside_group(earth, 'sol-zero')['group'])
+        self.finish('deep-crew', up=True)
+        self.finish('sol-zero', up=True)
+        report = self.games()
+        self.assertEqual(('running', 1941), (report['deep-crew']['state'], report['deep-crew']['port']))
+        self.assertEqual(('running', 2041), (report['sol-zero']['state'], report['sol-zero']['port']))
 
     def test_kepler_station_beside_profile_and_checks(self):
         self.live(rust_g='/srv/rust_g.so', overlay=str(self.base / 'overlay'))
@@ -522,10 +544,73 @@ class HostGamesTests(unittest.TestCase):
             self.assertEqual([0, 0], [call('games'), call('game-on', '--game', 'tdm')])
         self.assertEqual(before, self.path.read_bytes())
         games, plan, unknown, missing = (json.loads(line) for line in out.getvalue().splitlines())
-        self.assertEqual((True, 9), (games['ok'], len(games['games'])))
+        self.assertEqual((True, 10), (games['ok'], len(games['games'])))
         self.assertEqual((True, False, 'ports 1970 to 1971'), (plan['ok'], plan['accepted'], re.search(r'ports \d+ to \d+', plan['plan']['steps'][0]).group()))
         self.assertIn('no game is called', unknown['refused'])
         self.assertIn('--game', missing['refused'])
+
+    def test_gateway_companions_include_all_active_public_byond_games_and_sync_on_toggle(self):
+        self.live()
+        self.page(everyone=True)
+        # Add a GATEWAY region to the main group so sync_gateway_companions can write & hot-reload it.
+        raw = self.raw()
+        raw['regions'].append({'id': 'gateway', 'name': 'Gateway', 'kind': 'GATEWAY', 'port': 1794, 'map': 'maps/special/gateway.dmm'})
+        raw['gate'] = 'gateway'
+        self.path.write_text(json.dumps(raw))
+        gw_dir = shard_group.region_dir(self.group_now(), 'gateway')
+        (gw_dir / 'config').mkdir(parents=True, exist_ok=True)
+        (gw_dir / 'config' / 'lifecycle-token.txt').write_text('a' * 32 + '\n')
+        self.machine.up.add(1794)
+
+        reloads = []
+        orig_query = self.machine.query
+        def tracking_query(port, token, action='status', *rest, **more):
+            if action == 'reload_group':
+                reloads.append(port)
+                return {'ok': True, 'reload': 'reloaded'}
+            return orig_query(port, token, action, *rest, **more)
+        self.machine.query = tracking_query
+
+        # Enable deep-crew, sol-zero, kepler-station (not in DISCORD_MODE_META), and hotel (private).
+        for game in ('deep-crew', 'sol-zero', 'kepler-station', 'hotel'):
+            self.on(game)
+            self.finish(game, up=True)
+
+        # Also add a custom public BYOND companion (not in BESIDE) to verify generic fallback.
+        custom_path = self.base / 'custom-game.json'
+        custom_cfg = json.loads((self.base / 'sol-zero.json').read_text(encoding='utf-8'))
+        custom_cfg['group'] = 'custom-game'
+        custom_cfg['root'] = str(self.base / 'custom-game')
+        if 'mainland' in custom_cfg:
+            custom_cfg['mainland'] = 'arena'
+        custom_cfg['regions'][0]['id'] = 'arena'
+        custom_cfg['regions'][0]['name'] = 'Custom Arena'
+        custom_cfg['regions'][0]['port'] = 2099
+        if 'standby_port' in custom_cfg['regions'][0]:
+            custom_cfg['regions'][0]['standby_port'] = 2100
+        custom_cfg['regions'][0]['map'] = 'maps/EFT/station_extended.dmm'
+        custom_path.write_text(json.dumps(custom_cfg))
+        raw = self.raw()
+        raw['also_serve'].append(str(custom_path))
+        self.path.write_text(json.dumps(raw))
+
+        group = self.group_now()
+        comps = shard_group.gateway_companions(group)
+        self.assertEqual(set(comps), {'deep-crew', 'sol-zero', 'kepler-station', 'custom-game'})
+        self.assertEqual(comps['kepler-station']['port'], 1925)
+        self.assertEqual(comps['sol-zero']['port'], 2041)
+        self.assertEqual(comps['custom-game']['port'], 2099)
+        self.assertNotIn('hotel', comps)
+        self.assertIn(1794, reloads)
+
+        # Turning off sol-zero removes it from Gateway's shard_region.json and hot-reloads Gateway.
+        reloads.clear()
+        self.off('sol-zero')
+        gw_cfg = json.loads((gw_dir / 'config' / 'shard_region.json').read_text(encoding='utf-8'))
+        self.assertNotIn('sol-zero', gw_cfg.get('companions', {}))
+        self.assertIn('kepler-station', gw_cfg.get('companions', {}))
+        self.assertIn('deep-crew', gw_cfg.get('companions', {}))
+        self.assertEqual(reloads, [1794])
 
 
 if __name__ == '__main__':

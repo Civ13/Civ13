@@ -265,9 +265,10 @@ var/global/datum/shard_group/shard_group = new
 	return TRUE
 
 // Whether this world starts its round on its own instead of waiting in the
-// lobby for an admin: every region except the mainland does, but only after
-// any save load has finished. A world holding a save it did not restore waits
-// for an admin rather than starting a fresh round over it.
+// lobby for an admin: every region except a non-persistent mainland does, and
+// managed fresh persistent lands (including the mainland) also start once
+// loading finishes. A world holding a save it did not restore waits for an
+// admin rather than starting a fresh round over it.
 /datum/shard_group/proc/autostarts_round()
 	// A TDM battle world waits for players like any TDM server; the barracks
 	// (tdm_barracks) is always playing, mainland or not, and so are a station
@@ -275,7 +276,7 @@ var/global/datum/shard_group/shard_group = new
 	// A server of rounds (round_server_active) is its group's mainland and has the ordinary lobby.
 	if(enabled && kind == "BATTLE")
 		return FALSE
-	if(!enabled || !region || (region == mainland && !(kind in list("BARRACKS", "STATION", "OUTBREAK", "HOTEL"))))
+	if(!enabled || !region || (region == mainland && !(kind in list("BARRACKS", "STATION", "OUTBREAK", "HOTEL")) && !(map && map.persistence)))
 		return FALSE
 	if(persistence_restart.startup_hold || map_storage.round_restored)
 		return FALSE
@@ -290,8 +291,8 @@ var/global/datum/shard_group/shard_group = new
 	return shard_group && shard_group.enabled && shard_group.kind == "ROUNDS"
 
 // Called by the lobby once any restart load has finished. Waits for world
-// setup, then lets the round start on the ordinary countdown as if an admin
-// had pressed Start Now. The TDM Barracks skips the countdown entirely.
+// setup, then lets the round start as if an admin had pressed Start Now.
+// Always-on worlds and managed fresh persistent lands skip the countdown.
 /proc/region_round_autostart(datum/controller/gameticker/T)
 	if(!T || !shard_group.autostarts_round())
 		return FALSE
@@ -301,8 +302,8 @@ var/global/datum/shard_group/shard_group = new
 	if(!shard_group.autostarts_round())
 		return FALSE
 	T.admin_started = TRUE
-	// The Barracks is an always-on lobby: no pregame countdown.
-	if(shard_group.kind in list("BARRACKS", "TUTORIAL", "GATEWAY", "STATION", "OUTBREAK", "HOTEL"))
+	// The Barracks and managed fresh persistent lands have no pregame countdown.
+	if((shard_group.kind in list("BARRACKS", "TUTORIAL", "GATEWAY", "STATION", "OUTBREAK", "HOTEL")) || (map && map.persistence))
 		T.skip_pregame_countdown = TRUE
 	log_game("Region group: [shard_group.region] starts its round on its own.")
 	return TRUE

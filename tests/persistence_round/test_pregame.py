@@ -133,6 +133,7 @@ class PregamePersistenceContracts(unittest.TestCase):
         self.assertLess(hook.index('while(!world_setup_finished)'), hook.index('T.admin_started = TRUE'))
         check = group.split('/datum/shard_group/proc/autostarts_round()', 1)[1].split('\n/', 1)[0]
         self.assertIn('region == mainland', check)
+        self.assertIn('!(map && map.persistence)', check)
         self.assertIn('persistence_restart.startup_hold || map_storage.round_restored', check)
         for name in ('map.txt', 'round.json', 'save_complete.txt'):
             self.assertIn('fexists("map_saves/' + name + '")', check)
@@ -143,8 +144,8 @@ class PregamePersistenceContracts(unittest.TestCase):
         self.assertLess(body.index('call(region_autostart)(src)'), body.index('skip_pregame_countdown ? 1'))
         group = (ROOT / 'code/modules/persistence/shard_group.dm').read_text()
         hook = group.split('/proc/region_round_autostart(datum/controller/gameticker/T)', 1)[1].split('\n/', 1)[0]
-        # The always-on Barracks, the Tutorial's practice rooms and the gateway skip it.
-        self.assertIn('if(shard_group.kind in list("BARRACKS", "TUTORIAL", "GATEWAY", "STATION"))\n\t\tT.skip_pregame_countdown = TRUE', hook)
+        # Always-on worlds and managed fresh persistent lands skip the countdown.
+        self.assertIn('if((shard_group.kind in list("BARRACKS", "TUTORIAL", "GATEWAY", "STATION", "OUTBREAK", "HOTEL")) || (map && map.persistence))\n\t\tT.skip_pregame_countdown = TRUE', hook)
         # Without a countdown the round starts on the next tick after setup, not a second later.
         self.assertIn('while(!world_setup_finished)\n\t\tsleep(1)', hook)
         self.assertIn('i<((skip_pregame_countdown && round_progressing) ? 1 : 10)', body)

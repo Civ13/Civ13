@@ -37,6 +37,8 @@ GAMES = {
               'stop': 'Guests are sent out at once, without a countdown. Nothing in the hotel is saved. The main world and the game\'s own page keep running.'},
     'deep-crew': {'name': 'Deep Crew', 'about': 'A crew takes a submarine out on jobs, round after round.',
                   'stop': 'Its rounds are not saved: this one ends and everyone is disconnected at once, without a countdown.'},
+    'sol-zero': {'name': 'Sol Zero', 'about': 'A landing party settles Mars from orbit, round after round.',
+                 'stop': 'Its rounds are not saved: this one ends and everyone is disconnected at once, without a countdown.'},
     'outbreak': {'name': 'Outbreak', 'about': 'Survival among the dead, in a county that remembers what happened in it.',
                  'stop': 'Players get the usual countdown, and the world writes everything down before it ends.'},
     'station': {'name': 'Extended Station', 'about': 'The space station, kept for good.',
@@ -57,7 +59,7 @@ def game_group(sg, group, game):
     if not path.is_file() or path.resolve() == Path(group['_path']).resolve():
         return None, False
     found = sg.check_group(json.loads(path.read_text(encoding='utf-8-sig')), path)
-    if all(region['kind'] != sg.BESIDE[game]['kind'] for region in found['regions']):
+    if not sg.matches_beside(found, game):
         raise ValueError('%s is not a group for this game' % path)
     return found, False
 
@@ -71,8 +73,7 @@ def watched(sg, other, platform=None):
 
 def main_game(sg, group):
     """The id of the game the main group itself is, by its mainland, or None for the persistent world."""
-    kind = next(region['kind'] for region in group['regions'] if region['id'] == group['mainland'])
-    return next((game for game, spec in sg.BESIDE.items() if spec['kind'] == kind), None)
+    return next((game for game in sg.BESIDE if sg.matches_beside(group, game)), None)
 
 
 def read_worlds(sg, group, platform=None):
@@ -300,6 +301,7 @@ def turn_on(sg, group, game, port=None, apply=False, platform=None):
             waited = True
             host.wait_for_byond()
     starting, refused = sg.start_front_worlds(other, platform)
+    sg.sync_gateway_companions(sg.load_group(group['_path']), platform)
     return answer(game, plan, True, starting=starting, refused=refused, restart_host=owed)
 
 
@@ -339,4 +341,5 @@ def turn_off(sg, group, game, apply=False, platform=None):
         raise Refused(plan['problems'][0])
     sg.set_keep_down(other['_path'], True)
     stopping, refused = sg.stop_worlds(sg.load_group(other['_path']), platform)
+    sg.sync_gateway_companions(sg.load_group(group['_path']), platform)
     return answer(game, plan, True, stopping=stopping, refused=refused)
