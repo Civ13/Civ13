@@ -228,7 +228,10 @@ var/naval_runtime_error = FALSE
 	C.register.claim(ann)
 	naval_check(findtext(late.take_apart_refusal(bob), "registered to") && isnull(late.take_apart_refusal(ann)), "a registered vehicle is taken apart by its owners only ([late.take_apart_refusal(bob)])")
 	late.hand_built = FALSE
-	naval_check(findtext(late.take_apart_refusal(ann), "not built by hand"), "a works-built vehicle is not taken apart this way")
+	naval_check(isnull(late.take_apart_refusal(ann)), "a bulk-built vehicle can be taken apart by its owner with 1:1 parity")
+	late.non_dismantlable = TRUE
+	naval_check(findtext(late.take_apart_refusal(ann), "cannot be taken apart"), "a non-dismantlable vehicle is not taken apart")
+	late.non_dismantlable = FALSE
 	late.hand_built = TRUE
 	var/list/old_wheels = late.wheels.Copy()
 	late.take_apart()

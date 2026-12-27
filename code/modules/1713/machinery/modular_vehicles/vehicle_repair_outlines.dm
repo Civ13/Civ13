@@ -96,7 +96,7 @@
 /obj/structure/vehicleparts/axis/proc/sheet_section(mob/user)
 	var/datum/vehicle_draught/D = clipped_sheet()
 	if (!D)
-		return panel_section("Against its sheet", notes = list("Its lines could not be drawn, so there is nothing to compare it with."), buttons = hand_built ? null : list(panel_button("Strip it down", "strip")))
+		return panel_section("Against its sheet", notes = list("Its lines could not be drawn, so there is nothing to compare it with."), buttons = non_dismantlable ? null : list(panel_button("Strip it down", "strip")))
 	var/sheet_name = D.name
 	qdel(D)
 	var/list/lacks = sheet_lacks_by_turf()
@@ -116,7 +116,7 @@
 			rows += list(panel_row("And", "[lacks.len - VEHICLE_OUTLINE_LINES] more tile\s", "warn"))
 	var/list/notes = list("Compared with the [sheet_name]. Show what's missing outlines the tiles that need work for you alone: red for missing or broken parts, amber for worn ones.")
 	var/list/buttons = list(panel_button("Show what's missing", "outline"))
-	if (!hand_built)
+	if (!non_dismantlable)
 		buttons += list(panel_button("Strip it down", "strip")) // vehicle_field_strip.dm
 	return panel_section("Against its sheet", notes = notes, rows = rows, buttons = buttons)
 

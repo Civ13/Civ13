@@ -30,26 +30,6 @@ Current Defines (_defines/attachment.dm)
 	var/list/attachments = list()
 	var/attachment_slots = null // Use the 'ATTACH_' defines above; can ise in combination Ex. ATTACH_SCOPE|ATTACH_BARREL
 
-/obj/item/weapon/gun/examine(mob/user)
-	..()
-	if (attachments.len)
-		for (var/obj/item/weapon/attachment/A in attachments)
-			if (!(istype(A,/obj/item/weapon/attachment/scope/iron_sights)))
-				to_chat(user, "<span class='notice'>It has [A] attached.</span>")
-	if (attachment_slots || attachments.len || firearm_family)
-		if (loc == user)
-			to_chat(user, "<span class='notice'>[weapon_inspect_link("Inspect Weapon")] to fit or remove parts.</span>")
-		else
-			to_chat(user, "<span class='notice'>[weapon_inspect_link("Inspect it")] to see how it is set up.</span>")
-
-/obj/item/weapon/gun/dropped(mob/user)
-	..()
-	if (attachments && attachments.len)
-		for (var/obj/item/weapon/attachment/A in attachments)
-			A.dropped(user)
-		for (var/obj/item/weapon/gun/launcher/grenade/underslung/G in attachments)
-			G.dropped(user)
-
 /obj/item/weapon/gun/pickup(mob/user)
 	if (attachments && attachments.len)
 		for (var/obj/item/weapon/attachment/A in attachments)

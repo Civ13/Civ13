@@ -1,6 +1,6 @@
 /// At minimum every mob has a hear_say proc.
 /mob/var/next_language_learn = -1
-/mob/proc/hear_say(var/message, var/verb = "says", var/datum/language/language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "")
+/mob/proc/hear_say(var/message, var/verb = "says", var/datum/language/language = null, var/alt_name = "",var/italics = FALSE, var/mob/speaker = null, var/sound/speech_sound, var/sound_vol, var/alt_message = null, var/animal = FALSE, var/original_message = "", var/muffled = FALSE)
 	if (!client && !agent_character_for(src))
 		return
 
@@ -23,7 +23,7 @@
 	original_message = message
 	// Chat translation (docs/chat-translation.md) only reads speech this
 	// listener fully understood; garbled speech is marked as untranslatable.
-	var/understood = TRUE
+	var/understood = !muffled
 
 	if (sleeping || stat == TRUE)
 		hear_sleep(message)
@@ -63,18 +63,20 @@
 			speaker_name = H.GetVoice()
 		else
 			speaker_name = "[H.GetVoice()] (N/A)"
-		for(var/obj/structure/vehicleparts/frame/F1 in speaker.loc)
-			for(var/obj/structure/vehicleparts/frame/F2 in src.loc)
-				if (F1.axis == F2.axis)
-					speaker_name = "<font color='yellow'>[speaker_name] (CREW)</font>"
-					for (var/obj/structure/bed/chair/commander/D in storey_contents(speaker.loc, speaker))
-						speaker_name = "<big><font color='yellow'>[speaker_name] (COMMANDER)</font></big>"
-					for (var/obj/structure/bed/chair/drivers/D in storey_contents(speaker.loc, speaker))
-						speaker_name = "<font color='yellow'>[speaker_name] (DRIVER)</font>"
-					for (var/obj/structure/bed/chair/gunner/D in storey_contents(speaker.loc, speaker))
-						speaker_name = "<font color='yellow'>[speaker_name] (GUNNER)</font>"
-					for (var/obj/structure/bed/chair/loader/D in storey_contents(speaker.loc, speaker))
-						speaker_name = "<font color='yellow'>[speaker_name] (LOADER)</font>"
+		var/obj/structure/vehicleparts/frame/speaker_frame = locate(/obj/structure/vehicleparts/frame) in speaker.loc
+		if (speaker_frame)
+			for (var/obj/structure/vehicleparts/frame/F1 in speaker.loc)
+				for (var/obj/structure/vehicleparts/frame/F2 in src.loc)
+					if (F1.axis == F2.axis)
+						speaker_name = "<font color='yellow'>[speaker_name] (CREW)</font>"
+						for (var/obj/structure/bed/chair/commander/D in storey_contents(speaker.loc, speaker))
+							speaker_name = "<big><font color='yellow'>[speaker_name] (COMMANDER)</font></big>"
+						for (var/obj/structure/bed/chair/drivers/D in storey_contents(speaker.loc, speaker))
+							speaker_name = "<font color='yellow'>[speaker_name] (DRIVER)</font>"
+						for (var/obj/structure/bed/chair/gunner/D in storey_contents(speaker.loc, speaker))
+							speaker_name = "<font color='yellow'>[speaker_name] (GUNNER)</font>"
+						for (var/obj/structure/bed/chair/loader/D in storey_contents(speaker.loc, speaker))
+							speaker_name = "<font color='yellow'>[speaker_name] (LOADER)</font>"
 	// Capitalize here when a language formats it: format_message() would
 	// otherwise only see the marker's tag.
 	if (language && !animal)
@@ -148,7 +150,7 @@
 			playsound_local(source, speech_sound, sound_vol, TRUE)
 
 	// Hearing a language slowly teaches it (proficiency.dm).
-	if (language && ishuman(src) && speaker)
+	if (!muffled && language && ishuman(src) && speaker)
 		var/mob/living/human/H = src
 		H.language_exposure(language, speaker)
 		H.language_drift_heard(language, speaker)
@@ -191,7 +193,7 @@
 
 /mob/proc/hear_radio(var/message, var/verb="says", var/datum/language/language=null, var/mob/speaker = null, var/obj/destination=null, var/obj/origin=null)
 
-	if (!client || !message)
+	if ((!client && !agent_character_for(src)) || !message)
 		return
 
 	if (!destination && origin)
@@ -284,7 +286,7 @@
 
 /mob/proc/hear_phone(var/message, var/verb="says", var/datum/language/language=null, var/mob/speaker = null, var/obj/item/weapon/telephone/origin, var/obj/item/weapon/telephone/destination)
 
-	if (!client || !message)
+	if ((!client && !agent_character_for(src)) || !message)
 		return
 
 	if (!destination && origin)
@@ -334,7 +336,7 @@
 
 /mob/proc/hear_voicepipe(var/message, var/verb="says", var/datum/language/language=null, var/mob/speaker = null, var/obj/structure/voyage/voicepipe/destination=null, var/obj/structure/voyage/voicepipe/origin=null)
 
-	if (!client || !message)
+	if ((!client && !agent_character_for(src)) || !message)
 		return
 
 	if (!destination && origin)
@@ -388,14 +390,30 @@
 
 		on_hear_radio(destination, full_message)
 
+/// Returns a cached flat icon for static overlay-free radio/phone/voicepipe devices to avoid per-recipient getFlatIcon() churn.
+/proc/cached_radio_flat_icon(obj/destination)
+	if (!destination)
+		return null
+	if (length(destination.overlays) || length(destination.underlays))
+		return getFlatIcon(destination)
+	var/static/list/icon_cache = list()
+	var/key = "[destination.icon]|[destination.icon_state]|[destination.dir]|[destination.color]"
+	var/icon/cached = icon_cache[key]
+	if (!cached)
+		cached = getFlatIcon(destination)
+		if (icon_cache.len >= 256)
+			icon_cache.Cut(1, 2)
+		icon_cache[key] = cached
+	return cached
+
 /mob/proc/on_hear_radio(var/obj/destination = null, var/fullmessage)
-	if (destination)
-		to_chat(src, CHAT_TYPED(CHAT_RADIO, "\icon[getFlatIcon(destination)] [fullmessage]"))
+	if (destination && client)
+		to_chat(src, CHAT_TYPED(CHAT_RADIO, "\icon[cached_radio_flat_icon(destination)] [fullmessage]"))
 	else
 		to_chat(src, CHAT_TYPED(CHAT_RADIO, fullmessage))
 
 /mob/proc/hear_signlang(var/message, var/verb = "gestures", var/datum/language/language, var/mob/speaker = null)
-	if (!client)
+	if (!client && !agent_character_for(src))
 		return
 
 	if(say_understands(speaker, language))

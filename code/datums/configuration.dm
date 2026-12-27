@@ -167,6 +167,11 @@
 	var/persistence_stream_saves = TRUE // write levels through the savestream helper when its files are present.
 	var/persistence_scratch_dir = null // optional absolute path for Windows stream scratch savefiles; unset uses data/scratch-saves/.
 	var/persistence_candidate_readback = FALSE // walk every stream level back from disk during a save's candidate check instead of checking the pinned objects.
+	// Asset streaming (core/core_assets.dme, code/modules/client/asset_streaming.dm).
+	var/asset_cdn_base_url = null // optional http(s):// CDN base URL for hashed preload_rsc packs and UI webroot files; "" disables CDN.
+	var/asset_manifest_path = null // optional relative path to manifest.json built by core/tools/assets/build_packs.py.
+	var/asset_preload_policy = 1 // fallback client.preload_rsc policy (0, 1, or 2) when no CDN pack applies.
+	var/asset_ui_mode = null // optional UI delivery override ("auto", "browse_rsc", or "webroot").
 	/// Mirrors the accepted allocator settings; the controller enforces hard bounds.
 	var/new_z_cell_budget = 11500000
 	var/new_z_roof_levels = 1
@@ -634,6 +639,43 @@
 					config.voice_token_url = value
 				if ("chat_translate_url")
 					config.chat_translate_url = value
+				if ("asset_cdn_base_url")
+					var/cdn_val = trim(value)
+					if (!length(cdn_val) || lowertext(cdn_val) == "none" || lowertext(cdn_val) == "off")
+						config.asset_cdn_base_url = ""
+					else
+#ifdef CORE_HAS_ASSETS
+						var/norm_cdn = asset_normalize_base_url(cdn_val)
+						if (norm_cdn)
+							config.asset_cdn_base_url = norm_cdn
+						else
+							log_misc("Configuration: ASSET_CDN_BASE_URL '[value]' rejected (must be a valid http(s):// URL without query/fragment).")
+#else
+						config.asset_cdn_base_url = cdn_val
+#endif
+				if ("asset_manifest_path")
+					var/mpath = replacetext(trim(value), "\\", "/")
+#ifdef CORE_HAS_ASSETS
+					if (asset_rel_path_valid(mpath))
+						config.asset_manifest_path = mpath
+					else
+						log_misc("Configuration: ASSET_MANIFEST_PATH '[value]' rejected (must be a safe relative path without '..').")
+#else
+					if (length(mpath) && !findtext(mpath, ".."))
+						config.asset_manifest_path = mpath
+#endif
+				if ("asset_preload_policy")
+					var/pp = text2num(trim(value))
+					if (isnum(pp) && (pp == 0 || pp == 1 || pp == 2) && "[pp]" == trim(value))
+						config.asset_preload_policy = pp
+					else
+						log_misc("Configuration: ASSET_PRELOAD_POLICY '[value]' must be 0, 1, or 2; keeping [config.asset_preload_policy].")
+				if ("asset_ui_mode")
+					var/umode = lowertext(trim(value))
+					if (umode in list("auto", "browse_rsc", "webroot"))
+						config.asset_ui_mode = umode
+					else
+						log_misc("Configuration: ASSET_UI_MODE '[value]' must be auto, browse_rsc, or webroot.")
 				if ("coingecko_api_key")
 					config.coingecko_api_key = value
 

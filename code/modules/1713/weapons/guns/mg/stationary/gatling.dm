@@ -23,7 +23,7 @@
 	ammo_type = /obj/item/ammo_casing/a4570
 	max_shells = 40
 	firemodes = list(
-		list(name = "cranking", burst=1, burst_delay=3, fire_delay=3, accuracy=list(1))
+		list(name = "cranking", burst=1, burst_delay=3, fire_delay=3, accuracy_add=1)
 		)
 	recoil = 10
 	accuracy = 2

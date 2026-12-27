@@ -39,3 +39,17 @@
 /obj/map_metadata/nomads/cross_message(faction)
 	return ""
 
+/obj/map_metadata/nomads/capture_map_record()
+	var/list/record = ..()
+	var/list/lod = npc_lod_capture_record()
+	if (lod)
+		if (!islist(record))
+			record = list()
+		record["npc_lod_v1"] = lod
+	return record
+
+/obj/map_metadata/nomads/map_record_loaded(list/record)
+	..()
+	if (islist(record) && islist(record["npc_lod_v1"]))
+		npc_lod_restore_record(record["npc_lod_v1"])
+

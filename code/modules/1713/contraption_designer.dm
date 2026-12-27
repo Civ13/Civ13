@@ -16,6 +16,10 @@
 	var/datum/contraption_plan/D = contraption_plan()
 	if (!D && draught_code)
 		return
+	if (open_design_planner_tgui(H, "MECH", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = contraption_designers()
 	if (open[H])
 		qdel(open[H])

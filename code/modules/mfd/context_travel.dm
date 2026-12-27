@@ -113,38 +113,34 @@
 
 // ---------------------------------------------------------------- the source
 
-/obj/context_travel_survey
-	name = "travel"
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
+/datum/context_travel_survey
 	var/mob/living/human/owner = null
 	// The ground rows as last counted, and where.
 	var/turf/ground_at = null
 	var/list/ground_rows = null
 	var/tmp/prompting = FALSE
 
-/obj/context_travel_survey/New(loc, mob/living/human/H)
+/datum/context_travel_survey/New(mob/living/human/H)
 	..()
 	SET_WEAK(owner, H)
 
-/obj/context_travel_survey/Destroy()
+/datum/context_travel_survey/Destroy()
 	SET_WEAK(owner, null)
 	ground_at = null
 	ground_rows = null
 	prompting = FALSE
 	return ..()
 
-/obj/context_travel_survey/mfd_kind()
+/datum/context_travel_survey/mfd_kind()
 	return "travel"
 
-/obj/context_travel_survey/mfd_usable(mob/user)
+/datum/context_travel_survey/mfd_usable(mob/user)
 	return user == owner && !QDELETED(owner) && isturf(owner.loc)
 
-/obj/context_travel_survey/mfd_pages(mob/user)
+/datum/context_travel_survey/mfd_pages(mob/user)
 	return mfd_usable(user) ? list("TRAVEL") : null
 
-/obj/context_travel_survey/mfd_title(mob/user)
+/datum/context_travel_survey/mfd_title(mob/user)
 	return "[context_travel_land_name()]"
 
 /// Returns the name of this land.
@@ -155,29 +151,29 @@
 
 // What the character carries decides how exact the page can be.
 /// Returns TRUE when the owner carries a thing of type path (worn, held or packed).
-/obj/context_travel_survey/proc/carries(path)
+/datum/context_travel_survey/proc/carries(path)
 	for (var/obj/item/I in owner.get_contents())
 		if (istype(I, path))
 			return TRUE
 	return FALSE
 
 /// Returns TRUE when the owner carries a compass, which gives distances.
-/obj/context_travel_survey/proc/has_compass()
+/datum/context_travel_survey/proc/has_compass()
 	return carries(/obj/item/weapon/compass)
 
 /// Returns TRUE when the owner carries a radio, which brings other people's marks.
-/obj/context_travel_survey/proc/has_radio()
+/datum/context_travel_survey/proc/has_radio()
 	return carries(/obj/item/weapon/radio)
 
 /// Returns TRUE when the owner carries a filled thermometer.
-/obj/context_travel_survey/proc/has_thermometer()
+/datum/context_travel_survey/proc/has_thermometer()
 	for (var/obj/item/weapon/thermometer/I in owner.get_contents())
 		if (!istype(I, /obj/item/weapon/thermometer/empty))
 			return TRUE
 	return FALSE
 
 /// Scans the owner's carried items once and returns list("compass", "radio", "thermometer").
-/obj/context_travel_survey/proc/gear_flags()
+/datum/context_travel_survey/proc/gear_flags()
 	var/compass = FALSE
 	var/radio = FALSE
 	var/thermometer = FALSE
@@ -193,7 +189,7 @@
 	return list("compass" = compass, "radio" = radio, "thermometer" = thermometer)
 
 /// Returns the distance in tiles when the owner has a compass, else -1.
-/obj/context_travel_survey/proc/measured(dist, compass)
+/datum/context_travel_survey/proc/measured(dist, compass)
 	return compass ? dist : -1
 
 /// Returns how far dist tiles feels without anything to measure it.
@@ -225,14 +221,14 @@
 	return "hot"
 
 /// Returns the direction word from the owner to A, or "here".
-/obj/context_travel_survey/proc/way(atom/A)
+/datum/context_travel_survey/proc/way(atom/A)
 	var/turf/T = get_turf(A)
 	return T == get_turf(owner) ? "here" : dir2text(get_dir(owner, T))
 
 // The kinds of ground in sight around the owner, most first: list(name,
 // count, direction of the nearest), counted again only when they move.
 /// Returns the ground rows around the owner.
-/obj/context_travel_survey/proc/ground()
+/datum/context_travel_survey/proc/ground()
 	var/turf/T = get_turf(owner)
 	if (T == ground_at && ground_rows)
 		return ground_rows
@@ -257,7 +253,7 @@
 	return ground_rows
 
 /// Returns the sky over the owner as the almanac reads it.
-/obj/context_travel_survey/proc/sky(thermometer = null)
+/datum/context_travel_survey/proc/sky(thermometer = null)
 	if (isnull(thermometer))
 		thermometer = has_thermometer()
 	var/turf/T = get_turf(owner)
@@ -279,7 +275,7 @@
 		"season" = farmers_almanac_season_name(season))
 
 /// Returns the marks the owner may know of: their own, and with a radio the ones their groups share.
-/obj/context_travel_survey/proc/known_marks(radio = null)
+/datum/context_travel_survey/proc/known_marks(radio = null)
 	var/list/all = field_marks_for(owner)
 	if (isnull(radio))
 		radio = has_radio()
@@ -291,7 +287,7 @@
 			. += M
 
 /// Returns the marks the owner knows of, nearest first.
-/obj/context_travel_survey/proc/marks(compass = null, radio = null)
+/datum/context_travel_survey/proc/marks(compass = null, radio = null)
 	. = list()
 	var/list/all = known_marks(radio)
 	if (isnull(compass))
@@ -312,7 +308,7 @@
 			"left" = max(0, round((best.expires - world.time) / 10))))
 
 /// Returns the owner's walk in progress, or null.
-/obj/context_travel_survey/proc/route(compass = null)
+/datum/context_travel_survey/proc/route(compass = null)
 	var/datum/click_route/R = owner.click_route
 	if (!R || !R.goal || !islist(R.path))
 		return null
@@ -325,7 +321,7 @@
 // The edges of this land that lead on, on the level crossings are walked:
 // which way, how far to the border and the land beyond.
 /// Returns the edges of this land that lead on to another, nearest first.
-/obj/context_travel_survey/proc/edges(compass = null)
+/datum/context_travel_survey/proc/edges(compass = null)
 	. = list()
 	var/turf/T = get_turf(owner)
 	var/list/links = region_edge_links()
@@ -354,7 +350,7 @@
 		. += list(list("side" = row["side"], "to" = row["to"], "dist" = row["shown"], "rough" = row["rough"]))
 
 /// Returns the owner's finds as the page shows them, newest first.
-/obj/context_travel_survey/proc/finds(compass = null)
+/datum/context_travel_survey/proc/finds(compass = null)
 	. = list()
 	if (!owner.field_finds)
 		return
@@ -385,7 +381,7 @@
 	return "[steps] storey\s [saved > current ? "up" : "down"]"
 
 /// Returns the places the owner remembers, newest first, with the way to each one in this land.
-/obj/context_travel_survey/proc/places(compass = null)
+/datum/context_travel_survey/proc/places(compass = null)
 	. = list()
 	if (!owner.remembered_places)
 		return
@@ -407,7 +403,7 @@
 			"dist" = at ? measured(get_dist(owner, at), compass) : -1,
 			"rough" = at ? context_travel_rough(get_dist(owner, at)) : ""))
 
-/obj/context_travel_survey/mfd_reading(page, mob/user, datum/mfd/view)
+/datum/context_travel_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "TRAVEL" || user != owner || !isturf(owner.loc))
 		return list()
 	var/turf/T = owner.loc
@@ -428,7 +424,7 @@
 		"places" = places(compass),
 		"gear" = gear)
 
-/obj/context_travel_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
+/datum/context_travel_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "TRAVEL" || user != owner)
 		return "Nothing answers."
 	switch (order)

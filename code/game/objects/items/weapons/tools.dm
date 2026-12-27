@@ -567,46 +567,60 @@
 	throw_range = 5
 	w_class = ITEM_SIZE_NORMAL
 	attack_verb = list("bashed", "battered", "bludgeoned", "whacked")
-/*	var/welding = FALSE
+	var/welding = FALSE
+	var/fuel_cache = 0
+
+/obj/item/weapon/weldingtool/Destroy()
+	processing_objects -= src
+	return ..()
 
 /obj/item/weapon/weldingtool/process(var/mob/living/human/L, var/obj/item/weapon/reagent_containers/glass/welding_tank/FM = null)
+	if (!L && ishuman(loc))
+		L = loc
 	if (welding)
-		if (!L.back || !istype(L.back,/obj/item/weapon/reagent_containers/glass/welding_tank))
-			to_chat(L, "<span class='warning'>You need a fuel tank on your back in order to be able to use a welder!</span>")
-			setWelding(0)
+		if (!L || !istype(L.back,/obj/item/weapon/reagent_containers/glass/welding_tank))
+			if (L)
+				to_chat(L, "<span class='warning'>You need a fuel tank on your back in order to be able to use a welder!</span>")
+			setWelding(0, L)
 			return
-
-		if (istype(L.back,/obj/item/weapon/reagent_containers/glass/welding_tank))
-			FM = L.back
-
-		if (!FM)
-			to_chat(L, "<span class='warning'>You need a fuel tank on your back in order to be able to use a welder!</span>")
-			setWelding(0)
-			return
-
+		FM = L.back
 		if (prob(5))
-			remove_fuel(1)
-
+			remove_fuel(1, L, FM)
 		if (get_fuel(FM) < 1)
-			setWelding(0)
+			setWelding(0, L, FM)
 
 /obj/item/weapon/weldingtool/attack_self(mob/user as mob)
-	setWelding(!welding, usr)
+	var/obj/item/weapon/reagent_containers/glass/welding_tank/FM = null
+	if (ishuman(user))
+		var/mob/living/human/H = user
+		if (istype(H.back, /obj/item/weapon/reagent_containers/glass/welding_tank))
+			FM = H.back
+	setWelding(!welding, user, FM)
 	return
 
-//Returns the amount of fuel in the welder
 /// Returns the amount of gasoline in fuel tank FM.
 /obj/item/weapon/weldingtool/proc/get_fuel(var/obj/item/weapon/reagent_containers/glass/welding_tank/FM)
+	if (!FM && ishuman(loc))
+		var/mob/living/human/H = loc
+		if (istype(H.back, /obj/item/weapon/reagent_containers/glass/welding_tank))
+			FM = H.back
+	if (!istype(FM) || !FM.reagents)
+		return fuel_cache
 	return FM.reagents.get_reagent_amount("gasoline")
 
-
-//Removes fuel from the welding tool. If a mob is passed, it will perform an eyecheck on the mob. This should probably be renamed to use()
 /// Uses amount fuel from tank FM while welding. Returns FALSE if the tool is off or short on fuel.
 /obj/item/weapon/weldingtool/proc/remove_fuel(var/amount = TRUE, var/mob/M = null, var/obj/item/weapon/reagent_containers/glass/welding_tank/FM)
 	if (!welding)
 		return FALSE
-	if (get_fuel() >= amount)
-		FM.reagents.remove_reagent("gasoline", amount)
+	if (!FM && ishuman(M))
+		var/mob/living/human/H = M
+		if (istype(H.back, /obj/item/weapon/reagent_containers/glass/welding_tank))
+			FM = H.back
+	if (get_fuel(FM) >= amount)
+		if (istype(FM) && FM.reagents)
+			FM.reagents.remove_reagent("gasoline", amount)
+		else
+			fuel_cache = max(0, fuel_cache - amount)
 		if (M)
 			eyecheck(M)
 		return TRUE
@@ -615,7 +629,6 @@
 			to_chat(M, "<span class='notice'>You need more welding fuel to complete this task.</span>")
 		return FALSE
 
-//Returns whether or not the welding tool is currently on.
 /// Returns whether the welding tool is lit.
 /obj/item/weapon/weldingtool/proc/isOn()
 	return welding
@@ -628,14 +641,11 @@
 		M.update_inv_l_hand()
 		M.update_inv_r_hand()
 
-//Sets the welding state of the welding tool. If you see W.welding = TRUE anywhere, please change it to W.setWelding(1)
-//so that the welding tool updates accordingly
 /// Turns the welding tool on or off for M, using fuel from tank FM.
 /obj/item/weapon/weldingtool/proc/setWelding(var/set_welding, var/mob/M, var/obj/item/weapon/reagent_containers/glass/welding_tank/FM)
 	var/turf/T = get_turf(src)
-	//If we're turning it on
 	if (set_welding && !welding)
-		if (get_fuel() > 0)
+		if (get_fuel(FM) > 0)
 			if (M)
 				to_chat(M, "<span class='notice'>You switch the [src] on.</span>")
 			else if (T)
@@ -651,7 +661,6 @@
 			if (M)
 				to_chat(M, "<span class='notice'>You need more welding fuel to complete this task.</span>")
 			return
-	//Otherwise
 	else if (!set_welding && welding)
 		processing_objects -= src
 		if (M)
@@ -665,46 +674,46 @@
 		update_icon()
 		set_light(l_range = FALSE, l_power = FALSE, l_color = COLOR_ORANGE)
 
-//Decides whether or not to damage a player's eyes based on what they're wearing as protection
-//Note: This should probably be moved to mob
 /// Checks and applies welding flash damage to the eyes of user.
 /obj/item/weapon/weldingtool/proc/eyecheck(mob/user as mob)
-	if (!ishuman(user))	return TRUE
-	if (istype(user, /mob/living/human))
-		var/mob/living/human/H = user
-		var/obj/item/organ/eyes/E = H.internal_organs_by_name["eyes"]
-		if (!E)
-			return
-		var/safety = H.eyecheck()
-		switch(safety)
-			if (FLASH_PROTECTION_MODERATE)
-				to_chat(H, "<span class='warning'>Your eyes sting a little.</span>")
-				E.damage += rand(1, 2)/2
-				if (E.damage > 12)
-					H.eye_blurry += rand(3,6)/2
-			if (FLASH_PROTECTION_NONE)
-				to_chat(H, "<span class='warning'>Your eyes burn.</span>")
-				E.damage += rand(2, 4)/2
-				if (E.damage > 10)
-					E.damage += rand(4,10)/2
-			if (FLASH_PROTECTION_REDUCED)
-				to_chat(H, "<span class='danger'>Your equipment intensify the welder's glow. Your eyes itch and burn severely.</span>")
-				H.eye_blurry += rand(12,20)/2
-				E.damage += rand(12, 16)/2
-		if (safety<FLASH_PROTECTION_MAJOR)
+	if (!ishuman(user))
+		return TRUE
+	var/mob/living/human/H = user
+	var/obj/item/organ/eyes/E = H.internal_organs_by_name["eyes"]
+	if (!E)
+		return
+	var/safety = H.eyecheck()
+	switch(safety)
+		if (FLASH_PROTECTION_MODERATE)
+			to_chat(H, "<span class='warning'>Your eyes sting a little.</span>")
+			E.damage += rand(1, 2)/2
+			if (E.damage > 12)
+				H.eye_blurry += rand(3,6)/2
+		if (FLASH_PROTECTION_NONE)
+			to_chat(H, "<span class='warning'>Your eyes burn.</span>")
+			E.damage += rand(2, 4)/2
 			if (E.damage > 10)
-				to_chat(user, "<span class='warning'>Your eyes are really starting to hurt. This can't be good for you!</span>")
+				E.damage += rand(4,10)/2
+		if (FLASH_PROTECTION_REDUCED)
+			to_chat(H, "<span class='danger'>Your gear intensifies the welder's glow. Your eyes itch and burn severely.</span>")
+			H.eye_blurry += rand(12,20)/2
+			E.damage += rand(12, 16)/2
+	if (safety < FLASH_PROTECTION_MAJOR)
+		if (E.damage > 10)
+			to_chat(user, "<span class='warning'>Your eyes are really starting to hurt.</span>")
+		if (E.damage >= E.min_broken_damage)
+			to_chat(H, "<span class='danger'>You go blind!</span>")
+			H.sdisabilities |= BLIND
+		else if (E.damage >= E.min_bruised_damage)
+			to_chat(H, "<span class='danger'>You go blind!</span>")
+			H.eye_blind = 5
+			H.eye_blurry = 5
+			H.disabilities |= NEARSIGHTED
+			addtimer(CALLBACK(src, .proc/clear_welder_nearsighted, H), 100)
 
-			if (E.damage >= E.min_broken_damage)
-				to_chat(H, "<span class='danger'>You go blind!</span>")
-				H.sdisabilities |= BLIND
-			else if (E.damage >= E.min_bruised_damage)
-				to_chat(H, "<span class='danger'>You go blind!</span>")
-				H.eye_blind = 5
-				H.eye_blurry = 5
-				H.disabilities |= NEARSIGHTED
-				spawn(100)
-					H.disabilities &= ~NEARSIGHTED
+/obj/item/weapon/weldingtool/proc/clear_welder_nearsighted(mob/living/human/H)
+	if (!QDELETED(H))
+		H.disabilities &= ~NEARSIGHTED
 
 
 
@@ -718,7 +727,6 @@
 	flags = CONDUCT
 	sharp = FALSE
 	edge = FALSE
-	flags = CONDUCT
 	nothrow = TRUE
 	attack_verb = list("bashed", "hit")
 	force = WEAPON_FORCE_WEAK
@@ -736,7 +744,6 @@
 	..()
 	reagents.add_reagent("gasoline",100)
 ///////////////////////////////////////END OF WELDER/////////////////////////////////////////////////////////////////////////
-Shinobi's unfinished welder stuff - siro*/
 
 
 /obj/item/weapon/gongmallet

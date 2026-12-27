@@ -149,6 +149,8 @@ datum/admins/proc/print_chemical_reactions()
 	if (!conditions_met(holder))
 		return FALSE
 
+	// Controlled synthesis on persistent book-research worlds keeps physical
+	// apparatus gating without global era blocks.
 	return TRUE
 
 /datum/chemical_reaction/proc/calc_reaction_progress(var/datum/reagents/holder, var/reaction_limit)

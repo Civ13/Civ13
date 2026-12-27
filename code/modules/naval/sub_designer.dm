@@ -68,6 +68,11 @@ var/global/list/sub_designer_sprites = sub_designer_sprites_table()
 	if (!ship_designer_can_draw(H, src))
 		to_chat(H, SPAN_WARNING("Hold the sheet and a pen or pencil to draw on it."))
 		return
+	var/datum/sub_draught/D = sub_draught()
+	if (open_design_planner_tgui(H, "SUB", D))
+		if (D)
+			qdel(D)
+		return
 	var/list/open = sub_designers()
 	var/datum/sub_designer/old = open[H]
 	if (old)
@@ -76,7 +81,6 @@ var/global/list/sub_designer_sprites = sub_designer_sprites_table()
 	S.drawer = H
 	S.sheet = src
 	open[H] = S
-	var/datum/sub_draught/D = sub_draught()
 	if (!D)
 		D = new /datum/sub_draught(5)
 	for (var/fitting in sub_designer_sprites)

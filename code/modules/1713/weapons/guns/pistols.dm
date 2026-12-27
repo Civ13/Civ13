@@ -631,15 +631,15 @@
 	return
 /obj/item/weapon/gun/projectile/pistol/deagle
 	name = "Desert Eagle"
-	desc = "Designed and developed by Magnum Research Inc. Chambered in 50cal."
+	desc = "Designed and developed by Magnum Research Inc. Chambered in .50 AE."
 	icon_state = "deagle"
 	w_class = ITEM_SIZE_SMALL
-	caliber = "a50cal"
+	caliber = "a50ae"
 	fire_sound = 'sound/weapons/guns/fire/deagle.ogg'
 	magazine_type = /obj/item/ammo_magazine/deagle
 	good_mags = list(/obj/item/ammo_magazine/deagle)
 	weight = 0.794
-	ammo_type = /obj/item/ammo_casing/a50cal
+	ammo_type = /obj/item/ammo_casing/a50ae
 	load_method = MAGAZINE
 	handle_casings = EJECT_CASINGS
 	accuracy = 3

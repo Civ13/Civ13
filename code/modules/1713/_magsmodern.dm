@@ -272,7 +272,7 @@
 	icon_state = "maximbelt"
 	attached_icon_state = "belt_"
 	mag_type = MAGAZINE
-	caliber = "a762x54_weak"
+	caliber = "a762x54"
 	w_class = ITEM_SIZE_LARGE
 	ammo_type = /obj/item/ammo_casing/a762x54/weak
 	max_ammo = 250
@@ -284,7 +284,7 @@
 	icon_state = "b762x54"
 	attached_icon_state = "pkm_mag"
 	mag_type = MAGAZINE
-	caliber = "a762x54_weak"
+	caliber = "a762x54"
 	w_class = ITEM_SIZE_NORMAL
 	ammo_type = /obj/item/ammo_casing/a762x54/weak
 	max_ammo = 100

@@ -404,6 +404,10 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 	var/list/active_faiths = list()
 	for (var/name in members)
 		if (members[name] >= GOD_MIGHT_FAITH_MEMBERS && faith_god_of(name) == god)
+			var/list/F = faith_get(name)
+			// Schism anti-farm hold: daughter faiths wait 14 days (or 5 active members) for an extra faith slot.
+			if (islist(F) && isnum(F["schism_at"]) && world.realtime - F["schism_at"] < 14 * GOD_MIGHT_DAY && members[name] < 5)
+				continue
 			active_faiths += name
 	var/faiths = active_faiths.len
 	var/martyrs = islist(G) && islist(G["martyrs"]) ? G["martyrs"].len : 0
@@ -412,7 +416,7 @@ var/global/list/god_might_cache = null    // god -> list("might", "followers", "
 		houses += min(3, max(0, faith_house_grade(name)))
 	houses = min(12, houses)
 	var/score = followers.len + 3 * min(5, faiths) + min(6, 2 * martyrs) + houses + divine_war_might_bonus(god) // divine_holy_war.dm
-	var/might = min(GOD_MIGHT_CAP, 1 + 0.25 * log(2, 1 + score / 4))
+	var/might = min(GOD_MIGHT_CAP, 1 + 0.25 * log(2, 1 + score / 6))
 	var/strictness = god_strictness(god, followers)
 	var/strict_mult = followers.len ? min(GOD_MIGHT_STRICT_CAP, 1 + 0.04 * strictness) : 1
 	. = list("might" = round(might * strict_mult, 0.01), "base" = round(might, 0.01), "followers" = followers.len, "faiths" = faiths, "martyrs" = martyrs, "score" = score, "strictness" = round(strictness, 0.1), "strict_mult" = round(strict_mult, 0.01))

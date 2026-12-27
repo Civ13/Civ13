@@ -326,13 +326,6 @@
 #define GUN_HEAT_RESUME 40
 #define GUN_COOL_PER_SECOND 8
 
-/obj/item/weapon/gun/var/tmp/heat = 0
-/obj/item/weapon/gun/var/tmp/heat_time = 0
-/obj/item/weapon/gun/var/tmp/overheated = FALSE
-
-/obj/item/weapon/gun/persistence_runtime_var(key)
-	return (key in list("heat", "heat_time", "overheated")) || ..()
-
 /// Returns the heat one shot adds to this gun, 0 for guns that do not overheat.
 /obj/item/weapon/gun/proc/heat_per_shot()
 	// Light and mounted machine guns only; rifles share their skill but not this.
@@ -364,29 +357,6 @@
 			to_chat(user, "<span class='danger'>\The [src]'s barrel is red hot! Let it cool before firing again.</span>")
 	else if (before < 70 && heat >= 70 && user)
 		to_chat(user, "<span class='warning'>\The [src]'s barrel is getting hot.</span>")
-
-/obj/item/weapon/gun/special_check(mob/user)
-	. = ..()
-	if (. && heat_per_shot())
-		current_heat()
-		if (overheated)
-			to_chat(user, "<span class='warning'>\The [src] is too hot to fire. Wait for the barrel to cool.</span>")
-			return FALSE
-
-/obj/item/weapon/gun/handle_post_fire(mob/user, atom/target, pointblank = 0, reflex = 0)
-	. = ..()
-	add_heat(user)
-
-/obj/item/weapon/gun/examine(mob/user)
-	. = ..()
-	if (heat_per_shot())
-		var/h = current_heat()
-		if (overheated)
-			to_chat(user, "<span class='danger'>The barrel is too hot to fire.</span>")
-		else if (h >= 70)
-			to_chat(user, "<span class='warning'>The barrel is hot.</span>")
-		else if (h >= 30)
-			to_chat(user, "The barrel is warm.")
 
 #undef GUN_HEAT_MAX
 #undef GUN_HEAT_RESUME

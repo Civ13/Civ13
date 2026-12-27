@@ -13,28 +13,24 @@
 //
 // One person claims a building and is its keeper: they ask people in, take them
 // off the list and give the place up. Nobody lives in two. The source is one
-// /obj/home_survey per open display, kept out of the world.
+// /datum/home_survey per open display, kept out of the world.
 // ============================================================
 
 #define HOME_ASK_RANGE 3   // tiles within which someone can be asked in
 #define HOME_LOOK_EVERY 30 // deciseconds a look at the building is kept while its viewer stands still
 
-/obj/home_survey
-	name = "safehouse"
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
+/datum/home_survey
 	var/mob/living/human/owner = null
 	// The building around the owner, as building() last found it.
 	var/list/rect = null
 	var/turf/taken_on = null
 	var/taken_at = -1000
 
-/obj/home_survey/New(loc, mob/living/human/H)
+/datum/home_survey/New(mob/living/human/H)
 	..()
 	SET_WEAK(owner, H)
 
-/obj/home_survey/Destroy()
+/datum/home_survey/Destroy()
 	SET_WEAK(owner, null)
 	taken_on = null
 	return ..()
@@ -55,7 +51,7 @@
 	var/why = streamed_ground ? null : "There are no safehouses here."
 	if (!why)
 		var/datum/mfd_frame/F = mfd_frame()
-		var/obj/home_survey/survey = null
+		var/datum/home_survey/survey = null
 		var/free_slot = 0
 		if (!F.viewer_ok(H))
 			why = "There is nothing to show."
@@ -65,14 +61,14 @@
 				if (!V)
 					if (!free_slot)
 						free_slot = i
-				else if (istype(V.source, /obj/home_survey))
+				else if (istype(V.source, /datum/home_survey))
 					survey = V.source
 			if (!free_slot)
 				why = "Every display is open already."
 		if (!why)
 			var/made = !survey
 			if (made)
-				survey = new /obj/home_survey(null, H)
+				survey = new /datum/home_survey(H)
 			why = vehicle_mfd_open(H, survey, free_slot)
 			if (why && made)
 				qdel(survey)
@@ -80,20 +76,20 @@
 		to_chat(H, SPAN_WARNING(why))
 	return why
 
-/obj/home_survey/mfd_closed(mob/user, datum/mfd/view)
+/datum/home_survey/mfd_closed(mob/user, datum/mfd/view)
 	if (!mfd_source_still_open(src, view))
 		qdel(src)
 
-/obj/home_survey/mfd_kind()
+/datum/home_survey/mfd_kind()
 	return "home"
 
-/obj/home_survey/mfd_pages(mob/user)
+/datum/home_survey/mfd_pages(mob/user)
 	return streamed_ground && user && user == owner ? list("HOME") : null
 
-/obj/home_survey/mfd_usable(mob/user)
+/datum/home_survey/mfd_usable(mob/user)
 	return streamed_ground && user && user == owner && owner.stat != DEAD
 
-/obj/home_survey/mfd_title(mob/user)
+/datum/home_survey/mfd_title(mob/user)
 	return "SAFEHOUSE"
 
 /// The mode's own rule on claiming the building from x1, y1 to x2, y2. Returns why H may not, or null.
@@ -138,7 +134,7 @@
 			return
 
 /// Returns the building the owner stands in, as ground_building() does.
-/obj/home_survey/proc/building()
+/datum/home_survey/proc/building()
 	var/turf/T = get_turf(owner)
 	if (T != taken_on || world.time > taken_at + HOME_LOOK_EVERY)
 		taken_on = T
@@ -147,7 +143,7 @@
 	return rect
 
 /// Returns why the owner cannot claim the building they stand in, or null.
-/obj/home_survey/proc/refusal()
+/datum/home_survey/proc/refusal()
 	var/list/B = building()
 	if (!B)
 		return "Stand inside a building to claim it."
@@ -167,7 +163,7 @@
 			return name
 
 /// Returns the people beside the owner who can be asked in.
-/obj/home_survey/proc/people_near()
+/datum/home_survey/proc/people_near()
 	. = list()
 	for (var/mob/living/human/M in view(HOME_ASK_RANGE, owner))
 		if (M != owner && (M.client || streamed_ground.extra_online[M.ckey]) && M.stat != DEAD && !M.invisibility && same_storey(M, owner))
@@ -182,7 +178,7 @@
 	return "[name] [home_row_id(H.keeper)]"
 
 /// Returns the way from the owner to home H and about how far it is.
-/obj/home_survey/proc/way(datum/ground_home/H)
+/datum/home_survey/proc/way(datum/ground_home/H)
 	var/turf/T = get_turf(owner)
 	var/dx = T.x < H.x1 ? H.x1 - T.x : T.x > H.x2 ? H.x2 - T.x : 0
 	var/dy = T.y < H.y1 ? H.y1 - T.y : T.y > H.y2 ? H.y2 - T.y : 0
@@ -190,7 +186,7 @@
 		return list("here", "here")
 	return list(dir2text(get_dir(T, locate(T.x + dx, T.y + dy, T.z))), context_travel_rough(max(abs(dx), abs(dy))))
 
-/obj/home_survey/mfd_reading(page, mob/user, datum/mfd/view)
+/datum/home_survey/mfd_reading(page, mob/user, datum/mfd/view)
 	if (page != "HOME" || user != owner || !streamed_ground)
 		return list()
 	var/list/B = building()
@@ -228,7 +224,7 @@
 	.["asks"] = asks
 
 /// Tells everyone of people (ckeys) who is online, except the owner of this display.
-/obj/home_survey/proc/tell(list/people, text)
+/datum/home_survey/proc/tell(list/people, text)
 	for (var/client/C in clients)
 		if ((C.ckey in people) && C.mob != owner)
 			to_chat(C.mob, SPAN_NOTICE(text))
@@ -239,7 +235,7 @@
 		if (home_row_id(person) == id)
 			return person
 
-/obj/home_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
+/datum/home_survey/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	if (page != "HOME" || user != owner || !streamed_ground || !owner.ckey)
 		return "Nothing answers."
 	if (owner.incapacitated() || owner.restrained())

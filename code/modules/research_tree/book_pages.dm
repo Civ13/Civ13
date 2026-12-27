@@ -30,6 +30,8 @@
 	. = ..()
 	page_busy = FALSE
 	writing_all = FALSE
+	if (!isnum(last_accessed_realtime) || last_accessed_realtime <= 0)
+		last_accessed_realtime = world.realtime
 
 // Older books keep one block of text; it becomes the first page.
 /obj/item/weapon/book/proc/page_list()
@@ -154,6 +156,9 @@ var/global/list/book_research_writing_supplies = list(
 		return FALSE
 	if (page_busy)
 		to_chat(H, SPAN_WARNING("Someone is already working on [src]."))
+		return FALSE
+	if (H.has_amnesia_fog())
+		to_chat(H, SPAN_WARNING("Your head is too fogged to write notes clearly right now."))
 		return FALSE
 	if (isnull(node_id))
 		var/list/choices = list()
@@ -288,7 +293,12 @@ var/global/list/book_research_writing_supplies = list(
 		return FALSE
 	H.stats["stamina"][1] -= cost
 	spend_writing_sheet(H, sheet)
-	add_research_chapter(node_id, FALSE, H)
+	// Memory-rewritten lost capstones go into research_recollected (must be re-proved at a bench).
+	if (N.mode == RESEARCH_MODE_PROTOTYPE && map?.persistence && N.era_tier > map.ordinal_age)
+		add_research_recollected(node_id, H)
+		to_chat(H, SPAN_NOTICE("You sketch what you remember of <b>[N.name]</b> as a rough draft. Place the book on a research bench to re-prove it before it can advance the era or be mass-printed."))
+	else
+		add_research_chapter(node_id, FALSE, H)
 	H.gain_scholarship(node_id, BOOK_WRITE_SKILL_GAIN)
 	H.philosophy_from_writing(node_id)
 	return TRUE
@@ -311,6 +321,8 @@ var/global/list/book_research_writing_supplies = list(
 	. = ..()
 	if (!valid_recipe_node_id(node_id))
 		node_id = null
+	if (!isnum(last_accessed_realtime) || last_accessed_realtime <= 0)
+		last_accessed_realtime = world.realtime
 	refresh_page()
 
 /obj/item/weapon/paper/research_page/attack_self(mob/living/user)

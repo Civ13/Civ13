@@ -677,6 +677,11 @@
 	penetrating = 1
 	armor_penetration = ARMOR_CLASS*2
 
+/obj/item/projectile/bullet/pistol/a50ae
+	damage = DAMAGE_HIGH + 25
+	penetrating = 3
+	armor_penetration = ARMOR_CLASS*3
+
 /obj/item/projectile/bullet/rifle/a9x39
 	damage = DAMAGE_VERY_HIGH + 23
 	penetrating = 5

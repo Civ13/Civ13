@@ -86,20 +86,13 @@
 	// People named in the line are shown by the name each viewer knows (recognition.dm).
 	var/list/subjects = recognition_subjects(message, see)
 
-	for (var/I in see)
-		if (isobj(I))
-			spawn(0)
-				if (istype(I, /mob/living/human)) //It's possible that it could be deleted in the meantime.
-					var/obj/O = I
-					O.show_message( message, TRUE, blind_message, 2)
-		else if (ismob(I))
-			var/mob/M = I
-			if (self_message && M==src)
-				M.show_message( self_message, TRUE, blind_message, 2)
-			else if (M.see_invisible >= invisibility && !storey_sight_hidden(M, src)) // Cannot view the invisible, nor through a loft floor
-				M.show_message(subjects ? M.recognize_in(message, subjects) : message, TRUE, blind_message, 2)
-			else if (blind_message)
-				M.show_message(blind_message, 2)
+	for (var/mob/M in see)
+		if (self_message && M == src)
+			M.show_message(self_message, TRUE, blind_message, 2)
+		else if (M.see_invisible >= invisibility && !storey_sight_hidden(M, src)) // Cannot view the invisible, nor through a loft floor
+			M.show_message(subjects ? M.recognize_in(message, subjects) : message, TRUE, blind_message, 2)
+		else if (blind_message)
+			M.show_message(blind_message, 2)
 
 /// Returns an amount of power drawn from the object (-1 if it's not viable).
 /// If drain_check is set it will not actually drain power, just return a value.
@@ -119,20 +112,13 @@
 	var/range = 7
 	if (hearing_distance)
 		range = hearing_distance
-	var/list/hear = get_mobs_or_objects_in_view(range,src)
+	var/list/hear = get_mobs_or_objects_in_view(range, src, TRUE, FALSE)
 
-	for (var/I in hear)
-		if (isobj(I))
-			spawn(0)
-				if (I) //It's possible that it could be deleted in the meantime.
-					var/obj/O = I
-					O.show_message( message, 2, deaf_message, TRUE)
-		else if (ismob(I))
-			var/mob/M = I
-			var/msg = message
-			if (self_message && M==src)
-				msg = self_message
-			M.show_message( msg, 2, deaf_message, TRUE)
+	for (var/mob/M in hear)
+		var/msg = message
+		if (self_message && M == src)
+			msg = self_message
+		M.show_message(msg, 2, deaf_message, TRUE)
 
 
 /// Returns the mob whose real name matches msg, or FALSE when none does.

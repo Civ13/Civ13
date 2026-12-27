@@ -851,6 +851,8 @@ default behaviour is:
 		s_active.close(src)
 
 	update_vision_cone()
+	if (isturf(loc))
+		npc_spatial_index_mob(src)
 	// Speech bubbles are client images on the speaker (chat_overlay.dm) and
 	// follow them by themselves. Moving the bubble objects along dropped every
 	// finished bubble onto the speaker's tile, where they piled up for good.

@@ -231,7 +231,7 @@ var/legacy_runtime_error = FALSE
 	var/list/pair = islist(after) ? after["skills"]["crafting"] : null
 	legacy_check(islist(pair) && pair[1] == 200, "a restart keeps the body skills")
 	legacy_check(!valid_death_legacy_record(list("version" = 1, "accounts" = list("x" = list("at" = "soon")))), "a malformed record is refused")
-	legacy_check(!valid_death_legacy_record(list("version" = 2, "accounts" = decoded["death_legacy"]["accounts"])), "an unknown version is refused")
+	legacy_check(!valid_death_legacy_record(list("version" = 3, "accounts" = decoded["death_legacy"]["accounts"])), "an unknown version is refused")
 	death_legacy_test_hours += 200
 	death_legacy_prune()
 	legacy_check(!death_legacies.len, "old records are dropped")

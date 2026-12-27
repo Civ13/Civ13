@@ -161,6 +161,10 @@ var/global/datum/player_activity/player_activity = new
 
 /// Ends a client's tracked session and logs a leave event with its duration and reason.
 /datum/player_activity/proc/session_end(client/C, reason = null)
+#ifdef CORE_HAS_ASSETS
+	if (C)
+		civ13_assets_on_client_disconnect(C)
+#endif
 	if(!enabled() || !C) return
 	var/list/S = sessions[C.ckey]
 	if(!S) return
@@ -265,6 +269,36 @@ var/global/datum/player_activity/player_activity = new
 	if(top == burn) return list("burned", null)
 	if(top == tox) return list("poison", null)
 	return list("wounded", null)
+
+// Physical death method decoupled from who dealt the blow (used by death_legacy.dm).
+/// Returns the physical method of death for human H, independent of killer kind.
+/proc/player_activity_death_method(mob/living/human/H)
+	if(!istype(H)) return "unknown"
+	if(istext(H.death_method_override) && length(H.death_method_override))
+		return H.death_method_override
+	if(H.offering_sacrificed) return "sacrificed"
+	if(H.body_desecrated) return "desecrated"
+	if(H.justice_executed) return "executed"
+	if(H.offered_to_god) return "offered"
+	if(H.died_by_own_hand) return "self"
+	if(!H.get_organ("head")) return "decapitated"
+	if(H.getBrainLoss() >= 45) return "brain_trauma"
+	if(H.calories <= 0) return "starved"
+	if(H.water <= 0) return "thirst"
+	if(H.species)
+		if(H.bodytemperature < H.species.cold_level_1) return "cold"
+		if(H.bodytemperature > H.species.heat_level_1) return "heat"
+	if(H.disease) return "disease"
+	var/brute = H.getBruteLoss()
+	var/burn = H.getBurnLoss()
+	var/oxy = H.getOxyLoss()
+	var/tox = H.getToxLoss()
+	var/top = max(brute, burn, oxy, tox)
+	if(top <= 0) return "unknown"
+	if(top == oxy) return istype(get_turf(H), /turf/floor/beach/water) ? "drowned" : "suffocated"
+	if(top == burn) return burn >= 120 ? "combat_burn" : "burned"
+	if(top == tox) return "poison"
+	return "wounded"
 
 /// Logs a player character's death with its cause, season and time of day.
 /datum/player_activity/proc/death(mob/living/human/H, gibbed)

@@ -108,7 +108,7 @@ var/global/list/nation_assembly_tiers = nation_assembly_tiers_table()
 		var/mob/living/human/H = C.mob
 		if (C.ckey == actor || (istype(H) && owner_key_account(H.persistence_owner_ckey) == actor))
 			return C.mob
-	return null
+	return discord_play_mob_for_account(actor)
 
 // The id a faction is known by across the lands: a colony goes by its parent.
 /// Returns the nation faction id of the faction called name, or null.

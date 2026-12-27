@@ -99,13 +99,13 @@
 	// Bumped each time the source changes; orders must carry the current one.
 	var/token = 1
 	// The source held in place of the context while it lasts; the viewer for STATUS.
-	var/tmp/atom/pinned = null
+	var/tmp/datum/pinned = null
 	// The WORK page's source, made the first time the character works.
-	var/obj/context_work_survey/work = null // owned
+	var/datum/context_work_survey/work = null // owned
 	// The ROOM page's source, made the first time the character stands in a room.
-	var/obj/context_room_survey/room = null // owned
+	var/datum/context_room_survey/room = null // owned
 	// The TRAVEL page's source, made the first time the character is out on foot.
-	var/obj/context_travel_survey/travel = null // owned
+	var/datum/context_travel_survey/travel = null // owned
 
 /datum/mfd/context/Destroy()
 	SET_WEAK(pinned, null)
@@ -138,15 +138,15 @@
 		if (islist(P) && P.len)
 			return A
 	if (!work)
-		work = new /obj/context_work_survey(null, viewer)
+		work = new /datum/context_work_survey(viewer)
 	if (work.mfd_usable(viewer))
 		return work
 	if (!room)
-		room = new /obj/context_room_survey(null, viewer)
+		room = new /datum/context_room_survey(viewer)
 	if (room.mfd_usable(viewer))
 		return room
 	if (!travel)
-		travel = new /obj/context_travel_survey(null, viewer)
+		travel = new /datum/context_travel_survey(viewer)
 	if (travel.mfd_usable(viewer))
 		return travel
 	return viewer
@@ -155,7 +155,7 @@
 // no settings, so nothing of the old one carries over.
 /// Moves the display to the source the character works now. Returns TRUE when it changed.
 /datum/mfd/context/proc/follow()
-	var/atom/A = pick_source()
+	var/datum/A = pick_source()
 	if (A == source)
 		return FALSE
 	SET_WEAK(source, A)
@@ -188,13 +188,13 @@
 	return source == travel ? "TRAVEL" : "VEHICLE"
 
 /datum/mfd/context/tick()
-	timer = null
+	if (QDELETED(src))
+		return
 	if (!viewer_ok())
 		close()
 		return
 	follow()
 	send(FALSE)
-	timer = addtimer(CALLBACK(src, PROC_REF(tick)), mfd_frame().step, TIMER_STOPPABLE)
 
 /datum/mfd/context/handle(mob/M, list/href_list)
 	if (!M || M != viewer || mfd_context_of(M) != src)
@@ -205,6 +205,9 @@
 	var/order = href_list["mfd"]
 	if (!order || order == "other")
 		return
+	// Client-ready handshake carries no context token; forward directly to core handler.
+	if (order == "mfd_ready")
+		return ..()
 	// An order from a page of the source before this one is dropped.
 	if (text2num(href_list["t"]) != token)
 		return

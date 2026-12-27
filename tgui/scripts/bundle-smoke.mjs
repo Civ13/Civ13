@@ -97,7 +97,7 @@ try {
   assert.equal(w.document.querySelectorAll('table[aria-label="Religion list"] tbody tr').length, 3);
   assert.ok(w.document.body.textContent.includes('Fictional zero'));
   assert.deepEqual([...w.document.querySelectorAll('table[aria-label="Religion list"] tbody tr')].map(row => [...row.querySelectorAll('td')].map(td => td.textContent).join('|')),
-    ['Priests|12', 'Shamans|0', 'Monks|0']);
+    ['Priests|-|12', 'Shamans|-|0', 'Monks|-|0']);
   assert.ok(w.document.body.textContent.includes('<script>inert</script>'));
   assert.equal(w.document.querySelectorAll('script:not([src])').length, 0);
   assert.equal(w.document.querySelectorAll('table button,table a').length, 0);

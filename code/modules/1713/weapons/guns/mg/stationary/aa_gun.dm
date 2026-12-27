@@ -20,7 +20,7 @@
 	good_mags = list(/obj/item/ammo_magazine/a40mm_flak)
 	ammo_type = /obj/item/ammo_casing/a40mm_flak
 	firemodes = list(
-		list(name = "flak", burst=1, burst_delay=4, accuracy=list(2)),
+		list(name = "flak", burst=1, burst_delay=4, accuracy_add=2),
 		)
 
 /obj/item/ammo_magazine/a40mm_flak

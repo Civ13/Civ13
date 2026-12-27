@@ -47,6 +47,8 @@ var/global/assembly_probe_runtime_errors = 0
 		GLOB.dir_set_event = new /decl/observ/dir_set
 	if (!GLOB.moved_event)
 		GLOB.moved_event = new /decl/observ/moved
+	if (!GLOB.dir_set_event)
+		GLOB.dir_set_event = new /decl/observ/dir_set
 	// ---- 1. piece_projects.dm + core /datum/piece_plan compatibility ----
 	var/datum/slipway_design/schooner/SCH = new
 	assembly_probe_check(istype(SCH, /datum/piece_plan), "slipway_design inherits core /datum/piece_plan")
@@ -331,6 +333,37 @@ var/global/assembly_probe_runtime_errors = 0
 	qdel(HP2)
 	qdel(HP)
 
+	// ---- 7b. Cross-domain: staged house costs, one survey code, repair outlines ----
+	var/datum/house_plan/XA = new
+	XA.name = "Stone Watchhouse"
+	XA.set_cell(1, 2, 2, "w", "S", "w", null)
+	XA.set_cell(1, 3, 2, "w", "D", "w", null)
+	var/datum/house_plan/XB = new
+	XB.name = "Stone Watchhouse"
+	XB.set_cell(1, 3, 2, "w", "D", "w", null)
+	XB.set_cell(1, 2, 2, "w", "S", "w", null)
+	var/xcode = XA.survey_code()
+	assembly_probe_check(istext(xcode) && XA.to_code() == XB.to_code() && xcode == XB.survey_code(), "house plans built up in any order give one C13HOUSE code and one survey code")
+	var/datum/piece_plan/XPLAN = XA.staged_piece_plan()
+	var/list/xcost = XPLAN ? XPLAN.total_cost() : list()
+	var/list/xmat = XA.materials()
+	var/xcost_ok = xcost.len && xcost.len == xmat.len
+	for (var/xm in xmat)
+		if (xcost[xm] != xmat[xm])
+			xcost_ok = FALSE
+	assembly_probe_check(xcost_ok, "staged house piece_plan costs match house_plan materials() exactly")
+	var/datum/house_plan/XC = new
+	XC.name = "Stone Watchhouse"
+	XC.set_cell(1, 2, 2, "w", "S", "w", null)
+	assembly_probe_check(!house_plan_repair_outlines(XA, XB).len && house_plan_repair_outlines(XC, XA).len > 0, "house_plan_repair_outlines is empty for identical plans and lists the missing door cell")
+	var/datum/house_plan/XS = house_plan_storey_slice(XA, 1)
+	assembly_probe_check(istype(XS) && XS.to_code() == XA.to_code(), "house_plan_storey_slice keeps a single-storey plan unchanged")
+	qdel(XS)
+	qdel(XC)
+	qdel(XPLAN)
+	qdel(XB)
+	qdel(XA)
+
 	// ---- 8. civ13_single_atom adapter (furniture, modular computer, C13GUN/1) ----
 	var/obj/structure/bed/CHAIR = new
 	CHAIR.name = "Oak Armchair"
@@ -340,6 +373,16 @@ var/global/assembly_probe_runtime_errors = 0
 	CHAIR.furniture_upholstery_b = furniture_upholstery_record("leather")
 	var/datum/assembly/civ13/FURN_ASM = assembly_from_modular_furniture(CHAIR)
 	assembly_probe_check(istype(FURN_ASM) && FURN_ASM.domain == "furniture" && FURN_ASM.capability_total("comfort") == 2, "assembly_from_modular_furniture adapts chair upholstery into slot_host")
+	var/datum/assembly_blueprint/FBP = assembly_survey(FURN_ASM)
+	var/datum/assembly_blueprint/FBP2 = assembly_codec_decode(assembly_codec_encode(FBP))
+	var/datum/assembly/civ13/FURN2 = civ13_assembly_instantiate(FBP2)
+	var/obj/structure/bed/CHAIR2 = new
+	modular_furniture_apply_state(CHAIR2, assembly_furniture_state(FURN2))
+	assembly_probe_check(CHAIR2.modular_furniture_shape == CHAIR.modular_furniture_shape && CHAIR2.furniture_finish == CHAIR.furniture_finish && CHAIR2.furniture_upholstery_a == CHAIR.furniture_upholstery_a && CHAIR2.furniture_upholstery_b == CHAIR.furniture_upholstery_b, "furniture state survives survey, C13ASM/2 codec and apply byte-for-byte")
+	qdel(CHAIR2)
+	qdel(FURN2)
+	qdel(FBP2)
+	qdel(FBP)
 	qdel(FURN_ASM)
 	qdel(CHAIR)
 
@@ -349,10 +392,31 @@ var/global/assembly_probe_runtime_errors = 0
 	qdel(COMP_ASM)
 	qdel(MC)
 
+	var/obj/structure/modular_computer/MC2 = new
+	new /obj/item/computer_module/processor/microprocessor(MC2)
+	var/datum/assembly/civ13/COMP2 = assembly_from_modular_computer(MC2)
+	var/list/man_live = modular_computer_manifest(MC2)
+	var/datum/assembly_blueprint/CBP = assembly_survey(COMP2)
+	var/datum/assembly_blueprint/CBP2 = assembly_codec_decode(assembly_codec_encode(CBP))
+	var/datum/assembly/civ13/COMP3 = civ13_assembly_instantiate(CBP2)
+	assembly_probe_check(man_live.len == 1 && jointext(man_live, "\n") == jointext(assembly_computer_manifest(COMP3), "\n"), "computer module manifest survives survey and C13ASM/2 codec unchanged")
+	qdel(COMP3)
+	qdel(CBP2)
+	qdel(CBP)
+	qdel(COMP2)
+	qdel(MC2)
+
 	var/gun_code = "C13GUN/1/Field_Carbine/wood_stock/bolt_receiver/internal_mag/rifled_barrel/7.62mm/rifle_wood"
 	var/datum/assembly/civ13/GUN_ASM = assembly_from_gun_code(gun_code)
 	var/gun_code2 = gun_code_from_assembly(GUN_ASM)
 	assembly_probe_check(istype(GUN_ASM) && gun_code2 == gun_code, "C13GUN/1 -> assembly -> C13GUN/1 roundtrips losslessly")
+	var/datum/assembly_blueprint/GBP = assembly_survey(GUN_ASM)
+	var/datum/assembly_blueprint/GBP2 = assembly_codec_decode(assembly_codec_encode(GBP))
+	var/datum/assembly/civ13/GUN2 = civ13_assembly_instantiate(GBP2)
+	assembly_probe_check(gun_code_from_assembly(GUN2) == gun_code, "C13GUN/1 survives survey and C13ASM/2 codec byte-for-byte")
+	qdel(GUN2)
+	qdel(GBP2)
+	qdel(GBP)
 	qdel(GUN_ASM)
 
 	// ---- 9. Live MFD v2 providers & Virtual Blueprint Preview adapter ----

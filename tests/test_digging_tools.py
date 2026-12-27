@@ -136,7 +136,7 @@ class DiggingToolRules(unittest.TestCase):
         self.assertIn('var/completed = do_after(actor, duration, wall, needhand = FALSE, mining_context = src)', mining)
         self.assertIn('if (completed && valid(actor, wall))\n\t\t\t\tcommitted = TRUE', mining)
         self.assertLess(mining.index('committed = TRUE'), mining.index('wall.collapse_check()'))
-        self.assertEqual(mining.count('wall.mining_proc(actor)'), 1)
+        self.assertEqual(mining.count('wall.mining_proc(actor, 0, tool)'), 1)
         research = 'code/modules/research_tree/research_node.dm'
         # The digging tools' unlocks: the simple ones open with the first tools.
         rows = dict(re.findall(r'(?m)^\s*"((?:' + PICK + '|' + SHOVEL + r')[\w/]*)" = "(\w+)"', source(research)))
