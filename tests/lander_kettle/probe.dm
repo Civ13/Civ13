@@ -242,6 +242,20 @@ var/body_runtime_error = FALSE
 	body_check(H.loc == D.loc && box.loc == locate(10, 9, 1), "whoever goes through steps into the lock, with what they pull behind them")
 	sleep(20)
 	body_check(H.loc == locate(10, 7, 1) && box.loc == H.loc, "and out on the far side, where that follows")
+	// The far side blocked, or the pull let go, while they are in the lock.
+	H.pulling = null
+	box.loc = locate(10, 7, 1)
+	H.loc = locate(10, 9, 1)
+	D.walk_through(H, locate(10, 7, 1))
+	body_check(H.loc == locate(10, 9, 1), "a far side blocked meanwhile sends them back")
+	box.loc = locate(10, 10, 1)
+	H.pulling = box
+	spawn (0)
+		D.walk_through(H, locate(10, 7, 1))
+	sleep(2)
+	H.pulling = null
+	sleep(20)
+	body_check(H.loc == locate(10, 7, 1) && box.loc == locate(10, 9, 1), "what they let go of in the lock stays behind")
 	D.cycling = TRUE
 	D.shut_doors()
 	body_check(D.icon_state == "hatch_closing" && D.cycling, "the lock stays taken while its doors swing shut")

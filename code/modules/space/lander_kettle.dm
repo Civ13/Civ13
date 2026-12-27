@@ -586,16 +586,24 @@
 	sleep(KETTLE_HATCH_STEP + (H.client ? world.tick_lag : 0)) // a player's last slide has to end first
 	if (QDELETED(H) || H.loc != lock) // taken out of the lock some other way
 		return
+	if (!way_clear(T)) // blocked while they were in the lock
+		to_chat(H, SPAN_WARNING("Something blocks the far side of \the [src]."))
+		if (way_clear(near))
+			step_over(H, H, near)
+		return // else they stand in the lock, and can step out either way
 	step_over(H, H, T)
-	if (!pulled || QDELETED(pulled) || pulled.loc != near)
+	if (!still_pulls(H, pulled, near))
 		return
 	step_over(H, pulled, lock)
 	sleep(KETTLE_HATCH_STEP + (H.client ? world.tick_lag : 0)) // a player's last slide has to end first
-	if (QDELETED(pulled) || pulled.loc != lock)
+	if (!still_pulls(H, pulled, lock) || H.loc != T || !way_clear(T))
 		return
 	step_over(H, pulled, T)
-	if (!QDELETED(H) && H.loc == T)
-		H.start_pulling(pulled)
+	H.start_pulling(pulled)
+
+/// Returns TRUE while H still pulls A, which stands on T and can be moved.
+/obj/structure/lander_hull/hatch/proc/still_pulls(mob/living/human/H, atom/movable/A, turf/T)
+	return A && !QDELETED(H) && !QDELETED(A) && H.pulling == A && !A.anchored && A.loc == T
 
 /// Returns the turf on the far side of the hatch from user, or null when they stand beside it.
 /obj/structure/lander_hull/hatch/proc/far_side(mob/user)

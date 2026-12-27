@@ -15183,6 +15183,7 @@
 "/obj/structure/lander_hull/hatch:show_doors": ["open, moving = FALSE", "Draws both doors open or shut; moving plays the swing instead."],
 "/obj/structure/lander_hull/hatch:shut_doors": ["", "Shuts the doors behind whoever went through, and frees the lock once they are shut."],
 "/obj/structure/lander_hull/hatch:step_over": ["mob/living/human/H, atom/movable/A, turf/T", "Puts A on T, next to where it is, and draws it going there at H's walk through the hatch."],
+"/obj/structure/lander_hull/hatch:still_pulls": ["mob/living/human/H, atom/movable/A, turf/T", "Returns TRUE while H still pulls A, which stands on T and can be moved."],
 "/obj/structure/lander_hull/hatch:walk_through": ["mob/living/human/H, turf/T", "Walks H through the open hatch to T, with what they pull behind them."],
 "/obj/structure/lander_hull/hatch:way_clear": ["turf/T", "Returns TRUE when nothing solid stands on T."],
 "/obj/structure/lander_hull:kettle": ["", "Returns the Kettle this panel belongs to, or null."],
