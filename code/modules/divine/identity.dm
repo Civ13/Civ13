@@ -82,9 +82,23 @@ var/global/list/divine_identities = null
 	L -= ckey(who)
 	return divine_identities_save()
 
-/proc/divine_identity_is_staff(who)
+// TRUE only for staff holding R_ADMIN (never God-role or minor-god players).
+/proc/divine_is_admin_staff(who)
+	if (!istext(who))
+		return FALSE
+	who = ckey(who)
+	if (!who)
+		return FALSE
 	var/datum/admins/D = admin_datums[who]
-	return (D && (D.rights & R_ADMIN)) || divine_god_role_has(who) // divine_god_role.dm: God-role players play gods too
+	return !!(D && (D.rights & R_ADMIN))
+
+// TRUE for staff holding R_ADMIN or players granted the God role / minor godhood.
+/proc/divine_has_god_access(who)
+	return divine_is_admin_staff(who) || divine_god_role_has(who) // divine_god_role.dm: God-role players play gods too
+
+// Legacy alias kept for compatibility; callers distinguish admin staff vs god access.
+/proc/divine_identity_is_staff(who)
+	return divine_has_god_access(who)
 
 // label -> deity name, one row per god, for players to pick from. Two admins
 // sharing a name share one row (the first title found is shown).
@@ -93,7 +107,7 @@ var/global/list/divine_identities = null
 	var/list/seen = list()
 	var/list/L = divine_identities_load()
 	for (var/who in L)
-		if (!divine_identity_is_staff(who))
+		if (!divine_has_god_access(who))
 			continue
 		var/list/entry = L[who]
 		var/key = divine_book_key(entry["name"])
@@ -118,7 +132,7 @@ var/global/list/divine_identities = null
 	var/list/L = divine_identities_load()
 	for (var/who in L)
 		var/list/entry = L[who]
-		if (divine_book_key(entry["name"]) == key && divine_identity_is_staff(who))
+		if (divine_book_key(entry["name"]) == key && divine_has_god_access(who))
 			return divine_identity_label(entry)
 	return deity
 

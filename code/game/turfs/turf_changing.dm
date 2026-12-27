@@ -43,11 +43,17 @@ var/global/list/underground_live_levels = list()
 	// So are the rooms its cells are in (compartments.dm), until they are found again.
 	var/datum/compartment/old_compartment = compartment
 	var/list/old_compartment_storeys = compartment_storeys
+	var/dmm_suite/preloader/old_dmm_preloader = dmm_preloader
+	dmm_preloader = null
 	var/turf/W
 	if(nomads_event && ispath(path, /turf/floor/lava))
 		W = new path(src, null, nomads_event)
 	else
 		W = new path(src)
+	if (old_dmm_preloader)
+		old_dmm_preloader.load(W)
+	if (istype(W, /turf/sky) && !istype(W, /turf/sky/building/unformed) && !ground_placing && !(building_allocating_z && W.z == building_allocating_z))
+		W.turf_base_new()
 
 	W.levelupdate()
 	// Graded ground stays at its height when the turf on it changes.

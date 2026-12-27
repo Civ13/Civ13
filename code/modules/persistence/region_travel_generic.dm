@@ -348,6 +348,14 @@ var/global/list/region_travel_generic_other = list()
 	if(hung)
 		if(!fields) fields = list()
 		fields["lock_carried"] = hung.carried()
+	// A research bench crossing into another region carries the era it reached
+	// without ratcheting the local bench on the home land (research_bench.dm).
+	if(root && root < REGION_TRAVEL_ROOT_GROUND && istype(I, /obj/structure/research_bench))
+		var/obj/structure/research_bench/bench_export = I
+		var/export_floor = bench_export.era_max_tier()
+		if(export_floor > 0)
+			if(!fields) fields = list()
+			fields["era_floor"] = export_floor
 	if((fields ? fields.len : 0) + (nums ? nums.len : 0) + (paths ? paths.len : 0) > REGION_TRAVEL_GENERIC_FIELDS) return null
 	if(fields) R["v"] = fields
 	if(nums) R["n"] = nums

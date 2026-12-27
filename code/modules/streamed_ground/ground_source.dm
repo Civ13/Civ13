@@ -142,13 +142,19 @@
 					stock_first(new /obj/structure/closet/cabinet(T))
 	if (part)
 		if (part != "wall")
-			streamed_ground.spawn_roof(/obj/roof/wood/zombie_city, T)
+			if (streamed_ground)
+				streamed_ground.spawn_roof(/obj/roof/wood/zombie_city, T)
+			else
+				new /obj/roof/wood/zombie_city(T)
 		return
 	if (trees && !on_road(T.x, T.y) && ground_hash(seed, T.x, T.y, 4) % 100 < trees)
 		// Nothing grows against a house.
 		if (house_x && T.x > house_x - 3 && T.x < house_x + 15 && T.y > house_y - 3 && T.y < house_y + 13)
 			return
-		streamed_ground.spawn_live_tree(T)
+		if (streamed_ground)
+			streamed_ground.spawn_live_tree(T)
+		else
+			new /obj/structure/wild/tree/live_tree(T)
 
 #undef COUNTRY_ROAD_EVERY
 #undef COUNTRY_ROAD_WIDE

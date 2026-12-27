@@ -374,17 +374,51 @@
 
 /// Dives the submersible. Returns FALSE when it cannot dive.
 /obj/structure/submersible/proc/dive(mob/user)
+	if (busy)
+		if (user && !QDELETED(user))
+			to_chat(user, SPAN_WARNING("\The [src] is already changing depth."))
+		return FALSE
 	var/why = dive_refusal()
 	if (why)
-		to_chat(user, SPAN_WARNING(why))
+		if (user && !QDELETED(user))
+			to_chat(user, SPAN_WARNING(why))
 		return FALSE
 	busy = TRUE
 	crew_message(SPAN_NOTICE("The ballast starts to flood."))
 	sleep(SUBMERSIBLE_DIVE_TIME)
+	if (QDELETED(src))
+		return FALSE
 	busy = FALSE
 	why = dive_refusal()
 	if (why)
-		to_chat(user, SPAN_WARNING(why))
+		if (user && !QDELETED(user))
+			to_chat(user, SPAN_WARNING(why))
+		return FALSE
+	sea_storey_sub_set(-1)
+	crew_message(SPAN_NOTICE("\The [src] slips under."))
+	return TRUE
+
+/// Starts a dive asynchronously for a display order, locking busy synchronously. Returns a refusal text or null.
+/obj/structure/submersible/proc/begin_dive(mob/user)
+	if (busy)
+		return "It is already changing depth."
+	var/why = dive_refusal()
+	if (why)
+		return why
+	busy = TRUE
+	crew_message(SPAN_NOTICE("The ballast starts to flood."))
+	addtimer(CALLBACK(src, PROC_REF(finish_dive), user), SUBMERSIBLE_DIVE_TIME)
+	return null
+
+/// Completes a dive started by begin_dive().
+/obj/structure/submersible/proc/finish_dive(mob/user)
+	if (QDELETED(src))
+		return FALSE
+	busy = FALSE
+	var/why = dive_refusal()
+	if (why)
+		if (user && !QDELETED(user))
+			to_chat(user, SPAN_WARNING(why))
 		return FALSE
 	sea_storey_sub_set(-1)
 	crew_message(SPAN_NOTICE("\The [src] slips under."))
@@ -395,20 +429,60 @@
 /obj/structure/submersible/proc/surface_turf()
 	return submerged() ? sea_storey_sub_surface_turf() : null
 
+/// Returns why the submersible cannot surface here, or null when it can.
+/obj/structure/submersible/proc/surface_refusal()
+	if (!submerged())
+		return "It is not under water."
+	if (!surface_turf())
+		return "Something is overhead, or the sea above is not open."
+	return null
+
 /// Brings the submersible up to the surface. Returns FALSE when it cannot.
 /obj/structure/submersible/proc/surface(mob/user)
-	if (!submerged())
-		to_chat(user, SPAN_WARNING("It is not under water."))
+	if (busy)
+		if (user && !QDELETED(user))
+			to_chat(user, SPAN_WARNING("\The [src] is already changing depth."))
 		return FALSE
-	if (!surface_turf())
-		to_chat(user, SPAN_WARNING("Something is overhead, or the sea above is not open."))
+	var/why = surface_refusal()
+	if (why)
+		if (user && !QDELETED(user))
+			to_chat(user, SPAN_WARNING(why))
 		return FALSE
 	busy = TRUE
 	crew_message(SPAN_NOTICE("Air hisses into the ballast."))
 	sleep(SUBMERSIBLE_DIVE_TIME)
+	if (QDELETED(src))
+		return FALSE
 	busy = FALSE
 	if (!surface_turf())
-		to_chat(user, SPAN_WARNING("Something moved overhead."))
+		if (user && !QDELETED(user))
+			to_chat(user, SPAN_WARNING("Something moved overhead."))
+		return FALSE
+	sea_storey_sub_set(0)
+	update_icon()
+	crew_message(SPAN_NOTICE("\The [src] reaches the surface."))
+	return TRUE
+
+/// Starts surfacing asynchronously for a display order, locking busy synchronously. Returns a refusal text or null.
+/obj/structure/submersible/proc/begin_surface(mob/user)
+	if (busy)
+		return "It is already changing depth."
+	var/why = surface_refusal()
+	if (why)
+		return why
+	busy = TRUE
+	crew_message(SPAN_NOTICE("Air hisses into the ballast."))
+	addtimer(CALLBACK(src, PROC_REF(finish_surface), user), SUBMERSIBLE_DIVE_TIME)
+	return null
+
+/// Completes surfacing started by begin_surface().
+/obj/structure/submersible/proc/finish_surface(mob/user)
+	if (QDELETED(src))
+		return FALSE
+	busy = FALSE
+	if (!surface_turf())
+		if (user && !QDELETED(user))
+			to_chat(user, SPAN_WARNING("Something moved overhead."))
 		return FALSE
 	sea_storey_sub_set(0)
 	update_icon()

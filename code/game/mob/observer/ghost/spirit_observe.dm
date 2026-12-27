@@ -35,7 +35,9 @@
 
 // TRUE when this ghost observes as a limited spirit.
 /mob/observer/ghost/proc/is_spirit()
-	if (!map || !map.persistence || admin_ghosted || divine_sight) // divine_sight.dm: a god watching keeps its sight
+	if (!map || !map.persistence || divine_sight) // divine_sight.dm: a god watching keeps its sight
+		return FALSE
+	if (admin_ghosted && client && client.holder)
 		return FALSE
 	if (client && client.holder && (client.holder.rights & (R_ADMIN|R_MOD)))
 		return FALSE

@@ -46,6 +46,19 @@ class SketchTests(unittest.TestCase):
         self.assertIn('"Copy the sheet in my hand into my notes"', SKETCHES)
         self.assertIn('DRAUGHT_IMPORT_LABEL', SKETCHES)
 
+    def test_sketches_save_on_commit_without_polling_and_protect_open_sheets(self):
+        # No perpetual polling timer: saving commits directly via on_saved().
+        self.assertNotIn('addtimer(', SKETCHES)
+        self.assertNotIn('DESIGN_SKETCH_SAVE_WAIT', SKETCHES)
+        self.assertIn('/obj/item/ship_draught/proc/on_saved(', SHEET)
+        on_saved = body(SKETCHES, '/obj/item/ship_draught/sketch/on_saved(')
+        self.assertIn('!B.loading', on_saved)
+        self.assertIn('B.save()', on_saved)
+        prune = body(SKETCHES, '/datum/design_sketchbook/proc/prune(')
+        self.assertIn('designer_session_open_for_sheet(S)', prune)
+        kinds = (ROOT / 'code/modules/naval/draught_kinds.dm').read_text(encoding='utf-8')
+        self.assertIn('on_saved(H)', body(kinds, '/obj/item/ship_draught/proc/draught_import('))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -89,6 +89,7 @@ class Solid:
         self.w, self.d, self.h, self.x, self.y, self.z = w, d, h, x, y, z
         self.c = np.zeros((h, d, w, 4), np.uint8)
         self.out = np.zeros((h, d, w, 2), np.float32)  # which way an upright round body faces there, for one smooth light round it
+        self.up = np.zeros((h, d, w, 1), np.float32)  # how far up a round roof faces there, from 0 to 1, for one smooth light over it
 
     def set(self, x, y, z, colour):
         x, y, z = math.floor(x), math.floor(y), math.floor(z)
@@ -162,7 +163,7 @@ class Solid:
 
     # ------------------------------------------------------------ drawing
     def faces(self):
-        """-> [(points, colours, way it faces, way its round body faces there)] of every cube face that shows, the tile's middle at 0, 0."""
+        """-> [(points, colours, way it faces, way its round body faces there, how far up its round roof does)] of every cube face that shows, the tile's middle at 0, 0."""
         full = np.pad(self.c[..., 3] > 0, 1)
         body, spot = full[1:-1, 1:-1, 1:-1], (np.arange(SPOTS) + 0.5) / SPOTS
         one, two = (grid.ravel() for grid in np.meshgrid(spot, spot))
@@ -176,7 +177,7 @@ class Solid:
             z, y, x = np.nonzero(body & ~hidden)
             points = [(at[:, None] + corner + move).ravel() for at, corner, move in zip((x, y, z), (self.x - TILE / 2, self.y - TILE / 2, self.z), spots)]
             repeat = lambda a: np.repeat(a[z, y, x], SPOTS * SPOTS, axis=0).astype(np.float32)
-            out.append((points, repeat(self.c[..., :3]), way, repeat(self.out)))
+            out.append((points, repeat(self.c[..., :3]), way, repeat(self.out), repeat(self.up)))
         return out
 
     def sides(self):
@@ -194,7 +195,7 @@ class Solid:
         (wide, high), across_fine, up_fine = size, size[0] * FINE, size[1] * FINE
         cos, sin = math.cos(angle), math.sin(angle)
         across, up, away, colour = [], [], [], []
-        for (x, y, z), shade, way, bend in faces:
+        for (x, y, z), shade, way, bend, rise in faces:
             square = 1 if way is None else -(way[0] * sin + way[1] * cos)  # how squarely the face looks at the camera
             if square <= 0.01:
                 continue
@@ -202,10 +203,11 @@ class Solid:
             across.append(x * cos - y * sin)
             up.append(far * SQUASH + z)
             away.append(far)
+            around = np.clip(-(bend[:, 0] * sin + bend[:, 1] * cos), 0, 1)[:, None]
             if way is not None:
-                around = np.clip(-(bend[:, 0] * sin + bend[:, 1] * cos), 0, 1)
-                square = np.where(bend.any(axis=1), around, square)[:, None]
-            colour.append(shade * (1.05 if way is None else 0.74 + 0.26 * square))
+                square = np.where(bend.any(axis=1)[:, None], around, square)
+            light = 1.05 if way is None else 0.74 + 0.26 * square
+            colour.append(shade * np.where(rise > 0, 1.05 * rise + (0.74 + 0.26 * around) * (1 - rise), light))
         across, up, away, colour = (np.concatenate(part) for part in (across, up, away, colour))
         column, row = np.floor((across + wide / 2) * FINE).astype(int), np.floor((high - foot - up) * FINE).astype(int)
         inside = (column >= 0) & (row >= 0) & (column < across_fine) & (row < up_fine)

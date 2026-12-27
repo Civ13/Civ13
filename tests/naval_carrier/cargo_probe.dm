@@ -477,11 +477,13 @@ var/naval_runtime_error = FALSE
 	qdel(bench_fresh)
 	var/obj/structure/research_bench/bench_fallback = new(bench_yard)
 	map.ordinal_age = 3
-	map.note_research_era()
+	naval_check(bench_fallback.bench_tier() == 3 && bench_fallback.era_floor == 0, "a local bench tracks the current era without ratcheting era_floor")
 	map.ordinal_age = 0
-	naval_check(bench_fallback.era_floor == 3 && bench_fallback.bench_tier() == 3, "a bench keeps the highest era it has reached when the land falls back ([bench_fallback.bench_tier()], floor [bench_fallback.era_floor])")
-	bench_fallback.note_era("bad")
-	naval_check(bench_fallback.era_floor == 3, "a malformed era does not lower a bench")
+	naval_check(bench_fallback.era_floor == 0 && bench_fallback.bench_tier() == 0, "a local bench regresses when the land falls back ([bench_fallback.bench_tier()], floor [bench_fallback.era_floor])")
+	map.ordinal_age = 3
+	bench_fallback.era_floor = 3
+	bench_fallback.after_load()
+	naval_check(bench_fallback.era_floor == 0, "legacy saved local era_floor at or below ordinal_age resets on load")
 	qdel(bench_fallback)
 	map.ordinal_age = old_age
 

@@ -252,3 +252,5 @@ export type WeaponInspectData = {
   // view: optional; the view a newly opened window starts on (attachments or internals). The game does not send it; previews do.
   view?: string;
 };
+export type { MtgArenaData } from './interfaces/MtgArena/types';
+export type { DesignPlannerData } from './interfaces/DesignPlanner/types.ts';

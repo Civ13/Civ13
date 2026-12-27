@@ -10,13 +10,12 @@
 // Each sketch is an /obj/item/ship_draught/sketch kept out of the world, so
 // every designer takes it as it takes a sheet. The notes belong to the
 // account (not the character) and are saved as design codes in
-// data/player_saves/<k>/<ckey>/sketches.sav, a few seconds after a change; in
-// a shard group in the shared account folder (account_files.dm), so they
-// follow the player to every region.
+// data/player_saves/<k>/<ckey>/sketches.sav whenever a sketch is saved,
+// imported or removed; in a shard group in the shared account folder
+// (account_files.dm), so they follow the player to every region.
 // ============================================================
 
-#define DESIGN_SKETCH_MAX 12       // sketches one player keeps
-#define DESIGN_SKETCH_SAVE_WAIT 50 // deciseconds between looks for changes
+#define DESIGN_SKETCH_MAX 12 // sketches one player keeps
 
 /obj/item/ship_draught/sketch
 	name = "sketch"
@@ -29,6 +28,13 @@
 /obj/item/ship_draught/sketch/sketch_refused(mob/H)
 	to_chat(H, SPAN_WARNING("A sketch is only a drawing in your notes. Copy it onto a design sheet in your hand to use it on the ground."))
 	return TRUE
+
+/obj/item/ship_draught/sketch/on_saved(mob/user = null)
+	if (!length(owner_ckey))
+		return
+	var/datum/design_sketchbook/B = design_sketchbooks()[owner_ckey]
+	if (B && !B.loading && (src in B.sketches))
+		B.save()
 
 /// Every player's notes this round: ckey = /datum/design_sketchbook.
 /proc/design_sketchbooks()
@@ -50,9 +56,9 @@
 
 /datum/design_sketchbook
 	var/ckey = ""
-	var/list/sketches = list()   // /obj/item/ship_draught/sketch, oldest first
+	var/list/sketches = list()    // /obj/item/ship_draught/sketch, oldest first
 	var/list/saved_codes = list() // the codes as last written to disk
-	var/watching = FALSE
+	var/loading = FALSE
 	var/dropped = FALSE // replaced by a fresh read (design_sketchbook_arrived); never saves again
 
 /datum/design_sketchbook/New(owner)
@@ -94,11 +100,13 @@
 	F["codes"] >> codes
 	if (!islist(codes))
 		codes = list()
+	loading = TRUE
 	for (var/code in codes)
 		if (sketches.len >= DESIGN_SKETCH_MAX)
 			break
 		if (istext(code) && length(code) && draught_kinds[design_code_kind(code)])
 			add(code)
+	loading = FALSE
 	saved_codes = codes_now()
 
 /// Returns the design codes of all the sketches currently in the book.
@@ -126,22 +134,6 @@
 	saved_codes = codes
 	return TRUE
 
-/// Looks for changes every few seconds while the owner is online; a sketch
-/// is saved from its designer window, which does not tell the notes.
-/datum/design_sketchbook/proc/watch()
-	if (watching)
-		return
-	watching = TRUE
-	addtimer(CALLBACK(src, PROC_REF(look)), DESIGN_SKETCH_SAVE_WAIT)
-
-/// Saves the sketchbook and reschedules itself while the player is still connected.
-/datum/design_sketchbook/proc/look()
-	save()
-	if (directory[ckey] && !dropped)
-		addtimer(CALLBACK(src, PROC_REF(look)), DESIGN_SKETCH_SAVE_WAIT)
-	else
-		watching = FALSE
-
 /// A new sketch holding code ("" for a blank one), or null when the notes are full.
 /datum/design_sketchbook/proc/add(code)
 	if (sketches.len >= DESIGN_SKETCH_MAX)
@@ -164,7 +156,7 @@
 	for (var/obj/item/ship_draught/sketch/S in sketches.Copy())
 		if (QDELETED(S))
 			sketches -= S
-		else if (!length(S.draught_code))
+		else if (!length(S.draught_code) && !designer_session_open_for_sheet(S))
 			sketches -= S
 			qdel(S)
 
@@ -188,6 +180,7 @@
 	if (!D)
 		return FALSE
 	call(to_sheet, K["take"])(D)
+	to_sheet.on_saved()
 	qdel(D)
 	return TRUE
 
@@ -207,7 +200,6 @@
 		return
 	var/datum/design_sketchbook/B = design_sketchbook_for(H.ckey)
 	B.prune()
-	B.watch()
 	var/list/by_label = list()
 	var/n = 0
 	for (var/obj/item/ship_draught/sketch/S in B.sketches)
@@ -276,4 +268,3 @@
 			to_chat(H, SPAN_NOTICE("You tear the sketch out of your notes."))
 
 #undef DESIGN_SKETCH_MAX
-#undef DESIGN_SKETCH_SAVE_WAIT

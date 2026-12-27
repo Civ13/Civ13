@@ -104,9 +104,21 @@ class PartDescriptions(unittest.TestCase):
             with self.subTest(part=key):
                 self.assertIn(key, rows)
 
+    def test_every_seabase_plan_part_is_described(self):
+        seabase = (SPACE / 'seabase_plan.dm').read_text(encoding='utf-8')
+        seabase_help = (SPACE / 'seabase_plan_checks.dm').read_text(encoding='utf-8')
+        rows = book('seabase_plan', seabase_help)
+        block = seabase.split('/proc/seabase_plan_pieces()', 1)[1].split('\treturn table', 1)[0]
+        wanted = ['x'] + re.findall(r'^\t\t"(\w+)" = list\(', block, re.M)
+        self.assertGreaterEqual(len(wanted), 8)
+        for key in wanted:
+            with self.subTest(part=key):
+                self.assertIn(key, rows)
+
     def test_descriptions_are_sentences_without_em_dashes(self):
-        sources = {'vehicle_sheet': CAR_HELP, 'air_sheet': AIR_HELP, 'station_plan': STATION_HELP}
-        for kind in ('ship', 'sub', 'vehicle_sheet', 'air_sheet', 'station_plan'):
+        seabase_help = (SPACE / 'seabase_plan_checks.dm').read_text(encoding='utf-8')
+        sources = {'vehicle_sheet': CAR_HELP, 'air_sheet': AIR_HELP, 'station_plan': STATION_HELP, 'seabase_plan': seabase_help}
+        for kind in ('ship', 'sub', 'vehicle_sheet', 'air_sheet', 'station_plan', 'seabase_plan'):
             for key, texts in book(kind, sources.get(kind)).items():
                 for text in texts:
                     with self.subTest(kind=kind, part=key):
@@ -163,14 +175,18 @@ class StationDesigner(unittest.TestCase):
         self.assertNotRegex(self.SOURCE, r'var/global/')
 
     def test_the_page_is_one_raw_string_with_one_block_of_data(self):
-        page = self.SOURCE.split('/proc/station_designer_page()\n\treturn @{"', 1)[1]
-        self.assertEqual(page.count('"}'), 1)
-        page = page.split('"}', 1)[0]
-        self.assertEqual(page.count('@@DATA@@'), 1)
+        shared = self.SOURCE.split('/proc/habitat_designer_page(', 1)[1].split('\n\n// Plain ES5', 1)[0]
+        self.assertEqual(shared.count('@@DATA@@'), 1)
+        page = self.SOURCE.split('/proc/station_designer_page()', 1)[1]
+        self.assertIn('habitat_designer_page("Station plan"', page)
+        self.assertEqual(page.count('@@DATA@@'), 0)
+        self.assertEqual(len(re.findall(r'@\{"', self.SOURCE)), len(re.findall(r'"\}', self.SOURCE)))
         self.assertNotIn('\u2014', self.SOURCE)
         for name in ('stationPlan', 'stationStatus'):
             self.assertIn('function %s(' % name, page)
             self.assertIn('_DESIGNER_WINDOW, "%s"' % name, self.SOURCE)
+        self.assertIn('habitat_designer_send_sprites(H, station_designer_sprites())', self.SOURCE)
+        self.assertIn('"PREFIX" = "stad_"', self.SOURCE)
 
     def test_the_window_draws_each_docking_airlocks_berth(self):
         # The server sends the berths that lie on the grid; the window draws them.
@@ -184,7 +200,7 @@ class StationDesigner(unittest.TestCase):
 
     def test_what_the_window_sends_is_checked(self):
         topic = self.SOURCE.split('/datum/station_designer/Topic(', 1)[1].split('\n/proc/', 1)[0]
-        for needed in ('H != drawer', 'station_designers()[H] != src', 'ship_designer_can_draw(H, sheet)', 'length(code) > DESIGN_CODE_STATION_MAX', 'station_plan_from_code(code)', 'station_plan_clean_name(href_list["name"])', 'sheet.take_station(D)'):
+        for needed in ('H != drawer', 'station_designers()[H] != src', 'ship_designer_can_draw(H, sheet)', 'length(code) > DESIGN_CODE_STATION_MAX', 'station_plan_from_code(code)', 'station_plan_clean_name(href_list["name"])', 'sheet.take_station(D)', 'sheet.on_saved(H)'):
             self.assertIn(needed, topic)
         self.assertLess(topic.index('station_plan_from_code(code)'), topic.index('sheet.take_station(D)'))
 
@@ -239,14 +255,16 @@ class SeabaseDesigner(unittest.TestCase):
             self.assertIn('#undef %s\n' % define, self.SOURCE)
 
     def test_the_page_is_one_raw_string_with_one_block_of_data(self):
-        page = self.SOURCE.split('/proc/seabase_designer_page()\n\treturn @{"', 1)[1]
-        self.assertEqual(page.count('"}'), 1)
-        page = page.split('"}', 1)[0]
-        self.assertEqual(page.count('@@DATA@@'), 1)
+        page = self.SOURCE.split('/proc/seabase_designer_page()', 1)[1]
+        self.assertIn('habitat_designer_page("Base plan"', page)
+        self.assertEqual(len(re.findall(r'@\{"', page)), len(re.findall(r'"\}', page)))
         self.assertNotIn('—', self.SOURCE)
         for name in ('seabasePlan', 'seabaseStatus'):
             self.assertIn('function %s(' % name, page)
             self.assertIn('_DESIGNER_WINDOW, "%s"' % name, self.SOURCE)
+        # In-game shares the station designer sprite cache; Discord Activity keeps sead_.
+        self.assertIn('habitat_designer_send_sprites(H, seabase_designer_sprites())', self.SOURCE)
+        self.assertIn('"PREFIX" = A ? "stad_" : "sead_"', self.SOURCE)
 
     def test_the_window_picks_the_hull_rating_and_marks_outer_hatches(self):
         data = self.SOURCE.split('/proc/seabase_designer_data(', 1)[1].split('\n/proc/', 1)[0]
@@ -262,7 +280,7 @@ class SeabaseDesigner(unittest.TestCase):
 
     def test_what_the_window_sends_is_checked(self):
         topic = self.SOURCE.split('/datum/seabase_designer/Topic(', 1)[1].split('\n/proc/', 1)[0]
-        for needed in ('H != drawer', 'seabase_designers()[H] != src', 'ship_designer_can_draw(H, sheet)', 'length(code) > DESIGN_CODE_SEABASE_MAX', 'seabase_plan_from_code(code)', 'seabase_plan_clean_name(href_list["name"])', 'sheet.take_seabase(D)', 'sheet.draught_code && !sheet.seabase_plan_kind()'):
+        for needed in ('H != drawer', 'seabase_designers()[H] != src', 'ship_designer_can_draw(H, sheet)', 'length(code) > DESIGN_CODE_SEABASE_MAX', 'seabase_plan_from_code(code)', 'seabase_plan_clean_name(href_list["name"])', 'sheet.take_seabase(D)', 'sheet.on_saved(H)', 'sheet.draught_code && !sheet.seabase_plan_kind()'):
             self.assertIn(needed, topic)
         self.assertLess(topic.index('seabase_plan_from_code(code)'), topic.index('sheet.take_seabase(D)'))
 
@@ -338,17 +356,16 @@ class SpacecraftDesigner(unittest.TestCase):
             self.assertIn('#undef %s\n' % define, self.SOURCE)
 
     def test_the_page_is_one_raw_string_with_one_block_of_data(self):
-        page = self.SOURCE.split('/proc/spacecraft_designer_page()\n\treturn @{"', 1)[1]
-        self.assertEqual(page.count('"}'), 1)
-        page = page.split('"}', 1)[0]
-        self.assertEqual(page.count('@@DATA@@'), 1)
+        page = self.SOURCE.split('/proc/spacecraft_designer_page()', 1)[1]
+        self.assertIn('habitat_designer_page("Spacecraft plan"', page)
+        self.assertEqual(len(re.findall(r'@\{"', page)), len(re.findall(r'"\}', page)))
         self.assertNotIn('—', self.SOURCE)
         for name in ('craftPlan', 'craftStatus'):
             self.assertIn('function %s(' % name, page)
             self.assertIn('_DESIGNER_WINDOW, "%s"' % name, self.SOURCE)
-        # The window's own file names, so no other designer's cached picture is shown.
-        self.assertIn('"crad_[key].png"', self.SOURCE)
-        self.assertIn("'crad_'+n+'.png'", page)
+        # In-game shares the station designer sprite cache; Discord Activity keeps crad_.
+        self.assertIn('habitat_designer_send_sprites(H, spacecraft_designer_sprites())', self.SOURCE)
+        self.assertIn('"PREFIX" = A ? "stad_" : "crad_"', self.SOURCE)
 
     def test_the_window_shows_decks_shafts_and_outer_hatches(self):
         data = self.SOURCE.split('/proc/spacecraft_designer_data(', 1)[1].split('\n/proc/', 1)[0]
@@ -369,10 +386,128 @@ class SpacecraftDesigner(unittest.TestCase):
 
     def test_what_the_window_sends_is_checked(self):
         topic = self.SOURCE.split('/datum/spacecraft_designer/Topic(', 1)[1].split('\n/proc/', 1)[0]
-        for needed in ('H != drawer', 'spacecraft_designers()[H] != src', 'ship_designer_can_draw(H, sheet)', 'length(code) > DESIGN_CODE_CRAFT_MAX', 'spacecraft_plan_from_code(code)', 'spacecraft_plan_clean_name(href_list["name"])', 'sheet.take_spacecraft(D)', 'sheet.draught_code && !sheet.spacecraft_plan_kind()',
+        for needed in ('H != drawer', 'spacecraft_designers()[H] != src', 'ship_designer_can_draw(H, sheet)', 'length(code) > DESIGN_CODE_CRAFT_MAX', 'spacecraft_plan_from_code(code)', 'spacecraft_plan_clean_name(href_list["name"])', 'sheet.take_spacecraft(D)', 'sheet.on_saved(H)', 'sheet.draught_code && !sheet.spacecraft_plan_kind()',
                        'world.time < last_preview + SPACECRAFT_DESIGNER_PREVIEW_GAP', 'sheet.draught_import_in_window(H, SPACECRAFT_DESIGNER_WINDOW)', 'sheet.draught_export(H, D.name)'):
             self.assertIn(needed, topic)
         self.assertLess(topic.index('spacecraft_plan_from_code(code)'), topic.index('sheet.take_spacecraft(D)'))
+
+
+class PlannerBugfixesAndConsolidation(unittest.TestCase):
+    """Phase 0 bugfixes and Phase 1 transport/session/space consolidation."""
+
+    def test_examine_and_attack_self_dispatch_via_draught_kind_row(self):
+        examine = SHIP.split('/obj/item/ship_draught/examine(', 1)[1].split('\n/', 1)[0]
+        attack = SHIP.split('/obj/item/ship_draught/attack_self(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('draught_kind_row()', examine)
+        self.assertIn('draught_kind_row()', attack)
+        # No hardcoded per-kind if-chains in examine() or attack_self(): CRAFT and SEABASE
+        # are automatically supported via draught_kinds_list().
+        self.assertNotIn('station_plan()', examine)
+        self.assertNotIn('spacecraft_plan()', examine)
+        self.assertNotIn('seabase_plan()', examine)
+        kinds = (NAVAL / 'draught_kinds.dm').read_text(encoding='utf-8')
+        for kind in ('CRAFT', 'SEABASE', 'STATION', 'HOUSE', 'TRAIN', 'AIR', 'CAR'):
+            self.assertRegex(kinds, r'"%s" = list\(.*"menu" = "\w+"' % kind)
+        # Space station menu entry requires ORBIT_MIN_AGE like spacecraft/rocket.
+        self.assertIn('else if (choice == "Draw a space station on the sheet" && !draught_code && draught_age_available(H, ORBIT_MIN_AGE))', attack)
+
+    def test_contraption_designer_uses_in_hand_for_sketches(self):
+        src = (ROOT / 'code/modules/1713/contraption_designer.dm').read_text(encoding='utf-8')
+        can_edit = src.split('/datum/contraption_designer/proc/can_edit(', 1)[1].split('\n/', 1)[0]
+        self.assertIn('sheet.in_hand(H)', can_edit)
+        self.assertIn('sheet.on_saved(H)', src)
+
+    def test_sub_designer_escapes_status_and_quotes(self):
+        src = (NAVAL / 'sub_designer.dm').read_text(encoding='utf-8')
+        self.assertNotIn("status(t){document.getElementById('st').innerHTML=t;}", src)
+        self.assertNotIn("subStatus(t){document.getElementById('st').innerHTML=t;}", src)
+        self.assertIn("function status(t){document.getElementById('st').textContent=t;}", src)
+        self.assertIn("function subStatus(t){status(t);}", src)
+        self.assertIn('&quot;', src)
+        self.assertIn('&#39;', src)
+        self.assertIn('sheet.on_saved(H)', src)
+
+    def test_rocket_designer_has_nuclear_thermal_art_and_label(self):
+        src = (SPACE / 'rocket_designer.dm').read_text(encoding='utf-8')
+        has = src.split('var HAS={', 1)[1].split('};', 1)[0]
+        self.assertIn("N:'", has)
+        art = src.split('function art(k){', 1)[1].split('\nfunction ', 1)[0]
+        self.assertIn("case 'N':", art)
+        self.assertIn('sheet.on_saved(H)', src)
+
+    def test_shared_chunked_upload_wired_into_train_air_car(self):
+        import shutil
+        import subprocess
+        kinds = (NAVAL / 'draught_kinds.dm').read_text(encoding='utf-8')
+        for symbol in ('/proc/designer_upload_part_size()', '/proc/designer_upload_handle(', '/proc/designer_upload_script()', '/proc/designer_page_render('):
+            self.assertIn(symbol, kinds)
+        for path, topic, ack_fn in (
+            ('code/modules/1713/train_designer.dm', 'train', 'trainAck'),
+            ('code/modules/naval/air_designer.dm', 'air', 'airAck'),
+            ('code/modules/craft/vehicle_designer.dm', 'car', 'carAck'),
+        ):
+            src = (ROOT / path).read_text(encoding='utf-8')
+            with self.subTest(designer=path):
+                self.assertIn('designer_upload_handle(', src)
+                self.assertIn('designer_page_render(', src)
+                self.assertIn('@@UPLOAD@@', src)
+                self.assertIn('designerUploader(', src)
+                self.assertIn('function %s(' % ack_fn, src)
+                self.assertIn('"%s"' % ack_fn, src)
+                self.assertIn("'%s'" % topic, src)
+        if shutil.which('node'):
+            script = kinds.split('/proc/designer_upload_script()\n\treturn @{"', 1)[1].split('"}', 1)[0]
+            plan_page = (ROOT / 'tools/discord_activity/public/plan-page.js').read_text(encoding='utf-8')
+            harness = r'''
+const assert = require('node:assert/strict');
+const posted = [];
+const links = [];
+global.window = {};
+let up, big;
+let doneCount = 0;
+global.civ13 = {
+  tell(m) {
+    posted.push(m);
+    assert.deepEqual(m, { op: 'check', mode: 'save', code: big, name: 'Big Train' });
+    assert.ok(links.length >= 6);
+    up.done();
+    assert.equal(doneCount, 0);
+  },
+  call(fn, arg) { if (typeof global[fn] === 'function') global[fn](arg); },
+  follow() {}
+};
+''' + plan_page + '\n' + script.replace("window.location='byond://?src='+ref+'&'+q;", "var u='byond://?src='+ref+'&'+q;links.push(u);assert.ok(u.length<2083,'URL too long: '+u.length);civ13.follow(u);") + r'''
+up = designerUploader('0x1', 'train', 650, 12000, null, null, () => { doneCount++; });
+global.trainAck = n => up.ack(n);
+big = 'C13TRAIN/1/big/' + 'c:4:w:w:www:www:'.repeat(220);
+assert.ok(big.length > 3000);
+assert.equal(up.send('save', big, 'Big Train'), true);
+process.on('beforeExit', () => { assert.equal(posted.length, 1); });
+'''
+            res = subprocess.run(['node', '-'], input=harness, text=True, capture_output=True, timeout=15)
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_unified_lazy_designer_sessions(self):
+        sessions = (CRAFT / 'designer_sessions.dm').read_text(encoding='utf-8')
+        self.assertIn('train_designers()', sessions)
+        self.assertIn('ship_designers()', sessions)
+        self.assertIn('sub_designers()', sessions)
+        self.assertIn('vehicle_designers()', sessions)
+        self.assertIn('/proc/designer_session_open_for_sheet(', sessions)
+        train = (ROOT / 'code/modules/1713/train_designer.dm').read_text(encoding='utf-8')
+        self.assertIn('/proc/train_designers()', train)
+        self.assertNotIn('var/tmp/datum/train_designer/train_designer_session', train)
+        for path in (
+            'code/modules/naval/ship_designer.dm',
+            'code/modules/naval/sub_designer.dm',
+            'code/modules/craft/vehicle_designer.dm',
+            'code/modules/1713/train_designer.dm',
+            'code/modules/space/station_designer.dm',
+            'code/modules/space/spacecraft_designer.dm',
+            'code/modules/space/seabase_designer.dm',
+        ):
+            src = (ROOT / path).read_text(encoding='utf-8')
+            self.assertNotRegex(src, r'var/global/list/\w+_designers\b', path)
 
 
 class Checks(unittest.TestCase):

@@ -76,6 +76,18 @@ class AircraftMfdSources(unittest.TestCase):
     def test_no_eager_globals(self):
         self.assertNotRegex(AIR, r'(?m)^var/global/')
 
+    def test_flight_reuses_same_tick_terrain_and_endurance(self):
+        flight = AIR[AIR.index('proc/mfd_flight()'):AIR.index('proc/mfd_endurance()')]
+        self.assertIn('mfd_flight_warnings(terrain, endurance_raw, fuel, tank, TRUE)', flight)
+        warns = AIR[AIR.index('proc/mfd_flight_warnings('):AIR.index('// ILS')]
+        self.assertIn('if (!precomputed)', warns)
+
+    def test_destination_keys_fit_60_byte_mfd_limit(self):
+        self.assertIn('/proc/aircraft_mfd_dest_key(key)', AIR)
+        self.assertIn('length(key) <= 60', AIR)
+        dests = AIR[AIR.index('proc/mfd_destinations('):AIR.index('proc/mfd_destination(')]
+        self.assertIn('D[aircraft_mfd_dest_key(key)] = raw[key]', dests)
+
 
 if __name__ == '__main__':
     unittest.main()

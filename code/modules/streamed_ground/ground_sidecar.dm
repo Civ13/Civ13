@@ -8,6 +8,7 @@ var/global/outbreak_shim_checked = FALSE
 var/global/outbreak_shim_ok = FALSE
 var/global/outbreak_shim_has_batch = FALSE
 var/global/outbreak_shim_has_bridge = FALSE
+var/global/outbreak_shim_has_v4 = FALSE
 
 /// Returns the path to the 32-bit outbreak_shim native library if present on disk, or null.
 /proc/outbreak_shim_dll()
@@ -84,11 +85,13 @@ var/global/outbreak_shim_has_bridge = FALSE
 			if (islist(feats))
 				outbreak_shim_has_batch = ("batch_sim" in feats) ? TRUE : FALSE
 				outbreak_shim_has_bridge = ("byond_bridge" in feats) ? TRUE : FALSE
+				outbreak_shim_has_v4 = ("bulk_v4" in feats) ? TRUE : FALSE
 			return TRUE
 	catch
 		outbreak_shim_ok = FALSE
 		outbreak_shim_has_batch = FALSE
 		outbreak_shim_has_bridge = FALSE
+		outbreak_shim_has_v4 = FALSE
 	return FALSE
 
 /// Recursively hashes a DM value tree in-process via byondapi.h without interning json_encode() strings.
@@ -136,6 +139,82 @@ var/global/outbreak_shim_has_bridge = FALSE
 		return null
 	try
 		return call_ext(dll, "byond:turf_dirty")(T, schema_id) ? TRUE : FALSE
+	catch
+		return null
+
+/// Registers an /obj type's saved field names under schema_id (1..511) for C-speed tile fingerprinting.
+/proc/outbreak_shim_register_obj_schema(schema_id, list/field_names)
+	if (!outbreak_shim_has_v4 || !schema_id || !islist(field_names))
+		return FALSE
+	var/dll = outbreak_shim_dll()
+	if (!dll)
+		return FALSE
+	try
+		return call_ext(dll, "byond:register_obj_schema")(schema_id, field_names) ? TRUE : FALSE
+	catch
+		return FALSE
+
+/// Bulk C print_square() pass over square_turfs: returns list(c_prints, changed_indices, dm_fallback_indices) or null.
+/proc/outbreak_shim_print_square(list/square_turfs, list/saved_map, list/made_list, base_mark, list/turf_schema_floor, list/turf_schema_plain, list/obj_schema_map, list/ignore_types, list/aboard_map)
+	if (!outbreak_shim_has_v4 || !islist(square_turfs))
+		return null
+	var/dll = outbreak_shim_dll()
+	if (!dll)
+		return null
+	try
+		var/list/res = call_ext(dll, "byond:print_square")(square_turfs, saved_map, made_list, base_mark, turf_schema_floor, turf_schema_plain, obj_schema_map, ignore_types, aboard_map)
+		return islist(res) && res.len == 3 ? res : null
+	catch
+		return null
+
+/// Bulk C write_square() dirty scan over square_turfs: returns list(dirty_indices, unlight_indices) or null.
+/proc/outbreak_shim_scan_square_dirty(list/square_turfs, list/expected_types, list/saved_map, list/prints_map, list/c_prints, list/turf_schema_floor, list/turf_schema_plain, list/obj_schema_map, list/ignore_types, list/aboard_map)
+	if (!outbreak_shim_has_v4 || !islist(square_turfs))
+		return null
+	var/dll = outbreak_shim_dll()
+	if (!dll)
+		return null
+	try
+		var/list/res = call_ext(dll, "byond:scan_square_dirty")(square_turfs, expected_types, saved_map, prints_map, c_prints, turf_schema_floor, turf_schema_plain, obj_schema_map, ignore_types, aboard_map)
+		return islist(res) && res.len == 2 ? res : null
+	catch
+		return null
+
+/// Single-tile C fingerprint verification for tile_fresh() fallback on a c_prints tile.
+/proc/outbreak_shim_tile_c_match(turf/T, expected_h1, expected_h2, expected_h3, list/turf_schema_floor, list/turf_schema_plain, list/obj_schema_map, list/ignore_types, list/aboard_map, list/extra_ignore_atoms = null)
+	if (!outbreak_shim_has_v4 || !T)
+		return null
+	var/dll = outbreak_shim_dll()
+	if (!dll)
+		return null
+	try
+		return call_ext(dll, "byond:tile_c_match")(T, expected_h1, expected_h2, expected_h3, turf_schema_floor, turf_schema_plain, obj_schema_map, ignore_types, aboard_map, extra_ignore_atoms) ? TRUE : FALSE
+	catch
+		return null
+
+/// Bulk C square_untouched() scan over square_turfs: returns 1 (untouched), 0 (touched), or null/-1 (DM fallback).
+/proc/outbreak_shim_scan_square_untouched(list/square_turfs, list/expected_types, list/made_list, list/saved_map, base_mark, expected_things, list/ignore_types, list/aboard_map)
+	if (!outbreak_shim_has_v4 || !islist(square_turfs))
+		return null
+	var/dll = outbreak_shim_dll()
+	if (!dll)
+		return null
+	try
+		var/res = call_ext(dll, "byond:scan_square_untouched")(square_turfs, expected_types, made_list, saved_map, base_mark, expected_things, ignore_types, aboard_map)
+		return isnum(res) ? res : null
+	catch
+		return null
+
+/// Bulk C draw_floors() 8-neighbor edge scan: returns list(update_turfs, override_turfs, unknown_turfs) or null.
+/proc/outbreak_shim_scan_floor_edges(list/grid_turfs, across, filler_type, list/floor_info_map)
+	if (!outbreak_shim_has_v4 || !islist(grid_turfs))
+		return null
+	var/dll = outbreak_shim_dll()
+	if (!dll)
+		return null
+	try
+		var/list/res = call_ext(dll, "byond:scan_floor_edges")(grid_turfs, across, filler_type, floor_info_map)
+		return islist(res) && res.len == 3 ? res : null
 	catch
 		return null
 
@@ -325,6 +404,18 @@ var/global/outbreak_shim_has_bridge = FALSE
 	catch
 		return null
 
+/// Reads and decodes square cx, cy record directly in C into a DM list (zero whole-square JSON string interning), or null.
+/datum/streamed_ground/proc/sidecar_read_square_list(cx, cy)
+	if (!outbreak_shim_has_v4)
+		return null
+	if (!sidecar_open && (!sidecar_was_open || !reopen_sidecar()))
+		return null
+	try
+		var/list/parsed = call_ext(outbreak_shim_dll(), "byond:get_square_list")(cx, cy)
+		return islist(parsed) ? parsed : null
+	catch
+		return null
+
 /// Flushes the 64-bit Sapphire WAL to durable storage. Returns TRUE on success.
 /datum/streamed_ground/proc/sidecar_flush()
 	if (!sidecar_open && (!sidecar_was_open || !reopen_sidecar()))
@@ -394,6 +485,16 @@ var/global/outbreak_shim_has_bridge = FALSE
 	try
 		var/raw = call_ext(outbreak_shim_dll(), "byond:spk_square_meta")(cx, cy)
 		return istext(raw) && length(raw) ? json_decode(raw) : null
+	catch
+		return null
+
+/// Returns binary-decoded PZMC multi-layer metadata list {"t", "r"?, "p"} directly from C (zero JSON encode/decode), or null.
+/datum/streamed_ground/proc/sidecar_spk_square_meta_list(cx, cy)
+	if (!sidecar_open || !outbreak_shim_has_v4)
+		return null
+	try
+		var/list/parsed = call_ext(outbreak_shim_dll(), "byond:spk_square_meta_list")(cx, cy)
+		return islist(parsed) ? parsed : null
 	catch
 		return null
 

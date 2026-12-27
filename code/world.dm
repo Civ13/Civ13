@@ -263,6 +263,7 @@ var/world_is_open = TRUE
 			return FALSE
 		// Parent reboot performs native shutdown/relogin. Do not stop the
 		// scheduler here: a returned/rejected restart must leave it running.
+		divine_reserve_flush()
 		player_activity.world_stopping("restart")
 		return ..(reason)
 	if(persistence_restart.busy || persistence_restart.startup_hold)
@@ -303,8 +304,13 @@ var/world_is_open = TRUE
 		if(persistence_restart.busy || persistence_restart.startup_hold) return
 		if (processScheduler) // just in case
 			processScheduler.stop() // will be started again after the serverswap occurs
+		divine_reserve_flush()
 		player_activity.world_stopping("restart")
 		..(reason)
+
+/world/Del()
+	divine_reserve_flush()
+	return ..()
 
 #define COLOR_LIGHT_SEPIA "#D4C6B8"
 

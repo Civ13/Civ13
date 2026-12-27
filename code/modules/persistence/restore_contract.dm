@@ -6,12 +6,13 @@
 // that value after the load (a loaded round that comes back spent, a casing
 // that jumps to a random offset).
 //
-// - restoring is TRUE from the start of /atom/New until after_load() has run.
-//   Code that runs before ..() in a constructor reads
-//   persistence_saved_atom_construction instead.
+// - restoring is TRUE from the start of constructor execution (atoms_movable.dm,
+//   areas.dm, turf.dm) until after_load() has run. Code that runs before ..() in
+//   a constructor reads persistence_saved_atom_construction instead.
 // - on_runtime_spawn() holds first-spawn work: random looks, starting
-//   inventory, initial reagents, loops that start the object's life. /atom/New
-//   calls it for every creation that is not a restore, map placement included.
+//   inventory, initial reagents, loops that start the object's life.
+//   /atom/movable/New calls it for every creation that is not a restore, map
+//   placement included.
 // - Anything derived from a saved field is rebuilt in after_load() (or in
 //   persistence_import_fields() when it needs to know which fields the save
 //   held), never in New() and never by a timer.
@@ -26,10 +27,8 @@
 /atom/movable/lighting_overlay/skip_runtime_spawn = TRUE
 /atom/movable/lighting_fullbright/skip_runtime_spawn = TRUE
 
-/atom/New()
-	if (persistence_saved_atom_construction)
-		restoring = TRUE
-	. = ..()
+/// Invokes on_runtime_spawn() once outside restore for newly created movables.
+/atom/proc/restore_contract_runtime_spawn()
 	if (skip_runtime_spawn)
 		return
 	if (!restoring)

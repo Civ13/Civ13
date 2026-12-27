@@ -56,6 +56,16 @@
 		return "The wheel steers nothing."
 	if (page == "CHART" && (order == "lay" || order == "add"))
 		return mfd_chart_lay(value, order == "add")
+	if (page == "CHART" && order == "channel")
+		if (!S.steer_on())
+			return "That order is not to hand at the wheel."
+		var/list/names = channel_names(S.channels())
+		var/target = sea_mfd_channel_match(names, value)
+		var/pressed = target ? names.Find(target) : 0
+		if (!pressed || (S.passage && S.passage.channel == target))
+			return "That order is not to hand at the wheel."
+		wheel_order(H, list("take_channel" = "[pressed]"))
+		return null
 	if (order != "control" || (page != "HELM" && page != "CHART"))
 		return "The display makes nothing of that."
 	var/list/allowed = page == "HELM" ? mfd_helm_controls() : mfd_chart_controls()
