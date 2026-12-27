@@ -20,7 +20,7 @@
 #define HOME_LOOK_EVERY 30 // deciseconds a look at the building is kept while its viewer stands still
 
 /datum/home_survey
-	var/mob/living/human/owner = null
+	LAZY_VAR(/mob/living/human, owner)
 	// The building around the owner, as building() last found it.
 	var/list/rect = null
 	var/turf/taken_on = null
