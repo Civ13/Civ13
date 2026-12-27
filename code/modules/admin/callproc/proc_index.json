@@ -11627,6 +11627,8 @@
 "/obj/item/weapon/gun:PreFire": ["var/atom/A, var/mob/living/user, var/params", "Starts aiming the gun at A for user instead of firing. Returns TRUE when aiming began."],
 "/obj/item/weapon/gun:add_heat": ["mob/user", "Adds the heat of one shot to the gun, notifying user if it overheats."],
 "/obj/item/weapon/gun:attach_A": ["obj/item/P, mob/user", "Attaches part P for user. Returns TRUE on success."],
+"/obj/item/weapon/gun:bayonet_guard": ["mob/living/human/H, zone", "Returns what H wears that turns a mounted bayonet aimed at zone, or null."],
+"/obj/item/weapon/gun:bayonet_miss_chance": ["zone", "Returns how often a mounted bayonet thrust at zone misses, in percent."],
 "/obj/item/weapon/gun:bayonet_mouth_guard": ["mob/living/human/H", "Returns the mask H wears that blocks a bayonet from the mouth, or null."],
 "/obj/item/weapon/gun:bipod_accuracy_mult": ["mob/user", "Returns the accuracy multiplier for user, improved when the bipod is braced, otherwise 1."],
 "/obj/item/weapon/gun:bipod_braced": ["mob/user", "Returns TRUE when user has a bipod fitted gun and is braced by lying down or resting it ahead."],

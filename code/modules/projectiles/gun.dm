@@ -307,14 +307,15 @@
 				if (ishuman(L) && L.attempt_dodge())
 					return
 				var/zone = def_zone ? def_zone : "chest"
-				var/dmg = martial_bayonet_damage(user, src, L, 35)
 				if (ishuman(L))
-					var/mob/living/human/TH = L
-					var/arm = TH.getarmor(zone, "melee")
-					dmg = max(5, round(dmg * (1 - clamp(arm, 0, 80) / 100)))
-					if (zone == "mouth" && bayonet_mouth_guard(TH))
-						visible_message("<span class='danger'>[user]'s bayonet glances off [TH]'s mask!</span>")
+					var/obj/item/guard = bayonet_guard(L, zone)
+					if (guard)
+						visible_message("<span class='danger'>[user]'s bayonet bounces off [L]'s [guard]!</span>")
 						return
+					if (prob(bayonet_miss_chance(zone)))
+						visible_message("<span class='danger'>[user]'s bayonet narrowly misses [L]!</span>")
+						return
+				var/dmg = martial_bayonet_damage(user, src, L, a.mounted_dmg)
 				visible_message("<span class='danger'>[user] thrusts [src]'s bayonet into [L]!</span>")
 				playsound(get_turf(src), a.attack_sound, rand(90,100))
 				L.apply_damage(dmg, BRUTE, zone, sharp = TRUE, used_weapon = a)
@@ -322,6 +323,31 @@
 					L.emote("painscream")
 		else
 			..() //Pistolwhipping - disarm intent, or when the gun is empty
+
+// The chest is the one sure mark for a mounted bayonet: a head, a mouth or a limb is hard to hit.
+/// Returns how often a mounted bayonet thrust at zone misses, in percent.
+/obj/item/weapon/gun/proc/bayonet_miss_chance(zone)
+	switch (zone)
+		if ("chest")
+			return 0
+		if ("head")
+			return 90
+		if ("mouth")
+			return 95
+	return 75
+
+/// Returns what H wears that turns a mounted bayonet aimed at zone, or null.
+/obj/item/weapon/gun/proc/bayonet_guard(mob/living/human/H, zone)
+	switch (zone)
+		if ("chest")
+			if (istype(H.wear_suit, /obj/item/clothing/suit/armor))
+				return H.wear_suit
+		if ("head")
+			if (istype(H.head, /obj/item/clothing/head/helmet))
+				return H.head
+		if ("mouth")
+			return bayonet_mouth_guard(H)
+	return null
 
 // Only hard masks turn a mounted bayonet aimed at the mouth; others take the normal roll.
 /// Returns the mask H wears that blocks a bayonet from the mouth, or null.
