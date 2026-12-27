@@ -6,6 +6,7 @@ four ways, at the flat view's own angle: the ground at its full depth and height
 show it from every side for the 2.5D view.
 
     icons/obj/lander_gear.dmi, lander_gear_tilt.dmi      the parts, the tanks, the hose and the rover kit
+    icons/obj/lander_dome_tilt.dmi                       the landed craft's roof, for the 2.5D view alone
     icons/obj/lander_craft.dmi, lander_craft_tilt.dmi    the whole craft standing on its pad, and its wide legs
 
 Bone panels, ochre and teal: the same colours as the Lodge rover (create_special_bodies.py). Drawn by this file alone.
@@ -32,6 +33,7 @@ TILT_SQUASH = solids.SQUASH
 GEAR, GEAR_FOOT = (64, 80), 16       # flat pictures of the parts
 GEAR_TILT, GEAR_TILT_FOOT = (128, 112), 40
 CRAFT, CRAFT_FOOT = (128, 120), 40
+DOME, DOME_FOOT, DOME_REACH = (160, 144), 8, 61
 S, N, E, W = 0, 180, 90, 270         # how far each way is turned from the south, in the order a DMI keeps them
 WAYS = (S, N, E, W)
 
@@ -166,6 +168,36 @@ def tank(fluid, small=False):
         body.box(15, front, g + 1, 17, front + 1, g + 2, (190, 40, 30))
         return body
     return build
+
+
+def dome(flat):
+    """The roof of a landed Kettle, over the middle of its deck: a shell on the hull's top edge, square with round corners at its foot and round at its cap."""
+    tall, rim = 34, 46
+    c = 80
+    body = Solid(160, 160, rim + tall + 6, x=16 - c, y=16 - c)
+    y, x = np.mgrid[0:160, 0:160] + .5 - c
+    rib = np.abs(np.sin(np.arctan2(y, x) * 4)) < .05
+    for z in range(tall):
+        t = z / tall
+        r = DOME_REACH * math.sqrt(1 - t ** 2.2)
+        p = 2 + 3 * (1 - t) ** 1.5
+        out = (np.abs(x / r) ** p + np.abs(y / r) ** p) ** (1 / p)
+        layer = body.c[rim + z]
+        layer[out <= 1] = (*BONE, 255)
+        layer[(out <= 1) & rib] = (*BONE_DARK, 255)
+        if z < 4:
+            layer[out <= 1] = (*(TEAL if z > 0 else DARK), 255)
+        elif z == 4:
+            layer[out <= 1] = (*BONE_DARK, 255)
+        elif t > .8:
+            layer[out <= 1] = (*OCHRE, 255)
+        away = np.stack((np.sign(x) * np.abs(x) ** (p - 1), np.sign(y) * np.abs(y) ** (p - 1)), -1)
+        body.out[rim + z] = away / np.linalg.norm(away, axis=-1, keepdims=True)
+        body.up[rim + z] = max(.01, t ** .7)
+    top = rim + tall
+    body.drum(c, c, 7, 7, top - 1, top + 2, STEEL)
+    body.drum(c, c, 4, 4, top + 2, top + 4, OCHRE)
+    return body
 
 
 def leg(flat):
@@ -386,6 +418,7 @@ def sheets():
         state for name, builds in MOVES.items() for state in moving_round(name, builds, [1] * len(builds), GEAR_TILT, GEAR_TILT_FOOT)]
     yield "lander_craft.dmi", CRAFT, [("kettle", [flat_view(kettle, S, CRAFT, CRAFT_FOOT)]), ("leg", [flat_view(leg, way, CRAFT, CRAFT_FOOT) for way in WAYS])]
     yield "lander_craft_tilt.dmi", CRAFT, all_round("kettle", kettle, CRAFT, CRAFT_FOOT)
+    yield "lander_dome_tilt.dmi", DOME, all_round("dome", dome, DOME, DOME_FOOT) + [("dome_off-0", [Image.new("RGBA", DOME)])]  # off: for whoever is under it
 
 
 def same(path, data):
