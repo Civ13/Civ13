@@ -1122,6 +1122,11 @@ press. A routine is written as the model would write the plan and runs through
 the same parsing, expansion, overrides and `character_queue` steps, so it uses
 exactly a player's verbs and clicks. Reflexes still come first.
 
+A critical need always runs before a low one, whatever priorities the model set. With
+two needs critical, food or water in view comes before looking for the other. Thirst
+with no water in view goes back to water in her memory (up to 150 tiles), and
+any other search turns outward in a widening square.
+
 The model is asked only when something needs judgement: the first look, danger,
 speech, an open game prompt, a routine that failed twice or finished, a standing
 order with nothing to work on, nothing left to do, loneliness with someone in

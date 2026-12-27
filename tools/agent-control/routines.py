@@ -83,6 +83,8 @@ class Situation:
         self.me = observation.get("self", {}) or {}
         self.ignored, self.explore_dir, self.box = ignored, explore_dir, box or {}
         self.last = ""  # the routine that ran last turn
+        self.unreached = frozenset()  # remembered water she failed to walk to
+        self.water_place = None  # the remembered water plan_drink heads for
         self.levels = needs.read(self.me, social_age, threatened)
         # Floodwater where she stands (the observation's here.flood_band, 1 ankle to 4 over her head) is a danger too.
         band = flood_band(observation.get("here"))
@@ -143,8 +145,35 @@ def plan_relieve(sit):
     return None
 
 
+KNOWN_WATER = 150  # tiles: farther than this she looks for new water instead
+SEA_WORDS = ("sea", "ocean", "salt")
+
+
+def known_water(sit):
+    """The nearest remembered water she cannot see from here, clean before unclean, as (place, direction), or None."""
+    x, y, z = (sit.me.get(axis) for axis in ("x", "y", "z"))
+    if type(x) is not int or type(y) is not int:
+        return None
+    places = sit.box.get("places") or {}
+    for kind in ("clean water", "unclean water"):
+        known = []
+        for place in places.get(kind) or []:
+            dx, dy = place["x"] - x, place["y"] - y
+            far = max(abs(dx), abs(dy))
+            if place.get("z") == z and 4 < far <= KNOWN_WATER and (place["x"], place["y"], z) not in sit.unreached \
+                    and not any(word in str(place.get("name", "")).lower() for word in SEA_WORDS):
+                known.append((far, dx, dy, (place["x"], place["y"], z)))
+        if known:
+            _, dx, dy, place = min(known)
+            return place, ("east" if dx > 0 else "west") if abs(dx) > abs(dy) else ("north" if dy > 0 else "south")
+    return None
+
+
 def plan_drink(sit):
     step = sit.kit.thirst_plan(sit.observation, sit.explore_dir, sit.ignored, threshold=float("inf"))
+    if step and step.get("do") == "explore" and (known := known_water(sit)):
+        sit.water_place, direction = known
+        return [{"do": "explore", "dir": direction}]  # back to water she has seen, not on into the unknown
     if step and step.get("do") == "boil_water":
         plan = scripts.water(sit)  # boiling, or fetching the mug, fire, stone or stick it still lacks
         return None if plan == scripts.DONE else plan
@@ -419,6 +448,8 @@ class Routines:
         self.priorities = {}
         self.order = None
         self.last = ""
+        self.unreached = set()  # (x, y, z) of remembered water she failed to walk to
+        self.water_place = None
         self.failures = {}
         self.log = []
         self.since_director = 0
@@ -593,9 +624,10 @@ class Routines:
         """The best routine for this turn as a Choice, or None (with self.problem set when the director must step in)."""
         if not self.enabled:
             return None
-        sit.last = self.last
+        sit.last, sit.unreached = self.last, self.unreached
+        self.water_place = None
         pulls = needs.urgencies(sit.levels, self.priorities)
-        best = None
+        best, best_rank = None, None
         for name, need, share, plan_for in NEED_ROUTINES:
             pull = pulls.get(need, 0.0)
             if pull < MIN_NEED or self.failures.get(name, 0) >= FAIL_LIMIT:
@@ -605,8 +637,15 @@ class Routines:
             if not plan:
                 continue
             score = pull * share / 100.0 + (STICKY if name == self.last else 0.0)
-            if best is None or score > best.score:
-                best = Choice(name, plan, score, need)
+            # An empty bar comes before a low one, whatever the director's priorities say. Between two empty bars,
+            # something to act on here comes before looking for it: the search passes the time for both.
+            critical = sit.levels.get(need, 100) < needs.CRITICAL.get(need, 0)
+            search = critical and need != "safety" and all(step.get("do") == "explore" for step in plan)
+            rank = (critical, not search, score)
+            if best is None or rank > best_rank:
+                best, best_rank = Choice(name, plan, score, need), rank
+        if best is not None and best.name == "drink":
+            self.water_place = sit.water_place
         work_name, work_plan = self._work(sit)
         if work_plan == scripts.DONE:
             if self.order:
@@ -619,7 +658,7 @@ class Routines:
             plan = numbered(work_plan, sit.refs) if work_plan else None
             if plan:
                 score = WORK_DRIVE + (STICKY if work_name == self.last else 0.0)
-                if best is None or score > best.score:
+                if best is None or (score > best.score and not best_rank[0]):
                     best = Choice(work_name, plan, score, "work")
             elif self.order and (best is None or best.score < WORK_DRIVE):
                 self.problem = f"your routine ({describe_order(self.order)}) has nothing to work on here"
@@ -693,7 +732,7 @@ class Routines:
 
     def balanced_needs(self, sit):
         """Score available survival and maintenance work. Critical needs ignore optional model weights."""
-        sit.last = self.last
+        sit.last, sit.unreached = self.last, self.unreached
         critical = {name for name in SURVIVAL_NEEDS if sit.levels.get(name, 100) < needs.CRITICAL[name]}
         candidates = []
         for name, need, share, plan_for in NEED_ROUTINES + (("seek shade", "warmth", 95, plan_seek_shade),):
@@ -782,6 +821,8 @@ class Routines:
             return
         self.since_director += 1
         failed = "failed" in summary or "not possible" in summary or "refused" in summary
+        if failed and choice.name == "drink" and self.water_place:
+            self.unreached.add(self.water_place)
         key = "work" if choice.need == "work" else choice.name
         self.failures[key] = self.failures.get(key, 0) + 1 if failed else 0
         if self.failures[key] >= FAIL_LIMIT:
