@@ -14,6 +14,7 @@
 	anchored = TRUE
 
 	var/active_match_id = null
+	var/max_seats = 4
 	var/list/seated_ckeys = null
 	var/tmp/list/last_view_by_ckey = null
 	var/tmp/list/last_events_by_ckey = null
@@ -54,6 +55,8 @@
 		"isGuest" = mtgpocket_is_guest(user_ckey) ? 1 : 0,
 		"ckey" = user_ckey,
 		"spectating" = (user_ckey && seated_ckeys && !(user_ckey in seated_ckeys) && active_match_id) ? 1 : 0,
+		"seatedCount" = seated_ckeys ? length(seated_ckeys) : 0,
+		"maxSeats" = max_seats,
 		"statusMessage" = last_status_message,
 		"view" = (user_ckey && last_view_by_ckey) ? last_view_by_ckey[user_ckey] : null,
 		"events" = (user_ckey && last_events_by_ckey) ? last_events_by_ckey[user_ckey] : list(),
@@ -66,6 +69,13 @@
 /obj/structure/mtg_table/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE, datum/topic_state/state = null)
 	if (!user || !user.client)
 		return
+	var/user_ckey = ckey(user.client.ckey)
+	if (active_match_id && length(user_ckey) && (!last_ticket_by_ckey || !last_ticket_by_ckey[user_ckey]))
+		var/datum/mtgpocket_bridge/bridge = mtgpocket_bridge()
+		var/role = (seated_ckeys && (user_ckey in seated_ckeys)) ? "player" : "spectator"
+		var/list/ticket_res = bridge.mint_session(user_ckey, active_match_id, role)
+		if (islist(ticket_res) && ticket_res["ok"])
+			last_ticket_by_ckey[user_ckey] = list("ticket" = ticket_res["ticket"], "wsUrl" = ticket_res["wsUrl"])
 	var/list/data = build_tgui_data(user)
 	open_tgui(user, ui_key, "mtg_arena.tmpl", name, 1120, 720, data, ui = ui, force_open = force_open, state = state)
 
@@ -111,6 +121,9 @@
 				last_status_message = "No active match to join at this table."
 				return TRUE
 			if (!(user_ckey in seated_ckeys))
+				if (length(seated_ckeys) >= max_seats)
+					last_status_message = "This table is full ([max_seats] players). You may spectate instead."
+					return TRUE
 				seated_ckeys += user_ckey
 			var/list/res = bridge.get_summary(active_match_id, user_ckey)
 			apply_sidecar_result(user_ckey, res)

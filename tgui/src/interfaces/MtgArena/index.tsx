@@ -189,6 +189,9 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   const [selectedBlockers, setSelectedBlockers] = useState<Record<number, number>>({});
   const [activeBlockerId, setActiveBlockerId] = useState<number | null>(null);
   const [choicePicks, setChoicePicks] = useState<string[]>([]);
+  const [focusedOppSeat, setFocusedOppSeat] = useState<number | null>(null);
+  const [damageAlloc, setDamageAlloc] = useState<Record<string, number>>({});
+  const [orderList, setOrderList] = useState<string[] | null>(null);
   const [confirmConcede, setConfirmConcede] = useState(false);
   const [graveyardViewer, setGraveyardViewer] = useState<PlayerView | null>(null);
 
@@ -213,7 +216,18 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
   const players = view?.players ?? [];
   const viewerSeat = view?.viewerSeat ?? 0;
   const selfPlayer = players.find(p => p.seat === viewerSeat) ?? players[0] ?? null;
-  const opponentPlayer = players.find(p => p.seat !== (selfPlayer?.seat ?? 0)) ?? players[1] ?? null;
+  const opponents = useMemo(
+    () => players.filter(p => p.seat !== (selfPlayer?.seat ?? 0)),
+    [players, selfPlayer?.seat],
+  );
+  const opponentPlayer = useMemo(() => {
+    if (opponents.length === 0) return null;
+    if (focusedOppSeat !== null) {
+      const found = opponents.find(p => p.seat === focusedOppSeat);
+      if (found) return found;
+    }
+    return opponents.find(p => p.seat === view?.activeSeat) ?? opponents[0];
+  }, [opponents, focusedOppSeat, view?.activeSeat]);
 
   const battlefield = view?.battlefield ?? [];
   const opponentBoard = useMemo(
@@ -372,6 +386,27 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
           </NoticeBox>
         )}
 
+        {opponents.length > 1 && (
+          <div className="mtg-opponents-strip" aria-label="Commander opponents">
+            {opponents.map(opp => {
+              const isFocused = opp.seat === opponentPlayer?.seat;
+              return (
+                <button
+                  key={opp.seat}
+                  type="button"
+                  className={`mtg-opponent-tab ${isFocused ? 'mtg-opponent-tab-active' : ''} ${opp.lost ? 'mtg-opponent-tab-lost' : ''}`}
+                  onClick={() => setFocusedOppSeat(opp.seat ?? null)}
+                >
+                  <strong>{opp.name || `Seat ${opp.seat}`}</strong>
+                  <span> · {opp.life ?? 40} HP</span>
+                  {view.activeSeat === opp.seat && <span> ★</span>}
+                  {opp.lost && <span> (Out)</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {opponentPlayer && (
           <PlayerHud
             player={opponentPlayer}
@@ -404,6 +439,41 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
 
           {((view.combat?.attackers?.length ?? 0) > 0 || (view.combat?.blockers?.length ?? 0) > 0) && (
             <div className="mtg-combat-strip" aria-label="Combat assignments">
+              <svg className="mtg-combat-svg" viewBox="0 0 320 34" role="img" aria-label="Combat arrows">
+                <defs>
+                  <marker id="mtg-arrow-atk" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                    <path d="M0,0 L6,3 L0,6 Z" fill="#e06c75" />
+                  </marker>
+                  <marker id="mtg-arrow-blk" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                    <path d="M0,0 L6,3 L0,6 Z" fill="#61afef" />
+                  </marker>
+                </defs>
+                {(view.combat?.attackers ?? []).slice(0, 6).map((atk, idx) => (
+                  <line
+                    key={`svg-atk-${atk.id ?? idx}`}
+                    x1={20 + idx * 48}
+                    y1="28"
+                    x2={36 + idx * 48}
+                    y2="6"
+                    stroke="#e06c75"
+                    strokeWidth="2"
+                    markerEnd="url(#mtg-arrow-atk)"
+                  />
+                ))}
+                {(view.combat?.blockers ?? []).slice(0, 6).map((blk, idx) => (
+                  <line
+                    key={`svg-blk-${blk.blockerId ?? idx}`}
+                    x1={28 + idx * 48}
+                    y1="6"
+                    x2={20 + idx * 48}
+                    y2="28"
+                    stroke="#61afef"
+                    strokeWidth="2"
+                    strokeDasharray="3 2"
+                    markerEnd="url(#mtg-arrow-blk)"
+                  />
+                ))}
+              </svg>
               {(view.combat?.attackers ?? []).map(atk => (
                 <span key={`atk-${atk.id}`}>
                   Attacker #{atk.id} -&gt; {atk.target}{atk.blocked ? ' (blocked)' : ''}
@@ -496,6 +566,13 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
               onClick={() => transport.sendCommand({ type: 'pass', expectedSeq: seq })}
             >
               Pass Priority
+            </Button>
+
+            <Button
+              disabled={!interactive || !view.legalActions?.canPass}
+              onClick={() => transport.sendCommand({ type: 'set_auto_pass', expectedSeq: seq, enabled: true })}
+            >
+              Pass Turn
             </Button>
 
             {!confirmConcede ? (
@@ -610,55 +687,163 @@ export function MtgArena({ data, act, interactive }: ScreenProps<MtgArenaData>) 
           <div className="mtg-modal-backdrop" role="dialog" aria-modal="true" aria-label={pendingChoice.prompt || 'Decision required'}>
             <div className="mtg-modal">
               <h3>{pendingChoice.prompt || `Decision: ${pendingChoice.type}`}</h3>
-              <div className="mtg-choice-options">
-                {(pendingChoice.options ?? []).map((opt, idx) => {
-                  const id = opt.id ?? String(idx);
-                  const picked = choicePicks.includes(id);
-                  return (
+
+              {pendingChoice.type === 'combat_damage' ? (() => {
+                const totalPower = pendingChoice.attackerPower ?? 0;
+                const blockers = pendingChoice.blockers ?? [];
+                const targets = [
+                  ...blockers.map(b => ({ key: `o:${b.id}`, label: `${b.name || `Blocker #${b.id}`} (${b.toughness ?? '?'} T, ${b.damage ?? 0} dmg)` })),
+                  ...(pendingChoice.trample && pendingChoice.defenderTarget
+                    ? [{ key: pendingChoice.defenderTarget, label: `Trample -> ${pendingChoice.defenderTarget}` }]
+                    : []),
+                ];
+                const assignedSum = targets.reduce((sum, t) => sum + (damageAlloc[t.key] ?? 0), 0);
+                const remaining = totalPower - assignedSum;
+                return (
+                  <div className="mtg-damage-allocator">
+                    <div className="mtg-badge">
+                      {pendingChoice.attackerName || `Attacker #${pendingChoice.attackerId}`}: assign {totalPower} damage ({remaining} remaining)
+                    </div>
+                    {targets.map(t => {
+                      const val = damageAlloc[t.key] ?? 0;
+                      return (
+                        <div key={t.key} className="mtg-damage-row">
+                          <span>{t.label}</span>
+                          <div className="mtg-controls">
+                            <Button disabled={!interactive || val <= 0} onClick={() => setDamageAlloc(prev => ({ ...prev, [t.key]: Math.max(0, (prev[t.key] ?? 0) - 1) }))}>-</Button>
+                            <span className="mtg-badge">{val}</span>
+                            <Button disabled={!interactive || remaining <= 0} onClick={() => setDamageAlloc(prev => ({ ...prev, [t.key]: (prev[t.key] ?? 0) + 1 }))}>+</Button>
+                          </div>
+                        </div>
+                      );
+                    })}
                     <Button
-                      key={id}
-                      selected={picked}
-                      disabled={!interactive}
+                      disabled={!interactive || remaining !== 0}
                       onClick={() => {
-                        if ((pendingChoice.max ?? 1) <= 1) {
-                          handleSubmitChoice(id);
-                          return;
+                        const assignments: Record<string, number> = {};
+                        for (const t of targets) {
+                          assignments[t.key] = damageAlloc[t.key] ?? 0;
                         }
-                        setChoicePicks(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+                        transport.sendCommand({
+                          type: 'assign_combat_damage',
+                          expectedSeq: seq,
+                          choiceId: pendingChoice.id,
+                          assignments,
+                        });
+                        setDamageAlloc({});
                       }}
                     >
-                      {opt.label || id}
+                      Confirm Damage Division
                     </Button>
-                  );
-                })}
-                {(pendingChoice.cards ?? []).map(card => {
-                  const id = String(card.id ?? card.name ?? '');
-                  const picked = choicePicks.includes(id);
-                  return (
-                    <CardTile
-                      key={id}
-                      card={card}
-                      assetBaseUrl={assetBaseUrl}
-                      selected={picked}
-                      onHover={setHovered}
+                  </div>
+                );
+              })() : (pendingChoice.type === 'trigger_order' || pendingChoice.type === 'replacement_order') ? (() => {
+                const rawItems = pendingChoice.items ?? pendingChoice.options ?? [];
+                const defaultOrder = rawItems.map((it, idx) => it.id ?? String(idx));
+                const currentOrder = orderList && orderList.length === defaultOrder.length ? orderList : defaultOrder;
+                const byId = new Map(rawItems.map((it, idx) => [it.id ?? String(idx), it.label ?? it.id ?? String(idx)]));
+                const move = (from: number, to: number) => {
+                  if (to < 0 || to >= currentOrder.length) return;
+                  const next = [...currentOrder];
+                  const [moved] = next.splice(from, 1);
+                  next.splice(to, 0, moved);
+                  setOrderList(next);
+                };
+                return (
+                  <div className="mtg-order-list">
+                    {currentOrder.map((id, idx) => (
+                      <div key={id} className="mtg-order-row">
+                        <span>{idx + 1}. {byId.get(id) ?? id}</span>
+                        <div className="mtg-controls">
+                          <Button disabled={!interactive || idx === 0} onClick={() => move(idx, idx - 1)}>Up</Button>
+                          <Button disabled={!interactive || idx === currentOrder.length - 1} onClick={() => move(idx, idx + 1)}>Down</Button>
+                        </div>
+                      </div>
+                    ))}
+                    <Button
+                      disabled={!interactive}
                       onClick={() => {
-                        if ((pendingChoice.max ?? 1) <= 1) {
-                          handleSubmitChoice(id);
-                          return;
-                        }
-                        setChoicePicks(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+                        handleSubmitChoice(currentOrder);
+                        setOrderList(null);
                       }}
-                    />
-                  );
-                })}
-              </div>
-              {(pendingChoice.max ?? 1) > 1 && (
-                <Button
-                  disabled={!interactive || choicePicks.length < (pendingChoice.min ?? 0)}
-                  onClick={() => handleSubmitChoice(choicePicks)}
-                >
-                  Confirm Selection ({choicePicks.length})
-                </Button>
+                    >
+                      Confirm Order
+                    </Button>
+                  </div>
+                );
+              })() : pendingChoice.type === 'commander_return' ? (
+                <div className="mtg-choice-options">
+                  <Button disabled={!interactive} onClick={() => handleSubmitChoice('command')}>
+                    Return {pendingChoice.commanderName || 'Commander'} to Command Zone
+                  </Button>
+                  <Button disabled={!interactive} onClick={() => handleSubmitChoice('stay')}>
+                    Leave in {pendingChoice.destination || 'zone'}
+                  </Button>
+                </div>
+              ) : pendingChoice.type === 'soulbond_pair' ? (
+                <div className="mtg-choice-options">
+                  {(pendingChoice.options ?? []).map((opt, idx) => (
+                    <Button key={opt.id ?? idx} disabled={!interactive} onClick={() => handleSubmitChoice(opt.id ?? String(idx))}>
+                      Pair with {opt.label || opt.id}
+                    </Button>
+                  ))}
+                  <Button disabled={!interactive} onClick={() => handleSubmitChoice('decline')}>
+                    Decline Soulbond
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="mtg-choice-options">
+                    {(pendingChoice.options ?? []).map((opt, idx) => {
+                      const id = opt.id ?? String(idx);
+                      const picked = choicePicks.includes(id);
+                      return (
+                        <Button
+                          key={id}
+                          selected={picked}
+                          disabled={!interactive}
+                          onClick={() => {
+                            if ((pendingChoice.max ?? 1) <= 1) {
+                              handleSubmitChoice(id);
+                              return;
+                            }
+                            setChoicePicks(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+                          }}
+                        >
+                          {opt.label || id}
+                        </Button>
+                      );
+                    })}
+                    {(pendingChoice.cards ?? []).map(card => {
+                      const id = String(card.id ?? card.name ?? '');
+                      const picked = choicePicks.includes(id);
+                      return (
+                        <CardTile
+                          key={id}
+                          card={card}
+                          assetBaseUrl={assetBaseUrl}
+                          selected={picked}
+                          onHover={setHovered}
+                          onClick={() => {
+                            if ((pendingChoice.max ?? 1) <= 1) {
+                              handleSubmitChoice(id);
+                              return;
+                            }
+                            setChoicePicks(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                  {(pendingChoice.max ?? 1) > 1 && (
+                    <Button
+                      disabled={!interactive || choicePicks.length < (pendingChoice.min ?? 0)}
+                      onClick={() => handleSubmitChoice(choicePicks)}
+                    >
+                      Confirm Selection ({choicePicks.length})
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           </div>

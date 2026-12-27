@@ -679,3 +679,38 @@ add('mtg-arena-choice', 'mtg_arena.tmpl', {
 add('mtg-arena-offline', 'mtg_arena.tmpl', {
   tableName: 'MTGPocket Arena', offline: 1, isGuest: 1, statusMessage: 'MTGPocket sidecar is currently offline.',
 }, 'MTGPocket Arena - Offline');
+add('mtg-arena-combat-damage', 'mtg_arena.tmpl', {
+  ...mtgSample,
+  view: {
+    ...mtgSample.view,
+    step: 'combat_damage',
+    pendingChoice: {
+      id: 'dmg-1',
+      type: 'combat_damage',
+      seat: 0,
+      prompt: 'Divide combat damage for Charging Rhino',
+      attackerId: 17,
+      attackerName: 'Charging Rhino',
+      attackerPower: 4,
+      trample: true,
+      defenderTarget: 'p:1',
+      blockers: [
+        { id: 31, name: 'Grizzly Bears', toughness: 2, damage: 0 },
+        { id: 32, name: 'Llanowar Elves', toughness: 1, damage: 0 },
+      ],
+    },
+  },
+}, 'MTGPocket Arena - Combat Damage');
+add('mtg-arena-commander-4p', 'mtg_arena.tmpl', {
+  ...mtgSample,
+  seatedCount: 4,
+  maxSeats: 4,
+  view: {
+    ...mtgSample.view,
+    players: [
+      ...(mtgSample.view?.players ?? []),
+      { seat: 2, id: 'carol', name: 'Carol', life: 38, counts: { library: 88, hand: 6, graveyard: 2, exile: 0 } },
+      { seat: 3, id: 'dave', name: 'Dave', life: 35, counts: { library: 87, hand: 5, graveyard: 3, exile: 1 } },
+    ],
+  },
+}, 'MTGPocket Arena - Commander 4P');

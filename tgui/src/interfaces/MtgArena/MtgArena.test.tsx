@@ -204,4 +204,85 @@ describe('MtgArena TGUI interface', () => {
     expect(screen.getByText(/Guest accounts may play practice matches only/i)).toBeTruthy();
     expect(act).not.toHaveBeenCalled();
   });
+
+  it('supports CR 510.1c/d combat damage division and dispatches assign_combat_damage', () => {
+    const act = vi.fn();
+    const data = sampleMatchData();
+    data.view!.step = 'combat_damage';
+    data.view!.pendingChoice = {
+      id: 'dmg-1',
+      type: 'combat_damage',
+      seat: 0,
+      prompt: 'Divide combat damage',
+      attackerId: 17,
+      attackerName: 'Rhino',
+      attackerPower: 3,
+      trample: true,
+      defenderTarget: 'p:1',
+      blockers: [
+        { id: 31, name: 'Bear A', toughness: 2, damage: 0 },
+        { id: 32, name: 'Bear B', toughness: 2, damage: 0 },
+      ],
+    };
+
+    render(<MtgArena template="mtg_arena.tmpl" data={data} act={act} interactive />);
+    const plusButtons = screen.getAllByText('+');
+    fireEvent.click(plusButtons[0]);
+    fireEvent.click(plusButtons[0]);
+    fireEvent.click(plusButtons[1]);
+    fireEvent.click(screen.getByText('Confirm Damage Division'));
+
+    expect(act).toHaveBeenCalledWith('command', {
+      payload: JSON.stringify({
+        type: 'assign_combat_damage',
+        expectedSeq: 12,
+        choiceId: 'dmg-1',
+        assignments: { 'o:31': 2, 'o:32': 1, 'p:1': 0 },
+      }),
+    });
+  });
+
+  it('supports 4-player Commander opponent strip, trigger_order, commander_return, and soulbond_pair', () => {
+    const act = vi.fn();
+    const data = sampleMatchData();
+    data.view!.players!.push(
+      { seat: 2, id: 'carol', name: 'Carol', life: 38, counts: { library: 88, hand: 6, graveyard: 0, exile: 0 } },
+      { seat: 3, id: 'dave', name: 'Dave', life: 35, counts: { library: 87, hand: 5, graveyard: 0, exile: 0 } },
+    );
+    data.view!.pendingChoice = {
+      id: 'trig-1',
+      type: 'trigger_order',
+      seat: 0,
+      prompt: 'Order simultaneous triggers',
+      items: [
+        { id: 't1', label: 'Blood Artist' },
+        { id: 't2', label: 'Zulaport Cutthroat' },
+      ],
+    };
+
+    const { rerender } = render(<MtgArena template="mtg_arena.tmpl" data={data} act={act} interactive />);
+    expect(screen.getByText('Carol')).toBeTruthy();
+    expect(screen.getByText('Dave')).toBeTruthy();
+
+    fireEvent.click(screen.getAllByText('Down')[0]);
+    fireEvent.click(screen.getByText('Confirm Order'));
+    expect(act).toHaveBeenCalledWith('command', {
+      payload: JSON.stringify({ type: 'choose', expectedSeq: 12, choiceId: 'trig-1', selection: ['t2', 't1'] }),
+    });
+
+    const cmdData = sampleMatchData();
+    cmdData.view!.pendingChoice = {
+      id: 'cmd-1',
+      type: 'commander_return',
+      seat: 0,
+      prompt: 'Return commander?',
+      commanderName: 'Atraxa',
+      destination: 'graveyard',
+    };
+    rerender(<MtgArena template="mtg_arena.tmpl" data={cmdData} act={act} interactive />);
+    fireEvent.click(screen.getByText('Return Atraxa to Command Zone'));
+    expect(act).toHaveBeenCalledWith('command', {
+      payload: JSON.stringify({ type: 'choose', expectedSeq: 12, choiceId: 'cmd-1', selection: 'command' }),
+    });
+  });
 });

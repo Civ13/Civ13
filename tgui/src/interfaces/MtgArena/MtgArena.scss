@@ -418,3 +418,53 @@
   border: 1px solid #44392b;
   border-radius: 6px;
 }
+
+.mtg-opponents-strip {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mtg-opponent-tab {
+  background: rgba(30, 34, 44, 0.9);
+  color: #dcdfe4;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.mtg-opponent-tab-active {
+  border-color: #e5c07b;
+  background: rgba(229, 192, 123, 0.18);
+}
+
+.mtg-opponent-tab-lost {
+  opacity: 0.5;
+}
+
+.mtg-combat-svg {
+  width: 100%;
+  max-width: 320px;
+  height: 34px;
+  display: block;
+}
+
+.mtg-damage-allocator,
+.mtg-order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mtg-damage-row,
+.mtg-order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
