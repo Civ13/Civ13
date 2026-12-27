@@ -9904,7 +9904,10 @@ class MtgPocketServiceTests(unittest.TestCase):
         self.assertTrue(again['accepted']['mtgpocket']['already_running'])
         self.assertEqual(len(launched), 1)
 
-        mtgpocket_service.stop_service(group, group['regions'][0], kill=fake_kill, probe=fake_probe)
+        mtgpocket_service.stop_service(
+            group, group['regions'][0], kill=fake_kill, probe=fake_probe, alive=lambda pid: state['up']
+        )
+        self.assertEqual(killed, [4242])
         self.assertFalse(state['up'])
         self.assertTrue(mtgpocket_service.stop_marker_path(group).exists())
         self.assertEqual(mtgpocket_service.supervise(group, start=fake_start, probe=fake_probe), {})

@@ -9,10 +9,15 @@ import http.client
 import json
 import os
 from pathlib import Path
-import signal
 import socket
 import subprocess
+import sys
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'gaia-host'))
+import process_safety  # noqa: E402
+
+PHP_IMAGES = ('php.exe', 'php', 'php8*')
 
 DEFAULT_HOST = '127.0.0.1'
 HEALTH_PATH = '/internal/v1/health'
@@ -83,26 +88,10 @@ def read_token(cfg):
 def pid_alive(pid):
     if type(pid) is not int or pid <= 0:
         return False
-    if os.name == 'nt':
-        try:
-            done = subprocess.run(
-                ['tasklist', '/FI', 'PID eq %d' % pid, '/FO', 'CSV', '/NH'],
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                timeout=5, check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
-            )
-            return ('"%d"' % pid) in done.stdout.decode('utf-8', 'replace')
-        except (OSError, subprocess.SubprocessError):
-            return False
-    try:
-        os.kill(pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
+    return process_safety.identity(pid) is not None
 
 
-def read_recorded_pid(group):
+def read_recorded_pid(group, alive=None):
     path = pid_path(group)
     if not path.is_file():
         return None
@@ -110,7 +99,8 @@ def read_recorded_pid(group):
         pid = int(path.read_text(encoding='utf-8').strip())
     except (OSError, ValueError):
         return None
-    return pid if pid_alive(pid) else None
+    checker = alive or pid_alive
+    return pid if checker(pid) else None
 
 
 def tcp_listening(host, port, timeout=1.0):
@@ -294,19 +284,11 @@ def _find_listening_pid_windows(port):
 
 
 def default_kill(pid):
-    if os.name == 'nt':
-        done = subprocess.run(
-            ['taskkill', '/PID', str(pid), '/T', '/F'],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            timeout=10, check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
-        )
-        return done.returncode == 0 or not pid_alive(pid)
     try:
-        os.kill(pid, signal.SIGTERM)
+        expect = process_safety.Expect(PHP_IMAGES, what='MTGPocket Arena sidecar')
+        process_safety.end(pid, expect=expect, tree=True)
         return True
-    except ProcessLookupError:
-        return True
-    except OSError:
+    except (OSError, process_safety.Unverified):
         return False
 
 
@@ -332,12 +314,11 @@ def start_service(group, region, start=None, probe=None, wait_seconds=START_WAIT
     return {'started': True, 'pid': pid, 'port': region['port']}
 
 
-def stop_service(group, region, kill=None, probe=None):
-    cfg = service_config(group)
+def stop_service(group, region, kill=None, probe=None, alive=None):
     service_dir(group).mkdir(parents=True, exist_ok=True)
     stop_marker_path(group).write_text('stopped on request\n', encoding='utf-8')
-    pid = read_recorded_pid(group)
-    if pid is None and os.name == 'nt':
+    pid = read_recorded_pid(group, alive=alive)
+    if pid is None and os.name == 'nt' and alive is None:
         pid = _find_listening_pid_windows(region['port'])
     if pid is None:
         pid_path(group).unlink(missing_ok=True)
