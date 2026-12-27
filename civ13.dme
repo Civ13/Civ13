@@ -2083,6 +2083,7 @@
 #include "code\modules\assembly\assembly_bodies.dm"
 #include "code\modules\assembly\assembly_buses.dm"
 #include "code\modules\assembly\assembly_compiler.dm"
+#include "code\modules\assembly\assembly_cross_domain.dm"
 #include "code\modules\assembly\assembly_industrial.dm"
 #include "code\modules\bug_reports\bug_report_format.dm"
 #include "code\modules\bug_reports\bug_reports.dm"
