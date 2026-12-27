@@ -121,6 +121,7 @@ describe('standard screen parity', () => {
       'farmers_almanac.tmpl',
       'haircut.tmpl',
       'known_languages.tmpl',
+      'mtg_arena.tmpl',
       'panel.tmpl',
       'paper_editor.tmpl',
       'people_remembered.tmpl',
