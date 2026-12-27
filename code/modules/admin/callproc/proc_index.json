@@ -4480,6 +4480,7 @@
 "/datum/mind:take_uplink": ["", "Takes the uplink held by this mind. Returns FALSE by default."],
 "/datum/mind:transfer_to": ["mob/living/new_character", "Moves this mind into new_character, detaching it from its old body."],
 "/datum/mind:wipe_notes": ["", "Deletes all notes held by this mind."],
+"/datum/mtgpocket_bridge:assets_for": ["mob/user", "Returns where the window of this user loads card pictures from, or \"\" for no pictures."],
 "/datum/mtgpocket_bridge:create_match": ["player_id, player_name, practice = TRUE", "Starts a practice game, or opens a table that waits for a second player."],
 "/datum/mtgpocket_bridge:get_view": ["match_id, player_id", "Fetches the game as player_id may see it: their own hand, or no hand at all without a seat."],
 "/datum/mtgpocket_bridge:join_match": ["match_id, player_id, player_name", "Takes the free seat at a table, or returns to one's own."],

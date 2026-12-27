@@ -206,10 +206,59 @@
 }
 
 .mtg-card-art {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  visibility: hidden;
+}
+
+// A picture shows the whole card. The marks stay off its last line, with the artist and the copyright.
+.mtg-card-pictured {
+  background: #0d0b09;
+}
+
+.mtg-card-pictured .mtg-card-art {
+  visibility: visible;
+}
+
+.mtg-hand .mtg-card-pictured {
+  width: 84px;
+}
+
+.mtg-board-row .mtg-card-pictured {
+  width: 71px;
+}
+
+.mtg-card-pictured .mtg-card-chips {
+  top: 16px;
+  bottom: auto;
+}
+
+.mtg-card-pictured .mtg-card-pt {
+  bottom: 9px;
+}
+
+.mtg-board-row .mtg-card-pictured.mtg-card-land {
+  width: 86px;
+}
+
+.mtg-board-row .mtg-card-land .mtg-card-art {
   object-fit: cover;
-  display: block;
+}
+
+.mtg-board-row .mtg-card-pictured.mtg-card-land .mtg-card-fallback {
+  position: absolute;
+  inset: 0 0 auto;
+  height: auto;
+  padding: 1px 4px 2px;
+  background: rgba(16, 14, 11, 0.78);
+}
+
+.mtg-board-row .mtg-card-pictured.mtg-card-land .mtg-card-cost,
+.mtg-board-row .mtg-card-pictured.mtg-card-land .mtg-card-text {
+  display: none;
 }
 
 .mtg-card-fallback {
@@ -394,8 +443,10 @@
 
 .mtg-preview-img {
   width: 100%;
-  border-radius: 8px;
-  border: 1px solid #5e4f3a;
+  // The size of the card while its picture is on its way, and its corners, which the picture has white.
+  aspect-ratio: 488 / 680;
+  border-radius: 4.75% / 3.5%;
+  background: #1c1712;
   display: block;
 }
 
