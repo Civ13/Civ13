@@ -68,6 +68,7 @@
 			if (prob(object_interval_probability(5, configured_seconds)))
 				visible_message("<span class = 'danger'>[hanging]'s neck snaps.</span>")
 				playsound(loc, 'sound/effects/gore/bullethit3.ogg')
+				hanging.death_method_override = "hanging"
 				hanging.death()
 			else if (prob(33))
 				to_chat(hanging, "<span class = 'danger'>You're suffocating!</span>")
@@ -94,6 +95,9 @@
 		if (!QDELETED(src) && !hanging)
 			if (!target.persistence_set_loc(get_turf(src))) return FALSE
 			visible_message("<span class = 'danger'>[hangman] hangs [target == hangman ? "themselves" : target]!</span>")
+			if (target == hangman)
+				target.died_by_own_hand = TRUE
+			target.death_method_override = "hanging"
 			SET_LAZY(hanging, target)
 			punishment_wake()
 			target.dir = SOUTH
@@ -119,6 +123,9 @@
 			hanging.pixel_x = 0
 			hanging.pixel_y = 0
 			hanging.anchored = FALSE
+			if (hanging.death_method_override == "hanging")
+				hanging.death_method_override = null
+			hanging.died_by_own_hand = FALSE
 			SET_LAZY(hanging, null)
 			density = FALSE
 			icon_state = ""
@@ -201,6 +208,7 @@
 			if (prob(object_interval_probability(5, configured_seconds)))
 				visible_message("<span class = 'danger'>[hanging]'s neck snaps.</span>")
 				playsound(loc, 'sound/effects/gore/bullethit3.ogg')
+				hanging.death_method_override = "hanging"
 				hanging.death()
 			else if (prob(33))
 				to_chat(hanging, "<span class = 'danger'>You're suffocating!</span>")

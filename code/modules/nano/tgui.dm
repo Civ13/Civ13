@@ -36,8 +36,14 @@
 	last_sent = null
 	reply_owed = FALSE
 	if (!plain_page)
+#ifdef CORE_HAS_ASSETS
+		if (!civ13_tgui_ensure_assets(user))
+			var/datum/asset/assets = get_asset_datum(/datum/asset/simple/civ13_tgui)
+			assets.send(user)
+#else
 		var/datum/asset/assets = get_asset_datum(/datum/asset/simple/civ13_tgui)
 		assets.send(user)
+#endif
 	// A browser already known to run the modern screen opens without BYOND's
 	// title bar, so the window's own bar shows from the start. Otherwise the
 	// screen hides BYOND's bar itself once it has drawn.
@@ -140,6 +146,11 @@
 
 // Always the modern shell; a window with a plain page overrides this.
 /datum/nanoui/tgui/get_html()
+#ifdef CORE_HAS_ASSETS
+	var/webroot_html = civ13_tgui_webroot_html(src)
+	if (webroot_html)
+		return webroot_html
+#endif
 	var/version = civ13_tgui_version()
 	return {"
 <!DOCTYPE html>
@@ -216,6 +227,14 @@
 /datum/proc/ui_action_fields(ui_key, action)
 	return null
 
+/// Returns the maximum JSON payload length accepted for window ui_key.
+/datum/proc/ui_max_payload_length(ui_key)
+	return 8192
+
+/// Returns the maximum number of JSON parameter keys accepted for window ui_key.
+/datum/proc/ui_max_params(ui_key)
+	return 8
+
 // Typed handler for one declared action. params holds "value" and any declared
 // fields as the text or numbers the window sent. Return TRUE when the action
 // was handled here; the open windows of this owner are then refreshed. An
@@ -273,14 +292,16 @@
 	if (!(action in allowed_actions()))
 		return
 	var/raw_payload = href_list["payload"]
-	if (!istext(raw_payload) || length(raw_payload) > 8192)
+	var/max_payload = clamp(src_object.ui_max_payload_length(ui_key), 1, 65536)
+	if (!istext(raw_payload) || (max_payload == 8192 ? length(raw_payload) > 8192 : length(raw_payload) > max_payload))
 		return
 	var/list/params
 	try
 		params = json_decode(raw_payload)
 	catch
 		return
-	if (!islist(params) || params.len > 8)
+	var/max_params = clamp(src_object.ui_max_params(ui_key), 1, 32)
+	if (!islist(params) || (max_params == 8 ? params.len > 8 : params.len > max_params))
 		return
 	var/list/keys = list("value")
 	var/list/fields = allowed_fields(action)

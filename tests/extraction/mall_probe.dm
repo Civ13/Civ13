@@ -479,10 +479,14 @@ var/global/mall_fixture_failed = FALSE
 	var/obj/structure/engine/internal/E = A.engine
 	var/obj/item/tank = E.fueltank
 	mall_assert(tank.reagents.total_volume == 0, "paid dealer car has no constructor fuel")
-	// Explicit fixture supply; no claim that buying a car grants gasoline or keys.
+	// Dealer purchase issues a real ignition key; explicit fixture supplies fuel only.
+	var/obj/item/vehicle_key/ign_key = locate() in get_turf(S.house)
+	mall_assert(A.keyed_vehicle_id && ign_key && ign_key.matches(A), "paid dealer car receives a matching ignition key")
+	ign_key.forceMove(H)
 	tank.reagents.add_reagent(E.fuels[1], 100, safety = TRUE)
 	mall_assert(tank.reagents.total_volume == 100, "car fixture supplies exactly its measured fuel input")
-	var/obj/structure/vehicleparts/frame/damaged = A.loc
+	var/obj/structure/vehicleparts/frame/damaged = locate() in get_turf(A)
+	mall_assert(isturf(A.loc) && damaged, "dealer car keeps canonical turf axis.loc over its front-left frame")
 	damaged.w_front[5] = 0.05
 	var/obj/structure/table/carboot/boot
 	for (var/obj/structure/table/carboot/B in S.garage_parts) boot = B
@@ -515,10 +519,12 @@ var/global/mall_fixture_failed = FALSE
 	var/bag_id = bag.extraction_item_id
 	var/child_id = child.extraction_item_id
 	var/key_id = key.extraction_item_id
-	mall_assert(bag_id && child_id && key_id && bag_id != child_id && bag_id != key_id && child_id != key_id && !wanted_ids[bag_id] && !wanted_ids[child_id] && !wanted_ids[key_id], "car fixture cargo and held key have distinct durable identities disjoint from vehicle parts")
+	var/ign_key_id = ign_key.extraction_item_id
+	mall_assert(bag_id && child_id && key_id && ign_key_id && bag_id != child_id && bag_id != key_id && child_id != key_id && !wanted_ids[bag_id] && !wanted_ids[child_id] && !wanted_ids[key_id] && !wanted_ids[ign_key_id], "car fixture cargo and held keys have distinct durable identities disjoint from vehicle parts")
 	wanted_ids[bag_id] = TRUE
 	wanted_ids[child_id] = TRUE
 	wanted_ids[key_id] = TRUE
+	wanted_ids[ign_key_id] = TRUE
 	var/obj/effect/extraction_raid_marker/road/entry
 	for (var/obj/effect/extraction_raid_marker/road/R in extraction_raid_markers)
 		if (!entry || R.y < entry.y) entry = R

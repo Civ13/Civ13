@@ -28,7 +28,8 @@ class GodMightSources(unittest.TestCase):
     def test_curve_and_caps(self):
         self.assertIn('#define GOD_MIGHT_CAP 1.75', MIGHT)
         self.assertIn('#define GOD_MIGHT_STRICT_CAP 1.4', MIGHT)
-        self.assertIn('1 + 0.25 * log(2, 1 + score / 4)', MIGHT)
+        self.assertIn('1 + 0.25 * log(2, 1 + score / 6)', MIGHT)
+        self.assertIn('F["schism_at"]', MIGHT)
         self.assertIn('followers.len + 3 * min(5, faiths) + min(6, 2 * martyrs)', MIGHT)
         self.assertIn('1 + 0.04 * strictness', MIGHT)
         self.assertIn('#define GOD_MIGHT_ACTIVE_MINUTES 300', MIGHT)

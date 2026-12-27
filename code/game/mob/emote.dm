@@ -65,35 +65,41 @@
  // Maybe some people are okay with that.
 
 		var/animal_noise = makes_animal_noises()
-		for (var/mob/M in player_list)
-			if (!M.client)
-				continue //skip monkeys and leavers
-			if (istype(M, /mob/new_player))
-				continue
-			if (findtext(message," snores.")) //Because we have so many sleeping people.
-				break
-			if (M.ghost_hears_everywhere(/datum/client_preference/ghost_sight) && !(M in viewers(src,null)))
-				if (animal_noise && !M.is_preference_enabled(/datum/client_preference/ghost_animals))
+		var/list/local_view = emote_local_view(m_type)
+
+		if (!findtext(message, " snores.")) //Because we have so many sleeping people.
+			var/list/already_local = list()
+			if (local_view)
+				for (var/I in local_view)
+					if (ismob(I))
+						already_local[I] = TRUE
+			for (var/mob/M in player_list)
+				if (!M.client)
+					continue //skip monkeys and leavers
+				if (istype(M, /mob/new_player))
 					continue
-				M.show_message(chat_message, m_type)
-				M.show_chat_overlay(src, message, "#FFC0CB")
+				if (M.ghost_hears_everywhere(/datum/client_preference/ghost_sight) && !already_local[M])
+					if (animal_noise && !M.is_preference_enabled(/datum/client_preference/ghost_animals))
+						continue
+					M.show_message(chat_message, m_type)
+					M.show_chat_overlay(src, message, "#FFC0CB")
 
 		if (m_type & TRUE)
-			var/list/see = get_mobs_or_objects_in_view(7,src) | viewers(get_turf(src), null)
 			var/list/seen_objs = list()
-			for (var/I in see)
+			for (var/I in local_view)
 				if (isobj(I))
 					seen_objs += I
 				else if (ismob(I))
 					var/mob/M = I
+					if (M != src && storey_sight_hidden(M, src))
+						continue
 					M.show_message(chat_message, TRUE)
 					M.show_chat_overlay(src, message, "#FFC0CB")
 			emote_notify_objects(seen_objs, message, TRUE)
 
 		else if (m_type & 2)
-			var/list/hear = get_mobs_or_objects_in_view(7,src)
 			var/list/seen_objs = list()
-			for (var/I in hear)
+			for (var/I in local_view)
 				if (isobj(I))
 					seen_objs += I
 				else if (ismob(I))
@@ -101,6 +107,14 @@
 					M.show_message(chat_message, 2)
 					M.show_chat_overlay(src, message, "#FFC0CB")
 			emote_notify_objects(seen_objs, message, 2)
+
+/// Collects the local viewers or hearers of an emote once so global ghost delivery can skip them.
+/mob/proc/emote_local_view(m_type)
+	if (m_type & 1)
+		return get_mobs_or_objects_in_view(7, src) | viewers(get_turf(src), null)
+	if (m_type & 2)
+		return get_mobs_or_objects_in_view(7, src)
+	return null
 
 /// One deferred pass over the objects that saw or heard an emote, rather than
 /// one spawned proc per object: a crowded view queued thousands of them.

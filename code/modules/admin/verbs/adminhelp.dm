@@ -43,6 +43,7 @@
 	log_admin("HELP: [key_name(src)]: [msg]")
 	discord_ahelp_log(key_name(src),msg,holder ? TRUE : FALSE)
 	ahelp_ticket_note(src, "ahelp", key_name(src), msg, holder ? TRUE : FALSE)
+	region_staff_relay_ahelp(key_name(src), ckey, msg, holder ? TRUE : FALSE)
 	msg = "<span class = 'notice'><b><font color=red>Request for Help: </span>[get_options_bar(mob, 2, TRUE, TRUE)]:</b> [msg]</span>"
 	var/mentormsg = "<span class = 'notice'><b><font color=red>Request for Help:</b> [msg]</span>"
 
@@ -76,6 +77,7 @@
 	discord_ahelp_log(speaker_label, msg, FALSE)
 	if (istext(speaker_ckey) && length(speaker_ckey))
 		discord_tickets().note(speaker_ckey, speaker_label, "ahelp", speaker_label, msg, FALSE, TRUE)
+	region_staff_relay_ahelp(speaker_label, speaker_ckey, msg, FALSE)
 	var/staff_msg = "<span class = 'notice'><b><font color=red>Request for Help: </span>[get_options_bar(M, 2, TRUE, TRUE)]:</b> [msg]</span>"
 	var/mentormsg = "<span class = 'notice'><b><font color=red>Request for Help:</b> [staff_msg]</span>"
 	var/karma_msg = staff_msg

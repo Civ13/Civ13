@@ -1,10 +1,15 @@
 """Source contracts for the evidence display (code/modules/mfd/evidence_mfd.dm). Never launches BYOND."""
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = (ROOT / 'code/modules/mfd/mfd_page.dm').read_text(encoding='utf-8')
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tests.train_platforms.mfd_bundle import mfd_assembled_html
+
+PAGE = mfd_assembled_html()
 EVIDENCE = (ROOT / 'code/modules/mfd/evidence_mfd.dm').read_text(encoding='utf-8')
 RECORDS = (ROOT / 'code/modules/recognition/person_records.dm').read_text(encoding='utf-8')
 PAGES = ('PEOPLE', 'THINGS', 'RECORDS', 'CASE')
@@ -23,26 +28,25 @@ class EvidenceMfdSources(unittest.TestCase):
         self.assertIn('#include "code\\modules\\recognition\\person_records.dm"', dme)
 
     def test_only_the_owner(self):
-        self.assertIn('user == owner()', body(EVIDENCE, '/obj/evidence_board/mfd_pages('))
-        self.assertIn('user == H', body(EVIDENCE, '/obj/evidence_board/mfd_usable('))
-        self.assertIn('user != H', body(EVIDENCE, '/obj/evidence_board/mfd_order('))
+        self.assertIn('user == owner()', body(EVIDENCE, '/datum/evidence_board/mfd_pages('))
+        self.assertIn('user == H', body(EVIDENCE, '/datum/evidence_board/mfd_usable('))
+        self.assertIn('user != H', body(EVIDENCE, '/datum/evidence_board/mfd_order('))
 
     def test_board_holds_its_owner_weakly(self):
         self.assertIn('var/datum/weakref/owner_ref', EVIDENCE)
-        self.assertIn('should_save = FALSE', EVIDENCE)
+        self.assertIn('var/tmp/datum/evidence_board/evidence_board = null', EVIDENCE)
 
     def test_never_shows_real_names(self):
         for secret in ('real_name', 'ckey', 'get_visible_name'):
             self.assertNotIn(secret, EVIDENCE)
 
     def test_orders(self):
-        order = body(EVIDENCE, '/obj/evidence_board/mfd_order(')
+        order = body(EVIDENCE, '/datum/evidence_board/mfd_order(')
         for name in ('forget', 'pin', 'record', 'read', 'copy', 'unpin', 'note', 'link', 'unlink', 'clear'):
             self.assertIn('"%s"' % name, order)
 
     def test_page_draws_and_sends_them(self):
-        start = PAGE.index('@{"') + 3
-        html = PAGE[start:PAGE.rindex('"}')]
+        html = PAGE
         for page in PAGES:
             self.assertIn("'evidence/%s':" % page, html)
             self.assertIn("p_evidence_%s" % page, html)
@@ -58,7 +62,7 @@ class EvidenceMfdSources(unittest.TestCase):
         self.assertIn('if (!card.subject_token)', body(RECORDS, '/obj/item/weapon/person_record/proc/clip_card('))
 
     def test_case_orders_require_case_page_capacitation_and_prompt_guard(self):
-        order = body(EVIDENCE, '/obj/evidence_board/mfd_order(')
+        order = body(EVIDENCE, '/datum/evidence_board/mfd_order(')
         self.assertIn('if (H.incapacitated() || H.restrained())', order)
         for name in ('unpin', 'note', 'link', 'unlink', 'clear'):
             branch = order.split('if ("%s")' % name, 1)[1][:120]

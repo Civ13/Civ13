@@ -38,12 +38,12 @@
 	var/targeting = FALSE // If TRUE, uses A* waypoint navigation toward pathfind_target. Only for specific mob types.
 
 	// Pathfinding vars (used by do_movement / get_path in code/pathfinding.dm)
-	var/moving = FALSE
-	var/atom/target_obj = null
-	var/list/found_path = list()
-	var/atom/pathfind_target = null
-	var/last_pathfound = 0
-	var/move_gen = 0
+	var/tmp/moving = FALSE
+	var/tmp/atom/target_obj = null
+	var/tmp/list/found_path = list()
+	var/tmp/atom/pathfind_target = null
+	var/tmp/last_pathfound = 0
+	var/tmp/move_gen = 0
 
 	//Interaction
 	var/response_help   = "tries to help"
@@ -158,6 +158,8 @@
 		if (map.chad_mode)
 			melee_damage_lower *= 1.5
 			melee_damage_upper *= 1.5
+	if (isturf(loc))
+		npc_spatial_index_mob(src)
 /mob/living/simple_animal/Login()
 	npc_subtile_pending_intent = null
 	// Parent login retires the old LOS context before replacing screen ownership.
@@ -203,15 +205,23 @@
 	//Health
 	if (stat == DEAD)
 		if (health > 0)
+			if (animal_corpse_queue)
+				animal_corpse_queue.cancel(src)
 			icon_state = icon_living
 			dead_mob_list -= src
 			register_living_mob(src)
 			stat = CONSCIOUS
 			density = initial(density)
+			if (isturf(loc))
+				npc_spatial_index_mob(src)
 		return FALSE
 
 	if (health > maxHealth)
 		health = maxHealth
+
+	var/lod_bio_dt = npc_lod_tier == NPC_LOD_TIER1 ? npc_safe_bio_dt(npc_lod_last_bio, world.time) : 1
+	if (npc_lod_should_skip_life(src))
+		return FALSE
 
 	handle_stunned()
 	handle_weakened()
@@ -223,7 +233,7 @@
 
 	if (starves)
 		if (herbivore || carnivore || predatory_carnivore || granivore || scavenger)
-			simplehunger-=1
+			simplehunger -= lod_bio_dt
 			if (simplehunger > 1000)
 				simplehunger = 1000
 
@@ -291,11 +301,11 @@
 
 	if (bodytemperature < minbodytemp)
 		fire_alert = 2
-		adjustBruteLoss(cold_damage_per_tick)
+		adjustBruteLoss(cold_damage_per_tick * lod_bio_dt)
 
 	else if (bodytemperature > maxbodytemp)
 		fire_alert = TRUE
-		adjustBruteLoss(heat_damage_per_tick)
+		adjustBruteLoss(heat_damage_per_tick * lod_bio_dt)
 
 	else
 		fire_alert = FALSE
@@ -386,7 +396,7 @@
 	..()
 	if (M)
 		lastattacker = M
-	if (istype(src, /mob/living/simple_animal/hostile/human/voyage/pirate/friendly))
+	if (istype(src, /mob/living/simple_animal/hostile/human/voyage/pirate/friendly) && (M.a_intent == I_HARM || M.a_intent == I_DISARM))
 		faction = CIVILIAN
 		behaviour = "hostile"
 	if (behaviour == "hunt" || behaviour == "hostile")
@@ -623,8 +633,8 @@
 	var/health_before_attack = health
 	if (ishuman(user))
 		var/mob/living/human/H = user
-		if ((H.a_intent == I_DISARM || H.a_intent == I_HARM) && (istype(src, /mob/living/simple_animal/hostile/human/voyage) || istype(src, /mob/living/simple_animal/hostile/human/voyage/pirate/friendly)) && src.behaviour != "Hostile")
-			for(var/mob/living/simple_animal/hostile/human/FR in world)
+		if ((H.a_intent == I_DISARM || H.a_intent == I_HARM) && istype(src, /mob/living/simple_animal/hostile/human/voyage) && lowertext(src.behaviour) != "hostile")
+			for(var/mob/living/simple_animal/hostile/human/voyage/FR in range(12, src))
 				FR.faction = CIVILIAN
 				FR.behaviour = "hostile"
 	if (istype(O, /obj/item/weapon/leash) && behaviour != "defends" && behaviour != "hunt")
@@ -756,6 +766,9 @@
 			SET_LAZY(origin, null)
 
 /mob/living/simple_animal/Destroy()
+	if (animal_corpse_queue)
+		animal_corpse_queue.cancel(src)
+	unhitch_cart_on_destroy()
 	// A native Move may never return to its DM wrapper after src is deleted.
 	// Detach only the frame belonging to this actor; retire it without deleting
 	// the datum while its collision callback could still be on the stack.
@@ -768,7 +781,7 @@
 		rider.riding = FALSE
 		SET_LAZY_ON(rider, riding_mob, null)
 	unregisterSpawner()
-	..()
+	return ..()
 
 /mob/living/simple_animal/death(gibbed, deathmessage = "dies!")
 	npc_subtile_pending_intent = null
@@ -779,6 +792,7 @@
 	density = FALSE
 
 	walk(src,0) // stops movement
+	npc_spatial_unindex_mob(src)
 	unregisterSpawner()
 	delayed_decay(src,3000)
 	wildlife_deaths.record(src)

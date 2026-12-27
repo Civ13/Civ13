@@ -30,6 +30,7 @@
 /obj/item/weapon/book
 	var/research_chapters = ""
 	var/research_progress = ""
+	var/research_recollected = "" // memory-rewritten lost capstones pending Re-Proof (not Verified Canon)
 
 // Ordinary writable books carry research; sealed books (holy books, legacy
 // skill scrolls, trade goods) do not.
@@ -50,6 +51,41 @@
 /obj/item/weapon/book/proc/has_research_chapter(node_id)
 	return node_id in research_chapter_list()
 
+/// Returns the list of valid research node ids stored as memory-recollected drafts.
+/obj/item/weapon/book/proc/research_recollected_list()
+	var/list/result = list()
+	if (istext(research_recollected) && length(research_recollected))
+		for (var/node_id in splittext(research_recollected, ";"))
+			if (valid_recipe_node_id(node_id))
+				result |= node_id
+	return result
+
+/// Returns TRUE when this book holds a memory-recollected draft for node_id.
+/obj/item/weapon/book/proc/has_research_recollected(node_id)
+	return node_id in research_recollected_list()
+
+/// Records a memory-recollected lost capstone draft (cannot advance era or mass-print until re-proved).
+/obj/item/weapon/book/proc/add_research_recollected(node_id, mob/living/human/writer = null, language = null)
+	if (!valid_recipe_node_id(node_id))
+		return FALSE
+	var/list/recollected = research_recollected_list()
+	if ((node_id in recollected) || has_research_chapter(node_id))
+		return FALSE
+	recollected += node_id
+	research_recollected = jointext(recollected, ";")
+	record_chapter_language(node_id, writer, language)
+	note_research_access()
+	return TRUE
+
+/// Clears a memory-recollected draft for node_id (e.g. when promoted to verified canon).
+/obj/item/weapon/book/proc/clear_research_recollected(node_id)
+	var/list/recollected = research_recollected_list()
+	if (!(node_id in recollected))
+		return FALSE
+	recollected -= node_id
+	research_recollected = jointext(recollected, ";")
+	return TRUE
+
 // Genuine local discovery (discovered = TRUE) teaches the inventor and can
 // advance a persistent land by at most one era immediately. Copied, printed,
 // rebound or memory-written chapters wait on the periodic era clock
@@ -68,9 +104,12 @@
 	record_chapter_author(node_id, writer) // accolades.dm: Teacher
 	clear_research_progress(node_id)
 	clear_research_bill(node_id)
+	clear_research_recollected(node_id)
+	note_research_access()
 	var/datum/research_node/N = get_research_node(node_id)
-	if (discovered && ishuman(writer) && map?.book_research_enabled() && !writer.knows_recipe_node(node_id))
-		if (writer.learn_recipe_node(node_id))
+	if (discovered && ishuman(writer) && map?.book_research_enabled())
+		map.milestone_record(node_id)
+		if (!writer.knows_recipe_node(node_id) && writer.learn_recipe_node(node_id))
 			to_chat(writer, SPAN_NOTICE("You have learned <b>[N.name]</b> from completing the chapter."))
 	if (!map?.persistence || get_turf(src))
 		map?.book_research_node_finished(N, !discovered)
@@ -350,7 +389,8 @@
 	if (!is_big_science(assigned_node))
 		for (var/mob/living/human/helper in research_helpers(assigned_node, researcher))
 			helper.gain_scholarship(assigned_node, SCHOLAR_RESEARCH_GAIN * analysis_scale * 0.5)
-	if (B.add_research_work(assigned_node, round(base_tick_rate * analysis_scale * best_rate * late_bench_rate(N) * knowledge_rediscovery_rate(assigned_node) * team_rate(assigned_node, researcher) * rush_rate(N) * library_rate(assigned_node) * use_research_supply(assigned_node, analysis_scale), 0.1), FALSE, researcher))
+	var/amnesia_mult = researcher.has_amnesia_fog() ? 0.5 : 1
+	if (B.add_research_work(assigned_node, round(base_tick_rate * analysis_scale * best_rate * late_bench_rate(N) * knowledge_rediscovery_rate(assigned_node) * team_rate(assigned_node, researcher) * rush_rate(N) * library_rate(assigned_node) * amnesia_mult * use_research_supply(assigned_node, analysis_scale), 0.1), FALSE, researcher))
 		for (var/mob/living/human/H in viewers(world.view, src))
 			to_chat(H, SPAN_NOTICE("The chapter on <b>[N.name]</b> in [B] is finished. It can now be studied."))
 	else
@@ -391,6 +431,7 @@
 		return
 	user.remove_from_mob(B)
 	B.forceMove(src)
+	B.note_research_access()
 	if (!books.len)
 		studied_samples = null // samples counted toward the previous research book
 		if (assigned_node && B.has_research_chapter(assigned_node))
@@ -597,16 +638,17 @@
 	if (!istype(H) || !map || !map.book_research_enabled() || !can_hold_research())
 		return ..()
 	var/list/chapters = research_chapter_list()
+	var/list/recollected = research_recollected_list()
 	// Players get the book window; characters without a client keep the menu.
-	if (H.client && (chapters.len || length(research_progress_map())))
+	if (H.client && (chapters.len || recollected.len || length(research_progress_map())))
 		ui_interact(H)
 		return
-	if (!chapters.len)
+	if (!chapters.len && !recollected.len)
 		return ..()
 	var/list/choices = list()
 	if (dat)
 		choices["Read the book"] = "read"
-	choices += chapter_reading_choices(H, chapters)
+	choices += chapter_reading_choices(H, chapters + recollected)
 	var/pick = player_input(H, "What will you do with [src]?", "Book", null, "anything", choices, TRUE)
 	if (!pick || !(pick in choices))
 		return
@@ -625,7 +667,9 @@
 /// Has H study the chapter node_id from source. Returns FALSE when it cannot be studied.
 /proc/study_research_source(mob/living/human/H, obj/item/source, node_id, datum/callback/permission)
 	var/datum/research_node/N = get_research_node(node_id)
-	if (!N || !source || !source.holds_research_chapter(node_id))
+	var/obj/item/weapon/book/rec_book = istype(source, /obj/item/weapon/book) ? source : null
+	var/is_recollected = rec_book && !rec_book.has_research_chapter(node_id) && rec_book.has_research_recollected(node_id)
+	if (!N || !source || (!source.holds_research_chapter(node_id) && !is_recollected))
 		return FALSE
 	// A book in cipher keeps strangers out (book_cipher.dm).
 	var/obj/item/weapon/book/cipher_book = source
@@ -660,7 +704,13 @@
 	var/atom/start_loc = source.loc
 	// A book on a bench must still be there: taking it away ends the study.
 	// Stopping early keeps the part already read (study_progress.dm).
-	if (!H.timed_study(node_id, time, anchor, permission) || QDELETED(source) || (source.loc != start_loc && source.loc != H) || !source.holds_research_chapter(node_id) || !H.Adjacent(anchor) || H.incapacitated())
+	if (!H.timed_study(node_id, time, anchor, permission) || QDELETED(source) || (source.loc != start_loc && source.loc != H) || (!source.holds_research_chapter(node_id) && !is_recollected) || !H.Adjacent(anchor) || H.incapacitated())
+		return FALSE
+	source.note_research_access()
+	// Recollected drafts cap at 75% study progress and never grant verified mastery.
+	if (is_recollected)
+		H.note_study_progress(node_id, min(0.75, H.study_fraction(node_id)))
+		to_chat(H, SPAN_NOTICE("These recollected notes on <b>[N.name]</b> only go so far. Place the book on a research bench to verify and prove the chapter."))
 		return FALSE
 	if (H.learn_recipe_node(node_id))
 		var/study_gain = SCHOLAR_STUDY_GAIN * H.divine_study_gain_m() // divine_domains.dm
@@ -876,6 +926,7 @@
 		return FALSE
 	H.stats["stamina"][1] -= cost
 	spend_writing_sheet(H, sheet)
+	source.note_research_access()
 	return dest.add_research_chapter(node_id, FALSE, H)
 
 // Study any chapter from the books on the bench without picking them up.

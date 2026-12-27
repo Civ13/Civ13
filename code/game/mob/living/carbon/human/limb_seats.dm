@@ -83,7 +83,7 @@
 
 /// Returns TRUE when this person sits with nothing to work, so the arms are free for other things.
 /mob/living/human/proc/limb_sits()
-	return buckled && ((limb_control() in list("sit", "passenger", "loader")))
+	return buckled ? (limb_control() in list("sit", "passenger", "loader")) : !!ground_rest
 
 /// Returns the axis of the vehicle this person drives, or null.
 /mob/living/human/proc/limb_vehicle_axis()
@@ -109,6 +109,7 @@
 	set waitfor = FALSE
 	if (limb_seat_on || !limb_control())
 		return
+	rise_from_ground(TRUE)
 	limb_seat_on = TRUE
 	var/turf/was_at = loc
 	var/last_step = -100

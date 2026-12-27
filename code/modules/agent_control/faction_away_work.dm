@@ -678,48 +678,16 @@
 	if (world.time - idle_since >= AWAY_IDLE_TIME)
 		tend_rest()
 
-// --- The process ----------------------------------------------------------------------------
+// --- Process configuration (scheduler lives in code/processes/away_work.dm) ---
 
-/datum/process_list/var/process/away_work/away_work = null
+/proc/away_work_goods_time()
+	return AWAY_GOODS_TIME
 
-/process/away_work
-	var/next_scan = 0
-	var/list/looked = list() // faction and level -> goods to haul, emptied often so it holds no item back
-	var/looked_until = 0
+/proc/away_work_scan_delay()
+	return AWAY_SCAN_DELAY
 
-/process/away_work/setup()
-	name = "faction away work"
-	schedule_interval = 5
-	start_delay = 1 MINUTES
-	priority = PROCESS_PRIORITY_LOW
-	fires_at_gamestates = list(GAME_STATE_PLAYING)
-	processes.away_work = src
-
-/process/away_work/fire()
-	if (!map || !persistence_bed_return_enabled() || map.ID == MAP_VOYAGE || region_gateway_here() || persistence_admission_blocked() || persistence_join_held())
-		return
-	if (world.time >= looked_until)
-		looked_until = world.time + AWAY_GOODS_TIME
-		looked.Cut()
-	var/scan = world.time >= next_scan
-	if (scan)
-		next_scan = world.time + AWAY_SCAN_DELAY
-	var/working = 0
-	for (var/mob/living/human/H in human_mob_list)
-		if (H.away_worker)
-			working++
-			H.away_worker.think()
-	if (!scan || map_storage.character_recovery_unready())
-		return
-	var/starts = min(AWAY_STARTS_PER_SCAN, AWAY_MAX_WORKERS - working)
-	for (var/mob/living/human/H in human_mob_list)
-		if (starts <= 0)
-			break
-		if (!H.client && !H.away_worker && H.persistence_owner_ckey && away_work_start(H))
-			starts--
-
-/process/away_work/reset_current_list()
-	return
+/proc/away_work_starts_cap(working)
+	return max(0, min(AWAY_STARTS_PER_SCAN, AWAY_MAX_WORKERS - working))
 
 #undef AWAY_GRACE
 #undef AWAY_SCAN_DELAY

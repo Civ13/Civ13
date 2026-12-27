@@ -140,7 +140,7 @@
 
 /// Returns TRUE when teacher may teach recipe group id to student.
 /proc/recipe_teaching_valid(mob/living/human/teacher, mob/living/human/student, id)
-	return teacher != student && recipe_book_actor_valid(teacher) && recipe_book_actor_valid(student) && teacher.Adjacent(student) && teacher.knows_recipe_node(id) && teacher.can_learn_recipe_node(id) && student.can_learn_recipe_node(id) && !student.knows_recipe_node(id)
+	return teacher != student && !teacher.has_amnesia_fog() && recipe_book_actor_valid(teacher) && recipe_book_actor_valid(student) && teacher.Adjacent(student) && teacher.knows_recipe_node(id) && teacher.can_learn_recipe_node(id) && student.can_learn_recipe_node(id) && !student.knows_recipe_node(id)
 
 /// Teaches recipe group id to student over time. Returns TRUE when they learned it.
 /mob/living/human/proc/teach_recipe_node(mob/living/human/student, id)
@@ -182,6 +182,7 @@
 		return
 	if(!H.can_learn_recipe_node(id)) return
 	if(do_reading(H, 600, src) && src && !gcDestroyed && H.Adjacent(src) && recipe_book_actor_valid(H) && (id in node_ids))
+		note_research_access()
 		H.learn_recipe_node(id)
 
 /obj/item/weapon/book/node_book/attackby(obj/item/weapon/W, mob/living/human/H)

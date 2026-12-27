@@ -16,7 +16,7 @@
 //   character and carried by region travel.
 //
 // It shows only what the character remembers or holds: never a real name they
-// have not learned. The source is one /obj/evidence_board per character, kept
+// have not learned. The source is one /datum/evidence_board per character, kept
 // out of the world.
 // ============================================================
 
@@ -24,29 +24,25 @@
 #define EVIDENCE_LINKS 40
 #define EVIDENCE_NOTE_MAX 80
 
-/mob/living/human/var/tmp/obj/evidence_board/evidence_board = null // owned
+/mob/living/human/var/tmp/datum/evidence_board/evidence_board = null // owned
 // The case board: list("pins" = list(list("k" = "p"|"t", "id" = token or memory id, "n" = note)), "links" = list(list("a" = pin id, "b" = pin id, "n" = label)))
 /mob/living/human/var/list/case_board = null
 
-/obj/evidence_board
-	name = "evidence"
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
+/datum/evidence_board
 	var/datum/weakref/owner_ref = null // weak, so the board never keeps a character alive
 	var/tmp/prompting = FALSE
 
-/obj/evidence_board/New(loc, mob/living/human/H)
+/datum/evidence_board/New(mob/living/human/H)
 	..()
 	owner_ref = WEAKREF(H)
 
-/obj/evidence_board/Destroy()
+/datum/evidence_board/Destroy()
 	owner_ref = null
 	prompting = FALSE
 	return ..()
 
 /// Returns the character this board belongs to, or null once they are gone.
-/obj/evidence_board/proc/owner()
+/datum/evidence_board/proc/owner()
 	var/mob/living/human/H = owner_ref ? owner_ref.resolve() : null
 	return istype(H) && !QDELETED(H) ? H : null
 
@@ -58,25 +54,25 @@
 	if (usr != src)
 		return
 	if (!evidence_board || QDELETED(evidence_board))
-		evidence_board = new /obj/evidence_board(null, src)
+		evidence_board = new /datum/evidence_board(src)
 	var/why = vehicle_mfd_open(src, evidence_board)
 	if (why)
 		to_chat(src, SPAN_WARNING(why))
 
-/obj/evidence_board/mfd_kind()
+/datum/evidence_board/mfd_kind()
 	return "evidence"
 
-/obj/evidence_board/mfd_pages(mob/user)
+/datum/evidence_board/mfd_pages(mob/user)
 	return user && user == owner() ? list("PEOPLE", "THINGS", "RECORDS", "CASE") : null
 
-/obj/evidence_board/mfd_usable(mob/user)
+/datum/evidence_board/mfd_usable(mob/user)
 	var/mob/living/human/H = owner()
 	return H && user == H && H.stat != DEAD
 
-/obj/evidence_board/mfd_title(mob/user)
+/datum/evidence_board/mfd_title(mob/user)
 	return "EVIDENCE"
 
-/obj/evidence_board/mfd_reading(page, mob/user, datum/mfd/view)
+/datum/evidence_board/mfd_reading(page, mob/user, datum/mfd/view)
 	var/mob/living/human/owner = owner()
 	if (!owner)
 		return list()
@@ -91,7 +87,7 @@
 			return owner.evidence_case()
 	return list()
 
-/obj/evidence_board/mfd_order(page, order, value, mob/user, datum/mfd/view)
+/datum/evidence_board/mfd_order(page, order, value, mob/user, datum/mfd/view)
 	var/mob/living/human/H = owner()
 	if (!H || user != H)
 		return "That is not your display."

@@ -73,7 +73,7 @@
 
 /// Returns TRUE when H is standing next to the machine and able to operate it.
 /obj/structure/fax_machine/proc/fax_operator_ready(mob/living/human/H)
-	return istype(H) && !QDELETED(src) && H.client && !H.incapacitated() && H.can_use_hands() && isturf(H.loc) && H.z == z && within_reach(H, src)
+	return istype(H) && !QDELETED(src) && control_session(H) && !H.incapacitated() && H.can_use_hands() && isturf(H.loc) && H.z == z && within_reach(H, src)
 
 /// Returns the list of anchored fax machines on the same line.
 /obj/structure/fax_machine/proc/line_machines()
@@ -136,7 +136,7 @@
 
 /// Sends a copy of paper original held by H to a dialled machine. Returns TRUE when the fax was sent.
 /obj/structure/fax_machine/proc/send_fax(obj/item/weapon/paper/original, mob/living/human/H)
-	var/client/expected_client = H ? H.client : null
+	var/expected_client = control_session(H)
 	if (busy || !fax_operator_ready(H) || original.loc != H)
 		return FALSE
 	if (!fax_powered())

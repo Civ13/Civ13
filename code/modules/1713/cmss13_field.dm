@@ -59,11 +59,6 @@
 /obj/item/weapon/gun/proc/bipod_accuracy_mult(mob/user)
 	return bipod_braced(user) ? BIPOD_ACCURACY_MULT : 1
 
-/obj/item/weapon/gun/examine(mob/user)
-	..()
-	if (has_bipod())
-		to_chat(user, "<span class='notice'>Its bipod [bipod_braced(user) && loc == user ? "is braced" : "steadies it when you lie prone or keep still behind cover"].</span>")
-
 #undef BIPOD_SETTLE_TIME
 #undef BIPOD_RECOIL_MULT
 #undef BIPOD_ACCURACY_MULT
@@ -377,18 +372,6 @@
 	update_weapon_light()
 	to_chat(usr, "<span class='notice'>You switch the weapon light [L.light_on ? "on" : "off"].</span>")
 
-/obj/item/weapon/gun/equipped(mob/user, slot)
-	. = ..()
-	update_weapon_light()
-
-/obj/item/weapon/gun/dropped(mob/user)
-	. = ..()
-	update_weapon_light()
-
-/obj/item/weapon/gun/after_load()
-	..()
-	update_weapon_light()
-
 //////////////////////////////////////////////////////////////////////////////
 // GUN SLING (CM-SS13 magnetic harness): a strapped gun that falls from your
 // hands while you are knocked down or out stays slung on your shoulder or back.
@@ -464,14 +447,6 @@
 	if (catch_gun && !QDELETED(G) && isturf(G.loc) && G.Adjacent(src) && G.sling_slot_free(src))
 		if (equip_to_slot_if_possible(G, G.sling_slot(), FALSE, TRUE))
 			visible_message("<span class='notice'>\The [G] swings back onto [src] on its sling.</span>")
-
-/obj/item/weapon/gun/examine(mob/user)
-	..()
-	if (has_sling)
-		to_chat(user, "<span class='notice'>It has a sling.</span>")
-	if (weapon_light())
-		var/obj/item/weapon/attachment/under/weapon_light/L = weapon_light()
-		to_chat(user, "<span class='notice'>Its weapon light is [L.light_on ? "on" : "off"].</span>")
 
 //////////////////////////////////////////////////////////////////////////////
 // MOTION DETECTOR (CM-SS13 motion_detector.dm): held and switched on, it shows

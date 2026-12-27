@@ -33,9 +33,9 @@
 /proc/extraction_vehicle_driver_path(path)
 	return ispath(path, /obj/structure/bed/chair/drivers/car) || ispath(path, /obj/structure/bed/chair/drivers/tank) || ispath(path, /obj/structure/bed/chair/drivers/aircraft) || path == /obj/structure/bed/chair/drivers
 
-/// Returns TRUE when path is a land vehicle frame: a car's, a tank's or an aircraft's, not a ship's or a cart's.
+/// Returns TRUE when path is a land vehicle frame: a car's, wood frame, a tank's or an aircraft's, not a ship's.
 /proc/extraction_vehicle_frame_path(path)
-	return ispath(path, /obj/structure/vehicleparts/frame) && !ispath(path, /obj/structure/vehicleparts/frame/ship) && !ispath(path, /obj/structure/vehicleparts/frame/wood)
+	return ispath(path, /obj/structure/vehicleparts/frame) && !ispath(path, /obj/structure/vehicleparts/frame/ship)
 
 /datum/extraction_vehicle_codec
 	var/last_error
@@ -65,14 +65,18 @@
 		return null
 	proc/supported(path)
 		if (vehicle_crossing_wire_kind(path)) return TRUE
-		if (ispath(path, /obj/structure/bed/chair)) return extraction_vehicle_driver_path(path) || ispath(path, /obj/structure/bed/chair/carseat) || ispath(path, /obj/structure/bed/chair/office)
-		return extraction_vehicle_axis_path(path) || extraction_vehicle_frame_path(path) || extraction_vehicle_hull_path(path) || extraction_vehicle_ship_fitting_path(path) || ispath(path, /obj/item/sail) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam) || ispath(path, /obj/structure/heatsource) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle
+		if (ispath(path, /obj/structure/bed/chair)) return extraction_vehicle_driver_path(path) || ispath(path, /obj/structure/bed/chair/carseat) || ispath(path, /obj/structure/bed/chair/office) || ispath(path, /obj/structure/bed/chair/mgunner) || ispath(path, /obj/structure/bed/chair/gunner) || ispath(path, /obj/structure/bed/chair/loader) || ispath(path, /obj/structure/bed/chair/commander) || path == /obj/structure/bed/chair
+		return extraction_vehicle_axis_path(path) || extraction_vehicle_frame_path(path) || extraction_vehicle_hull_path(path) || extraction_vehicle_ship_fitting_path(path) || ispath(path, /obj/item/sail) || ispath(path, /obj/structure/vehicleparts/movement) || ispath(path, /obj/structure/vehicleparts/license_plate) || ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam) || ispath(path, /obj/structure/heatsource) || ispath(path, /obj/structure/bed/chair) || ispath(path, /obj/structure/table/carboot) || ispath(path, /obj/item/vehicleparts/wheel/modular) || ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) || path == /obj/effect/pseudovehicle || ispath(path, /obj/structure/emergency_lights) || ispath(path, /obj/structure/vehicle_stairs) || ispath(path, /obj/structure/vehicle_lever_board) || ispath(path, /obj/structure/vehicle_joint)
 	proc/scalars(path)
 		var/list/fields = list("name", "desc", "dir", "color", "icon_state", "anchored", "density", "opacity")
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left", "battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed", "engine_state", "exhaust_state")
-		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay", "headlight", "door_unlocked")
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("vehicle_type", "speeds", "maxpower", "maxdist", "turntimer", "doorcode", "reg_number", "reverse", "keyed_vehicle_id", "key_generation", "experimental_node", "experimental_use_left", "battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed", "engine_state", "exhaust_state", "covered_deck", "wreck", "body_make", "speed_class")
+		if (ispath(path, /obj/structure/vehicleparts/axis/aircraft)) fields |= list("takeoff_roll", "rough_takeoff_roll")
+		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("resistance", "doorcode", "noroof", "removesroof", "override_roof_icon", "override_frame_icon", "broken", "override_color", "hasoverlay", "headlight", "door_unlocked", "sunroof", "upper_deck", "headlight_switched_off")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("broken", "reversed", "ntype", "base_icon", "movement_icon", "type_name", "condition", "upgrade")
 		if (ispath(path, /obj/structure/vehicleparts/license_plate)) fields |= "reg_number"
+		if (ispath(path, /obj/structure/emergency_lights)) fields |= list("atype", "centered", "pol_color")
+		if (ispath(path, /obj/structure/vehicle_joint)) fields |= list("position", "side_dir")
+		if (ispath(path, /obj/structure/vehicle_joint/wing_fold)) fields |= "fold_rel"
 		if (ispath(path, /obj/structure/engine/internal)) fields |= list("engineclass", "broken", "weight", "maxpower", "fuelefficiency", "enginesize")
 		switch (vehicle_crossing_wire_kind(path))
 			if ("cable") fields += list("d1", "d2", "tiledir", "cable_color", "tilepos")
@@ -93,18 +97,23 @@
 	// still loads, and the part keeps what a new one has.
 	proc/optional_scalars(path)
 		var/list/fields = list()
-		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += list("battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed", "engine_state", "exhaust_state")
-		if (ispath(path, /obj/structure/vehicleparts/frame)) fields += list("headlight", "door_unlocked")
+		if (ispath(path, /obj/structure/vehicleparts/axis)) fields += list("battery_charge", "hand_built", "vehicle_sheet_code", "ignition", "alarmed", "engine_state", "exhaust_state", "covered_deck", "wreck", "body_make", "speed_class")
+		if (ispath(path, /obj/structure/vehicleparts/axis/aircraft)) fields += list("takeoff_roll", "rough_takeoff_roll")
+		if (ispath(path, /obj/structure/vehicleparts/frame)) fields += list("headlight", "door_unlocked", "sunroof", "upper_deck", "headlight_switched_off")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields += list("condition", "upgrade")
 		if (ispath(path, /obj/structure/vehicleparts/movement/sail)) fields += "crows_nest"
 		if (ispath(path, /obj/structure/vehicleparts/frame/car/aircraft)) fields += list("blade_condition", "canopy_cracked")
+		if (ispath(path, /obj/structure/emergency_lights)) fields += list("atype", "centered", "pol_color")
+		if (ispath(path, /obj/structure/vehicle_joint)) fields += list("position", "side_dir")
+		if (ispath(path, /obj/structure/vehicle_joint/wing_fold)) fields += "fold_rel"
 		return fields
 	proc/references(path)
 		var/list/fields = list()
 		if (ispath(path, /obj/structure/vehicleparts/axis)) fields |= list("engine", "wheel")
-		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("axis", "mwheel")
+		if (ispath(path, /obj/structure/vehicleparts/frame)) fields |= list("axis", "mwheel", "lights")
 		if (ispath(path, /obj/structure/vehicleparts/movement)) fields |= list("axis", "connected")
 		if (ispath(path, /obj/structure/vehicleparts/license_plate)) fields |= "axis"
+		if (ispath(path, /obj/structure/emergency_lights)) fields |= "control"
 		if (ispath(path, /obj/structure/engine/internal)) fields |= "fueltank"
 		if (ispath(path, /obj/structure/bed/chair/drivers)) fields |= list("axis", "wheel")
 		if (ispath(path, /obj/item/vehicleparts/wheel/modular)) fields |= "control"
@@ -115,6 +124,10 @@
 			if ("cable") fields += "wiring_frame"
 			if ("lamp", "battery") fields += "powersource"
 			if ("inlet") fields += list("wiring_frame", "powersource")
+		return fields
+	proc/optional_references(path)
+		var/list/fields = list()
+		if (ispath(path, /obj/structure/vehicleparts/frame)) fields += "lights"
 		return fields
 	proc/ref_lists(path)
 		if (extraction_vehicle_ship_path(path)) return list("components", "wheels", "masts")
@@ -127,7 +140,7 @@
 	proc/scalar_valid(key, value)
 		if (key == "keyed_vehicle_id") return isnull(value) || (istext(value) && length(value) == 32 && ckey(value) == value)
 		if (key == "key_generation") return isnum(value) && round(value) == value && value >= 0 && value <= 1000000
-		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "tiledir", "cable_color", "tilepos", "base_icon_state", "movement_icon_state", "position", "side", "experimental_node", "upgrade", "hull_class", "stripe_color", "vehicle_sheet_code")
+		var/list/text_fields = list("name", "desc", "color", "icon_state", "vehicle_type", "reg_number", "override_roof_icon", "override_frame_icon", "override_color", "hasoverlay", "ntype", "base_icon", "movement_icon", "type_name", "engineclass", "wall_type", "tiledir", "cable_color", "tilepos", "base_icon_state", "movement_icon_state", "position", "side", "experimental_node", "upgrade", "hull_class", "stripe_color", "vehicle_sheet_code", "body_make", "speed_class", "atype", "pol_color", "fold_rel")
 		if (isnull(value)) return TRUE
 		if (key in text_fields) return istext(value) && length(value) <= 2048
 		return isnum(value) && abs(value) <= 1000000
@@ -177,7 +190,10 @@
 		for (var/obj/O in T.parts)
 			if ((O in T.cargo) || (O in T.structures) || (O in T.turrets) || (O in T.turret_seats)) continue
 			for (var/obj/child in O.contents)
-				if (!extraction_light_drawing(child) && !(child in T.fitted)) objects |= child
+				if (!extraction_light_drawing(child) && !(child in T.fitted))
+					if (istype(O, /obj/structure/bed/chair/commander) && child == O:periscope) continue
+					if (istype(O, /obj/structure/bed/chair/mgunner) && child == O:mg) continue
+					objects |= child
 		// A mast's sail lies rolled inside it.
 		for (var/obj/structure/vehicleparts/movement/sail/S in objects.Copy())
 			if (S.sails && S.sails.loc == S) objects |= S.sails
@@ -222,14 +238,16 @@
 			for (var/key in scalars(O.type))
 				if (!(key in O.vars)) continue
 				// Left out unless set, so a land running older code still takes a ready-made vehicle.
-				if ((key in list("hand_built", "vehicle_sheet_code", "ignition", "alarmed", "door_unlocked")) && (!O.vars[key] || !plain(O.vars[key]))) continue
-				if ((key in list("engine_state", "exhaust_state")) && isnull(O.vars[key])) continue
+				if ((key in list("hand_built", "vehicle_sheet_code", "ignition", "alarmed", "door_unlocked", "covered_deck", "wreck", "body_make", "speed_class", "sunroof", "upper_deck", "headlight_switched_off")) && (!O.vars[key] || !plain(O.vars[key]))) continue
+				if ((key in list("engine_state", "exhaust_state", "takeoff_roll", "rough_takeoff_roll")) && isnull(O.vars[key])) continue
 				if (!plain(O.vars[key]) || islist(O.vars[key])) return fail("Unsupported vehicle scalar [key]")
 				values[key] = O.vars[key]
 			node["scalars"] = values
 			var/list/refs = list()
+			var/list/opt_refs = optional_references(O.type)
 			for (var/key in references(O.type))
 				var/obj/target = O.vars[key]
+				if (!target && (key in opt_refs)) continue
 				if (target && !index[target]) return fail("Vehicle reference [key] leaves the graph")
 				refs[key] = target ? index[target] : 0
 			node["refs"] = refs
@@ -247,10 +265,34 @@
 			if (istype(O, /obj/structure/vehicleparts/movement))
 				var/obj/structure/vehicleparts/movement/W = O
 				if (W.wconfig) node["wheel_config"] = config(W.wconfig, "wheel")
+			if (istype(O, /obj/structure))
+				var/obj/structure/ST = O
+				if (length(ST.vehicle_groups))
+					if (!plain(ST.vehicle_groups)) return fail("Invalid vehicle_groups state")
+					node["vehicle_groups"] = ST.vehicle_groups.Copy()
+			if (istype(O, /obj/structure/bed/chair))
+				var/obj/structure/bed/chair/CH = O
+				if (length(CH.vehicle_buttons))
+					if (!plain(CH.vehicle_buttons)) return fail("Invalid vehicle_buttons state")
+					node["vehicle_buttons"] = CH.vehicle_buttons.Copy()
+			if (istype(O, /obj/structure/vehicle_lever_board/cam_drum))
+				var/obj/structure/vehicle_lever_board/cam_drum/CD = O
+				if (length(CD.drum_steps))
+					if (!plain(CD.drum_steps)) return fail("Invalid drum_steps state")
+					var/list/steps = list()
+					for (var/list/step in CD.drum_steps) steps += list(step.Copy())
+					node["drum_steps"] = steps
+			if (istype(O, /obj/structure/vehicle_lever_board/relay_panel))
+				var/obj/structure/vehicle_lever_board/relay_panel/RP = O
+				if (length(RP.relay_rules))
+					if (!plain(RP.relay_rules)) return fail("Invalid relay_rules state")
+					var/list/rules = list()
+					for (var/list/rule in RP.relay_rules) rules += list(rule.Copy())
+					node["relay_rules"] = rules
 			if (istype(O, /obj/structure/vehicleparts/frame))
 				var/obj/structure/vehicleparts/frame/F = O
 				// Keep the strict schema-1 scalar map unchanged. Older readers
-				// ignore this optional frame-node field and can still load the vehicle.
+				// ignore these optional frame-node fields and can still load the vehicle.
 				if (!isnull(F.hull_material)) node["hull_material"] = F.hull_material
 				// Optional: walls shot down to a hole remember what they were until welded.
 				if (length(F.breached_walls))
@@ -259,9 +301,15 @@
 						if (!(side in list("front", "back", "left", "right")) || !plain(F.breached_walls[side])) return fail("Invalid breach state")
 						breached[side] = F.breached_walls[side]:Copy()
 					node["breached"] = breached
-				var/list/walls = list()
-				for (var/side in list("front", "back", "left", "right")) walls[side] = config(F.walls.vars[side], "wall")
-				node["walls"] = walls
+				if (length(F.plated))
+					if (!plain(F.plated)) return fail("Invalid plated state")
+					node["plated"] = F.plated.Copy()
+				if (length(F.wall_full))
+					if (!plain(F.wall_full)) return fail("Invalid wall_full state")
+					node["wall_full"] = F.wall_full.Copy()
+				if (F.wheel_lock)
+					var/datum/lock/WL = F.wheel_lock
+					node["wheel_lock"] = list("kind" = WL.kind, "family" = WL.family, "code" = WL.code, "combo" = WL.combo, "locked" = WL.locked ? 1 : 0, "owner_name" = WL.owner_name, "item_type" = WL.item_type ? "[WL.item_type]" : null, "spring_wear" = WL.spring_wear)
 			if (istype(O, /obj/item/weapon/reagent_containers/glass/barrel/fueltank))
 				var/list/fuel = list()
 				for (var/datum/reagent/R in O.reagents.reagent_list)
@@ -318,6 +366,7 @@
 			if ("engine") return ispath(path, /obj/structure/engine/internal) || ispath(path, /obj/structure/engine/external/steam)
 			if ("wheel") return ispath(path, /obj/item/vehicleparts/wheel/modular)
 			if ("mwheel", "wheels") return ispath(path, /obj/structure/vehicleparts/movement)
+			if ("lights") return ispath(path, /obj/structure/emergency_lights)
 			if ("fueltank") return ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank)
 			if ("powersource") return wire_crossing_cable_path(path)
 			if ("wiring_frame") return extraction_vehicle_frame_path(path) || extraction_vehicle_hull_path(path)
@@ -329,9 +378,9 @@
 		var/list/nodes = record["nodes"]
 		var/air_root = islist(nodes) && nodes.len && islist(nodes[1]) && istext(nodes[1]["type"]) && ispath(text2path(nodes[1]["type"]), /obj/structure/vehicleparts/axis/aircraft)
 		var/ship_root = islist(nodes) && nodes.len && islist(nodes[1]) && istext(nodes[1]["type"]) && extraction_vehicle_ship_path(text2path(nodes[1]["type"]))
-		// The largest aircraft is nine sections each way (aircraft_large.dm).
+		// The largest aircraft is nine sections each way (aircraft_large.dm); land vehicles reach 5x5.
 		var/big = air_root || ship_root
-		var/reach = big ? 8 : 3
+		var/reach = big ? 8 : 5
 		if (!nodes.len || nodes.len > (big ? 256 : 128) || !islist(nodes[1]) || !istext(nodes[1]["type"]) || nodes[1]["id"] != record["id"] || !extraction_vehicle_axis_path(text2path(nodes[1]["type"]))) return FALSE
 		var/wired = record["schema"] == 2
 		if (!wired && ("wiring" in record)) return FALSE
@@ -370,13 +419,16 @@
 				else if (S["key_generation"] != 0) return FALSE
 			for (var/key in S)
 				if (!(key in scalars(path)) || !scalar_valid(key, S[key])) return !!fail("Invalid scalar [key] on [path]")
-			if (R.len != references(path).len || L.len != ref_lists(path).len + value_lists(path).len) return !!fail("Incorrect field count on [path]")
-			for (var/key in references(path))
-				if (!(key in R) || !valid_index(R[key], nodes.len) || (R[key] && !ref_type(key, text2path(nodes[R[key]]["type"])))) return !!fail("Invalid reference [key] on [path]")
+			var/list/req_refs = references(path) - optional_references(path)
+			for (var/key in req_refs)
+				if (!(key in R)) return !!fail("Missing reference [key] on [path]")
+			for (var/key in R)
+				if (!(key in references(path)) || !valid_index(R[key], nodes.len) || (R[key] && !ref_type(key, text2path(nodes[R[key]]["type"])))) return !!fail("Invalid reference [key] on [path]")
+			if (L.len != ref_lists(path).len + value_lists(path).len) return !!fail("Incorrect field count on [path]")
 			for (var/key in ref_lists(path))
 				var/list/seen = list()
 				// A ship has no wheels, and may have no masts.
-				if (!islist(L[key]) || (!L[key].len && !(ship_root && key != "components")) || L[key].len > (big ? 96 : 16)) return FALSE
+				if (!islist(L[key]) || (!L[key].len && !(ship_root && key != "components")) || L[key].len > (big ? 96 : 25)) return FALSE
 				for (var/ref in L[key])
 					if (!valid_index(ref, nodes.len) || !ref || seen["[ref]"] || !ref_type(key, text2path(nodes[ref]["type"]))) return FALSE
 					seen["[ref]"] = TRUE
@@ -389,7 +441,11 @@
 			if ("hull_material" in N)
 				var/material = N["hull_material"]
 				if (!ispath(path, /obj/structure/vehicleparts/frame) || (!isnull(material) && (!istext(material) || !vehicle_hull_stats(material)))) return FALSE
-			if (!isnull(N["walls"]) && !ispath(path, /obj/structure/vehicleparts/frame)) return FALSE
+			if (!isnull(N["walls"]))
+				// Legacy saved payloads carried wall_data blocks; accept and validate them cleanly.
+				if (!ispath(path, /obj/structure/vehicleparts/frame) || !islist(N["walls"]) || N["walls"].len != 4) return FALSE
+				for (var/side in list("front", "back", "left", "right"))
+					if (!config_valid(N["walls"][side], "wall")) return FALSE
 			if (!isnull(N["breached"]))
 				if (!ispath(path, /obj/structure/vehicleparts/frame) || !islist(N["breached"]) || !N["breached"].len || N["breached"].len > 4) return FALSE
 				for (var/side in N["breached"])
@@ -397,10 +453,41 @@
 					if (!(side in list("front", "back", "left", "right")) || !islist(wall) || wall.len < 7 || wall.len > 8 || !plain(wall) || !istext(wall[1])) return FALSE
 					for (var/j in 2 to wall.len)
 						if (!isnum(wall[j])) return FALSE
-			if (ispath(path, /obj/structure/vehicleparts/frame))
-				if (!islist(N["walls"]) || N["walls"].len != 4) return FALSE
-				for (var/side in list("front", "back", "left", "right"))
-					if (!config_valid(N["walls"][side], "wall")) return FALSE
+			if (!isnull(N["plated"]))
+				if (!ispath(path, /obj/structure/vehicleparts/frame) || !islist(N["plated"]) || !N["plated"].len || N["plated"].len > 4) return FALSE
+				for (var/side in N["plated"])
+					if (!(side in list("front", "back", "left", "right"))) return FALSE
+			if (!isnull(N["wall_full"]))
+				if (!ispath(path, /obj/structure/vehicleparts/frame) || !islist(N["wall_full"]) || N["wall_full"].len > 16) return FALSE
+				for (var/wkey in N["wall_full"])
+					if (!istext(wkey) || length(wkey) > 64 || !isnum(N["wall_full"][wkey]) || N["wall_full"][wkey] <= 0 || N["wall_full"][wkey] > 10000) return FALSE
+			if (!isnull(N["wheel_lock"]))
+				if (!ispath(path, /obj/structure/vehicleparts/frame) || !islist(N["wheel_lock"])) return FALSE
+				var/list/WL = N["wheel_lock"]
+				if (!istext(WL["kind"]) || length(WL["kind"]) > 32) return FALSE
+				if (!isnull(WL["family"]) && (!istext(WL["family"]) || length(WL["family"]) > 32)) return FALSE
+				if (!isnum(WL["code"]) || abs(WL["code"]) > 1000000) return FALSE
+				if (!isnull(WL["combo"]) && (!istext(WL["combo"]) || length(WL["combo"]) > 32)) return FALSE
+				if (WL["locked"] != 0 && WL["locked"] != 1) return FALSE
+				if (!isnull(WL["owner_name"]) && (!istext(WL["owner_name"]) || length(WL["owner_name"]) > 64)) return FALSE
+				if (!isnull(WL["item_type"]) && (!istext(WL["item_type"]) || !ispath(text2path(WL["item_type"]), /obj/item/fitted_lock))) return FALSE
+				if (!isnull(WL["spring_wear"]) && (!isnum(WL["spring_wear"]) || abs(WL["spring_wear"]) > 10000)) return FALSE
+			if (!isnull(N["vehicle_groups"]))
+				if (!ispath(path, /obj/structure) || !islist(N["vehicle_groups"]) || N["vehicle_groups"].len > 32) return FALSE
+				for (var/entry in N["vehicle_groups"])
+					if (!istext(entry) || length(entry) > 64) return FALSE
+			if (!isnull(N["vehicle_buttons"]))
+				if (!ispath(path, /obj/structure/bed/chair) || !islist(N["vehicle_buttons"]) || N["vehicle_buttons"].len > 6) return FALSE
+				for (var/entry in N["vehicle_buttons"])
+					if (!istext(entry) || length(entry) > 32) return FALSE
+			if (!isnull(N["drum_steps"]))
+				if (!ispath(path, /obj/structure/vehicle_lever_board/cam_drum) || !islist(N["drum_steps"]) || N["drum_steps"].len > 8) return FALSE
+				for (var/list/step in N["drum_steps"])
+					if (!islist(step) || step.len != 3 || !istext(step[1]) || length(step[1]) > 32 || !(step[2] in list("on", "off", "work")) || !isnum(step[3]) || step[3] < 0 || step[3] > 60) return FALSE
+			if (!isnull(N["relay_rules"]))
+				if (!ispath(path, /obj/structure/vehicle_lever_board/relay_panel) || !islist(N["relay_rules"]) || N["relay_rules"].len > 6) return FALSE
+				for (var/list/rule in N["relay_rules"])
+					if (!islist(rule) || rule.len != 3 || !istext(rule[1]) || length(rule[1]) > 32 || !istext(rule[2]) || length(rule[2]) > 32 || !(rule[3] in list("on", "off", "work"))) return FALSE
 			if (!isnull(N["wheel_config"]) && (!ispath(path, /obj/structure/vehicleparts/movement) || !config_valid(N["wheel_config"], "wheel"))) return FALSE
 			if ((!isnull(N["fuel"]) || !isnull(N["tank_capacity"])) && !ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank)) return FALSE
 			if (ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank))
@@ -465,6 +552,7 @@
 				if (ispath(path, /obj/structure/vehicleparts/shipwheel) && (R["ship"] != 1 || ++helms > 1)) return FALSE
 				if (path == /obj/effect/pseudovehicle && (R["link"] != 1 || !(i in components))) return FALSE
 				if (ispath(path, /obj/structure/vehicleparts/license_plate) && R["axis"] != 1) return FALSE
+				if (ispath(path, /obj/structure/emergency_lights) && R["control"] && nodes[R["control"]]["refs"]["axis"] != 1) return FALSE
 				if (ispath(path, /obj/structure/bed/chair/drivers) && (R["axis"] != 1 || R["wheel"] != root_refs["wheel"])) return FALSE
 				if (ispath(path, /obj/structure/engine/internal) && (!(i in engines) || !R["fueltank"])) return FALSE
 				if (ispath(path, /obj/item/weapon/reagent_containers/glass/barrel/fueltank) && !(i in tanks)) return FALSE
@@ -534,6 +622,21 @@
 			created += O
 			O.should_save = FALSE
 			for (var/atom/movable/child in O.contents.Copy())
+				if (istype(O, /obj/structure/bed/chair/commander) && child == O:periscope) continue
+				if (istype(O, /obj/structure/bed/chair/mgunner) && child == O:mg)
+					var/obj/item/weapon/gun/projectile/MG = child
+					if (!in_place && istype(MG))
+						if (MG.ammo_magazine)
+							qdel(MG.ammo_magazine)
+							MG.ammo_magazine = null
+						if (MG.chambered)
+							qdel(MG.chambered)
+							MG.chambered = null
+						for (var/obj/item/ammo_casing/AC in MG.loaded)
+							qdel(AC)
+						MG.loaded.Cut()
+						MG.update_icon()
+					continue
 				if (!extraction_light_drawing(child)) qdel(child)
 		for (var/i in 1 to nodes.len)
 			var/list/N = nodes[i]
@@ -549,24 +652,58 @@
 			if (N["wheel_config"])
 				var/obj/structure/vehicleparts/movement/W = O
 				for (var/key in N["wheel_config"]) W.wconfig.vars[key] = N["wheel_config"][key]
-			if (N["walls"])
+			if (istype(O, /obj/structure))
+				var/obj/structure/ST = O
+				if (N["vehicle_groups"]) ST.vehicle_groups = N["vehicle_groups"]:Copy()
+			if (istype(O, /obj/structure/bed/chair))
+				var/obj/structure/bed/chair/CH = O
+				if (N["vehicle_buttons"]) CH.vehicle_buttons = N["vehicle_buttons"]:Copy()
+			if (istype(O, /obj/structure/vehicle_lever_board/cam_drum))
+				var/obj/structure/vehicle_lever_board/cam_drum/CD = O
+				if (N["drum_steps"])
+					CD.drum_steps = list()
+					for (var/list/step in N["drum_steps"]) CD.drum_steps += list(step.Copy())
+			if (istype(O, /obj/structure/vehicle_lever_board/relay_panel))
+				var/obj/structure/vehicle_lever_board/relay_panel/RP = O
+				if (N["relay_rules"])
+					RP.relay_rules = list()
+					for (var/list/rule in N["relay_rules"]) RP.relay_rules += list(rule.Copy())
+			if (istype(O, /obj/structure/vehicleparts/frame))
 				var/obj/structure/vehicleparts/frame/F = O
 				// Wall values are already stored at their built strength and damage.
-				F.hull_material = N["hull_material"]
+				if ("hull_material" in N) F.hull_material = N["hull_material"]
 				if (N["breached"])
 					F.breached_walls = list()
 					for (var/side in N["breached"]) F.breached_walls[side] = N["breached"][side]:Copy()
-				for (var/side in N["walls"])
-					var/datum/wall_config/C = F.walls.vars[side]
-					for (var/key in N["walls"][side]) C.vars[key] = N["walls"][side][key]
+				if (N["plated"]) F.plated = N["plated"]:Copy()
+				if (N["wall_full"]) F.wall_full = N["wall_full"]:Copy()
+				if (N["wheel_lock"])
+					var/list/WL = N["wheel_lock"]
+					var/datum/lock/L = new
+					L.kind = WL["kind"]
+					L.family = WL["family"]
+					L.code = WL["code"]
+					L.combo = WL["combo"]
+					L.locked = !!WL["locked"]
+					L.owner_name = WL["owner_name"]
+					L.item_type = WL["item_type"] ? text2path(WL["item_type"]) : null
+					if (!isnull(WL["spring_wear"])) L.spring_wear = WL["spring_wear"]
+					F.wheel_lock = L
 			if (N["fuel"])
 				O.reagents.clear_reagents()
 				O.reagents.maximum_volume = N["tank_capacity"]
 				for (var/list/fuel in N["fuel"]) O.reagents.add_reagent(fuel["id"], fuel["volume"], fuel["data"], safety = TRUE)
 			O.loc = N["parent"] ? created[N["parent"]] : locate(destination.x + N["dx"], destination.y + N["dy"], destination.z)
 		var/obj/structure/vehicleparts/axis/A = created[1]
-		// Out of the frame again, onto the ground it stood on (encode()).
-		if (A.hand_built && istype(A.loc, /obj/structure/vehicleparts/frame)) A.loc = A.loc.loc
+		// Always restore canonical turf-level axis.loc so bulk-built and hand-built vehicles alike keep free steering.
+		if (istype(A.loc, /obj/structure/vehicleparts/frame)) A.loc = get_turf(A.loc)
+		if (A.speed_class) A.apply_speed_class()
+		for (var/obj/structure/vehicle_lever_board/relay_panel/RP in created)
+			RP.relay_wake()
+		for (var/obj/structure/emergency_lights/EL in created)
+			EL.on = FALSE
+			if (EL.control && !EL.control.lights)
+				SET_LAZY_ON(EL.control, lights, EL)
 		// The seat's constructor wheel was replaced by the saved one: point the
 		// steering wheel back at its seat so a dropped wheel returns there.
 		for (var/obj/item/vehicleparts/wheel/modular/W in created)

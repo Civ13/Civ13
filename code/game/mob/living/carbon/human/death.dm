@@ -1,6 +1,8 @@
 /mob/living/human/gib()
 	if (divine_avatar_god && divine_avatar_slain())
 		return
+	if (stat == DEAD)
+		death_legacy_upgrade(src, 5, "gibbed")
 	if (client)
 		client.movement_busy = FALSE
 	ghostize() // preserve our body's icon before it explodes

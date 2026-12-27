@@ -423,8 +423,8 @@
 	magazine_type = /obj/item/ammo_magazine/tibannagas/lasgun
 	good_mags = list(/obj/item/ammo_magazine/tibannagas/lasgun)
 	firemodes = list(
-		list(name = "semiauto",	burst=1, burst_delay=1.2, recoil=0, move_delay=2),
-		list(name = "automatic",	burst=1, burst_delay=1.2, recoil=0, move_delay=4),
+		list(name = "semiauto",	burst=1, burst_delay=1.2, recoil_mult=1, move_delay=2),
+		list(name = "automatic",	burst=1, burst_delay=1.2, recoil_mult=1, move_delay=4),
 		)
 	weight = 3.08
 	force = 20

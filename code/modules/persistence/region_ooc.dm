@@ -86,6 +86,7 @@ var/global/region_ooc_next_poll = 0
 	for (var/client/target in clients)
 		if (target.is_preference_enabled(/datum/client_preference/show_ooc))
 			to_chat(target, "<span class='ooc'><span class='everyone'>" + create_text_tag("ooc", "OOC:", target) + " <EM>[name]:</EM> <span class='message'>[shown]</span></span></span>")
+	discord_players_hear("<span class='ooc'><span class='everyone'><span class='prefix'>OOC:</span> <EM>[name]:</EM> <span class='message'>[shown]</span></span></span>")
 	region_ooc_outbound_line(name, speaker_ckey, msg, "everyone")
 	return TRUE
 
@@ -107,6 +108,7 @@ var/global/region_ooc_next_poll = 0
 	for (var/client/C in clients)
 		if (C.is_preference_enabled(/datum/client_preference/show_ooc))
 			to_chat(C, dmsg)
+	discord_players_hear(dmsg)
 	return TRUE
 
 // Highlights @key and @ckey mentions of clients in this world and pings them.
@@ -178,6 +180,8 @@ var/global/region_ooc_next_poll = 0
 		else if (length(rank))
 			display_name = "<span class = 'ping'>[rank]</span> [name]"
 		to_chat(target, "<span class='ooc'><span class='[style]'>" + create_text_tag("ooc", "OOC:", target) + " <small>\[[region_name]\]</small> <EM>[display_name]:</EM> [chat_translate_mark(msg, TRUE, translate_sender, TRUE)]</span></span>")
+	var/browser_name = length(fakekey) ? fakekey : (length(rank) ? "<span class = 'ping'>[rank]</span> [name]" : name)
+	discord_players_hear("<span class='ooc'><span class='[style]'><span class='prefix'>OOC:</span> <small>\[[region_name]\]</small> <EM>[browser_name]:</EM> [chat_translate_mark(msg, TRUE, translate_sender, TRUE)]</span></span>")
 	return TRUE
 
 // The mainland posts a line from a region without its own webhook, in the
@@ -205,14 +209,16 @@ var/global/region_ooc_next_poll = 0
 /proc/region_ooc_exchange()
 	var/sent = 0
 	while (region_ooc_outbound_queue.len && ++sent <= REGION_OOC_SEND_LIMIT)
-		var/list/envelope = region_ooc_outbound_queue[1]
-		region_ooc_outbound_queue.Cut(1, 2)
-		if (world.time - envelope["queued"] > REGION_OOC_MAX_AGE)
+		var/list/queued = region_ooc_outbound_queue[1]
+		if (world.time - queued["queued"] > REGION_OOC_MAX_AGE)
+			region_ooc_outbound_queue.Cut(1, 2)
 			continue // waited too long for the round to start
-		envelope = envelope.Copy()
+		var/list/envelope = queued.Copy()
 		envelope -= "queued"
 		if (!transfer_bridge.request("/ooc/send", list("envelope" = envelope)))
-			return // the agent is not answering; the rest waits for the next tick
+			return // the agent is not answering; it stays queued for the next tick
+		if (region_ooc_outbound_queue.len && region_ooc_outbound_queue[1] == queued)
+			region_ooc_outbound_queue.Cut(1, 2)
 	if (world.time < region_ooc_next_poll)
 		return
 	region_ooc_next_poll = world.time + REGION_OOC_POLL_INTERVAL

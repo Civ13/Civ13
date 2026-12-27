@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { MtgGateway, ScryfallImageCache, parseCardImageRequest } from './mtg.mjs';
+import { MtgGateway, ScryfallImageCache, clientBridgeJs, parseCardImageRequest } from './mtg.mjs';
 
 const VALID_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 
@@ -62,14 +62,18 @@ describe('ScryfallImageCache (disk caching & upstream validation)', () => {
   });
 });
 
-describe('MtgGateway (auth enforcement, API proxy, Scryfall route, WS upgrade)', () => {
-  it('enforces auth on /api/v1/matches/*, serves /mtg and /mtg/cards/*, and tunnels WS upgrades', async () => {
+describe('MtgGateway (auth enforcement, browser bridge, TGUI assets, API proxy, Scryfall route, WS upgrade)', () => {
+  it('serves /mtg, /mtg/client.js, /mtg/civ13-tgui.{js,css}, /mtg/cards/*, proxies /api/v1/*, and tunnels WS upgrades', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'mtg-gw-'));
-    let sidecarCalls = [];
+    const tguiDir = await mkdtemp(path.join(os.tmpdir(), 'mtg-tgui-'));
+    await writeFile(path.join(tguiDir, 'civ13-tgui.js'), '/* tgui js */');
+    await writeFile(path.join(tguiDir, 'civ13-tgui.css'), '/* tgui css */');
+
+    const sidecarCalls = [];
     const fakeSidecar = http.createServer((req, res) => {
       sidecarCalls.push({ method: req.method, url: req.url, headers: req.headers });
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, matchId: 'match-7', seq: 3 }));
+      res.end(JSON.stringify({ ok: true, matchId: 'match-7', seq: 3, matches: [] }));
     });
     fakeSidecar.on('upgrade', (req, socket) => {
       sidecarCalls.push({ upgrade: true, url: req.url, headers: req.headers });
@@ -83,6 +87,7 @@ describe('MtgGateway (auth enforcement, API proxy, Scryfall route, WS upgrade)',
       sidecarUrl: `http://127.0.0.1:${sidecarPort}`,
       sidecarToken: 'test-sidecar-secret-token-32bytes',
       cacheDir: dir,
+      tguiDir,
       authResolver: req => (req.headers['x-test-user'] ? { user: req.headers['x-test-user'], ckey: 'ada' } : null),
       fetchImpl: (url, opts) => {
         if (String(url).startsWith('https://cards.scryfall.io/')) {
@@ -110,10 +115,28 @@ describe('MtgGateway (auth enforcement, API proxy, Scryfall route, WS upgrade)',
     const frontPort = front.address().port;
 
     try {
-      // 1. Launcher page
+      // 1. Launcher page loads /mtg/client.js before /mtg/civ13-tgui.js (no inline script)
       const pageRes = await fetch(`http://127.0.0.1:${frontPort}/mtg`);
       assert.equal(pageRes.status, 200);
-      assert.match(await pageRes.text(), /data-mtg-assets="\/mtg\/cards"/);
+      const html = await pageRes.text();
+      assert.match(html, /data-mtg-assets="\/mtg\/cards"/);
+      assert.match(html, /<script src="\/mtg\/client\.js" defer><\/script>/);
+      assert.match(html, /<script src="\/mtg\/civ13-tgui\.js" defer><\/script>/);
+      assert.ok(html.indexOf('/mtg/client.js') < html.indexOf('/mtg/civ13-tgui.js'));
+
+      // 1b. Browser bridge script & TGUI bundle assets
+      const clientRes = await fetch(`http://127.0.0.1:${frontPort}/mtg/client.js`);
+      assert.equal(clientRes.status, 200);
+      assert.match(await clientRes.text(), /window\.Civ13Tgui\s*=/);
+      assert.match(clientBridgeJs(), /mtg_arena\.tmpl/);
+
+      const tguiJs = await fetch(`http://127.0.0.1:${frontPort}/mtg/civ13-tgui.js`);
+      assert.equal(tguiJs.status, 200);
+      assert.equal(await tguiJs.text(), '/* tgui js */');
+
+      const tguiCss = await fetch(`http://127.0.0.1:${frontPort}/mtg/civ13-tgui.css`);
+      assert.equal(tguiCss.status, 200);
+      assert.equal(await tguiCss.text(), '/* tgui css */');
 
       // 2. Card image proxy + cache hit
       const card1 = await fetch(`http://127.0.0.1:${frontPort}/mtg/cards/normal/front/${VALID_ID}.webp`);
@@ -131,15 +154,28 @@ describe('MtgGateway (auth enforcement, API proxy, Scryfall route, WS upgrade)',
       const unauth = await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches/match-7/view`);
       assert.equal(unauth.status, 401);
 
-      // 5. Authenticated API call proxied with sidecar token & verified identity headers
+      // 5. Authenticated API calls proxied with sidecar token & verified identity headers
       const auth = await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches/match-7/view`, {
         headers: { 'x-test-user': '123456789012345678' },
       });
       assert.equal(auth.status, 200);
-      assert.deepEqual(await auth.json(), { ok: true, matchId: 'match-7', seq: 3 });
+      assert.deepEqual(await auth.json(), { ok: true, matchId: 'match-7', seq: 3, matches: [] });
       assert.equal(sidecarCalls[0].headers['x-sidecar-token'], 'test-sidecar-secret-token-32bytes');
       assert.equal(sidecarCalls[0].headers['x-auth-user'], '123456789012345678');
+      assert.equal(sidecarCalls[0].headers['x-civ13-user'], '123456789012345678');
       assert.equal(sidecarCalls[0].headers['x-auth-ckey'], 'ada');
+
+      const listRes = await fetch(`http://127.0.0.1:${frontPort}/api/v1/matches`, {
+        headers: { 'x-test-user': '123456789012345678' },
+      });
+      assert.equal(listRes.status, 200);
+
+      const mintRes = await fetch(`http://127.0.0.1:${frontPort}/api/v1/sessions/mint`, {
+        method: 'POST',
+        headers: { 'x-test-user': '123456789012345678', 'content-type': 'application/json' },
+        body: JSON.stringify({ matchId: 'match-7' }),
+      });
+      assert.equal(mintRes.status, 200);
 
       // 6. Unauthenticated WS upgrade rejected with 401
       const ws401 = await new Promise(resolve => {
@@ -166,6 +202,7 @@ describe('MtgGateway (auth enforcement, API proxy, Scryfall route, WS upgrade)',
       front.close();
       fakeSidecar.close();
       await rm(dir, { recursive: true, force: true });
+      await rm(tguiDir, { recursive: true, force: true });
     }
   });
 });

@@ -27,9 +27,6 @@
 /obj/item/weapon/attachment/persistence_runtime_var(key)
 	return (key in list("configuration_busy", "ongun", "zoomed", "looking", "actions", "azoom")) || ..()
 
-/obj/item/weapon/gun/persistence_runtime_var(key)
-	return (key in list("gun_work_busy", "configuration_base_actions", "configuration_base_verbs", "actions", "scope_image", "barrel_image", "bayonet_image", "under_image", "launcher_image", "mag_image")) || ..()
-
 /// Returns the attachment slot that part P occupies, or zero when it is not an attachment.
 /obj/item/weapon/gun/proc/configuration_slot(obj/item/P)
 	if (istype(P, /obj/item/weapon/attachment/bayonet))
@@ -117,15 +114,6 @@
 	ergonomics = stats["ergonomics"]
 	if (user) update_attachment_actions(user)
 	update_icon()
-
-/obj/item/weapon/gun/after_load()
-	..()
-	gun_work_busy = FALSE
-	if (optic_rail && optic_rail.loc != src) optic_rail = null
-	recompute_configuration()
-	var/mob/living/holder = loc
-	if (istype(holder) && (holder.l_hand == src || holder.r_hand == src))
-		update_attachment_actions(holder)
 
 /// Returns TRUE when the gun has no round or grenade loaded.
 /obj/item/weapon/gun/proc/configuration_unloaded()

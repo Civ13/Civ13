@@ -142,10 +142,11 @@
 		return "nothing"
 	if (R["level"])
 		return "already buried"
-	if (R["faction"] == "none" || user.civilization != R["faction"])
-		return "not of the faction"
-	if (world.realtime - R["since"] < BURIAL_FACTION_DAYS * BURIAL_DAY)
-		return "new to the faction"
+	if (!real_life_parity_world())
+		if (R["faction"] == "none" || user.civilization != R["faction"])
+			return "not of the faction"
+		if (world.realtime - R["since"] < BURIAL_FACTION_DAYS * BURIAL_DAY)
+			return "new to the faction"
 	var/mine = user.client ? user.client.owner_key() : user.ckey
 	if (!mine || owner_key_account(mine) == owner_key_account(account))
 		return "same account"
@@ -207,11 +208,25 @@
 		var/list/record = death_legacy_record(account)
 		var/list/R = record["rites"]
 		var/mourners = 0
+		var/list/seen_cid = list()
+		var/list/seen_ip = list()
 		for (var/mob/living/human/M in range(BURIAL_MOURNER_RANGE, src))
-			if (M.stat == CONSCIOUS && M.civilization == R["faction"] && M.client)
-				mourners++
+			if (M.stat != CONSCIOUS || M.civilization != R["faction"] || !M.client)
+				continue
+			if (user.religion_style == "Priests" && (M.faith_rank_now() in list("clergy", "head")))
+				continue
+			if (M.client.computer_id && (M.client.computer_id in seen_cid))
+				continue
+			if (M.client.address && (M.client.address in seen_ip))
+				continue
+			if (M.client.computer_id)
+				seen_cid += M.client.computer_id
+			if (M.client.address)
+				seen_ip += M.client.address
+			mourners++
 		R["level"] = 2
 		R["mourners"] = mourners
+		R["burier_style"] = user.religion_style
 		.++
 		burial_tell(account, "Your last character was buried with the rites of [user.religion].")
 		log_game("[key_name(user)] performed the burial rite for [account] at ([x],[y],[z]) before [mourners] mourner\s.")
@@ -236,7 +251,10 @@
 	for (var/account in death_legacies)
 		var/list/record = death_legacy_record(account)
 		var/list/R = record ? record["rites"] : null
-		if (!islist(R) || R["level"] != 2 || R["mourners"] < BURIAL_MOURNERS || !isnum(R["at"]) || world.realtime - R["at"] > BURIAL_DAY || !istext(R["grave"]))
+		if (!islist(R) || R["level"] != 2 || !isnum(R["at"]) || world.realtime - R["at"] > BURIAL_DAY || !istext(R["grave"]))
+			continue
+		var/need_mourners = R["burier_style"] == "Priests" ? 2 : BURIAL_MOURNERS
+		if (R["mourners"] < need_mourners)
 			continue
 		var/list/at = splittext(R["grave"], ",")
 		if (at.len != 3)

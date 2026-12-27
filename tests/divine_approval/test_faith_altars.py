@@ -33,10 +33,11 @@ class FaithAltarSources(unittest.TestCase):
         self.assertIn('"worship" = 40', REPOSITORY)
 
     def test_worship_session(self):
-        self.assertIn('#define FAITH_WORSHIP_TIME 600', WORSHIP)
+        self.assertIn('#define FAITH_WORSHIP_TIME 450', WORSHIP)
+        self.assertIn('#define FAITH_PRIEST_WORSHIP_TIME 300', WORSHIP)
         self.assertIn('#define FAITH_WORSHIP_RANGE 3', WORSHIP)
         self.assertIn('H.faith_hold_worship(src)', RELIGIONS)
-        self.assertIn('faith_god_worship(A, attendees, weight)', WORSHIP)
+        self.assertIn('faith_god_worship(A, attendees, round(weight))', WORSHIP)
         self.assertIn('faith_uplift_mood(parts)', MOOD)
         self.assertIn('faith_uplifted_at', TRAVEL)
 

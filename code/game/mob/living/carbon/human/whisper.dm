@@ -85,38 +85,25 @@
 	if (!message || message=="")
 		return
 
-	//looks like this only appears in whisper. Should it be elsewhere as well? Maybe handle_speech_problems?
-	var/voice_sub
-
-	for (var/obj/item/gear in list(wear_mask,wear_suit,head))
-		if (!gear)
+	// A whisper does not carry through a floor (storey_hearing.dm).
+	var/list/nearby = storey_same_floor_only(hearers(watching_range, src), src)
+	var/list/listening = list(src)
+	var/list/eavesdropping = list()
+	var/list/watching = list()
+	for (var/mob/M in nearby)
+		if (M == src)
 			continue
-
-	if (voice_sub == "Unknown")
-		if (copytext(message, TRUE, 2) != "*")
-			var/list/temp_message = splittext(message, " ")
-			var/list/pick_list = list()
-			for (var/i = TRUE, i <= temp_message.len, i++)
-				pick_list += i
-			for (var/i=1, i <= abs(temp_message.len/3), i++)
-				var/H = pick(pick_list)
-				if (findtext(temp_message[H], "*") || findtext(temp_message[H], ";") || findtext(temp_message[H], ":")) continue
-				temp_message[H] = ninjaspeak(temp_message[H])
-				pick_list -= H
-			message = jointext(temp_message, " ")
-			message = replacetext(message, "o", "�")
-			message = replacetext(message, "p", "�")
-			message = replacetext(message, "l", "�")
-			message = replacetext(message, "s", "�")
-			message = replacetext(message, "u", "�")
-			message = replacetext(message, "b", "�")
-
-	var/list/listening = storey_same_floor_only(hearers(message_range, src), src)
-	listening |= src
+		var/dist = get_dist(src, M)
+		if (dist <= message_range)
+			listening |= M
+		else if (dist <= eavesdropping_range)
+			eavesdropping |= M
+		else
+			watching |= M
 
 	//ghosts
 	for (var/mob/M in dead_mob_list)	//does this include players who joined as observers as well?
-		if (!(M.client))
+		if (!M.client && !agent_character_for(M))
 			continue
 		if (M.ghost_hears_everywhere()) // spirit_observe.dm
 			listening |= M
@@ -125,23 +112,22 @@
 	for (var/mob/L in listening)
 		for (var/mob/C in L.contents)
 			if (istype(C,/mob/living))
-				listening += C
+				listening |= C
 
-	//pass on the message to objects that can hear us.
-	for (var/obj/O in view(message_range, src))
-		spawn (0)
-			if (O)
-				O.hear_talk(src, message, verb, speaking)
-
-	// A whisper does not carry through a floor (storey_hearing.dm).
-	var/list/eavesdropping = storey_same_floor_only(hearers(eavesdropping_range, src), src)
-	eavesdropping -= src
 	eavesdropping -= listening
+	watching -= listening
+	watching -= eavesdropping
 
-	var/list/watching  = storey_same_floor_only(hearers(watching_range, src), src)
-	watching  -= src
-	watching  -= listening
-	watching  -= eavesdropping
+	//pass on the message to objects that can hear us on the same floor.
+	var/list/listening_objs = list()
+	for (var/obj/O in view(message_range, src))
+		if (O.hears_speech && !storey_blocks(O, src))
+			listening_objs += O
+	if (length(listening_objs))
+		spawn (0)
+			for (var/obj/O in listening_objs)
+				if (!QDELETED(O))
+					O.hear_talk(src, message, verb, speaking)
 
 	//now mobs
 	var/speech_bubble_test = say_test(message)
@@ -156,9 +142,11 @@
 		var/new_message = stars(message)	//hopefully passing the message twice through stars() won't hurt... I guess if you already don't understand the language, when they speak it too quietly to hear normally you would be able to catch even less.
 		for (var/mob/M in eavesdropping)
 			to_chat(M, speech_bubble)
-			M.hear_say(new_message, verb, speaking, alt_name, italics, src)
+			M.hear_say(new_message, verb, speaking, alt_name, italics, src, muffled = TRUE)
 
 	if (watching.len)
-		var/rendered = "<span class='game say'><span class='name'>[name]</span> [not_heard].</span>"
+		var/masked = names_masked()
+		var/default_voice = GetVoice()
 		for (var/mob/M in watching)
-			M.show_message(rendered, 2)
+			var/seen_name = masked ? M.recognition_speaker_name(src) : default_voice
+			M.show_message(CHAT_TYPED(CHAT_IC, "<span class='game say'><span class='name'>[seen_name]</span> [not_heard].</span>"), 2)

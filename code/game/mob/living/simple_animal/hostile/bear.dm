@@ -29,7 +29,8 @@
 	fat_extra = 3
 
 	var/cub = FALSE
-	var/growing = FALSE
+	var/tmp/growing = FALSE
+	var/cub_growth_remaining_ds = 0
 
 	var/btype = "black"
 	var/female = FALSE
@@ -54,41 +55,60 @@
 	bear_count -= src
 	..()
 
-/mob/living/simple_animal/hostile/bear/Life()
-	..()
-	if(src.cub && !src.growing)
-		growing = TRUE //No need to set it all again if its already growing
-		gait_stop()
-		icon = 'icons/mob/animal_64.dmi'
-		icon_state = "[btype]bear_cub"
-		icon_living = "[btype]bear_cub"
-		icon_dead = "[btype]bear_cub_dead"
-		meat_amount = 1
-		mob_size = MOB_MEDIUM
-		if (female)
-			name = "female [btype] bear cub"
-		else
-			name = "male [btype] bear cub"
-		spawn(4500)
-			cub = FALSE
-			growing = FALSE
-			gait_stop()
-			icon_state = "[btype]bear"
-			icon_living = "[btype]bear"
-			icon_dead = "[btype]bear_dead"
-			mob_size = MOB_LARGE
-			if (female)
-				name = "[btype] bear sow"
-			else
-				name = "[btype] bear boar"
+/mob/living/simple_animal/hostile/bear/proc/apply_cub_appearance()
+	growing = TRUE
+	gait_stop()
+	icon = 'icons/mob/animal_64.dmi'
+	icon_state = "[btype]bear_cub"
+	icon_living = "[btype]bear_cub"
+	icon_dead = "[btype]bear_cub_dead"
+	meat_amount = 1
+	mob_size = MOB_MEDIUM
+	if (female)
+		name = "female [btype] bear cub"
+	else
+		name = "male [btype] bear cub"
 
-	if(!src.following_mob)
-		src.do_behaviour()
+/mob/living/simple_animal/hostile/bear/proc/finish_cub_growth()
+	cub = FALSE
+	growing = FALSE
+	cub_growth_remaining_ds = 0
+	gait_stop()
+	icon_state = "[btype]bear"
+	icon_living = "[btype]bear"
+	icon_dead = "[btype]bear_dead"
+	meat_amount = initial(meat_amount)
+	mob_size = MOB_LARGE
+	if (female)
+		name = "[btype] bear sow"
+	else
+		name = "[btype] bear boar"
+
+/mob/living/simple_animal/hostile/bear/after_load()
+	. = ..()
+	if (cub)
+		if (cub_growth_remaining_ds <= 0)
+			cub_growth_remaining_ds = 4500
+		apply_cub_appearance()
+
+/mob/living/simple_animal/hostile/bear/Life()
+	. = ..()
+	if (stat != CONSCIOUS)
+		return .
+	if (src.cub)
+		if (!src.growing)
+			if (cub_growth_remaining_ds <= 0)
+				cub_growth_remaining_ds = 4500
+			apply_cub_appearance()
+		cub_growth_remaining_ds -= 10
+		if (cub_growth_remaining_ds <= 0)
+			finish_cub_growth()
+
 	if (src.female && !src.pregnant && bear_count.len < 30) // global cap, like the other breeding animals
 		if(!src.cub) //Cubs can't get pregnant
 			var/nearbyObjects = range(1,src) //3x3 area around animal
 			for(var/mob/living/simple_animal/hostile/bear/boar/M in nearbyObjects)
-				if (M.stat == CONSCIOUS && !M.female && !animal_spot_crowded(src, 0)) //Failsafe, no misscheck for self-reproduction
+				if (M.stat == CONSCIOUS && !M.female && !M.cub && !animal_spot_crowded(src, 0)) //Failsafe, no misscheck for self-reproduction
 					pregnant = TRUE
 					birthCountdown = 1500 // life ticks once per 2 seconds, 300 == 10 minutes
 	else if (src.female && src.pregnant)
@@ -98,12 +118,15 @@
 			if (prob(50))
 				var/mob/living/simple_animal/hostile/bear/boar/C = new/mob/living/simple_animal/hostile/bear/boar(loc)
 				C.cub = TRUE
+				C.cub_growth_remaining_ds = 4500
 				C.btype = btype
 			else
 				var/mob/living/simple_animal/hostile/bear/sow/B = new/mob/living/simple_animal/hostile/bear/sow(loc)
 				B.cub = TRUE
+				B.cub_growth_remaining_ds = 4500
 				B.btype = btype
 			visible_message("A bear cub has been born!")
+	return .
 
 /mob/living/simple_animal/hostile/bear/New() // register every bear, not only boars
 	bear_count |= src

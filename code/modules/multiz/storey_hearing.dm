@@ -71,6 +71,16 @@
 /proc/storey_footstep_volume(volume, distance, floors)
 	return round(volume * (STOREY_SOUND_THROUGH_FLOOR ** floors) / (1 + distance / 4))
 
+/// TRUE when airborne or submerged vehicle storeys completely isolate listener and speaker.
+/proc/storey_speech_isolated(atom/listener, atom/speaker)
+	if (!listener || !speaker || listener == speaker)
+		return FALSE
+	var/sl = storey_of(listener)
+	var/ss = storey_of(speaker)
+	if (sl == ss)
+		return FALSE
+	return sl == AIRCRAFT_SKY_STOREY || sl == SEA_DIVED_STOREY || ss == AIRCRAFT_SKY_STOREY || ss == SEA_DIVED_STOREY
+
 /// Returns message as listener hears speaker say it: muffled through a floor.
 /proc/storey_heard_words(atom/listener, atom/speaker, message)
 	if (storey_blocks(listener, speaker))

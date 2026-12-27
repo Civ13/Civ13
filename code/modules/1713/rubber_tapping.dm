@@ -54,7 +54,7 @@
 /proc/rubber_lands()
 	var/static/list/lands
 	if(!lands)
-		lands = list(MAP_NOMADS_JUNGLE, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA)
+		lands = list(MAP_NOMADS_JUNGLE, MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_AFRICA, MAP_NOMADS_EARTH_ASIA)
 	return lands
 
 /proc/rubber_land_names()
@@ -62,11 +62,11 @@
 	for (var/id in rubber_lands())
 		switch (id)
 			if (MAP_NOMADS_JUNGLE)
-				names += "the Jungle"
+				names |= "the Jungle"
 			if (MAP_NOMADS_EARTH_AFRICA)
-				names += "Africa"
-			if (MAP_NOMADS_EARTH_ASIA)
-				names += "Asia"
+				names |= "Africa"
+			if (MAP_NOMADS_ASIA, MAP_NOMADS_EARTH_ASIA)
+				names |= "Asia"
 	return names
 
 // TRUE when jungle trees here are rubber trees.

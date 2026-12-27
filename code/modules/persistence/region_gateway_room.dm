@@ -125,7 +125,7 @@
 	else
 		characters = "byond://?gateway_room=characters"
 	var/overview = region_gateway_overview_allowed(C) ? "byond://?gateway_room=overview" : ""
-	show_browse(C, region_gateway_room_page(overview, characters, note, "byond://?gateway_room=wake", ""), "window=gateway_room;size=420x560")
+	show_browse(C, region_gateway_room_page(overview, characters, note, "byond://?gateway_room=wake", "", shard_group.companions), "window=gateway_room;size=420x560")
 	return TRUE
 
 // An ordinary login (Val, 2026-11-28): a player whose character is in the
@@ -137,6 +137,11 @@
 	var/client/C = lobby?.client
 	if(!C || C.mob != lobby || !region_gateway_room_here() || region_gateway_overview_session(C))
 		return FALSE
+	if(C.gateway_companion_mode && islist(shard_group.companions) && shard_group.companions[C.gateway_companion_mode])
+		var/target_mode = C.gateway_companion_mode
+		C.gateway_companion_mode = null
+		region_gateway_send_companion(lobby, target_mode)
+		return TRUE
 	. = TRUE // what the caller gets while the lookup waits
 	var/stop = region_gateway_room_wanted(C)
 	if(!lobby || !C || lobby.client != C || C.mob != lobby || lobby.gateway_forwarding)

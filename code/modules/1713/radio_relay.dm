@@ -25,6 +25,7 @@
 #define CIV_RELAY_HEARTBEAT 600
 #define CIV_RELAY_LOG_LIMIT 200
 #define CIV_RELAY_QUEUE_LIMIT 50
+#define CIV_RELAY_FREQ_MAX 3000000
 
 var/global/list/radio_relay_log = list()
 var/global/civ_relay_wear_seconds = 0
@@ -187,10 +188,12 @@ var/global/list/civ_relay_outbound_queue = list()
 		var/list/links = civ_relay_peer_links[id]
 		var/state = peer["state"]
 		var/line
-		if (state == "DOWN" || state == "MISMATCH")
+		if (state == "DOWN" || state == "MISMATCH" || (state == "STOPPED" && !peer["startable"]))
 			line = "down"
-		else if (state == "ASLEEP")
+		else if (state == "ASLEEP" || state == "COLD" || state == "STOPPED")
 			line = "asleep"
+		else if (state == "WAKING")
+			line = "waking"
 		else if (!length(network_key))
 			line = "no key set here"
 		else if (!islist(links) || !islist(links[network_key]))
@@ -272,13 +275,12 @@ var/global/list/civ_relay_outbound_queue = list()
 
 // Posts several queued envelopes in one request to the agent's
 // /radio/send_batch. Returns how many the agent accepted (0 when it cannot be
-// reached). Not used by the radio process yet, which sends one per request;
-// switch to it when relay traffic makes the per-message round trips matter.
+// reached).
 /// Sends a batch of radio envelopes to the relay service. Returns the number accepted.
-/proc/civ_relay_send_batch(list/envelopes)
+/proc/civ_relay_send_batch(list/envelopes, list/http_meta = null)
 	if (!transfer_bridge.enabled() || !length(envelopes))
 		return 0
-	var/list/answer = transfer_bridge.request("/radio/send_batch", list("envelopes" = envelopes))
+	var/list/answer = transfer_bridge.request("/radio/send_batch", list("envelopes" = envelopes), http_meta)
 	if (!islist(answer) || !answer["ok"] || !islist(answer["result"]))
 		return 0
 	var/accepted = 0
@@ -332,7 +334,7 @@ var/global/list/civ_relay_outbound_queue = list()
 /proc/civ_relay_rebroadcast(freq, datum/remote_speaker/speaker, message, verbage, obj/structure/telecom/relay/origin)
 	var/list/tried = list()
 	for (var/mob/living/human/hearer in human_mob_list)
-		if ((hearer in tried) || hearer.stat != CONSCIOUS)
+		if ((hearer in tried) || hearer.stat != CONSCIOUS || !hearer.broadcast_online())
 			continue
 		tried += hearer
 		var/obj/heard_on = null
@@ -372,7 +374,7 @@ var/global/list/civ_relay_outbound_queue = list()
 
 /// Shows a relayed radio message to this mob, handling sleep, deafness and language.
 /mob/proc/hear_relayed_radio(message, verbage, datum/remote_speaker/speaker, obj/destination)
-	if (!client || !message || !speaker)
+	if ((!client && !discord_play_session(src)) || !message || !speaker)
 		return
 	message = capitalize(message)
 	if (sleeping || stat == UNCONSCIOUS)
@@ -388,7 +390,7 @@ var/global/list/civ_relay_outbound_queue = list()
 	var/khz = ""
 	if (destination)
 		var/freq_text = istype(destination, /obj/item/weapon/radio) ? (destination:freq) : (destination:freq)
-		khz = isnum(freq_text) ? "([freq_text] kHz)" : "([freq_text])"
+		khz = isnum(freq_text) ? "([radio_freq_text(freq_text)])" : "([freq_text])"
 	var/head = destination ? "[destination.name], <i>[khz]</i>" : "Radio"
 	var/full_message = "<font size = 2 color=#FFAE19><b>[head]:</font></b><font size = 2> <b>[remote_voice_name(speaker.real_name)]</b> <span class = 'small_message'>(via [speaker.relay], [speaker.region])</span> [lang_name]\"[message]\"</font>"
 	on_hear_radio(destination, full_message)
@@ -408,7 +410,7 @@ var/global/list/civ_relay_outbound_queue = list()
 	if (!region_id_valid(source) || !(source in shard_group.peers))
 		return FALSE
 	if (isnum(freq))
-		if (freq != round(freq) || freq < 150 || freq > 300)
+		if (freq != round(freq) || freq < 1 || freq > CIV_RELAY_FREQ_MAX)
 			return FALSE
 	else if (!istext(freq) || !length(freq) || length(freq) > 32)
 		return FALSE
@@ -473,16 +475,32 @@ var/global/list/civ_relay_outbound_queue = list()
 
 /process/civ_radio_relay/var/since_heartbeat = CIV_RELAY_HEARTBEAT
 /process/civ_radio_relay/var/legacy_inbox_until = 0
+/process/civ_radio_relay/var/legacy_send_until = 0
+/process/civ_radio_relay/var/busy = FALSE
 
 /process/civ_radio_relay/fire()
 	if (!transfer_bridge.enabled())
 		civ_relay_outbound_queue.Cut()
 		return
-	var/sent = 0
-	while (civ_relay_outbound_queue.len && ++sent <= CIV_RELAY_RATE_LIMIT)
-		var/list/envelope = civ_relay_outbound_queue[1]
-		civ_relay_outbound_queue.Cut(1, 2)
-		transfer_bridge.request("/radio/send", list("envelope" = envelope))
+	if (busy)
+		return
+	busy = TRUE
+	// Drain up to CIV_RELAY_RATE_LIMIT envelopes in one batched request before
+	// sleeping so concurrent appends/trims cannot drop unrelated entries.
+	if (civ_relay_outbound_queue.len)
+		var/take = min(civ_relay_outbound_queue.len, CIV_RELAY_RATE_LIMIT)
+		var/list/batch = civ_relay_outbound_queue.Copy(1, take + 1)
+		civ_relay_outbound_queue.Cut(1, take + 1)
+		if (world.time >= legacy_send_until)
+			var/list/send_meta = list()
+			civ_relay_send_batch(batch, send_meta)
+			if (send_meta["status"] == 404)
+				legacy_send_until = world.time + 60 SECONDS
+				for (var/list/envelope in batch)
+					transfer_bridge.request("/radio/send", list("envelope" = envelope))
+		else
+			for (var/list/envelope in batch)
+				transfer_bridge.request("/radio/send", list("envelope" = envelope))
 	// Group-wide chat and announcements do not require a radio relay.
 	var/list/channels = list()
 	if (region_ooc_tick())
@@ -513,6 +531,7 @@ var/global/list/civ_relay_outbound_queue = list()
 		var/list/answer = transfer_bridge.request("/radio/status", list())
 		if (islist(answer) && answer["ok"] && islist(answer["result"]) && islist(answer["result"]["peers"]))
 			civ_relay_peer_links = answer["result"]["peers"]
+	busy = FALSE
 
 /// Fetches waiting messages for the given channels from the relay service and hands them on.
 /process/civ_radio_relay/proc/poll_message_inboxes(list/channels)
@@ -584,3 +603,5 @@ var/global/list/civ_relay_outbound_queue = list()
 #undef CIV_RELAY_RATE_WINDOW
 #undef CIV_RELAY_HEARTBEAT
 #undef CIV_RELAY_LOG_LIMIT
+#undef CIV_RELAY_QUEUE_LIMIT
+#undef CIV_RELAY_FREQ_MAX

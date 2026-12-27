@@ -7,6 +7,8 @@
 
 /mob/living/simple_animal/complex_animal/Life()
 	..()
+	if (QDELETED(src) || npc_lod_tier != NPC_LOD_TIER2)
+		return
 	onEveryLifeTick()
 
 /mob/living/simple_animal/complex_animal/death(gibbed, deathmessage = "dies!")
@@ -81,22 +83,24 @@
 
 // movement detection
 /mob/living/simple_animal/complex_animal/Move()
-	..()
+	. = ..()
+	if (!.)
+		return .
 	// I used to do a 'in range(30, src)' check here, it caused MASSIVE cpu usage
 	for (var/mob/living/L in living_complex_animal_list)
-		if (L == src)
+		if (L == src || L.z != z)
 			continue
 		if (istype(L, /mob/living/simple_animal/complex_animal))
 			var/mob/living/simple_animal/complex_animal/C = L
 			// range() can get extremely expensive so do this insteads
 			var/dist_x = abs(x - C.x)
-			var/dist_y = abs(x - C.y)
+			var/dist_y = abs(y - C.y)
 			if (prob(90) && dist_x <= C.sightrange && dist_y <= C.sightrange)
-				C.knows_about_mobs |= src
+				C.remember_mob(src)
 			else if (prob(45) && dist_x <= C.hearrange && dist_y <= C.hearrange)
-				C.knows_about_mobs |= src
+				C.remember_mob(src)
 			else if (prob(22) && dist_x <= C.smellrange && dist_y <= C.smellrange)
-				C.knows_about_mobs |= src
+				C.remember_mob(src)
 			else if (base_type == C.base_type)
 				if (dist_x <= 10 && dist_y <= 10)
 					C.onEveryBaseTypeMovement(src)

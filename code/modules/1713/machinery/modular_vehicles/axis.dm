@@ -31,6 +31,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	var/maxdist = 5 //the highest of length and width
 	var/turntimer = 15
 	var/doorcode = 0
+	var/non_dismantlable = FALSE
 	var/movement_processes = 0
 	var/tmp/transforming_vehicle = FALSE
 	var/tmp/list/transform_tiles = null
@@ -446,7 +447,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 				MO.forceMove(destinations[MO])
 				if (QDELETED(MO))
 					continue
-				if (!istype(M, /obj/structure/cannon) && !istype(M, /obj/structure/catapult) && !istype(M, /obj/item/weapon/gun/projectile/automatic/stationary/autocannon))
+				if (vehicle_sync_part_dir(MO))
 					MO.dir = dir
 					MO.update_icon()
 			if (istype(M, /obj/structure/vehicleparts/movement) && !istype(M, /obj/structure/vehicleparts/movement/sail))
@@ -545,9 +546,46 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 	return TRUE
 
 /obj/structure/vehicleparts/axis/Destroy()
+	vehicle_axes -= src
+	stopmovementloop()
+	steer_stop()
 	shore_inlet?.unplug_shore()
 	glide_give_back(glide_was, null)
 	release_transform_tiles(transform_tiles)
+	for (var/obj/O in components.Copy())
+		if (istype(O, /obj/effect/pseudovehicle))
+			var/obj/effect/pseudovehicle/PV = O
+			if (PV.link == src)
+				SET_LAZY_ON(PV, link, null)
+			if (!QDELETED(PV))
+				qdel(PV)
+		else if (istype(O, /obj/structure/vehicleparts/frame))
+			var/obj/structure/vehicleparts/frame/F = O
+			if (F.axis == src)
+				SET_LAZY_ON(F, axis, null)
+	components.Cut()
+	for (var/obj/structure/vehicleparts/movement/M in wheels.Copy())
+		if (M.axis == src)
+			SET_LAZY_ON(M, axis, null)
+	wheels.Cut()
+	for (var/obj/structure/vehicleparts/movement/sail/M in masts.Copy())
+		if (M.axis == src)
+			SET_LAZY_ON(M, axis, null)
+	masts.Cut()
+	if (engine)
+		if (engine.key_axis == src)
+			SET_LAZY_ON(engine, key_axis, null)
+		SET_LAZY(engine, null)
+	if (wheel)
+		if (wheel.drivingchair && wheel.drivingchair.axis == src)
+			SET_LAZY_ON(wheel.drivingchair, axis, null)
+		SET_LAZY_ON(wheel, control, null)
+		SET_LAZY(wheel, null)
+	SET_LAZY(driver, null)
+	transporting.Cut()
+	corners = list(null, null, null, null)
+	matrix.Cut()
+	matrix_current_locs.Cut()
 	return ..()
 
 // The fork's per-seat movement hooks ran before this branch's final hull/facing.
@@ -957,17 +995,6 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 						if(O.density)
 							if (user)
 								to_chat(user, SPAN_WARNING("You can't turn in that direction, the way is blocked by [O]!"))
-							return 
-					else if (istype(O, /obj/structure/barricade))
-						var/obj/structure/barricade/B = O
-						if(B.density > 0 && B.health > 600)
-							if (user)
-								to_chat(user, SPAN_WARNING("You can't turn in that direction, the way is blocked!"))
-							return FALSE
-					else if (istype(O, /obj/covers))
-						if(O.density)
-							if (user)
-								to_chat(user, SPAN_WARNING("You can't turn in that direction, the way is blocked!"))
 							return FALSE
 					else
 						todestroy += O
@@ -1034,7 +1061,7 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 						for (var/obj/structure/ST in toget) // any storey: the storey is checked below
 							// A building's storey floors, stairs and what stands on them stay (vehicle_ground.dm).
 							if (!ST.density && !istype(ST, /obj/structure/cable) && !(ST in transporting) && !(ST in components) && !vehicle_ground_leaves(ST, toget, src))
-								ST.Destroy()
+								qdel(ST)
 					for (var/atom/movable/M in matrix_current_locs[loc2textv][2])
 						if (QDELETED(M) || M.loc != matrix_current_locs[loc2textv][1])
 							continue
@@ -1138,3 +1165,110 @@ var/global/list/tank_names_nato = tank_names_nato_table()
 // load, so a vehicle saved while driving reloads stopped instead of stuck moving.
 /obj/structure/vehicleparts/axis/persistence_runtime_var(key)
 	return key == "moving" || key == "currentspeed" || key == "lastmovementloop" || key == "movement_processes" || ..(key)
+
+/// Returns TRUE when M is a vehicle-mounted part whose facing tracks the axis on straight moves.
+/proc/vehicle_sync_part_dir(atom/movable/M)
+	return istype(M, /obj/structure/vehicleparts) \
+		|| istype(M, /obj/structure/engine) \
+		|| istype(M, /obj/structure/bed/chair/drivers) \
+		|| istype(M, /obj/structure/bed/chair/carseat) \
+		|| istype(M, /obj/structure/table/carboot) \
+		|| istype(M, /obj/structure/emergency_lights) \
+		|| istype(M, /obj/structure/vehicle_stairs) \
+		|| istype(M, /obj/structure/lamp/lamp_small/tank) \
+		|| istype(M, /obj/item/weapon/reagent_containers/glass/barrel/fueltank)
+
+/// Shared canonical finalizer for assembled modular vehicles across hand, sheet, workshop, premade, hangar and pen builds.
+/obj/structure/vehicleparts/axis/proc/vehicle_finalize_assembled(list/parts = null, hull = null, add_transport = FALSE)
+	if (reg_number == "000")
+		new_number()
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		SET_LAZY_ON(F, axis, src)
+		F.anchored = TRUE
+		F.dir = dir
+		if (length(name))
+			F.name = name
+		if (doorcode != 0)
+			F.doorcode = doorcode
+		F.wreck_since = 0
+	if (engine)
+		SET_LAZY_ON(engine, key_axis, src)
+		engine.anchored = TRUE
+		if (istype(engine, /obj/structure/engine/internal))
+			engine.icon = 'icons/obj/vehicles/vehicleparts.dmi'
+			if (istype(src, /obj/structure/vehicleparts/axis/car))
+				engine.engineclass = "carengine"
+				engine.density = TRUE
+			else if (istype(src, /obj/structure/vehicleparts/axis/aircraft))
+				engine.engineclass = "carengine"
+			else
+				engine.engineclass = "engine"
+			if (engine.dir != dir)
+				engine.dir = dir
+		if (engine.fueltank)
+			engine.fueltank.anchored = TRUE
+			if (istype(src, /obj/structure/vehicleparts/axis/car))
+				engine.fueltank.icon_state = "fueltank_incar"
+	// Re-run corners after movement parts are mounted so rear wheels get canonical reversed = FALSE.
+	check_corners()
+	if (corners.len >= 2 && corners[2])
+		var/turf/front_left = get_turf(corners[2])
+		if (front_left && loc != front_left)
+			loc = front_left
+	for (var/obj/structure/vehicleparts/frame/F in components)
+		var/turf/T = get_turf(F)
+		if (!T)
+			continue
+		for (var/obj/structure/lamp/lamp_small/tank/L in T) // any storey: the vehicle frame carries its whole tile
+			SET_LAZY_ON(L, connection, engine)
+		for (var/obj/structure/vehicleparts/license_plate/P in T) // any storey: the vehicle frame carries its whole tile
+			SET_LAZY_ON(P, axis, src)
+			P.reg_number = reg_number
+			P.name = "[reg_number]"
+			P.desc = "A vehicle registration plate reading <b>[P.reg_number]</b>."
+		for (var/obj/structure/emergency_lights/EL in T) // any storey: the vehicle frame carries its whole tile
+			SET_LAZY_ON(EL, control, F)
+			SET_LAZY_ON(F, lights, EL)
+	if (hull)
+		set_hull(hull)
+	check_matrix()
+	if (add_transport)
+		add_transporting(FALSE)
+	for (var/obj/O in components)
+		if (!QDELETED(O))
+			O.update_icon()
+	for (var/obj/O in parts)
+		if (!QDELETED(O))
+			O.update_icon()
+	if (engine && !QDELETED(engine))
+		engine.update_icon()
+	return src
+
+/// Cleanly removes every part of a freshly assembled vehicle on rollback (e.g. failed key issuance).
+/obj/structure/vehicleparts/axis/proc/destroy_assembled_vehicle()
+	var/list/to_delete = list()
+	for (var/obj/O in components)
+		to_delete |= O
+		if (istype(O, /obj/structure/vehicleparts/frame))
+			var/turf/T = get_turf(O)
+			if (T)
+				for (var/atom/movable/M in T) // any storey: rollback removes every part assembled on the vehicle's tiles
+					if (M != src && !(M in to_delete) && vehicle_breakdown_axis_part(M))
+						to_delete |= M
+	for (var/obj/O in wheels)
+		to_delete |= O
+	for (var/obj/O in masts)
+		to_delete |= O
+	if (engine)
+		if (engine.fueltank)
+			to_delete |= engine.fueltank
+		to_delete |= engine
+	if (wheel)
+		if (wheel.drivingchair)
+			to_delete |= wheel.drivingchair
+		to_delete |= wheel
+	for (var/atom/movable/M in to_delete)
+		if (!QDELETED(M))
+			qdel(M)
+	if (!QDELETED(src))
+		qdel(src)

@@ -116,6 +116,10 @@
 /proc/recipe_upper_age_waived()
 	return map && map.persistence
 
+/// Returns TRUE on persistent book-research worlds where technology gates on personal knowledge and physical reality rather than global era.
+/proc/persistence_era_gate_waived()
+	return map && map.persistence && map.book_research_enabled()
+
 /proc/recipe_age_allowed(max_age)
 	if (!map || !isnum(max_age))
 		return FALSE
@@ -170,9 +174,9 @@
 			continue
 		if (!exercise_recipe_era(text2path(i[3])) || (civ_telecom_crafting_skill(text2path(i[3])) && !civ_telecom_era_allowed(text2path(i[3]))))
 			continue
-		if (ispath(text2path(i[3]), /obj/item/weapon/gun_mount) && (!map || map.ordinal_age < 6 || map.ordinal_age > LATEST_ORDINAL_AGE))
+		if (ispath(text2path(i[3]), /obj/item/weapon/gun_mount) && (!map || (!persistence_era_gate_waived() && map.ordinal_age < 6) || map.ordinal_age > LATEST_ORDINAL_AGE))
 			continue
-		if (ispath(text2path(i[3]), /obj/item/blackpowder_part/stock) && (!map || map.ordinal_age < 3 || (map.ordinal_age > 4 && !recipe_upper_age_waived())))
+		if (ispath(text2path(i[3]), /obj/item/blackpowder_part/stock) && (!map || (!persistence_era_gate_waived() && (map.ordinal_age < 3 || (map.ordinal_age > 4 && !recipe_upper_age_waived())))))
 			continue
 		var/research_allowed
 		// is_node_done handles a null/"none" faction fine (baseline-era grants

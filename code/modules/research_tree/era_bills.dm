@@ -161,8 +161,10 @@
 	if (!bill || has_research_chapter(node_id))
 		return left
 	var/list/got = research_bill_map()[node_id]
+	var/reproof_scale = has_research_recollected(node_id) ? 0.35 : 1
 	for (var/key in bill)
-		var/need = bill[key] - (islist(got) ? (got[key] || 0) : 0)
+		var/target_amt = max(1, round(bill[key] * reproof_scale))
+		var/need = target_amt - (islist(got) ? (got[key] || 0) : 0)
 		if (need > 0)
 			left[key] = need
 	return left
