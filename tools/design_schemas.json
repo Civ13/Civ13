@@ -3064,6 +3064,11 @@
           "how": "Built with the base; a workshop module kit (60 steel, Sealed Habitats) adds another.",
           "use": "Room to craft and repair aboard.",
           "what": "A workshop module with a workbench."
+        },
+        "x": {
+          "how": "Click a slot. Undo brings it back.",
+          "use": "Clears a slot to open seabed.",
+          "what": "The eraser."
         }
       },
       "kind": "SEABASE",
