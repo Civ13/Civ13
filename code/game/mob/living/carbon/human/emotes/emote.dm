@@ -83,6 +83,20 @@ var/list/vocal_emotes = list(
 					message = "is strumming the air and headbanging like a safari chimp."
 					m_type = 1
 */
+			if ("sit", "sitback", "kneesup", "kneel", "lounge", "lieback")
+				// How to rest on the ground (limb_floor.dm).
+				var/way = ground_rest_emotes()[act]
+				if (ground_rest == way)
+					to_chat(src, "<span class = 'notice'>You already rest like that.</span>")
+				else if (rest_on_ground(way))
+					message = "[limb_floor_ways()[way]]."
+				else
+					to_chat(src, "<span class = 'warning'>You can't sit down on the ground right now.</span>")
+				m_type = 1
+			if ("getup")
+				if (rise_from_ground())
+					message = "gets up."
+				m_type = 1
 			if ("blink")
 				message = "blinks."
 				m_type = 1
@@ -810,9 +824,9 @@ var/list/vocal_emotes = list(
 
 			if ("help")
 				to_chat(src, {"blink, blink_r, blush, bow-(none)/mob, burp, choke, chuckle, clap, collapse, cough,)
-	cry, drool, eyebrow, frown, gasp, giggle, groan, grumble, handshake, handsup, hug-(none)/mob,
-	grin, laugh, look-(none)/mob, moan, mumble, nod, point-atom, raise, salute, shake, shiver, shrug,
-	sigh, signal-#1-10, smile, sneeze, sniff, snore, stare-(none)/mob, scream, surrender, tremble, twitch,
+	cry, drool, eyebrow, frown, gasp, getup, giggle, groan, grumble, handshake, handsup, hug-(none)/mob,
+	grin, kneel, kneesup, laugh, lieback, look-(none)/mob, lounge, moan, mumble, nod, point-atom, raise, salute, shake, shiver, shrug,
+	sigh, signal-#1-10, sit, sitback, smile, sneeze, sniff, snore, stare-(none)/mob, scream, surrender, tremble, twitch,
 	wink, yawn, charge, pee, poop"})
 
 			else
