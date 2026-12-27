@@ -72,13 +72,17 @@ The first time anyone finishes a capstone chapter, the land moves into the next 
 
 <img src="../images/field_research_kit.png" alt="A field research kit: a wooden case with a handle">
 
-Any research bench folds into a **field research kit**, a case you can carry in a backpack.
+Any research bench folds into a **field research kit**, a big wooden case worn on your back in place of a backpack. It is too big to go inside one.
 
-1. **Fold it.** Drag the bench onto yourself, or right-click it and choose **Fold Up**. The books, writing tool, subject, queue and supplies stay inside.
-2. **Inspect on the spot.** With the kit in hand, click a structure or device that belongs to the subject. After 15 seconds its **+35 DP** go into the first book in the kit. Each kind counts once for you, as with **Inspect Nearby Structure**.
-3. **Set it up again.** Use the kit in hand. The bench goes on the free tile in front of you.
+1. **Fold it.** Drag the bench onto yourself, or right-click it and choose **Fold Up**. The books, writing tool, subject, queue and supplies stay inside, and what a bench can use from on top of it goes in as far as there is room.
+2. **Wear it and fill it.** Open it like a backpack. It holds only what a research bench takes:
+   - books research can be written into, pens, pencils and slates
+   - blank paper, field notes and other research supplies
+   - prototypes, samples and bill materials for the subject it is set to
+3. **Inspect on the spot.** With the kit in hand, click a structure or device that belongs to the subject. After 15 seconds its **+35 DP** go into the first book in the kit. Each kind counts once for you, as with **Inspect Nearby Structure**.
+4. **Set it up again.** Use the kit in hand. The bench goes on the free tile in front of you, with up to two books and a writing tool in place and everything else lying on top.
 
-Put a book on the bench and choose a subject before you fold it, or the kit has nothing to write in. Deeds you do while holding the kit also go into its book when they suit the subject. The kit and its books come with you when you travel to another region.
+Put a book on the bench and choose a subject before you fold it, or the kit has nothing to write in. Deeds you do while wearing or holding the kit also go into its book when they suit the subject. The kit and its books come with you when you travel to another region.
 
 On maps with faction research, only members of the faction that owns the bench can fold it.
 

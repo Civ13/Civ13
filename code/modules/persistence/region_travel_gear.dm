@@ -170,6 +170,8 @@
 
 /proc/region_travel_bag_kind(obj/item/weapon/storage/B, list/leave_behind = null)
 	if(!istype(B) || QDELETED(B)) return null
+	// A field research kit remembers its bench's subject and age, so it travels whole.
+	if(istype(B, /obj/item/weapon/storage/backpack/field_research_kit) && !length(leave_behind)) return null
 	var/shown_count = B.shown_contents_count()
 	if(length(leave_behind))
 		var/atom/compartment = B.false_bottom()

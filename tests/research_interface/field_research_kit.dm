@@ -85,7 +85,7 @@ var/interface_wait_count = 0
 	H.name = "Ines"
 	H.dir = NORTH
 	// --- Set up empty, filled, folded ---
-	var/obj/item/weapon/field_research_kit/F = new(H)
+	var/obj/item/weapon/storage/backpack/field_research_kit/F = new(H)
 	H.hold(F)
 	interface_check(!F.inspection_node(), "an empty case has nothing to inspect for")
 	var/obj/structure/research_bench/P = F.set_up_bench(H)
@@ -113,6 +113,42 @@ var/interface_wait_count = 0
 	F = P.fold_up(H)
 	interface_check(F && QDELETED(P) && !(P in research_benches) && H.item_is_in_hands(F), "folded, it is in hand and off the bench list")
 	interface_check(F.packed_book() == draft && draft.loc == F && second.loc == F && pencil.loc == F && F.assigned_node == subject, "the case keeps both books in order, the pencil and the subject")
+
+	// --- Worn like a backpack, holding only what a bench takes ---
+	interface_check((F.slot_flags & SLOT_BACK) && istype(F, /obj/item/weapon/storage/backpack), "it is worn on the back in place of a backpack")
+	var/fits_in = 0
+	for(var/bag_type in typesof(/obj/item/weapon/storage/backpack) - typesof(/obj/item/weapon/storage/backpack/field_research_kit))
+		var/obj/item/weapon/storage/bag = new bag_type(locate(8,1,1))
+		if(bag.can_be_inserted(F, TRUE))
+			fits_in++
+			world.log << "it fits in [bag_type]"
+		qdel(bag)
+	interface_check(!fits_in, "no backpack holds it")
+	var/obj/item/weapon/paper/sheet = new(H)
+	var/obj/item/stack/material/wood/planks = new(H)
+	var/obj/item/weapon/pen/spare = new(H)
+	var/obj/item/clothing/under/clothes = new(H)
+	var/obj/item/weapon/paper/letter = new(H)
+	letter.info = "Dear Tom"
+	interface_check(F.can_be_inserted(sheet) && F.can_be_inserted(planks) && F.can_be_inserted(spare), "it takes blank paper, building material and pens")
+	interface_check(!F.can_be_inserted(clothes) && !F.can_be_inserted(letter), "it takes no clothes and no written letter")
+	for(var/obj/item/I in list(sheet, planks, spare))
+		F.handle_item_insertion(I, TRUE)
+	H.back = F
+	H.l_hand = null
+	H.r_hand = null
+	interface_check(find_active_draft_book(H, subject) == draft, "worn, deeds go into its book too")
+	H.back = null
+	H.hold(F)
+	P = F.set_up_bench(H)
+	interface_check(P?.placed_books().len == 2 && P.placed_book() == draft && P.resting_tool() == pencil && P.contents.len == 3, "set up, the bench holds its books and one writing tool")
+	interface_check(sheet.loc == P.loc && planks.loc == P.loc && spare.loc == P.loc, "and the rest lies on top")
+	clothes.forceMove(P.loc)
+	F = P.fold_up(H)
+	interface_check(sheet.loc == F && planks.loc == F && spare.loc == F && clothes.loc == locate(5,6,1), "folding takes back what a bench uses and leaves the clothes")
+	interface_check(F.packed_book() == draft && F.assigned_node == subject, "with the research book still first")
+	for(var/obj/item/I in list(sheet, planks, spare, clothes, letter))
+		qdel(I)
 
 	// --- Inspecting on the spot ---
 	var/obj/structure/component_workbench/work = new(locate(5,4,1))
@@ -142,8 +178,9 @@ var/interface_wait_count = 0
 	var/list/record = region_travel_generic_capture(F)
 	map.ordinal_age = 1
 	interface_check(islist(record), "the case may cross between regions")
+	interface_check(!region_travel_bag_kind(F) && copytext(region_travel_worn_kind(F), 1, 6) == "item:", "worn, it travels whole instead of as a plain bag")
 	record = json_decode(json_encode(record))
-	var/obj/item/weapon/field_research_kit/crossed = region_travel_generic_build(record, H)
+	var/obj/item/weapon/storage/backpack/field_research_kit/crossed = region_travel_generic_build(record, H)
 	var/obj/item/weapon/book/crossed_book = crossed?.packed_book()
 	interface_check(crossed && crossed.contents.len == 3 && crossed_book?.name == "draft" && crossed_book.research_ticks(subject) == 35 && crossed.assigned_node == subject, "it arrives with its books, pencil, points and subject")
 	H.empty_hands()
