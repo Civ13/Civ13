@@ -76,7 +76,8 @@ var/global/region_announce_next_poll = 0
 		envelope -= "queued"
 		if (!transfer_bridge.request("/announce/send", list("envelope" = envelope)))
 			return // the agent is not answering; it stays queued for the next tick
-		region_announce_outbound_queue.Cut(1, 2)
+		if (region_announce_outbound_queue.len && region_announce_outbound_queue[1] == queued)
+			region_announce_outbound_queue.Cut(1, 2)
 	if (world.time < region_announce_next_poll)
 		return
 	region_announce_next_poll = world.time + REGION_ANNOUNCE_POLL_INTERVAL

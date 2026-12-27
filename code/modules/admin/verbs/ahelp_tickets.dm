@@ -15,10 +15,59 @@
 /datum/discord_tickets/civ13/staff_online()
 	return webhook_staff_online()
 
+/datum/discord_tickets/civ13/proc/player_online_here(account)
+	var/as_ckey = ckey(account)
+	if (!length(as_ckey))
+		return FALSE
+	for (var/client/C in clients)
+		if (C.ckey == as_ckey)
+			return TRUE
+	return discord_play_mob_for_account(account) ? TRUE : FALSE
+
 /datum/discord_tickets/civ13/notify_player(ckey, message)
 	for (var/client/C in clients)
 		if (C.ckey == ckey)
 			to_chat(C, "<span class='notice'>[message]</span>")
+			return
+	var/mob/M = discord_play_mob_for_account(ckey)
+	if (M)
+		to_chat(M, "<span class='notice'>[message]</span>")
+
+/datum/discord_tickets/civ13/close_from_discord(closer, account, how, ticket_id)
+	var/clean_account = ckey(account)
+	var/clean_id = trim(ticket_id)
+	var/datum/discord_ticket/existing = length(clean_account) ? ticket_of(clean_account) : null
+	var/closed = ..()
+	if (closed)
+		// If this ticket was opened here on behalf of a player in another region (e.g. via
+		// relay-ahelp), relay the close so the player's actual region closes its mirror and notifies them.
+		if (region_ooc_linked() && !player_online_here(clean_account))
+			region_staff_relay_ticket_close(closer, clean_account, how, clean_id)
+		return TRUE
+	if (!region_ooc_linked() || !length(clean_account) || !length(clean_id))
+		return FALSE
+	// Never relay stale or already-closed buttons belonging to this world's own round.
+	if (existing && (existing.id == clean_id || findtext(clean_id, "[round_id()]-") == 1))
+		return FALSE
+	return region_staff_relay_ticket_close(closer, clean_account, how, clean_id)
+
+/// Applies a Discord ticket close relayed from the Discord region without re-relaying.
+/datum/discord_tickets/civ13/proc/close_from_discord_remote(closer, account, how, ticket_id)
+	closer = html_encode(trim(copytext_char(closer, 1, 46)))
+	account = ckey(account)
+	ticket_id = trim(ticket_id)
+	how = lowertext(trim(how))
+	if (how != "resolved" && how != "rejected")
+		how = "closed"
+	if (!length(closer) || !length(account) || !length(ticket_id))
+		return FALSE
+	var/datum/discord_ticket/T = ticket_of(account)
+	if (T && T.state == "open" && (T.id == ticket_id || !webhook_enabled()))
+		return close(account, "[closer] (Discord)", how, TRUE)
+	if (!T && player_online_here(account))
+		notify_player(account, "[closer] (Discord) marked your admin help as [how]. Ask for help again if you still need it.")
+		return TRUE
+	return FALSE
 
 /datum/discord_tickets/civ13/notify_staff(message)
 	message_admins(message)
