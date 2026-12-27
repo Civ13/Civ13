@@ -67,7 +67,7 @@
 	var/list/view = view_of[player_id]
 	return list(
 		"tableName" = name,
-		"assetBaseUrl" = bridge.asset_base_url,
+		"assetBaseUrl" = bridge.assets_for(user),
 		"offline" = sidecar_offline ? 1 : 0,
 		"isGuest" = mtgpocket_is_guest(player_id) ? 1 : 0,
 		"statusMessage" = message_of[player_id],
