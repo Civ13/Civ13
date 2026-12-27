@@ -38,6 +38,7 @@ ORGANS = 'code/modules/organs/organ_external.dm'
 CASINGS = 'code/modules/projectiles/_ammo_casing.dm'
 NODES = 'code/modules/research_tree/research_node.dm'
 DISHES = 'code/game/objects/structures/kitchen/cooked_dishes.dm'
+GUNSMITH = 'code/modules/1713/gunsmithing/firearm_components.dm'
 VARS = {'name', 'dried_type', 'dry_size', 'steep_reagent', 'steep_amount', 'sprig_type', 'plant', 'stack',
         'condiment', 'stack_amount', 'biomes', 'seasons'}
 MAP_NOTE = 'Availability depends on the selected map; placements and construction reachability were not executed.'
@@ -452,4 +453,21 @@ def add_interactions(files, add, records, covered):
               'Fed soil can give up to three times the produce; farming skill adds more.'
               + (f' Grows in: {biomes}.' if biomes else ''),
               ('/obj/item/weapon/plough', '/obj/item/weapon/material/kitchen/utensil/knife'))
+
+    # Firearm component salvage: gunsmith parts broken down at an anchored gun bench
+    # return up to half their steel or iron inputs, yielding metal scrap nuggets when
+    # the scaled share is at least 0.25 and below 1 full sheet.
+    gunsmith = files.get(GUNSMITH)
+    if gunsmith is not None:
+        require(gunsmith, GUNSMITH, '/proc/firearm_salvage_yield(',
+                'yield[/obj/item/stack/metal_scrap] += 1',
+                '/proc/firearm_salvage(')
+        route('Salvage a firearm component for metal scrap', 'Salvage',
+              [('/obj/item/weapon/gun_component/mauser_feed_792', 1)],
+              [('/obj/item/stack/metal_scrap', 1)],
+              GUNSMITH, line_of(gunsmith, '/proc/firearm_salvage_yield('),
+              ('Carry a firearm component to an anchored gun bench and salvage it.',
+               'The part is destroyed after a short wait and returns up to half of its inputs based on condition.'),
+              'Any single-sheet steel or iron firearm component yields a metal scrap nugget when the scaled return is at least 0.25 and below 1 sheet (multi-sheet parts also yield scrap at low condition).',
+              ('/obj/structure/repair/gun',), '/obj/structure/repair/gun')
     return routes

@@ -189,7 +189,7 @@ class ResourceWorkAnimationTests(unittest.TestCase):
         self.assertIn('var/duration = actor.hair_dusty_work_delay(work_delay(actor, 120, WORK_MINE, tool))', perform)
         self.assertIn('var/completed = do_after(actor, duration, wall, needhand = FALSE, mining_context = src)', perform)
         self.assertLess(perform.index('work_animation.stop()'), perform.index('if (completed && valid(actor, wall))'))
-        self.assertEqual(perform.count('wall.mining_proc(actor)'), 1)
+        self.assertEqual(perform.count('wall.mining_proc(actor, 0, tool)'), 1)
         release = proc(mining, '/datum/pickaxe_mining_action/proc/release()')
         self.assertLess(release.index('work_animation.stop()'), release.index('actor.may_do_after = TRUE'))
         self.assertIn('catch (var/exception/mining_error)\n\t\trelease()', perform)
