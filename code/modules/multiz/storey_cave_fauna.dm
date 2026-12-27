@@ -74,9 +74,8 @@
 // Players standing in a cavern: list(turf, storey) each.
 /datum/on_demand_population/cave_fauna/proc/cavern_visitors()
 	. = list()
-	for (var/client/C in clients)
-		var/mob/living/M = C.mob
-		if (!istype(M) || M.stat == DEAD || istype(M, /mob/living/simple_animal))
+	for (var/mob/living/M in people_mobs())
+		if (M.stat == DEAD || istype(M, /mob/living/simple_animal))
 			continue
 		var/storey = cave_fauna_cavern_storey(M)
 		if (storey)
@@ -86,9 +85,8 @@
 /datum/on_demand_population/cave_fauna/proc/watched(turf/T, storey)
 	if (!T)
 		return FALSE
-	for (var/client/C in clients)
-		var/mob/living/M = C.mob
-		if (!istype(M) || M.stat == DEAD || M.z != T.z || storey_of(M) != storey)
+	for (var/mob/living/M in people_mobs())
+		if (M.stat == DEAD || M.z != T.z || storey_of(M) != storey)
 			continue
 		if (get_dist(M, T) <= keep_range)
 			return TRUE

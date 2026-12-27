@@ -101,7 +101,7 @@ var/global/orbit_artillery_busy = FALSE
 	return ..()
 
 /obj/structure/orbital_battery/process()
-	if (cooldown > 0 && clients.len)
+	if (cooldown > 0 && people_playing())
 		cooldown = max(0, cooldown - 2)
 	if (strike_needs_commit && !strike_submit_busy)
 		commit_strike()

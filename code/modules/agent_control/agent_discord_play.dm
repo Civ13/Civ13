@@ -43,6 +43,20 @@
 	if (hotel)
 		. += hotel.guests.len
 
+/// How many people play in this world, in the game or from Discord. Use it instead of clients.len where the world works only while someone plays.
+/proc/people_playing()
+	return length(clients) + discord_players()
+
+/// The mob of everyone who plays in this world, in the game or from Discord. Use it instead of a walk over clients to find or tell the people near something.
+/proc/people_mobs()
+	. = list()
+	for (var/client/C in clients)
+		if (C.mob)
+			. += C.mob
+	for (var/mob/M in agent_characters)
+		if (discord_play_session(M))
+			. |= M
+
 /// Shows the people playing from Discord what every client in the game is told.
 /proc/discord_players_hear(message)
 	for (var/mob/M in agent_characters)

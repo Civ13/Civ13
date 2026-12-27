@@ -90,9 +90,8 @@
 /// Sends message to everyone in party's station lots.
 /proc/orbit_station_announce(party, message)
 	var/list/lots = orbit_station_lots(party)
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (istype(H) && (orbit_lot_of(H) in lots))
+	for (var/mob/living/human/H in people_mobs())
+		if (orbit_lot_of(H) in lots)
 			to_chat(H, message)
 
 // ---------------------------------------------------------------- upkeep
