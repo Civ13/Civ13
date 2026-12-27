@@ -3,7 +3,8 @@
 A watcher (tools/agent-control/autopilot.py --watch) plays every character an admin spawns for its agent,
 one autopilot run per character, each logging to <log dir>/<name>-<ref>.log. This module finds them by
 process command line, reads their logs, stops a hung run (the watcher plays the character again) and
-restarts a watcher from the watcher.json it wrote when it started. Never reads or writes agent tokens.
+restarts a watcher from the watcher.json it wrote when it started. The host service also calls it to
+start a watcher again that asked to be kept running (autopilot.py --autonomous) and stopped or hangs. Never reads or writes agent tokens.
 """
 
 import json
@@ -14,6 +15,7 @@ import signal
 import stat
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -23,6 +25,10 @@ STOP_WAIT = 60  # seconds a watcher may take to stop its runs after its pause fi
 REF = re.compile(r'^\[0x[0-9a-fA-F]{1,12}\]$')
 NEEDS = re.compile(r'NEEDS[^:]*: ([^|)]*)')
 WATCH_RECORD = 'watcher.json'
+HEARTBEAT = 'watcher.alive'  # written by a kept watcher at least every few seconds (tools/agent-control/lifecycle.py)
+BEAT_STALE = 180  # seconds without a heartbeat before a kept watcher is looked for
+BEAT_HUNG = 900  # seconds without one before a kept watcher that still has a process is restarted
+KEEP_RETRY = 300  # seconds between starts of the same watcher
 WATCH_ENV = ('CIV13_AGENT_NAME', 'CIV13_AGENT_TOKEN_FILE', 'CIV13_HOST', 'CIV13_PORT', 'PYTHONDONTWRITEBYTECODE')
 
 
@@ -259,6 +265,71 @@ def start_watcher(record, log_dir):
         process = subprocess.Popen(argv, cwd=record.get('cwd') or None, env=env, stdin=subprocess.DEVNULL,
                                    stdout=log, stderr=subprocess.STDOUT, creationflags=flags, close_fds=True)
     return process.pid
+
+
+def _same_folder(a, b):
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
+_kept = {}  # log folder -> when its watcher was last started from here
+_keeping = {}  # 'thread' -> the pass that is running
+
+
+def keep_running(folders, now=None, processes=None, launch=None, restart=None, tried=_kept):
+    """Start each watcher in folders that asked to be kept (watcher.json "keep") and has stopped. Returns {folder: what was done}.
+
+    Its pause file, while it exists, keeps it stopped. The process list is read only when a heartbeat is stale."""
+    now = time.time() if now is None else now
+    done = {}
+    for folder in map(str, folders):
+        record = read_record(folder)
+        if not record or not record.get('keep') or record.get('token_in_env'):
+            continue
+        if record.get('pause_file') and os.path.exists(record['pause_file']):
+            continue
+        try:
+            silent = now - os.stat(os.path.join(folder, HEARTBEAT)).st_mtime
+        except OSError:
+            silent = now - float(record.get('started') or 0)
+        if silent < BEAT_STALE or now - tried.get(folder, 0) < KEEP_RETRY:
+            continue
+        if processes is None:
+            processes = windows_processes()
+        if os.name == 'nt' and not processes:
+            return done  # this very process is missing from the list, so the list is not to be trusted
+        watcher = next((w for w in classify(processes)[0] if w['log_dir'] and _same_folder(w['log_dir'], folder)), None)
+        if watcher is None and os.name != 'nt' and record.get('pid') and alive(record['pid'], None):
+            continue
+        if watcher is not None and silent < BEAT_HUNG:
+            continue
+        tried[folder] = now
+        try:
+            if watcher is None:
+                done[folder] = 'started as pid %s' % (launch or start_watcher)(record, folder)
+            else:
+                done[folder] = (restart or restart_watcher)(watcher['pid']).get('text') or 'could not be restarted'
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            done[folder] = 'could not start: %s' % str(error)[:200]
+    return done
+
+
+def start_keeping(folders, keep=keep_running):
+    """keep_running in a thread of its own: reading the process list or stopping a hung watcher can take a minute."""
+    running = _keeping.get('thread')
+    if running and running.is_alive():
+        return running
+
+    def work():
+        try:
+            for folder, what in keep(folders).items():
+                print('AI character watcher in %s: %s' % (folder, what), flush=True)
+        except Exception as error:  # a side job: it must never reach the host service
+            print('AI character watchers were not checked: %s' % str(error)[:300], flush=True)
+
+    thread = threading.Thread(target=work, name='agent-watchers', daemon=True)
+    _keeping['thread'] = thread
+    thread.start()
+    return thread
 
 
 def main(argv=None):

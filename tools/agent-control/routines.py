@@ -26,7 +26,7 @@ MAX_TIMES = 40  # most repeats a director may order at once
 SCRIPT_BUDGET = 30  # steps a script order may take before the director reviews it
 FAIL_LIMIT = 2  # failed runs in a row before a routine is dropped and the director asked
 LOG_KEEP = 8
-WORK_DOS = ("build_next", "leather_next", "explore", "boil_water")
+WORK_DOS = ("build_next", "leather_next", "explore", "boil_water", "journey")
 SELF_SKILLS = ("twist_twine", "eat", "treat", "dig_down")
 DIRS = ("north", "south", "east", "west")
 READY_WORDS = ("roasted", "cooked", "berr", "fruit", "bread", "apple")
@@ -413,6 +413,11 @@ def parse_order(raw):
             order["dir"] = str(raw.get("dir", "")).strip().lower() if str(raw.get("dir", "")).strip().lower() in DIRS else ""
         if action == "leather_next":
             order["make"] = str(raw.get("make", "")).strip().lower()[:24]
+        if action == "journey":
+            order["to"] = str(raw.get("to") or "").strip().lower()[:40]
+            order["times"] = MAX_TIMES  # a land is wide; the walk ends by itself at its edge
+            if not order["to"]:
+                return None
     else:
         return None
     return order
@@ -434,7 +439,7 @@ def describe_order(order):
     if not order:
         return "none"
     what = ("make " + order["script"]) if order.get("script") else order.get("skill") or order.get("do")
-    extra = f" on {order['word']}" if order.get("word") else f" {order['dir']}" if order.get("dir") else ""
+    extra = f" on {order['word']}" if order.get("word") else f" {order['dir']}" if order.get("dir") else f" to {order['to']}" if order.get("to") else ""
     left = order.get("times")
     return f"{what}{extra}" + (f" ({left} more)" if left else "")
 
@@ -610,6 +615,8 @@ class Routines:
             return name, [{"do": "explore", "dir": order.get("dir") or sit.explore_dir}]
         if action == "boil_water":
             return name, [{"do": "boil_water"}]
+        if action == "journey":
+            return name, [{"do": "journey", "to": order["to"]}]
         skill = order.get("skill", "")
         if skill not in sit.kit.skills:
             return name, None
