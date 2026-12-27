@@ -198,3 +198,20 @@ structural cover stay separate.
 `docs/firearm-coverage.json` lists every gun type with category and scope; the
 issue is complete when every `modern` entry's `migration` is no longer
 `pending` and has tests (`tests/firearm_coverage/README.md`).
+
+## Final Phase 2–3 Contract (15 Archetypes, 12 Calibers, 10 Feeds, 3-Tier Mounts, C13GUN/2 & Invariant #8)
+
+- **15 firearm archetypes (`code/modules/projectiles/caliber_groups.dm` `firearm_archetypes()`):**
+  `matchlock`, `flintlock` (`gunsmithing`, Era 3); `caplock`, `singleshot`, `lever_rifle`, `revolver`, `shotgun` (`rifling`, Era 4); `bolt_rifle`, `semi_pistol`, `emplaced_mg` (`cartridge_ammo`, Era 5); `semi_rifle`, `smg`, `anti_materiel` (`selfloading_firearms`, Era 6); `assault_rifle`, `lmg` (`automatic_weapons`, Era 7).
+- **12 era-staged `caliber_group` families & 10 universal `FEED_*` classes (`code/__defines/caliber_groups.dm`):**
+  All 7 legacy `_weak` MG caliber literals are eliminated (`normalize_weak_caliber()` `after_load()` shim kept for old saves). Desert Eagle uses `/obj/item/ammo_casing/a50ae` (decoupled from `.50 BMG`). Round maps match exact `caliber == caliber`; persistent worlds match `caliber_group` + `feed_class`.
+- **3-tier universal mounts (`code/__defines/attachment.dm`):**
+  Optics: `MOUNT_OPTIC_HISTORIC`, `MOUNT_OPTIC_DOVETAIL`, `MOUNT_OPTIC_PICATINNY`.
+  Underbarrel: `MOUNT_UNDER_CLAMP`, `MOUNT_UNDER_PICATINNY`, `MOUNT_UNDER_UGL` (kept separate so SMGs/pistols cannot mount 40mm launchers).
+  20 universal craftable attachments use real materials only in `config/crafting/factory_recipes.txt`. Ergonomics are bounded: `clamp(1 + sum(ergo_delta), 0.55, 1.45) / (1 + added_weight / max(1.5, base_weight))`.
+- **Design code `C13GUN/2/` (`code/modules/1713/gunsmithing/gun_design_code.dm`):**
+  Escapes spaces as `%20` (preserving `C13GUN/1/` legacy decode) and enforces `firearm_pattern_allowed()` on archetype, feed class, barrel band, stock class, and firemode class.
+- **Single-entry `/obj/item/weapon/gun` hooks & canonical `/datum/firemode`:**
+  Zero cross-file duplicate `/obj/item/weapon/gun/*` overrides; canonical `recoil_mult`, `accuracy_add`, `dispersion_add`; `(P.damage + damage_modifier) * effective_firearm_damage_mult()` clamped `[0.70, 1.15]` (never `maker_quality`).
+- **CI Invariant #8 (`scripts/check_firearm_reachability.py`, `tests/reachability/test_firearm_reachability.py`):**
+  Enforces reachable ammo, universal feeds, craftable 3-tier attachments, zero `_weak` calibers, valid firemodes & zero duplicate gun overrides, floored `<= 0.5x` salvage conservation, and lossless save/travel round-trips.
