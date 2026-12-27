@@ -36,6 +36,8 @@
 	if(!sample)
 		return null
 	var/atom/movable/lighting_overlay/L = root.lighting_overlay
+	if(!L)
+		return null
 	var/icon/mask = icon(L.icon, L.icon_state, L.dir, 1)
 	if(mask.Width() != 32 || mask.Height() != 32)
 		return null

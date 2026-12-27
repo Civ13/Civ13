@@ -67,6 +67,12 @@
 	var/turf/cell = get_turf(changed)
 	if(!cell || changed == context.body || cell.z != context.body.z)
 		return
+	// Ground blockers above a cellar/rock gallery or beneath an upstairs floor
+	// are skipped by capture(); avoid flickering black masks over those storeys.
+	if(ishuman(context.body))
+		var/mob/living/human/H = context.body
+		if(H.loft_floor && !QDELETED(H.loft_floor) && (H.loft_floor.earth_bound || los_under_own_floor(H, cell)))
+			return
 	var/ex = context.body.x
 	var/ey = context.body.y
 	var/cx = cell.x - ex
@@ -96,8 +102,9 @@
 				continue
 			var/image/I = hidden_image(A)
 			images[A] = I
-			owned_images[I] = TRUE
-			owner.images |= I
+			if(!owned_images[I])
+				owned_images[I] = TRUE
+				owner.images |= I
 			owner.creature_depth_sight(A, FALSE)
 
 /// Returns whether A, seen until now at (tx, ty) from the viewer's tile, stays in sight with cell blocking it, by the rules of decision_snapshot().
@@ -125,8 +132,6 @@
 /datum/los_presenter/proc/owns_atom(atom/A)
 	if(!A || A.gcDestroyed || A.gc_destroyed)
 		return FALSE
-	if(istype(A, /obj/screen) || istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright))
-		return FALSE
 	if(A == context.body)
 		return FALSE
 	// Drawn above what this viewer sees (another storey, a hidden piece): BYOND
@@ -134,7 +139,9 @@
 	// see_invisible is part of the policy key, so a change refreshes them all.
 	if(A.invisibility > context.body.see_invisible)
 		return FALSE
-	if(owner.root_tree_presenter && !owner.root_tree_presenter.retired && owner.root_tree_presenter.owns_tree(A))
+	if(istype(A, /atom/movable/lighting_overlay) || istype(A, /atom/movable/lighting_fullbright) || istype(A, /obj/screen))
+		return FALSE
+	if(owner.root_tree_presenter && !owner.root_tree_presenter.retired && owner.root_tree_presenter.scene_active && owner.root_tree_presenter.owns_tree(A))
 		return FALSE
 	// Only world roots; carried items and HUD appearances retain their normal
 	// owner-specific visibility and must not be blanked through their loc chain.
@@ -242,6 +249,10 @@
 	var/list/next_visible = list()
 	var/list/next_trees = list()
 	var/list/next_appearances = list()
+	var/list/storey_blanked = null
+	if(ishuman(context.body))
+		var/mob/living/human/H = context.body
+		storey_blanked = H.loft_under_blanks
 	context.begin_snapshot_pass(S)
 	var/body_x = context.body.x
 	var/body_y = context.body.y
@@ -277,7 +288,7 @@
 					next_owned[atom_mask] = TRUE
 				else
 					next_visible[A] = TRUE
-					if(visual_operation == "visual_tree" && !(owner.free_view && owner.free_view.shown[A]))
+					if(visual_operation == "visual_tree" && !(storey_blanked && storey_blanked[A]) && !(owner.free_view && owner.free_view.shown[A]))
 						var/image/tree_image = native_tree_image(A)
 						next_trees[A] = tree_image
 						next_appearances[A] = A.appearance
@@ -308,7 +319,7 @@
 						next_owned[edge_mask] = TRUE
 					else
 						next_visible[A] = TRUE
-						if(owner.free_view && owner.free_view.shown[A])
+						if((storey_blanked && storey_blanked[A]) || (owner.free_view && owner.free_view.shown[A]))
 							continue
 						var/image/edge_tree = native_tree_image(A)
 						next_trees[A] = edge_tree
@@ -328,13 +339,16 @@
 			if(!stale_images)
 				stale_images = list()
 			stale_images += I
-	var/list/new_images = list()
+	var/list/new_images = null
 	for(var/I in next_owned)
 		if(!owned_images[I])
+			if(!new_images)
+				new_images = list()
 			new_images += I
 	if(stale_images)
 		owner.images -= stale_images
-	owner.images |= new_images
+	if(new_images)
+		owner.images |= new_images
 	visible_targets = next_visible
 	images = next
 	tree_images = next_trees
@@ -350,12 +364,11 @@
 	for(var/image/I in stale_images)
 		if(!images[I.loc])
 			owner.creature_depth_sight(I.loc, TRUE)
-		if(ishuman(I.loc))
-			var/mob/living/human/H = I.loc
-			if(!images[H])
+			if(ishuman(I.loc))
+				var/mob/living/human/H = I.loc
 				H.limbs_revealed()
-		if(owner.free_view)
-			owner.free_view.show_thing(I.loc)
+			if(owner.free_view)
+				owner.free_view.show_thing(I.loc)
 	return TRUE
 
 // Re-decide only these atoms against a fresh capture: transparent movers,
@@ -412,6 +425,11 @@
 		owner.images -= owned_images
 		for(var/atom/A in images)
 			owner.creature_depth_sight(A, TRUE)
+			if(ishuman(A))
+				var/mob/living/human/H = A
+				H.limbs_revealed()
+			if(owner.free_view)
+				owner.free_view.show_thing(A)
 	images.Cut()
 	tree_images.Cut()
 	tree_appearances.Cut()

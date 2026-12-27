@@ -42,8 +42,23 @@
 	los_pending_movers = null
 	if(!los_presenter || los_presenter.retired || los_presenter.dirty)
 		return FALSE
+	// Skip the capture entirely when every queued mover is invisible to this
+	// viewer (for example moving on another storey) or off-turf and carries no
+	// existing mask or visible record.
+	var/list/active = null
+	for(var/atom/movable/mover in movers)
+		if(!mover)
+			continue
+		if(mover.opacity)
+			return FALSE
+		if(los_presenter.images[mover] || los_presenter.visible_targets[mover] || los_presenter.owns_atom(mover))
+			if(!active)
+				active = list()
+			active += mover
+	if(!active)
+		return TRUE
 	// refresh_targets() refuses a missing capture.
-	return los_presenter.refresh_targets(V.capture(TRUE), movers)
+	return los_presenter.refresh_targets(V.capture(TRUE), active)
 
 // animate() changes endpoint vars immediately. Preserve the previous viewport
 // and every still-active endpoint until the declared animation finishes. This
@@ -95,6 +110,9 @@
 			los_presenter.retire()
 	los_dirty = TRUE
 	los_last_policy = null
+	los_pending_movers = null
+	los_published_turf = null
+	los_published_bucket = null
 
 // A living human, or an admin ghost that chose to see as a living body
 // (Toggle Aghost Sight, admin_spectate.dm), gets line-of-sight presentation.
@@ -112,11 +130,19 @@
 		if(los_context)
 			los_context.retire()
 		los_height_sight_revoke(mob)
+		los_last_policy = null
+		los_dirty = TRUE
+		los_pending_movers = null
+		los_published_turf = null
+		los_published_bucket = null
 		if(water_overlay_uses_los())
 			clear_water_overlays()
 		return
 	if(los_context && (los_context.body != mob || los_context.retired))
 		los_context.retire()
+		los_last_policy = null
+		los_dirty = TRUE
+		los_pending_movers = null
 	if(!los_context)
 		new /datum/los_context(src)
 	var/datum/los_context/V = los_context
@@ -147,6 +173,7 @@
 		los_height_sight_revoke(mob)
 		los_last_policy = null
 		los_dirty = TRUE
+		los_pending_movers = null
 		if(water_overlay_uses_los())
 			clear_water_overlays()
 		return
@@ -366,10 +393,20 @@
 /proc/los_movement_affects_context(datum/los_context/V, turf/old_turf, turf/new_turf)
 	if(!V || !V.owner || !V.body)
 		return FALSE
+	var/bz = V.body.z
+	var/old_same_z = old_turf && old_turf.z == bz
+	var/new_same_z = new_turf && new_turf.z == bz
+	if(!old_same_z && !new_same_z)
+		return FALSE
 	var/list/radii = V.viewport_radii()
 	if(!radii)
 		return FALSE
-	for(var/turf/T in list(old_turf, new_turf))
-		if(T && T.z == V.body.z && abs(T.x-V.body.x) <= radii[1]+6 && abs(T.y-V.body.y) <= radii[2]+6)
-			return TRUE
+	var/bx = V.body.x
+	var/by = V.body.y
+	var/rx = radii[1] + 6
+	var/ry = radii[2] + 6
+	if(old_same_z && abs(old_turf.x - bx) <= rx && abs(old_turf.y - by) <= ry)
+		return TRUE
+	if(new_same_z && abs(new_turf.x - bx) <= rx && abs(new_turf.y - by) <= ry)
+		return TRUE
 	return FALSE
