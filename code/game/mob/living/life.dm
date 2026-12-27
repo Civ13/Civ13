@@ -1,7 +1,15 @@
+#define WEATHER_SOUND_CHANNEL_WIND 779
+#define WEATHER_SOUND_CHANNEL_SURF 782
+#define WEATHER_AUDIO_STORM_REACH 7
+
 /mob/living/var/last_life_tick = 0
 /mob/living/var/next_weather_scan = 0
 /mob/living/var/cached_near_rainy_area = FALSE
 /mob/living/var/cached_rain_dist = 100
+
+/client/var/tmp/weather_wind_sound_file = null
+/client/var/tmp/weather_wind_sound_volume = 0
+/client/var/tmp/weather_surf_sound_volume = 0
 // A player's or agent's character is held in time while its level is saved, as its input is
 // (restart_transaction.dm): Life() does not run, so hunger, thirst, the bladder and bowels,
 // breathing, bleeding, sickness and healing all wait until the level's capture finishes.
@@ -43,29 +51,16 @@
 
 		var/near_rainy_area = FALSE
 		var/rdist = 100
-		// rain only falls under a weather system or pinned zone weather,
-		// so we can skip all of this the rest of the time
+		// rain and monsoon only fall under a weather system or pinned zone weather,
+		// checked in O(1) via local weather and storm boxes instead of scanning turfs
 		if (weather_anywhere())
-			if (weather_at(src) == WEATHER_WET && findtext(weather_look_at(src),"rain"))
+			var/rain_dist = weather_rain_audio_distance()
+			if (rain_dist >= 0)
 				near_rainy_area = TRUE
-				rdist = 0
-			else if (world.time >= next_weather_scan)
-				// the view(7) scan covers ~200 turfs; doing it every Life tick for
-				// every player is too expensive, so rescan at most every 5 seconds
-				next_weather_scan = world.time + 50
-				cached_near_rainy_area = FALSE
-				cached_rain_dist = 100
-				for (var/turf/T in view(7, src))
-					if (weather_at(T) == WEATHER_WET && findtext(weather_look_at(T),"rain"))
-						cached_near_rainy_area = TRUE
-						cached_rain_dist = min(cached_rain_dist, get_dist(src, T))
-				near_rainy_area = cached_near_rainy_area
-				rdist = cached_rain_dist
-			else
-				near_rainy_area = cached_near_rainy_area
-				rdist = cached_rain_dist
+				rdist = rain_dist
 
 		update_rain_sound(near_rainy_area ? (100 - (rdist*2)) : 0)
+		update_weather_ambient_sound()
 
 	if (transforming)
 		return
@@ -293,4 +288,190 @@
 	var/client/C = isclient(mob_or_client) ? mob_or_client : mob_or_client:client
 	if (C)
 		C.rain_sound_volume = 0
+		C.weather_wind_sound_file = null
+		C.weather_wind_sound_volume = 0
+		C.weather_surf_sound_volume = 0
 	mob_or_client << sound(null, channel = SOUND_CHANNEL_RAIN)
+	mob_or_client << sound(null, channel = WEATHER_SOUND_CHANNEL_WIND)
+	mob_or_client << sound(null, channel = WEATHER_SOUND_CHANNEL_SURF)
+
+/// Returns the outdoor climate at turf T from the air grid or local area, or null.
+/proc/weather_audio_climate_at(turf/T)
+	if (!T)
+		return null
+	if (weather_air && weather_air.climates.len == weather_air.cols * weather_air.rows)
+		var/climate = weather_air.climates[weather_air.cell_of(T)]
+		if (climate)
+			return climate
+	var/area/A = T.loc
+	return istype(A) ? A.climate : null
+
+/// Returns the active precipitation look over turf T even when under a roof, or empty text.
+/proc/weather_audio_overhead_look(turf/T, atom/viewer)
+	var/wclass = weather_at(viewer)
+	var/wlook = weather_look_at(viewer)
+	if (wlook && (wclass == WEATHER_WET || wclass == WEATHER_EXTREME))
+		return wlook
+	var/climate = weather_audio_climate_at(T)
+	if (!climate)
+		return ""
+	if (weather == WEATHER_WET || weather == WEATHER_EXTREME)
+		var/list/zstate = weather_state_cached(climate, weather, weather_intensity)
+		if (zstate && zstate[1])
+			return zstate[1]
+	if (weather_storm_count)
+		var/strength = weather_storm_strength(T.x, T.y)
+		if (strength >= WEATHER_BAND_LIGHT)
+			var/list/sstate = weather_precip_adjust(weather_storm_state(climate, strength, weather_storm_severe), T, strength)
+			if (sstate && sstate[1])
+				return sstate[1]
+	return ""
+
+/// Computes O(1) effective rain or monsoon audio distance for this mob, or -1 when silent.
+/mob/living/proc/weather_rain_audio_distance()
+	var/turf/T = get_turf(src)
+	if (!T)
+		return -1
+	var/wclass = weather_at(src)
+	var/wlook = weather_look_at(src)
+	if ((wclass == WEATHER_WET || wclass == WEATHER_EXTREME) && (findtext(wlook, "rain") || wlook == "monsoon"))
+		return 0
+	if (T.z != underground_surface_z() || turf_in_cool_cellar(src))
+		return -1
+	var/open_sky = storey_open_sky(src)
+	var/climate = weather_audio_climate_at(T)
+	if (!climate)
+		return -1
+	if (weather == WEATHER_WET || weather == WEATHER_EXTREME)
+		var/list/zstate = weather_state_cached(climate, weather, weather_intensity)
+		if (zstate && (findtext(zstate[1], "rain") || zstate[1] == "monsoon"))
+			return open_sky ? 0 : 15
+	if (!weather_storm_count)
+		return -1
+	var/list/boxes = weather_storm_boxes()
+	var/best_dist = WEATHER_AUDIO_STORM_REACH + 1
+	var/sample_x = T.x
+	var/sample_y = T.y
+	for (var/list/B in boxes)
+		var/dx = 0
+		if (T.x < B[1])
+			dx = B[1] - T.x
+		else if (T.x > B[3])
+			dx = T.x - B[3]
+		var/dy = 0
+		if (T.y < B[2])
+			dy = B[2] - T.y
+		else if (T.y > B[4])
+			dy = T.y - B[4]
+		var/d = max(dx, dy)
+		if (d < best_dist)
+			best_dist = d
+			sample_x = clamp(T.x, B[1], B[3])
+			sample_y = clamp(T.y, B[2], B[4])
+	if (best_dist > WEATHER_AUDIO_STORM_REACH)
+		return -1
+	var/strength = weather_storm_strength(sample_x, sample_y)
+	if (strength < WEATHER_BAND_LIGHT)
+		return -1
+	var/turf/sample_turf = (sample_x == T.x && sample_y == T.y) ? T : locate(sample_x, sample_y, T.z)
+	var/list/sstate = weather_precip_adjust(weather_storm_state(climate, strength, weather_storm_severe), sample_turf, strength)
+	if (!sstate || (!findtext(sstate[1], "rain") && sstate[1] != "monsoon"))
+		return -1
+	if (!open_sky)
+		return min(35, 15 + best_dist * 2)
+	return min(40, max(2, best_dist * 3))
+
+/// Updates looping storm wind, blizzard, sandstorm, gale and coastal surf ambience for this mob.
+/mob/living/proc/update_weather_ambient_sound()
+	var/turf/T = get_turf(src)
+	if (!T || T.z != underground_surface_z() || turf_in_cool_cellar(src))
+		update_weather_wind_sound(null, 0)
+		update_weather_surf_sound(0)
+		return
+	var/open_sky = storey_open_sky(src)
+	var/wind_ms = weather_wind_ms_at(T)
+	var/look = weather_anywhere() ? weather_audio_overhead_look(T, src) : ""
+	var/wind_file = null
+	var/wind_vol = 0
+	if (look == "snow_storm")
+		wind_file = 'sound/ambience/winter.ogg'
+		wind_vol = open_sky ? 75 : 32
+	else if (look == "sandstorm")
+		wind_file = 'sound/ambience/desert.ogg'
+		wind_vol = open_sky ? 75 : 32
+	else if (look == "monsoon")
+		wind_file = 'sound/effects/wind/wind_5_1.ogg'
+		wind_vol = open_sky ? 65 : 28
+	else if (wind_ms >= 17)
+		wind_file = 'sound/effects/wind/wind_5_1.ogg'
+		wind_vol = clamp(round(40 + (wind_ms - 17) * 3), 40, 80)
+		if (!open_sky)
+			wind_vol = round(wind_vol * 0.45)
+	else if (wind_ms >= 10)
+		wind_file = 'sound/effects/wind/wind_4_1.ogg'
+		wind_vol = clamp(round(18 + (wind_ms - 10) * 3), 18, 45)
+		if (!open_sky)
+			wind_vol = round(wind_vol * 0.45)
+	update_weather_wind_sound(wind_file, wind_vol)
+
+	var/coastal = istype(T, /turf/floor/beach/water/coastwater) || istype(T, /turf/floor/beach/sand) || istype(T, /turf/floor/beach/water/shallowsaltwater) || istype(T, /turf/floor/beach/water/deep/saltwater/breakers)
+	if (!coastal && weather_air && weather_air.shore_x.len == weather_air.cols * weather_air.rows)
+		var/idx = weather_air.cell_of(T)
+		if (weather_air.shore_x[idx] || weather_air.shore_y[idx])
+			coastal = TRUE
+	var/surf_vol = 0
+	if (coastal)
+		var/already_shore = client && (client.ambience_playing == "sound/ambience/shore.ogg" || client.ambience_playing == 'sound/ambience/shore.ogg')
+		if (!already_shore || wind_ms >= 8)
+			surf_vol = clamp(round(18 + wind_ms * 2.5), 18, 65)
+			if (!open_sky)
+				surf_vol = round(surf_vol * 0.45)
+	update_weather_surf_sound(surf_vol)
+
+/// Loops or stops reactive storm wind, blizzard or sandstorm audio on the dedicated wind channel.
+/mob/living/proc/update_weather_wind_sound(sound_file, volume)
+	var/client/C = client
+	volume = sound_file ? clamp(round(volume), 0, 100) : 0
+	if (!C)
+		var/datum/agent_character/discord/play = discord_play_session(src)
+		play?.hear_loop(WEATHER_SOUND_CHANNEL_WIND, volume ? sound_file : null, volume)
+		return
+	if (volume == C.weather_wind_sound_volume && sound_file == C.weather_wind_sound_file)
+		return
+	if (!volume)
+		C.weather_wind_sound_file = null
+		C.weather_wind_sound_volume = 0
+		C << sound(null, channel = WEATHER_SOUND_CHANNEL_WIND)
+		return
+	var/sound/S = sound(sound_file, repeat = TRUE, wait = FALSE, volume = volume, channel = WEATHER_SOUND_CHANNEL_WIND)
+	if (C.weather_wind_sound_volume && C.weather_wind_sound_file == sound_file)
+		S.status = SOUND_UPDATE
+	else if (C.weather_wind_sound_volume)
+		C << sound(null, channel = WEATHER_SOUND_CHANNEL_WIND)
+	C.weather_wind_sound_file = sound_file
+	C.weather_wind_sound_volume = volume
+	C << S
+
+/// Loops or stops reactive coastal surf audio on the dedicated surf channel.
+/mob/living/proc/update_weather_surf_sound(volume)
+	var/client/C = client
+	volume = clamp(round(volume), 0, 100)
+	if (!C)
+		var/datum/agent_character/discord/play = discord_play_session(src)
+		play?.hear_loop(WEATHER_SOUND_CHANNEL_SURF, volume ? 'sound/ambience/shore.ogg' : null, volume)
+		return
+	if (volume == C.weather_surf_sound_volume)
+		return
+	if (!volume)
+		C.weather_surf_sound_volume = 0
+		C << sound(null, channel = WEATHER_SOUND_CHANNEL_SURF)
+		return
+	var/sound/S = sound('sound/ambience/shore.ogg', repeat = TRUE, wait = FALSE, volume = volume, channel = WEATHER_SOUND_CHANNEL_SURF)
+	if (C.weather_surf_sound_volume)
+		S.status = SOUND_UPDATE
+	C.weather_surf_sound_volume = volume
+	C << S
+
+#undef WEATHER_SOUND_CHANNEL_WIND
+#undef WEATHER_SOUND_CHANNEL_SURF
+#undef WEATHER_AUDIO_STORM_REACH

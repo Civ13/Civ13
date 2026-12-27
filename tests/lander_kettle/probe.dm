@@ -217,6 +217,24 @@ var/body_runtime_error = FALSE
 	H.loc = locate(9, 7, 1)
 	body_check(!D.far_side(H), "only from right in front of it")
 	body_check(!D.CanPass(H, get_turf(D)), "nobody walks through the hull")
+	H.loc = locate(10, 9, 1)
+	var/obj/structure/closet/crate/box = new(locate(10, 10, 1))
+	H.pulling = box
+	D.show_doors(TRUE, TRUE)
+	body_check(D.icon_state == "hatch_opening" && D.tilt_low == "hatch_open_low", "both its doors swing open")
+	spawn (0)
+		D.walk_through(H, locate(10, 7, 1))
+	sleep(2)
+	body_check(H.loc == D.loc && box.loc == locate(10, 9, 1), "whoever goes through steps into the lock, with what they pull behind them")
+	sleep(20)
+	body_check(H.loc == locate(10, 7, 1) && box.loc == H.loc, "and out on the far side, where that follows")
+	D.cycling = TRUE
+	D.shut_doors()
+	body_check(D.icon_state == "hatch_closing" && D.cycling, "the lock stays taken while its doors swing shut")
+	sleep(10)
+	body_check(D.icon_state == "hatch" && D.tilt_low == "hatch_low" && !D.cycling, "and is free once they are")
+	H.pulling = null
+	qdel(box)
 	H.loc = null
 
 	// Breaches.
@@ -342,8 +360,9 @@ var/body_runtime_error = FALSE
 	var/obj/structure/lander_hull/hatch/P = new(locate(10, 8, 1))
 	P.condition = 0
 	P.dir = SOUTH
+	P.show_doors(TRUE)
 	var/obj/structure/lander_hull/hatch/P2 = body_reload(P, locate(10, 8, 1))
-	body_check(istype(P2) && P2.condition == 0 && P2.dir == SOUTH, "a holed hatch reloads holed and facing out")
+	body_check(istype(P2) && P2.condition == 0 && P2.dir == SOUTH && P2.icon_state == "hatch" && P2.tilt_low == "hatch_low", "a holed hatch reloads holed, shut and facing out")
 	var/obj/structure/lander_leaf/L = new(locate(13, 10, 1))
 	L.dir = EAST
 	var/obj/structure/lander_leaf/L2 = body_reload(L, locate(13, 10, 1))

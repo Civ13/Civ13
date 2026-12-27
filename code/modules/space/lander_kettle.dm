@@ -36,6 +36,8 @@
 #define KETTLE_HATCH_TIME 30
 #define KETTLE_HATCH_HAND_TIME 100 // with a flat battery
 #define KETTLE_HATCH_OXYGEN 2
+#define KETTLE_HATCH_SWING 7 // for its doors to swing open or shut: the four pictures, and the wait until a tilted screen shows them
+#define KETTLE_HATCH_STEP 5 // for each of the two steps through it
 #define KETTLE_PANEL_CONDITION 100
 #define KETTLE_SOCKET_REACH 4
 #define KETTLE_SOCKET_CHARGE 150
@@ -501,8 +503,75 @@
 	desc = "A one-person airlock with a hatch on each side. Use it to pass through."
 	icon_state = "hatch"
 	tilt_low = "hatch_low"
+	tilt_doorway = TRUE
 	/// Whether someone is in the lock now.
 	var/tmp/cycling = FALSE
+
+/obj/structure/lander_hull/hatch/after_load()
+	..()
+	show_doors(FALSE) // nobody was left halfway through it
+
+/// Draws both doors open or shut; moving plays the swing instead.
+/obj/structure/lander_hull/hatch/proc/show_doors(open, moving = FALSE)
+	icon_state = moving ? (open ? "hatch_opening" : "hatch_closing") : (open ? "hatch_open" : "hatch")
+	tilt_low = open ? "hatch_open_low" : "hatch_low"
+	layer = open || moving ? MOB_LAYER + 0.9 : initial(layer) // whoever walks through is seen in the opening
+
+/// Shuts the doors behind whoever went through, and frees the lock once they are shut.
+/obj/structure/lander_hull/hatch/proc/shut_doors()
+	set waitfor = FALSE
+	show_doors(FALSE, TRUE)
+	sleep(KETTLE_HATCH_SWING)
+	if (QDELETED(src))
+		return
+	show_doors(FALSE)
+	cycling = FALSE
+
+/// Puts A on T, next to where it is, and draws it going there at H's walk through the hatch.
+/obj/structure/lander_hull/hatch/proc/step_over(mob/living/human/H, atom/movable/A, turf/T)
+	var/turf/from = A.loc
+	if (!isturf(from) || from == T)
+		return
+	var/mob/living/human/walker = ishuman(A) ? A : null
+	var/dx = clamp((T.x - from.x) * 32 - A.step_x, -32, 32) // a longer slide would be drawn as a jump
+	var/dy = clamp((T.y - from.y) * 32 - A.step_y, -32, 32)
+	if (walker)
+		walker.human_tile_slide_claim()
+		if (walker == H)
+			walker.set_dir(get_dir(from, T))
+	A.forceMove(T)
+	if (A.loc != T)
+		return
+	if (!walker)
+		H.human_tile_drag_slide(A, from, KETTLE_HATCH_STEP)
+	else if (walker.client)
+		walker.human_subtile_smooth_pulse(dx, dy, KETTLE_HATCH_STEP)
+	else
+		walker.human_tile_step_slide(dx, dy, KETTLE_HATCH_STEP)
+
+/// Walks H through the open hatch to T, with what they pull behind them.
+/obj/structure/lander_hull/hatch/proc/walk_through(mob/living/human/H, turf/T)
+	var/turf/lock = loc
+	var/turf/near = H.loc
+	var/atom/movable/pulled = H.pulling
+	if (pulled && (pulled.anchored || get_dist(pulled, src) > 2))
+		pulled = null
+	step_over(H, H, lock)
+	if (pulled && isturf(pulled.loc))
+		step_over(H, pulled, near)
+	sleep(KETTLE_HATCH_STEP + (H.client ? world.tick_lag : 0)) // a player's last slide has to end first
+	if (QDELETED(H) || H.loc != lock) // taken out of the lock some other way
+		return
+	step_over(H, H, T)
+	if (!pulled || QDELETED(pulled) || pulled.loc != near)
+		return
+	step_over(H, pulled, lock)
+	sleep(KETTLE_HATCH_STEP + (H.client ? world.tick_lag : 0)) // a player's last slide has to end first
+	if (QDELETED(pulled) || pulled.loc != lock)
+		return
+	step_over(H, pulled, T)
+	if (!QDELETED(H) && H.loc == T)
+		H.start_pulling(pulled)
 
 /// Returns the turf on the far side of the hatch from user, or null when they stand beside it.
 /obj/structure/lander_hull/hatch/proc/far_side(mob/user)
@@ -549,18 +618,23 @@
 	to_chat(H, SPAN_NOTICE(powered ? "The lock hisses as it cycles..." : "The lock has no power. You start cranking it round by hand..."))
 	cycling = TRUE
 	. = do_after(H, powered ? KETTLE_HATCH_TIME : KETTLE_HATCH_HAND_TIME, src)
-	cycling = FALSE
 	if (!. || QDELETED(src) || far_side(H) != T || !way_clear(T))
+		cycling = FALSE
 		return
 	if (K && !QDELETED(K))
 		K.cabin()
 		K.oxygen_reserve = max(0, K.oxygen_reserve - KETTLE_HATCH_OXYGEN)
 	playsound(loc, 'sound/machines/steam_ending.ogg', 40, TRUE)
-	var/atom/movable/pulled = H.pulling
-	H.forceMove(T)
-	if (pulled && !pulled.anchored && get_dist(pulled, src) <= 2)
-		pulled.forceMove(T)
-		H.start_pulling(pulled)
+	show_doors(TRUE, TRUE)
+	sleep(KETTLE_HATCH_SWING)
+	if (QDELETED(src))
+		return
+	show_doors(TRUE)
+	if (!QDELETED(H) && !H.incapacitated() && far_side(H) == T && way_clear(T))
+		walk_through(H, T)
+		sleep(KETTLE_HATCH_STEP)
+	if (!QDELETED(src))
+		shut_doors()
 
 // ---------------------------------------------------------------- legs and leaves
 
@@ -618,6 +692,8 @@
 #undef KETTLE_HATCH_TIME
 #undef KETTLE_HATCH_HAND_TIME
 #undef KETTLE_HATCH_OXYGEN
+#undef KETTLE_HATCH_SWING
+#undef KETTLE_HATCH_STEP
 #undef KETTLE_PANEL_CONDITION
 #undef KETTLE_SOCKET_REACH
 #undef KETTLE_SOCKET_CHARGE

@@ -17,13 +17,8 @@
 // grid yet, or a flat, dry map under even pressure, the answer is the map's
 // wind, as before.
 
-// m/s for each map wind strength 0 to 4, and the gaps between them.
-var/global/list/weather_wind_strength_ms = list(0, 3, 6, 11, 18)
-var/global/list/weather_wind_strength_steps = list(1.75, 4.5, 8.5, 14.5)
-// Lower edges of Beaufort forces 1 to 12, in m/s.
-var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7)
-
 // m/s of wind for each hPa of pressure difference across one cell.
+#define WEATHER_WIND_SLICE 128 // cells processed per CHECK_TICK slice
 #define WEATHER_WIND_GRADIENT_MS 2
 #define WEATHER_WIND_GRADIENT_MAX 25
 // Degrees the surface wind is turned from straight down the pressure slope:
@@ -43,10 +38,35 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 	var/list/slope_y = list()
 	var/list/rise = list() // per cell: height levels above the cells round it
 	var/has_heights = FALSE
+	var/wind_survey_cursor = 1
+	var/wind_survey_done = FALSE
+	var/wind_settle_cursor = 1
+
+/// Sizes wind and shore/slope arrays to finite zero defaults so early readers never hit nulls.
+/datum/weather_air_grid/proc/init_wind_arrays()
+	var/count = cols * rows
+	wind_x.len = count
+	wind_y.len = count
+	shore_x.len = count
+	shore_y.len = count
+	slope_x.len = count
+	slope_y.len = count
+	rise.len = count
+	has_heights = FALSE
+	wind_survey_cursor = 1
+	wind_survey_done = FALSE
+	for (var/i = 1, i <= count, i++)
+		wind_x[i] = 0
+		wind_y[i] = 0
+		shore_x[i] = 0
+		shore_y[i] = 0
+		slope_x[i] = 0
+		slope_y[i] = 0
+		rise[i] = 0
 
 // Shores and slopes, once, after the cells are surveyed.
 /// Surveys the terrain of every grid cell to set up shore, slope and height effects on wind.
-/datum/weather_air_grid/proc/survey_wind()
+/datum/weather_air_grid/proc/survey_wind(budgeted = FALSE)
 	var/count = cols * rows
 	wind_x.len = count
 	wind_y.len = count
@@ -61,43 +81,52 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 		wind_y[i] = 0
 		if (heights[i])
 			has_heights = TRUE
-	for (var/row = 0, row < rows, row++)
-		for (var/col = 0, col < cols, col++)
-			var/i = index(col, row)
-			var/sx = 0
-			var/sy = 0
-			var/around = 0
-			var/seen = 0
-			for (var/dy = -1, dy <= 1, dy++)
-				for (var/dx = -1, dx <= 1, dx++)
-					if (!dx && !dy)
-						continue
-					var/c = col + dx
-					var/r = row + dy
-					if (c < 0 || r < 0 || c >= cols || r >= rows)
-						continue
-					var/j = index(c, r)
-					seen++
-					around += heights[j]
-					if (water[j] == water[i])
-						continue
-					var/n = sqrt(dx * dx + dy * dy)
-					// Toward the land: away from a wet neighbour, toward a dry one.
-					sx += (water[i] ? dx : -dx) / n
-					sy += (water[i] ? dy : -dy) / n
-			var/len = sqrt(sx * sx + sy * sy)
-			if (len > 1)
-				sx /= len
-				sy /= len
-			shore_x[i] = sx
-			shore_y[i] = sy
-			rise[i] = seen ? heights[i] - around / seen : 0
-			var/c0 = max(col - 1, 0)
-			var/c1 = min(col + 1, cols - 1)
-			var/r0 = max(row - 1, 0)
-			var/r1 = min(row + 1, rows - 1)
-			slope_x[i] = c1 > c0 ? (heights[index(c1, row)] - heights[index(c0, row)]) / (c1 - c0) : 0
-			slope_y[i] = r1 > r0 ? (heights[index(col, r1)] - heights[index(col, r0)]) / (r1 - r0) : 0
+	wind_survey_cursor = 1
+	wind_survey_done = FALSE
+	var/done_in_slice = 0
+	while (wind_survey_cursor <= count)
+		var/i = wind_survey_cursor++
+		var/row = round((i - 1) / cols)
+		var/col = (i - 1) % cols
+		var/sx = 0
+		var/sy = 0
+		var/around = 0
+		var/seen = 0
+		for (var/dy = -1, dy <= 1, dy++)
+			for (var/dx = -1, dx <= 1, dx++)
+				if (!dx && !dy)
+					continue
+				var/c = col + dx
+				var/r = row + dy
+				if (c < 0 || r < 0 || c >= cols || r >= rows)
+					continue
+				var/j = index(c, r)
+				seen++
+				around += heights[j]
+				if (water[j] == water[i])
+					continue
+				var/n = sqrt(dx * dx + dy * dy)
+				// Toward the land: away from a wet neighbour, toward a dry one.
+				sx += (water[i] ? dx : -dx) / n
+				sy += (water[i] ? dy : -dy) / n
+		var/len = sqrt(sx * sx + sy * sy)
+		if (len > 1)
+			sx /= len
+			sy /= len
+		shore_x[i] = sx
+		shore_y[i] = sy
+		rise[i] = seen ? heights[i] - around / seen : 0
+		var/c0 = max(col - 1, 0)
+		var/c1 = min(col + 1, cols - 1)
+		var/r0 = max(row - 1, 0)
+		var/r1 = min(row + 1, rows - 1)
+		slope_x[i] = c1 > c0 ? (heights[index(c1, row)] - heights[index(c0, row)]) / (c1 - c0) : 0
+		slope_y[i] = r1 > r0 ? (heights[index(col, r1)] - heights[index(col, r0)]) / (r1 - r0) : 0
+		if (budgeted && ++done_in_slice >= WEATHER_WIND_SLICE && wind_survey_cursor <= count)
+			done_in_slice = 0
+			CHECK_TICK
+	wind_survey_cursor = 1
+	wind_survey_done = TRUE
 
 // 1 in the northern hemisphere, -1 in the southern (a map with a sun south
 // of the equator).
@@ -117,7 +146,10 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 // m/s for a map wind strength.
 /// Returns the wind speed in metres per second for wind strength level.
 /proc/weather_wind_ms(strength)
-	return weather_wind_strength_ms[clamp(round(strength), 0, 4) + 1]
+	var/static/list/strength_ms
+	if (!strength_ms)
+		strength_ms = list(0, 3, 6, 11, 18)
+	return strength_ms[clamp(round(strength), 0, 4) + 1]
 
 // The map's wind as list(east, north) in m/s.
 /// Returns the map's background wind as an x, y speed vector.
@@ -132,62 +164,79 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 // Move every cell's wind toward what the air calls for; at once when snap.
 /// Recomputes the wind of every grid cell from background wind, terrain, time of day and storms.
 /datum/weather_air_grid/proc/settle_wind(snap = FALSE)
-	if (wind_x.len != cols * rows)
-		survey_wind()
+	var/count = cols * rows
+	if (!wind_survey_done || wind_x.len != count)
+		survey_wind(count > WEATHER_WIND_SLICE)
 	var/list/base = weather_background_wind()
+	var/base_x = base[1]
+	var/base_y = base[2]
 	var/turn_by = WEATHER_WIND_TURN * weather_hemisphere()
+	var/turn_cos = cos(turn_by)
+	var/turn_sin = sin(turn_by)
 	var/sunny = time_of_day == "Midday" || time_of_day == "Afternoon"
 	var/dark = time_of_day == "Night" || time_of_day == "Dark Night" || time_of_day == "Early Morning"
-	for (var/row = 0, row < rows, row++)
+	if (snap || wind_settle_cursor < 1 || wind_settle_cursor > count)
+		wind_settle_cursor = 1
+	var/done_in_slice = 0
+	while (wind_settle_cursor <= count)
+		var/i = wind_settle_cursor++
+		var/row = round((i - 1) / cols)
+		var/col = (i - 1) % cols
 		var/r0 = max(row - 1, 0)
 		var/r1 = min(row + 1, rows - 1)
-		for (var/col = 0, col < cols, col++)
-			var/i = index(col, row)
-			var/c0 = max(col - 1, 0)
-			var/c1 = min(col + 1, cols - 1)
-			var/tx = base[1]
-			var/ty = base[2]
-			// Down the pressure slope, turned round the lows.
-			var/gx = c1 > c0 ? (pressure[index(c1, row)] - pressure[index(c0, row)]) / (c1 - c0) : 0
-			var/gy = r1 > r0 ? (pressure[index(col, r1)] - pressure[index(col, r0)]) / (r1 - r0) : 0
-			if (gx || gy)
-				var/list/flow = weather_turn_vector(-gx * WEATHER_WIND_GRADIENT_MS, -gy * WEATHER_WIND_GRADIENT_MS, turn_by)
-				var/speed = sqrt(flow[1] * flow[1] + flow[2] * flow[2])
-				if (speed > WEATHER_WIND_GRADIENT_MAX)
-					flow[1] *= WEATHER_WIND_GRADIENT_MAX / speed
-					flow[2] *= WEATHER_WIND_GRADIENT_MAX / speed
-				tx += flow[1]
-				ty += flow[2]
-			// Sea breeze by day, land breeze by night, both strongest under a clear sky.
-			if ((sunny || dark) && (shore_x[i] || shore_y[i]))
-				var/clear = 1 - clamp(cloud[i], 0, 1)
-				var/breeze = sunny ? WEATHER_WIND_SEA_BREEZE : -WEATHER_WIND_LAND_BREEZE
-				tx += shore_x[i] * breeze * clear
-				ty += shore_y[i] * breeze * clear
-			if (has_heights)
-				var/up = rise[i]
-				// A valley turns the wind along its floor.
-				if (up <= -1 && (slope_x[i] || slope_y[i]))
-					var/sl = sqrt(slope_x[i] * slope_x[i] + slope_y[i] * slope_y[i])
-					var/ax = -slope_y[i] / sl
-					var/ay = slope_x[i] / sl
-					var/along = tx * ax + ty * ay
-					tx = tx * 0.5 + along * ax * 0.5
-					ty = ty * 0.5 + along * ay * 0.5
-				var/exposure = clamp(1 + 0.15 * up, 0.5, 1.6)
-				tx *= exposure
-				ty *= exposure
-				// Cold air drains downhill on a clear night.
-				if (dark)
-					var/clear_night = 1 - clamp(cloud[i], 0, 1)
-					tx += clamp(-slope_x[i] * WEATHER_WIND_DRAINAGE, -4, 4) * clear_night
-					ty += clamp(-slope_y[i] * WEATHER_WIND_DRAINAGE, -4, 4) * clear_night
-			if (snap)
-				wind_x[i] = tx
-				wind_y[i] = ty
-			else
-				wind_x[i] += (tx - wind_x[i]) * WEATHER_WIND_RATE
-				wind_y[i] += (ty - wind_y[i]) * WEATHER_WIND_RATE
+		var/c0 = max(col - 1, 0)
+		var/c1 = min(col + 1, cols - 1)
+		var/tx = base_x
+		var/ty = base_y
+		// Down the pressure slope, turned round the lows using precomputed trig scalars.
+		var/gx = c1 > c0 ? (pressure[index(c1, row)] - pressure[index(c0, row)]) / (c1 - c0) : 0
+		var/gy = r1 > r0 ? (pressure[index(col, r1)] - pressure[index(col, r0)]) / (r1 - r0) : 0
+		if (gx || gy)
+			var/px = -gx * WEATHER_WIND_GRADIENT_MS
+			var/py = -gy * WEATHER_WIND_GRADIENT_MS
+			var/fx = px * turn_cos + py * turn_sin
+			var/fy = py * turn_cos - px * turn_sin
+			var/speed = sqrt(fx * fx + fy * fy)
+			if (speed > WEATHER_WIND_GRADIENT_MAX)
+				var/scale = WEATHER_WIND_GRADIENT_MAX / speed
+				fx *= scale
+				fy *= scale
+			tx += fx
+			ty += fy
+		// Sea breeze by day, land breeze by night, both strongest under a clear sky.
+		if ((sunny || dark) && (shore_x[i] || shore_y[i]))
+			var/clear = 1 - clamp(cloud[i], 0, 1)
+			var/breeze = sunny ? WEATHER_WIND_SEA_BREEZE : -WEATHER_WIND_LAND_BREEZE
+			tx += shore_x[i] * breeze * clear
+			ty += shore_y[i] * breeze * clear
+		if (has_heights)
+			var/up = rise[i]
+			// A valley turns the wind along its floor.
+			if (up <= -1 && (slope_x[i] || slope_y[i]))
+				var/sl = sqrt(slope_x[i] * slope_x[i] + slope_y[i] * slope_y[i])
+				var/ax = -slope_y[i] / sl
+				var/ay = slope_x[i] / sl
+				var/along = tx * ax + ty * ay
+				tx = tx * 0.5 + along * ax * 0.5
+				ty = ty * 0.5 + along * ay * 0.5
+			var/exposure = clamp(1 + 0.15 * up, 0.5, 1.6)
+			tx *= exposure
+			ty *= exposure
+			// Cold air drains downhill on a clear night.
+			if (dark)
+				var/clear_night = 1 - clamp(cloud[i], 0, 1)
+				tx += clamp(-slope_x[i] * WEATHER_WIND_DRAINAGE, -4, 4) * clear_night
+				ty += clamp(-slope_y[i] * WEATHER_WIND_DRAINAGE, -4, 4) * clear_night
+		if (snap)
+			wind_x[i] = tx
+			wind_y[i] = ty
+		else
+			wind_x[i] += (tx - wind_x[i]) * WEATHER_WIND_RATE
+			wind_y[i] += (ty - wind_y[i]) * WEATHER_WIND_RATE
+		if (++done_in_slice >= WEATHER_WIND_SLICE && wind_settle_cursor <= count)
+			done_in_slice = 0
+			CHECK_TICK
+	wind_settle_cursor = 1
 
 // ---- per-tile readers ----------------------------------------
 
@@ -219,10 +268,14 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 		if (speed < 1)
 			v = weather_wind_unit()
 			speed = 1
-		v = weather_turn_vector(v[1], v[2], phase * 25)
+		var/turn_angle = phase * 25
+		var/tc = cos(turn_angle)
+		var/ts = sin(turn_angle)
+		var/vx = v[1] * tc + v[2] * ts
+		var/vy = v[2] * tc - v[1] * ts
 		var/gust_scale = (max(speed, 11) + (5 + phase * 5) * storm_strength) / speed
-		v[1] *= gust_scale
-		v[2] *= gust_scale
+		v[1] = vx * gust_scale
+		v[2] = vy * gust_scale
 	var/list/rotation = weather_tornado?.gust(T, world.time)
 	if (rotation)
 		v[1] += rotation[1]
@@ -250,8 +303,11 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 // Beaufort force 0 to 12 for a speed in m/s.
 /// Returns the Beaufort force for a wind speed ms.
 /proc/weather_beaufort(ms)
+	var/static/list/beaufort_ms
+	if (!beaufort_ms)
+		beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7)
 	. = 0
-	for (var/edge in weather_beaufort_ms)
+	for (var/edge in beaufort_ms)
 		if (ms < edge)
 			return
 		.++
@@ -263,8 +319,11 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 // The old 0 (calm) to 4 (gale) scale for a speed in m/s.
 /// Returns the wind strength level for a wind speed ms.
 /proc/weather_wind_strength(ms)
+	var/static/list/strength_steps
+	if (!strength_steps)
+		strength_steps = list(1.75, 4.5, 8.5, 14.5)
 	. = 0
-	for (var/edge in weather_wind_strength_steps)
+	for (var/edge in strength_steps)
 		if (ms < edge)
 			return
 		.++
@@ -313,6 +372,7 @@ var/global/list/weather_beaufort_ms = list(0.5, 1.6, 3.4, 5.5, 8, 10.8, 13.9, 17
 			return "north-west"
 	return "west"
 
+#undef WEATHER_WIND_SLICE
 #undef WEATHER_WIND_GRADIENT_MS
 #undef WEATHER_WIND_GRADIENT_MAX
 #undef WEATHER_WIND_TURN

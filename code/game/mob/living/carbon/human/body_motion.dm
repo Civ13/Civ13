@@ -52,10 +52,14 @@
 	body_motion_watch_cached = FALSE
 	var/turf/here = get_turf(src)
 	if (here)
-		for (var/client/C in clients)
+		for (var/client/C as anything in clients)
 			// Through their own eyes, or a camera's.
-			for (var/atom/viewer in list(C.mob, C.eye))
-				var/turf/there = get_turf(viewer)
+			var/turf/there = get_turf(C.mob)
+			if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+				body_motion_watch_cached = TRUE
+				return TRUE
+			if (C.eye && C.eye != C.mob)
+				there = get_turf(C.eye)
 				if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
 					body_motion_watch_cached = TRUE
 					return TRUE
@@ -76,7 +80,7 @@
 	var/turf/here = get_turf(src)
 	if (!here)
 		return FALSE
-	for (var/client/C in clients)
+	for (var/client/C as anything in clients)
 		var/mob/M = C.mob
 		if (!M || M.see_invisible < invisibility || (C.los_presenter && C.los_presenter.images[src]))
 			continue
@@ -94,9 +98,11 @@
 
 /// Returns TRUE when somebody followed on the page inside Discord, who has no client, is near enough to see a body here.
 /proc/discord_watcher_near(turf/here)
+	if (!here || !agent_control || world.time >= agent_control.discord_watched_until)
+		return FALSE
 	for (var/mob/M in discord_watched_bodies())
 		var/turf/there = get_turf(M)
-		if (there && here && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
+		if (there && there.z == here.z && get_dist(here, there) <= BODY_MOTION_WATCH_RANGE)
 			return TRUE
 	return FALSE
 
@@ -121,6 +127,10 @@
 
 /// Marks a body motion as running with the given priority and duration, remembering the rest transform.
 /mob/living/human/proc/body_motion_claim(priority, duration, matrix/rest)
+	if (body_motion_posture_kind)
+		body_motion_posture_kind = 0
+		body_motion_posture_from = null
+		body_motion_posture_to = null
 	body_motion_priority = priority
 	body_motion_started = world.time
 	body_motion_serial++
@@ -178,6 +188,8 @@
 
 /// Plays the posture change queued this tick (body_motion_posture_change), from from to rest.
 /mob/living/human/proc/body_motion_posture_draw(matrix/from, matrix/rest, kind)
+	if (!from || !rest)
+		return
 	// Dream Seeker keeps a finished animation (a step slide, a lunge, a recoil)
 	// on the body for a while, and a PARALLEL fall started over it added the
 	// lying turn twice from its second leg on: head down, then a snap to lying
@@ -218,11 +230,14 @@
 	var/matrix/away = body_motion_away(rest, direction)
 	body_motion_claim(BODY_MOTION_PRIORITY_COMBAT, 3 + delay, rest)
 	if (dance_rig)
-		var/list/leans = list()
-		for (var/by in dance_rig.views ? list(90, 180, 270) : null)
-			var/matrix/over = body_motion_away(rest, turn(direction, by)) * ~away
-			leans["[by]"] = list(list(over, 1, LINEAR_EASING), list(matrix(), 2, SINE_EASING | EASE_IN))
-		dance_rig.lean_views(leans, delay)
+		if (length(dance_rig.views) || length(dance_rig.betweens))
+			var/list/leans = list()
+			for (var/by in list(90, 180, 270))
+				var/matrix/over = body_motion_away(rest, turn(direction, by)) * ~away
+				leans["[by]"] = list(list(over, 1, LINEAR_EASING), list(matrix(), 2, SINE_EASING | EASE_IN))
+			dance_rig.lean_views(leans, delay)
+		else if (dance_rig.direct_vis)
+			dance_rig.to_direct(FALSE)
 	if (delay)
 		// A blunt swing lands on its drop, after the wind-up.
 		animate(src, transform = rest, time = delay, flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
@@ -266,17 +281,29 @@
 	for (var/list/key in keys)
 		total += key[5]
 	body_motion_claim(priority, total, rest)
-	if (way && dance_rig)
-		var/list/leans = list()
-		for (var/by in dance_rig.views ? list(90, 180, 270) : null)
-			var/list/moves = list()
-			for (var/list/key in keys)
-				moves += list(list(body_motion_key(rest, key, turn(way, by)) * ~body_motion_key(rest, key, way), key[5], key[6]))
-			leans["[by]"] = moves
-		dance_rig.lean_views(leans)
-	var/first = TRUE
+	var/list/base_mats = list()
 	for (var/list/key in keys)
-		var/matrix/M = body_motion_key(rest, key, way)
+		base_mats += body_motion_key(rest, key, way)
+	if (way && dance_rig)
+		if (length(dance_rig.views) || length(dance_rig.betweens))
+			var/list/inv_mats = list()
+			for (var/matrix/M as anything in base_mats)
+				inv_mats += ~M
+			var/list/leans = list()
+			for (var/by in list(90, 180, 270))
+				var/turned_way = turn(way, by)
+				var/list/moves = list()
+				for (var/i = 1 to keys.len)
+					var/list/key = keys[i]
+					moves += list(list(body_motion_key(rest, key, turned_way) * inv_mats[i], key[5], key[6]))
+				leans["[by]"] = moves
+			dance_rig.lean_views(leans)
+		else if (dance_rig.direct_vis)
+			dance_rig.to_direct(FALSE)
+	var/first = TRUE
+	for (var/i = 1 to keys.len)
+		var/list/key = keys[i]
+		var/matrix/M = base_mats[i]
 		if (first)
 			animate(src, transform = M, time = key[5], easing = key[6], flags = ANIMATION_PARALLEL, tag = BODY_MOTION_TAG)
 			first = FALSE
@@ -477,6 +504,8 @@
 	// must not replace the running climb's pulls first.
 	if (!may_do_after)
 		return 0
+	if (!body_motion_can_play(BODY_MOTION_PRIORITY_LOW, BODY_MOTION_FULL))
+		return 0
 	var/dy = up ? 1 : -1
 	var/list/keys = list()
 	for (var/i in 1 to max(1, round(duration / 10)))
@@ -642,6 +671,8 @@
 /// Plays a crawling animation for duration while lying or prone. Returns FALSE when upright.
 /mob/living/human/proc/body_motion_crawl(duration)
 	if (!lying && !prone)
+		return FALSE
+	if (!body_motion_can_play(BODY_MOTION_PRIORITY_LOW, BODY_MOTION_FULL))
 		return FALSE
 	// Along the body toward the head (posture_transform()).
 	var/forward = (prone && posture_side == WEST) ? -1 : 1

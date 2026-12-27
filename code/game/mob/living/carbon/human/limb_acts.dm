@@ -37,9 +37,11 @@
 
 /// Returns "gun" or "haft" for a thing with a barrel or a head across its handle, or null for one that points where its far end is.
 /proc/limb_held_kind(obj/item/I)
+	if (!I)
+		return null
 	if (istype(I, /obj/item/weapon/gun))
 		return istype(I, /obj/item/weapon/gun/projectile/bow) ? null : "gun"
-	return is_tool(I, TOOL_HATCHET) || findtext("[I?.type]", "axe") || istype(I, /obj/item/weapon/material/halberd) ? "haft" : null
+	return is_tool(I, TOOL_HATCHET) || istype(I, /obj/item/weapon/material/halberd) || findtext("[I.type]", "axe") ? "haft" : null
 
 // In-hand pictures are cut away where a standing body hides them: most of a sword
 // seen from behind, the middle of a rifle in the far hand. A thing on the move
@@ -65,7 +67,7 @@
 
 /// Returns TRUE while an act or a stance moves what is in a hand, until the arms are down again.
 /obj/effect/dance_rig/proc/held_moving(s)
-	return dancer && (acting || holding || world.time < lowered || (mode == LIMBS_WORK && findtext(dance, "forms ") == 1)) && !(s in strapped)
+	return dancer && (acting || holding || world.time < lowered || (mode == LIMBS_WORK && dance && findtext(dance, "forms ") == 1)) && !(s in strapped)
 
 /// Returns the transform of a held thing pointed at an angle, part of the way from the turn the arm gives it.
 /obj/effect/dance_rig/held_pointed(s, list/hold, list/at, turn, amount, angle, sign)
@@ -74,6 +76,8 @@
 		return limb_joint_matrix(hold[1], hold[2], at, turn)
 	var/side = facing & (EAST | WEST)
 	var/obj/item/thing = s == "r" ? dancer.r_hand : dancer.l_hand
+	if (!thing)
+		return limb_joint_matrix(hold[1], hold[2], at, turn)
 	var/kind = limb_held_kind(thing)
 	var/over = held_over(s) ? -1 : 1
 	var/list/read = limb_held_axis(I, held_look(s), list(over * hold[1], hold[2]), kind)
@@ -139,11 +143,14 @@
 			face_all(limb_facing(dancer.dir))
 	held_again()
 	var/list/moves = limb_act_moves(name, facing, left)
+	if (!length(moves))
+		acting = FALSE
+		arms_free()
+		return
 	for (var/i = 1 to moves.len)
 		var/list/move = moves[i]
 		for (var/obj/effect/dance_rig/R in rigs())
-			var/list/seen = limb_act_moves(name, R.facing, left)
-			seen = seen[i]
+			var/list/seen = (R == src) ? move : limb_act_moves(name, R.facing, left)[i]
 			R.strike(seen[3], move[1], move[2], mode == LIMBS_ONCE ? null : "upper")
 		sleep(move[1])
 		if (me != act_run || !dancer)
@@ -164,7 +171,8 @@
 	else if (mode == LIMBS_SEAT)
 		lowered = world.time + 3
 		for (var/obj/effect/dance_rig/R in rigs())
-			R.strike(R.seat_pose, 3, "out", "upper")
+			if (R.seat_pose)
+				R.strike(R.seat_pose, 3, "out", "upper")
 	else if (mode == LIMBS_ONCE)
 		lowered = world.time + 3
 		rest(3)
@@ -201,7 +209,9 @@
 			sleep(STANCE_LOOK)
 			continue
 		var/way = limb_facing(dancer.dir)
-		var/key = "[dancer.limb_stance_act()]-[way]-[dancer.hand]"
+		var/stance_act = dancer.limb_stance_act()
+		var/left = dancer.limb_stance_item ? (dancer.l_hand == dancer.limb_stance_item) : dancer.hand
+		var/key = "[stance_act]-[way]-[left]"
 		if (!acting && hold_shown != key)
 			if (mode == LIMBS_ONCE && facing != way)
 				face_all(way)
@@ -209,7 +219,7 @@
 				if (mode == LIMBS_SEAT)
 					grip = 1
 				for (var/obj/effect/dance_rig/R in rigs())
-					R.strike(dancer.limb_stance_pose(R.facing), 2, "out", mode == LIMBS_ONCE ? null : "upper")
+					R.strike(dancer.limb_stance_pose(R.facing, stance_act, left), 2, "out", mode == LIMBS_ONCE ? null : "upper")
 				hold_shown = key
 		sleep(STANCE_LOOK)
 	if (me != hold_run)
@@ -239,6 +249,8 @@
 	limb_stance_until = time ? world.time + time : 0
 	if (!again)
 		var/obj/effect/dance_rig/R = limbs()
+		if (!R)
+			return FALSE
 		R.keep_stance()
 	return TRUE
 
@@ -246,6 +258,7 @@
 /mob/living/human/proc/limb_release(stance)
 	if (!stance || limb_stance == stance)
 		limb_stance = null
+		SET_WEAK(limb_stance_item, null)
 
 // The acts any game's people make are the core's (core/core/modules/limbs/limb_moves*.dm,
 // which also say how a movement is written). These are Civ13's own.
@@ -260,12 +273,14 @@
 		return FALSE
 	limb_release("hands up")
 	var/obj/effect/dance_rig/R = limbs()
+	if (!R)
+		return FALSE
 	R.act(act, left, hold)
 	return TRUE
 
 /// Returns TRUE while the stance kept up still has its reason.
 /mob/living/human/proc/limb_stance_ok()
-	if (!limb_stance || stat || lying || prone || riding || (buckled && !limb_sits()) || pulledby || !limbs_can())
+	if (!limb_stance || stat || lying || prone || riding || (buckled && !limb_sits()) || pulledby || handcuffed || limb_music || !limbs_can())
 		return FALSE
 	if (limb_stance == "grip")
 		return istype(l_hand, /obj/item/weapon/grab) || istype(r_hand, /obj/item/weapon/grab)
@@ -284,9 +299,9 @@
 	return !limb_stance_until || world.time < limb_stance_until
 
 /// Returns the pose of the stance kept up for a facing.
-/mob/living/human/proc/limb_stance_pose(way)
-	var/list/moves = limb_act_moves(limb_stance_act(), way, limb_stance_item ? l_hand == limb_stance_item : hand)
-	if (!moves)
+/mob/living/human/proc/limb_stance_pose(way, stance_act = limb_stance_act(), left = limb_stance_item ? l_hand == limb_stance_item : hand)
+	var/list/moves = limb_act_moves(stance_act, way, left)
+	if (!length(moves))
 		return list()
 	var/list/last = moves[moves.len]
 	return last[3]

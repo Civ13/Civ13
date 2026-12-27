@@ -12,6 +12,7 @@
 // END_PREFERENCES
 // The shared core (a git submodule), above the sorted list so its defines come first.
 #include "core\core_timers.dme"
+#include "core\core_env_sim.dme"
 #include "core\core\__defines\free_view.dm"
 #include "core\core\__defines\host.dm"
 #include "core\core\__defines\limbs.dm"
@@ -2241,6 +2242,12 @@
 #include "code\modules\divine\covenant.dm"
 #include "code\modules\dmm_suite\_preprocessor_and_utilities.dm"
 #include "code\modules\dmm_suite\reader.dm"
+#include "code\modules\env_sim\env_airlock.dm"
+#include "code\modules\env_sim\env_canister.dm"
+#include "code\modules\env_sim\env_dosimeter.dm"
+#include "code\modules\env_sim\env_gravity_gen.dm"
+#include "code\modules\env_sim\env_life_support.dm"
+#include "code\modules\env_sim\env_mob_exposure.dm"
 #include "code\modules\error_handler\_defines.dm"
 #include "code\modules\error_handler\error_handler.dm"
 #include "code\modules\error_handler\error_viewer.dm"

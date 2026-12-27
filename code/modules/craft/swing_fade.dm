@@ -24,7 +24,7 @@ var/global/list/swing_fades = null // lazy: side = list(list(client, picture), .
 		if (C.free_view && C.free_view.follow && C.free_view.aboard)
 			continue
 		// What their sight does not reach stays hidden.
-		if (C.los_presenter && C.los_presenter.images[A])
+		if (C.los_presenter?.images?[A])
 			continue
 		if (ishuman(C.mob))
 			var/mob/living/human/H = C.mob
@@ -36,7 +36,7 @@ var/global/list/swing_fades = null // lazy: side = list(list(client, picture), .
 /proc/swing_fade(atom/movable/A, turf/at, atom/movable/was, was_dir, angle, time, steps, matrix/rest)
 	swing_fade_end(A)
 	var/quarter = round(angle, 90)
-	if (!quarter || time <= 0)
+	if (!quarter || time <= 0 || !length(clients))
 		return
 	var/list/viewers = swing_fade_viewers(A, at)
 	if (!viewers.len)
@@ -103,11 +103,18 @@ var/global/list/swing_fades = null // lazy: side = list(list(client, picture), .
 
 /// Has the rails and hull sides among things in was_at, which a vehicle has just turned, change their looks over her swing. dirs: thing = the way it faced before.
 /proc/swing_fade_sides(list/was_at, list/dirs, angle, time, steps)
-	for (var/obj/structure/railing/built/gunwale/G in was_at)
-		if (!QDELETED(G) && isturf(G.loc) && dirs && dirs[G] && dirs[G] != G.dir)
-			swing_fade(G, G.loc, G, dirs[G], angle, time, steps, G.transform)
-	for (var/obj/structure/vehicleparts/frame/ship/F in was_at)
-		if (!QDELETED(F) && isturf(F.loc) && dirs && dirs[F] && dirs[F] != F.dir)
+	if (!dirs || !dirs.len || !length(clients))
+		return
+	for (var/atom/movable/A in was_at)
+		if (QDELETED(A) || !isturf(A.loc))
+			continue
+		var/was_dir = dirs[A]
+		if (!was_dir || was_dir == A.dir)
+			continue
+		if (istype(A, /obj/structure/railing/built/gunwale))
+			swing_fade(A, A.loc, A, was_dir, angle, time, steps, A.transform)
+		else if (istype(A, /obj/structure/vehicleparts/frame/ship))
+			var/obj/structure/vehicleparts/frame/ship/F = A
 			F.hull_shape_swung(angle, time, steps)
 
 #undef SWING_FADE_RANGE

@@ -171,11 +171,16 @@
 			continue
 		if (!R || R.mode == LIMBS_IDLE || R.mode == LIMBS_SEAT || R.mode == LIMBS_GAIT)
 			R = limbs()
+			if (!R)
+				now = null
+				sleep(SEAT_LOOK)
+				continue
 			var/way = limb_facing(dir)
-			var/key = "[kind]-[going]-[turn_now]-[lift]-[shot]-[limb_seat_armed(kind)]"
+			var/armed = limb_seat_armed(kind)
+			var/key = "[kind]-[going]-[turn_now]-[lift]-[shot]-[armed]"
 			if (R.mode != LIMBS_SEAT || now != "[key]-[way]-[round_time]")
 				now = "[key]-[way]-[round_time]"
-				R.seat(kind, key, way, round_time, going, turn_now, lift, shot, limb_seat_armed(kind))
+				R.seat(kind, key, way, round_time, going, turn_now, lift, shot, armed)
 				R.hold_shown = null
 		else
 			now = null
@@ -218,16 +223,17 @@
 /// Puts the limbs at a control: into a held pose, or round a movement again and again.
 /obj/effect/dance_rig/proc/seat(kind, key, way, round_time, going, turn_now, lift, shot, armed)
 	set waitfor = FALSE
+	seated_at = list(kind, going, turn_now, lift, shot, armed, round_time)
 	var/me = start(LIMBS_SEAT, armed ? 1 : -1)
 	if (facing != way)
 		face_all(way)
-	seated_at = list(kind, going, turn_now, lift, shot, armed, round_time)
 	for (var/obj/effect/dance_rig/R in rigs())
+		R.seated_at = seated_at
 		R.strike(R.limb_seat_shape(0), SEAT_LOOK, "ease")
 	if (!round_time)
 		return
 	sleep(SEAT_LOOK)
-	if (run != me || QDELETED(src))
+	if (run != me || QDELETED(src) || !dancer)
 		return
 	for (var/obj/effect/dance_rig/R in rigs())
 		R.seat_loop()
@@ -238,6 +244,8 @@
 
 /// Goes round the movement at the control again and again.
 /obj/effect/dance_rig/proc/seat_loop()
+	if (!seated_at || !seated_at[7])
+		return
 	var/list/tracks = list()
 	for (var/i = 0 to 7)
 		tracks += list(pose_matrices(limb_seat_shape(i * 45)))

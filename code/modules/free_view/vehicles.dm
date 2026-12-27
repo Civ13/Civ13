@@ -30,11 +30,11 @@
 /// Puts people whom a vehicle has carried on into another row of a tilted screen in their new place in its order. Their seats are drawn anew at
 /// every look, and hid them until the next pass over everybody (creature_depth_update()). turned: what a vehicle has just turned with it, if it has.
 /datum/free_view/proc/riders_look(list/turned = vehicle_offset_riders)
-	if (!owner || owner.view_squash == 1)
+	if (!owner || owner.view_squash == 1 || !turned || !turned.len)
 		return
 	for (var/mob/living/L in creatures)
 		var/image/I = creatures[L]
-		if (turned[L] && I.plane == TILT_PLANE && abs(I.layer - tilt_layer(L, storey_of(L), TILT_CREATURES)) > TILT_PART)
+		if (I && turned[L] && I.plane == TILT_PLANE && abs(I.layer - tilt_layer(L, storey_of(L), TILT_CREATURES)) > TILT_PART)
 			creature_picture(L)
 
 /// Gives the picture of A, if it stands on a tilted screen, its place in the order there.
@@ -48,13 +48,14 @@
 
 /// Does that for things, which a vehicle has just carried on or turned with it, and for the people among them: seats hid who sat in them until the next look.
 /datum/free_view/proc/rows_look(list/things)
-	if (!owner || owner.view_squash == 1)
+	if (!owner || owner.view_squash == 1 || !things || !things.len)
 		return
+	var/turning_now = world.time < turn_start + turn_time
 	for (var/atom/movable/A as anything in things)
 		if (QDELETED(A))
 			continue
 		row_look(A)
-		if (world.time < turn_start + turn_time) // the order is part of the movement then (order.dm)
+		if (turning_now) // the order is part of the movement then (order.dm)
 			continue
 		for (var/list/piece in solids[A]?[3])
 			if (piece.len < 12) // one that only hides the thing (blank_piece())
@@ -91,9 +92,11 @@
 /datum/free_view/proc/vehicle_tops()
 	. = list()
 	if (owner.vehicle_roof_images_shown)
-		. += owner.vehicle_roof_images_shown
+		for (var/image/R as anything in owner.vehicle_roof_images_shown)
+			.[R] = TRUE
 	if (owner.turret_images_shown)
-		. += owner.turret_images_shown
+		for (var/image/R as anything in owner.turret_images_shown)
+			.[R] = TRUE
 
 /// Puts turned copies in place of the vehicle roofs and turrets the player has been sent, and gives back the pictures of those the view no longer turns.
 /datum/free_view/proc/vehicle_tops_update()
@@ -121,7 +124,7 @@
 			if (!quarter)
 				continue
 			if (!copy || !copy[1] || copy[2] != R.appearance || copy[3] != R.loc.dir)
-				if (copy)
+				if (copy && copy[1])
 					gone += copy[1]
 				copy = list(lying_top(R), R.appearance, R.loc.dir)
 				fresh += copy[1]
@@ -130,12 +133,15 @@
 	for (var/image/R as anything in tops)
 		if (now[R])
 			continue
-		gone += tops[R][1]
+		if (tops[R][1])
+			gone += tops[R][1]
 		if (sent[R])
 			fresh += R
 	tops = now
-	owner.images -= gone
-	owner.images += fresh
+	if (gone.len)
+		owner.images -= gone
+	if (fresh.len)
+		owner.images += fresh
 
 /// Returns the turned looks of the roofs and turrets in sight that are not in seen yet, for turned_ahead().
 /datum/free_view/proc/vehicle_tops_ahead(list/seen)
@@ -149,12 +155,19 @@
 
 /// Gives the player back the pictures of vehicles as the client draws them.
 /datum/free_view/proc/vehicles_clear()
-	if (owner)
+	if (owner && tops.len)
 		var/list/sent = vehicle_tops()
-		for (var/R in tops)
-			owner.images -= tops[R][1]
+		var/list/gone = list()
+		var/list/fresh = list()
+		for (var/image/R as anything in tops)
+			if (tops[R][1])
+				gone += tops[R][1]
 			if (sent[R])
-				owner.images |= R
+				fresh += R
+		if (gone.len)
+			owner.images -= gone
+		if (fresh.len)
+			owner.images |= fresh
 	tops = list()
 
 #define SWING_ROWS_EVERY (2 * world.tick_lag)

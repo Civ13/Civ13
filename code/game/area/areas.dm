@@ -23,6 +23,8 @@
 	plane = LIGHTING_PLANE
 
 	var/has_gravity = TRUE
+	var/env_ambient_id = null
+	var/env_gravity = null
 //	var/obj/machinery/power/apc/apc = null
 	var/no_air = null
 	var/list/ambience = list()
@@ -246,8 +248,12 @@
 		return FALSE
 	return TRUE
 
-/// Returns whether atom AT on turf T has gravity. Always TRUE.
+/// Returns whether atom AT on turf T has gravity. Defaults to TRUE when env_sim is disabled.
 /proc/has_gravity(atom/AT, turf/T)
+	var/turf/target = isturf(T) ? T : (istype(AT) ? get_turf(AT) : null)
+	var/z_level = target ? target.z : 0
+	if (core_hooks().env_sim_enabled(z_level))
+		return env_gravity_at(AT, target) > ENV_GRAVITY_ZERO_THRESHOLD
 	return TRUE
 
 /turf/var/tmp/list/area_change_owner

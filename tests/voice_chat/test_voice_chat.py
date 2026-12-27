@@ -119,6 +119,14 @@ class VoiceChatSourceTests(unittest.TestCase):
             if 'log_' in line or 'world.log' in line or 'message_admins' in line:
                 self.fail('voice panel must not log: ' + line.strip())
 
+    def test_virtual_web_client_voice_wiring(self):
+        self.assertIn('/datum/discord_voice/civ13/attach_mob(mob/M, account_ckey, key, age_confirmed = FALSE)', self.source)
+        attach_mob = self.source.split('/datum/discord_voice/civ13/attach_mob(', 1)[1]
+        self.assertIn('read_config()', attach_mob)
+        radio = self.source.split('/datum/discord_voice/civ13/radio_audible(', 1)[1].split('\n/datum/', 1)[0]
+        self.assertIn('for(var/vkey in virtual_by_key)', radio)
+        self.assertIn('virtual_voice_id(vkey)', radio)
+
 
 if __name__ == '__main__':
     unittest.main()

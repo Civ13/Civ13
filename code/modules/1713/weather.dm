@@ -63,6 +63,7 @@
 		while (TRUE)
 			var/revision = environment_weather_revision
 			var/work = 0
+			var/any_visible = FALSE
 #ifdef CIV13_ZONE_PERSISTENCE
 			var/datum/persistence_area_registry_epoch/registry_epoch = persistence_area_epoch
 #endif
@@ -70,7 +71,8 @@
 #ifdef CIV13_ZONE_PERSISTENCE
 				if(persistence_area_registry_blocked()) throw EXCEPTION("Weather registry became unavailable during load")
 #endif
-				apply_area_weather(A)
+				if (apply_area_weather(A))
+					any_visible = TRUE
 				if (environment_sweep_pause(++work))
 					work = 0
 #ifdef CIV13_ZONE_PERSISTENCE
@@ -78,6 +80,10 @@
 #endif
 					if (revision != environment_weather_revision)
 						break
+			if (any_visible)
+				sync_all_weather_planes(TRUE)
+			else if (revision == environment_weather_revision)
+				sync_all_weather_planes()
 			if (revision == environment_weather_revision)
 				break
 	catch (var/exception/E)
@@ -395,8 +401,7 @@
 	*/
 	if (global_radiation >= 300)
 		A.icon_state = "rad_[A.icon_state]"
-	if (A.icon_state)
-		sync_all_weather_planes(TRUE)
+	return A.icon_state ? TRUE : FALSE
 /*
 	if (old_weather != weather)
 		announce_weather_change(old_weather, weather)

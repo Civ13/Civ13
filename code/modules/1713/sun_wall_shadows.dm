@@ -26,20 +26,37 @@ var/global/datum/sun_wall_shadows/wall_sun
 		var/obj/covers/W = A
 		return W.wall
 	// A door on an upper storey stands on no ground tile's wall line.
-	return istype(A, /obj/structure/simple_door) && !storey_of(A)
+	return istype(A, /obj/structure/simple_door) && !civ_storey_fast(A)
+
+/// Returns how many storeys of wall stand on T (1 for ground alone, up to SUN_WALL_REACH with upper-storey loft walls stacked above it), or 0 when T casts no wall shadow.
+/proc/sun_wall_height(turf/T)
+	if (!T)
+		return 0
+	var/ground = FALSE
+	var/top = 0
+	var/has_lofts = length(loft_pieces)
+	for (var/obj/O in T) // any storey: ground wall plus any upper-storey loft walls stacked over it
+		if (O.loc != T || QDELETED(O))
+			continue
+		if (sun_wall_casting_structure(O))
+			ground = TRUE
+		else if (has_lofts && istype(O, /obj/structure/loft))
+			var/obj/structure/loft/L = O
+			if (L.blocks && L.storey > top)
+				top = L.storey
+	if (!ground)
+		return 0
+	return min(SUN_WALL_REACH, top + 1)
 
 /proc/sun_wall_caster(turf/T)
-	for (var/obj/O in T) // any storey: sun_wall_casting_structure() checks the storey
-		if (O.loc == T && sun_wall_casting_structure(O))
-			return TRUE
-	return FALSE
+	return !!sun_wall_height(T)
 
 // Generic opacity/area changes come through the lighting hooks. Roof-only
 // changes and the door constructor also notify when they have no opacity delta.
 /proc/sun_wall_geometry_changed(turf/T)
 	if (!T || (map && !sun_enabled()))
 		return
-	var/casts = sun_wall_caster(T)
+	var/casts = sun_wall_height(T)
 	if (!wall_sun)
 		if (!casts)
 			return
@@ -55,11 +72,17 @@ var/global/datum/sun_wall_shadows/wall_sun
 	var/area/A = T.loc
 	if (!A || A.location != AREA_OUTSIDE || istype(A, /area/caribbean/dark))
 		return FALSE
+	var/has_lofts = length(loft_pieces)
 	for (var/atom/movable/O in T) // any storey: whatever is overhead keeps the sun off the ground
 		if (QDELETED(O))
 			continue
-		if (O.loc == T && istype(O, /obj/roof))
-			return FALSE
+		if (O.loc == T)
+			if (istype(O, /obj/roof))
+				return FALSE
+			if (has_lofts && istype(O, /obj/structure/loft))
+				var/obj/structure/loft/L = O
+				if (L.storey > 0 && !(through_joined_wall && L.blocks) && !storey_murder_hole_at(T, L.storey))
+					return FALSE
 		if (O.opacity && !(through_joined_wall && O.loc == T && sun_wall_casting_structure(O)))
 			return FALSE
 	return TRUE
@@ -71,51 +94,75 @@ var/global/datum/sun_wall_shadows/wall_sun
 	var/list/dirty = list()
 	var/list/angles
 	var/list/offsets = list()
+	var/list/offsets_by_height = list()
+	var/max_source_height = 1
 	var/surface_z
 	var/scheduled = FALSE
 	var/busy = FALSE
+
+/datum/sun_wall_shadows/proc/offsets_for_height(height = 1)
+	var/h = clamp(height, 1, SUN_WALL_REACH)
+	if (h == 1)
+		if (!offsets.len && angles)
+			build_offsets()
+		return offsets
+	var/list/found = offsets_by_height["[h]"]
+	if (!found && angles)
+		found = build_offsets_for(h)
+		offsets_by_height["[h]"] = found
+	return found
 
 /datum/sun_wall_shadows/proc/set_phase(list/next_angles)
 	if (sun_same_angles(next_angles, angles))
 		return
 	angles = next_angles
 	offsets = list()
+	offsets_by_height = list()
 	surface_z = multiz_top_z()
 	for (var/turf/T in shown)
 		dirty[T] = TRUE
 	if (angles && sources.len)
+		max_source_height = 1
 		build_offsets()
 		for (var/turf/T in sources)
 			if (T.z != surface_z)
 				continue
-			for (var/datum/sun_wall_offset/O in offsets)
+			var/h = sources[T]
+			if (h > max_source_height)
+				max_source_height = h
+			for (var/datum/sun_wall_offset/O in offsets_for_height(h))
 				var/turf/target = locate(T.x + O.x, T.y + O.y, T.z)
 				if (target)
 					dirty[target] = TRUE
 	schedule()
 
 /datum/sun_wall_shadows/proc/changed(turf/T, casts)
-	var/was_source = sources[T]
-	if (casts)
-		sources[T] = TRUE
+	var/was_source = sources[T] || 0
+	var/height = isnum(casts) ? casts : (casts ? 1 : 0)
+	if (height)
+		sources[T] = height
+		if (height > max_source_height)
+			max_source_height = height
 	else if (was_source)
 		sources -= T
 	if (!angles || T.z != surface_z || (!sources.len && !shown.len))
 		return
-	if (!offsets.len && casts)
+	if (!offsets.len && height)
 		build_offsets()
 	// A projection may depend on this cell as ground, as a blocker on its
 	// path, or as the source of a join one tile away. Queue only those tiles.
-	var/join_changed = (!!was_source != !!casts)
+	var/join_changed = (was_source != height)
 	var/blocked = !sun_wall_outdoor_ground(T)
 	var/reach = SUN_WALL_REACH + 1
 	for (var/x in max(1, T.x - reach) to min(world.maxx, T.x + reach))
 		for (var/y in max(1, T.y - reach) to min(world.maxy, T.y + reach))
 			var/turf/source = locate(x, y, T.z)
-			if (!sources[source] && !(source == T && was_source))
+			var/source_h = sources[source] || 0
+			if (!source_h && !(source == T && was_source))
 				continue
 			var/join = join_changed && (abs(x - T.x) + abs(y - T.y) <= 1)
-			for (var/datum/sun_wall_offset/O in offsets)
+			var/eff_h = max(source_h, source == T ? was_source : 0)
+			for (var/datum/sun_wall_offset/O in offsets_for_height(eff_h))
 				var/turf/target = locate(x + O.x, y + O.y, T.z)
 				if (!target)
 					continue
@@ -162,39 +209,55 @@ var/global/datum/sun_wall_shadows/wall_sun
 		return
 
 	var/list/mask
-	for (var/datum/sun_wall_offset/O in offsets)
-		var/turf/caster = locate(T.x - O.x, T.y - O.y, T.z)
-		if (!caster || !sources[caster] || !sun_wall_caster(caster))
-			continue
-		var/joins = 0
-		for (var/direction in cardinal)
-			var/turf/neighbour = get_step(caster, direction)
-			if (neighbour && sources[neighbour] && sun_wall_caster(neighbour))
-				joins |= direction
-		var/list/rows = O.joined_mask(joins)
-		if (rows)
-			rows = clip_blockers(O, caster, rows, joins)
-		if (!rows)
-			continue
-		if (!mask)
-			mask = rows.Copy()
-			continue
-		for (var/i in 1 to SUN_WALL_SAMPLES)
-			mask[i] |= rows[i]
+	var/top_h = max(1, min(SUN_WALL_REACH, max_source_height))
+	for (var/h in 1 to top_h)
+		for (var/datum/sun_wall_offset/O in offsets_for_height(h))
+			var/turf/caster = locate(T.x - O.x, T.y - O.y, T.z)
+			if (!caster || !sources[caster])
+				continue
+			var/actual_h = sun_wall_height(caster)
+			if (!actual_h)
+				sources -= caster
+				continue
+			if (sources[caster] != actual_h)
+				sources[caster] = actual_h
+				if (actual_h > max_source_height)
+					max_source_height = actual_h
+			if (actual_h != h)
+				continue
+			var/joins = 0
+			for (var/direction in cardinal)
+				var/turf/neighbour = get_step(caster, direction)
+				if (neighbour && sources[neighbour])
+					var/nh = sun_wall_height(neighbour)
+					if (!nh)
+						sources -= neighbour
+					else if (nh >= h)
+						joins |= direction
+			var/list/rows = O.joined_mask(joins)
+			if (rows)
+				rows = clip_blockers(O, caster, rows, joins)
+			if (!rows)
+				continue
+			if (!mask)
+				mask = rows.Copy()
+				continue
+			for (var/i in 1 to SUN_WALL_SAMPLES)
+				mask[i] |= rows[i]
 	show(T, mask)
 
 /datum/sun_wall_shadows/proc/show(turf/T, list/mask)
 	var/obj/effect/sun_wall_shadow/old = shown[T]
 	var/cloud = mask ? cloud_shadow_step_at(T) : 0 // cloud_shadows.dm
 	var/key = mask ? "[jointext(mask, ",")][cloud ? "|[cloud]" : ""]" : null
-	if (old && old.stamp_key == key)
+	if (old && !QDELETED(old) && old.stamp_key == key)
 		if (!(old in T.vis_contents))
 			T.vis_contents += old
 		return
 	if (old)
 		T.vis_contents -= old
 		shown -= T
-		if (!--old.users)
+		if (!QDELETED(old) && !--old.users)
 			stamps -= old.stamp_key
 			qdel(old)
 	if (!mask)
@@ -290,8 +353,13 @@ var/global/datum/sun_wall_shadows/wall_sun
 		return combined[key]
 	var/list/result = new/list(SUN_WALL_SAMPLES)
 	var/has_pixels = FALSE
-	for (var/direction in list(0, NORTH, SOUTH, EAST, WEST))
-		if (direction && !(direction & joins))
+	var/list/core = pieces["0"]
+	if (core)
+		has_pixels = TRUE
+		for (var/i in 1 to SUN_WALL_SAMPLES)
+			result[i] |= core[i]
+	for (var/direction in cardinal)
+		if (!(direction & joins))
 			continue
 		var/list/piece = pieces["[direction]"]
 		if (!piece)
@@ -304,9 +372,13 @@ var/global/datum/sun_wall_shadows/wall_sun
 
 // The footprint is a thin core and arms to the edge of adjacent closed wall
 // or door tiles. Extrude it away from the sun by the shadow length of a
-// one-tile wall, with a hard cap on the footprint at low sun.
+// wall of the given storey height, with a hard cap on the footprint at low sun.
 /datum/sun_wall_shadows/proc/build_offsets()
-	var/distance = min(SUN_WALL_REACH, 1 / tan(angles[2]))
+	offsets = build_offsets_for(1)
+
+/datum/sun_wall_shadows/proc/build_offsets_for(height = 1)
+	. = list()
+	var/distance = min(SUN_WALL_REACH, height / tan(angles[2]))
 	var/dx = -distance * sin(angles[1])
 	var/dy = -distance * cos(angles[1])
 	var/w = SUN_WALL_HALF_WIDTH
@@ -324,7 +396,7 @@ var/global/datum/sun_wall_shadows/wall_sun
 					O.pieces[key] = rows
 			if (!O.pieces.len)
 				continue
-			offsets += O
+			. += O
 			// Monotone rays between source and recipient stay in their shared
 			// tile rectangle. Cache the subcells that touch each intermediate
 			// tile, including the two sides of a corner when a ray straddles it.
@@ -351,29 +423,43 @@ var/global/datum/sun_wall_shadows/wall_sun
 /proc/sun_wall_project_tile(x, y, dx, dy, list/box)
 	var/list/rows = new/list(SUN_WALL_SAMPLES)
 	var/has_pixels = FALSE
+	var/b1 = box[1]
+	var/b2 = box[2]
+	var/b3 = box[3]
+	var/b4 = box[4]
+	var/inv_dx = dx ? 1 / dx : 0
+	var/inv_dy = dy ? 1 / dy : 0
+	var/step = 1 / SUN_WALL_SAMPLES
 	for (var/sy in 1 to SUN_WALL_SAMPLES)
-		var/py = y - 0.5 + (sy - 0.5) / SUN_WALL_SAMPLES
-		for (var/sx in 1 to SUN_WALL_SAMPLES)
-			var/px = x - 0.5 + (sx - 0.5) / SUN_WALL_SAMPLES
-			var/first = 0
-			var/last = 1
-			if (dx)
-				var/a = (px - box[1]) / dx
-				var/b = (px - box[3]) / dx
-				first = max(first, min(a, b))
-				last = min(last, max(a, b))
-			else if (px < box[1] || px > box[3])
+		var/py = y - 0.5 + (sy - 0.5) * step
+		var/y_first = 0
+		var/y_last = 1
+		if (dy)
+			var/ya = (py - b2) * inv_dy
+			var/yb = (py - b4) * inv_dy
+			y_first = max(0, min(ya, yb))
+			y_last = min(1, max(ya, yb))
+			if (y_first > y_last)
 				continue
-			if (dy)
-				var/a = (py - box[2]) / dy
-				var/b = (py - box[4]) / dy
+		else if (py < b2 || py > b4)
+			continue
+		var/row_bits = 0
+		for (var/sx in 1 to SUN_WALL_SAMPLES)
+			var/px = x - 0.5 + (sx - 0.5) * step
+			var/first = y_first
+			var/last = y_last
+			if (dx)
+				var/a = (px - b1) * inv_dx
+				var/b = (px - b3) * inv_dx
 				first = max(first, min(a, b))
 				last = min(last, max(a, b))
-			else if (py < box[2] || py > box[4])
+			else if (px < b1 || px > b3)
 				continue
 			if (first <= last)
-				rows[sy] |= 1 << (sx - 1)
-				has_pixels = TRUE
+				row_bits |= 1 << (sx - 1)
+		if (row_bits)
+			rows[sy] = row_bits
+			has_pixels = TRUE
 	return has_pixels ? rows : null
 
 #undef SUN_WALL_REACH

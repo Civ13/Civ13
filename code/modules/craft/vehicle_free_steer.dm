@@ -144,6 +144,8 @@
 	else
 		var/delta = orbit_heading_delta(steer_float, steer_align)
 		if (!delta && orbit_heading_normal(steer_float) == steer_align)
+			if (!steer_goal)
+				steer_aligned()
 			return FALSE
 		if (abs(delta) <= most)
 			steer_float = steer_align
@@ -221,7 +223,7 @@
 		var/dx = round(sx * cos_t + sy * sin_t - sx, 1)
 		var/dy = round(-sx * sin_t + sy * cos_t - sy, 1)
 		var/list/own = O.carried[A]
-		if (own[1] == dx && own[2] == dy)
+		if (!islist(own) || (own[1] == dx && own[2] == dy))
 			continue
 		own[1] = dx
 		own[2] = dy
@@ -233,6 +235,7 @@
 	steer_heading = null
 	steer_float = null
 	steer_align = null
+	steer_goal = null
 	steer_stop()
 	if (steer_tilt)
 		steer_tilt = 0
@@ -256,13 +259,16 @@
 /// The turn tick: turns once and goes on while there is turning to do.
 /obj/structure/vehicle/proc/steer_tick()
 	steer_timer = null
-	if (QDELETED(src) || !steer_on() || !steer_turning())
+	if (QDELETED(src) || !steer_on())
 		// Out of the driver's hands the spot asked for is forgotten.
 		if (!QDELETED(src) && steer_goal && !driver)
 			steer_goal = null
+			steer_align = null
 		return
-	if (steer_goal)
-		steer_goal_bearing()
+	if (steer_goal && !steer_goal_bearing())
+		return
+	if (!steer_turning())
+		return
 	steer_update()
 	steer_start()
 
