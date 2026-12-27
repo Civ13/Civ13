@@ -403,10 +403,14 @@
 					else
 						msg += "<br><font color='red'><i>[T.He] is a citizen of the <b>[civname_c]</b>.</font></i>"
 
-			if (H.religion == religion && religion_style == "Cultists" && religious_clergy == "Cultists")
+			if (!real_life_parity_world() && H.religion == religion && religion_style == "Cultists" && religious_clergy == "Cultists")
 				msg += "<br><i>You recognize [T.him] as an ordained <b>Cultist</b> of your cult, <b>[religion]</b>.</i>"
-			else if (H.religion == religion && religion_style == "Cultists" && religious_clergy != "Cultists")
+			else if (!real_life_parity_world() && H.religion == religion && religion_style == "Cultists" && religious_clergy != "Cultists")
 				msg += "<br><i>You recognize [T.him] as a member of your cult, <b>[religion]</b>.</i>"
+			else if (real_life_parity_world() && H.religion == religion && religion_style == "Cultists")
+				var/obj/item/clothing/accessory/armband/talisman/TAL = locate() in GetAllContents(2)
+				if (TAL && TAL.religion == H.religion)
+					msg += "<br><i>You notice a cult talisman of <b>[religion]</b> on [T.him].</i>"
 
 			if (H.civilization == civilization && civilization != "none") // when you ghost, mind.assigned_job is set to null
 				msg += "<br><i>You recognize [T.him] as a member of your faction, <b>[civilization]</b>.</i>"

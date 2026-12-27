@@ -43,9 +43,10 @@
 // the cast-out keeper's ties to the temple are cut.
 // ============================================================
 
-#define FAITH_SANCT_WORSHIPS 3
+#define FAITH_SANCT_WORSHIPS 2
 #define FAITH_SANCT_STAIN 25
-#define FAITH_VIGIL_STEPS 60                // 60 x 10 seconds
+#define FAITH_VIGIL_STEPS 3                 // active 15s tending/dedication rite (replaces 10m AFK vigil)
+#define FAITH_LAYING_HANDS_TIME 100         // 10s laying on of hands for ordination
 #define FAITH_DAY_DS 864000
 #define FAITH_PENANCE_WEEK 6048000
 #define FAITH_PETITION_STAIN 25
@@ -192,9 +193,9 @@
 	. = list()
 	var/worships = length(faith_sanct_days) + min(FAITH_SANCT_WORSHIPS - 1, round(faith_points_now() / 25)) // faith_houses.dm: every 25 points counts as one
 	if (worships < FAITH_SANCT_WORSHIPS)
-		. += "lead or attend worship on [FAITH_SANCT_WORSHIPS] different days ([worships] so far)"
+		. += "lead or attend [FAITH_SANCT_WORSHIPS] communal services or burial rites ([worships] so far)"
 	if (!faith_sanct_vigil_at)
-		. += "keep a vigil at one of the faith's altars"
+		. += "tend and dedicate one of the faith's altars"
 	if (taboo_stain >= FAITH_SANCT_STAIN)
 		. += "be free of the weight on your soul"
 
@@ -204,7 +205,7 @@
 			return A
 	return null
 
-// A 10-minute vigil at a faith altar, never idle.
+// Active altar tending and dedication (replaces the old 10-minute AFK vigil).
 /mob/living/human/proc/faith_keep_vigil()
 	var/obj/structure/altar/A = faith_altar_beside()
 	if (!A || !faith_may_worship())
@@ -213,21 +214,21 @@
 	if (faith_vigil_keeping)
 		return FALSE
 	faith_vigil_keeping = TRUE
-	visible_message("[src] kneels in vigil at \the [A].", SPAN_NOTICE("You begin a vigil. Stay, and keep your mind on it."))
+	visible_message("[src] tends \the [A] in quiet dedication.", SPAN_NOTICE("You tend \the [A] and prepare the sanctuary."))
 	var/kept = TRUE
-	var/steps = round(FAITH_VIGIL_STEPS * (1 - 0.1 * max(0, faith_my_grade()))) // faith_houses.dm: faster in a finer house
-	for (var/i in 1 to steps)
-		if (!do_after(src, 100, A) || QDELETED(A) || !client || client.inactivity > 3000 || !faith_may_worship())
+	for (var/i in 1 to FAITH_VIGIL_STEPS)
+		if (!do_after(src, 50, A) || QDELETED(A) || !client || !faith_may_worship())
 			kept = FALSE
 			break
 	faith_vigil_keeping = FALSE
 	if (!kept)
-		to_chat(src, SPAN_NOTICE("Your vigil is broken."))
+		to_chat(src, SPAN_NOTICE("You stop tending \the [A]."))
 		return FALSE
-	to_chat(src, SPAN_NOTICE("You end your vigil."))
+	to_chat(src, SPAN_NOTICE("You finish tending \the [A]."))
 	if (faith_rank_now() in list("clergy", "head"))
 		faith_sanct_vigil_at = world.realtime
 	faith_penance_act("vigil")
+	faith_temple_feed(religion, magic_era_power(5), "devotion")
 	return TRUE
 
 /mob/living/human/proc/faith_seek_consecration()
@@ -245,11 +246,26 @@
 	return TRUE
 
 /mob/living/human/proc/faith_consecrate(mob/living/human/M)
-	if (faith_rank_now() != "head" || !M || M.religion != religion || M.faith_rank_now() != "clergy" || faith_consecrated_by_god(religion))
+	if (!M || M.religion != religion || M.faith_rank_now() != "clergy" || faith_consecrated_by_god(religion))
 		return FALSE
+	var/my_rank = faith_rank_now()
+	var/witnessed = FALSE
+	if (my_rank != "head")
+		if (!faith_sanctified())
+			return FALSE
+		for (var/mob/living/human/C in range(3, M))
+			if (C != src && C != M && C.religion == religion && C.stat == CONSCIOUS && C.faith_sanctified())
+				witnessed = TRUE
+				break
+		if (!witnessed)
+			to_chat(src, SPAN_WARNING("Ordination requires the head, or two sanctified clergy present."))
+			return FALSE
 	var/list/missing = M.faith_sanct_missing()
 	if (missing.len)
 		to_chat(src, SPAN_WARNING("[M.real_name] must first [english_list(missing)]."))
+		return FALSE
+	visible_message(SPAN_NOTICE("[src] lays hands on [M] in ordination."), SPAN_NOTICE("You lay hands on [M] to ordain them."))
+	if (!do_after(src, FAITH_LAYING_HANDS_TIME, M) || QDELETED(M) || !within_reach(src, M, 2) || M.religion != religion)
 		return FALSE
 	faith_change(religion, /proc/faith_sanct_set, M.ckey, M.real_name, real_name)
 	to_chat(src, SPAN_NOTICE("You consecrate [M.real_name]."))
@@ -684,6 +700,7 @@
 #undef FAITH_SANCT_WORSHIPS
 #undef FAITH_SANCT_STAIN
 #undef FAITH_VIGIL_STEPS
+#undef FAITH_LAYING_HANDS_TIME
 #undef FAITH_DAY_DS
 #undef FAITH_PENANCE_WEEK
 #undef FAITH_PETITION_STAIN

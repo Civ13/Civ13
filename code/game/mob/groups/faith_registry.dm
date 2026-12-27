@@ -51,6 +51,25 @@ var/global/list/faith_registry_cache = null
 		clean["head"] = F["head"]
 		if (istext(F["head_name"]))
 			clean["head_name"] = copytext(F["head_name"], 1, 65)
+	if (islist(F["canon"]))
+		var/list/canon = list()
+		for (var/page in F["canon"])
+			if (istext(page) && length(trim(page)) && canon.len < 8)
+				canon += copytext(trim(page), 1, 601)
+		if (canon.len)
+			clean["canon"] = canon
+	if (istext(F["parent_faith"]) && length(F["parent_faith"]) && length(F["parent_faith"]) <= FAITH_NAME_MAX)
+		clean["parent_faith"] = F["parent_faith"]
+	if (isnum(F["schism_at"]) && F["schism_at"] > 0)
+		clean["schism_at"] = F["schism_at"]
+	if (islist(F["orders"]))
+		var/list/orders = list()
+		for (var/oname in F["orders"])
+			var/list/O = F["orders"][oname]
+			if (istext(oname) && length(oname) && length(oname) <= 48 && islist(O) && orders.len < 12)
+				orders[oname] = list("prior" = istext(O["prior"]) ? copytext(O["prior"], 1, 65) : "", "region" = istext(O["region"]) ? copytext(O["region"], 1, 48) : "here")
+		if (orders.len)
+			clean["orders"] = orders
 	faith_clean_ranks(F, clean) // faith_ranks.dm
 	faith_clean_houses(F, clean) // faith_houses.dm
 	faith_clean_god(F, clean) // faith_gods.dm (hidden)

@@ -155,18 +155,21 @@
 		to_chat(src, SPAN_WARNING("Your religion is not registered on this world."))
 		return
 	var/rank = faith_rank_now()
-	var/list/options = list("Roster")
+	var/list/options = list("Roster", "Private prayer")
 	var/list/mine = faith_step_on(F, ckey)
 	if (mine && !mine["appealed"])
 		options += "Appeal to the head"
 	if (rank == "clergy" || rank == "head")
-		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step", "Survey the house")
+		options += list("Make a novice", "Admonish", "Minor excommunication", "Major excommunication", "Lift an admonition or minor step", "Survey the house", "Hold a service", "Last rites", "Pastoral counsel", "Witness an oath", "Lay a cornerstone", "Canon holy book")
 		options += "Dedicate a holy site here"
+		if (religion_style == "Clerics")
+			options += "Missionary conversion"
+		options += "Formal schism"
 	if (faith_may_vote(F, src))
 		options += "Vote for a new head"
 	options += faith_sanctity_options(rank) // faith_sanctity.dm (hidden)
 	if (rank == "head")
-		options += list("Appoint clergy", "Return to member", "Name a successor", "Rename a rank", "Anathema", "Lay an interdict here", "Lift the interdict here", "Lift any step", "Faith record")
+		options += list("Appoint clergy", "Return to member", "Name a successor", "Rename a rank", "Anathema", "Lay an interdict here", "Lift the interdict here", "Lift any step", "Charter an order", "Faith record")
 	options += "Cancel"
 	var/choice = WWinput(src, "What do you want to do?", "[religion]", "Cancel", options)
 	if (faith_sanctity_choice(choice))
@@ -174,6 +177,70 @@
 	switch (choice)
 		if ("Roster")
 			faith_show_roster()
+		if ("Private prayer")
+			faith_private_prayer()
+		if ("Hold a service")
+			var/obj/structure/altar/A = locate() in range(2, src)
+			if (!A || A.religion != religion)
+				to_chat(src, SPAN_WARNING("Stand near an altar of [religion] to lead a service."))
+				return
+			var/form = WWinput(src, "Which service?", "[religion]", "Cancel", list("Liturgy", "Procession", "Cancel"))
+			if (form != "Cancel")
+				faith_hold_worship(A, form)
+		if ("Last rites")
+			var/mob/living/human/M = faith_pick(faith_nearby_humans(2), "Give last rites to whom?")
+			if (M)
+				faith_last_rites(M)
+		if ("Pastoral counsel")
+			var/mob/living/human/M = faith_pick(faith_nearby_humans(2), "Offer counsel to whom?")
+			if (M)
+				faith_pastoral_counsel(M)
+		if ("Witness an oath")
+			var/list/near = faith_nearby_humans(3)
+			var/mob/living/human/A = faith_pick(near, "First person swearing the oath?")
+			if (!A)
+				return
+			near -= "[A.real_name]"
+			var/mob/living/human/B = faith_pick(near, "Second person swearing the oath?")
+			if (!B)
+				return
+			var/oath = sanitize(player_input(src, "Write the oath text:", "Witness an oath", null, "text", null, TRUE), 240)
+			if (oath)
+				faith_witness_oath(A, B, oath)
+		if ("Lay a cornerstone")
+			faith_place_cornerstone()
+		if ("Canon holy book")
+			faith_canon_menu()
+		if ("Missionary conversion")
+			if (faith_sanct_blocks())
+				return
+			var/list/targets = list()
+			for (var/mob/living/human/M in orange(2, src))
+				if (!storey_out_of_reach(src, M) && M.religion != religion && !faith_barred(religion, M))
+					targets[M.real_name] = M
+			var/mob/living/human/T = faith_pick(targets, "Convert whom?")
+			if (!T)
+				return
+			visible_message(SPAN_NOTICE("[src] speaks earnestly with [T] about [religion]."))
+			if (!do_after(src, 200, T) || QDELETED(T) || !within_reach(src, T, 2))
+				return
+			if (WWinput(T, "[src] invites you to join the [religion] religion. Do you accept?", "[religion]", "Yes", list("Yes", "No")) == "Yes" && T.faith_join(religion))
+				to_chat(src, "[T] joins the [religion] religion.")
+				to_chat(T, "You join the [religion] religion.")
+		if ("Charter an order")
+			if (faith_house_grade(religion) < 2)
+				to_chat(src, SPAN_WARNING("A faith needs a sanctuary of at least church grade (2) to charter an order."))
+				return
+			var/oname = sanitize(player_input(src, "Name the new order:", "Charter an order", null, "text", null, TRUE), 48)
+			if (!oname)
+				return
+			var/mob/living/human/prior = faith_pick(faith_people_here(list("clergy", "novice", "member")) + list("[real_name] (you)" = src), "Who serves as Prior?")
+			if (!prior)
+				return
+			if (faith_change(religion, /proc/faith_charter_order, oname, prior.real_name, faith_house_land()))
+				to_chat(src, SPAN_NOTICE("You charter the order [oname] under [prior.real_name]."))
+		if ("Formal schism")
+			faith_schism_start()
 		if ("Dedicate a holy site here")
 			faith_dedicate_site() // faith_holy_sites.dm
 		if ("Appeal to the head")
@@ -226,6 +293,79 @@
 			faith_show_record()
 		if ("Survey the house")
 			faith_survey_house() // faith_houses.dm
+
+/mob/living/human/proc/faith_nearby_humans(dist = 2)
+	. = list()
+	for (var/mob/living/human/M in orange(dist, src))
+		if (M == src || M.stat == DEAD || storey_out_of_reach(src, M))
+			continue
+		.[M.real_name] = M
+
+/proc/faith_canon_add(list/F, page_text)
+	var/list/canon = islist(F["canon"]) ? F["canon"] : list()
+	if (canon.len >= 8)
+		return FALSE
+	var/clean = copytext(trim("[page_text]"), 1, 601)
+	if (!length(clean))
+		return FALSE
+	canon += clean
+	F["canon"] = canon
+	faith_log(F, "Added page [canon.len] to the canon holy book.")
+	return TRUE
+
+/mob/living/human/proc/faith_canon_menu()
+	var/list/F = faith_get(religion)
+	if (!F)
+		return
+	var/list/opts = list("Read canon", "Cancel")
+	if (faith_rank_now() == "head" || religion_style == "Clerics")
+		opts.Insert(1, "Write canon page")
+	var/choice = WWinput(src, "Canon Holy Book of [religion]", "Canon", "Cancel", opts)
+	if (choice == "Write canon page")
+		var/text = sanitize(player_input(src, "Write a passage for the canon (up to 600 characters):", "Canon", null, "text", null, TRUE), 600)
+		if (text && faith_change(religion, /proc/faith_canon_add, text))
+			to_chat(src, SPAN_NOTICE("Your passage is recorded in the canon of [religion]."))
+	else if (choice == "Read canon")
+		var/list/canon = islist(F["canon"]) ? F["canon"] : null
+		if (!canon || !canon.len)
+			to_chat(src, SPAN_NOTICE("The canon of [religion] has no written passages yet."))
+			return
+		var/list/lines = list("<b>Canon of [html_encode(religion)]</b>")
+		for (var/i = 1, i <= canon.len, i++)
+			lines += "<b>[i].</b> [html_encode(canon[i])]"
+		to_chat(src, "<div class='examine'>[jointext(lines, "<br>")]</div>")
+
+/mob/living/human/proc/faith_schism_start()
+	var/old_name = religion
+	var/list/F = faith_get(old_name)
+	if (!F || !(faith_rank_now() in list("clergy", "head")))
+		return FALSE
+	var/total_here = max(1, faith_members_here(old_name))
+	var/clergy_here = 0
+	var/supporters = 0
+	for (var/mob/living/human/M in range(7, src))
+		if (M.stat == CONSCIOUS && M.religion == old_name)
+			supporters++
+			if (M.faith_rank_now() in list("clergy", "head"))
+				clergy_here++
+	if (clergy_here < 2 && supporters * 4 < total_here)
+		to_chat(src, SPAN_WARNING("A schism needs at least 2 clergy here or a quarter of the faith's local members."))
+		return FALSE
+	var/new_name = sanitize(player_input(src, "Name the new faith breaking from [old_name]:", "Formal schism", null, "text", null, TRUE), 64)
+	if (!new_name || new_name == "none" || religion_name_registered(new_name))
+		to_chat(src, SPAN_WARNING("Choose an unused faith name."))
+		return FALSE
+	var/style = F["style"]
+	if (!faith_register(new_name, F["focus"], style, F["symbol"], F["color1"], F["color2"], src))
+		return FALSE
+	faith_change(new_name, /proc/faith_record_schism, old_name)
+	faith_leave("departed in schism to found [new_name]")
+	religion = new_name
+	religion_type = F["focus"]
+	faith_set_rank("head")
+	faith_god_founded(new_name)
+	to_chat(src, "<big>You lead a schism from [old_name], founding <b>[new_name]</b>.</big>")
+	return TRUE
 
 /mob/living/human/proc/faith_pick(list/people, question)
 	if (!people.len)
@@ -454,17 +594,49 @@
 
 /obj/item/weapon/book/holybook/attack_self(var/mob/living/human/user as mob)
 	if (user.religion == religion && religion != "none")
-		to_chat(user, "You stare at the glorious holy book of your religion.")
-		faith_god_show_commandments(user, religion) // faith_gods.dm
+		var/choice = WWinput(user, "[title]", "Holy Book", "Read", list("Read", "Read aloud", "Cancel"))
+		if (choice == "Read aloud")
+			read_canon_aloud(user)
+			return
+		if (choice == "Read")
+			to_chat(user, "You read the holy book of your religion.")
+			faith_god_show_commandments(user, religion) // faith_gods.dm
 	else if (religion != "none")
 		if (faith_barred(religion, user))
 			to_chat(user, SPAN_WARNING("The [religion] faith has cast you out."))
 			return
+		var/read_time = user.religious_clergy == "Clerics" ? 200 : 300
 		to_chat(user, "You start reading the [title]...")
-		if (do_after(user, 900, src))
+		if (do_after(user, read_time, src))
 			var/choice = WWinput(user, "After reading the [title], you feel attracted to the [religion] religion. Do you want to convert?[user.religion != "none" ? " You would leave the [user.religion] religion." : ""]", "[title]", "Yes", list("Yes","No"))
 			if (choice == "Yes" && user.faith_join(religion))
 				to_chat(user, ("<big>You convert to the [religion] religion!</big>"))
+
+/obj/item/weapon/book/holybook/proc/read_canon_aloud(mob/living/human/H)
+	if (!istype(H) || religion == "none")
+		return 0
+	var/speaker_problem = read_aloud_speaker_problem(H)
+	if (speaker_problem)
+		to_chat(H, SPAN_WARNING(speaker_problem))
+		return 0
+	var/list/F = faith_get(religion)
+	var/list/canon = F && islist(F["canon"]) ? F["canon"] : null
+	H.visible_message(SPAN_NOTICE("[H] opens [src] and reads aloud from the scriptures of [religion]."), SPAN_NOTICE("You read aloud from [src]."))
+	if (canon && canon.len)
+		to_chat(H, SPAN_NOTICE("\"[html_encode(pick(canon))]\""))
+	if (!do_after(H, 100, src) || QDELETED(src) || read_aloud_speaker_problem(H))
+		return 0
+	var/heard = 0
+	for (var/mob/living/human/L in range(5, H))
+		if (!L.can_hear_reading())
+			continue
+		L.need_note_prayer(NEED_VALUE_MAX)
+		if (world.time >= L.faith_canon_mood_next)
+			L.faith_canon_mood_next = world.time + 144000 // 4 hours
+			L.adjust_mood(1, "hearing scripture read aloud")
+		L.adaptStat("philosophy", 0.1)
+		heard++
+	return heard
 
 
 
@@ -598,6 +770,17 @@ obj/structure/altar
 
 
 obj/structure/altar/attack_hand(mob/living/human/H as mob)
+	if (religion == "none" && istext(H.religion) && H.religion != "none" && (H.faith_rank_now() in list("clergy", "head")) && H.faith_may_worship())
+		if (WWinput(H, "Consecrate this altar to [H.religion]?", "Consecrate", "No", list("Yes", "No")) == "Yes")
+			H.visible_message(SPAN_NOTICE("[H] begins consecrating \the [src]."), SPAN_NOTICE("You begin consecrating \the [src]."))
+			if (do_after(H, 100, src) && religion == "none")
+				religion = H.religion
+				var/list/look = religion_look_data(religion)
+				if (look)
+					faith_altar_dress(look)
+				update_icon()
+				to_chat(H, SPAN_NOTICE("You consecrate \the [src] to [religion]."))
+		return
 	if (H.religion == religion && (H.faith_rank_now() in list("clergy", "head")) && H.faith_may_worship())
 		var/list/actions = list("Cancel", "Worshipping Session", "Conversion")
 		if (H.religious_leader && H.divine_patron && !H.faith_god_dormant() && !faith_god_of(religion)) // faith_gods.dm (hidden)
@@ -763,7 +946,7 @@ obj/structure/altar/iron
 	for (var/rel in R)
 		var/list/F = R[rel]
 		var/members = faith_members_here(rel)
-		var/list/row = list("name" = html_encode("[rel]"), "tradition" = F["style"], "members" = members)
+		var/list/row = list("name" = html_encode("[rel]"), "tradition" = F["style"], "members" = members, "grade" = max(-1, faith_house_grade(rel)))
 		var/at = entries.len + 1
 		for (var/i = 1, i <= entries.len, i++)
 			var/list/other = entries[i]

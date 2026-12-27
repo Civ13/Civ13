@@ -206,7 +206,12 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"goal_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"next_act" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"next_hit" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
-	"next_look" = list(/mob/living/simple_animal/hostile/human/zombie/walker)
+	"next_look" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
+	"faith_canon_mood_next" = list(/mob/living/human),
+	"faith_counsel_next" = list(/mob/living/human),
+	"faith_private_pray_next" = list(/mob/living/human),
+	"faith_wheel_mood_next" = list(/mob/living/human),
+	"pray_ping_next" = list(/mob)
 )
 
 /proc/persistence_world_time_stamp(datum/D, key)

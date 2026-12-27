@@ -21,17 +21,21 @@ class FaithHouseSources(unittest.TestCase):
         self.assertIn('faith_clean_houses(F, clean)', read('code/game/mob/groups/faith_registry.dm'))
 
     def test_measures_and_grades(self):
-        self.assertIn('#define FAITH_HOUSE_MAX_TILES 400', HOUSES)
-        self.assertIn('sqrt(size) * quality * repair * furnish', HOUSES)
-        for score in ('score >= 80', 'score >= 50', 'score >= 25', 'score >= 10'):
+        self.assertIn('#define FAITH_HOUSE_MAX_TILES 144', HOUSES)
+        self.assertIn('2.5 * log(2, 1 + size / 4)', HOUSES)
+        self.assertIn('S * Q * F * U', HOUSES)
+        for score in ('score >= 40', 'score >= 30', 'score >= 20', 'score >= 12'):
             self.assertIn(score, HOUSES)
         self.assertIn('FAITH_HOUSE_NEGLECT ? 1 : 0', HOUSES)
+        self.assertIn('faith_house_open_clean(start)', HOUSES)
+        self.assertIn('/obj/structure/sanctuary_cornerstone', HOUSES)
+        self.assertIn('faith_alms_give(', HOUSES)
 
     def test_grade_benefits(self):
         worship = read('code/game/mob/groups/faith_worship.dm')
         self.assertIn('faith_uplift_length(FAITH_UPLIFT_LASTS)', worship)
         self.assertIn('faith_pride_mood(parts)', worship)
-        self.assertIn('faith_house_after_worship(A)', worship)
+        self.assertIn('faith_house_after_worship(A, attendees)', worship)
         self.assertIn('faith_house_grade(name)', read('code/modules/divine/faith_temples.dm'))
         might = read('code/modules/divine/god_might.dm')
         self.assertIn('houses += min(3, max(0, faith_house_grade(name)))', might)
@@ -62,7 +66,7 @@ class FaithHouseSources(unittest.TestCase):
         self.assertIn('if (!past_cap)\n\t\tfaith_points["today"] += amount', add)
 
     def test_offering_box_is_physical_lockable_destructible_and_exploit_free(self):
-        box = HOUSES.split('\n/obj/structure/faith_offering_box\n', 1)[1]
+        box = HOUSES.split('\n/obj/structure/faith_offering_box\n', 1)[1].split('\n// ---- Outgoing Alms', 1)[0]
         self.assertIn('breakable = TRUE', box)
         self.assertIn('health = 80', box)
         self.assertIn('var/datum/lock/fitted_lock = null', box)
@@ -72,6 +76,26 @@ class FaithHouseSources(unittest.TestCase):
         self.assertIn('lock_hand_access(src, user)', box)
         self.assertIn('M.is_metal_coin()', box)
         self.assertNotIn('faith_points_add(', box)
+
+    def test_phase1_clergy_contracts(self):
+        needs = read('code/game/mob/living/carbon/human/needs_focus.dm')
+        self.assertIn('list(NEED_PRAY, NEED_WEIGHT_2, "Devout", NEED_WEIGHT_5,', needs)
+        self.assertIn('need_note_prayer(amount = NEED_VALUE_MAX)', needs)
+        self.assertIn('PRAY_PING_COOLDOWN', read('code/game/mob/pray.dm'))
+        worship = read('code/game/mob/groups/faith_worship.dm')
+        for marker in ('faith_hold_movable(', 'faith_compute_fervor(', 'strip_last_rites()', 'faith_last_rites(', 'faith_pastoral_counsel(', 'faith_witness_oath('):
+            self.assertIn(marker, worship)
+        religions = read('code/game/mob/groups/religions.dm')
+        for marker in ('faith_canon_menu()', 'read_canon_aloud(', 'faith_schism_start()', 'Missionary conversion', 'Consecrate this altar'):
+            self.assertIn(marker, religions)
+        ranks = read('code/game/mob/groups/faith_ranks.dm')
+        for marker in ('FAITH_HEAD_INACTIVE_DAYS 14', 'faith_charter_order(', 'faith_record_schism('):
+            self.assertIn(marker, ranks)
+        self.assertIn('FAITH_CULTIST_SHRINE_ATTENDEES 8', read('code/game/mob/groups/faith_holy_sites.dm'))
+        self.assertIn('monk_study_speed_mult()', read('code/modules/research_tree/scholar_tools.dm'))
+        self.assertIn('round(MORTAR_GRIND_TIME * 0.8)', read('code/modules/1713/herbalism.dm'))
+        burial = read('code/modules/research_tree/death_burial.dm')
+        self.assertLess(burial.index('if (!islist(R) || R["level"] != 2'), burial.index('R["burier_style"] == "Priests"'))
 
 
 if __name__ == '__main__':
