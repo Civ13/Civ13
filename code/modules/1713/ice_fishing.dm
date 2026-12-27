@@ -24,6 +24,10 @@
 
 /// Has human H cut a fishing hole in ice turf T with item W. Harm intent breaks the tile instead.
 /proc/ice_hole_cut(turf/floor/beach/water/ice/T, obj/item/W, mob/living/human/H)
+	if (barren_world())
+		if (!T.barren_ice_harvest(W, H))
+			to_chat(H, SPAN_WARNING("This ice is frozen solid. Use a pickaxe or shovel here."))
+		return null
 	if (H.a_intent == I_HARM)
 		ice_break(T, W, H) // harm intent breaks the whole tile (ice_breaking.dm)
 		return null

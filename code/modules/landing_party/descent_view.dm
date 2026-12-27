@@ -99,6 +99,14 @@
 	var/flicker = 0
 	/// Panels and buttons (descent_stations.dm).
 	var/list/panel = list()
+	/// Currently displayed panel subset for diff-based screen updates.
+	var/list/last_shown = list()
+	/// Last tile coordinates drawn on the callers' slope chart.
+	var/last_chart_x = -1
+	var/last_chart_y = -1
+	/// Cached nearby feature note for the callers' ground chart (keyed per 8-tile cell).
+	var/last_feature_cell = null
+	var/last_feature_note = ""
 	var/tab = "height"
 	var/loudness = 0
 
@@ -126,6 +134,9 @@
 
 /datum/descent_view/Destroy()
 	hide()
+	last_shown = null
+	pages = null
+	parts = null
 	craft = null
 	watcher = null
 	owner = null
@@ -159,6 +170,9 @@
 	for (var/obj/screen/S in panel)
 		qdel(S)
 	panel = list()
+	last_shown = list()
+	last_chart_x = -1
+	last_chart_y = -1
 
 /// Moves S to matrix M in time deciseconds.
 /datum/descent_view/proc/glide(obj/screen/S, matrix/M, time, alpha = 255)

@@ -34,7 +34,7 @@ var/global/cloud_shadows_busy = FALSE
 
 /// Returns how far cloud fades the shadows on T, from 0 (crisp) to CLOUD_SHADOW_STEPS.
 /proc/cloud_shadow_step_at(turf/T)
-	if (!T || !weather_air || !weather_air.shadow_cloud || !map || map.sun_sky == SUN_SKY_NONE || orbit_world())
+	if (!T || !weather_air || !weather_air.shadow_cloud || !map || map.sun_sky == SUN_SKY_NONE || map.sun_sky == SUN_SKY_DUST || orbit_world())
 		return 0
 	return round(CLOUD_SHADOW_STEPS * cloud_thickness(weather_air.value_at(weather_air.shadow_cloud, T.x, T.y)), 1)
 
@@ -97,7 +97,7 @@ var/global/cloud_shadows_busy = FALSE
 /// Fades or sharpens the ground shadows where the cloud has changed (weather_air_step() calls it).
 /proc/cloud_shadows_step()
 	set waitfor = FALSE
-	if (!weather_air || !sun_enabled() || map.sun_sky == SUN_SKY_NONE || cloud_shadows_busy || sun_shadows_busy || world.time < cloud_shadows_next)
+	if (!weather_air || !sun_enabled() || map.sun_sky == SUN_SKY_NONE || map.sun_sky == SUN_SKY_DUST || cloud_shadows_busy || sun_shadows_busy || world.time < cloud_shadows_next)
 		return
 	cloud_shadows_next = world.time + CLOUD_SHADOW_INTERVAL
 	var/datum/weather_air_grid/air = weather_air

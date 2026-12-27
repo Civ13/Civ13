@@ -3,11 +3,17 @@
 // airlocks.dm and air_alarms.dm) in a running world: an airlock that cycles out
 // and back in without ever opening both doors, a fire door that shuts when a
 // breach drops its pressure, and the alarms on the walls around them.
+/obj/map_metadata/airlock_fixture
+	var/start_aired = TRUE
+
 /obj/map_metadata/airlock_fixture/New()
 	return
 
 /obj/map_metadata/airlock_fixture/room_compartments()
 	return TRUE
+
+/obj/map_metadata/airlock_fixture/rooms_start_aired()
+	return start_aired
 
 // Stands in for an engineer's ears: the air alarm notices their headset gives them.
 /datum/agent_character/alarm_ear
@@ -186,6 +192,66 @@
 	var/turf/standing = locate(5, 4, 1)
 	standing.compartment_breath()
 	lock_check(east_alarm.alert && ear.heard.len == 2 && findtext(ear.heard[2], "not safe to breathe"), "air breathed too thin sets off the alarm")
+
+	// Built-room / Sol Zero mode (!rooms_start_aired()): printed hatches auto-pair and cycling conserves gas with zero free air or heat minting.
+	var/obj/map_metadata/airlock_fixture/AF = map
+	AF.start_aired = FALSE
+	// Clear x=9..12, y=1..7: inner room at (10,2)+(11,2), inner hatch at (10,3), chamber at (10,4), outer hatch at (10,5) opening onto vacuum at (10,6).
+	for (var/turf/T in block(locate(9, 1, 1), locate(12, 7, 1)))
+		T.ChangeTurf(/turf/floor/space/orbit, FALSE, FALSE)
+	for (var/turf/T in block(locate(9, 1, 1), locate(12, 5, 1)))
+		if (T.x == 9 || T.x == 12 || T.y == 1 || (T.y == 3 && T.x != 10) || (T.y == 5 && T.x != 10) || (T.x == 11 && T.y == 4))
+			T.ChangeTurf(/turf/wall/sub_bulkhead/hull, FALSE, FALSE)
+		else
+			T.ChangeTurf(/turf/floor/plating, FALSE, FALSE)
+	var/obj/structure/simple_door/habitat_hatch/printed/p_in = new(locate(10, 3, 1))
+	var/obj/structure/simple_door/habitat_hatch/printed/p_out = new(locate(10, 5, 1))
+	var/obj/structure/airlock_panel/p_panel = new(locate(10, 4, 1))
+	compartment_flush()
+	lock_check(p_panel.airlock_id && p_in.airlock_id == p_panel.airlock_id && p_out.airlock_id == p_panel.airlock_id && p_in.airlock_side == "inner" && p_out.airlock_side == "outer", "airlock panel auto-pairs two printed hatches with vacuum-facing outer side")
+
+	var/datum/compartment/p_inner = compartment_at(locate(10, 2, 1))
+	var/datum/compartment/p_cham = p_panel.chamber()
+	lock_check(p_inner && p_cham && p_inner != p_cham && p_inner.turfs.len == 2 && p_cham.turfs.len == 1, "printed airlock separates chamber and inner room")
+	// Empty room + empty tank: cycling inward must mint zero oxygen, inert gas, or heat.
+	p_inner.air().oxygen = 0
+	p_inner.air().inert = 0
+	p_inner.air().temperature = -60
+	p_cham.air().oxygen = 0
+	p_cham.air().inert = 0
+	p_cham.air().temperature = -60
+	p_panel.cycle_pump("inner")
+	p_panel.cycle_open("inner")
+	sleep(AIRLOCK_PROBE_WAIT)
+	lock_check(p_cham.air().oxygen == 0 && p_cham.air().inert == 0 && p_cham.air().temperature <= -59, "cycling inward on an unpressurized built room mints zero air or heat")
+	p_in.Close()
+	sleep(AIRLOCK_PROBE_WAIT)
+	compartment_flush()
+
+	// Seed real air in inner room + chamber, then cycle out and back in: strict gas conservation (no minting).
+	p_inner = compartment_at(locate(10, 2, 1))
+	p_cham = p_panel.chamber()
+	p_inner.air().oxygen = 21 * p_inner.volume()
+	p_inner.air().inert = 80 * p_inner.volume()
+	p_inner.air().temperature = 20
+	p_cham.air().oxygen = 21 * p_cham.volume()
+	p_cham.air().inert = 80 * p_cham.volume()
+	p_cham.air().temperature = 20
+	var/total_before = p_inner.air().oxygen + p_inner.air().inert + p_cham.air().oxygen + p_cham.air().inert
+	p_panel.cycle_pump("outer")
+	lock_check(p_cham.air().pressure_kpa() < 1 && p_panel.tank_oxygen > 0 && p_panel.tank_oxygen < 21, "cycling out recovers chamber air at 95 percent efficiency")
+	p_panel.cycle_open("outer")
+	sleep(AIRLOCK_PROBE_WAIT)
+	p_out.Close()
+	sleep(AIRLOCK_PROBE_WAIT)
+	compartment_flush()
+	p_panel.cycle_pump("inner")
+	p_inner = compartment_at(locate(10, 2, 1))
+	p_cham = p_panel.chamber()
+	var/total_after = p_inner.air().oxygen + p_inner.air().inert + p_cham.air().oxygen + p_cham.air().inert + p_panel.tank_oxygen + p_panel.tank_inert
+	lock_check(total_after <= total_before + 0.01 && p_cham.air().breathable() && p_cham.air().temperature > 15, "cycling in restores breathable air strictly from recovery tank and inner room without minting ([total_after] <= [total_before])")
+	p_panel.cycle_open("inner")
+	AF.start_aired = TRUE
 
 	text2file("PASS: airlocks cycle, shutters hold and air alarms sound", "airlock_result.txt")
 	del(world)

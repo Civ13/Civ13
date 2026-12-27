@@ -218,6 +218,44 @@ var/loom_runtimes = 0
 	loom_check(L.charge > 104 && L.charge < 106 && L.charge_timer, "what the sun gave before nightfall stays ([L.charge])")
 	qdel(locate(/obj/item/stack/printed/window) in locate(4, 3, 1))
 	loom_check(length(L.sections()) == 3 && ("print" in L.ui_actions("main")), "its window has its three parts")
+
+	// Abort current print unlocks folding even with a flat battery and refunds unprinted share.
+	L.grit = 20
+	L.metal = 10
+	L.charge = 0
+	L.order("hatch")
+	loom_check(L.printing == "hatch" && L.grit == 18 && L.metal == 6 && !!L.fold_refusal(), "mid-print at flat battery blocks folding")
+	loom_check(L.abort_print() && !L.printing && L.grit == 20 && L.metal == 10 && !L.fold_refusal(), "aborting current print refunds feed and allows folding")
+
+	// Lander draw toggle.
+	L.charge = 0
+	time_of_day = "Night"
+	var/obj/structure/landed_lander/kettle/K2 = new(locate(9, 4, 1))
+	K2.power_seconds = 5000
+	L.lander_draw = FALSE
+	loom_check(!L.near_lander(), "lander draw toggle stops wireless lander draw")
+	L.lander_draw = TRUE
+	loom_check(!!L.near_lander(), "re-enabling lander draw restores it")
+	qdel(K2)
+	time_of_day = "Midday"
+	L.charge = 240
+
+	// Outpost utilities and sintered stock print cleanly via the shared catalog.
+	L.grit = 60
+	L.metal = 30
+	L.order("steel_sheets")
+	loom_run(L)
+	var/obj/item/stack/material/steel/st = locate() in locate(4, 3, 1)
+	loom_check(istype(st) && st.amount == 2, "Loom sinters steel sheets from metal stock")
+	L.order("steel_sheets")
+	loom_run(L)
+	loom_check(st.amount == 4, "output merges onto an existing matching stack on out_turf")
+	qdel(st)
+	L.order("airlock_panel")
+	loom_run(L)
+	var/obj/item/printed_kit/airlock_panel/ap_kit = locate() in locate(4, 3, 1)
+	loom_check(istype(ap_kit), "Loom prints outpost airlock panel kit")
+	qdel(ap_kit)
 	return L
 
 /proc/loom_room_checks()
@@ -418,10 +456,85 @@ var/loom_runtimes = 0
 	loom_check(istype(packed) && packed.bottle == 123, "a unit taken up keeps what is in its bottle")
 	var/obj/structure/life_support/air_unit/U2 = packed.place_on(middle)
 	loom_check(istype(U2) && U2.bottle == 123, "and has it when it stands again")
-	// The time a room was without a unit is not made up for by the next one.
+	// Used air_unit cannot be melted back for infinite O2 duplication.
+	var/obj/structure/print_loom/anti_dup = new(locate(18, 12, 1))
+	anti_dup.unfold(SOUTH)
+	var/obj/item/stack/printed/air_unit/used_au = U2.lift_piece()
+	loom_check(!!used_au.melt_back_refusal() && !anti_dup.take_back(used_au), "a partially used air unit cannot be melted back to duplicate oxygen")
+	U2 = used_au.place_on(middle)
+	qdel(anti_dup)
+
+	// Re-seal the room before testing air unit battery drain under load.
 	loom_put(/obj/item/stack/printed/floor, 13, 10)
 	loom_put(/obj/item/stack/printed/roof, 13, 10)
 	loom_put(/obj/item/stack/printed/hatch, 14, 9)
+	compartment_flush()
+	// Air unit internal battery drains under load, stops at 0, and preserves across lift/replace.
+	U2.bottle = 300
+	U2.battery = 10
+	U2.hose_move("oxygen", 0)
+	var/before_bat = U2.battery
+	R = compartment_at(middle)
+	R.air().temperature = -40
+	loom_pass(middle, 20)
+	loom_check(U2.battery < before_bat && U2.battery == 0, "air unit battery drains under load without a cable")
+	R.air().oxygen = 0
+	R.air().temperature = -40
+	loom_check(U2.room_state() == "unpowered", "a flat air unit reports unpowered")
+	U2.battery = 456
+	var/obj/item/stack/printed/air_unit/bat_packed = U2.lift_piece()
+	loom_check(bat_packed.battery == 456, "a lifted air unit keeps its battery level")
+	U2 = bat_packed.place_on(middle)
+	loom_check(U2.battery == 456, "and keeps it when placed back down")
+	U2.battery = 1800
+
+	// Air unit services worn suit air tank and suit heater.
+	var/mob/living/human/loom_probe/suited = new(middle)
+	suited.loc = middle
+	var/obj/item/clothing/suit/pressure_suit/ps = new(suited)
+	ps.heater_charge = 100
+	suited.wear_suit = ps
+	var/obj/item/pressure_tank/pt = new(suited)
+	pt.air_seconds = 600
+	suited.back = pt
+	U2.bottle = 300
+	U2.battery = 1800
+	loom_check(U2.service_suit(suited) && pt.air_seconds > 1700 && ps.heater_charge > 7000 && U2.bottle < 300 && U2.battery < 1800, "air unit refills worn suit air tank and recharges suit heater")
+	suited.wear_suit = null
+	suited.back = null
+	qdel(ps)
+	qdel(pt)
+	qdel(suited)
+
+	// Floor rejects dense structures; roof rejects walls; interior hatch auto-seals roof without free roof duplication.
+	var/obj/structure/closet/crate/blocker = new(locate(20, 14, 1))
+	blocker.density = TRUE
+	var/obj/item/stack/printed/floor/fl_chk = new(null, 1)
+	loom_check(!!fl_chk.place_refusal(locate(20, 14, 1)), "printed floor refuses a tile with a dense structure")
+	qdel(blocker)
+	qdel(fl_chk)
+	loom_put(/obj/item/stack/printed/wall, 21, 14)
+	var/obj/item/stack/printed/roof/rf_chk = new(null, 1)
+	loom_check(!!rf_chk.place_refusal(locate(21, 14, 1)), "printed roof refuses a printed wall tile")
+	qdel(rf_chk)
+	loom_put(/obj/item/stack/printed/floor, 22, 10)
+	loom_put(/obj/item/stack/printed/floor, 22, 12)
+	var/obj/structure/simple_door/habitat_hatch/printed/ih = loom_put(/obj/item/stack/printed/hatch, 22, 11)
+	var/obj/roof/printed/sill_roof = locate() in locate(22, 11, 1)
+	loom_check(istype(ih) && istype(sill_roof) && sill_roof.auto_sill, "interior hatch between printed floors seals overhead automatically")
+	var/obj/item/dropped_sill = sill_roof.lift_piece()
+	loom_check(!dropped_sill, "removing an automatic doorway sill roof drops no free roof panel")
+	qdel(ih.lift_piece())
+
+	// Damaged printed window can be repaired with glass; broken frame salvages grit.
+	var/obj/structure/window/printed/rw = loom_put(/obj/item/stack/printed/window, 23, 14)
+	rw.hit(15)
+	loom_check(rw.health < rw.maxhealth, "window takes damage before shattering")
+	rw.hit(100)
+	var/obj/structure/window_frame/printed/wf = locate() in locate(23, 14, 1)
+	loom_check(istype(wf), "shattered window leaves broken frame")
+	qdel(wf)
+	// The time a room was without a unit is not made up for by the next one.
 	compartment_flush()
 	R = compartment_at(middle)
 	U2.bottle = 0
@@ -536,7 +649,7 @@ var/loom_runtimes = 0
 	loom_check(("ground_type" in F.get_saved_vars()) && ("barren" in F.get_saved_vars()) && ("sill" in F.get_saved_vars()), "a printed floor saves what ground is under it")
 	// Anything can be made with no arguments, as a load makes it.
 	var/made = 0
-	var/list/kinds = typesof(/obj/item/stack/printed) + typesof(/obj/structure/print_loom) + typesof(/obj/structure/life_support/air_unit) + list(/obj/structure/window/printed, /obj/structure/window_frame/printed, /obj/structure/simple_door/habitat_hatch/printed, /obj/effect/effect/loom_print, /obj/effect/effect/loom_puff)
+	var/list/kinds = typesof(/obj/item/stack/printed) + typesof(/obj/item/printed_kit) + typesof(/obj/structure/print_loom) + typesof(/obj/structure/life_support/air_unit) + list(/obj/structure/colony_beacon, /obj/structure/window/printed, /obj/structure/window_frame/printed, /obj/structure/simple_door/habitat_hatch/printed, /obj/effect/effect/loom_print, /obj/effect/effect/loom_puff)
 	for (var/kind in kinds)
 		var/obj/O = new kind
 		if (istype(O))

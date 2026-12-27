@@ -22,9 +22,9 @@
 	turntimer = 11
 	body_make = "lodge"
 
-// The bed is open to the sky; everything ahead of it is cabin.
+// The bed and the front drive bonnet are outside the cabin; the two passenger rows are cabin.
 /obj/structure/vehicleparts/axis/car/rover_sealed/lodge/cabin_frame(obj/structure/vehicleparts/frame/F)
-	return !F.body_bed()
+	return ..()
 
 /// Returns the oxygen tanks strapped to its bed.
 /obj/structure/vehicleparts/axis/car/rover_sealed/lodge/proc/oxygen_tanks()
@@ -34,9 +34,26 @@
 			if (T.holds == "oxygen" && !QDELETED(T))
 				. += T
 
+/obj/structure/vehicleparts/axis/car/rover_sealed/lodge/service_o2_available()
+	. = ..()
+	for (var/obj/structure/bulk_tank/T in oxygen_tanks())
+		. += T.level()
+
+/obj/structure/vehicleparts/axis/car/rover_sealed/lodge/service_o2_spend(amount)
+	. = ..()
+	var/left = amount - .
+	if (left > 0)
+		for (var/obj/structure/bulk_tank/T in oxygen_tanks())
+			var/got = T.draw(left)
+			. += got
+			left -= got
+			if (left <= 0)
+				break
+
 /obj/structure/vehicleparts/axis/car/rover_sealed/lodge/cabin_step(seconds, occupants)
 	var/need = reserve_cap() - oxygen_reserve
-	if (need > 0 && battery_charge() > 0)
+	var/dt = habitat_clamp(seconds, 0, HABITAT_MAX_STEP_SECONDS)
+	if (cabin_power && need > 0 && battery_charge() >= cabin_min_charge(dt))
 		for (var/obj/structure/bulk_tank/T in oxygen_tanks())
 			var/got = T.draw(need)
 			oxygen_reserve += got
@@ -94,18 +111,27 @@
 	if (!do_after(user, LODGE_KIT_TIME, src) || QDELETED(src) || user.loc != T)
 		return
 	if (unfold(T))
-		to_chat(user, SPAN_NOTICE("The rover's wheels drop and lock. Its keys are at your feet."))
+		var/keyless = istype(map, /obj/map_metadata/nomads/barren/landing_party)
+		to_chat(user, SPAN_NOTICE(keyless ? "The rover's wheels drop and lock." : "The rover's wheels drop and lock. Its keys are at your feet."))
 		qdel(src)
 	else
 		to_chat(user, SPAN_WARNING("Something is in the way of the rover."))
 
-/// Returns TRUE when the ground northeast of T is clear for the rover, by the rules of an assembly bay.
+/// Returns TRUE when the ground northeast of T is clear and passable for the rover.
 /obj/item/rover_kit/proc/unfold_clear(turf/T, obj/structure/car_workshop/rover_bay/bay)
 	for (var/dx in 1 to LODGE_SIZE)
 		for (var/dy in 1 to LODGE_SIZE)
 			var/turf/G = locate(T.x + dx, T.y + dy, T.z)
 			if (!G || !bay.bay_floor(G))
 				return FALSE
+			if (dx < LODGE_SIZE)
+				var/turf/east = locate(G.x + 1, G.y, G.z)
+				if (east && abs(terrain_step_levels(G, east)) >= 3)
+					return FALSE
+			if (dy < LODGE_SIZE)
+				var/turf/north = locate(G.x, G.y + 1, G.z)
+				if (north && abs(terrain_step_levels(G, north)) >= 3)
+					return FALSE
 			for (var/atom/movable/M in storey_contents(G, src))
 				if (M.simulated && (M.density || M.anchored || isliving(M)))
 					return FALSE
@@ -115,6 +141,9 @@
 /obj/item/rover_kit/proc/unfold(turf/T)
 	// The bay that knows how to put a rover together stands here for a moment, stocked for this one.
 	var/obj/structure/car_workshop/rover_bay/bay = new(T)
+	if (!unfold_clear(T, bay))
+		qdel(bay)
+		return null
 	bay.stock += bay.costs(LODGE_MODEL)
 	. = bay.complete_assembly(LODGE_MODEL)
 	qdel(bay)

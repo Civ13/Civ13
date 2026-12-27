@@ -131,6 +131,11 @@ class PersistenceResearchPhase1Tests(unittest.TestCase):
         self.assertIn('/proc/death_legacy_tier_loss_text(', legacy)
         self.assertNotIn('prev_pending["returns"] = clamp', legacy)
 
+    def test_tier_3_to_5_strips_last_rites(self):
+        legacy = read('code/modules/research_tree/death_legacy.dm')
+        self.assertIn('if (new_tier >= 3)\n\t\tcorpse.strip_last_rites()', legacy)
+        self.assertIn('if (tier >= 3)\n\t\tH.strip_last_rites()', legacy)
+
 
 if __name__ == '__main__':
     unittest.main()
