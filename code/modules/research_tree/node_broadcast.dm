@@ -12,7 +12,11 @@ var/global/list/active_node_lesson_stations = list()
 
 /// Returns TRUE when the human is awake, conscious and not idle, so counts as attending a node lesson.
 /mob/living/human/proc/node_lesson_active()
-	return client && client.inactivity < NODE_LESSON_AFK_LIMIT && stat == CONSCIOUS && !sleeping && !incapacitated()
+	var/active_session = client ? (client.inactivity < NODE_LESSON_AFK_LIMIT) : FALSE
+	if (!active_session)
+		var/datum/agent_character/discord/play = discord_play_session(src)
+		active_session = play && play.still_playing() && (world.time - play.page_seen < NODE_LESSON_AFK_LIMIT)
+	return active_session && stat == CONSCIOUS && !sleeping && !incapacitated()
 
 /obj/structure/telecom/station
 	var/tmp/node_lesson_id
