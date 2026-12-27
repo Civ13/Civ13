@@ -303,8 +303,8 @@ var/global/datum/chat_overlay_wheel/chat_overlay_wheel = null
 	var/datum/chat_caption_entry/E = new
 	E.owner = speaker_client
 	E.target = client
-	SET_LAZY(E.origin_mob, speaker)
-	SET_LAZY(E.target_mob, src)
+	SET_LAZY_ON(E, origin_mob, speaker)
+	SET_LAZY_ON(E, target_mob, src)
 	E.is_speech_caption = use_progressive
 
 	var/image/message = image(loc = speaker)
