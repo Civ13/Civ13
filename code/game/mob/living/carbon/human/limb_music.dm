@@ -103,12 +103,15 @@
 	var/kind = limb_music_kind(I)
 	if (!kind || lying || prone || riding || pulledby || !body_motion_watched() || !limbs_can())
 		return FALSE
-	if (dance_rig && dance_rig.mode != LIMBS_IDLE && dance_rig.mode != LIMBS_GAIT && dance_rig.mode != LIMBS_MUSIC)
+	if (dance_rig && dance_rig.mode != LIMBS_IDLE && dance_rig.mode != LIMBS_GAIT && dance_rig.mode != LIMBS_MUSIC && !(dance_rig.mode == LIMBS_SEAT && limb_sits()))
 		return FALSE
+	if (limb_floor_lies(ground_rest)) // nobody plays lying down
+		rest_on_ground("cross-legged")
 	limb_music_note = world.time
 	var/obj/effect/dance_rig/R = limbs()
 	if (!R)
 		return FALSE
+	ground_rest_first(R)
 	if (limb_music != kind || limb_music_from != I)
 		var/watched = !!limb_music
 		limb_music = kind
@@ -153,6 +156,8 @@
 /// Plays one stroke, over time.
 /obj/effect/dance_rig/proc/play_stroke(time)
 	if (mode != LIMBS_MUSIC)
+		if (mode == LIMBS_SEAT && !acting && !holding)
+			keep_seat()
 		start(LIMBS_MUSIC)
 		face_all(limb_facing(dancer.dir))
 	else if (facing != limb_facing(dancer.dir))
@@ -165,7 +170,9 @@
 		if (!length(poses))
 			continue
 		var/list/P = poses[stroke % poses.len + 1]
-		if (dancer.buckled)
+		if (R.seat_pose && dancer.limb_sits())
+			P = limb_over_seat(P, R.seat_pose)
+		else if (dancer.buckled)
 			for (var/k in list("r_leg", "r_knee", "l_leg", "l_knee", "hop", "hip"))
 				P[k] = 0
 		R.strike(P, time, "out")

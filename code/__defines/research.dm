@@ -5,8 +5,8 @@
 #define SCHOLAR_MIN_LIGHT 0.3
 
 // Book writing (book_pages.dm)
-#define BOOK_WRITE_TIME(tier) (1200 + 600 * max(0, tier))
-#define BOOK_WRITE_STAMINA(tier) (15 + 5 * max(0, tier))
+#define BOOK_WRITE_TIME(tier) (300 + 150 * max(0, tier))
+#define BOOK_WRITE_STAMINA(tier) (8 + 2 * max(0, tier))
 
 /// Book research (book_research.dm)
 #define BOOK_RESEARCH_REACH 1
@@ -16,7 +16,7 @@
 /// craft, cook or build nearby. Their writing tool may rest on the bench.
 #define BOOK_RESEARCH_NEAR 3
 #define BOOK_RESEARCH_AWAY_RATE 0.75
-#define BOOK_STUDY_TIME(tier) (600 + 300 * max(0, tier))
+#define BOOK_STUDY_TIME(tier) (300 + 150 * max(0, tier))
 
 /// A land's era follows the capstones written down in it (era_loss.dm). Real
 /// time, in deciseconds, so it also passes while a land sleeps.

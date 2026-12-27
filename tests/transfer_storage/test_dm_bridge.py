@@ -377,9 +377,11 @@ class TradePost(unittest.TestCase):
         self.assertIn('S.type == transfer_trade_goods[kind]', kind)
         self.assertNotIn('istype(S, transfer_trade_goods', kind)
         goods = re.findall(r'"(\w+)" = (/obj/item/stack/material/\w+)', POST)
-        self.assertEqual(15, len(goods))
+        self.assertEqual(19, len(goods))
         for name, path in goods:
             self.assertEqual(path.rsplit('/', 1)[1], name)
+        ores = re.findall(r'"(\w+)" = (/obj/item/stack/ore/(?:\w+/)?\w+)', POST)
+        self.assertEqual(13, len(ores))
 
     def test_payload_is_bounded_on_decode(self):
         body = proc(POST, '/proc/transfer_trade_decode')

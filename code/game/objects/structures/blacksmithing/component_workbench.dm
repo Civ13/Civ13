@@ -8,6 +8,7 @@
 	anchored = TRUE
 	not_disassemblable = TRUE
 	var/selected_tool = "Pickaxe"
+	var/bench_domain = "toolmaker" // toolmaker, woodworker, armourer, machine_shop
 	var/tmp/busy = FALSE
 	var/tmp/cancelled = FALSE
 	var/tmp/mob/living/human/assembler
@@ -70,6 +71,57 @@
 	if (!can_use(H)) return FALSE
 	cancelled = TRUE
 	return_contents_to_floor()
+	return TRUE
+
+/// Retrieves one item from the bench tray onto the bench floor (loft-safe).
+/obj/structure/component_workbench/proc/bench_tray_retrieve(obj/item/I, mob/living/human/H)
+	if (!can_use(H) || !istype(I) || I.loc != src || QDELETED(I))
+		return FALSE
+	var/turf/T = get_turf(src)
+	if (!T)
+		return FALSE
+	I.forceMove(T)
+	if (storey_fitting && !QDELETED(I) && I.loc == T)
+		I.loft_item_put_up(storey_fitting)
+	return TRUE
+
+/// Builds the TGUI payload for ToolWorkbench.tsx.
+/obj/structure/component_workbench/proc/tool_workbench_ui_data()
+	var/list/tray_list = list()
+	for (var/obj/item/I in contents)
+		tray_list += list(list("ref" = "\ref[I]", "name" = I.name))
+	var/list/recipe_list = list()
+	for (var/rname in tool_recipes())
+		recipe_list += list(list("id" = rname, "name" = rname))
+	return list(
+		"name" = name,
+		"domain" = bench_domain,
+		"busy" = busy ? 1 : 0,
+		"selected" = selected_tool,
+		"tray" = tray_list,
+		"recipes" = recipe_list,
+	)
+
+/obj/structure/component_workbench/ui_interact(mob/user, ui_key = "main", datum/nanoui/ui = null, force_open = TRUE)
+	if (!ishuman(user) || !can_use(user))
+		return
+	return open_tgui(user, ui_key, "tool_workbench.tmpl", name, 640, 560, tool_workbench_ui_data(), ui, force_open)
+
+/obj/structure/component_workbench/ui_act(action, list/params, mob/user, datum/nanoui/ui)
+	var/mob/living/human/H = user
+	if (!istype(H) || !can_use(H))
+		return TRUE
+	switch (action)
+		if ("retrieve_item")
+			var/obj/item/I = locate(params["ref"]) in contents
+			if (I)
+				bench_tray_retrieve(I, H)
+		if ("retrieve_all")
+			retrieve(H)
+		if ("select_recipe")
+			select_recipe(H, params["id"])
+		if ("assemble")
+			assemble(H)
 	return TRUE
 
 /// Returns stored items to the bench's floor, even when another floor shares its turf.

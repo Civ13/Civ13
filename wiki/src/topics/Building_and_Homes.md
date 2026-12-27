@@ -13,4 +13,4 @@ Putting up buildings, making them worth living in, and making them hard to take.
 - **[Defending a Castle](../guides/Guide_to_Castles.md)**: Laying out a castle and holding it under siege.
 <!-- /nav -->
 
-Related: [Hygiene](../guides/Guide_to_Hygiene.md) for washrooms and plumbing, [Rivers & Floods](../guides/Guide_to_Floods.md) for where not to build, and [Power & Batteries](../guides/Guide_to_Power.md) for wiring.
+Related: [Hygiene](../guides/Guide_to_Hygiene.md) for washrooms and plumbing, [Rivers & Floods](../guides/Guide_to_Floods.md) for where not to build, [Power & Batteries](../guides/Guide_to_Power.md) for wiring, and [Modular Assemblies](../guides/Guide_to_Modular_Assemblies.md) for shared blueprints.

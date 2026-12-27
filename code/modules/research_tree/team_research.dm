@@ -95,6 +95,8 @@ var/global/list/research_facilities = research_facilities_table()
 	for (var/obj/O in range(FACILITY_REACH, src))
 		if (istype(O, F[2]) && research_facility_working(O)) // antarctic_programme.dm
 			return TRUE
+		if (B[2] == "polar_station" && polar_analogue_working(O))
+			return TRUE
 	return FALSE
 
 // Another scholar at the bench who could research this subject alone.
@@ -146,6 +148,9 @@ var/global/list/research_facilities = research_facilities_table()
 	if (is_big_science(node_id))
 		if (N.era_tier < TEAM_MIN_TIER)
 			return 1
+		// Active book research removes punitive solo and missing-facility penalties.
+		if (map?.book_research_enabled())
+			return round(1 + helper_bonus(node_id, lead), 0.01)
 		var/rate = 1
 		if (!big_science_assistant(node_id, lead))
 			rate *= BIG_SCIENCE_SOLO_RATE

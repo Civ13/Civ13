@@ -139,9 +139,12 @@ export class Planners {
 
   /** The answer of the first awake land that gives one. Every land draws and checks alike. */
   async #ask(ask) {
+    const req = (!ask.format && ['page', 'check', 'act'].includes(ask.op))
+      ? { ...ask, format: 'json' }
+      : ask;
     let last = new GameError('offline');
     for (const land of await this.game.lands()) {
-      try { return { land, got: await this.game.plan(land.port, ask) }; }
+      try { return { land, got: await this.game.plan(land.port, req) }; }
       catch (error) {
         if (!(error instanceof GameError) || error.code === 'bad_design' || error.code === 'unconfigured') throw error;
         last = error; // not updated yet, restarting or busy

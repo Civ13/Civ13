@@ -269,3 +269,22 @@ export type WeaponInspectData = {
 };
 export type { MtgArenaData } from './interfaces/MtgArena/types';
 export type { DesignPlannerData } from './interfaces/DesignPlanner/types.ts';
+export type ToolWorkbenchData = {
+  name?: string;
+  domain?: string;
+  busy?: Flag;
+  selected?: string;
+  tray?: Array<{ ref?: string; name?: string }>;
+  recipes?: Array<{ id?: string; name?: string; requirements?: string }>;
+};
+export type GunsmithBenchData = {
+  name?: string;
+  busy?: Flag;
+  steel?: number;
+  wood?: number;
+  springs?: number;
+  archetypes?: Array<{ id?: string; name?: string }>;
+  patterns?: Array<{ id?: string; name?: string; allowed?: Flag }>;
+  blueprints?: Array<{ ref?: string; name?: string }>;
+  bench_items?: Array<{ ref?: string; name?: string }>;
+};

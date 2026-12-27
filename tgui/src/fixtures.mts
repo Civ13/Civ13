@@ -17,9 +17,9 @@ export const screens: Fixture[] = [];
 const sizes = {
   'appearance_changer.tmpl': [800, 450], 'body_status.tmpl': [520, 720], 'book_reader.tmpl': [625, 650], 'character_flavor.tmpl': [500, 200], 'character_notes.tmpl': [625, 650], 'character_setup.tmpl': [860, 720],
   'chem_disp.tmpl': [390, 655], 'computer.tmpl': [640, 480], 'crafting_atlas.tmpl': [1000, 700], 'crafting_window.tmpl': [940, 680], 'crew_log.tmpl': [500, 520], 'design_planner.tmpl': [1180, 760],
-  'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
+  'farmers_almanac.tmpl': [620, 640], 'faction_creation.tmpl': [620, 900], 'god_console.tmpl': [720, 560], 'gunsmith_bench.tmpl': [760, 620], 'haircut.tmpl': [800, 660], 'faction_list.tmpl': [420, 520], 'faction_symbol.tmpl': [620, 760], 'known_languages.tmpl': [600, 480],
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
-  'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680],
+  'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680], 'tool_workbench.tmpl': [640, 560],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
   'warehouse_book.tmpl': [400, 500], 'weapon_inspect.tmpl': [720, 760], 'wiremod_circuit.tmpl': [760, 700], 'mtg_arena.tmpl': [1120, 720],
 } satisfies Record<string, [number, number]>;
@@ -832,3 +832,31 @@ add('design-planner-slots', 'design_planner.tmpl', {
   figures: [{ label: 'Steel', value: 15 }, { label: 'Wood', value: 10 }],
   checks: [],
 }, 'Gun blueprint');
+add('gunsmith-bench', 'gunsmith_bench.tmpl', {
+  name: 'Gunsmithing Bench',
+  steel: 12,
+  wood: 6,
+  springs: 2,
+  archetypes: [{ id: 'bolt_rifle', name: 'Bolt-Action Rifle' }],
+  patterns: [{ id: 'kar98k', name: 'Kar98k', allowed: 1 }],
+  blueprints: [{ ref: 'bp1', name: 'Field Carbine Blueprint' }],
+  bench_items: [{ ref: 'g1', name: 'Worn Rifle' }],
+}, 'Gunsmithing Bench');
+add('tool-workbench', 'tool_workbench.tmpl', {
+  name: 'Toolmaker Bench',
+  domain: 'toolmaker',
+  selected: 'pickaxe',
+  tray: [{ ref: 't1', name: 'Iron pickaxe head' }],
+  recipes: [{ id: 'pickaxe', name: 'Pickaxe', requirements: '1 head, 1 handle' }],
+}, 'Toolmaker Bench');
+add('god-console', 'god_console.tmpl', {
+  god_name: 'Fictional Patron',
+  mode: 'hybrid',
+  reserve: 120,
+  reserve_cap: 800,
+  might: 1,
+  tab: 'today',
+  rows: [],
+  actions: [],
+  notes: [],
+}, 'Divine Console');
