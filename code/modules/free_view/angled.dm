@@ -25,10 +25,8 @@
 		M.limbs_left_between(who)
 
 /datum/free_view/civ13/fv_sync_mob_rigs(mob/M)
-	if (ishuman(M))
-		var/mob/living/human/H = M
-		if (H.dance_rig)
-			H.dance_rig.sync_viewed_rigs()
+	if (M?.limb_rig)
+		M.limb_rig.sync_viewed_rigs()
 
 /datum/free_view/civ13/fv_bed_lying(mob/M)
 	return tilt_bed_lying(M) ? M.buckled : null
@@ -37,28 +35,6 @@
 /mob/living/proc/limbs_can_direct()
 	return FALSE
 
-/// Returns the active limb view atom for quarter direction d, or null.
-/mob/living/proc/creature_depth_view(d, direct = FALSE)
-	return null
-
-/// Returns the between-quarter view atom for bearing, or null.
-/mob/living/proc/creature_depth_between_view(bearing, quarter, who, direct = FALSE)
-	return null
-
-/// Returns the hidden picture of this mob for a screen turned to bearing, whose map is turned to quarter, for player who, or null when it only has those for the quarters.
-/mob/living/proc/creature_depth_between(bearing, quarter, who)
-	return null
-
-/mob/living/human/creature_depth_between(bearing, quarter, who)
-	if ((lying && !tilt_bed_lying(src)) || !icon)
-		return null
-	return limbs_seen_between(bearing, quarter, who)
-
-/mob/living/human/creature_depth_between_view(bearing, quarter, who, direct = FALSE)
-	if ((lying && !tilt_bed_lying(src)) || !icon)
-		return null
-	return limbs_between_view(bearing, quarter, who, direct)
-
 /mob/living/human/limbs_view_changed()
 	creature_depth_retarget()
 
@@ -66,15 +42,3 @@
 	. = ..()
 	if (limb_stills)
 		limbs_turned()
-
-/obj/effect/limb_between
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE
-	/// world.time until which lean_views() moves this view apart from the body it hangs on.
-	var/tmp/lean_until = 0
-
-/obj/effect/limb_still
-	anchored = TRUE
-	simulated = FALSE
-	should_save = FALSE

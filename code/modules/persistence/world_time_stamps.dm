@@ -203,6 +203,7 @@ var/global/list/persistence_world_time_stamps = persistence_world_time_stamps_ta
 	"up_at" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"burning_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"chase_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
+	"feeds_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"goal_until" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"next_act" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
 	"next_hit" = list(/mob/living/simple_animal/hostile/human/zombie/walker),
