@@ -67,7 +67,8 @@ var/global/list/event_stash_registry = list()
 			.[id] = peer["name"]
 
 // Sends one message to a peer world over loopback. Wakes it first when asked.
-// Returns the decoded reply, or null.
+// Prefers async loopback HTTP (transfer_bridge / rust_g) with safe fallback to
+// world.Export(). Returns the decoded reply, or null.
 /datum/region_event/proc/tell(id, message, list/fields, wake = TRUE)
 	if(!ready()) return null
 	var/list/peer = shard_group.peers[id]
@@ -82,9 +83,25 @@ var/global/list/event_stash_registry = list()
 		query[key] = fields[key]
 	var/answer = null
 	try
-		answer = world.Export("byond://[shard_group.peer_address(peer)]?[list2params(query)]")
+		var/datum/http_request/R = new
+		R.prepare(RUSTG_HTTP_METHOD_GET, "http://[shard_group.peer_address(peer)]/?[list2params(query)]", "", list())
+		R.begin_async()
+		var/deadline = world.timeofday + 50
+		while(!R.is_complete())
+			if(world.timeofday > deadline || world.timeofday < deadline - 100)
+				break
+			sleep(1)
+		if(R.is_complete())
+			var/datum/http_response/response = R.into_response()
+			if(!response.error && istext(response.body))
+				answer = response.body
 	catch
 		answer = null
+	if(!istext(answer))
+		try
+			answer = world.Export("byond://[shard_group.peer_address(peer)]?[list2params(query)]")
+		catch
+			answer = null
 	if(!istext(answer)) return null
 	var/list/reply = null
 	try

@@ -193,6 +193,11 @@
 	keys += links
 	if (!keys.len)
 		return "The relays are busy. Try again in a moment."
+	// Durable inbox copy when destination land is offline/asleep so mail is not lost.
+	if (transfer_bridge && transfer_bridge.enabled() && shard_group && shard_group.enabled && (land in shard_group.peers))
+		var/list/target_peer = shard_group.peers[land]
+		if (islist(target_peer) && target_peer["state"] != "UP")
+			transfer_bridge.inbox_send(land, "uplink-mail", list("name" = from, "verb" = copytext("[recipient]@[server]/[land]", 1, 33), "message" = "[subject ? subject : "(no subject)"]\t[body]", "ckey" = key))
 	computer_log(key, "uplinked mail [recipient]@[server]/[land] from [from] on [english_list(keys)]: [subject]")
 	return "Mail sent to [recipient]@[server]/[uppertext(land)]."
 

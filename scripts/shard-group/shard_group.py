@@ -7761,7 +7761,11 @@ def ensure_discord_app(group, start=detach, kill=None):
     else:
         modes_file.unlink(missing_ok=True)
         modes_args = []
-    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config'], *join_args, *hotel, *modes_args], folder, folder / 'service.log')
+    translator = group.get('chat_translator')
+    translator_args = (['--translator-url', 'http://127.0.0.1:%d' % translator['port']]
+                       if translator and group.get('game', 'civ13') == 'civ13' and isinstance(translator.get('port'), int)
+                       else [])
+    pid = start([settings['node'], str(source / 'server.mjs'), '--config', settings['config'], *join_args, *hotel, *modes_args, *translator_args], folder, folder / 'service.log')
     pid_file.write_text('%d\n' % pid, encoding='utf-8')
     noted.write_text(version + '\n', encoding='utf-8')
     return True

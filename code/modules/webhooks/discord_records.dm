@@ -164,6 +164,29 @@
 		clean_name = "Player"
 	return region_asay_queue_system(clean_name, speaker_ckey, msg, from_staff ? "relay-ahelp-staff" : "relay-ahelp", webhook_enabled(), FALSE)
 
+/// Queues one durable cross-region relay envelope without waking asleep targets.
+/proc/region_staff_durable_enqueue(target_region, kind, name, account, msg, posted = TRUE, from_discord = FALSE)
+	if (!transfer_bridge || !transfer_bridge.enabled() || !istext(target_region) || !length(target_region))
+		return FALSE
+	var/list/payload = list("name" = name, "ckey" = account, "message" = msg, "rank" = kind, "posted" = posted ? TRUE : FALSE, "discord" = from_discord ? TRUE : FALSE)
+	return !isnull(transfer_bridge.inbox_send(target_region, kind, payload))
+
+/// Enqueues a durable copy to asleep/offline peer regions (or a named target region).
+/proc/region_staff_durable_broadcast(kind, name, account, msg, posted = TRUE, from_discord = FALSE, target_region = null)
+	if (!region_ooc_linked() || !transfer_bridge || !transfer_bridge.enabled())
+		return 0
+	if (istext(target_region) && length(target_region) && target_region != shard_group.region)
+		return region_staff_durable_enqueue(target_region, kind, name, account, msg, posted, from_discord) ? 1 : 0
+	var/sent = 0
+	for (var/peer_id in shard_group.order)
+		if (peer_id == shard_group.region)
+			continue
+		var/list/peer = shard_group.peers[peer_id]
+		if (islist(peer) && peer["state"] != "UP")
+			if (region_staff_durable_enqueue(peer_id, kind, name, account, msg, posted, from_discord))
+				sent++
+	return sent
+
 /// Relays a Discord admin PM to peer regions when the recipient is not online in the Discord region.
 /proc/region_staff_relay_dm(sender, player, text)
 	if (!region_ooc_linked() || !istext(player) || !length(player))
@@ -172,6 +195,7 @@
 	var/clean_text = discord_record_text(text)
 	if (!clean_sender || !clean_text)
 		return FALSE
+	region_staff_durable_broadcast("relay-dm", clean_sender, player, clean_text, TRUE, TRUE)
 	return region_asay_queue_system(clean_sender, player, clean_text, "relay-dm", TRUE, TRUE)
 
 /// Relays a Discord ticket close to peer regions when the ticket lives in another region.
@@ -186,6 +210,7 @@
 		how = "closed"
 	if (!clean_closer || !length(clean_account) || !clean_ticket)
 		return FALSE
+	region_staff_durable_broadcast("relay-ticket-[how]", clean_closer, clean_account, clean_ticket, TRUE, TRUE)
 	return region_asay_queue_system(clean_closer, clean_account, clean_ticket, "relay-ticket-[how]", TRUE, TRUE)
 
 /// Relays an owner player_notice from a region without its own webhook to the Discord region.
@@ -197,6 +222,9 @@
 		return FALSE
 	var/kind = istext(query["kind"]) && length(query["kind"]) ? query["kind"] : "notice"
 	var/account = istext(query["ckey"]) && length(query["ckey"]) ? query["ckey"] : "-"
+	var/discord_reg = shard_group.discord_region()
+	if (istext(discord_reg) && length(discord_reg) && discord_reg != shard_group.region)
+		region_staff_durable_broadcast("relay-notice", kind, account, payload, FALSE, FALSE, discord_reg)
 	return region_asay_queue_system(kind, account, payload, "relay-notice", FALSE, FALSE)
 
 /// Relays an inbound launcher Team OOC line to peer regions when the sender is not online here.
@@ -206,6 +234,7 @@
 	var/clean_team = sanitize(copytext_char(team, 1, 64), 0, FALSE)
 	if (!clean_team)
 		return FALSE
+	region_staff_durable_broadcast("relay-tooc-in", clean_team, sender_ckey, text, TRUE, TRUE)
 	return region_asay_queue_system(clean_team, sender_ckey, text, "relay-tooc-in", TRUE, TRUE)
 
 /// Relays a bot Team OOC notice to peer regions.
@@ -216,6 +245,7 @@
 	var/clean_text = sanitize(copytext_char(message, 1, 1025), 0, FALSE)
 	if (!clean_team || !clean_text)
 		return FALSE
+	region_staff_durable_broadcast("relay-tooc-notice", clean_team, "discord", clean_text, TRUE, TRUE)
 	return region_asay_queue_system(clean_team, "discord", clean_text, "relay-tooc-notice", TRUE, TRUE)
 
 /// Relays an outbound Team OOC line from a non-webhook region to the Discord region.
@@ -228,6 +258,9 @@
 	if (!payload)
 		return FALSE
 	var/clean_key = region_staff_relay_clean_name(key) || ckey
+	var/discord_reg = shard_group.discord_region()
+	if (istext(discord_reg) && length(discord_reg) && discord_reg != shard_group.region)
+		region_staff_durable_broadcast("relay-tooc-out", clean_key, ckey, payload, FALSE, FALSE, discord_reg)
 	return region_asay_queue_system(clean_key, ckey, payload, "relay-tooc-out", FALSE, FALSE)
 
 /proc/region_staff_relay_envelope(list/envelope)
