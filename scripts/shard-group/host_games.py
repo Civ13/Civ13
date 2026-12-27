@@ -32,7 +32,7 @@ GAMES = {
                           'stop': 'Its rounds are not saved: this one ends and everyone is disconnected at once, without a countdown.'},
     'fortress': {'name': 'Fortress Mode', 'about': 'Pocket Stronghold with a lobby, where every party has a fortress of its own that is saved.',
                  'stop': 'Each fortress gives its players the usual countdown, saves and stops. The lobby ends at once.',
-                 'memory': 'Each running fortress needs about 700 MB of memory, besides the lobby.'},
+                 'memory': 'Each running fortress needs about 180 MB of memory, besides the lobby.'},
     'hotel': {'name': 'Hotel Delphine', 'about': 'A hotel to meet and dance in, on the Civ13 page inside Discord.',
               'stop': 'Guests are sent out at once, without a countdown. Nothing in the hotel is saved. The main world and the game\'s own page keep running.'},
     'deep-crew': {'name': 'Deep Crew', 'about': 'A crew takes a submarine out on jobs, round after round.',

@@ -36,7 +36,7 @@ STORE = Path('data') / 'fortresses'
 WORLD_SAVE = Path('data') / 'world_save' / 'current'
 PARK_EMPTY_MINUTES = 10
 LOAD_MINUTES = 20
-FORTRESS_MB = 700  # what one running fortress world takes (measured 2026-12-15)
+FORTRESS_MB = 180  # compacted running fortress world + active-play headroom (~123 MB fresh boot, measured 2026-12-26)
 FORTRESS_ID = re.compile(r'^[0-9a-f]{8}$')
 SLOT_CONFIG = 'slot.json'  # the lobby's own cfg/fortress.json for the slot, beside the record
 
