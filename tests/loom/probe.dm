@@ -88,6 +88,25 @@ var/loom_runtimes = 0
 	loom_check(L.unfold(SOUTH) && L.anchored && L.unfolded && L.icon_state == "loom" && L.dir == SOUTH, "on clear ground it unfolds")
 	loom_check(L.fold() && !L.anchored && L.icon_state == "folded" && L.unfold(SOUTH), "idle, it folds up again")
 
+	// By hand.
+	L.fold()
+	var/mob/living/human/loom_probe/H = new(locate(5, 4, 1))
+	spawn (0)
+		L.attack_hand(H)
+	sleep(2)
+	loom_check(L.icon_state == "unfolding" && L.dir == EAST && !L.unfolded, "somebody unfolding it sees it open up towards them ([L.icon_state], [L.dir])")
+	H.forceMove(locate(6, 4, 1))
+	sleep(3)
+	loom_check(L.icon_state == "folded" && L.dir == SOUTH, "it is folded again when they walk off")
+	H.forceMove(locate(5, 4, 1))
+	spawn (0)
+		L.attack_hand(H)
+	sleep(35)
+	loom_check(L.unfolded && L.icon_state == "loom" && L.dir == EAST, "and stands open when they are done ([L.icon_state], [L.dir])")
+	qdel(H)
+	L.fold()
+	L.unfold(SOUTH)
+
 	// Feed.
 	var/list/stock = loom_starting_stock(locate(6, 4, 1))
 	var/fed = 0
