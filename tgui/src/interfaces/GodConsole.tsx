@@ -45,7 +45,7 @@ export function GodConsole({ data, act, interactive }: ScreenProps<GodConsoleDat
               {r.value !== undefined ? `: ${r.value}` : ''}
               {r.detail ? ` - ${r.detail}` : ''}
               {r.action && interactive && (
-                <Button onClick={() => act(r.action!, { id: r.id })}>{r.action}</Button>
+                <Button onClick={() => act(r.action!, { id: r.id ?? '' })}>{r.action}</Button>
               )}
             </li>
           ))}
@@ -57,7 +57,7 @@ export function GodConsole({ data, act, interactive }: ScreenProps<GodConsoleDat
             <Button
               key={i}
               disabled={!interactive}
-              onClick={() => a.action && act(a.action, { id: a.id })}>
+              onClick={() => a.action && act(a.action, { id: a.id ?? '' })}>
               {a.label || a.action}
             </Button>
           ))}
