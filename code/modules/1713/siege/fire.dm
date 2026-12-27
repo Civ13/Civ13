@@ -84,6 +84,12 @@
 				return
 		else if  (istype(W, /obj/item))
 			if (W.flammable)
+				if (istype(W, /obj/item/weapon/book))
+					var/obj/item/weapon/book/BK = W
+					fuel += 25
+					user.visible_message(SPAN_NOTICE("[user] places \the [W] in \the [src], refueling it."), SPAN_NOTICE("You place \the [W] in \the [src], refueling it."))
+					BK.burn_book(on ? user : null, "brazier", FALSE)
+					return
 				if (istype(W, /obj/item/stack))
 					var/obj/item/stack/ST = W
 					fuel += 25*ST.amount

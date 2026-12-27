@@ -48,8 +48,9 @@ class DivinePortentSources(unittest.TestCase):
         dream = body(PORTENTS, '/mob/living/human/proc/divine_dream()')
         self.assertIn('D["to"] == account && D["name"] == real_name', dream)
         refusal = body(PORTENTS, '/proc/divine_dream_refusal(')
-        for needle in ('god_flock_of(god)', 'divine_identity_is_staff(account)', 'magic_key_allowed(account)'):
+        for needle in ('god_flock_of(god)', 'divine_is_admin_staff(account)', 'pantheon_player(god) == account', 'magic_key_allowed(account)'):
             self.assertIn(needle, refusal)
+        self.assertNotIn('divine_identity_is_staff(', refusal)
 
     def test_omens_name_no_god_to_strangers(self):
         show = body(PORTENTS, '/proc/divine_omen_show(')

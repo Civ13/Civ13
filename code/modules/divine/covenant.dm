@@ -127,6 +127,7 @@ var/global/list/divine_invocation_names = list(
 		divine_break_covenant()
 	if (divine_vigil_member)
 		divine_leave_vigil()
+	divine_avatar_logout()
 	return ..()
 
 /mob/living/human/Login()

@@ -134,7 +134,13 @@
 	if (type == /material/woolcloth)
 		for (var/list/row in chosen_list)
 			if (row[1] == "[type]/") native_textile_rows[jointext(row.Copy(2), ",")] = TRUE
-	if (hardness>=40 && current_res[1] > 8 && (map && map.ID != MAP_GULAG13 && map.ID != MAP_BAGNE13))
+	var/utensil_allowed = FALSE
+	if (map && map.book_research_enabled())
+		var/datum/research_node/utensil_node = get_research_node("basic_tools")
+		utensil_allowed = (utensil_node && utensil_node.era_tier <= map.ordinal_age) || (user && crafting_recipe_allowed(user, "/obj/item/weapon/material/kitchen/utensil/fork"))
+	else if (map)
+		utensil_allowed = map.is_node_done(research_faction, "basic_tools") || (ishuman(user) && user.outbreak_knows("basic_tools"))
+	if (hardness>=40 && utensil_allowed && (map && map.ID != MAP_GULAG13 && map.ID != MAP_BAGNE13))
 		recipes += new/datum/stack_recipe("[display_name] fork", /obj/item/weapon/material/kitchen/utensil/fork, TRUE, _on_floor = TRUE, _supplied_material = "[name]")
 		recipes += new/datum/stack_recipe("[display_name] spoon", /obj/item/weapon/material/kitchen/utensil/spoon, TRUE, _on_floor = TRUE, _supplied_material = "[name]")
 	var/own_row = "[type]/"

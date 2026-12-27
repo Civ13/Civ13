@@ -50,13 +50,23 @@ class DivineFavourSources(unittest.TestCase):
     def test_refusals(self):
         refusal = body(FAVOUR, '/proc/divine_favour_refusal(')
         for needle in ('magic_access_applies()', 'god_feature_enabled("favour")', 'pantheon_god_awake(god)',
-                       'divine_person_refusal(H, player_ckey)', 'H.divine_favour_now()', 'divine_renounced_by', 'arcane_apostate_of',
+                       'divine_person_refusal(H, player_ckey)', 'pantheon_player(god) == H.magic_key()', 'H.divine_favour_now()', 'divine_renounced_by', 'arcane_apostate_of',
                        'divine_marked_by(god)'):
             self.assertIn(needle, refusal)
         person = body(FAVOUR, '/proc/divine_person_refusal(')
-        for needle in ('magic_key_allowed(key)', 'divine_identity_is_staff(key)', 'computer_id', 'address',
+        for needle in ('magic_key_allowed(key)', 'divine_is_admin_staff(key)', 'computer_id', 'address',
                        'justice_custody_kind'):
             self.assertIn(needle, person)
+        self.assertNotIn('divine_identity_is_staff(', person)
+
+    def test_reserve_flushed_and_offered_today_persisted(self):
+        self.assertIn('var/divine_offered_today = 0', FAVOUR)
+        self.assertIn('var/divine_offered_day = 0', FAVOUR)
+        self.assertNotIn('var/tmp/divine_offered_today', FAVOUR)
+        self.assertNotIn('var/tmp/divine_offered_day', FAVOUR)
+        self.assertIn('divine_reserve_flush()', body(read('code/modules/persistence/saving.dm'), '/map_storage/proc/save_world_contents('))
+        world_src = read('code/world.dm')
+        self.assertIn('divine_reserve_flush()', body(world_src, '/world/Del()'))
 
     def test_menus_are_staff_and_claim_checked(self):
         for path in ('/client/proc/divine_favour_menu(', '/client/proc/divine_favour_lift_menu('):

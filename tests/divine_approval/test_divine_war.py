@@ -79,6 +79,12 @@ class DivineWarSources(unittest.TestCase):
         self.assertIn('divine_claim_of(src) != god', menu)
         self.assertIn('"Holy war"', read('code/modules/admin/verbs/divine_patron.dm'))
 
+    def test_war_notices_iterate_clients_directly(self):
+        tell = body(WAR, '/proc/divine_war_tell_gods(')
+        self.assertIn('for (var/client/C in divine_staff_for(god))', tell)
+        self.assertNotIn('directory[who]', tell)
+        self.assertIn('/proc/divine_war_drop_ally(', WAR)
+
 
 if __name__ == '__main__':
     unittest.main()

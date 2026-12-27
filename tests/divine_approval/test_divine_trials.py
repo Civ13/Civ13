@@ -70,8 +70,14 @@ class DivineTrialSources(unittest.TestCase):
 
     def test_champion_rules(self):
         refusal = body(TRIALS, '/proc/divine_champion_refusal(')
-        for needle in ('magic_key_allowed(key)', 'divine_identity_is_staff(key)', 'H.divine_avatar_god', 'faith_god_faiths(god)'):
+        for needle in ('magic_key_allowed(key)', 'divine_is_admin_staff(key)', 'pantheon_player(god) == key', 'H.divine_avatar_god', 'faith_god_faiths(god)'):
             self.assertIn(needle, refusal)
+        self.assertNotIn('divine_identity_is_staff(', refusal)
+
+    def test_trial_notices_iterate_clients_directly(self):
+        reward = body(TRIALS, '/proc/divine_trial_reward(')
+        self.assertIn('for (var/client/C in divine_staff_for(god))', reward)
+        self.assertNotIn('directory[who]', reward)
 
     def test_menus_are_staff_and_claim_checked(self):
         for path in ('/client/proc/divine_trials_menu(', '/client/proc/divine_promote_menu(', '/client/proc/divine_champion_menu('):

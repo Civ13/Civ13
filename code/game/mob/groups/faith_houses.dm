@@ -377,7 +377,8 @@
 	if (amount <= 0)
 		return 0
 	var/before = faith_points["points"]
-	faith_points["today"] += amount
+	if (!past_cap)
+		faith_points["today"] += amount
 	faith_points["points"] = before + amount
 	faith_penance_work(amount) // faith_sanctity.dm: work as a penance act
 	if (faith_points_title(faith_points["points"]) != faith_points_title(before))
@@ -460,15 +461,75 @@
 
 /obj/structure/faith_offering_box
 	name = "offering box"
-	desc = "A box for offerings to a faith's house of worship. Its head may open it."
+	desc = "A box for offerings to a faith's house of worship. Fit a lock to keep its lid shut."
 	icon = 'icons/obj/holy_sites.dmi'
 	icon_state = "offering_box"
 	anchored = TRUE
 	density = FALSE
+	flammable = TRUE
+	breakable = TRUE
+	not_movable = FALSE
+	not_disassemblable = FALSE
+	health = 80
+	maxhealth = 80
 	var/religion = null // saved
+	var/datum/lock/fitted_lock = null // saved: fitted_locks.dm
+	var/tmp/image/lock_image = null
+
+/obj/structure/faith_offering_box/after_load()
+	..()
+	host_lock_overlay(src)
+
+/obj/structure/faith_offering_box/Destroy()
+	var/turf/T = get_turf(src)
+	if (T)
+		for (var/obj/item/I in contents.Copy())
+			I.forceMove(T)
+	return ..()
+
+/obj/structure/faith_offering_box/examine(mob/user)
+	..()
+	lock_examine(src, user)
+
+/obj/structure/faith_offering_box/lock_host_lock()
+	return fitted_lock
+
+/obj/structure/faith_offering_box/lock_host_set(datum/lock/L)
+	fitted_lock = L
+	host_lock_overlay(src)
+
+/obj/structure/faith_offering_box/lock_host_refusal(kind)
+	return null
+
+/obj/structure/faith_offering_box/verb/work_lock()
+	set name = "Lock or Unlock"
+	set category = null
+	set src in view(1)
+	lock_verb_use(src, usr)
+
+/obj/structure/faith_offering_box/verb/take_off_lock()
+	set name = "Remove Lock"
+	set category = null
+	set src in view(1)
+	if (ishuman(usr) && !usr.incapacitated() && usr.Adjacent(src))
+		remove_lock(src, usr)
+
+// Only round maps gate opening by faith rank; persistent worlds use physical locks.
+/obj/structure/faith_offering_box/proc/offering_box_membership_gate()
+	return !real_life_parity_world()
 
 /obj/structure/faith_offering_box/attackby(obj/item/I, mob/living/human/user)
 	if (!istype(user))
+		return ..()
+	if (lock_attackby(src, I, user))
+		return TRUE
+	if (user.a_intent == I_HARM)
+		weapon_structure_damage(I, user, flammable ? 1 : 0.25, 0.5, 'sound/effects/wood_cutting.ogg')
+		return TRUE
+	if (is_tool(I, TOOL_WRENCH) || is_tool(I, TOOL_HAMMER))
+		if (fitted_lock && fitted_lock.blocks())
+			to_chat(user, SPAN_WARNING("\The [src] is locked."))
+			return TRUE
 		return ..()
 	if (!religion && istext(user.religion) && user.religion != "none" && (user.faith_rank_now() in list("clergy", "head")))
 		religion = user.religion
@@ -477,29 +538,38 @@
 		return TRUE
 	var/value = faith_offering_value(I)
 	if (!religion || value <= 0)
+		if (religion && istype(I, /obj/item/stack/money))
+			to_chat(user, SPAN_WARNING("Only metal coins or precious metals can be placed in \the [src]."))
+			return TRUE
 		return ..()
 	user.drop_from_inventory(I)
 	I.forceMove(src)
 	user.visible_message(SPAN_NOTICE("[user] puts \the [I] into \the [src]."), SPAN_NOTICE("You put \the [I] into \the [src]."))
-	if (user.religion == religion)
-		user.faith_points_add(max(1, round(value / 10)), "You make an offering")
 	return TRUE
 
 /obj/structure/faith_offering_box/attack_hand(mob/living/human/user)
-	if (!istype(user) || !religion || user.religion != religion || user.faith_rank_now() != "head" || !contents.len)
+	if (!istype(user))
 		return ..()
+	if (fitted_lock && !lock_hand_access(src, user))
+		to_chat(user, SPAN_WARNING("\The [src] is locked."))
+		return
+	if (offering_box_membership_gate() && (!religion || user.religion != religion || user.faith_rank_now() != "head"))
+		return ..()
+	if (!contents.len)
+		to_chat(user, SPAN_NOTICE("\The [src] is empty."))
+		return
 	var/obj/item/I = contents[contents.len]
 	I.forceMove(get_turf(src))
 	user.put_in_hands(I)
-	to_chat(user, SPAN_NOTICE("You take \the [I] from the offering box."))
+	to_chat(user, SPAN_NOTICE("You take \the [I] from \the [src]."))
 
-// Money or valuables, by their trade value.
+// Metal coins or precious metals, by their trade value (never fiat paper money).
 /proc/faith_offering_value(obj/item/I)
 	if (!istype(I))
 		return 0
 	if (istype(I, /obj/item/stack/money))
 		var/obj/item/stack/money/M = I
-		return M.amount * M.value
+		return M.is_metal_coin() ? M.amount * M.value : 0
 	if (istype(I, /obj/item/stack/material/gold) || istype(I, /obj/item/stack/material/silver) || istype(I, /obj/item/stack/material/diamond))
 		var/obj/item/stack/S = I
 		return S.amount * 10

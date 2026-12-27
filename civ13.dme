@@ -3112,6 +3112,8 @@
 #include "code\modules\voice\voice_panel.dm"
 #include "code\modules\player_activity\player_activity.dm"
 #include "code\modules\webhooks\webhooks.dm"
+#include "code\modules\mtgpocket\mtgpocket_bridge.dm"
+#include "code\modules\mtgpocket\mtg_table.dm"
 #include "code\modules\webhooks\game_ready.dm"
 #include "code\modules\webhooks\lobby_relay.dm"
 #include "code\modules\webhooks\discord_notices.dm"

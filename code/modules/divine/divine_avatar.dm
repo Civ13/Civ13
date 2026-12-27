@@ -32,6 +32,8 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 	var/tmp/datum/mind/divine_avatar_mind = null // the staff ghost's mind (their own body, if any)
 	var/tmp/divine_avatar_reenter = FALSE
 	var/tmp/divine_avatar_ghost_name = null
+	var/tmp/divine_avatar_was_admin_ghost = FALSE
+	var/tmp/divine_avatar_ckey = null
 	var/list/divine_marks = null          // saved: god -> realtime its defiler mark fades
 
 // ---- Holy ground --------------------------------------------------------------------
@@ -130,6 +132,8 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 		H.divine_avatar_mind = G.mind
 		H.divine_avatar_reenter = G.can_reenter_corpse
 		H.divine_avatar_ghost_name = G.divine_saved_name
+		H.divine_avatar_was_admin_ghost = G.admin_ghosted && divine_staff_client(G.client)
+		H.divine_avatar_ckey = G.ckey
 		G.divine_sight_stop()
 		log_admin("[key_name(G)] took up an avatar of [god] at [T.x],[T.y],[T.z].")
 		H.key = G.key
@@ -168,16 +172,35 @@ var/global/list/divine_avatars = null // the avatars in this world, null until t
 		var/mob/observer/ghost/N = new /mob/observer/ghost(src)
 		N.mind = divine_avatar_mind
 		N.can_reenter_corpse = divine_avatar_reenter
-		N.admin_ghosted = TRUE
 		N.name = divine_avatar_ghost_name || N.name
 		N.real_name = N.name
 		N.key = key
+		N.admin_ghosted = divine_avatar_was_admin_ghost && divine_staff_client(N.client)
+		if (divine_avatar_mind && divine_avatar_mind.current && divine_avatar_mind.current != src)
+			divine_avatar_mind.current.teleop = N
 		var/list/entry = divine_identity_of(N.ckey)
 		if (entry && N.client && divine_rights(N, FALSE))
 			N.divine_sight_start(entry)
+	else if (divine_avatar_mind && divine_avatar_ckey)
+		var/client/C = directory[divine_avatar_ckey]
+		if (C && isghost(C.mob) && !C.mob.mind)
+			var/mob/observer/ghost/G = C.mob
+			G.mind = divine_avatar_mind
+			G.can_reenter_corpse = divine_avatar_reenter
+			if (divine_avatar_mind.current && divine_avatar_mind.current != src)
+				divine_avatar_mind.current.teleop = G
+	divine_avatar_mind = null
+	divine_avatar_was_admin_ghost = FALSE
+	divine_avatar_ckey = null
 	log_admin("The avatar of [god] ended ([why]) at [T ? "[T.x],[T.y],[T.z]" : "nowhere"].")
 	qdel(src)
 	return TRUE
+
+// Logout() (covenant.dm): disconnecting while in an avatar returns the saved
+// mind to a ghost before the body is removed, so reconnecting keeps it.
+/mob/living/human/proc/divine_avatar_logout()
+	if (divine_avatar_god && !QDELETED(src))
+		divine_avatar_end("disconnect")
 
 // death() (death.dm): an avatar never dies; it vanishes. TRUE when this was one.
 /mob/living/human/proc/divine_avatar_slain()

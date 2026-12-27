@@ -2,12 +2,12 @@
 // script and the unit tests read these, so a window's sample data lives in one
 // place. Names and text are invented for previews. Node runs this file as it is,
 // so it uses only type syntax that can be erased.
-import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
+import type { AppearanceData, BodyStatusData, CharacterSetupData, ComputerData, DesignPlannerData, HaircutData, ChemistryData, CrewLogData, FarmersAlmanacData, KnownLanguagesData, MtgArenaData, PanelData, PeopleRememberedData, PickerData, PromptData, ReligionListData, ShipStocksData, SpawnMenuData, StorageWindowData, VendingData, WarehouseData, WeaponInspectData } from './data.ts';
 import type { Data } from './types.ts';
 // Windows with a declared snapshot type; their fixtures are checked against it.
 type Typed = {
   'appearance_changer.tmpl': AppearanceData; 'body_status.tmpl': BodyStatusData; 'character_setup.tmpl': CharacterSetupData; 'chem_disp.tmpl': ChemistryData; 'computer.tmpl': ComputerData; 'design_planner.tmpl': DesignPlannerData; 'haircut.tmpl': HaircutData; 'crew_log.tmpl': CrewLogData; 'known_languages.tmpl': KnownLanguagesData;
-  'farmers_almanac.tmpl': FarmersAlmanacData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
+  'farmers_almanac.tmpl': FarmersAlmanacData; 'mtg_arena.tmpl': MtgArenaData; 'panel.tmpl': PanelData; 'people_remembered.tmpl': PeopleRememberedData; 'picker.tmpl': PickerData; 'prompt.tmpl': PromptData; 'religion_list.tmpl': ReligionListData; 'ship_stocks.tmpl': ShipStocksData; 'spawn_menu.tmpl': SpawnMenuData; 'storage_window.tmpl': StorageWindowData; 'warehouse_book.tmpl': WarehouseData; 'weapon_inspect.tmpl': WeaponInspectData;
   'vending_machine.tmpl': VendingData; 'vending_machine2.tmpl': VendingData; 'vending_machine_gulag.tmpl': VendingData; 'vending_machine_taotd.tmpl': VendingData;
 };
 // status: the window's usual server status when it is not 2 (interactive).
@@ -21,7 +21,7 @@ const sizes = {
   'paper_editor.tmpl': [625, 650], 'panel.tmpl': [380, 420], 'people_remembered.tmpl': [620, 640], 'photo_viewer.tmpl': [360, 400], 'picker.tmpl': [470, 550], 'prompt.tmpl': [420, 240], 'recruitment_station.tmpl': [520, 640],
   'religion_list.tmpl': [450, 450], 'research_bench.tmpl': [900, 680], 'research_book.tmpl': [620, 660], 'ship_stocks.tmpl': [500, 520], 'spawn_menu.tmpl': [640, 640], 'storage_window.tmpl': [760, 600], 'tech_tree.tmpl': [900, 680],
   'vending_machine.tmpl': [540, 600], 'vending_machine2.tmpl': [540, 600], 'vending_machine_gulag.tmpl': [540, 600], 'vending_machine_taotd.tmpl': [540, 600],
-  'warehouse_book.tmpl': [400, 500], 'weapon_inspect.tmpl': [720, 760], 'wiremod_circuit.tmpl': [760, 700],
+  'warehouse_book.tmpl': [400, 500], 'weapon_inspect.tmpl': [720, 760], 'wiremod_circuit.tmpl': [760, 700], 'mtg_arena.tmpl': [1120, 720],
 } satisfies Record<string, [number, number]>;
 function add<T extends keyof typeof sizes>(name: string, template: T, data: T extends keyof Typed ? Typed[T] : Data, title?: string, size?: [number, number], status?: number) {
   const [width, height] = size ?? sizes[template];
@@ -614,6 +614,107 @@ add('weapon-inspect-readonly', 'weapon_inspect.tmpl', { ...inspect, readonly: 1,
   internals: { ...inspect.internals, carried: [], slots: inspect.internals!.slots!.map(slot => ({ ...slot, ready: 0,
     part: slot.part ? { name: slot.part.name, condition: slot.part.condition } : undefined })) },
 }, 'Inspect: Harrow carbine');
+// MTGPocket Arena tabletop fixtures.
+const mtgSample: MtgArenaData = {
+  tableName: 'Tavern MTGPocket Table',
+  matchId: 'match-demo-1',
+  assetBaseUrl: '/mtg/cards',
+  view: {
+    protocolVersion: 1,
+    matchId: 'match-demo-1',
+    seq: 18,
+    stage: 'playing',
+    winner: null,
+    turn: 4,
+    activeSeat: 0,
+    step: 'main1',
+    prioritySeat: 0,
+    viewerSeat: 0,
+    waitingOn: [0],
+    decision: 'priority',
+    players: [
+      {
+        seat: 0, id: 'ada', name: 'Ada', life: 19, energy: 2, autoPass: true,
+        manaPool: { R: 1, G: 2 },
+        counts: { library: 47, hand: 2, graveyard: 1, exile: 0, outside: 15 },
+        hand: [
+          { id: 21, name: 'Mountain', types: ['Land'], subtypes: ['Mountain'] },
+          { id: 22, name: 'Lightning Bolt', manaCost: '{R}', types: ['Instant'], oracleText: 'Lightning Bolt deals 3 damage to any target.' },
+        ],
+        graveyard: [{ id: 10, name: 'Llanowar Elves', types: ['Creature'], power: 1, toughness: 1 }],
+      },
+      {
+        seat: 1, id: 'bram', name: 'Bram', life: 14, poison: 1,
+        counts: { library: 48, hand: 3, graveyard: 0, exile: 1, outside: 0 },
+      },
+    ],
+    battlefield: [
+      { id: 17, owner: 0, controller: 0, name: 'Grizzly Bears', types: ['Creature'], power: 2, toughness: 2, counters: { '+1/+1': 1 }, keywords: ['trample'] },
+      { id: 18, owner: 0, controller: 0, name: 'Forest', types: ['Land'], tapped: true },
+      { id: 31, owner: 1, controller: 1, name: 'Air Elemental', types: ['Creature'], power: 4, toughness: 4, keywords: ['flying'], sick: true },
+    ],
+    stack: [{ stackId: 5, objectId: 90, controller: 1, kind: 'spell', label: 'Opt', text: 'Scry 1. Draw a card.' }],
+    combat: { attackers: [], blockers: [] },
+    pendingChoice: null,
+    legalActions: {
+      canPass: true,
+      plays: [{ id: 21, how: 'land' }, { id: 22, how: 'cast', castCost: '{R}' }],
+      abilities: [{ id: 18, index: 0, label: 'Tap: Add {G}', isMana: true }],
+    },
+    recentLog: ['Turn 4: Ada drew a card.'],
+  },
+  events: [{ seq: 18, turn: 4, step: 'main1', type: 'spell_cast', visibility: 'public', summary: 'Bram cast Opt.' }],
+};
+add('mtg-arena', 'mtg_arena.tmpl', mtgSample, 'MTGPocket Arena');
+add('mtg-arena-choice', 'mtg_arena.tmpl', {
+  ...mtgSample,
+  view: {
+    ...mtgSample.view,
+    pendingChoice: {
+      id: 'mull-1', type: 'mulligan', seat: 0, prompt: 'Keep this 7-card hand?', min: 1, max: 1,
+      options: [{ id: 'keep', label: 'Keep Hand' }, { id: 'mulligan', label: 'Mulligan' }],
+    },
+  },
+}, 'MTGPocket Arena - Mulligan');
+add('mtg-arena-offline', 'mtg_arena.tmpl', {
+  tableName: 'MTGPocket Arena', offline: 1, isGuest: 1, statusMessage: 'MTGPocket sidecar is currently offline.',
+}, 'MTGPocket Arena - Offline');
+add('mtg-arena-combat-damage', 'mtg_arena.tmpl', {
+  ...mtgSample,
+  view: {
+    ...mtgSample.view,
+    step: 'combat_damage',
+    pendingChoice: {
+      id: 'dmg-1',
+      type: 'combat_damage',
+      seat: 0,
+      prompt: 'Divide combat damage for Charging Rhino',
+      attackerId: 17,
+      attackerName: 'Charging Rhino',
+      attackerPower: 4,
+      trample: true,
+      defenderTarget: 'p:1',
+      blockers: [
+        { id: 31, name: 'Grizzly Bears', toughness: 2, damage: 0 },
+        { id: 32, name: 'Llanowar Elves', toughness: 1, damage: 0 },
+      ],
+    },
+  },
+}, 'MTGPocket Arena - Combat Damage');
+add('mtg-arena-commander-4p', 'mtg_arena.tmpl', {
+  ...mtgSample,
+  seatedCount: 4,
+  maxSeats: 4,
+  view: {
+    ...mtgSample.view,
+    players: [
+      ...(mtgSample.view?.players ?? []),
+      { seat: 2, id: 'carol', name: 'Carol', life: 38, counts: { library: 88, hand: 6, graveyard: 2, exile: 0 } },
+      { seat: 3, id: 'dave', name: 'Dave', life: 35, counts: { library: 87, hand: 5, graveyard: 3, exile: 1 } },
+    ],
+  },
+}, 'MTGPocket Arena - Commander 4P');
+
 // Unified DesignPlanner: one fixture per reusable viewport plugin.
 add('design-planner-grid', 'design_planner.tmpl', {
   revision: 1,

@@ -462,20 +462,23 @@ var/global/list/nomads_fire_callbacks = list()
 	var/turf/here = get_turf(src)
 	var/wind_x = 0
 	var/wind_y = 0
+	var/moisture_factor = 1
 	if (here && A.location == AREA_OUTSIDE && !door_turf_indoors(here))
 		var/list/wind = weather_wind_vector_at(here)
 		if (islist(wind) && wind.len >= 2)
 			wind_x = wind[1]
 			wind_y = wind[2]
+		var/soil_moisture = clamp(weather_soil_moisture_at(here), 0, 1)
+		moisture_factor = 1 - 0.65 * soil_moisture
 
 	for (var/obj/effect/decal/cleanable/blood/OL in orange(1, src))
 		if (storey_fire_decal_level(OL))
 			continue // spilt on another storey
 		if (istype(OL, /obj/effect/decal/cleanable/blood/oil))
-			if (prob(fire_wind_spread_prob(35, here, get_turf(OL), wind_x, wind_y)))
+			if (prob(fire_wind_spread_prob(35, here, get_turf(OL), wind_x, wind_y) * moisture_factor))
 				fire_spread_to(OL.loc)
 		if (istype(OL, /obj/effect/decal/cleanable/blood/tracks) && OL.color == "#030303")
-			if (prob(fire_wind_spread_prob(35, here, get_turf(OL), wind_x, wind_y)))
+			if (prob(fire_wind_spread_prob(35, here, get_turf(OL), wind_x, wind_y) * moisture_factor))
 				fire_spread_to(OL.loc)
 
 	for (var/turf/floor/grass/GR in orange(1, src))
@@ -489,14 +492,14 @@ var/global/list/nomads_fire_callbacks = list()
 				found = TRUE
 			if (!found)
 				blocked = 1
-		if (prob(fire_wind_spread_prob(10, here, GR, wind_x, wind_y)) && !blocked)
+		if (prob(fire_wind_spread_prob(10, here, GR, wind_x, wind_y) * moisture_factor) && !blocked)
 			fire_spread_to(GR)
 
 	for (var/turf/floor/wood/WF in orange(1, src))
-		if (prob(fire_wind_spread_prob(21, here, WF, wind_x, wind_y)))
+		if (prob(fire_wind_spread_prob(21, here, WF, wind_x, wind_y) * moisture_factor))
 			fire_spread_to(WF)
 	for (var/obj/covers/repairedfloor/RF in orange(1, src))
-		if (prob(fire_wind_spread_prob(12, here, get_turf(RF), wind_x, wind_y)))
+		if (prob(fire_wind_spread_prob(12, here, get_turf(RF), wind_x, wind_y) * moisture_factor))
 			fire_spread_to(RF)
 
 //remove duplicates

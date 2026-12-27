@@ -81,6 +81,16 @@ class PantheonSources(unittest.TestCase):
         self.assertIn("'tests/divine_approval/pantheon_probe.dm'", select)
         self.assertIn("'tests/divine_approval/test_pantheon.py'", select)
 
+    def test_fall_cleans_up_blessings_avatars_and_wars(self):
+        fall = body(PANTHEON, '/proc/pantheon_fall(')
+        self.assertIn('row -= "blessings"', fall)
+        self.assertIn('divine_blessings_load()', fall)
+        self.assertIn('divine_avatar_of(key)', fall)
+        self.assertIn('V.divine_avatar_end("fallen")', fall)
+        self.assertIn('divine_war_of(key)', fall)
+        self.assertIn('divine_war_end(W["id"], key', fall)
+        self.assertIn('divine_war_drop_ally(W["id"], key)', fall)
+
 
 if __name__ == '__main__':
     unittest.main()
