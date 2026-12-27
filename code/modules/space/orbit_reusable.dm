@@ -29,6 +29,8 @@
 /obj/structure/crewed_lander/orbital_rocket/reusable
 	name = "reusable rocket"
 	desc = "A crew ship with eight seats on a booster that lands itself again. Fill it with rocket propellant or methalox beside a launch pad pointed at orbit, strap in on its tile and launch; the booster comes back to the pad."
+	icon_state = "reusable_rocket"
+	tilt_state = "reusable_rocket"
 	seats = ORBIT_CREW_SHIP_SEATS
 	fuels = list("rocket_propellant", "methalox")
 	// 0 to 100; never a world.time stamp.

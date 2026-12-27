@@ -131,6 +131,8 @@ var/global/list/satellite_stations = list()
 /obj/structure/crewed_lander/satellite_launcher
 	name = "satellite launcher"
 	desc = "A slim uncrewed rocket with a payload fairing for one satellite. Load a satellite, fill it with rocket propellant or methalox beside a launch pad that is set for its destination and launch it."
+	icon_state = "satellite_launcher"
+	tilt_state = "satellite_launcher"
 	seats = 0
 	cargo_max = 1
 	propellant_needed = SATELLITE_LAUNCH_PROPELLANT

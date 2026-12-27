@@ -572,6 +572,7 @@
 	var/obj/structure/cable/joint = spine[1]
 	joint.rebuild_supply()
 	var/obj/structure/orbit_thruster/thruster = new(aft)
+	thruster.set_dir(keel)
 	thruster.propellant = ORBIT_REBOOST_COST * (modern ? 6 : 3)
 	orbit_set_station_altitude(party, ORBIT_ALTITUDE_START)
 	// Truss from the porch to the aft end and along the boom, as handholds.
