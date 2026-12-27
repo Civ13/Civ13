@@ -216,6 +216,9 @@ var/global/ground_placing = FALSE
 		var/mob/living/L = C.mob
 		if (istype(L) && L.stat != DEAD && C.inactivity < GROUND_IDLE)
 			. += L
+	for (var/mob/living/L in agent_characters)
+		if (L.stat != DEAD && discord_play_session(L))
+			. |= L
 
 /// Returns TRUE when any active visitor (or extra_visitor) currently lies within range tiles of square S.
 /datum/streamed_ground/proc/visitor_near_square(datum/ground_square/S, range)
@@ -231,6 +234,11 @@ var/global/ground_placing = FALSE
 		var/mob/living/L = C.mob
 		if (istype(L) && L.stat != DEAD && C.inactivity < GROUND_IDLE)
 			var/turf/T = isturf(L.loc) ? L.loc : get_turf(L)
+			if (T && T.z == z && T.x >= x0 && T.x <= x1 && T.y >= y0 && T.y <= y1)
+				return TRUE
+	for (var/mob/living/L in agent_characters)
+		if (L.stat != DEAD && discord_play_session(L))
+			var/turf/T = get_turf(L)
 			if (T && T.z == z && T.x >= x0 && T.x <= x1 && T.y >= y0 && T.y <= y1)
 				return TRUE
 	return FALSE

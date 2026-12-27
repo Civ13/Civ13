@@ -251,7 +251,7 @@
 	if (!persistence_active_operation && !ecology_replaces_spawner(create_path))
 		if (cull_restored_excess)
 			cull_excess()
-		if ((living_spawned_count() < max_number) && (scalable == 0 || (clients.len > (scalable_nr*scalable_multiplyer))) && nearby_population() < max_number)
+		if ((living_spawned_count() < max_number) && (scalable == 0 || (people_playing() > (scalable_nr*scalable_multiplyer))) && nearby_population() < max_number)
 			spawning = TRUE
 		if (activated)
 			if (spawning == TRUE)
@@ -896,7 +896,7 @@
 /obj/effect/spawner/mobspawner/cockroach/nuclear/spawnerproc()
 
 	if (global_radiation > 190)
-		if ((current_number < max_number) && (scalable == 0 || (clients.len > (scalable_nr*scalable_multiplyer))))
+		if ((current_number < max_number) && (scalable == 0 || (people_playing() > (scalable_nr*scalable_multiplyer))))
 			spawning = TRUE
 		if (current_number < 0)
 			current_number = 0

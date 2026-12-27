@@ -12,7 +12,7 @@
 
 	if (stat == DEAD || stat == UNCONSCIOUS)
 		return
-	if (client || anchored || clients.len <= 0)
+	if (client || anchored || ecology_world_unwatched)
 		return
 	// A ridden animal goes where its rider takes it. take_rider() sets
 	// stop_automated_movement, but that still falls through to wandering below:

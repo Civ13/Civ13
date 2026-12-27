@@ -34,7 +34,7 @@ var/global/weather_storm_count = 0
 	var/born = 0
 	var/lifetime = 18000
 	var/wobble = 0
-	var/list/warned = list() // ckeys told it is coming
+	var/list/warned = list() // people told it is coming: their ckey, or their body when they play from Discord
 	var/list/inside = list() // ckeys under a heat system
 
 /// Returns the current x position of this weather system as it moves.
@@ -538,11 +538,11 @@ var/global/weather_sample_zone_look = null
 /proc/weather_systems_tell()
 	if (!weather_systems.len)
 		return
-	for (var/client/C in clients)
-		var/mob/M = C.mob
-		var/turf/T = M ? get_turf(M) : null
-		if (!T || !isliving(M) || M.stat)
+	for (var/mob/living/M in people_mobs())
+		var/turf/T = get_turf(M)
+		if (!T || M.stat)
 			continue
+		var/who = M.ckey || "\ref[M]"
 		var/area/place = T.loc
 		if (!istype(place) || place.location != AREA_OUTSIDE)
 			continue
@@ -550,14 +550,14 @@ var/global/weather_sample_zone_look = null
 			var/strength = S.strength_at(T.x, T.y)
 			if (S.kind == WEATHER_SYSTEM_HEAT)
 				if (strength >= WEATHER_BAND_LIGHT)
-					if (!(C.ckey in S.inside))
-						S.inside += C.ckey
+					if (!(who in S.inside))
+						S.inside += who
 						to_chat(M, "<big>The air turns hot and dry. A heat wave has settled over this place.</big>")
-				else if (C.ckey in S.inside)
-					S.inside -= C.ckey
+				else if (who in S.inside)
+					S.inside -= who
 					to_chat(M, "<big>The heat wave has passed.</big>")
 				continue
-			if (strength > 0 || (C.ckey in S.warned) || S.power() <= 0)
+			if (strength > 0 || (who in S.warned) || S.power() <= 0)
 				continue
 			var/dx = S.centre_x() - T.x
 			var/dy = S.centre_y() - T.y
@@ -567,7 +567,7 @@ var/global/weather_sample_zone_look = null
 			// Only those it is heading for: the gap must be closing.
 			if (dx * S.vel_x + dy * S.vel_y >= 0)
 				continue
-			S.warned += C.ckey
+			S.warned += who
 			var/list/state = weather_storm_state(place.climate, S.peak, S.severe)
 			if (!state)
 				continue

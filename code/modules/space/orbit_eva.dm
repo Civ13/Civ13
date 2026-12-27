@@ -105,7 +105,7 @@ var/global/list/orbit_eva_notices = list()
 
 /// Schedules the next drift tick when anyone is drifting and players are connected.
 /proc/orbit_drift_wake()
-	if (orbit_drift_running || !orbit_drifters.len || !clients.len)
+	if (orbit_drift_running || !orbit_drifters.len || !people_playing())
 		return
 	orbit_drift_running = TRUE
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(orbit_drift_tick)), ORBIT_DRIFT_DELAY)
@@ -116,7 +116,7 @@ var/global/list/orbit_eva_notices = list()
 /proc/orbit_drift_tick()
 	orbit_drift_running = FALSE
 	orbit_drifters -= null
-	if (!clients.len)
+	if (!people_playing())
 		return
 	for (var/mob/living/human/H in orbit_drifters.Copy())
 		orbit_drift_step(H)

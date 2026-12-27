@@ -172,7 +172,7 @@ var/global/barren_hazard_grace_until = 0
 	if (!length(habitat_cores) && !length(landed_landers) && !(barren_world() && map && map.room_compartments()))
 		return FALSE
 	barren_hazards_clock()
-	if (!clients.len || !barren_hazards_wanted())
+	if (!people_playing() || !barren_hazards_wanted())
 		return FALSE
 	return barren_hazards_pulse()
 
@@ -276,9 +276,8 @@ var/global/barren_hazard_grace_until = 0
 // Tells everyone on barren ground, in a module, in a printed room or in a lander (not in orbit).
 /// Tells every surface player in the barren world the hazard message.
 /proc/barren_hazard_announce(message)
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (!istype(H) || istype(H.loc, /obj/structure/descent_craft))
+	for (var/mob/living/human/H in people_mobs())
+		if (istype(H.loc, /obj/structure/descent_craft))
 			continue
 		var/turf/T = get_turf(H)
 		if (T && !isnull(T.outside_ambient_c()))
@@ -309,9 +308,8 @@ var/global/barren_hazard_grace_until = 0
 	var/obj/map_metadata/nomads/barren/landing_party/M = map
 	if (istype(M) && isturf(M.landing_turf) && istype(get_area(M.landing_turf), /area/caribbean/nomads/barren))
 		anchors |= M.landing_turf
-	for (var/client/C in clients)
-		var/mob/living/human/H = C.mob
-		if (istype(H) && !istype(H.loc, /obj/structure/descent_craft) && istype(get_area(H), /area/caribbean/nomads/barren))
+	for (var/mob/living/human/H in people_mobs())
+		if (!istype(H.loc, /obj/structure/descent_craft) && istype(get_area(H), /area/caribbean/nomads/barren))
 			anchors |= H
 	for (var/atom/A in anchors)
 		for (var/obj/structure/window/printed/W in range(24, A))

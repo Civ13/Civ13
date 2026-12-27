@@ -82,6 +82,7 @@ AGENT_CONTROL_OFFLINE_TESTS = frozenset({
     'tests/agent_control/test_inactive_jobs.py',
     'tests/agent_control/test_discord_view.py',
     'tests/agent_control/test_discord_watch.py',
+    'tests/agent_control/test_people_playing.py',
     'tests/agent_control/test_decision_eval.py',
     'tests/agent_control/decision_eval/run.py',
 })
